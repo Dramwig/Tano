@@ -11,6 +11,7 @@ import {
   MobileRecycle,
   ObjectDetailModal,
   PlanArchiveDialog,
+  PlanConnectionsDialog,
   PlanDetailPanel,
   SelectionTodoDialog,
   SshAuthPromptModal,
@@ -19,6 +20,7 @@ import {
 import { t } from '../../i18n/i18n';
 import { mobile } from '../../platform/platform';
 import { useSshStore } from '../../ssh/store';
+import { usePlanSyncStore } from '../../stores/plan-sync';
 import { workbenchModalsKey, workbenchShellKey } from '../workbench-context';
 import CommandPalette from './CommandPalette.vue';
 import NewTabPicker from '../../tabs/components/NewTabPicker.vue';
@@ -29,6 +31,7 @@ const shell = inject(workbenchShellKey);
 const modals = inject(workbenchModalsKey);
 if (!shell || !modals) throw new Error('Workbench context is required');
 const ssh = useSshStore();
+const planSync = usePlanSyncStore();
 
 function onOpenSshConnectEvent(event: Event) {
   const detail = (event as CustomEvent<{ hostId?: string } | undefined>).detail;
@@ -171,6 +174,11 @@ const {
         :scope="calendarScope"
         @close="planArchiveOpen = false"
         @select-event="showPlanEvent"
+      />
+      <PlanConnectionsDialog
+        v-if="planSync.dialogKind"
+        :initial-kind="planSync.dialogKind"
+        @close="planSync.closeDialog()"
       />
       <PlanDetailPanel
         v-if="planDetail"

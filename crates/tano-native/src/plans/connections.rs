@@ -169,6 +169,10 @@ fn validate_server(provider: &str, server: &str) -> Result<tauri::Url, String> {
     let allowed = match provider {
         "google" => host == "www.googleapis.com" && url.path().starts_with("/calendar/v3/"),
         "microsoft" => host == "graph.microsoft.com" && url.path().starts_with("/v1.0/me/todo/"),
+        "outlook" => {
+            host == "graph.microsoft.com"
+                && (url.path() == "/v1.0/me/" || url.path().starts_with("/v1.0/me/calendars"))
+        }
         "todoist" => host == "api.todoist.com" && url.path().starts_with("/api/v1/"),
         "icloud" => {
             host == "caldav.icloud.com"
@@ -247,6 +251,7 @@ fn oauth_endpoints(
 ) -> Result<(&'static str, &'static str, &'static str, &'static str), String> {
     match provider {
         "google" => Ok(("https://accounts.google.com/o/oauth2/v2/auth", "https://oauth2.googleapis.com/token", "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly", "https://www.googleapis.com/calendar/v3/")),
+        "outlook" => Ok(("https://login.microsoftonline.com/common/oauth2/v2.0/authorize", "https://login.microsoftonline.com/common/oauth2/v2.0/token", "offline_access Calendars.ReadWrite", "https://graph.microsoft.com/v1.0/me/")),
         "microsoft" => Ok(("https://login.microsoftonline.com/common/oauth2/v2.0/authorize", "https://login.microsoftonline.com/common/oauth2/v2.0/token", "offline_access Tasks.ReadWrite", "https://graph.microsoft.com/v1.0/me/todo/")),
         _ => Err("不支持此授权服务".into()),
     }
@@ -297,7 +302,7 @@ pub async fn plan_account_oauth(
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let redirect = format!(
         "http://{}:{}/",
-        if provider == "microsoft" {
+        if provider == "microsoft" || provider == "outlook" {
             "localhost"
         } else {
             "127.0.0.1"
@@ -393,7 +398,7 @@ pub async fn plan_remote_request(
 ) -> Result<Value, String> {
     let account = accounts(&app)?.remove(&account_id).ok_or("连接已移除")?;
     let mut credentials = secret(&account_id)?;
-    if ["google", "microsoft"].contains(&account.provider.as_str())
+    if ["google", "microsoft", "outlook"].contains(&account.provider.as_str())
         && credentials.expires_at <= now() + 60
     {
         if credentials.refresh_token.is_empty() {
@@ -544,8 +549,24 @@ mod tests {
         let dav = Account {
             provider: "caldav".into(),
             server: "https://calendar.example.test/".into(),
-            ..a
+            ..a.clone()
         };
         assert!(request_url(&dav, "https://other.example.test/").is_err());
+
+        let outlook = Account {
+            provider: "outlook".into(),
+            server: "https://graph.microsoft.com/v1.0/me/".into(),
+            ..a
+        };
+        assert!(request_url(&outlook, "calendars?$top=100").is_ok());
+        assert!(request_url(
+            &outlook,
+            "calendars/c1/calendarView?startDateTime=2026-01-01T00:00:00Z"
+        )
+        .is_ok());
+        assert!(request_url(&outlook, "https://graph.microsoft.com/v1.0/me/messages").is_err());
+        assert!(request_url(&outlook, "https://graph.microsoft.com/v1.0/me/todo/lists").is_err());
+        let (_, _, scope, _) = oauth_endpoints("outlook").unwrap();
+        assert_eq!(scope, "offline_access Calendars.ReadWrite");
     }
 }

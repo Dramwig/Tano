@@ -4217,5 +4217,10 @@
   "按状态": "By status",
   "任务视图": "Tasks view",
   "切换计划视图": "Switch plan view",
-  "没有匹配的任务": "No matching tasks"
+  "没有匹配的任务": "No matching tasks",
+  "导入 .ics 文件": "Import .ics file",
+  "连接 {0}": "Connect {0}",
+  "连接日历或导入 .ics": "Connect a calendar or import .ics",
+  "{0} 条冲突待处理": "{0} conflicts to resolve",
+  "同步出现问题": "Sync problem"
 }

@@ -50,6 +50,9 @@ export const ObjectDetailModal = defineAsyncComponent(
 export const PlanArchiveDialog = defineAsyncComponent(
   () => import('../plans/components/PlanArchiveDialog.vue'),
 );
+export const PlanConnectionsDialog = defineAsyncComponent(
+  () => import('../plans/components/PlanConnectionsDialog.vue'),
+);
 export const PlanDetailPanel = defineAsyncComponent(
   () => import('../plans/components/PlanDetailPanel.vue'),
 );

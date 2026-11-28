@@ -70,4 +70,68 @@ describe('calendar and todo service adapters', () => {
     await expect(adapter.write('l1', { id: 'task', version: 'old', value }, value)).rejects.toThrow('未覆盖');
     expect(transport).toHaveBeenCalledTimes(3);
   });
+  it('lists, updates with If-Match, and idempotently creates Outlook Calendar events', async () => {
+    const timed = {
+      id: 'ev1',
+      '@odata.etag': 'W/"v1"',
+      subject: '周会',
+      body: { contentType: 'text', content: '对齐进度' },
+      isAllDay: false,
+      type: 'singleInstance',
+      isOrganizer: true,
+      start: { dateTime: '2026-10-01T08:00:00.0000000', timeZone: 'UTC' },
+      end: { dateTime: '2026-10-01T09:00:00.0000000', timeZone: 'UTC' },
+    };
+    const recurring = {
+      ...timed,
+      id: 'ev2',
+      subject: '每日站会',
+      type: 'occurrence',
+      seriesMasterId: 'master-1',
+    };
+    const transport = vi
+      .fn<Transport>()
+      .mockResolvedValueOnce(
+        result({
+          value: [
+            { id: 'c1', name: '工作日历', canEdit: true },
+            { id: 'c2', name: '节假日', canEdit: false },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(result({ value: [timed, recurring] }))
+      .mockResolvedValueOnce(result({ ...timed, '@odata.etag': 'W/"v2"', subject: '周会（改）' }))
+      .mockResolvedValueOnce(result({ ...timed, id: 'ev3', subject: '新建会议' }));
+    const adapter = remoteAdapter(account('outlook'), 'calendar', transport);
+    expect(await adapter.collections()).toEqual([
+      { id: 'c1', name: '工作日历', writable: true },
+      { id: 'c2', name: '节假日', writable: false },
+    ]);
+    const items = await adapter.list('c1');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({
+      id: 'ev1',
+      version: 'W/"v1"',
+      readOnly: false,
+      value: {
+        name: '周会',
+        description: '对齐进度',
+        start: '2026-10-01T08:00:00.000Z',
+        end: '2026-10-01T09:00:00.000Z',
+        archived: false,
+      },
+    });
+    expect(items[1]!.readOnly).toBe(true);
+    const updated = await adapter.write('c1', items[0]!, { ...items[0]!.value, name: '周会（改）' });
+    expect(updated.version).toBe('W/"v2"');
+    expect(transport.mock.calls[2]![1]).toBe('PATCH');
+    expect(transport.mock.calls[2]![3]).toMatchObject({ 'If-Match': 'W/"v1"' });
+    expect(JSON.parse(transport.mock.calls[2]![2]!)).toEqual({ subject: '周会（改）' });
+    const created = await adapter.create('c1', { ...value, name: '新建会议' }, 'op-123');
+    expect(created.id).toBe('ev3');
+    expect(JSON.parse(transport.mock.calls[3]![2]!)).toMatchObject({
+      subject: '新建会议',
+      transactionId: 'op-123',
+    });
+  });
 });

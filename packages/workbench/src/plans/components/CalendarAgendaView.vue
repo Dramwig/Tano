@@ -155,6 +155,7 @@ const visibleWindow = computed(() => {
           class="calendar-agenda-row"
           data-zoom-scale
           :class="interactions.itemClasses(item.entry.record, item.entry.kind)"
+          :style="interactions.itemToneStyle(item.entry.record)"
         >
           <button
             v-if="isCheckableEvent(item.entry.record)"

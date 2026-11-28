@@ -35,8 +35,8 @@ import { isVirtualOccurrence } from '../recurrence';
 import { useWorkbenchRuntime } from '../../runtime';
 import PlanEventList from './PlanEventList.vue';
 import { createPlanListMotion } from './plan-list-motion';
-import PlanConnectionsDialog from './PlanConnectionsDialog.vue';
 import { usePlanSyncStore } from '../../stores/plan-sync';
+import { connectionColorCss, defaultConnectionColor } from '../../plan-sync/types';
 import type { SyncKind } from '../../plan-sync/types';
 import CalendarQuickCreateDialog from './CalendarQuickCreateDialog.vue';
 import type { QuickCreateDraft } from './CalendarQuickCreateDialog.vue';
@@ -45,6 +45,8 @@ import type { PlanDateValue } from '../plan-date';
 import { isPlanCompletionLocked, withPlanCompleted } from '@tano/protocol';
 import type { WorkspaceObject } from '@tano/protocol';
 import PlanEventContextMenu from './PlanEventContextMenu.vue';
+import PlanSourceRow from './PlanSourceRow.vue';
+import PlanCollapse from './PlanCollapse.vue';
 
 const props = withDefaults(
   defineProps<{ date: Date; viewportRange?: CalendarDateRange; active?: boolean; workspaceOnly?: boolean }>(),
@@ -59,9 +61,52 @@ const emit = defineEmits<{ 'select-date': [date: Date]; 'select-event': [id: str
 const store = useWorkspaceStore();
 const plans = usePlanStore();
 const sync = usePlanSyncStore();
-const connectionKind = ref<SyncKind>();
-function openConnections(kind: SyncKind) { viewOpen.value = false; connectionKind.value = kind; }
-async function closeConnections() { connectionKind.value = undefined; await nextTick(); viewTrigger.value?.focus(); }
+function openConnections(kind: SyncKind) { viewOpen.value = false; sync.openDialog(kind); }
+const sourcesExpanded = ref(true);
+const unscheduledExpanded = ref(true);
+const unscheduledListId = useId();
+// A task that just changed completion joins its destination list (completed / unscheduled)
+// only after its row has finished animating out of the list it left. Value = target state.
+const CELEBRATION_MS = 900;
+const celebrating = ref(new Map<string, boolean>());
+const celebrationTimers = new Set<ReturnType<typeof setTimeout>>();
+function syncLayout() { listMotion?.sync(); }
+const completedBump = ref(false);
+let completedBumpTimer: ReturnType<typeof setTimeout> | undefined;
+const sourcesListId = useId();
+const workspaceConnections = computed(() =>
+  sync.connections.filter((c) => c.scope === 'workspace' && c.workspaceId === store.workspace?.id),
+);
+const personalConnections = computed(() =>
+  sync.connections.filter((c) => c.scope === 'personal'),
+);
+const workspaceSourceId = computed(() => `local:workspace:${store.workspace?.id ?? ''}`);
+const isWorkspaceOnly = computed(() => Boolean(props.workspaceOnly));
+const otherLocalWorkspaces = computed(() =>
+  isWorkspaceOnly.value
+    ? []
+    : (store.recent ?? []).filter((item) => !item.remote && item.id !== store.workspace?.id),
+);
+function connectionProvider(accountId: string) {
+  return sync.accounts.find((a) => a.id === accountId)?.provider;
+}
+const totalSourceCount = computed(
+  () => (store.workspace ? 1 : 0) + workspaceConnections.value.length + otherLocalWorkspaces.value.length + 1 + personalConnections.value.length,
+);
+const visibleSourceCount = computed(
+  () =>
+    (store.workspace && sync.isSourceVisible(workspaceSourceId.value, isWorkspaceOnly.value) ? 1 : 0) +
+    workspaceConnections.value.filter((c) => sync.isSourceVisible(`conn:${c.id}`, isWorkspaceOnly.value)).length +
+    otherLocalWorkspaces.value.filter((w) => plans.isWorkspaceAggregated(w.id)).length +
+    (sync.isSourceVisible('local:personal', isWorkspaceOnly.value) ? 1 : 0) +
+    personalConnections.value.filter((c) => sync.isSourceVisible(`conn:${c.id}`, isWorkspaceOnly.value)).length,
+);
+function sourceColor(connection: (typeof sync.connections)[number], index: number) {
+  return connectionColorCss(sync.colorOfConnection(connection, index));
+}
+function workspaceColor(index: number) {
+  return connectionColorCss(defaultConnectionColor(index + 1));
+}
 const personalNative = useWorkbenchRuntime().native;
 const viewPicker = ref<HTMLElement>();
 const viewTrigger = ref<HTMLButtonElement>();
@@ -130,7 +175,9 @@ let suppressCalendarClick = false;
 let savedScrollTop = BUFFER_WEEKS * WEEK_HEIGHT;
 let repositioning = false;
 let resizeObserver: ResizeObserver | undefined;
-const sourceRecords = computed(() => plans.recordsFor(effectiveView.value));
+const sourceRecords = computed(() =>
+  sync.visibleRecords(isWorkspaceOnly.value, effectiveView.value),
+);
 const allPlanned = computed(() => planningEvents(sourceRecords.value));
 const sidebarDayIndex = computed(() =>
   buildCalendarDayIndex(
@@ -144,6 +191,25 @@ const canEditItem = (record: ObjectRecord) => !isVirtualOccurrence(record) && pl
 const selectEventKey = (key: string) => emit('select-event', key.replace(/@\d{4}-\d{2}-\d{2}$/, ''));
 const unfinished = computed(() => allPlanned.value.filter(record => !isEventCompleted(record)));
 const completed = computed(() => allPlanned.value.filter(isEventCompleted));
+const completedShown = computed(() =>
+  celebrating.value.size ? completed.value.filter((record) => celebrating.value.get(planKey(record)) !== true) : completed.value,
+);
+watch(
+  () => completedShown.value.length,
+  (next, previous) => {
+    if (next <= previous) return;
+    completedBump.value = false;
+    clearTimeout(completedBumpTimer);
+    void nextTick(() => {
+      completedBump.value = true;
+      completedBumpTimer = setTimeout(() => (completedBump.value = false), 700);
+    });
+  },
+);
+onBeforeUnmount(() => {
+  clearTimeout(completedBumpTimer);
+  for (const timer of celebrationTimers) clearTimeout(timer);
+});
 const completedExpanded = ref(false);
 const completedListId = useId();
 const contextMenuId = `plan-event-menu-${useId()}`;
@@ -222,7 +288,12 @@ const agenda = computed(() => {
   }
   return result;
 });
-const unscheduled = computed(() => unscheduledTasks(unfinished.value));
+const unscheduledAll = computed(() => unscheduledTasks(unfinished.value));
+const unscheduled = computed(() =>
+  celebrating.value.size
+    ? unscheduledAll.value.filter((record) => celebrating.value.get(planKey(record)) !== false)
+    : unscheduledAll.value,
+);
 const monthTitle = computed(
   () => t('{0} 年 {1} 月', [month.value.getFullYear(), month.value.getMonth() + 1]),
 );
@@ -297,7 +368,14 @@ async function saveEvent() {
   saving.value = true;
   error.value = '';
   try {
-    const properties = writePlanDate({ checkable: value.checkable, completed: false }, value.planDate);
+    const properties = writePlanDate(
+      {
+        checkable: value.checkable,
+        completed: false,
+        ...(value.targetConnectionId ? { syncTargetConnection: value.targetConnectionId } : {}),
+      },
+      value.planDate,
+    );
     await plans.create({
       type: 'event',
       name: value.name.trim(),
@@ -331,6 +409,16 @@ async function updateEvent(record: ObjectRecord, change: Partial<Pick<WorkspaceO
 }
 function completeEvent(record: ObjectRecord, completed: boolean) {
   if (!isCheckableEvent(record) || isPlanCompletionLocked(record.object)) return;
+  const key = planKey(record);
+  celebrating.value = new Map(celebrating.value).set(key, completed);
+  const timer = setTimeout(() => {
+    celebrationTimers.delete(timer);
+    if (celebrating.value.get(key) !== completed) return;
+    const nextMap = new Map(celebrating.value);
+    nextMap.delete(key);
+    celebrating.value = nextMap;
+  }, CELEBRATION_MS);
+  celebrationTimers.add(timer);
   const next = withPlanCompleted(record.object, completed);
   return updateEvent(record, { properties: next.properties });
 }
@@ -604,7 +692,6 @@ onBeforeUnmount(() => {
         </div>
       </Teleport>
     </div>
-    <PlanConnectionsDialog v-if="connectionKind" :initial-kind="connectionKind" @close="closeConnections" />
     <p v-if="effectiveView !== 'personal' && !store.capabilities.features.objectReferences" class="plan-storage-note">
       {{ t('事件编辑需在工作区设置中启用对象功能。') }}
     </p>
@@ -710,9 +797,19 @@ onBeforeUnmount(() => {
     </section>
     <section class="sidebar-calendar-agenda plan-unscheduled" :aria-label="t('未安排任务')">
       <div class="plan-section-heading" data-plan-layout="unscheduled-heading">
-        <h3>
-          {{ t('未安排') }}
-          <small>{{ unscheduled.length }}</small>
+        <h3 class="plan-completed-heading">
+          <button
+            type="button"
+            class="plan-completed-toggle"
+            :aria-label="t('未安排')"
+            :aria-expanded="unscheduledExpanded"
+            :aria-controls="unscheduledListId"
+            @click="unscheduledExpanded = !unscheduledExpanded"
+          >
+            <span>{{ t('未安排') }}</span>
+            <small>{{ unscheduled.length }}</small>
+            <ChevronDown :size="13" aria-hidden="true" />
+          </button>
         </h3>
         <button
           type="button"
@@ -724,6 +821,7 @@ onBeforeUnmount(() => {
           <Plus :size="14" />
         </button>
       </div>
+      <PlanCollapse :id="unscheduledListId" :open="unscheduledExpanded" @settled="syncLayout">
       <PlanEventList :loading="effectiveView !== 'workspace' && plans.initializing"
         :records="unscheduled"
         :date="selectedDate"
@@ -742,9 +840,11 @@ onBeforeUnmount(() => {
           </p>
         </template>
       </PlanEventList>
+      </PlanCollapse>
     </section>
     <section class="sidebar-calendar-agenda plan-completed" :aria-label="t('已完成任务')">
-      <h3 class="plan-completed-heading" data-plan-layout="completed-heading">
+      <div class="plan-section-heading" data-plan-layout="completed-heading">
+      <h3 class="plan-completed-heading">
         <button
           type="button"
           class="plan-completed-toggle"
@@ -753,14 +853,15 @@ onBeforeUnmount(() => {
           :aria-controls="completedListId"
           @click="completedExpanded = !completedExpanded"
         >
-          <span>{{ t('已完成') }} <small>{{ completed.length }}</small></span>
-          <ChevronDown :size="14" aria-hidden="true" />
+          <span>{{ t('已完成') }}</span>
+          <small :class="{ 'is-bump': completedBump }">{{ completedShown.length }}</small>
+          <ChevronDown :size="13" aria-hidden="true" />
         </button>
       </h3>
-      <div :id="completedListId" :hidden="!completedExpanded">
-        <template v-if="completedExpanded">
+      </div>
+      <PlanCollapse :id="completedListId" :open="completedExpanded" lazy @settled="syncLayout">
           <PlanEventList :loading="effectiveView !== 'workspace' && plans.initializing"
-            :records="completed"
+            :records="completedShown"
             :date="selectedDate"
             show-date
             :disabled="false"
@@ -778,8 +879,98 @@ onBeforeUnmount(() => {
               </p>
             </template>
           </PlanEventList>
-        </template>
+      </PlanCollapse>
+    </section>
+    <section class="sidebar-calendar-agenda plan-sources" data-plan-layout="sources" :aria-label="t('日历与来源')">
+      <div class="plan-section-heading plan-sources-heading">
+        <h3 class="plan-completed-heading">
+          <button
+            type="button"
+            class="plan-completed-toggle"
+            :aria-label="t('日历与来源')"
+            :aria-expanded="sourcesExpanded"
+            :aria-controls="sourcesListId"
+            @click="sourcesExpanded = !sourcesExpanded"
+          >
+            <span>{{ t('日历与来源') }}</span>
+            <small>{{ visibleSourceCount }}/{{ totalSourceCount }}</small>
+            <ChevronDown :size="13" aria-hidden="true" />
+          </button>
+        </h3>
+        <button
+          type="button"
+          class="plan-add"
+          :aria-label="t('管理日历与 Todo 同步')"
+          :data-tooltip="t('日历与 Todo 同步 / 导入')"
+          @click="openConnections('calendar')"
+        >
+          <Plus :size="14" />
+        </button>
       </div>
+      <PlanCollapse :id="sourcesListId" :open="sourcesExpanded" @settled="syncLayout">
+      <div class="plan-sources-body">
+        <div v-if="store.workspace || otherLocalWorkspaces.length" class="plan-source-group">
+          <span class="plan-source-group-label"><FolderOpen :size="11" aria-hidden="true" />{{ isWorkspaceOnly ? t('当前工作区') : t('工作区') }}</span>
+          <PlanSourceRow
+            v-if="store.workspace"
+            :name="store.workspace.name"
+            color="var(--green-fill)"
+            :tag="otherLocalWorkspaces.length ? t('当前') : undefined"
+            :checked="sync.isSourceVisible(workspaceSourceId, isWorkspaceOnly)"
+            @toggle="sync.toggleSourceVisibility(workspaceSourceId, isWorkspaceOnly)"
+          />
+          <PlanSourceRow
+            v-for="(conn, index) in workspaceConnections"
+            :key="conn.id"
+            :name="conn.collection.name"
+            :color="sourceColor(conn, index)"
+            :provider="connectionProvider(conn.accountId)"
+            :issue="conn.error || (conn.conflicts.length ? t('{0} 条冲突待处理', [conn.conflicts.length]) : '')"
+            :checked="sync.isSourceVisible(`conn:${conn.id}`, isWorkspaceOnly)"
+            @toggle="sync.toggleSourceVisibility(`conn:${conn.id}`, isWorkspaceOnly)"
+          />
+          <PlanSourceRow
+            v-for="(ws, index) in otherLocalWorkspaces"
+            :key="ws.id"
+            :name="ws.name"
+            :color="workspaceColor(index)"
+            :issue="plans.externalWorkspaceErrors[ws.id]"
+            :checked="plans.isWorkspaceAggregated(ws.id)"
+            @toggle="plans.toggleAggregatedWorkspace(ws.id)"
+          />
+        </div>
+        <div class="plan-source-group">
+          <span class="plan-source-group-label">
+            <UserRound :size="11" aria-hidden="true" />{{ isWorkspaceOnly ? t('个人与云端 · 叠加参考') : t('个人与云端') }}
+          </span>
+          <PlanSourceRow
+            :name="t('Tano 个人')"
+            color="#64748b"
+            :checked="sync.isSourceVisible('local:personal', isWorkspaceOnly)"
+            @toggle="sync.toggleSourceVisibility('local:personal', isWorkspaceOnly)"
+          />
+          <PlanSourceRow
+            v-for="(conn, index) in personalConnections"
+            :key="conn.id"
+            :name="conn.collection.name"
+            :color="sourceColor(conn, index)"
+            :provider="connectionProvider(conn.accountId)"
+            :issue="conn.error || (conn.conflicts.length ? t('{0} 条冲突待处理', [conn.conflicts.length]) : '')"
+            :checked="sync.isSourceVisible(`conn:${conn.id}`, isWorkspaceOnly)"
+            @toggle="sync.toggleSourceVisibility(`conn:${conn.id}`, isWorkspaceOnly)"
+          />
+          <button
+            v-if="!sync.connections.length"
+            type="button"
+            class="plan-source-add"
+            @click="openConnections('calendar')"
+          >
+            <span class="plan-source-add-icon" aria-hidden="true"><Plus :size="10" :stroke-width="2.5" /></span>
+            <span>{{ t('连接日历或导入 .ics') }}</span>
+          </button>
+        </div>
+      </div>
+      </PlanCollapse>
     </section>
     <PlanEventContextMenu
       v-if="context && contextRecord"
@@ -855,35 +1046,51 @@ onBeforeUnmount(() => {
   color: var(--text);
   background: var(--hover);
 }
+.sidebar-calendar-agenda .plan-add {
+  opacity: 0.55;
+  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.sidebar-calendar-agenda:is(:hover, :focus-within) .plan-add {
+  opacity: 1;
+}
 .plan-section-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 5px;
+  min-height: 24px;
+  margin-bottom: 4px;
 }
 .plan-section-heading h3 {
   margin: 0;
 }
+.plan-section-heading > h3.plan-completed-heading {
+  flex: 1;
+  min-width: 0;
+}
 .plan-unscheduled,
-.plan-completed {
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
+.plan-completed,
+.plan-sources {
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  padding-top: 12px;
 }
 .sidebar-calendar-agenda .plan-completed-heading { margin: 0; }
 .plan-completed-toggle {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 4px 0;
+  gap: 4px;
+  width: calc(100% + 4px);
+  min-height: 24px;
+  margin-left: -4px;
+  padding: 2px 4px;
   border-radius: 5px;
   color: inherit;
   font: inherit;
   text-align: left;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 .plan-completed-toggle:hover { background: var(--hover); color: var(--text); }
 .plan-completed-toggle:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-.plan-completed-toggle > svg { transform: rotate(-90deg); transition: transform 150ms ease; }
+.plan-completed-toggle > svg { opacity: 0.7; transform: rotate(-90deg); transition: transform 180ms var(--ease-standard, ease); }
 .plan-completed-toggle[aria-expanded='true'] > svg { transform: rotate(0); }
 .plan-scope-menu {
   position: absolute;
@@ -1122,27 +1329,132 @@ onBeforeUnmount(() => {
   background: var(--green);
 }
 .sidebar-calendar-agenda {
-  margin-top: 21px;
+  margin-top: 18px;
 }
 .sidebar-calendar-agenda h3 {
-  margin: 0 0 9px;
-  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
 }
 .sidebar-calendar-agenda h3 small {
-  font-size: 11px;
-  font-weight: 400;
-  margin-left: 3px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+.sidebar-calendar-agenda h3 small.is-bump {
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+  color: var(--green);
+  animation: plan-count-bump 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes plan-count-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-calendar-agenda h3 small.is-bump { animation: none; }
 }
 .sidebar-calendar-empty {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin: 0;
+  margin: 2px 0 0;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
   color: var(--muted);
   font-size: 12px;
-  padding: 7px 2px;
 }
+.sidebar-calendar-empty > svg { flex: none; opacity: 0.7; }
+.plan-sources-heading {
+  gap: 4px;
+  margin-bottom: 0;
+}
+.plan-sources-heading > h3 {
+  flex: 1;
+  min-width: 0;
+}
+.plan-sources-heading .plan-completed-toggle {
+  justify-content: flex-start;
+  gap: 4px;
+}
+.plan-collapse {
+  display: flow-root;
+  min-width: 0;
+}
+.plan-sources-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 6px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+.plan-source-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 1px;
+}
+.plan-source-group + .plan-source-group {
+  padding-top: 8px;
+  border-top: 1px dashed color-mix(in srgb, var(--line) 85%, transparent);
+}
+.plan-source-group-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 4px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.plan-source-group-label > svg {
+  opacity: 0.7;
+}
+.plan-source-add {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 30px;
+  margin-top: 2px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.plan-source-add:hover {
+  background: var(--hover);
+  color: var(--green);
+}
+.plan-source-add-icon {
+  display: grid;
+  place-items: center;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1.2px currentColor;
+}
+.plan-source-add:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
 }
 </style>

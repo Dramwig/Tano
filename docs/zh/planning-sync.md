@@ -9,6 +9,7 @@
 | 类别 | 来源 | 认证方式 |
 | --- | --- | --- |
 | 日历 | Google 日历 | 系统浏览器 OAuth，授权 Calendar API |
+| 日历 | Outlook 日历 | 系统浏览器 OAuth，独立授权 Microsoft Graph `Calendars.ReadWrite` |
 | 日历 | iCloud | Apple 账号 + App 专用密码，通过 CalDAV |
 | 日历 | 飞书 | 飞书日历设置生成的 CalDAV 服务器、用户名和密码 |
 | 日历 / Todo | CalDAV | HTTPS 服务器与应用密码；Todo 要求服务器明确支持 VTODO |
@@ -23,8 +24,9 @@
 当前仓库没有预置生产 OAuth 应用。发布者需要注册自己的应用，也可以在连接表单中填写开发用应用配置：
 
 - Google：启用 Calendar API，创建 **Desktop app** OAuth 客户端，填写 Client ID 和提供的 Client Secret。开发阶段将测试账号加入授权测试用户。回调监听临时端口的 `http://127.0.0.1:<port>/`。
-- Microsoft：注册支持所需组织账号 / 个人 Microsoft 账号的公共客户端，添加 **Mobile and desktop applications** 回调 `http://localhost`，授予委派权限 `Tasks.ReadWrite`。不需要客户端密钥。
-- 构建时可用 `VITE_GOOGLE_CALENDAR_CLIENT_ID` 和 `VITE_MICROSOFT_TODO_CLIENT_ID` 预填公开 Client ID。访问令牌、刷新令牌和密码不放在 Vite 环境变量或工作区文件中。
+- Outlook 日历：注册支持所需组织账号 / 个人 Microsoft 账号的公共客户端，添加 **Mobile and desktop applications** 回调 `http://localhost`，独立授予委派权限 `Calendars.ReadWrite`。不需要客户端密钥。
+- Microsoft To Do：注册支持所需组织账号 / 个人 Microsoft 账号的公共客户端，添加 **Mobile and desktop applications** 回调 `http://localhost`，独立授予委派权限 `Tasks.ReadWrite`。不需要客户端密钥。
+- 构建时可用 `VITE_GOOGLE_CALENDAR_CLIENT_ID`、`VITE_OUTLOOK_CALENDAR_CLIENT_ID` 和 `VITE_MICROSOFT_TODO_CLIENT_ID` 预填公开 Client ID。访问令牌、刷新令牌和密码不放在 Vite 环境变量或工作区文件中。
 
 授权使用系统浏览器、随机 state、PKCE S256 和本机回调，等待超时为三分钟。令牌刷新在原生层进行。iCloud 需要开启双重认证并生成 App 专用密码；飞书可能需要组织管理员先启用第三方日历同步。
 

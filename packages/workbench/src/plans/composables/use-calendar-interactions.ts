@@ -3,6 +3,7 @@ import { isPlanCompletionLocked, withPlanCompleted, type WorkspaceObject } from 
 import { t, uiLocale } from '../../i18n/i18n';
 import type { ObjectRecord } from '../../objects/workspace-objects';
 import type { usePlanStore } from '../../stores/plans';
+import { usePlanSyncStore } from '../../stores/plan-sync';
 import {
   hasEventTime,
   isCheckableEvent,
@@ -825,7 +826,19 @@ export function useCalendarInteractions(options: CalendarInteractionOptions) {
     }
   }
 
+  let planSync: ReturnType<typeof usePlanSyncStore> | undefined;
+  try {
+    planSync = usePlanSyncStore();
+  } catch {
+    planSync = undefined;
+  }
+
   // --- Shared Presentation Helpers ---
+  function itemToneStyle(record: ObjectRecord): Record<string, string> | undefined {
+    const tone = planSync?.sourceColorCssOfRecord(record);
+    return tone ? { '--tone': tone } : undefined;
+  }
+
   function itemClasses(record: ObjectRecord, kind?: CalendarDayEntry['kind']) {
     const checkable = isCheckableEvent(record);
     const completed = isEventCompleted(record);
@@ -896,7 +909,12 @@ export function useCalendarInteractions(options: CalendarInteractionOptions) {
       : '';
     const summary = descriptionSummary(record.object.description);
     const status = entryStatusLabel(entry);
-    const source = plans.view === 'all' ? planSourceLabel(record) : '';
+    const source =
+      planSync?.connectionOfRecord(record)
+        ? planSync.sourceLabelOfRecord(record)
+        : plans.view === 'all'
+          ? planSourceLabel(record)
+          : '';
 
     let time = options.time ?? '';
     let timeIsExtra = false;
@@ -956,11 +974,13 @@ export function useCalendarInteractions(options: CalendarInteractionOptions) {
         ((resizing.value.previewEndMinutes - resizing.value.startMinutes) / 60) * hourHeight,
       );
     }
+    const tone = planSync?.sourceColorCssOfRecord(item.record);
     return {
       top: `${item.top}px`,
       height: `${height}px`,
       left: `calc(${leftPct}% + 2px)`,
       width: `calc(${widthPct}% - 4px)`,
+      ...(tone ? { '--tone': tone } : {}),
     };
   }
 
@@ -1014,6 +1034,7 @@ export function useCalendarInteractions(options: CalendarInteractionOptions) {
     onDayDragOver,
     onDayDrop,
     onDragLeave,
+    itemToneStyle,
     itemClasses,
     clockLabel,
     entryTime,

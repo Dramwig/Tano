@@ -500,6 +500,9 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     const local = store.objects.find(
       (item) => item.object.id === key && isPlanObject(item.object),
     );
+    const external = plans.aggregatedExternalRecords.find(
+      (item) => planKey(item) === key || item.object.id === key,
+    );
     const record =
       personal ??
       (local && workspace.value
@@ -511,13 +514,16 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
               name: workspace.value.name,
             },
           }
-        : undefined);
+        : undefined) ??
+      external;
     if (!record) {
       store.report(t('事项已不存在，请刷新计划后重试'));
       return;
     }
     objectDetail.value = undefined;
-    if (record.source?.scope === 'workspace') selectContext('workspace');
+    if (record.source?.scope === 'workspace' && record.source.id === workspace.value?.id) {
+      selectContext('workspace');
+    }
     planDetail.value = record;
     if (compactPanes.value) sidebar.value = false;
   }

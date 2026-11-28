@@ -9,20 +9,166 @@ import { usePlanStore } from './plans';
 import { isCheckableEvent } from '../plans/calendar';
 import type { ObjectRecord } from '../objects/workspace-objects';
 import { loadObjects } from '../objects/workspace-objects';
-import { itemProperties, localValue } from '../plan-sync/types';
+import {
+  connectionColorCss,
+  defaultConnectionColor,
+  itemProperties,
+  localValue,
+  sourceIdOfRecord,
+} from '../plan-sync/types';
 import { sha256 } from '../workspace/adapter';
-import type { Account, Connection, ItemValue, LocalSyncPort, RemoteItem, SyncKind, SyncState } from '../plan-sync/types';
+import type {
+  Account,
+  Connection,
+  ConnectionColor,
+  ItemValue,
+  LocalSyncPort,
+  RemoteItem,
+  SyncKind,
+  SyncState,
+} from '../plan-sync/types';
 import { remoteAdapter, readMissingTodoist } from '../plan-sync/providers';
 import { synchronize } from '../plan-sync/engine';
 import { projectDescription } from '../plan-sync/descriptions';
+
+const HIDDEN_SOURCES_KEY = 'tano.plan.hiddenSources';
+const WORKSPACE_OVERLAY_SOURCES_KEY = 'tano.plan.workspaceOverlaySources';
+
+function readStringList(key: string): string[] {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStringList(key: string, values: string[]) {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(key, JSON.stringify(values));
+  } catch {
+    // Ignore storage quota / privacy mode errors.
+  }
+}
 
 export const usePlanSyncStore = defineStore('plan-sync', () => {
   const runtime = useWorkbenchRuntime(), plans = usePlanStore(), workspace = useWorkspaceStore();
   const available = runtime.native && !runtime.mobile;
   const accounts = ref<Account[]>([]), state = ref<SyncState>({ version: 1, connections: [] });
   const busy = ref(''), loadError = ref(''), loaded = ref(false);
+  const dialogKind = ref<SyncKind>();
+  const hiddenSourceIds = ref<string[]>(readStringList(HIDDEN_SOURCES_KEY));
+  const workspaceOverlaySourceIds = ref<string[]>(readStringList(WORKSPACE_OVERLAY_SOURCES_KEY));
   let hash = '';
   const connections = computed(() => state.value.connections);
+  const syncSummary = computed(() => {
+    let errorCount = 0;
+    let conflictCount = 0;
+    for (const c of state.value.connections) {
+      if (c.error) errorCount++;
+      conflictCount += c.conflicts.length;
+    }
+    return {
+      syncing: Boolean(busy.value),
+      errorCount,
+      conflictCount,
+      totalCount: state.value.connections.length,
+    };
+  });
+  function openDialog(kind: SyncKind = 'calendar') {
+    dialogKind.value = kind;
+  }
+  function closeDialog() {
+    dialogKind.value = undefined;
+  }
+  function isSourceVisible(sourceId: string, workspaceOnly: boolean): boolean {
+    if (workspaceOnly) {
+      if (sourceId === 'local:personal') return workspaceOverlaySourceIds.value.includes(sourceId);
+      if (sourceId.startsWith('conn:')) {
+        const id = sourceId.slice(5);
+        const conn = state.value.connections.find((c) => c.id === id);
+        if (conn?.scope === 'personal') return workspaceOverlaySourceIds.value.includes(sourceId);
+      }
+      return !hiddenSourceIds.value.includes(sourceId);
+    }
+    return !hiddenSourceIds.value.includes(sourceId);
+  }
+  function toggleSourceVisibility(sourceId: string, workspaceOnly: boolean) {
+    const isPersonalOverlay =
+      workspaceOnly &&
+      (sourceId === 'local:personal' ||
+        (sourceId.startsWith('conn:') &&
+          state.value.connections.find((c) => c.id === sourceId.slice(5))?.scope === 'personal'));
+    if (isPersonalOverlay) {
+      const next = workspaceOverlaySourceIds.value.includes(sourceId)
+        ? workspaceOverlaySourceIds.value.filter((id) => id !== sourceId)
+        : [...workspaceOverlaySourceIds.value, sourceId];
+      workspaceOverlaySourceIds.value = next;
+      writeStringList(WORKSPACE_OVERLAY_SOURCES_KEY, next);
+      return;
+    }
+    const next = hiddenSourceIds.value.includes(sourceId)
+      ? hiddenSourceIds.value.filter((id) => id !== sourceId)
+      : [...hiddenSourceIds.value, sourceId];
+    hiddenSourceIds.value = next;
+    writeStringList(HIDDEN_SOURCES_KEY, next);
+  }
+  function visibleRecords(workspaceOnly: boolean, view: 'workspace' | 'personal' | 'all'): ObjectRecord[] {
+    if (workspaceOnly) {
+      const wsRecords = plans.recordsFor('workspace').filter((r) => isSourceVisible(sourceIdOfRecord(r), true));
+      if (!workspaceOverlaySourceIds.value.length) return wsRecords;
+      const overlaySet = new Set(workspaceOverlaySourceIds.value);
+      const overlays = plans.recordsFor('personal').filter((r) => overlaySet.has(sourceIdOfRecord(r)));
+      return [...wsRecords, ...overlays];
+    }
+    const base = plans.recordsFor(view);
+    if (!hiddenSourceIds.value.length) return base;
+    const hidden = new Set(hiddenSourceIds.value);
+    return base.filter((r) => !hidden.has(sourceIdOfRecord(r)));
+  }
+  function connectionOfRecord(record: ObjectRecord): Connection | undefined {
+    const id =
+      typeof record.object.properties.syncConnection === 'string' && record.object.properties.syncConnection.trim()
+        ? record.object.properties.syncConnection.trim()
+        : typeof record.object.properties.syncTargetConnection === 'string' &&
+            record.object.properties.syncTargetConnection.trim()
+          ? record.object.properties.syncTargetConnection.trim()
+          : '';
+    return id ? state.value.connections.find((c) => c.id === id) : undefined;
+  }
+  function colorOfConnection(connection: Connection, indexFallback = 0): ConnectionColor {
+    return connection.color ?? defaultConnectionColor(indexFallback);
+  }
+  function sourceColorCssOfRecord(record: ObjectRecord): string | undefined {
+    const conn = connectionOfRecord(record);
+    if (conn) {
+      const idx = state.value.connections.indexOf(conn);
+      return connectionColorCss(colorOfConnection(conn, idx >= 0 ? idx : 0));
+    }
+    return undefined;
+  }
+  function sourceLabelOfRecord(record: ObjectRecord): string {
+    const conn = connectionOfRecord(record);
+    if (conn) {
+      const acc = accounts.value.find((a) => a.id === conn.accountId);
+      return acc ? `${acc.label} · ${conn.collection.name}` : conn.collection.name;
+    }
+    if (record.source?.scope === 'personal') return 'Tano 个人';
+    return record.source?.name || workspace.workspace?.name || '工作区';
+  }
+  function writableConnectionsFor(kind: SyncKind, scope?: 'personal' | 'workspace') {
+    return state.value.connections.filter(
+      (c) =>
+        c.kind === kind &&
+        c.enabled &&
+        c.direction === 'both' &&
+        c.collection.writable &&
+        (!scope || c.scope === scope) &&
+        (c.scope === 'personal' || c.workspaceId === workspace.workspace?.id),
+    );
+  }
   async function refresh() {
     if (!available) { loaded.value = true; return; }
     try {
@@ -70,7 +216,9 @@ export const usePlanSyncStore = defineStore('plan-sync', () => {
       list,
       create: (value, remoteId, readOnly) => plans.create(draft(value, connection.kind, { syncConnection: connection.id, syncRemoteId: remoteId, syncReadOnly: readOnly }), connection.scope, connection.workspaceId),
       async link(record, remoteId) {
-        const object = { ...record.object, properties: { ...record.object.properties, syncConnection: connection.id, syncRemoteId: remoteId } };
+        const properties: Record<string, unknown> = { ...record.object.properties, syncConnection: connection.id, syncRemoteId: remoteId };
+        delete properties.syncTargetConnection;
+        const object = { ...record.object, properties };
         if (connection.scope === 'personal') await plans.updatePersonal(record, object, plans.personalId);
         else await workspace.updateObject(record, object, connection.workspaceId!);
       },
@@ -90,9 +238,31 @@ export const usePlanSyncStore = defineStore('plan-sync', () => {
       if (!account) throw new Error('账号已移除，请重新连接');
       const identity = await sha256(JSON.stringify([account.provider, account.server, value.collection.id, value.kind, value.scope, value.workspaceId]));
       if (connections.value.some(c => c.id === identity)) throw new Error('该清单已连接到此范围，无需重复授权');
-      const connection: Connection = { ...value, id: identity, bindings: [], conflicts: [] };
+      const connection: Connection = {
+        ...value,
+        color: value.color ?? defaultConnectionColor(state.value.connections.length),
+        id: identity,
+        bindings: [],
+        conflicts: [],
+      };
       state.value.connections.push(connection); await save(); return connection.id;
     });
+  }
+  async function setConnectionColor(id: string, color: ConnectionColor) {
+    return locked(id, async () => {
+      await refresh();
+      const c = connections.value.find((item) => item.id === id);
+      if (!c) return;
+      c.color = color;
+      await save();
+    });
+  }
+  async function assignTargetConnection(record: ObjectRecord, connectionId: string | null) {
+    const properties: Record<string, unknown> = { ...record.object.properties };
+    if (connectionId) properties.syncTargetConnection = connectionId;
+    else delete properties.syncTargetConnection;
+    const updated = await plans.update(record, { ...record.object, properties });
+    return updated;
   }
   async function changeConnection(id: string, enabled: boolean) {
     return locked(id, async () => { await refresh(); const c = connections.value.find(c => c.id === id); if (!c) return; c.enabled = enabled; await save(); });
@@ -178,5 +348,36 @@ export const usePlanSyncStore = defineStore('plan-sync', () => {
   }, 60000);
   onScopeDispose(() => clearInterval(timer));
   void refresh().catch(() => {});
-  return { available, accounts, connections, busy, loadError, loaded, refresh, sync, addConnection, changeConnection, removeConnection, removeAccount, importItems, keepRemote };
+  return {
+    available,
+    accounts,
+    connections,
+    busy,
+    loadError,
+    loaded,
+    dialogKind,
+    syncSummary,
+    hiddenSourceIds,
+    workspaceOverlaySourceIds,
+    openDialog,
+    closeDialog,
+    isSourceVisible,
+    toggleSourceVisibility,
+    visibleRecords,
+    connectionOfRecord,
+    colorOfConnection,
+    sourceColorCssOfRecord,
+    sourceLabelOfRecord,
+    writableConnectionsFor,
+    setConnectionColor,
+    assignTargetConnection,
+    refresh,
+    sync,
+    addConnection,
+    changeConnection,
+    removeConnection,
+    removeAccount,
+    importItems,
+    keepRemote,
+  };
 });

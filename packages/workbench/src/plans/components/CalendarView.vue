@@ -225,7 +225,14 @@ async function submitQuickCreate() {
   createSaving.value = true;
   createError.value = '';
   try {
-    const properties = writePlanDate({ checkable: draft.checkable, completed: false }, draft.planDate);
+    const properties = writePlanDate(
+      {
+        checkable: draft.checkable,
+        completed: false,
+        ...(draft.targetConnectionId ? { syncTargetConnection: draft.targetConnectionId } : {}),
+      },
+      draft.planDate,
+    );
     await plans.create(
       {
         type: 'event',

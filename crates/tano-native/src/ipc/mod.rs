@@ -127,6 +127,7 @@ fn desktop_handler(command: &str) -> Option<InvokeHandler> {
             | "plan_remote_request"
             | "plan_sync_state_read"
             | "plan_sync_state_write"
+            | "workspace_plans_read_recent"
     ) {
         return Some(tauri::generate_handler![
             plan_connections::plan_accounts_list,
@@ -136,6 +137,7 @@ fn desktop_handler(command: &str) -> Option<InvokeHandler> {
             plan_connections::plan_remote_request,
             plan_connections::plan_sync_state_read,
             plan_connections::plan_sync_state_write,
+            crate::plans::aggregate::workspace_plans_read_recent,
         ]);
     }
     if matches!(

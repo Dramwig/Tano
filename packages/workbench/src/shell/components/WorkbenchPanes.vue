@@ -45,6 +45,7 @@ import PluginView from '../../plugins/components/PluginView.vue';
 import { resolveOverlayTabView } from '../../plugins/overlay-mapping';
 import WorkbenchSettings from '../../settings/components/WorkbenchSettings.vue';
 import WorkspacePanes from './WorkspacePanes.vue';
+import { usePlanSyncStore } from '../../stores/plan-sync';
 import type { DocumentTab } from '../../stores/workspace-types';
 
 const windowContext = useWindowContext();
@@ -64,10 +65,12 @@ const modals = inject(workbenchModalsKey);
 if (!shell || !prefs || !documents || !treeMenus || !modals) {
   throw new Error('Workbench context is required');
 }
+const planSync = usePlanSyncStore();
 
 const {
   native,
   workspace,
+  navigationContext,
   startupPending,
   filesPending,
   compactPanes: mainCompactPanes,
@@ -335,7 +338,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
             :date="calendarDate"
             :plan-view="planView"
             :mode="calendarMode"
-            :records="plans.recordsFor(calendarScope)"
+            :records="planSync.visibleRecords(navigationContext === 'workspace', calendarScope)"
             :filters-target="isAuxiliaryWindow ? undefined : `#calendar-filters-${pane.id}`"
             @select-mode="selectCalendarMode"
             @visible-month="calendarDate = $event"

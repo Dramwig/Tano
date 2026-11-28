@@ -1,15 +1,38 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { Archive, Check, ChevronDown, MoreHorizontal } from 'lucide-vue-next';
+import { Archive, Check, ChevronDown, Cloud, MoreHorizontal, RefreshCw } from 'lucide-vue-next';
 import { animate } from 'motion/mini';
 import { MOTION_DURATION, canAnimate, springEasing } from '@tano/editor/motion';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { t } from '../../i18n/i18n';
 import { useWindowContext } from '../../windows/context';
+import { usePlanSyncStore } from '../../stores/plan-sync';
 import type { CalendarViewMode, PlanViewKind } from '../calendar';
 
 const { window, document } = useWindowContext();
 const getComputedStyle = (element: Element, pseudo?: string | null) => window.getComputedStyle(element, pseudo);
+let planSync: ReturnType<typeof usePlanSyncStore> | undefined;
+try {
+  planSync = usePlanSyncStore();
+} catch {
+  planSync = undefined;
+}
+const syncSummary = computed(
+  () => planSync?.syncSummary ?? { syncing: false, errorCount: 0, conflictCount: 0, totalCount: 0 },
+);
+const hasSyncIssue = computed(
+  () => syncSummary.value.errorCount > 0 || syncSummary.value.conflictCount > 0,
+);
+const syncTooltip = computed(() => {
+  if (syncSummary.value.syncing) return t('正在同步日历与 Todo…');
+  if (syncSummary.value.conflictCount > 0)
+    return t('日历与 Todo 同步（{0} 条冲突待处理）', [syncSummary.value.conflictCount]);
+  if (syncSummary.value.errorCount > 0)
+    return t('日历与 Todo 同步（{0} 个连接出错）', [syncSummary.value.errorCount]);
+  if (syncSummary.value.totalCount > 0)
+    return t('日历与 Todo 同步（{0} 个连接）', [syncSummary.value.totalCount]);
+  return t('日历与 Todo 同步与导入');
+});
 
 const props = withDefaults(
   defineProps<{
@@ -260,6 +283,11 @@ function openArchiveFromMenu() {
   moreOpen.value = false;
   emit('open-archive');
 }
+
+function openConnectionsDialog() {
+  moreOpen.value = false;
+  planSync?.openDialog(props.planView === 'tasks' ? 'todo' : 'calendar');
+}
 </script>
 
 <template>
@@ -350,6 +378,19 @@ function openArchiveFromMenu() {
           {{ t('任务') }}
         </button>
       </div>
+      <button
+        v-if="planSync && isVisible('calendar-events')"
+        type="button"
+        class="icon-button calendar-topbar-sync"
+        :class="{ 'is-syncing': syncSummary.syncing, 'has-issue': hasSyncIssue }"
+        :aria-label="syncTooltip"
+        :data-tooltip="syncTooltip"
+        @click="openConnectionsDialog"
+      >
+        <RefreshCw v-if="syncSummary.syncing" :size="15" class="calendar-sync-spin" aria-hidden="true" />
+        <Cloud v-else :size="15" aria-hidden="true" />
+        <span v-if="hasSyncIssue" class="calendar-sync-dot" aria-hidden="true" />
+      </button>
       <div
         v-if="isVisible('calendar-events')"
         ref="moreAnchor"
@@ -374,6 +415,9 @@ function openArchiveFromMenu() {
           role="menu"
           :aria-label="t('更多操作')"
         >
+          <button v-if="planSync" type="button" role="menuitem" @click="openConnectionsDialog">
+            <span class="calendar-more-item-label"><Cloud :size="14" aria-hidden="true" />{{ t('日历与 Todo 同步') }}</span>
+          </button>
           <button type="button" role="menuitem" @click="openArchiveFromMenu">
             <span class="calendar-more-item-label"><Archive :size="14" aria-hidden="true" />{{ t('已归档事项') }}</span>
           </button>
@@ -382,3 +426,24 @@ function openArchiveFromMenu() {
     </template>
   </div>
 </template>
+
+<style scoped>
+@layer components {
+.calendar-topbar-sync { position: relative; }
+.calendar-sync-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--warning, #d97706);
+}
+.calendar-sync-spin {
+  animation: calendar-sync-spin 1.1s linear infinite;
+}
+@keyframes calendar-sync-spin {
+  to { transform: rotate(360deg); }
+}
+}
+</style>

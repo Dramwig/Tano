@@ -13,6 +13,7 @@ import { isCheckableEvent, isEventCompleted } from '../calendar';
 import { readPlanDate, writePlanDate } from '../plan-date';
 import type { PlanDateValue } from '../plan-date';
 import { usePlanStore } from '../../stores/plans';
+import { usePlanSyncStore } from '../../stores/plan-sync';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { openExternalUrl } from '../../files/attachments';
 import { resolveWikiLink } from '../../objects/wiki-links';
@@ -30,6 +31,85 @@ const props = defineProps<{ record: ObjectRecord }>();
 const emit = defineEmits<{ close: []; openReference: [identity: ReferenceIdentity]; openRecord: [record: ObjectRecord] }>();
 const store = useWorkspaceStore();
 const plans = usePlanStore();
+let planSync: ReturnType<typeof usePlanSyncStore> | undefined;
+try {
+  planSync = usePlanSyncStore();
+} catch {
+  planSync = undefined;
+}
+const sourceLabel = computed(() =>
+  planSync ? planSync.sourceLabelOfRecord(base.value) : (personal ? t('Tano 个人') : base.value.source?.name ?? store.workspace?.name),
+);
+const sourceColor = computed(() => planSync?.sourceColorCssOfRecord(base.value));
+const isSyncedRecord = computed(() => Boolean(draft.value.properties.syncConnection));
+const writableTargetConnections = computed(() => {
+  if (!planSync || isSyncedRecord.value) return [];
+  return planSync.writableConnectionsFor(checkable.value ? 'todo' : 'calendar', personal ? 'personal' : 'workspace');
+});
+const targetConnectionValue = computed(() =>
+  typeof draft.value.properties.syncTargetConnection === 'string' ? draft.value.properties.syncTargetConnection : '',
+);
+function updateTargetConnection(event: Event) {
+  if (disabled.value || isSyncedRecord.value) return;
+  const value = (event.target as HTMLSelectElement).value;
+  if (value) draft.value.properties.syncTargetConnection = value;
+  else delete draft.value.properties.syncTargetConnection;
+}
+const isExternalWorkspaceRecord = computed(
+  () =>
+    !personal &&
+    Boolean(base.value.source?.id) &&
+    base.value.source?.id !== store.workspace?.id &&
+    plans.isWorkspaceAggregated?.(base.value.source!.id) === true,
+);
+const externalWorkspaceEntry = computed(() =>
+  isExternalWorkspaceRecord.value
+    ? (store.recent ?? []).find((item) => item.id === base.value.source?.id && !item.remote)
+    : undefined,
+);
+async function openExternalWorkspace() {
+  if (!externalWorkspaceEntry.value || busy.value) return;
+  busy.value = true;
+  try {
+    await store.openWorkspace(externalWorkspaceEntry.value.path);
+    emit('close');
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : String(cause);
+  } finally {
+    busy.value = false;
+  }
+}
+const canCopyToWorkspace = computed(() => {
+  if (!personal || busy.value || dirty.value || !latest.value || latest.value.object.archived) return false;
+  return plans.workspaceWritable && Boolean(store.workspace?.id);
+});
+async function copyToWorkspace() {
+  if (!canCopyToWorkspace.value || !store.workspace?.id || !latest.value) return;
+  busy.value = true;
+  error.value = '';
+  try {
+    const properties: Record<string, unknown> = { ...latest.value.object.properties };
+    for (const key of ['syncConnection', 'syncRemoteId', 'syncReadOnly', 'syncTargetConnection', 'syncConflictCopy']) {
+      delete properties[key];
+    }
+    const created = await plans.create(
+      {
+        type: 'event',
+        name: latest.value.object.name,
+        description: latest.value.object.description,
+        archived: false,
+        properties,
+      },
+      'workspace',
+      store.workspace.id,
+    );
+    emit('openRecord', created);
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : String(cause);
+  } finally {
+    busy.value = false;
+  }
+}
 const objectDetails = useWorkbenchRuntime().extensions?.().objectDetails;
 const personal = props.record.source?.scope === 'personal';
 const scopeId = props.record.source?.id ?? store.workspace?.id;
@@ -188,6 +268,12 @@ function setCheckable(value: boolean) {
   if (disabled.value || draft.value.type === 'task') return;
   draft.value.properties.checkable = value;
   if (!value) draft.value.properties.completed = false;
+  if (typeof draft.value.properties.syncTargetConnection === 'string' && planSync) {
+    const allowed = planSync.writableConnectionsFor(value ? 'todo' : 'calendar', personal ? 'personal' : 'workspace');
+    if (!allowed.some((c) => c.id === draft.value.properties.syncTargetConnection)) {
+      delete draft.value.properties.syncTargetConnection;
+    }
+  }
 }
 function updatePlanDate(value: PlanDateValue) {
   if (disabled.value) return;
@@ -292,8 +378,24 @@ onBeforeUnmount(() => { nameResize?.disconnect(); if (previousFocus?.isConnected
   <ModalBackdrop v-surface-motion="'PlanDetailPanel:0'" class="plan-detail-backdrop" @close="requestNavigation({ kind: 'close' })">
     <form ref="panel" class="plan-detail-panel" data-surface-role="dialog" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1" @submit.prevent="save()" @keydown="keyboard">
       <header>
-        <div class="plan-detail-heading"><component :is="checkable ? ListTodo : CalendarDays" :size="18" /><h2>{{ title }}</h2><span>{{ personal ? t('个人') : base.source?.name ?? store.workspace?.name }}</span></div>
+        <div class="plan-detail-heading">
+          <component :is="checkable ? ListTodo : CalendarDays" :size="18" />
+          <h2>{{ title }}</h2>
+          <span class="plan-detail-source">
+            <i v-if="sourceColor" class="plan-detail-source-dot" :style="{ background: sourceColor }" aria-hidden="true" />
+            {{ sourceLabel }}
+          </span>
+        </div>
         <div class="plan-detail-actions">
+          <button
+            v-if="canCopyToWorkspace"
+            type="button"
+            class="icon-button"
+            :aria-label="t('复制到当前工作区')"
+            :data-tooltip="t('复制到当前工作区（可与文档双向引用）')"
+            :disabled="busy"
+            @click="copyToWorkspace"
+          ><Copy :size="15" /></button>
           <button
             v-if="canMoveScope"
             type="button"
@@ -316,7 +418,11 @@ onBeforeUnmount(() => { nameResize?.disconnect(); if (previousFocus?.isConnected
       </div>
       <div class="plan-detail-content">
         <button v-if="documentSource" type="button" :disabled="busy || !inScope" @click="requestNavigation({ kind: 'reference', identity: { type: 'document', id: documentSource.fileId } })">{{ t('返回原文选区') }}</button>
-        <p v-if="!inScope" class="detail-notice" role="alert">{{ t('事项所属空间已切换，当前草稿仍保留。请返回原空间后保存。') }}</p>
+        <p v-if="isExternalWorkspaceRecord" class="detail-notice detail-notice-action" role="status">
+          <span>{{ t('此事项来自其他工作区（{0}），当前为只读预览。', [base.source?.name ?? '']) }}</span>
+          <button v-if="externalWorkspaceEntry" type="button" :disabled="busy" @click="openExternalWorkspace">{{ t('打开该工作区') }}</button>
+        </p>
+        <p v-else-if="!inScope" class="detail-notice" role="alert">{{ t('事项所属空间已切换，当前草稿仍保留。请返回原空间后保存。') }}</p>
         <p v-else-if="!latest" class="detail-notice" role="alert">{{ t('事项已移除或身份不唯一，当前内容仍保留。') }}</p>
         <p v-else-if="latest.object.properties.syncReadOnly" class="detail-notice" role="status">{{ t('此事项来自只读连接，请在来源应用中编辑。') }}</p>
         <p v-else-if="!plans.canEdit(latest)" class="detail-notice" role="status">{{ t('当前事项只读。') }}</p>
@@ -357,6 +463,15 @@ onBeforeUnmount(() => { nameResize?.disconnect(); if (previousFocus?.isConnected
               <option v-for="preset in REMINDER_PRESETS" :key="preset" :value="preset">{{ reminderLabel(preset) }}</option>
             </select>
           </div>
+          <div v-if="writableTargetConnections.length" class="plan-detail-row plan-detail-field">
+            <label><CalendarDays :size="15" />{{ t('同步归属') }}</label>
+            <select :value="targetConnectionValue" :disabled="disabled" @change="updateTargetConnection">
+              <option value="">{{ personal ? t('仅保存在 Tano 个人') : t('仅保存在当前工作区') }}</option>
+              <option v-for="conn in writableTargetConnections" :key="conn.id" :value="conn.id">
+                {{ conn.collection.name }}
+              </option>
+            </select>
+          </div>
           <TaskRepeatControls :object="draft" :record="base" :workspace-id="personal ? undefined : scopeId" :personal="personal" :disabled="disabled" :dirty="dirty" @change="value => { if (value === undefined) { delete draft.properties.repeat; delete draft.properties.repeatSourceId; delete draft.properties.repeatOccurrence; } else draft.properties.repeat = value; }" @open-record="emit('openRecord', $event)" />
         </div>
         <DescriptionEditor v-model="draft.description" :disabled="disabled" :targets="previewTargets" preview @open-reference="requestNavigation({ kind: 'reference', identity: $event })" @open-link="openDescriptionLink" @open-wiki-link="openDescriptionWiki" />
@@ -390,7 +505,10 @@ header { justify-content: space-between; border-bottom: 1px solid var(--line); }
 .plan-detail-heading { display: flex; align-items: center; gap: 8px; min-width: 0; }
 h2 { font-size: 12px; font-weight: 500; margin: 0; flex-shrink: 0; color: var(--text-secondary); }
 .plan-detail-heading > svg { color: var(--muted); flex-shrink: 0; width: 16px; height: 16px; }
-.plan-detail-heading > span { padding-left: 12px; margin-left: 4px; border-left: 1px solid var(--line); font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plan-detail-heading > span { display: inline-flex; align-items: center; gap: 6px; padding-left: 12px; margin-left: 4px; border-left: 1px solid var(--line); font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plan-detail-source-dot { width: 7px; height: 7px; border-radius: 999px; flex: 0 0 auto; }
+.detail-notice-action { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.detail-notice-action button { flex: 0 0 auto; color: var(--green); font-size: 12px; font-weight: 500; }
 .plan-detail-actions { display: flex; gap: 6px; flex-shrink: 0; }
 .plan-detail-actions .icon-button { width: 28px; height: 28px; border-radius: 7px; color: var(--muted); }
 .plan-detail-actions .icon-button:hover:not(:disabled) { color: var(--text); }

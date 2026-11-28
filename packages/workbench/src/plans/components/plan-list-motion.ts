@@ -36,10 +36,13 @@ export function createPlanListMotion(root: HTMLElement) {
     }
   }
 
-  function update() {
+  function update(animateChanges = true) {
     if (disposed) return;
     const nextVisible = !!root.getClientRects().length;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // A collapsing section already moves its neighbours with its own height animation;
+    // FLIP on top of that would replay the movement from stale positions.
+    const settleOnly = !animateChanges || !!root.querySelector('[data-plan-collapsing]');
     const origin = root.getBoundingClientRect();
     // Read every position before starting animations to avoid interleaving layout reads/writes.
     const entries = [...root.querySelectorAll<HTMLElement>('[data-plan-layout]')]
@@ -72,7 +75,7 @@ export function createPlanListMotion(root: HTMLElement) {
       else resize.observe(element);
       const layout: Layout = { x, y };
       layouts.set(element, layout);
-      if (!visible || !nextVisible || reduced || typeof element.animate !== 'function') continue;
+      if (settleOnly || !visible || !nextVisible || reduced || typeof element.animate !== 'function') continue;
       const dx = from.x - x, dy = from.y - y;
       if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
       const movement = animate(element, { translate: [`${dx}px ${dy}px`, '0px 0px'] }, {
@@ -95,7 +98,9 @@ export function createPlanListMotion(root: HTMLElement) {
   update();
   return {
     capture,
-    update,
+    update: () => update(),
+    /** Record current positions as the new baseline without animating. */
+    sync: () => update(false),
     dispose() {
       disposed = true;
       mutations.disconnect();

@@ -18,12 +18,12 @@ async function json(transport: Transport, path: string, method = 'GET', body?: u
   const response = check(await transport(path, method, body === undefined ? undefined : JSON.stringify(body), { 'Content-Type': 'application/json', ...headers }));
   return response.body ? JSON.parse(response.body) : {};
 }
-async function pages(transport: Transport, start: string, key: string, next: (data: Json) => string | undefined) {
+async function pages(transport: Transport, start: string, key: string, next: (data: Json) => string | undefined, headers: Record<string, string> = {}) {
   const result: Json[] = [], seen = new Set<string>();
   for (let path: string | undefined = start; path; ) {
     if (seen.has(path) || seen.size >= 100) throw new Error('分页未完整读取，本次同步已停止');
     seen.add(path);
-    const data = await json(transport, path);
+    const data = await json(transport, path, 'GET', undefined, headers);
     if (!Array.isArray(data[key])) throw new Error('服务返回的清单格式无效');
     result.push(...data[key]); path = next(data);
   }
@@ -220,8 +220,128 @@ function microsoft(transport: Transport): RemoteAdapter {
     async create(collection, value) { return microsoftItem(await json(transport, `lists/${encode(collection)}/tasks`, 'POST', body(value))); },
   };
 }
+function graphUtcIso(value: string): string {
+  const trimmed = value.trim();
+  const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed) ? trimmed : `${trimmed}Z`;
+  return new Date(normalized).toISOString();
+}
+const OUTLOOK_HEADERS = {
+  Prefer: 'outlook.timezone="UTC", outlook.body-content-type="text"',
+};
+function outlookItem(data: Json): RemoteItem {
+  const isAllDay = data.isAllDay === true;
+  const startRaw = typeof data.start?.dateTime === 'string' ? data.start.dateTime : '';
+  const endRaw = typeof data.end?.dateTime === 'string' ? data.end.dateTime : '';
+  const startDate = startRaw ? startRaw.slice(0, 10) : '';
+  const endDate = endRaw ? endRaw.slice(0, 10) : startDate;
+  const bodyText =
+    data.body?.contentType === 'text' && typeof data.body?.content === 'string'
+      ? data.body.content
+      : typeof data.bodyPreview === 'string'
+        ? data.bodyPreview
+        : '';
+  return {
+    id: data.id,
+    version: data['@odata.etag'] || data.changeKey || data.lastModifiedDateTime || '',
+    raw: JSON.stringify(data),
+    readOnly: Boolean(
+      data.seriesMasterId ||
+        (data.type && data.type !== 'singleInstance') ||
+        data.isOrganizer === false,
+    ),
+    value: {
+      name: data.subject || '未命名事件',
+      description: bodyText,
+      archived: Boolean(data.isCancelled || data['@removed']),
+      ...(isAllDay && startDate
+        ? { start: dateStart(startDate), end: dateStart(endDate || startDate), allDay: true }
+        : startRaw && endRaw
+          ? { start: graphUtcIso(startRaw), end: graphUtcIso(endRaw) }
+          : {}),
+    },
+  };
+}
+function outlookBody(value: ItemValue) {
+  if (!value.start || !value.end) throw new Error('Outlook 日历事件需要开始和结束时间');
+  return {
+    subject: value.name,
+    body: { contentType: 'text', content: value.description },
+    isAllDay: Boolean(value.allDay),
+    start: value.allDay
+      ? { dateTime: `${localDate(value.start)}T00:00:00`, timeZone: 'UTC' }
+      : { dateTime: value.start.replace(/Z$/i, ''), timeZone: 'UTC' },
+    end: value.allDay
+      ? { dateTime: `${localDate(value.end)}T00:00:00`, timeZone: 'UTC' }
+      : { dateTime: value.end.replace(/Z$/i, ''), timeZone: 'UTC' },
+  };
+}
+function outlookCalendar(transport: Transport): RemoteAdapter {
+  const all = (path: string, headers: Record<string, string> = {}) =>
+    pages(transport, path, 'value', (d) => d['@odata.nextLink'], headers);
+  return {
+    async collections() {
+      return (await all('calendars?$top=100')).map((d) => ({
+        id: d.id,
+        name: d.name || '未命名日历',
+        writable: d.canEdit !== false,
+      }));
+    },
+    async list(collection) {
+      const now = new Date(),
+        from = new Date(now.getFullYear() - 1, now.getMonth(), 1),
+        until = new Date(now.getFullYear() + 2, now.getMonth(), 1);
+      const path = `calendars/${encode(collection)}/calendarView?startDateTime=${encode(from.toISOString())}&endDateTime=${encode(until.toISOString())}&$top=250`;
+      return (await all(path, OUTLOOK_HEADERS)).map(outlookItem);
+    },
+    async write(collection, item, value) {
+      if (value.archived) throw new Error('归档不会自动删除 Outlook 日历事件，请在来源应用处理');
+      if (!item.version) throw new Error('远端缺少版本号，无法安全写入');
+      const headers =
+        item.version.startsWith('W/') || item.version.startsWith('"')
+          ? { ...OUTLOOK_HEADERS, 'If-Match': item.version }
+          : OUTLOOK_HEADERS;
+      const patch: Json = {};
+      if (value.name !== item.value.name) patch.subject = value.name;
+      if (value.description !== item.value.description) {
+        patch.body = { contentType: 'text', content: value.description };
+      }
+      if (
+        value.start !== item.value.start ||
+        value.end !== item.value.end ||
+        Boolean(value.allDay) !== Boolean(item.value.allDay)
+      ) {
+        const schedule = outlookBody(value);
+        patch.isAllDay = schedule.isAllDay;
+        patch.start = schedule.start;
+        patch.end = schedule.end;
+      }
+      if (!Object.keys(patch).length) return item;
+      return outlookItem(
+        await json(
+          transport,
+          `calendars/${encode(collection)}/events/${encode(item.id)}`,
+          'PATCH',
+          patch,
+          headers,
+        ),
+      );
+    },
+    async create(collection, value, operationId) {
+      return outlookItem(
+        await json(
+          transport,
+          `calendars/${encode(collection)}/events`,
+          'POST',
+          { ...outlookBody(value), transactionId: operationId },
+          OUTLOOK_HEADERS,
+        ),
+      );
+    },
+  };
+}
 export function remoteAdapter(account: Account, kind: SyncKind, transport = nativeTransport(account)): RemoteAdapter {
   if (account.provider === 'google') return google(transport);
+  if (account.provider === 'outlook') return outlookCalendar(transport);
   if (account.provider === 'todoist') {
     const adapter = todoist(transport);
     return adapter;

@@ -121,4 +121,14 @@ describe('separate planning synchronization', () => {
     expect(s.adapter.create).toHaveBeenLastCalledWith('calendar', base, operation);
     expect(s.c.pending).toBeUndefined();
   });
+  it('uploads only records targeted to this connection when uploadNew is false and never steals other targets', async () => {
+    const s = setup();
+    s.c.uploadNew = false;
+    s.local.push(record('000003', { ...base, name: '本地个人' }));
+    s.local.push(record('000004', { ...base, name: '发给其他日历' }, { syncTargetConnection: 'other-conn' }));
+    s.local.push(record('000005', { ...base, name: '发给当前日历' }, { syncTargetConnection: s.c.id }));
+    await synchronize(s.c, s.adapter, s.port, s.save, []);
+    expect(s.adapter.create).toHaveBeenCalledTimes(1);
+    expect(s.adapter.create).toHaveBeenCalledWith('calendar', expect.objectContaining({ name: '发给当前日历' }), expect.any(String));
+  });
 });

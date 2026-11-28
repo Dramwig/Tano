@@ -311,6 +311,7 @@ watch(
             :key="`${planKey(entry.record)}:${entry.kind}`"
             class="calendar-view-date-event"
             :class="interactions.itemClasses(entry.record, entry.kind)"
+            :style="interactions.itemToneStyle(entry.record)"
             :draggable="entry.kind !== 'due' && interactions.canDragRecord(entry.record)"
             v-bind="interactions.entryTooltipAttrs(entry, { surface: 'banner', truncateSelector: '.calendar-item-trigger' })"
             @dragstart="interactions.onEventDragStart(entry.record, $event)"

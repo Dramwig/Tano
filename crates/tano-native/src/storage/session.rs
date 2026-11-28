@@ -12,7 +12,7 @@ use std::{
 #[serde(rename_all = "camelCase")]
 pub struct RecentWorkspace {
     pub(crate) id: String,
-    name: String,
+    pub(crate) name: String,
     pub(crate) path: String,
     opened_at: u64,
     #[serde(skip_serializing_if = "Option::is_none")]

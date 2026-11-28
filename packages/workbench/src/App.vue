@@ -26,6 +26,7 @@ import {
   MailWorkspaceView,
 } from './shell/workbench-async-components';
 import { provideWorkbenchContexts } from './shell/workbench-context';
+import { usePlanSyncStore } from './stores/plan-sync';
 import DesktopTabs from './tabs/components/DesktopTabs.vue';
 import AuxiliaryWindows from './windows/AuxiliaryWindows.vue';
 import WindowScope from './windows/WindowScope.vue';
@@ -35,6 +36,7 @@ const emit = defineEmits<{ ready: [] }>();
 const { prefs, shell, documents, treeMenus, modals } = provideWorkbenchContexts(
   useWorkbench(props, emit),
 );
+const planSync = usePlanSyncStore();
 
 const {
   native,
@@ -264,7 +266,7 @@ const brandButton = ref<HTMLElement | null>(null);
           :date="calendarDate"
           :plan-view="planView"
           :mode="calendarMode"
-          :records="plans.recordsFor(calendarScope)"
+          :records="planSync.visibleRecords(false, calendarScope)"
           @select-mode="selectCalendarMode"
           @visible-month="calendarDate = $event"
           @visible-year="calendarDate = $event"

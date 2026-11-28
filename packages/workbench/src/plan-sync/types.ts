@@ -1,7 +1,34 @@
 import { isPlanCompleted } from '@tano/protocol';
 import type { ObjectRecord } from '../objects/workspace-objects';
 export type SyncKind = 'calendar' | 'todo';
-export type ProviderId = 'google' | 'icloud' | 'feishu' | 'caldav' | 'todoist' | 'microsoft';
+export type ProviderId = 'google' | 'outlook' | 'icloud' | 'feishu' | 'caldav' | 'todoist' | 'microsoft';
+export type ConnectionColor = 'blue' | 'emerald' | 'amber' | 'rose' | 'violet' | 'slate';
+export const CONNECTION_COLORS: readonly { id: ConnectionColor; label: string; css: string }[] = [
+  { id: 'blue', label: '蓝', css: '#3b82f6' },
+  { id: 'emerald', label: '绿', css: '#10b981' },
+  { id: 'amber', label: '琥珀', css: '#d97706' },
+  { id: 'rose', label: '玫红', css: '#e11d48' },
+  { id: 'violet', label: '紫', css: '#7c3aed' },
+  { id: 'slate', label: '灰蓝', css: '#64748b' },
+];
+export function connectionColorCss(color?: string): string {
+  return CONNECTION_COLORS.find((item) => item.id === color)?.css ?? CONNECTION_COLORS[0]!.css;
+}
+export function defaultConnectionColor(index: number): ConnectionColor {
+  return CONNECTION_COLORS[Math.abs(index) % CONNECTION_COLORS.length]!.id;
+}
+export function sourceIdOfRecord(record: ObjectRecord): string {
+  const syncConnection =
+    typeof record.object.properties.syncConnection === 'string' && record.object.properties.syncConnection.trim()
+      ? record.object.properties.syncConnection.trim()
+      : typeof record.object.properties.syncTargetConnection === 'string' &&
+          record.object.properties.syncTargetConnection.trim()
+        ? record.object.properties.syncTargetConnection.trim()
+        : '';
+  if (syncConnection) return `conn:${syncConnection}`;
+  if (record.source?.scope === 'personal') return 'local:personal';
+  return `local:workspace:${record.source?.id ?? ''}`;
+}
 export interface Account { id: string; provider: ProviderId; label: string; server: string }
 export interface Collection { id: string; name: string; writable: boolean }
 export interface ItemValue {
@@ -27,6 +54,8 @@ export interface Connection {
   id: string; accountId: string; kind: SyncKind; collection: Collection;
   scope: 'personal' | 'workspace'; workspaceId?: string; workspaceName?: string;
   direction: 'both' | 'pull'; enabled: boolean; uploadNew: boolean;
+  color?: ConnectionColor;
+  visible?: boolean;
   bindings: Binding[]; conflicts: SyncConflict[];
   pending?: { localId: string; operationId: string; value?: ItemValue; localDescription?: string; uncertain?: boolean };
   lastSync?: string; lastAttempt?: string; error?: string;
@@ -40,6 +69,7 @@ export interface LocalSyncPort {
 }
 export const providers: { id: ProviderId; name: string; kinds: SyncKind[]; server: string; hint: string }[] = [
   { id: 'google', name: 'Google 日历', kinds: ['calendar'], server: 'https://www.googleapis.com/calendar/v3/', hint: '在系统浏览器中授权访问日历。' },
+  { id: 'outlook', name: 'Outlook 日历', kinds: ['calendar'], server: 'https://graph.microsoft.com/v1.0/me/', hint: '在系统浏览器中独立授权访问 Outlook 日历（Calendars.ReadWrite）。' },
   { id: 'icloud', name: 'iCloud 日历', kinds: ['calendar'], server: 'https://caldav.icloud.com/', hint: '使用 Apple 账号与 App 专用密码。' },
   { id: 'feishu', name: '飞书日历', kinds: ['calendar'], server: '', hint: '从飞书的日历设置 → CalDAV 同步配置中获取服务器、用户名和密码。' },
   { id: 'caldav', name: 'CalDAV', kinds: ['calendar', 'todo'], server: '', hint: '日历使用 VEVENT；Todo 需要服务器支持 VTODO。' },

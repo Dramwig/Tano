@@ -13,6 +13,7 @@ import {
   type TaskGroupId,
 } from '../calendar';
 import { planKey, planSourceLabel, sourcePlanKey } from '../personal-plans';
+import { usePlanSyncStore } from '../../stores/plan-sync';
 import { readPlanDate, type PlanDateValue } from '../plan-date';
 import type { CalendarInteractions } from '../composables/use-calendar-interactions';
 
@@ -80,6 +81,17 @@ function scheduleLabel(record: ObjectRecord): string | null {
   return end ? `${start} – ${end.replace('T', ' ')}` : start;
 }
 
+let planSync: ReturnType<typeof usePlanSyncStore> | undefined;
+try {
+  planSync = usePlanSyncStore();
+} catch {
+  planSync = undefined;
+}
+function taskSourceLabel(record: ObjectRecord) {
+  return planSync?.connectionOfRecord(record)
+    ? planSync.sourceLabelOfRecord(record)
+    : planSourceLabel(record);
+}
 function rowClasses(record: ObjectRecord) {
   return props.interactions.itemClasses(record, 'all-day');
 }
@@ -154,6 +166,7 @@ function quickCreateForGroup(id: TaskGroupId) {
             :key="planKey(record)"
             class="calendar-tasks-row"
             :class="rowClasses(record)"
+            :style="interactions.itemToneStyle(record)"
           >
             <button
               type="button"
@@ -185,7 +198,7 @@ function quickCreateForGroup(id: TaskGroupId) {
                   {{ eventDueDate(record) }}
                   <template v-if="isEventOverdue(record, today)"> · {{ t('逾期') }}</template>
                 </span>
-                <small>{{ planSourceLabel(record) }}</small>
+                <small>{{ taskSourceLabel(record) }}</small>
               </span>
             </button>
           </li>
@@ -213,6 +226,7 @@ function quickCreateForGroup(id: TaskGroupId) {
             :key="planKey(record)"
             class="calendar-tasks-row"
             :class="rowClasses(record)"
+            :style="interactions.itemToneStyle(record)"
           >
             <button
               type="button"
@@ -233,7 +247,7 @@ function quickCreateForGroup(id: TaskGroupId) {
               </span>
               <span class="calendar-tasks-meta">
                 <span v-if="scheduleLabel(record)" class="calendar-tasks-date">{{ scheduleLabel(record) }}</span>
-                <small>{{ planSourceLabel(record) }}</small>
+                <small>{{ taskSourceLabel(record) }}</small>
               </span>
             </button>
           </li>

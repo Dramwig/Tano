@@ -7,6 +7,7 @@ import { t } from '../../i18n/i18n';
 import { useWindowContext } from '../../windows/context';
 import ModalBackdrop from '../../shell/components/ModalBackdrop.vue';
 import type { PlanScope } from '../../stores/plans';
+import { usePlanSyncStore } from '../../stores/plan-sync';
 import type { PlanDateValue } from '../plan-date';
 import PlanDateField from './PlanDateField.vue';
 
@@ -15,6 +16,7 @@ export interface QuickCreateDraft {
   checkable: boolean;
   planDate: PlanDateValue;
   scope: PlanScope;
+  targetConnectionId?: string;
 }
 
 const props = defineProps<{
@@ -37,6 +39,45 @@ const emit = defineEmits<{
 }>();
 
 const { document, window } = useWindowContext();
+let planSync: ReturnType<typeof usePlanSyncStore> | undefined;
+try {
+  planSync = usePlanSyncStore();
+} catch {
+  planSync = undefined;
+}
+const writableConnections = computed(() => {
+  if (!planSync || !props.draft) return [];
+  return planSync.writableConnectionsFor(props.draft.checkable ? 'todo' : 'calendar');
+});
+const destinationValue = computed({
+  get() {
+    if (!props.draft) return 'workspace';
+    if (props.draft.targetConnectionId) return `conn:${props.draft.targetConnectionId}`;
+    return props.draft.scope;
+  },
+  set(value: string) {
+    if (!props.draft) return;
+    if (value.startsWith('conn:')) {
+      const id = value.slice(5);
+      const conn = writableConnections.value.find((c) => c.id === id);
+      if (conn) {
+        props.draft.scope = conn.scope;
+        props.draft.targetConnectionId = conn.id;
+        return;
+      }
+    }
+    props.draft.scope = value === 'personal' ? 'personal' : 'workspace';
+    props.draft.targetConnectionId = undefined;
+  },
+});
+watch(
+  () => props.draft?.checkable,
+  () => {
+    if (!props.draft?.targetConnectionId) return;
+    const stillValid = writableConnections.value.some((c) => c.id === props.draft?.targetConnectionId);
+    if (!stillValid) props.draft.targetConnectionId = undefined;
+  },
+);
 const anchored = computed(() => Boolean(props.draft && props.anchor));
 const nameInput = ref<HTMLInputElement>();
 const dialog = ref<HTMLElement>();
@@ -293,9 +334,22 @@ watch(
             </div>
             <div class="calendar-create-row">
               <label class="calendar-create-label" :for="scopeId"><FolderOpen :size="15" aria-hidden="true" />{{ t('保存到') }}</label>
-              <select :id="scopeId" v-model="draft.scope" class="calendar-create-scope" :disabled="saving">
-                <option value="workspace" :disabled="!canCreateWorkspace">{{ t('工作区') }}</option>
-                <option value="personal" :disabled="!canCreatePersonal">{{ t('个人') }}</option>
+              <select :id="scopeId" v-model="destinationValue" class="calendar-create-scope" :disabled="saving">
+                <option value="workspace" :disabled="!canCreateWorkspace">{{ t('当前工作区') }}</option>
+                <option value="personal" :disabled="!canCreatePersonal">{{ t('Tano 个人') }}</option>
+                <optgroup
+                  v-if="writableConnections.length"
+                  :label="draft.checkable ? t('同步到 Todo 清单') : t('同步到云日历')"
+                >
+                  <option
+                    v-for="conn in writableConnections"
+                    :key="conn.id"
+                    :value="`conn:${conn.id}`"
+                    :disabled="conn.scope === 'workspace' ? !canCreateWorkspace : !canCreatePersonal"
+                  >
+                    {{ conn.collection.name }}（{{ conn.scope === 'personal' ? t('个人') : conn.workspaceName || t('工作区') }}）
+                  </option>
+                </optgroup>
               </select>
             </div>
           </div>
