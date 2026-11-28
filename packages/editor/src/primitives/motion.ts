@@ -430,12 +430,16 @@ export function staggerIn(root: Element | null | undefined, selector: string, op
     visit(element);
   }
   const step = Math.min(options.step ?? 28, (options.spread ?? 360) / Math.max(1, picked.length - 1));
+  const scale = options.scale ?? 0.985;
+  const from: Keyframe = { opacity: 0, translate: `0 ${options.distance ?? 6}px` };
+  const to: Keyframe = { opacity: 1, translate: '0 0' };
+  if (scale !== 1) {
+    from.scale = String(scale);
+    to.scale = '1';
+  }
   picked.forEach((element, index) => {
     entrances.get(element)?.cancel();
-    const animation = element.animate([
-      { opacity: 0, translate: `0 ${options.distance ?? 6}px`, scale: String(options.scale ?? 0.985) },
-      { opacity: 1, translate: '0 0', scale: '1' },
-    ], {
+    const animation = element.animate([from, to], {
       duration: MOTION_DURATION.snappy,
       easing: spring('smooth'),
       delay: (options.delay ?? 0) + index * step,

@@ -15,12 +15,15 @@ export const SIDEBAR_ENTRANCE_ITEMS = [
   '.tree-empty',
   // 事件与任务 / 计划
   '.sidebar-calendar-heading',
+  '.plan-storage-note',
+  '.plan-load-notice',
   '.sidebar-calendar-weekdays',
   '.sidebar-calendar-scroll',
   '.plan-section-heading',
   '.plan-completed-heading',
   '.plan-events > li',
   '.sidebar-calendar-empty',
+  '.plan-sources-body',
   // 助手
   '.assistant-navigation-new',
   '.assistant-navigation-search',
@@ -48,14 +51,14 @@ const LATE_MOUNT_WINDOW = 800;
  * Returns a disposer that stops waiting for a late view. */
 export function playSidebarEntrance(aside: HTMLElement | null | undefined): () => void {
   if (!aside) return () => {};
-  staggerIn(aside, SIDEBAR_ENTRANCE_ITEMS, { viewport: aside });
+  staggerIn(aside, SIDEBAR_ENTRANCE_ITEMS, { viewport: aside, scale: 1 });
   if (typeof MutationObserver === 'undefined') return () => {};
   const observer = new MutationObserver(records => {
     for (const record of records) {
       for (const node of record.addedNodes) {
         // nodeType, not instanceof: the shell may render in another window realm.
         if (node.nodeType === 1 && !(node as HTMLElement).dataset?.motionGhost)
-          staggerIn(node as HTMLElement, SIDEBAR_ENTRANCE_ITEMS, { viewport: aside });
+          staggerIn(node as HTMLElement, SIDEBAR_ENTRANCE_ITEMS, { viewport: aside, scale: 1 });
       }
     }
   });

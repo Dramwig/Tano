@@ -49,9 +49,18 @@ export function createPlanListMotion(root: HTMLElement) {
       .filter(element => element.getClientRects().length)
       .map(element => {
         const bounds = element.getBoundingClientRect();
-        const translate = (getComputedStyle(element).translate || '').split(/\s+/).map(value => parseFloat(value) || 0);
+        const style = getComputedStyle(element);
+        const translate = (style.translate || '').split(/\s+/).map(value => parseFloat(value) || 0);
         const offset = { x: translate[0] ?? 0, y: translate[1] ?? 0 };
-        return { element, offset, x: bounds.left - origin.left - offset.x, y: bounds.top - origin.top - offset.y };
+        const scale = parseFloat(style.scale) || 1;
+        const scaleX = scale !== 1 && bounds.width ? (bounds.width / scale - bounds.width) / 2 : 0;
+        const scaleY = scale !== 1 && bounds.height ? (bounds.height / scale - bounds.height) / 2 : 0;
+        return {
+          element,
+          offset,
+          x: bounds.left - origin.left - offset.x - scaleX,
+          y: bounds.top - origin.top - offset.y - scaleY,
+        };
       });
     const elements = new Set(entries.map(entry => entry.element));
     for (const [element, layout] of layouts) {
