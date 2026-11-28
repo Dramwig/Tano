@@ -75,13 +75,13 @@ const {
   touchLayout,
   attachments,
   calendarToolItems,
+  planView,
   calendarPeriod,
-  calendarDate,
-  moveCalendarPeriod,
   calendarModeOpen,
   calendarModeLabel,
   calendarModeOptions,
   calendarMode,
+  selectPlanView,
   selectCalendarMode,
   openPlanArchive,
   documentToolItems,
@@ -257,10 +257,20 @@ const { treeDocumentIcons, loadTreeDocumentIcon } = toRefs(treeMenus);
         {{ t('重试') }}
       </button>
     </DocumentStatus>
-    <div
+    <CalendarTopbarControls
       v-if="pane.activeId === CALENDAR_TAB_ID"
-      :id="`calendar-filters-${pane.id}`"
-      class="calendar-filters-host"
+      section="leading"
+      :is-visible="isVisible"
+      :plan-view="planView"
+      :calendar-period="calendarPeriod"
+      :calendar-mode="calendarMode"
+      :calendar-mode-label="calendarModeLabel"
+      :calendar-mode-options="calendarModeOptions"
+      :calendar-mode-open="calendarModeOpen"
+      @update:calendar-mode-open="calendarModeOpen = $event"
+      @select-plan-view="selectPlanView"
+      @select-mode="selectCalendarMode"
+      @open-archive="openPlanArchive"
     />
     <div class="topbar-right" :data-surface-role="pane.activeId === GRAPH_TAB_ID ? 'card' : undefined">
       <PluginViewHeader
@@ -322,19 +332,24 @@ const { treeDocumentIcons, loadTreeDocumentIcon } = toRefs(treeMenus);
       />
       <div v-if="isTableTab(pane.activeId)" :id="`data-table-controls-${pane.id}`" />
       <CalendarTopbarControls
-        v-if="pane.activeId === CALENDAR_TAB_ID && calendarToolItems.some((item) => isVisible(item.id))"
+        v-if="pane.activeId === CALENDAR_TAB_ID"
+        section="trailing"
         :is-visible="isVisible"
+        :plan-view="planView"
         :calendar-period="calendarPeriod"
         :calendar-mode="calendarMode"
         :calendar-mode-label="calendarModeLabel"
         :calendar-mode-options="calendarModeOptions"
         :calendar-mode-open="calendarModeOpen"
-        @go-today="calendarDate = new Date()"
-        @move-period="moveCalendarPeriod"
         @update:calendar-mode-open="calendarModeOpen = $event"
+        @select-plan-view="selectPlanView"
         @select-mode="selectCalendarMode"
         @open-archive="openPlanArchive"
-      />
+      >
+        <template #filters>
+          <div :id="`calendar-filters-${pane.id}`" class="calendar-filters-host" />
+        </template>
+      </CalendarTopbarControls>
       <div
         v-if="active && documentSuggestions.get(active.id)?.mode && !editing.isManaging(active.id)"
         class="suggestion-mode-badge"

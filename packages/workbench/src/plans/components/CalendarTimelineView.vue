@@ -312,7 +312,7 @@ watch(
             class="calendar-view-date-event"
             :class="interactions.itemClasses(entry.record, entry.kind)"
             :draggable="entry.kind !== 'due' && interactions.canDragRecord(entry.record)"
-            :data-tooltip="interactions.entryTooltip(entry)"
+            v-bind="interactions.entryTooltipAttrs(entry, { surface: 'banner', truncateSelector: '.calendar-item-trigger' })"
             @dragstart="interactions.onEventDragStart(entry.record, $event)"
             @dragend="interactions.onEventDragEnd"
           >
@@ -381,7 +381,7 @@ watch(
             interactions.itemClasses(item.record, 'timed'),
           ]"
           :style="interactions.timedEventStyle(item, day)"
-          :data-tooltip="interactions.entryTooltip({ record: item.record, kind: 'timed' }, item.time)"
+          v-bind="interactions.entryTooltipAttrs({ record: item.record, kind: 'timed' }, { surface: 'timeline', time: item.time, truncateSelector: '.calendar-view-event-body strong, .calendar-view-event-body span' })"
           @pointerdown.stop="interactions.startEventDrag(item, day, $event)"
           @click="onTimedEventClick(item.record, $event)"
         >
@@ -635,7 +635,6 @@ watch(
   height: 8px;
   border-radius: 50%;
   background: var(--cal-overdue);
-  box-shadow: 0 0 0 2px var(--paper);
 }
 .calendar-slot-preview {
   position: absolute;

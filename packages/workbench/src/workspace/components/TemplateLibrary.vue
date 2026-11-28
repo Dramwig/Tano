@@ -221,7 +221,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.template-library { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; width: 100%; background: var(--paper); color: var(--text); container-type: inline-size; }
+.template-library { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; width: 100%; color: var(--text); container-type: inline-size; }
 .template-library-nav > .template-button { flex-shrink: 0; }
 .template-breadcrumb { display: flex; flex: 1; min-width: 0; }
 .template-breadcrumb :deep(.breadcrumb) { flex: 1; }

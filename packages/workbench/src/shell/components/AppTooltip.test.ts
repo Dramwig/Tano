@@ -223,3 +223,31 @@ it('does not reopen hints when a pointer selection restores breadcrumb focus', a
     navigation.unmount(); navigationRoot.remove();
   }
 });
+
+it('only shows truncated tooltips when a target element actually overflows', async () => {
+  const card = document.createElement('div');
+  card.dataset.tooltip = '完整标题 · 10:15 – 12:00';
+  card.dataset.tooltipTruncated = 'strong';
+  card.getClientRects = button.getClientRects;
+  const title = document.createElement('strong');
+  title.textContent = '完整标题';
+  let scrollWidth = 80;
+  let clientWidth = 80;
+  Object.defineProperty(title, 'scrollWidth', { get: () => scrollWidth });
+  Object.defineProperty(title, 'clientWidth', { get: () => clientWidth });
+  card.append(title);
+  document.body.append(card);
+  try {
+    card.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(250); await flush();
+    expect(hint()).toBeNull();
+
+    card.dispatchEvent(new MouseEvent('pointerout', { bubbles: true }));
+    scrollWidth = 140;
+    card.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(250); await flush();
+    expect(hint()?.textContent).toBe('完整标题 · 10:15 – 12:00');
+  } finally {
+    card.remove();
+  }
+});

@@ -4,19 +4,38 @@ import { Check, ChevronDown, ListFilter, Search, X } from 'lucide-vue-next';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { MOTION_DURATION, canAnimate, resizeHeight, settleHeight, spring } from '@tano/editor/motion';
 import { t } from '../../i18n/i18n';
-import type { CalendarFilter } from '../calendar';
+import type { CalendarFilter, PlanViewKind, TaskGroupBy } from '../calendar';
 
 const filter = defineModel<CalendarFilter>({ required: true });
-defineProps<{ inline?: boolean }>();
+const groupBy = defineModel<TaskGroupBy>('groupBy', { default: 'schedule' });
+const props = withDefaults(defineProps<{ inline?: boolean; planView?: PlanViewKind }>(), {
+  planView: 'calendar',
+});
 
 const kindOptions = computed(() => [
   { value: 'all', label: t('全部') },
   { value: 'task', label: t('任务') },
   { value: 'event', label: t('日程') },
 ] as const);
+const groupOptions = computed(() => [
+  { value: 'schedule', label: t('按时间') },
+  { value: 'status', label: t('按状态') },
+] as const);
 const kindLabel = computed(() => kindOptions.value.find((option) => option.value === filter.value.kind)?.label ?? t('全部'));
-const filtered = computed(() => filter.value.kind !== 'all' || !filter.value.showCompleted);
-const triggerLabel = computed(() => (filter.value.kind === 'all' ? t('筛选') : kindLabel.value));
+const groupLabel = computed(() => groupOptions.value.find((option) => option.value === groupBy.value)?.label ?? t('按时间'));
+const filtered = computed(() =>
+  props.planView === 'tasks'
+    ? groupBy.value !== 'schedule' || !filter.value.showCompleted
+    : filter.value.kind !== 'all' || !filter.value.showCompleted,
+);
+const hasActiveLabel = computed(() =>
+  props.planView === 'tasks' ? groupBy.value !== 'schedule' : filter.value.kind !== 'all',
+);
+const triggerLabel = computed(() =>
+  props.planView === 'tasks'
+    ? (groupBy.value === 'schedule' ? t('筛选') : groupLabel.value)
+    : (filter.value.kind === 'all' ? t('筛选') : kindLabel.value),
+);
 
 // Labels differ in width across locales ("Filter" / "Tasks" / "Events"), so the
 // trigger glides between measured widths instead of snapping.
@@ -76,7 +95,8 @@ watch(filtered, () => {
 }, { flush: 'post' });
 
 function resetFilters() {
-  filter.value.kind = 'all';
+  if (props.planView === 'tasks') groupBy.value = 'schedule';
+  else filter.value.kind = 'all';
   filter.value.showCompleted = true;
   menuOpen.value = false;
 }
@@ -107,51 +127,6 @@ onUnmounted(() => document.removeEventListener('pointerdown', closeOnOutside, tr
     role="region"
     :aria-label="t('日历筛选')"
   >
-    <div ref="anchor" class="calendar-filter-menu-anchor" @keydown.esc.stop.prevent="menuOpen = false">
-      <button
-        ref="trigger"
-        type="button"
-        class="calendar-filter-trigger"
-        :class="{ 'is-filtered': filtered }"
-        aria-haspopup="menu"
-        :aria-expanded="menuOpen"
-        @click="menuOpen = !menuOpen"
-      >
-        <span class="calendar-filter-icon">
-          <ListFilter :size="14" />
-          <span v-if="filtered" class="calendar-filter-dot" aria-hidden="true" />
-        </span>
-        <span>{{ triggerLabel }}</span>
-        <ChevronDown :size="13" class="calendar-filter-chevron" />
-      </button>
-      <div v-if="menuOpen" ref="menu" v-surface-motion="'App:4'" class="calendar-filter-menu" role="menu" :aria-label="t('筛选')">
-        <p class="calendar-filter-menu-label">{{ t('类型') }}</p>
-        <div class="calendar-filter-kinds" role="group" :aria-label="t('类型')">
-          <button
-            v-for="option in kindOptions"
-            :key="option.value"
-            type="button"
-            role="menuitemradio"
-            :aria-checked="filter.kind === option.value"
-            @click="filter.kind = option.value"
-          >{{ option.label }}<Check v-if="filter.kind === option.value" :size="14" /></button>
-        </div>
-        <hr />
-        <button
-          type="button"
-          class="calendar-filter-completed"
-          role="menuitemcheckbox"
-          :aria-checked="filter.showCompleted"
-          @click="filter.showCompleted = !filter.showCompleted"
-        >{{ t('显示已完成') }}<Check v-if="filter.showCompleted" :size="14" /></button>
-        <template v-if="filtered">
-          <hr />
-          <button type="button" class="calendar-filter-reset" role="menuitem" @click="resetFilters">
-            {{ t('重置筛选') }}
-          </button>
-        </template>
-      </div>
-    </div>
     <label v-if="searchOpen" class="calendar-filter-search">
       <Search :size="13" aria-hidden="true" />
       <input
@@ -185,6 +160,70 @@ onUnmounted(() => document.removeEventListener('pointerdown', closeOnOutside, tr
     >
       <Search :size="15" />
     </button>
+    <div ref="anchor" class="calendar-filter-menu-anchor" @keydown.esc.stop.prevent="menuOpen = false">
+      <button
+        ref="trigger"
+        type="button"
+        class="calendar-filter-trigger"
+        :class="{ 'is-filtered': filtered, 'is-icon-only': !hasActiveLabel }"
+        :aria-label="t('筛选')"
+        :data-tooltip="!hasActiveLabel ? t('筛选') : undefined"
+        aria-haspopup="menu"
+        :aria-expanded="menuOpen"
+        @click="menuOpen = !menuOpen"
+      >
+        <span class="calendar-filter-icon">
+          <ListFilter :size="15" />
+          <span v-if="filtered" class="calendar-filter-dot" aria-hidden="true" />
+        </span>
+        <template v-if="hasActiveLabel">
+          <span>{{ triggerLabel }}</span>
+          <ChevronDown :size="13" class="calendar-filter-chevron" />
+        </template>
+      </button>
+      <div v-if="menuOpen" ref="menu" v-surface-motion="'App:4'" class="calendar-filter-menu" role="menu" :aria-label="t('筛选')">
+        <template v-if="planView === 'tasks'">
+          <p class="calendar-filter-menu-label">{{ t('分组') }}</p>
+          <div class="calendar-filter-kinds" role="group" :aria-label="t('分组')">
+            <button
+              v-for="option in groupOptions"
+              :key="option.value"
+              type="button"
+              role="menuitemradio"
+              :aria-checked="groupBy === option.value"
+              @click="groupBy = option.value"
+            >{{ option.label }}<Check v-if="groupBy === option.value" :size="14" /></button>
+          </div>
+        </template>
+        <template v-else>
+          <p class="calendar-filter-menu-label">{{ t('类型') }}</p>
+          <div class="calendar-filter-kinds" role="group" :aria-label="t('类型')">
+            <button
+              v-for="option in kindOptions"
+              :key="option.value"
+              type="button"
+              role="menuitemradio"
+              :aria-checked="filter.kind === option.value"
+              @click="filter.kind = option.value"
+            >{{ option.label }}<Check v-if="filter.kind === option.value" :size="14" /></button>
+          </div>
+        </template>
+        <hr />
+        <button
+          type="button"
+          class="calendar-filter-completed"
+          role="menuitemcheckbox"
+          :aria-checked="filter.showCompleted"
+          @click="filter.showCompleted = !filter.showCompleted"
+        >{{ t('显示已完成') }}<Check v-if="filter.showCompleted" :size="14" /></button>
+        <template v-if="filtered">
+          <hr />
+          <button type="button" class="calendar-filter-reset" role="menuitem" @click="resetFilters">
+            {{ t('重置筛选') }}
+          </button>
+        </template>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -208,6 +247,7 @@ onUnmounted(() => document.removeEventListener('pointerdown', closeOnOutside, tr
 .calendar-filter-trigger {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   min-height: 28px;
   padding: 0 8px 0 9px;
@@ -217,11 +257,21 @@ onUnmounted(() => document.removeEventListener('pointerdown', closeOnOutside, tr
   font-size: 12px;
   white-space: nowrap;
 }
+.calendar-filter-trigger.is-icon-only {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-color: transparent;
+}
 .calendar-filter-trigger:hover,
 .calendar-filter-trigger[aria-expanded='true'] {
   border-color: var(--control-border);
   background: var(--hover);
   color: var(--text);
+}
+.calendar-filter-trigger.is-icon-only:hover,
+.calendar-filter-trigger.is-icon-only[aria-expanded='true'] {
+  border-color: transparent;
 }
 .calendar-filter-trigger.is-filtered { color: var(--text); }
 .calendar-filter-chevron { color: var(--muted); transition: rotate var(--motion-quick) var(--ease-standard); }
@@ -251,6 +301,10 @@ onUnmounted(() => document.removeEventListener('pointerdown', closeOnOutside, tr
   border-radius: 10px;
   background: var(--paper);
   box-shadow: var(--overlay-shadow, 0 8px 24px #0002);
+}
+.calendar-filter-bar-inline .calendar-filter-menu {
+  left: auto;
+  right: 0;
 }
 .calendar-filter-menu-label {
   margin: 0;

@@ -9,6 +9,7 @@ import type { ObjectRecord } from '../../objects/workspace-objects';
 import CalendarView from './CalendarView.vue';
 
 const planFixture = vi.hoisted(() => ({
+  view: 'workspace' as 'workspace' | 'personal' | 'all',
   records: [] as ObjectRecord[],
   defaultScope: 'workspace' as 'workspace' | 'personal',
   workspaceId: 'ws',
@@ -47,6 +48,7 @@ beforeEach(async () => {
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   selectMode.mockClear();
   selectDate.mockClear();
+  planFixture.view = 'workspace';
   planFixture.records = [];
   planFixture.defaultScope = 'workspace';
   planFixture.workspaceWritable = true;
@@ -963,4 +965,125 @@ it('hand-pans month and year views from anywhere but keeps still clicks, per the
   expect(month.classList.contains('is-panning')).toBe(true);
   window.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: 100, clientY: 200 }));
   setCalendarPanMode('drag');
+});
+
+it('renders the dedicated tasks view with unscheduled tasks, status grouping, and no wheel zoom', async () => {
+  const localRoot = document.createElement('div');
+  document.body.append(localRoot);
+  const selected: string[] = [];
+  const makeRecord = (id: string, name: string, type: 'event' | 'task', properties: Record<string, unknown>): ObjectRecord => ({
+    path: `${id}.tano.json`,
+    snapshot: { hash: 'h', content: '', modified: 0 },
+    object: { version: 1, id, type, name, archived: false, description: '', properties },
+  });
+  const records = [
+    makeRecord('t00001', '未排期任务', 'task', { status: 'in_progress' }),
+    makeRecord('t00002', '逾期任务', 'event', { checkable: true, completed: false, due: '2020-01-01', status: 'blocked' }),
+    makeRecord('t00003', '已完成任务', 'task', { status: 'done', completed: true }),
+    makeRecord('e00001', '普通日程', 'event', { checkable: false, date: '2026-09-30' }),
+  ];
+  const localApp = createApp(() => h(CalendarView, {
+    date,
+    mode: 'week',
+    planView: 'tasks',
+    records,
+    'onSelect-mode': selectMode,
+    'onSelect-event': (id: string) => selected.push(id),
+  }));
+  localApp.mount(localRoot);
+  await render();
+
+  const tasksViewport = localRoot.querySelector<HTMLElement>('.calendar-view')!;
+  expect(tasksViewport.getAttribute('aria-label')).toBe('任务视图');
+  expect(localRoot.querySelector('.calendar-tasks-view')).not.toBeNull();
+  expect(localRoot.textContent).toContain('未排期任务');
+  expect(localRoot.textContent).toContain('逾期任务');
+  expect(localRoot.textContent).not.toContain('普通日程');
+
+  // Wheel zoom does not change calendar mode while in tasks view.
+  selectMode.mockClear();
+  now += 250;
+  expect(wheel({ deltaY: 120 }, tasksViewport).defaultPrevented).toBe(false);
+  expect(selectMode).not.toHaveBeenCalled();
+
+  // Clicking a task emits select-event; toggling completion updates via plan store.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  localRoot.querySelector<HTMLButtonElement>('[data-task-group="unscheduled"] .calendar-tasks-item')!.click();
+  expect(selected).toEqual(['t00001']);
+
+  localRoot.querySelector<HTMLButtonElement>('[data-task-group="unscheduled"] .calendar-inline-check')!.click();
+  await nextTick();
+  expect(planFixture.update).toHaveBeenCalledTimes(1);
+
+  // Filter menu switches grouping to status.
+  localRoot.querySelector<HTMLButtonElement>('.calendar-filter-trigger')!.click();
+  await nextTick();
+  const byStatus = [...localRoot.querySelectorAll<HTMLButtonElement>('.calendar-filter-kinds button')]
+    .find((btn) => btn.textContent?.includes('按状态'))!;
+  byStatus.click();
+  await nextTick();
+  expect(localRoot.querySelector('[data-task-group="in-progress"]')?.textContent).toContain('未排期任务');
+  expect(localRoot.querySelector('[data-task-group="blocked"]')?.textContent).toContain('逾期任务');
+
+  localApp.unmount();
+  localRoot.remove();
+});
+
+it('limits calendar event tooltips to truncated labels or extra details', async () => {
+  const localRoot = document.createElement('div');
+  document.body.append(localRoot);
+  const start = new Date(2026, 8, 30, 10, 15).toISOString();
+  const end = new Date(2026, 8, 30, 12, 0).toISOString();
+  const start2 = new Date(2026, 8, 30, 14, 0).toISOString();
+  const end2 = new Date(2026, 8, 30, 15, 0).toISOString();
+  const records: ObjectRecord[] = [
+    {
+      path: 'e1.tano.json',
+      snapshot: { hash: 'h1', content: '', modified: 0 },
+      source: { scope: 'workspace', id: 'ws', name: 'markdown-test-workspace' },
+      object: {
+        version: 1,
+        id: 'e00001',
+        type: 'event',
+        name: 'test',
+        archived: false,
+        description: '',
+        properties: { checkable: false, start, end },
+      },
+    },
+    {
+      path: 'e2.tano.json',
+      snapshot: { hash: 'h2', content: '', modified: 0 },
+      source: { scope: 'workspace', id: 'ws', name: 'markdown-test-workspace' },
+      object: {
+        version: 1,
+        id: 'e00002',
+        type: 'event',
+        name: '周会',
+        archived: false,
+        description: '# 议程\n讨论下周发布',
+        properties: { checkable: false, start: start2, end: end2, location: '3F 会议室' },
+      },
+    },
+  ];
+  const localApp = createApp(() => h(CalendarView, {
+    date,
+    mode: 'week',
+    records,
+    'onSelect-mode': selectMode,
+  }));
+  localApp.mount(localRoot);
+  await render();
+
+  const plainCard = localRoot.querySelector<HTMLElement>('.calendar-view-event[data-plan-key="e00001"]')!;
+  const richCard = localRoot.querySelector<HTMLElement>('.calendar-view-event[data-plan-key="e00002"]')!;
+
+  expect(plainCard.dataset.tooltip).toBe('test · 10:15 – 12:00');
+  expect(plainCard.dataset.tooltipTruncated).toBe('.calendar-view-event-body strong, .calendar-view-event-body span');
+
+  expect(richCard.dataset.tooltip).toBe('周会 · 14:00 – 15:00\n3F 会议室\n议程');
+  expect(richCard.dataset.tooltipTruncated).toBeUndefined();
+
+  localApp.unmount();
+  localRoot.remove();
 });

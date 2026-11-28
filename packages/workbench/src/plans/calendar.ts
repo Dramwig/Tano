@@ -11,7 +11,16 @@ import { localDayKey } from '@tano/protocol/assistant-tasks';
 import { uiLocale } from '../i18n/i18n';
 
 export const CALENDAR_TAB_ID = 'view:calendar';
+export type PlanViewKind = 'calendar' | 'tasks';
 export type CalendarViewMode = 'day' | 'four-days' | 'week' | 'month' | 'year' | 'agenda';
+export type TaskGroupBy = 'schedule' | 'status';
+export type TaskScheduleBucket = 'overdue' | 'today' | 'upcoming' | 'unscheduled';
+export type TaskStatusBucket = 'in-progress' | 'todo' | 'blocked';
+export type TaskGroupId = TaskScheduleBucket | TaskStatusBucket;
+export interface TaskGroup {
+  id: TaskGroupId;
+  records: ObjectRecord[];
+}
 export interface CalendarDateRange {
   start: string;
   end: string;
@@ -153,6 +162,116 @@ export function calendarDayEntries(records: readonly ObjectRecord[], day: Date):
 }
 export function unscheduledTasks(records: readonly ObjectRecord[]) {
   return records.filter(record => isCheckableEvent(record) && !hasEventTime(record) && !validEventDate(record.object.properties.date));
+}
+export function taskScheduledRange(record: ObjectRecord): [string, string] | null {
+  const { properties } = record.object;
+  if (hasEventTime(record)) {
+    const startMs = Date.parse(String(properties.start));
+    const endMs = Date.parse(String(properties.end));
+    return [
+      localDayKey(new Date(startMs)),
+      localDayKey(new Date(endMs > startMs ? endMs - 1 : endMs)),
+    ];
+  }
+  if (validEventDate(properties.date)) {
+    const endKey =
+      validEventDate(properties.endDate) && properties.endDate >= properties.date
+        ? properties.endDate
+        : properties.date;
+    return [properties.date, endKey];
+  }
+  return null;
+}
+export function taskScheduleBucket(
+  record: ObjectRecord,
+  today = localDayKey(new Date()),
+): TaskScheduleBucket {
+  const due = eventDueDate(record);
+  if (due !== null && due < today) return 'overdue';
+  const range = taskScheduledRange(record);
+  if (range) {
+    if (range[1] < today) return 'overdue';
+    if (range[0] <= today && today <= range[1]) return 'today';
+    return 'upcoming';
+  }
+  if (due !== null) return due === today ? 'today' : 'upcoming';
+  return 'unscheduled';
+}
+export function taskStatusBucket(record: ObjectRecord): TaskStatusBucket {
+  const raw =
+    typeof record.object.properties.status === 'string'
+      ? record.object.properties.status.trim().toLowerCase()
+      : '';
+  if (raw === 'in_progress' || raw === 'in-progress' || raw === '进行中') return 'in-progress';
+  if (raw === 'blocked' || raw === '已阻塞') return 'blocked';
+  return 'todo';
+}
+function taskSortKey(record: ObjectRecord): string {
+  const due = eventDueDate(record);
+  const start = taskScheduledRange(record)?.[0] ?? null;
+  if (due && start) return due < start ? due : start;
+  return due ?? start ?? '9999-99-99';
+}
+function compareTasks(a: ObjectRecord, b: ObjectRecord): number {
+  return (
+    taskSortKey(a).localeCompare(taskSortKey(b)) ||
+    (hasEventTime(a) ? Date.parse(String(a.object.properties.start)) : 0) -
+      (hasEventTime(b) ? Date.parse(String(b.object.properties.start)) : 0) ||
+    a.object.name.localeCompare(b.object.name) ||
+    a.object.id.localeCompare(b.object.id)
+  );
+}
+export function groupTaskRecords(
+  records: readonly ObjectRecord[],
+  options: { groupBy: TaskGroupBy; today?: string; query?: string; showCompleted?: boolean },
+): {
+  groups: TaskGroup[];
+  completed: ObjectRecord[];
+  unfinishedCount: number;
+  totalCount: number;
+} {
+  const today = options.today ?? localDayKey(new Date());
+  const needle = (options.query ?? '').trim().toLocaleLowerCase();
+  const tasks = planningEvents(records).filter((record) => {
+    if (!isCheckableEvent(record)) return false;
+    if (
+      needle &&
+      !`${record.object.name}\n${record.object.description}`.toLocaleLowerCase().includes(needle)
+    ) {
+      return false;
+    }
+    return true;
+  });
+  const unfinished: ObjectRecord[] = [];
+  const completed: ObjectRecord[] = [];
+  for (const record of tasks) {
+    if (isEventCompleted(record)) completed.push(record);
+    else unfinished.push(record);
+  }
+  const order: readonly TaskGroupId[] =
+    options.groupBy === 'status'
+      ? ['in-progress', 'todo', 'blocked']
+      : ['overdue', 'today', 'upcoming', 'unscheduled'];
+  const buckets = new Map<TaskGroupId, ObjectRecord[]>(order.map((id) => [id, []]));
+  for (const record of unfinished) {
+    const id: TaskGroupId =
+      options.groupBy === 'status' ? taskStatusBucket(record) : taskScheduleBucket(record, today);
+    buckets.get(id)!.push(record);
+  }
+  const groups: TaskGroup[] = [];
+  for (const id of order) {
+    const items = buckets.get(id)!;
+    if (!items.length) continue;
+    items.sort(compareTasks);
+    groups.push({ id, records: items });
+  }
+  completed.sort(compareTasks);
+  return {
+    groups,
+    completed: options.showCompleted === false ? [] : completed,
+    unfinishedCount: unfinished.length,
+    totalCount: tasks.length,
+  };
 }
 /** Half-open ranges: an event ending at midnight does not occupy the following day. */
 export function eventsOnDay(records: readonly ObjectRecord[], day: Date) {

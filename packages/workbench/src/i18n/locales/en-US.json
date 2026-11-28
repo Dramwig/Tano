@@ -4207,5 +4207,15 @@
   "不使用鼠标拖拽": "Don't pan with the mouse",
   "拖拽空白处平移视图": "Drag empty space to pan",
   "在日、周等时间轴视图中，用鼠标拖拽空白处上下左右移动视图。不平移时，拖拽空白处会直接框选时间范围。仅保存在当前设备。": "In day, week and other timeline views, drag empty space with the mouse to move the view in any direction. When dragging does not pan, it selects a time range instead. Saved on this device only.",
-  "（无标题）": "(No title)"
+  "（无标题）": "(No title)",
+  "已逾期": "Overdue",
+  "即将到来": "Upcoming",
+  "已阻塞": "Blocked",
+  "新建任务": "New task",
+  "暂无任务": "No tasks yet",
+  "按时间": "By schedule",
+  "按状态": "By status",
+  "任务视图": "Tasks view",
+  "切换计划视图": "Switch plan view",
+  "没有匹配的任务": "No matching tasks"
 }

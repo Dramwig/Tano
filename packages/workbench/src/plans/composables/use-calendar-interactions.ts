@@ -864,13 +864,82 @@ export function useCalendarInteractions(options: CalendarInteractionOptions) {
     });
   }
 
-  function entryTooltip(entry: CalendarDayEntry, time = entryTime(entry)) {
-    const suffix = isEventOverdue(entry.record, today.value)
-      ? ` · ${t('逾期')}`
-      : isEventCompleted(entry.record)
-        ? t(' · 已完成')
+  function descriptionSummary(text: unknown) {
+    if (typeof text !== 'string') return '';
+    const line = text
+      .split(/\r?\n/)
+      .map((part) => part.replace(/^\s*(?:[#>*+-]+|\d+\.)\s+/, '').trim())
+      .find(Boolean);
+    if (!line) return '';
+    return line.length > 80 ? `${line.slice(0, 79).trimEnd()}…` : line;
+  }
+
+  function entryStatusLabel(entry: CalendarDayEntry) {
+    if (isEventOverdue(entry.record, today.value)) return t('逾期');
+    if (isEventCompleted(entry.record)) return t('已完成');
+    if (isCheckableEvent(entry.record)) {
+      const status = typeof entry.record.object.properties.status === 'string'
+        ? entry.record.object.properties.status.trim()
         : '';
-    return `${entry.record.object.name} · ${time} · ${planSourceLabel(entry.record)}${suffix}`;
+      if (status && status !== '待处理' && status !== '已完成') return status;
+    }
+    return '';
+  }
+
+  function entryTooltip(
+    entry: CalendarDayEntry,
+    options: { time?: string; surface: 'timeline' | 'banner' | 'month' },
+  ) {
+    const { record } = entry;
+    const location = typeof record.object.properties.location === 'string'
+      ? record.object.properties.location.trim()
+      : '';
+    const summary = descriptionSummary(record.object.description);
+    const status = entryStatusLabel(entry);
+    const source = plans.view === 'all' ? planSourceLabel(record) : '';
+
+    let time = options.time ?? '';
+    let timeIsExtra = false;
+    if (options.surface === 'month') {
+      if (entry.kind === 'due') {
+        time = t('截止');
+        timeIsExtra = true;
+      } else if (entry.kind === 'timed') {
+        const { start, end } = record.object.properties;
+        const startLabel = entryTime(entry);
+        const hasRange = Boolean(end) && Date.parse(String(end)) > Date.parse(String(start));
+        time = hasRange ? `${startLabel} – ${clockLabel(end)}` : startLabel;
+        timeIsExtra = hasRange;
+      } else {
+        time = '';
+      }
+    } else if (options.surface === 'banner') {
+      if (entry.kind === 'due') {
+        time = t('截止');
+        timeIsExtra = true;
+      } else {
+        time = '';
+      }
+    }
+
+    const header = [record.object.name, time, source, status].filter(Boolean).join(' · ');
+    const text = [header, location, summary].filter(Boolean).join('\n');
+    const hasExtra = Boolean(status || source || location || summary || timeIsExtra);
+    return {
+      text,
+      onlyWhenTruncated: !hasExtra,
+    };
+  }
+
+  function entryTooltipAttrs(
+    entry: CalendarDayEntry,
+    options: { time?: string; surface: 'timeline' | 'banner' | 'month'; truncateSelector: string },
+  ) {
+    const { text, onlyWhenTruncated } = entryTooltip(entry, options);
+    return {
+      'data-tooltip': text || undefined,
+      'data-tooltip-truncated': onlyWhenTruncated ? options.truncateSelector : undefined,
+    };
   }
 
   function timedEventStyle(item: TimedEventBlock, day: Date) {
@@ -949,6 +1018,7 @@ export function useCalendarInteractions(options: CalendarInteractionOptions) {
     clockLabel,
     entryTime,
     entryTooltip,
+    entryTooltipAttrs,
     timedEventStyle,
   };
 }

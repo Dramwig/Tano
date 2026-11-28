@@ -101,6 +101,7 @@ const {
   attachments,
   plans,
   calendarScope,
+  planView,
   calendarDate,
   calendarViewportRange,
   calendarMode,
@@ -250,6 +251,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
       <TemplateLibrary
         v-if="templateLibraryOpen && pane.id === templatePaneId && workspace"
         :key="workspace.id"
+        class="workspace-card"
         :source="templateSource"
         :initialize="templateInitialization"
         :demo-label="store.isDemo ? workspaceStatusLabel : undefined"
@@ -331,6 +333,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
             v-if="workspace && pane.activeId === CALENDAR_TAB_ID"
             :loading="calendarScope === 'workspace' && store.workspaceLoading.objects"
             :date="calendarDate"
+            :plan-view="planView"
             :mode="calendarMode"
             :records="plans.recordsFor(calendarScope)"
             :filters-target="isAuxiliaryWindow ? undefined : `#calendar-filters-${pane.id}`"

@@ -266,9 +266,6 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
 
   const calendarToolItems = [
     { id: 'calendar-period', get label() { return t('日历日期'); } },
-    { id: 'calendar-today', get label() { return t('今天'); } },
-    { id: 'calendar-previous', get label() { return t('上一时段'); } },
-    { id: 'calendar-next', get label() { return t('下一时段'); } },
     { id: 'calendar-mode', get label() { return t('日历视图'); } },
     { id: 'calendar-events', get label() { return t('已归档事项'); } },
   ];

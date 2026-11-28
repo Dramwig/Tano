@@ -13,6 +13,8 @@ import {
   type CalendarDateRange,
   type CalendarFilter,
   type CalendarViewMode,
+  type PlanViewKind,
+  type TaskGroupBy,
 } from '../calendar';
 import { buildCalendarDayIndex, EMPTY_ENTRIES } from '../plan-index';
 import { writePlanDate, type PlanDateValue } from '../plan-date';
@@ -34,15 +36,20 @@ import CalendarTimelineView from './CalendarTimelineView.vue';
 import CalendarMonthView from './CalendarMonthView.vue';
 import CalendarYearView from './CalendarYearView.vue';
 import CalendarAgendaView from './CalendarAgendaView.vue';
+import CalendarTasksView from './CalendarTasksView.vue';
 
-const props = defineProps<{
-  date: Date;
-  mode: CalendarViewMode;
-  records?: ObjectRecord[];
-  loading?: boolean;
-  /** Pane topbar host; when set, the filter bar joins the navigation controls on one row. */
-  filtersTarget?: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    date: Date;
+    mode: CalendarViewMode;
+    planView?: PlanViewKind;
+    records?: ObjectRecord[];
+    loading?: boolean;
+    /** Pane topbar host; when set, the filter bar joins the navigation controls on one row. */
+    filtersTarget?: string;
+  }>(),
+  { planView: 'calendar' },
+);
 const emit = defineEmits<{
   'select-mode': [mode: CalendarViewMode];
   'select-date': [date: Date];
@@ -70,6 +77,15 @@ let shellResize: ResizeObserver | undefined;
 const zooming = ref(false);
 let zoomSnapshot: CalendarZoomSnapshot | undefined;
 const filter = ref<CalendarFilter>({ kind: 'all', showCompleted: true, query: '' });
+const taskGroupBy = ref<TaskGroupBy>('schedule');
+const isTasksView = computed(() => props.planView === 'tasks');
+watch(isTasksView, (tasks) => {
+  dayPopover.value = undefined;
+  if (tasks && scroll.value) {
+    scroll.value.scrollTop = 0;
+    scroll.value.scrollLeft = 0;
+  }
+});
 const nowMinutes = ref(currentMinutes());
 let nowTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -97,7 +113,7 @@ const {
 } = useCalendarScroll({
   date: () => props.date,
   mode: () => props.mode,
-  loading: () => Boolean(props.loading),
+  loading: () => Boolean(props.loading) || isTasksView.value,
   scroll,
   window,
   onVisibleMonth: (value) => emit('visible-month', value),
@@ -316,7 +332,12 @@ onUnmounted(() => {
 <template>
   <div ref="shell" class="calendar-shell" :class="{ 'is-zooming': zooming }">
     <Teleport :to="filtersTarget ?? 'body'" :disabled="!filtersInTopbar" defer>
-      <CalendarFilterBar v-model="filter" :inline="filtersInTopbar" />
+      <CalendarFilterBar
+        v-model="filter"
+        v-model:group-by="taskGroupBy"
+        :inline="filtersInTopbar"
+        :plan-view="planView"
+      />
     </Teleport>
     <p v-if="interactions.interactionError.value" class="calendar-error-banner" role="alert">
       <span>{{ interactions.interactionError.value }}</span>
@@ -327,21 +348,33 @@ onUnmounted(() => {
       ref="scroll"
       class="calendar-view"
       :class="{
-        'calendar-view-timeline': timeline,
-        'calendar-view-month': mode === 'month',
-        'calendar-view-year': mode === 'year',
-        'pans-on-drag': (mode === 'month' || mode === 'year') && interactions.panReady.value,
-        'is-panning': (mode === 'month' || mode === 'year') && interactions.panning.value,
+        'calendar-view-timeline': !isTasksView && timeline,
+        'calendar-view-month': !isTasksView && mode === 'month',
+        'calendar-view-year': !isTasksView && mode === 'year',
+        'pans-on-drag': !isTasksView && (mode === 'month' || mode === 'year') && interactions.panReady.value,
+        'is-panning': !isTasksView && (mode === 'month' || mode === 'year') && interactions.panning.value,
       }"
-      :aria-label="t('日历{0}', [viewLabel])"
-      @pointerdown="(mode === 'month' || mode === 'year') && interactions.startViewPan($event)"
-      @scroll.passive="onCalendarScroll"
-      @wheel="onCalendarWheel"
+      :aria-label="isTasksView ? t('任务视图') : t('日历{0}', [viewLabel])"
+      @pointerdown="!isTasksView && (mode === 'month' || mode === 'year') && interactions.startViewPan($event)"
+      @scroll.passive="!isTasksView && onCalendarScroll()"
+      @wheel="!isTasksView && onCalendarWheel($event)"
     >
       <LoadingSkeleton v-if="loading" variant="document" :rows="6" />
       <div v-show="!loading" class="component-loading-content">
+        <CalendarTasksView
+          v-if="isTasksView"
+          :records="effectiveRecords"
+          :group-by="taskGroupBy"
+          :show-completed="filter.showCompleted"
+          :query="filter.query"
+          :today="today"
+          :can-create="canCreate"
+          :interactions="interactions"
+          @select-event="emit('select-event', $event)"
+          @open-quick-create="(planDate, checkable) => openQuickCreate(planDate, checkable)"
+        />
         <CalendarTimelineView
-          v-if="timeline"
+          v-else-if="timeline"
           :date="date"
           :mode="mode"
           :timeline-days="timelineDays"
@@ -399,7 +432,7 @@ onUnmounted(() => {
       </div>
     </main>
     <CalendarElasticScrollbar
-      v-if="timeline && !loading"
+      v-if="!isTasksView && timeline && !loading"
       :container="scroll"
       orientation="horizontal"
       :sync-key="`${timelineDays.length}:${timelineDayWidth}`"
@@ -409,7 +442,7 @@ onUnmounted(() => {
       :set-dragging="setCustomScrollbarDragging"
     />
     <CalendarElasticScrollbar
-      v-else-if="(mode === 'month' || mode === 'year') && !loading"
+      v-else-if="!isTasksView && (mode === 'month' || mode === 'year') && !loading"
       :container="scroll"
       orientation="vertical"
       :sync-key="mode === 'month' ? scrollingWeeks.length : scrollingYears.length"
@@ -432,7 +465,7 @@ onUnmounted(() => {
     @submit="submitQuickCreate"
   />
   <CalendarDayPopover
-    v-if="(mode === 'year' || mode === 'month') && dayPopover"
+    v-if="!isTasksView && (mode === 'year' || mode === 'month') && dayPopover"
     :id="dayPopoverId"
     :date="dayPopover.date"
     :anchor="dayPopover.anchor"

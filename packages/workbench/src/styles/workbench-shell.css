@@ -1135,43 +1135,99 @@ button:hover {
 .calendar-topbar-controls {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+}
+.calendar-topbar-leading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.calendar-topbar-trailing {
+  gap: 6px;
 }
 .calendar-topbar-period {
-  margin-right: 8px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.calendar-topbar-today,
-.calendar-topbar-mode {
+.calendar-topbar-controls > .icon-button,
+.calendar-topbar-more { width: 28px; height: 28px; border-radius: 7px; }
+.plan-view-switcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
+  min-height: 28px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--hover) 55%, transparent);
+}
+.plan-view-indicator {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  z-index: 0;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgb(15 15 15 / 0.08);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, width;
+}
+.plan-view-switcher.has-indicator .plan-view-indicator {
+  opacity: 1;
+}
+.plan-view-switcher > button,
+.plan-view-calendar-trigger {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  min-height: 22px;
+  padding: 0 9px;
+  border-radius: 6px;
   color: var(--text-secondary);
   font-size: 12px;
   white-space: nowrap;
+  transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard);
 }
-.calendar-topbar-today:hover,
-.calendar-topbar-mode:hover,
-.calendar-topbar-mode[aria-expanded='true'] {
-  border-color: var(--control-border);
-  background: var(--hover);
+.plan-view-switcher > button:hover,
+.plan-view-calendar-trigger:hover { color: var(--text); }
+.plan-view-switcher > button.active,
+.plan-view-calendar-trigger.active {
   color: var(--text);
+  font-weight: 500;
 }
-.calendar-topbar-controls > .icon-button { width: 28px; height: 28px; border-radius: 7px; }
-.calendar-topbar-archive { margin-left: 2px; }
+.plan-view-switcher:not(.has-indicator) > button.active,
+.plan-view-switcher:not(.has-indicator) .plan-view-calendar-trigger.active {
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgb(15 15 15 / 0.08);
+}
+.plan-view-mode-suffix {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.plan-view-mode-suffix.is-collapsed {
+  width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.plan-view-mode-sep { margin-left: 4px; color: var(--muted); font-weight: 400; }
+.plan-view-mode-label { color: var(--text-secondary); font-weight: 400; }
+.plan-view-chevron { color: var(--muted); transition: rotate var(--motion-quick) var(--ease-standard); }
+.plan-view-calendar-trigger[aria-expanded='true'] .plan-view-chevron { rotate: 180deg; }
 .calendar-view-picker { position: relative; }
-.calendar-topbar-mode { min-width: 62px; }
-.calendar-topbar-mode > svg { color: var(--muted); }
-.calendar-topbar-mode[aria-expanded='true'] > svg { rotate: 180deg; }
 .calendar-view-menu {
   position: absolute;
   z-index: 20;
@@ -1183,6 +1239,18 @@ button:hover {
   border-radius: 10px;
   background: var(--paper);
   box-shadow: var(--overlay-shadow, 0 8px 24px #0002);
+}
+.calendar-view-menu-leading {
+  left: 0;
+  right: auto;
+}
+.calendar-more-menu {
+  width: 168px;
+}
+.calendar-more-item-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 .calendar-view-menu button {
   display: flex;
@@ -1199,7 +1267,7 @@ button:hover {
 .calendar-view-menu button:hover,
 .calendar-view-menu button:focus-visible { background: var(--hover); color: var(--text); }
 .calendar-view-menu button[aria-checked='true'] { color: var(--text); font-weight: 500; }
-@media (max-width: 900px) {
+@media (max-width: 760px) {
   .calendar-topbar-period { display: none; }
 }
 .demo-badge,

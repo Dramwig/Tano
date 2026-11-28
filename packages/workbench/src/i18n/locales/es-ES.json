@@ -4100,5 +4100,15 @@
   "不使用鼠标拖拽": "No desplazar con el ratón",
   "拖拽空白处平移视图": "Arrastrar el espacio vacío para desplazar la vista",
   "在日、周等时间轴视图中，用鼠标拖拽空白处上下左右移动视图。不平移时，拖拽空白处会直接框选时间范围。仅保存在当前设备。": "En las vistas de día, semana y otras líneas de tiempo, arrastra el espacio vacío con el ratón para mover la vista en cualquier dirección. Si arrastrar no desplaza, selecciona un intervalo de tiempo. Solo se guarda en este dispositivo.",
-  "（无标题）": "(Sin título)"
+  "（无标题）": "(Sin título)",
+  "已逾期": "Vencidas",
+  "即将到来": "Próximas",
+  "已阻塞": "Bloqueadas",
+  "新建任务": "Nueva tarea",
+  "暂无任务": "Aún no hay tareas",
+  "按时间": "Por fecha",
+  "按状态": "Por estado",
+  "任务视图": "Vista de tareas",
+  "切换计划视图": "Cambiar vista del plan",
+  "没有匹配的任务": "No hay tareas coincidentes"
 }

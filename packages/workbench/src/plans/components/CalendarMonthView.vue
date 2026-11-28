@@ -121,7 +121,7 @@ function weekCells(week: Date, rendered: boolean): CellDayView[] {
             data-zoom-scale
             :class="interactions.itemClasses(entry.record, entry.kind)"
             :draggable="entry.kind !== 'due' && interactions.canDragRecord(entry.record)"
-            :data-tooltip="interactions.entryTooltip(entry)"
+            v-bind="interactions.entryTooltipAttrs(entry, { surface: 'month', truncateSelector: '.calendar-item-trigger' })"
             @dragstart="interactions.onEventDragStart(entry.record, $event)"
             @dragend="interactions.onEventDragEnd"
           >

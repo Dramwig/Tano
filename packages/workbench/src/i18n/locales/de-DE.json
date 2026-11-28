@@ -4100,5 +4100,15 @@
   "不使用鼠标拖拽": "Nicht mit der Maus verschieben",
   "拖拽空白处平移视图": "Leere Fläche ziehen, um die Ansicht zu verschieben",
   "在日、周等时间轴视图中，用鼠标拖拽空白处上下左右移动视图。不平移时，拖拽空白处会直接框选时间范围。仅保存在当前设备。": "In Tages-, Wochen- und anderen Zeitachsenansichten verschiebt Ziehen auf leerer Fläche die Ansicht in jede Richtung. Wenn Ziehen nicht verschiebt, wird stattdessen ein Zeitraum ausgewählt. Nur auf diesem Gerät gespeichert.",
-  "（无标题）": "(Ohne Titel)"
+  "（无标题）": "(Ohne Titel)",
+  "已逾期": "Überfällig",
+  "即将到来": "Demnächst",
+  "已阻塞": "Blockiert",
+  "新建任务": "Neue Aufgabe",
+  "暂无任务": "Noch keine Aufgaben",
+  "按时间": "Nach Zeitplan",
+  "按状态": "Nach Status",
+  "任务视图": "Aufgabenansicht",
+  "切换计划视图": "Planansicht wechseln",
+  "没有匹配的任务": "Keine passenden Aufgaben"
 }

@@ -1035,11 +1035,16 @@ onBeforeUnmount(() => {
 }
 .sidebar-calendar-day[aria-pressed='true'] {
   font-weight: 500;
+  animation: none;
 }
 .sidebar-calendar-day.in-viewport {
   background: var(--hover);
   color: var(--text);
   border-radius: 0;
+}
+/* Bridge 1px subpixel rounding seams between adjacent 1fr cells in the range band. */
+.sidebar-calendar-day.in-viewport:not(.viewport-end) {
+  box-shadow: 1px 0 0 0 var(--hover);
 }
 .sidebar-calendar-day.viewport-tl { border-top-left-radius: 6px; }
 .sidebar-calendar-day.viewport-tr { border-top-right-radius: 6px; }

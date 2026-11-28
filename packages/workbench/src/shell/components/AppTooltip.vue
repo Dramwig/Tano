@@ -61,8 +61,16 @@ function hide() {
   settingExample.value = undefined;
   ready.value = false;
 }
+function isTruncated(element: HTMLElement) {
+  const selector = element.dataset.tooltipTruncated;
+  if (selector === undefined) return true;
+  const targets = selector ? [...element.querySelectorAll<HTMLElement>(selector)] : [element];
+  return targets.some(
+    target => target.scrollWidth > target.clientWidth + 1 || target.scrollHeight > target.clientHeight + 1,
+  );
+}
 function usable(button: HTMLElement) {
-  return button.isConnected && !button.closest('[inert], [hidden], [aria-hidden="true"]') && !!tooltipLabel(button);
+  return button.isConnected && !button.closest('[inert], [hidden], [aria-hidden="true"]') && !!tooltipLabel(button) && isTruncated(button);
 }
 async function place() {
   const button = anchor;
@@ -206,7 +214,7 @@ onMounted(() => {
   window.visualViewport?.addEventListener('scroll', hide);
   observer = new MutationObserver(() => { if (anchor) update(); });
   observer.observe(document.body, { childList: true, subtree: true, attributes: true,
-    attributeFilter: ['data-tooltip', 'data-tooltip-example', 'data-tooltip-block', 'data-tooltip-block-value', 'data-tooltip-setting', 'data-tooltip-anchor', 'data-tooltip-placement', 'data-tooltip-shortcut', 'data-markdown-source', 'href', 'class', 'hidden', 'inert', 'aria-hidden', 'open'] });
+    attributeFilter: ['data-tooltip', 'data-tooltip-truncated', 'data-tooltip-example', 'data-tooltip-block', 'data-tooltip-block-value', 'data-tooltip-setting', 'data-tooltip-anchor', 'data-tooltip-placement', 'data-tooltip-shortcut', 'data-markdown-source', 'href', 'class', 'hidden', 'inert', 'aria-hidden', 'open'] });
 });
 onBeforeUnmount(() => {
   hide();

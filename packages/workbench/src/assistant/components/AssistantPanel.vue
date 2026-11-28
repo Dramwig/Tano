@@ -1436,7 +1436,8 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-panel-floating .assistant-composer textarea { min-height: 40px; }
 .assistant-panel-floating .assistant-compose-actions { margin-top: 4px; }
 .assistant-panel-floating .assistant-context { padding: 3px 6px; }
-.assistant-panel-fullscreen { position: relative; inset: auto; z-index: auto; flex: 1; width: 100%; height: 100%; border-left: 0; }
+.assistant-panel-fullscreen { position: relative; inset: auto; z-index: auto; flex: 1; width: 100%; height: 100%; border-left: 0; background: transparent; }
+.assistant-panel-fullscreen .assistant-heading { background: transparent; }
 .assistant-panel-fullscreen .assistant-messages { scrollbar-gutter: stable both-edges; }
 .assistant-panel-fullscreen .assistant-messages > * { width: 100%; max-width: 768px; margin-inline: auto; }
 .assistant-panel-fullscreen .assistant-composer-area { width: calc(100% - 36px); max-width: 768px; margin: 4px auto 18px; }

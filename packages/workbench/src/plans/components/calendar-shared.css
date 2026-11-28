@@ -23,7 +23,7 @@
   --cal-today: color-mix(in srgb, var(--text) 3.5%, transparent);
   --cal-lift: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 20px -6px rgb(0 0 0 / 0.55);
 }
-.calendar-shell :where(.calendar-view-event, .calendar-view-date-event, .calendar-month-event, .calendar-agenda-row) {
+.calendar-shell :where(.calendar-view-event, .calendar-view-date-event, .calendar-month-event, .calendar-agenda-row, .calendar-tasks-row) {
   --tone: var(--cal-ink);
 }
 .calendar-shell .is-personal { --tone: var(--cal-personal); }
@@ -56,12 +56,12 @@
 .calendar-view-month,
 .calendar-view-year { padding-right: 14px; }
 /* Switching between views fades the new layout in instead of snapping. */
-.calendar-shell :is(.calendar-view-inner, .calendar-month-view, .calendar-year-view, .calendar-agenda-view) {
+.calendar-shell :is(.calendar-view-inner, .calendar-month-view, .calendar-year-view, .calendar-agenda-view, .calendar-tasks-view) {
   animation: tano-fade-in var(--motion-base) var(--ease-standard);
 }
 
 /* Scale changes use the Motion morph and fading copy in calendar-zoom-motion.ts instead. */
-.calendar-shell.is-zooming :is(.calendar-view-inner, .calendar-month-view, .calendar-year-view, .calendar-agenda-view) {
+.calendar-shell.is-zooming :is(.calendar-view-inner, .calendar-month-view, .calendar-year-view, .calendar-agenda-view, .calendar-tasks-view) {
   animation: none;
 }
 .calendar-zoom-ghost { overflow: hidden !important; }
@@ -114,7 +114,8 @@
 .calendar-shell .is-dragging:not(.calendar-escroll, .calendar-escroll-thumb, .calendar-drag-preview) { opacity: 0.38; }
 .calendar-shell .is-completed .calendar-item-trigger,
 .calendar-shell .is-completed .calendar-view-event-body strong,
-.calendar-shell .is-completed .calendar-agenda-item span {
+.calendar-shell .is-completed .calendar-agenda-item span,
+.calendar-shell .is-completed .calendar-tasks-title {
   color: var(--muted);
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--muted) 70%, transparent);
@@ -213,7 +214,7 @@
 .calendar-create-checkable input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .calendar-shell :is(.calendar-view-inner, .calendar-month-view, .calendar-year-view, .calendar-agenda-view, .calendar-view-event, .calendar-slot-preview, .calendar-error-banner) {
+  .calendar-shell :is(.calendar-view-inner, .calendar-month-view, .calendar-year-view, .calendar-agenda-view, .calendar-tasks-view, .calendar-view-event, .calendar-slot-preview, .calendar-error-banner) {
     animation: none;
   }
 }

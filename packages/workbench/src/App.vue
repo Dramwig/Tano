@@ -61,6 +61,7 @@ const {
   homeContent,
   calendarDate,
   calendarViewportRange,
+  planView,
   calendarMode,
   plans,
   calendarScope,
@@ -261,6 +262,7 @@ const brandButton = ref<HTMLElement | null>(null);
         <CalendarView
           v-if="homeContent === CALENDAR_TAB_ID"
           :date="calendarDate"
+          :plan-view="planView"
           :mode="calendarMode"
           :records="plans.recordsFor(calendarScope)"
           @select-mode="selectCalendarMode"
