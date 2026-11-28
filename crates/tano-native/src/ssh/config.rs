@@ -391,12 +391,13 @@ pub fn remove_host(app_data: &Path, host_id: &str) -> Result<(), String> {
         return Err("无效的 SSH 主机标识".into());
     }
     let _guard = STORE_LOCK.lock().map_err(|_| "无法移除 SSH 主机")?;
+    // Clean OS keyring secrets first so a locked keyring failure preserves the host entry for retry.
+    credentials::delete_secrets(host_id)?;
     let mut registry = read_registry(app_data)?;
     registry.hosts.retain(|h| h.id != host_id);
     registry.recent_paths.remove(host_id);
     registry.last_connected.remove(host_id);
     write_registry(app_data, &registry)?;
-    let _ = credentials::delete_secrets(host_id);
     Ok(())
 }
 

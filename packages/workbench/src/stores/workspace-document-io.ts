@@ -354,7 +354,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     try {
       if (file.kind === 'file' && isDataTableFilePath(file.path))
         return openDataTable(file.id, options);
-      if (!documentKindForEntry(file)) return;
+      if (!isMarkdownEntry(file)) return;
       const replaceId =
         tabsLayout.isUtilityTab(activeId.value) &&
         !activeId.value.startsWith('blank:') &&
@@ -497,7 +497,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
             (file) =>
               !file ||
               file.kind !== 'file' ||
-              !(documentKindForEntry(file) || isDataTableFilePath(file.path)),
+              !(isMarkdown(file.path) || isDataTableFilePath(file.path)),
           )
         )
           return;

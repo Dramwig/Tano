@@ -23,6 +23,7 @@ const props = withDefaults(defineProps<{
   mode: 'demo' | 'web' | 'local';
   disabled?: boolean;
   label?: string;
+  triggerLabel?: string;
   triggerClass?: string;
   align?: 'start' | 'end';
   allowIcons?: boolean;
@@ -298,7 +299,7 @@ onBeforeUnmount(() => {
 <template>
   <button
     ref="trigger" type="button" class="settings-button workspace-icon-preview" data-surface-role="control" :class="triggerClass"
-    :aria-label="t('选择{0}', [label])" :data-tooltip="t('选择{0}', [label])" aria-haspopup="dialog" :aria-expanded="open"
+    :aria-label="props.triggerLabel === '' ? undefined : (props.triggerLabel ?? t('选择{0}', [label]))" :data-tooltip="t('选择{0}', [label])" aria-haspopup="dialog" :aria-expanded="open"
     :aria-controls="pickerId" :disabled="disabled" @click="toggle"
   ><slot name="preview"><WorkspaceIcon :icon="icon" :mode="mode" :size="28" /></slot></button>
   <Teleport :to="document.body">

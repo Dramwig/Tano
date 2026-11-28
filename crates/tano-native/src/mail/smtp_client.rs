@@ -17,28 +17,27 @@ use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 use std::net::ToSocketAddrs;
 use std::time::Duration;
 
-fn verify_smtp_host(host: &str, port: u16) -> Result<(), String> {
+fn verify_smtp_host(host: &str, port: u16) -> Result<std::net::SocketAddr, String> {
     let addrs = (host, port)
         .to_socket_addrs()
         .map_err(|_| format!("无法解析 SMTP 服务器域名：{host}"))?;
-    let mut found = false;
+    let mut first: Option<std::net::SocketAddr> = None;
     for addr in addrs {
-        found = true;
         if is_blocked_ip(addr.ip()) {
             return Err("SMTP 服务器解析到受限的本地地址，已中止连接".into());
         }
+        if first.is_none() {
+            first = Some(addr);
+        }
     }
-    if !found {
-        return Err(format!("无法解析 SMTP 服务器域名：{host}"));
-    }
-    Ok(())
+    first.ok_or_else(|| format!("无法解析 SMTP 服务器域名：{host}"))
 }
 
 fn build_transport(
     account: &MailAccount,
     creds: &MailCredentials,
 ) -> Result<AsyncSmtpTransport<Tokio1Executor>, String> {
-    verify_smtp_host(&account.smtp_host, account.smtp_port)?;
+    let validated_addr = verify_smtp_host(&account.smtp_host, account.smtp_port)?;
     let tls_params = TlsParameters::new(account.smtp_host.clone())
         .map_err(|_| "无法初始化 SMTP TLS 参数".to_string())?;
     let tls = match account.smtp_tls {
@@ -50,10 +49,12 @@ fn build_transport(
     } else {
         creds.username.clone()
     };
-    let mut builder = AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(&account.smtp_host)
-        .port(account.smtp_port)
-        .tls(tls)
-        .timeout(Some(Duration::from_secs(20)));
+    // Connect directly to the validated IP to prevent DNS rebinding while verifying TLS against smtp_host.
+    let mut builder =
+        AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(validated_addr.ip().to_string())
+            .port(validated_addr.port())
+            .tls(tls)
+            .timeout(Some(Duration::from_secs(20)));
     builder = match account.auth_kind {
         MailAuthKind::Password => {
             builder.credentials(Credentials::new(username, creds.password.clone()))

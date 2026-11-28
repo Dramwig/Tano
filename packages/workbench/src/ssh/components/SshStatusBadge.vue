@@ -156,10 +156,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutsideClick
 
       <div v-if="capabilities" class="ssh-cap-chips">
         <span class="cap-chip" :class="{ on: capabilities.fastScan }">
-          {{ capabilities.fastScan ? 'Python3 加速' : '纯 SFTP' }}
+          {{ capabilities.fastScan ? t('Python3 加速') : t('纯 SFTP') }}
         </span>
         <span class="cap-chip" :class="{ on: capabilities.inotify }">
-          {{ capabilities.inotify ? 'inotify 实时监听' : '自适应轮询' }}
+          {{ capabilities.inotify ? t('inotify 实时监听') : t('自适应轮询') }}
         </span>
         <span v-if="capabilities.git" class="cap-chip on">Git</span>
         <span v-if="capabilities.node" class="cap-chip on">

@@ -32,9 +32,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: x86_64-pc-windows-msvc
+      - run: npm ci
       - name: Import publisher certificate
         if: inputs.unsigned_preview != true
         shell: pwsh
@@ -51,7 +52,6 @@ jobs:
             $certificate = Import-PfxCertificate -FilePath $certificatePath -CertStoreLocation Cert:\CurrentUser\My -Password $password
             if (-not ($certificate | Where-Object Thumbprint -eq $env:THUMBPRINT)) { throw 'Certificate thumbprint mismatch' }
           } finally { if (Test-Path -LiteralPath $certificatePath) { Remove-Item -LiteralPath $certificatePath } }
-      - run: npm ci
       - name: Build signed Local from locally validated Core
         shell: pwsh
         env:

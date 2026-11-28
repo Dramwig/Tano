@@ -573,10 +573,44 @@ export class AgentWorkspace {
         changed = true;
         unlinkSync(temporary);
       } else {
-        if (this.read(path).sha256 !== expectedHash)
-          throw new Error('内容已变化，请重新读取并合并');
-        renameSync(temporary, target);
-        changed = true;
+        // Coordinate with native Tano desktop writes via a shared transient lock file.
+        const nameKey = createHash('sha256')
+          .update(Buffer.from(target.split(/[\\/]/).at(-1) ?? 'file', 'utf8'))
+          .digest('hex')
+          .slice(0, 16);
+        const lockPath = join(dirname(target), `.tano-write-${nameKey}.lock`);
+        let lockFd: number | undefined;
+        for (let attempt = 0; attempt < 25; attempt++) {
+          try {
+            lockFd = openSync(lockPath, 'wx', 0o600);
+            break;
+          } catch (lockErr: unknown) {
+            if ((lockErr as NodeJS.ErrnoException)?.code !== 'EEXIST') throw lockErr;
+            try {
+              if (Date.now() - lstatSync(lockPath).mtimeMs > 30_000) {
+                unlinkSync(lockPath);
+                continue;
+              }
+            } catch {
+              continue;
+            }
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40);
+          }
+        }
+        if (lockFd === undefined) throw new Error('文件正被其他 Tano 进程写入，请稍后重试');
+        try {
+          closeSync(lockFd);
+          if (this.read(path).sha256 !== expectedHash)
+            throw new Error('内容已变化，请重新读取并合并');
+          renameSync(temporary, target);
+          changed = true;
+        } finally {
+          try {
+            unlinkSync(lockPath);
+          } catch {
+            /* Best-effort lock cleanup. */
+          }
+        }
       }
       temporary = undefined;
       this.db.prepare("UPDATE agent_changes SET status='applied' WHERE id=?").run(id);

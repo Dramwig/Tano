@@ -353,6 +353,8 @@ pub fn sync_folder_headers(
     })
 }
 
+const MAX_RAW_MESSAGE_BYTES: u32 = 30 * 1024 * 1024;
+
 pub fn fetch_message_raw(
     account: &MailAccount,
     creds: &MailCredentials,
@@ -363,6 +365,18 @@ pub fn fetch_message_raw(
     session
         .examine(remote_folder)
         .map_err(|err| format!("打开文件夹失败：{}", summarize_imap_error(&err)))?;
+    let size_fetch = session
+        .uid_fetch(uid.to_string(), "RFC822.SIZE")
+        .map_err(|err| format!("检查邮件体积失败：{}", summarize_imap_error(&err)))?;
+    if let Some(size) = size_fetch.iter().next().and_then(|item| item.size) {
+        if size > MAX_RAW_MESSAGE_BYTES {
+            let _ = session.logout();
+            return Err(format!(
+                "邮件原始体积（{:.1} MB）超过 30 MB 上限，已停止加载",
+                size as f64 / (1024.0 * 1024.0)
+            ));
+        }
+    }
     let fetched = session
         .uid_fetch(uid.to_string(), "BODY.PEEK[]")
         .map_err(|err| format!("拉取邮件正文失败：{}", summarize_imap_error(&err)))?;
@@ -373,6 +387,9 @@ pub fn fetch_message_raw(
         .map(|bytes| bytes.to_vec())
         .ok_or_else(|| "服务器上找不到该邮件正文".to_string())?;
     let _ = session.logout();
+    if raw.len() > MAX_RAW_MESSAGE_BYTES as usize {
+        return Err("邮件原始体积超过 30 MB 上限，已停止加载".into());
+    }
     Ok(raw)
 }
 

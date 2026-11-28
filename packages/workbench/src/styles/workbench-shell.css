@@ -152,7 +152,7 @@
      fills read as one family against the warm sidebar. */
   --text: #37352f;
   --text-secondary: #5f5e5b;
-  --muted: #787774;
+  --muted: #6e6d6a;
   /* Monochrome accent: the historical `--green*` names are the interaction
      ink (focus, active, fills). Brand green survives only as a tiny status
      cue via --brand-green (e.g. the saved check). */

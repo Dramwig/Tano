@@ -128,8 +128,8 @@
   width: fit-content;
   min-height: 26px;
   list-style: none;
-  /* Metadata entry point stays quieter than body text until hovered. */
-  color: color-mix(in srgb, var(--muted) 72%, var(--paper));
+  /* Metadata entry point stays quieter than body text while meeting WCAG AA contrast. */
+  color: var(--muted);
   font-size: 13px;
   font-weight: 400;
   cursor: pointer;
@@ -137,7 +137,7 @@
 }
 .frontmatter-heading:hover,
 .frontmatter-panel[open] > .frontmatter-heading {
-  color: var(--muted);
+  color: var(--text);
 }
 .frontmatter-heading::-webkit-details-marker {
   display: none;

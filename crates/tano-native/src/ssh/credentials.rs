@@ -67,11 +67,34 @@ fn read_manifest(host_id: &str) -> Result<Option<CredentialManifest>, String> {
     Ok(Some(manifest))
 }
 
-fn remove_chunks(host_id: &str, manifest: &CredentialManifest) {
+fn delete_entry_strict(entry: &keyring::Entry) -> Result<(), String> {
+    match entry.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(_) => Err("无法清理系统凭据库中的 SSH 凭据，请解锁凭据库后重试".into()),
+    }
+}
+
+fn remove_chunks(host_id: &str, manifest: &CredentialManifest) -> Result<(), String> {
+    let mut first_error: Option<String> = None;
     for index in 0..manifest.chunks {
-        if let Ok(entry) = chunk_entry(host_id, manifest, index) {
-            let _ = entry.delete_credential();
+        match chunk_entry(host_id, manifest, index) {
+            Ok(entry) => {
+                if let Err(err) = delete_entry_strict(&entry) {
+                    if first_error.is_none() {
+                        first_error = Some(err);
+                    }
+                }
+            }
+            Err(err) => {
+                if first_error.is_none() {
+                    first_error = Some(err);
+                }
+            }
         }
+    }
+    match first_error {
+        Some(err) => Err(err),
+        None => Ok(()),
     }
 }
 
@@ -117,23 +140,23 @@ pub fn save_secrets(host_id: &str, secrets: &SshSecrets) -> Result<(), String> {
             .map_err(|_| "无法保存 SSH 凭据到系统凭据库".into())
     };
     if let Err(err) = commit() {
-        remove_chunks(host_id, &manifest);
+        let _ = remove_chunks(host_id, &manifest);
         return Err(err);
     }
     if let Some(old) = previous {
-        remove_chunks(host_id, &old);
+        let _ = remove_chunks(host_id, &old);
     }
     Ok(())
 }
 
 pub fn delete_secrets(host_id: &str) -> Result<(), String> {
     let _guard = KEYRING_LOCK.lock().map_err(|_| "无法访问系统凭据库")?;
-    let previous = read_manifest(host_id).ok().flatten();
-    if let Ok(entry) = manifest_entry(host_id) {
-        let _ = entry.delete_credential();
-    }
+    let previous = read_manifest(host_id)?;
+    // Delete chunks before removing the manifest so partial cleanup failure keeps retry metadata.
     if let Some(old) = previous {
-        remove_chunks(host_id, &old);
+        remove_chunks(host_id, &old)?;
     }
+    let entry = manifest_entry(host_id)?;
+    delete_entry_strict(&entry)?;
     Ok(())
 }

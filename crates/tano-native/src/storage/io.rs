@@ -146,6 +146,7 @@ pub(crate) fn write_code(
         .as_file()
         .set_permissions(fs::metadata(path).map_err(|e| e.to_string())?.permissions())
         .map_err(|e| e.to_string())?;
+    let _write_lock = FileWriteLock::acquire(path)?;
     if !path.exists() {
         return Ok(WriteResult::Missing);
     }
@@ -161,6 +162,54 @@ pub(crate) fn write_code(
             modified: modified(&fs::metadata(path).map_err(|e| e.to_string())?),
         },
     })
+}
+
+struct FileWriteLock {
+    lock_path: std::path::PathBuf,
+}
+
+impl FileWriteLock {
+    fn acquire(target: &Path) -> Result<Self, String> {
+        let parent = target.parent().ok_or("目标文件路径无效")?;
+        let name = target
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("file");
+        let key = &hash(name.as_bytes())[..16];
+        let lock_path = parent.join(format!(".tano-write-{key}.lock"));
+        for _ in 0..25 {
+            match fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&lock_path)
+            {
+                Ok(_) => return Ok(Self { lock_path }),
+                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+                    if let Ok(meta) = fs::metadata(&lock_path) {
+                        if let Ok(age) = meta.modified().and_then(|m| {
+                            std::time::SystemTime::now()
+                                .duration_since(m)
+                                .map_err(|_| std::io::Error::other("clock"))
+                        }) {
+                            if age.as_secs() > 30 {
+                                let _ = fs::remove_file(&lock_path);
+                                continue;
+                            }
+                        }
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(40));
+                }
+                Err(err) => return Err(err.to_string()),
+            }
+        }
+        Err("文件正被其他 Tano 进程写入，请稍后重试".into())
+    }
+}
+
+impl Drop for FileWriteLock {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.lock_path);
+    }
 }
 
 pub fn write(path: &Path, content: &str, expected: &str) -> Result<WriteResult, String> {
@@ -182,7 +231,8 @@ pub fn write(path: &Path, content: &str, expected: &str) -> Result<WriteResult, 
         .as_file()
         .set_permissions(fs::metadata(path).map_err(|e| e.to_string())?.permissions())
         .map_err(|e| e.to_string())?;
-    // Check again after staging: an external writer may have changed the file during I/O.
+    // Check again after staging under the shared write lock: serialize against MCP/desktop writers.
+    let _write_lock = FileWriteLock::acquire(path)?;
     if !path.exists() {
         return Ok(WriteResult::Missing);
     }
@@ -242,7 +292,26 @@ fn rename_noclobber(source: &Path, destination: &Path) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(any(windows, target_os = "android", target_os = "linux")))]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+fn rename_noclobber(source: &Path, destination: &Path) -> Result<(), String> {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+    let from = CString::new(source.as_os_str().as_bytes()).map_err(|e| e.to_string())?;
+    let to = CString::new(destination.as_os_str().as_bytes()).map_err(|e| e.to_string())?;
+    // renamex_np with RENAME_EXCL atomically moves both files and directories without clobbering.
+    let result = unsafe { libc::renamex_np(from.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) };
+    if result != 0 {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    Ok(())
+}
+
+#[cfg(not(any(
+    windows,
+    target_os = "android",
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "ios"
+)))]
 fn rename_noclobber(source: &Path, destination: &Path) -> Result<(), String> {
     fs::hard_link(source, destination).map_err(|e| e.to_string())?;
     if let Err(error) = fs::remove_file(source) {
@@ -394,9 +463,16 @@ pub fn duplicate_entry(root: &Path, from: &str) -> Result<String, String> {
         if destination.exists() {
             continue;
         }
-        copy_tree(&source, &destination).map_err(|error| {
-            format!("创建副本失败；若目标已出现，请检查部分内容：{relative}（{error}）")
-        })?;
+        let parent_dir = destination.parent().ok_or("目标父目录无效")?;
+        let staging = tempfile::Builder::new()
+            .prefix(".tano-copy-")
+            .tempdir_in(parent_dir)
+            .map_err(|error| format!("创建副本临时目录失败：{error}"))?;
+        let staged_target = staging.path().join("entry");
+        copy_tree(&source, &staged_target)
+            .map_err(|error| format!("创建副本失败（已自动清理临时内容）：{error}"))?;
+        rename_noclobber(&staged_target, &destination)
+            .map_err(|error| format!("提交副本失败（已自动清理临时内容）：{error}"))?;
         return Ok(relative);
     }
     Err("副本名称已用尽".into())

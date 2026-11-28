@@ -485,7 +485,16 @@ onBeforeUnmount(() => {
           }"
           role="link"
           tabindex="0"
-          :aria-label="t('打开文档：{0}，{1} 条连线', [node.label, node.degree])"
+          :aria-label="
+            (() => {
+              const linked = (layout?.edges ?? [])
+                .filter((edge) => edge.source.id === node.id || edge.target.id === node.id)
+                .map((edge) => (edge.source.id === node.id ? edge.target.label : edge.source.label))
+                .filter((label, index, all) => all.indexOf(label) === index);
+              const base = t('打开文档：{0}，{1} 条连线', [node.label, node.degree]);
+              return linked.length ? `${base}：${linked.slice(0, 8).join('、')}${linked.length > 8 ? '…' : ''}` : base;
+            })()
+          "
           @pointerdown.stop="startGesture($event, node)"
           @pointerenter="!gesture && (hovered = node.id)"
           @pointerleave="!gesture && (hovered = '')"

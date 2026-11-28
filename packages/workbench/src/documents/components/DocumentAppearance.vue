@@ -246,7 +246,7 @@ onBeforeUnmount(() => {
       <WorkspaceIcon v-else :icon="icon" :size="56" />
     </div>
     <div v-if="!readonly" class="document-title-actions" role="group" :aria-label="t('文档外观与评论')">
-      <WorkspaceIconPicker v-if="!icon" :icon="icon" :mode="mode" :label="t('文档图标')" align="start" trigger-class="document-title-action"
+      <WorkspaceIconPicker v-if="!icon" :icon="icon" :mode="mode" :label="t('文档图标')" trigger-label="" align="start" trigger-class="document-title-action"
         :disabled="disabled" @update:open="iconOpened" @select="save('icon', $event)" @upload="iconInput?.click()" @paste-image="uploadImage('icon', $event)">
         <template #preview><Smile :size="15" aria-hidden="true" /><span>{{ t('添加图标') }}</span></template>
       </WorkspaceIconPicker>
