@@ -1,7 +1,18 @@
 import { isPlanCompleted } from '@tano/protocol';
 import type { ObjectRecord } from '../objects/workspace-objects';
 export type SyncKind = 'calendar' | 'todo';
-export type ProviderId = 'google' | 'outlook' | 'icloud' | 'feishu' | 'caldav' | 'todoist' | 'microsoft';
+export type ProviderId =
+  | 'google'
+  | 'outlook'
+  | 'icloud'
+  | 'feishu'
+  | 'caldav'
+  | 'ics'
+  | 'google_tasks'
+  | 'dida365'
+  | 'ticktick'
+  | 'todoist'
+  | 'microsoft';
 export type ConnectionColor = 'blue' | 'emerald' | 'amber' | 'rose' | 'violet' | 'slate';
 export const CONNECTION_COLORS: readonly { id: ConnectionColor; label: string; css: string }[] = [
   { id: 'blue', label: '蓝', css: '#3b82f6' },
@@ -71,10 +82,14 @@ export const providers: { id: ProviderId; name: string; kinds: SyncKind[]; serve
   { id: 'google', name: 'Google 日历', kinds: ['calendar'], server: 'https://www.googleapis.com/calendar/v3/', hint: '在系统浏览器中授权访问日历。' },
   { id: 'outlook', name: 'Outlook 日历', kinds: ['calendar'], server: 'https://graph.microsoft.com/v1.0/me/', hint: '在系统浏览器中独立授权访问 Outlook 日历（Calendars.ReadWrite）。' },
   { id: 'icloud', name: 'iCloud 日历', kinds: ['calendar'], server: 'https://caldav.icloud.com/', hint: '使用 Apple 账号与 App 专用密码。' },
-  { id: 'feishu', name: '飞书日历', kinds: ['calendar'], server: '', hint: '从飞书的日历设置 → CalDAV 同步配置中获取服务器、用户名和密码。' },
-  { id: 'caldav', name: 'CalDAV', kinds: ['calendar', 'todo'], server: '', hint: '日历使用 VEVENT；Todo 需要服务器支持 VTODO。' },
-  { id: 'todoist', name: 'Todoist', kinds: ['todo'], server: 'https://api.todoist.com/api/v1/', hint: '在 Todoist 设置 → 集成 → 开发者中获取 API Token。' },
+  { id: 'feishu', name: '飞书日历', kinds: ['calendar'], server: 'https://caldav.feishu.cn/', hint: '从飞书的日历设置 → 第三方日历同步（CalDAV）中获取用户名和密码。' },
+  { id: 'google_tasks', name: 'Google Tasks', kinds: ['todo'], server: 'https://tasks.googleapis.com/tasks/v1/', hint: '在系统浏览器中独立授权访问 Google Tasks。' },
   { id: 'microsoft', name: 'Microsoft To Do', kinds: ['todo'], server: 'https://graph.microsoft.com/v1.0/me/todo/', hint: '在系统浏览器中授权访问任务清单。' },
+  { id: 'dida365', name: '滴答清单', kinds: ['todo'], server: 'https://api.dida365.com/open/v1/', hint: '使用滴答清单开放平台应用授权同步任务清单（中国版 dida365.com）。' },
+  { id: 'ticktick', name: 'TickTick', kinds: ['todo'], server: 'https://api.ticktick.com/open/v1/', hint: '使用 TickTick 开放平台应用授权同步任务清单（国际版 ticktick.com）。' },
+  { id: 'todoist', name: 'Todoist', kinds: ['todo'], server: 'https://api.todoist.com/api/v1/', hint: '在 Todoist 设置 → 集成 → 开发者中获取 API Token。' },
+  { id: 'caldav', name: 'CalDAV', kinds: ['calendar', 'todo'], server: '', hint: '日历使用 VEVENT；Todo 需要服务器支持 VTODO。' },
+  { id: 'ics', name: 'ICS / WebCal 订阅', kinds: ['calendar'], server: '', hint: '填写 https:// 或 webcal:// 公开/私有日历订阅链接，定时只读拉取更新。' },
 ];
 export const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 export function localValue(record: ObjectRecord, kind: SyncKind): ItemValue {

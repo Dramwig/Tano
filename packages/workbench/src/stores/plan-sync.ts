@@ -302,7 +302,8 @@ export const usePlanSyncStore = defineStore('plan-sync', () => {
         const adapter = remoteAdapter(account, c.kind);
         const remote = await adapter.list(c.collection.id);
         if (account.provider === 'todoist') remote.push(...await readMissingTodoist(account, c.bindings.filter(b => !remote.some(r => r.id === b.remote.id)).map(b => b.remote.id)));
-        await synchronize(c, adapter, port(c), save, remote, account.provider !== 'microsoft');
+        const idempotentCreate = !['microsoft', 'google_tasks', 'dida365', 'ticktick'].includes(account.provider);
+        await synchronize(c, adapter, port(c), save, remote, idempotentCreate);
       } catch (error) { c.error = String(error instanceof Error ? error.message : error); await save(); throw error; }
     });
   }

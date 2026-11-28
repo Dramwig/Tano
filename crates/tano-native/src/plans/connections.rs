@@ -155,8 +155,24 @@ fn write_accounts(
         crate::storage::create(&path, &body)
     }
 }
+fn normalize_ics_url(server: &str) -> String {
+    let trimmed = server.trim();
+    if let Some(rest) = trimmed
+        .strip_prefix("webcal://")
+        .or_else(|| trimmed.strip_prefix("WEBCAL://"))
+    {
+        format!("https://{rest}")
+    } else {
+        trimmed.to_string()
+    }
+}
 fn validate_server(provider: &str, server: &str) -> Result<tauri::Url, String> {
-    let url = tauri::Url::parse(server).map_err(|_| "服务器地址无效")?;
+    let normalized = if provider == "ics" {
+        normalize_ics_url(server)
+    } else {
+        server.to_string()
+    };
+    let url = tauri::Url::parse(&normalized).map_err(|_| "服务器地址无效")?;
     if url.scheme() != "https"
         || url.host_str().is_none()
         || !url.username().is_empty()
@@ -168,11 +184,14 @@ fn validate_server(provider: &str, server: &str) -> Result<tauri::Url, String> {
     let host = url.host_str().unwrap_or("");
     let allowed = match provider {
         "google" => host == "www.googleapis.com" && url.path().starts_with("/calendar/v3/"),
+        "google_tasks" => host == "tasks.googleapis.com" && url.path().starts_with("/tasks/v1/"),
         "microsoft" => host == "graph.microsoft.com" && url.path().starts_with("/v1.0/me/todo/"),
         "outlook" => {
             host == "graph.microsoft.com"
                 && (url.path() == "/v1.0/me/" || url.path().starts_with("/v1.0/me/calendars"))
         }
+        "dida365" => host == "api.dida365.com" && url.path().starts_with("/open/v1/"),
+        "ticktick" => host == "api.ticktick.com" && url.path().starts_with("/open/v1/"),
         "todoist" => host == "api.todoist.com" && url.path().starts_with("/api/v1/"),
         "icloud" => {
             host == "caldav.icloud.com"
@@ -180,7 +199,7 @@ fn validate_server(provider: &str, server: &str) -> Result<tauri::Url, String> {
                     && host.starts_with('p')
                     && host.contains("-caldav"))
         }
-        "feishu" | "caldav" => true,
+        "feishu" | "caldav" | "ics" => true,
         _ => false,
     };
     if !allowed {
@@ -190,9 +209,13 @@ fn validate_server(provider: &str, server: &str) -> Result<tauri::Url, String> {
 }
 fn request_url(account: &Account, value: &str) -> Result<tauri::Url, String> {
     let base = validate_server(&account.provider, &account.server)?;
-    let url = base.join(value).map_err(|_| "请求地址无效")?;
+    let url = if value.is_empty() {
+        base.clone()
+    } else {
+        base.join(value).map_err(|_| "请求地址无效")?
+    };
     validate_server(&account.provider, url.as_str())?;
-    if account.provider != "icloud" && url.origin() != base.origin() {
+    if !["icloud", "ics"].contains(&account.provider.as_str()) && url.origin() != base.origin() {
         return Err("服务器返回了其他站点的地址，已停止传递凭据".into());
     }
     Ok(url)
@@ -215,8 +238,11 @@ pub fn plan_account_save(
     mut account: Account,
     credentials: Secret,
 ) -> Result<Account, String> {
+    if account.provider == "ics" {
+        account.server = normalize_ics_url(&account.server);
+    }
     validate_server(&account.provider, &account.server)?;
-    if !["caldav", "icloud", "feishu", "todoist"].contains(&account.provider.as_str()) {
+    if !["caldav", "icloud", "feishu", "todoist", "ics"].contains(&account.provider.as_str()) {
         return Err("此服务需要浏览器授权".into());
     }
     if account.label.trim().is_empty() || account.label.len() > 200 {
@@ -251,8 +277,11 @@ fn oauth_endpoints(
 ) -> Result<(&'static str, &'static str, &'static str, &'static str), String> {
     match provider {
         "google" => Ok(("https://accounts.google.com/o/oauth2/v2/auth", "https://oauth2.googleapis.com/token", "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly", "https://www.googleapis.com/calendar/v3/")),
+        "google_tasks" => Ok(("https://accounts.google.com/o/oauth2/v2/auth", "https://oauth2.googleapis.com/token", "https://www.googleapis.com/auth/tasks", "https://tasks.googleapis.com/tasks/v1/")),
         "outlook" => Ok(("https://login.microsoftonline.com/common/oauth2/v2.0/authorize", "https://login.microsoftonline.com/common/oauth2/v2.0/token", "offline_access Calendars.ReadWrite", "https://graph.microsoft.com/v1.0/me/")),
         "microsoft" => Ok(("https://login.microsoftonline.com/common/oauth2/v2.0/authorize", "https://login.microsoftonline.com/common/oauth2/v2.0/token", "offline_access Tasks.ReadWrite", "https://graph.microsoft.com/v1.0/me/todo/")),
+        "dida365" => Ok(("https://dida365.com/oauth/authorize", "https://dida365.com/oauth/token", "tasks:read tasks:write", "https://api.dida365.com/open/v1/")),
+        "ticktick" => Ok(("https://ticktick.com/oauth/authorize", "https://ticktick.com/oauth/token", "tasks:read tasks:write", "https://api.ticktick.com/open/v1/")),
         _ => Err("不支持此授权服务".into()),
     }
 }
@@ -316,18 +345,26 @@ pub async fn plan_account_oauth(
         uuid::Uuid::new_v4().simple()
     );
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+    let uses_pkce = !["dida365", "ticktick"].contains(&provider.as_str());
     let mut url = tauri::Url::parse(authorize).map_err(|e| e.to_string())?;
-    url.query_pairs_mut().extend_pairs([
-        ("client_id", client_id.as_str()),
-        ("redirect_uri", redirect.as_str()),
-        ("response_type", "code"),
-        ("scope", scope),
-        ("state", state.as_str()),
-        ("code_challenge", challenge.as_str()),
-        ("code_challenge_method", "S256"),
-        ("access_type", "offline"),
-        ("prompt", "consent"),
-    ]);
+    {
+        let mut pairs = url.query_pairs_mut();
+        pairs.extend_pairs([
+            ("client_id", client_id.as_str()),
+            ("redirect_uri", redirect.as_str()),
+            ("response_type", "code"),
+            ("scope", scope),
+            ("state", state.as_str()),
+        ]);
+        if uses_pkce {
+            pairs.extend_pairs([
+                ("code_challenge", challenge.as_str()),
+                ("code_challenge_method", "S256"),
+                ("access_type", "offline"),
+                ("prompt", "consent"),
+            ]);
+        }
+    }
     app.opener()
         .open_url(url.as_str(), None::<String>)
         .map_err(|_| "无法打开系统浏览器")?;
@@ -368,8 +405,10 @@ pub async fn plan_account_oauth(
         ("code", code),
         ("redirect_uri", redirect),
         ("client_id", client_id),
-        ("code_verifier", verifier),
     ];
+    if uses_pkce {
+        form.push(("code_verifier", verifier));
+    }
     if !client_secret.is_empty() {
         form.push(("client_secret", client_secret));
     }
@@ -398,7 +437,15 @@ pub async fn plan_remote_request(
 ) -> Result<Value, String> {
     let account = accounts(&app)?.remove(&account_id).ok_or("连接已移除")?;
     let mut credentials = secret(&account_id)?;
-    if ["google", "microsoft", "outlook"].contains(&account.provider.as_str())
+    if [
+        "google",
+        "google_tasks",
+        "microsoft",
+        "outlook",
+        "dida365",
+        "ticktick",
+    ]
+    .contains(&account.provider.as_str())
         && credentials.expires_at <= now() + 60
     {
         if credentials.refresh_token.is_empty() {
@@ -431,11 +478,13 @@ pub async fn plan_remote_request(
             reqwest::Method::from_bytes(method.as_bytes()).map_err(|e| e.to_string())?,
             url.clone(),
         );
-        request = if credentials.access_token.is_empty() {
-            request.basic_auth(&credentials.username, Some(&credentials.password))
-        } else {
-            request.bearer_auth(&credentials.access_token)
-        };
+        if account.provider != "ics" {
+            request = if credentials.access_token.is_empty() {
+                request.basic_auth(&credentials.username, Some(&credentials.password))
+            } else {
+                request.bearer_auth(&credentials.access_token)
+            };
+        }
         for (key, value) in &headers {
             if ![
                 "content-type",
@@ -556,7 +605,7 @@ mod tests {
         let outlook = Account {
             provider: "outlook".into(),
             server: "https://graph.microsoft.com/v1.0/me/".into(),
-            ..a
+            ..a.clone()
         };
         assert!(request_url(&outlook, "calendars?$top=100").is_ok());
         assert!(request_url(
@@ -568,5 +617,40 @@ mod tests {
         assert!(request_url(&outlook, "https://graph.microsoft.com/v1.0/me/todo/lists").is_err());
         let (_, _, scope, _) = oauth_endpoints("outlook").unwrap();
         assert_eq!(scope, "offline_access Calendars.ReadWrite");
+
+        let ics = Account {
+            provider: "ics".into(),
+            server: "webcal://example.test/holidays.ics".into(),
+            ..a.clone()
+        };
+        assert_eq!(
+            request_url(&ics, "").unwrap().as_str(),
+            "https://example.test/holidays.ics"
+        );
+        assert!(validate_server("ics", "http://example.test/holidays.ics").is_err());
+
+        let gtasks = Account {
+            provider: "google_tasks".into(),
+            server: "https://tasks.googleapis.com/tasks/v1/".into(),
+            ..a.clone()
+        };
+        assert!(request_url(&gtasks, "users/@me/lists").is_ok());
+        assert!(request_url(&gtasks, "https://www.googleapis.com/calendar/v3/").is_err());
+
+        let dida = Account {
+            provider: "dida365".into(),
+            server: "https://api.dida365.com/open/v1/".into(),
+            ..a.clone()
+        };
+        assert!(request_url(&dida, "project").is_ok());
+        assert!(request_url(&dida, "https://api.ticktick.com/open/v1/project").is_err());
+
+        let ticktick = Account {
+            provider: "ticktick".into(),
+            server: "https://api.ticktick.com/open/v1/".into(),
+            ..a
+        };
+        assert!(request_url(&ticktick, "project").is_ok());
+        assert!(request_url(&ticktick, "https://api.dida365.com/open/v1/project").is_err());
     }
 }

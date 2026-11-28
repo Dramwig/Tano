@@ -13,6 +13,9 @@
 | 日历 | iCloud | Apple 账号 + App 专用密码，通过 CalDAV |
 | 日历 | 飞书 | 飞书日历设置生成的 CalDAV 服务器、用户名和密码 |
 | 日历 / Todo | CalDAV | HTTPS 服务器与应用密码；Todo 要求服务器明确支持 VTODO |
+| 日历 | ICS / WebCal 订阅 | 无需账号，填写 `https://` 或 `webcal://` 订阅地址定时只读拉取 |
+| Todo | Google Tasks | 系统浏览器 OAuth，独立授权 `https://www.googleapis.com/auth/tasks` |
+| Todo | 滴答清单 / TickTick | 系统浏览器 OAuth，授权 Open API v1 (`tasks:read tasks:write`) |
 | Todo | Todoist | API Token，使用统一 API v1 |
 | Todo | Microsoft To Do | 系统浏览器 OAuth，授权 Microsoft Graph Tasks.ReadWrite |
 | 日历 / Todo | `.ics` 文件 | 无需账号，分别读取 VEVENT / VTODO |

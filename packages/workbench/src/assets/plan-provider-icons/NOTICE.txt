@@ -10,6 +10,13 @@ https://www.feishu.cn/favicon.ico
 google-calendar.svg — Google Calendar icon (2020).
 https://commons.wikimedia.org/wiki/File:Google_Calendar_icon_(2020).svg
 
+google-tasks.png — Google Tasks product icon from Google.
+https://www.gstatic.com/images/branding/product/2x/tasks_96dp.png
+
+ticktick.png — TickTick and Dida365 use the same official website icon.
+https://d107mjio2rjf74.cloudfront.net/web/static/img/apple-touch-icon-120x120.png
+https://cncdn.dida365.com/web/static/img/apple-touch-icon-120x120.png
+
 microsoft-todo.svg — Microsoft To Do icon.
 https://commons.wikimedia.org/wiki/File:Microsoft_To-Do_icon.svg
 

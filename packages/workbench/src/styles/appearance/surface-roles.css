@@ -42,7 +42,7 @@
   box-shadow: var(--surface-control-shadow);
 }
 
-:is(.settings-row select, .settings-row input, .modal input, [data-surface-role='dialog'] input) {
+:is(.settings-row select, .settings-row input, .modal input, [data-surface-role='dialog'] input, [data-surface-role='dialog'] select) {
   color: var(--text);
   background-color: var(--surface);
   border-color: var(--surface-control-border);

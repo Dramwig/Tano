@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { CalendarDays, FileUp } from 'lucide-vue-next';
+import { CalendarDays, FileUp, Link2 } from 'lucide-vue-next';
 import feishu from '../../assets/plan-provider-icons/feishu.png';
 import googleCalendar from '../../assets/plan-provider-icons/google-calendar.svg';
+import googleTasks from '../../assets/plan-provider-icons/google-tasks.png';
 import microsoftTodo from '../../assets/plan-provider-icons/microsoft-todo.svg';
+import ticktick from '../../assets/plan-provider-icons/ticktick.png';
 import todoist from '../../assets/plan-provider-icons/todoist.svg';
 import outlook from '../../assets/mail-provider-icons/outlook.svg';
 import icloud from '../../assets/mail-provider-icons/icloud.svg';
@@ -15,11 +17,18 @@ const icons = new Map([
   ['outlook', outlook],
   ['icloud', icloud],
   ['feishu', feishu],
+  ['google_tasks', googleTasks],
+  ['dida365', ticktick],
+  ['ticktick', ticktick],
   ['todoist', todoist],
   ['microsoft', microsoftTodo],
 ]);
 const icon = computed(() => icons.get(props.provider));
-const glyph = computed(() => (props.provider === 'file' ? FileUp : CalendarDays));
+const glyph = computed(() => {
+  if (props.provider === 'file') return FileUp;
+  if (props.provider === 'ics') return Link2;
+  return CalendarDays;
+});
 </script>
 
 <template>

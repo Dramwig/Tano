@@ -3,6 +3,7 @@ import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { resizeHeight, settleHeight } from '@tano/editor/motion';
 import { t, uiLocale } from '../../i18n/i18n';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { AlertTriangle, CalendarDays, Check, ChevronLeft, ChevronRight, ListTodo, RefreshCw, Trash2, Unlink, X } from 'lucide-vue-next';
@@ -50,9 +51,34 @@ watch(target, (value) => {
   }
 });
 const panel = ref<HTMLElement>();
+const contentSizer = ref<HTMLElement>();
+const contentInner = ref<HTMLElement>();
+let sizeObserver: ResizeObserver | undefined;
+let shownHeight = 0;
+function observeContent(inner: HTMLElement | undefined) {
+  sizeObserver?.disconnect();
+  sizeObserver = undefined;
+  shownHeight = 0;
+  const box = contentSizer.value;
+  if (!inner || !box || typeof ResizeObserver === 'undefined') return;
+  sizeObserver = new ResizeObserver(() => {
+    const cap = Math.max(180, Math.min(760, window.innerHeight * 0.9) - 52);
+    const next = Math.min(inner.getBoundingClientRect().height, cap);
+    if (!shownHeight || Math.abs(next - shownHeight) < 0.5) {
+      shownHeight = next;
+      return;
+    }
+    const from = box.getAnimations?.().length ? box.getBoundingClientRect().height : shownHeight;
+    settleHeight(box);
+    shownHeight = next;
+    resizeHeight(box, from, next, { kind: 'smooth' });
+  });
+  sizeObserver.observe(inner);
+}
+watch(contentInner, observeContent, { flush: 'post' });
 let previous: HTMLElement | null;
 onMounted(async () => { previous = document.activeElement as HTMLElement; await nextTick(); panel.value?.focus(); });
-onUnmounted(() => previous?.isConnected && previous.focus());
+onUnmounted(() => { sizeObserver?.disconnect(); previous?.isConnected && previous.focus(); });
 function keyboard(event: KeyboardEvent) {
   if (event.key === 'Escape') { event.stopPropagation(); if (!working.value) emit('close'); }
   if (event.key !== 'Tab' || !panel.value) return;
@@ -63,6 +89,7 @@ function keyboard(event: KeyboardEvent) {
 watch(kind, () => reset());
 function reset() {
   selectedProvider.value = undefined;
+  caldavPresetId.value = '';
   account.value = undefined;
   preview.value = undefined;
   collections.value = [];
@@ -74,17 +101,53 @@ function reset() {
   direction.value = target.value === 'workspace' && isSharedWorkspace.value ? 'pull' : 'both';
   color.value = defaultConnectionColor(sync.connections.length);
 }
+const FEISHU_PRESETS = [
+  { id: 'feishu-cn', name: '飞书（中国版）', server: 'https://caldav.feishu.cn/', hint: '' },
+  { id: 'lark-global', name: 'Lark（国际版）', server: 'https://caldav.larksuite.com/', hint: '' },
+] as const;
+const CALDAV_PRESETS = [
+  { id: 'dingtalk', name: '钉钉日历', server: 'https://calendar.dingtalk.com/dav/', hint: '在钉钉日历设置 → 第三方日历同步中获取账号与密码。' },
+  { id: 'qq', name: 'QQ 邮箱', server: 'https://dav.qq.com/', hint: '使用 QQ 邮箱地址与邮箱设置中生成的授权码。' },
+  { id: 'netease163', name: '网易 163', server: 'https://dav.163.com/', hint: '使用 163 邮箱地址与客户端授权密码。' },
+  { id: 'nextcloud', name: 'Nextcloud', server: 'https://cloud.example.com/remote.php/dav/', hint: '替换为你的 Nextcloud 实例地址，建议使用应用密码。' },
+] as const;
+const caldavPresetId = ref('');
+const serverPresets = computed(() =>
+  selectedProvider.value === 'caldav'
+    ? CALDAV_PRESETS
+    : selectedProvider.value === 'feishu'
+      ? FEISHU_PRESETS
+      : [],
+);
+const activeServerPreset = computed(() => serverPresets.value.find((p) => p.id === caldavPresetId.value));
+function onServerPresetChange(event: Event) {
+  const id = (event.target as HTMLSelectElement).value;
+  caldavPresetId.value = id;
+  const preset = serverPresets.value.find((p) => p.id === id);
+  if (!preset) return;
+  if (selectedProvider.value === 'caldav') label.value = preset.name;
+  server.value = preset.server;
+}
+const OAUTH_PROVIDERS: readonly ProviderId[] = ['google', 'google_tasks', 'outlook', 'microsoft', 'dida365', 'ticktick'];
+const isOAuthProvider = (id?: ProviderId) => Boolean(id && OAUTH_PROVIDERS.includes(id));
 function chooseProvider(id: ProviderId) {
   reset(); selectedProvider.value = id; const p = provider.value!; label.value = p.name; server.value = p.server;
   clientId.value =
     id === 'google'
       ? import.meta.env.VITE_GOOGLE_CALENDAR_CLIENT_ID || ''
-      : id === 'outlook'
-        ? import.meta.env.VITE_OUTLOOK_CALENDAR_CLIENT_ID || ''
-        : id === 'microsoft'
-          ? import.meta.env.VITE_MICROSOFT_TODO_CLIENT_ID || ''
-          : '';
+      : id === 'google_tasks'
+        ? import.meta.env.VITE_GOOGLE_TASKS_CLIENT_ID || import.meta.env.VITE_GOOGLE_CALENDAR_CLIENT_ID || ''
+        : id === 'outlook'
+          ? import.meta.env.VITE_OUTLOOK_CALENDAR_CLIENT_ID || ''
+          : id === 'microsoft'
+            ? import.meta.env.VITE_MICROSOFT_TODO_CLIENT_ID || ''
+            : id === 'dida365'
+              ? import.meta.env.VITE_DIDA365_CLIENT_ID || ''
+              : id === 'ticktick'
+                ? import.meta.env.VITE_TICKTICK_CLIENT_ID || ''
+                : '';
   selectedWorkspaceId.value = workspace.workspace?.id;
+  caldavPresetId.value = id === 'feishu' ? 'feishu-cn' : '';
 }
 async function run(action: () => Promise<unknown>) {
   working.value = true; error.value = ''; message.value = '';
@@ -102,11 +165,28 @@ async function connect() {
   if (!provider.value || !sync.available) return;
   await run(async () => {
     let result: Account;
-    if (['google', 'outlook', 'microsoft'].includes(provider.value!.id)) result = await invoke<Account>('plan_account_oauth', { provider: provider.value!.id, label: label.value, clientId: clientId.value.trim(), clientSecret: clientSecret.value });
-    else result = await invoke<Account>('plan_account_save', {
-      account: { id: '', label: label.value, provider: provider.value!.id, server: server.value.trim() },
-      credentials: provider.value!.id === 'todoist' ? { accessToken: password.value } : { username: username.value, password: password.value },
-    });
+    if (isOAuthProvider(provider.value!.id)) {
+      result = await invoke<Account>('plan_account_oauth', {
+        provider: provider.value!.id,
+        label: label.value,
+        clientId: clientId.value.trim(),
+        clientSecret: clientSecret.value,
+      });
+    } else {
+      const normalizedServer =
+        provider.value!.id === 'ics'
+          ? server.value.trim().replace(/^webcal:\/\//i, 'https://')
+          : server.value.trim();
+      result = await invoke<Account>('plan_account_save', {
+        account: { id: '', label: label.value, provider: provider.value!.id, server: normalizedServer },
+        credentials:
+          provider.value!.id === 'todoist'
+            ? { accessToken: password.value }
+            : provider.value!.id === 'ics'
+              ? {}
+              : { username: username.value, password: password.value },
+      });
+    }
     password.value = ''; clientSecret.value = '';
     await sync.refresh(); await selectAccount(result);
   });
@@ -174,7 +254,8 @@ const time = (value?: string) => value ? new Date(value).toLocaleString(uiLocale
           </div>
           <button type="button" class="icon-button" :aria-label="t('关闭同步设置')" :data-tooltip="t('关闭')" :disabled="working" @click="emit('close')"><X :size="16" /></button>
         </header>
-        <div class="connection-content">
+        <div ref="contentSizer" class="connection-sizer">
+        <div ref="contentInner" class="connection-content">
           <p v-if="error || sync.loadError" class="connection-alert is-error" role="alert"><AlertTriangle :size="14" /><span>{{ error || sync.loadError }}</span></p>
           <p v-if="message" class="connection-alert is-success" role="status"><Check :size="14" /><span>{{ message }}</span></p>
           <template v-if="!inFlow">
@@ -276,18 +357,50 @@ const time = (value?: string) => value ? new Date(value).toLocaleString(uiLocale
           <template v-else-if="provider">
             <p class="connection-hint">{{ provider.hint }}</p>
             <form v-if="!account" class="connection-form" @submit.prevent="connect">
-              <label class="connection-field">{{ t('连接名称') }}<input v-model="label" required maxlength="80" autocomplete="off" /></label>
-              <template v-if="['google', 'outlook', 'microsoft'].includes(provider.id)">
-                <p class="connection-note">{{ t('当前构建需要配置自己的 OAuth 应用。') }}{{ provider.id === 'google' ? t('使用 Google Cloud 的桌面应用客户端，并启用 Calendar API。') : provider.id === 'outlook' ? t('使用 Microsoft Entra 公共客户端，允许个人/组织账号，配置桌面应用回调 http://localhost 并授予 Calendars.ReadWrite。') : t('使用 Microsoft Entra 公共客户端，允许个人账号，配置桌面应用回调 http://localhost 并授予 Tasks.ReadWrite。') }}</p>
+              <div class="connection-field">
+                <span>{{ t('连接名称') }}</span>
+                <div class="connection-name-row">
+                  <input v-model="label" required maxlength="80" autocomplete="off" :aria-label="t('连接名称')" />
+                  <select
+                    v-if="serverPresets.length"
+                    class="connection-preset-select"
+                    :value="caldavPresetId"
+                    :aria-label="provider.id === 'feishu' ? t('服务区域') : t('快捷预设')"
+                    @change="onServerPresetChange"
+                  >
+                    <option v-if="provider.id === 'caldav'" value="">{{ t('快捷预设') }}</option>
+                    <option v-for="preset in serverPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
+                  </select>
+                </div>
+                <p v-if="activeServerPreset?.hint" class="connection-note">{{ activeServerPreset.hint }}</p>
+              </div>
+              <template v-if="isOAuthProvider(provider.id)">
+                <p class="connection-note">{{ t('当前构建需要配置自己的 OAuth 应用。') }}{{
+                  provider.id === 'google'
+                    ? t('使用 Google Cloud 的桌面应用客户端，并启用 Calendar API。')
+                    : provider.id === 'google_tasks'
+                      ? t('使用 Google Cloud 的桌面应用客户端，并启用 Tasks API。')
+                      : provider.id === 'outlook'
+                        ? t('使用 Microsoft Entra 公共客户端，允许个人/组织账号，配置桌面应用回调 http://localhost 并授予 Calendars.ReadWrite。')
+                        : provider.id === 'microsoft'
+                          ? t('使用 Microsoft Entra 公共客户端，允许个人账号，配置桌面应用回调 http://localhost 并授予 Tasks.ReadWrite。')
+                          : provider.id === 'dida365'
+                            ? t('在滴答清单开放平台创建应用，配置回调 http://127.0.0.1 并填写 Client ID 与 Client Secret。')
+                            : t('在 TickTick Open API 平台创建应用，配置回调 http://127.0.0.1 并填写 Client ID 与 Client Secret。')
+                }}</p>
                 <label class="connection-field">{{ t('应用 Client ID') }}<input v-model="clientId" required autocomplete="off" /></label>
-                <label v-if="provider.id === 'google'" class="connection-field">{{ t('Client Secret（若应用提供）') }}<input v-model="clientSecret" type="password" autocomplete="off" /></label>
+                <label v-if="['google', 'google_tasks', 'dida365', 'ticktick'].includes(provider.id)" class="connection-field">{{ ['dida365', 'ticktick'].includes(provider.id) ? 'Client Secret' : t('Client Secret（若应用提供）') }}<input v-model="clientSecret" type="password" :required="['dida365', 'ticktick'].includes(provider.id)" autocomplete="off" /></label>
+              </template>
+              <template v-else-if="provider.id === 'ics'">
+                <label class="connection-field">{{ t('订阅地址（HTTPS 或 WebCal）') }}<input v-model="server" type="text" required placeholder="https://calendar.example.com/feed.ics" autocomplete="url" /></label>
+                <p class="connection-note">{{ t('支持 https:// 或 webcal:// 链接，仅作只读定时拉取，不会向远端回写。') }}</p>
               </template>
               <template v-else>
                 <template v-if="provider.id !== 'todoist'"><label class="connection-field">{{ t('服务器') }}<input v-model="server" type="url" required placeholder="https://calendar.example.com/" autocomplete="url" /></label><label class="connection-field">{{ provider.id === 'icloud' ? t('Apple 账号') : t('用户名') }}<input v-model="username" required autocomplete="username" /></label></template>
                 <label class="connection-field">{{ provider.id === 'todoist' ? 'API Token' : provider.id === 'icloud' ? t('App 专用密码') : t('密码 / 应用密码') }}<input v-model="password" type="password" required autocomplete="new-password" /></label>
               </template>
-              <p class="connection-note">{{ t('凭据保存在此设备的系统凭据库，不写入工作区文件。') }}</p>
-              <div class="connection-form-footer"><span v-if="working">{{ ['google', 'outlook', 'microsoft'].includes(provider.id) ? t('请在浏览器完成授权…') : t('正在读取清单…') }}</span><button class="connection-primary" type="submit" :disabled="working || !!sync.busy">{{ ['google', 'outlook', 'microsoft'].includes(provider.id) ? t('在浏览器中授权') : t('连接并读取清单') }}</button></div>
+              <p v-if="provider.id !== 'ics'" class="connection-note">{{ t('凭据保存在此设备的系统凭据库，不写入工作区文件。') }}</p>
+              <div class="connection-form-footer"><span v-if="working">{{ isOAuthProvider(provider.id) ? t('请在浏览器完成授权…') : t('正在读取清单…') }}</span><button class="connection-primary" type="submit" :disabled="working || !!sync.busy">{{ isOAuthProvider(provider.id) ? t('在浏览器中授权') : provider.id === 'ics' ? t('验证并读取订阅') : t('连接并读取清单') }}</button></div>
             </form>
             <form v-else class="connection-form" @submit.prevent="enable">
               <label class="connection-field">{{ kind === 'calendar' ? t('选择日历') : t('选择任务清单') }}<select v-model="collectionId" required><option v-for="c in collections" :key="c.id" :value="c.id">{{ c.name }}{{ c.writable ? '' : t('（只读）') }}</option></select></label>
@@ -321,6 +434,7 @@ const time = (value?: string) => value ? new Date(value).toLocaleString(uiLocale
           </template>
           <input ref="file" type="file" accept=".ics,text/calendar" class="connection-file-input" :aria-label="t('选择 iCalendar 文件')" @change="readFile" />
         </div>
+        </div>
       </section>
     </ModalBackdrop>
   </Teleport>
@@ -329,7 +443,7 @@ const time = (value?: string) => value ? new Date(value).toLocaleString(uiLocale
 <style scoped>
 @layer components {
 .plan-connections-backdrop { z-index: 95; padding: 20px; }
-.plan-connections { width: 600px; max-width: 100%; max-height: min(760px, 90dvh); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-dialog, 14px); background: var(--paper); color: var(--text); box-shadow: var(--dialog-shadow, 0 24px 80px #00000026, 0 4px 16px #00000014); outline: none; }
+.plan-connections { width: min(480px, 100%); max-height: min(760px, 90dvh); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-dialog, 14px); background: var(--paper); color: var(--text); box-shadow: var(--dialog-shadow, 0 24px 80px #00000026, 0 4px 16px #00000014); outline: none; }
 .connection-header { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 4px 20px; }
 .connection-header-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .connection-header-title > .icon-button { margin-left: -8px; }
@@ -340,14 +454,20 @@ p { margin: 0; }
 .connection-tabs button { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 6px; color: var(--muted); font-size: 12px; transition: background-color var(--motion-quick, 140ms) var(--ease-standard), color var(--motion-quick, 140ms) var(--ease-standard), box-shadow var(--motion-quick, 140ms) var(--ease-standard); }
 .connection-tabs button:not(:disabled):hover { color: var(--text); }
 .connection-tabs button[aria-pressed='true'] { background: var(--paper); color: var(--text); box-shadow: 0 1px 2px #0000001a, 0 0 0 1px var(--line); }
-.connection-content { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 24px 22px; display: flex; flex-direction: column; gap: 22px; }
+.connection-sizer { flex: 1; min-height: 0; overflow-y: auto; }
+.connection-content { padding: 10px 20px 20px; display: flex; flex-direction: column; gap: 18px; }
+.connection-name-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.connection-name-row input { flex: 1; min-width: 0; }
+.connection-name-row .connection-preset-select { flex: 0 0 auto; width: auto; max-width: 44%; }
 .connection-content > .connection-alert + .connection-alert { margin-top: -14px; }
 .connection-note, .connection-hint { font-size: 12px; color: var(--muted); line-height: 1.7; }
 .connection-hint { margin-bottom: -6px; }
 .connection-note.is-spaced { margin-top: 10px; }
 /* Provider picker — same rhythm as the mail provider grid. */
 .connection-providers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.connection-provider { --i: 0; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 12px 0 10px; border: 1px solid var(--line); border-radius: var(--radius-card, 10px); background: var(--paper); color: var(--text); font-size: 14px; text-align: left; animation: tano-rise-in var(--motion-spring, 380ms) var(--ease-spring-smooth) both; animation-delay: calc(40ms + var(--i) * 28ms); transition: background-color var(--motion-quick, 140ms) var(--ease-standard), border-color var(--motion-quick, 140ms) var(--ease-standard), box-shadow var(--motion-base, 220ms) var(--ease-standard); }
+.connection-provider { --i: 0; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius-card, 10px); background: var(--paper); color: var(--text); font-size: 13px; text-align: left; animation: tano-rise-in var(--motion-spring, 380ms) var(--ease-spring-smooth) both; animation-delay: calc(40ms + var(--i) * 28ms); transition: background-color var(--motion-quick, 140ms) var(--ease-standard), border-color var(--motion-quick, 140ms) var(--ease-standard), box-shadow var(--motion-base, 220ms) var(--ease-standard); }
+.connection-provider :deep(.plan-provider-icon) { width: 26px; height: 26px; }
+.connection-provider :deep(.plan-provider-icon img) { width: 20px; height: 20px; }
 .connection-provider:not(:disabled):hover { background: var(--surface); border-color: var(--control-border); box-shadow: 0 2px 8px #0000000a; }
 .connection-provider-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .connection-provider-chevron { flex-shrink: 0; color: var(--muted); opacity: 0; translate: -4px 0; transition: opacity var(--motion-quick, 140ms) var(--ease-standard), translate var(--motion-spring, 380ms) var(--ease-spring); }
