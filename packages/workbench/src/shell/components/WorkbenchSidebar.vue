@@ -84,6 +84,7 @@ const {
   createNewEntry,
   noteCount,
   sidebarCalendarDate,
+  calendarViewportRange,
   openCalendar,
   showPlanEvent,
   extensions,
@@ -443,6 +444,7 @@ function setBrandButton(el: unknown) {
       :workspace-only="navigationContext === 'workspace'"
       id="sidebar-plan-panel"
       :date="sidebarCalendarDate"
+      :viewport-range="calendarViewportRange"
       @select-date="openCalendar"
       @select-event="showPlanEvent"
     />

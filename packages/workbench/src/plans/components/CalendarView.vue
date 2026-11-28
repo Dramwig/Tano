@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import './calendar-shared.css';
-import { computed, onMounted, onUnmounted, ref, shallowRef, useId } from 'vue';
+import { computed, onMounted, onUnmounted, ref, shallowRef, useId, watch } from 'vue';
 import { X } from 'lucide-vue-next';
 import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
 import { t, uiLocale } from '../../i18n/i18n';
@@ -10,11 +10,13 @@ import { usePlanStore, type PlanScope } from '../../stores/plans';
 import {
   calendarDayEntries,
   localDayKey,
+  type CalendarDateRange,
   type CalendarFilter,
   type CalendarViewMode,
 } from '../calendar';
 import { buildCalendarDayIndex, EMPTY_ENTRIES } from '../plan-index';
 import { writePlanDate, type PlanDateValue } from '../plan-date';
+import { planDateFromSlot } from '../calendar-interaction';
 import { useCalendarScroll } from '../composables/use-calendar-scroll';
 import { useCalendarViewport } from '../composables/use-calendar-viewport';
 import { useCalendarInteractions } from '../composables/use-calendar-interactions';
@@ -49,6 +51,7 @@ const emit = defineEmits<{
   'visible-month': [date: Date];
   'visible-year': [date: Date];
   'visible-timeline': [date: Date];
+  'visible-range': [range: CalendarDateRange | undefined];
 }>();
 
 const { window } = useWindowContext();
@@ -100,6 +103,7 @@ const {
   onVisibleMonth: (value) => emit('visible-month', value),
   onVisibleYear: (value) => emit('visible-year', value),
   onVisibleTimeline: (value) => emit('visible-timeline', value),
+  onVisibleRange: (value) => emit('visible-range', value),
   onSelectMode: (value) => emit('select-mode', value),
   // Hosts treat every visible-* date as the calendar's current date.
   onFocusDate: (value) => emit('visible-timeline', value),
@@ -160,11 +164,28 @@ const viewLabel = computed(
 
 // --- Quick-Create State ---
 const createDraft = ref<QuickCreateDraft>();
+/** Set when the draft came from a timeline range: the form then opens beside that range. */
+const createAnchored = ref(false);
+function createAnchorRect() {
+  const range = shell.value?.querySelector<HTMLElement>('.calendar-slot-preview.is-pending, .calendar-pending-event');
+  if (!range) return undefined;
+  // Where the range is going, not where its glide currently is: its inline box is the target,
+  // laid out against the timeline grid.
+  const grid = range.offsetParent as HTMLElement | null;
+  const left = Number.parseFloat(range.style.left);
+  const top = Number.parseFloat(range.style.top);
+  const width = Number.parseFloat(range.style.width);
+  const height = Number.parseFloat(range.style.height);
+  if (!grid || ![left, top, width, height].every(Number.isFinite)) return range.getBoundingClientRect();
+  const origin = grid.getBoundingClientRect();
+  return new DOMRect(origin.left + grid.clientLeft + left, origin.top + grid.clientTop + top, width, height);
+}
 const createSaving = ref(false);
 const createError = ref('');
 
-function openQuickCreate(planDate: PlanDateValue, checkable = false) {
+function openQuickCreate(planDate: PlanDateValue, checkable = false, anchored = false) {
   if (!canCreate.value || createSaving.value) return;
+  createAnchored.value = anchored;
   const preferred: PlanScope = plans.defaultScope === 'personal' ? 'personal' : 'workspace';
   const scope: PlanScope =
     preferred === 'personal'
@@ -178,6 +199,8 @@ function closeQuickCreate() {
   if (createSaving.value) return;
   createDraft.value = undefined;
   createError.value = '';
+  createAnchored.value = false;
+  interactions.dismissPendingSlot();
 }
 
 async function submitQuickCreate() {
@@ -199,6 +222,8 @@ async function submitQuickCreate() {
       plans.workspaceId,
     );
     createDraft.value = undefined;
+    createAnchored.value = false;
+    interactions.dismissPendingSlot();
   } catch (reason) {
     createError.value = String(reason);
   } finally {
@@ -215,6 +240,17 @@ const interactions = useCalendarInteractions({
   openQuickCreate,
 });
 
+// Esc on the calendar drops the range, and with it the popover that belongs to it;
+// stretching the range's handle while the popover is open updates the draft's time.
+watch(
+  () => interactions.pendingSlot.value,
+  (slot) => {
+    if (!createAnchored.value || !createDraft.value) return;
+    if (!slot) closeQuickCreate();
+    else if (slot.confirmed) createDraft.value.planDate = planDateFromSlot(slot.day, slot.startMinutes, slot.endMinutes);
+  },
+);
+
 const viewport = useCalendarViewport({
   date: () => props.date,
   mode: () => props.mode,
@@ -228,9 +264,11 @@ const viewport = useCalendarViewport({
   isInteracting: () => Boolean(interactions.draggingKey.value || interactions.resizing.value),
 });
 
+const effectiveRecords = computed(() => interactions.applyOptimistic(sourceRecords.value));
+
 const dayIndex = computed(() =>
   buildCalendarDayIndex(
-    sourceRecords.value,
+    effectiveRecords.value,
     viewport.dataWindow.value[0],
     viewport.dataWindow.value[1],
     filter.value,
@@ -244,7 +282,7 @@ const dayPopoverEntries = (day: Date) => {
     return [...(idx.entriesByDay.get(key) ?? EMPTY_ENTRIES)];
   }
   return calendarDayEntries(
-    buildCalendarDayIndex(sourceRecords.value, day, day, filter.value).inWindowRecords,
+    buildCalendarDayIndex(effectiveRecords.value, day, day, filter.value).inWindowRecords,
     day,
   );
 };
@@ -269,6 +307,7 @@ onMounted(() => {
   nowTimer = setInterval(() => { nowMinutes.value = currentMinutes(); }, 60_000);
 });
 onUnmounted(() => {
+  emit('visible-range', undefined);
   shellResize?.disconnect();
   if (nowTimer) clearInterval(nowTimer);
 });
@@ -287,8 +326,15 @@ onUnmounted(() => {
     <main
       ref="scroll"
       class="calendar-view"
-      :class="{ 'calendar-view-timeline': timeline, 'calendar-view-month': mode === 'month', 'calendar-view-year': mode === 'year' }"
+      :class="{
+        'calendar-view-timeline': timeline,
+        'calendar-view-month': mode === 'month',
+        'calendar-view-year': mode === 'year',
+        'pans-on-drag': (mode === 'month' || mode === 'year') && interactions.panReady.value,
+        'is-panning': (mode === 'month' || mode === 'year') && interactions.panning.value,
+      }"
       :aria-label="t('日历{0}', [viewLabel])"
+      @pointerdown="(mode === 'month' || mode === 'year') && interactions.startViewPan($event)"
       @scroll.passive="onCalendarScroll"
       @wheel="onCalendarWheel"
     >
@@ -308,6 +354,7 @@ onUnmounted(() => {
           :weekdays="weekdays"
           :can-create="canCreate"
           :interactions="interactions"
+          :pending-title="createDraft?.name"
           @select-event="emit('select-event', $event)"
         />
         <CalendarMonthView
@@ -380,6 +427,7 @@ onUnmounted(() => {
     :default-date="localDayKey(date)"
     :can-create-workspace="canCreateWorkspace"
     :can-create-personal="canCreatePersonal"
+    :anchor="createAnchored ? createAnchorRect : undefined"
     @close="closeQuickCreate"
     @submit="submitQuickCreate"
   />

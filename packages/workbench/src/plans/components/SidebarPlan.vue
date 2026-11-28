@@ -24,6 +24,7 @@ import {
   unscheduledTasks,
   localDayKey,
   weekDays,
+  type CalendarDateRange,
 } from '../calendar';
 import { buildCalendarDayIndex, EMPTY_ENTRIES } from '../plan-index';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -45,7 +46,10 @@ import { isPlanCompletionLocked, withPlanCompleted } from '@tano/protocol';
 import type { WorkspaceObject } from '@tano/protocol';
 import PlanEventContextMenu from './PlanEventContextMenu.vue';
 
-const props = withDefaults(defineProps<{ date: Date; active?: boolean; workspaceOnly?: boolean }>(), { active: true });
+const props = withDefaults(
+  defineProps<{ date: Date; viewportRange?: CalendarDateRange; active?: boolean; workspaceOnly?: boolean }>(),
+  { active: true },
+);
 const listRoot = ref<HTMLElement>();
 let listMotion: ReturnType<typeof createPlanListMotion> | undefined;
 const shouldAnimateList = () => props.active && agenda.value.length <= 40;
@@ -460,6 +464,64 @@ async function onDayKeydown(event: KeyboardEvent, date: Date) {
   await nextTick();
   viewport.value?.querySelector<HTMLButtonElement>(`[data-date="${focused.value}"]`)?.focus();
 }
+function isInViewport(key: string) {
+  const range = props.viewportRange;
+  return Boolean(range && key >= range.start && key <= range.end);
+}
+/* The viewport range is painted as one continuous shape: a cell rounds a
+   corner only when both neighbours touching that corner are outside the range,
+   so stacked rows merge into a single block instead of separate pills. */
+const viewportCorners = computed(() => {
+  const corners = new Map<string, Record<string, boolean>>();
+  if (!props.viewportRange) return corners;
+  const list = days.value;
+  const inside = (index: number) => index >= 0 && index < list.length && isInViewport(list[index]!.key);
+  list.forEach((day, index) => {
+    if (!inside(index)) return;
+    const column = index % 7;
+    const left = column > 0 && inside(index - 1);
+    const right = column < 6 && inside(index + 1);
+    const up = inside(index - 7);
+    const down = inside(index + 7);
+    corners.set(day.key, {
+      'viewport-start': !left,
+      'viewport-end': !right,
+      'viewport-tl': !left && !up,
+      'viewport-tr': !right && !up,
+      'viewport-bl': !left && !down,
+      'viewport-br': !right && !down,
+    });
+  });
+  return corners;
+});
+
+watch(
+  () => props.viewportRange && `${props.viewportRange.start}..${props.viewportRange.end}`,
+  async () => {
+    const range = props.viewportRange;
+    if (!range || draggingCalendar.value) return;
+    const startDate = new Date(`${range.start}T00:00:00`);
+    if (Number.isNaN(startDate.getTime())) return;
+    if (!days.value.some((day) => day.key === range.start)) {
+      await resetScroll(startDate);
+      return;
+    }
+    const startIdx = days.value.findIndex((day) => day.key === range.start);
+    const endIdx = days.value.findIndex((day) => day.key === range.end);
+    const firstRowTop = Math.floor(startIdx / 7) * WEEK_HEIGHT;
+    const lastRowBottom = (Math.floor((endIdx >= 0 ? endIdx : startIdx) / 7) + 1) * WEEK_HEIGHT;
+    const viewHeight = VISIBLE_WEEKS * WEEK_HEIGHT;
+    const element = viewport.value;
+    if (!element) return;
+    if (firstRowTop < savedScrollTop || lastRowBottom > savedScrollTop + viewHeight) {
+      const nextTop = Math.max(0, firstRowTop);
+      savedScrollTop = nextTop;
+      if (element.clientHeight) element.scrollTop = nextTop;
+      updateVisibleMonth(nextTop, element.clientHeight || viewHeight);
+    }
+  },
+);
+
 watch(selected, async () => {
   focused.value = selected.value;
   if (!days.value.some((day) => day.key === selected.value)) await resetScroll(selectedDate.value);
@@ -569,7 +631,7 @@ onBeforeUnmount(() => {
       @click.capture="onCalendarClick"
       @dragstart.prevent
     >
-      <div class="sidebar-calendar-grid">
+      <div class="sidebar-calendar-grid" :class="{ 'has-viewport-range': Boolean(viewportRange) }">
         <button
           v-for="day in days"
           :key="day.key"
@@ -581,11 +643,15 @@ onBeforeUnmount(() => {
               day.date.getMonth() !== month.getMonth(),
             today: day.key === localDayKey(new Date()),
             'month-start': day.date.getDate() === 1,
+            'in-viewport': viewportCorners.has(day.key),
+            ...viewportCorners.get(day.key),
           }"
           :data-date="day.key"
           :tabindex="day.key === focused ? 0 : -1"
           :aria-label="t('{0}，{1} 个事件', [day.key, day.count])"
           :aria-pressed="day.key === selected"
+          data-no-press
+          data-no-selection-pop
           @click="chooseDay(day.date)"
           @keydown="onDayKeydown($event, day.date)"
         >
@@ -963,12 +1029,56 @@ onBeforeUnmount(() => {
   cursor: inherit;
 }
 .sidebar-calendar-day:hover,
-.sidebar-calendar-day[aria-pressed='true'] {
+.sidebar-calendar-grid:not(.has-viewport-range) .sidebar-calendar-day[aria-pressed='true'] {
   background: var(--hover);
   color: var(--text);
 }
 .sidebar-calendar-day[aria-pressed='true'] {
   font-weight: 500;
+}
+.sidebar-calendar-day.in-viewport {
+  background: var(--hover);
+  color: var(--text);
+  border-radius: 0;
+}
+.sidebar-calendar-day.viewport-tl { border-top-left-radius: 6px; }
+.sidebar-calendar-day.viewport-tr { border-top-right-radius: 6px; }
+.sidebar-calendar-day.viewport-bl { border-bottom-left-radius: 6px; }
+.sidebar-calendar-day.viewport-br { border-bottom-right-radius: 6px; }
+/* Hover and press stay inside the cell so the range band never breaks:
+   an inset pill highlights the day and only the label shrinks on press. */
+.sidebar-calendar-day.in-viewport:hover {
+  background: var(--hover);
+}
+.sidebar-calendar-day::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 5px;
+  background: transparent;
+  pointer-events: none;
+  transition: background-color var(--motion-quick, 140ms) ease;
+}
+.sidebar-calendar-day.in-viewport:hover::before {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.sidebar-calendar-day > span {
+  position: relative;
+  transition: scale var(--motion-quick, 140ms) ease;
+}
+.sidebar-calendar-day:active > span {
+  scale: 0.9;
+}
+/* The global selection pop scales the whole button and would break the range
+   band (data-no-selection-pop opts out); the label pops instead. */
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar-calendar-day[aria-pressed='true'] > span {
+    animation: tano-select-pop var(--motion-bouncy) var(--ease-spring-bouncy);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-calendar-day > span { transition: none; }
+  .sidebar-calendar-day:active > span { scale: 1; }
 }
 .sidebar-calendar-day.outside-month {
   color: color-mix(in srgb, var(--muted) 65%, transparent);

@@ -111,7 +111,7 @@
 .calendar-shell .is-draggable { cursor: grab; }
 .calendar-shell .is-draggable:active { cursor: grabbing; }
 /* Dimmed drag ghost for calendar items only; the elastic scrollbar keeps its own ink while dragging. */
-.calendar-shell .is-dragging:not(.calendar-escroll, .calendar-escroll-thumb) { opacity: 0.38; }
+.calendar-shell .is-dragging:not(.calendar-escroll, .calendar-escroll-thumb, .calendar-drag-preview) { opacity: 0.38; }
 .calendar-shell .is-completed .calendar-item-trigger,
 .calendar-shell .is-completed .calendar-view-event-body strong,
 .calendar-shell .is-completed .calendar-agenda-item span {
@@ -217,3 +217,8 @@
     animation: none;
   }
 }
+
+/* Month / year hand-panning (see the calendar pan setting). Controls keep their own cursor. */
+.calendar-shell .calendar-view.pans-on-drag { cursor: grab; }
+.calendar-shell .calendar-view.is-panning,
+.calendar-shell .calendar-view.is-panning * { cursor: grabbing; user-select: none; }

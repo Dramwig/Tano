@@ -99,6 +99,7 @@ export function buildSettingSearchEntries(options: {
     settingSearchEntry('document-appearance', 'appearance-block-motion', '段落增删动画', '新段落浮现，删除的段落淡出，其余段落平滑让位。', 'block paragraph animation motion 段落 块 动画 动效'),
     settingSearchEntry('document-appearance', 'appearance-block-resize-motion', '段落变高时下方内容平滑移动', '段落内换行或删减使高度变化时，下方内容平滑跟随。', 'block height wrap animation motion 段落 高度 换行 动画 动效'),
     settingSearchEntry('document-appearance', 'appearance-source-reveal-motion', 'Markdown 源码展开收起动画', '光标进入或离开链接、行内代码、公式和引用时，源码平滑展开，离开后平滑收起。', 'markdown source reveal link code math reference wiki animation motion 源码 展开 收起 链接 公式 引用 动画 动效'),
+    settingSearchEntry('appearance', 'appearance-calendar-pan', '拖拽空白处平移视图', '在日、周等时间轴视图中，用鼠标拖拽空白处上下左右移动视图。不平移时，拖拽空白处会直接框选时间范围。仅保存在当前设备。', 'calendar pan drag alt mouse scroll timeline 日历 拖拽 平移 视图 鼠标 Alt 框选'),
     settingSearchEntry('appearance', 'appearance-help', '偶尔显示使用提示', '在你停下来时，在帮助按钮上方显示简短的用法提示。关闭后仍可手动查看帮助。', 'help tips hints'),
     settingSearchEntry('editing', 'editing-default-mode', '默认编辑模式', '选择打开文档时使用的视图。', 'editor visual Markdown source'),
     settingSearchEntry('editing', 'editing-reveal-markdown', '光标进入时展开 Markdown 源码', '类似 Typora、Obsidian 的实时预览：光标进入时显示 Markdown 语法，离开后恢复排版。', 'live preview source syntax'),

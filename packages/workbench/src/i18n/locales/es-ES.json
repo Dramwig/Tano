@@ -4094,5 +4094,11 @@
   "显示全部 {0} 个主机": "Mostrar los {0} hosts",
   "服务器 {0}:{1} 返回的主机密钥与已保存的指纹不一致。如果你确认服务器重装或更换了密钥，可移除旧指纹，重新连接时再核对新指纹。": "La clave de host devuelta por {0}:{1} no coincide con la huella guardada. Si estás seguro de que el servidor se reinstaló o cambió su clave, elimina la huella antigua y verifica la nueva al reconectar.",
   "旧指纹记录在 ~/.ssh/known_hosts 中，可在终端运行以下命令移除：": "La huella antigua está en ~/.ssh/known_hosts. Elimínala ejecutando esto en una terminal:",
-  "移除旧指纹": "Eliminar huella antigua"
+  "移除旧指纹": "Eliminar huella antigua",
+  "直接拖拽": "Arrastrar",
+  "按住 Alt 拖拽": "Alt + arrastrar",
+  "不使用鼠标拖拽": "No desplazar con el ratón",
+  "拖拽空白处平移视图": "Arrastrar el espacio vacío para desplazar la vista",
+  "在日、周等时间轴视图中，用鼠标拖拽空白处上下左右移动视图。不平移时，拖拽空白处会直接框选时间范围。仅保存在当前设备。": "En las vistas de día, semana y otras líneas de tiempo, arrastra el espacio vacío con el ratón para mover la vista en cualquier dirección. Si arrastrar no desplaza, selecciona un intervalo de tiempo. Solo se guarda en este dispositivo.",
+  "（无标题）": "(Sin título)"
 }

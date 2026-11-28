@@ -60,6 +60,7 @@ const {
   assistantTab,
   homeContent,
   calendarDate,
+  calendarViewportRange,
   calendarMode,
   plans,
   calendarScope,
@@ -266,6 +267,7 @@ const brandButton = ref<HTMLElement | null>(null);
           @visible-month="calendarDate = $event"
           @visible-year="calendarDate = $event"
           @visible-timeline="calendarDate = $event"
+          @visible-range="calendarViewportRange = $event"
           @select-date="showCalendarDay"
           @select-month="showCalendarMonth"
           @select-event="showPlanEvent"

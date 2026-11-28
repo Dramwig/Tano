@@ -4201,5 +4201,11 @@
   "Worker 源码（JS）": "Worker source (JS)",
   "YAML title 无法更新，请在源码中修改": "YAML title could not be updated. Edit it in source mode",
   "YAML title 已被修改，请按 Esc 重新载入后重试": "YAML title changed. Press Esc to reload and try again",
-  "YAML title 优先": "Prefer YAML title"
+  "YAML title 优先": "Prefer YAML title",
+  "直接拖拽": "Drag",
+  "按住 Alt 拖拽": "Alt + drag",
+  "不使用鼠标拖拽": "Don't pan with the mouse",
+  "拖拽空白处平移视图": "Drag empty space to pan",
+  "在日、周等时间轴视图中，用鼠标拖拽空白处上下左右移动视图。不平移时，拖拽空白处会直接框选时间范围。仅保存在当前设备。": "In day, week and other timeline views, drag empty space with the mouse to move the view in any direction. When dragging does not pan, it selects a time range instead. Saved on this device only.",
+  "（无标题）": "(No title)"
 }

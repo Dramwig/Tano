@@ -997,6 +997,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       calendarScope: calendar.calendarScope,
       calendarPeriod: calendar.calendarPeriod,
       calendarDate: calendar.calendarDate,
+      calendarViewportRange: calendar.calendarViewportRange,
       calendarMode: calendar.calendarMode,
       calendarModeOpen: calendar.calendarModeOpen,
       calendarModeLabel: calendar.calendarModeLabel,

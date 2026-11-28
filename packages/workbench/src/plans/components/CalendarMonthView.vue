@@ -93,7 +93,7 @@ function weekCells(week: Date, rendered: boolean): CellDayView[] {
         :data-zoom-day="cell.key"
         @dblclick.self="emit('open-quick-create', { date: cell.key, time: '', end: '' }, false)"
         @dragover="interactions.onDayDragOver(cell.day, $event)"
-        @dragleave="interactions.onDragLeave"
+        @dragleave="interactions.onDragLeave('day', cell.key, $event)"
         @drop.prevent="interactions.onDayDrop(cell.day, $event)"
       >
         <template v-if="isWeekRendered(weekIdx)">

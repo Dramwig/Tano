@@ -4,6 +4,7 @@ import {
   shiftCalendarDate,
   visibleCalendarDays,
   weekDays,
+  type CalendarDateRange,
   type CalendarViewMode,
 } from '../calendar';
 
@@ -21,6 +22,7 @@ export interface CalendarScrollOptions {
   onVisibleMonth: (date: Date) => void;
   onVisibleYear: (date: Date) => void;
   onVisibleTimeline: (date: Date) => void;
+  onVisibleRange?: (range: CalendarDateRange) => void;
   onSelectMode: (mode: CalendarViewMode) => void;
   /** Re-centres the calendar on the period under the pointer before zooming in. */
   onFocusDate?: (date: Date) => void;
@@ -97,7 +99,85 @@ export function useCalendarScroll(options: CalendarScrollOptions): CalendarScrol
   let extendingYears = false;
   let positioningYear = false;
   let reportedTimelineKey = '';
+  let lastReportedRangeKey = '';
   let extendingTimeline = false;
+
+  function reportVisibleRange(start: string, end: string) {
+    const key = `${start}..${end}`;
+    if (key === lastReportedRangeKey) return;
+    lastReportedRangeKey = key;
+    options.onVisibleRange?.({ start, end });
+  }
+
+  function computeAndReportVisibleRange(overrideYear?: number) {
+    const mode = getMode();
+    const container = scroll.value;
+    if (timeline.value) {
+      if (container && timelineDays.value.length) {
+        const width = timelineDayWidth.value;
+        const firstIndex = Math.min(
+          timelineDays.value.length - 1,
+          Math.max(0, Math.round(container.scrollLeft / width)),
+        );
+        const lastIndex = Math.min(
+          timelineDays.value.length - 1,
+          firstIndex + timelineVisibleCount.value - 1,
+        );
+        reportVisibleRange(
+          localDayKey(timelineDays.value[firstIndex]!),
+          localDayKey(timelineDays.value[lastIndex]!),
+        );
+        return;
+      }
+      const days = visibleCalendarDays(getDate(), mode);
+      reportVisibleRange(localDayKey(days[0]!), localDayKey(days.at(-1)!));
+      return;
+    }
+    if (mode === 'month') {
+      const weeks = scrollingWeeks.value;
+      if (container && weeks.length) {
+        const total = weeks.length;
+        const headerHeight = 40;
+        const scrollHeight = Math.max(total * 108, container.scrollHeight - headerHeight);
+        const rowHeight = scrollHeight / total;
+        const viewTop = Math.max(0, container.scrollTop);
+        const viewBottom = viewTop + Math.max(rowHeight, container.clientHeight - headerHeight);
+        const firstIdx = Math.max(0, Math.floor(viewTop / rowHeight));
+        const lastIdx = Math.min(total - 1, Math.ceil(viewBottom / rowHeight));
+        let firstVisible = -1;
+        let lastVisible = -1;
+        for (let i = firstIdx; i <= lastIdx; i++) {
+          const rowTop = i * rowHeight;
+          const rowBottom = rowTop + rowHeight;
+          const overlap = Math.min(rowBottom, viewBottom) - Math.max(rowTop, viewTop);
+          if (overlap >= rowHeight * 0.35) {
+            if (firstVisible < 0) firstVisible = i;
+            lastVisible = i;
+          }
+        }
+        const fromWeek = weeks[firstVisible >= 0 ? firstVisible : firstIdx]!;
+        const toWeek = weeks[lastVisible >= 0 ? lastVisible : lastIdx]!;
+        reportVisibleRange(localDayKey(fromWeek), localDayKey(dayOffset(toWeek, 6)));
+        return;
+      }
+      const current = getDate();
+      reportVisibleRange(
+        localDayKey(new Date(current.getFullYear(), current.getMonth(), 1)),
+        localDayKey(new Date(current.getFullYear(), current.getMonth() + 1, 0)),
+      );
+      return;
+    }
+    if (mode === 'year') {
+      const year = overrideYear ?? getDate().getFullYear();
+      reportVisibleRange(`${year}-01-01`, `${year}-12-31`);
+      return;
+    }
+    const current = getDate();
+    reportVisibleRange(
+      localDayKey(new Date(current.getFullYear(), current.getMonth(), 1)),
+      localDayKey(new Date(current.getFullYear(), current.getMonth() + 1, 0)),
+    );
+  }
   let positioningTimeline = false;
   let timelineResizeObserver: ResizeObserver | undefined;
 
@@ -250,6 +330,7 @@ export function useCalendarScroll(options: CalendarScrollOptions): CalendarScrol
     await nextTick();
     if (scroll.value) scroll.value.scrollLeft = index * timelineDayWidth.value;
     positioningTimeline = false;
+    computeAndReportVisibleRange();
   }
 
   async function extendTimelineDays(direction: -1 | 1) {
@@ -293,6 +374,7 @@ export function useCalendarScroll(options: CalendarScrollOptions): CalendarScrol
       await nextTick();
       container.scrollLeft = Math.min(maxScroll, Math.max(0, days * width - deficit));
       extendingTimeline = false;
+      computeAndReportVisibleRange();
       return;
     }
     const remaining = maxScroll - container.scrollLeft;
@@ -310,6 +392,7 @@ export function useCalendarScroll(options: CalendarScrollOptions): CalendarScrol
     await nextTick();
     container.scrollLeft = Math.min(maxScroll, Math.max(0, maxScroll - (days * width - deficit)));
     extendingTimeline = false;
+    computeAndReportVisibleRange();
   }
 
   function onTimelineScroll() {
@@ -325,6 +408,7 @@ export function useCalendarScroll(options: CalendarScrollOptions): CalendarScrol
       reportedTimelineKey = key;
       options.onVisibleTimeline(d);
     }
+    computeAndReportVisibleRange();
     if (customScrollbarDragging) return;
     const direction = timelineEdgeDirection(container);
     if (direction !== 0) scheduleEdgeExtend('horizontal', direction);
@@ -439,6 +523,7 @@ export function useCalendarScroll(options: CalendarScrollOptions): CalendarScrol
     const row = weekRow(monthStart);
     if (!container || !row) return;
     container.scrollTop += row.getBoundingClientRect().top - container.getBoundingClientRect().top - 40;
+    computeAndReportVisibleRange();
   }
 
   async function extendWeeks(direction: -1 | 1) {
@@ -540,6 +625,7 @@ export function useCalendarScroll(options: CalendarScrollOptions): CalendarScrol
       reportedMonthKey = monthKey(visibleMonth);
       options.onVisibleMonth(new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1));
     }
+    computeAndReportVisibleRange();
     if (customScrollbarDragging) return;
     const direction = monthEdgeDirection(container);
     if (direction !== 0) scheduleEdgeExtend('vertical', direction);
@@ -566,6 +652,7 @@ export function useCalendarScroll(options: CalendarScrollOptions): CalendarScrol
     if (container && section)
       container.scrollTop += section.getBoundingClientRect().top - container.getBoundingClientRect().top - 12;
     positioningYear = false;
+    computeAndReportVisibleRange(year);
   }
 
   async function extendYears(direction: -1 | 1) {
@@ -637,6 +724,7 @@ export function useCalendarScroll(options: CalendarScrollOptions): CalendarScrol
       reportedYear = year;
       options.onVisibleYear(shiftCalendarDate(current, 'year', year - current.getFullYear()));
     }
+    if (section) computeAndReportVisibleRange(year);
     if (customScrollbarDragging) return;
     const direction = yearEdgeDirection(container);
     if (direction !== 0) scheduleEdgeExtend('vertical', direction);
@@ -726,6 +814,7 @@ export function useCalendarScroll(options: CalendarScrollOptions): CalendarScrol
     } else {
       container.scrollTop = 0;
     }
+    computeAndReportVisibleRange();
   }
 
   watch(getMode, (to, from) => {
@@ -778,6 +867,8 @@ export function useCalendarScroll(options: CalendarScrollOptions): CalendarScrol
         return;
       }
       void scrollToTimelineDate(nextDate);
+    } else {
+      computeAndReportVisibleRange();
     }
   });
 

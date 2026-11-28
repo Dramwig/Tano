@@ -789,3 +789,76 @@ it('keeps All available with no workspace and shows personal sources', async () 
   await nextTick();
   expect(document.querySelector<HTMLButtonElement>('[role=menuitemradio][aria-label="全部"]')!.disabled).toBe(false);
 });
+
+it('highlights the calendar viewport range across rows and follows range updates', async () => {
+  const viewportRange = ref<{ start: string; end: string } | undefined>({
+    start: '2026-09-20',
+    end: '2026-09-26',
+  });
+  app.unmount();
+  app = createApp(() =>
+    h(SidebarPlan, {
+      date: date.value,
+      viewportRange: viewportRange.value,
+      'onSelect-date': (value: Date) => { date.value = value; },
+      'onSelect-event': selectEvent,
+    }),
+  );
+  app.use(pinia);
+  app.mount(root);
+  await nextTick();
+
+  const shadedDates = () =>
+    [...root.querySelectorAll<HTMLElement>('.sidebar-calendar-day.in-viewport')].map((el) => el.dataset.date);
+
+  expect(root.querySelector('.sidebar-calendar-grid')?.classList.contains('has-viewport-range')).toBe(true);
+  expect(shadedDates()).toEqual([
+    '2026-09-20',
+    '2026-09-21',
+    '2026-09-22',
+    '2026-09-23',
+    '2026-09-24',
+    '2026-09-25',
+    '2026-09-26',
+  ]);
+  // Sunday 2026-09-20 is both range start and row end; Monday 2026-09-21 starts the next row; Saturday 2026-09-26 ends the range.
+  expect(root.querySelector('[data-date="2026-09-20"]')?.classList.contains('viewport-start')).toBe(true);
+  expect(root.querySelector('[data-date="2026-09-20"]')?.classList.contains('viewport-end')).toBe(true);
+  expect(root.querySelector('[data-date="2026-09-21"]')?.classList.contains('viewport-start')).toBe(true);
+  expect(root.querySelector('[data-date="2026-09-26"]')?.classList.contains('viewport-end')).toBe(true);
+  const corners = (key: string) =>
+    ['tl', 'tr', 'bl', 'br'].filter((c) => root.querySelector(`[data-date="${key}"]`)?.classList.contains(`viewport-${c}`));
+  expect(corners('2026-09-20')).toEqual(['tl', 'tr', 'bl', 'br']);
+  expect(corners('2026-09-21')).toEqual(['tl', 'bl']);
+  expect(corners('2026-09-23')).toEqual([]);
+  expect(root.querySelector('[data-date="2026-09-23"]')?.hasAttribute('data-no-press')).toBe(true);
+  expect(root.querySelector('[data-date="2026-09-23"]')?.hasAttribute('data-no-selection-pop')).toBe(true);
+
+  // A multi-row range merges into one block: only its outer corners round.
+  viewportRange.value = { start: '2026-09-14', end: '2026-09-27' };
+  await nextTick();
+  expect(corners('2026-09-14')).toEqual(['tl']);
+  expect(corners('2026-09-20')).toEqual(['tr']);
+  expect(corners('2026-09-21')).toEqual(['bl']);
+  expect(corners('2026-09-27')).toEqual(['br']);
+  expect(corners('2026-09-17')).toEqual([]);
+
+  // Follow viewport range change (e.g. scrolling forward 1 day)
+  viewportRange.value = { start: '2026-09-21', end: '2026-09-27' };
+  await nextTick();
+  expect(shadedDates()).toEqual([
+    '2026-09-21',
+    '2026-09-22',
+    '2026-09-23',
+    '2026-09-24',
+    '2026-09-25',
+    '2026-09-26',
+    '2026-09-27',
+  ]);
+
+  // Clearing viewportRange restores single-day highlight mode
+  viewportRange.value = undefined;
+  await nextTick();
+  expect(root.querySelector('.sidebar-calendar-grid')?.classList.contains('has-viewport-range')).toBe(false);
+  expect(shadedDates()).toEqual([]);
+});

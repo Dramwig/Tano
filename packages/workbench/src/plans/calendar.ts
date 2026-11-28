@@ -12,6 +12,10 @@ import { uiLocale } from '../i18n/i18n';
 
 export const CALENDAR_TAB_ID = 'view:calendar';
 export type CalendarViewMode = 'day' | 'four-days' | 'week' | 'month' | 'year' | 'agenda';
+export interface CalendarDateRange {
+  start: string;
+  end: string;
+}
 
 export { localDayKey };
 export const localDateTime = (date: Date) =>

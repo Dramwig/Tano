@@ -8,6 +8,7 @@ import { localeLoadError, setUiLocale, t, uiLocale } from '../../i18n/i18n';
 import { uiLocaleOptions } from '../../i18n/locale';
 import type { ThemePreference } from '../../appearance/theme';
 import { type InterfaceFontChoice } from '../../appearance/interface-font';
+import { normalizeCalendarPanMode, setCalendarPanMode, useCalendarPanMode, type CalendarPanMode } from '../../plans/calendar-preferences';
 import { useInterfaceFont } from '../../appearance/use-interface-font';
 import GlassWallpaperSetting from '../../appearance/components/GlassWallpaperSetting.vue';
 import ThemePresetPicker from '../../appearance/components/ThemePresetPicker.vue';
@@ -53,6 +54,13 @@ function interfaceFontInput(event: Event) {
   if (input.value !== value) input.value = value;
   updateInterfaceFont({ customName: value });
 }
+
+const calendarPanMode = useCalendarPanMode();
+const calendarPanOptions: { value: CalendarPanMode; readonly label: string }[] = [
+  { value: 'drag', get label() { return t('直接拖拽'); } },
+  { value: 'alt-drag', get label() { return t('按住 Alt 拖拽'); } },
+  { value: 'off', get label() { return t('不使用鼠标拖拽'); } },
+];
 
 type InterfaceMotionOptionKey = 'reduceInterfaceMotion' | 'entranceMotion';
 const interfaceMotionOptions: { key: InterfaceMotionOptionKey; settingsKey: string; readonly label: string; readonly description: string }[] = [
@@ -119,6 +127,25 @@ const { preferences: helpPreferences, setEnabled: setHelpEnabled } = useHelpPref
           >
             <span />
           </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="settings-section" :aria-label="t('日历')">
+      <h3>{{ t('日历') }}</h3>
+      <div class="settings-card" data-surface-role="section">
+        <div class="settings-row" data-settings-key="appearance-calendar-pan">
+          <div>
+            <strong>{{ t('拖拽空白处平移视图') }}</strong>
+            <p>{{ t('在日、周等时间轴视图中，用鼠标拖拽空白处上下左右移动视图。不平移时，拖拽空白处会直接框选时间范围。仅保存在当前设备。') }}</p>
+          </div>
+          <select
+            :value="calendarPanMode"
+            :aria-label="t('拖拽空白处平移视图')"
+            @change="setCalendarPanMode(normalizeCalendarPanMode(($event.target as HTMLSelectElement).value))"
+          >
+            <option v-for="option in calendarPanOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+          </select>
         </div>
       </div>
     </section>

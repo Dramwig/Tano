@@ -3,6 +3,7 @@ import {
   CALENDAR_TAB_ID,
   calendarPeriodTitle,
   shiftCalendarDate,
+  type CalendarDateRange,
   type CalendarViewMode,
 } from '../plans/calendar';
 import { t } from '../i18n/i18n';
@@ -36,6 +37,7 @@ export function useWorkbenchCalendar(deps: WorkbenchCalendarDeps) {
 
   const calendarDate = ref(new Date());
   const sidebarCalendarDate = ref(new Date());
+  const calendarViewportRange = ref<CalendarDateRange>();
   const calendarScope = ref<typeof plans.view>(plans.view);
   const calendarMode = ref<CalendarViewMode>('week');
   const calendarModeOpen = ref(false);
@@ -138,6 +140,7 @@ export function useWorkbenchCalendar(deps: WorkbenchCalendarDeps) {
   return {
     calendarDate,
     sidebarCalendarDate,
+    calendarViewportRange,
     calendarScope,
     calendarMode,
     calendarModeOpen,

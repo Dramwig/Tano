@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { CalendarDays, Check, FolderOpen, ListTodo, X } from 'lucide-vue-next';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { resizeHeight, settleHeight } from '@tano/editor/motion';
@@ -24,6 +24,11 @@ const props = defineProps<{
   defaultDate: string;
   canCreateWorkspace: boolean;
   canCreatePersonal: boolean;
+  /**
+   * Where the draft's slot sits on screen. When given, the form opens as a non-modal popover
+   * beside it (the calendar stays visible and usable) instead of a centred modal.
+   */
+  anchor?: () => DOMRect | undefined;
 }>();
 
 const emit = defineEmits<{
@@ -31,7 +36,8 @@ const emit = defineEmits<{
   submit: [];
 }>();
 
-const { document } = useWindowContext();
+const { document, window } = useWindowContext();
+const anchored = computed(() => Boolean(props.draft && props.anchor));
 const nameInput = ref<HTMLInputElement>();
 const dialog = ref<HTMLElement>();
 const sizer = ref<HTMLElement>();
@@ -64,9 +70,118 @@ function observeContent(form: HTMLFormElement | undefined) {
 watch(content, observeContent, { flush: 'post' });
 onBeforeUnmount(() => observer?.disconnect());
 
+// --- Anchored popover placement --------------------------------------------------
+const POPOVER_GAP = 12;
+const POPOVER_MARGIN = 12;
+const placement = ref<{ left: number; top: number; side: 'left' | 'right' }>();
+let placeFrame = 0;
+
+function place() {
+  if (placeFrame) window.cancelAnimationFrame(placeFrame);
+  placeFrame = 0;
+  const rect = props.anchor?.();
+  const box = dialog.value;
+  if (!rect || !box) return;
+  const width = box.offsetWidth;
+  const height = box.offsetHeight;
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
+  // Open on the side with more room, like a calendar event card's flyout.
+  const side: 'left' | 'right' = rect.left > viewportWidth - rect.right ? 'left' : 'right';
+  let left = side === 'left' ? rect.left - POPOVER_GAP - width : rect.right + POPOVER_GAP;
+  left = Math.min(Math.max(POPOVER_MARGIN, left), Math.max(POPOVER_MARGIN, viewportWidth - POPOVER_MARGIN - width));
+  const top = Math.min(Math.max(POPOVER_MARGIN, rect.top), Math.max(POPOVER_MARGIN, viewportHeight - POPOVER_MARGIN - height));
+  placement.value = { left, top, side };
+}
+function schedulePlace() {
+  if (placeFrame) return;
+  placeFrame = window.requestAnimationFrame(place);
+}
+
+// Clicking elsewhere closes the popover. Inside the calendar that click only dismisses
+// (it must not also start a new range or open an event), elsewhere it carries on.
+let swallowClick = false;
+function onOutsidePointerDown(event: PointerEvent) {
+  const target = event.target as Element | null;
+  if (!target || dialog.value?.contains(target)) return;
+  // The range itself (and its resize handle) stays live while the form is open.
+  if (target.closest('.calendar-slot-preview.is-pending, .calendar-pending-event')) return;
+  if (props.saving) return;
+  if (target.closest('.calendar-view')) {
+    event.preventDefault();
+    event.stopPropagation();
+    swallowClick = true;
+  }
+  emit('close');
+}
+function onOutsideClick(event: MouseEvent) {
+  if (!swallowClick) return;
+  swallowClick = false;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
+function onAnchorTransitionEnd(event: TransitionEvent) {
+  if ((event.target as Element | null)?.closest?.('.calendar-slot-preview.is-pending, .calendar-pending-event')) place();
+}
+
+function bindAnchored(active: boolean) {
+  const options = { capture: true } as const;
+  if (active) {
+    document.addEventListener('pointerdown', onOutsidePointerDown, options);
+    document.addEventListener('click', onOutsideClick, options);
+    // The slot scrolls with the calendar; follow it.
+    document.addEventListener('scroll', schedulePlace, { capture: true, passive: true });
+    // The range glides when dragged; settle beside where it lands, not where it was mid-glide.
+    document.addEventListener('transitionend', onAnchorTransitionEnd, options);
+    window.addEventListener('resize', schedulePlace);
+  } else {
+    document.removeEventListener('pointerdown', onOutsidePointerDown, options);
+    document.removeEventListener('click', onOutsideClick, options);
+    document.removeEventListener('scroll', schedulePlace, { capture: true });
+    document.removeEventListener('transitionend', onAnchorTransitionEnd, options);
+    window.removeEventListener('resize', schedulePlace);
+    if (placeFrame) window.cancelAnimationFrame(placeFrame);
+    placeFrame = 0;
+    placement.value = undefined;
+  }
+}
+watch(anchored, bindAnchored);
+// The range can be dragged or stretched while the form is open; stay beside it.
+watch(
+  () => props.draft?.planDate,
+  () => {
+    if (anchored.value) place();
+  },
+  { deep: true, flush: 'post' },
+);
+watch(
+  [anchored, dialog],
+  ([active, box]) => {
+    if (active && box) place();
+  },
+  { flush: 'post' },
+);
+let placementObserver: ResizeObserver | undefined;
+watch(
+  () => (anchored.value ? dialog.value : undefined),
+  (box) => {
+    placementObserver?.disconnect();
+    placementObserver = undefined;
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    placementObserver = new ResizeObserver(schedulePlace);
+    placementObserver.observe(box);
+  },
+  { flush: 'post' },
+);
+onBeforeUnmount(() => {
+  bindAnchored(false);
+  placementObserver?.disconnect();
+});
+
 // aria-modal: keep Tab / Shift+Tab cycling inside the dialog.
 function trapTab(event: KeyboardEvent) {
-  if (event.key !== 'Tab' || !dialog.value) return;
+  if (anchored.value || event.key !== 'Tab' || !dialog.value) return;
   const controls = [...dialog.value.querySelectorAll<HTMLElement>(':is(button, input, select):not(:disabled)')];
   const active = document.activeElement;
   if (!controls.length) {
@@ -119,16 +234,19 @@ watch(
   <Teleport :to="document.body">
     <ModalBackdrop
       v-if="draft"
-      v-surface-motion="'CalendarView:create'"
-      class="calendar-create-backdrop"
+      v-surface-motion="anchored ? false : 'CalendarView:create'"
+      :active="!anchored"
+      :class="anchored ? 'calendar-create-anchor-layer' : 'calendar-create-backdrop'"
       @close="emit('close')"
     >
       <section
         ref="dialog"
         class="calendar-create-dialog"
+        :class="anchored ? ['is-anchored', `opens-${placement?.side ?? 'left'}`, { 'is-placed': Boolean(placement) }] : undefined"
+        :style="anchored && placement ? { left: `${placement.left}px`, top: `${placement.top}px` } : undefined"
         data-surface-role="dialog"
         role="dialog"
-        aria-modal="true"
+        :aria-modal="anchored ? 'false' : 'true'"
         :aria-label="t('新建事件')"
         :aria-busy="saving"
         tabindex="-1"
@@ -199,6 +317,31 @@ watch(
 /* ---- Quick create dialog (teleported: keep its own tokens) ------------------ */
 .calendar-create-backdrop {
   padding: 16px;
+}
+/* Anchored popover: no backdrop, the calendar stays visible and interactive. */
+.calendar-create-anchor-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+.calendar-create-dialog.is-anchored {
+  position: fixed;
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  pointer-events: auto;
+  /* Not visibility: hidden. The title must take focus before placement settles. */
+  opacity: 0;
+}
+.calendar-create-dialog.is-anchored.is-placed {
+  opacity: 1;
+  animation: calendar-create-pop var(--motion-spring) var(--ease-spring-smooth);
+}
+.calendar-create-dialog.is-anchored.opens-left { transform-origin: right top; }
+.calendar-create-dialog.is-anchored.opens-right { transform-origin: left top; }
+@keyframes calendar-create-pop {
+  from { opacity: 0; scale: 0.96; }
 }
 .calendar-create-dialog {
   --create-label: 92px;

@@ -102,6 +102,7 @@ const {
   plans,
   calendarScope,
   calendarDate,
+  calendarViewportRange,
   calendarMode,
   selectCalendarMode,
   showCalendarDay,
@@ -337,6 +338,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
             @visible-month="calendarDate = $event"
             @visible-year="calendarDate = $event"
             @visible-timeline="calendarDate = $event"
+            @visible-range="calendarViewportRange = $event"
             @select-date="showCalendarDay"
             @select-month="showCalendarMonth"
             @select-event="showPlanEvent"
