@@ -25,6 +25,7 @@ import {
   runPluginAiCompletion,
 } from '../plugins/assistant-bridge';
 import { createAssistantConnectionActions } from './connection-actions';
+import { loadCodingProjectRules, type ManagedDocumentBridge } from './coding-harness';
 import { buildAssistantPluginBridge } from './plugin-bridge-builder';
 import { createAssistantProposalActions } from './proposal-actions';
 
@@ -35,9 +36,14 @@ export type AssistantDisplayMode = 'sidebar' | 'floating' | 'fullscreen';
 export const assistantConnectionRequiredMessage = '请先配置模型连接';
 
 const displayModePreferenceKey = 'tano.preference.assistantDisplayMode';
+const codingModePreferenceKey = 'tano.preference.assistantCodingMode';
 function preferredDisplayMode(): 'sidebar' | 'floating' {
   try { return localStorage.getItem(displayModePreferenceKey) === 'sidebar' ? 'sidebar' : 'floating'; }
   catch { return 'floating'; }
+}
+function preferredCodingMode(): boolean {
+  try { return localStorage.getItem(codingModePreferenceKey) !== '0'; }
+  catch { return true; }
 }
 
 export const useAssistantStore = defineStore('assistant', () => createAssistantState());
@@ -58,6 +64,25 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
   const available = !!transport;
   const demo = !!transport?.demo;
   const canConfigure = transport?.canConfigure !== false;
+  const canUseCodingMode = computed(
+    () =>
+      !inline &&
+      !background &&
+      runtime.native &&
+      !runtime.mobile &&
+      runtime.adapter.mode === 'desktop' &&
+      !workspace.workspace?.readOnly,
+  );
+  const codingMode = ref<boolean>(inline || background ? false : preferredCodingMode());
+  function toggleCodingMode() {
+    if (!canUseCodingMode.value || busy.value || loading.value || applying.value) return;
+    codingMode.value = !codingMode.value;
+    try {
+      localStorage.setItem(codingModePreferenceKey, codingMode.value ? '1' : '0');
+    } catch {
+      /* Storage may be unavailable. */
+    }
+  }
   const opened = ref(false), loading = ref(false), busy = ref(false), applying = ref(false);
   const displayMode = ref<AssistantDisplayMode>(inline ? 'floating' : preferredDisplayMode());
   const fullscreenTabId = ref('');
@@ -415,13 +440,78 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       target.updatedAt = now; prompt.value = '';
       await persist(target);
       if (epoch === generation) { attachments.value = []; pluginContextKeys.value = []; }
-      const { assistantExtension, pluginBridge } = buildAssistantPluginBridge({
+      const codingActive = canUseCodingMode.value && codingMode.value;
+      const effectiveRules = [...rules];
+      if (codingActive) {
+        const projectRules = await loadCodingProjectRules(expected.id);
+        abort.signal.throwIfAborted();
+        for (const item of projectRules) {
+          if (!effectiveRules.some(existing => existing.path === item.path)) {
+            effectiveRules.push(item);
+          }
+        }
+      }
+      const useUnifiedFiles = !inline && !background;
+      const managedDocs: ManagedDocumentBridge = {
+        findFiles: async (glob, subPath, limit) => {
+          const max = Math.max(1, Math.min(300, limit ?? 100));
+          const prefix = subPath ? `${subPath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')}/` : '';
+          const matched = (workspace.workspace?.files ?? [])
+            .filter(file => file.kind === 'file')
+            .map(file => file.path)
+            .filter(p => !prefix || p.startsWith(prefix))
+            .filter(p => !glob || p.toLowerCase().includes(glob.replace(/\*/g, '').toLowerCase()));
+          return {
+            files: matched.slice(0, max),
+            totalMatched: matched.length,
+            truncated: matched.length > max,
+          };
+        },
+        grepFiles: async (pattern, subPath, _glob, limit) => {
+          const max = Math.max(1, Math.min(200, limit ?? 50));
+          const hits = await workspace.assistantSearch(expected, pattern);
+          const prefix = subPath ? `${subPath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')}/` : '';
+          const filtered = hits
+            .filter(hit => !prefix || hit.path.startsWith(prefix))
+            .slice(0, max)
+            .map(hit => ({ path: hit.path, line: 1, text: hit.excerpt }));
+          return { matches: filtered, scannedFiles: hits.length, truncated: hits.length > max };
+        },
+        readByPath: async (relPath: string) => {
+          const normalized = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
+          const file = workspace.workspace?.files.find(
+            item => item.kind === 'file' && item.path.replace(/\\/g, '/') === normalized,
+          );
+          if (!file) return null;
+          return workspace.assistantSnapshot(expected, file.id);
+        },
+        applyProposal: async (proposal: AssistantProposal, direct: boolean) => {
+          reply!.proposals!.push(proposal);
+          if (!direct) return { status: 'ready', written: false };
+          const result = await executeChange(
+            reply!.proposals!.find(item => item.id === proposal.id)!,
+            target,
+            expected,
+            abort.signal,
+          );
+          if (result.written === true) structureChanged = true;
+          return result;
+        },
+      };
+      const { assistantExtension, pluginBridge, deferredToolGroups } = buildAssistantPluginBridge({
         runtime,
         workspace,
         expected,
         runId: reply.id,
         inline: !!inline,
         background: !!background,
+        unifiedFiles: useUnifiedFiles,
+        codingMode: codingActive,
+        managedDocs,
+        mentionedPluginIds: matchedProviders.map(entry => entry.pluginId),
+        supportsImageAttachments: connection.value
+          ? (transport.supportsMediaAttachments?.(connection.value, 'image') ?? true)
+          : true,
       });
       let structureSnapshot: Awaited<ReturnType<typeof workspace.assistantStructures>> | undefined;
       let structureChanged = false;
@@ -435,7 +525,12 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       } } : transport;
       reply.usage = await runAssistant({ transport: executionTransport, connectionId: config.id, model, reasoningEffort: effort, tools: config.tools,
         mode: inline ? 'inline' : 'sidebar', locale: requestLocale, promptOrigin,
-        workspaceId: expected.id, runId: reply.id, sources: reply.sources!, history, rules, prompt: question, signal: abort.signal,
+        ...(codingActive ? { maxRounds: 20 } : {}),
+        unifiedFiles: useUnifiedFiles,
+        deferFileManage: useUnifiedFiles,
+        deferStructures: useUnifiedFiles,
+        ...(deferredToolGroups.length ? { deferredToolGroups } : {}),
+        workspaceId: expected.id, runId: reply.id, sources: reply.sources!, history, rules: effectiveRules, prompt: question, signal: abort.signal,
         ...(pluginContext.length ? { pluginContext } : {}),
         ...(pluginBridge ? { pluginBridge } : {}),
         ...(inputs ? { attachments: inputs } : {}),
@@ -636,7 +731,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     stop();
     abortModels();
   });
-  return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
+  return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, toggleCodingMode, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
     files, pluginContextKeys, togglePluginContext, attachmentsEnabled, attachments, addClipboardAttachments, removeAttachment, selection, prompt, hasDraft, setBuiltInPrompt, error, progress, pendingUserInput, startDocumentDraft, submitUserInput, reasoningEffort, selectReasoningEffort, replyTarget, open, stop, settle, send, newSession, selectSession, deleteSession, review, verify,
     undo, reject, publishSuggestions, saveConnection, removeConnection, reloadConnections, checkConnection, readConnectionKey, queryQuota, saveQuota, setManaged: (check: (id: string) => boolean) => { managed = check; } };
 }

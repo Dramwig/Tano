@@ -10,6 +10,7 @@ import { canPluginToolExecute } from '../plugins/assistant-bridge';
 import { resolveAssistantExtension, type useWorkbenchRuntime } from '../runtime';
 import { useSuggestionStore } from '../stores/suggestions';
 import type { useWorkspaceStore } from '../stores/workspace';
+import { applyCodingShellProposal, CODING_EXTENSION_NAMESPACE, CODING_SHELL_ACTION } from './coding-harness';
 import type { AssistantExecutionResult } from './execution';
 import { assistantCopy, formatAssistantText } from './language';
 
@@ -127,6 +128,17 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
         if (!apply) {
           proposal.preview = { before: '', after: proposal.content, diskHash: null, path: proposal.path };
           proposal.status = 'ready';
+          await persist(target);
+          return;
+        }
+        if (extAction.namespace === CODING_EXTENSION_NAMESPACE && extAction.action === CODING_SHELL_ACTION) {
+          proposal.status = 'applying';
+          await persist(target);
+          submitting = true;
+          const shellApplied = await applyCodingShellProposal(proposal, extAction.payload);
+          proposal.applied = shellApplied;
+          proposal.status = 'applied';
+          proposal.error = undefined;
           await persist(target);
           return;
         }

@@ -1,4 +1,11 @@
-import type { AssistantToolCall } from '@tano/protocol';
+import type { AssistantRequest, AssistantToolCall } from '@tano/protocol';
+import type { AssistantDeferredToolGroup } from './engine';
+import {
+  buildUnifiedCoreTools,
+  executeCodingHarnessTool,
+  UNIFIED_FILE_TOOL_NAMES,
+  type ManagedDocumentBridge,
+} from './coding-harness';
 import {
   canPluginToolExecute,
   compilePluginAssistantTools,
@@ -9,6 +16,20 @@ import {
 import { resolveAssistantExtension, type useWorkbenchRuntime } from '../runtime';
 import type { useWorkspaceStore } from '../stores/workspace';
 
+const VISUAL_EXTENSION_TOOL_NAMES = new Set([
+  'inspect_workbench_visual_state',
+  'capture_workbench_snapshot',
+]);
+
+const PLUGIN_OPS_TOOL_NAMES = new Set([
+  'inspect_plugins',
+  'inspect_plugin_logs',
+  'open_plugin_view',
+]);
+
+const MAX_EAGER_TOOLS_PER_PLUGIN = 2;
+const MAX_EAGER_PLUGIN_TOOLS_TOTAL = 6;
+
 export function buildAssistantPluginBridge(options: {
   runtime: ReturnType<typeof useWorkbenchRuntime>;
   workspace: ReturnType<typeof useWorkspaceStore>;
@@ -16,34 +37,164 @@ export function buildAssistantPluginBridge(options: {
   runId: string;
   inline: boolean;
   background: boolean;
+  unifiedFiles?: boolean;
+  codingMode?: boolean;
+  managedDocs?: ManagedDocumentBridge;
+  mentionedPluginIds?: readonly string[];
+  supportsImageAttachments?: boolean;
 }) {
-  const { runtime, workspace, expected, runId, inline, background } = options;
+  const {
+    runtime,
+    workspace,
+    expected,
+    runId,
+    inline,
+    background,
+    unifiedFiles,
+    codingMode,
+    managedDocs,
+    mentionedPluginIds,
+    supportsImageAttachments,
+  } = options;
+
+  const workspaceReadOnly = !!workspace.workspace?.readOnly;
+  const nativeDesktop =
+    !inline &&
+    !background &&
+    runtime.native &&
+    !runtime.mobile &&
+    runtime.adapter.mode === 'desktop';
+  const nativeCodeEnabled = nativeDesktop && !!codingMode && !workspaceReadOnly;
+  const includeShell = nativeCodeEnabled;
+  const useUnifiedFiles = !!unifiedFiles && !inline && !background;
+
+  const unifiedCoreTools = useUnifiedFiles
+    ? buildUnifiedCoreTools({ includeShell, readOnly: workspaceReadOnly })
+    : [];
+
   const assistantExtension = resolveAssistantExtension(runtime);
   const extensionTools = assistantExtension
     ? assistantExtension.listTools({
-        workspaceReadOnly: !!workspace.workspace?.readOnly,
+        workspaceReadOnly,
         inline,
         background,
       })
     : [];
   const extensionToolNames = new Set(extensionTools.map(tool => tool.function.name));
+  const extensionPromptHints =
+    assistantExtension?.promptHints?.({ workspaceReadOnly }) ?? [];
+
   const compiledPlugins = compilePluginAssistantTools(
     workspace.installedPlugins ?? [],
     workspace.pluginRuntime ?? [],
-    !!workspace.workspace?.readOnly,
+    workspaceReadOnly,
   );
-  const combinedExtraTools = [...extensionTools, ...compiledPlugins.tools];
-  const extensionPromptHints =
-    assistantExtension?.promptHints?.({ workspaceReadOnly: !!workspace.workspace?.readOnly }) ?? [];
 
-  const pluginBridge = combinedExtraTools.length || extensionPromptHints.length
+  // Split compiled plugin tools into:
+  // 1) plugin_ops (host metadata/log/view tools) -> deferred group 'plugin_ops'
+  // 2) third-party plugin__* tools -> eager if @mentioned or manifest eager:true (within quota), else deferred group 'plugin:<id>'
+  const pluginOpsTools: NonNullable<AssistantRequest['tools']> = [];
+  const eagerPluginTools: NonNullable<AssistantRequest['tools']> = [];
+  const deferredByPlugin = new Map<
+    string,
+    { pluginName: string; description: string; tools: NonNullable<AssistantRequest['tools']> }
+  >();
+  const mentionedSet = new Set(mentionedPluginIds ?? []);
+  const eagerCountByPlugin = new Map<string, number>();
+  let totalEagerPluginTools = 0;
+
+  const installedById = new Map((workspace.installedPlugins ?? []).map(item => [item.manifest.id, item]));
+
+  for (const toolSchema of compiledPlugins.tools) {
+    const wireName = toolSchema.function.name;
+    if (PLUGIN_OPS_TOOL_NAMES.has(wireName)) {
+      pluginOpsTools.push(toolSchema);
+      continue;
+    }
+    const compiled = compiledPlugins.pluginTools.get(wireName);
+    if (!compiled) continue;
+
+    const isMentioned = mentionedSet.has(compiled.pluginId);
+    const wantsEager = !!compiled.tool.eager;
+    const perPluginUsed = eagerCountByPlugin.get(compiled.pluginId) ?? 0;
+
+    if (
+      isMentioned ||
+      (wantsEager && perPluginUsed < MAX_EAGER_TOOLS_PER_PLUGIN && totalEagerPluginTools < MAX_EAGER_PLUGIN_TOOLS_TOTAL)
+    ) {
+      eagerPluginTools.push(toolSchema);
+      if (!isMentioned) {
+        eagerCountByPlugin.set(compiled.pluginId, perPluginUsed + 1);
+        totalEagerPluginTools++;
+      }
+      continue;
+    }
+
+    let bucket = deferredByPlugin.get(compiled.pluginId);
+    if (!bucket) {
+      const installation = installedById.get(compiled.pluginId);
+      bucket = {
+        pluginName: compiled.pluginName,
+        description: installation?.manifest.description ?? compiled.pluginName,
+        tools: [],
+      };
+      deferredByPlugin.set(compiled.pluginId, bucket);
+    }
+    bucket.tools.push(toolSchema);
+  }
+
+  // Split extension tools strictly into 'visual' vs 'malleable' (single ownership).
+  const visualExtensionTools: NonNullable<AssistantRequest['tools']> = [];
+  const malleableExtensionTools: NonNullable<AssistantRequest['tools']> = [];
+  for (const toolSchema of extensionTools) {
+    if (VISUAL_EXTENSION_TOOL_NAMES.has(toolSchema.function.name)) {
+      visualExtensionTools.push(toolSchema);
+    } else {
+      malleableExtensionTools.push(toolSchema);
+    }
+  }
+
+  const deferredToolGroups: AssistantDeferredToolGroup[] = [];
+  if (visualExtensionTools.length) {
+    deferredToolGroups.push({
+      id: 'visual',
+      summary: '视觉自测：检查工作台 CSS/对比度/布局状态，或按窗口/工作区/标签页/组件粒度截取可视化快照',
+      tools: visualExtensionTools,
+    });
+  }
+  if (malleableExtensionTools.length) {
+    deferredToolGroups.push({
+      id: 'malleable',
+      summary: '工作台可塑与插件工坊：调整个人界面微调层（Overlay），或创建/试运行 Plugin Forge 插件草稿',
+      tools: malleableExtensionTools,
+      ...(extensionPromptHints.length ? { promptHints: extensionPromptHints } : {}),
+    });
+  }
+  if (pluginOpsTools.length) {
+    deferredToolGroups.push({
+      id: 'plugin_ops',
+      summary: '插件管理：查看已安装插件列表、排查运行日志、打开插件视图',
+      tools: pluginOpsTools,
+    });
+  }
+  for (const [pluginId, bucket] of deferredByPlugin.entries()) {
+    deferredToolGroups.push({
+      id: `plugin:${pluginId}`,
+      summary: `插件「${bucket.pluginName}」：${bucket.description}（${bucket.tools.length} 个工具）`,
+      tools: bucket.tools,
+    });
+  }
+
+  const eagerTools = [...unifiedCoreTools, ...eagerPluginTools];
+  const hasAnyBridgeCapability =
+    eagerTools.length > 0 || deferredToolGroups.length > 0 || extensionToolNames.size > 0;
+
+  const pluginBridge = hasAnyBridgeCapability
     ? {
-        tools: combinedExtraTools,
-        ...(extensionPromptHints.length ? { promptHints: extensionPromptHints } : {}),
+        tools: eagerTools,
         isPluginTool: (name: string) =>
-          name === 'inspect_plugins' ||
-          name === 'inspect_plugin_logs' ||
-          name === 'open_plugin_view' ||
+          (useUnifiedFiles && UNIFIED_FILE_TOOL_NAMES.has(name)) ||
+          PLUGIN_OPS_TOOL_NAMES.has(name) ||
           extensionToolNames.has(name) ||
           compiledPlugins.pluginTools.has(name),
         executeTool: async (call: AssistantToolCall, signal: AbortSignal) => {
@@ -54,12 +205,23 @@ export function buildAssistantPluginBridge(options: {
           if (!parsedArgs || typeof parsedArgs !== 'object' || Array.isArray(parsedArgs))
             throw new Error('插件工具参数必须为对象');
           const args = parsedArgs as Record<string, unknown>;
+          if (useUnifiedFiles && UNIFIED_FILE_TOOL_NAMES.has(call.function.name)) {
+            return executeCodingHarnessTool(call, args, {
+              workspaceId: expected.id,
+              runId,
+              signal,
+              nativeCodeEnabled,
+              includeShell,
+              managedDocs,
+            });
+          }
           if (assistantExtension && extensionToolNames.has(call.function.name)) {
             const extResult = await assistantExtension.executeTool(call.function.name, args, {
               workspaceId: expected.id,
               workspacePath: expected.path,
               runId,
               activeDocumentId: workspace.active?.id,
+              supportsImageAttachments,
               signal,
             });
             if (extResult) return extResult;
@@ -72,7 +234,7 @@ export function buildAssistantPluginBridge(options: {
                 plugins: describeInstalledPluginsForAssistant(
                   workspace.installedPlugins,
                   workspace.pluginRuntime,
-                  !!workspace.workspace?.readOnly,
+                  workspaceReadOnly,
                 ),
               },
             };
@@ -118,7 +280,7 @@ export function buildAssistantPluginBridge(options: {
           const compiled = compiledPlugins.pluginTools.get(call.function.name);
           if (!compiled) throw new Error('插件工具不可用或未授权');
           const installation = workspace.installedPlugins.find(item => item.manifest.id === compiled.pluginId);
-          if (!installation || !canPluginToolExecute(installation, compiled.tool, !!workspace.workspace?.readOnly))
+          if (!installation || !canPluginToolExecute(installation, compiled.tool, workspaceReadOnly))
             throw new Error('当前工作区权限或策略不允许执行此插件工具');
           if (compiled.tool.effect === 'read') {
             const raw = await workspace.invokePluginAssistantTool(compiled.pluginId, compiled.tool.name, args);
@@ -142,5 +304,5 @@ export function buildAssistantPluginBridge(options: {
       }
     : undefined;
 
-  return { assistantExtension, pluginBridge };
+  return { assistantExtension, pluginBridge, deferredToolGroups };
 }

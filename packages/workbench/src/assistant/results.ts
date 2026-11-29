@@ -16,6 +16,13 @@ export function assistantToolLabel(name: string) {
   if (name === 'inspect_plugins') return t('查看已启用插件');
   if (name === 'inspect_plugin_logs') return t('查看插件运行日志');
   if (name === 'open_plugin_view') return t('打开插件视图');
+  if (name === 'load_tools') return t('按需加载工具能力');
+  if (name === 'find' || name === 'code_find') return t('检索工作区文件');
+  if (name === 'grep' || name === 'code_grep') return t('搜索文件内容');
+  if (name === 'read' || name === 'code_read') return t('读取文件');
+  if (name === 'edit' || name === 'code_edit') return t('局部修改文件');
+  if (name === 'write' || name === 'code_write') return t('写入文件');
+  if (name === 'shell' || name === 'shell_exec') return t('执行终端命令');
   try {
     const customLabel = resolveAssistantExtension(useWorkbenchRuntime())?.toolLabel?.(name);
     if (customLabel) return customLabel;

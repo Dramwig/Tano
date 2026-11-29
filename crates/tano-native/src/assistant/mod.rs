@@ -20,6 +20,7 @@ pub(crate) mod cc_switch;
 
 mod api;
 pub(crate) mod cli;
+pub(crate) mod coding;
 pub(crate) mod quota;
 
 #[derive(Default)]
@@ -126,6 +127,8 @@ pub struct Connection {
     kind: crate::assistant_cli::Kind,
     #[serde(default)]
     cli_path: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    cli_native_capabilities: bool,
     #[serde(default, skip_serializing_if = "ExecutionTarget::is_local")]
     execution_target: ExecutionTarget,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -861,6 +864,18 @@ fn requested_reasoning_effort(
         .map_err(|_| "推理强度无效".into())
 }
 
+fn active_local_workspace_root(app: &tauri::AppHandle) -> Option<PathBuf> {
+    use tauri::Manager as _;
+    let state = app.state::<crate::AppState>();
+    let guard = state.session.lock().ok()?;
+    match guard.as_ref() {
+        Some(crate::ActiveSession::Local(session)) if session.root.is_dir() => {
+            Some(session.root.clone())
+        }
+        _ => None,
+    }
+}
+
 #[tauri::command]
 pub async fn assistant_request(
     app: tauri::AppHandle,
@@ -891,6 +906,7 @@ pub async fn assistant_request(
                         transport.as_ref(),
                         config.config.kind,
                         &config.config.cli_path,
+                        config.config.cli_native_capabilities,
                         reasoning_effort,
                         body,
                         cancelled,
@@ -901,9 +917,16 @@ pub async fn assistant_request(
                 Err(error) => Err(error),
             }
         } else {
+            let workspace_dir = if config.config.cli_native_capabilities {
+                active_local_workspace_root(&app)
+            } else {
+                None
+            };
             crate::assistant_cli::run(
                 config.config.kind,
                 &config.config.cli_path,
+                config.config.cli_native_capabilities,
+                workspace_dir.as_deref(),
                 reasoning_effort,
                 &assistant_dir(&app)?,
                 body,
@@ -1538,6 +1561,7 @@ mod tests {
             name: "test".into(),
             kind: crate::assistant_cli::Kind::Api,
             cli_path: String::new(),
+            cli_native_capabilities: false,
             execution_target: ExecutionTarget::Local,
             icon: None,
             quota: None,
@@ -1592,10 +1616,12 @@ mod tests {
             .is_none());
         let mut configured = legacy;
         configured["reasoningEffort"] = json!("low");
+        configured["cliNativeCapabilities"] = json!(true);
         let connection: Connection = serde_json::from_value(configured.clone()).unwrap();
+        assert!(connection.cli_native_capabilities);
         assert_eq!(
-            serde_json::to_value(connection).unwrap()["reasoningEffort"],
-            "low"
+            serde_json::to_value(connection).unwrap()["cliNativeCapabilities"],
+            true
         );
         configured["reasoningEffort"] = json!("unsupported");
         assert!(serde_json::from_value::<Connection>(configured).is_err());
@@ -1639,6 +1665,7 @@ mod tests {
                 name: "fixture".into(),
                 kind: crate::assistant_cli::Kind::Api,
                 cli_path: String::new(),
+                cli_native_capabilities: false,
                 execution_target: ExecutionTarget::Local,
                 icon: None,
                 quota: None,
