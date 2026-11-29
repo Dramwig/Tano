@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, inject, toRefs } from 'vue';
-import { AlertTriangle, ArrowUpRight, ListTodo } from 'lucide-vue-next';
+import { computed, inject, ref, toRefs } from 'vue';
+import { AlertTriangle, ArrowUpRight, Eye, ListTodo, WrapText } from 'lucide-vue-next';
 import { defaultSelectionContext } from '@tano/editor/selection-context';
 import { safeRemoteImage, type WorkspacePane } from '@tano/protocol';
 import { isFeatureEnabled } from '../../features';
@@ -10,6 +10,7 @@ import { shortcutAriaLabel, shortcutKeys } from '../../shell/shortcuts';
 import { createEditorPluginAdapters } from '../../plugins/editor-plugin-adapters';
 import {
   CalloutIconPicker,
+  CodeEditor,
   DocumentComments,
   EditorTools,
   MarkdownEditor,
@@ -33,11 +34,21 @@ import DocumentTitle from './DocumentTitle.vue';
 import MarkdownRevealToggle from './MarkdownRevealToggle.vue';
 import SourceCodeIcon from './SourceCodeIcon.vue';
 
-defineProps<{
+const props = defineProps<{
   pane: WorkspacePane;
   active: OpenDocument;
   isAuxiliaryWindow: boolean;
 }>();
+
+const isCodeDocument = computed(() => props.active.format === 'code');
+const codeWordWrap = ref(false);
+const codeLanguageTag = computed(() => {
+  const name = props.active.path.split('/').at(-1) ?? '';
+  const dot = name.lastIndexOf('.');
+  return (dot > 0 ? name.slice(dot + 1) : name).toUpperCase() || 'TEXT';
+});
+const codeLineCount = computed(() => props.active.content.split('\n').length);
+const canSwitchCodePreview = computed(() => /\.(json|jsonc|csv|tsv)$/i.test(props.active.path));
 
 const shell = inject(workbenchShellKey);
 const prefs = inject(workbenchPrefsKey);
@@ -117,6 +128,14 @@ const {
   paneScrolls,
 } = toRefs(documents);
 const { selectedDiff, showModal } = toRefs(modals);
+
+function switchCodeToPreview() {
+  const entry = workspace.value?.files.find((item) => item.id === props.active.id);
+  if (entry) {
+    store.value.focusPane(props.pane.id);
+    void store.value.openAttachment(entry);
+  }
+}
 
 const documentEditorPreferences = computed(() =>
   isFeatureEnabled('markdownSpacingAutocomplete')

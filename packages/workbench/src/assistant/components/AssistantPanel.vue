@@ -1243,7 +1243,6 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-menu-item { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 26px; padding: 4px 7px; border-radius: 6px; color: var(--text-secondary); font-size: 12px; line-height: 16px; text-align: left; }
 .assistant-menu-item:hover:not(:disabled), .assistant-menu-item.selected { background: var(--surface); color: var(--text); }
 .assistant-menu-item > svg { flex-shrink: 0; width: 14px; height: 14px; color: var(--muted); }
-.assistant-model-menu .assistant-menu-item > .assistant-connection-avatar { background: transparent; }
 .assistant-model-icon-slot { display: grid; place-items: center; flex: 0 0 18px; }
 .assistant-menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assistant-menu-check { color: var(--text) !important; }

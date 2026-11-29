@@ -833,8 +833,12 @@ test('inset layout keeps the continuous sidebar geometry and insets only the con
   // Hiding the sidebar restores the left window-edge inset on the content card.
   await page.evaluate(() => { window.workbench.sidebar = false; });
   await expect(sidebar).toBeHidden();
-  const hiddenBounds = await card.boundingBox();
   const viewport = page.viewportSize();
+  await expect.poll(async () => {
+    const bounds = await card.boundingBox();
+    return bounds.x - (viewport.width - (bounds.x + bounds.width));
+  }).toBe(0);
+  const hiddenBounds = await card.boundingBox();
   expect(hiddenBounds.x).toBe(viewport.width - (hiddenBounds.x + hiddenBounds.width));
   expect(hiddenBounds.y + hiddenBounds.height).toBe(islandBounds.y + islandBounds.height);
   await page.evaluate(() => { window.workbench.sidebar = true; });
@@ -1043,6 +1047,7 @@ test('settings edits update the actual main and auxiliary editors immediately', 
   for (const target of [page, child, settings]) {
     await expect(target.locator('html')).toHaveAttribute('data-theme', 'dark');
   }
+  await settings.locator('.settings-nav button').filter({ hasText: /^文档外观$/ }).click();
   await settings.getByRole('button', { name: '增大可视化编辑字号', exact: true }).click();
   for (const target of [page, child]) {
     await expect(target.locator('.ProseMirror')).toHaveCSS('font-size', '17px');

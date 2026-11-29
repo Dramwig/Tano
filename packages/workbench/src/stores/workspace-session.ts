@@ -1,5 +1,6 @@
 import { computed, watch, type ComputedRef, type Ref } from 'vue';
 import {
+  editableDocumentKind,
   type FileEntry,
   type FileRegistry,
   type FileSnapshot,
@@ -209,16 +210,19 @@ export function createWorkspaceSession(deps: WorkspaceSessionDeps) {
           }
           return;
         }
+        const path = file?.path ?? tab.path;
+        const code = editableDocumentKind(path, true) === 'code';
         const doc: OpenDocument = {
           id: file?.id ?? tab.id,
-          path: file?.path ?? tab.path,
+          path,
+          ...(code ? { format: 'code' as const } : {}),
           content: tab.draft.content,
           base: tab.draft.base,
           saving: false,
           creating: file?.pendingCreation,
           missing: !file,
         };
-        if (!doc.creating) await hydrateDocumentLayout(doc);
+        if (!doc.creating && !code) await hydrateDocumentLayout(doc);
         documents.value.push(doc);
         activity('已恢复未保存草稿', doc.path, 'file');
         if (file) {
