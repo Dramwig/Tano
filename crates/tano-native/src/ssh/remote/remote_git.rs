@@ -3,7 +3,7 @@
 //! Disables hooks, fsmonitor, external diff/textconv, credential helpers, and SSH
 //! transport so inspecting an untrusted remote repository cannot execute repo code.
 
-use super::{
+use super::super::{
     storage::ensure_no_symlink_chain,
     transport::RemoteTransport,
     uri::{join_remote_posix, shell_single_quote},

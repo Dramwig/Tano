@@ -2,7 +2,7 @@
 //! Launch an interactive native OS terminal connected via `ssh -t` directly into
 //! a remote SSH workspace directory.
 
-use super::{config::ResolvedSshTarget, uri::shell_single_quote};
+use super::super::{config::ResolvedSshTarget, uri::shell_single_quote};
 use std::path::Path;
 
 fn validate_ssh_token(value: &str, label: &str) -> Result<(), String> {

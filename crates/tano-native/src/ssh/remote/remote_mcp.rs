@@ -2,7 +2,7 @@
 //! Remote `tano-mcp.cjs` deployment, dual MCP configuration generation (direct
 //! remote server config + local SSH stdio bridge), and remote Agent activity log reading.
 
-use super::{
+use super::super::{
     config::ResolvedSshTarget,
     remote_terminal::build_ssh_stdio_args,
     transport::RemoteTransport,

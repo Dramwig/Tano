@@ -13,17 +13,15 @@ pub mod challenges;
 pub mod config;
 pub mod credentials;
 pub mod known_hosts;
-pub mod remote_cli;
-pub mod remote_git;
-pub mod remote_mcp;
-pub mod remote_search;
-pub mod remote_terminal;
+pub mod remote;
 pub mod session;
 pub mod sftp_transport;
 pub mod storage;
 pub mod transport;
 pub mod types;
 pub mod uri;
+
+pub use remote::{remote_cli, remote_git, remote_mcp, remote_search, remote_terminal};
 
 #[cfg(test)]
 mod tests;

@@ -39,9 +39,7 @@ const WHITELIST_PREFIXES = [
 
 // Existing oversized directories locked at their current non-test file counts.
 // Ratchet rule: counts may only decrease; tighten or remove entries as modules are split.
-const RATCHET_LIMITS = {
-  'crates/tano-native/src/ssh': 18,
-};
+const RATCHET_LIMITS = {};
 
 const IGNORED_FILES = new Set(['.DS_Store', 'Thumbs.db', '.npmignore']);
 

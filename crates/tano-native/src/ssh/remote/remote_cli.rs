@@ -3,7 +3,7 @@
 //! multiplexed SSH transport, reusing Tano's strict read-only sandbox flags and
 //! structured output validator.
 
-use super::{transport::RemoteTransport, uri::shell_single_quote};
+use super::super::{transport::RemoteTransport, uri::shell_single_quote};
 use crate::assistant_cli::{self, Kind, ReasoningEffort};
 use serde_json::Value;
 use std::time::Duration;

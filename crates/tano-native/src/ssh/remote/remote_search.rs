@@ -2,7 +2,7 @@
 //! Bounded, read-only full-text search over remote SSH workspace code/text files
 //! using `rg` (ripgrep) with a POSIX `grep -rnIF` fallback.
 
-use super::{transport::RemoteTransport, uri::shell_single_quote};
+use super::super::{transport::RemoteTransport, uri::shell_single_quote};
 use crate::storage::{self, search::SearchHit};
 use std::{
     collections::{HashMap, HashSet},
