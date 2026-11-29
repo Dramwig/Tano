@@ -3,7 +3,7 @@ import { afterEach, expect, it } from 'vitest';
 import { createApp, h, nextTick, ref } from 'vue';
 import type { App } from 'vue';
 import WorkspaceIcon from './WorkspaceIcon.vue';
-import { builtinWorkspaceIcons } from '../workspace-icons';
+import { builtinWorkspaceIcons } from '../icons/workspace-icons';
 
 let app: App;
 let root: HTMLDivElement;

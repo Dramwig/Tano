@@ -45,12 +45,6 @@ const RATCHET_LIMITS = {
   'packages/editor/src/markdown': 28,
   'packages/editor/src/plugins': 35,
   'packages/editor/src/views': 18,
-  'packages/protocol/src/domain': 16,
-  'packages/workbench/src/composables': 18,
-  'packages/workbench/src/plans/components': 25,
-  'packages/workbench/src/settings/components': 17,
-  'packages/workbench/src/styles': 20,
-  'packages/workbench/src/workspace': 23,
 };
 
 const IGNORED_FILES = new Set(['.DS_Store', 'Thumbs.db', '.npmignore']);

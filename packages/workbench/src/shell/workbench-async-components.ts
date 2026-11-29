@@ -64,7 +64,7 @@ export const InlineAssistantInput = defineAsyncComponent(
   () => import('../assistant/components/InlineAssistantInput.vue'),
 );
 export const CalendarView = loadingComponent(
-  () => import('../plans/components/CalendarView.vue'),
+  () => import('../plans/components/calendar/CalendarView.vue'),
   'document',
 );
 export const MailWorkspaceView = loadingComponent(

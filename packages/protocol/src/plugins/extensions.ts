@@ -142,12 +142,19 @@ export interface PluginSettingField {
   required?: boolean;
 }
 export type PluginAssistantToolEffect = 'read' | 'write' | 'external';
+export interface PluginAssistantToolGroupDefinition {
+  id: string;
+  label?: string;
+  description: string;
+}
 export interface PluginAssistantToolDefinition {
   name: string;
   label: string;
   description: string;
   effect: PluginAssistantToolEffect;
   parameters: Record<string, unknown>;
+  /** Optional sub-group ID under `plugin:<pluginId>/<group>` for fine-grained progressive loading. */
+  group?: string;
   /** Optional hint requesting eager availability in the assistant's base tool surface (subject to host quota). */
   eager?: boolean;
 }
@@ -212,6 +219,8 @@ export interface ExecutablePluginManifest extends Omit<ObjectPluginManifest, 'ma
   codeBlockRenderers?: PluginCodeBlockRendererDefinition[];
   /** Optional file open handlers for attachments (preview) or compound-suffix Markdown (editor). */
   fileHandlers?: PluginFileHandlerDefinition[];
+  /** Optional logical sub-groups for organizing large plugin toolsets in progressive loading. */
+  assistantToolGroups?: PluginAssistantToolGroupDefinition[];
   /** Optional tools contributed to Tano Assistant (write/external tools require proposal confirmation). */
   assistantTools?: PluginAssistantToolDefinition[];
   /** Optional `@mention` domain context providers for Tano Assistant. */
@@ -280,7 +289,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
   if (value.manifestVersion === 1) return parseObjectPlugin(JSON.stringify(value));
   keys(value, ['manifestVersion', 'apiVersion', 'id', 'name', 'version', 'description', 'objectTypes',
     'relationTypes', 'permissions', 'networkOrigins', 'nativeCommands', 'commands', 'slashCommands', 'views',
-    'codeBlockRenderers', 'fileHandlers', 'assistantTools', 'assistantContextProviders', 'services', 'usesServices',
+    'codeBlockRenderers', 'fileHandlers', 'assistantToolGroups', 'assistantTools', 'assistantContextProviders', 'services', 'usesServices',
     'settingsSchema', 'activationEvents', 'automations', 'appearance', 'engines', 'platforms']);
   if (value.manifestVersion !== 2 || value.apiVersion !== 1) throw new Error('不支持此插件 API 版本');
   const base = parseObjectPlugin(JSON.stringify({ manifestVersion: 1, id: value.id, name: value.name,
@@ -489,13 +498,35 @@ export function parsePluginManifest(value: unknown): PluginManifest {
       return field;
     });
   }
+  let assistantToolGroups: PluginAssistantToolGroupDefinition[] | undefined;
+  if (value.assistantToolGroups !== undefined) {
+    if (!Array.isArray(value.assistantToolGroups) || !value.assistantToolGroups.length || value.assistantToolGroups.length > 8)
+      throw new Error('插件助手工具分组数量无效');
+    const seenGroups = new Set<string>();
+    assistantToolGroups = value.assistantToolGroups.map((item: unknown): PluginAssistantToolGroupDefinition => {
+      keys(item, ['id', 'label', 'description']);
+      const row = item as Record<string, unknown>;
+      if (typeof row.id !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(row.id) || seenGroups.has(row.id))
+        throw new Error('插件助手工具分组 ID 重复或无效');
+      if (row.label !== undefined && !pluginText(row.label, 60))
+        throw new Error('插件助手工具分组标题无效');
+      if (!pluginText(row.description, 200))
+        throw new Error('插件助手工具分组说明无效');
+      seenGroups.add(row.id);
+      return {
+        id: row.id,
+        ...(typeof row.label === 'string' ? { label: row.label } : {}),
+        description: row.description,
+      };
+    });
+  }
   let assistantTools: PluginAssistantToolDefinition[] | undefined;
   if (value.assistantTools !== undefined) {
     if (!Array.isArray(value.assistantTools) || !value.assistantTools.length || value.assistantTools.length > 16)
       throw new Error('插件助手工具数量无效');
     const seenTools = new Set<string>();
     assistantTools = value.assistantTools.map((item: unknown): PluginAssistantToolDefinition => {
-      keys(item, ['name', 'label', 'description', 'effect', 'parameters', 'eager']);
+      keys(item, ['name', 'label', 'description', 'effect', 'parameters', 'group', 'eager']);
       const row = item as Record<string, unknown>;
       if (typeof row.name !== 'string' || !/^[a-z][a-z0-9_-]{0,47}$/.test(row.name) || seenTools.has(row.name))
         throw new Error('插件助手工具名称重复或无效');
@@ -503,6 +534,8 @@ export function parsePluginManifest(value: unknown): PluginManifest {
         throw new Error('插件助手工具标题或说明无效');
       if (row.effect !== 'read' && row.effect !== 'write' && row.effect !== 'external')
         throw new Error('插件助手工具副作用等级无效');
+      if (row.group !== undefined && (typeof row.group !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(row.group)))
+        throw new Error('插件助手工具 group 字段无效');
       if (row.eager !== undefined && typeof row.eager !== 'boolean')
         throw new Error('插件助手工具 eager 字段必须为布尔值');
       const parameters = parsePluginJsonSchemaObject(row.parameters);
@@ -513,6 +546,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
         description: row.description,
         effect: row.effect,
         parameters,
+        ...(typeof row.group === 'string' ? { group: row.group } : {}),
         ...(row.eager ? { eager: true } : {}),
       };
     });
@@ -635,6 +669,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
     views,
     ...(codeBlockRenderers ? { codeBlockRenderers } : {}),
     ...(fileHandlers ? { fileHandlers } : {}),
+    ...(assistantToolGroups ? { assistantToolGroups } : {}),
     ...(assistantTools ? { assistantTools } : {}),
     ...(assistantContextProviders ? { assistantContextProviders } : {}),
     ...(services ? { services } : {}),

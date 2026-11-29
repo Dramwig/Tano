@@ -1,7 +1,7 @@
 import { h, onBeforeUnmount, onMounted, render, watch } from 'vue';
-import { builtinWorkspaceIcon } from '../workspace/workspace-icons';
-import { workspaceIconComponents } from '../workspace/workspace-icon-components';
-import { workspaceEmojiArtwork } from '../workspace/workspace-emoji';
+import { builtinWorkspaceIcon } from '../workspace/icons/workspace-icons';
+import { workspaceIconComponents } from '../workspace/icons/workspace-icon-components';
+import { workspaceEmojiArtwork } from '../workspace/icons/workspace-emoji';
 
 interface Favicon { href: string; type: string }
 let emojiSheet: Promise<HTMLImageElement> | undefined;

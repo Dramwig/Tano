@@ -39,7 +39,7 @@ import { previewTaskRepeat, repeatRelations, type RepeatPreview } from '../plans
 import { loadObjects, saveObject, type ObjectRecord } from '../objects/workspace-objects';
 import type { InstalledObjectPlugin } from '../plugins/workspace-plugins';
 import { loadRelations, saveRelationChange, type RelationChange } from '../objects/workspace-relations';
-import { loadTemplates, saveTemplate, type DocumentTemplate } from '../workspace/workspace-templates';
+import { loadTemplates, saveTemplate, type DocumentTemplate } from '../workspace/demo/workspace-templates';
 import type { Activity } from './workspace-types';
 
 export interface WorkspaceKnowledgeDeps {

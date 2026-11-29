@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { BookOpen, Cloud, FolderOpen, Server } from 'lucide-vue-next';
-import { builtinWorkspaceIcon } from '../workspace-icons';
-import { workspaceIconComponents } from '../workspace-icon-components';
-import { workspaceEmojiSprite } from '../workspace-emoji';
+import { builtinWorkspaceIcon } from '../icons/workspace-icons';
+import { workspaceIconComponents } from '../icons/workspace-icon-components';
+import { workspaceEmojiSprite } from '../icons/workspace-emoji';
 const props = withDefaults(defineProps<{ icon?: string; size?: number; mode?: 'demo' | 'web' | 'local' | 'ssh' }>(), {
   size: 17,
   mode: 'local',

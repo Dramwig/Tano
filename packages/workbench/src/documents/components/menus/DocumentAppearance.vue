@@ -10,7 +10,7 @@ import { ImagePlus, Link, MessageSquare, Smile, Upload } from 'lucide-vue-next';
 import { safeRemoteImage } from '@tano/protocol';
 import WorkspaceIconPicker from '../../../workspace/components/WorkspaceIconPicker.vue';
 import WorkspaceIcon from '../../../workspace/components/WorkspaceIcon.vue';
-import { iconImage } from '../../../workspace/icon-image';
+import { iconImage } from '../../../workspace/icons/icon-image';
 import { appearanceProperty, appearanceText, embeddedCoverImage, updateAppearance } from '../../document-appearance';
 import { documentCoverPreset, getDocumentCoverGroups } from '../../document-cover-gallery';
 import { resolveDocumentCoverBaseUrl } from '../../../runtime';

@@ -31,7 +31,7 @@ import {
   parseDataTable,
   isDataTablePath,
 } from '@tano/protocol';
-import { demoFiles } from './demo';
+import { demoFiles } from './demo/demo';
 import { isAssistantFile, validAssistantDestination } from '../assistant/context/files';
 
 export const native = isTauri();

@@ -12,8 +12,8 @@ import { isSettingExample, type SettingExampleKey } from '../../settings/setting
 import { blockTypes } from '@tano/editor/selection-context';
 
 const CapabilityExample = defineAsyncComponent(() => import('../../workspace/components/CapabilityExample.vue'));
-const BlockExample = defineAsyncComponent(() => import('../../settings/components/BlockExample.vue'));
-const SettingExample = defineAsyncComponent(() => import('../../settings/components/SettingExample.vue'));
+const BlockExample = defineAsyncComponent(() => import('../../settings/components/examples/BlockExample.vue'));
+const SettingExample = defineAsyncComponent(() => import('../../settings/components/examples/SettingExample.vue'));
 
 // Mount once per workbench. Delegation also covers menus teleported to body.
 // Controls opt in with data-tooltip and optional data-tooltip-shortcut (Mod+I).

@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { t } from '../../i18n/i18n';
 import { previewLoadingLabels, previewSkeletonKind, type PreviewSkeletonKind } from '../preview-skeleton';
 import { officeDefaultColumnWidth, officeRowHeight, officeRowNumberWidth } from '../../office-preview/model';
-import '../../styles/loading-skeleton.css';
+import '../../styles/overlays/loading-skeleton.css';
 
 // Async preview components also forward binary props to their loading component.
 defineOptions({ inheritAttrs: false });

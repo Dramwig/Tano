@@ -4,7 +4,7 @@ import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import type { DataField, DataTable } from '@tano/protocol';
 import { localizedDataFieldTypes as dataFieldTypes } from '../../i18n/ui-labels';
 import { t } from '../../i18n/i18n';
-import type { DataTableConfirmAction } from '../../composables/use-data-table-page';
+import type { DataTableConfirmAction } from '../../composables/data-tables/use-data-table-page';
 import ModalBackdrop from '../../shell/components/ModalBackdrop.vue';
 
 defineProps<{

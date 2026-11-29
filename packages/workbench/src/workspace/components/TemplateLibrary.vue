@@ -6,10 +6,10 @@ import { ArrowRight, Check, Eye, FilePlus2, FileText, Files, LayoutTemplate, Plu
 import MarkdownEditor from '@tano/editor';
 import type { FileEntry } from '@tano/protocol';
 import { localDayKey } from '../../plans/calendar';
-import { builtinTemplates, nameTemplate, renderTemplate, templateVariables } from '../workspace-templates';
-import type { DocumentTemplate } from '../workspace-templates';
-import { filterTemplates, templateCategories, templateDocumentPath, templateInfo, templatePreview } from '../template-catalog';
-import type { TemplateCategory } from '../template-catalog';
+import { builtinTemplates, nameTemplate, renderTemplate, templateVariables } from '../demo/workspace-templates';
+import type { DocumentTemplate } from '../demo/workspace-templates';
+import { filterTemplates, templateCategories, templateDocumentPath, templateInfo, templatePreview } from '../demo/template-catalog';
+import type { TemplateCategory } from '../demo/template-catalog';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { recordHelpCompleted } from '../../help/help-checklist';
 import TemplateThumbnail from './TemplateThumbnail.vue';

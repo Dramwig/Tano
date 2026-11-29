@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Check, Square } from 'lucide-vue-next';
-import type { DocumentTemplate } from '../workspace-templates';
-import { templateInfo, templatePreview } from '../template-catalog';
+import type { DocumentTemplate } from '../demo/workspace-templates';
+import { templateInfo, templatePreview } from '../demo/template-catalog';
 import { templateStarterBody } from '../../documents/document-starters';
 const props = defineProps<{ template: DocumentTemplate }>();
 const lines = computed(() => {

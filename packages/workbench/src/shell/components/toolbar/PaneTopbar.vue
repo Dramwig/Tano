@@ -35,7 +35,7 @@ import DocumentActionMenu from '../../../documents/components/menus/DocumentActi
 import MarkdownRevealToggle from '../../../documents/components/menus/MarkdownRevealToggle.vue';
 import SourceCodeIcon from '../../../documents/components/menus/SourceCodeIcon.vue';
 import PluginViewHeader from '../../../plugins/components/views/PluginViewHeader.vue';
-import CalendarTopbarControls from '../../../plans/components/CalendarTopbarControls.vue';
+import CalendarTopbarControls from '../../../plans/components/calendar/CalendarTopbarControls.vue';
 import SshStatusBadge from '../../../ssh/components/SshStatusBadge.vue';
 
 defineProps<{

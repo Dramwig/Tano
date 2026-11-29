@@ -11,7 +11,7 @@ import { DemoAdapter } from '../../../workspace/adapter';
 import { configureWorkbench } from '../../../runtime';
 import { useWorkspaceStore } from '../../../stores/workspace';
 import { useSuggestionStore } from '../../../stores/suggestions';
-import { demoFiles } from '../../../workspace/demo';
+import { demoFiles } from '../../../workspace/demo/demo';
 import SourceEditor from '@tano/editor/source-editor';
 import { updateReviewRail, removeReviewRail } from './review-rail';
 

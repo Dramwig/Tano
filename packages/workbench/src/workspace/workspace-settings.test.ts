@@ -3,7 +3,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { DemoAdapter } from './adapter';
 import { workspaceSettingsPath } from '@tano/protocol';
 import { defaultWorkspaceSettings, loadWorkspaceSettings, parseWorkspaceSettings, saveWorkspaceSettingsPatch } from './workspace-settings';
-import { builtinWorkspaceIcons, workspaceEmojiGroups } from './workspace-icons';
+import { builtinWorkspaceIcons, workspaceEmojiGroups } from './icons/workspace-icons';
 
 beforeEach(() => localStorage.clear());
 it('defaults folder homes, persists the chosen filename, and preserves external conflicting settings', async () => {

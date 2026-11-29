@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { t } from '../../i18n/i18n';
 import type { DocumentFeature } from '@tano/editor/runtime';
 import { capabilityPreviewMarkdown } from '../../files/preview-samples';
-import RenderedExample from '../../settings/components/RenderedExample.vue';
+import RenderedExample from '../../settings/components/examples/RenderedExample.vue';
 const props = defineProps<{ feature: DocumentFeature }>();
 const markdown = computed(() => capabilityPreviewMarkdown(props.feature));
 </script>

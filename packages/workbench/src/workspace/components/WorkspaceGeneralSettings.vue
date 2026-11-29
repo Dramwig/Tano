@@ -8,7 +8,7 @@ import type { WorkspaceSettings, WorkspaceSettingsPatch } from '../workspace-set
 import type { PageTitleSource } from '../../shell/navigation/page-title-source';
 import { folderHomeFileNames, type FolderHomeFileName } from '../../files/folder-home';
 import WorkspaceIconPicker from './WorkspaceIconPicker.vue';
-import { iconImage } from '../icon-image';
+import { iconImage } from '../icons/icon-image';
 
 const props = defineProps<{
   workspace: (Pick<Workspace, 'name' | 'path' | 'readOnly' | 'canManageSettings'> & { id?: string }) | null;

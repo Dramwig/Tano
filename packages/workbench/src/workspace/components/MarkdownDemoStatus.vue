@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { markdownDemoPath, type MarkdownDemoLocale } from '../markdown-demo-routes';
+import { markdownDemoPath, type MarkdownDemoLocale } from '../demo/markdown-demo-routes';
 import { useWorkspaceStore } from '../../stores/workspace';
 
 const props = defineProps<{ locale: MarkdownDemoLocale }>();

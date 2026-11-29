@@ -1,5 +1,5 @@
 import { splitFrontmatter } from '@tano/editor/syntax';
-import { builtinTemplates, renderTemplate } from '../workspace/workspace-templates';
+import { builtinTemplates, renderTemplate } from '../workspace/demo/workspace-templates';
 import { localDayKey } from '../plans/calendar';
 
 /** The page already owns its title and properties; initialize only the template body. */

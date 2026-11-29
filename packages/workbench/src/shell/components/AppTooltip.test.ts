@@ -7,9 +7,9 @@ import { settingHint } from '../../settings/setting-examples';
 import { windowContextKey } from '../../windows/context';
 
 // Rendering engines are exercised in browser tests; these tests cover hint lifecycle/props.
-vi.mock('../../settings/components/RenderedExample.vue', () => ({ default: { props: { markdown: String, source: String, folded: Boolean }, template: '<div class="rendered-example" inert :data-markdown="markdown" :data-source="source" :data-folded="folded" />' } }));
-vi.mock('../../settings/components/SourceExample.vue', () => ({ default: { props: ['markdown'], template: '<div data-renderer="source" :data-markdown="markdown" />' } }));
-vi.mock('../../settings/components/ExampleViewport.vue', () => ({ default: { template: '<div><slot /></div>' } }));
+vi.mock('../../settings/components/examples/RenderedExample.vue', () => ({ default: { props: { markdown: String, source: String, folded: Boolean }, template: '<div class="rendered-example" inert :data-markdown="markdown" :data-source="source" :data-folded="folded" />' } }));
+vi.mock('../../settings/components/examples/SourceExample.vue', () => ({ default: { props: ['markdown'], template: '<div data-renderer="source" :data-markdown="markdown" />' } }));
+vi.mock('../../settings/components/examples/ExampleViewport.vue', () => ({ default: { template: '<div><slot /></div>' } }));
 
 let app: App | undefined;
 let root: HTMLElement;
