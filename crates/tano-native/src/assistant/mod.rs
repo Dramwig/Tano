@@ -22,7 +22,9 @@ mod api;
 pub(crate) mod cli;
 pub(crate) mod coding;
 pub(crate) mod coding_runtime;
+pub(crate) mod lsp;
 pub(crate) mod mcp_client;
+pub(crate) mod pty;
 pub(crate) mod quota;
 pub(crate) mod skills;
 pub(crate) mod web;
@@ -34,6 +36,8 @@ pub struct AssistantState {
     pub(crate) mcp_pool: mcp_client::McpClientPool,
     pub(crate) bg_processes: coding_runtime::BackgroundProcessManager,
     pub(crate) checkpoints: coding_runtime::CodeCheckpointStore,
+    pub(crate) lsp: lsp::LspManager,
+    pub(crate) pty: pty::PtyManager,
 }
 
 #[derive(Default)]
@@ -88,6 +92,8 @@ impl AssistantState {
             requests.stop_window(label);
         }
         self.bg_processes.kill_all();
+        self.pty.kill_all();
+        self.lsp.clear();
         self.mcp_pool.clear();
     }
 }

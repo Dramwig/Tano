@@ -27,6 +27,11 @@ export function assistantToolLabel(name: string) {
   if (name === 'shell_task') return t('管理后台进程');
   if (name === 'web_fetch') return t('抓取网页内容');
   if (name === 'run_subagent') return t('派发只读调研子代理');
+  if (name === 'check_diagnostics') return t('实时语法与类型诊断');
+  if (name === 'memory_recall') return t('检索长期记忆');
+  if (name === 'memory_store') return t('写入长期记忆');
+  if (name === 'memory_trace') return t('回溯记忆证据链');
+  if (name === 'memory_forget') return t('移除长期记忆');
   if (name.startsWith('mcp__')) return t('调用外部 MCP 工具');
   try {
     const customLabel = resolveAssistantExtension(useWorkbenchRuntime())?.toolLabel?.(name);

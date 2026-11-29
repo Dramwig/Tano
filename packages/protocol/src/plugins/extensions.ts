@@ -172,6 +172,14 @@ export interface PluginAssistantSkillDefinition {
   requiresTools?: string[];
   references?: Record<string, string>;
 }
+export interface PluginMemoryProviderDefinition {
+  id: string;
+  label: string;
+  description: string;
+  architecture?: string;
+  tiers?: string[];
+  supportsTrace?: boolean;
+}
 export interface PluginAiCompleteRequest {
   prompt: string;
   system?: string;
@@ -234,6 +242,8 @@ export interface ExecutablePluginManifest extends Omit<ObjectPluginManifest, 'ma
   assistantContextProviders?: PluginAssistantContextProviderDefinition[];
   /** Optional Agent Skills (`SKILL.md` style workflows) bundled by the plugin. */
   assistantSkills?: PluginAssistantSkillDefinition[];
+  /** Optional pluggable long-term memory provider (e.g. 4-layer L0-L3 memory architecture). */
+  memoryProvider?: PluginMemoryProviderDefinition;
   /** Optional stateless RPC services exposed to other plugins via the host message bus. */
   services?: PluginServiceDefinition[];
   /** Optional declarations of services consumed from other plugins. */
@@ -298,7 +308,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
   if (value.manifestVersion === 1) return parseObjectPlugin(JSON.stringify(value));
   keys(value, ['manifestVersion', 'apiVersion', 'id', 'name', 'version', 'description', 'objectTypes',
     'relationTypes', 'permissions', 'networkOrigins', 'nativeCommands', 'commands', 'slashCommands', 'views',
-    'codeBlockRenderers', 'fileHandlers', 'assistantToolGroups', 'assistantTools', 'assistantContextProviders', 'assistantSkills', 'services', 'usesServices',
+    'codeBlockRenderers', 'fileHandlers', 'assistantToolGroups', 'assistantTools', 'assistantContextProviders', 'assistantSkills', 'memoryProvider', 'services', 'usesServices',
     'settingsSchema', 'activationEvents', 'automations', 'appearance', 'engines', 'platforms']);
   if (value.manifestVersion !== 2 || value.apiVersion !== 1) throw new Error('不支持此插件 API 版本');
   const base = parseObjectPlugin(JSON.stringify({ manifestVersion: 1, id: value.id, name: value.name,
@@ -652,6 +662,36 @@ export function parsePluginManifest(value: unknown): PluginManifest {
       };
     });
   }
+  let memoryProvider: PluginMemoryProviderDefinition | undefined;
+  if (value.memoryProvider !== undefined) {
+    keys(value.memoryProvider, ['id', 'label', 'description', 'architecture', 'tiers', 'supportsTrace']);
+    const mp = value.memoryProvider as Record<string, unknown>;
+    if (!pluginKey(mp.id) || !pluginText(mp.label, 80) || !pluginText(mp.description, 240))
+      throw new Error('插件长期记忆提供者元数据无效');
+    if (mp.architecture !== undefined && !pluginText(mp.architecture, 40))
+      throw new Error('插件长期记忆架构标识无效');
+    if (mp.supportsTrace !== undefined && typeof mp.supportsTrace !== 'boolean')
+      throw new Error('插件长期记忆 supportsTrace 必须为布尔值');
+    let tiers: string[] | undefined;
+    if (mp.tiers !== undefined) {
+      if (
+        !Array.isArray(mp.tiers) ||
+        !mp.tiers.length ||
+        mp.tiers.length > 8 ||
+        mp.tiers.some(t => typeof t !== 'string' || !/^[a-zA-Z0-9_-]{1,32}$/.test(t))
+      )
+        throw new Error('插件长期记忆 tiers 格式无效');
+      tiers = [...new Set(mp.tiers as string[])];
+    }
+    memoryProvider = {
+      id: mp.id as string,
+      label: mp.label as string,
+      description: mp.description as string,
+      ...(typeof mp.architecture === 'string' ? { architecture: mp.architecture } : {}),
+      ...(tiers?.length ? { tiers } : {}),
+      ...(typeof mp.supportsTrace === 'boolean' ? { supportsTrace: mp.supportsTrace } : {}),
+    };
+  }
   let services: PluginServiceDefinition[] | undefined;
   if (value.services !== undefined) {
     if (!Array.isArray(value.services) || !value.services.length || value.services.length > 16)
@@ -736,6 +776,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
     ...(assistantTools ? { assistantTools } : {}),
     ...(assistantContextProviders ? { assistantContextProviders } : {}),
     ...(assistantSkills ? { assistantSkills } : {}),
+    ...(memoryProvider ? { memoryProvider } : {}),
     ...(services ? { services } : {}),
     ...(usesServices ? { usesServices } : {}),
     ...(settingsSchema ? { settingsSchema } : {}),

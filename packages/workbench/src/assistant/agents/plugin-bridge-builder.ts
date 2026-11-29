@@ -1,5 +1,7 @@
-import type { AssistantRequest, AssistantToolCall } from '@tano/protocol';
+import { invoke } from '@tauri-apps/api/core';
+import { lintMarkdown, type AssistantRequest, type AssistantToolCall } from '@tano/protocol';
 import type { AssistantDeferredToolGroup } from '../engine';
+import { memoryRegistry } from '../context/memory';
 import {
   buildUnifiedCoreTools,
   executeCodingHarnessTool,
@@ -259,6 +261,107 @@ export function buildAssistantPluginBridge(options: {
       tools: [WEB_FETCH_TOOL_SCHEMA],
     });
   }
+  if (!inline && !background) {
+    deferredToolGroups.push({
+      id: 'diagnostics',
+      summary: '实时诊断：对 Markdown 执行语法/规范检查，或对源码文件查询本机 LSP 类型诊断',
+      tools: [
+        {
+          type: 'function',
+          function: {
+            name: 'check_diagnostics',
+            description: '检查工作区内 Markdown 文件的语法/规范问题，或对 .ts/.rs/.py/.go 源码查询本机 LSP 实时诊断。',
+            parameters: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                path: { type: 'string', description: '工作区内文件相对路径' },
+              },
+              required: ['path'],
+            },
+          },
+        },
+      ],
+    });
+    const activeMem = memoryRegistry.active();
+    const memoryTools: NonNullable<AssistantRequest['tools']> = [
+      {
+        type: 'function',
+        function: {
+          name: 'memory_recall',
+          description: '从当前可插拔长期记忆引擎检索相关历史记忆与用户偏好。',
+          parameters: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              query: { type: 'string', description: '检索查询词' },
+              scene: { type: 'string', description: '可选：场景/主题名' },
+              limit: { type: 'integer', description: '最多返回条数（默认 8）' },
+            },
+            required: ['query'],
+          },
+        },
+      },
+      {
+        type: 'function',
+        function: {
+          name: 'memory_store',
+          description: '向当前长期记忆引擎写入一条新记忆（可选指定 tier、scene、tags 或关联 evidenceMemoryIds）。',
+          parameters: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              content: { type: 'string', description: '精炼记忆正文' },
+              tier: { type: 'string', description: '可选：记忆层级或分类（如 note / fact / L1 / L2 / L3，取决于当前记忆引擎）' },
+              scene: { type: 'string', description: '可选：所属场景/模块名' },
+              tags: { type: 'array', items: { type: 'string' }, description: '可选：标签列表' },
+              evidenceMemoryIds: { type: 'array', items: { type: 'string' }, description: '可选：支撑此结论的下层或关联记忆 ID 列表' },
+            },
+            required: ['content'],
+          },
+        },
+      },
+      ...(activeMem.trace
+        ? [
+            {
+              type: 'function' as const,
+              function: {
+                name: 'memory_trace',
+                description: '沿 evidenceRefs 回查某条记忆的底层证据链（仅在当前记忆引擎支持溯源时可用）。',
+                parameters: {
+                  type: 'object',
+                  additionalProperties: false,
+                  properties: {
+                    memoryId: { type: 'string', description: '要溯源的记忆 ID' },
+                  },
+                  required: ['memoryId'],
+                },
+              },
+            },
+          ]
+        : []),
+      {
+        type: 'function',
+        function: {
+          name: 'memory_forget',
+          description: '移除过时或错误的长期记忆记录。',
+          parameters: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              memoryId: { type: 'string', description: '要移除的记忆 ID' },
+            },
+            required: ['memoryId'],
+          },
+        },
+      },
+    ];
+    deferredToolGroups.push({
+      id: 'memory',
+      summary: `长期记忆（当前可插拔引擎：${activeMem.name}）：检索、写入${activeMem.trace ? '、溯源回查' : ''}与遗忘跨会话长期记忆`,
+      tools: memoryTools,
+    });
+  }
   if (subagentRunner) {
     deferredToolGroups.push({
       id: 'subagent',
@@ -280,6 +383,7 @@ export function buildAssistantPluginBridge(options: {
         isPluginTool: (name: string) =>
           (useUnifiedFiles && UNIFIED_FILE_TOOL_NAMES.has(name)) ||
           (nativeDesktop && name === 'web_fetch') ||
+          (!inline && !background && ['check_diagnostics', 'memory_recall', 'memory_store', 'memory_trace', 'memory_forget'].includes(name)) ||
           (!!subagentRunner && name === 'run_subagent') ||
           !!externalMcp?.toolMap.has(name) ||
           PLUGIN_OPS_TOOL_NAMES.has(name) ||
@@ -305,6 +409,72 @@ export function buildAssistantPluginBridge(options: {
           }
           if (nativeDesktop && call.function.name === 'web_fetch') {
             return { kind: 'result' as const, data: await executeWebFetchTool(args) };
+          }
+          if (!inline && !background && call.function.name === 'check_diagnostics') {
+            const relPath = typeof args.path === 'string' ? args.path.trim().replace(/\\/g, '/') : '';
+            if (!relPath) throw new Error('check_diagnostics 缺少有效的 path 参数');
+            if (relPath.toLowerCase().endsWith('.md')) {
+              const doc = managedDocs ? await managedDocs.readByPath(relPath) : null;
+              const text = doc?.content ?? (nativeDesktop
+                ? ((await invoke<{ content?: string }>('assistant_code_read', { workspaceId: expected.id, path: relPath, limit: 1000 }))?.content ?? '')
+                : '');
+              return {
+                kind: 'result' as const,
+                data: { path: relPath, available: true, server: 'markdownlint', diagnostics: lintMarkdown(text) },
+              };
+            }
+            if (!nativeDesktop) {
+              return { kind: 'result' as const, data: { path: relPath, available: false, diagnostics: [] } };
+            }
+            return {
+              kind: 'result' as const,
+              data: await invoke('assistant_lsp_diagnostics', { workspaceId: expected.id, path: relPath }),
+            };
+          }
+          if (!inline && !background && call.function.name === 'memory_recall') {
+            const query = typeof args.query === 'string' ? args.query : '';
+            const scene = typeof args.scene === 'string' ? args.scene : undefined;
+            const limit = typeof args.limit === 'number' ? args.limit : undefined;
+            return {
+              kind: 'result' as const,
+              data: await memoryRegistry.active().recall({ workspaceId: expected.id, query, scene, limit }),
+            };
+          }
+          if (!inline && !background && call.function.name === 'memory_store') {
+            if (typeof args.content !== 'string' || !args.content.trim()) throw new Error('memory_store 缺少 content');
+            const tier = typeof args.tier === 'string' && args.tier.trim() ? args.tier.trim() : undefined;
+            const evidenceRefs = Array.isArray(args.evidenceMemoryIds)
+              ? (args.evidenceMemoryIds as unknown[])
+                  .filter((id): id is string => typeof id === 'string' && !!id.trim())
+                  .map(memoryId => ({ memoryId }))
+              : [{ sessionId: expected.id, messageId: runId }];
+            return {
+              kind: 'result' as const,
+              data: await memoryRegistry.active().store({
+                workspaceId: expected.id,
+                ...(tier ? { tier } : {}),
+                content: args.content,
+                ...(typeof args.scene === 'string' ? { scene: args.scene } : {}),
+                ...(Array.isArray(args.tags) ? { tags: args.tags.filter((t): t is string => typeof t === 'string') } : {}),
+                evidenceRefs,
+              }),
+            };
+          }
+          if (!inline && !background && call.function.name === 'memory_trace') {
+            if (typeof args.memoryId !== 'string' || !args.memoryId.trim()) throw new Error('memory_trace 缺少 memoryId');
+            const active = memoryRegistry.active();
+            if (!active.trace) throw new Error(`当前记忆引擎「${active.name}」不支持证据链溯源`);
+            return {
+              kind: 'result' as const,
+              data: await active.trace(expected.id, args.memoryId.trim()),
+            };
+          }
+          if (!inline && !background && call.function.name === 'memory_forget') {
+            if (typeof args.memoryId !== 'string' || !args.memoryId.trim()) throw new Error('memory_forget 缺少 memoryId');
+            return {
+              kind: 'result' as const,
+              data: await memoryRegistry.active().forget(expected.id, args.memoryId.trim()),
+            };
           }
           if (subagentRunner && call.function.name === 'run_subagent') {
             if (typeof args.task !== 'string' || !args.task.trim()) {

@@ -31,6 +31,7 @@ import { buildAssistantPluginBridge } from './agents/plugin-bridge-builder';
 import { executeReadOnlySubagent } from './agents/subagent';
 import { buildAssistantSkillRegistry, listAvailableSkills } from './skills';
 import { buildForkedSession, compactSessionWithLlm, rollbackCodeCheckpoint } from './context/compaction';
+import { memoryRegistry } from './context/memory';
 import { createAssistantProposalActions } from './context/proposal-actions';
 
 export type AssistantConnectionCheck = { fingerprint: string; elapsedMs?: number; checkedAt?: number; message: string; failed: boolean };
@@ -517,6 +518,35 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
           if (!effectiveRules.some(existing => existing.path === item.path)) {
             effectiveRules.push(item);
           }
+        }
+      }
+      if (!inline && !background) {
+        try {
+          const recalled = await memoryRegistry.active().recall({
+            workspaceId: expected.id,
+            query: question,
+            limit: 6,
+          });
+          abort.signal.throwIfAborted();
+          const memLines: string[] = [];
+          if (recalled.profileSummary) {
+            memLines.push(`### 用户长期画像 (L3)\n${recalled.profileSummary}`);
+          }
+          if (recalled.items.length) {
+            memLines.push(
+              `### 相关长期记忆 (L1/L2)\n${recalled.items
+                .map(item => `- [${item.tier}][${item.id}]${item.scene ? `(${item.scene}) ` : ' '}${item.content}`)
+                .join('\n')}`,
+            );
+          }
+          if (memLines.length) {
+            effectiveRules.push({
+              path: `memory://${recalled.providerId}`,
+              content: memLines.join('\n\n'),
+            });
+          }
+        } catch {
+          /* Memory recall is best-effort */
         }
       }
       const useUnifiedFiles = !inline && !background;
