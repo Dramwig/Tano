@@ -2,8 +2,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { applyAppearance, applyTheme, resolvedTheme } from '../appearance/theme';
 import type { TanoPluginViewApi } from './plugin-sdk';
-import { createPluginUiSandbox } from './ui-sandbox';
-import clientSource from './ui-client.js?raw';
+import { createPluginUiSandbox } from './sandbox/ui-sandbox';
+import clientSource from './sandbox/ui-client.js?raw';
 
 afterEach(() => { applyAppearance(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
 it('sends the initial theme before UI code, updates live without replacing business state, and releases listeners', () => {

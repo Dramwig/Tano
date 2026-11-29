@@ -9,8 +9,8 @@ import {
   type PluginManifest,
   type PluginPackage,
 } from '@tano/protocol';
-import type { PluginStorage } from './cache-storage';
-import { PluginPackageCache, pluginApplicationStorage } from './packages';
+import type { PluginStorage } from './runtime/cache-storage';
+import { PluginPackageCache, pluginApplicationStorage } from './catalog/packages';
 
 export type PluginInstallScope = 'system' | 'workspace' | 'user';
 

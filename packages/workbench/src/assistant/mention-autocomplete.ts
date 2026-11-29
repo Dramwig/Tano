@@ -1,4 +1,4 @@
-import type { ActivePluginContextProvider } from '../plugins/assistant-bridge';
+import type { ActivePluginContextProvider } from '../plugins/runtime/assistant-bridge';
 
 export interface MentionTrigger {
   start: number;

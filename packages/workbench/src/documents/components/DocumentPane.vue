@@ -7,7 +7,7 @@ import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import type { OpenDocument } from '../../stores/workspace-types';
 import { shortcutAriaLabel, shortcutKeys } from '../../shell/shortcuts';
-import { createEditorPluginAdapters } from '../../plugins/editor-plugin-adapters';
+import { createEditorPluginAdapters } from '../../plugins/runtime/editor-plugin-adapters';
 import {
   CalloutIconPicker,
   CodeEditor,
@@ -26,7 +26,7 @@ import AssistantLauncher from '../../assistant/components/AssistantLauncher.vue'
 import ButtonVisibilityGroup from '../../shell/components/ButtonVisibilityGroup.vue';
 import LayoutDocumentChrome from '../../shell/components/LayoutDocumentChrome.vue';
 import PageSearch from '../../shell/components/PageSearch.vue';
-import PluginDocumentSlot from '../../plugins/components/PluginDocumentSlot.vue';
+import PluginDocumentSlot from '../../plugins/components/views/PluginDocumentSlot.vue';
 import DocumentScrollbar from './DocumentScrollbar.vue';
 import DocumentStarter from './DocumentStarter.vue';
 import DocumentSuggestions from './DocumentSuggestions.vue';

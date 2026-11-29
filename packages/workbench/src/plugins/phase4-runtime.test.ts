@@ -7,7 +7,7 @@ import {
   type Workspace,
 } from '@tano/protocol';
 import { PluginExecutionHost } from './host';
-import { PluginPackageCache } from './packages';
+import { PluginPackageCache } from './catalog/packages';
 import type { InstalledObjectPlugin } from './workspace-plugins';
 
 function createMemoryStorage(): Storage {

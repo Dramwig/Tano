@@ -8,8 +8,8 @@ import { DemoAdapter } from '../../workspace/adapter';
 import { configureWorkbench } from '../../runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
 import PluginInstaller from './PluginExplorer.vue';
-import PluginDetailPage from './PluginDetailPage.vue';
-import { bundledPluginCatalog, type PluginCatalogEntry } from '../plugin-catalog';
+import PluginDetailPage from './center/PluginDetailPage.vue';
+import { bundledPluginCatalog, type PluginCatalogEntry } from '../catalog/plugin-catalog';
 
 let app: App;
 let root: HTMLElement;

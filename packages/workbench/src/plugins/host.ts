@@ -40,13 +40,13 @@ import type {
 } from '@tano/protocol';
 import workbenchPackage from '../../package.json';
 import type { InstalledObjectPlugin } from './workspace-plugins';
-import { PluginPackageCache, fetchPluginText, pluginApplicationStorage, type PluginPackageRepository } from './packages';
-import { createPluginSandbox, type PluginSandbox, type PluginSandboxFactory } from './sandbox';
-import { applyPluginTextEdits } from './data';
+import { PluginPackageCache, fetchPluginText, pluginApplicationStorage, type PluginPackageRepository } from './catalog/packages';
+import { createPluginSandbox, type PluginSandbox, type PluginSandboxFactory } from './sandbox/sandbox';
+import { applyPluginTextEdits } from './runtime/data';
 import type { PluginEvent } from './plugin-sdk';
-import type { PluginCatalogProvider } from './catalog';
+import type { PluginCatalogProvider } from './catalog/catalog';
 import { resolveSystemPlugin } from './system';
-import { parseViewHeader, type PluginViewHeader } from './view-header';
+import { parseViewHeader, type PluginViewHeader } from './runtime/view-header';
 import { parsePluginConnectionRequest, pluginConnectionOrigin, type PluginConnectionProvider, type PluginAutomationProvider } from '@tano/protocol';
 
 export interface PluginRuntimeServices {

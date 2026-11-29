@@ -23,7 +23,7 @@ import type { AssistantDraftAttachment } from './attachments';
 import {
   extractPluginContextMentions,
   runPluginAiCompletion,
-} from '../plugins/assistant-bridge';
+} from '../plugins/runtime/assistant-bridge';
 import { createAssistantConnectionActions } from './connection-actions';
 import { loadCodingProjectRules, type ManagedDocumentBridge } from './coding-harness';
 import { buildAssistantPluginBridge } from './plugin-bridge-builder';

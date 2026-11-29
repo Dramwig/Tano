@@ -1,10 +1,10 @@
 import { objectTypeRegistry, parsePluginCatalog, parsePluginPackage, type PluginCatalogRelease, type Workspace, type WorkspaceAdapter } from '@tano/protocol';
 import { WorkspacePluginHost, type InstalledObjectPlugin, type PluginChange } from './workspace-plugins';
 import { PluginExecutionHost, type PluginAccess, type PluginRuntimeServices, type PluginRuntimeState } from './host';
-import { PluginDevelopmentRunner, type PluginDevelopmentState } from './development';
-import { PluginPackageCache } from './packages';
-import { canManageWorkspacePlugins } from './policy';
-import { verifyCatalogPackage } from './catalog';
+import { PluginDevelopmentRunner, type PluginDevelopmentState } from './catalog/development';
+import { PluginPackageCache } from './catalog/packages';
+import { canManageWorkspacePlugins } from './catalog/policy';
+import { verifyCatalogPackage } from './catalog/catalog';
 import { systemPluginIds } from './system';
 
 export interface WorkspacePluginRuntimeHost {

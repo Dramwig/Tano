@@ -2,7 +2,7 @@
 import { t } from '../../i18n/i18n';
 import { computed } from 'vue';
 import { canonicalPluginJson, type PluginManifest } from '@tano/protocol';
-import { pluginPermissionLabels as labels } from '../plugin-permissions';
+import { pluginPermissionLabels as labels } from '../catalog/plugin-permissions';
 const props = defineProps<{ before?: PluginManifest; after: PluginManifest; workspace?: string }>();
 function capabilities(manifest?: PluginManifest) {
   return manifest?.manifestVersion === 2

@@ -36,7 +36,7 @@ import type { WorkspaceSettingsPatch } from '../../workspace/workspace-settings'
 import '../../styles/settings.css';
 import AssistantSettings from '../../assistant/components/AssistantSettings.vue';
 import ModalBackdrop from '../../shell/components/ModalBackdrop.vue';
-import PluginSurface from '../../plugins/components/PluginSurface.vue';
+import PluginSurface from '../../plugins/components/views/PluginSurface.vue';
 import ShortcutSettings from './ShortcutSettings.vue';
 import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import SettingsAboutPage from './SettingsAboutPage.vue';

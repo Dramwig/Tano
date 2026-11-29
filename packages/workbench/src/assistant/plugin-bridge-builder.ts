@@ -12,7 +12,7 @@ import {
   createPluginToolProposal,
   describeInstalledPluginsForAssistant,
   wrapUntrustedPluginData,
-} from '../plugins/assistant-bridge';
+} from '../plugins/runtime/assistant-bridge';
 import { resolveAssistantExtension, type useWorkbenchRuntime } from '../runtime';
 import type { useWorkspaceStore } from '../stores/workspace';
 
@@ -97,7 +97,13 @@ export function buildAssistantPluginBridge(options: {
   const eagerPluginTools: NonNullable<AssistantRequest['tools']> = [];
   const deferredByPlugin = new Map<
     string,
-    { pluginName: string; description: string; tools: NonNullable<AssistantRequest['tools']> }
+    {
+      pluginName: string;
+      description: string;
+      groupMeta: Map<string, { label?: string; description: string }>;
+      ungrouped: NonNullable<AssistantRequest['tools']>;
+      subGroups: Map<string, NonNullable<AssistantRequest['tools']>>;
+    }
   >();
   const mentionedSet = new Set(mentionedPluginIds ?? []);
   const eagerCountByPlugin = new Map<string, number>();
@@ -133,14 +139,33 @@ export function buildAssistantPluginBridge(options: {
     let bucket = deferredByPlugin.get(compiled.pluginId);
     if (!bucket) {
       const installation = installedById.get(compiled.pluginId);
+      const groupMeta = new Map<string, { label?: string; description: string }>();
+      if (installation?.manifest.manifestVersion === 2 && installation.manifest.assistantToolGroups?.length) {
+        for (const meta of installation.manifest.assistantToolGroups) {
+          groupMeta.set(meta.id, { label: meta.label, description: meta.description });
+        }
+      }
       bucket = {
         pluginName: compiled.pluginName,
         description: installation?.manifest.description ?? compiled.pluginName,
-        tools: [],
+        groupMeta,
+        ungrouped: [],
+        subGroups: new Map(),
       };
       deferredByPlugin.set(compiled.pluginId, bucket);
     }
-    bucket.tools.push(toolSchema);
+
+    const subGroupId = compiled.tool.group?.trim();
+    if (subGroupId) {
+      let list = bucket.subGroups.get(subGroupId);
+      if (!list) {
+        list = [];
+        bucket.subGroups.set(subGroupId, list);
+      }
+      list.push(toolSchema);
+    } else {
+      bucket.ungrouped.push(toolSchema);
+    }
   }
 
   // Split extension tools strictly into 'visual' vs 'malleable' (single ownership).
@@ -178,11 +203,44 @@ export function buildAssistantPluginBridge(options: {
     });
   }
   for (const [pluginId, bucket] of deferredByPlugin.entries()) {
-    deferredToolGroups.push({
-      id: `plugin:${pluginId}`,
-      summary: `插件「${bucket.pluginName}」：${bucket.description}（${bucket.tools.length} 个工具）`,
-      tools: bucket.tools,
-    });
+    const parentId = `plugin:${pluginId}`;
+    const totalCount =
+      bucket.ungrouped.length +
+      [...bucket.subGroups.values()].reduce((sum, list) => sum + list.length, 0);
+
+    if (bucket.subGroups.size === 0) {
+      deferredToolGroups.push({
+        id: parentId,
+        summary: `插件「${bucket.pluginName}」：${bucket.description}（${totalCount} 个工具）`,
+        tools: bucket.ungrouped,
+      });
+      continue;
+    }
+
+    const subGroupNames = [...bucket.subGroups.keys()];
+    const parentCatalogSummary = `插件「${bucket.pluginName}」：${bucket.description}（子组：${subGroupNames.join(' / ')}，共 ${totalCount} 个工具；可传 "${parentId}/子组" 精准加载或 "${parentId}" 全量加载）`;
+
+    if (bucket.ungrouped.length) {
+      deferredToolGroups.push({
+        id: parentId,
+        summary: `插件「${bucket.pluginName}」默认工具（${bucket.ungrouped.length} 个）`,
+        catalogId: parentId,
+        catalogSummary: parentCatalogSummary,
+        tools: bucket.ungrouped,
+      });
+    }
+    for (const [subId, list] of bucket.subGroups.entries()) {
+      const meta = bucket.groupMeta.get(subId);
+      deferredToolGroups.push({
+        id: `${parentId}/${subId}`,
+        summary: meta
+          ? `插件「${bucket.pluginName}」/${meta.label ?? subId}：${meta.description}`
+          : `插件「${bucket.pluginName}」/${subId}（${list.length} 个工具）`,
+        catalogId: parentId,
+        catalogSummary: parentCatalogSummary,
+        tools: list,
+      });
+    }
   }
 
   const eagerTools = [...unifiedCoreTools, ...eagerPluginTools];

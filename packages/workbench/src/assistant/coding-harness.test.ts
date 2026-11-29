@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AssistantRequest, AssistantSource, AssistantTransport } from '@tano/protocol';
+import { parsePluginManifest, type AssistantRequest, type AssistantSource, type AssistantTransport } from '@tano/protocol';
 import {
   CODING_EXTENSION_NAMESPACE,
   CODING_SHELL_ACTION,
@@ -211,5 +211,137 @@ describe('runAssistant progressive load_tools', () => {
     expect(round1Names).toContain('load_tools');
     expect(round1Names).not.toContain('capture_workbench_snapshot');
     expect(round2Names).toContain('capture_workbench_snapshot');
+  });
+
+  it('supports 2-level plugin sub-groups with single-line catalog and prefix loading', async () => {
+    const manifest = parsePluginManifest({
+      manifestVersion: 2,
+      apiVersion: 1,
+      id: 'github',
+      name: 'GitHub',
+      version: '1.0.0',
+      description: 'GitHub 协作套件',
+      permissions: [],
+      assistantToolGroups: [
+        { id: 'issues', description: 'Issue 读写' },
+        { id: 'prs', description: 'PR 审阅' },
+      ],
+      assistantTools: [
+        {
+          name: 'list_issues',
+          label: '列出 Issue',
+          description: '列出仓库 Issue',
+          effect: 'read',
+          group: 'issues',
+          eager: true,
+          parameters: { type: 'object', properties: {} },
+        },
+        {
+          name: 'review_pr',
+          label: '审阅 PR',
+          description: '审阅 Pull Request',
+          effect: 'read',
+          group: 'prs',
+          parameters: { type: 'object', properties: {} },
+        },
+      ],
+    });
+    expect(manifest.manifestVersion).toBe(2);
+    if (manifest.manifestVersion === 2) {
+      expect(manifest.assistantToolGroups).toHaveLength(2);
+      expect(manifest.assistantTools?.[0]?.group).toBe('issues');
+      expect(manifest.assistantTools?.[0]?.eager).toBe(true);
+    }
+
+    const requests: AssistantRequest[] = [];
+    const transport: AssistantTransport = {
+      connections: async () => [],
+      saveConnection: async () => {},
+      removeConnection: async () => {},
+      models: async () => ['m1'],
+      loadSessions: async () => [],
+      saveSession: async () => 1,
+      deleteSession: async () => {},
+      request: async (_connId, req, _signal, chunk) => {
+        requests.push(structuredClone(req));
+        const round = requests.length;
+        if (round === 1) {
+          // Load entire plugin via parent prefix 'plugin:github'
+          chunk(
+            encodeFrames([
+              {
+                choices: [
+                  {
+                    index: 0,
+                    delta: {
+                      tool_calls: [
+                        {
+                          index: 0,
+                          id: 'call_parent',
+                          type: 'function',
+                          function: { name: 'load_tools', arguments: JSON.stringify({ groups: ['plugin:github'] }) },
+                        },
+                      ],
+                    },
+                  },
+                ],
+              },
+            ]),
+          );
+          return;
+        }
+        chunk(encodeFrames([{ choices: [{ index: 0, delta: { content: '已加载全部 GitHub 子组。' } }] }]));
+      },
+    };
+
+    const mkTool = (name: string) => ({
+      type: 'function' as const,
+      function: {
+        name,
+        description: name,
+        parameters: { type: 'object', properties: {}, required: [], additionalProperties: false },
+      },
+    });
+    const parentSummary = '插件「GitHub」：GitHub 协作套件（子组：issues / prs，共 2 个工具）';
+    await runAssistant({
+      transport,
+      connectionId: 'c1',
+      model: 'm1',
+      tools: true,
+      workspaceId: 'ws-1',
+      runId: 'r2',
+      unifiedFiles: true,
+      deferredToolGroups: [
+        {
+          id: 'plugin:github/issues',
+          summary: 'issues',
+          catalogId: 'plugin:github',
+          catalogSummary: parentSummary,
+          tools: [mkTool('plugin__github__list_issues')],
+        },
+        {
+          id: 'plugin:github/prs',
+          summary: 'prs',
+          catalogId: 'plugin:github',
+          catalogSummary: parentSummary,
+          tools: [mkTool('plugin__github__review_pr')],
+        },
+      ],
+      sources: [],
+      history: [],
+      prompt: '查一下 GitHub',
+      signal: new AbortController().signal,
+      delta: () => {},
+      proposal: () => {},
+      progress: () => {},
+    });
+
+    // System prompt should contain exactly 1 catalog line for plugin:github
+    const sysText = String(requests[0]!.messages[0]!.content ?? '');
+    expect(sysText.split('- plugin:github:').length - 1).toBe(1);
+    // Prefix load 'plugin:github' expanded BOTH sub-groups on round 2
+    const round2Names = (requests[1]!.tools ?? []).map(t => t.function.name);
+    expect(round2Names).toContain('plugin__github__list_issues');
+    expect(round2Names).toContain('plugin__github__review_pr');
   });
 });

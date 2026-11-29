@@ -23,7 +23,7 @@ import { assistantToolLabel, assistantAnswerText } from '../results';
 import type { AssistantDisplayMode } from '../store';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { resolveAssistantExtension, useWorkbenchRuntime, type WorkbenchAssistantStarter } from '../../runtime';
-import { summarizePluginAssistantCapabilities, type ActivePluginContextProvider } from '../../plugins/assistant-bridge';
+import { summarizePluginAssistantCapabilities, type ActivePluginContextProvider } from '../../plugins/runtime/assistant-bridge';
 import {
   applyMentionSelection,
   detectMentionTrigger,

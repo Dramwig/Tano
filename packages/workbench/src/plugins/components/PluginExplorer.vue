@@ -15,7 +15,7 @@ import {
 } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
 import { useWorkspaceStore } from '../../stores/workspace';
-import { bundledPluginCatalog } from '../plugin-catalog';
+import { bundledPluginCatalog } from '../catalog/plugin-catalog';
 import { retiredSystemPlugin } from '../workspace-plugins';
 import { matchesPlugin, usePluginActions } from '../use-plugin-actions';
 import PluginIcon from './PluginIcon.vue';
@@ -45,7 +45,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('pointerdown', dismissMenus);
   window.removeEventListener('keydown', dismissMenus);
 });
-const PluginImportDialog = defineAsyncComponent(() => import('./PluginImportDialog.vue'));
+const PluginImportDialog = defineAsyncComponent(() => import('./center/PluginImportDialog.vue'));
 const props = defineProps<{ developerMode?: boolean }>();
 const workbench = inject(workbenchPrefsKey, null);
 const isDeveloperMode = computed(() => props.developerMode ?? Boolean(workbench?.developerMode));

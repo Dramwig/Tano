@@ -9,7 +9,7 @@ import { useWorkspaceStore } from '../../stores/workspace';
 import { useAssistantStore } from '../../assistant/store';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import PluginIcon from '../../plugins/components/PluginIcon.vue';
-import { applyOverlayToWorkspaceViews } from '../../plugins/overlay-mapping';
+import { applyOverlayToWorkspaceViews } from '../../plugins/runtime/overlay-mapping';
 import { Check, Ellipsis, FolderOpen, CalendarDays, Bot, Puzzle } from 'lucide-vue-next';
 const store = useWorkspaceStore();
 const assistant = useAssistantStore();

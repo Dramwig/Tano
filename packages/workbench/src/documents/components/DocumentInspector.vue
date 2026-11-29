@@ -4,7 +4,7 @@ import { List, ListTree, Pin, Puzzle, Search, X } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
 import { vOutlineMotion } from '../outline-motion';
 import { workbenchDocumentsKey, workbenchShellKey } from '../../shell/workbench-context';
-import PluginSurface from '../../plugins/components/PluginSurface.vue';
+import PluginSurface from '../../plugins/components/views/PluginSurface.vue';
 import DocumentOutline from './DocumentOutline.vue';
 
 const shell = inject(workbenchShellKey);

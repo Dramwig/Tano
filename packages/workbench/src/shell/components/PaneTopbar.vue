@@ -18,7 +18,7 @@ import { GRAPH_TAB_ID } from '../../documents/document-graph';
 import { t } from '../../i18n/i18n';
 import { CALENDAR_TAB_ID } from '../../plans/calendar';
 import { mobile } from '../../platform/platform';
-import { pluginPreviewStatus, pluginViewHeader } from '../../plugins/view-header';
+import { pluginPreviewStatus, pluginViewHeader } from '../../plugins/runtime/view-header';
 import { PLUGINS_TAB_ID } from '../../plugins/workspace-plugins';
 import type { DocumentTab, OpenDocument } from '../../stores/workspace-types';
 import { shortcutAriaLabel, shortcutKeys } from '../shortcuts';
@@ -34,7 +34,7 @@ import DocumentStatus from '../../documents/components/DocumentStatus.vue';
 import DocumentActionMenu from '../../documents/components/DocumentActionMenu.vue';
 import MarkdownRevealToggle from '../../documents/components/MarkdownRevealToggle.vue';
 import SourceCodeIcon from '../../documents/components/SourceCodeIcon.vue';
-import PluginViewHeader from '../../plugins/components/PluginViewHeader.vue';
+import PluginViewHeader from '../../plugins/components/views/PluginViewHeader.vue';
 import CalendarTopbarControls from '../../plans/components/CalendarTopbarControls.vue';
 import SshStatusBadge from '../../ssh/components/SshStatusBadge.vue';
 

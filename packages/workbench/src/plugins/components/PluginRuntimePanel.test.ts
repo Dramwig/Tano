@@ -5,7 +5,7 @@ import PluginRuntimePanel from './PluginRuntimePanel.vue';
 
 const fake = vi.hoisted(() => ({ store: { workspace: { id: 'workspace' }, pluginRuntime: [] as unknown[] } }));
 vi.mock('../../stores/workspace', () => ({ useWorkspaceStore: () => fake.store }));
-vi.mock('./PluginCustomView.vue', () => ({ default: { render: () => h('div', { class: 'sandbox-fixture' }) } }));
+vi.mock('./views/PluginCustomView.vue', () => ({ default: { render: () => h('div', { class: 'sandbox-fixture' }) } }));
 let app: App, root: HTMLElement;
 afterEach(() => { app?.unmount(); root?.remove(); });
 

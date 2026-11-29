@@ -80,7 +80,7 @@ export const DataTablePage = loadingComponent(
   'spreadsheet',
 );
 export const PluginInstaller = defineAsyncComponent(
-  () => import('../plugins/components/PluginInstaller.vue'),
+  () => import('../plugins/components/center/PluginInstaller.vue'),
 );
 export const SshConnectModal = defineAsyncComponent(
   () => import('../ssh/components/SshConnectModal.vue'),

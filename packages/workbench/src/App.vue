@@ -8,7 +8,7 @@ import { MAIL_TAB_ID } from './mail/types';
 import ReferenceGraphPopover from './objects/components/ReferenceGraphPopover.vue';
 import { CALENDAR_TAB_ID } from './plans/calendar';
 import { mobile } from './platform/platform';
-import PluginStatusBar from './plugins/components/PluginStatusBar.vue';
+import PluginStatusBar from './plugins/components/views/PluginStatusBar.vue';
 import WorkbenchSettings from './settings/components/WorkbenchSettings.vue';
 import { SETTINGS_TAB_ID } from './settings/settings-tab';
 import AppMenu from './shell/components/AppMenu.vue';

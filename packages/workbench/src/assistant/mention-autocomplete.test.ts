@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ActivePluginContextProvider } from '../plugins/assistant-bridge';
+import type { ActivePluginContextProvider } from '../plugins/runtime/assistant-bridge';
 import {
   applyMentionSelection,
   detectMentionTrigger,

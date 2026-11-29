@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { parsePluginJson, parsePluginPackage } from '@tano/protocol';
 import type { PluginPackage } from '@tano/protocol';
 import { documentOverviewPlugin } from './example';
-import { PluginPackageCache } from './packages';
+import { PluginPackageCache } from './catalog/packages';
 import { PluginExecutionHost, type PluginRuntimeState } from './host';
 
 const pkg: PluginPackage = { ...documentOverviewPlugin, manifest: { ...documentOverviewPlugin.manifest, permissions: ['ui'] },

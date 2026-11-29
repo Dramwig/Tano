@@ -10,7 +10,7 @@ import {
   nativeListen,
   type UnlistenFn,
 } from '../platform/native-bridge';
-import { pluginAssistantWireName, wrapUntrustedPluginData } from '../plugins/assistant-bridge';
+import { pluginAssistantWireName, wrapUntrustedPluginData } from '../plugins/runtime/assistant-bridge';
 import { resolveAssistantExtension, resolveOverlayExtension, useWorkbenchRuntime } from '../runtime';
 import { useWorkspaceStore } from '../stores/workspace';
 import { buildAssistantPluginBridge } from './plugin-bridge-builder';

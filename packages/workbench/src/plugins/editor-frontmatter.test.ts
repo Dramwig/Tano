@@ -10,7 +10,7 @@ import {
 import { patchFrontmatterMarkdown, readFrontmatterData } from '@tano/protocol/frontmatter';
 import { slashItems } from '@tano/editor/slash-commands';
 import { PluginExecutionHost, type PluginRuntimeState } from './host';
-import { PluginPackageCache } from './packages';
+import { PluginPackageCache } from './catalog/packages';
 import { pluginWorkbenchSlashCommands } from './workbench';
 import type { InstalledObjectPlugin } from './workspace-plugins';
 

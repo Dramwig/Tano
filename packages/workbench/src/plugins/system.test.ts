@@ -4,7 +4,7 @@ import { ObjectTypeRegistry, canonicalPluginJson, workspacePluginPath, type Plug
 import { DemoAdapter } from '../workspace/adapter';
 import { WorkspacePluginHost } from './workspace-plugins';
 import { PluginExecutionHost } from './host';
-import type { PluginSandboxFactory } from './sandbox';
+import type { PluginSandboxFactory } from './sandbox/sandbox';
 import { systemPlugin, systemPluginIds } from './system';
 
 beforeEach(() => localStorage.clear());

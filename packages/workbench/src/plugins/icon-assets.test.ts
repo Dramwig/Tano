@@ -15,7 +15,7 @@ import { DemoAdapter } from '../workspace/adapter';
 import { FileIconRegistry } from '../file-icons/registry';
 import { AppearanceController } from '../appearance/appearance';
 import { WorkspacePluginHost } from './workspace-plugins';
-import type { PluginPackageRepository } from './packages';
+import type { PluginPackageRepository } from './catalog/packages';
 
 const tinyPng =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';

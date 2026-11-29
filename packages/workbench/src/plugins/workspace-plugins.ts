@@ -13,9 +13,9 @@ import {
   hydratePluginPackageAssets,
 } from '@tano/protocol';
 import type { PluginManifest, PluginMode, PluginPackage, Workspace, WorkspaceAdapter, WorkspacePersonalPluginPolicy, WorkspacePluginRule } from '@tano/protocol';
-import { canManageWorkspacePlugins, loadPluginPolicy, savePluginRule, saveWorkspacePersonalPluginPolicy } from './policy';
-import type { PluginPolicySnapshot } from './policy';
-import { PluginPackageCache, type PluginPackageRepository } from './packages';
+import { canManageWorkspacePlugins, loadPluginPolicy, savePluginRule, saveWorkspacePersonalPluginPolicy } from './catalog/policy';
+import type { PluginPolicySnapshot } from './catalog/policy';
+import { PluginPackageCache, type PluginPackageRepository } from './catalog/packages';
 import { systemPlugin } from './system';
 import {
   installUserPlugin,

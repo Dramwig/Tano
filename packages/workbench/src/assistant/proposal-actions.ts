@@ -6,7 +6,7 @@ import {
   type AssistantTransport,
 } from '@tano/protocol';
 import { uiLocale } from '../i18n/i18n';
-import { canPluginToolExecute } from '../plugins/assistant-bridge';
+import { canPluginToolExecute } from '../plugins/runtime/assistant-bridge';
 import { resolveAssistantExtension, type useWorkbenchRuntime } from '../runtime';
 import { useSuggestionStore } from '../stores/suggestions';
 import type { useWorkspaceStore } from '../stores/workspace';
