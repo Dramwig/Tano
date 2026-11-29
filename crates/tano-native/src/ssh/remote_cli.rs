@@ -37,6 +37,7 @@ pub fn build_remote_cli_command(
     model: &str,
     reasoning_effort: Option<ReasoningEffort>,
     schema_file: &str,
+    native_capabilities: bool,
 ) -> Result<String, String> {
     let default_bin = match kind {
         Kind::CodexCli => "codex",
@@ -54,30 +55,48 @@ pub fn build_remote_cli_command(
     let cleanup = format!("trap 'rm -f {}' EXIT", q(schema_file)?);
 
     let run_cmd = if kind == Kind::CodexCli {
-        let mut parts = vec![
-            bin,
-            "exec".into(),
-            "--json".into(),
-            "--ephemeral".into(),
-            "--ignore-rules".into(),
-            "--skip-git-repo-check".into(),
-            "--sandbox".into(),
-            "read-only".into(),
-            "--color".into(),
-            "never".into(),
-            "--output-schema".into(),
-            q(schema_file)?,
-            "--config".into(),
-            q("approval_policy=\"never\"")?,
-            "--config".into(),
-            q("web_search=\"disabled\"")?,
-            "--config".into(),
-            q("tools.view_image=false")?,
-            "--config".into(),
-            q("history.persistence=\"none\"")?,
-            "--config".into(),
-            q("project_doc_max_bytes=0")?,
-        ];
+        let mut parts = if native_capabilities {
+            vec![
+                bin,
+                "exec".into(),
+                "--json".into(),
+                "--ephemeral".into(),
+                "--skip-git-repo-check".into(),
+                "--sandbox".into(),
+                "workspace-write".into(),
+                "--color".into(),
+                "never".into(),
+                "--output-schema".into(),
+                q(schema_file)?,
+                "--config".into(),
+                q("approval_policy=\"never\"")?,
+            ]
+        } else {
+            vec![
+                bin,
+                "exec".into(),
+                "--json".into(),
+                "--ephemeral".into(),
+                "--ignore-rules".into(),
+                "--skip-git-repo-check".into(),
+                "--sandbox".into(),
+                "read-only".into(),
+                "--color".into(),
+                "never".into(),
+                "--output-schema".into(),
+                q(schema_file)?,
+                "--config".into(),
+                q("approval_policy=\"never\"")?,
+                "--config".into(),
+                q("web_search=\"disabled\"")?,
+                "--config".into(),
+                q("tools.view_image=false")?,
+                "--config".into(),
+                q("history.persistence=\"none\"")?,
+                "--config".into(),
+                q("project_doc_max_bytes=0")?,
+            ]
+        };
         if let Some(effort) = reasoning_effort {
             let effort_name = serde_json::to_value(effort)
                 .ok()
@@ -93,30 +112,45 @@ pub fn build_remote_cli_command(
         parts.push("-".into());
         parts.join(" ")
     } else {
-        let mut parts = vec![
-            bin,
-            "--print".into(),
-            "--output-format".into(),
-            "stream-json".into(),
-            "--verbose".into(),
-            "--safe-mode".into(),
-            "--tools".into(),
-            q("")?,
-            "--strict-mcp-config".into(),
-            "--mcp-config".into(),
-            q("{\"mcpServers\":{}}")?,
-            "--disable-slash-commands".into(),
-            "--no-session-persistence".into(),
-            "--no-chrome".into(),
-            "--permission-mode".into(),
-            "dontAsk".into(),
-            "--permission-prompts".into(),
-            "none".into(),
-            "--settings".into(),
-            q("{\"disableAllHooks\":true}")?,
-            "--json-schema".into(),
-            format!("\"$(cat {})\"", q(schema_file)?),
-        ];
+        let mut parts = if native_capabilities {
+            vec![
+                bin,
+                "--print".into(),
+                "--output-format".into(),
+                "stream-json".into(),
+                "--verbose".into(),
+                "--no-session-persistence".into(),
+                "--permission-mode".into(),
+                "acceptEdits".into(),
+                "--json-schema".into(),
+                format!("\"$(cat {})\"", q(schema_file)?),
+            ]
+        } else {
+            vec![
+                bin,
+                "--print".into(),
+                "--output-format".into(),
+                "stream-json".into(),
+                "--verbose".into(),
+                "--safe-mode".into(),
+                "--tools".into(),
+                q("")?,
+                "--strict-mcp-config".into(),
+                "--mcp-config".into(),
+                q("{\"mcpServers\":{}}")?,
+                "--disable-slash-commands".into(),
+                "--no-session-persistence".into(),
+                "--no-chrome".into(),
+                "--permission-mode".into(),
+                "dontAsk".into(),
+                "--permission-prompts".into(),
+                "none".into(),
+                "--settings".into(),
+                q("{\"disableAllHooks\":true}")?,
+                "--json-schema".into(),
+                format!("\"$(cat {})\"", q(schema_file)?),
+            ]
+        };
         if model != "cli-default" {
             parts.push("--model".into());
             parts.push(q(model)?);
@@ -160,6 +194,7 @@ pub async fn run_remote_cli(
     transport: &dyn RemoteTransport,
     kind: Kind,
     explicit_path: &str,
+    native_capabilities: bool,
     reasoning_effort: Option<ReasoningEffort>,
     request: Value,
     cancelled: watch::Receiver<bool>,
@@ -171,7 +206,7 @@ pub async fn run_remote_cli(
     let custom = validate_remote_cli_path(explicit_path)?;
     assistant_cli::send_progress(channel, "starting")?;
 
-    let prompt = assistant_cli::build_prompt(&request);
+    let prompt = assistant_cli::build_prompt_with_mode(&request, native_capabilities);
     let schema_bytes =
         serde_json::to_vec(&assistant_cli::schema_json()).map_err(|e| e.to_string())?;
     let model = request["model"].as_str().ok_or("请选择模型")?;
@@ -189,6 +224,7 @@ pub async fn run_remote_cli(
         model,
         reasoning_effort,
         &schema_file,
+        native_capabilities,
     )?;
 
     let stream_res = tokio::time::timeout(
@@ -245,7 +281,8 @@ pub async fn run_remote_cli(
         return Err("远端 CLI 调用失败，请在远端终端检查 CLI 安装、登录与模型配置".into());
     }
 
-    let (reply, usage) = assistant_cli::parse_output_for_remote(kind, &output_bytes, &request)?;
+    let (reply, usage) =
+        assistant_cli::parse_output_for_remote(kind, &output_bytes, &request, native_capabilities)?;
     if *cancelled.borrow() {
         return Err("已停止生成".into());
     }
@@ -257,13 +294,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn builds_sandboxed_remote_codex_and_claude_commands() {
+    fn builds_sandboxed_and_native_remote_codex_and_claude_commands() {
         let codex_cmd = build_remote_cli_command(
             Kind::CodexCli,
             None,
             "o3",
             Some(ReasoningEffort::High),
             "/tmp/s.json",
+            false,
         )
         .unwrap();
         assert!(codex_cmd.contains("codex exec --json --ephemeral"));
@@ -272,17 +310,37 @@ mod tests {
         assert!(codex_cmd.contains("model_reasoning_effort=\"high\""));
         assert!(codex_cmd.contains("trap 'rm -f"));
 
+        let codex_native =
+            build_remote_cli_command(Kind::CodexCli, None, "o3", None, "/tmp/s.json", true)
+                .unwrap();
+        assert!(codex_native.contains("--sandbox workspace-write"));
+        assert!(!codex_native.contains("web_search=\"disabled\""));
+
         let claude_cmd = build_remote_cli_command(
             Kind::ClaudeCli,
             Some("/opt/bin/claude"),
             "cli-default",
             None,
             "/tmp/s.json",
+            false,
         )
         .unwrap();
         assert!(claude_cmd.contains("'/opt/bin/claude' --print --output-format stream-json"));
         assert!(claude_cmd.contains("--strict-mcp-config"));
         assert!(claude_cmd.contains("disableAllHooks"));
+
+        let claude_native = build_remote_cli_command(
+            Kind::ClaudeCli,
+            Some("/opt/bin/claude"),
+            "cli-default",
+            None,
+            "/tmp/s.json",
+            true,
+        )
+        .unwrap();
+        assert!(claude_native.contains("--permission-mode acceptEdits"));
+        assert!(!claude_native.contains("--safe-mode"));
+        assert!(!claude_native.contains("--strict-mcp-config"));
     }
 
     #[test]

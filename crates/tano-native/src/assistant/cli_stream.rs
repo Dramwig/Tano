@@ -5,7 +5,11 @@ use tokio::io::{AsyncBufRead, AsyncWrite};
 
 const OUTPUT_LIMIT: usize = 8_000_000;
 
-pub(super) fn command(executable: &Path, directory: &Path) -> Result<Command, String> {
+pub(super) fn command(
+    executable: &Path,
+    directory: &Path,
+    native_capabilities: bool,
+) -> Result<Command, String> {
     let mut command = Command::new(executable);
     command
         .args(["app-server", "--listen", "stdio://"])
@@ -16,24 +20,36 @@ pub(super) fn command(executable: &Path, directory: &Path) -> Result<Command, St
         .kill_on_drop(true);
     #[cfg(windows)]
     command.creation_flags(0x08000000);
-    for value in codex_overrides()? {
-        command.arg("--config").arg(value);
+    if native_capabilities {
+        command.args([
+            "--config",
+            "approval_policy=\"never\"",
+            "--config",
+            "sandbox_mode=\"workspace-write\"",
+        ]);
+    } else {
+        for value in codex_overrides()? {
+            command.arg("--config").arg(value);
+        }
+        command.args(["--config", "sandbox_mode=\"read-only\""]);
     }
-    command.args(["--config", "sandbox_mode=\"read-only\""]);
     Ok(command)
 }
 
 pub(super) async fn run(
     executable: &Path,
     directory: &Path,
+    native_capabilities: bool,
     request: &Value,
     effort: Option<ReasoningEffort>,
     prompt: &str,
     cancelled: watch::Receiver<bool>,
     channel: &Channel<Vec<u8>>,
 ) -> Result<(Reply, Value, String), String> {
-    execute(
-        command(executable, directory)?,
+    execute_with_mode(
+        command(executable, directory, native_capabilities)?,
+        Some(directory),
+        native_capabilities,
         request,
         effort,
         prompt,
@@ -44,8 +60,26 @@ pub(super) async fn run(
     .await
 }
 
+#[cfg(test)]
 async fn execute(
+    command: Command,
+    request: &Value,
+    effort: Option<ReasoningEffort>,
+    prompt: &str,
+    cancelled: watch::Receiver<bool>,
+    channel: &Channel<Vec<u8>>,
+    timeout: Duration,
+) -> Result<(Reply, Value, String), String> {
+    execute_with_mode(
+        command, None, false, request, effort, prompt, cancelled, channel, timeout,
+    )
+    .await
+}
+
+async fn execute_with_mode(
     mut command: Command,
+    cwd: Option<&Path>,
+    native_capabilities: bool,
     request: &Value,
     effort: Option<ReasoningEffort>,
     prompt: &str,
@@ -72,7 +106,16 @@ async fn execute(
     let stderr = child.stderr.take().ok_or("CLI 错误输出不可用")?;
     let mut reader = BufReader::new(stdout);
     let result = {
-        let work = conversation(&mut reader, &mut stdin, request, effort, prompt, channel);
+        let work = conversation_with_mode(
+            &mut reader,
+            &mut stdin,
+            cwd,
+            native_capabilities,
+            request,
+            effort,
+            prompt,
+            channel,
+        );
         let drain = async {
             limited(stderr, 65_536).await?;
             std::future::pending::<Result<(Reply, Value, String), String>>().await
@@ -176,9 +219,26 @@ fn turn_params(
     params
 }
 
+#[cfg(test)]
 async fn conversation(
     reader: &mut (impl AsyncBufRead + Unpin),
     writer: &mut (impl AsyncWrite + Unpin),
+    request: &Value,
+    effort: Option<ReasoningEffort>,
+    prompt: &str,
+    channel: &Channel<Vec<u8>>,
+) -> Result<(Reply, Value, String), String> {
+    conversation_with_mode(
+        reader, writer, None, false, request, effort, prompt, channel,
+    )
+    .await
+}
+
+async fn conversation_with_mode(
+    reader: &mut (impl AsyncBufRead + Unpin),
+    writer: &mut (impl AsyncWrite + Unpin),
+    cwd: Option<&Path>,
+    native_capabilities: bool,
     request: &Value,
     effort: Option<ReasoningEffort>,
     prompt: &str,
@@ -195,8 +255,21 @@ async fn conversation(
     response(reader, 0, &mut remaining).await?;
     send(writer, json!({"method":"initialized"})).await?;
     progress(channel, "connecting")?;
-    let mut params = json!({"ephemeral":true,"approvalPolicy":"never","sandbox":"read-only",
-        "baseInstructions":INSTRUCTIONS,"developerInstructions":INSTRUCTIONS});
+    let mut params = if native_capabilities {
+        let mut map = json!({
+            "ephemeral": true,
+            "approvalPolicy": "never",
+            "sandbox": "workspace-write",
+            "developerInstructions": NATIVE_INSTRUCTIONS
+        });
+        if let Some(dir) = cwd.and_then(|path| path.to_str()) {
+            map["cwd"] = json!(dir);
+        }
+        map
+    } else {
+        json!({"ephemeral":true,"approvalPolicy":"never","sandbox":"read-only",
+            "baseInstructions":INSTRUCTIONS,"developerInstructions":INSTRUCTIONS})
+    };
     let model = request["model"].as_str().ok_or("请选择模型")?;
     if model != "cli-default" {
         params["model"] = json!(model);
@@ -216,7 +289,10 @@ async fn conversation(
         json!({"id":2,"method":"turn/start","params":turn_params(thread_id,prompt,effort,request)}),
     )
     .await?;
-    let mut turn = TurnStream::default();
+    let mut turn = TurnStream {
+        native_capabilities,
+        ..TurnStream::default()
+    };
     loop {
         let message = next(reader, &mut remaining).await?;
         if message["id"] == 2 {
@@ -243,6 +319,7 @@ async fn conversation(
 
 #[derive(Default)]
 struct TurnStream {
+    native_capabilities: bool,
     json: JsonContent,
     item_id: Option<String>,
     final_value: Option<Value>,
@@ -267,6 +344,11 @@ impl TurnStream {
             .as_deref()
             .is_some_and(|previous| previous != id)
         {
+            if self.native_capabilities {
+                self.item_id = Some(id.to_owned());
+                self.json = JsonContent::default();
+                return Ok(());
+            }
             return Err("CLI 返回多份回答，已停止处理".into());
         }
         self.item_id = Some(id.to_owned());
@@ -299,7 +381,9 @@ impl TurnStream {
             }
             "item/agentMessage/delta" => {
                 self.item(&params["itemId"])?;
-                self.text(params["delta"].as_str().ok_or("CLI 正文格式无效")?, channel)?;
+                if !self.native_capabilities {
+                    self.text(params["delta"].as_str().ok_or("CLI 正文格式无效")?, channel)?;
+                }
             }
             "item/started" | "item/completed" => {
                 let item = &params["item"];
@@ -309,16 +393,26 @@ impl TurnStream {
                         self.item(&item["id"])?;
                         if method == "item/completed" {
                             let text = item["text"].as_str().ok_or("CLI 回答无效")?;
-                            let rest = text
-                                .strip_prefix(&self.json.raw)
-                                .ok_or("CLI 正文与完整回答不一致")?
-                                .to_owned();
-                            self.text(&rest, channel)?;
-                            self.final_value = Some(
-                                serde_json::from_str(text).map_err(|_| "CLI 未返回结构化回答")?,
-                            );
+                            if self.native_capabilities {
+                                self.final_value =
+                                    Some(match serde_json::from_str::<Value>(text) {
+                                        Ok(parsed) => parsed,
+                                        Err(_) => json!({"content": text, "toolCalls": []}),
+                                    });
+                            } else {
+                                let rest = text
+                                    .strip_prefix(&self.json.raw)
+                                    .ok_or("CLI 正文与完整回答不一致")?
+                                    .to_owned();
+                                self.text(&rest, channel)?;
+                                self.final_value = Some(
+                                    serde_json::from_str(text)
+                                        .map_err(|_| "CLI 未返回结构化回答")?,
+                                );
+                            }
                         }
                     }
+                    _ if self.native_capabilities => self.progress("thinking", channel)?,
                     _ => return Err("CLI 尝试使用内置工具，已停止生成".into()),
                 }
             }

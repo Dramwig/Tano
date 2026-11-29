@@ -80,6 +80,26 @@ port.onmessage = ({ data }) => {
   } else if (data?.type === 'state') {
     state = data.state;
     for (const handler of subscribers) { try { handler(state); } catch (error) { report(error); } }
+  } else if (data?.type === 'probe' && Number.isSafeInteger(data.id)) {
+    const app = document.querySelector('#app');
+    const rect = app ? app.getBoundingClientRect() : { width: 0, height: 0 };
+    const text = (app?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const domNodeCount = app ? app.querySelectorAll('*').length : 0;
+    const scrollWidth = document.documentElement?.scrollWidth ?? Math.round(rect.width);
+    const clientWidth = document.documentElement?.clientWidth ?? Math.round(rect.width);
+    const scrollHeight = document.documentElement?.scrollHeight ?? Math.round(rect.height);
+    port.postMessage({
+      type: 'probe-result',
+      id: data.id,
+      result: {
+        domNodeCount,
+        textPreview: text.slice(0, 500),
+        rootRect: { width: Math.round(rect.width), height: Math.round(rect.height) },
+        scrollSize: { width: Math.round(scrollWidth), height: Math.round(scrollHeight) },
+        emptyRender: domNodeCount === 0 && text.length === 0,
+        horizontalOverflow: clientWidth > 0 && scrollWidth > clientWidth + 2,
+      },
+    });
   } else if (data?.type === 'result') {
     const call = pending.get(data.id);
     if (!call) return;

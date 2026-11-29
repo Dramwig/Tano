@@ -201,6 +201,7 @@ function blankConnection(): ConnectionDraft {
     name: '',
     kind: 'api',
     cliPath: '',
+    cliNativeCapabilities: false,
     endpoint: 'https://api.openai.com/v1',
     protocol: 'responses',
     autoAdapt: true,
@@ -348,6 +349,7 @@ function editConnection(connection: AssistantConnection) {
     endpoint: connection.endpoint,
     kind: connection.kind ?? 'api',
     cliPath: connection.cliPath ?? '',
+    cliNativeCapabilities: Boolean(connection.cliNativeCapabilities),
     executionTarget: connection.executionTarget ? { ...connection.executionTarget } : undefined,
     reasoningEffort: connection.reasoningEffort,
     protocol: connection.protocol ?? 'chat-completions',
@@ -403,6 +405,7 @@ async function saveConnection() {
       : secret.value;
     await assistant.saveConnection(
       { ...draft.value, endpoint: cli ? '' : draft.value.endpoint,
+        cliNativeCapabilities: cli ? Boolean(draft.value.cliNativeCapabilities) : undefined,
         executionTarget: cli ? draft.value.executionTarget : undefined,
         reasoningEffort: draft.value.kind === 'codex-cli' ? draft.value.reasoningEffort : undefined },
       cli ? undefined : key,
@@ -664,7 +667,18 @@ onBeforeUnmount(() => {
                   </label>
                 </div>
                 <label>{{ t('CLI 可执行文件路径') }}<input v-model="draft.cliPath" maxlength="2000" autocomplete="off" :placeholder="executionTargetMode(draft.executionTarget) === 'local' ? t('留空自动查找') : t('留空在远端 PATH 查找，或填 /usr/local/bin/codex')" /></label>
-                <p class="config-field-hint">{{ executionTargetMode(draft.executionTarget) === 'local' ? t('使用本机已登录的账号，通常无需填写路径。') : t('通过 SSH 通道调用远端服务器上已登录的 CLI，同样启用只读沙箱与结构化校验。') }}</p>
+                <p class="config-field-hint">{{ executionTargetMode(draft.executionTarget) === 'local' ? t('使用本机已登录的账号，通常无需填写路径。') : t('通过 SSH 通道调用远端服务器上已登录的 CLI。') }}</p>
+                <label class="assistant-settings-checkbox">
+                  <input v-model="draft.cliNativeCapabilities" type="checkbox" />
+                  {{ t('保留 CLI 原生能力（文件、终端、联网、MCP 与技能）') }}
+                </label>
+                <p class="config-field-hint">
+                  {{
+                    draft.cliNativeCapabilities
+                      ? t('已开放原生能力：在当前本地工作区直接运行 CLI，保留其文件、终端、联网、MCP 与技能配置；同页仍会通过文件监控与哈希校验保护未保存草稿。')
+                      : t('默认安全隔离模式：禁用 CLI 原生工具、终端与 MCP，仅作为纯推理引擎，所有工作区变更通过同页审阅链执行。')
+                  }}
+                </p>
               </template>
             </section>
             <details class="config-disclosure config-advanced">

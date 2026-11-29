@@ -13,6 +13,7 @@
     "./plugins/packages": "./src/plugins/packages.ts",
     "./plugins/permissions": "./src/plugins/plugin-permissions.ts",
     "./plugins/sandbox": "./src/plugins/sandbox.ts",
+    "./plugins/ui-sandbox": "./src/plugins/ui-sandbox.ts",
     "./assistant/agent-identities": "./src/assistant/agent-identities.ts",
     "./assistant/agent-identities.ts": "./src/assistant/agent-identities.ts",
     "./assistant/agent-task-context": "./src/assistant/agent-task-context.ts",

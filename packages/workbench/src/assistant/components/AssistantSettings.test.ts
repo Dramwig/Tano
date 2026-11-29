@@ -609,3 +609,28 @@ it('allows retry after a failed key read and preserves a replacement typed while
   expect(field.value).toBe('replacement-key');
   expect(field.type).toBe('password');
 });
+
+it('shows and saves the CLI native capabilities toggle only on CLI connections', async () => {
+  await openEditor();
+  expect(dialog().textContent).not.toContain('保留 CLI 原生能力');
+  const kindSelect = dialog().querySelector<HTMLSelectElement>('select')!;
+  kindSelect.value = 'codex-cli';
+  kindSelect.dispatchEvent(new Event('change'));
+  await nextTick();
+  expect(dialog().textContent).toContain('保留 CLI 原生能力');
+  const nameField = dialog().querySelector<HTMLInputElement>('input[required]')!;
+  await input(nameField, 'Codex 原生');
+  const nativeCheckbox = [...dialog().querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+    .find(box => box.parentElement?.textContent?.includes('保留 CLI 原生能力'))!;
+  expect(nativeCheckbox.checked).toBe(false);
+  nativeCheckbox.checked = true;
+  nativeCheckbox.dispatchEvent(new Event('change'));
+  await nextTick();
+  expect(dialog().textContent).toContain('已开放原生能力');
+  submit();
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+  expect(assistant.saveConnection).toHaveBeenCalledWith(
+    expect.objectContaining({ name: 'Codex 原生', kind: 'codex-cli', cliNativeCapabilities: true }),
+    undefined,
+  );
+});
