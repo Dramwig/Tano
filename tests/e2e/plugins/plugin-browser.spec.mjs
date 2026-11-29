@@ -5,11 +5,11 @@ import { resolve, sep } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, writeFile, readFile, copyFile, rm } from 'node:fs/promises';
-import { startPluginWatch } from '../../scripts/plugin/plugin-watch.mjs';
-import { buildPlugin } from '../../scripts/plugin/plugin-build.mjs';
-import { createPlugin } from '../../scripts/plugin/plugin-create.mjs';
-import { preparePluginRelease, buildPluginCatalog } from '../../scripts/plugin/plugin-catalog.mjs';
-import { acceptTaskInsights, openPluginImport, selectWorkspaceSidebarTab } from '../fixtures/task-insights-acceptance.mjs';
+import { startPluginWatch } from '../../../scripts/plugin/plugin-watch.mjs';
+import { buildPlugin } from '../../../scripts/plugin/plugin-build.mjs';
+import { createPlugin } from '../../../scripts/plugin/plugin-create.mjs';
+import { preparePluginRelease, buildPluginCatalog } from '../../../scripts/plugin/plugin-catalog.mjs';
+import { acceptTaskInsights, openPluginImport, selectWorkspaceSidebarTab } from '../../fixtures/task-insights-acceptance.mjs';
 
 const origin = process.env.TANO_PLUGIN_TEST_URL ?? 'http://127.0.0.1:43845';
 const moduleUrl = `/@fs/${resolve('packages/workbench/src/plugins').replaceAll('\\', '/')}`;

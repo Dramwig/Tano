@@ -30,7 +30,7 @@
     "typecheck:plugins": "tsc --project examples/plugins/task-insights/tsconfig.json && tsc --project examples/plugins/excalidraw/tsconfig.json && tsc --project examples/plugins/presentation-preview/tsconfig.json && tsc --project examples/plugins/word-preview/tsconfig.json",
     "test": "vitest run --maxWorkers=2",
     "test:plugins:browser": "playwright test -c tests/e2e/playwright.config.mjs",
-    "test:mobile:browser": "playwright test -c tests/e2e/playwright.config.mjs mobile-browser.spec.mjs",
+    "test:mobile:browser": "playwright test -c tests/e2e/playwright.config.mjs mobile/mobile-browser.spec.mjs",
     "test:plugins:native": "node scripts/plugin/plugin-native-smoke.mjs",
     "plugin": "node scripts/plugin/plugin.mjs",
     "plugin:excalidraw": "node scripts/build/build-excalidraw.mjs",
