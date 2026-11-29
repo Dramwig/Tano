@@ -114,7 +114,7 @@ it('previews text without interpreting markup and never writes the attachment', 
   const pinia = configureWorkbench(createPinia(), { adapter: { read, write } as unknown as WorkspaceAdapter, native: false, mobile: false });
   const file = ref<FileEntry | undefined>({ id: 'text-id', kind: 'file', name: 'notes.txt', path: 'assets/notes.txt', size: 40, modified: 1 });
   const root = document.createElement('div'); document.body.append(root);
-  app = createApp(() => h(AttachmentPreview, { file: file.value, url: null }));
+  app = createApp(() => h(AttachmentPreview, { file: file.value, url: null, readOnly: true }));
   app.use(pinia).mount(root);
   await vi.waitFor(() => expect(root.querySelector('pre')?.textContent).toContain('文本附件'));
   expect(root.querySelector('script')).toBeNull();

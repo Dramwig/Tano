@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive, type App } from 'vue';
+import { createPinia, disposePinia } from 'pinia';
 import type { AssistantConnection } from '@tano/protocol';
 import AssistantSettings from './AssistantSettings.vue';
 
@@ -25,6 +26,7 @@ function makeAssistant() {
 }
 let assistant: ReturnType<typeof makeAssistant>;
 let app: App;
+let pinia: ReturnType<typeof createPinia>;
 let root: HTMLDivElement;
 const changed = vi.fn<() => void>();
 const showModal = HTMLDialogElement.prototype.showModal;
@@ -35,10 +37,11 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close = function () { this.open = false; };
   assistant = makeAssistant(); changed.mockReset();
   root = document.createElement('div'); document.body.append(root);
-  app = createApp(() => h(AssistantSettings, { onChanged: changed })); app.mount(root);
+  pinia = createPinia();
+  app = createApp(() => h(AssistantSettings, { onChanged: changed })).use(pinia); app.mount(root);
 });
 afterEach(() => {
-  app.unmount(); root.remove();
+  app.unmount(); disposePinia(pinia); root.remove();
   HTMLDialogElement.prototype.showModal = showModal;
   HTMLDialogElement.prototype.close = close;
   vi.restoreAllMocks();
@@ -262,7 +265,7 @@ it('restores completed check results when settings are reopened', async () => {
   await vi.waitFor(() => expect(root.querySelector('.connection-check-values')).not.toBeNull());
   const summary = root.querySelector('.connection-check .connection-status-summary')!.textContent;
   app.unmount();
-  app = createApp(() => h(AssistantSettings, { onChanged: changed })); app.mount(root);
+  app = createApp(() => h(AssistantSettings, { onChanged: changed })).use(pinia); app.mount(root);
   await nextTick();
   expect(root.querySelector('.connection-check .connection-status-summary')?.textContent).toBe(summary);
   expect(assistant.checkConnection).toHaveBeenCalledOnce();

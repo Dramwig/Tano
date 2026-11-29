@@ -22,6 +22,10 @@ async function openPluginCenter(page) {
   await page.getByRole('option').filter({ hasText: '打开插件中心' }).click();
 }
 
+async function showInstalledPlugins(page) {
+  await page.locator('.plugin-center:not(.plugin-center-sidebar)').getByRole('button', { name: /^已安装 / }).click();
+}
+
 for (const template of ['vue', 'react']) test(`runs a newly generated ${template} starter through real document events and UI messages`, async ({ page }) => {
   test.setTimeout(90000);
   const artifacts = resolve('artifacts'); await mkdir(artifacts, { recursive: true });
@@ -117,6 +121,7 @@ test('manages owner-authorized background tasks in the plugin center without act
   await page.evaluate(async ({ url, pkg }) => { window.automationsFixture = await (await import(url)).mountAutomations(pkg); },
     { url: `/@fs/${resolve('tests/fixtures/plugin-automations-browser.ts').replaceAll('\\', '/')}`, pkg });
   const center = page.locator('#automations-fixture');
+  await center.getByRole('button', { name: /^已安装 / }).click();
   await center.getByText('后台自动化', { exact: true }).click();
   const panel = center.getByRole('group', { name: '后台自动化', exact: true });
   await panel.getByRole('button', { name: '新建后台任务', exact: true }).click();
@@ -469,6 +474,7 @@ test('upgrades, authorizes, inspects logs and rolls back a plugin through its ma
   };
   await install('1.0.0');
   await closePluginDetails(page);
+  await showInstalledPlugins(page);
   await expect(page.getByText('当前构建 1.0.0', { exact: true })).toBeVisible();
   await install('2.0.0');
   await page.locator('.plugin-detail-page').getByRole('button', { name: '设置', exact: true }).click();
@@ -488,6 +494,7 @@ test('upgrades, authorizes, inspects logs and rolls back a plugin through its ma
   await maintenance.getByRole('button', { name: '清空日志' }).click();
   await expect(maintenance.getByText('运行日志（0）', { exact: true })).toBeVisible();
   await closePluginDetails(page);
+  await showInstalledPlugins(page);
   await expect(page.getByText('当前构建 1.0.0', { exact: true })).toBeVisible();
 });
 
@@ -648,6 +655,7 @@ test('installs, authorizes and runs a plugin through the plugin center', async (
   await page.locator('.plugin-detail-page').getByRole('button', { name: '权限', exact: true }).click();
   await page.getByRole('button', { name: '授权此版本运行', exact: true }).click();
   await closePluginDetails(page);
+  await showInstalledPlugins(page);
   await expect(page.getByRole('button', { name: '刷新文档总览', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '刷新文档总览', exact: true }).click();
   await expect(page.getByRole('heading', { name: /^工作区文档 ·/ })).toBeVisible();
@@ -686,6 +694,7 @@ test('round-trips form values and document writes through the real worker SDK', 
   await page.locator('.plugin-detail-page').getByRole('button', { name: '权限', exact: true }).click();
   await page.getByRole('button', { name: '授权此版本运行', exact: true }).click();
   await closePluginDetails(page);
+  await showInstalledPlugins(page);
   await expect(page.getByRole('textbox', { name: '文档标题' })).toHaveValue('插件笔记');
   await page.getByRole('textbox', { name: '文档标题' }).fill('自定义标题');
   await page.getByRole('button', { name: '创建插件笔记' }).click();
