@@ -23,7 +23,7 @@
   --cal-today: color-mix(in srgb, var(--text) 3.5%, transparent);
   --cal-lift: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 20px -6px rgb(0 0 0 / 0.55);
 }
-.calendar-shell :where(.calendar-view-event, .calendar-view-date-event, .calendar-month-event, .calendar-agenda-row) {
+.calendar-shell :where(.calendar-view-event, .calendar-view-date-event, .calendar-month-event, .calendar-agenda-row, .calendar-tasks-row) {
   --tone: var(--cal-ink);
 }
 .calendar-shell .is-personal { --tone: var(--cal-personal); }
@@ -31,6 +31,15 @@
 .calendar-shell .is-overdue { --tone: var(--cal-overdue); }
 
 /* ---- Scroll container ---------------------------------------------------- */
+.calendar-stage {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
 .calendar-view {
   flex: 1;
   min-height: 0;
@@ -40,10 +49,27 @@
 .calendar-view-timeline,
 .calendar-view-month,
 .calendar-view-year { overflow-anchor: none; }
+/* Timeline renders an elastic horizontal scrollbar; month/year render an elastic vertical scrollbar. */
+.calendar-view-timeline::-webkit-scrollbar:horizontal { height: 0; }
+.calendar-view-month::-webkit-scrollbar:vertical,
+.calendar-view-year::-webkit-scrollbar:vertical { width: 0; }
+.calendar-view-month,
+.calendar-view-year { padding-right: 14px; }
 /* Switching between views fades the new layout in instead of snapping. */
-.calendar-shell :is(.calendar-view-inner, .calendar-month-view, .calendar-year-view, .calendar-agenda-view) {
+.calendar-shell :is(.calendar-view-inner, .calendar-month-view, .calendar-year-view, .calendar-agenda-view, .calendar-tasks-view) {
   animation: tano-fade-in var(--motion-base) var(--ease-standard);
 }
+
+/* Scale changes use the Motion morph and fading copy in calendar-zoom-motion.ts instead. */
+.calendar-shell.is-zooming :is(.calendar-view-inner, .calendar-month-view, .calendar-year-view, .calendar-agenda-view, .calendar-tasks-view) {
+  animation: none;
+}
+.calendar-zoom-ghost { overflow: hidden !important; }
+/* In the copy of the previous scale, days that morph are hidden (Motion moves the real
+   ones); days with nowhere to land stay and fade with the copy. */
+.calendar-zoom-ghost [data-zoom-landed] { visibility: hidden; }
+/* While they move, the morphing days paint above that fading copy. */
+.calendar-shell [data-zoom-moving] { position: relative; z-index: 3; }
 
 /* ---- Shared item pieces -------------------------------------------------- */
 .calendar-shell .calendar-inline-check {
@@ -84,10 +110,12 @@
 }
 .calendar-shell .is-draggable { cursor: grab; }
 .calendar-shell .is-draggable:active { cursor: grabbing; }
-.calendar-shell .is-dragging { opacity: 0.38; }
+/* Dimmed drag ghost for calendar items only; the elastic scrollbar keeps its own ink while dragging. */
+.calendar-shell .is-dragging:not(.calendar-escroll, .calendar-escroll-thumb, .calendar-drag-preview) { opacity: 0.38; }
 .calendar-shell .is-completed .calendar-item-trigger,
 .calendar-shell .is-completed .calendar-view-event-body strong,
-.calendar-shell .is-completed .calendar-agenda-item span {
+.calendar-shell .is-completed .calendar-agenda-item span,
+.calendar-shell .is-completed .calendar-tasks-title {
   color: var(--muted);
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--muted) 70%, transparent);
@@ -186,7 +214,12 @@
 .calendar-create-checkable input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .calendar-shell :is(.calendar-view-inner, .calendar-month-view, .calendar-year-view, .calendar-agenda-view, .calendar-view-event, .calendar-slot-preview, .calendar-error-banner) {
+  .calendar-shell :is(.calendar-view-inner, .calendar-month-view, .calendar-year-view, .calendar-agenda-view, .calendar-tasks-view, .calendar-view-event, .calendar-slot-preview, .calendar-error-banner) {
     animation: none;
   }
 }
+
+/* Month / year hand-panning (see the calendar pan setting). Controls keep their own cursor. */
+.calendar-shell .calendar-view.pans-on-drag { cursor: grab; }
+.calendar-shell .calendar-view.is-panning,
+.calendar-shell .calendar-view.is-panning * { cursor: grabbing; user-select: none; }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import './calendar-shared.css';
-import { computed, onMounted, onUnmounted, ref, shallowRef, useId } from 'vue';
+import { computed, onMounted, onUnmounted, ref, shallowRef, useId, watch } from 'vue';
 import { X } from 'lucide-vue-next';
 import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
 import { t, uiLocale } from '../../i18n/i18n';
@@ -9,26 +9,47 @@ import type { ObjectRecord } from '../../objects/workspace-objects';
 import { usePlanStore, type PlanScope } from '../../stores/plans';
 import {
   calendarDayEntries,
-  calendarEvents,
-  filterCalendarRecords,
   localDayKey,
-  planningEvents,
+  type CalendarDateRange,
   type CalendarFilter,
   type CalendarViewMode,
+  type PlanViewKind,
+  type TaskGroupBy,
 } from '../calendar';
-import { expandRecurringPlans } from '../recurrence';
+import { buildCalendarDayIndex, EMPTY_ENTRIES } from '../plan-index';
 import { writePlanDate, type PlanDateValue } from '../plan-date';
+import { planDateFromSlot } from '../calendar-interaction';
 import { useCalendarScroll } from '../composables/use-calendar-scroll';
+import { useCalendarViewport } from '../composables/use-calendar-viewport';
 import { useCalendarInteractions } from '../composables/use-calendar-interactions';
+import {
+  captureCalendarZoom,
+  discardCalendarZoom,
+  playCalendarZoom,
+  type CalendarZoomSnapshot,
+} from '../calendar-zoom-motion';
 import CalendarDayPopover from './CalendarDayPopover.vue';
 import CalendarFilterBar from './CalendarFilterBar.vue';
 import CalendarQuickCreateDialog, { type QuickCreateDraft } from './CalendarQuickCreateDialog.vue';
+import CalendarElasticScrollbar from './CalendarElasticScrollbar.vue';
 import CalendarTimelineView from './CalendarTimelineView.vue';
 import CalendarMonthView from './CalendarMonthView.vue';
 import CalendarYearView from './CalendarYearView.vue';
 import CalendarAgendaView from './CalendarAgendaView.vue';
+import CalendarTasksView from './CalendarTasksView.vue';
 
-const props = defineProps<{ date: Date; mode: CalendarViewMode; records?: ObjectRecord[]; loading?: boolean }>();
+const props = withDefaults(
+  defineProps<{
+    date: Date;
+    mode: CalendarViewMode;
+    planView?: PlanViewKind;
+    records?: ObjectRecord[];
+    loading?: boolean;
+    /** Pane topbar host; when set, the filter bar joins the navigation controls on one row. */
+    filtersTarget?: string;
+  }>(),
+  { planView: 'calendar' },
+);
 const emit = defineEmits<{
   'select-mode': [mode: CalendarViewMode];
   'select-date': [date: Date];
@@ -37,12 +58,34 @@ const emit = defineEmits<{
   'visible-month': [date: Date];
   'visible-year': [date: Date];
   'visible-timeline': [date: Date];
+  'visible-range': [range: CalendarDateRange | undefined];
 }>();
 
 const { window } = useWindowContext();
 const plans = usePlanStore();
 const scroll = ref<HTMLElement>();
+const stage = ref<HTMLElement>();
+const shell = ref<HTMLElement>();
+// The topbar only has room for filters beside the period controls on wide panes;
+// narrower panes keep them as their own row so neither group gets squeezed.
+const TOPBAR_FILTERS_MIN_WIDTH = 640;
+const shellWidth = ref(Number.POSITIVE_INFINITY);
+const filtersInTopbar = computed(() => Boolean(props.filtersTarget) && shellWidth.value >= TOPBAR_FILTERS_MIN_WIDTH);
+let shellResize: ResizeObserver | undefined;
+// Scale changes morph each visible day with Motion (calendar-zoom-motion.ts). `zooming`
+// suppresses the views' generic CSS fade-in once one has run.
+const zooming = ref(false);
+let zoomSnapshot: CalendarZoomSnapshot | undefined;
 const filter = ref<CalendarFilter>({ kind: 'all', showCompleted: true, query: '' });
+const taskGroupBy = ref<TaskGroupBy>('schedule');
+const isTasksView = computed(() => props.planView === 'tasks');
+watch(isTasksView, (tasks) => {
+  dayPopover.value = undefined;
+  if (tasks && scroll.value) {
+    scroll.value.scrollTop = 0;
+    scroll.value.scrollLeft = 0;
+  }
+});
 const nowMinutes = ref(currentMinutes());
 let nowTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -61,20 +104,41 @@ const {
   timelineDayWidth,
   scrollingWeeks,
   scrollingYears,
-  visibleWindow,
   onCalendarScroll,
   onCalendarWheel,
+  slideTimelineWindow,
+  slideMonthWindow,
+  slideYearWindow,
+  setCustomScrollbarDragging,
 } = useCalendarScroll({
   date: () => props.date,
   mode: () => props.mode,
+  loading: () => Boolean(props.loading) || isTasksView.value,
   scroll,
   window,
   onVisibleMonth: (value) => emit('visible-month', value),
   onVisibleYear: (value) => emit('visible-year', value),
   onVisibleTimeline: (value) => emit('visible-timeline', value),
+  onVisibleRange: (value) => emit('visible-range', value),
   onSelectMode: (value) => emit('select-mode', value),
+  // Hosts treat every visible-* date as the calendar's current date.
+  onFocusDate: (value) => emit('visible-timeline', value),
   onBeforeViewChange: () => { dayPopover.value = undefined; },
+  onBeforeModeChange: () => {
+    // A change that never reached its new scale leaves nothing to fade.
+    discardCalendarZoom(zoomSnapshot);
+    zoomSnapshot = props.loading ? undefined : captureCalendarZoom(scroll.value, stage.value);
+    if (zoomSnapshot) zooming.value = true;
+  },
+  onModePositioned: () => {
+    viewport.syncNow();
+    const snapshot = zoomSnapshot;
+    if (!snapshot) return;
+    zoomSnapshot = undefined;
+    void playCalendarZoom(snapshot, scroll.value);
+  },
   onScrolled: () => {
+    viewport.scheduleSync();
     if (
       dayPopover.value &&
       scroll.value &&
@@ -86,12 +150,7 @@ const {
   },
 });
 
-const rawPlanned = computed(() => planningEvents(props.records ?? plans.records));
-const expandedPlanned = computed(() =>
-  expandRecurringPlans(rawPlanned.value, visibleWindow.value[0], visibleWindow.value[1]),
-);
-const planned = computed(() => filterCalendarRecords(expandedPlanned.value, filter.value));
-const events = computed(() => calendarEvents(planned.value));
+const sourceRecords = computed(() => props.records ?? plans.records);
 
 const canCreateWorkspace = computed(() => Boolean(plans.workspaceWritable));
 const canCreatePersonal = computed(() => Boolean(plans.personalWritable));
@@ -121,11 +180,28 @@ const viewLabel = computed(
 
 // --- Quick-Create State ---
 const createDraft = ref<QuickCreateDraft>();
+/** Set when the draft came from a timeline range: the form then opens beside that range. */
+const createAnchored = ref(false);
+function createAnchorRect() {
+  const range = shell.value?.querySelector<HTMLElement>('.calendar-slot-preview.is-pending, .calendar-pending-event');
+  if (!range) return undefined;
+  // Where the range is going, not where its glide currently is: its inline box is the target,
+  // laid out against the timeline grid.
+  const grid = range.offsetParent as HTMLElement | null;
+  const left = Number.parseFloat(range.style.left);
+  const top = Number.parseFloat(range.style.top);
+  const width = Number.parseFloat(range.style.width);
+  const height = Number.parseFloat(range.style.height);
+  if (!grid || ![left, top, width, height].every(Number.isFinite)) return range.getBoundingClientRect();
+  const origin = grid.getBoundingClientRect();
+  return new DOMRect(origin.left + grid.clientLeft + left, origin.top + grid.clientTop + top, width, height);
+}
 const createSaving = ref(false);
 const createError = ref('');
 
-function openQuickCreate(planDate: PlanDateValue, checkable = false) {
+function openQuickCreate(planDate: PlanDateValue, checkable = false, anchored = false) {
   if (!canCreate.value || createSaving.value) return;
+  createAnchored.value = anchored;
   const preferred: PlanScope = plans.defaultScope === 'personal' ? 'personal' : 'workspace';
   const scope: PlanScope =
     preferred === 'personal'
@@ -139,6 +215,8 @@ function closeQuickCreate() {
   if (createSaving.value) return;
   createDraft.value = undefined;
   createError.value = '';
+  createAnchored.value = false;
+  interactions.dismissPendingSlot();
 }
 
 async function submitQuickCreate() {
@@ -147,7 +225,14 @@ async function submitQuickCreate() {
   createSaving.value = true;
   createError.value = '';
   try {
-    const properties = writePlanDate({ checkable: draft.checkable, completed: false }, draft.planDate);
+    const properties = writePlanDate(
+      {
+        checkable: draft.checkable,
+        completed: false,
+        ...(draft.targetConnectionId ? { syncTargetConnection: draft.targetConnectionId } : {}),
+      },
+      draft.planDate,
+    );
     await plans.create(
       {
         type: 'event',
@@ -160,6 +245,8 @@ async function submitQuickCreate() {
       plans.workspaceId,
     );
     createDraft.value = undefined;
+    createAnchored.value = false;
+    interactions.dismissPendingSlot();
   } catch (reason) {
     createError.value = String(reason);
   } finally {
@@ -176,7 +263,52 @@ const interactions = useCalendarInteractions({
   openQuickCreate,
 });
 
-const dayPopoverEntries = (day: Date) => calendarDayEntries(planned.value, day);
+// Esc on the calendar drops the range, and with it the popover that belongs to it;
+// stretching the range's handle while the popover is open updates the draft's time.
+watch(
+  () => interactions.pendingSlot.value,
+  (slot) => {
+    if (!createAnchored.value || !createDraft.value) return;
+    if (!slot) closeQuickCreate();
+    else if (slot.confirmed) createDraft.value.planDate = planDateFromSlot(slot.day, slot.startMinutes, slot.endMinutes);
+  },
+);
+
+const viewport = useCalendarViewport({
+  date: () => props.date,
+  mode: () => props.mode,
+  timeline,
+  timelineDays,
+  timelineDayWidth,
+  scrollingWeeks,
+  scrollingYears,
+  scroll,
+  window,
+  isInteracting: () => Boolean(interactions.draggingKey.value || interactions.resizing.value),
+});
+
+const effectiveRecords = computed(() => interactions.applyOptimistic(sourceRecords.value));
+
+const dayIndex = computed(() =>
+  buildCalendarDayIndex(
+    effectiveRecords.value,
+    viewport.dataWindow.value[0],
+    viewport.dataWindow.value[1],
+    filter.value,
+  ),
+);
+
+const dayPopoverEntries = (day: Date) => {
+  const key = localDayKey(day);
+  const idx = dayIndex.value;
+  if (key >= idx.windowStartKey && key <= idx.windowEndKey) {
+    return [...(idx.entriesByDay.get(key) ?? EMPTY_ENTRIES)];
+  }
+  return calendarDayEntries(
+    buildCalendarDayIndex(effectiveRecords.value, day, day, filter.value).inWindowRecords,
+    day,
+  );
+};
 function openDayPopover(day: Date, event: MouseEvent) {
   dayPopover.value =
     dayPopoverKey.value === localDayKey(day)
@@ -190,49 +322,86 @@ function openDayPopover(day: Date, event: MouseEvent) {
 }
 
 onMounted(() => {
+  if (shell.value && typeof ResizeObserver !== 'undefined') {
+    shellWidth.value = shell.value.clientWidth;
+    shellResize = new ResizeObserver(([entry]) => { shellWidth.value = entry.contentRect.width; });
+    shellResize.observe(shell.value);
+  }
   nowTimer = setInterval(() => { nowMinutes.value = currentMinutes(); }, 60_000);
 });
 onUnmounted(() => {
+  emit('visible-range', undefined);
+  shellResize?.disconnect();
   if (nowTimer) clearInterval(nowTimer);
 });
 </script>
 
 <template>
-  <div class="calendar-shell">
-    <CalendarFilterBar v-model="filter" />
+  <div ref="shell" class="calendar-shell" :class="{ 'is-zooming': zooming }">
+    <Teleport :to="filtersTarget ?? 'body'" :disabled="!filtersInTopbar" defer>
+      <CalendarFilterBar
+        v-model="filter"
+        v-model:group-by="taskGroupBy"
+        :inline="filtersInTopbar"
+        :plan-view="planView"
+      />
+    </Teleport>
     <p v-if="interactions.interactionError.value" class="calendar-error-banner" role="alert">
       <span>{{ interactions.interactionError.value }}</span>
       <button type="button" :aria-label="t('关闭')" @click="interactions.interactionError.value = ''"><X :size="14" /></button>
     </p>
+    <div ref="stage" class="calendar-stage">
     <main
       ref="scroll"
       class="calendar-view"
-      :class="{ 'calendar-view-timeline': timeline, 'calendar-view-month': mode === 'month', 'calendar-view-year': mode === 'year' }"
-      :aria-label="t('日历{0}', [viewLabel])"
-      @scroll.passive="onCalendarScroll"
-      @wheel="onCalendarWheel"
+      :class="{
+        'calendar-view-timeline': !isTasksView && timeline,
+        'calendar-view-month': !isTasksView && mode === 'month',
+        'calendar-view-year': !isTasksView && mode === 'year',
+        'pans-on-drag': !isTasksView && (mode === 'month' || mode === 'year') && interactions.panReady.value,
+        'is-panning': !isTasksView && (mode === 'month' || mode === 'year') && interactions.panning.value,
+      }"
+      :aria-label="isTasksView ? t('任务视图') : t('日历{0}', [viewLabel])"
+      @pointerdown="!isTasksView && (mode === 'month' || mode === 'year') && interactions.startViewPan($event)"
+      @scroll.passive="!isTasksView && onCalendarScroll()"
+      @wheel="!isTasksView && onCalendarWheel($event)"
     >
       <LoadingSkeleton v-if="loading" variant="document" :rows="6" />
       <div v-show="!loading" class="component-loading-content">
+        <CalendarTasksView
+          v-if="isTasksView"
+          :records="effectiveRecords"
+          :group-by="taskGroupBy"
+          :show-completed="filter.showCompleted"
+          :query="filter.query"
+          :today="today"
+          :can-create="canCreate"
+          :interactions="interactions"
+          @select-event="emit('select-event', $event)"
+          @open-quick-create="(planDate, checkable) => openQuickCreate(planDate, checkable)"
+        />
         <CalendarTimelineView
-          v-if="timeline"
+          v-else-if="timeline"
           :date="date"
           :mode="mode"
           :timeline-days="timelineDays"
           :timeline-day-width="timelineDayWidth"
-          :planned="planned"
-          :events="events"
+          :day-index="dayIndex"
+          :render-range="viewport.timelineRenderRange.value"
+          :hour-range="viewport.timelineHourRange.value"
           :today="today"
           :now-minutes="nowMinutes"
           :weekdays="weekdays"
           :can-create="canCreate"
           :interactions="interactions"
+          :pending-title="createDraft?.name"
           @select-event="emit('select-event', $event)"
         />
         <CalendarMonthView
           v-else-if="mode === 'month'"
           :scrolling-weeks="scrollingWeeks"
-          :planned="planned"
+          :day-index="dayIndex"
+          :render-range="viewport.monthRenderRange.value"
           :today="today"
           :weekdays="weekdays"
           :can-create="canCreate"
@@ -247,7 +416,8 @@ onUnmounted(() => {
         <CalendarYearView
           v-else-if="mode === 'year'"
           :scrolling-years="scrollingYears"
-          :planned="planned"
+          :day-index="dayIndex"
+          :render-range="viewport.yearRenderRange.value"
           :today="today"
           :weekdays="weekdays"
           :day-popover-key="dayPopoverKey"
@@ -258,7 +428,9 @@ onUnmounted(() => {
         <CalendarAgendaView
           v-else
           :date="date"
-          :planned="planned"
+          :day-index="dayIndex"
+          :scroll-top="viewport.agendaScrollTop.value"
+          :viewport-height="viewport.agendaViewportHeight.value"
           :today="today"
           :weekdays="weekdays"
           :interactions="interactions"
@@ -266,6 +438,27 @@ onUnmounted(() => {
         />
       </div>
     </main>
+    <CalendarElasticScrollbar
+      v-if="!isTasksView && timeline && !loading"
+      :container="scroll"
+      orientation="horizontal"
+      :sync-key="`${timelineDays.length}:${timelineDayWidth}`"
+      :min-px-per-sec="timelineDayWidth * 1.5"
+      :max-px-per-sec="timelineDayWidth * 28"
+      :slide-window="slideTimelineWindow"
+      :set-dragging="setCustomScrollbarDragging"
+    />
+    <CalendarElasticScrollbar
+      v-else-if="!isTasksView && (mode === 'month' || mode === 'year') && !loading"
+      :container="scroll"
+      orientation="vertical"
+      :sync-key="mode === 'month' ? scrollingWeeks.length : scrollingYears.length"
+      :min-px-per-sec="mode === 'month' ? 150 : 220"
+      :max-px-per-sec="mode === 'month' ? 2600 : 2800"
+      :slide-window="mode === 'month' ? slideMonthWindow : slideYearWindow"
+      :set-dragging="setCustomScrollbarDragging"
+    />
+    </div>
   </div>
   <CalendarQuickCreateDialog
     :draft="createDraft"
@@ -274,11 +467,12 @@ onUnmounted(() => {
     :default-date="localDayKey(date)"
     :can-create-workspace="canCreateWorkspace"
     :can-create-personal="canCreatePersonal"
+    :anchor="createAnchored ? createAnchorRect : undefined"
     @close="closeQuickCreate"
     @submit="submitQuickCreate"
   />
   <CalendarDayPopover
-    v-if="(mode === 'year' || mode === 'month') && dayPopover"
+    v-if="!isTasksView && (mode === 'year' || mode === 'month') && dayPopover"
     :id="dayPopoverId"
     :date="dayPopover.date"
     :anchor="dayPopover.anchor"

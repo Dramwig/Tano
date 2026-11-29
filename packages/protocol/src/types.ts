@@ -1,3 +1,5 @@
+import type { RemoteWorkspaceInfo } from './remote-workspace';
+
 export interface FileEntry {
   id: string;
   path: string;
@@ -28,6 +30,8 @@ export interface Workspace {
   canManagePlugins?: boolean;
   /** Supplied by the authority; content editing alone does not grant settings access. */
   canManageSettings?: boolean;
+  /** Present when the workspace is backed by a remote SSH host. */
+  remote?: RemoteWorkspaceInfo;
 }
 
 export class WorkspaceAccessRevokedError extends Error {
@@ -42,6 +46,10 @@ export interface FileSnapshot {
   hash: string;
   modified: number;
 }
+
+export type BatchReadItem =
+  | { ok: true; snapshot: FileSnapshot }
+  | { ok: false; error: string };
 
 export type WriteResult =
   | { status: 'saved'; snapshot: FileSnapshot }
@@ -75,6 +83,8 @@ export interface WorkspaceAdapter {
   refresh(): Promise<Workspace>;
   search?(workspaceId: string, query: string, signal?: AbortSignal): Promise<SearchHit[]>;
   read(path: string): Promise<FileSnapshot>;
+  /** Optional batch read for multiple workspace files in a single round-trip. */
+  readBatch?(paths: string[]): Promise<Record<string, BatchReadItem>>;
   /** Optional version-checked, synchronous cache. Never returns speculative content. */
   readCached?(path: string): FileSnapshot | undefined;
   /** Best-effort read ahead; implementations bound speculative network work. */
@@ -124,6 +134,8 @@ export interface RecentWorkspace {
   /** Whether this workspace was explicitly shared with the current user. */
   shared?: boolean;
   icon?: string;
+  /** Present when this recent workspace points to a remote SSH host. */
+  remote?: RemoteWorkspaceInfo;
 }
 
 export interface SessionDocument {

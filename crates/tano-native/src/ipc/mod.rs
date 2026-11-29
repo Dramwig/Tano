@@ -9,7 +9,7 @@ use crate::{personal_plans, printing, updates};
 #[cfg(desktop)]
 use crate::{
     assistant, import_connections, mail, plan_connections, plugin_connections, plugin_native,
-    plugin_oauth, workspace_git, workspace_sync,
+    plugin_oauth, ssh, workspace_git, workspace_sync,
 };
 
 type InvokeHandler = fn(tauri::ipc::Invoke<tauri::Wry>) -> bool;
@@ -66,9 +66,34 @@ fn desktop_handler(command: &str) -> Option<InvokeHandler> {
             assistant::assistant_external_result,
         ]);
     }
+    if command.starts_with("ssh_") {
+        return Some(tauri::generate_handler![
+            ssh::ssh_hosts_list,
+            ssh::ssh_host_save,
+            ssh::ssh_quick_connect_parse,
+            ssh::ssh_host_remove,
+            ssh::ssh_connect,
+            ssh::ssh_host_test,
+            ssh::ssh_disconnect,
+            ssh::ssh_reconnect,
+            ssh::ssh_connection_status,
+            ssh::ssh_challenge_respond,
+            ssh::ssh_list_dir,
+            ssh::ssh_mkdir,
+            ssh::ssh_known_hosts_list,
+            ssh::ssh_known_hosts_remove,
+            ssh::ssh_settings_load,
+            ssh::ssh_settings_save,
+            ssh::ssh_mcp_sync,
+            ssh::ssh_open_terminal,
+            ssh::ssh_remote_search,
+        ]);
+    }
     if command.starts_with("mail_") {
         return Some(tauri::generate_handler![
             mail::commands::mail_presets_list,
+            mail::commands::mail_oauth_authorize,
+            mail::commands::mail_oauth_cancel,
             mail::commands::mail_accounts_list,
             mail::commands::mail_account_test,
             mail::commands::mail_account_save,
@@ -77,10 +102,12 @@ fn desktop_handler(command: &str) -> Option<InvokeHandler> {
             mail::commands::mail_sync_account,
             mail::commands::mail_sync_folder,
             mail::commands::mail_messages_list,
+            mail::commands::mail_messages_list_inbox,
             mail::commands::mail_messages_search,
             mail::commands::mail_message_get,
             mail::commands::mail_message_flags_update,
             mail::commands::mail_message_move,
+            mail::commands::mail_message_delete,
             mail::commands::mail_invite_update,
             mail::commands::mail_attachment_download,
             mail::commands::mail_send,
@@ -100,6 +127,7 @@ fn desktop_handler(command: &str) -> Option<InvokeHandler> {
             | "plan_remote_request"
             | "plan_sync_state_read"
             | "plan_sync_state_write"
+            | "workspace_plans_read_recent"
     ) {
         return Some(tauri::generate_handler![
             plan_connections::plan_accounts_list,
@@ -109,6 +137,7 @@ fn desktop_handler(command: &str) -> Option<InvokeHandler> {
             plan_connections::plan_remote_request,
             plan_connections::plan_sync_state_read,
             plan_connections::plan_sync_state_write,
+            crate::plans::aggregate::workspace_plans_read_recent,
         ]);
     }
     if matches!(
@@ -164,10 +193,12 @@ fn core_handler() -> InvokeHandler {
         documents::create_agent_record,
         personal_plans::personal_plans_list,
         personal_plans::personal_plans_read,
+        personal_plans::personal_plans_read_batch,
         personal_plans::personal_plans_reserve,
         personal_plans::personal_plans_create,
         personal_plans::personal_plans_write,
         documents::read_document,
+        documents::read_documents_batch,
         documents::write_document,
         documents::create_document,
         documents::create_folder,

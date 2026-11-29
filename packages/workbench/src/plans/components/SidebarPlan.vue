@@ -7,7 +7,6 @@ import {
   CalendarDays,
   Check,
   ChevronDown,
-  Circle,
   CircleCheck,
   Cloud,
   FolderOpen,
@@ -22,41 +21,92 @@ import {
   isCheckableEvent,
   isEventCompleted,
   planningEvents,
-  plannedEventsOnDay,
   unscheduledTasks,
   localDayKey,
   weekDays,
+  type CalendarDateRange,
 } from '../calendar';
+import { buildCalendarDayIndex, EMPTY_ENTRIES } from '../plan-index';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { usePlanStore } from '../../stores/plans';
 import type { PlanScope } from '../../stores/plans';
 import { planKey, sourcePlanKey } from '../personal-plans';
-import { expandRecurringPlans, isVirtualOccurrence } from '../recurrence';
+import { isVirtualOccurrence } from '../recurrence';
 import { useWorkbenchRuntime } from '../../runtime';
 import PlanEventList from './PlanEventList.vue';
 import { createPlanListMotion } from './plan-list-motion';
-import PlanConnectionsDialog from './PlanConnectionsDialog.vue';
 import { usePlanSyncStore } from '../../stores/plan-sync';
+import { connectionColorCss, defaultConnectionColor } from '../../plan-sync/types';
 import type { SyncKind } from '../../plan-sync/types';
-import PlanDateField from './PlanDateField.vue';
+import CalendarQuickCreateDialog from './CalendarQuickCreateDialog.vue';
+import type { QuickCreateDraft } from './CalendarQuickCreateDialog.vue';
 import { writePlanDate } from '../plan-date';
 import type { PlanDateValue } from '../plan-date';
 import { isPlanCompletionLocked, withPlanCompleted } from '@tano/protocol';
 import type { WorkspaceObject } from '@tano/protocol';
 import PlanEventContextMenu from './PlanEventContextMenu.vue';
+import PlanSourceRow from './PlanSourceRow.vue';
+import PlanCollapse from './PlanCollapse.vue';
 
-const props = withDefaults(defineProps<{ date: Date; active?: boolean; workspaceOnly?: boolean }>(), { active: true });
+const props = withDefaults(
+  defineProps<{ date: Date; viewportRange?: CalendarDateRange; active?: boolean; workspaceOnly?: boolean }>(),
+  { active: true },
+);
 const listRoot = ref<HTMLElement>();
 let listMotion: ReturnType<typeof createPlanListMotion> | undefined;
-onBeforeUpdate(() => listMotion?.capture());
-onUpdated(() => listMotion?.update());
+const shouldAnimateList = () => props.active && agenda.value.length <= 40;
+onBeforeUpdate(() => { if (shouldAnimateList()) listMotion?.capture(); });
+onUpdated(() => { if (shouldAnimateList()) listMotion?.update(); });
 const emit = defineEmits<{ 'select-date': [date: Date]; 'select-event': [id: string] }>();
 const store = useWorkspaceStore();
 const plans = usePlanStore();
 const sync = usePlanSyncStore();
-const connectionKind = ref<SyncKind>();
-function openConnections(kind: SyncKind) { viewOpen.value = false; connectionKind.value = kind; }
-async function closeConnections() { connectionKind.value = undefined; await nextTick(); viewTrigger.value?.focus(); }
+function openConnections(kind: SyncKind) { viewOpen.value = false; sync.openDialog(kind); }
+const sourcesExpanded = ref(true);
+const unscheduledExpanded = ref(true);
+const unscheduledListId = useId();
+// A task that just changed completion joins its destination list (completed / unscheduled)
+// only after its row has finished animating out of the list it left. Value = target state.
+const CELEBRATION_MS = 900;
+const celebrating = ref(new Map<string, boolean>());
+const celebrationTimers = new Set<ReturnType<typeof setTimeout>>();
+function syncLayout() { listMotion?.sync(); }
+const completedBump = ref(false);
+let completedBumpTimer: ReturnType<typeof setTimeout> | undefined;
+const sourcesListId = useId();
+const workspaceConnections = computed(() =>
+  sync.connections.filter((c) => c.scope === 'workspace' && c.workspaceId === store.workspace?.id),
+);
+const personalConnections = computed(() =>
+  sync.connections.filter((c) => c.scope === 'personal'),
+);
+const workspaceSourceId = computed(() => `local:workspace:${store.workspace?.id ?? ''}`);
+const isWorkspaceOnly = computed(() => Boolean(props.workspaceOnly));
+const otherLocalWorkspaces = computed(() =>
+  isWorkspaceOnly.value
+    ? []
+    : (store.recent ?? []).filter((item) => !item.remote && item.id !== store.workspace?.id),
+);
+function connectionProvider(accountId: string) {
+  return sync.accounts.find((a) => a.id === accountId)?.provider;
+}
+const totalSourceCount = computed(
+  () => (store.workspace ? 1 : 0) + workspaceConnections.value.length + otherLocalWorkspaces.value.length + 1 + personalConnections.value.length,
+);
+const visibleSourceCount = computed(
+  () =>
+    (store.workspace && sync.isSourceVisible(workspaceSourceId.value, isWorkspaceOnly.value) ? 1 : 0) +
+    workspaceConnections.value.filter((c) => sync.isSourceVisible(`conn:${c.id}`, isWorkspaceOnly.value)).length +
+    otherLocalWorkspaces.value.filter((w) => plans.isWorkspaceAggregated(w.id)).length +
+    (sync.isSourceVisible('local:personal', isWorkspaceOnly.value) ? 1 : 0) +
+    personalConnections.value.filter((c) => sync.isSourceVisible(`conn:${c.id}`, isWorkspaceOnly.value)).length,
+);
+function sourceColor(connection: (typeof sync.connections)[number], index: number) {
+  return connectionColorCss(sync.colorOfConnection(connection, index));
+}
+function workspaceColor(index: number) {
+  return connectionColorCss(defaultConnectionColor(index + 1));
+}
 const personalNative = useWorkbenchRuntime().native;
 const viewPicker = ref<HTMLElement>();
 const viewTrigger = ref<HTMLButtonElement>();
@@ -125,25 +175,51 @@ let suppressCalendarClick = false;
 let savedScrollTop = BUFFER_WEEKS * WEEK_HEIGHT;
 let repositioning = false;
 let resizeObserver: ResizeObserver | undefined;
-const events = computed(() =>
-  planningEvents(
-    expandRecurringPlans(
-      plans.recordsFor(effectiveView.value),
-      start.value,
-      offsetDays(start.value, TOTAL_WEEKS * 7 - 1),
-    ),
+const sourceRecords = computed(() =>
+  sync.visibleRecords(isWorkspaceOnly.value, effectiveView.value),
+);
+const allPlanned = computed(() => planningEvents(sourceRecords.value));
+const sidebarDayIndex = computed(() =>
+  buildCalendarDayIndex(
+    sourceRecords.value,
+    start.value,
+    offsetDays(start.value, TOTAL_WEEKS * 7 - 1),
   ),
 );
+const events = computed(() => sidebarDayIndex.value.inWindowRecords);
 const canEditItem = (record: ObjectRecord) => !isVirtualOccurrence(record) && plans.canEdit(record);
 const selectEventKey = (key: string) => emit('select-event', key.replace(/@\d{4}-\d{2}-\d{2}$/, ''));
-const unfinished = computed(() => events.value.filter(record => !isEventCompleted(record)));
-const completed = computed(() => events.value.filter(isEventCompleted));
+const unfinished = computed(() => allPlanned.value.filter(record => !isEventCompleted(record)));
+const completed = computed(() => allPlanned.value.filter(isEventCompleted));
+const completedShown = computed(() =>
+  celebrating.value.size ? completed.value.filter((record) => celebrating.value.get(planKey(record)) !== true) : completed.value,
+);
+watch(
+  () => completedShown.value.length,
+  (next, previous) => {
+    if (next <= previous) return;
+    completedBump.value = false;
+    clearTimeout(completedBumpTimer);
+    void nextTick(() => {
+      completedBump.value = true;
+      completedBumpTimer = setTimeout(() => (completedBump.value = false), 700);
+    });
+  },
+);
+onBeforeUnmount(() => {
+  clearTimeout(completedBumpTimer);
+  for (const timer of celebrationTimers) clearTimeout(timer);
+});
 const completedExpanded = ref(false);
 const completedListId = useId();
 const contextMenuId = `plan-event-menu-${useId()}`;
 const context = ref<{ key: string; x: number; y: number }>();
 let contextTrigger: HTMLElement | null = null;
-const contextRecord = computed(() => events.value.find(record => planKey(record) === context.value?.key));
+const contextRecord = computed(
+  () =>
+    events.value.find((record) => planKey(record) === context.value?.key) ??
+    allPlanned.value.find((record) => planKey(record) === context.value?.key),
+);
 function restoreContextFocus(trigger = contextTrigger) {
   void nextTick(() => {
     const target = trigger?.isConnected && !trigger.closest('[inert]') ? trigger
@@ -182,66 +258,60 @@ async function contextAction(action: 'details' | 'complete' | 'archive') {
 }
 watch(() => [props.active, plans.view, selected.value, store.workspace?.id, completedExpanded.value], () => closeContextMenu());
 watch(contextRecord, record => { if (!record) closeContextMenu(); });
-const days = computed(() =>
-  Array.from({ length: TOTAL_WEEKS * 7 }, (_, index) => offsetDays(start.value, index)).map(
-    (date) => ({
-      date,
-      key: localDayKey(date),
-      count: plannedEventsOnDay(events.value, date).length,
-    }),
-  ),
-);
+const days = computed(() => {
+  const entriesByDay = sidebarDayIndex.value.entriesByDay;
+  return Array.from({ length: TOTAL_WEEKS * 7 }, (_, index) => {
+    const date = offsetDays(start.value, index);
+    const key = localDayKey(date);
+    const entries = entriesByDay.get(key);
+    let count = 0;
+    if (entries) {
+      for (let i = 0; i < entries.length; i++) {
+        if (entries[i]!.kind !== 'due') count++;
+      }
+    }
+    return { date, key, count };
+  });
+});
 const selectedDate = computed(() => new Date(`${selected.value}T00:00:00`));
-const agenda = computed(() => plannedEventsOnDay(events.value, selectedDate.value));
-const unscheduled = computed(() => unscheduledTasks(unfinished.value));
+const agenda = computed(() => {
+  const key = selected.value;
+  const idx = sidebarDayIndex.value;
+  const entries =
+    key >= idx.windowStartKey && key <= idx.windowEndKey
+      ? (idx.entriesByDay.get(key) ?? EMPTY_ENTRIES)
+      : (buildCalendarDayIndex(sourceRecords.value, selectedDate.value, selectedDate.value).entriesByDay.get(key) ?? EMPTY_ENTRIES);
+  const result: ObjectRecord[] = [];
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i]!;
+    if (entry.kind !== 'due') result.push(entry.record);
+  }
+  return result;
+});
+const unscheduledAll = computed(() => unscheduledTasks(unfinished.value));
+const unscheduled = computed(() =>
+  celebrating.value.size
+    ? unscheduledAll.value.filter((record) => celebrating.value.get(planKey(record)) !== false)
+    : unscheduledAll.value,
+);
 const monthTitle = computed(
   () => t('{0} 年 {1} 月', [month.value.getFullYear(), month.value.getMonth() + 1]),
 );
 const selectedTitle = computed(
   () => t('{0} 月 {1} 日', [selectedDate.value.getMonth() + 1, selectedDate.value.getDate()]),
 );
-const readonly = computed(() => (draft.value?.scope ?? (props.workspaceOnly ? 'workspace' : plans.defaultScope)) === 'personal'
-  ? !plans.personalWritable : !plans.workspaceWritable);
-const cannotAdd = computed(() => props.workspaceOnly ? !plans.workspaceWritable : !plans.personalWritable && !plans.workspaceWritable);
+const canCreateWorkspace = computed(() => plans.workspaceWritable);
+const canCreatePersonal = computed(() => !props.workspaceOnly && plans.personalWritable);
+const readonly = computed(() => draft.value?.scope === 'personal' ? !canCreatePersonal.value : !canCreateWorkspace.value);
+const cannotAdd = computed(() => !canCreateWorkspace.value && !canCreatePersonal.value);
 const pending = ref<string[]>([]);
 const saving = ref(false);
 const error = ref('');
-const nameInput = ref<HTMLInputElement>();
-const createPanel = ref<HTMLElement>();
-const scopePicker = ref<HTMLElement>();
-const scopeTrigger = ref<HTMLButtonElement>();
-const scopeOpen = ref(false);
 let previousCreateFocus: HTMLElement | null = null;
-interface EventDraft {
-  scope: PlanScope;
+interface EventDraft extends QuickCreateDraft {
   workspaceId?: string;
-  name: string;
-  checkable: boolean;
-  planDate: PlanDateValue;
 }
 const draft = ref<EventDraft>();
-const scopeDescription = computed(() => draft.value?.scope === 'personal'
-  ? (personalNative ? t('仅保存在这台设备，不随工作区分享。') : t('仅保存在当前浏览器，不随工作区分享。'))
-  : t('保存在 {0}，随工作区一起携带。', [store.workspace?.name ?? '当前工作区']));
-async function toggleScope() {
-  scopeOpen.value = !scopeOpen.value;
-  if (!scopeOpen.value) return;
-  await nextTick();
-  const menu = scopePicker.value;
-  (menu?.querySelector<HTMLElement>('[aria-checked="true"]:not(:disabled)')
-    ?? menu?.querySelector<HTMLElement>('[role="menuitemradio"]:not(:disabled)'))?.focus();
-}
-async function closeScope() {
-  scopeOpen.value = false;
-  await nextTick();
-  scopeTrigger.value?.focus();
-}
-function chooseScope(scope: PlanScope) {
-  if (props.workspaceOnly && scope !== 'workspace') return;
-  if (!draft.value || saving.value || (scope === 'personal' ? !plans.personalWritable : !plans.workspaceWritable)) return;
-  draft.value.scope = scope;
-  void closeScope();
-}
 function onPickerKeydown(event: KeyboardEvent, picker?: HTMLElement) {
   const options = [
     ...(picker?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]:not(:disabled), [role="menuitem"]:not(:disabled)') ?? []),
@@ -257,83 +327,40 @@ function onPickerKeydown(event: KeyboardEvent, picker?: HTMLElement) {
   event.preventDefault();
   options[next]?.focus();
 }
-function dismissPickers(event: MouseEvent | FocusEvent) {
-  if (!(event.target instanceof Node)) return;
-  if (!scopePicker.value?.contains(event.target)) scopeOpen.value = false;
-}
-async function addEvent(kind: 'event' | 'task') {
+function addEvent(kind: 'event' | 'task') {
   if (cannotAdd.value || saving.value) return;
   viewOpen.value = false;
-  if (!draft.value) {
-    previousCreateFocus = document.activeElement as HTMLElement | null;
-    draft.value = {
-      scope: props.workspaceOnly ? 'workspace' : plans.defaultScope,
-      workspaceId: store.workspace?.id,
-      name: '',
-      checkable: kind === 'task',
-      planDate: kind === 'task'
-        ? { date: '', time: '', end: '' }
-        : { date: selected.value, time: '09:00', end: `${selected.value}T10:00` },
-    };
-  }
+  if (draft.value) return;
+  previousCreateFocus = document.activeElement as HTMLElement | null;
+  const preferred: PlanScope = props.workspaceOnly ? 'workspace' : plans.defaultScope;
+  const scope: PlanScope = preferred === 'personal'
+    ? (canCreatePersonal.value ? 'personal' : 'workspace')
+    : (canCreateWorkspace.value ? 'workspace' : 'personal');
   error.value = '';
-  await nextTick();
-  nameInput.value?.focus();
+  draft.value = {
+    scope,
+    workspaceId: store.workspace?.id,
+    name: '',
+    checkable: kind === 'task',
+    planDate: kind === 'task'
+      ? { date: '', time: '', end: '' }
+      : { date: selected.value, time: '09:00', end: `${selected.value}T10:00` },
+  };
 }
 function closeCreate() {
   if (saving.value) return;
-  scopeOpen.value = false;
   draft.value = undefined;
   error.value = '';
-}
-function onCreateKeydown(event: KeyboardEvent) {
-  if (event.isComposing) return;
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    closeCreate();
-  }
-  if (event.key !== 'Tab' || !createPanel.value) return;
-  const controls = [
-    ...createPanel.value.querySelectorAll<HTMLElement>(':is(button, input, select):not(:disabled)'),
-  ];
-  if (!controls.length) {
-    event.preventDefault();
-    createPanel.value.focus();
-  } else if (
-    event.shiftKey &&
-    (document.activeElement === controls[0] || document.activeElement === createPanel.value)
-  ) {
-    event.preventDefault();
-    controls.at(-1)?.focus();
-  } else if (
-    !event.shiftKey &&
-    (document.activeElement === controls.at(-1) || document.activeElement === createPanel.value)
-  ) {
-    event.preventDefault();
-    controls[0]?.focus();
-  }
 }
 watch(
   () => !!draft.value,
   async (open) => {
     if (open) return;
-    scopeOpen.value = false;
     await nextTick();
     if (previousCreateFocus?.isConnected) previousCreateFocus.focus({ preventScroll: true });
     previousCreateFocus = null;
   },
 );
-watch(saving, async (busy) => {
-  if (busy) scopeOpen.value = false;
-  await nextTick();
-  if (!draft.value) return;
-  if (busy) createPanel.value?.focus({ preventScroll: true });
-  else nameInput.value?.focus({ preventScroll: true });
-});
-function changeCheckable() {
-  if (draft.value && !draft.value.checkable && !draft.value.planDate.date)
-    draft.value.planDate.date = selected.value;
-}
 async function saveEvent() {
   const value = draft.value;
   const workspaceId = store.workspace?.id;
@@ -341,7 +368,14 @@ async function saveEvent() {
   saving.value = true;
   error.value = '';
   try {
-    const properties = writePlanDate({ checkable: value.checkable, completed: false }, value.planDate);
+    const properties = writePlanDate(
+      {
+        checkable: value.checkable,
+        completed: false,
+        ...(value.targetConnectionId ? { syncTargetConnection: value.targetConnectionId } : {}),
+      },
+      value.planDate,
+    );
     await plans.create({
       type: 'event',
       name: value.name.trim(),
@@ -375,6 +409,16 @@ async function updateEvent(record: ObjectRecord, change: Partial<Pick<WorkspaceO
 }
 function completeEvent(record: ObjectRecord, completed: boolean) {
   if (!isCheckableEvent(record) || isPlanCompletionLocked(record.object)) return;
+  const key = planKey(record);
+  celebrating.value = new Map(celebrating.value).set(key, completed);
+  const timer = setTimeout(() => {
+    celebrationTimers.delete(timer);
+    if (celebrating.value.get(key) !== completed) return;
+    const nextMap = new Map(celebrating.value);
+    nextMap.delete(key);
+    celebrating.value = nextMap;
+  }, CELEBRATION_MS);
+  celebrationTimers.add(timer);
   const next = withPlanCompleted(record.object, completed);
   return updateEvent(record, { properties: next.properties });
 }
@@ -508,6 +552,64 @@ async function onDayKeydown(event: KeyboardEvent, date: Date) {
   await nextTick();
   viewport.value?.querySelector<HTMLButtonElement>(`[data-date="${focused.value}"]`)?.focus();
 }
+function isInViewport(key: string) {
+  const range = props.viewportRange;
+  return Boolean(range && key >= range.start && key <= range.end);
+}
+/* The viewport range is painted as one continuous shape: a cell rounds a
+   corner only when both neighbours touching that corner are outside the range,
+   so stacked rows merge into a single block instead of separate pills. */
+const viewportCorners = computed(() => {
+  const corners = new Map<string, Record<string, boolean>>();
+  if (!props.viewportRange) return corners;
+  const list = days.value;
+  const inside = (index: number) => index >= 0 && index < list.length && isInViewport(list[index]!.key);
+  list.forEach((day, index) => {
+    if (!inside(index)) return;
+    const column = index % 7;
+    const left = column > 0 && inside(index - 1);
+    const right = column < 6 && inside(index + 1);
+    const up = inside(index - 7);
+    const down = inside(index + 7);
+    corners.set(day.key, {
+      'viewport-start': !left,
+      'viewport-end': !right,
+      'viewport-tl': !left && !up,
+      'viewport-tr': !right && !up,
+      'viewport-bl': !left && !down,
+      'viewport-br': !right && !down,
+    });
+  });
+  return corners;
+});
+
+watch(
+  () => props.viewportRange && `${props.viewportRange.start}..${props.viewportRange.end}`,
+  async () => {
+    const range = props.viewportRange;
+    if (!range || draggingCalendar.value) return;
+    const startDate = new Date(`${range.start}T00:00:00`);
+    if (Number.isNaN(startDate.getTime())) return;
+    if (!days.value.some((day) => day.key === range.start)) {
+      await resetScroll(startDate);
+      return;
+    }
+    const startIdx = days.value.findIndex((day) => day.key === range.start);
+    const endIdx = days.value.findIndex((day) => day.key === range.end);
+    const firstRowTop = Math.floor(startIdx / 7) * WEEK_HEIGHT;
+    const lastRowBottom = (Math.floor((endIdx >= 0 ? endIdx : startIdx) / 7) + 1) * WEEK_HEIGHT;
+    const viewHeight = VISIBLE_WEEKS * WEEK_HEIGHT;
+    const element = viewport.value;
+    if (!element) return;
+    if (firstRowTop < savedScrollTop || lastRowBottom > savedScrollTop + viewHeight) {
+      const nextTop = Math.max(0, firstRowTop);
+      savedScrollTop = nextTop;
+      if (element.clientHeight) element.scrollTop = nextTop;
+      updateVisibleMonth(nextTop, element.clientHeight || viewHeight);
+    }
+  },
+);
+
 watch(selected, async () => {
   focused.value = selected.value;
   if (!days.value.some((day) => day.key === selected.value)) await resetScroll(selectedDate.value);
@@ -574,7 +676,7 @@ onBeforeUnmount(() => {
         <button type="button" class="sidebar-calendar-today" :aria-label="t('回到今天')" @click="goToToday">{{ t('今天') }}</button>
       </div>
       <Teleport to="body">
-        <div v-surface-motion="'SidebarPlan:0'" v-if="viewOpen" id="plan-view-menu" ref="viewMenu" class="plan-scope-menu plan-view-menu" :style="viewMenuPosition" role="menu" :aria-label="t('查看计划')" @keydown="onPickerKeydown($event, viewMenu)" @keydown.esc.stop.prevent="closeViewMenu()">
+        <div v-surface-motion="'SidebarPlan:0'" v-if="viewOpen" id="plan-view-menu" ref="viewMenu" class="plan-scope-menu plan-view-menu" data-surface-role="popover" :style="viewMenuPosition" role="menu" :aria-label="t('查看计划')" @keydown="onPickerKeydown($event, viewMenu)" @keydown.esc.stop.prevent="closeViewMenu()">
           <span class="plan-scope-menu-heading">{{ t('查看计划') }}</span>
           <button v-for="option in viewOptions" :key="option.value" type="button" role="menuitemradio" :aria-label="option.label" :aria-checked="effectiveView === option.value" :disabled="option.disabled" @click="chooseView(option.value)">
             <component :is="option.icon" :size="16" aria-hidden="true" />
@@ -590,7 +692,6 @@ onBeforeUnmount(() => {
         </div>
       </Teleport>
     </div>
-    <PlanConnectionsDialog v-if="connectionKind" :initial-kind="connectionKind" @close="closeConnections" />
     <p v-if="effectiveView !== 'personal' && !store.capabilities.features.objectReferences" class="plan-storage-note">
       {{ t('事件编辑需在工作区设置中启用对象功能。') }}
     </p>
@@ -617,7 +718,7 @@ onBeforeUnmount(() => {
       @click.capture="onCalendarClick"
       @dragstart.prevent
     >
-      <div class="sidebar-calendar-grid">
+      <div class="sidebar-calendar-grid" :class="{ 'has-viewport-range': Boolean(viewportRange) }">
         <button
           v-for="day in days"
           :key="day.key"
@@ -629,11 +730,15 @@ onBeforeUnmount(() => {
               day.date.getMonth() !== month.getMonth(),
             today: day.key === localDayKey(new Date()),
             'month-start': day.date.getDate() === 1,
+            'in-viewport': viewportCorners.has(day.key),
+            ...viewportCorners.get(day.key),
           }"
           :data-date="day.key"
           :tabindex="day.key === focused ? 0 : -1"
           :aria-label="t('{0}，{1} 个事件', [day.key, day.count])"
           :aria-pressed="day.key === selected"
+          data-no-press
+          data-no-selection-pop
           @click="chooseDay(day.date)"
           @keydown="onDayKeydown($event, day.date)"
         >
@@ -644,111 +749,16 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
-    <Teleport to="body">
-      <div v-surface-motion="'SidebarPlan:1'" v-if="draft" class="modal-backdrop plan-create-backdrop" @mousedown.self="closeCreate">
-        <section
-          ref="createPanel"
-          class="modal plan-create-panel"
-          role="dialog"
-          aria-modal="true"
-          :aria-label="t('新建事件')"
-          :aria-busy="saving"
-          tabindex="-1"
-          @keydown.stop="onCreateKeydown"
-          @mousedown="dismissPickers"
-          @focusin="dismissPickers"
-        >
-          <header>
-            <h2>{{ t('新建事件') }}</h2>
-            <div class="plan-create-header-actions">
-              <div ref="scopePicker" class="plan-scope-picker">
-                <button
-                  ref="scopeTrigger"
-                  type="button"
-                  class="plan-scope-trigger"
-                  :aria-label="t('保存到')"
-                  :data-tooltip="scopeDescription"
-                  aria-haspopup="menu"
-                  aria-controls="plan-create-scope-menu"
-                  :aria-expanded="scopeOpen"
-                  :disabled="saving"
-                  @click="toggleScope"
-                  @keydown.down.prevent="scopeOpen || toggleScope()"
-                >
-                  <component :is="draft.scope === 'personal' ? UserRound : FolderOpen" :size="14" aria-hidden="true" />
-                  <span>{{ draft.scope === 'personal' ? t('个人') : t('工作区') }}</span>
-                  <ChevronDown :size="13" aria-hidden="true" />
-                </button>
-                <div v-surface-motion="'SidebarPlan:2'"
-                  v-if="scopeOpen"
-                  id="plan-create-scope-menu"
-                  class="plan-scope-menu"
-                  role="menu"
-                  :aria-label="t('保存位置')"
-                  @keydown="onPickerKeydown($event, scopePicker)"
-                  @keydown.esc.stop.prevent="closeScope"
-                >
-                  <span class="plan-scope-menu-heading">{{ t('保存到') }}</span>
-                  <button type="button" role="menuitemradio" :aria-label="t('工作区')" :aria-checked="draft.scope === 'workspace'" :disabled="!plans.workspaceWritable" @click="chooseScope('workspace')">
-                    <FolderOpen :size="17" aria-hidden="true" />
-                    <span><strong>{{ t('工作区') }}</strong><small>{{ store.workspace?.name ?? t('尚未打开工作区') }}</small></span>
-                    <Check v-if="draft.scope === 'workspace'" :size="15" aria-hidden="true" />
-                  </button>
-                  <button type="button" role="menuitemradio" :aria-label="t('个人')" :aria-checked="draft.scope === 'personal'" :disabled="workspaceOnly || !plans.personalWritable" @click="chooseScope('personal')">
-                    <UserRound :size="17" aria-hidden="true" />
-                    <span><strong>{{ t('个人') }}</strong><small>{{ personalNative ? t('仅这台设备，不随工作区分享') : t('仅当前浏览器，不随工作区分享') }}</small></span>
-                    <Check v-if="draft.scope === 'personal'" :size="15" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </header>
-          <form class="plan-create" :aria-label="t('新建事件')" @submit.prevent="saveEvent">
-            <input
-              ref="nameInput"
-              v-model="draft.name"
-              class="plan-create-title"
-              :aria-label="t('事件名称')"
-              :placeholder="t('记下一件事…')"
-              autocomplete="off"
-              required
-              maxlength="200"
-              :disabled="saving || readonly"
-            />
-            <PlanDateField v-model="draft.planDate" :default-date="selected" :required="!draft.checkable" :disabled="saving || readonly">
-              <template #leading>
-              <label
-                class="plan-checkable"
-                :class="{ checked: draft.checkable, disabled: saving || readonly }"
-              >
-                <input
-                  v-model="draft.checkable"
-                  type="checkbox"
-                  :disabled="saving || readonly"
-                  @change="changeCheckable"
-                />
-                <component
-                  :is="draft.checkable ? CircleCheck : Circle"
-                  :size="24"
-                  :stroke-width="1.8"
-                  aria-hidden="true"
-                />
-                <span>{{ t('需要完成') }}</span>
-              </label>
-              </template>
-            </PlanDateField>
-            <p v-if="error" class="plan-error" role="alert">{{ error }}</p>
-            <div class="plan-create-actions">
-              <span class="plan-create-hint" aria-hidden="true">{{ t('Esc 取消 · Enter 创建') }}</span>
-              <button type="button" :disabled="saving" @click="closeCreate">{{ t('取消') }}</button
-              ><button type="submit" :disabled="saving || readonly || !draft.name.trim()">
-                {{ saving ? t('保存中…') : t('创建') }}
-              </button>
-            </div>
-          </form>
-        </section>
-      </div>
-    </Teleport>
+    <CalendarQuickCreateDialog
+      :draft="draft"
+      :saving="saving"
+      :error="error"
+      :default-date="selected"
+      :can-create-workspace="canCreateWorkspace"
+      :can-create-personal="canCreatePersonal"
+      @close="closeCreate"
+      @submit="saveEvent"
+    />
     <p v-if="error && !draft" class="plan-error" role="alert">{{ error }}</p>
     <section class="sidebar-calendar-agenda" :aria-label="t('当天安排')">
       <div class="plan-section-heading" data-plan-layout="agenda-heading">
@@ -787,9 +797,19 @@ onBeforeUnmount(() => {
     </section>
     <section class="sidebar-calendar-agenda plan-unscheduled" :aria-label="t('未安排任务')">
       <div class="plan-section-heading" data-plan-layout="unscheduled-heading">
-        <h3>
-          {{ t('未安排') }}
-          <small>{{ unscheduled.length }}</small>
+        <h3 class="plan-completed-heading">
+          <button
+            type="button"
+            class="plan-completed-toggle"
+            :aria-label="t('未安排')"
+            :aria-expanded="unscheduledExpanded"
+            :aria-controls="unscheduledListId"
+            @click="unscheduledExpanded = !unscheduledExpanded"
+          >
+            <span>{{ t('未安排') }}</span>
+            <small>{{ unscheduled.length }}</small>
+            <ChevronDown :size="13" aria-hidden="true" />
+          </button>
         </h3>
         <button
           type="button"
@@ -801,6 +821,7 @@ onBeforeUnmount(() => {
           <Plus :size="14" />
         </button>
       </div>
+      <PlanCollapse :id="unscheduledListId" :open="unscheduledExpanded" @settled="syncLayout">
       <PlanEventList :loading="effectiveView !== 'workspace' && plans.initializing"
         :records="unscheduled"
         :date="selectedDate"
@@ -819,9 +840,11 @@ onBeforeUnmount(() => {
           </p>
         </template>
       </PlanEventList>
+      </PlanCollapse>
     </section>
     <section class="sidebar-calendar-agenda plan-completed" :aria-label="t('已完成任务')">
-      <h3 class="plan-completed-heading" data-plan-layout="completed-heading">
+      <div class="plan-section-heading" data-plan-layout="completed-heading">
+      <h3 class="plan-completed-heading">
         <button
           type="button"
           class="plan-completed-toggle"
@@ -830,14 +853,15 @@ onBeforeUnmount(() => {
           :aria-controls="completedListId"
           @click="completedExpanded = !completedExpanded"
         >
-          <span>{{ t('已完成') }} <small>{{ completed.length }}</small></span>
-          <ChevronDown :size="14" aria-hidden="true" />
+          <span>{{ t('已完成') }}</span>
+          <small :class="{ 'is-bump': completedBump }">{{ completedShown.length }}</small>
+          <ChevronDown :size="13" aria-hidden="true" />
         </button>
       </h3>
-      <div :id="completedListId" :hidden="!completedExpanded">
-        <template v-if="completedExpanded">
+      </div>
+      <PlanCollapse :id="completedListId" :open="completedExpanded" lazy @settled="syncLayout">
           <PlanEventList :loading="effectiveView !== 'workspace' && plans.initializing"
-            :records="completed"
+            :records="completedShown"
             :date="selectedDate"
             show-date
             :disabled="false"
@@ -855,8 +879,98 @@ onBeforeUnmount(() => {
               </p>
             </template>
           </PlanEventList>
-        </template>
+      </PlanCollapse>
+    </section>
+    <section class="sidebar-calendar-agenda plan-sources" data-plan-layout="sources" :aria-label="t('日历与来源')">
+      <div class="plan-section-heading plan-sources-heading">
+        <h3 class="plan-completed-heading">
+          <button
+            type="button"
+            class="plan-completed-toggle"
+            :aria-label="t('日历与来源')"
+            :aria-expanded="sourcesExpanded"
+            :aria-controls="sourcesListId"
+            @click="sourcesExpanded = !sourcesExpanded"
+          >
+            <span>{{ t('日历与来源') }}</span>
+            <small>{{ visibleSourceCount }}/{{ totalSourceCount }}</small>
+            <ChevronDown :size="13" aria-hidden="true" />
+          </button>
+        </h3>
+        <button
+          type="button"
+          class="plan-add"
+          :aria-label="t('管理日历与 Todo 同步')"
+          :data-tooltip="t('日历与 Todo 同步 / 导入')"
+          @click="openConnections('calendar')"
+        >
+          <Plus :size="14" />
+        </button>
       </div>
+      <PlanCollapse :id="sourcesListId" :open="sourcesExpanded" @settled="syncLayout">
+      <div class="plan-sources-body">
+        <div v-if="store.workspace || otherLocalWorkspaces.length" class="plan-source-group">
+          <span class="plan-source-group-label"><FolderOpen :size="11" aria-hidden="true" />{{ isWorkspaceOnly ? t('当前工作区') : t('工作区') }}</span>
+          <PlanSourceRow
+            v-if="store.workspace"
+            :name="store.workspace.name"
+            color="var(--green-fill)"
+            :tag="otherLocalWorkspaces.length ? t('当前') : undefined"
+            :checked="sync.isSourceVisible(workspaceSourceId, isWorkspaceOnly)"
+            @toggle="sync.toggleSourceVisibility(workspaceSourceId, isWorkspaceOnly)"
+          />
+          <PlanSourceRow
+            v-for="(conn, index) in workspaceConnections"
+            :key="conn.id"
+            :name="conn.collection.name"
+            :color="sourceColor(conn, index)"
+            :provider="connectionProvider(conn.accountId)"
+            :issue="conn.error || (conn.conflicts.length ? t('{0} 条冲突待处理', [conn.conflicts.length]) : '')"
+            :checked="sync.isSourceVisible(`conn:${conn.id}`, isWorkspaceOnly)"
+            @toggle="sync.toggleSourceVisibility(`conn:${conn.id}`, isWorkspaceOnly)"
+          />
+          <PlanSourceRow
+            v-for="(ws, index) in otherLocalWorkspaces"
+            :key="ws.id"
+            :name="ws.name"
+            :color="workspaceColor(index)"
+            :issue="plans.externalWorkspaceErrors[ws.id]"
+            :checked="plans.isWorkspaceAggregated(ws.id)"
+            @toggle="plans.toggleAggregatedWorkspace(ws.id)"
+          />
+        </div>
+        <div class="plan-source-group">
+          <span class="plan-source-group-label">
+            <UserRound :size="11" aria-hidden="true" />{{ isWorkspaceOnly ? t('个人与云端 · 叠加参考') : t('个人与云端') }}
+          </span>
+          <PlanSourceRow
+            :name="t('Tano 个人')"
+            color="#64748b"
+            :checked="sync.isSourceVisible('local:personal', isWorkspaceOnly)"
+            @toggle="sync.toggleSourceVisibility('local:personal', isWorkspaceOnly)"
+          />
+          <PlanSourceRow
+            v-for="(conn, index) in personalConnections"
+            :key="conn.id"
+            :name="conn.collection.name"
+            :color="sourceColor(conn, index)"
+            :provider="connectionProvider(conn.accountId)"
+            :issue="conn.error || (conn.conflicts.length ? t('{0} 条冲突待处理', [conn.conflicts.length]) : '')"
+            :checked="sync.isSourceVisible(`conn:${conn.id}`, isWorkspaceOnly)"
+            @toggle="sync.toggleSourceVisibility(`conn:${conn.id}`, isWorkspaceOnly)"
+          />
+          <button
+            v-if="!sync.connections.length"
+            type="button"
+            class="plan-source-add"
+            @click="openConnections('calendar')"
+          >
+            <span class="plan-source-add-icon" aria-hidden="true"><Plus :size="10" :stroke-width="2.5" /></span>
+            <span>{{ t('连接日历或导入 .ics') }}</span>
+          </button>
+        </div>
+      </div>
+      </PlanCollapse>
     </section>
     <PlanEventContextMenu
       v-if="context && contextRecord"
@@ -872,6 +986,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+@layer components {
 .plan-view-trigger { display: flex; flex-shrink: 0; align-items: center; gap: 4px; height: 24px; padding: 2px 6px; border-radius: 5px; color: var(--muted); font-size: 12px; font-weight: 400; line-height: inherit; }
 .plan-view-trigger > svg { color: var(--muted); }
 .plan-view-trigger:hover,
@@ -931,79 +1046,52 @@ onBeforeUnmount(() => {
   color: var(--text);
   background: var(--hover);
 }
+.sidebar-calendar-agenda .plan-add {
+  opacity: 0.55;
+  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.sidebar-calendar-agenda:is(:hover, :focus-within) .plan-add {
+  opacity: 1;
+}
 .plan-section-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 5px;
+  min-height: 24px;
+  margin-bottom: 4px;
 }
 .plan-section-heading h3 {
   margin: 0;
 }
+.plan-section-heading > h3.plan-completed-heading {
+  flex: 1;
+  min-width: 0;
+}
 .plan-unscheduled,
-.plan-completed {
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
+.plan-completed,
+.plan-sources {
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  padding-top: 12px;
 }
 .sidebar-calendar-agenda .plan-completed-heading { margin: 0; }
 .plan-completed-toggle {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 4px 0;
+  gap: 4px;
+  width: calc(100% + 4px);
+  min-height: 24px;
+  margin-left: -4px;
+  padding: 2px 4px;
   border-radius: 5px;
   color: inherit;
   font: inherit;
   text-align: left;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 .plan-completed-toggle:hover { background: var(--hover); color: var(--text); }
 .plan-completed-toggle:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-.plan-completed-toggle > svg { transform: rotate(-90deg); transition: transform 150ms ease; }
+.plan-completed-toggle > svg { opacity: 0.7; transform: rotate(-90deg); transition: transform 180ms var(--ease-standard, ease); }
 .plan-completed-toggle[aria-expanded='true'] > svg { transform: rotate(0); }
-.plan-create-backdrop {
-  z-index: 90;
-  padding: max(24px, 26vh) 20px 24px;
-  background: #0f0f0f2b;
-  backdrop-filter: none;
-}
-.plan-create-panel {
-  width: 480px;
-  padding: 22px 28px 24px;
-  border-radius: 14px;
-  border-color: color-mix(in srgb, var(--line) 55%, transparent);
-  box-shadow: 0 18px 60px #0f0f0f24;
-}
-.plan-create-panel > header {
-  margin-bottom: 24px;
-}
-.plan-create-panel h2 {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--muted);
-}
-.plan-create-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.plan-scope-picker { position: relative; }
-.plan-scope-trigger {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 4px 7px;
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 20px;
-}
-.plan-scope-trigger:hover,
-.plan-scope-trigger[aria-expanded='true'] {
-  background: var(--surface);
-  color: var(--text);
-}
 .plan-scope-menu {
   position: absolute;
   top: calc(100% + 8px);
@@ -1055,112 +1143,6 @@ onBeforeUnmount(() => {
 .plan-view-menu button:disabled { opacity: 0.5; cursor: not-allowed; }
 .plan-connections-menu { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 .plan-connections-menu button { font-size: 12px; }
-.plan-create-header-actions button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-.plan-create-header-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
-.plan-create {
-  margin: 0;
-}
-.plan-create .plan-create-title {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  font-size: 26px;
-  font-weight: 500;
-  line-height: 1.5;
-  caret-color: var(--green);
-}
-.plan-create .plan-create-title::placeholder {
-  color: var(--muted);
-  font-weight: 400;
-}
-.plan-create .plan-create-title:focus-visible {
-  outline: none;
-}
-.plan-create > .plan-date-field { margin-top: 28px; }
-.plan-create .plan-checkable {
-  position: relative;
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 12px;
-  min-height: 36px;
-  margin: 0;
-  padding: 4px 6px;
-  margin-left: -6px;
-  border-radius: 6px;
-  font-size: 15px;
-  color: var(--muted);
-  cursor: pointer;
-}
-.plan-checkable.checked {
-  color: var(--green);
-}
-.plan-checkable:not(.disabled):hover {
-  background: var(--hover);
-}
-.plan-checkable.disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-.plan-checkable input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  padding: 0;
-  clip-path: inset(50%);
-  overflow: hidden;
-}
-.plan-checkable:has(input:focus-visible) {
-  outline: 2px solid var(--green);
-  outline-offset: 2px;
-}
-.plan-create-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin-top: 28px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-}
-.plan-create-hint {
-  margin-right: auto;
-  color: var(--muted);
-  font-size: 13px;
-}
-.plan-create-actions button {
-  min-height: 38px;
-  padding: 9px 18px;
-  border-radius: 7px;
-  font-size: 14px;
-  color: var(--text);
-}
-.plan-create-actions button[type='submit'] {
-  background: var(--green-fill);
-  color: var(--on-accent, white);
-}
-.plan-create-actions button[type='submit']:not(:disabled):hover {
-  background: var(--green-fill-hover);
-}
-@media (max-width: 480px) {
-  .plan-create-backdrop {
-    padding: max(20px, 12vh) 12px 20px;
-  }
-  .plan-create-panel {
-    padding: 20px;
-  }
-  .plan-create .plan-create-title {
-    font-size: 23px;
-  }
-}
-@media (max-height: 600px) {
-  .plan-create-backdrop {
-    padding-top: 24px;
-  }
-}
 .plan-error {
   color: var(--danger, #b54141);
   font-size: 12px;
@@ -1171,15 +1153,11 @@ onBeforeUnmount(() => {
 .plan-view-trigger:focus-visible,
 .plan-view-menu button:focus-visible,
 .plan-load-notice summary:focus-visible,
-.plan-load-notice button:focus-visible,
-.plan-create input:focus-visible,
-.plan-create select:focus-visible,
-.plan-create button:focus-visible {
+.plan-load-notice button:focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 2px;
 }
-.plan-add:disabled,
-.plan-create button:disabled {
+.plan-add:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -1258,12 +1236,61 @@ onBeforeUnmount(() => {
   cursor: inherit;
 }
 .sidebar-calendar-day:hover,
-.sidebar-calendar-day[aria-pressed='true'] {
+.sidebar-calendar-grid:not(.has-viewport-range) .sidebar-calendar-day[aria-pressed='true'] {
   background: var(--hover);
   color: var(--text);
 }
 .sidebar-calendar-day[aria-pressed='true'] {
   font-weight: 500;
+  animation: none;
+}
+.sidebar-calendar-day.in-viewport {
+  background: var(--hover);
+  color: var(--text);
+  border-radius: 0;
+}
+/* Bridge 1px subpixel rounding seams between adjacent 1fr cells in the range band. */
+.sidebar-calendar-day.in-viewport:not(.viewport-end) {
+  box-shadow: 1px 0 0 0 var(--hover);
+}
+.sidebar-calendar-day.viewport-tl { border-top-left-radius: 6px; }
+.sidebar-calendar-day.viewport-tr { border-top-right-radius: 6px; }
+.sidebar-calendar-day.viewport-bl { border-bottom-left-radius: 6px; }
+.sidebar-calendar-day.viewport-br { border-bottom-right-radius: 6px; }
+/* Hover and press stay inside the cell so the range band never breaks:
+   an inset pill highlights the day and only the label shrinks on press. */
+.sidebar-calendar-day.in-viewport:hover {
+  background: var(--hover);
+}
+.sidebar-calendar-day::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 5px;
+  background: transparent;
+  pointer-events: none;
+  transition: background-color var(--motion-quick, 140ms) ease;
+}
+.sidebar-calendar-day.in-viewport:hover::before {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.sidebar-calendar-day > span {
+  position: relative;
+  transition: scale var(--motion-quick, 140ms) ease;
+}
+.sidebar-calendar-day:active > span {
+  scale: 0.9;
+}
+/* The global selection pop scales the whole button and would break the range
+   band (data-no-selection-pop opts out); the label pops instead. */
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar-calendar-day[aria-pressed='true'] > span {
+    animation: tano-select-pop var(--motion-bouncy) var(--ease-spring-bouncy);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-calendar-day > span { transition: none; }
+  .sidebar-calendar-day:active > span { scale: 1; }
 }
 .sidebar-calendar-day.outside-month {
   color: color-mix(in srgb, var(--muted) 65%, transparent);
@@ -1279,11 +1306,19 @@ onBeforeUnmount(() => {
 .sidebar-calendar-day.today > span {
   display: grid;
   place-items: center;
-  width: min(18px, 100%);
+  box-sizing: border-box;
+  width: min(22px, 100%);
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--green-fill);
   color: var(--on-accent, white);
+  font-weight: 600;
+}
+/* Every date sits 2px above the cell centre so the event dot has its own
+   lane at the bottom; today's 22px pill (rows 2–24 of 30) then never
+   overlaps it, and all dots and digits stay on the same lines. */
+.sidebar-calendar-day > span {
+  margin-bottom: 4px;
 }
 .sidebar-calendar-event-dot {
   position: absolute;
@@ -1294,26 +1329,132 @@ onBeforeUnmount(() => {
   background: var(--green);
 }
 .sidebar-calendar-agenda {
-  margin-top: 21px;
+  margin-top: 18px;
 }
 .sidebar-calendar-agenda h3 {
-  margin: 0 0 9px;
-  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
 }
 .sidebar-calendar-agenda h3 small {
-  font-size: 11px;
-  font-weight: 400;
-  margin-left: 3px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+.sidebar-calendar-agenda h3 small.is-bump {
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+  color: var(--green);
+  animation: plan-count-bump 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes plan-count-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-calendar-agenda h3 small.is-bump { animation: none; }
 }
 .sidebar-calendar-empty {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin: 0;
+  margin: 2px 0 0;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
   color: var(--muted);
   font-size: 12px;
-  padding: 7px 2px;
+}
+.sidebar-calendar-empty > svg { flex: none; opacity: 0.7; }
+.plan-sources-heading {
+  gap: 4px;
+  margin-bottom: 0;
+}
+.plan-sources-heading > h3 {
+  flex: 1;
+  min-width: 0;
+}
+.plan-sources-heading .plan-completed-toggle {
+  justify-content: flex-start;
+  gap: 4px;
+}
+.plan-collapse {
+  display: flow-root;
+  min-width: 0;
+}
+.plan-sources-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 6px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+.plan-source-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 1px;
+}
+.plan-source-group + .plan-source-group {
+  padding-top: 8px;
+  border-top: 1px dashed color-mix(in srgb, var(--line) 85%, transparent);
+}
+.plan-source-group-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 4px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.plan-source-group-label > svg {
+  opacity: 0.7;
+}
+.plan-source-add {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 30px;
+  margin-top: 2px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.plan-source-add:hover {
+  background: var(--hover);
+  color: var(--green);
+}
+.plan-source-add-icon {
+  display: grid;
+  place-items: center;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1.2px currentColor;
+}
+.plan-source-add:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
 }
 </style>

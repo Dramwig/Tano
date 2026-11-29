@@ -159,3 +159,24 @@ it.each(['hidden', 'detached'])('cancels an active animation when a plugin updat
   expect(animations[0]!.cancel).toHaveBeenCalledOnce();
   expect(animations[0]!.stop).not.toHaveBeenCalled();
 });
+
+it('ignores center-origin scale transforms when measuring layout positions', () => {
+  const heading = item('completed-heading', 120);
+  const baseRect = heading.element.getBoundingClientRect;
+  heading.element.getBoundingClientRect = () => {
+    const rect = baseRect();
+    const scale = parseFloat(heading.element.style.scale) || 1;
+    const width = rect.width * scale;
+    const height = rect.height * scale;
+    return new DOMRect(
+      rect.left + (rect.width - width) / 2,
+      rect.top + (rect.height - height) / 2,
+      width,
+      height,
+    );
+  };
+  controller = createPlanListMotion(root);
+  heading.element.style.scale = '0.985';
+  resized();
+  expect(animate).not.toHaveBeenCalled();
+});

@@ -5,6 +5,7 @@ const getComputedStyle = (element: Element, pseudo?: string | null) => window.ge
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { t } from '../../i18n/i18n';
+import { vEnterStagger } from '../../shell/enter-stagger';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { CalendarDays, ClipboardList, LayoutTemplate, ListTodo, MoreHorizontal, Sparkles } from 'lucide-vue-next';
 const props = defineProps<{ assistant: boolean; assistantBusy: boolean }>();
@@ -136,7 +137,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="document-starter" :aria-label="t('开始使用文档')">
+  <!-- scale 1: measure() reads the buttons' widths while they enter. -->
+  <section
+    v-enter-stagger="{ items: '.document-starter > p, .document-starter-actions > button:not(.is-overflowed)', scale: 1, delay: 60 }"
+    class="document-starter" :aria-label="t('开始使用文档')">
+
     <p>{{ t('开始使用') }}</p>
     <div ref="row" class="document-starter-actions">
       <button v-for="(action, index) in actions" :key="action.id" type="button" :data-starter-action="action.id"
@@ -153,7 +158,7 @@ onBeforeUnmount(() => {
     </div>
   </section>
   <Teleport :to="document.body">
-    <div v-surface-motion="'DocumentStarter:0'" v-if="open" :id="menuId" ref="menu" class="dropdown compact-action-menu panel-scrollbar document-starter-menu"
+    <div v-surface-motion="'DocumentStarter:0'" v-if="open" :id="menuId" ref="menu" class="dropdown compact-action-menu panel-scrollbar document-starter-menu" data-surface-role="popover"
       role="menu" tabindex="-1" :aria-label="t('更多开始使用选项')" :style="position" @keydown.stop="menuKey">
       <button v-for="action in overflow" :key="action.id" type="button" role="menuitem"
         :disabled="action.id === 'draft' && assistantBusy" @click="activate(action.id)">
@@ -175,6 +180,6 @@ onBeforeUnmount(() => {
 .document-starter button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
 .document-starter-spark { color: var(--green); }
 .document-starter-menu { position: fixed; z-index: 100; min-width: 0; overflow-y: auto; overscroll-behavior: contain; outline: none; }
-:global(.editor-scroll.width-unlimited) .document-starter { max-width: none; }
+.editor-scroll.width-unlimited .document-starter { max-width: none; }
 @media (max-width: 600px) { .document-starter { --starter-control-size: 40px; } }
 </style>

@@ -45,6 +45,7 @@ import PluginView from '../../plugins/components/PluginView.vue';
 import { resolveOverlayTabView } from '../../plugins/overlay-mapping';
 import WorkbenchSettings from '../../settings/components/WorkbenchSettings.vue';
 import WorkspacePanes from './WorkspacePanes.vue';
+import { usePlanSyncStore } from '../../stores/plan-sync';
 import type { DocumentTab } from '../../stores/workspace-types';
 
 const windowContext = useWindowContext();
@@ -64,10 +65,12 @@ const modals = inject(workbenchModalsKey);
 if (!shell || !prefs || !documents || !treeMenus || !modals) {
   throw new Error('Workbench context is required');
 }
+const planSync = usePlanSyncStore();
 
 const {
   native,
   workspace,
+  navigationContext,
   startupPending,
   filesPending,
   compactPanes: mainCompactPanes,
@@ -101,7 +104,9 @@ const {
   attachments,
   plans,
   calendarScope,
+  planView,
   calendarDate,
+  calendarViewportRange,
   calendarMode,
   selectCalendarMode,
   showCalendarDay,
@@ -249,6 +254,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
       <TemplateLibrary
         v-if="templateLibraryOpen && pane.id === templatePaneId && workspace"
         :key="workspace.id"
+        class="workspace-card"
         :source="templateSource"
         :initialize="templateInitialization"
         :demo-label="store.isDemo ? workspaceStatusLabel : undefined"
@@ -330,12 +336,15 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
             v-if="workspace && pane.activeId === CALENDAR_TAB_ID"
             :loading="calendarScope === 'workspace' && store.workspaceLoading.objects"
             :date="calendarDate"
+            :plan-view="planView"
             :mode="calendarMode"
-            :records="plans.recordsFor(calendarScope)"
+            :records="planSync.visibleRecords(navigationContext === 'workspace', calendarScope)"
+            :filters-target="isAuxiliaryWindow ? undefined : `#calendar-filters-${pane.id}`"
             @select-mode="selectCalendarMode"
             @visible-month="calendarDate = $event"
             @visible-year="calendarDate = $event"
             @visible-timeline="calendarDate = $event"
+            @visible-range="calendarViewportRange = $event"
             @select-date="showCalendarDay"
             @select-month="showCalendarMonth"
             @select-event="showPlanEvent"

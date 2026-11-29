@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: MIT
 
 export const MAIL_TAB_ID = 'view:mail';
+export const UNIFIED_INBOX_ID = '__unified_inbox__';
+export const LOCAL_DRAFTS_ID = '__local_drafts__';
 
 export type TlsMode = 'tls' | 'starttls';
 export type AppendSentPolicy = 'auto' | 'never' | 'always';
+export type MailAuthKind = 'password' | 'oauth2-microsoft';
 export type MailFilter = 'all' | 'unread' | 'flagged' | 'calendar' | 'attachments';
 export type RsvpResponseStatus = 'ACCEPTED' | 'TENTATIVE' | 'DECLINED';
 
 export interface MailPreset {
   id: string;
   name: string;
+  authKind?: MailAuthKind;
+  oauthConfigured?: boolean;
   imapHost: string;
   imapPort: number;
   imapTls: TlsMode;
@@ -27,6 +32,9 @@ export interface MailAccount {
   label: string;
   email: string;
   displayName: string;
+  authKind?: MailAuthKind;
+  oauthClientId?: string | null;
+  oauthTenant?: string | null;
   imapHost: string;
   imapPort: number;
   imapTls: TlsMode;
@@ -44,6 +52,9 @@ export interface MailAccountInput {
   label: string;
   email: string;
   displayName: string;
+  authKind?: MailAuthKind;
+  oauthClientId?: string | null;
+  oauthTenant?: string | null;
   imapHost: string;
   imapPort: number;
   imapTls: TlsMode;
@@ -59,6 +70,22 @@ export interface MailCredentials {
   password: string;
 }
 
+export interface MailOAuthInput {
+  id?: string;
+  provider: string;
+  label?: string;
+  email?: string;
+  displayName?: string;
+  oauthClientId?: string | null;
+  oauthTenant?: string | null;
+  imapHost?: string;
+  imapPort?: number;
+  imapTls?: TlsMode;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpTls?: TlsMode;
+}
+
 export interface MailTestResult {
   imapOk: boolean;
   smtpOk: boolean;
@@ -70,8 +97,10 @@ export interface MailFolder {
   id: string;
   accountId: string;
   remoteName: string;
+  decodedPath?: string;
   displayName: string;
   specialUse: string | null;
+  delimiter?: string | null;
   uidValidity: number | null;
   uidNext: number | null;
   unreadCount: number;
@@ -207,9 +236,11 @@ export interface MailDraft {
 }
 
 export interface MailComposeSeed {
+  draftId?: string;
   accountId?: string;
   to?: string[];
   cc?: string[];
+  bcc?: string[];
   subject?: string;
   markdownBody?: string;
   inReplyTo?: string | null;

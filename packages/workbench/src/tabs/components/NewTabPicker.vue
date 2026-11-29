@@ -4,6 +4,7 @@ const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { t } from '../../i18n/i18n';
+import { vEnterStagger } from '../../shell/enter-stagger';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
   ArrowDown,
@@ -132,11 +133,13 @@ async function onSearchKeydown(event: KeyboardEvent) {
 <template>
   <Teleport :to="document.body">
     <div v-surface-motion="'NewTabPicker:0'"
-      class="new-tab-backdrop"
+      class="new-tab-backdrop" data-surface-role="backdrop"
       @mousedown.self="emit('close')"
       @keydown.esc.stop.prevent="emit('close')"
     >
-      <section class="modal new-tab-picker" role="dialog" aria-modal="true" :aria-label="t('打开文件')">
+      <!-- Rows enter once as the dialog opens; filtering never replays it. -->
+      <section v-enter-stagger="{ items: '.new-tab-context, .new-tab-group, .new-tab-choice, .new-tab-empty', delay: 40, step: 20 }"
+        class="modal new-tab-picker" data-surface-role="dialog" role="dialog" aria-modal="true" :aria-label="t('打开文件')">
         <div class="new-tab-search">
           <Search :size="21" :stroke-width="1.6" />
           <input
@@ -242,6 +245,7 @@ async function onSearchKeydown(event: KeyboardEvent) {
 </template>
 
 <style scoped>
+@layer components {
 .new-tab-backdrop {
   position: fixed;
   inset: 36px 0 0;
@@ -401,5 +405,6 @@ async function onSearchKeydown(event: KeyboardEvent) {
 }
 .new-tab-count {
   margin-left: auto;
+}
 }
 </style>

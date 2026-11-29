@@ -6,21 +6,26 @@ import {
   CircleHelp,
   ExternalLink,
   FileText,
+  FileType,
   House,
   Keyboard,
   Palette,
   PanelTop,
   PencilLine,
   Search,
+  Server,
   UserRound,
   X,
 } from 'lucide-vue-next';
 import { defaultCapabilities, defaultEditorPreferences, type EditorPreferences } from '@tano/editor/runtime';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { isFeatureEnabled } from '../../features';
+import { SettingsSshPage } from '../../shell/workbench-async-components';
 import { glassMaterials, type AppearanceSelection } from '../../appearance/appearance';
 import { defaultSplitFontSettings, type SplitFontSettings, type VisualFontChoice } from '../../appearance/editor-font';
 import { glassWallpaper } from '../../appearance/glass-wallpaper';
 import { t, uiSearchText } from '../../i18n/i18n';
+import { vEnterStagger } from '../../shell/enter-stagger';
 import { readSettingsPage, rememberSettingsPage } from '../settings-preference';
 import { defaultShortcutBindings, type ShortcutBindings } from '../../shell/shortcuts';
 import { fixedColorMode, type ThemePreference } from '../../appearance/theme';
@@ -36,6 +41,7 @@ import ShortcutSettings from './ShortcutSettings.vue';
 import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import SettingsAboutPage from './SettingsAboutPage.vue';
 import SettingsAppearancePage from './SettingsAppearancePage.vue';
+import SettingsDocumentAppearancePage from './SettingsDocumentAppearancePage.vue';
 import SettingsDocumentsPage from './SettingsDocumentsPage.vue';
 import SettingsEditingPage from './SettingsEditingPage.vue';
 import SettingsWorkspacePage from './SettingsWorkspacePage.vue';
@@ -137,17 +143,24 @@ const originalFocus = document.activeElement as HTMLElement | null;
 const pages = [
   {
     id: 'appearance',
-    get label() { return t('外观'); },
+    get label() { return t('界面外观'); },
     get group() { return t('个人偏好'); },
     icon: Palette,
-    get terms() { return uiSearchText('外观设置') + ' ' + uiSearchText('外观 主题 白天 黑夜 深色 浅色 跟随系统 字体 系统字体 衬线字体 等宽字体 Mono Maple 自定义字体 字号 字体大小 页面内标题 属性 文档属性 文档讨论 评论 显示目录 文档大纲 目录位置 左侧 右侧 帮助 上手 引导 气泡 偶尔显示使用提示'); },
+    get terms() { return uiSearchText('界面外观') + ' ' + uiSearchText('外观设置') + ' ' + uiSearchText('外观 主题 白天 黑夜 深色 浅色 跟随系统 界面字体 语言 材质 布局 图标 形态 密度 界面动效 减少界面动态效果 减少动态效果 页面入场动画 帮助 上手 引导 气泡 偶尔显示使用提示'); },
+  },
+  {
+    id: 'document-appearance',
+    get label() { return t('文档外观'); },
+    get group() { return t('个人偏好'); },
+    icon: FileType,
+    get terms() { return uiSearchText('文档外观') + ' ' + uiSearchText('字体 系统字体 衬线字体 等宽字体 Mono Maple 自定义字体 中文字体 英文字体 字号 字体大小 正文自动间距 页面内标题 属性 文档属性 文档讨论 评论 显示目录 文档大纲 目录位置 左侧 右侧 编辑工具栏 选区 顶部 固定 编辑动效 减少编辑动态效果 光标平滑移动 打字 段落 动效'); },
   },
   {
     id: 'editing',
     get label() { return t('编辑器'); },
     get group() { return t('个人偏好'); },
     icon: PencilLine,
-    get terms() { return uiSearchText('编辑设置') + ' ' + uiSearchText('编辑器 Markdown 源码 默认编辑模式 光标 语法 展开 编辑 Reveal 数学 公式 KaTeX 标题 列表 折叠 工具栏 选区 顶部 固定 胶囊 符号 包裹 自动配对 斜体 粗体 删除线 高亮 代码 上标 下标 下划线 注释'); },
+    get terms() { return uiSearchText('编辑设置') + ' ' + uiSearchText('编辑器 Markdown 源码 默认编辑模式 光标 语法 展开 编辑 Reveal 数学 公式 KaTeX Mermaid 标题 列表 折叠 复制 剪贴板 AI 符号 包裹 自动配对 斜体 粗体 删除线 高亮 代码 上标 下标 下划线 注释 自动补全 中文输入优化'); },
   },
   {
     id: 'shortcuts',
@@ -162,6 +175,13 @@ const pages = [
     get group() { return t('个人偏好'); },
     icon: Bot,
     get terms() { return uiSearchText('助手设置') + ' ' + uiSearchText('助手 模型 连接 API 密钥 Codex CLI Claude CLI token 工具调用 个人设置'); },
+  },
+  {
+    id: 'ssh',
+    get label() { return t('SSH 远程'); },
+    get group() { return t('个人偏好'); },
+    icon: Server,
+    get terms() { return uiSearchText('SSH 远程 服务器 SFTP known_hosts 指纹 密钥 跳板机 远端工作区'); },
   },
   {
     id: 'workspace',
@@ -214,7 +234,11 @@ const availablePluginPages = computed(() =>
     : [],
 );
 const availablePages = computed(() => [
-  ...pages.filter((item) => props.workspace || (item.id !== 'workspace' && item.id !== 'documents')),
+  ...pages.filter(
+    (item) =>
+      (props.workspace || (item.id !== 'workspace' && item.id !== 'documents')) &&
+      (item.id !== 'ssh' || (isFeatureEnabled('sshRemoteWorkspace') && props.native && !props.mobile)),
+  ),
   ...availableExtraPages.value.map((item) => ({ ...item, group: t(item.group), icon: item.icon ?? UserRound })),
   ...availablePluginPages.value.map((item) => ({
     id: item.view.key,
@@ -397,12 +421,14 @@ function keydown(event: KeyboardEvent) {
     :active="!windowed && !tabbed"
     class="modal-backdrop settings-backdrop"
     :class="{ 'settings-windowed': windowed, 'settings-tabbed': tabbed }"
+    :data-surface-role="!windowed && !tabbed ? 'backdrop' : undefined"
     @close="emit('close')"
   >
     <section
       ref="settingsDialog"
       class="settings-dialog workbench-modal-surface"
       :class="{ 'settings-tabbed-dialog': tabbed }"
+      :data-surface-role="!windowed && !tabbed ? 'dialog' : undefined"
       tabindex="-1"
       :role="tabbed ? 'region' : 'dialog'"
       :aria-modal="!windowed && !tabbed ? true : undefined"
@@ -521,8 +547,22 @@ function keydown(event: KeyboardEvent) {
         <X :size="18" />
       </button>
 
+      <!-- Switching sections builds the new page up row by row (About
+           included). Pages wrap their sections differently (ShortcutSettings,
+           SSH, plugin pages), so instead of naming each layout, `split`
+           opens any block taller than a row into its stacked children; whole
+           sections would otherwise rise as a few big slabs.
+           As a dialog it already pops in, so opening does not replay it; as a
+           tab or window it enters like any page. -->
       <main
         ref="mainContent"
+        v-enter-stagger="{
+          items: '.settings-content > *, .settings-main > .plugin-surface',
+          split: 120,
+          key: page,
+          initial: !!(windowed || tabbed),
+          spread: 300,
+        }"
         class="settings-main panel-scrollbar"
         @scroll="atTop = ($event.target as HTMLElement).scrollTop <= 0"
       >
@@ -531,8 +571,21 @@ function keydown(event: KeyboardEvent) {
           <p class="settings-lead">{{ t('没有找到相关设置，请尝试其他关键词。') }}</p>
         </div>
         <SettingsAppearancePage v-else-if="page === 'appearance'" />
+        <SettingsDocumentAppearancePage v-else-if="page === 'document-appearance'" />
         <SettingsEditingPage v-else-if="page === 'editing'" />
         <AssistantSettings v-else-if="page === 'assistant'" @changed="emit('assistant-changed')" />
+        <div v-else-if="page === 'ssh'" class="settings-content">
+          <div class="settings-title-line">
+            <h2 id="settings-title">{{ t('SSH 远程') }}</h2>
+            <div class="settings-page-scope" role="note" tabindex="0" :aria-label="scopeLabel">
+              <UserRound :size="13" /><span>{{ scopeLabel }}</span>
+            </div>
+          </div>
+          <p class="settings-lead">
+            {{ t('连接远端 SSH 服务器，直接浏览、预览和编辑服务器上的工作区目录。') }}
+          </p>
+          <SettingsSshPage />
+        </div>
         <SettingsDocumentsPage v-else-if="page === 'documents'" />
         <SettingsWorkspacePage v-else-if="page === 'workspace'">
           <template #workspace-members-export><slot name="workspace-members-export" /></template>

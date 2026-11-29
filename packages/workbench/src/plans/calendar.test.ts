@@ -5,6 +5,7 @@ import {
   calendarPeriodTitle,
   eventsOnDay,
   filterCalendarRecords,
+  groupTaskRecords,
   isEventCompleted,
   isEventOverdue,
   monthDays,
@@ -122,4 +123,37 @@ it('projects due-only tasks, multi-day date ranges, overdue detection, and calen
   expect(filterCalendarRecords(rows, { kind: 'task', showCompleted: false, query: '' }).map((r) => r.object.id)).toEqual(['a00001']);
   expect(filterCalendarRecords(rows, { kind: 'event', showCompleted: true, query: '' }).map((r) => r.object.id)).toEqual(['a00002']);
   expect(filterCalendarRecords(rows, { kind: 'all', showCompleted: true, query: '冲刺' }).map((r) => r.object.id)).toEqual(['a00002']);
+});
+
+it('groups actionable tasks by schedule or status and excludes plain events', () => {
+  const make = (id: string, name: string, type: 'event' | 'task', properties: Record<string, unknown>): ObjectRecord => ({
+    ...event(id, '', ''),
+    object: { ...event(id, '', '').object, type, name, properties },
+  });
+  const records = [
+    make('t01', '逾期', 'task', { due: '2026-09-28', status: 'blocked' }),
+    make('t02', '今天截止', 'task', { due: '2026-09-29', status: 'in_progress' }),
+    make('t03', '即将到来', 'event', { checkable: true, date: '2026-10-02' }),
+    make('t04', '未安排', 'task', {}),
+    make('t05', '已完成', 'task', { completed: true, status: 'done' }),
+    make('e01', '普通日程', 'event', { checkable: false, date: '2026-09-29' }),
+  ];
+
+  const bySchedule = groupTaskRecords(records, { groupBy: 'schedule', today: '2026-09-29' });
+  expect(bySchedule.groups.map((g) => [g.id, g.records.map((r) => r.object.id)])).toEqual([
+    ['overdue', ['t01']],
+    ['today', ['t02']],
+    ['upcoming', ['t03']],
+    ['unscheduled', ['t04']],
+  ]);
+  expect(bySchedule.completed.map((r) => r.object.id)).toEqual(['t05']);
+  expect(bySchedule.unfinishedCount).toBe(4);
+
+  const byStatus = groupTaskRecords(records, { groupBy: 'status', today: '2026-09-29', showCompleted: false });
+  expect(byStatus.groups.map((g) => [g.id, g.records.map((r) => r.object.id)])).toEqual([
+    ['in-progress', ['t02']],
+    ['todo', ['t03', 't04']],
+    ['blocked', ['t01']],
+  ]);
+  expect(byStatus.completed).toEqual([]);
 });

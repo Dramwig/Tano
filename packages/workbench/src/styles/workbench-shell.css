@@ -130,15 +130,16 @@
      keep platform CJK (see below) so Han glyphs follow their regional forms. */
   --font-cjk-sans: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', 'Source Han Sans SC';
   --font-ui-system: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI',
-    var(--font-cjk-sans), ui-sans-serif, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+    var(--font-cjk-sans), 'Segoe UI Symbol', ui-sans-serif, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
   --font-ui: 'Tano UI Inter', 'Tano UI Sans SC', var(--font-ui-system);
   /* UI glyphs sit slightly below their line-box centre. Align navigation icons
      with the visible text rather than only the surrounding flex boxes. */
   --navigation-icon-offset-y: 0.5px;
   /* Code and source views: Latin mono first, then a CJK face so Chinese in
-     comments/strings never lands on SimSun or MS Gothic. */
+     comments/strings never lands on SimSun or MS Gothic. Explicit Segoe UI Symbol
+     prevents slow DirectWrite system-wide font fallback scans on Windows. */
   --font-mono: 'SFMono-Regular', Menlo, 'Cascadia Code', Consolas, 'Maple Mono NF CN',
-    'Sarasa Mono SC', 'Noto Sans Mono CJK SC', var(--font-cjk-sans), ui-monospace, monospace;
+    'Sarasa Mono SC', 'Noto Sans Mono CJK SC', var(--font-cjk-sans), 'Segoe UI Symbol', ui-monospace, monospace;
   font-family: var(--font-ui);
   color: var(--text);
   background: var(--paper);
@@ -151,7 +152,7 @@
      fills read as one family against the warm sidebar. */
   --text: #37352f;
   --text-secondary: #5f5e5b;
-  --muted: #787774;
+  --muted: #6e6d6a;
   /* Monochrome accent: the historical `--green*` names are the interaction
      ink (focus, active, fills). Brand green survives only as a tiny status
      cue via --brand-green (e.g. the saved check). */
@@ -407,6 +408,7 @@ button:hover {
   flex-shrink: 0;
 }
 .sidebar-navigation-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
@@ -450,6 +452,32 @@ button:hover {
   grid-template-columns: 1fr;
   margin-left: 6px;
   opacity: 1;
+}
+.sidebar-nav-badge {
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--green-fill, var(--green));
+  color: var(--on-accent, #fff);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  box-shadow: 0 0 0 1.5px var(--paper);
+}
+.sidebar-navigation-button[aria-pressed='true'] .sidebar-nav-badge {
+  position: static;
+  margin-left: 5px;
+  min-width: 16px;
+  height: 16px;
+  line-height: 16px;
+  box-shadow: none;
 }
 .sidebar-brand-slot {
   display: flex;
@@ -1097,47 +1125,109 @@ button:hover {
   display: flex;
   align-items: center;
 }
+.calendar-filters-host {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+.calendar-filters-host:empty { display: none; }
 .calendar-topbar-controls {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+}
+.calendar-topbar-leading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.calendar-topbar-trailing {
+  gap: 6px;
 }
 .calendar-topbar-period {
-  margin-right: 8px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.calendar-topbar-today,
-.calendar-topbar-events,
-.calendar-topbar-mode {
+.calendar-topbar-controls > .icon-button,
+.calendar-topbar-more { width: 28px; height: 28px; border-radius: 7px; }
+.plan-view-switcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
+  min-height: 28px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--hover) 55%, transparent);
+}
+.plan-view-indicator {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  z-index: 0;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgb(15 15 15 / 0.08);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, width;
+}
+.plan-view-switcher.has-indicator .plan-view-indicator {
+  opacity: 1;
+}
+.plan-view-switcher > button,
+.plan-view-calendar-trigger {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  min-height: 22px;
+  padding: 0 9px;
+  border-radius: 6px;
   color: var(--text-secondary);
   font-size: 12px;
   white-space: nowrap;
+  transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard);
 }
-.calendar-topbar-today:hover,
-.calendar-topbar-events:hover,
-.calendar-topbar-mode:hover,
-.calendar-topbar-mode[aria-expanded='true'] {
-  border-color: var(--control-border);
-  background: var(--hover);
+.plan-view-switcher > button:hover,
+.plan-view-calendar-trigger:hover { color: var(--text); }
+.plan-view-switcher > button.active,
+.plan-view-calendar-trigger.active {
   color: var(--text);
+  font-weight: 500;
 }
-.calendar-topbar-controls > .icon-button { width: 28px; height: 28px; border-radius: 7px; }
+.plan-view-switcher:not(.has-indicator) > button.active,
+.plan-view-switcher:not(.has-indicator) .plan-view-calendar-trigger.active {
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgb(15 15 15 / 0.08);
+}
+.plan-view-mode-suffix {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.plan-view-mode-suffix.is-collapsed {
+  width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.plan-view-mode-sep { margin-left: 4px; color: var(--muted); font-weight: 400; }
+.plan-view-mode-label { color: var(--text-secondary); font-weight: 400; }
+.plan-view-chevron { color: var(--muted); transition: rotate var(--motion-quick) var(--ease-standard); }
+.plan-view-calendar-trigger[aria-expanded='true'] .plan-view-chevron { rotate: 180deg; }
 .calendar-view-picker { position: relative; }
-.calendar-topbar-mode { min-width: 62px; }
-.calendar-topbar-mode > svg { color: var(--muted); }
-.calendar-topbar-mode[aria-expanded='true'] > svg { rotate: 180deg; }
 .calendar-view-menu {
   position: absolute;
   z-index: 20;
@@ -1149,6 +1239,18 @@ button:hover {
   border-radius: 10px;
   background: var(--paper);
   box-shadow: var(--overlay-shadow, 0 8px 24px #0002);
+}
+.calendar-view-menu-leading {
+  left: 0;
+  right: auto;
+}
+.calendar-more-menu {
+  width: 168px;
+}
+.calendar-more-item-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 .calendar-view-menu button {
   display: flex;
@@ -1165,7 +1267,7 @@ button:hover {
 .calendar-view-menu button:hover,
 .calendar-view-menu button:focus-visible { background: var(--hover); color: var(--text); }
 .calendar-view-menu button[aria-checked='true'] { color: var(--text); font-weight: 500; }
-@media (max-width: 900px) {
+@media (max-width: 760px) {
   .calendar-topbar-period { display: none; }
 }
 .demo-badge,

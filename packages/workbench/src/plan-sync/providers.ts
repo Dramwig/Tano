@@ -18,12 +18,12 @@ async function json(transport: Transport, path: string, method = 'GET', body?: u
   const response = check(await transport(path, method, body === undefined ? undefined : JSON.stringify(body), { 'Content-Type': 'application/json', ...headers }));
   return response.body ? JSON.parse(response.body) : {};
 }
-async function pages(transport: Transport, start: string, key: string, next: (data: Json) => string | undefined) {
+async function pages(transport: Transport, start: string, key: string, next: (data: Json) => string | undefined, headers: Record<string, string> = {}) {
   const result: Json[] = [], seen = new Set<string>();
   for (let path: string | undefined = start; path; ) {
     if (seen.has(path) || seen.size >= 100) throw new Error('分页未完整读取，本次同步已停止');
     seen.add(path);
-    const data = await json(transport, path);
+    const data = await json(transport, path, 'GET', undefined, headers);
     if (!Array.isArray(data[key])) throw new Error('服务返回的清单格式无效');
     result.push(...data[key]); path = next(data);
   }
@@ -220,8 +220,313 @@ function microsoft(transport: Transport): RemoteAdapter {
     async create(collection, value) { return microsoftItem(await json(transport, `lists/${encode(collection)}/tasks`, 'POST', body(value))); },
   };
 }
+function graphUtcIso(value: string): string {
+  const trimmed = value.trim();
+  const normalized = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed) ? trimmed : `${trimmed}Z`;
+  return new Date(normalized).toISOString();
+}
+const OUTLOOK_HEADERS = {
+  Prefer: 'outlook.timezone="UTC", outlook.body-content-type="text"',
+};
+function outlookItem(data: Json): RemoteItem {
+  const isAllDay = data.isAllDay === true;
+  const startRaw = typeof data.start?.dateTime === 'string' ? data.start.dateTime : '';
+  const endRaw = typeof data.end?.dateTime === 'string' ? data.end.dateTime : '';
+  const startDate = startRaw ? startRaw.slice(0, 10) : '';
+  const endDate = endRaw ? endRaw.slice(0, 10) : startDate;
+  const bodyText =
+    data.body?.contentType === 'text' && typeof data.body?.content === 'string'
+      ? data.body.content
+      : typeof data.bodyPreview === 'string'
+        ? data.bodyPreview
+        : '';
+  return {
+    id: data.id,
+    version: data['@odata.etag'] || data.changeKey || data.lastModifiedDateTime || '',
+    raw: JSON.stringify(data),
+    readOnly: Boolean(
+      data.seriesMasterId ||
+        (data.type && data.type !== 'singleInstance') ||
+        data.isOrganizer === false,
+    ),
+    value: {
+      name: data.subject || '未命名事件',
+      description: bodyText,
+      archived: Boolean(data.isCancelled || data['@removed']),
+      ...(isAllDay && startDate
+        ? { start: dateStart(startDate), end: dateStart(endDate || startDate), allDay: true }
+        : startRaw && endRaw
+          ? { start: graphUtcIso(startRaw), end: graphUtcIso(endRaw) }
+          : {}),
+    },
+  };
+}
+function outlookBody(value: ItemValue) {
+  if (!value.start || !value.end) throw new Error('Outlook 日历事件需要开始和结束时间');
+  return {
+    subject: value.name,
+    body: { contentType: 'text', content: value.description },
+    isAllDay: Boolean(value.allDay),
+    start: value.allDay
+      ? { dateTime: `${localDate(value.start)}T00:00:00`, timeZone: 'UTC' }
+      : { dateTime: value.start.replace(/Z$/i, ''), timeZone: 'UTC' },
+    end: value.allDay
+      ? { dateTime: `${localDate(value.end)}T00:00:00`, timeZone: 'UTC' }
+      : { dateTime: value.end.replace(/Z$/i, ''), timeZone: 'UTC' },
+  };
+}
+function outlookCalendar(transport: Transport): RemoteAdapter {
+  const all = (path: string, headers: Record<string, string> = {}) =>
+    pages(transport, path, 'value', (d) => d['@odata.nextLink'], headers);
+  return {
+    async collections() {
+      return (await all('calendars?$top=100')).map((d) => ({
+        id: d.id,
+        name: d.name || '未命名日历',
+        writable: d.canEdit !== false,
+      }));
+    },
+    async list(collection) {
+      const now = new Date(),
+        from = new Date(now.getFullYear() - 1, now.getMonth(), 1),
+        until = new Date(now.getFullYear() + 2, now.getMonth(), 1);
+      const path = `calendars/${encode(collection)}/calendarView?startDateTime=${encode(from.toISOString())}&endDateTime=${encode(until.toISOString())}&$top=250`;
+      return (await all(path, OUTLOOK_HEADERS)).map(outlookItem);
+    },
+    async write(collection, item, value) {
+      if (value.archived) throw new Error('归档不会自动删除 Outlook 日历事件，请在来源应用处理');
+      if (!item.version) throw new Error('远端缺少版本号，无法安全写入');
+      const headers =
+        item.version.startsWith('W/') || item.version.startsWith('"')
+          ? { ...OUTLOOK_HEADERS, 'If-Match': item.version }
+          : OUTLOOK_HEADERS;
+      const patch: Json = {};
+      if (value.name !== item.value.name) patch.subject = value.name;
+      if (value.description !== item.value.description) {
+        patch.body = { contentType: 'text', content: value.description };
+      }
+      if (
+        value.start !== item.value.start ||
+        value.end !== item.value.end ||
+        Boolean(value.allDay) !== Boolean(item.value.allDay)
+      ) {
+        const schedule = outlookBody(value);
+        patch.isAllDay = schedule.isAllDay;
+        patch.start = schedule.start;
+        patch.end = schedule.end;
+      }
+      if (!Object.keys(patch).length) return item;
+      return outlookItem(
+        await json(
+          transport,
+          `calendars/${encode(collection)}/events/${encode(item.id)}`,
+          'PATCH',
+          patch,
+          headers,
+        ),
+      );
+    },
+    async create(collection, value, operationId) {
+      return outlookItem(
+        await json(
+          transport,
+          `calendars/${encode(collection)}/events`,
+          'POST',
+          { ...outlookBody(value), transactionId: operationId },
+          OUTLOOK_HEADERS,
+        ),
+      );
+    },
+  };
+}
+function icsSubscription(account: Account, transport: Transport): RemoteAdapter {
+  return {
+    async collections() {
+      const response = check(await transport(''));
+      const { parseCalendar } = await import('./ical');
+      parseCalendar(response.body, 'calendar');
+      return [{ id: account.server, name: account.label || 'ICS 订阅', writable: false }];
+    },
+    async list() {
+      const response = check(await transport(''));
+      const { parseCalendar } = await import('./ical');
+      const parsed = parseCalendar(response.body, 'calendar');
+      return parsed.items.map((item) => ({
+        ...item,
+        version: response.etag || item.version || JSON.stringify(item.value),
+        readOnly: true,
+      }));
+    },
+    async write() {
+      throw new Error('ICS / WebCal 订阅日历仅支持只读接收');
+    },
+    async create() {
+      throw new Error('ICS / WebCal 订阅日历仅支持只读接收');
+    },
+  };
+}
+function googleTaskItem(data: Json): RemoteItem {
+  return {
+    id: data.id,
+    version: data.etag || data.updated || '',
+    raw: JSON.stringify(data),
+    readOnly: false,
+    value: {
+      name: data.title || '未命名任务',
+      description: data.notes || '',
+      completed: data.status === 'completed',
+      archived: Boolean(data.deleted),
+      ...(typeof data.due === 'string' && data.due ? { date: data.due.slice(0, 10) } : {}),
+    },
+  };
+}
+function googleTasks(transport: Transport): RemoteAdapter {
+  return {
+    async collections() {
+      const data = await json(transport, 'users/@me/lists?maxResults=100');
+      const items = Array.isArray(data.items) ? (data.items as Json[]) : [];
+      return items.map((d) => ({ id: d.id, name: d.title || '未命名清单', writable: true }));
+    },
+    async list(collection) {
+      const base = `lists/${encode(collection)}/tasks?showCompleted=true&showHidden=true&showDeleted=true&maxResults=100`;
+      const result: Json[] = [];
+      const seen = new Set<string>();
+      for (let path: string | undefined = base; path; ) {
+        if (seen.has(path) || seen.size >= 100) throw new Error('分页未完整读取，本次同步已停止');
+        seen.add(path);
+        const data = await json(transport, path);
+        if (Array.isArray(data.items)) result.push(...data.items);
+        path = data.nextPageToken ? `${base}&pageToken=${encode(data.nextPageToken)}` : undefined;
+      }
+      return result.map(googleTaskItem);
+    },
+    async write(collection, item, value) {
+      if (value.archived) throw new Error('归档不会自动删除 Google Tasks 任务，请在来源应用处理');
+      const fresh = googleTaskItem(
+        await json(transport, `lists/${encode(collection)}/tasks/${encode(item.id)}`),
+      );
+      if (fresh.version && item.version && fresh.version !== item.version) {
+        throw new Error('Google Tasks 中的任务已变化，本次未覆盖，请重试');
+      }
+      const patch: Json = {};
+      if (value.name !== fresh.value.name) patch.title = value.name;
+      if (value.description !== fresh.value.description) patch.notes = value.description;
+      if (Boolean(value.completed) !== Boolean(fresh.value.completed)) {
+        patch.status = value.completed ? 'completed' : 'needsAction';
+        if (!value.completed) patch.completed = null;
+      }
+      if (value.date !== fresh.value.date) {
+        patch.due = value.date ? `${value.date}T00:00:00.000Z` : null;
+      }
+      if (!Object.keys(patch).length) return fresh;
+      return googleTaskItem(
+        await json(transport, `lists/${encode(collection)}/tasks/${encode(item.id)}`, 'PATCH', patch),
+      );
+    },
+    async create(collection, value) {
+      const body: Json = {
+        title: value.name,
+        notes: value.description,
+        status: value.completed ? 'completed' : 'needsAction',
+        ...(value.date ? { due: `${value.date}T00:00:00.000Z` } : {}),
+      };
+      return googleTaskItem(
+        await json(transport, `lists/${encode(collection)}/tasks`, 'POST', body),
+      );
+    },
+  };
+}
+function ticktickItem(data: Json): RemoteItem {
+  const due = typeof data.dueDate === 'string' && data.dueDate ? data.dueDate.slice(0, 10) : undefined;
+  return {
+    id: data.id,
+    version: JSON.stringify([
+      data.etag || '',
+      data.modifiedTime || '',
+      data.title || '',
+      data.content || '',
+      due || '',
+      data.status ?? 0,
+    ]),
+    raw: JSON.stringify(data),
+    readOnly: Boolean(data.repeatFlag),
+    value: {
+      name: data.title || '未命名任务',
+      description: data.content || '',
+      completed: data.status === 2,
+      archived: false,
+      ...(due ? { date: due } : {}),
+    },
+  };
+}
+function ticktick(transport: Transport): RemoteAdapter {
+  return {
+    async collections() {
+      const data = await json(transport, 'project');
+      const list = Array.isArray(data) ? (data as Json[]) : [];
+      return list
+        .filter((d) => !d.closed)
+        .map((d) => ({ id: d.id, name: d.name || '未命名清单', writable: true }));
+    },
+    async list(collection) {
+      const data = await json(transport, `project/${encode(collection)}/data`);
+      const tasks = Array.isArray(data.tasks) ? (data.tasks as Json[]) : [];
+      return tasks.map(ticktickItem);
+    },
+    async write(collection, item, value) {
+      if (value.archived) throw new Error('归档不会自动删除滴答清单 / TickTick 任务，请在来源应用处理');
+      const fresh = ticktickItem(
+        await json(transport, `project/${encode(collection)}/task/${encode(item.id)}`),
+      );
+      if (fresh.version !== item.version) {
+        throw new Error('滴答清单 / TickTick 中的任务已变化，本次未覆盖，请重试');
+      }
+      const needsContentUpdate =
+        value.name !== fresh.value.name ||
+        value.description !== fresh.value.description ||
+        value.date !== fresh.value.date ||
+        (Boolean(fresh.value.completed) && !value.completed);
+      let updated = fresh;
+      if (needsContentUpdate) {
+        const body: Json = {
+          id: item.id,
+          projectId: collection,
+          title: value.name,
+          content: value.description,
+          dueDate: value.date ? `${value.date}T00:00:00+0000` : null,
+          ...(Boolean(fresh.value.completed) && !value.completed ? { status: 0 } : {}),
+        };
+        updated = ticktickItem(await json(transport, `task/${encode(item.id)}`, 'POST', body));
+      }
+      if (Boolean(value.completed) && !fresh.value.completed) {
+        check(await transport(`project/${encode(collection)}/task/${encode(item.id)}/complete`, 'POST'));
+        updated = { ...updated, value: { ...updated.value, completed: true } };
+      }
+      return updated;
+    },
+    async create(collection, value) {
+      const created = ticktickItem(
+        await json(transport, 'task', 'POST', {
+          projectId: collection,
+          title: value.name,
+          content: value.description,
+          ...(value.date ? { dueDate: `${value.date}T00:00:00+0000` } : {}),
+        }),
+      );
+      if (value.completed) {
+        check(await transport(`project/${encode(collection)}/task/${encode(created.id)}/complete`, 'POST'));
+        return { ...created, value: { ...created.value, completed: true } };
+      }
+      return created;
+    },
+  };
+}
 export function remoteAdapter(account: Account, kind: SyncKind, transport = nativeTransport(account)): RemoteAdapter {
   if (account.provider === 'google') return google(transport);
+  if (account.provider === 'google_tasks') return googleTasks(transport);
+  if (account.provider === 'outlook') return outlookCalendar(transport);
+  if (account.provider === 'ics') return icsSubscription(account, transport);
+  if (account.provider === 'dida365' || account.provider === 'ticktick') return ticktick(transport);
   if (account.provider === 'todoist') {
     const adapter = todoist(transport);
     return adapter;

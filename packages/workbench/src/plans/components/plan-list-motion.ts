@@ -36,19 +36,31 @@ export function createPlanListMotion(root: HTMLElement) {
     }
   }
 
-  function update() {
+  function update(animateChanges = true) {
     if (disposed) return;
     const nextVisible = !!root.getClientRects().length;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // A collapsing section already moves its neighbours with its own height animation;
+    // FLIP on top of that would replay the movement from stale positions.
+    const settleOnly = !animateChanges || !!root.querySelector('[data-plan-collapsing]');
     const origin = root.getBoundingClientRect();
     // Read every position before starting animations to avoid interleaving layout reads/writes.
     const entries = [...root.querySelectorAll<HTMLElement>('[data-plan-layout]')]
       .filter(element => element.getClientRects().length)
       .map(element => {
         const bounds = element.getBoundingClientRect();
-        const translate = (getComputedStyle(element).translate || '').split(/\s+/).map(value => parseFloat(value) || 0);
+        const style = getComputedStyle(element);
+        const translate = (style.translate || '').split(/\s+/).map(value => parseFloat(value) || 0);
         const offset = { x: translate[0] ?? 0, y: translate[1] ?? 0 };
-        return { element, offset, x: bounds.left - origin.left - offset.x, y: bounds.top - origin.top - offset.y };
+        const scale = parseFloat(style.scale) || 1;
+        const scaleX = scale !== 1 && bounds.width ? (bounds.width / scale - bounds.width) / 2 : 0;
+        const scaleY = scale !== 1 && bounds.height ? (bounds.height / scale - bounds.height) / 2 : 0;
+        return {
+          element,
+          offset,
+          x: bounds.left - origin.left - offset.x - scaleX,
+          y: bounds.top - origin.top - offset.y - scaleY,
+        };
       });
     const elements = new Set(entries.map(entry => entry.element));
     for (const [element, layout] of layouts) {
@@ -72,7 +84,7 @@ export function createPlanListMotion(root: HTMLElement) {
       else resize.observe(element);
       const layout: Layout = { x, y };
       layouts.set(element, layout);
-      if (!visible || !nextVisible || reduced || typeof element.animate !== 'function') continue;
+      if (settleOnly || !visible || !nextVisible || reduced || typeof element.animate !== 'function') continue;
       const dx = from.x - x, dy = from.y - y;
       if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
       const movement = animate(element, { translate: [`${dx}px ${dy}px`, '0px 0px'] }, {
@@ -95,7 +107,9 @@ export function createPlanListMotion(root: HTMLElement) {
   update();
   return {
     capture,
-    update,
+    update: () => update(),
+    /** Record current positions as the new baseline without animating. */
+    sync: () => update(false),
     dispose() {
       disposed = true;
       mutations.disconnect();

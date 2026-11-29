@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, ref, toRefs } from 'vue';
+import { inject, nextTick, onBeforeUnmount, ref, toRefs, watch } from 'vue';
 import { CalendarDays, FolderPlus, GitFork, Mail, Search, SquarePen } from 'lucide-vue-next';
 import { GRAPH_TAB_ID } from '../../documents/document-graph';
 import { openExternalUrl } from '../../files/attachments';
@@ -7,12 +7,14 @@ import FileTree from '../../files/components/FileTree.vue';
 import HelpLauncher from '../../help/components/HelpLauncher.vue';
 import { t } from '../../i18n/i18n';
 import { MAIL_TAB_ID } from '../../mail/types';
+import { useMailStore } from '../../stores/mail';
 import { mobile } from '../../platform/platform';
 import PluginExplorer from '../../plugins/components/PluginExplorer.vue';
 import PluginView from '../../plugins/components/PluginView.vue';
 import { isOverlaySidebarNavHidden } from '../../plugins/overlay-mapping';
 import WorkspacePickerMenu from '../../workspace/components/WorkspacePickerMenu.vue';
 import { vScrollFade } from '../scroll-fade';
+import { playSidebarEntrance } from '../sidebar-entrance';
 import {
   SidebarAssistant,
   SidebarMail,
@@ -82,6 +84,7 @@ const {
   createNewEntry,
   noteCount,
   sidebarCalendarDate,
+  calendarViewportRange,
   openCalendar,
   showPlanEvent,
   extensions,
@@ -134,6 +137,34 @@ const {
 
 const { modal, settingsPanel, showModal } = toRefs(modals);
 
+const mail = useMailStore();
+watch(
+  mailEnabled,
+  (enabled) => {
+    if (enabled) void mail.init();
+  },
+  { immediate: true },
+);
+
+// Switching sidebar views replays the mail-style entrance on the new view.
+// Opening/closing the sidebar itself keeps its own slide, so a hidden sidebar
+// does not play.
+const sidebarHeader = ref<HTMLElement | null>(null);
+let stopEntrance: (() => void) | undefined;
+watch(
+  () => `${navigationModule.value}\u0000${sidebarView.value}`,
+  async (_, __, onCleanup) => {
+    let cancelled = false;
+    onCleanup(() => { cancelled = true; });
+    stopEntrance?.();
+    stopEntrance = undefined;
+    await nextTick();
+    if (cancelled || !sidebar.value) return;
+    stopEntrance = playSidebarEntrance(sidebarHeader.value?.parentElement);
+  },
+);
+onBeforeUnmount(() => stopEntrance?.());
+
 const brandButton = ref<HTMLElement | null>(null);
 function setBrandButton(el: unknown) {
   brandButton.value = (el as HTMLElement | null) ?? null;
@@ -149,7 +180,7 @@ function setBrandButton(el: unknown) {
     :content-element="mainColumn"
     @dismiss="sidebar = false"
   >
-    <div class="sidebar-header">
+    <div ref="sidebarHeader" class="sidebar-header">
       <div class="sidebar-brand-slot">
         <button
           v-if="native && !mobile"
@@ -252,14 +283,17 @@ function setBrandButton(el: unknown) {
         type="button"
         class="sidebar-navigation-button"
         :style="orderStyle(MAIL_TAB_ID)"
-        :aria-label="t('邮箱')"
-        :data-tooltip="t('邮箱')"
+        :aria-label="mail.totalUnread > 0 ? t('邮箱（{0} 封未读）', [mail.totalUnread]) : t('邮箱')"
+        :data-tooltip="mail.totalUnread > 0 ? t('邮箱（{0} 封未读）', [mail.totalUnread]) : t('邮箱')"
         :aria-controls="`sidebar-${MAIL_TAB_ID}`"
         :aria-pressed="sidebarView === MAIL_TAB_ID"
         @click="openMail()"
       >
         <Mail :size="18" :stroke-width="1.6" aria-hidden="true" />
         <span :aria-hidden="sidebarView !== MAIL_TAB_ID"><span>{{ t('邮箱') }}</span></span>
+        <small v-if="mail.totalUnread > 0" class="sidebar-nav-badge" aria-hidden="true">
+          {{ mail.totalUnread > 99 ? '99+' : mail.totalUnread }}
+        </small>
       </button>
       <template v-for="view in extensionViews" :key="view.id">
         <button
@@ -410,6 +444,7 @@ function setBrandButton(el: unknown) {
       :workspace-only="navigationContext === 'workspace'"
       id="sidebar-plan-panel"
       :date="sidebarCalendarDate"
+      :viewport-range="calendarViewportRange"
       @select-date="openCalendar"
       @select-event="showPlanEvent"
     />

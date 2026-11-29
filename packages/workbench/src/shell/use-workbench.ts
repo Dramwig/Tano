@@ -10,6 +10,7 @@ import {
 import { storeToRefs } from 'pinia';
 import { version as appVersion } from '../../package.json';
 import {
+  editableDocumentKind,
   fileHandlers,
   isObjectPath,
   isPlanObject,
@@ -18,6 +19,7 @@ import {
   type FileEntry,
   type ReferenceIdentity,
 } from '@tano/protocol';
+import { isFeatureEnabled } from '../features';
 import { native } from '../workspace/adapter';
 import { agentInboxKey, useAgentInboxController } from '../assistant/agent-controller';
 import { butterflyScope } from '../assistant/butterfly';
@@ -498,6 +500,9 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     const local = store.objects.find(
       (item) => item.object.id === key && isPlanObject(item.object),
     );
+    const external = plans.aggregatedExternalRecords.find(
+      (item) => planKey(item) === key || item.object.id === key,
+    );
     const record =
       personal ??
       (local && workspace.value
@@ -509,13 +514,16 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
               name: workspace.value.name,
             },
           }
-        : undefined);
+        : undefined) ??
+      external;
     if (!record) {
       store.report(t('事项已不存在，请刷新计划后重试'));
       return;
     }
     objectDetail.value = undefined;
-    if (record.source?.scope === 'workspace') selectContext('workspace');
+    if (record.source?.scope === 'workspace' && record.source.id === workspace.value?.id) {
+      selectContext('workspace');
+    }
     planDetail.value = record;
     if (compactPanes.value) sidebar.value = false;
   }
@@ -539,7 +547,12 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       else openObjectDetail(record);
       return;
     }
-    if (handler.preview === 'markdown' || handler.preview === 'table') {
+    const editableKind = editableDocumentKind(file.path, isFeatureEnabled('codeFileEditing'));
+    const openDirectlyAsCode =
+      editableKind === 'code' &&
+      file.size <= 2 * 1024 * 1024 &&
+      handler.preview !== 'csv';
+    if (handler.preview === 'markdown' || handler.preview === 'table' || openDirectlyAsCode) {
       if (newTab) await store.openFileInNewTab(file);
       else await store.openFile(file);
       if (store.activePaneId === templatePaneId.value && store.activeId === file.id)
@@ -988,8 +1001,10 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       closeInlineAssistant: inlineAssist.closeInlineAssistant,
       plans,
       calendarScope: calendar.calendarScope,
+      planView: calendar.planView,
       calendarPeriod: calendar.calendarPeriod,
       calendarDate: calendar.calendarDate,
+      calendarViewportRange: calendar.calendarViewportRange,
       calendarMode: calendar.calendarMode,
       calendarModeOpen: calendar.calendarModeOpen,
       calendarModeLabel: calendar.calendarModeLabel,
@@ -997,6 +1012,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       sidebarCalendarDate: calendar.sidebarCalendarDate,
       openCalendar: calendar.openCalendar,
       moveCalendarPeriod: calendar.moveCalendarPeriod,
+      selectPlanView: calendar.selectPlanView,
       selectCalendarMode: calendar.selectCalendarMode,
       showCalendarDay: calendar.showCalendarDay,
       showCalendarMonth: calendar.showCalendarMonth,

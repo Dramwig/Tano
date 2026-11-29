@@ -1,0 +1,12 @@
+/* Flat material baseline (loaded in @layer material).
+   Owns dark-mode overlay/dialog/expanded-card shadow calibration for the default flat material.
+   Primary sheets, document sheets and slip tabs stay borderless and shadowless across all layouts;
+   opaque surface-only material: never alters workbench backdrop, sidebar colours, text colours, or geometry. */
+
+@media screen {
+  :root[data-theme='dark'] {
+    --overlay-shadow: 0 8px 28px #00000038, 0 2px 8px #00000024;
+    --dialog-shadow: 0 24px 80px #00000052, 0 4px 16px #00000029;
+    --surface-card-expanded-shadow: 0 4px 10px rgb(0 0 0 / 8%), 0 1px 2px rgb(0 0 0 / 6%);
+  }
+}

@@ -35,15 +35,15 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
           cache: npm
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - name: Verify immutable source
         env:
           CORE_TAG: ${{ inputs.core_tag }}
         run: |
-          node scripts/release/version.mjs check --tag "$CORE_TAG"
           test "$(git rev-parse "$CORE_TAG^{commit}")" = "$(git rev-parse HEAD)"
           git merge-base --is-ancestor HEAD origin/main
           test -z "$(git status --porcelain)"
+          node scripts/release/version.mjs check --tag "$CORE_TAG"
       - name: Package the six reviewed components
         run: npm ci && npm run core:registry:prepare
       - name: Save supplied local validation evidence

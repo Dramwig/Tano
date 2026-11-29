@@ -71,8 +71,17 @@ fn remove_chunks(account_id: &str, manifest: &CredentialManifest) {
 }
 
 pub fn save_credentials(account_id: &str, credentials: &MailCredentials) -> Result<(), String> {
-    if credentials.username.trim().is_empty() || credentials.password.is_empty() {
-        return Err("请填写完整的邮箱账号与授权码".into());
+    let has_secret = !credentials.password.is_empty()
+        || credentials
+            .access_token
+            .as_deref()
+            .is_some_and(|v| !v.is_empty())
+        || credentials
+            .refresh_token
+            .as_deref()
+            .is_some_and(|v| !v.is_empty());
+    if credentials.username.trim().is_empty() || !has_secret {
+        return Err("请填写完整的邮箱账号与授权凭据".into());
     }
     let _guard = KEYRING_LOCK.lock().map_err(|_| "无法访问系统凭据库")?;
     let previous = read_manifest(account_id).ok();
@@ -146,19 +155,18 @@ fn read_accounts_map(data_dir: &Path) -> Result<BTreeMap<String, MailAccount>, S
     serde_json::from_str(&raw).map_err(|_| "邮箱账号配置损坏，原文件已保留".into())
 }
 
-fn write_accounts_map(data_dir: &Path, map: &BTreeMap<String, MailAccount>) -> Result<(), String> {
+pub(crate) fn write_accounts_map(
+    data_dir: &Path,
+    map: &BTreeMap<String, MailAccount>,
+) -> Result<(), String> {
     std::fs::create_dir_all(data_dir).map_err(|e| e.to_string())?;
     let path = accounts_file(data_dir);
     let body = serde_json::to_string_pretty(map).map_err(|e| e.to_string())?;
-    if path.exists() {
-        let base = crate::storage::read(&path)?;
-        match crate::storage::write(&path, &body, &base.hash)? {
-            crate::storage::WriteResult::Saved { .. } => Ok(()),
-            _ => Err("邮箱账号配置已变化，请重试".into()),
-        }
-    } else {
-        crate::storage::create(&path, &body)
-    }
+    // App-data registry file: write atomically without workspace document extension checks.
+    crate::storage::temporary(&path, body.as_bytes())?
+        .persist(&path)
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 pub fn list_accounts(data_dir: &Path) -> Result<Vec<MailAccount>, String> {
@@ -207,6 +215,9 @@ pub fn save_account(
         } else {
             validated.display_name
         },
+        auth_kind: validated.auth_kind,
+        oauth_client_id: validated.oauth_client_id,
+        oauth_tenant: validated.oauth_tenant,
         imap_host: validated.imap_host,
         imap_port: validated.imap_port,
         imap_tls: validated.imap_tls,
@@ -218,17 +229,23 @@ pub fn save_account(
         created_at,
     };
 
+    let is_new = !map.contains_key(&id);
     if let Some(mut creds) = credentials {
         if creds.username.trim().is_empty() {
             creds.username = account.email.clone();
         }
         save_credentials(&id, &creds)?;
-    } else if !map.contains_key(&id) {
+    } else if is_new {
         return Err("新增邮箱账号必须提供授权码或密码".into());
     }
 
-    map.insert(id, account.clone());
-    write_accounts_map(data_dir, &map)?;
+    map.insert(id.clone(), account.clone());
+    if let Err(err) = write_accounts_map(data_dir, &map) {
+        if is_new {
+            let _ = delete_credentials(&id);
+        }
+        return Err(err);
+    }
     Ok(account)
 }
 

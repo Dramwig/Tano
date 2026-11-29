@@ -3,7 +3,9 @@ import {
   CALENDAR_TAB_ID,
   calendarPeriodTitle,
   shiftCalendarDate,
+  type CalendarDateRange,
   type CalendarViewMode,
+  type PlanViewKind,
 } from '../plans/calendar';
 import { t } from '../i18n/i18n';
 import type { usePlanStore } from '../stores/plans';
@@ -36,7 +38,9 @@ export function useWorkbenchCalendar(deps: WorkbenchCalendarDeps) {
 
   const calendarDate = ref(new Date());
   const sidebarCalendarDate = ref(new Date());
+  const calendarViewportRange = ref<CalendarDateRange>();
   const calendarScope = ref<typeof plans.view>(plans.view);
+  const planView = ref<PlanViewKind>('calendar');
   const calendarMode = ref<CalendarViewMode>('week');
   const calendarModeOpen = ref(false);
   const calendarLocations = new Map<string, { date: Date; mode: CalendarViewMode }>();
@@ -110,17 +114,25 @@ export function useWorkbenchCalendar(deps: WorkbenchCalendarDeps) {
     calendarDate.value = shiftCalendarDate(calendarDate.value, calendarMode.value, offset);
   }
 
+  function selectPlanView(view: PlanViewKind) {
+    planView.value = view;
+    calendarModeOpen.value = false;
+  }
+
   function selectCalendarMode(mode: CalendarViewMode) {
+    planView.value = 'calendar';
     calendarMode.value = mode;
     calendarModeOpen.value = false;
   }
 
   function showCalendarDay(date: Date) {
+    planView.value = 'calendar';
     calendarDate.value = date;
     calendarMode.value = 'day';
   }
 
   function showCalendarMonth(date: Date) {
+    planView.value = 'calendar';
     calendarDate.value = date;
     calendarMode.value = 'month';
   }
@@ -138,7 +150,9 @@ export function useWorkbenchCalendar(deps: WorkbenchCalendarDeps) {
   return {
     calendarDate,
     sidebarCalendarDate,
+    calendarViewportRange,
     calendarScope,
+    planView,
     calendarMode,
     calendarModeOpen,
     calendarModeOptions,
@@ -147,6 +161,7 @@ export function useWorkbenchCalendar(deps: WorkbenchCalendarDeps) {
     rememberCalendar,
     restoreCalendar,
     moveCalendarPeriod,
+    selectPlanView,
     selectCalendarMode,
     showCalendarDay,
     showCalendarMonth,

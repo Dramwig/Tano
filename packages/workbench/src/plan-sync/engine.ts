@@ -101,9 +101,24 @@ export async function synchronize(connection: Connection, adapter: RemoteAdapter
     await save();
   }
   // Missing entries can be outside a provider's date window or permissions. Never infer destructive deletion.
-  if (connection.uploadNew && connection.direction === 'both' && connection.collection.writable) {
+  if (connection.direction === 'both' && connection.collection.writable) {
     local = await port.list();
-    for (const record of local.filter(r => !r.object.archived && !r.object.properties.syncConnection && !r.object.properties.syncConflictCopy && !connection.bindings.some(b => b.localId === r.object.id))) {
+    for (const record of local.filter((r) => {
+      if (
+        r.object.archived ||
+        r.object.properties.syncConnection ||
+        r.object.properties.syncConflictCopy ||
+        connection.bindings.some((b) => b.localId === r.object.id)
+      ) {
+        return false;
+      }
+      const target =
+        typeof r.object.properties.syncTargetConnection === 'string'
+          ? r.object.properties.syncTargetConnection
+          : '';
+      if (target) return target === connection.id;
+      return Boolean(connection.uploadNew);
+    })) {
       await upload(record);
     }
   }

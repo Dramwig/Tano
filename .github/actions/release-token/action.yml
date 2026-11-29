@@ -33,7 +33,7 @@ runs:
         else
           test -n "$FALLBACK_TOKEN" || { echo 'Configure RELEASE_APP_ID/RELEASE_APP_PRIVATE_KEY or RELEASE_AUTOMATION_TOKEN'; exit 1; }
         fi
-    - uses: actions/create-github-app-token@v2
+    - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2
       id: app
       if: inputs.app-id != ''
       with:

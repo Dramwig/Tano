@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, toRefs } from 'vue';
+import { inject, onBeforeUnmount, onMounted, toRefs } from 'vue';
 import { AlertTriangle, ArrowRight, FileText, LoaderCircle, X } from 'lucide-vue-next';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import WindowScope from '../../windows/WindowScope.vue';
@@ -11,11 +11,16 @@ import {
   MobileRecycle,
   ObjectDetailModal,
   PlanArchiveDialog,
+  PlanConnectionsDialog,
   PlanDetailPanel,
   SelectionTodoDialog,
+  SshAuthPromptModal,
+  SshConnectModal,
 } from '../workbench-async-components';
 import { t } from '../../i18n/i18n';
 import { mobile } from '../../platform/platform';
+import { useSshStore } from '../../ssh/store';
+import { usePlanSyncStore } from '../../stores/plan-sync';
 import { workbenchModalsKey, workbenchShellKey } from '../workbench-context';
 import CommandPalette from './CommandPalette.vue';
 import NewTabPicker from '../../tabs/components/NewTabPicker.vue';
@@ -25,6 +30,35 @@ import WorkbenchSettings from '../../settings/components/WorkbenchSettings.vue';
 const shell = inject(workbenchShellKey);
 const modals = inject(workbenchModalsKey);
 if (!shell || !modals) throw new Error('Workbench context is required');
+const ssh = useSshStore();
+const planSync = usePlanSyncStore();
+
+function onOpenSshConnectEvent(event: Event) {
+  const detail = (event as CustomEvent<{ hostId?: string } | undefined>).detail;
+  ssh.openConnectModal(detail?.hostId ?? null);
+}
+
+function consumePendingSshConnect() {
+  if (!ssh.available || shell?.store.isWeb) return;
+  let pending = false;
+  try {
+    pending = sessionStorage.getItem('tano.pendingSshConnect') === '1';
+    if (pending) sessionStorage.removeItem('tano.pendingSshConnect');
+  } catch {
+    return;
+  }
+  if (pending) ssh.openConnectModal();
+}
+
+onMounted(() => {
+  void ssh.initListeners();
+  window.addEventListener('tano:open-ssh-connect', onOpenSshConnectEvent);
+  consumePendingSshConnect();
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('tano:open-ssh-connect', onOpenSshConnectEvent);
+});
 
 const {
   activeWindow,
@@ -141,6 +175,11 @@ const {
         @close="planArchiveOpen = false"
         @select-event="showPlanEvent"
       />
+      <PlanConnectionsDialog
+        v-if="planSync.dialogKind"
+        :initial-kind="planSync.dialogKind"
+        @close="planSync.closeDialog()"
+      />
       <PlanDetailPanel
         v-if="planDetail"
         :key="`${planDetail.source?.scope}:${planDetail.source?.id}:${planDetail.object.id}`"
@@ -170,6 +209,8 @@ const {
         :commands="workbenchCommands"
         @close="commandPaletteOpened = false"
       />
+      <SshConnectModal v-if="ssh.available && ssh.connectModalOpen" />
+      <SshAuthPromptModal v-if="ssh.available && ssh.activeChallenge" />
       <WorkbenchSettings v-if="settingsPanel" />
       <div v-if="store.fileMutationPending" class="file-mutation-status" role="status">
         {{ t('正在同步更改…') }}
@@ -190,12 +231,13 @@ const {
       <div
         v-surface-motion="'App:8'"
         v-if="modal && modal !== 'newTab'"
-        class="modal-backdrop"
+        class="modal-backdrop" data-surface-role="backdrop"
         :class="{ 'search-backdrop': modal === 'search' }"
         @mousedown.self="!modalBusy && !updateLock && (modal = '')"
       >
         <section
           :class="modal === 'search' ? 'search-modal' : 'modal'"
+          :data-surface-role="modal === 'search' ? undefined : 'dialog'"
           role="dialog"
           aria-modal="true"
           :aria-label="modalTitle"
@@ -212,7 +254,7 @@ const {
             </button>
           </header>
           <template v-if="modal === 'search'"
-            ><div class="search-input-wrap">
+            ><div class="search-input-wrap" data-surface-role="popover">
               <input
                 :ref="setModalInputElement"
                 v-model="input"
@@ -231,7 +273,7 @@ const {
                 <X :size="18" />
               </button>
             </div>
-            <div v-if="input.trim()" class="search-results">
+            <div v-if="input.trim()" class="search-results" data-surface-role="popover">
               <button
                 v-for="file in searchResults"
                 :key="file.id"

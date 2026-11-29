@@ -36,6 +36,7 @@ import MarkdownRevealToggle from '../../documents/components/MarkdownRevealToggl
 import SourceCodeIcon from '../../documents/components/SourceCodeIcon.vue';
 import PluginViewHeader from '../../plugins/components/PluginViewHeader.vue';
 import CalendarTopbarControls from '../../plans/components/CalendarTopbarControls.vue';
+import SshStatusBadge from '../../ssh/components/SshStatusBadge.vue';
 
 defineProps<{
   pane: WorkspacePane;
@@ -74,13 +75,13 @@ const {
   touchLayout,
   attachments,
   calendarToolItems,
+  planView,
   calendarPeriod,
-  calendarDate,
-  moveCalendarPeriod,
   calendarModeOpen,
   calendarModeLabel,
   calendarModeOptions,
   calendarMode,
+  selectPlanView,
   selectCalendarMode,
   openPlanArchive,
   documentToolItems,
@@ -173,7 +174,7 @@ const { treeDocumentIcons, loadTreeDocumentIcon } = toRefs(treeMenus);
       :workspace-id="workspace?.id"
       :workspace-name="workspace?.name ?? 'Tano'"
       :workspace-icon="store.workspaceSettings.icon"
-      :workspace-mode="store.isDemo ? 'demo' : store.isWeb ? 'web' : 'local'"
+      :workspace-mode="workspace?.remote?.kind === 'ssh' ? 'ssh' : store.isDemo ? 'demo' : store.isWeb ? 'web' : 'local'"
       :entries="workspace?.files ?? []"
       :folder-home-file-name="store.workspaceSettings.folderHomeFileName"
       :document-icons="treeDocumentIcons"
@@ -256,6 +257,21 @@ const { treeDocumentIcons, loadTreeDocumentIcon } = toRefs(treeMenus);
         {{ t('重试') }}
       </button>
     </DocumentStatus>
+    <CalendarTopbarControls
+      v-if="pane.activeId === CALENDAR_TAB_ID"
+      section="leading"
+      :is-visible="isVisible"
+      :plan-view="planView"
+      :calendar-period="calendarPeriod"
+      :calendar-mode="calendarMode"
+      :calendar-mode-label="calendarModeLabel"
+      :calendar-mode-options="calendarModeOptions"
+      :calendar-mode-open="calendarModeOpen"
+      @update:calendar-mode-open="calendarModeOpen = $event"
+      @select-plan-view="selectPlanView"
+      @select-mode="selectCalendarMode"
+      @open-archive="openPlanArchive"
+    />
     <div class="topbar-right" :data-surface-role="pane.activeId === GRAPH_TAB_ID ? 'card' : undefined">
       <PluginViewHeader
         v-if="tab?.pluginView && workspace"
@@ -294,6 +310,7 @@ const { treeDocumentIcons, loadTreeDocumentIcon } = toRefs(treeMenus);
         "
         :actions="extensionActions"
       />
+      <SshStatusBadge v-if="workspace?.remote?.kind === 'ssh'" />
       <span
         v-if="
           workspaceStatusLabel &&
@@ -315,19 +332,24 @@ const { treeDocumentIcons, loadTreeDocumentIcon } = toRefs(treeMenus);
       />
       <div v-if="isTableTab(pane.activeId)" :id="`data-table-controls-${pane.id}`" />
       <CalendarTopbarControls
-        v-if="pane.activeId === CALENDAR_TAB_ID && calendarToolItems.some((item) => isVisible(item.id))"
+        v-if="pane.activeId === CALENDAR_TAB_ID"
+        section="trailing"
         :is-visible="isVisible"
+        :plan-view="planView"
         :calendar-period="calendarPeriod"
         :calendar-mode="calendarMode"
         :calendar-mode-label="calendarModeLabel"
         :calendar-mode-options="calendarModeOptions"
         :calendar-mode-open="calendarModeOpen"
-        @go-today="calendarDate = new Date()"
-        @move-period="moveCalendarPeriod"
         @update:calendar-mode-open="calendarModeOpen = $event"
+        @select-plan-view="selectPlanView"
         @select-mode="selectCalendarMode"
         @open-archive="openPlanArchive"
-      />
+      >
+        <template #filters>
+          <div :id="`calendar-filters-${pane.id}`" class="calendar-filters-host" />
+        </template>
+      </CalendarTopbarControls>
       <div
         v-if="active && documentSuggestions.get(active.id)?.mode && !editing.isManaging(active.id)"
         class="suggestion-mode-badge"

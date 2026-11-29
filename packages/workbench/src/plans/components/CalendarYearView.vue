@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { t, uiLocale } from '../../i18n/i18n';
-import type { ObjectRecord } from '../../objects/workspace-objects';
-import { calendarDayEntries, localDayKey, monthDays } from '../calendar';
+import { localDayKey, monthDays } from '../calendar';
+import { calendarMonthKey } from '../calendar-zoom-motion';
+import type { PlanDayIndex } from '../plan-index';
+import type { IndexRange } from '../composables/use-calendar-viewport';
 
 const props = defineProps<{
   scrollingYears: readonly number[];
-  planned: readonly ObjectRecord[];
+  dayIndex: PlanDayIndex;
+  renderRange: IndexRange;
   today: string;
   weekdays: readonly string[];
   dayPopoverKey?: string;
@@ -17,21 +20,60 @@ const emit = defineEmits<{
   'open-day-popover': [day: Date, event: MouseEvent];
 }>();
 
-const monthsForYear = (year: number) =>
-  Array.from({ length: 12 }, (_, month) => {
-    const date = new Date(year, month, 1);
-    return { date, days: monthDays(date) };
-  });
+interface YearMonthGrid {
+  date: Date;
+  monthKey: string;
+  days: { day: Date; key: string; inMonth: boolean }[];
+}
 
-const dayPopoverEntries = (day: Date) => calendarDayEntries(props.planned, day);
+const yearMonthsCache = new Map<number, YearMonthGrid[]>();
+
+function monthsForYear(year: number): YearMonthGrid[] {
+  let cached = yearMonthsCache.get(year);
+  if (!cached) {
+    cached = Array.from({ length: 12 }, (_, month) => {
+      const date = new Date(year, month, 1);
+      return {
+        date,
+        monthKey: calendarMonthKey(date),
+        days: monthDays(date).map((day) => ({
+          day,
+          key: localDayKey(day),
+          inMonth: day.getMonth() === month,
+        })),
+      };
+    });
+    yearMonthsCache.set(year, cached);
+  }
+  return cached;
+}
+
+function isYearRendered(index: number) {
+  return index >= props.renderRange.start && index <= props.renderRange.end;
+}
+
+function dayCount(dayKey: string) {
+  return props.dayIndex.countByDay.get(dayKey) ?? 0;
+}
 </script>
 
 <template>
   <div class="calendar-year-view">
-    <section v-for="year in scrollingYears" :key="year" class="calendar-year-section" :data-year="year">
+    <section
+      v-for="(year, yearIdx) in scrollingYears"
+      :key="year"
+      class="calendar-year-section"
+      :class="{ 'is-offscreen': !isYearRendered(yearIdx) }"
+      :data-year="year"
+    >
       <h2 class="calendar-year-heading">{{ new Date(year, 0, 1).toLocaleDateString(uiLocale, { year: 'numeric' }) }}</h2>
-      <div class="calendar-year-grid">
-        <section v-for="month in monthsForYear(year)" :key="month.date.getMonth()" class="calendar-year-month">
+      <div v-if="isYearRendered(yearIdx)" class="calendar-year-grid">
+        <section
+          v-for="month in monthsForYear(year)"
+          :key="month.date.getMonth()"
+          class="calendar-year-month"
+          :data-month="month.monthKey"
+        >
           <button type="button" class="calendar-year-month-title" @click="emit('select-month', month.date)">
             {{ month.date.toLocaleDateString(uiLocale, { month: 'long' }) }}
           </button>
@@ -39,30 +81,34 @@ const dayPopoverEntries = (day: Date) => calendarDayEntries(props.planned, day);
             <span v-for="name in weekdays" :key="name">{{ name }}</span>
           </div>
           <div class="calendar-year-days">
-            <template v-for="day in month.days" :key="localDayKey(day)">
-              <span v-if="day.getMonth() !== month.date.getMonth()" aria-hidden="true" />
+            <template v-for="cell in month.days" :key="cell.key">
+              <span v-if="!cell.inMonth" aria-hidden="true" />
               <button
                 v-else
                 type="button"
-                :class="{ today: localDayKey(day) === today, selected: localDayKey(day) === dayPopoverKey }"
-                :aria-label="t('{0}，{1} 个事件', [localDayKey(day), dayPopoverEntries(day).length])"
+                :data-zoom-day="cell.key"
+                :class="{ today: cell.key === today, selected: cell.key === dayPopoverKey }"
+                :aria-label="t('{0}，{1} 个事件', [cell.key, dayCount(cell.key)])"
                 aria-haspopup="dialog"
-                :aria-expanded="localDayKey(day) === dayPopoverKey"
-                :aria-controls="localDayKey(day) === dayPopoverKey ? dayPopoverId : undefined"
-                @click="emit('open-day-popover', day, $event)"
+                :aria-expanded="cell.key === dayPopoverKey"
+                :aria-controls="cell.key === dayPopoverKey ? dayPopoverId : undefined"
+                @click="emit('open-day-popover', cell.day, $event)"
               >
-                <span class="calendar-year-date">{{ day.getDate() }}</span>
-                <i v-if="dayPopoverEntries(day).length" class="calendar-year-event-dot" aria-hidden="true" />
+                <span class="calendar-year-date" :data-zoom-num="cell.key">{{ cell.day.getDate() }}</span>
+                <i v-if="dayCount(cell.key) > 0" class="calendar-year-event-dot" aria-hidden="true" />
               </button>
             </template>
           </div>
         </section>
       </div>
+      <div v-else class="calendar-year-placeholder" aria-hidden="true" />
     </section>
   </div>
 </template>
 
 <style scoped>
+.calendar-year-section.is-offscreen { content-visibility: auto; contain-intrinsic-size: auto 760px; }
+.calendar-year-placeholder { height: 700px; }
 .calendar-year-heading {
   max-width: 1200px;
   margin: 0 auto;
@@ -99,13 +145,14 @@ const dayPopoverEntries = (day: Date) => calendarDayEntries(props.planned, day);
 .calendar-year-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
 .calendar-year-weekdays span { padding-bottom: 4px; color: var(--muted); font-size: 10px; }
 .calendar-year-days button,
-.calendar-year-days > span { width: 28px; height: 28px; margin: auto; font-size: 11px; }
+.calendar-year-days > span { width: 28px; height: 30px; margin: auto; font-size: 11px; }
 .calendar-year-days button {
   display: grid;
-  place-items: center;
+  /* Date circle at the top, event dot in its own lane below so they never overlap. */
+  place-items: start center;
   position: relative;
   padding: 0;
-  border-radius: 50%;
+  border-radius: 6px;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -121,7 +168,7 @@ const dayPopoverEntries = (day: Date) => calendarDayEntries(props.planned, day);
 .calendar-year-days button:hover:not(.today) > .calendar-year-date { background: var(--hover); color: var(--text); }
 .calendar-year-event-dot {
   position: absolute;
-  bottom: 0;
+  bottom: 1px;
   left: 50%;
   width: 4px;
   height: 4px;

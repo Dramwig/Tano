@@ -6,6 +6,7 @@ import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
 import { t, uiLocale } from '../../i18n/i18n';
 import { onBeforeUnmount, ref, TransitionGroup, watch } from 'vue';
 import { animate } from 'motion/mini';
+import { springEasing } from '@tano/editor/motion';
 import { CalendarDays } from 'lucide-vue-next';
 import { isPlanCompletionLocked } from '@tano/protocol';
 import type { ObjectRecord } from '../../objects/workspace-objects';
@@ -13,6 +14,7 @@ import { hasEventTime, isCheckableEvent, isEventCompleted, localDayKey } from '.
 import { PLAN_DRAG_MIME } from '../calendar-interaction';
 import { planKey, planSourceLabel } from '../personal-plans';
 import { readPlanDate } from '../plan-date';
+import { playCompletionBurst } from '../completion-burst';
 
 const props = defineProps<{
   records: ObjectRecord[];
@@ -59,6 +61,7 @@ function complete(record: ObjectRecord, event: Event) {
   const key = planKey(record);
   if (props.disabled || props.canEdit?.(record) === false || completionLocked(record) || props.pending.includes(key)) return;
   completionFeedback.value[key] = completed;
+  if (completed) playCompletionBurst(input.parentElement ?? input);
   emit('complete', record, completed);
 }
 function cancelEnter(element: Element) {
@@ -73,12 +76,18 @@ function enterRow(element: Element, done: () => void) {
     done();
     return;
   }
-  const animation = animate(row, { opacity: [0, 1] }, { duration: 0.16, ease: 'easeOut' });
+  // Fade with a short settle. No scale: scaled text/strike lines snap visibly when the transform is removed.
+  const animation = animate(
+    row,
+    { opacity: [0, 1], transform: ['translateY(-4px)', 'translateY(0px)'] },
+    { duration: 0.36, ease: springEasing('smooth') },
+  );
   enteringAnimations.set(row, animation);
   void animation.finished.then(() => {
     if (enteringAnimations.get(row) !== animation) return;
     cancelEnter(row);
     row.style.removeProperty('opacity');
+    row.style.removeProperty('transform');
     done();
   });
 }
@@ -225,16 +234,42 @@ function eventTime(record: ObjectRecord, day: Date) {
 .plan-events.has-leaving {
   cursor: pointer;
 }
+.plan-events {
+  display: grid;
+  /* minmax(0, …): long no-wrap meta text must ellipsize, not widen the sidebar. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+}
 .plan-events li {
+  position: relative;
+  min-width: 0;
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 8px 5px;
-  border-radius: 6px;
+  gap: 9px;
+  padding: 7px 8px 7px 6px;
+  border-radius: 8px;
+  transition: background-color 140ms ease;
 }
 .plan-events li:hover,
 .plan-events li.context-target {
   background: var(--hover);
+}
+.plan-events li[data-completion-transition].completed {
+  animation: plan-row-celebrate 900ms ease-out both;
+}
+@keyframes plan-row-celebrate {
+  0% { background: transparent; }
+  18% { background: color-mix(in srgb, var(--green) 11%, transparent); }
+  100% { background: transparent; }
+}
+.plan-events li[data-completion-transition] .plan-completion-control.is-completed .plan-completion-icon {
+  animation: plan-check-pop 460ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes plan-check-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.78); }
+  70% { transform: scale(1.18); }
+  100% { transform: scale(1); }
 }
 .plan-completion-control {
   position: relative;
@@ -257,6 +292,7 @@ function eventTime(record: ObjectRecord, day: Date) {
 .plan-completion-icon {
   overflow: visible;
   pointer-events: none;
+  transform-origin: center;
 }
 .plan-completion-ring {
   fill: transparent;
@@ -273,14 +309,21 @@ function eventTime(record: ObjectRecord, day: Date) {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   opacity: 0;
-  transition: stroke-dashoffset 300ms ease, opacity 180ms ease;
+  transition: stroke-dashoffset 300ms ease, opacity 180ms ease, stroke 200ms ease;
+}
+.plan-completion-control:not(.is-completed):hover input:not(:disabled) + .plan-completion-icon .plan-completion-check {
+  stroke-dashoffset: 0;
+  opacity: 0.45;
 }
 .plan-completion-control:hover input:not(:disabled) + .plan-completion-icon .plan-completion-ring,
 .plan-completion-control.is-completed .plan-completion-ring {
   stroke: var(--green);
 }
 .plan-completion-control.is-completed .plan-completion-ring {
-  fill: color-mix(in srgb, var(--green) 8%, transparent);
+  fill: var(--green);
+}
+.plan-completion-control.is-completed .plan-completion-check {
+  stroke: var(--on-accent, #fff);
 }
 .plan-completion-control.is-completed .plan-completion-check {
   stroke-dashoffset: 0;
@@ -315,7 +358,7 @@ function eventTime(record: ObjectRecord, day: Date) {
 }
 .plan-event-detail strong {
   display: block;
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.5;
   font-weight: 500;
   overflow-wrap: anywhere;
@@ -332,9 +375,12 @@ function eventTime(record: ObjectRecord, day: Date) {
 }
 .plan-event-detail small {
   display: block;
-  margin-top: 2px;
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 10.5px;
   line-height: 1.5;
 }
 .completed .plan-event-detail strong {
@@ -360,6 +406,10 @@ button:disabled {
   .plan-event-title,
   .completed .plan-event-title {
     transition: none;
+  }
+  .plan-events li[data-completion-transition].completed,
+  .plan-events li[data-completion-transition] .plan-completion-control.is-completed .plan-completion-icon {
+    animation: none;
   }
 }
 </style>

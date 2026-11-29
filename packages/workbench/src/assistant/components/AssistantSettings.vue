@@ -7,7 +7,11 @@ import { vSurfaceMotion, closeSurfaceDialog } from '@tano/editor/surface-motion'
 import { uiLocale, t } from '../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue';
 import { Bot, Copy, Save, ChevronDown, Eye, EyeOff, Gauge, LoaderCircle, MoreHorizontal, Pencil, Plus, Settings2, Trash2, TriangleAlert, Wifi } from 'lucide-vue-next';
-import type { AssistantConnection } from '@tano/protocol';
+import type { AssistantConnection, AssistantExecutionTarget } from '@tano/protocol';
+import { isFeatureEnabled } from '../../features';
+import { mobile } from '../../platform/platform';
+import { useSshStore } from '../../ssh/store';
+import { native } from '../../workspace/adapter';
 import { useAssistantStore, type AssistantConnectionCheck } from '../store';
 import AssistantUsage from './AssistantUsage.vue';
 import '../settings-dialog.css';
@@ -306,6 +310,33 @@ watch(pendingDeletion, connection => {
   cancelDeletionButton.value?.focus();
 }, { flush: 'post' });
 
+const ssh = useSshStore();
+const sshCliTargetAvailable = computed(
+  () => isFeatureEnabled('sshRemoteWorkspace') && native && !mobile,
+);
+
+function executionTargetMode(target?: AssistantExecutionTarget): 'local' | 'remote-active-ssh' | 'remote-host' {
+  return target?.mode ?? 'local';
+}
+
+function setExecutionTargetMode(mode: string) {
+  if (!draft.value) return;
+  if (mode === 'remote-active-ssh') {
+    draft.value.executionTarget = { mode: 'remote-active-ssh' };
+  } else if (mode === 'remote-host') {
+    const first = ssh.allHosts[0]?.id ?? '';
+    draft.value.executionTarget = { mode: 'remote-host', hostId: first };
+    if (!ssh.allHosts.length) void ssh.loadHosts();
+  } else {
+    draft.value.executionTarget = undefined;
+  }
+}
+
+function setExecutionTargetHost(hostId: string) {
+  if (!draft.value) return;
+  draft.value.executionTarget = { mode: 'remote-host', hostId };
+}
+
 function editConnection(connection: AssistantConnection) {
   if (connection.platformProvider) return;
   closeMenu(true);
@@ -317,12 +348,14 @@ function editConnection(connection: AssistantConnection) {
     endpoint: connection.endpoint,
     kind: connection.kind ?? 'api',
     cliPath: connection.cliPath ?? '',
+    executionTarget: connection.executionTarget ? { ...connection.executionTarget } : undefined,
     reasoningEffort: connection.reasoningEffort,
     protocol: connection.protocol ?? 'chat-completions',
     autoAdapt: connection.autoAdapt ?? true,
     tools: connection.tools,
     maxOutputTokens: connection.maxOutputTokens,
   };
+  if (sshCliTargetAvailable.value && !ssh.allHosts.length) void ssh.loadHosts();
   resetSecret();
   error.value = '';
   notice.value = '';
@@ -370,6 +403,7 @@ async function saveConnection() {
       : secret.value;
     await assistant.saveConnection(
       { ...draft.value, endpoint: cli ? '' : draft.value.endpoint,
+        executionTarget: cli ? draft.value.executionTarget : undefined,
         reasoningEffort: draft.value.kind === 'codex-cli' ? draft.value.reasoningEffort : undefined },
       cli ? undefined : key,
     );
@@ -472,7 +506,7 @@ onBeforeUnmount(() => {
           <div class="assistant-connection-add-actions"><AssistantCcSwitchImport @changed="emit('changed')" />
           <button v-if="assistant.canConfigure !== false" ref="addButton" type="button" class="assistant-add-connection" aria-haspopup="dialog" @click="addConnection"><Plus :size="15" />{{ t('添加连接') }}</button></div>
         </div>
-        <div class="settings-card assistant-settings-card">
+        <div class="settings-card assistant-settings-card" data-surface-role="section">
           <div class="assistant-connection-list">
             <div v-for="connection in assistant.connections" :key="connection.id">
               <button type="button" aria-haspopup="dialog" :disabled="connection.platformProvider" @click="editConnection(connection)">
@@ -531,10 +565,10 @@ onBeforeUnmount(() => {
   </div>
 
   <Teleport :to="document.body">
-    <dialog v-surface-motion="'AssistantSettings:0'" v-if="quotaConnection" ref="quotaDialog" class="assistant-connection-dialog assistant-config-dialog assistant-quota-dialog" :aria-label="t('额度查询配置')" @cancel.prevent="closeQuotaEditor" @keydown.stop>
+    <dialog v-surface-motion="'AssistantSettings:0'" v-if="quotaConnection" ref="quotaDialog" class="assistant-connection-dialog assistant-config-dialog assistant-quota-dialog" data-surface-role="dialog" :aria-label="t('额度查询配置')" @cancel.prevent="closeQuotaEditor" @keydown.stop>
       <AssistantQuotaConfig :key="quotaConnection.id" :connection="quotaConnection" @close="closeQuotaEditor" @busy="quotaSaving = $event" @saved="emit('changed')" />
     </dialog>
-    <dialog v-surface-motion="'AssistantSettings:1'" v-if="pendingDeletion" ref="deletionDialog" class="assistant-connection-dialog assistant-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="assistant-delete-title" aria-describedby="assistant-delete-description" @cancel.prevent="closeDeletion" @keydown.stop>
+    <dialog v-surface-motion="'AssistantSettings:1'" v-if="pendingDeletion" ref="deletionDialog" class="assistant-connection-dialog assistant-delete-dialog" data-surface-role="dialog" role="alertdialog" aria-modal="true" aria-labelledby="assistant-delete-title" aria-describedby="assistant-delete-description" @cancel.prevent="closeDeletion" @keydown.stop>
       <form class="assistant-connection-form" :aria-busy="removing" @submit.prevent="removeConnection">
         <header class="assistant-form-heading"><h2 id="assistant-delete-title">{{ t('删除模型连接') }}</h2></header>
         <div class="assistant-form-scroll">
@@ -547,7 +581,7 @@ onBeforeUnmount(() => {
         </footer>
       </form>
     </dialog>
-    <div v-surface-motion="'AssistantSettings:2'" v-if="menuConnection" id="assistant-connection-actions" ref="menu" class="dropdown compact-action-menu assistant-connection-menu" role="menu" tabindex="-1" :aria-label="t('{0} 操作', [menuConnection.name])" :style="menuPosition" @keydown.stop="menuKey">
+    <div v-surface-motion="'AssistantSettings:2'" v-if="menuConnection" id="assistant-connection-actions" ref="menu" class="dropdown compact-action-menu assistant-connection-menu" data-surface-role="popover" role="menu" tabindex="-1" :aria-label="t('{0} 操作', [menuConnection.name])" :style="menuPosition" @keydown.stop="menuKey">
       <button type="button" role="menuitem" :disabled="checkControllers.has(menuConnection.id) || saving" @click="checkConnection(menuConnection)"><Wifi :size="15" />{{ checkControllers.has(menuConnection.id) ? t('正在检测…') : menuConnection.platformProvider ? t('刷新模型名单') : t('检测连通') }}</button>
       <button v-if="canQueryQuota(menuConnection)" type="button" role="menuitem" :disabled="saving || quotaLoading[menuConnection.id]" @click="queryConnectionQuota(menuConnection)"><Gauge :size="15" />{{ quotaLoading[menuConnection.id] ? t('正在查询额度…') : t('查询额度') }}</button>
       <div v-if="!menuConnection.platformProvider" class="menu-divider" role="separator" />
@@ -556,7 +590,7 @@ onBeforeUnmount(() => {
       <div v-if="!menuConnection.platformProvider" class="menu-divider" role="separator" />
       <button v-if="!menuConnection.platformProvider" type="button" role="menuitem" :disabled="saving || assistant.busy || assistant.loading" @click="configureQuota(menuConnection)"><Settings2 :size="15" />{{ t('配置额度查询') }}</button>
     </div>
-    <dialog v-surface-motion="'AssistantSettings:3'" v-if="draft" ref="editor" class="assistant-connection-dialog assistant-config-dialog" aria-labelledby="assistant-connection-editor-title" @cancel.prevent="closeEditor" @keydown.stop>
+    <dialog v-surface-motion="'AssistantSettings:3'" v-if="draft" ref="editor" class="assistant-connection-dialog assistant-config-dialog" data-surface-role="dialog" aria-labelledby="assistant-connection-editor-title" @cancel.prevent="closeEditor" @keydown.stop>
       <form class="assistant-connection-form" :aria-busy="saving" @submit.prevent="saveConnection">
         <header class="assistant-form-heading">
           <h2 id="assistant-connection-editor-title">{{ assistant.connections.some(connection => connection.id === draft?.id) ? t('编辑连接') : t('新建连接') }}</h2>
@@ -603,7 +637,35 @@ onBeforeUnmount(() => {
               </div>
                 <p class="config-field-hint">{{ t('密钥安全保存在本机，留空保留已保存的密钥。') }}</p>
               </template>
-              <template v-else><label>{{ t('CLI 可执行文件路径') }}<input v-model="draft.cliPath" maxlength="2000" autocomplete="off" :placeholder="t('留空自动查找')" /></label><p class="config-field-hint">{{ t('使用本机已登录的账号，通常无需填写路径。') }}</p></template>
+              <template v-else>
+                <div v-if="sshCliTargetAvailable" class="config-field-grid">
+                  <label>
+                    {{ t('执行环境') }}
+                    <select
+                      :value="executionTargetMode(draft.executionTarget)"
+                      @change="setExecutionTargetMode(($event.target as HTMLSelectElement).value)"
+                    >
+                      <option value="local">{{ t('本机（Local）') }}</option>
+                      <option value="remote-active-ssh">{{ t('当前 SSH 远端工作区') }}</option>
+                      <option value="remote-host">{{ t('指定 SSH 服务器') }}</option>
+                    </select>
+                  </label>
+                  <label v-if="draft.executionTarget?.mode === 'remote-host'">
+                    {{ t('目标 SSH 服务器') }}
+                    <select
+                      :value="draft.executionTarget.hostId"
+                      @change="setExecutionTargetHost(($event.target as HTMLSelectElement).value)"
+                    >
+                      <option value="">{{ t('请选择服务器…') }}</option>
+                      <option v-for="host in ssh.allHosts" :key="host.id" :value="host.id">
+                        {{ host.name }} ({{ host.username }}@{{ host.host }})
+                      </option>
+                    </select>
+                  </label>
+                </div>
+                <label>{{ t('CLI 可执行文件路径') }}<input v-model="draft.cliPath" maxlength="2000" autocomplete="off" :placeholder="executionTargetMode(draft.executionTarget) === 'local' ? t('留空自动查找') : t('留空在远端 PATH 查找，或填 /usr/local/bin/codex')" /></label>
+                <p class="config-field-hint">{{ executionTargetMode(draft.executionTarget) === 'local' ? t('使用本机已登录的账号，通常无需填写路径。') : t('通过 SSH 通道调用远端服务器上已登录的 CLI，同样启用只读沙箱与结构化校验。') }}</p>
+              </template>
             </section>
             <details class="config-disclosure config-advanced">
               <summary><span>{{ t('高级设置') }}</span><span class="config-summary-hint">{{ t('协议与工具') }} <ChevronDown :size="14" /></span></summary>
@@ -629,6 +691,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+@layer components {
 .assistant-settings-page :deep([data-settings-key='assistant-connections'] + .assistant-usage) {
   margin-top: 64px;
 }
@@ -902,5 +965,6 @@ onBeforeUnmount(() => {
     padding-right: 18px;
     padding-left: 18px;
   }
+}
 }
 </style>

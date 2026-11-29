@@ -75,8 +75,12 @@ export interface EditorPreferences {
   blockResizeMotion?: boolean;
   /** Live Markdown fields (links, code, math, references) open and close smoothly. */
   sourceRevealMotion?: boolean;
+  /** Pages and sidebar views build up row by row when they appear. */
+  entranceMotion?: boolean;
   /** Turns interface motion (press, panels, popovers) down like the OS setting. */
   reduceInterfaceMotion?: boolean;
+  /** Turns editor motion (caret, typing, block, inline source reveal) down independently of interface motion. */
+  reduceEditorMotion?: boolean;
 }
 export const defaultCapabilities: WorkspaceCapabilities = {
   version: 1,
@@ -102,7 +106,9 @@ export const defaultEditorPreferences: EditorPreferences = {
   blockMotion: true,
   blockResizeMotion: true,
   sourceRevealMotion: true,
+  entranceMotion: true,
   reduceInterfaceMotion: false,
+  reduceEditorMotion: false,
 };
 
 /** Validate portable policy without discarding unknown fields from newer clients. */
