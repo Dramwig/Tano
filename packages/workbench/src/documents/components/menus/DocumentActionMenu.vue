@@ -30,7 +30,7 @@ import {
 import DocumentExportMenu from './DocumentExportMenu.vue';
 import DocumentGlobalMenu from './DocumentGlobalMenu.vue';
 import DocumentPrintButton from './DocumentPrintButton.vue';
-import PageDisplayOptions from '../../../shell/components/PageDisplayOptions.vue';
+import PageDisplayOptions from '../../../shell/components/toolbar/PageDisplayOptions.vue';
 import PluginMenu from '../../../plugins/components/PluginMenu.vue';
 
 defineProps<{

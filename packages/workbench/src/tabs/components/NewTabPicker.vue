@@ -4,7 +4,7 @@ const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { t } from '../../i18n/i18n';
-import { vEnterStagger } from '../../shell/enter-stagger';
+import { vEnterStagger } from '../../shell/layout/enter-stagger';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
   ArrowDown,

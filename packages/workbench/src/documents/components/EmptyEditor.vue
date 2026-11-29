@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '../../i18n/i18n';
 import { FolderOpen, Search, SquarePen } from 'lucide-vue-next';
-import { vEnterStagger } from '../../shell/enter-stagger';
+import { vEnterStagger } from '../../shell/layout/enter-stagger';
 
 defineProps<{ createDisabled?: boolean }>();
 defineEmits<{ create: []; open: []; search: [] }>();

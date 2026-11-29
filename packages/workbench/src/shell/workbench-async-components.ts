@@ -29,7 +29,7 @@ export const RelationGraph = loadingComponent(
   () => import('../objects/components/RelationGraph.vue'),
   'document',
 );
-export const EditorTools = defineAsyncComponent(() => import('./components/EditorTools.vue'));
+export const EditorTools = defineAsyncComponent(() => import('./components/toolbar/EditorTools.vue'));
 export const DocumentHistoryPanel = loadingComponent(
   () => import('../documents/components/review/DocumentHistoryPanel.vue'),
   'document',

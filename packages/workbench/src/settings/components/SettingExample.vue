@@ -13,7 +13,7 @@ import RenderedExample from './RenderedExample.vue';
 import SourceExample from './SourceExample.vue';
 import ExampleViewport from './ExampleViewport.vue';
 import InputSpacingExample from './InputSpacingExample.vue';
-import EditorToolbar from '../../shell/components/EditorToolbar.vue';
+import EditorToolbar from '../../shell/components/toolbar/EditorToolbar.vue';
 import DocumentTitle from '../../documents/components/DocumentTitle.vue';
 import DocumentOutline from '../../documents/components/DocumentOutline.vue';
 import DocumentDiscussionHeader from '../../documents/components/review/DocumentDiscussionHeader.vue';

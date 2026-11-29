@@ -15,7 +15,7 @@ import type { useDocumentIndex } from '../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
 import { recordHelpCompleted } from '../help/help-checklist';
 import { t } from '../i18n/i18n';
-import { dockLayout, layoutPanes, reconcileLayout, type PaneDrop } from '../shell/pane-layout';
+import { dockLayout, layoutPanes, reconcileLayout, type PaneDrop } from '../shell/layout/pane-layout';
 import { bundledPluginCatalog } from '../plugins/catalog/plugin-catalog';
 import { isPluginPreviewTab, type PluginWorkbenchView } from '../plugins/workbench';
 import type { WorkbenchViewTab } from '../runtime';

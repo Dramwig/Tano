@@ -11,7 +11,7 @@ import {
   resolvePluginFileHandler,
   type PluginWorkbenchCommand,
 } from './workbench';
-import { defaultShortcutBindings } from '../shell/shortcuts';
+import { defaultShortcutBindings } from '../shell/navigation/shortcuts';
 
 const command: PluginWorkbenchCommand = { id: 'open', key: 'plugin:test:open', label: '打开', pluginId: 'test', pluginName: '测试插件', instanceId: 'one', shortcut: 'Alt+Shift+J' };
 

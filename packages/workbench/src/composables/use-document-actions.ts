@@ -27,8 +27,8 @@ import { documentStarter, templateStarterBody } from '../documents/document-star
 import { documentStatusItems, type DocumentSyncStatus } from '../documents/document-status';
 import { recordHelpCompleted } from '../help/help-checklist';
 import { t } from '../i18n/i18n';
-import { isBlankPageTarget } from '../shell/page-context-menu';
-import { layoutPanes } from '../shell/pane-layout';
+import { isBlankPageTarget } from '../shell/navigation/page-context-menu';
+import { layoutPanes } from '../shell/layout/pane-layout';
 import type { WorkbenchExtensions } from '../runtime';
 import type { OpenDocument, useWorkspaceStore } from '../stores/workspace';
 import { resolveWikiLink } from '../objects/wiki-links';

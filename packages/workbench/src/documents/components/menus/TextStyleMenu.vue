@@ -5,7 +5,7 @@ const { window, document } = useWindowContext();
 import { isNode } from '@tano/editor/dom-realm';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { t } from '../../../i18n/i18n';
-import { useFormattingShortcuts } from '../../../shell/use-formatting-shortcuts';
+import { useFormattingShortcuts } from '../../../shell/navigation/use-formatting-shortcuts';
 const formattingShortcuts = useFormattingShortcuts();
 import { nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import {
@@ -20,7 +20,7 @@ import {
   Sigma,
   Palette,
 } from 'lucide-vue-next';
-import { announceToolbarMenuOpen, isAnotherToolbarMenu, toolbarMenuOpenEvent } from '../../../shell/toolbar-menu';
+import { announceToolbarMenuOpen, isAnotherToolbarMenu, toolbarMenuOpenEvent } from '../../../shell/layout/toolbar-menu';
 
 const props = defineProps<{
   disabled?: boolean;

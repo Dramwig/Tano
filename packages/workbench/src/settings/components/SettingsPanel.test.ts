@@ -11,14 +11,14 @@ import type { CapabilityPatch } from '../../workspace/workspace-capabilities';
 import type { SettingsPageContext } from '../../runtime';
 import { defaultWorkspaceSettings } from '../../workspace/workspace-settings';
 import type { WorkspaceSettingsPatch } from '../../workspace/workspace-settings';
-import type { ToolbarMode } from '../../shell/toolbar-preference';
+import type { ToolbarMode } from '../../shell/layout/toolbar-preference';
 import type { SplitFontSettings, VisualFontChoice } from '../../appearance/editor-font';
 import { helpPreferenceKey, readHelpPreferences, useHelpPreferences } from '../../help/help-guidance';
 import { setUiLocale, preloadUiLocale } from '../../i18n/i18n';
 import { localePreferenceKey, readUiLocale } from '../../i18n/locale';
 import { settingsPagePreferenceKey } from '../settings-preference';
 
-vi.mock('../../shell/components/UpdatePanel.vue', () => ({
+vi.mock('../../shell/components/sidebar/UpdatePanel.vue', () => ({
   default: { template: '<div class="update-panel-stub">应用更新</div>' },
 }));
 

@@ -4,7 +4,7 @@ import { captureList } from '@tano/editor/motion';
 import { ArrowUp } from 'lucide-vue-next';
 import { isDataTableFilePath, isMarkdown, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano/protocol';
 import { uiLocale, t } from '../../i18n/i18n';
-import { vEnterStagger } from '../../shell/enter-stagger';
+import { vEnterStagger } from '../../shell/layout/enter-stagger';
 import { indexFolderHomes, type FolderHomeFileName } from '../folder-home';
 import DocumentFileIcon from '../../documents/components/DocumentFileIcon.vue';
 import ResourceIcon from './ResourceIcon.vue';

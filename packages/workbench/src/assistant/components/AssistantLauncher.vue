@@ -3,8 +3,8 @@ import { t } from '../../i18n/i18n';
 import { computed, ref, useId } from 'vue';
 import AssistantButterfly from './AssistantButterfly.vue';
 import ShortcutHint from '@tano/editor/shortcut-hint';
-import { shortcutAriaLabel, shortcutKeys, shortcutLabel } from '../../shell/shortcuts';
-import type { ShortcutBinding } from '../../shell/shortcuts';
+import { shortcutAriaLabel, shortcutKeys, shortcutLabel } from '../../shell/navigation/shortcuts';
+import type { ShortcutBinding } from '../../shell/navigation/shortcuts';
 import { butterflyPerchDirective, useButterflyController } from '../butterfly/butterfly-vue';
 import type { ButterflyPerch } from '../butterfly/butterfly-vue';
 

@@ -13,7 +13,7 @@ import type { createDataTableController } from '../data-tables/data-table-contro
 import { isTableTab, tableFileId, tableTabId } from '../data-tables/data-tables';
 import type { useDocumentIndex } from '../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
-import { layoutPanes, restoreLayout } from '../shell/pane-layout';
+import { layoutPanes, restoreLayout } from '../shell/layout/pane-layout';
 import { SessionJournal } from '../shell/session-journal';
 import type { createWorkspaceTabsLayout } from './workspace-tabs-layout';
 import type { Activity, WorkspaceLoadingState } from './workspace-types';

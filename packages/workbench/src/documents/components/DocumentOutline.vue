@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t } from '../../i18n/i18n';
-import { vScrollFade } from '../../shell/scroll-fade';
+import { vScrollFade } from '../../shell/layout/scroll-fade';
 defineProps<{ items: readonly { heading: { level: number; text: string }; index: number }[]; activeIndex: number; hasHeadings: boolean }>();
 const emit = defineEmits<{ select: [index: number] }>();
 </script>

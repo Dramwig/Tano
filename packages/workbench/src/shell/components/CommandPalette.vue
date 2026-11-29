@@ -8,9 +8,9 @@ import { t } from '../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { X } from 'lucide-vue-next';
 import { useWorkspaceStore } from '../../stores/workspace';
-import { shortcutLabel } from '../shortcuts';
-import { matchesCommand } from '../command-palette';
-import type { WorkbenchCommand } from '../command-palette';
+import { shortcutLabel } from '../navigation/shortcuts';
+import { matchesCommand } from '../navigation/command-palette';
+import type { WorkbenchCommand } from '../navigation/command-palette';
 const props = defineProps<{
   commands: WorkbenchCommand[];
 }>();

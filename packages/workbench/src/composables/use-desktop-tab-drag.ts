@@ -13,12 +13,12 @@ import {
   tabDragMetaType,
   type TabDragMeta,
 } from '../tabs/tab-docking';
-import { paneDropAt as hitTestPane } from '../shell/pane-docking';
+import { paneDropAt as hitTestPane } from '../shell/layout/pane-docking';
 import { tabLayoutRect } from '../tabs/tab-layout';
 import { TAB_DRAG_IMAGE_INSET, tabDragImage, tabDragImageReady } from '../tabs/tab-drag-image';
 import { resolveTabRelease, type TabRelease } from '../tabs/tab-release';
 import { useTabReleaseMotion } from '../tabs/use-tab-release-motion';
-import type { PaneDrop } from '../shell/pane-layout';
+import type { PaneDrop } from '../shell/layout/pane-layout';
 import { nativeOs } from '../platform/platform';
 import type { DocumentTab, useWorkspaceStore } from '../stores/workspace';
 import type { useWindowContext } from '../windows/context';

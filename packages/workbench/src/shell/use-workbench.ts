@@ -61,7 +61,7 @@ import { useWorkspaceStore } from '../stores/workspace';
 import type { ObjectRecord } from '../objects/workspace-objects';
 import { useWindowContext } from '../windows/context';
 import { useAuxiliaryWindows } from '../windows/manager';
-import { useViewport } from './viewport';
+import { useViewport } from './layout/viewport';
 import { retainWorkbenchSession } from './workbench-session';
 
 export interface WorkbenchProps {

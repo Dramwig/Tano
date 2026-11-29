@@ -3,8 +3,8 @@ import { t } from '../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { ArrowDown, ArrowUp, CornerDownLeft, Repeat2, X } from 'lucide-vue-next';
 import type { PageSearchEditor } from '@tano/editor/search';
-import { defaultShortcutBindings, matchesShortcut } from '../shortcuts';
-import type { ShortcutBindings } from '../shortcuts';
+import { defaultShortcutBindings, matchesShortcut } from '../navigation/shortcuts';
+import type { ShortcutBindings } from '../navigation/shortcuts';
 import { recordHelpCompleted } from '../../help/help-checklist';
 
 const props = defineProps<{

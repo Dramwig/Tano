@@ -15,7 +15,7 @@ import {
   resolvePluginSidebar,
   useWorkbenchNavigation,
   type WorkspaceSidebarView,
-} from '../shell/workbench-navigation';
+} from '../shell/navigation/workbench-navigation';
 import type { usePlanStore } from '../stores/plans';
 import type { useWorkspaceStore } from '../stores/workspace';
 import { native } from '../workspace/adapter';

@@ -34,7 +34,7 @@ import { useDesktopTabDrag } from '../../composables/use-desktop-tab-drag';
 import { useDesktopTabMenu } from '../../composables/use-desktop-tab-menu';
 import PluginIcon from '../../plugins/components/PluginIcon.vue';
 import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
-import ButtonVisibilityGroup from '../../shell/components/ButtonVisibilityGroup.vue';
+import ButtonVisibilityGroup from '../../shell/components/toolbar/ButtonVisibilityGroup.vue';
 import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import ResourceIcon from '../../files/components/ResourceIcon.vue';
 

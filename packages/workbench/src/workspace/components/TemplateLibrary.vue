@@ -13,7 +13,7 @@ import type { TemplateCategory } from '../template-catalog';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { recordHelpCompleted } from '../../help/help-checklist';
 import TemplateThumbnail from './TemplateThumbnail.vue';
-import WorkspaceBreadcrumb from '../../shell/components/WorkspaceBreadcrumb.vue';
+import WorkspaceBreadcrumb from '../../shell/components/sidebar/WorkspaceBreadcrumb.vue';
 
 const props = defineProps<{ source?: string; demoLabel?: string | null; initialize?: { title: string; apply: (content: string) => void } }>();
 const emit = defineEmits<{ close: []; openFile: [file: FileEntry]; openDirectory: [path: string] }>();

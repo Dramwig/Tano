@@ -22,8 +22,8 @@ import { t } from '../../i18n/i18n';
 import { mobile } from '../../platform/platform';
 import { useSshStore } from '../../ssh/store';
 import PluginMenu from '../../plugins/components/PluginMenu.vue';
-import OpenWorkspaceIcon from '../../shell/components/OpenWorkspaceIcon.vue';
-import WorkspaceMenuLayout from '../../shell/components/WorkspaceMenuLayout.vue';
+import OpenWorkspaceIcon from '../../shell/components/sidebar/OpenWorkspaceIcon.vue';
+import WorkspaceMenuLayout from '../../shell/components/sidebar/WorkspaceMenuLayout.vue';
 import {
   workbenchModalsKey,
   workbenchPrefsKey,

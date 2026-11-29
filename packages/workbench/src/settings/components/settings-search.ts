@@ -7,7 +7,7 @@ import {
 } from '@tano/editor/runtime';
 import { isFeatureEnabled } from '../../features';
 import { t, uiSearchText } from '../../i18n/i18n';
-import { shortcutDefinitions } from '../../shell/shortcuts';
+import { shortcutDefinitions } from '../../shell/navigation/shortcuts';
 
 export type SettingSearchEntry = {
   id: string;

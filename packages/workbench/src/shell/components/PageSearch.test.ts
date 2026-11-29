@@ -3,8 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, ref } from 'vue';
 import type { App } from 'vue';
 import PageSearch from './PageSearch.vue';
-import { defaultShortcutBindings } from '../shortcuts';
-import type { ShortcutBindings } from '../shortcuts';
+import { defaultShortcutBindings } from '../navigation/shortcuts';
+import type { ShortcutBindings } from '../navigation/shortcuts';
 import { readHelpCompleted } from '../../help/help-checklist';
 
 let app: App | undefined;

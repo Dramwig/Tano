@@ -11,8 +11,8 @@ import { CALENDAR_TAB_ID } from '../../plans/calendar';
 import { mobile } from '../../platform/platform';
 import { PLUGINS_TAB_ID } from '../../plugins/workspace-plugins';
 import { SETTINGS_TAB_ID } from '../../settings/settings-tab';
-import { layoutPanes } from '../pane-layout';
-import { isEmptyPaneFallback } from '../pane-registry';
+import { layoutPanes } from '../layout/pane-layout';
+import { isEmptyPaneFallback } from '../layout/pane-registry';
 import { useWindowContext } from '../../windows/context';
 import {
   AssistantPanel,
@@ -37,7 +37,7 @@ import DocumentLoading from '../../documents/components/DocumentLoading.vue';
 import DocumentPane from '../../documents/components/DocumentPane.vue';
 import EmptyEditor from '../../documents/components/EmptyEditor.vue';
 import FolderView from '../../files/components/FolderView.vue';
-import PaneTopbar from './PaneTopbar.vue';
+import PaneTopbar from './toolbar/PaneTopbar.vue';
 import PluginDetailPage from '../../plugins/components/center/PluginDetailPage.vue';
 import PluginsTabPage from '../../plugins/components/center/PluginsTabPage.vue';
 import PluginSurface from '../../plugins/components/views/PluginSurface.vue';

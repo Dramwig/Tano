@@ -5,7 +5,7 @@ import { usePluginActions, matchesPlugin } from '../../use-plugin-actions';
 import LoadingSkeleton from '../../../shell/components/LoadingSkeleton.vue';
 import { retiredSystemPlugin } from '../../workspace-plugins';
 import { t } from '../../../i18n/i18n';
-import { vEnterStagger } from '../../../shell/enter-stagger';
+import { vEnterStagger } from '../../../shell/layout/enter-stagger';
 import { computed, inject, nextTick, ref, useSlots, watch } from 'vue';
 import {
   Check,

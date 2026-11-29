@@ -4,7 +4,7 @@ import { computed, inject, ref, watch } from 'vue';
 import { ArrowUpRight, Download, LoaderCircle, ShieldCheck } from 'lucide-vue-next';
 import { checkPluginCompatibility, type PluginMode } from '@tano/protocol';
 import { t } from '../../../i18n/i18n';
-import { vEnterStagger } from '../../../shell/enter-stagger';
+import { vEnterStagger } from '../../../shell/layout/enter-stagger';
 import { workbenchPrefsKey } from '../../../shell/workbench-context';
 import { useWorkspaceStore } from '../../../stores/workspace';
 import { bundledPluginCatalog } from '../../catalog/plugin-catalog';

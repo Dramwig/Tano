@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, watch } from 'vue';
 import { workbenchShellKey } from '../shell/workbench-context';
-import { layoutPanes } from '../shell/pane-layout';
+import { layoutPanes } from '../shell/layout/pane-layout';
 import AppTooltip from '../shell/components/AppTooltip.vue';
 import WorkbenchSettings from '../settings/components/WorkbenchSettings.vue';
 import DesktopWindow from '../shell/components/DesktopWindow.vue';

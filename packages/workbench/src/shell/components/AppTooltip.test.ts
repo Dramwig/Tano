@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, type App } from 'vue';
 import AppTooltip from './AppTooltip.vue';
-import WorkspaceBreadcrumb from './WorkspaceBreadcrumb.vue';
+import WorkspaceBreadcrumb from './sidebar/WorkspaceBreadcrumb.vue';
 import { settingHint } from '../../settings/setting-examples';
 import { windowContextKey } from '../../windows/context';
 

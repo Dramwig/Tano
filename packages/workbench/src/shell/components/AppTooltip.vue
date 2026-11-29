@@ -5,7 +5,7 @@ const { window, document } = useWindowContext();
 import { isElement, isNode } from '@tano/editor/dom-realm';
 import ShortcutHint from '@tano/editor/shortcut-hint';
 import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
-import { shortcutLabel } from '../shortcuts';
+import { shortcutLabel } from '../navigation/shortcuts';
 import { featureDefinitions } from '@tano/editor/runtime';
 import type { DocumentFeature } from '@tano/editor/runtime';
 import { isSettingExample, type SettingExampleKey } from '../../settings/setting-examples';

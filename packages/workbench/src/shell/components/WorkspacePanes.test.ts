@@ -3,8 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue';
 import type { App } from 'vue';
 import WorkspacePanes from './WorkspacePanes.vue';
-import { dockLayout, layoutPanes, mapLayout, newPane } from '../pane-layout';
-import { paneDropAt } from '../pane-docking';
+import { dockLayout, layoutPanes, mapLayout, newPane } from '../layout/pane-layout';
+import { paneDropAt } from '../layout/pane-docking';
 import { windowContextKey } from '../../windows/context';
 
 const fixture = vi.hoisted(() => ({ store: null as any }));

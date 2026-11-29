@@ -4,7 +4,7 @@ import { createApp, h, markRaw, nextTick, reactive, ref } from 'vue';
 import type { App } from 'vue';
 import DesktopTabs from './DesktopTabs.vue';
 import WorkspacePanes from '../../shell/components/WorkspacePanes.vue';
-import { dockLayout, layoutPanes, newPane } from '../../shell/pane-layout';
+import { dockLayout, layoutPanes, newPane } from '../../shell/layout/pane-layout';
 import { finishedTabDrag, tabDragMetaType } from '../tab-docking';
 import { animate } from 'motion/mini';
 import { workbenchPrefsKey, type WorkbenchPrefsContext } from '../../shell/workbench-context';

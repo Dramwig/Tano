@@ -25,11 +25,11 @@ import { glassMaterials, type AppearanceSelection } from '../../appearance/appea
 import { defaultSplitFontSettings, type SplitFontSettings, type VisualFontChoice } from '../../appearance/editor-font';
 import { glassWallpaper } from '../../appearance/glass-wallpaper';
 import { t, uiSearchText } from '../../i18n/i18n';
-import { vEnterStagger } from '../../shell/enter-stagger';
+import { vEnterStagger } from '../../shell/layout/enter-stagger';
 import { readSettingsPage, rememberSettingsPage } from '../settings-preference';
-import { defaultShortcutBindings, type ShortcutBindings } from '../../shell/shortcuts';
+import { defaultShortcutBindings, type ShortcutBindings } from '../../shell/navigation/shortcuts';
 import { fixedColorMode, type ThemePreference } from '../../appearance/theme';
-import type { ToolbarMode } from '../../shell/toolbar-preference';
+import type { ToolbarMode } from '../../shell/layout/toolbar-preference';
 import { useWindowContext } from '../../windows/context';
 import type { CapabilityPatch } from '../../workspace/workspace-capabilities';
 import type { WorkspaceSettingsPatch } from '../../workspace/workspace-settings';

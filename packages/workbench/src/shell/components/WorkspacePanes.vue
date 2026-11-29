@@ -2,8 +2,8 @@
 import { t } from '../../i18n/i18n';
 import { isElement, isHTMLElement, ownerWindow } from '@tano/editor/dom-realm';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { layoutGeometry, mapLayout, newPane, panePreviewRects } from '../pane-layout';
-import type { LayoutRect } from '../pane-layout';
+import { layoutGeometry, mapLayout, newPane, panePreviewRects } from '../layout/pane-layout';
+import type { LayoutRect } from '../layout/pane-layout';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { useWindowContext } from '../../windows/context';
 

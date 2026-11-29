@@ -6,7 +6,7 @@ import { safeRemoteImage, type WorkspacePane } from '@tano/protocol';
 import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import type { OpenDocument } from '../../stores/workspace-types';
-import { shortcutAriaLabel, shortcutKeys } from '../../shell/shortcuts';
+import { shortcutAriaLabel, shortcutKeys } from '../../shell/navigation/shortcuts';
 import { createEditorPluginAdapters } from '../../plugins/runtime/editor-plugin-adapters';
 import {
   CalloutIconPicker,
@@ -23,8 +23,8 @@ import {
   workbenchShellKey,
 } from '../../shell/workbench-context';
 import AssistantLauncher from '../../assistant/components/AssistantLauncher.vue';
-import ButtonVisibilityGroup from '../../shell/components/ButtonVisibilityGroup.vue';
-import LayoutDocumentChrome from '../../shell/components/LayoutDocumentChrome.vue';
+import ButtonVisibilityGroup from '../../shell/components/toolbar/ButtonVisibilityGroup.vue';
+import LayoutDocumentChrome from '../../shell/components/toolbar/LayoutDocumentChrome.vue';
 import PageSearch from '../../shell/components/PageSearch.vue';
 import PluginDocumentSlot from '../../plugins/components/views/PluginDocumentSlot.vue';
 import DocumentScrollbar from './DocumentScrollbar.vue';

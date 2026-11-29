@@ -5,7 +5,7 @@ import { basename, parentPath, pathKey, validatePath } from '@tano/protocol';
 import type { FileEntry } from '@tano/protocol';
 import { splitFrontmatter } from '@tano/editor/syntax';
 import { frontmatterValue, updateFrontmatterProperty } from '@tano/editor/frontmatter-display';
-import type { PageTitleSource } from '../../shell/page-title-source';
+import type { PageTitleSource } from '../../shell/navigation/page-title-source';
 import DocumentAppearance from './menus/DocumentAppearance.vue';
 
 const props = withDefaults(defineProps<{

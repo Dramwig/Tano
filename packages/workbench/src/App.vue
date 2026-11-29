@@ -16,9 +16,9 @@ import AppTooltip from './shell/components/AppTooltip.vue';
 import WorkbenchContextMenus from './shell/components/WorkbenchContextMenus.vue';
 import WorkbenchModals from './shell/components/WorkbenchModals.vue';
 import WorkbenchPanes from './shell/components/WorkbenchPanes.vue';
-import WorkbenchSidebar from './shell/components/WorkbenchSidebar.vue';
+import WorkbenchSidebar from './shell/components/sidebar/WorkbenchSidebar.vue';
 import WorkspacePanes from './shell/components/WorkspacePanes.vue';
-import { runWorkbenchCommandOrPlugin } from './shell/use-workbench-commands';
+import { runWorkbenchCommandOrPlugin } from './shell/navigation/use-workbench-commands';
 import { useWorkbench, type WorkbenchProps } from './shell/use-workbench';
 import {
   CalendarView,

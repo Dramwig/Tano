@@ -25,7 +25,7 @@ import { indexFolderHomes } from '../files/folder-home';
 import { t } from '../i18n/i18n';
 import { mobile } from '../platform/platform';
 import type { useWorkspaceStore } from '../stores/workspace';
-import { pageRouteUrl } from '../shell/web-navigation';
+import { pageRouteUrl } from '../shell/navigation/web-navigation';
 import type { WindowContext } from '../windows/context';
 
 export type WorkspaceEntry = Pick<RecentWorkspace, 'id' | 'name' | 'path' | 'icon'>;

@@ -5,7 +5,7 @@ import { openExternalUrl } from '../../files/attachments';
 import { helpDocumentationUrl } from '../../help/help-content';
 import { t, uiLocale } from '../../i18n/i18n';
 import { useWindowContext } from '../../windows/context';
-import UpdatePanel from '../../shell/components/UpdatePanel.vue';
+import UpdatePanel from '../../shell/components/sidebar/UpdatePanel.vue';
 import { settingsPanelContextKey } from './settings-context';
 
 const { window } = useWindowContext();

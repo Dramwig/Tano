@@ -1,4 +1,4 @@
-import type { PaneDrop } from '../shell/pane-layout';
+import type { PaneDrop } from '../shell/layout/pane-layout';
 
 export type TabRelease =
   | { kind: 'return' | 'reference' | 'detach' }
