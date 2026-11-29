@@ -184,11 +184,12 @@ it('offers raised card and paper grain as non-glass materials that preview and p
 });
 it('provides shadow gray (builtin:shade) as a dual-mode neutral palette with recessed desk contrast', () => {
   const shade = builtinAppearance.colors?.find(color => color.id === 'builtin:shade');
-  expect(shade).toMatchObject({ id: 'builtin:shade', label: '影灰' });
-  expect(shade?.light.sidebar).toBe('#e8e7e4');
-  expect(shade?.light.paper).toBe('#ffffff');
-  expect(shade?.dark.sidebar).toBe('#131312');
-  expect(shade?.dark.paper).toBe('#20201f');
+  expect(shade).toMatchObject({
+    id: 'builtin:shade',
+    label: '影灰',
+    light: { sidebar: '#e8e7e4', paper: '#ffffff' },
+    dark: { sidebar: '#131312', paper: '#20201f' },
+  });
   const controller = new AppearanceController(new FileIconRegistry(), 'device', localStorage, applyAppearance);
   controller.sync('one', []);
   controller.select({ workspaceId: 'one', kind: 'color', id: 'builtin:shade' });

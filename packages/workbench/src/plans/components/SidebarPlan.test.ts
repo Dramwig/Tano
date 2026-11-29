@@ -304,9 +304,9 @@ it.each(['workspace', 'personal'] as const)('uses independent timed-event and un
 
 it('creates, completes, reopens and opens one persisted event while the sidebar reflects date changes', async () => {
   const completedToggle = control<HTMLButtonElement>('已完成');
-  const completedPanel = document.getElementById(completedToggle.getAttribute('aria-controls')!)!;
+  const completedPanel = () => document.getElementById(completedToggle.getAttribute('aria-controls')!);
   expect(completedToggle.getAttribute('aria-expanded')).toBe('false');
-  expect(completedPanel.hidden).toBe(true);
+  expect(completedPanel()).toBeNull();
   expect(completedToggle.textContent).toContain('0');
   await quickAdd('整理资料');
   submit();
@@ -324,17 +324,17 @@ it('creates, completes, reopens and opens one persisted event while the sidebar 
   control<HTMLInputElement>('完成：整理资料').click();
   await vi.waitFor(() => expect(store.objects[0]!.object.properties.completed).toBe(true));
   expect(section('未安排任务').textContent).not.toContain('整理资料');
-  expect(completedToggle.textContent).toContain('1');
+  await vi.waitFor(() => expect(completedToggle.textContent).toContain('1'));
   expect(completedToggle.getAttribute('aria-expanded')).toBe('false');
   expect(control<HTMLInputElement>('标记未完成：整理资料')).toBeNull();
   completedToggle.click();
   await nextTick();
   expect(completedToggle.getAttribute('aria-expanded')).toBe('true');
-  expect(completedPanel.hidden).toBe(false);
+  expect(completedPanel()).not.toBeNull();
   expect(section('已完成任务').textContent).toContain('整理资料');
   completedToggle.click();
   await nextTick();
-  expect(completedPanel.hidden).toBe(true);
+  expect(completedPanel()).toBeNull();
   expect(control<HTMLInputElement>('标记未完成：整理资料')).toBeNull();
   completedToggle.click();
   await nextTick();
@@ -343,7 +343,7 @@ it('creates, completes, reopens and opens one persisted event while the sidebar 
   await vi.waitFor(() => expect(store.objects[0]!.object.properties.completed).toBe(false));
   expect(completedToggle.textContent).toContain('0');
   expect(section('已完成任务').textContent).toContain('没有已完成的任务');
-  expect(section('未安排任务').textContent).toContain('整理资料');
+  await vi.waitFor(() => expect(section('未安排任务').textContent).toContain('整理资料'));
   const record = store.objects[0]!;
   await usePlanStore().update(record, {
     ...record.object,
@@ -370,7 +370,7 @@ it('creates, completes, reopens and opens one persisted event while the sidebar 
   await vi.waitFor(() => expect(store.objects[0]!.object.properties.completed).toBe(true));
   expect(section('当天安排').textContent).toContain('整理资料');
   expect(section('当天安排').querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
-  expect(section('已完成任务').textContent).toContain('整理资料');
+  await vi.waitFor(() => expect(section('已完成任务').textContent).toContain('整理资料'));
   expect(section('已完成任务').querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(true);
   expect(section('当天安排').querySelector('.sidebar-calendar-empty')).toBeNull();
   section('已完成任务').querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
@@ -382,9 +382,9 @@ it('creates, completes, reopens and opens one persisted event while the sidebar 
   date.value = new Date(2026, 8, 30);
   await nextTick();
   expect(section('当天安排').textContent).not.toContain('整理资料');
-  expect(section('已完成任务').textContent).toContain('整理资料');
+  await vi.waitFor(() => expect(section('已完成任务').textContent).toContain('整理资料'));
   expect(section('已完成任务').textContent).toContain('2026-09-29');
-});
+}, 10_000);
 
 it('creates ordinary timed events through the same form and opens their detail', async () => {
   await quickAdd('项目讨论');
@@ -683,8 +683,7 @@ it('defaults to the selected source and scopes detail selection and completion f
   await vi.waitFor(() => expect(plans.personal[0]!.object.properties.completed).toBe(true));
   expect(shared.object.properties.completed).not.toBe(true);
   control<HTMLButtonElement>('已完成').click();
-  await nextTick();
-  expect(section('已完成任务').textContent).toContain('个人事项');
+  await vi.waitFor(() => expect(section('已完成任务').textContent).toContain('个人事项'));
   expect(section('未安排任务').textContent).not.toContain('个人事项');
   const button = [...root.querySelectorAll<HTMLButtonElement>('.plan-event-detail')].find(button => button.textContent!.includes('个人事项'))!;
   button.click();

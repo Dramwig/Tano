@@ -141,11 +141,11 @@ it('completes and reopens persisted tasks from unscheduled, completed, and daily
   await action('标记完成');
   await vi.waitFor(() => expect(store.objects[0]!.object.properties.completed).toBe(true));
   root.querySelector<HTMLButtonElement>('[aria-label="已完成"]')!.click();
-  await settle();
+  await vi.waitFor(() => expect(row('整理资料', '已完成任务')).toBeDefined());
   await open('整理资料', '已完成任务');
   await action('标记未完成');
   await vi.waitFor(() => expect(store.objects[0]!.object.properties.completed).toBe(false));
-  expect(row('整理资料', '未安排任务')).toBeDefined();
+  await vi.waitFor(() => expect(row('整理资料', '未安排任务')).toBeDefined());
   const record = store.objects[0]!;
   await plans.update(record, {
     ...record.object,
@@ -156,8 +156,8 @@ it('completes and reopens persisted tasks from unscheduled, completed, and daily
   await action('标记完成');
   await vi.waitFor(() => expect(store.objects[0]!.object.properties.completed).toBe(true));
   expect(root.querySelector<HTMLInputElement>('[aria-label="当天安排"] input')!.checked).toBe(true);
-  expect(root.querySelector<HTMLInputElement>('[aria-label="已完成任务"] input')!.checked).toBe(
-    true,
+  await vi.waitFor(() =>
+    expect(root.querySelector<HTMLInputElement>('[aria-label="已完成任务"] input')?.checked).toBe(true),
   );
   expect(JSON.parse((await adapter.read(record.path)).content).properties.completed).toBe(true);
 });

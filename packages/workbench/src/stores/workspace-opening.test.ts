@@ -36,6 +36,20 @@ afterEach(async () => {
   disposePinia(pinia);
 });
 
+it('opens an attachment as editable source and saves its raw text', async () => {
+  await adapter.create('example.json', '{"ready":false}\n');
+  await store.refresh();
+  const file = store.workspace!.files.find(entry => entry.path === 'example.json')!;
+  await store.openAttachment(file);
+  expect(store.activeId).toBe(`attachment:${file.id}`);
+  await store.openFile(file, { rawSource: true });
+  expect(store.active).toMatchObject({ id: file.id, format: 'code', content: '{"ready":false}\n' });
+  expect(store.active?.tableLayout).toBeUndefined();
+  store.editDocument(file.id, '{"ready":true}\n');
+  expect(await store.flush()).toBe(true);
+  expect((await adapter.read(file.path)).content).toBe('{"ready":true}\n');
+});
+
 it.each(['open', 'switch', 'create'] as const)('enters the loading display synchronously for %s, before scanning finishes', async action => {
   if (action === 'open') await store.leaveWorkspace();
   const oldWorkspace = store.workspace;

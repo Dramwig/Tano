@@ -23,4 +23,5 @@ watch(() => icon.value.favicon, () => { failed.value = false; });
 .connection-avatar[data-brand^='agent-color-'] .connection-avatar-svg { width: 88%; height: 88%; }
 .connection-avatar[data-brand='kimi'], .connection-avatar[data-brand='openrouter'] { background: #18181b; }
 .connection-avatar[data-brand='grok'] { background: #dbeafe; color: #172554; }
+.connection-avatar.assistant-connection-avatar { background: transparent; }
 </style>

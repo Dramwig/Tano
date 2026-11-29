@@ -1,6 +1,7 @@
 import type { Ref } from 'vue';
 import {
   documentLayoutPath,
+  editableDocumentKind,
   isDataTableFilePath,
   isMarkdown,
   parentPath,
@@ -13,6 +14,7 @@ import {
   type Workspace,
   type WorkspaceAdapter,
 } from '@tano/protocol';
+import { isFeatureEnabled } from '../features';
 import type { WorkspaceSettings } from '../workspace/workspace-settings';
 import type { createWorkspaceAssistantBridge } from '../assistant/workspace-bridge';
 import type { createDataTableController } from '../data-tables/data-table-controller';
@@ -164,22 +166,27 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     }
   }
 
-  function isMarkdownEntry(file: FileEntry): boolean {
-    return file.kind === 'file' && isMarkdown(file.path);
+  function documentKindForEntry(file: FileEntry): OpenDocument['format'] {
+    if (file.kind !== 'file') return;
+    const kind = editableDocumentKind(file.path, isFeatureEnabled('codeFileEditing'));
+    if (kind === 'code' && file.size > 2 * 1024 * 1024) return;
+    return kind ?? undefined;
   }
 
   async function readOpenDocument(file: FileEntry): Promise<OpenDocument> {
+    const code = editableDocumentKind(file.path, true) === 'code';
     const snapshot = await adapter.read(file.path);
     const doc: OpenDocument = {
       id: file.id,
       path: file.path,
+      ...(code ? { format: 'code' as const } : {}),
       content: snapshot.content,
       base: snapshot,
       saving: false,
       creating: file.pendingCreation,
       missing: false,
     };
-    if (!doc.creating) await hydrateDocumentLayout(doc);
+    if (!doc.creating && doc.format !== 'code') await hydrateDocumentLayout(doc);
     return doc;
   }
 
@@ -189,7 +196,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
       tabsLayout.activateTab(tableTabId(file.id), replaceId);
       return;
     }
-    if (!isMarkdownEntry(file)) return;
+    if (!documentKindForEntry(file)) return;
     let doc = documentIndex.byId.value.get(file.id);
     if (!doc) doc = await readOpenDocument(file);
     if (!current()) return;
@@ -232,12 +239,13 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
   }
 
   function prefetchFile(file: FileEntry) {
-    if (!adapter.prefetch || busy.value || isDisposed() || !isMarkdownEntry(file))
+    const kind = documentKindForEntry(file);
+    if (!adapter.prefetch || busy.value || isDisposed() || !kind)
       return;
     const entry = fileRegistry.value?.get(file.id);
     if (!entry || entry.pendingCreation) return;
     void adapter.prefetch(entry.path).catch(() => {});
-    if (/^[0-9a-f]{6}$/.test(entry.id)) {
+    if (kind === 'markdown' && /^[0-9a-f]{6}$/.test(entry.id)) {
       const path = documentLayoutPath(entry.id);
       if (fileRegistry.value?.at(path)) void adapter.prefetch(path).catch(() => {});
     }
@@ -252,18 +260,20 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     }
     const entry = fileRegistry.value?.get(file.id);
     if (!entry || entry.pendingCreation) return false;
-    if (!isMarkdownEntry(entry)) return false;
+    const kind = documentKindForEntry(entry);
+    if (!kind) return false;
     const snapshot = adapter.readCached?.(entry.path);
     if (!snapshot) return false;
     const doc: OpenDocument = {
       id: entry.id,
       path: entry.path,
+      ...(kind === 'code' ? { format: kind } : {}),
       content: snapshot.content,
       base: snapshot,
       saving: false,
       missing: false,
     };
-    if (/^[0-9a-f]{6}$/.test(entry.id)) {
+    if (kind === 'markdown' && /^[0-9a-f]{6}$/.test(entry.id)) {
       const path = documentLayoutPath(entry.id);
       const exists = !!fileRegistry.value?.at(path);
       const base = exists ? adapter.readCached?.(path) : null;
@@ -334,7 +344,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     file: FileEntry,
     options?: { historyIndex?: number; rawSource?: boolean },
   ) {
-    if (filePreviewHandler(file)) return openAttachment(file, options);
+    if (!options?.rawSource && filePreviewHandler(file)) return openAttachment(file, options);
     const editorHandler = options?.rawSource ? undefined : fileEditorHandler(file);
     if (editorHandler && (await openFileWithEditorHandler(file, editorHandler))) return;
     const creationAtRequest = fileOps.getCreationRevision();
@@ -354,7 +364,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     try {
       if (file.kind === 'file' && isDataTableFilePath(file.path))
         return openDataTable(file.id, options);
-      if (!isMarkdownEntry(file)) return;
+      if (!documentKindForEntry(file)) return;
       const replaceId =
         tabsLayout.isUtilityTab(activeId.value) &&
         !activeId.value.startsWith('blank:') &&
@@ -385,7 +395,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
 
   async function openFileInNewTab(file: FileEntry, options?: { rawSource?: boolean }) {
     try {
-      if (filePreviewHandler(file)) return openAttachmentInNewTab(file);
+      if (!options?.rawSource && filePreviewHandler(file)) return openAttachmentInNewTab(file);
       const editorHandler = options?.rawSource ? undefined : fileEditorHandler(file);
       if (editorHandler && (await openFileWithEditorHandler(file, editorHandler))) return;
       await serial(async () => {
@@ -497,7 +507,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
             (file) =>
               !file ||
               file.kind !== 'file' ||
-              !(isMarkdown(file.path) || isDataTableFilePath(file.path)),
+              !(documentKindForEntry(file) || isDataTableFilePath(file.path)),
           )
         )
           return;
