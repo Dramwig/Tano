@@ -15,7 +15,13 @@ import { agentInboxKey, type useAgentInboxController } from '../agents/agent-con
 import { AlignLeft, ArrowDown, ArrowLeft, ArrowUp, Bot, Check, ChevronDown, ChevronRight, ChevronsRight, CircleCheck, Copy, Cpu, createLucideIcon, FilePlus2, FileText, History, Image as ImageIcon, Languages, LoaderCircle, MessageCircle, MessageCirclePlus, Minus, MoreHorizontal, Paperclip, Pencil, Plug, Plus, RefreshCw, Reply, Quote, Search, Settings2, ShieldAlert, Sparkles, Square, Trash2, Undo2, X } from 'lucide-vue-next';
 import MarkdownEditor from '@tano/editor';
 import { confirmEntryReferenceDrop, droppedEntryReferences, entryReferenceDragType, referenceMarkdown } from '@tano/protocol';
-import type { AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSource, ReferenceIdentity } from '@tano/protocol';
+import type { AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSkillSummary, AssistantSource, ReferenceIdentity } from '@tano/protocol';
+import {
+  applySkillSelection,
+  detectSkillTrigger,
+  filterSkills,
+  type SkillTrigger,
+} from '../skills';
 import { assistantConnectionRequiredMessage, useAssistantStore } from '../store';
 import { isAssistantFile } from '../context/files';
 import { clipboardAssistantFiles } from '../context/attachments';
@@ -80,6 +86,9 @@ const popover = ref<'model' | 'reasoning' | 'add' | 'capabilities' | 'history' |
 const mentionTrigger = ref<MentionTrigger | null>(null);
 const mentionDismissedAt = ref<number | null>(null);
 const mentionActiveIndex = ref(0);
+const skillTrigger = ref<SkillTrigger | null>(null);
+const skillDismissedAt = ref<number | null>(null);
+const skillActiveIndex = ref(0);
 const isComposing = ref(false);
 function displayIcon(name: string, region: { x: string; y: string; width: string; height: string }) {
   return createLucideIcon(name, [
@@ -209,6 +218,17 @@ const mentionMenuOpen = computed(
   () =>
     !!mentionTrigger.value &&
     workspace.pluginContextProviders.length > 0 &&
+    !controlsLocked.value &&
+    !assistant.pendingUserInput,
+);
+const skillOptions = computed(() =>
+  skillTrigger.value ? filterSkills(assistant.availableSkills, skillTrigger.value.query) : [],
+);
+const skillMenuOpen = computed(
+  () =>
+    !mentionMenuOpen.value &&
+    !!skillTrigger.value &&
+    assistant.availableSkills.length > 0 &&
     !controlsLocked.value &&
     !assistant.pendingUserInput,
 );
@@ -412,12 +432,55 @@ function selectMention(entry: ActivePluginContextProvider) {
     textarea.value?.setSelectionRange(applied.caret, applied.caret);
   });
 }
+function refreshSkillTrigger() {
+  if (isComposing.value || !textarea.value || !assistant.availableSkills.length) {
+    skillTrigger.value = null;
+    return;
+  }
+  const caret = textarea.value.selectionStart ?? assistant.prompt.length;
+  const detected = detectSkillTrigger(assistant.prompt, caret);
+  if (!detected) {
+    skillTrigger.value = null;
+    skillDismissedAt.value = null;
+    return;
+  }
+  if (skillDismissedAt.value === detected.start) {
+    skillTrigger.value = null;
+    return;
+  }
+  skillDismissedAt.value = null;
+  skillTrigger.value = detected;
+  if (skillActiveIndex.value >= skillOptions.value.length) {
+    skillActiveIndex.value = 0;
+  }
+}
+function dismissSkillMenu() {
+  if (skillTrigger.value) {
+    skillDismissedAt.value = skillTrigger.value.start;
+    skillTrigger.value = null;
+  }
+}
+function selectSkill(entry: AssistantSkillSummary) {
+  const trigger = skillTrigger.value;
+  if (!trigger) return;
+  const applied = applySkillSelection(assistant.prompt, trigger, entry.name);
+  assistant.prompt = applied.text;
+  skillTrigger.value = null;
+  skillDismissedAt.value = null;
+  skillActiveIndex.value = 0;
+  void nextTick(() => {
+    textarea.value?.focus({ preventScroll: true });
+    textarea.value?.setSelectionRange(applied.caret, applied.caret);
+  });
+}
 function onComposerInput() {
   refreshMentionTrigger();
+  refreshSkillTrigger();
 }
 function onComposerKeyup(event: KeyboardEvent) {
   if (['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(event.key)) return;
   refreshMentionTrigger();
+  refreshSkillTrigger();
 }
 function sendKey(event: KeyboardEvent) {
   if (mentionMenuOpen.value) {
@@ -442,6 +505,31 @@ function sendKey(event: KeyboardEvent) {
       event.preventDefault();
       event.stopPropagation();
       dismissMentionMenu();
+      return;
+    }
+  }
+  if (skillMenuOpen.value) {
+    if (event.key === 'ArrowDown' && skillOptions.value.length) {
+      event.preventDefault();
+      skillActiveIndex.value = (skillActiveIndex.value + 1) % skillOptions.value.length;
+      return;
+    }
+    if (event.key === 'ArrowUp' && skillOptions.value.length) {
+      event.preventDefault();
+      skillActiveIndex.value =
+        (skillActiveIndex.value - 1 + skillOptions.value.length) % skillOptions.value.length;
+      return;
+    }
+    if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey && !event.isComposing && skillOptions.value.length) {
+      event.preventDefault();
+      const target = skillOptions.value[skillActiveIndex.value] ?? skillOptions.value[0];
+      if (target) selectSkill(target);
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      dismissSkillMenu();
       return;
     }
   }
@@ -662,6 +750,8 @@ watch(() => assistant.prompt, value => {
   if (!value) {
     mentionTrigger.value = null;
     mentionDismissedAt.value = null;
+    skillTrigger.value = null;
+    skillDismissedAt.value = null;
   }
   void nextTick(resizeInput);
 });
@@ -1084,6 +1174,43 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
             <p v-if="!mentionProviders.length" class="assistant-menu-empty">{{ t('没有匹配的插件上下文') }}</p>
           </div>
         </div>
+        <div
+          v-if="skillMenuOpen"
+          id="assistant-skill-options"
+          class="assistant-popover assistant-mention-menu"
+          data-surface-role="popover"
+          role="listbox"
+          :aria-label="t('技能联想')"
+        >
+          <div class="assistant-popover-heading">
+            <span>{{ t('调用 Agent Skill') }}</span>
+            <small>{{ t('↑↓ 选择 · Enter 确认') }}</small>
+          </div>
+          <div class="assistant-menu-scroll panel-scrollbar">
+            <button
+              v-for="(entry, index) in skillOptions"
+              :id="`assistant-skill-item-${index}`"
+              :key="entry.name"
+              type="button"
+              role="option"
+              class="assistant-menu-item assistant-mention-option"
+              :class="{ selected: index === skillActiveIndex }"
+              :aria-selected="index === skillActiveIndex"
+              @mouseenter="skillActiveIndex = index"
+              @mousedown.prevent="selectSkill(entry)"
+            >
+              <Sparkles :size="14" />
+              <span class="assistant-mention-body">
+                <span class="assistant-mention-title">
+                  <code>${{ entry.name }}</code>
+                  <span>{{ entry.sourceLabel ?? entry.source }}</span>
+                </span>
+                <small>{{ entry.description }}</small>
+              </span>
+            </button>
+            <p v-if="!skillOptions.length" class="assistant-menu-empty">{{ t('没有匹配的技能') }}</p>
+          </div>
+        </div>
       <AssistantQuestionCard v-if="assistant.pendingUserInput" :key="assistant.pendingUserInput.request.id" :request="assistant.pendingUserInput.request" />
       <form v-else class="assistant-composer" data-surface-role="card" @submit.prevent="closePopover(); assistant.send()">
         <div v-if="assistant.files.length || assistant.selection || assistant.attachments.length || assistant.pluginContextKeys.length" class="assistant-contexts">
@@ -1119,10 +1246,10 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
           :aria-controls="mentionMenuOpen ? 'assistant-mention-options' : undefined"
           :aria-activedescendant="mentionMenuOpen && mentionProviders[mentionActiveIndex] ? `assistant-mention-item-${mentionActiveIndex}` : undefined"
           @input="onComposerInput"
-          @click="refreshMentionTrigger"
+          @click="refreshMentionTrigger(); refreshSkillTrigger()"
           @keyup="onComposerKeyup"
           @compositionstart="isComposing = true"
-          @compositionend="isComposing = false; refreshMentionTrigger()"
+          @compositionend="isComposing = false; refreshMentionTrigger(); refreshSkillTrigger()"
           @keydown="sendKey"
           @paste="pasteAttachments"
         />

@@ -45,6 +45,7 @@ export function assistantSystemMessages(options: {
   rules?: { path: string; content: string }[];
   extraHints?: readonly string[];
   deferredCatalog?: readonly { id: string; summary: string }[];
+  skillsCatalog?: readonly { name: string; description: string; source: string }[];
 }): AssistantWireMessage[] {
   const names = new Set(options.tools.map(tool => tool.function.name));
   const hasShell = names.has('shell') || names.has('shell_exec');
@@ -77,6 +78,12 @@ export function assistantSystemMessages(options: {
       const catalogLines = options.deferredCatalog.map(item => `- ${item.id}: ${item.summary}`).join('\n');
       common.push(
         `以下能力组采用渐进式加载，未默认展开；遇到相关任务时先调用 load_tools({ groups: ["组名"] })，下一轮即可直接调用其工具：\n${catalogLines}`,
+      );
+    }
+    if (options.skillsCatalog?.length) {
+      const skillLines = options.skillsCatalog.map(item => `- ${item.name} [${item.source}]: ${item.description}`).join('\n');
+      common.push(
+        `以下 Agent Skills（专项工作流技能包）采用按需加载；当用户任务与某个技能描述匹配时，先调用 read_skill({ name: "技能名" }) 读取完整步骤，再按其指引执行（若技能包含 references/ 或 scripts/，可按需传 resource 读取或结合 baseDir 与 shell 运行）：\n${skillLines}`,
       );
     }
     for (const hint of options.extraHints ?? []) {

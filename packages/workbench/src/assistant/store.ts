@@ -6,7 +6,7 @@ import {
   parseAssistantAnswers,
 } from '@tano/protocol';
 import type { AssistantQuestion, AssistantQuestionAnswer, AssistantUserInput } from '@tano/protocol';
-import type { AssistantActivity, AssistantConnection, AssistantQuotaResult, AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSession, AssistantSource } from '@tano/protocol';
+import type { AssistantActivity, AssistantConnection, AssistantQuotaResult, AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSession, AssistantSkillSummary, AssistantSource } from '@tano/protocol';
 import { useWorkspaceStore } from '../stores/workspace';
 import { recordHelpCompleted } from '../help/help-checklist';
 import { useWorkbenchRuntime } from '../runtime';
@@ -27,6 +27,7 @@ import {
 import { createAssistantConnectionActions } from './context/connection-actions';
 import { loadCodingProjectRules, type ManagedDocumentBridge } from './agents/coding-harness';
 import { buildAssistantPluginBridge } from './agents/plugin-bridge-builder';
+import { buildAssistantSkillRegistry, listAvailableSkills } from './skills';
 import { createAssistantProposalActions } from './context/proposal-actions';
 
 export type AssistantConnectionCheck = { fingerprint: string; elapsedMs?: number; checkedAt?: number; message: string; failed: boolean };
@@ -119,6 +120,23 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
   const session = ref<AssistantSession | null>(null);
   const files = ref<string[]>([]);
   const pluginContextKeys = ref<string[]>([]);
+  const availableSkills = ref<AssistantSkillSummary[]>([]);
+  async function refreshSkills() {
+    if (inline || background || !workspace.workspace) {
+      availableSkills.value = [];
+      return;
+    }
+    const nativeDesktop = runtime.native && !runtime.mobile && runtime.adapter.mode === 'desktop';
+    try {
+      availableSkills.value = await listAvailableSkills({
+        workspaceId: workspace.workspace.id,
+        nativeDesktop,
+        installedPlugins: workspace.installedPlugins ?? [],
+      });
+    } catch {
+      availableSkills.value = [];
+    }
+  }
   function togglePluginContext(key: string) {
     if (busy.value || loading.value || applying.value) return;
     pluginContextKeys.value = pluginContextKeys.value.includes(key)
@@ -513,6 +531,17 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
           ? (transport.supportsMediaAttachments?.(connection.value, 'image') ?? true)
           : true,
       });
+      const nativeDesktop = runtime.native && !runtime.mobile && runtime.adapter.mode === 'desktop';
+      const skillsRegistry = !inline && !background
+        ? await buildAssistantSkillRegistry({
+            workspaceId: expected.id,
+            prompt: question,
+            nativeDesktop,
+            installedPlugins: workspace.installedPlugins ?? [],
+            cachedList: availableSkills.value,
+          })
+        : undefined;
+      abort.signal.throwIfAborted();
       let structureSnapshot: Awaited<ReturnType<typeof workspace.assistantStructures>> | undefined;
       let structureChanged = false;
       let responseActivity: Extract<AssistantActivity, { kind: 'text' }> | undefined;
@@ -530,6 +559,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
         deferFileManage: useUnifiedFiles,
         deferStructures: useUnifiedFiles,
         ...(deferredToolGroups.length ? { deferredToolGroups } : {}),
+        ...(skillsRegistry ? { skills: skillsRegistry } : {}),
         workspaceId: expected.id, runId: reply.id, sources: reply.sources!, history, rules: effectiveRules, prompt: question, signal: abort.signal,
         ...(pluginContext.length ? { pluginContext } : {}),
         ...(pluginBridge ? { pluginBridge } : {}),
@@ -700,6 +730,13 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     if (fullscreenTabId.value && !ids.includes(fullscreenTabId.value)) setDisplayMode('sidebar');
   });
   watch([connection, opened], () => { void reloadModels(); });
+  watch(
+    () => [workspace.workspace?.id, opened.value, workspace.installedPlugins?.length ?? 0] as const,
+    ([wsId, isOpen]) => {
+      if (wsId && isOpen && !inline && !background) void refreshSkills();
+    },
+    { immediate: true },
+  );
   if (!inline && !background && transport) {
     workspace.setPluginAiRunner?.(async ({ structured, request, signal }) => {
       let availableConnections = connections.value;
@@ -732,6 +769,6 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     abortModels();
   });
   return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, toggleCodingMode, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
-    files, pluginContextKeys, togglePluginContext, attachmentsEnabled, attachments, addClipboardAttachments, removeAttachment, selection, prompt, hasDraft, setBuiltInPrompt, error, progress, pendingUserInput, startDocumentDraft, submitUserInput, reasoningEffort, selectReasoningEffort, replyTarget, open, stop, settle, send, newSession, selectSession, deleteSession, review, verify,
+    files, pluginContextKeys, togglePluginContext, availableSkills, refreshSkills, attachmentsEnabled, attachments, addClipboardAttachments, removeAttachment, selection, prompt, hasDraft, setBuiltInPrompt, error, progress, pendingUserInput, startDocumentDraft, submitUserInput, reasoningEffort, selectReasoningEffort, replyTarget, open, stop, settle, send, newSession, selectSession, deleteSession, review, verify,
     undo, reject, publishSuggestions, saveConnection, removeConnection, reloadConnections, checkConnection, readConnectionKey, queryQuota, saveQuota, setManaged: (check: (id: string) => boolean) => { managed = check; } };
 }

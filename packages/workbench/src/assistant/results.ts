@@ -17,6 +17,7 @@ export function assistantToolLabel(name: string) {
   if (name === 'inspect_plugin_logs') return t('查看插件运行日志');
   if (name === 'open_plugin_view') return t('打开插件视图');
   if (name === 'load_tools') return t('按需加载工具能力');
+  if (name === 'read_skill') return t('读取技能说明');
   if (name === 'find' || name === 'code_find') return t('检索工作区文件');
   if (name === 'grep' || name === 'code_grep') return t('搜索文件内容');
   if (name === 'read' || name === 'code_read') return t('读取文件');

@@ -28,6 +28,7 @@ export * from './planning/plan-item';
 export * from './files/file-database';
 export * from './workspace/view-engine';
 export * from './ai/agent-gateway';
+export * from './ai/skills';
 export * from './workspace/data-table-query';
 export * from './editing/structured-merge';
 export * from './editing/entry-drag';

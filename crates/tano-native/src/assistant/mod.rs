@@ -22,6 +22,7 @@ mod api;
 pub(crate) mod cli;
 pub(crate) mod coding;
 pub(crate) mod quota;
+pub(crate) mod skills;
 
 #[derive(Default)]
 pub struct AssistantState {

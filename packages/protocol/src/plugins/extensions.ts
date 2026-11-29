@@ -165,6 +165,13 @@ export interface PluginAssistantContextProviderDefinition {
   description: string;
   maxBytes?: number;
 }
+export interface PluginAssistantSkillDefinition {
+  name: string;
+  description: string;
+  content: string;
+  requiresTools?: string[];
+  references?: Record<string, string>;
+}
 export interface PluginAiCompleteRequest {
   prompt: string;
   system?: string;
@@ -225,6 +232,8 @@ export interface ExecutablePluginManifest extends Omit<ObjectPluginManifest, 'ma
   assistantTools?: PluginAssistantToolDefinition[];
   /** Optional `@mention` domain context providers for Tano Assistant. */
   assistantContextProviders?: PluginAssistantContextProviderDefinition[];
+  /** Optional Agent Skills (`SKILL.md` style workflows) bundled by the plugin. */
+  assistantSkills?: PluginAssistantSkillDefinition[];
   /** Optional stateless RPC services exposed to other plugins via the host message bus. */
   services?: PluginServiceDefinition[];
   /** Optional declarations of services consumed from other plugins. */
@@ -289,7 +298,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
   if (value.manifestVersion === 1) return parseObjectPlugin(JSON.stringify(value));
   keys(value, ['manifestVersion', 'apiVersion', 'id', 'name', 'version', 'description', 'objectTypes',
     'relationTypes', 'permissions', 'networkOrigins', 'nativeCommands', 'commands', 'slashCommands', 'views',
-    'codeBlockRenderers', 'fileHandlers', 'assistantToolGroups', 'assistantTools', 'assistantContextProviders', 'services', 'usesServices',
+    'codeBlockRenderers', 'fileHandlers', 'assistantToolGroups', 'assistantTools', 'assistantContextProviders', 'assistantSkills', 'services', 'usesServices',
     'settingsSchema', 'activationEvents', 'automations', 'appearance', 'engines', 'platforms']);
   if (value.manifestVersion !== 2 || value.apiVersion !== 1) throw new Error('不支持此插件 API 版本');
   const base = parseObjectPlugin(JSON.stringify({ manifestVersion: 1, id: value.id, name: value.name,
@@ -589,6 +598,60 @@ export function parsePluginManifest(value: unknown): PluginManifest {
       },
     );
   }
+  let assistantSkills: PluginAssistantSkillDefinition[] | undefined;
+  if (value.assistantSkills !== undefined) {
+    if (!Array.isArray(value.assistantSkills) || !value.assistantSkills.length || value.assistantSkills.length > 8)
+      throw new Error('插件助手技能数量无效');
+    const seenSkills = new Set<string>();
+    assistantSkills = value.assistantSkills.map((item: unknown): PluginAssistantSkillDefinition => {
+      keys(item, ['name', 'description', 'content', 'requiresTools', 'references']);
+      const row = item as Record<string, unknown>;
+      if (typeof row.name !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(row.name) || seenSkills.has(row.name))
+        throw new Error('插件助手技能名称重复或无效');
+      if (!pluginText(row.description, 300))
+        throw new Error('插件助手技能说明无效');
+      if (typeof row.content !== 'string' || !row.content.trim() || new TextEncoder().encode(row.content).length > 32 * 1024)
+        throw new Error('插件助手技能正文不能为空且不能超过 32 KB');
+      let requiresTools: string[] | undefined;
+      if (row.requiresTools !== undefined) {
+        if (
+          !Array.isArray(row.requiresTools) ||
+          row.requiresTools.length > 8 ||
+          row.requiresTools.some(g => typeof g !== 'string' || !/^[a-z0-9][a-z0-9_:/-]{0,63}$/i.test(g))
+        )
+          throw new Error('插件助手技能 requiresTools 格式无效');
+        requiresTools = [...new Set(row.requiresTools as string[])];
+      }
+      let references: Record<string, string> | undefined;
+      if (row.references !== undefined) {
+        if (!pluginRecord(row.references)) throw new Error('插件助手技能 references 必须是对象');
+        const entries = Object.entries(row.references);
+        if (entries.length > 8) throw new Error('插件助手技能 references 最多包含 8 个文件');
+        references = {};
+        for (const [refPath, refContent] of entries) {
+          if (
+            !refPath ||
+            refPath.length > 120 ||
+            refPath.startsWith('/') ||
+            refPath.includes('..') ||
+            refPath.includes('\\') ||
+            typeof refContent !== 'string' ||
+            new TextEncoder().encode(refContent).length > 32 * 1024
+          )
+            throw new Error('插件助手技能 reference 路径或内容无效');
+          references[refPath] = refContent;
+        }
+      }
+      seenSkills.add(row.name);
+      return {
+        name: row.name,
+        description: row.description,
+        content: row.content,
+        ...(requiresTools?.length ? { requiresTools } : {}),
+        ...(references && Object.keys(references).length ? { references } : {}),
+      };
+    });
+  }
   let services: PluginServiceDefinition[] | undefined;
   if (value.services !== undefined) {
     if (!Array.isArray(value.services) || !value.services.length || value.services.length > 16)
@@ -672,6 +735,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
     ...(assistantToolGroups ? { assistantToolGroups } : {}),
     ...(assistantTools ? { assistantTools } : {}),
     ...(assistantContextProviders ? { assistantContextProviders } : {}),
+    ...(assistantSkills ? { assistantSkills } : {}),
     ...(services ? { services } : {}),
     ...(usesServices ? { usesServices } : {}),
     ...(settingsSchema ? { settingsSchema } : {}),
