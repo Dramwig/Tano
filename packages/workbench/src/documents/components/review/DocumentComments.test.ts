@@ -2,10 +2,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, reactive, ref } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
-import { DemoAdapter, sha256 } from '../../workspace/adapter';
-import { configureWorkbench } from '../../runtime';
-import { loadCommentFile, saveCommentChange } from '../../workspace/workspace-comments';
-import type { OpenDocument } from '../../stores/workspace';
+import { DemoAdapter, sha256 } from '../../../workspace/adapter';
+import { configureWorkbench } from '../../../runtime';
+import { loadCommentFile, saveCommentChange } from '../../../workspace/workspace-comments';
+import type { OpenDocument } from '../../../stores/workspace';
 import DocumentComments from './DocumentComments.vue';
 import { makeCommentAnchor } from '@tano/editor/comment-anchors';
 

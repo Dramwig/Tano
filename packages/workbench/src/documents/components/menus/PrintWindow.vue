@@ -5,13 +5,13 @@ import {
   nativeEmitTo as emitTo,
   nativeInvoke as invoke,
   nativeListen as listen,
-} from '../../platform/native-bridge';
+} from '../../../platform/native-bridge';
 import { Printer, X } from 'lucide-vue-next';
-import { PRINT_CONTENT, PRINT_LOADED, PRINT_READY, printWindowRequest, type PrintWindowContent } from '../print-window';
-import { defaultPrintSettings, printPageCss, printPapers, validPrintRanges } from '../print-settings';
-import PdfPreview from '../../files/components/PdfPreview.vue';
-import { t } from '../../i18n/i18n';
-import '../../styles.css';
+import { PRINT_CONTENT, PRINT_LOADED, PRINT_READY, printWindowRequest, type PrintWindowContent } from '../../io/print-window';
+import { defaultPrintSettings, printPageCss, printPapers, validPrintRanges } from '../../io/print-settings';
+import PdfPreview from '../../../files/components/PdfPreview.vue';
+import { t } from '../../../i18n/i18n';
+import '../../../styles.css';
 
 const request = printWindowRequest()!;
 const title = ref(t('正在准备打印…'));
@@ -54,7 +54,7 @@ async function print() {
   try {
     if (!nativeSettings.value) { window.print(); return; }
     if (destination.value === 'pdf') {
-      const { saveDocumentExport } = await import('../native-document-export');
+      const { saveDocumentExport } = await import('../../io/native-document-export');
       if (!(await saveDocumentExport(new Blob([pdf.value!.slice().buffer], { type: 'application/pdf' }), `${title.value}.pdf`, 'pdf'))) return;
     } else await invoke('document_print_submit', { settings: job() });
     await close();

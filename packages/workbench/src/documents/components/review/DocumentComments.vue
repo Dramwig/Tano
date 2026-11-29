@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useWindowContext } from '../../windows/context';
+import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 const requestAnimationFrame = (callback: FrameRequestCallback) => window.requestAnimationFrame(callback);
 const cancelAnimationFrame = (id: number) => window.cancelAnimationFrame(id);
@@ -7,8 +7,8 @@ const getComputedStyle = (element: Element, pseudo?: string | null) => window.ge
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
 import { isHTMLElement, isElement } from '@tano/editor/dom-realm';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
-import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
-import { t } from '../../i18n/i18n';
+import LoadingSkeleton from '../../../shell/components/LoadingSkeleton.vue';
+import { t } from '../../../i18n/i18n';
 import './review-card.css';
 import { computed, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, onUpdated, ref, watch } from 'vue';
 import { captureReviewRail, updateReviewRail, removeReviewRail } from './review-rail';
@@ -17,13 +17,13 @@ import { createHeadlessMarkdown } from '@tano/editor/headless';
 import { makeCommentAnchor, rebaseCommentAnchor, resolveCommentAnchor } from '@tano/editor/comment-anchors';
 import type { CommentAnchor, CommentFile, CommentKind, CommentMessage, CommentMention, CommentSpan, CommentThread } from '@tano/protocol';
 import type { CommentGeometry } from '@tano/editor/comment-projection';
-import { useWorkbenchRuntime } from '../../runtime';
-import { useWorkspaceStore } from '../../stores/workspace';
-import { recordHelpCompleted } from '../../help/help-checklist';
-import type { OpenDocument } from '../../stores/workspace';
-import { loadCommentFile, saveCommentChange } from '../../workspace/workspace-comments';
-import { refreshWorkspace, subscribeBackgroundRefresh } from '../../shell/background-refresh';
-import type { CommentAuthor, CommentChange, CommentMessageEdit, CommentMessageRemoval } from '../../workspace/workspace-comments';
+import { useWorkbenchRuntime } from '../../../runtime';
+import { useWorkspaceStore } from '../../../stores/workspace';
+import { recordHelpCompleted } from '../../../help/help-checklist';
+import type { OpenDocument } from '../../../stores/workspace';
+import { loadCommentFile, saveCommentChange } from '../../../workspace/workspace-comments';
+import { refreshWorkspace, subscribeBackgroundRefresh } from '../../../shell/background-refresh';
+import type { CommentAuthor, CommentChange, CommentMessageEdit, CommentMessageRemoval } from '../../../workspace/workspace-comments';
 import CommentComposer from './CommentComposer.vue';
 import CommentConversation from './CommentConversation.vue';
 import DocumentDiscussionHeader from './DocumentDiscussionHeader.vue';

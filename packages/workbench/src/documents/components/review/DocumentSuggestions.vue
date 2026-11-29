@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { useWindowContext } from '../../windows/context';
+import { useWindowContext } from '../../../windows/context';
 const { window } = useWindowContext();
 const requestAnimationFrame = (callback: FrameRequestCallback) => window.requestAnimationFrame(callback);
 const cancelAnimationFrame = (id: number) => window.cancelAnimationFrame(id);
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
 import { isElement } from '@tano/editor/dom-realm';
-import { t } from '../../i18n/i18n';
+import { t } from '../../../i18n/i18n';
 import './review-card.css';
 import { captureReviewRail, updateReviewRail, removeReviewRail } from './review-rail';
 import { computed, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, ref, watch } from 'vue';
@@ -15,11 +15,11 @@ import type { CommentMention, SuggestionDecorations } from '@tano/protocol';
 import { suggestionReviewThread } from '@tano/protocol';
 import CommentConversation from './CommentConversation.vue';
 import ReviewCard from './ReviewCard.vue';
-import type { CommentMessageEdit, CommentMessageRemoval } from '../../workspace/workspace-comments';
-import { useSuggestionStore } from '../../stores/suggestions';
-import { subscribeBackgroundRefresh } from '../../shell/background-refresh';
-import type { OpenDocument } from '../../stores/workspace';
-import { preserveSuggestedSource } from '../document-suggestions';
+import type { CommentMessageEdit, CommentMessageRemoval } from '../../../workspace/workspace-comments';
+import { useSuggestionStore } from '../../../stores/suggestions';
+import { subscribeBackgroundRefresh } from '../../../shell/background-refresh';
+import type { OpenDocument } from '../../../stores/workspace';
+import { preserveSuggestedSource } from '../../document-suggestions';
 
 const props = defineProps<{ document: OpenDocument; readonly: boolean; author: { id: string; name: string }; managed?: boolean; source?: boolean }>();
 const store = useSuggestionStore();

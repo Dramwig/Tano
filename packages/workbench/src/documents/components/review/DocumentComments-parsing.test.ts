@@ -5,10 +5,10 @@ import { createPinia } from 'pinia';
 import * as headless from '@tano/editor/headless';
 import { makeCommentAnchor } from '@tano/editor/comment-anchors';
 import type { CommentAnchor } from '@tano/protocol';
-import { DemoAdapter, sha256 } from '../../workspace/adapter';
-import { configureWorkbench } from '../../runtime';
-import { loadCommentFile, saveCommentChange } from '../../workspace/workspace-comments';
-import type { OpenDocument } from '../../stores/workspace';
+import { DemoAdapter, sha256 } from '../../../workspace/adapter';
+import { configureWorkbench } from '../../../runtime';
+import { loadCommentFile, saveCommentChange } from '../../../workspace/workspace-comments';
+import type { OpenDocument } from '../../../stores/workspace';
 import DocumentComments from './DocumentComments.vue';
 
 let app: ReturnType<typeof createApp> | undefined;

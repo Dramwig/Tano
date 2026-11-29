@@ -4,8 +4,8 @@ import { createApp, defineComponent, h, nextTick, reactive, ref } from 'vue';
 import type { CommentThread } from '@tano/protocol';
 import CommentConversation from './CommentConversation.vue';
 import { createPinia, disposePinia } from 'pinia';
-import { configureWorkbench } from '../../runtime';
-import { DemoAdapter } from '../../workspace/adapter';
+import { configureWorkbench } from '../../../runtime';
+import { DemoAdapter } from '../../../workspace/adapter';
 
 let app: ReturnType<typeof createApp> | undefined;
 let root: HTMLDivElement | undefined;

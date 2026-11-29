@@ -5,8 +5,8 @@ import {
   nativeEmitTo as emitTo,
   nativeListen as listen,
   type WebviewWindow,
-} from '../platform/native-bridge';
-import { t } from '../i18n/i18n';
+} from '../../platform/native-bridge';
+import { t } from '../../i18n/i18n';
 
 export const PRINT_READY = 'tano-print-ready';
 export const PRINT_CONTENT = 'tano-print-content';
@@ -30,7 +30,7 @@ export function printWindowRequest() {
 /** The host mounts only a static print surface, without opening a workspace or restoring an account. */
 export async function startDocumentPrintWindow(signal?: AbortSignal) {
   if (!printWindowRequest()) return false;
-  const [{ createApp, nextTick }, { default: PrintWindow }] = await Promise.all([import('vue'), import('./components/PrintWindow.vue')]);
+  const [{ createApp, nextTick }, { default: PrintWindow }] = await Promise.all([import('vue'), import('../components/menus/PrintWindow.vue')]);
   signal?.throwIfAborted();
   createApp(PrintWindow).mount('#app');
   await nextTick();

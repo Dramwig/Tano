@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Printer } from 'lucide-vue-next';
 import ShortcutHint from '@tano/editor/shortcut-hint';
-import { t } from '../../i18n/i18n';
-import { shortcutAriaLabel, shortcutKeys, shortcutLabel, type ShortcutBinding } from '../../shell/shortcuts';
+import { t } from '../../../i18n/i18n';
+import { shortcutAriaLabel, shortcutKeys, shortcutLabel, type ShortcutBinding } from '../../../shell/shortcuts';
 
 defineProps<{ busy?: boolean; disabled?: boolean; shortcut: ShortcutBinding; standalone?: boolean }>();
 defineEmits<{ select: [] }>();

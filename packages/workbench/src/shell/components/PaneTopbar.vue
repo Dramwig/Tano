@@ -31,9 +31,9 @@ import {
 import ButtonVisibilityGroup from './ButtonVisibilityGroup.vue';
 import WorkspaceBreadcrumb from './WorkspaceBreadcrumb.vue';
 import DocumentStatus from '../../documents/components/DocumentStatus.vue';
-import DocumentActionMenu from '../../documents/components/DocumentActionMenu.vue';
-import MarkdownRevealToggle from '../../documents/components/MarkdownRevealToggle.vue';
-import SourceCodeIcon from '../../documents/components/SourceCodeIcon.vue';
+import DocumentActionMenu from '../../documents/components/menus/DocumentActionMenu.vue';
+import MarkdownRevealToggle from '../../documents/components/menus/MarkdownRevealToggle.vue';
+import SourceCodeIcon from '../../documents/components/menus/SourceCodeIcon.vue';
 import PluginViewHeader from '../../plugins/components/views/PluginViewHeader.vue';
 import CalendarTopbarControls from '../../plans/components/CalendarTopbarControls.vue';
 import SshStatusBadge from '../../ssh/components/SshStatusBadge.vue';

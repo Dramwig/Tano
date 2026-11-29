@@ -39,7 +39,7 @@ import {
 import type { EditorSelectionContext } from '@tano/editor/selection-context';
 import type { DocumentFeatures } from '@tano/editor/runtime';
 import { blockIcons, headingIcons, customCalloutIcon, blockIconStrokeWidth } from '@tano/editor/block-icons';
-import TextStyleMenu from '../../documents/components/TextStyleMenu.vue';
+import TextStyleMenu from '../../documents/components/menus/TextStyleMenu.vue';
 import { useFormattingShortcuts } from '../use-formatting-shortcuts';
 const formattingShortcuts = useFormattingShortcuts();
 import { announceToolbarMenuOpen, isAnotherToolbarMenu, toolbarMenuOpenEvent } from '../toolbar-menu';

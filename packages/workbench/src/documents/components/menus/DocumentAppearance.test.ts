@@ -3,9 +3,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import type { App } from 'vue';
 import DocumentAppearance from './DocumentAppearance.vue';
-import { appearanceText } from '../document-appearance';
-import { documentCoverGroups, documentCoverPreset } from '../document-cover-gallery';
-import coverCatalog from '../../assets/covers/catalog.json';
+import { appearanceText } from '../../document-appearance';
+import { documentCoverGroups, documentCoverPreset } from '../../document-cover-gallery';
+import coverCatalog from '../../../assets/covers/catalog.json';
 
 let app: App;
 let root: HTMLDivElement;

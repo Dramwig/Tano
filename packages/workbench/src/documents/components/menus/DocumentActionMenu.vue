@@ -19,19 +19,19 @@ import {
 } from 'lucide-vue-next';
 import ShortcutHint from '@tano/editor/shortcut-hint';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
-import { t } from '../../i18n/i18n';
-import type { OpenDocument } from '../../stores/workspace-types';
+import { t } from '../../../i18n/i18n';
+import type { OpenDocument } from '../../../stores/workspace-types';
 import {
   workbenchDocumentsKey,
   workbenchModalsKey,
   workbenchPrefsKey,
   workbenchShellKey,
-} from '../../shell/workbench-context';
+} from '../../../shell/workbench-context';
 import DocumentExportMenu from './DocumentExportMenu.vue';
 import DocumentGlobalMenu from './DocumentGlobalMenu.vue';
 import DocumentPrintButton from './DocumentPrintButton.vue';
-import PageDisplayOptions from '../../shell/components/PageDisplayOptions.vue';
-import PluginMenu from '../../plugins/components/PluginMenu.vue';
+import PageDisplayOptions from '../../../shell/components/PageDisplayOptions.vue';
+import PluginMenu from '../../../plugins/components/PluginMenu.vue';
 
 defineProps<{
   paneId: string;

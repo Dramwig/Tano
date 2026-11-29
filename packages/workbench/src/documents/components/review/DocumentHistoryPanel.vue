@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { useWindowContext } from '../../windows/context';
+import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
-import { t, uiLocale } from '../../i18n/i18n';
+import { t, uiLocale } from '../../../i18n/i18n';
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
   AlertTriangle,
@@ -15,7 +15,7 @@ import {
   RefreshCw,
   X,
 } from 'lucide-vue-next';
-import type { Activity } from '../../stores/workspace';
+import type { Activity } from '../../../stores/workspace';
 import type { Component } from 'vue';
 
 type Page = 'versions' | 'updates';

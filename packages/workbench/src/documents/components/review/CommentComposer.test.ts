@@ -2,9 +2,9 @@
 import { afterEach, expect, it } from 'vitest';
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
-import { configureWorkbench } from '../../runtime';
-import { DemoAdapter } from '../../workspace/adapter';
-import { useWorkspaceStore } from '../../stores/workspace';
+import { configureWorkbench } from '../../../runtime';
+import { DemoAdapter } from '../../../workspace/adapter';
+import { useWorkspaceStore } from '../../../stores/workspace';
 import CommentComposer from './CommentComposer.vue';
 import type { CommentMention } from '@tano/protocol';
 

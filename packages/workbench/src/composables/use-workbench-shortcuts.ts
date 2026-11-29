@@ -2,7 +2,7 @@ import type { Ref } from 'vue';
 import type { EditorSelectionContext } from '@tano/editor/selection-context';
 import type { FileEntry } from '@tano/protocol';
 import type { useAssistantStore } from '../assistant/store';
-import type { DocumentExportFormat } from '../documents/document-export';
+import type { DocumentExportFormat } from '../documents/io/document-export';
 import type FileTree from '../files/components/FileTree.vue';
 import type { SelectionTodoSession } from '../plans/selection-todo';
 import type { WorkbenchExtensions } from '../runtime';

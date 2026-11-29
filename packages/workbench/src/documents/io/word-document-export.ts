@@ -7,7 +7,7 @@ import {
 import type { ILevelsOptions, IParagraphOptions, IRunOptions, ParagraphChild } from 'docx';
 import { basename } from '@tano/protocol';
 import type { DocumentExportOptions } from './document-export';
-import { latinFontAliasPrefix } from '../appearance/editor-font';
+import { latinFontAliasPrefix } from '../../appearance/editor-font';
 
 const mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const pageWidth = 11906, pageHeight = 16838, margin = 850;

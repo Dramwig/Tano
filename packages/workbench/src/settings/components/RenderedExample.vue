@@ -8,7 +8,7 @@ import { prepareEditorPreview } from '@tano/editor/preview';
 import { defaultCapabilities, defaultEditorPreferences, type EditorPreferences, type WorkspaceCapabilities } from '@tano/editor/runtime';
 import { previewResource, previewTargets } from '../../files/preview-samples';
 import { t } from '../../i18n/i18n';
-import CalloutIconPicker from '../../documents/components/CalloutIconPicker.vue';
+import CalloutIconPicker from '../../documents/components/menus/CalloutIconPicker.vue';
 
 const props = defineProps<{
   markdown: string; properties?: boolean; source?: 'math' | 'mermaid'; livePreview?: boolean;

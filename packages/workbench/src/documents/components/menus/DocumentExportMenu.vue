@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { useWindowContext } from '../../windows/context';
+import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
-import { t } from '../../i18n/i18n';
+import { t } from '../../../i18n/i18n';
 import { nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { ArrowDownToLine, ChevronRight, Code2, FileText, Image, FileType } from 'lucide-vue-next';
-import type { DocumentExportFormat } from '../document-export';
-import WordFileIcon from '../../files/components/WordFileIcon.vue';
+import type { DocumentExportFormat } from '../../io/document-export';
+import WordFileIcon from '../../../files/components/WordFileIcon.vue';
 import { useDocumentSubmenu } from './use-document-submenu';
 
 defineProps<{ disabled?: boolean }>();

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { t } from '../../i18n/i18n';
-import { shortcutAriaLabel, shortcutKeys } from '../../shell/shortcuts';
-import type { ShortcutBinding } from '../../shell/shortcuts';
+import { t } from '../../../i18n/i18n';
+import { shortcutAriaLabel, shortcutKeys } from '../../../shell/shortcuts';
+import type { ShortcutBinding } from '../../../shell/shortcuts';
 
 defineProps<{ modelValue: boolean; source: boolean; shortcut?: ShortcutBinding }>();
 defineEmits<{ 'update:modelValue': [value: boolean] }>();

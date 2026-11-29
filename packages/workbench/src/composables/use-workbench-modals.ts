@@ -464,10 +464,10 @@ export function useWorkbenchModals(deps: WorkbenchModalsDeps) {
       );
       const filename = workspaceArchiveName(current.name);
       if (native) {
-        const { saveDocumentExport } = await import('../documents/native-document-export');
+        const { saveDocumentExport } = await import('../documents/io/native-document-export');
         await saveDocumentExport(blob, filename, 'zip');
       } else {
-        const { downloadExport } = await import('../documents/document-export');
+        const { downloadExport } = await import('../documents/io/document-export');
         downloadExport(blob, filename);
       }
     } catch (error) {

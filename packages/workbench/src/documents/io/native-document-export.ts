@@ -1,4 +1,4 @@
-import { nativeInvoke as invoke, nativeSaveDialog as save } from '../platform/native-bridge';
+import { nativeInvoke as invoke, nativeSaveDialog as save } from '../../platform/native-bridge';
 import type { DocumentExportFormat } from './document-export';
 
 export async function saveDocumentExport(blob: Blob, filename: string, format: DocumentExportFormat | 'zip' | 'csv') {

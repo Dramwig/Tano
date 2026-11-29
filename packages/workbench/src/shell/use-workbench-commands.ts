@@ -3,7 +3,7 @@ import { storeToRefs } from 'pinia';
 import { defaultSelectionContext, type EditorSelectionContext } from '@tano/editor/selection-context';
 import type { FileEntry } from '@tano/protocol';
 import type { useAssistantStore } from '../assistant/store';
-import type { DocumentExportFormat } from '../documents/document-export';
+import type { DocumentExportFormat } from '../documents/io/document-export';
 import { t } from '../i18n/i18n';
 import { isFeatureEnabled } from '../features';
 import { mobile } from '../platform/platform';

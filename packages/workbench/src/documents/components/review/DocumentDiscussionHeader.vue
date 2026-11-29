@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '../../i18n/i18n';
+import { t } from '../../../i18n/i18n';
 defineProps<{ count: number }>();
 </script>
 <template>

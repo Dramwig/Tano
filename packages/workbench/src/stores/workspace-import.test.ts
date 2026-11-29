@@ -4,7 +4,7 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { configureWorkbench } from '../runtime';
 import { DemoAdapter } from '../workspace/adapter';
 import { useWorkspaceStore } from './workspace';
-import type { PreparedImport } from '../documents/document-import';
+import type { PreparedImport } from '../documents/io/document-import';
 
 let pinia: ReturnType<typeof createPinia>;
 let adapter: DemoAdapter;

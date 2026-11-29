@@ -22,7 +22,7 @@ import {
   resourceMarkdown,
   type AttachmentService,
 } from '../files/attachments';
-import type { DocumentExportFormat, DocumentExportOptions } from '../documents/document-export';
+import type { DocumentExportFormat, DocumentExportOptions } from '../documents/io/document-export';
 import { documentStarter, templateStarterBody } from '../documents/document-starters';
 import { documentStatusItems, type DocumentSyncStatus } from '../documents/document-status';
 import { recordHelpCompleted } from '../help/help-checklist';
@@ -932,7 +932,7 @@ export function useDocumentActions(deps: DocumentActionsDeps) {
     menu.value = false;
     printBusy.value = true;
     try {
-      const { printDocument } = await import('../documents/document-print');
+      const { printDocument } = await import('../documents/io/document-print');
       await printDocument(options);
     } catch (reason) {
       store.report(t('打印失败：{0}', [reason instanceof Error ? reason.message : String(reason)]));
@@ -949,12 +949,12 @@ export function useDocumentActions(deps: DocumentActionsDeps) {
     exportBusy.value = true;
     try {
       const { downloadExport, exportFilename, renderDocumentExport } = await import(
-        '../documents/document-export'
+        '../documents/io/document-export'
       );
       const blob = await renderDocumentExport(options, format);
       const filename = exportFilename(options.path, format);
       if (localNative) {
-        const { saveDocumentExport } = await import('../documents/native-document-export');
+        const { saveDocumentExport } = await import('../documents/io/native-document-export');
         if (!(await saveDocumentExport(blob, filename, format))) return;
       } else downloadExport(blob, filename);
       recordHelpCompleted('export-document');

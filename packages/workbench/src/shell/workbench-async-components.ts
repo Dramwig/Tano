@@ -9,7 +9,7 @@ export const MarkdownEditor = defineAsyncComponent({
   loadingComponent: MarkdownEditorSkeleton,
 });
 export const CalloutIconPicker = defineAsyncComponent(
-  () => import('../documents/components/CalloutIconPicker.vue'),
+  () => import('../documents/components/menus/CalloutIconPicker.vue'),
 );
 export const SourceEditor = loadingComponent(() => import('@tano/editor/source-editor'), 'editor');
 export const CodeEditor = loadingComponent(() => import('@tano/editor/code-editor'), 'editor');
@@ -20,7 +20,7 @@ export const TemplateLibrary = loadingComponent(
 );
 // Discussion and annotation surfaces decide their own visibility and loading state.
 export const DocumentComments = defineAsyncComponent(
-  () => import('../documents/components/DocumentComments.vue'),
+  () => import('../documents/components/review/DocumentComments.vue'),
 );
 export const SelectionTodoDialog = defineAsyncComponent(
   () => import('../plans/components/SelectionTodoDialog.vue'),
@@ -31,7 +31,7 @@ export const RelationGraph = loadingComponent(
 );
 export const EditorTools = defineAsyncComponent(() => import('./components/EditorTools.vue'));
 export const DocumentHistoryPanel = loadingComponent(
-  () => import('../documents/components/DocumentHistoryPanel.vue'),
+  () => import('../documents/components/review/DocumentHistoryPanel.vue'),
   'document',
 );
 export const AgentPanel = loadingComponent(() => import('../assistant/components/AgentPanel.vue'));
@@ -41,7 +41,7 @@ export const AgentPanel = loadingComponent(() => import('../assistant/components
 export const AssistantPanel = defineAsyncComponent(
   () => import('../assistant/components/AssistantPanel.vue'),
 );
-export const DiffDialog = defineAsyncComponent(() => import('../documents/components/DiffDialog.vue'));
+export const DiffDialog = defineAsyncComponent(() => import('../documents/components/review/DiffDialog.vue'));
 export const MobileRecycle = defineAsyncComponent(() => import('./components/MobileRecycle.vue'));
 export const SettingsPanel = defineAsyncComponent(() => import('../settings/components/SettingsPanel.vue'));
 export const ObjectDetailModal = defineAsyncComponent(

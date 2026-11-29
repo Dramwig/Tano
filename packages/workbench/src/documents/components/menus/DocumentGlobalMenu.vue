@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { useWindowContext } from '../../windows/context';
+import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
-import { t } from '../../i18n/i18n';
+import { t } from '../../../i18n/i18n';
 import { nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { Settings2, ChevronRight } from 'lucide-vue-next';
 import { useDocumentSubmenu } from './use-document-submenu';

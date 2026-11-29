@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { useWindowContext } from '../../windows/context';
+import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 
 import { isNode } from '@tano/editor/dom-realm';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
-import { t, uiLocale } from '../../i18n/i18n';
+import { t, uiLocale } from '../../../i18n/i18n';
 import './review-card.css';
 import { relativeTime } from './review-time';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Bot, Check, MoreHorizontal, Pencil, Reply, RotateCcw, Trash2, UserRound, X } from 'lucide-vue-next';
 import type { CommentMessage, CommentMention, CommentThread } from '@tano/protocol';
-import type { CommentMessageEdit, CommentMessageRemoval } from '../../workspace/workspace-comments';
+import type { CommentMessageEdit, CommentMessageRemoval } from '../../../workspace/workspace-comments';
 import CommentComposer from './CommentComposer.vue';
 
 const props = defineProps<{ thread: CommentThread; quote?: string; local?: boolean; preview?: boolean; readonly: boolean; busy: boolean; authorId: string; authorName: string; assistant?: boolean }>();

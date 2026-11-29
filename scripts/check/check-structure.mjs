@@ -47,8 +47,6 @@ const RATCHET_LIMITS = {
   'packages/editor/src/views': 18,
   'packages/protocol/src/domain': 16,
   'packages/workbench/src/composables': 18,
-  'packages/workbench/src/documents': 21,
-  'packages/workbench/src/documents/components': 36,
   'packages/workbench/src/plans/components': 25,
   'packages/workbench/src/settings/components': 17,
   'packages/workbench/src/shell': 35,

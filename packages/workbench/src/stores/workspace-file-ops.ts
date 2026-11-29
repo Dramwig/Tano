@@ -12,7 +12,7 @@ import {
 } from '@tano/protocol';
 import type { createDataTableController } from '../data-tables/data-table-controller';
 import { isTableTab, tableFileId, tableTabId } from '../data-tables/data-tables';
-import type { PreparedImport } from '../documents/document-import';
+import type { PreparedImport } from '../documents/io/document-import';
 import type { useDocumentIndex } from '../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
 import { planFileMove } from '../files/file-move';

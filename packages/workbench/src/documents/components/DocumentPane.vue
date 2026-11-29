@@ -29,10 +29,10 @@ import PageSearch from '../../shell/components/PageSearch.vue';
 import PluginDocumentSlot from '../../plugins/components/views/PluginDocumentSlot.vue';
 import DocumentScrollbar from './DocumentScrollbar.vue';
 import DocumentStarter from './DocumentStarter.vue';
-import DocumentSuggestions from './DocumentSuggestions.vue';
+import DocumentSuggestions from './review/DocumentSuggestions.vue';
 import DocumentTitle from './DocumentTitle.vue';
-import MarkdownRevealToggle from './MarkdownRevealToggle.vue';
-import SourceCodeIcon from './SourceCodeIcon.vue';
+import MarkdownRevealToggle from './menus/MarkdownRevealToggle.vue';
+import SourceCodeIcon from './menus/SourceCodeIcon.vue';
 
 const props = defineProps<{
   pane: WorkspacePane;

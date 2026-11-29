@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { CirclePlus } from 'lucide-vue-next';
-import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
-import WorkspaceIconPicker from '../../workspace/components/WorkspaceIconPicker.vue';
-import { t } from '../../i18n/i18n';
+import WorkspaceIcon from '../../../workspace/components/WorkspaceIcon.vue';
+import WorkspaceIconPicker from '../../../workspace/components/WorkspaceIconPicker.vue';
+import { t } from '../../../i18n/i18n';
 
 defineProps<{ icon: string; readonly?: boolean }>();
 const emit = defineEmits<{ select: [icon: string] }>();
