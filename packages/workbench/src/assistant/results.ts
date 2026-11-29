@@ -24,6 +24,10 @@ export function assistantToolLabel(name: string) {
   if (name === 'edit' || name === 'code_edit') return t('局部修改文件');
   if (name === 'write' || name === 'code_write') return t('写入文件');
   if (name === 'shell' || name === 'shell_exec') return t('执行终端命令');
+  if (name === 'shell_task') return t('管理后台进程');
+  if (name === 'web_fetch') return t('抓取网页内容');
+  if (name === 'run_subagent') return t('派发只读调研子代理');
+  if (name.startsWith('mcp__')) return t('调用外部 MCP 工具');
   try {
     const customLabel = resolveAssistantExtension(useWorkbenchRuntime())?.toolLabel?.(name);
     if (customLabel) return customLabel;

@@ -19,6 +19,7 @@ export const UNIFIED_FILE_TOOL_NAMES = new Set([
   'edit',
   'write',
   'shell',
+  'shell_task',
   // Legacy aliases retained for mid-session compatibility
   'code_find',
   'code_grep',
@@ -135,25 +136,44 @@ export function buildUnifiedCoreTools(options: { includeShell: boolean; readOnly
   }
 
   if (options.includeShell) {
-    tools.push({
-      type: 'function',
-      function: {
-        name: 'shell',
-        description:
-          '在当前工作区目录执行终端命令（编译、类型检查、单元测试、依赖安装、Git 操作等）。本地开发命令自动直接执行并返回 exitCode 与首尾截断后的 stdout/stderr；对外不可逆发布操作（如 git push / npm publish）会生成确认卡片等待批准。',
-        parameters: {
-          type: 'object',
-          additionalProperties: false,
-          properties: {
-            command: { type: 'string', description: '要执行的命令字符串' },
-            cwd: { type: 'string', description: '可选工作区内相对子目录，留空表示工作区根目录' },
-            timeoutMs: { type: 'integer', description: '超时时间（毫秒，默认 60000，最大 300000）' },
-            reason: { type: 'string', description: '可选：简明说明执行目的' },
+    tools.push(
+      {
+        type: 'function',
+        function: {
+          name: 'shell',
+          description:
+            '在当前工作区目录执行终端命令（编译、类型检查、单元测试、依赖安装、Git 操作或后台启动开发服务器）。本地开发命令自动直接执行；传 background=true 可在后台运行并返回 taskId（配合 shell_task 查看日志或停止）；对外不可逆发布（如 git push / npm publish）会生成确认卡片。',
+          parameters: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              command: { type: 'string', description: '要执行的命令字符串' },
+              cwd: { type: 'string', description: '可选工作区内相对子目录，留空表示工作区根目录' },
+              timeoutMs: { type: 'integer', description: '超时时间（毫秒，默认 60000，最大 300000）' },
+              background: { type: 'boolean', description: '可选：true 表示后台异步启动（如 dev server），立即返回 taskId' },
+              reason: { type: 'string', description: '可选：简明说明执行目的' },
+            },
+            required: ['command'],
           },
-          required: ['command'],
         },
       },
-    });
+      {
+        type: 'function',
+        function: {
+          name: 'shell_task',
+          description: '管理通过 shell(background=true) 启动的后台进程：列出任务（list）、查看最新输出日志（logs）、终止进程树（kill）。',
+          parameters: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              action: { type: 'string', enum: ['list', 'logs', 'kill'], description: '操作类型' },
+              taskId: { type: 'string', description: 'logs 或 kill 时必填的后台任务 ID' },
+            },
+            required: ['action'],
+          },
+        },
+      },
+    );
   }
 
   return tools;
@@ -452,6 +472,7 @@ export async function executeCodingHarnessTool(
       oldText: args.oldText,
       newText: args.newText,
       baseHash: args.baseHash,
+      runId: context.runId,
     });
     return { kind: 'result', data };
   }
@@ -538,6 +559,23 @@ export async function executeCodingHarnessTool(
       path: relPath,
       content: args.content,
       ...(typeof args.baseHash === 'string' ? { baseHash: args.baseHash } : {}),
+      runId: context.runId,
+    });
+    return { kind: 'result', data };
+  }
+
+  if (name === 'shell_task') {
+    if (!context.includeShell) {
+      throw new Error('当前环境未开启本地终端能力');
+    }
+    const action = typeof args.action === 'string' ? args.action.trim() : '';
+    if (!['list', 'logs', 'kill'].includes(action)) {
+      throw new Error('shell_task 的 action 必须为 list、logs 或 kill');
+    }
+    const data = await callNative('assistant_shell_task', {
+      workspaceId: context.workspaceId,
+      action,
+      ...(typeof args.taskId === 'string' && args.taskId.trim() ? { taskId: args.taskId.trim() } : {}),
     });
     return { kind: 'result', data };
   }
@@ -552,6 +590,7 @@ export async function executeCodingHarnessTool(
     const command = args.command.trim();
     const cwd = typeof args.cwd === 'string' && args.cwd.trim() ? args.cwd.trim() : undefined;
     const timeoutMs = typeof args.timeoutMs === 'number' ? args.timeoutMs : undefined;
+    const background = args.background === true;
     const reason =
       typeof args.reason === 'string' && args.reason.trim()
         ? args.reason.trim()
@@ -567,6 +606,7 @@ export async function executeCodingHarnessTool(
         command,
         ...(cwd ? { cwd } : {}),
         ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+        ...(background ? { background: true } : {}),
       });
       return { kind: 'result', data };
     }

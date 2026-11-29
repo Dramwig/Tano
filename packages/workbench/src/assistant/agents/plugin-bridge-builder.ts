@@ -6,6 +6,12 @@ import {
   UNIFIED_FILE_TOOL_NAMES,
   type ManagedDocumentBridge,
 } from './coding-harness';
+import { invokeExternalMcpTool, type CompiledMcpBridge } from './mcp-client';
+import {
+  executeWebFetchTool,
+  SUBAGENT_TOOL_SCHEMA,
+  WEB_FETCH_TOOL_SCHEMA,
+} from './subagent';
 import {
   canPluginToolExecute,
   compilePluginAssistantTools,
@@ -41,6 +47,8 @@ export function buildAssistantPluginBridge(options: {
   codingMode?: boolean;
   managedDocs?: ManagedDocumentBridge;
   mentionedPluginIds?: readonly string[];
+  externalMcp?: CompiledMcpBridge;
+  subagentRunner?: (task: string, scopePath: string | undefined, signal: AbortSignal) => Promise<unknown>;
   supportsImageAttachments?: boolean;
 }) {
   const {
@@ -54,6 +62,8 @@ export function buildAssistantPluginBridge(options: {
     codingMode,
     managedDocs,
     mentionedPluginIds,
+    externalMcp,
+    subagentRunner,
     supportsImageAttachments,
   } = options;
 
@@ -242,6 +252,23 @@ export function buildAssistantPluginBridge(options: {
       });
     }
   }
+  if (nativeDesktop) {
+    deferredToolGroups.push({
+      id: 'web',
+      summary: '受控联网读取：抓取外部 HTTPS 文档/网页并净化为纯净文本（防 SSRF）',
+      tools: [WEB_FETCH_TOOL_SCHEMA],
+    });
+  }
+  if (subagentRunner) {
+    deferredToolGroups.push({
+      id: 'subagent',
+      summary: '只读调研子代理：在独立上下文中执行源码/资料调研并仅返回精炼结论',
+      tools: [SUBAGENT_TOOL_SCHEMA],
+    });
+  }
+  if (externalMcp?.deferredGroups.length) {
+    deferredToolGroups.push(...externalMcp.deferredGroups);
+  }
 
   const eagerTools = [...unifiedCoreTools, ...eagerPluginTools];
   const hasAnyBridgeCapability =
@@ -252,6 +279,9 @@ export function buildAssistantPluginBridge(options: {
         tools: eagerTools,
         isPluginTool: (name: string) =>
           (useUnifiedFiles && UNIFIED_FILE_TOOL_NAMES.has(name)) ||
+          (nativeDesktop && name === 'web_fetch') ||
+          (!!subagentRunner && name === 'run_subagent') ||
+          !!externalMcp?.toolMap.has(name) ||
           PLUGIN_OPS_TOOL_NAMES.has(name) ||
           extensionToolNames.has(name) ||
           compiledPlugins.pluginTools.has(name),
@@ -272,6 +302,28 @@ export function buildAssistantPluginBridge(options: {
               includeShell,
               managedDocs,
             });
+          }
+          if (nativeDesktop && call.function.name === 'web_fetch') {
+            return { kind: 'result' as const, data: await executeWebFetchTool(args) };
+          }
+          if (subagentRunner && call.function.name === 'run_subagent') {
+            if (typeof args.task !== 'string' || !args.task.trim()) {
+              throw new Error('run_subagent 缺少有效的 task 参数');
+            }
+            const scopePath = typeof args.path === 'string' && args.path.trim() ? args.path.trim() : undefined;
+            return { kind: 'result' as const, data: await subagentRunner(args.task.trim(), scopePath, signal) };
+          }
+          const mcpTarget = externalMcp?.toolMap.get(call.function.name);
+          if (mcpTarget) {
+            return {
+              kind: 'result' as const,
+              data: await invokeExternalMcpTool({
+                workspaceId: expected.id,
+                server: mcpTarget.server,
+                tool: mcpTarget.tool,
+                args,
+              }),
+            };
           }
           if (assistantExtension && extensionToolNames.has(call.function.name)) {
             const extResult = await assistantExtension.executeTool(call.function.name, args, {

@@ -21,13 +21,19 @@ pub(crate) mod cc_switch;
 mod api;
 pub(crate) mod cli;
 pub(crate) mod coding;
+pub(crate) mod coding_runtime;
+pub(crate) mod mcp_client;
 pub(crate) mod quota;
 pub(crate) mod skills;
+pub(crate) mod web;
 
 #[derive(Default)]
 pub struct AssistantState {
     requests: Mutex<Requests>,
     profiles: Mutex<HashMap<String, api::Profile>>,
+    pub(crate) mcp_pool: mcp_client::McpClientPool,
+    pub(crate) bg_processes: coding_runtime::BackgroundProcessManager,
+    pub(crate) checkpoints: coding_runtime::CodeCheckpointStore,
 }
 
 #[derive(Default)]
@@ -81,6 +87,8 @@ impl AssistantState {
         if let Ok(requests) = self.requests.lock() {
             requests.stop_window(label);
         }
+        self.bg_processes.kill_all();
+        self.mcp_pool.clear();
     }
 }
 

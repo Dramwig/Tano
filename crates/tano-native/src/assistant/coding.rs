@@ -114,6 +114,10 @@ pub struct ShellExecResult {
     pub stdout: String,
     pub stderr: String,
     pub truncated: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub task_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub running: Option<bool>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -852,6 +856,8 @@ pub(crate) async fn shell_exec_impl(
         stdout,
         stderr,
         truncated: stdout_overflow || stderr_overflow || stdout_trunc || stderr_trunc,
+        task_id: None,
+        running: Some(false),
     })
 }
 
@@ -876,9 +882,23 @@ pub async fn assistant_code_edit(
     old_text: String,
     new_text: String,
     base_hash: String,
+    run_id: Option<String>,
     state: State<'_, AppState>,
+    assistant_state: State<'_, super::AssistantState>,
 ) -> Result<CodeEditResult, String> {
     let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
+    if let Some(ref rid) = run_id {
+        if let Ok((existing, rel)) = resolve_existing_file(&root, &path) {
+            if let Ok(bytes) = std::fs::read(&existing) {
+                assistant_state.checkpoints.record_before_write(
+                    &workspace_id,
+                    rid,
+                    &rel,
+                    Some(bytes),
+                );
+            }
+        }
+    }
     tokio::task::spawn_blocking(move || {
         code_edit_impl(&root, &path, &old_text, &new_text, &base_hash)
     })
@@ -892,9 +912,23 @@ pub async fn assistant_code_write(
     path: String,
     content: String,
     base_hash: Option<String>,
+    run_id: Option<String>,
     state: State<'_, AppState>,
+    assistant_state: State<'_, super::AssistantState>,
 ) -> Result<CodeWriteResult, String> {
     let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
+    if let Some(ref rid) = run_id {
+        if let Ok((target, rel)) = resolve_write_file(&root, &path) {
+            let orig = if target.is_file() {
+                std::fs::read(&target).ok()
+            } else {
+                None
+            };
+            assistant_state
+                .checkpoints
+                .record_before_write(&workspace_id, rid, &rel, orig);
+        }
+    }
     tokio::task::spawn_blocking(move || {
         code_write_impl(&root, &path, &content, base_hash.as_deref())
     })
@@ -960,9 +994,36 @@ pub async fn assistant_shell_exec(
     command: String,
     cwd: Option<String>,
     timeout_ms: Option<u64>,
+    background: Option<bool>,
     state: State<'_, AppState>,
+    assistant_state: State<'_, super::AssistantState>,
 ) -> Result<ShellExecResult, String> {
     let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
+    if background == Some(true) {
+        let cmd_trimmed = command.trim();
+        if cmd_trimmed.is_empty() {
+            return Err("执行的命令不能为空".into());
+        }
+        let (work_dir, rel_cwd) = resolve_existing_dir(&root, cwd.as_deref())?;
+        let summary = assistant_state.bg_processes.spawn_background(
+            &workspace_id,
+            &work_dir,
+            rel_cwd,
+            cmd_trimmed,
+        )?;
+        return Ok(ShellExecResult {
+            command: summary.command,
+            cwd: summary.cwd,
+            exit_code: None,
+            timed_out: false,
+            duration_ms: 0,
+            stdout: String::new(),
+            stderr: String::new(),
+            truncated: false,
+            task_id: Some(summary.task_id),
+            running: Some(true),
+        });
+    }
     shell_exec_impl(&root, &command, cwd.as_deref(), timeout_ms).await
 }
 

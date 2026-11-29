@@ -87,6 +87,11 @@ fn desktop_handler(command: &str) -> Option<InvokeHandler> {
             assistant::coding::assistant_code_grep,
             assistant::coding::assistant_code_project_rules,
             assistant::coding::assistant_shell_exec,
+            assistant::coding_runtime::assistant_shell_task,
+            assistant::coding_runtime::assistant_code_rollback,
+            assistant::mcp_client::assistant_mcp_servers_list,
+            assistant::mcp_client::assistant_mcp_tool_call,
+            assistant::web::assistant_web_fetch,
             assistant::skills::assistant_skills_list,
             assistant::skills::assistant_skill_read,
         ]);

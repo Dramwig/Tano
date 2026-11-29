@@ -26,8 +26,11 @@ import {
 } from '../plugins/runtime/assistant-bridge';
 import { createAssistantConnectionActions } from './context/connection-actions';
 import { loadCodingProjectRules, type ManagedDocumentBridge } from './agents/coding-harness';
+import { loadExternalMcpBridge } from './agents/mcp-client';
 import { buildAssistantPluginBridge } from './agents/plugin-bridge-builder';
+import { executeReadOnlySubagent } from './agents/subagent';
 import { buildAssistantSkillRegistry, listAvailableSkills } from './skills';
+import { buildForkedSession, compactSessionWithLlm, rollbackCodeCheckpoint } from './context/compaction';
 import { createAssistantProposalActions } from './context/proposal-actions';
 
 export type AssistantConnectionCheck = { fingerprint: string; elapsedMs?: number; checkedAt?: number; message: string; failed: boolean };
@@ -369,8 +372,55 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       await answerUserInput(id, answers);
     } catch (reason) { error.value = String(reason); }
   }
+  async function compactCurrentSession() {
+    if (!transport || busy.value || applying.value || loading.value || !session.value) return;
+    if (!connection.value) { error.value = assistantConnectionRequiredMessage; return; }
+    if (!isAssistantModelId(modelId.value)) { error.value = '请为当前对话选择模型'; return; }
+    busy.value = true; error.value = ''; progress.value = '正在压缩上下文…';
+    const abort = new AbortController(); controller = abort;
+    try {
+      await compactSessionWithLlm({
+        session: session.value,
+        transport,
+        connectionId: connection.value.id,
+        model: modelId.value,
+        signal: abort.signal,
+      });
+      await persist(session.value);
+    } catch (reason) {
+      if (!abort.signal.aborted) error.value = String(reason);
+    } finally {
+      if (controller === abort) controller = undefined;
+      busy.value = false; progress.value = '';
+    }
+  }
+  async function forkSession(fromMessageId: string) {
+    if (!transport || busy.value || applying.value || loading.value || !session.value) return;
+    try {
+      const forked = buildForkedSession(session.value, fromMessageId);
+      session.value = forked;
+      await persist(forked);
+    } catch (reason) {
+      error.value = String(reason);
+    }
+  }
+  async function rollbackCodeRun(runId: string) {
+    if (busy.value || applying.value || loading.value || !workspace.workspace) return null;
+    try {
+      const res = await rollbackCodeCheckpoint(workspace.workspace.id, runId);
+      return res;
+    } catch (reason) {
+      error.value = String(reason);
+      return null;
+    }
+  }
   async function send() {
     if (!transport || busy.value || applying.value || loading.value || !hasDraft.value) return;
+    if (prompt.value.trim() === '/compact' && !attachments.value.length) {
+      prompt.value = '';
+      await compactCurrentSession();
+      return;
+    }
     const requestLocale = uiLocale.value;
     const promptOrigin = prompt.value === builtInPrompt ? 'builtin' : 'user';
     if (!connection.value) { error.value = assistantConnectionRequiredMessage; return; }
@@ -516,6 +566,25 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
           return result;
         },
       };
+      const nativeDesktop = runtime.native && !runtime.mobile && runtime.adapter.mode === 'desktop';
+      const externalMcp = !inline && !background
+        ? await loadExternalMcpBridge({ workspaceId: expected.id, nativeDesktop })
+        : undefined;
+      abort.signal.throwIfAborted();
+      const skillsRegistry = !inline && !background
+        ? await buildAssistantSkillRegistry({
+            workspaceId: expected.id,
+            prompt: question,
+            nativeDesktop,
+            installedPlugins: workspace.installedPlugins ?? [],
+            cachedList: availableSkills.value,
+          })
+        : undefined;
+      abort.signal.throwIfAborted();
+      const executionTransport = background ? { ...transport, request: async (...args: Parameters<typeof transport.request>) => {
+        await background.guard();
+        return transport.request(...args);
+      } } : transport;
       const { assistantExtension, pluginBridge, deferredToolGroups } = buildAssistantPluginBridge({
         runtime,
         workspace,
@@ -527,31 +596,35 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
         codingMode: codingActive,
         managedDocs,
         mentionedPluginIds: matchedProviders.map(entry => entry.pluginId),
+        externalMcp,
+        ...(!inline && !background
+          ? {
+              subagentRunner: (task: string, scopePath: string | undefined, signal: AbortSignal) =>
+                executeReadOnlySubagent({
+                  task,
+                  scopePath,
+                  transport: executionTransport,
+                  connectionId: config.id,
+                  model,
+                  workspaceId: expected.id,
+                  runId: reply!.id,
+                  nativeCodeEnabled: nativeDesktop && codingActive,
+                  managedDocs,
+                  skills: skillsRegistry,
+                  signal,
+                }),
+            }
+          : {}),
         supportsImageAttachments: connection.value
           ? (transport.supportsMediaAttachments?.(connection.value, 'image') ?? true)
           : true,
       });
-      const nativeDesktop = runtime.native && !runtime.mobile && runtime.adapter.mode === 'desktop';
-      const skillsRegistry = !inline && !background
-        ? await buildAssistantSkillRegistry({
-            workspaceId: expected.id,
-            prompt: question,
-            nativeDesktop,
-            installedPlugins: workspace.installedPlugins ?? [],
-            cachedList: availableSkills.value,
-          })
-        : undefined;
-      abort.signal.throwIfAborted();
       let structureSnapshot: Awaited<ReturnType<typeof workspace.assistantStructures>> | undefined;
       let structureChanged = false;
       let responseActivity: Extract<AssistantActivity, { kind: 'text' }> | undefined;
       let textPhase: AssistantTextPhase = 'pending';
       let responseStart = 0, activityStart = 0, runCompleted = false;
       let toolActivity: Extract<AssistantActivity, { kind: 'tool' }> | undefined;
-      const executionTransport = background ? { ...transport, request: async (...args: Parameters<typeof transport.request>) => {
-        await background.guard();
-        return transport.request(...args);
-      } } : transport;
       reply.usage = await runAssistant({ transport: executionTransport, connectionId: config.id, model, reasoningEffort: effort, tools: config.tools,
         mode: inline ? 'inline' : 'sidebar', locale: requestLocale, promptOrigin,
         ...(codingActive ? { maxRounds: 20 } : {}),
@@ -769,6 +842,6 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     abortModels();
   });
   return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, toggleCodingMode, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
-    files, pluginContextKeys, togglePluginContext, availableSkills, refreshSkills, attachmentsEnabled, attachments, addClipboardAttachments, removeAttachment, selection, prompt, hasDraft, setBuiltInPrompt, error, progress, pendingUserInput, startDocumentDraft, submitUserInput, reasoningEffort, selectReasoningEffort, replyTarget, open, stop, settle, send, newSession, selectSession, deleteSession, review, verify,
+    files, pluginContextKeys, togglePluginContext, availableSkills, refreshSkills, compactCurrentSession, forkSession, rollbackCodeRun, attachmentsEnabled, attachments, addClipboardAttachments, removeAttachment, selection, prompt, hasDraft, setBuiltInPrompt, error, progress, pendingUserInput, startDocumentDraft, submitUserInput, reasoningEffort, selectReasoningEffort, replyTarget, open, stop, settle, send, newSession, selectSession, deleteSession, review, verify,
     undo, reject, publishSuggestions, saveConnection, removeConnection, reloadConnections, checkConnection, readConnectionKey, queryQuota, saveQuota, setManaged: (check: (id: string) => boolean) => { managed = check; } };
 }

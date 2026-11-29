@@ -12,7 +12,7 @@ import { vEnterStagger } from '../../shell/layout/enter-stagger';
 import { assistantCopy, assistantTaskPrompts } from '../language';
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { agentInboxKey, type useAgentInboxController } from '../agents/agent-controller';
-import { AlignLeft, ArrowDown, ArrowLeft, ArrowUp, Bot, Check, ChevronDown, ChevronRight, ChevronsRight, CircleCheck, Copy, Cpu, createLucideIcon, FilePlus2, FileText, History, Image as ImageIcon, Languages, LoaderCircle, MessageCircle, MessageCirclePlus, Minus, MoreHorizontal, Paperclip, Pencil, Plug, Plus, RefreshCw, Reply, Quote, Search, Settings2, ShieldAlert, Sparkles, Square, Trash2, Undo2, X } from 'lucide-vue-next';
+import { AlignLeft, ArrowDown, ArrowLeft, ArrowUp, Bot, Check, ChevronDown, ChevronRight, ChevronsRight, CircleCheck, Copy, Cpu, createLucideIcon, FilePlus2, FileText, GitBranch, History, Image as ImageIcon, Languages, LoaderCircle, MessageCircle, MessageCirclePlus, Minus, MoreHorizontal, Paperclip, Pencil, Plug, Plus, RefreshCw, Reply, Quote, Search, Settings2, ShieldAlert, Sparkles, Square, Trash2, Undo2, X } from 'lucide-vue-next';
 import MarkdownEditor from '@tano/editor';
 import { confirmEntryReferenceDrop, droppedEntryReferences, entryReferenceDragType, referenceMarkdown } from '@tano/protocol';
 import type { AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSkillSummary, AssistantSource, ReferenceIdentity } from '@tano/protocol';
@@ -367,6 +367,24 @@ function openAnswerReference(identity: ReferenceIdentity) {
 async function copy(message: AssistantMessage) {
   try { await navigator.clipboard.writeText(assistantAnswerText(message)); notice.value = t('已复制'); }
   catch { notice.value = t('无法访问剪贴板'); }
+}
+function hasCodeEdits(message: AssistantMessage) {
+  return assistant.canUseCodingMode && !!message.toolResults?.some(
+    item => item.status === 'succeeded' && ['edit', 'write', 'code_edit', 'code_write'].includes(item.name),
+  );
+}
+async function forkFrom(message: AssistantMessage) {
+  await assistant.forkSession(message.id);
+  notice.value = t('已从该消息分叉为新会话');
+}
+async function rollbackCode(message: AssistantMessage) {
+  const res = await assistant.rollbackCodeRun(message.id);
+  if (res) {
+    const parts: string[] = [];
+    if (res.restored.length) parts.push(t('已恢复 {0} 个文件', [res.restored.length]));
+    if (res.removed.length) parts.push(t('已移除 {0} 个新建文件', [res.removed.length]));
+    notice.value = parts.length ? parts.join('，') : t('本轮没有可撤回的代码修改');
+  }
 }
 async function draftReply(message: AssistantMessage) {
   try {
@@ -945,6 +963,8 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
             <button class="icon-button" :data-tooltip="t('复制回答')" :aria-label="t('复制助手回答')" :disabled="!assistantAnswerText(message).trim()" @click="copy(message)"><Copy :size="14" /></button>
             <button v-if="assistant.replyTarget" class="icon-button" :data-tooltip="t('填写回复草稿：{0}', [assistant.replyTarget.label])" :aria-label="t('将助手回答填入回复草稿')" :disabled="assistant.busy || assistant.applying || !assistantAnswerText(message).trim()" @click="draftReply(message)"><Reply :size="14" /></button>
             <button class="icon-button" :data-tooltip="t('保存为文档')" :aria-label="t('将助手回答保存为文档')" :disabled="assistant.busy || assistant.applying || !assistantAnswerText(message).trim()" @click="exportMessage = message"><FilePlus2 :size="14" /></button>
+            <button class="icon-button" :data-tooltip="t('从此处分叉新会话')" :aria-label="t('从此处分叉新会话')" :disabled="assistant.busy || assistant.applying" @click="forkFrom(message)"><GitBranch :size="14" /></button>
+            <button v-if="hasCodeEdits(message)" class="icon-button" :data-tooltip="t('撤回本轮代码修改')" :aria-label="t('撤回本轮代码修改')" :disabled="assistant.busy || assistant.applying" @click="rollbackCode(message)"><Undo2 :size="14" /></button>
             <small v-if="message.usage && (message.usage.input || message.usage.output) || message.timing" class="assistant-message-stats" :aria-label="t('回答统计')">
               <span v-if="message.usage && (message.usage.input || message.usage.output)" class="assistant-stat-group" :title="t('输入与输出的 token 用量')">
                 <span>{{ t('输入') }} {{ message.usage.input.toLocaleString(uiLocale) }}</span><span aria-hidden="true">·</span><span>{{ t('输出') }} {{ message.usage.output.toLocaleString(uiLocale) }} token</span>
