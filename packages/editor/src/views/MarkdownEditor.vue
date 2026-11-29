@@ -37,21 +37,21 @@ import {
 } from '@tano/protocol';
 import { useEditorWindow } from '../primitives/dom-context';
 import { isElement } from '../primitives/dom-realm';
-import { blockMotion } from '../plugins/block-motion';
+import { blockMotion } from '../plugins/blocks/block-motion';
 import { typingMotion } from '../plugins/typing-motion';
-import { inlineSourceMotion } from '../plugins/inline-source-motion';
+import { inlineSourceMotion } from '../plugins/source/inline-source-motion';
 import { captureHistory, restoreHistory } from '../core/history-transfer';
 import { richViewport } from './rich-viewport';
-import { autoSpacing, completeInlineObjectSpacing, inputSpacing } from '../core/auto-spacing';
-import { blockMathInput, inlineMathInput, latexMathInput } from '../markdown/math';
-import { createMermaidRenderer } from './mermaid-preview';
+import { autoSpacing, completeInlineObjectSpacing, inputSpacing } from '../core/clipboard/auto-spacing';
+import { blockMathInput, inlineMathInput, latexMathInput } from '../markdown/extensions/math';
+import { createMermaidRenderer } from './previews/mermaid-preview';
 import { splitFrontmatter } from '../markdown/syntax';
-import { SuggestionChangeCodec } from '../markdown/suggestion-codec';
+import { SuggestionChangeCodec } from '../markdown/extensions/suggestion-codec';
 import type { EditorExtension } from '../core/extension';
 import { configureMarkdownSchema } from '../markdown/schema';
 import { composeMarkdownSchemaPlugins } from '../markdown/markdown-schema-plugins';
-import { blockControls } from '../plugins/blocks';
-import { expandBlockSelection } from '../plugins/block-selection';
+import { blockControls } from '../plugins/blocks/blocks';
+import { expandBlockSelection } from '../plugins/blocks/block-selection';
 import { emptyBlockDeletion } from '../plugins/empty-block';
 import { slashCommands, type ExternalSlashCommand, type SlashTranslate } from '../plugins/slash-commands';
 import {
@@ -59,9 +59,9 @@ import {
   type ExternalCodeBlockRenderer,
   type ExternalEditorDecoration,
 } from '../plugins/external-decorations';
-import { wikiLinkInput } from '../markdown/wiki-link';
+import { wikiLinkInput } from '../markdown/extensions/wiki-link';
 import { commandEnabled, selectionContext, type EditorSelectionContext } from '../core/document-model';
-import { availableBlockConversions } from '../plugins/block-commands';
+import { availableBlockConversions } from '../plugins/blocks/block-commands';
 import { liveMarkdown } from '../markdown/live-markdown';
 import {
   configureMarkdownRuntime,
@@ -72,14 +72,14 @@ import {
   type WorkspaceCapabilities,
 } from '../core/runtime';
 import { runtimeMarkViews } from './runtime-views';
-import { footnoteNumbers, jumpToFootnote } from '../markdown/footnotes';
+import { footnoteNumbers, jumpToFootnote } from '../markdown/extensions/footnotes';
 import { referencePicker, referencePickerKey } from '../core/reference-picker';
-import { captureCaretAnchor, captureVisualAnchor, visualAnchorPlugin, visualSelection } from '../core/visual-anchor';
+import { captureCaretAnchor, captureVisualAnchor, visualAnchorPlugin, visualSelection } from '../core/layout/visual-anchor';
 import { breakTableCell, nextTableRow } from '../plugins/table-commands';
-import { sameMarkdownContent, tableLayoutKey, tableLayouts } from '../core/table-layout';
+import { sameMarkdownContent, tableLayoutKey, tableLayouts } from '../core/layout/table-layout';
 import { tableControls } from '../plugins/table-controls';
 import { tableViewports } from './table-viewport';
-import { suggestionMarks } from '../markdown/suggestion-marks';
+import { suggestionMarks } from '../markdown/extensions/suggestion-marks';
 import { pageSearchPlugin } from '../core/search';
 import FrontmatterPanel from '../components/FrontmatterPanel.vue';
 import LinkEditorPopover from '../components/LinkEditorPopover.vue';
@@ -87,7 +87,7 @@ import BlockContextMenu from '../components/BlockContextMenu.vue';
 import { createLinkPanelController } from '../plugins/link-panel-controller';
 import { createEditorClipboard } from '../plugins/editor-clipboard';
 import { createEditorUploads, type ImportedResource } from '../plugins/editor-uploads';
-import { createInlineSourceController } from '../plugins/inline-source-controller';
+import { createInlineSourceController } from '../plugins/source/inline-source-controller';
 import { createChineseInputController } from '../plugins/chinese-input';
 import { buildEditorNodeViews } from '../plugins/editor-node-views';
 import {
@@ -95,7 +95,7 @@ import {
   createEditorDecorationsBuilder,
   createReferenceFlashPlugin,
 } from '../plugins/editor-decorations';
-import { createBlockMenuController } from '../plugins/block-menu-controller';
+import { createBlockMenuController } from '../plugins/blocks/block-menu-controller';
 import { createEditorCommandsApi } from '../plugins/editor-commands';
 
 const window = useEditorWindow();

@@ -4,7 +4,7 @@ import type { DOMOutputSpec } from '@milkdown/kit/prose/model';
 import { blockquoteSchema, imageSchema } from '@milkdown/kit/preset/commonmark';
 import { tableCellSchema, tableHeaderSchema, tableSchema, remarkGFMPlugin } from '@milkdown/kit/preset/gfm';
 import { defaultHandlers } from 'mdast-util-to-markdown';
-import { calloutMarker } from './callout';
+import { calloutMarker } from './extensions/callout';
 
 /** Shared by the desktop view and server codec to keep their Markdown schema identical. */
 export function configureMarkdownSchema(ctx: Ctx) {

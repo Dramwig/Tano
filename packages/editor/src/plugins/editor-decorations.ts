@@ -8,13 +8,13 @@ import { $prose } from '@milkdown/kit/utils';
 import type { CommentAnchor } from '@tano/protocol';
 import { createDocumentDecorations } from './document-decorations';
 import { blockType, featureLevel } from '../core/document-model';
-import { calloutMarker } from '../markdown/callout';
-import { createCalloutTitle, type CalloutKind } from '../markdown/callout-title';
+import { calloutMarker } from '../markdown/extensions/callout';
+import { createCalloutTitle, type CalloutKind } from '../markdown/extensions/callout-title';
 import { customCalloutWidget } from '../views/custom-callout-view';
-import { projectCommentText, proseRangesForCommentSpans } from '../core/comment-projection';
+import { projectCommentText, proseRangesForCommentSpans } from '../core/layout/comment-projection';
 import type { EditorExtension } from '../core/extension';
 import type { WorkspaceCapabilities } from '../core/runtime';
-import type { InlineSourceDestination } from './inline-source-controller';
+import type { InlineSourceDestination } from './source/inline-source-controller';
 
 export const referenceFlashKey = new PluginKey<DecorationSet>('tano-reference-flash');
 

@@ -23,7 +23,7 @@ import {
   type DecorationSet,
 } from '@codemirror/view';
 import { textSearchRanges } from '../core/search';
-import { codePreviewTokens } from './code-preview';
+import { codePreviewTokens } from './previews/code-preview';
 
 const setPageSearch = StateEffect.define<{ query: string; index: number }>();
 const refreshSyntax = StateEffect.define<string>();

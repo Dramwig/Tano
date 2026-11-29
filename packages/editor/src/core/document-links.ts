@@ -1,10 +1,10 @@
-import { remarkObjectReferences } from '../markdown/object-reference-markdown';
+import { remarkObjectReferences } from '../markdown/extensions/object-reference-markdown';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import type { Nodes } from 'mdast';
-import { remarkMathSyntax } from '../markdown/math-markdown';
-import { parseWikiLink } from '../markdown/wiki-link-markdown';
+import { remarkMathSyntax } from '../markdown/extensions/math-markdown';
+import { parseWikiLink } from '../markdown/extensions/wiki-link-markdown';
 import { splitFrontmatter } from '../markdown/syntax';
 import { parseReferenceUrl } from '@tano/protocol';
 

@@ -4,8 +4,8 @@ import { nextTick } from 'vue';
 import { editorViewCtx, parserCtx, serializerCtx } from '@milkdown/kit/core';
 import { AllSelection, NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
-import { BlockRangeSelection } from '../plugins/block-selection';
-import { blockTree } from '../plugins/block-tree';
+import { BlockRangeSelection } from '../plugins/blocks/block-selection';
+import { blockTree } from '../plugins/blocks/block-tree';
 import mermaid from 'mermaid';
 import { splitFrontmatter, unsupportedMarkdown } from '../markdown/syntax';
 import {
@@ -15,7 +15,7 @@ import {
   defaultSelectionWrapping,
   normalizeCopyFormat,
 } from '../core/runtime';
-import { inlineSourceCodec } from '../plugins/inline-source-session';
+import { inlineSourceCodec } from '../plugins/source/inline-source-session';
 import {
   copyMarkdown,
   expandCopyMenu,

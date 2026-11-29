@@ -1,7 +1,7 @@
 import { afterEach, expect, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue';
 import type { EditorView } from '@milkdown/kit/prose/view';
-import { BlockRangeSelection } from '../plugins/block-selection';
+import { BlockRangeSelection } from '../plugins/blocks/block-selection';
 import MarkdownEditor from './MarkdownEditor.vue';
 import { defaultCapabilities, defaultEditorPreferences } from '../core/runtime';
 

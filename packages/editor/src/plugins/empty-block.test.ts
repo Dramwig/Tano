@@ -9,7 +9,7 @@ import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import type { Node, Schema } from '@milkdown/kit/prose/model';
 import { $prose } from '@milkdown/kit/utils';
 import { enhanced } from '../markdown/enhanced';
-import { mathRemark, inlineMath, blockMath } from '../markdown/math';
+import { mathRemark, inlineMath, blockMath } from '../markdown/extensions/math';
 import { deleteEmptyBlock, emptyBlockDeletion } from './empty-block';
 
 let editor: Editor | undefined;

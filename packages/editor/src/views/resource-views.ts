@@ -4,7 +4,7 @@ import { Ellipsis, ExternalLink, FileUp, Image as ImageIcon } from 'lucide-vue-n
 import { h, render as renderIcon, watch, type Component } from 'vue';
 import { safeResourceUrl } from '../markdown/enhanced-markdown';
 import { activateEditorPanel, announceEditorPanel, createEditorPanel, onOtherEditorPanel } from '../core/editor-panel';
-import { positionAnchoredPanel, type PanelSide } from '../core/panel-position';
+import { positionAnchoredPanel, type PanelSide } from '../core/layout/panel-position';
 
 function resourceName(reference: string) {
   const name = reference.split(/[?#]/)[0]!.split('/').pop() || reference;

@@ -3,7 +3,7 @@ import type { Ctx } from '@milkdown/kit/ctx';
 import { DOMSerializer, type Fragment } from '@milkdown/kit/prose/model';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { parseReferenceUrl, resolveReference, type ReferenceTarget } from '@tano/protocol';
-import { destinationClipboardHTML, selectedFormulaMathML, tableTSV } from '../core/clipboard-formats';
+import { destinationClipboardHTML, selectedFormulaMathML, tableTSV } from '../core/clipboard/clipboard-formats';
 import { normalizeCopyFormat, type CopyFormat, type EditorPreferences } from '../core/runtime';
 
 export function containsEmbeddedImage(data: DataTransfer | null): boolean {

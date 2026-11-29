@@ -2,7 +2,7 @@ import { h, render } from 'vue';
 import type { Component } from 'vue';
 import { Decoration } from '@milkdown/kit/prose/view';
 import { closeHistory } from '@milkdown/kit/prose/history';
-import { customCalloutIcon, customCalloutMarker } from '../markdown/callout';
+import { customCalloutIcon, customCalloutMarker } from '../markdown/extensions/callout';
 
 /** The host supplies its icon catalog; Markdown and transactions stay in the editor. */
 export function customCalloutWidget(pos: number, marker: string, readonly: boolean, component?: Component,

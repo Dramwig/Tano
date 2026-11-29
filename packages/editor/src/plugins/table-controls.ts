@@ -11,10 +11,10 @@ import { CellSelection, TableMap } from '@milkdown/kit/prose/tables';
 import { tableColors } from '@tano/protocol';
 import type { TableColor } from '@tano/protocol';
 import { activateEditorPanel, announceEditorPanel, createEditorPanel, onOtherEditorPanel } from '../core/editor-panel';
-import { floatingPanelPosition, observePanelPosition } from '../core/panel-position';
+import { floatingPanelPosition, observePanelPosition } from '../core/layout/panel-position';
 import { moveTableLine, tableLineAction, tableLineSelection } from './table-commands';
 import type { TableAction, TableAxis, TableTarget } from './table-commands';
-import { createTableDragPreview } from '../views/table-drag-preview';
+import { createTableDragPreview } from '../views/previews/table-drag-preview';
 
 function icon(component: Component) {
   const element = document.createElement('span');

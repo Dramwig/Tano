@@ -41,10 +41,6 @@ const WHITELIST_PREFIXES = [
 // Ratchet rule: counts may only decrease; tighten or remove entries as modules are split.
 const RATCHET_LIMITS = {
   'crates/tano-native/src/ssh': 18,
-  'packages/editor/src/core': 28,
-  'packages/editor/src/markdown': 28,
-  'packages/editor/src/plugins': 35,
-  'packages/editor/src/views': 18,
 };
 
 const IGNORED_FILES = new Set(['.DS_Store', 'Thumbs.db', '.npmignore']);

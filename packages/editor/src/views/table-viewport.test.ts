@@ -5,7 +5,7 @@ import { editorViewCtx } from '@milkdown/kit/core';
 import { TextSelection } from '@milkdown/kit/prose/state';
 import type { CommentAnchor } from '@tano/protocol';
 import MarkdownEditor from './MarkdownEditor.vue';
-import { makeCommentAnchor } from '../core/comment-anchors';
+import { makeCommentAnchor } from '../core/layout/comment-anchors';
 
 vi.mock('mermaid', () => ({ default: { initialize: vi.fn(), render: vi.fn() } }));
 let app: ReturnType<typeof createApp> | undefined;

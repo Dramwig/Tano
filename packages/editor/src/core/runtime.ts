@@ -1,13 +1,13 @@
-import type { MarkdownAutocompletePreferences } from '../plugins/markdown-autocomplete';
-export * from '../plugins/markdown-autocomplete';
+import type { MarkdownAutocompletePreferences } from '../plugins/source/markdown-autocomplete';
+export * from '../plugins/source/markdown-autocomplete';
 import type { Ctx } from '@milkdown/kit/ctx';
 import { isShortId } from '@tano/protocol';
-import type { SelectionWrappingPreferences } from './selection-wrapping';
-import type { ChineseInputPreferences } from './chinese-input';
-export { chineseSyntaxEdit, chineseSyntaxOptions, chineseInputOptions, defaultChineseInput, normalizeChineseInput, mapChineseInput, mappedChineseInputKey, mappedChineseBeforeInput } from './chinese-input';
-export type { ChineseInputPreferences } from './chinese-input';
-export { selectionWrap, selectionWrappingOptions, defaultSelectionWrapping, normalizeSelectionWrapping } from './selection-wrapping';
-export type { SelectionWrappingPreferences } from './selection-wrapping';
+import type { SelectionWrappingPreferences } from './layout/selection-wrapping';
+import type { ChineseInputPreferences } from './clipboard/chinese-input';
+export { chineseSyntaxEdit, chineseSyntaxOptions, chineseInputOptions, defaultChineseInput, normalizeChineseInput, mapChineseInput, mappedChineseInputKey, mappedChineseBeforeInput } from './clipboard/chinese-input';
+export type { ChineseInputPreferences } from './clipboard/chinese-input';
+export { selectionWrap, selectionWrappingOptions, defaultSelectionWrapping, normalizeSelectionWrapping } from './layout/selection-wrapping';
+export type { SelectionWrappingPreferences } from './layout/selection-wrapping';
 export { workspaceCapabilityPath as capabilityPath } from '@tano/protocol';
 
 export const featureDefinitions = [

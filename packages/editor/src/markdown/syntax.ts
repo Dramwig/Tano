@@ -1,5 +1,5 @@
 import { hasUnsupportedHtml } from './text-style-markdown';
-import { parsedWikiLinkCount, wikiLinkCandidates } from './wiki-link-markdown';
+import { parsedWikiLinkCount, wikiLinkCandidates } from './extensions/wiki-link-markdown';
 import { enhancedBody } from './enhanced-markdown';
 
 /** Keep YAML bytes, delimiter spelling, quotes, comments and line endings intact. */

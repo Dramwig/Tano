@@ -2,7 +2,7 @@ import { ownerWindow } from '../primitives/dom-realm';
 import type { NodeViewConstructor } from '@milkdown/kit/prose/view';
 import { closeHistory } from '@milkdown/kit/prose/history';
 import { watch } from 'vue';
-import { columnWidths, formatColumnWidths, resizeColumnWidths } from '../core/column-widths';
+import { columnWidths, formatColumnWidths, resizeColumnWidths } from '../core/layout/column-widths';
 
 /** Editable column slots stay in contentDOM; resize controls never enter the document. */
 export function columnsView(readonly: () => boolean): NodeViewConstructor {
