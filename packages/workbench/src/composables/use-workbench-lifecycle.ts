@@ -1,7 +1,7 @@
 import { nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
-import type { useAgentInboxController } from '../assistant/agent-controller';
-import { ASSISTANT_TAB_ID, openAssistantPage } from '../assistant/navigation';
+import type { useAgentInboxController } from '../assistant/agents/agent-controller';
+import { ASSISTANT_TAB_ID, openAssistantPage } from '../assistant/context/navigation';
 import type { useAssistantStore, useInlineAssistantStore } from '../assistant/store';
 import { tableFileId } from '../data-tables/data-tables';
 import { t } from '../i18n/i18n';

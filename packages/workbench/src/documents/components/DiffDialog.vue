@@ -6,7 +6,7 @@ import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { t } from '../../i18n/i18n';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { X } from 'lucide-vue-next';
-import ChangeDiff from '../../assistant/components/ChangeDiff.vue';
+import ChangeDiff from '../../assistant/components/proposals/ChangeDiff.vue';
 defineProps<{
   title: string;
   before: string;

@@ -11,11 +11,11 @@ import {
   type CommentThread,
   type ReferenceTarget,
 } from '@tano/protocol';
-import { createButterflyIdleTrigger } from '../assistant/butterfly-idle';
-import type { ButterflyController } from '../assistant/butterfly';
-import { inlineAssistantResult } from '../assistant/inline-result';
+import { createButterflyIdleTrigger } from '../assistant/butterfly/butterfly-idle';
+import type { ButterflyController } from '../assistant/butterfly/butterfly';
+import { inlineAssistantResult } from '../assistant/context/inline-result';
 import { assistantDiscussionPrompt } from '../assistant/language';
-import { assistantSourceRange } from '../assistant/source-selection';
+import { assistantSourceRange } from '../assistant/context/source-selection';
 import type { useAssistantStore, useInlineAssistantStore } from '../assistant/store';
 import type { InlineAssistantAnchor } from '../assistant/components/InlineAssistantInput.vue';
 import { isTableTab, tableFileId } from '../data-tables/data-tables';

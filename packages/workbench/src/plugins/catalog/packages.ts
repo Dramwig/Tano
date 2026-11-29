@@ -1,6 +1,6 @@
 import { canonicalPluginJson, parsePluginPackage, pluginPackageLimit } from '@tano/protocol';
 import type { PluginPackage, PluginPackageUsage, WorkspacePluginRule } from '@tano/protocol';
-import { assistantHash } from '../../assistant/hash';
+import { assistantHash } from '../../assistant/context/hash';
 import { PluginCacheStorage } from '../runtime/cache-storage';
 
 export interface PluginPackageRepository {

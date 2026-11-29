@@ -26,7 +26,7 @@ import {
   type WorkspaceAdapter,
   type WorkspaceRelation,
 } from '@tano/protocol';
-import { assistantHash } from '../../assistant/hash';
+import { assistantHash } from '../../assistant/context/hash';
 import type { useDocumentIndex } from '../../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../../documents/document-session';
 import { nativeAttachments } from '../../files/attachments';

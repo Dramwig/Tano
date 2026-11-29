@@ -21,9 +21,9 @@ import {
 } from '@tano/protocol';
 import { isFeatureEnabled } from '../features';
 import { native } from '../workspace/adapter';
-import { agentInboxKey, useAgentInboxController } from '../assistant/agent-controller';
-import { butterflyScope } from '../assistant/butterfly';
-import { butterflyPerchDirective, provideButterflyController } from '../assistant/butterfly-vue';
+import { agentInboxKey, useAgentInboxController } from '../assistant/agents/agent-controller';
+import { butterflyScope } from '../assistant/butterfly/butterfly';
+import { butterflyPerchDirective, provideButterflyController } from '../assistant/butterfly/butterfly-vue';
 import { useAssistantStore, useInlineAssistantStore } from '../assistant/store';
 import type { AttachmentStatusUpdate } from '../files/attachment-status';
 import { nativeAttachments } from '../files/attachments';

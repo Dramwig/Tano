@@ -6,7 +6,7 @@ import { useWorkbenchRuntime } from '../../runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { AutomationSubmissions } from '../runtime/automation-submissions';
 import { pluginPermissionLabels as permissions } from '../catalog/plugin-permissions';
-import { assistantHash } from '../../assistant/hash';
+import { assistantHash } from '../../assistant/context/hash';
 import PluginAutomationWebhook from './PluginAutomationWebhook.vue';
 
 const runtime = useWorkbenchRuntime(), store = useWorkspaceStore(), provider = runtime.plugins?.automations;

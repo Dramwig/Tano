@@ -1,4 +1,4 @@
-import { ASSISTANT_TAB_ID } from '../assistant/navigation';
+import { ASSISTANT_TAB_ID } from '../assistant/context/navigation';
 import { isTableTab } from '../data-tables/data-tables';
 import { GRAPH_TAB_ID } from '../documents/document-graph';
 import { MAIL_TAB_ID } from '../mail/types';

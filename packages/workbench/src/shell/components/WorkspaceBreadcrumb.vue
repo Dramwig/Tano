@@ -12,7 +12,7 @@ import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import ResourceIcon from '../../files/components/ResourceIcon.vue';
 import { indexFolderHomes, type FolderHomeFileName } from '../../files/folder-home';
 import { basename, isMarkdown, isDataTableFilePath, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano/protocol';
-import { butterflyPerchDirective, useButterflyController, type ButterflyPerch } from '../../assistant/butterfly-vue';
+import { butterflyPerchDirective, useButterflyController, type ButterflyPerch } from '../../assistant/butterfly/butterfly-vue';
 import DocumentFileIcon from '../../documents/components/DocumentFileIcon.vue';
 
 const vButterflyPerch = butterflyPerchDirective(useButterflyController());

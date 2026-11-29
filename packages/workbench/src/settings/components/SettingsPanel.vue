@@ -34,7 +34,7 @@ import { useWindowContext } from '../../windows/context';
 import type { CapabilityPatch } from '../../workspace/workspace-capabilities';
 import type { WorkspaceSettingsPatch } from '../../workspace/workspace-settings';
 import '../../styles/settings.css';
-import AssistantSettings from '../../assistant/components/AssistantSettings.vue';
+import AssistantSettings from '../../assistant/components/settings/AssistantSettings.vue';
 import ModalBackdrop from '../../shell/components/ModalBackdrop.vue';
 import PluginSurface from '../../plugins/components/views/PluginSurface.vue';
 import ShortcutSettings from './ShortcutSettings.vue';

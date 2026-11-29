@@ -221,7 +221,7 @@ export function configureWorkbench(pinia: Pinia, runtime: WorkbenchRuntime) {
   runtimes.set(pinia, runtime);
   if (runtime.documentCoverBaseUrl) customCoverBaseUrlCount++;
   if (runtime.native && !runtime.mobile) {
-    void import('./assistant/live-bridge')
+    void import('./assistant/agents/live-bridge')
       .then(mod => mod.startDesktopLiveBridge(pinia))
       .catch(() => {});
   }

@@ -33,7 +33,7 @@
 | --- | --- | --- |
 | 外部 Agent | [stdio MCP](../../apps/mcp/src/server.ts) 保留原四个工具，并增加稳定身份读取、提交提案、查询结果和规则读取 | 扩展到结构化对象提案；原四个直接写入工具仍由外部客户端负责授权 |
 | 文档保存 | [工作区 store](../../packages/workbench/src/stores/workspace.ts) 已提供草稿快照、串行审阅、三方合并及条件写入 | 持续验证真实材料和外部进程竞争 |
-| 合并与差异 | 已复用 [Markdown 三方合并](../../packages/markdown/src/index.ts) 与 [ChangeDiff](../../packages/workbench/src/assistant/components/ChangeDiff.vue)，实现状态、预览过期、去重和反向提案；文档建议支持逐项接受与拒绝 | 更复杂的语义冲突与跨结构依赖 |
+| 合并与差异 | 已复用 [Markdown 三方合并](../../packages/markdown/src/index.ts) 与 [ChangeDiff](../../packages/workbench/src/assistant/components/proposals/ChangeDiff.vue)，实现状态、预览过期、去重和反向提案；文档建议支持逐项接受与拒绝 | 更复杂的语义冲突与跨结构依赖 |
 | Agent 界面 | [AssistantPanel](../../packages/workbench/src/assistant/components/AssistantPanel.vue) 已提供会话、连接、来源、提案和停止；原 MCP 面板保留 | 更多供应商协议与参数设置 |
 | 活动记录 | [原生活动读取](../../crates/tano-native/src/assistant/agent.rs) 展示 MCP 写入记录 | 内置助手的会话、运行、提案和写入结果关联 |
 | 批注与讨论 | 已提供「请助手参与讨论」与回复草稿入口；发布仍是用户动作 | 专门的助手作者与讨论运行关系 |

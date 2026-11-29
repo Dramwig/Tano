@@ -6,7 +6,7 @@ import {
   isWorkspaceInternalPath,
   type WorkspaceAdapter,
 } from '@tano/protocol';
-import { ASSISTANT_TAB_ID } from '../assistant/navigation';
+import { ASSISTANT_TAB_ID } from '../assistant/context/navigation';
 import type { useAssistantStore } from '../assistant/store';
 import { isTableTab } from '../data-tables/data-tables';
 import { GRAPH_TAB_ID } from '../documents/document-graph';

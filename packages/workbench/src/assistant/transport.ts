@@ -1,8 +1,8 @@
 import { createNativeChannel, nativeInvoke as invoke } from '../platform/native-bridge';
 import { splitFrontmatter } from '@tano/editor/syntax';
 import { ASSISTANT_PROTOCOL_VERSION, parseAssistantSession, isDataTableFilePath, parseDataTable, parseAgentInbox } from '@tano/protocol';
-import { browserAgentInbox } from './browser-inbox';
-import { assistantClipboardSeparator } from './attachments';
+import { browserAgentInbox } from './agents/browser-inbox';
+import { assistantClipboardSeparator } from './context/attachments';
 import type { AssistantConnection, AssistantRequest, AssistantSession, AssistantSource, AssistantTransport } from '@tano/protocol';
 import { assistantCopy, assistantRequestLocale, assistantSourceSeparator, assistantTaskPrompts, formatAssistantText } from './language';
 import { loadLocaleCatalogs } from '../i18n/locale-catalogs';

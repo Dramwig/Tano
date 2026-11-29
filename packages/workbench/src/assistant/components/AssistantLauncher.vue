@@ -5,8 +5,8 @@ import AssistantButterfly from './AssistantButterfly.vue';
 import ShortcutHint from '@tano/editor/shortcut-hint';
 import { shortcutAriaLabel, shortcutKeys, shortcutLabel } from '../../shell/shortcuts';
 import type { ShortcutBinding } from '../../shell/shortcuts';
-import { butterflyPerchDirective, useButterflyController } from '../butterfly-vue';
-import type { ButterflyPerch } from '../butterfly-vue';
+import { butterflyPerchDirective, useButterflyController } from '../butterfly/butterfly-vue';
+import type { ButterflyPerch } from '../butterfly/butterfly-vue';
 
 const props = defineProps<{ busy?: boolean; scope?: string; contextLabel?: string; shortcut?: ShortcutBinding }>();
 const emit = defineEmits<{ open: [] }>();

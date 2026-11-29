@@ -18,16 +18,16 @@ import { assistantHistory, assistantToolLabel } from './results';
 import { t, uiLocale } from '../i18n/i18n';
 import { isFeatureEnabled } from '../features';
 import { assistantCopy, assistantTaskPrompts, formatAssistantText } from './language';
-import { assistantAttachmentBytes, describeAssistantAttachment, maxAssistantAttachments, readAssistantAttachments } from './attachments';
-import type { AssistantDraftAttachment } from './attachments';
+import { assistantAttachmentBytes, describeAssistantAttachment, maxAssistantAttachments, readAssistantAttachments } from './context/attachments';
+import type { AssistantDraftAttachment } from './context/attachments';
 import {
   extractPluginContextMentions,
   runPluginAiCompletion,
 } from '../plugins/runtime/assistant-bridge';
-import { createAssistantConnectionActions } from './connection-actions';
-import { loadCodingProjectRules, type ManagedDocumentBridge } from './coding-harness';
-import { buildAssistantPluginBridge } from './plugin-bridge-builder';
-import { createAssistantProposalActions } from './proposal-actions';
+import { createAssistantConnectionActions } from './context/connection-actions';
+import { loadCodingProjectRules, type ManagedDocumentBridge } from './agents/coding-harness';
+import { buildAssistantPluginBridge } from './agents/plugin-bridge-builder';
+import { createAssistantProposalActions } from './context/proposal-actions';
 
 export type AssistantConnectionCheck = { fingerprint: string; elapsedMs?: number; checkedAt?: number; message: string; failed: boolean };
 

@@ -6,7 +6,7 @@ import { configureWorkbench } from '../../runtime';
 import { DemoAdapter } from '../../workspace/adapter';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { useAssistantStore } from '../store';
-import { ASSISTANT_TAB_ID, openAssistantPage } from '../navigation';
+import { ASSISTANT_TAB_ID, openAssistantPage } from '../context/navigation';
 import SidebarAssistant from './SidebarAssistant.vue';
 const cleanups: (() => void | Promise<void>)[] = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); localStorage.clear(); });

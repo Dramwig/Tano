@@ -2,7 +2,7 @@
 import { computed, inject, toRefs } from 'vue';
 import { PanelLeftOpen } from 'lucide-vue-next';
 import { fileHandlers, parentPath, relativeWorkspaceReference } from '@tano/protocol';
-import { ASSISTANT_TAB_ID, openAssistantPage } from '../../assistant/navigation';
+import { ASSISTANT_TAB_ID, openAssistantPage } from '../../assistant/context/navigation';
 import { isTableTab, tableFileId } from '../../data-tables/data-tables';
 import { GRAPH_TAB_ID } from '../../documents/document-graph';
 import { t } from '../../i18n/i18n';

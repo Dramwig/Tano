@@ -16,7 +16,7 @@ import {
   type FileEntry,
 } from '@tano/protocol';
 import { native } from '../workspace/adapter';
-import { assistantSourceRange } from '../assistant/source-selection';
+import { assistantSourceRange } from '../assistant/context/source-selection';
 import {
   openExternalUrl,
   resourceMarkdown,

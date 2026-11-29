@@ -11,14 +11,14 @@ import { t, uiLocale } from '../../i18n/i18n';
 import { vEnterStagger } from '../../shell/enter-stagger';
 import { assistantCopy, assistantTaskPrompts } from '../language';
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { agentInboxKey, type useAgentInboxController } from '../agent-controller';
+import { agentInboxKey, type useAgentInboxController } from '../agents/agent-controller';
 import { AlignLeft, ArrowDown, ArrowLeft, ArrowUp, Bot, Check, ChevronDown, ChevronRight, ChevronsRight, CircleCheck, Copy, Cpu, createLucideIcon, FilePlus2, FileText, History, Image as ImageIcon, Languages, LoaderCircle, MessageCircle, MessageCirclePlus, Minus, MoreHorizontal, Paperclip, Pencil, Plug, Plus, RefreshCw, Reply, Quote, Search, Settings2, ShieldAlert, Sparkles, Square, Trash2, Undo2, X } from 'lucide-vue-next';
 import MarkdownEditor from '@tano/editor';
 import { confirmEntryReferenceDrop, droppedEntryReferences, entryReferenceDragType, referenceMarkdown } from '@tano/protocol';
 import type { AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSource, ReferenceIdentity } from '@tano/protocol';
 import { assistantConnectionRequiredMessage, useAssistantStore } from '../store';
-import { isAssistantFile } from '../files';
-import { clipboardAssistantFiles } from '../attachments';
+import { isAssistantFile } from '../context/files';
+import { clipboardAssistantFiles } from '../context/attachments';
 import { assistantToolLabel, assistantAnswerText } from '../results';
 import type { AssistantDisplayMode } from '../store';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -30,10 +30,10 @@ import {
   filterPluginContextProviders,
   formatPluginMentionToken,
   type MentionTrigger,
-} from '../mention-autocomplete';
-import AssistantChangeList from './AssistantChangeList.vue';
-import AssistantConnectionAvatar from './AssistantConnectionAvatar.vue';
-import AssistantModelIcon from './AssistantModelIcon.vue';
+} from '../context/mention-autocomplete';
+import AssistantChangeList from './proposals/AssistantChangeList.vue';
+import AssistantConnectionAvatar from './settings/AssistantConnectionAvatar.vue';
+import AssistantModelIcon from './settings/AssistantModelIcon.vue';
 import AssistantGenerationHint from './AssistantGenerationHint.vue';
 import AssistantButterfly from './AssistantButterfly.vue';
 import AssistantQuestionCard from './AssistantQuestionCard.vue';

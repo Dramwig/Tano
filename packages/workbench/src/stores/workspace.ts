@@ -7,7 +7,7 @@ import {
   type RecentWorkspace,
   type Workspace,
 } from '@tano/protocol';
-import { createWorkspaceAssistantBridge } from '../assistant/workspace-bridge';
+import { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
 import { createDataTableController } from '../data-tables/data-table-controller';
 import { useDocumentIndex } from '../documents/document-index';
 import { createDocumentSession, documentDirty as dirty, type OpenDocument } from '../documents/document-session';

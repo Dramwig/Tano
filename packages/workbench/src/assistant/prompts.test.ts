@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AssistantRequest, AssistantSource, AssistantTransport } from '@tano/protocol';
 import { runAssistant } from './engine';
-import { editDocumentRules } from './tool-rules';
+import { editDocumentRules } from './context/tool-rules';
 import { assistantTaskPrompts, assistantLanguagePolicy, assistantSourceSeparator } from './language';
 
 const source: AssistantSource = { id: 'S1', workspaceId: 'workspace', fileId: 'abc123', path: 'note.md',

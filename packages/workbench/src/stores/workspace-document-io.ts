@@ -16,7 +16,7 @@ import {
 } from '@tano/protocol';
 import { isFeatureEnabled } from '../features';
 import type { WorkspaceSettings } from '../workspace/workspace-settings';
-import type { createWorkspaceAssistantBridge } from '../assistant/workspace-bridge';
+import type { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
 import type { createDataTableController } from '../data-tables/data-table-controller';
 import { isTableTab, tableTabId } from '../data-tables/data-tables';
 import { GRAPH_TAB_ID } from '../documents/document-graph';
