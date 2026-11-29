@@ -8,7 +8,7 @@ or Core synchronization. Do not describe untested changes as verified.
 Before publishing a new version, run `npm run check` and the applicable native,
 platform and smoke checks on the final release revision. Record commands,
 results, tested SHA and platform limitations in release evidence (release notes,
-a release commit body or an optional PR). See [local validation](docs/local-validation.md).
+a release commit body or an optional PR). See [local validation](docs/development/local-validation.md).
 
 All tests and checks run locally; GitHub Actions only runs explicitly requested
 packaging, release or synchronization jobs. Shared Core changes use the public
@@ -22,8 +22,8 @@ first; keep `main` releasable. Task branches remain useful for isolated work.
 Use `git merge --no-ff` for every merge between branches, including task branches,
 `dev` to `main`, and `main` back to `dev` after version updates or hotfixes.
 If using a PR, choose **Create a merge commit**. Never force-push, delete or rewrite
-either long-lived branch. See [the branching policy](docs/branching.md) and
-[release automation](docs/release-automation.md).
+either long-lived branch. See [the branching policy](docs/development/branching.md) and
+[release automation](docs/release/release-automation.md).
 
 ## Commit messages
 

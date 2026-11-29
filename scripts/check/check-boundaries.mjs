@@ -190,8 +190,19 @@ for (const [pkgRel, allowedInternal] of workspaceDag) {
       if (pkgRel === 'packages/protocol' && path.basename(f) !== 'index.ts' && (specifier === './index' || specifier === './index.ts')) {
         failures.push(`${relative}: internal protocol module must not import barrel ./index`);
       }
+      if (specifier.startsWith('.')) {
+        const resolvedRel = path.relative(root, path.resolve(path.dirname(f), specifier)).replaceAll('\\', '/');
+        const targetWs = resolvedRel.split('/').slice(0, 2).join('/');
+        if ((targetWs.startsWith('apps/') || targetWs.startsWith('packages/')) && targetWs !== pkgRel) {
+          failures.push(`${relative}: cross-workspace relative import ${specifier} must use package export instead`);
+        }
+        continue;
+      }
       if (!isBareSpecifier(specifier)) continue;
       const dep = packageName(specifier);
+      if (dep.startsWith('@tano/') && /^@tano\/[^/]+\/src(?:\/|$)/.test(specifier)) {
+        failures.push(`${relative}: deep internal import ${specifier} is forbidden; use declared package exports`);
+      }
       if (dep.startsWith('@tano/') && !allowedInternal.has(dep)) {
         failures.push(`${relative}: disallowed internal import ${specifier}`);
       }

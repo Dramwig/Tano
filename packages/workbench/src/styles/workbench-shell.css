@@ -71,7 +71,7 @@
 
 /* Bundled Simplified Chinese face for the interface default (界面字体 → 内置):
    Noto Sans CJK SC (思源黑体) Regular/Medium/Bold, GB2312 subsets renamed per
-   OFL (docs/THIRD_PARTY_NOTICES.md, scripts/fonts/subset-ui-cjk.py). Every
+   OFL (docs/policy/THIRD_PARTY_NOTICES.md, scripts/fonts/subset-ui-cjk.py). Every
    weight comes from this one family; the 系统字体 and 自定义 choices replace it
    entirely. Characters outside the subset fall through to the platform stack. */
 @font-face {

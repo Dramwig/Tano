@@ -14,7 +14,7 @@
 
 ### 🌐 The Official Website: [tano.page](https://tano.page)
 
-English | [中文](docs/project-readme/README_ZH.md) | [日本語](docs/project-readme/README_JA.md) | [Deutsch](docs/project-readme/README_DE.md) | [繁體中文](docs/project-readme/README_TW.md) | [Español](docs/project-readme/README_ES.md)
+English | [中文](docs/i18n/readme/README_ZH.md) | [日本語](docs/i18n/readme/README_JA.md) | [Deutsch](docs/i18n/readme/README_DE.md) | [繁體中文](docs/i18n/readme/README_TW.md) | [Español](docs/i18n/readme/README_ES.md)
 
 [Downloads](https://github.com/Dramwig/Tano/releases) · [Quick start](#quick-start) · [Features](#features) · [Documentation](docs/README.md) · [Development](#development)
 
@@ -39,14 +39,14 @@ This open-source Core works locally without an account. The browser demo uses br
 is the official build of this public MIT source without the proprietary overlay.
 Windows x64 builds are attached to stable Core releases. Unsigned previews are
 explicitly labeled on the download page and include public provenance and SHA-256
-checksums. See [Local build and verification](docs/local-release.md).
+checksums. See [Local build and verification](docs/release/local-release.md).
 
 ### Code signing policy
 
 The October 30, 2026 SignPath Foundation application was not approved; signing is not active.
 Current Local downloads remain explicitly labeled unsigned previews. See the
-[Code signing policy](docs/code-signing-policy.md) and
-[Tano Local privacy policy](docs/local-privacy.md) for scope, team roles and network behavior.
+[Code signing policy](docs/policy/code-signing-policy.md) and
+[Tano Local privacy policy](docs/policy/local-privacy.md) for scope, team roles and network behavior.
 
 ## Quick start
 
@@ -64,12 +64,12 @@ For a browser-only preview, run `npm run dev` and open `http://127.0.0.1:43841`.
 | Guide | What it covers |
 | --- | --- |
 | [Getting started](docs/README.md) | Documentation index and paths through the guides |
-| [Local development](docs/local-development.md) | Requirements, commands, and application data |
-| [Architecture](docs/architecture.md) | Editor, storage, workspace format, and conflict handling |
-| [Agent workflow](docs/agent-workflow.md) | Local MCP setup and conditional writes |
-| [Backup and recovery](docs/backup-recovery.md) | Portable data, snapshots, and recovery |
-| [Builds and releases](docs/releases.md) | Desktop builds and signed updates |
-| [License and scope](docs/license.md) | MIT license and third-party obligations |
+| [Local development](docs/development/local-development.md) | Requirements, commands, and application data |
+| [Architecture](docs/architecture/architecture.md) | Editor, storage, workspace format, and conflict handling |
+| [Agent workflow](docs/ai/agent-workflow.md) | Local MCP setup and conditional writes |
+| [Backup and recovery](docs/architecture/backup-recovery.md) | Portable data, snapshots, and recovery |
+| [Builds and releases](docs/release/releases.md) | Desktop builds and signed updates |
+| [License and scope](docs/policy/license.md) | MIT license and third-party obligations |
 
 ## Development
 
@@ -79,8 +79,8 @@ npm run test:native
 npm run mcp:smoke
 ```
 
-`npm run check` runs TypeScript checks, tests, production builds, documentation link checks, and dependency boundary checks. See [local development](docs/local-development.md) for platform setup and Rust formatting commands.
+`npm run check` runs TypeScript checks, tests, production builds, documentation link checks, and dependency boundary checks. See [local development](docs/development/local-development.md) for platform setup and Rust formatting commands.
 
 For commit message format and contribution guidance, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Tano is released under the [MIT License](LICENSE). Third-party components keep their own licenses; see [third-party notices](docs/THIRD_PARTY_NOTICES.md).
+Tano is released under the [MIT License](LICENSE). Third-party components keep their own licenses; see [third-party notices](docs/policy/THIRD_PARTY_NOTICES.md).

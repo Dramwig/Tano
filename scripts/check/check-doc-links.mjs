@@ -3,13 +3,12 @@ import { existsSync } from 'node:fs';
 import { dirname, extname, relative, resolve } from 'node:path';
 
 const docsDirectory = resolve('docs');
-const files = [
-  resolve('README.md'),
-];
+const files = [];
 const missing = [];
 const markdownLink = /\]\(([^)]+)\)/g;
 
 async function collectMarkdown(directory) {
+  if (!existsSync(directory)) return;
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = resolve(directory, entry.name);
     if (entry.isDirectory()) await collectMarkdown(path);
@@ -17,7 +16,13 @@ async function collectMarkdown(directory) {
   }
 }
 
+for (const rootFile of ['README.md', 'AGENTS.md', 'CONTRIBUTING.md']) {
+  const full = resolve(rootFile);
+  if (existsSync(full)) files.push(full);
+}
+
 await collectMarkdown(docsDirectory);
+await collectMarkdown(resolve('examples'));
 
 for (const file of files) {
   const source = await readFile(file, 'utf8');

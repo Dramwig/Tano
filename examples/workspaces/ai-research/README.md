@@ -26,7 +26,7 @@
 
 直接点击 CSV、JSON、Python、PDF 和图片文件即可预览。右键论文选择「文件属性」，可以看到 `.tano/files/222222.tano.json` 中的标签和属性；将论文移动或重命名后，这些元数据和研究视图来源仍绑定 `222222`。
 
-用外部编辑器更新文件后回到 Tano，检查刷新后的内容。全局标签与属性存放在 `.tano/files/`，普通 JSON/CSV 继续保持原格式；本阶段预览为只读，不运行代码或 CSV 公式。完整数据契约与边界见 [Workspace Contract v1](../../../docs/zh/workspace-contract.md)。
+用外部编辑器更新文件后回到 Tano，检查刷新后的内容。全局标签与属性存放在 `.tano/files/`，普通 JSON/CSV 继续保持原格式；本阶段预览为只读，不运行代码或 CSV 公式。完整数据契约与边界见 [Workspace Contract v1](../../../docs/architecture/workspace-contract.md)。
 
 ## 文件数据库
 
