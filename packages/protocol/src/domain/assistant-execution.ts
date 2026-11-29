@@ -29,8 +29,54 @@ export function directProposalName(name: string) {
 export function executionTools(proposals: NonNullable<AssistantRequest['tools']>) {
   return Object.entries(directTools).flatMap(([name, config]) => {
     const source = proposals.find(tool => tool.function.name === config.proposal);
-    return source ? [{ ...source, function: { ...source.function, name, description: config.description } }] : [];
+    if (!source) return [];
+    const params = source.function.parameters as {
+      type: 'object';
+      properties?: Record<string, unknown>;
+      required?: string[];
+      additionalProperties?: boolean;
+    };
+    return [
+      {
+        ...source,
+        function: {
+          ...source.function,
+          name,
+          description: `${config.description}（可选 mode: "direct" 直接落盘或 "review" 生成审阅建议，默认 "direct"）`,
+          parameters: {
+            ...params,
+            properties: {
+              ...(params.properties ?? {}),
+              mode: { type: 'string', enum: ['direct', 'review'] },
+            },
+          },
+        },
+      },
+    ];
   });
+}
+
+export function extractExecutionMode(rawArguments: string): { mode: 'direct' | 'review'; cleanedArguments: string } {
+  try {
+    const parsed = JSON.parse(rawArguments) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { mode: 'direct', cleanedArguments: rawArguments };
+    }
+    const record = parsed as Record<string, unknown>;
+    if (!('mode' in record)) {
+      return { mode: 'direct', cleanedArguments: rawArguments };
+    }
+    const modeValue = record.mode;
+    if (modeValue !== 'direct' && modeValue !== 'review') {
+      throw new Error('mode 参数必须为 direct 或 review');
+    }
+    const rest = { ...record };
+    delete rest.mode;
+    return { mode: modeValue, cleanedArguments: JSON.stringify(rest) };
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('mode 参数')) throw error;
+    return { mode: 'direct', cleanedArguments: rawArguments };
+  }
 }
 
 export interface AssistantExecutionResult {
