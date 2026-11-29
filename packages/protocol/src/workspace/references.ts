@@ -1,4 +1,4 @@
-import { validatePath } from './paths';
+import { validatePath } from '../paths';
 
 /** Markdown references are relative to the document, never to the process cwd. */
 export function resolveWorkspaceReference(documentPath: string, reference: string): string | null {

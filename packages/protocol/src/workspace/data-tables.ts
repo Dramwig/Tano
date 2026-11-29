@@ -1,4 +1,4 @@
-import { basename, pathKey, validatePath } from './paths';
+import { basename, pathKey, validatePath } from '../paths';
 
 /** Portable structured tables. Rows are records, never automatically-created documents. */
 export type DataFieldType =

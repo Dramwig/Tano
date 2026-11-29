@@ -48,12 +48,12 @@ import type {
   PluginViewLocation,
   PluginViewNode,
   WorkspacePersonalPluginPolicy,
-} from '../extensions';
-import type { WorkspaceObject } from '../objects';
-import type { PluginArchiveV2 } from '../plugin-archive';
-import type { PluginEngines, PluginErrorCode, PluginPlatform } from '../plugin-compat';
-import type { PluginConnectionRequest, PluginConnectionResponse } from '../plugin-connections';
-import type { WorkspaceRelation } from '../relations';
+} from '../plugins/extensions';
+import type { WorkspaceObject } from '../workspace/objects';
+import type { PluginArchiveV2 } from '../plugins/plugin-archive';
+import type { PluginEngines, PluginErrorCode, PluginPlatform } from '../plugins/plugin-compat';
+import type { PluginConnectionRequest, PluginConnectionResponse } from '../plugins/plugin-connections';
+import type { WorkspaceRelation } from '../workspace/relations';
 
 export type {
   PluginManifest,

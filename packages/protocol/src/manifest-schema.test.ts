@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import schema from '../manifest.schema.json';
-import { parsePluginManifest } from './extensions';
+import { parsePluginManifest } from './plugins/extensions';
 
 describe('manifest.schema.json parity with parsePluginManifest', () => {
   const defs = schema.$defs;

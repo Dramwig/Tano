@@ -67,7 +67,7 @@ npm run plugin -- verify ./artifacts/my-vue-plugin/my-vue-plugin-1.0.0.tano-plug
 
 可执行清单支持 `settingsSchema`（`string` / `number` / `boolean` / `select` 字段数组，最多 30 项），宿主在插件详情「设置」页自动生成表单控件并在 `tano.context()` 中合并默认值；支持 `activationEvents`（`onStartup` / `onCommand:<id>` / `onView:<id>` / `onFile:<ext>`），省略时默认启动激活，声明按需事件时宿主保持待唤醒态并在首次触发命令、视图或文件打开器时懒加载实例。
 
-`PluginJson` 只能为普通 JSON 值；不要传 Vue Proxy、函数、循环引用、DOM、Map、BigInt 或凭据。包上限 4 MiB、本机状态 256 KiB、共享设置 32 KiB；日志最多 100 条。启动超时 15 秒，前台交互超时 30 秒，超时实例停止。具体约束见 [宿主](../../packages/workbench/src/plugins/host.ts) 和 [格式协议](../../packages/protocol/src/extensions.ts)。
+`PluginJson` 只能为普通 JSON 值；不要传 Vue Proxy、函数、循环引用、DOM、Map、BigInt 或凭据。包上限 4 MiB、本机状态 256 KiB、共享设置 32 KiB；日志最多 100 条。启动超时 15 秒，前台交互超时 30 秒，超时实例停止。具体约束见 [宿主](../../packages/workbench/src/plugins/host.ts) 和 [格式协议](../../packages/protocol/src/plugins/extensions.ts)。
 
 ## 上下文、命令与通知
 
@@ -137,7 +137,7 @@ await tano.documents.edit(fileId, [{ from: document.content.length,
 | `relations.add(relation)` | 完整关系，返回 void | `relations.write` |
 | `relations.remove(relation)` | 完整关系，返回 void | `relations.write` |
 
-对象 query 支持 query/type/archived/properties，最多 10 个标量属性等值条件，按 name/type/id 排序。关系支持 type/sourceId/targetId，按 ID 排序；两者支持 limit/cursor/direction。完整类型见 [对象协议](../../packages/protocol/src/objects.ts)，对象内容保持为工作区 Markdown。
+对象 query 支持 query/type/archived/properties，最多 10 个标量属性等值条件，按 name/type/id 排序。关系支持 type/sourceId/targetId，按 ID 排序；两者支持 limit/cursor/direction。完整类型见 [对象协议](../../packages/protocol/src/workspace/objects.ts)，对象内容保持为工作区 Markdown。
 
 ## 状态、网络与连接
 

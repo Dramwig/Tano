@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { defaultObjectViewQuery, viewEngine } from './view-engine';
 import { schemaRegistry } from './object-types';
-import type { WorkspaceObject, WorkspaceRelation } from './index';
+import type { WorkspaceObject, WorkspaceRelation } from '..';
 const rows: WorkspaceObject[] = ['task', 'project', 'experiment'].map((type, i) => ({ version: 1, id: `aaaaa${i}`, type, name: `Record ${i}`, description: '', archived: false, properties: { status: i ? '进行中' : '待处理', metric: [20, 3, 100][i] } }));
 it('shares the same record identities and references across table, board and gallery', () => {
   const query = defaultObjectViewQuery();

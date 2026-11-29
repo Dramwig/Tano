@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { FileRegistry } from './file-core';
 import { emptyFileMetadata } from './file-metadata';
 import { defaultFileDatabaseQuery, queryFileDatabase, groupFileDatabase, validateFileDatabaseQuery } from './file-database';
-import { parseWorkspaceView } from './workspace-contract';
+import { parseWorkspaceView } from '../workspace/workspace-contract';
 const files = new FileRegistry('ws', ['docs/a.pdf', 'docs/sub/b.csv', 'docs2/c.json', '.tano/files/aaaaaa.tano.json'].map((path, i) => ({ id: `aaaaa${i}`, path, name: path.split('/').at(-1)!, kind: 'file', size: [100, 20, 3, 1][i]!, modified: i })));
 const rows = files.files.map(file => ({ file, metadata: { ...emptyFileMetadata(file.id), tags: ['paper', 'review'], properties: { owner: '李', status: '进行中', score: file.size } } }));
 it('queries directory boundaries, recursion and newly discovered files without copying content', () => {

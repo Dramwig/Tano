@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { bundledObjectPlugins, parseObjectPlugin } from './plugins';
-import { coreRelationTypes, parseRelations, RelationIndex, validateRelation } from './relations';
-import type { WorkspaceRelation } from './relations';
+import { coreRelationTypes, parseRelations, RelationIndex, validateRelation } from '../workspace/relations';
+import type { WorkspaceRelation } from '../workspace/relations';
 
 it('validates bundled manifests and rejects executable, shadowing, and malformed declarations', () => {
   for (const plugin of bundledObjectPlugins)

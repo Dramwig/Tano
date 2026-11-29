@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { isFileIconImage, parseFileIconTheme } from './appearance';
+import { isFileIconImage, parseFileIconTheme } from '../appearance';
 
 const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jH+QAAAAASUVORK5CYII=';
 

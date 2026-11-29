@@ -1,6 +1,6 @@
-import { isDataTableFilePath, parseDataTable } from '../data-tables';
+import { isDataTableFilePath, parseDataTable } from '../workspace/data-tables';
 import { isMarkdown, validatePath } from '../paths';
-import { isWorkspaceInternalPath } from '../workspace-paths';
+import { isWorkspaceInternalPath } from '../files/workspace-paths';
 
 /** Assistant access is limited to ordinary user documents and portable data tables. */
 export const isAssistantFile = (path: string) =>

@@ -1,5 +1,5 @@
-import { validatePath } from './paths';
-import { workspacePluginPath } from './extensions';
+import { validatePath } from '../paths';
+import { workspacePluginPath } from '../plugins/extensions';
 
 export const workspaceDataDirectory = '.tano';
 export const objectDirectory = '.tano/objects';

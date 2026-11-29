@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { validatePath, validateStoragePath } from './index';
+import { validatePath, validateStoragePath } from '..';
 
 it('allows only portable platform files through storage while keeping user paths hidden-free', () => {
   for (const path of [

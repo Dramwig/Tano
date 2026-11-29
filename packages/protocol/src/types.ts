@@ -1,4 +1,4 @@
-import type { RemoteWorkspaceInfo } from './remote-workspace';
+import type { RemoteWorkspaceInfo } from './files/remote-workspace';
 
 export interface FileEntry {
   id: string;

@@ -1,9 +1,9 @@
-import type { FileEntry } from './types';
+import type { FileEntry } from '../types';
 import type { ReferenceIdentity } from './objects';
-import { isShortId } from './short-id';
+import { isShortId } from '../files/short-id';
 import { validObjectType } from './object-types';
-import { workspaceViewDirectory } from './workspace-paths';
-import { validateFileDatabaseQuery, type FileDatabaseQuery } from './file-database';
+import { workspaceViewDirectory } from '../files/workspace-paths';
+import { validateFileDatabaseQuery, type FileDatabaseQuery } from '../files/file-database';
 import { validateObjectViewQuery, type ObjectViewQuery } from './view-engine';
 
 /**

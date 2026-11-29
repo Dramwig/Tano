@@ -1,4 +1,4 @@
-import type { WorkspaceObject } from './objects';
+import type { WorkspaceObject } from '../workspace/objects';
 import { taskReview } from './task-review';
 
 export interface PlanObjectLike {

@@ -1,6 +1,6 @@
-import type { WorkspaceObject } from './objects';
-import { isShortId } from './short-id';
-import { validEventTime } from './object-types';
+import type { WorkspaceObject } from '../workspace/objects';
+import { isShortId } from '../files/short-id';
+import { validEventTime } from '../workspace/object-types';
 import { isDoneStatus } from './plan-item';
 
 export interface TaskReview {

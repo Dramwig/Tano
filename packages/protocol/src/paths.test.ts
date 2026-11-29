@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pathKey, validatePath } from './index';
+import { pathKey, validatePath } from '.';
 
 describe('workspace path identity', () => {
   it('folds case and Unicode compatibility aliases consistently', () => {

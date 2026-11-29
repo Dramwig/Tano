@@ -1,4 +1,4 @@
-import { parseFileIconTheme, type FileIconTheme, type FileIconThemeRef } from './appearance';
+import { parseFileIconTheme, type FileIconTheme, type FileIconThemeRef } from '../appearance';
 import { parseObjectPlugin, type ObjectPluginManifest } from './plugins';
 
 export const workspacePluginPath = '.tano/plugins.tano.json';
@@ -148,6 +148,8 @@ export interface PluginAssistantToolDefinition {
   description: string;
   effect: PluginAssistantToolEffect;
   parameters: Record<string, unknown>;
+  /** Optional hint requesting eager availability in the assistant's base tool surface (subject to host quota). */
+  eager?: boolean;
 }
 export const pluginAssistantContextMaxBytes = 16_000;
 export interface PluginAssistantContextProviderDefinition {
@@ -493,7 +495,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
       throw new Error('插件助手工具数量无效');
     const seenTools = new Set<string>();
     assistantTools = value.assistantTools.map((item: unknown): PluginAssistantToolDefinition => {
-      keys(item, ['name', 'label', 'description', 'effect', 'parameters']);
+      keys(item, ['name', 'label', 'description', 'effect', 'parameters', 'eager']);
       const row = item as Record<string, unknown>;
       if (typeof row.name !== 'string' || !/^[a-z][a-z0-9_-]{0,47}$/.test(row.name) || seenTools.has(row.name))
         throw new Error('插件助手工具名称重复或无效');
@@ -501,6 +503,8 @@ export function parsePluginManifest(value: unknown): PluginManifest {
         throw new Error('插件助手工具标题或说明无效');
       if (row.effect !== 'read' && row.effect !== 'write' && row.effect !== 'external')
         throw new Error('插件助手工具副作用等级无效');
+      if (row.eager !== undefined && typeof row.eager !== 'boolean')
+        throw new Error('插件助手工具 eager 字段必须为布尔值');
       const parameters = parsePluginJsonSchemaObject(row.parameters);
       seenTools.add(row.name);
       return {
@@ -509,6 +513,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
         description: row.description,
         effect: row.effect,
         parameters,
+        ...(row.eager ? { eager: true } : {}),
       };
     });
   }

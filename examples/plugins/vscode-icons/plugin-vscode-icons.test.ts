@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { afterEach, expect, it } from 'vitest';
-import { parsePluginPackage, parsePluginPolicy, canonicalPluginJson } from '../../../packages/protocol/src/extensions';
+import { parsePluginPackage, parsePluginPolicy, canonicalPluginJson } from '../../../packages/protocol/src/plugins/extensions';
 import { FileIconRegistry } from '../../../packages/workbench/src/file-icons/registry';
 import { AppearanceController } from '../../../packages/workbench/src/appearance/appearance';
 

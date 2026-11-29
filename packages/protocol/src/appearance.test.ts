@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePluginPackage } from './extensions';
+import { parsePluginPackage } from './plugins/extensions';
 import { parsePluginAppearance, parseThemeTokens } from './appearance';
 
 const appearance = () => ({ version: 2, colors: [{ id: 'paper', label: '纸页', light: { paper: '#fff' }, dark: { paper: '#111' } }],

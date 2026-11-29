@@ -8,7 +8,7 @@ import {
   resolvePluginSettingsWithDefaults,
   validatePluginSettingsAgainstSchema,
   type ExecutablePluginManifest,
-} from './index';
+} from '..';
 
 const baseV2 = {
   manifestVersion: 2,

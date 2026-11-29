@@ -1,7 +1,7 @@
 /** Declarative object types shared by the editor, storage validation and future plugin hosts. */
-import { parseTaskReview } from './task-review';
-import { validateTaskRepeat } from './task-repeat';
-import { isActionableTask, isPlanCompleted } from './plan-item';
+import { parseTaskReview } from '../planning/task-review';
+import { validateTaskRepeat } from '../planning/task-repeat';
+import { isActionableTask, isPlanCompleted } from '../planning/plan-item';
 export interface ObjectField {
   key: string;
   label: string;

@@ -1,9 +1,9 @@
-import { validEventDate } from '../object-types';
-import { referenceUrl, type ReferenceIdentity, type ReferenceTarget } from '../objects';
+import { validEventDate } from '../workspace/object-types';
+import { referenceUrl, type ReferenceIdentity, type ReferenceTarget } from '../workspace/objects';
 import { validatePath } from '../paths';
-import { isActionableTask, isPlanCompleted } from '../plan-item';
-import { referenceKey, type WorkspaceRelation } from '../relations';
-import { taskReview } from '../task-review';
+import { isActionableTask, isPlanCompleted } from '../planning/plan-item';
+import { referenceKey, type WorkspaceRelation } from '../workspace/relations';
+import { taskReview } from '../planning/task-review';
 
 export const localDayKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;

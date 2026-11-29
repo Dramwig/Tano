@@ -6,7 +6,7 @@ import {
   type PluginPackage,
   type PluginUiBundle,
 } from './extensions';
-import { parseFileIconTheme, type FileIconTheme } from './appearance';
+import { parseFileIconTheme, type FileIconTheme } from '../appearance';
 
 export const PLUGIN_ARCHIVE_V2_VERSION = 2 as const;
 export const PLUGIN_ARCHIVE_V2_LIMIT = 16 * 1024 * 1024;

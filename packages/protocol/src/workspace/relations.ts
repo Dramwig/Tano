@@ -1,4 +1,4 @@
-import { isShortId } from './short-id';
+import { isShortId } from '../files/short-id';
 import { objectTypeRegistry, validObjectType } from './object-types';
 import type { ReferenceIdentity } from './objects';
 
@@ -29,7 +29,7 @@ export interface RelationFile {
   relations: WorkspaceRelation[];
   [key: string]: unknown;
 }
-export { workspaceRelationPath as relationPath } from './workspace-paths';
+export { workspaceRelationPath as relationPath } from '../files/workspace-paths';
 export const referenceKey = (value: ReferenceIdentity) => `${value.type}/${value.id}`;
 export const relationKey = (value: Pick<WorkspaceRelation, 'source' | 'type' | 'target'>) =>
   `${referenceKey(value.source)}:${value.type}:${referenceKey(value.target)}`;

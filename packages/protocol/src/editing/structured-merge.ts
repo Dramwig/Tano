@@ -1,5 +1,5 @@
-import { parseObject, type WorkspaceObject } from './objects';
-import { parseDataTable, type DataTable } from './data-tables';
+import { parseObject, type WorkspaceObject } from '../workspace/objects';
+import { parseDataTable, type DataTable } from '../workspace/data-tables';
 
 const canonical = (value: unknown): string => {
   if (value === undefined) return 'undefined';

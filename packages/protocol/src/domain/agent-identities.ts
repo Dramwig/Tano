@@ -1,8 +1,8 @@
 import type { AssistantTransport } from '../assistant';
-import { isAgentPerson, type AgentBinding } from '../mentions';
-import { parseObject } from '../objects';
+import { isAgentPerson, type AgentBinding } from '../workspace/mentions';
+import { parseObject } from '../workspace/objects';
 import type { WorkspaceAdapter } from '../types';
-import { objectDirectory } from '../workspace-paths';
+import { objectDirectory } from '../files/workspace-paths';
 import { AgentTaskQueue } from './agent-inbox';
 
 /** Reserve the binding before creating its portable identity, allowing crash-safe repair. */

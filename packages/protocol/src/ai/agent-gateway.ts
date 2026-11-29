@@ -1,10 +1,10 @@
-import type { ObjectViewQuery } from './view-engine';
-import type { WorkspaceObject } from './objects';
-import type { DataField, DataRow, DataView } from './data-tables';
-import type { CellResult } from './data-table-query';
-import type { WorkspaceRelation } from './relations';
-import type { FileDatabaseQuery } from './file-database';
-import type { FileMetadata } from './file-metadata';
+import type { ObjectViewQuery } from '../workspace/view-engine';
+import type { WorkspaceObject } from '../workspace/objects';
+import type { DataField, DataRow, DataView } from '../workspace/data-tables';
+import type { CellResult } from '../workspace/data-table-query';
+import type { WorkspaceRelation } from '../workspace/relations';
+import type { FileDatabaseQuery } from '../files/file-database';
+import type { FileMetadata } from '../files/file-metadata';
 
 export const AGENT_GATEWAY_VERSION = 1;
 /** Set by the host process, never by workspace content or tool arguments. */

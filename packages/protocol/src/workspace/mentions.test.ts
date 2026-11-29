@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { rebaseCommentMentions } from './comments';
+import { rebaseCommentMentions } from '../editing/comments';
 import { emptyAgentInbox, parseAgentInbox } from './mentions';
 
 it('distinguishes equal labels and preserves only the occurrence outside an edit', () => {

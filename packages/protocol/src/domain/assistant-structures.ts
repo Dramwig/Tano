@@ -1,7 +1,7 @@
 import type { AssistantProposal, AssistantRequest, AssistantToolCall } from '../assistant';
-import { validateObjectProperties } from '../object-types';
-import { parseObject, type ReferenceTarget, type WorkspaceObject } from '../objects';
-import { isActionableTask, withPlanCompleted } from '../plan-item';
+import { validateObjectProperties } from '../workspace/object-types';
+import { parseObject, type ReferenceTarget, type WorkspaceObject } from '../workspace/objects';
+import { isActionableTask, withPlanCompleted } from '../planning/plan-item';
 import {
   parseRelations,
   referenceKey,
@@ -10,8 +10,8 @@ import {
   type RelationFile,
   type RelationTypeDefinition,
   type WorkspaceRelation,
-} from '../relations';
-import { workspaceRelationPath } from '../workspace-paths';
+} from '../workspace/relations';
+import { workspaceRelationPath } from '../files/workspace-paths';
 
 const text = { type: 'string' };
 const endpoint = { type: 'object', properties: { type: text, id: text }, required: ['type', 'id'], additionalProperties: false };

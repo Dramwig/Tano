@@ -1,4 +1,4 @@
-import type { ReferenceTarget } from './objects';
+import type { ReferenceTarget } from '../workspace/objects';
 
 export const entryReferenceDragType = 'application/x-tano-entry-references';
 

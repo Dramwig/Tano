@@ -1,10 +1,10 @@
-import type { FileEntry } from './types';
-import { isMarkdown } from './paths';
-import { isWorkspaceInternalPath, objectDirectory } from './workspace-paths';
-import { isShortId } from './short-id';
+import type { FileEntry } from '../types';
+import { isMarkdown } from '../paths';
+import { isWorkspaceInternalPath, objectDirectory } from '../files/workspace-paths';
+import { isShortId } from '../files/short-id';
 import { coreObjectTypes, objectTypeRegistry, validObjectType } from './object-types';
-import { parseTaskReview } from './task-review';
-import { validateTaskRepeat } from './task-repeat';
+import { parseTaskReview } from '../planning/task-review';
+import { validateTaskRepeat } from '../planning/task-repeat';
 
 export const objectTypes = coreObjectTypes;
 export type ObjectType = string;

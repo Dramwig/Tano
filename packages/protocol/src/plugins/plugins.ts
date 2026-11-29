@@ -1,13 +1,13 @@
-import { parsePluginAppearance, type PluginAppearance } from './appearance';
+import { parsePluginAppearance, type PluginAppearance } from '../appearance';
 import {
   parsePluginEngines,
   parsePluginPlatforms,
   type PluginEngines,
   type PluginPlatform,
 } from './plugin-compat';
-import { ObjectTypeRegistry, coreObjectTypes, validObjectType } from './object-types';
-import type { ObjectField } from './object-types';
-import type { RelationTypeDefinition } from './relations';
+import { ObjectTypeRegistry, coreObjectTypes, validObjectType } from '../workspace/object-types';
+import type { ObjectField } from '../workspace/object-types';
+import type { RelationTypeDefinition } from '../workspace/relations';
 
 export interface ObjectPluginManifest {
   manifestVersion: 1;

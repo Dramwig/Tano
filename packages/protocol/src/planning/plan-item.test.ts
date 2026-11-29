@@ -12,8 +12,8 @@ import {
   validateRelation,
   withPlanCompleted,
   withPlanStatus,
-} from './index';
-import type { WorkspaceObject } from './objects';
+} from '..';
+import type { WorkspaceObject } from '../workspace/objects';
 
 const makeObject = (
   type: 'event' | 'task',

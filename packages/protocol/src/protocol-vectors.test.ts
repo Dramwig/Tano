@@ -17,7 +17,7 @@ import {
   workspaceRelationPath,
   workspaceSettingsPath,
   workspaceViewDirectory,
-} from './index';
+} from '.';
 
 it('matches shared cross-language protocol constants and vectors', () => {
   expect(workspaceDataDirectory).toBe(vectors.constants.WORKSPACE_DATA_DIRECTORY);

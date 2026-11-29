@@ -1,5 +1,5 @@
-import { validEventDate } from './object-types';
-import { isShortId } from './short-id';
+import { validEventDate } from '../workspace/object-types';
+import { isShortId } from '../files/short-id';
 import { isActionableTask } from './plan-item';
 
 export type TaskRepeatMode = 'after_complete' | 'schedule';

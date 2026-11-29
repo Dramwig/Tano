@@ -1,5 +1,5 @@
-import type { CommentAnchor, CommentFile, CommentKind } from './comments';
-import { isAssistantModelId, isAssistantReasoningSelection, type AssistantReasoningSelection } from './assistant';
+import type { CommentAnchor, CommentFile, CommentKind } from '../editing/comments';
+import { isAssistantModelId, isAssistantReasoningSelection, type AssistantReasoningSelection } from '../assistant';
 import type { WorkspaceObject } from './objects';
 
 /** Portable membership is independent of the host's credentials and connection IDs. */
@@ -102,7 +102,7 @@ export interface HostedAgentInbox {
   configure(workspaceId: string, personId: string, model: string, enabled: boolean): Promise<void>;
   cancel(workspaceId: string, taskId: string): Promise<void>;
   retry(workspaceId: string, taskId: string, updatedAt: number): Promise<void>;
-  session(workspaceId: string, taskId: string): Promise<import('./assistant').AssistantSession | undefined>;
+  session(workspaceId: string, taskId: string): Promise<import('../assistant').AssistantSession | undefined>;
 }
 
 export function emptyAgentInbox(workspaceId: string): AgentInbox {

@@ -101,7 +101,7 @@ Tano 的插件运行时采用 **Web-first** 设计（Worker + 双层 iframe 沙�
 
 ## 3. 超越 VS Code 与 Obsidian 的七大扩展面设计
 
-基于当前协议与 SDK 实现（[extensions.ts](../../packages/protocol/src/extensions.ts)、[plugin-sdk.ts](../../packages/workbench/src/plugins/plugin-sdk.ts)），将扩展能力系统性演进为七大扩展面：
+基于当前协议与 SDK 实现（[extensions.ts](../../packages/protocol/src/plugins/extensions.ts)、[plugin-sdk.ts](../../packages/workbench/src/plugins/plugin-sdk.ts)），将扩展能力系统性演进为七大扩展面：
 
 ### 3.1 工作台可塑面（彻底消灭硬编码特权，超越 VS Code 壳层限制）
 - **`fileHandlers`（文件打开器协议）**：正式替代工作台对 `excalidraw`、`presentation-preview`、`word-preview` 的硬编码路由与全高样式特判。清单可声明：

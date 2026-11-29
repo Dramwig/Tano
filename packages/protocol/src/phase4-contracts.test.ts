@@ -6,7 +6,7 @@ import {
   parsePluginPackage,
   pluginArchiveDigest,
   unpackPluginArchiveV2,
-} from './index';
+} from '.';
 
 describe('Phase 4 packageVersion 2 deterministic ZIP container', () => {
   it('produces bit-for-bit identical ZIP bytes and SHA-256 while preserving raw binary WASM/PNG assets', async () => {

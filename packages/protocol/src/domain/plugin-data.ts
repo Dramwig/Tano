@@ -1,9 +1,9 @@
-import { canonicalPluginJson, matchesPluginPathScopes, pluginRecord } from '../extensions';
-import type { WorkspaceObject } from '../objects';
+import { canonicalPluginJson, matchesPluginPathScopes, pluginRecord } from '../plugins/extensions';
+import type { WorkspaceObject } from '../workspace/objects';
 import { isMarkdown } from '../paths';
-import type { WorkspaceRelation } from '../relations';
+import type { WorkspaceRelation } from '../workspace/relations';
 import type { Workspace } from '../types';
-import { isWorkspaceInternalPath } from '../workspace-paths';
+import { isWorkspaceInternalPath } from '../files/workspace-paths';
 import type {
   PluginDocumentEntry,
   PluginEvent,
