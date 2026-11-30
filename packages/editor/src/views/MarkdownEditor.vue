@@ -37,7 +37,7 @@ import {
 } from '@tano/protocol';
 import { useEditorWindow } from '../primitives/dom-context';
 import { isElement } from '../primitives/dom-realm';
-import { blockMotion } from '../plugins/blocks/block-motion';
+import { blockMotion, blockMotionKey } from '../plugins/blocks/block-motion';
 import { typingMotion } from '../plugins/typing-motion';
 import { inlineSourceMotion } from '../plugins/source/inline-source-motion';
 import { captureHistory, restoreHistory } from '../core/history-transfer';
@@ -1068,7 +1068,7 @@ function applyContent(value: string) {
         }
         inlineSource.clearLocalSource();
         const tr = view.state.tr.replace(from, end.a, doc.slice(from, end.b));
-        view.dispatch(closeHistory(tr).setMeta('addToHistory', false));
+        view.dispatch(closeHistory(tr).setMeta('addToHistory', false).setMeta(blockMotionKey, false));
       });
     }
     lastValue = value;

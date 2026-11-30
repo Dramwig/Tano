@@ -192,7 +192,7 @@ function setBrandButton(el: unknown) {
           :aria-label="t('同页')"
           @click="emit('toggle-app-menu')"
         >
-          <img src="../../assets/tano-logo.svg" alt="" />
+          <img src="../../../assets/tano-logo.svg" alt="" />
         </button>
         <component
           :is="native ? 'div' : 'a'"
@@ -202,7 +202,7 @@ function setBrandButton(el: unknown) {
           :aria-label="native ? undefined : t('返回同页首页')"
           @click="returnHome"
         >
-          <img src="../../assets/tano-logo.svg" alt="" />
+          <img src="../../../assets/tano-logo.svg" alt="" />
         </component>
       </div>
       <ButtonVisibilityGroup

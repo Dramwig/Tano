@@ -298,3 +298,17 @@ it('serves artwork covers from the configured HTTPS host and falls back to CSS g
   expect(swatch.querySelector('img')).toBeNull();
   expect(swatch.style.background).toContain('linear-gradient');
 });
+
+it('keeps the page icon inside a matching 64x64 padded wrapper across readonly and editable states', async () => {
+  const { state } = await mount();
+  state.modelValue = '---\nicon: 😄\n---\n正文\n';
+  state.readonly = true;
+  await nextTick();
+  expect(root.querySelector('.document-page-icon button')).toBeNull();
+  expect(root.querySelector('.document-page-icon .document-icon-static .workspace-emoji-icon')).not.toBeNull();
+
+  state.readonly = false;
+  await nextTick();
+  expect(root.querySelector('.document-page-icon .document-icon-static')).toBeNull();
+  expect(root.querySelector('.document-page-icon button.document-icon-trigger .workspace-emoji-icon')).not.toBeNull();
+});

@@ -84,7 +84,6 @@ const fileSize = (file: FileEntry) => file.kind === 'directory' ? '—' : file.s
 .folder-view-name > :first-child { flex-shrink: 0; color: var(--muted); }
 .folder-view-name > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folder-view-date, .folder-view-type, .folder-view-size { color: var(--muted); }
-.folder-view-size { text-align: right; }
 .folder-view-empty { padding: 48px 12px; text-align: center; color: var(--muted); }
 @media (max-width: 900px) {
   .folder-view { padding: 20px 16px; }

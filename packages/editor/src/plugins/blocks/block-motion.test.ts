@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Schema } from '@milkdown/kit/prose/model';
 import { EditorState, TextSelection } from '@milkdown/kit/prose/state';
 import { EditorView } from '@milkdown/kit/prose/view';
-import { blockMotion } from './block-motion';
+import { blockMotion, blockMotionKey } from './block-motion';
 
 const schema = new Schema({ nodes: {
   doc: { content: 'paragraph+' }, paragraph: { content: 'text*', toDOM: () => ['p', 0] }, text: {},
@@ -73,6 +73,42 @@ it('does nothing when the user prefers reduced motion', () => {
   const view = editor('alpha', 'beta');
   view.dispatch(view.state.tr.split(3));
   view.dispatch(view.state.tr.delete(0, 7));
+  expect(calls).toEqual([]);
+  expect(document.querySelector('[data-motion-ghost]')).toBeNull();
+  view.destroy();
+});
+
+it('skips identical whole-document replacements and collaboration initial sync resets even on short documents', () => {
+  const view = editor('124242342', '234234');
+  const identical = schema.node('doc', null, [
+    schema.node('paragraph', null, [schema.text('124242342')]),
+    schema.node('paragraph', null, [schema.text('234234')]),
+  ]);
+  view.dispatch(view.state.tr.replaceWith(0, view.state.doc.content.size, identical.content));
+  expect(calls).toEqual([]);
+  expect(document.querySelector('[data-motion-ghost]')).toBeNull();
+
+  const updated = schema.node('doc', null, [
+    schema.node('paragraph', null, [schema.text('synced-a')]),
+    schema.node('paragraph', null, [schema.text('synced-b')]),
+  ]);
+  view.dispatch(
+    view.state.tr
+      .replaceWith(0, view.state.doc.content.size, updated.content)
+      .setMeta('y-sync$', { isChangeOrigin: true, binding: {} }),
+  );
+  expect(calls).toEqual([]);
+  expect(document.querySelector('[data-motion-ghost]')).toBeNull();
+
+  const external = schema.node('doc', null, [
+    schema.node('paragraph', null, [schema.text('external-a')]),
+    schema.node('paragraph', null, [schema.text('external-b')]),
+  ]);
+  view.dispatch(
+    view.state.tr
+      .replaceWith(0, view.state.doc.content.size, external.content)
+      .setMeta(blockMotionKey, false),
+  );
   expect(calls).toEqual([]);
   expect(document.querySelector('[data-motion-ghost]')).toBeNull();
   view.destroy();

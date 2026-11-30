@@ -243,7 +243,7 @@ onBeforeUnmount(() => {
         :disabled="disabled" @update:open="iconOpened" @select="save('icon', $event)" @upload="iconInput?.click()" @paste-image="uploadImage('icon', $event)">
         <template #preview><WorkspaceIcon :icon="icon" :size="56" /></template>
       </WorkspaceIconPicker>
-      <WorkspaceIcon v-else :icon="icon" :size="56" />
+      <span v-else class="document-icon-static"><WorkspaceIcon :icon="icon" :size="56" /></span>
     </div>
     <div v-if="!readonly" class="document-title-actions" role="group" :aria-label="t('文档外观与评论')">
       <WorkspaceIconPicker v-if="!icon" :icon="icon" :mode="mode" :label="t('文档图标')" trigger-label="" align="start" trigger-class="document-title-action"
@@ -329,8 +329,9 @@ onBeforeUnmount(() => {
 .document-appearance.has-cover .document-appearance-content { padding-top: 24px; }
 .document-appearance.has-cover.has-icon .document-page-icon { position: relative; margin-top: -56px; margin-bottom: 12px; }
 .document-appearance.has-cover .document-appearance-content:not(:has(.document-title-actions)) { padding-bottom: 36px; }
-.document-page-icon { display: flex; align-items: center; width: 64px; height: 64px; margin-bottom: 0; margin-inline-start: calc(var(--tano-block-padding-inline) - 4px); border-radius: 8px; }
-.settings-button.workspace-icon-preview.document-icon-trigger { width: 64px; height: 64px; padding: 4px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; }
+.document-page-icon { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; margin-bottom: 0; margin-inline-start: calc(var(--tano-block-padding-inline) - 4px); border-radius: 8px; }
+.document-icon-static,
+.settings-button.workspace-icon-preview.document-icon-trigger { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; box-sizing: border-box; width: 64px; height: 64px; padding: 4px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; overflow: hidden; }
 .document-title-action.document-cover-trigger { position: absolute; z-index: 1; top: 12px; right: calc(16px - var(--document-inset-end, 0px)); padding-inline: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--text); box-shadow: 0 1px 3px #18212b0a; opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
 .document-cover:hover + .document-cover-trigger,
 .document-cover-trigger:hover,

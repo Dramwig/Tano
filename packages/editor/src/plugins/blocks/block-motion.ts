@@ -52,6 +52,13 @@ function collect(doc: Node): Block[] {
   return blocks;
 }
 
+/** True when a collaboration sync resets or snapshots the whole document
+ * (e.g. y-prosemirror initial binding `_forceRerender`), not a live edit. */
+function isSyncReset(tr: Transaction): boolean {
+  const ySync = tr.getMeta('y-sync$') as { binding?: unknown; snapshot?: unknown } | undefined;
+  return !!ySync && ('binding' in ySync || 'snapshot' in ySync);
+}
+
 /** True when any step may create, remove or rewrap blocks. Plain typing,
  * IME composition and mark changes stay on the fast path. */
 function structural(tr: Transaction): boolean {
@@ -389,6 +396,10 @@ export function blockMotion(options: BlockMotionOptions | (() => boolean) = {}) 
         return true;
       }
       if (!reshaped && structural(tr)) reshaped = true;
+      if (tr.getMeta(blockMotionKey) === false || isSyncReset(tr)) {
+        pending = undefined;
+        return true;
+      }
       if (pending && tr.before === pending.doc) {
         pending.mapping.appendMapping(tr.mapping);
         pending.doc = tr.doc;
@@ -396,8 +407,8 @@ export function blockMotion(options: BlockMotionOptions | (() => boolean) = {}) 
       }
       // A transaction that was filtered but never drawn leaves a stale chain.
       pending = undefined;
-      if (!view || state.doc !== view.state.doc || view.composing || tr.getMeta(blockMotionKey) === false || !enabled()) return true;
-      if (!view.dom.isConnected || !canAnimateEditor(view.dom) || !structural(tr)) return true;
+      if (!view || state.doc !== view.state.doc || view.composing || !enabled()) return true;
+      if (!view.dom.isConnected || !canAnimateEditor(view.dom) || !structural(tr) || tr.doc.eq(state.doc)) return true;
       const before = collect(state.doc);
       const after = collect(tr.doc);
       if (Math.abs(after.length - before.length) > MAX_CHANGED_BLOCKS) return true;
