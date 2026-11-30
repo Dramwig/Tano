@@ -3,10 +3,10 @@ import './plugin-center.css';
 import { recordHelpCompleted } from '../../../help/help-checklist';
 import { usePluginActions, matchesPlugin } from '../../use-plugin-actions';
 import LoadingSkeleton from '../../../shell/components/LoadingSkeleton.vue';
-import { retiredSystemPlugin } from '../../workspace-plugins';
+import { retiredSystemPlugin, type MarketplaceBreadcrumbPage, type MarketplaceSection } from '../../workspace-plugins';
 import { t } from '../../../i18n/i18n';
 import { vEnterStagger } from '../../../shell/layout/enter-stagger';
-import { computed, inject, nextTick, ref, useSlots, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, useSlots, watch } from 'vue';
 import {
   Check,
   ChevronDown,
@@ -25,6 +25,8 @@ import PluginConnections from '../PluginConnections.vue';
 import PluginAutomations from '../PluginAutomations.vue';
 import PluginImportDialog from './PluginImportDialog.vue';
 import PluginDeveloperArea from './PluginDeveloperArea.vue';
+import MarketplaceFeaturedSection from './MarketplaceFeaturedSection.vue';
+import { TemplateLibrary } from '../../../shell/workbench-async-components';
 
 import { useWorkspaceStore } from '../../../stores/workspace';
 
@@ -35,10 +37,14 @@ const props = withDefaults(
   defineProps<{
     catalog?: readonly PluginCatalogEntry[];
     developerMode?: boolean;
+    templateSource?: string;
+    templateInitialize?: { title: string; apply: (content: string) => void | Promise<void>; returnFileId?: string };
   }>(),
   {
     catalog: () => bundledPluginCatalog,
     developerMode: undefined,
+    templateSource: '',
+    templateInitialize: undefined,
   },
 );
 const slots = useSlots();
@@ -50,6 +56,7 @@ const emit = defineEmits<{
   createObject: [type: string];
   feedback: [status: string, error: string];
   enableDeveloperMode: [];
+  dismissTemplateInitialize: [];
 }>();
 
 const localDeveloperMode = ref(false);
@@ -64,14 +71,17 @@ const pluginObjectTypes = computed(() =>
 watch([status, error], ([message, failure]) => emit('feedback', message, failure));
 
 const search = ref<HTMLInputElement>();
-type View = 'discover' | 'installed' | 'community' | 'customize' | 'developer';
-const view = ref<View>('discover');
+const view = ref<MarketplaceSection>(props.templateInitialize ? 'templates' : 'featured');
 const developerOpened = ref(false);
 const developerSection = ref<'tools' | 'forge' | 'publishing'>('tools');
 const query = ref('');
 const category = ref('all');
+const pluginSource = ref<'all' | 'bundled' | 'community'>('all');
 const installedFilter = ref('all');
 const importing = ref(false);
+const selectedTemplateId = ref<string>();
+const templateLibraryRef = ref<{ resetToBrowse?: () => void }>();
+const templateSubPages = shallowRef<MarketplaceBreadcrumbPage[]>([]);
 
 const pageSize = 24;
 const visibleLimit = ref(pageSize);
@@ -91,7 +101,8 @@ const feedbackError = computed(() => error.value || store.pluginError);
 
 const matches = (plugin: PluginManifest) => matchesPlugin(plugin, query.value);
 const catalog = computed(() =>
-  props.catalog.filter(entry => !retiredSystemPlugin(entry.manifest.id))
+  props.catalog
+    .filter((entry) => !retiredSystemPlugin(entry.manifest.id))
     .filter(
       (entry) =>
         (category.value === 'all' || entry.category.id === category.value) &&
@@ -107,10 +118,10 @@ const installed = computed(() =>
   ),
 );
 const resultCount = computed(() =>
-  view.value === 'discover' ? catalog.value.length : installed.value.length,
+  view.value === 'plugins' ? catalog.value.length : installed.value.length,
 );
 const visiblePlugins = computed(() =>
-  (view.value === 'discover' ? catalog.value : installed.value.map((item) => item.manifest)).slice(
+  (view.value === 'plugins' ? catalog.value : installed.value.map((item) => item.manifest)).slice(
     0,
     visibleLimit.value,
   ),
@@ -121,32 +132,105 @@ const resultsTitle = computed(() =>
     ? t('搜索结果')
     : view.value === 'installed'
       ? t('我的插件')
-      : (categories.value.find((item) => item.id === category.value)?.label ?? t('全部插件')),
+      : (categories.value.find((item) => item.id === category.value)?.label ?? t('内置插件')),
 );
-watch([view, query, category, installedFilter, () => props.catalog], () => {
+const searchVisible = computed(
+  () =>
+    view.value === 'featured' ||
+    view.value === 'plugins' ||
+    view.value === 'templates' ||
+    view.value === 'installed',
+);
+const searchPlaceholder = computed(() => {
+  if (view.value === 'featured') return t('搜索插件或模板');
+  if (view.value === 'templates') return t('搜索模板');
+  if (view.value === 'installed') return t('搜索已安装插件');
+  return t('搜索插件');
+});
+
+watch([view, query, category, pluginSource, installedFilter, () => props.catalog], () => {
   visibleLimit.value = pageSize;
 });
 watch(isDeveloperMode, (enabled) => {
   if (!enabled) {
     developerOpened.value = false;
-    if (view.value === 'developer') view.value = 'discover';
+    if (view.value === 'developer') view.value = 'featured';
   }
 });
 watch(communityAvailable, (available) => {
-  if (!available && view.value === 'community') {
-    view.value = 'discover';
-  }
+  if (!available) pluginSource.value = 'all';
 });
+watch(
+  () => store.marketplaceNavigation,
+  (nav) => {
+    if (!nav) return;
+    chooseView(nav.section);
+  },
+  { immediate: true },
+);
+watch(
+  () => props.templateInitialize,
+  (init) => {
+    if (init) view.value = 'templates';
+  },
+);
 
-function chooseView(value: View) {
-  if (value === 'community' && !communityAvailable.value) return;
+function chooseView(value: MarketplaceSection) {
   if (value === 'customize' && !slots.customize) return;
   if (value === 'developer' && !isDeveloperMode.value) return;
   if (value === 'developer') developerOpened.value = true;
+  if (value !== 'templates') {
+    selectedTemplateId.value = undefined;
+    templateSubPages.value = [];
+  }
   view.value = value;
   query.value = '';
   category.value = 'all';
+  pluginSource.value = 'all';
   installedFilter.value = 'all';
+}
+const sectionLabels: Record<Exclude<MarketplaceSection, 'featured'>, () => string> = {
+  plugins: () => t('插件'),
+  templates: () => t('模板'),
+  installed: () => t('已安装'),
+  customize: () => t('工作台微调'),
+  developer: () => t('开发者'),
+};
+const breadcrumbPages = computed<MarketplaceBreadcrumbPage[]>(() => {
+  if (view.value === 'featured') {
+    return [{ id: 'market', label: t('市场'), current: true }];
+  }
+  const pages: MarketplaceBreadcrumbPage[] = [
+    { id: 'market', label: t('市场'), action: () => chooseView('featured') },
+  ];
+  if (view.value === 'templates') {
+    const hasSub = templateSubPages.value.length > 0;
+    pages.push({
+      id: 'templates',
+      label: t('模板'),
+      current: !hasSub,
+      action: () => templateLibraryRef.value?.resetToBrowse?.(),
+    });
+    pages.push(...templateSubPages.value);
+  } else {
+    pages.push({ id: view.value, label: sectionLabels[view.value](), current: true });
+  }
+  return pages;
+});
+watch(
+  breadcrumbPages,
+  (pages) => {
+    store.setMarketplaceBreadcrumb(pages);
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => {
+  store.setMarketplaceBreadcrumb([]);
+});
+function openTemplateFromFeatured(id: string) {
+  selectedTemplateId.value = id;
+  view.value = 'templates';
+  query.value = '';
 }
 function enableDeveloperArea() {
   if (workbench) {
@@ -169,11 +253,12 @@ function updatePersonalPolicy(value: WorkspacePersonalPluginPolicy) {
 function clearFilters() {
   query.value = '';
   category.value = 'all';
+  pluginSource.value = 'all';
   installedFilter.value = 'all';
   search.value?.focus();
 }
 function browse() {
-  chooseView('discover');
+  chooseView('plugins');
   nextTick(() => search.value?.focus());
 }
 function showDetails(plugin: PluginManifest) {
@@ -191,9 +276,10 @@ watch(
   () => {
     importing.value = false;
     developerOpened.value = false;
+    selectedTemplateId.value = undefined;
     error.value = '';
     status.value = '';
-    chooseView('discover');
+    chooseView('featured');
   },
 );
 </script>
@@ -210,18 +296,18 @@ watch(
       <div class="catalog-controls">
         <header class="center-heading">
           <div class="center-title">
-            <h1>{{ t('插件') }}</h1>
-            <p>{{ t('发现、安装和管理你的同页扩展。') }}</p>
+            <h1>{{ t('市场') }}</h1>
+            <p>{{ t('发现插件、模板与工作台微调，打造适合你的同页。') }}</p>
           </div>
           <div class="heading-actions">
-            <label v-if="view === 'discover' || view === 'installed'" class="plugin-search"
+            <label v-if="searchVisible" class="plugin-search"
               ><Search :size="15" aria-hidden="true" />
               <input
                 ref="search"
                 v-model="query"
                 type="search"
-                :aria-label="t('查找插件')"
-                :placeholder="view === 'discover' ? t('搜索插件') : t('搜索已安装插件')"
+                :aria-label="searchPlaceholder"
+                :placeholder="searchPlaceholder"
               />
               <button
                 v-if="query"
@@ -237,21 +323,27 @@ watch(
           </div>
         </header>
         <div class="catalog-navigation">
-          <nav class="center-nav" :aria-label="t('插件中心导航')">
+          <nav class="center-nav" :aria-label="t('市场导航')">
             <button
-              :class="{ active: view === 'discover' }"
-              :aria-pressed="view === 'discover'"
-              @click="chooseView('discover')"
+              :class="{ active: view === 'featured' }"
+              :aria-pressed="view === 'featured'"
+              @click="chooseView('featured')"
             >
-              {{ t('发现') }}
+              {{ t('推荐') }}
             </button>
             <button
-              v-if="communityAvailable"
-              :class="{ active: view === 'community' }"
-              :aria-pressed="view === 'community'"
-              @click="chooseView('community')"
+              :class="{ active: view === 'plugins' }"
+              :aria-pressed="view === 'plugins'"
+              @click="chooseView('plugins')"
             >
-              {{ t('社区目录') }}
+              {{ t('插件') }}
+            </button>
+            <button
+              :class="{ active: view === 'templates' }"
+              :aria-pressed="view === 'templates'"
+              @click="chooseView('templates')"
+            >
+              {{ t('模板') }}
             </button>
             <button
               :class="{ active: view === 'installed' }"
@@ -277,20 +369,33 @@ watch(
               <Code2 :size="14" aria-hidden="true" />{{ t('开发者') }}
             </button>
           </nav>
-          <label v-if="view === 'discover' || view === 'installed'" class="catalog-filter">
-            <select v-if="view === 'discover'" v-model="category" :aria-label="t('插件分类')">
-              <option value="all">{{ t('全部分类') }}</option>
-              <option v-for="group in categories" :key="group.id" :value="group.id">
-                {{ group.label }} · {{ group.count }}
-              </option>
-            </select>
-            <select v-else v-model="installedFilter" :aria-label="t('安装状态')">
-              <option value="all">{{ t('全部状态') }}</option>
-              <option value="enabled">{{ t('已启用') }}</option>
-              <option value="disabled">{{ t('已停用') }}</option>
-            </select>
-            <ChevronDown :size="13" aria-hidden="true" />
-          </label>
+          <div v-if="view === 'plugins' || view === 'installed'" class="catalog-filters">
+            <label v-if="view === 'plugins' && communityAvailable" class="catalog-filter">
+              <select v-model="pluginSource" :aria-label="t('插件来源')">
+                <option value="all">{{ t('全部来源') }}</option>
+                <option value="bundled">{{ t('内置插件') }}</option>
+                <option value="community">{{ t('社区目录') }}</option>
+              </select>
+              <ChevronDown :size="13" aria-hidden="true" />
+            </label>
+            <label v-if="view === 'plugins' && pluginSource !== 'community'" class="catalog-filter">
+              <select v-model="category" :aria-label="t('插件分类')">
+                <option value="all">{{ t('全部分类') }}</option>
+                <option v-for="group in categories" :key="group.id" :value="group.id">
+                  {{ group.label }} · {{ group.count }}
+                </option>
+              </select>
+              <ChevronDown :size="13" aria-hidden="true" />
+            </label>
+            <label v-else-if="view === 'installed'" class="catalog-filter">
+              <select v-model="installedFilter" :aria-label="t('安装状态')">
+                <option value="all">{{ t('全部状态') }}</option>
+                <option value="enabled">{{ t('已启用') }}</option>
+                <option value="disabled">{{ t('已停用') }}</option>
+              </select>
+              <ChevronDown :size="13" aria-hidden="true" />
+            </label>
+          </div>
         </div>
       </div>
 
@@ -315,51 +420,89 @@ watch(
           <slot name="publishing" v-bind="slotProps" />
         </template>
       </PluginDeveloperArea>
-      <PluginCatalogBrowser v-if="view === 'community' && communityAvailable" />
-      <slot v-else-if="view === 'customize' && $slots.customize" name="customize" :developer-mode="isDeveloperMode" />
+
+      <slot v-if="view === 'customize' && $slots.customize" name="customize" :developer-mode="isDeveloperMode" />
+
+      <MarketplaceFeaturedSection
+        v-else-if="view === 'featured'"
+        :query="query"
+        :plugins="catalog"
+        :installed-by-id="installedById"
+        :busy="busy || !store.canManagePlugins"
+        :pending="pending"
+        @browse-plugins="chooseView('plugins')"
+        @browse-templates="chooseView('templates')"
+        @open-template="openTemplateFromFeatured"
+        @details="showDetails"
+        @install="installFromCatalog"
+        @clear-filters="clearFilters"
+      />
+
+      <TemplateLibrary
+        v-else-if="view === 'templates' && store.workspace"
+        ref="templateLibraryRef"
+        :key="store.workspace.id"
+        embedded
+        :source="templateSource"
+        :initialize="templateInitialize"
+        :external-query="query"
+        :initial-template-id="selectedTemplateId"
+        @close="emit('dismissTemplateInitialize')"
+        @clear-query="query = ''"
+        @breadcrumb="templateSubPages = $event"
+      />
+
       <section
-        v-else-if="view === 'discover' || view === 'installed'"
+        v-else-if="view === 'plugins' || view === 'installed'"
         class="catalog-results"
-        :aria-label="view === 'discover' ? t('可安装插件') : t('已安装插件')"
+        :aria-label="view === 'plugins' ? t('可安装插件') : t('已安装插件')"
       >
-        <div class="catalog-heading">
-          <h2>{{ resultsTitle }}</h2>
-          <span class="result-count" role="status" :aria-label="t('{0} 款插件', [resultCount])">{{
-            resultCount
-          }}</span>
-        </div>
-        <div v-if="visiblePlugins.length" class="plugin-list">
-          <PluginListItem
-            v-for="plugin in visiblePlugins"
-            :key="plugin.id"
-            :plugin="plugin"
-            :installed="installedById.has(plugin.id)"
-            :enabled="installedById.get(plugin.id)?.enabled"
-            :scope="installedById.get(plugin.id)?.scope"
-            :show-state="view === 'installed'"
-            :busy="busy || !store.canManagePlugins"
-            :pending="pending === plugin.id"
-            @details="showDetails(plugin)"
-            @install="installFromCatalog(plugin)"
-          />
-        </div>
-        <div v-else-if="view === 'installed' && !store.installedPlugins.length" class="pc-empty">
-          <Package :size="28" :stroke-width="1.4" />
-          <h3>{{ t('还没有安装插件') }}</h3>
-          <p>{{ t('去发现适合你的插件，扩展你的工作台能力。') }}</p>
-          <button class="pc-button pc-secondary" @click="browse">{{ t('浏览插件') }}</button>
-        </div>
-        <div v-else class="pc-empty">
-          <Search :size="28" :stroke-width="1.4" />
-          <h3>{{ t('没有找到匹配的插件') }}</h3>
-          <p>{{ t('试试其他关键词，或调整筛选条件。') }}</p>
-          <button class="pc-button pc-secondary" @click="clearFilters">{{ t('重置筛选') }}</button>
-        </div>
-        <div v-if="remaining" class="catalog-more">
-          <button class="pc-button pc-secondary" @click="visibleLimit += pageSize">
-            {{ t('显示更多') }} <ChevronDown :size="14" /></button
-          ><span>{{ t('已显示') }} {{ visiblePlugins.length }} / {{ resultCount }}</span>
-        </div>
+        <template v-if="view === 'installed' || pluginSource !== 'community'">
+          <div class="catalog-heading">
+            <h2>{{ resultsTitle }}</h2>
+            <span class="result-count" role="status" :aria-label="t('{0} 款插件', [resultCount])">{{
+              resultCount
+            }}</span>
+          </div>
+          <div v-if="visiblePlugins.length" class="plugin-list">
+            <PluginListItem
+              v-for="plugin in visiblePlugins"
+              :key="plugin.id"
+              :plugin="plugin"
+              :installed="installedById.has(plugin.id)"
+              :enabled="installedById.get(plugin.id)?.enabled"
+              :scope="installedById.get(plugin.id)?.scope"
+              :show-state="view === 'installed'"
+              :busy="busy || !store.canManagePlugins"
+              :pending="pending === plugin.id"
+              @details="showDetails(plugin)"
+              @install="installFromCatalog(plugin)"
+            />
+          </div>
+          <div v-else-if="view === 'installed' && !store.installedPlugins.length" class="pc-empty">
+            <Package :size="28" :stroke-width="1.4" />
+            <h3>{{ t('还没有安装插件') }}</h3>
+            <p>{{ t('去发现适合你的插件，扩展你的工作台能力。') }}</p>
+            <button class="pc-button pc-secondary" @click="browse">{{ t('浏览插件') }}</button>
+          </div>
+          <div v-else-if="view === 'installed' || !communityAvailable || pluginSource === 'bundled'" class="pc-empty">
+            <Search :size="28" :stroke-width="1.4" />
+            <h3>{{ t('没有找到匹配的插件') }}</h3>
+            <p>{{ t('试试其他关键词，或调整筛选条件。') }}</p>
+            <button class="pc-button pc-secondary" @click="clearFilters">{{ t('重置筛选') }}</button>
+          </div>
+          <div v-if="remaining" class="catalog-more">
+            <button class="pc-button pc-secondary" @click="visibleLimit += pageSize">
+              {{ t('显示更多') }} <ChevronDown :size="14" /></button
+            ><span>{{ t('已显示') }} {{ visiblePlugins.length }} / {{ resultCount }}</span>
+          </div>
+        </template>
+
+        <PluginCatalogBrowser
+          v-if="view === 'plugins' && communityAvailable && pluginSource !== 'bundled'"
+          embedded
+          :external-query="query"
+        />
 
         <template v-if="view === 'installed'">
           <p v-if="visiblePlugins.length" class="installed-note">

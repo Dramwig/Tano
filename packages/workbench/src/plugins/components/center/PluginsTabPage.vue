@@ -10,11 +10,14 @@ defineProps<{
   developerMode: boolean;
   extensions: WorkbenchExtensions;
   extensionActions: WorkbenchActions;
+  templateSource?: string;
+  templateInitialize?: { title: string; apply: (content: string) => void | Promise<void>; returnFileId?: string };
 }>();
 
 const emit = defineEmits<{
   'enable-developer-mode': [];
   'create-object': [type: string];
+  'dismiss-template-initialize': [];
 }>();
 </script>
 
@@ -29,8 +32,11 @@ const emit = defineEmits<{
       </p>
       <PluginInstaller
         :developer-mode="developerMode"
+        :template-source="templateSource"
+        :template-initialize="templateInitialize"
         @enable-developer-mode="emit('enable-developer-mode')"
         @create-object="emit('create-object', $event)"
+        @dismiss-template-initialize="emit('dismiss-template-initialize')"
       >
         <template v-if="extensions.regions['plugin-customize']" #customize="{ developerMode: devMode }">
           <component

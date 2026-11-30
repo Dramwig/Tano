@@ -34,7 +34,6 @@ export interface WorkbenchHelpDeps {
   modal: Ref<string>;
   settingsPanel: Ref<boolean>;
   importPanel: Ref<boolean>;
-  templateLibraryOpen: Ref<boolean>;
   agentPanel: Ref<boolean>;
   objectDetail: Ref<unknown>;
   planArchiveOpen: Ref<boolean>;
@@ -68,7 +67,6 @@ export function useWorkbenchHelp(deps: WorkbenchHelpDeps) {
     modal,
     settingsPanel,
     importPanel,
-    templateLibraryOpen,
     agentPanel,
     objectDetail,
     planArchiveOpen,
@@ -150,7 +148,6 @@ export function useWorkbenchHelp(deps: WorkbenchHelpDeps) {
         modal.value ||
         settingsPanel.value ||
         importPanel.value ||
-        templateLibraryOpen.value ||
         agentPanel.value ||
         objectDetail.value ||
         planArchiveOpen.value ||

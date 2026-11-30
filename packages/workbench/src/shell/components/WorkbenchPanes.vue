@@ -20,7 +20,6 @@ import {
   DataTablePage,
   MailWorkspaceView,
   RelationGraph,
-  TemplateLibrary,
 } from '../workbench-async-components';
 import {
   workbenchDocumentsKey,
@@ -90,11 +89,9 @@ const {
   extensionActions,
   extensionViews,
   viewActions,
-  templateLibraryOpen,
-  templatePaneId,
   templateSource,
   templateInitialization,
-  workspaceStatusLabel,
+  dismissTemplateInitialization,
   openEntry,
   openBreadcrumbDirectory,
   setAssistantHost,
@@ -251,40 +248,14 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
       </AssistantPanel>
     </template>
     <template #default="{ pane, document: active, tab }">
-      <TemplateLibrary
-        v-if="templateLibraryOpen && pane.id === templatePaneId && workspace"
-        :key="workspace.id"
-        class="workspace-card"
-        :source="templateSource"
-        :initialize="templateInitialization"
-        :demo-label="store.isDemo ? workspaceStatusLabel : undefined"
-        @close="templateLibraryOpen = false"
-        @open-file="(file) => { store.focusPane(pane.id); openEntry(file); }"
-        @open-directory="(path) => { store.focusPane(pane.id); templateLibraryOpen = false; void openBreadcrumbDirectory(path); }"
-      >
-        <template #navigation>
-          <div v-if="!sidebar && !(native && !mobile && workspace)" class="topbar-navigation">
-            <button
-              type="button"
-              class="icon-button"
-              :aria-label="t('展开侧栏')"
-              :data-tooltip="t('展开侧栏')"
-              :data-tooltip-shortcut="shortcuts.toggleSidebar"
-              @click="toggleSidebar"
-            >
-              <PanelLeftOpen :size="16" :stroke-width="1.6" />
-            </button>
-          </div>
-        </template>
-      </TemplateLibrary>
       <div
         :id="`assistant-fullscreen-${pane.id}`"
         :ref="(el) => setAssistantHost(pane.id, el)"
-        v-show="assistant.isFullscreenTab(pane.activeId) && !(templateLibraryOpen && pane.id === templatePaneId)"
+        v-show="assistant.isFullscreenTab(pane.activeId)"
         class="assistant-fullscreen-host workspace-card"
       />
       <div
-        v-show="!assistant.isFullscreenTab(pane.activeId) && !(templateLibraryOpen && pane.id === templatePaneId)"
+        v-show="!assistant.isFullscreenTab(pane.activeId)"
         class="workspace-page-content"
         :class="{ 'workspace-card': tabsEnabled && !compactPanes }"
       >
@@ -377,8 +348,11 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
             :developer-mode="developerMode"
             :extensions="extensions"
             :extension-actions="extensionActions"
+            :template-source="templateSource"
+            :template-initialize="templateInitialization"
             @enable-developer-mode="developerMode = true"
             @create-object="createPluginObject"
+            @dismiss-template-initialize="dismissTemplateInitialization()"
           />
 
           <DocumentLoading

@@ -6,12 +6,12 @@ import {
   ChevronDown,
   ChevronUp,
   CircleHelp,
-  Files,
   FolderOpen,
   FolderPlus,
   House,
   Search,
   Server,
+  Store,
   Trash2,
 } from 'lucide-vue-next';
 import { isRemoteWorkspacePath } from '@tano/protocol';
@@ -50,7 +50,7 @@ const {
   extensions,
   extensionActions,
   openImport,
-  openTemplateLibrary,
+  openMarketplace,
   openSettings,
   updates,
   createNewWorkspace,
@@ -166,13 +166,13 @@ const visibleRecent = () =>
           <button
             v-if="workspace"
             role="menuitem"
-            :disabled="workspace.readOnly || busy"
+            :disabled="busy"
             @click="
               workspaceMenu = false;
-              openTemplateLibrary();
+              openMarketplace();
             "
           >
-            <Files :size="16" />{{ t('文档模板') }}
+            <Store :size="16" />{{ t('市场') }}
           </button>
           <button role="menuitem" @click="openSettings('about')">
             <CircleHelp :size="16" />{{ t('关于 Tano / 同页')

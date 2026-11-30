@@ -511,10 +511,11 @@ export function useWorkbenchCommands(deps: WorkbenchCommandsDeps) {
         id: 'workbench.plugins',
         category: t('工作区'),
         get label() {
-          return t('打开插件中心');
+          return t('打开市场');
         },
+        keywords: '市场 插件 模板 marketplace plugins templates',
         available: store.workspaceSettings.showPlugins,
-        run: () => store.openPluginsTab(),
+        run: () => store.openPluginsTab({ section: 'featured' }),
       },
       {
         id: 'workbench.updates',

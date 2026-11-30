@@ -1,4 +1,4 @@
-import type { Ref } from 'vue';
+import { ref, shallowRef, type Ref } from 'vue';
 import {
   documentLayoutPath,
   editableDocumentKind,
@@ -30,7 +30,11 @@ import {
   resolvePluginFileHandler,
   type PluginWorkbenchFileHandler,
 } from '../plugins/workbench';
-import { PLUGINS_TAB_ID } from '../plugins/workspace-plugins';
+import {
+  PLUGINS_TAB_ID,
+  type MarketplaceBreadcrumbPage,
+  type MarketplaceSection,
+} from '../plugins/workspace-plugins';
 import type { SessionJournal } from '../shell/session-journal';
 import {
   DocumentLayoutConflict,
@@ -604,7 +608,27 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
       await openPageTab(`plugin:${pluginId}`, options);
   }
 
-  async function openPluginsTab(options?: { newTab?: boolean; historyIndex?: number }) {
+  const marketplaceNavigation = ref<{ section: MarketplaceSection; seq: number }>();
+  const marketplaceBreadcrumb = shallowRef<MarketplaceBreadcrumbPage[]>([]);
+  let marketplaceNavigationSeq = 0;
+
+  function setMarketplaceBreadcrumb(pages: MarketplaceBreadcrumbPage[]) {
+    marketplaceBreadcrumb.value = pages;
+  }
+
+  function navigateMarketplaceBreadcrumb(id: string) {
+    const target = marketplaceBreadcrumb.value.find((page) => page.id === id);
+    if (target && !target.current && !target.disabled) target.action?.();
+  }
+
+  async function openPluginsTab(options?: {
+    newTab?: boolean;
+    historyIndex?: number;
+    section?: MarketplaceSection;
+  }) {
+    if (options?.section) {
+      marketplaceNavigation.value = { section: options.section, seq: ++marketplaceNavigationSeq };
+    }
     await openPageTab(PLUGINS_TAB_ID, options);
     if (workspace.value && activeId.value === PLUGINS_TAB_ID) recordHelpCompleted('plugins');
   }
@@ -803,6 +827,10 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     openDirectory,
     openPluginDetail,
     openPluginsTab,
+    marketplaceNavigation,
+    marketplaceBreadcrumb,
+    setMarketplaceBreadcrumb,
+    navigateMarketplaceBreadcrumb,
     readGraphDocument,
     edit,
     editDocument,

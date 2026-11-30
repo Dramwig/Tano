@@ -33,6 +33,14 @@ export const retiredSystemPlugin = (id: string) => id === 'git-inspector';
 const retiredMessage = 'Git 功能已内置，请从工作区菜单打开“Git 与同步”，无需安装或授权插件';
 
 export const PLUGINS_TAB_ID = 'view:plugins';
+export type MarketplaceSection = 'featured' | 'plugins' | 'templates' | 'installed' | 'customize' | 'developer';
+export interface MarketplaceBreadcrumbPage {
+  id: string;
+  label: string;
+  current?: boolean;
+  disabled?: boolean;
+  action?: () => void;
+}
 
 export interface InstalledObjectPlugin {
   /** Product-owned registration; never copied from untrusted package metadata. */

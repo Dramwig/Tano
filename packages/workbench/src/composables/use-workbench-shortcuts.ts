@@ -67,7 +67,6 @@ export interface WorkbenchShortcutsDeps {
   historyPanel: Ref<boolean>;
   historyPage: Ref<'versions' | 'updates'>;
   referenceGraphOpened: Ref<boolean>;
-  templateLibraryOpen: Ref<boolean>;
   touchOutlineOpen: Ref<boolean>;
   calendarModeOpen: Ref<boolean>;
   selectedDiff: Ref<unknown>;

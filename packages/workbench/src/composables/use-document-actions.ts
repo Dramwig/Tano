@@ -59,8 +59,10 @@ export interface DocumentActionsDeps {
   visualFontSize: Ref<number>;
   defaultSource: Ref<boolean>;
   commandPaletteOpened: Ref<boolean>;
-  templateInitialization: Ref<{ title: string; apply: (content: string) => void } | undefined>;
-  openTemplateLibrary: () => void;
+  templateInitialization: Ref<
+    { title: string; apply: (content: string) => void | Promise<void>; returnFileId?: string } | undefined
+  >;
+  openTemplateLibrary: (options?: { newTab?: boolean }) => void;
   openEntry: (file: FileEntry, newTab?: boolean) => Promise<void>;
   closeOtherContextMenus: () => void;
   getOutline: () => { text: string; line: number; level: number }[];
@@ -654,14 +656,53 @@ export function useDocumentActions(deps: DocumentActionsDeps) {
     const doc = store.documentForTab(fileId);
     if (!doc) return;
     store.focusPane(paneId);
-    openTemplateLibrary();
+    openTemplateLibrary({ newTab: true });
     const expected = doc.content;
     const workspaceId = workspace.value?.id;
     templateInitialization.value = {
       title: basename(doc.path).replace(/\.(md|markdown)$/i, ''),
-      apply(content) {
+      returnFileId: fileId,
+      async apply(content) {
         if (workspace.value?.id !== workspaceId) throw new Error(t('工作区已切换'));
-        initializeDocument(paneId, fileId, templateStarterBody(content), expected);
+        const existing = store.documentForTab(fileId);
+        if (existing && (existing.content !== expected || paneReadonly(existing) || existing.conflict || existing.missing)) {
+          throw new Error(t('文档内容或编辑状态已变化，请回到空白文档后重试。现有内容已保留。'));
+        }
+        const entry = workspace.value?.files.find((file) => file.id === fileId);
+        if (!entry) throw new Error(t('文档内容或编辑状态已变化，请回到空白文档后重试。现有内容已保留。'));
+        store.focusPane(paneId);
+        await store.openFile(entry);
+        const body = templateStarterBody(content);
+        const deadline = Date.now() + 3000;
+        while (Date.now() < deadline) {
+          await nextTick();
+          const current = store.documentForTab(fileId);
+          if (
+            workspace.value?.id !== workspaceId ||
+            !current ||
+            paneReadonly(current) ||
+            current.missing ||
+            current.conflict ||
+            current.error ||
+            store.panes.find((pane) => pane.id === paneId)?.activeId !== fileId ||
+            paneSource(fileId) ||
+            current.content !== expected
+          ) {
+            break;
+          }
+          if (
+            !(editing.isManaging(current.id) && (current.id !== store.active?.id || !editing.active?.extension)) &&
+            paneEditors.get(paneId)?.initializeBody(body, expected)
+          ) {
+            store.focusPane(paneId);
+            recordHelpCompleted('use-template');
+            return;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 25));
+        }
+        const reason = new Error(t('文档内容或编辑状态已变化，请回到空白文档后重试。现有内容已保留。'));
+        store.report(reason);
+        throw reason;
       },
     };
   }

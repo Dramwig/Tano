@@ -117,7 +117,7 @@ it('gates developer tools behind developerMode, keeps customize user-facing, and
   expect(document.querySelector('[aria-label="微调面板"]')).not.toBeNull();
   expect(document.querySelector('.center-footer')).toBeNull();
 
-  button('发现').click();
+  button('推荐').click();
   await nextTick();
   button('开启开发者模式以导入或开发插件').click();
   await nextTick();
@@ -137,7 +137,7 @@ it('gates developer tools behind developerMode, keeps customize user-facing, and
   expect(document.querySelector('.center-footer')).toBeNull();
   const draft = document.querySelector<HTMLTextAreaElement>('[aria-label="投稿草稿"]')!;
   draft.value = '未提交的新版本说明';
-  button('发现').click();
+  button('插件').click();
   await nextTick();
   expect(document.querySelector<HTMLElement>('.plugin-developer-area')?.style.display).toBe('none');
   button('开发者').click();
@@ -179,6 +179,8 @@ it('installs a plugin and preserves its objects when disabled and re-enabled', a
 });
 
 it('combines category and object-type search and resets an empty result', async () => {
+  button('插件').click();
+  await nextTick();
   const category = document.querySelector<HTMLSelectElement>('select[aria-label="插件分类"]')!;
   category.value = 'reading';
   category.dispatchEvent(new Event('change'));
@@ -300,6 +302,8 @@ it('clears an earlier preview when a newly selected file cannot be imported', as
 });
 
 it('browses a large catalog in batches and searches across unloaded entries', async () => {
+  button('插件').click();
+  await nextTick();
   catalogOverride.value = Array.from({ length: 61 }, (_, index) => ({
     manifest: {
       ...bundledObjectPlugins[0],
@@ -383,4 +387,20 @@ it('shows workspace personal plugin policy in Installed and hides unconfigured c
   expect(policySelect).not.toBeNull();
   expect(document.querySelector('[aria-label="插件账号连接"]')).toBeNull();
   expect(document.querySelector('[aria-label="插件定时自动化"]')).toBeNull();
+});
+
+it('shows featured plugins and templates on the landing view and navigates to templates via store intent', async () => {
+  expect(button('推荐').getAttribute('aria-pressed')).toBe('true');
+  expect(document.querySelector('[aria-label="精选插件"]')).not.toBeNull();
+  expect(document.querySelector('[aria-label="精选模板"]')).not.toBeNull();
+
+  const search = document.querySelector<HTMLInputElement>('input[type="search"]')!;
+  search.value = '会议纪要';
+  search.dispatchEvent(new Event('input'));
+  await nextTick();
+  expect(document.querySelector('[aria-label="精选模板"]')?.textContent).toContain('会议纪要');
+
+  await store.openPluginsTab({ section: 'templates' });
+  await nextTick();
+  expect(button('模板').getAttribute('aria-pressed')).toBe('true');
 });

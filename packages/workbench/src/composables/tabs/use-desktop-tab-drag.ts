@@ -657,7 +657,7 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
       path: doc.graph
         ? '关系图谱'
         : doc.plugins
-          ? '插件'
+          ? '市场'
           : doc.calendar
             ? '计划'
             : doc.view

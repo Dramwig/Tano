@@ -27,7 +27,6 @@ export interface SurfaceDismissalDeps {
   recyclePanel: Ref<boolean>;
   historyPanel: Ref<boolean>;
   referenceGraphOpened: Ref<boolean>;
-  templateLibraryOpen: Ref<boolean>;
   touchOutlineOpen: Ref<boolean>;
   calendarModeOpen: Ref<boolean>;
   selectedDiff: Ref<unknown>;
@@ -73,7 +72,6 @@ export function useSurfaceDismissal(deps: SurfaceDismissalDeps) {
     recyclePanel,
     historyPanel,
     referenceGraphOpened,
-    templateLibraryOpen,
     touchOutlineOpen,
     calendarModeOpen,
     selectedDiff,
@@ -117,7 +115,6 @@ export function useSurfaceDismissal(deps: SurfaceDismissalDeps) {
       historyPanel,
       referenceGraphOpened,
       commandPaletteOpened,
-      templateLibraryOpen,
       touchOutlineOpen,
     ].map<DismissableSurface>((layer) => ({
       isOpen: () => layer.value,

@@ -20,6 +20,7 @@ import {
   type ReferenceIdentity,
 } from '@tano/protocol';
 import { isFeatureEnabled } from '../features';
+import { PLUGINS_TAB_ID, type MarketplaceSection } from '../plugins/workspace-plugins';
 import { native } from '../workspace/adapter';
 import { agentInboxKey, useAgentInboxController } from '../assistant/agents/agent-controller';
 import { butterflyScope } from '../assistant/butterfly/butterfly';
@@ -186,10 +187,12 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
   const importRecords = ref<ImportRecord[]>([]);
   const agentPanel = ref(false);
   const recyclePanel = ref(false);
-  const templateLibraryOpen = ref(false);
-  const templatePaneId = ref('');
   const templateSource = ref('');
-  const templateInitialization = shallowRef<{ title: string; apply: (content: string) => void }>();
+  const templateInitialization = shallowRef<{
+    title: string;
+    apply: (content: string) => void | Promise<void>;
+    returnFileId?: string;
+  }>();
   const selectedDiff = ref<{
     title: string;
     before: string;
@@ -286,28 +289,34 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
   const updates = useUpdatesStore();
   const updateLock = computed(() => ['downloading', 'installing'].includes(updates.state.phase));
 
-  watch(templateLibraryOpen, (opened) => {
-    if (!opened) templateInitialization.value = undefined;
-  });
   watch(
-    () => [
-      store.workspace?.id,
-      store.workspace?.path,
-      store.panes.find((pane) => pane.id === templatePaneId.value)?.activeId,
-    ],
-    () => {
-      templateLibraryOpen.value = false;
+    () => [store.workspace?.id, store.workspace?.path, store.activeId],
+    ([, , currentActiveId]) => {
+      if (currentActiveId !== PLUGINS_TAB_ID) {
+        templateInitialization.value = undefined;
+      }
     },
   );
-  function openTemplateLibrary() {
+  function openMarketplace(
+    section: MarketplaceSection = 'featured',
+    options?: { newTab?: boolean },
+  ) {
     menu.value = false;
     workspaceMenu.value = false;
-    templatePaneId.value = store.activePaneId;
     templateSource.value = store.active?.content ?? '';
     templateInitialization.value = undefined;
-    void nextTick(() => {
-      templateLibraryOpen.value = true;
-    });
+    void store.openPluginsTab({ section, newTab: options?.newTab });
+  }
+  function openTemplateLibrary(options?: { newTab?: boolean }) {
+    openMarketplace('templates', options);
+  }
+  function dismissTemplateInitialization(returnToDocument = true) {
+    const returnFileId = templateInitialization.value?.returnFileId;
+    templateInitialization.value = undefined;
+    if (returnToDocument && returnFileId && store.workspace) {
+      const target = store.workspace.files.find((file) => file.id === returnFileId);
+      if (target) void store.openFile(target);
+    }
   }
   function openImport() {
     menu.value = false;
@@ -555,8 +564,6 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     if (handler.preview === 'markdown' || handler.preview === 'table' || openDirectlyAsCode) {
       if (newTab) await store.openFileInNewTab(file);
       else await store.openFile(file);
-      if (store.activePaneId === templatePaneId.value && store.activeId === file.id)
-        templateLibraryOpen.value = false;
       if (compactPanes.value) sidebar.value = false;
       return;
     }
@@ -729,7 +736,6 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     historyPanel,
     historyPage,
     referenceGraphOpened: docs.referenceGraphOpened,
-    templateLibraryOpen,
     touchOutlineOpen: outlineCtrl.touchOutlineOpen,
     calendarModeOpen: calendar.calendarModeOpen,
     selectedDiff,
@@ -798,7 +804,6 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     modal: modals.modal,
     settingsPanel,
     importPanel,
-    templateLibraryOpen,
     agentPanel,
     objectDetail,
     planArchiveOpen,
@@ -971,7 +976,9 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       openReference,
       openSettings: settingsCtrl.openSettings,
       openImport,
+      openMarketplace,
       openTemplateLibrary,
+      dismissTemplateInitialization,
       createNewDocument: modals.createNewDocument,
       createNewEntry: modals.createNewEntry,
       detachTab: modals.detachTab,
@@ -1019,8 +1026,6 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       showPlanEvent,
       openPlanArchive,
       createPluginObject,
-      templateLibraryOpen,
-      templatePaneId,
       templateSource,
       templateInitialization,
       workbenchCommands,

@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { inject, toRefs } from 'vue';
+import { computed, inject, toRefs } from 'vue';
 import {
   ArrowDownToLine,
   ArrowLeft,
   ArrowRight,
-  ChevronRight,
   List,
   LockKeyhole,
   MessageSquareDiff,
   PanelLeftOpen,
   Puzzle,
+  Store,
   X,
 } from 'lucide-vue-next';
 import type { WorkspacePane } from '@tano/protocol';
@@ -101,6 +101,11 @@ const {
   setPaneSource,
 } = toRefs(documents);
 const { treeDocumentIcons, loadTreeDocumentIcon } = toRefs(treeMenus);
+const marketplaceBreadcrumbPages = computed(() => {
+  const pages = store.value.marketplaceBreadcrumb;
+  if (!pages.length) return [{ id: 'market', label: t('市场'), icon: Store, current: true }];
+  return pages.map((page, index) => (index === 0 ? { ...page, icon: Store } : page));
+});
 </script>
 
 <template>
@@ -183,6 +188,8 @@ const { treeDocumentIcons, loadTreeDocumentIcon } = toRefs(treeMenus);
       :directory="!!tab?.directory"
       :demo-label="store.isDemo ? workspaceStatusLabel : undefined"
       :read-only="workspace?.readOnly"
+      :pages="pane.activeId === PLUGINS_TAB_ID ? marketplaceBreadcrumbPages : undefined"
+      @navigate="store.navigateMarketplaceBreadcrumb($event)"
       @open="(file) => { store.focusPane(pane.id); openEntry(file); }"
       @open-directory="(path) => { store.focusPane(pane.id); void openBreadcrumbDirectory(path); }"
     >
@@ -218,17 +225,14 @@ const { treeDocumentIcons, loadTreeDocumentIcon } = toRefs(treeMenus);
         </DocumentStatus>
       </template>
       <template v-if="tab?.pluginDetail">
-        <ChevronRight :size="12" /><Puzzle :size="14" /><span class="breadcrumb-current">{{ tab.pluginDetail.name }}</span>
+        <Puzzle :size="14" /><span class="breadcrumb-current">{{ tab.pluginDetail.name }}</span>
       </template>
       <template v-if="tab?.pluginView">
-        <ChevronRight :size="12" /><Puzzle :size="14" /><span
+        <Puzzle :size="14" /><span
           class="breadcrumb-current"
           :title="pluginViewHeader(store.pluginRuntime, tab.pluginView)?.title"
           >{{ pluginViewHeader(store.pluginRuntime, tab.pluginView)?.title || tab.pluginView.label }}</span
         >
-      </template>
-      <template v-if="pane.activeId === PLUGINS_TAB_ID">
-        <ChevronRight :size="12" /><Puzzle :size="14" /><span class="breadcrumb-current">{{ t('插件') }}</span>
       </template>
       <template
         v-for="view in [...extensionViews, settingsTabView, ...(mailEnabled ? [mailTabView] : [])].filter(

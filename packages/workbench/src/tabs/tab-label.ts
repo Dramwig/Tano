@@ -8,7 +8,7 @@ export function documentTabLabel(tab: DocumentTab): string {
   if (tab.directory) return t(tab.directory.name);
   if (tab.dataTable) return tab.dataTable.name;
   if (tab.graph) return t('关系图谱');
-  if (tab.plugins) return t('插件');
+  if (tab.plugins) return t('市场');
   if (tab.calendar) return t('计划');
   if (tab.pluginView) return tab.pluginView.label;
   if (tab.view) return tab.view.label;

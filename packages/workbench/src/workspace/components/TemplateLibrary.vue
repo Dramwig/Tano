@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
 import { t } from '../../i18n/i18n';
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { ArrowRight, Check, Eye, FilePlus2, FileText, Files, LayoutTemplate, Plus, Save, Search, X } from 'lucide-vue-next';
+import type { MarketplaceBreadcrumbPage } from '../../plugins/workspace-plugins';
 import MarkdownEditor from '@tano/editor';
 import type { FileEntry } from '@tano/protocol';
 import { localDayKey } from '../../plans/calendar';
@@ -15,12 +16,26 @@ import { recordHelpCompleted } from '../../help/help-checklist';
 import TemplateThumbnail from './TemplateThumbnail.vue';
 import WorkspaceBreadcrumb from '../../shell/components/sidebar/WorkspaceBreadcrumb.vue';
 
-const props = defineProps<{ source?: string; demoLabel?: string | null; initialize?: { title: string; apply: (content: string) => void } }>();
-const emit = defineEmits<{ close: []; openFile: [file: FileEntry]; openDirectory: [path: string] }>();
+const props = defineProps<{
+  source?: string;
+  demoLabel?: string | null;
+  initialize?: { title: string; apply: (content: string) => void | Promise<void> };
+  embedded?: boolean;
+  externalQuery?: string;
+  initialTemplateId?: string;
+}>();
+const emit = defineEmits<{
+  close: [];
+  openFile: [file: FileEntry];
+  openDirectory: [path: string];
+  clearQuery: [];
+  breadcrumb: [pages: MarketplaceBreadcrumbPage[]];
+}>();
 const store = useWorkspaceStore(), workspaceId = store.workspace!.id;
 const page = ref<HTMLElement>(), scroller = ref<HTMLElement>();
 const custom = ref<DocumentTemplate[]>([]), selected = ref<DocumentTemplate>();
 const query = ref(''), category = ref<TemplateCategory>('all');
+const activeQuery = computed(() => (props.embedded && props.externalQuery !== undefined ? props.externalQuery : query.value));
 const mode = ref<'browse' | 'detail' | 'preview' | 'edit'>('browse');
 const busy = ref(false), loading = ref(true), error = ref(''), loadError = ref('');
 const body = ref(''), templateName = ref(''), editBase = ref<DocumentTemplate>();
@@ -29,8 +44,8 @@ const labels: Record<string, string> = { get title() { return t('标题'); }, ge
 const templateLabel = (template: DocumentTemplate) => template.path ? template.name : t(template.name);
 const order = ['meeting', 'weekly', 'project', 'todo', 'study', 'travel', 'handoff'];
 const builtins = [...builtinTemplates].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-const visibleBuiltins = computed(() => filterTemplates(builtins, category.value, query.value));
-const visibleCustom = computed(() => filterTemplates(custom.value, category.value, query.value));
+const visibleBuiltins = computed(() => filterTemplates(builtins, category.value, activeQuery.value));
+const visibleCustom = computed(() => filterTemplates(custom.value, category.value, activeQuery.value));
 const variables = computed(() => templateVariables(selected.value?.content ?? ''));
 const fields = computed(() => variables.value.filter(key => !props.initialize || key !== 'title'));
 const missing = computed(() => variables.value.filter(key => !values.value[key]?.trim()));
@@ -101,22 +116,58 @@ async function create() {
   if (!canAdd.value) return;
   busy.value = true; error.value = '';
   try {
-    if (props.initialize) props.initialize.apply(rendered.value);
+    if (props.initialize) await props.initialize.apply(rendered.value);
     else await store.create(targetPath.value.trim(), false, rendered.value, workspaceId);
     recordHelpCompleted('use-template'); emit('close');
   } catch (reason) { error.value = reason instanceof Error ? reason.message : String(reason); }
   finally { busy.value = false; }
 }
+function resetFilters() {
+  query.value = '';
+  category.value = 'all';
+  emit('clearQuery');
+}
+function resetToBrowse() {
+  if (!busy.value && mode.value !== 'browse') void navigate('browse');
+}
+function openTemplateById(id?: string) {
+  if (!id) return;
+  const match = builtins.find(item => item.id === id) ?? custom.value.find(item => item.id === id);
+  if (match) choose(match);
+}
+const embeddedSubPages = computed<MarketplaceBreadcrumbPage[]>(() => [
+  ...(selected.value && (mode.value === 'detail' || mode.value === 'preview')
+    ? [{
+        id: 'template-detail',
+        label: templateLabel(selected.value),
+        current: mode.value === 'detail',
+        disabled: busy.value,
+        action: () => { if (!busy.value) void navigate('detail'); },
+      }]
+    : []),
+  ...(mode.value === 'preview' ? [{ id: 'template-preview', label: t('预览'), current: true }] : []),
+  ...(mode.value === 'edit' ? [{ id: 'template-edit', label: editBase.value?.path ? t('编辑模板') : t('创建模板'), current: true }] : []),
+]);
+watch(embeddedSubPages, (pages) => {
+  if (props.embedded) emit('breadcrumb', pages);
+}, { immediate: true });
+defineExpose({ resetToBrowse });
+watch(() => props.initialTemplateId, (id) => {
+  if (id) openTemplateById(id);
+});
 onMounted(async () => {
-  page.value?.querySelector<HTMLElement>('h1[tabindex]')?.focus({ preventScroll: true });
+  if (!props.embedded) page.value?.querySelector<HTMLElement>('h1[tabindex]')?.focus({ preventScroll: true });
   try { await load(); } catch (reason) { loadError.value = String(reason); }
-  finally { loading.value = false; }
+  finally {
+    loading.value = false;
+    if (props.initialTemplateId) openTemplateById(props.initialTemplateId);
+  }
 });
 </script>
 
 <template>
-  <section ref="page" class="template-library" :aria-label="t('模板库')">
-    <header class="topbar template-library-nav">
+  <section ref="page" class="template-library" :class="{ 'is-embedded': embedded }" :aria-label="t('模板库')">
+    <header v-if="!embedded" class="topbar template-library-nav">
       <slot name="navigation" />
       <div class="template-breadcrumb" :class="{ 'template-breadcrumb-preview': mode === 'preview' }"><WorkspaceBreadcrumb
         :workspace-id="store.workspace?.id" :workspace-name="store.workspace?.name ?? 'Tano'"
@@ -127,10 +178,19 @@ onMounted(async () => {
       <button v-if="mode === 'preview'" class="template-button template-button-primary" @click="navigate('detail')"><FilePlus2 :size="15" />{{ t('使用模板') }}</button>
     </header>
 
-    <div ref="scroller" class="template-library-scroll panel-scrollbar">
+    <div ref="scroller" class="template-library-scroll" :class="{ 'panel-scrollbar': !embedded }">
       <main class="template-library-content" :class="{ 'template-preview-content': mode === 'preview' }">
+        <div v-if="embedded && initialize" class="template-init-banner" role="status">
+          <span>{{ t('正在为「{0}」选择模板', [initialize.title]) }}</span>
+          <button type="button" class="template-button" :disabled="busy" @click="emit('close')">{{ t('取消并返回') }}</button>
+        </div>
+        <div v-if="embedded && mode === 'preview'" class="template-embedded-bar">
+          <button type="button" class="template-button template-button-primary" @click="navigate('detail')">
+            <FilePlus2 :size="15" />{{ t('使用模板') }}
+          </button>
+        </div>
         <template v-if="mode === 'browse'">
-          <div class="template-library-hero">
+          <div v-if="!embedded" class="template-library-hero">
             <div><h1 tabindex="-1">{{ t('下一页，从这里开始。') }}</h1><p>{{ t('为工作、学习和生活，找到一个好用的起点。') }}</p></div>
             <div class="template-search"><Search :size="17" /><input v-model="query" :aria-label="t('搜索模板')" :placeholder="t('搜索模板')" type="search" /><button v-if="query" class="icon-button" :aria-label="t('清空搜索')" @click="query = ''"><X :size="15" /></button></div>
           </div>
@@ -141,7 +201,7 @@ onMounted(async () => {
             <button class="template-button" :disabled="disabled" @click="edit(true)"><Plus :size="15" />{{ t('创建模板') }}</button>
           </div>
           <p v-if="loadError" class="template-error" role="alert">{{ loadError }}</p>
-          <div v-if="category === 'all' && !query.trim()" class="template-collections">
+          <div v-if="category === 'all' && !activeQuery.trim()" class="template-collections">
             <button class="template-collection collection-work" @click="category = 'work'">
               <div><strong>{{ t('让工作，有条不紊。') }}</strong><span>{{ t('浏览工作模板') }}<ArrowRight :size="15" /></span></div>
               <div class="template-collection-pages" aria-hidden="true"><TemplateThumbnail :template="builtins[2]!" /><TemplateThumbnail :template="builtins[0]!" /></div>
@@ -152,7 +212,7 @@ onMounted(async () => {
             </button>
           </div>
           <section v-if="visibleBuiltins.length" class="template-section" :aria-label="t('精选模板')">
-            <div class="template-section-heading"><h2>{{ query.trim() ? t('搜索结果') : category === 'all' ? t('精选模板') : t('{0}模板', [templateCategories.find(item => item.id === category)?.label]) }}</h2><span>{{ visibleBuiltins.length }} {{ t('个模板') }}</span></div>
+            <div class="template-section-heading"><h2>{{ activeQuery.trim() ? t('搜索结果') : category === 'all' ? t('精选模板') : t('{0}模板', [templateCategories.find(item => item.id === category)?.label]) }}</h2><span>{{ visibleBuiltins.length }} {{ t('个模板') }}</span></div>
             <div class="template-grid">
               <button v-for="item in visibleBuiltins" :key="item.id" class="template-card" :data-template-id="item.id" :aria-label="t('查看{0}模板', [templateLabel(item)])" @click="choose(item)">
                 <TemplateThumbnail :template="item" />
@@ -160,7 +220,7 @@ onMounted(async () => {
               </button>
             </div>
           </section>
-          <section v-if="(category === 'all' || category === 'custom') && (!query.trim() || visibleCustom.length)" class="template-section" :aria-label="t('我的模板')">
+          <section v-if="(category === 'all' || category === 'custom') && (!activeQuery.trim() || visibleCustom.length)" class="template-section" :aria-label="t('我的模板')">
             <div class="template-section-heading"><h2>{{ t('我的模板') }}</h2><span>{{ t('当前工作区') }}</span></div>
             <LoadingSkeleton v-if="loading && !visibleCustom.length" :rows="4" />
             <div v-else-if="visibleCustom.length" class="template-grid">
@@ -170,7 +230,7 @@ onMounted(async () => {
             </div>
             <div v-else class="template-custom-empty"><Files :size="26" /><div><strong>{{ t('把常用的内容，留作下一次的起点') }}</strong><p>{{ t('将文档保存为模板，在这个工作区重复使用。') }}</p></div><button class="template-button" :disabled="disabled" @click="edit(true)"><Plus :size="15" />{{ t('创建模板') }}</button></div>
           </section>
-          <div v-if="!visibleBuiltins.length && !visibleCustom.length && (query.trim() || !['all', 'custom'].includes(category))" class="template-no-results" role="status"><Search :size="28" /><h2>{{ t('没有找到匹配的模板') }}</h2><p>{{ t('试试其他关键词，或查看全部模板。') }}</p><button class="template-button" @click="query = ''; category = 'all'">{{ t('查看全部模板') }}</button></div>
+          <div v-if="!visibleBuiltins.length && !visibleCustom.length && (activeQuery.trim() || !['all', 'custom'].includes(category))" class="template-no-results" role="status"><Search :size="28" /><h2>{{ t('没有找到匹配的模板') }}</h2><p>{{ t('试试其他关键词，或查看全部模板。') }}</p><button class="template-button" @click="resetFilters">{{ t('查看全部模板') }}</button></div>
           <p class="template-library-note">{{ t('内置模板与当前工作区模板') }}</p>
         </template>
 
@@ -222,6 +282,10 @@ onMounted(async () => {
 
 <style scoped>
 .template-library { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; width: 100%; color: var(--text); container-type: inline-size; }
+.template-library.is-embedded .template-library-scroll { overflow: visible; }
+.template-library.is-embedded .template-library-content { max-width: none; margin: 0; padding: 8px 0 24px; }
+.template-init-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 13px; color: var(--text); }
+.template-embedded-bar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-bottom: 12px; }
 .template-library-nav > .template-button { flex-shrink: 0; }
 .template-breadcrumb { display: flex; flex: 1; min-width: 0; }
 .template-breadcrumb :deep(.breadcrumb) { flex: 1; }

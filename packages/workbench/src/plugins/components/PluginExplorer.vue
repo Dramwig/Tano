@@ -83,14 +83,23 @@ function openImport() {
           :placeholder="t('搜索插件')"
           :aria-label="t('搜索插件')"
       /></label>
+      <button
+        type="button"
+        class="icon-button"
+        :aria-label="t('打开市场')"
+        :data-tooltip="t('打开市场')"
+        @click="store.openPluginsTab({ section: 'featured' })"
+      >
+        <Puzzle :size="15" />
+      </button>
       <details @toggle="toggleMenu">
         <summary class="icon-button" :aria-label="t('更多操作')">
           <MoreHorizontal :size="16" />
         </summary>
         <div class="dropdown compact-action-menu actions-menu" data-surface-role="popover" @click="closeMenu">
           <button v-if="isDeveloperMode" @click="openImport"><Upload :size="14" />{{ t('导入插件…') }}</button
-          ><button @click="store.openPluginsTab()">
-            <Puzzle :size="14" />{{ t('插件中心…') }}
+          ><button @click="store.openPluginsTab({ section: 'featured' })">
+            <Puzzle :size="14" />{{ t('打开市场…') }}
           </button>
         </div>
       </details>

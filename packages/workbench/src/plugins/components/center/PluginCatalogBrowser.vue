@@ -10,9 +10,11 @@ import PluginDialog from '../PluginDialog.vue';
 import PluginChangeSummary from '../PluginChangeSummary.vue';
 import { pluginPermissionLabels as labels } from '../../catalog/plugin-permissions';
 
+const props = defineProps<{ embedded?: boolean; externalQuery?: string }>();
 const store = useWorkspaceStore();
 const catalog = ref<PluginReleaseCatalog>();
 const query = ref('');
+const activeQuery = computed(() => (props.embedded && props.externalQuery !== undefined ? props.externalQuery : query.value));
 const selectedId = ref('');
 const selectedHash = ref('');
 const loading = ref(false);
@@ -29,7 +31,7 @@ const latest = computed(() => {
   const grouped = new Map<string, PluginCatalogRelease[]>();
   for (const release of releases.value) grouped.set(release.manifest.id, [...(grouped.get(release.manifest.id) ?? []), release]);
   return [...grouped.values()].map(items => sorted(items.filter(item => item.status === 'published'))[0] ?? sorted(items)[0]!)
-    .filter(item => `${item.manifest.name} ${item.manifest.id} ${item.manifest.description} ${publisher(item)}`.toLocaleLowerCase().includes(query.value.trim().toLocaleLowerCase()))
+    .filter(item => `${item.manifest.name} ${item.manifest.id} ${item.manifest.description} ${publisher(item)}`.toLocaleLowerCase().includes(activeQuery.value.trim().toLocaleLowerCase()))
     .sort((a, b) => a.manifest.name.localeCompare(b.manifest.name, 'zh-CN'));
 });
 const versions = computed(() => sorted(releases.value.filter(item => item.manifest.id === selectedId.value)));
@@ -74,7 +76,7 @@ async function install() {
   } catch (cause) { if (!signal.aborted) error.value = String(cause); }
   finally { if (!signal.aborted) installing.value = false; }
 }
-watch(query, () => { visibleLimit.value = 24; });
+watch(activeQuery, () => { visibleLimit.value = 24; });
 watch(selectedHash, () => { error.value = ''; status.value = ''; });
 watch(() => store.workspace?.id, () => {
   controller.abort(); controller = new AbortController(); sequence++;
@@ -94,7 +96,7 @@ onScopeDispose(() => controller.abort());
     <template v-else>
       <p class="catalog-origin">{{ t('目录来源：') }}{{ store.pluginCatalogSource }}</p>
       <p v-if="!selected && error" class="pc-feedback error" role="alert">{{ error }}</p>
-      <label class="community-search">{{ t('搜索社区插件') }}<input v-model="query" type="search" :placeholder="t('名称、插件 ID 或发布者')" /></label>
+      <label v-if="!embedded" class="community-search">{{ t('搜索社区插件') }}<input v-model="query" type="search" :placeholder="t('名称、插件 ID 或发布者')" /></label>
       <ul class="community-list">
         <li v-if="loading && !latest.length"><LoadingSkeleton :rows="5" /></li>
         <li v-for="release in latest.slice(0, visibleLimit)" :key="release.manifest.id">
