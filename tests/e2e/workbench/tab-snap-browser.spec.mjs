@@ -370,12 +370,30 @@ for (const [count, mode] of [[5, 'pointer'], [9, 'pointer'], [9, 'external'], [9
     return { before: before.filter((_, index) => index !== 2), removedWidth: before[2].width, samples, clipped: Math.max(...clipped) };
   }, mode);
   expect(result.clipped).toBeLessThan(0.2);
-  const final = result.samples.at(-1);
+  // With the pointer outside the strip, compressed tabs refill the freed space
+  // once the close motion has finished (see "animate tab expansion after pointer
+  // leaves"). The top tab bar is narrow enough to compress nine tabs, so that
+  // refill now starts inside the sampling window. Only the close phase must keep
+  // widths and left neighbors still; the refill is checked separately below.
+  const refillStart = result.samples.findIndex(sample =>
+    sample.some((tab, index) => Math.abs(tab.width - result.before[index].width) >= 0.2));
+  const closing = refillStart === -1 ? result.samples : result.samples.slice(0, refillStart);
+  if (refillStart !== -1) {
+    expect(mode).toBe('external');
+    for (const sample of result.samples.slice(refillStart)) {
+      for (const tab of sample) {
+        expect(Math.abs(tab.width - sample[0].width)).toBeLessThan(0.2);
+        expect(tab.width).toBeGreaterThan(result.before[0].width - 0.2);
+      }
+    }
+  }
+  expect(closing.length).toBeGreaterThan(0);
+  const final = closing.at(-1);
   for (let index = 0; index < final.length; index++) {
     const before = result.before[index];
     const target = before.x - (index < 2 ? 0 : result.removedWidth);
     expect(Math.abs(final[index].x - target)).toBeLessThan(0.2);
-    for (const sample of result.samples) {
+    for (const sample of closing) {
       expect(Math.abs(sample[index].width - before.width)).toBeLessThan(0.2);
       if (index < 2) expect(Math.abs(sample[index].x - before.x)).toBeLessThan(0.2);
       else {
@@ -385,7 +403,7 @@ for (const [count, mode] of [[5, 'pointer'], [9, 'pointer'], [9, 'external'], [9
         expect(sample[index].x).toBeGreaterThanOrEqual(target - result.removedWidth * 0.045 - 0.2);
       }
     }
-    if (index >= 2 && mode !== 'reduce') expect(result.samples.some(sample => sample[index].x > target + 1 && sample[index].x < before.x - 1)).toBe(true);
+    if (index >= 2 && mode !== 'reduce') expect(closing.some(sample => sample[index].x > target + 1 && sample[index].x < before.x - 1)).toBe(true);
   }
 });
 
