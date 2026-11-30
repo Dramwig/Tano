@@ -32,6 +32,7 @@ export function assistantToolLabel(name: string) {
   if (name === 'memory_store') return t('写入长期记忆');
   if (name === 'memory_trace') return t('回溯记忆证据链');
   if (name === 'memory_forget') return t('移除长期记忆');
+  if (name === 'goal_complete') return t('目标完成核验');
   if (name.startsWith('mcp__')) return t('调用外部 MCP 工具');
   try {
     const customLabel = resolveAssistantExtension(useWorkbenchRuntime())?.toolLabel?.(name);

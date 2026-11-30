@@ -227,10 +227,14 @@ pub fn configure_with_commands(
     #[cfg(desktop)]
     let builder = builder
         .manage(live_bridge::LiveBridgeState::default())
-        .setup(|app| {
-            live_bridge::start(app.handle().clone());
-            Ok(())
-        });
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry, ()>::new("tano-live-bridge")
+                .setup(|app, _| {
+                    live_bridge::start(app.clone());
+                    Ok(())
+                })
+                .build(),
+        );
     builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())

@@ -69,6 +69,7 @@ fn desktop_handler(command: &str) -> Option<InvokeHandler> {
             assistant::quota::assistant_quota,
             assistant::quota::assistant_quota_save,
             assistant::assistant_models,
+            assistant::assistant_transcribe,
             assistant::assistant_connection_save,
             assistant::assistant_connection_remove,
             assistant::assistant_request,

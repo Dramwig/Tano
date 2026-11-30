@@ -3,7 +3,7 @@ import { splitFrontmatter } from '@tano/editor/syntax';
 import { ASSISTANT_PROTOCOL_VERSION, parseAssistantSession, isDataTableFilePath, parseDataTable, parseAgentInbox } from '@tano/protocol';
 import { browserAgentInbox } from './agents/browser-inbox';
 import { assistantClipboardSeparator } from './context/attachments';
-import type { AssistantConnection, AssistantRequest, AssistantSession, AssistantSource, AssistantTransport } from '@tano/protocol';
+import type { AssistantConnection, AssistantRequest, AssistantSession, AssistantSource, AssistantTranscriptionRequest, AssistantTransport } from '@tano/protocol';
 import { assistantCopy, assistantRequestLocale, assistantSourceSeparator, assistantTaskPrompts, formatAssistantText } from './language';
 import { loadLocaleCatalogs } from '../i18n/locale-catalogs';
 
@@ -46,6 +46,17 @@ export function nativeAssistantTransport(): AssistantTransport {
         const models = await call<string[]>('assistant_models', { connectionId, requestId });
         signal.throwIfAborted();
         return models;
+      } finally { signal.removeEventListener('abort', cancel); }
+    },
+    async transcribe(connectionId: string, request: AssistantTranscriptionRequest, signal: AbortSignal) {
+      signal.throwIfAborted();
+      const requestId = crypto.randomUUID();
+      const cancel = () => { void call('assistant_cancel', { requestId }).catch(() => {}); };
+      signal.addEventListener('abort', cancel, { once: true });
+      try {
+        const text = await call<string>('assistant_transcribe', { connectionId, requestId, request });
+        signal.throwIfAborted();
+        return text;
       } finally { signal.removeEventListener('abort', cancel); }
     },
     saveConnection: (connection, key) => call('assistant_connection_save', { connection, key: key || null }),

@@ -6,10 +6,31 @@ export interface MentionTrigger {
   query: string;
 }
 
-const triggerBoundaryPattern = /^[\s,，。；;（(]$/;
-const mentionBodyPattern = /^[a-zA-Z0-9._:-]*$/;
+export interface MentionFileEntry {
+  id: string;
+  name: string;
+  path: string;
+  isAssistantDoc: boolean;
+}
 
-/** Detect an active `@` plugin-context mention right before `caret`, ignoring email-like tokens. */
+export type MentionCandidate =
+  | {
+      kind: 'plugin';
+      key: string;
+      entry: ActivePluginContextProvider;
+      token: string;
+    }
+  | {
+      kind: 'file';
+      key: string;
+      file: MentionFileEntry;
+      token: string;
+    };
+
+const triggerBoundaryPattern = /^[\s,，。；;（([{"']$/;
+const mentionBodyPattern = /^[^\s@"'`<>()（）,，。；;]*$/;
+
+/** Detect an active `@` mention (plugin context or workspace file) right before `caret`, ignoring email-like tokens. */
 export function detectMentionTrigger(text: string, caret: number): MentionTrigger | null {
   if (caret < 1 || caret > text.length) return null;
   let index = caret - 1;
@@ -43,6 +64,69 @@ export function filterPluginContextProviders(
   );
 }
 
+export function filterWorkspaceMentionFiles(
+  files: readonly MentionFileEntry[],
+  query: string,
+  activeFileId?: string,
+  limit = 12,
+): MentionFileEntry[] {
+  const needle = query.trim().toLocaleLowerCase();
+  const scored: { file: MentionFileEntry; score: number }[] = [];
+
+  for (const file of files) {
+    const nameLower = file.name.toLocaleLowerCase();
+    const pathLower = file.path.toLocaleLowerCase();
+    let score = 0;
+
+    if (!needle) {
+      score = file.id === activeFileId ? 100 : file.isAssistantDoc ? 50 : 10;
+    } else if (nameLower === needle || pathLower === needle) {
+      score = 120;
+    } else if (nameLower.startsWith(needle)) {
+      score = 90;
+    } else if (pathLower.startsWith(needle)) {
+      score = 75;
+    } else if (nameLower.includes(needle)) {
+      score = 60;
+    } else if (pathLower.includes(needle)) {
+      score = 40;
+    } else {
+      continue;
+    }
+
+    if (file.id === activeFileId) score += 15;
+    if (file.isAssistantDoc) score += 5;
+    scored.push({ file, score });
+  }
+
+  scored.sort((a, b) => b.score - a.score || a.file.path.localeCompare(b.file.path));
+  return scored.slice(0, limit).map(item => item.file);
+}
+
+export function buildMentionCandidates(
+  providers: readonly ActivePluginContextProvider[],
+  files: readonly MentionFileEntry[],
+  query: string,
+  activeFileId?: string,
+  fileLimit = 12,
+): MentionCandidate[] {
+  const matchedProviders = filterPluginContextProviders(providers, query).map<MentionCandidate>(entry => ({
+    kind: 'plugin',
+    key: `plugin:${entry.key}`,
+    entry,
+    token: formatPluginMentionToken(entry, providers),
+  }));
+  const matchedFiles = filterWorkspaceMentionFiles(files, query, activeFileId, fileLimit).map<MentionCandidate>(
+    file => ({
+      kind: 'file',
+      key: `file:${file.id}`,
+      file,
+      token: `@${file.path}`,
+    }),
+  );
+  return [...matchedProviders, ...matchedFiles];
+}
+
 /** Disambiguate duplicate short provider IDs across plugins using `@pluginId:providerId`. */
 export function formatPluginMentionToken(
   entry: ActivePluginContextProvider,
@@ -60,6 +144,23 @@ export function applyMentionSelection(
   allProviders: readonly ActivePluginContextProvider[],
 ): { text: string; caret: number; token: string } {
   const token = formatPluginMentionToken(entry, allProviders);
+  return replaceTriggerWithToken(text, trigger, token);
+}
+
+export function applyFileMentionSelection(
+  text: string,
+  trigger: MentionTrigger,
+  file: MentionFileEntry,
+): { text: string; caret: number; token: string } {
+  const token = `@${file.path}`;
+  return replaceTriggerWithToken(text, trigger, token);
+}
+
+function replaceTriggerWithToken(
+  text: string,
+  trigger: MentionTrigger,
+  token: string,
+): { text: string; caret: number; token: string } {
   const before = text.slice(0, trigger.start);
   const after = text.slice(trigger.end);
   const suffix = after.startsWith(' ') || after.startsWith('\n') ? '' : ' ';

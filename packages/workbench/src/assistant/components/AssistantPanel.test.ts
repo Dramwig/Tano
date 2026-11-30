@@ -689,7 +689,10 @@ it('opens keyboard-navigable @ context autocomplete, inserts mention, and mounts
   box.dispatchEvent(new Event('input', { bubbles: true }));
   await nextTick();
   expect(root.querySelector('#assistant-mention-options')).not.toBeNull();
-  expect(root.querySelectorAll('.assistant-mention-option')).toHaveLength(2);
+  const options = root.querySelectorAll('.assistant-mention-option');
+  expect(options.length).toBeGreaterThanOrEqual(2);
+  expect(options[0]!.textContent).toContain('@board');
+  expect(options[1]!.textContent).toContain('@backlog');
 
   box.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
   await nextTick();
@@ -701,6 +704,113 @@ it('opens keyboard-navigable @ context autocomplete, inserts mention, and mounts
   expect(assistant.pluginContextKeys).toEqual(['kanban-board:backlog']);
   expect(assistant.session!.messages).toHaveLength(0);
   expect(root.querySelector('#assistant-mention-options')).toBeNull();
+});
+
+it('supports @ workspace file mentions, / slash commands, and $ skill triggers in the composer', async () => {
+  const { workspace, assistant } = await mountEmptyConversation();
+  const activeFile = workspace.active!;
+  assistant.availableSkills = [
+    { name: 'release-check', description: '检查发布前清单', source: 'workspace', sourceLabel: '.tano/skills' },
+  ];
+  await nextTick();
+
+  const box = root.querySelector<HTMLTextAreaElement>('textarea')!;
+
+  // 1. "@" triggers workspace file mention and attaches the Markdown doc to assistant.files
+  assistant.prompt = '参考 @';
+  await nextTick();
+  box.setSelectionRange(assistant.prompt.length, assistant.prompt.length);
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  await nextTick();
+  expect(root.querySelector('#assistant-mention-options')).not.toBeNull();
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await nextTick();
+  expect(assistant.prompt).toContain(`@${activeFile.path} `);
+  expect(assistant.files).toContain(activeFile.id);
+
+  // 2. "/" triggers slash command menu and executes /clear without sending to model
+  assistant.prompt = '/cle';
+  await nextTick();
+  box.setSelectionRange(assistant.prompt.length, assistant.prompt.length);
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  await nextTick();
+  expect(root.querySelector('#assistant-slash-options')).not.toBeNull();
+  expect(root.querySelector('#assistant-slash-options')!.textContent).toContain('clear');
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await nextTick();
+  expect(assistant.prompt).toBe('');
+  expect(assistant.files).toEqual([]);
+  expect(root.querySelector('.assistant-notice')?.textContent).toContain('已清空草稿与已选上下文');
+
+  // 3. "$" triggers Agent Skill menu and inserts $release-check
+  assistant.prompt = '请用 $rel';
+  await nextTick();
+  box.setSelectionRange(assistant.prompt.length, assistant.prompt.length);
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  await nextTick();
+  expect(root.querySelector('#assistant-skill-options')).not.toBeNull();
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await nextTick();
+  expect(assistant.prompt).toBe('请用 $release-check ');
+  expect(root.querySelector('#assistant-skill-options')).toBeNull();
+});
+
+it('supports Codex-style message queueing, editing via ArrowUp, pausing on stop, and steering via Ctrl+Enter', async () => {
+  const gates: Array<() => void> = [];
+  const seenPrompts: string[] = [];
+  const customTransport: AssistantTransport = {
+    ...demoAssistantTransport(),
+    request: vi.fn(async (_id, request, signal, chunk) => {
+      const lastUser = [...request.messages].reverse().find(m => m.role === 'user');
+      seenPrompts.push(typeof lastUser?.content === 'string' ? lastUser.content.split('\n\n')[0]! : '');
+      await new Promise<void>((resolve, reject) => {
+        gates.push(resolve);
+        signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
+      });
+      chunk(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'ok' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+    }),
+  };
+  const { assistant } = await mountEmptyConversation(undefined, customTransport);
+  await assistant.selectModel(assistant.models[0] ?? 'demo');
+
+  const box = root.querySelector<HTMLTextAreaElement>('textarea')!;
+  assistant.prompt = '第一条问题';
+  await nextTick();
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(gates).toHaveLength(1));
+  expect(assistant.busy).toBe(true);
+
+  // Typing while busy shows queue submit button and Enter enqueues the follow-up
+  assistant.prompt = '第二条排队';
+  await nextTick();
+  expect(root.querySelector('.assistant-queue-submit')).not.toBeNull();
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await nextTick();
+  expect(assistant.prompt).toBe('');
+  expect(root.querySelector('.assistant-queue-tray')?.textContent).toContain('第二条排队');
+
+  // Pressing ArrowUp on empty composer pulls the last queued message back for editing
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+  await nextTick();
+  expect(assistant.prompt).toBe('第二条排队');
+  expect(root.querySelector('.assistant-queue-tray')).toBeNull();
+
+  // Re-queue and test Ctrl+Enter steering from composer
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await nextTick();
+  assistant.prompt = '立即插队';
+  await nextTick();
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(gates).toHaveLength(2));
+  expect(seenPrompts).toEqual(['第一条问题', '立即插队']);
+
+  // Clicking stop pauses remaining queued message and reveals resume button
+  root.querySelector<HTMLButtonElement>('.assistant-stop')!.click();
+  await vi.waitFor(() => expect(assistant.busy).toBe(false));
+  await nextTick();
+  expect(root.querySelector('.assistant-queue-paused')).not.toBeNull();
+  expect(root.querySelector('.assistant-queue-resume')).not.toBeNull();
+  expect(assistant.queuedMessages.map(item => item.prompt)).toEqual(['第二条排队']);
 });
 
 beforeAll(async () => {

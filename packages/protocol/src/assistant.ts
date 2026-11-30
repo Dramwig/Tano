@@ -261,6 +261,15 @@ export interface AssistantImportCandidate {
   reason: string | null;
 }
 
+export interface AssistantTranscriptionRequest {
+  /** Base64-encoded audio payload (e.g. webm/opus, mp4, wav). */
+  audioBase64: string;
+  mimeType: string;
+  fileName?: string;
+  language?: string;
+  model?: string;
+}
+
 export interface AssistantTransport {
   inbox?: import('./workspace/mentions').AgentInboxStorage;
   hostedInbox?: import('./workspace/mentions').HostedAgentInbox;
@@ -276,6 +285,7 @@ export interface AssistantTransport {
   saveConnection(connection: Omit<AssistantConnection, 'hasKey'>, key?: string): Promise<void>;
   removeConnection(id: string): Promise<void>;
   request(connectionId: string, request: AssistantRequest, signal: AbortSignal, chunk: (bytes: Uint8Array) => void): Promise<void>;
+  transcribe?(connectionId: string, request: AssistantTranscriptionRequest, signal: AbortSignal): Promise<string>;
   loadSessions(workspaceId: string): Promise<AssistantSession[]>;
   saveSession(session: AssistantSession): Promise<number>;
   deleteSession(workspaceId: string, id: string, expectedRevision: number): Promise<void>;

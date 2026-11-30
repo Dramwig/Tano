@@ -381,6 +381,10 @@ export async function runAssistant(options: {
   locale?: AssistantLocale;
   promptOrigin?: AssistantPromptOrigin;
   maxRounds?: number;
+  /** Hard read-only sandbox switch (used by /plan and /grill-me): strips and blocks all mutating tools. */
+  readOnly?: boolean;
+  /** Autonomous goal-mode switch (used by /goal): raises round/proposal budgets and gates completion via goal_complete. */
+  goalMode?: boolean;
   unifiedFiles?: boolean;
   deferFileManage?: boolean;
   deferStructures?: boolean;
@@ -434,9 +438,13 @@ export async function runAssistant(options: {
   options.signal.throwIfAborted();
   const copy = assistantCopy(locale);
   const askUser = mode === 'sidebar' ? options.askUser : undefined;
-  const docProposalTools = options.unifiedFiles ? [] : assistantTools.filter(t => t.function.name === 'propose_edit' || t.function.name === 'propose_create');
-  const fileManageProposalTools = assistantTools.filter(t => ['propose_delete', 'propose_rename', 'propose_move'].includes(t.function.name));
-  const structProposalTools = options.structures ? structureTools : [];
+  const readOnly = !!options.readOnly;
+  const goalMode = !!options.goalMode && !readOnly;
+  const docProposalTools = options.unifiedFiles || readOnly ? [] : assistantTools.filter(t => t.function.name === 'propose_edit' || t.function.name === 'propose_create');
+  const fileManageProposalTools = readOnly ? [] : assistantTools.filter(t => ['propose_delete', 'propose_rename', 'propose_move'].includes(t.function.name));
+  const structProposalTools = options.structures
+    ? (readOnly ? structureTools.filter(t => t.function.name === 'read_workspace_objects') : structureTools)
+    : [];
 
   const toExposed = (list: NonNullable<AssistantRequest['tools']>) =>
     options.execute
@@ -512,6 +520,25 @@ export async function runAssistant(options: {
     },
   };
 
+  const goalCompleteMetaTool: NonNullable<AssistantRequest['tools']>[number] = {
+    type: 'function',
+    function: {
+      name: 'goal_complete',
+      description: '在 /goal 深度目标模式下，当你确认所有目标步骤已彻底完成并经过核验，或遇到必须由用户介入的外部阻塞时调用此工具，正式结束目标循环。',
+      parameters: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          summary: { type: 'string', description: '目标达成与验证结果的简明摘要' },
+          verified: { type: 'boolean', description: '是否已实际核验改动与结果（未核验或被阻塞时传 false）' },
+          blocked: { type: 'boolean', description: '可选：是否因外部阻塞而无法继续' },
+          blockerReason: { type: 'string', description: '可选：外部阻塞的具体原因与需要用户协助的事项' },
+        },
+        required: ['summary', 'verified'],
+      },
+    },
+  };
+
   const hasSkills = !!options.skills?.list.length;
   const activeTools: NonNullable<AssistantRequest['tools']> | undefined = options.tools ? [
     ...toExposed(docProposalTools),
@@ -524,6 +551,7 @@ export async function runAssistant(options: {
     ...(options.pluginBridge?.tools ?? []),
     ...(allDeferredGroups.size ? [loadToolsMetaTool] : []),
     ...(hasSkills ? [readSkillMetaTool] : []),
+    ...(goalMode ? [goalCompleteMetaTool] : []),
   ] : undefined;
 
   const activateDeferredGroups = async (rawGroupIds: readonly string[]) => {
@@ -682,10 +710,16 @@ export async function runAssistant(options: {
   let totalToolAttachments = 0;
   const maxToolAttachmentsPerRun = 6;
   const maxToolAttachmentsPerRound = 2;
+  const maxProposals = goalMode ? 60 : assistantLimits.proposals;
+  const maxRoundsCeiling = goalMode ? 48 : 24;
+  const defaultRounds = goalMode ? 40 : assistantLimits.rounds;
   const maxRounds =
     typeof options.maxRounds === 'number' && Number.isInteger(options.maxRounds)
-      ? Math.max(1, Math.min(24, options.maxRounds))
-      : assistantLimits.rounds;
+      ? Math.max(1, Math.min(maxRoundsCeiling, options.maxRounds))
+      : defaultRounds;
+  let goalCompleted = false;
+  let goalNudges = 0;
+  const maxGoalNudges = 2;
   for (let round = 0; round < maxRounds; round++) {
     options.signal.throwIfAborted();
     let textBytes = new TextEncoder().encode(
@@ -720,6 +754,21 @@ export async function runAssistant(options: {
     input += stream.usage.input; output += stream.usage.output;
     if (!continuing) {
       if (!stream.content.trim()) throw new AssistantRunError('empty_response', '模型未返回最终回答');
+      if (goalMode && options.tools && !goalCompleted && goalNudges < maxGoalNudges && round + 1 < maxRounds) {
+        goalNudges++;
+        messages.push({
+          role: 'assistant',
+          content: stream.content,
+          ...(stream.responseItems ? { responseItems: stream.responseItems } : {}),
+        });
+        messages.push({
+          role: 'system',
+          content:
+            '[GOAL_MODE_CHECK] 你当前处于 /goal 深度目标模式，但尚未调用 goal_complete 确认目标已彻底完成与验证。请检查是否仍有未完成步骤、未修复错误或未核验的改动；若已全部完成并核验，请调用 goal_complete 并在随后给出简洁总结；若遇到必须由用户介入的外部阻塞，请调用 ask_user 或调用 goal_complete(verified=false, blocked=true)。',
+        });
+        options.delta('\n\n');
+        continue;
+      }
       options.activity?.({ type: 'run-complete' });
       return { input, output };
     }
@@ -806,6 +855,23 @@ export async function runAssistant(options: {
           });
           continue;
         }
+        if (call.function.name === 'goal_complete') {
+          if (!goalMode) throw new Error('当前未处于 /goal 目标模式');
+          const args = JSON.parse(call.function.arguments || '{}') as Record<string, unknown>;
+          if (!args || typeof args !== 'object' || Array.isArray(args) || typeof args.summary !== 'string' || typeof args.verified !== 'boolean') {
+            throw new Error('goal_complete 参数无效，需要 summary(string) 与 verified(boolean)');
+          }
+          goalCompleted = true;
+          receipt(call, {
+            status: 'goal_recorded',
+            verified: args.verified,
+            blocked: args.blocked === true,
+            ...(typeof args.blockerReason === 'string' && args.blockerReason.trim()
+              ? { blockerReason: args.blockerReason.trim() }
+              : {}),
+          });
+          continue;
+        }
         const directName = directProposalName(call.function.name);
         let runDirect = !!directName;
         let callArgs = call.function.arguments;
@@ -843,7 +909,8 @@ export async function runAssistant(options: {
             result = await options.structures.read();
             if (new TextEncoder().encode(JSON.stringify(result)).length > assistantLimits.contextBytes) throw new Error('工作区对象超过读取预算');
           } else {
-            if (++count > assistantLimits.proposals) throw new Error('修改建议数量超过上限');
+            if (readOnly) throw new Error('当前处于只读模式（Plan / Grill-Me），禁止修改工作区对象');
+            if (++count > maxProposals) throw new Error('修改建议数量超过上限');
             const proposal = await options.structures.propose(normalizedCall);
             options.signal.throwIfAborted();
             const change = await recordChange(proposal, runDirect);
@@ -883,7 +950,8 @@ export async function runAssistant(options: {
           const outcome = await options.pluginBridge.executeTool(call, options.signal);
           options.signal.throwIfAborted();
           if (outcome.kind === 'proposal') {
-            if (++count > assistantLimits.proposals) throw new Error('修改建议数量超过上限');
+            if (readOnly) throw new Error('当前处于只读模式（Plan / Grill-Me），禁止提交修改提案');
+            if (++count > maxProposals) throw new Error('修改建议数量超过上限');
             options.proposal(outcome.proposal);
             proposalId = outcome.proposal.id;
             result = { proposalId: outcome.proposal.id, status: 'awaiting_review', written: false };
@@ -915,7 +983,8 @@ export async function runAssistant(options: {
           }
           continue;
         }
-        if (++count > assistantLimits.proposals) throw new Error('修改建议数量超过上限');
+        if (readOnly) throw new Error('当前处于只读模式（Plan / Grill-Me），禁止修改文件');
+        if (++count > maxProposals) throw new Error('修改建议数量超过上限');
         const proposal = proposalFromTool(normalizedCall, options.sources.filter(source => !retiredSources.has(source.id)), options.workspaceId, options.runId);
         const change = await recordChange(proposal, runDirect);
         proposalId = proposal.id;

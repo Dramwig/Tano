@@ -10,9 +10,9 @@ import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
 import { t, uiLocale } from '../../i18n/i18n';
 import { vEnterStagger } from '../../shell/layout/enter-stagger';
 import { assistantCopy, assistantTaskPrompts } from '../language';
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, inject, type Component, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { agentInboxKey, type useAgentInboxController } from '../agents/agent-controller';
-import { AlignLeft, ArrowDown, ArrowLeft, ArrowUp, Bot, Check, ChevronDown, ChevronRight, ChevronsRight, CircleCheck, Copy, Cpu, createLucideIcon, FilePlus2, FileText, GitBranch, History, Image as ImageIcon, Languages, LoaderCircle, MessageCircle, MessageCirclePlus, Minus, MoreHorizontal, Paperclip, Pencil, Plug, Plus, RefreshCw, Reply, Quote, Search, Settings2, ShieldAlert, Sparkles, Square, Trash2, Undo2, X } from 'lucide-vue-next';
+import { ArrowDown, ArrowLeft, ArrowUp, Brain, Code, Eraser, File as FileIcon, Flame, FoldVertical, GraduationCap, ListChecks, MessageSquarePlus, Server, Sheet, Target, Wand, Bot, Check, ChevronDown, ChevronRight, ChevronsRight, Copy, Cpu, createLucideIcon, FilePlus2, FileText, GitBranch, History, Image as ImageIcon, LoaderCircle, MessageCircle, MessageCirclePlus, Mic, Minus, MoreHorizontal, Paperclip, Pencil, Plug, Plus, RefreshCw, Reply, Quote, Search, Settings2, ShieldAlert, Sparkles, Square, Terminal, Trash2, Undo2, X } from 'lucide-vue-next';
 import MarkdownEditor from '@tano/editor';
 import { confirmEntryReferenceDrop, droppedEntryReferences, entryReferenceDragType, referenceMarkdown } from '@tano/protocol';
 import type { AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSkillSummary, AssistantSource, ReferenceIdentity } from '@tano/protocol';
@@ -25,18 +25,35 @@ import {
 import { assistantConnectionRequiredMessage, useAssistantStore } from '../store';
 import { isAssistantFile } from '../context/files';
 import { clipboardAssistantFiles } from '../context/attachments';
+import { memoryRegistry } from '../context/memory';
+import { loadExternalMcpBridge } from '../agents/mcp-client';
 import { assistantToolLabel, assistantAnswerText } from '../results';
 import type { AssistantDisplayMode } from '../store';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { resolveAssistantExtension, useWorkbenchRuntime, type WorkbenchAssistantStarter } from '../../runtime';
-import { summarizePluginAssistantCapabilities, type ActivePluginContextProvider } from '../../plugins/runtime/assistant-bridge';
+import { summarizePluginAssistantCapabilities } from '../../plugins/runtime/assistant-bridge';
 import {
+  applyFileMentionSelection,
   applyMentionSelection,
+  buildMentionCandidates,
   detectMentionTrigger,
-  filterPluginContextProviders,
   formatPluginMentionToken,
+  type MentionCandidate,
+  type MentionFileEntry,
   type MentionTrigger,
 } from '../context/mention-autocomplete';
+import {
+  applySlashCommandFill,
+  detectSlashCommandTrigger,
+  filterSlashCommands,
+  listAssistantSlashCommands,
+  parseSlashCommandInvocation,
+  type SlashCommandDefinition,
+  type SlashCommandTrigger,
+} from '../composer/slash-commands';
+import { followContentHeight } from '../composer/height-tween';
+import { composerContextKind, mergeWelcomeStarters, welcomeHeading, welcomeStarters, type WelcomeStarter } from '../composer/welcome-starters';
+import { insertTranscriptAtCaret, useVoiceInput } from '../composer/voice-input';
 import AssistantChangeList from './proposals/AssistantChangeList.vue';
 import AssistantConnectionAvatar from './settings/AssistantConnectionAvatar.vue';
 import AssistantModelIcon from './settings/AssistantModelIcon.vue';
@@ -44,6 +61,8 @@ import AssistantGenerationHint from './AssistantGenerationHint.vue';
 import AssistantButterfly from './AssistantButterfly.vue';
 import AssistantQuestionCard from './AssistantQuestionCard.vue';
 import AssistantMessageBody from './AssistantMessageBody.vue';
+import AssistantQueueTray from './AssistantQueueTray.vue';
+import VoiceInputBar from './VoiceInputBar.vue';
 import AgentInboxPanel from './AgentInboxPanel.vue';
 import { shortcutAriaLabel, shortcutKeys } from '../../shell/navigation/shortcuts';
 import type { ShortcutBinding } from '../../shell/navigation/shortcuts';
@@ -86,6 +105,9 @@ const popover = ref<'model' | 'reasoning' | 'add' | 'capabilities' | 'history' |
 const mentionTrigger = ref<MentionTrigger | null>(null);
 const mentionDismissedAt = ref<number | null>(null);
 const mentionActiveIndex = ref(0);
+const slashTrigger = ref<SlashCommandTrigger | null>(null);
+const slashDismissedAt = ref<number | null>(null);
+const slashActiveIndex = ref(0);
 const skillTrigger = ref<SkillTrigger | null>(null);
 const skillDismissedAt = ref<number | null>(null);
 const skillActiveIndex = ref(0);
@@ -122,6 +144,7 @@ let composerObserver: ResizeObserver | undefined;
 const title = computed(() => assistant.session?.messages.length ? assistant.session.title : t('新助手会话'));
 const modelLabel = computed(() => assistant.modelId === 'cli-default' ? t('CLI 默认模型') : assistant.modelId || t('选择模型'));
 const controlsLocked = computed(() => assistant.busy || assistant.applying || assistant.loading);
+const draftLocked = computed(() => assistant.applying || assistant.loading);
 const reasoningChoices: { id: AssistantReasoningSelection; label: string; short: string; detail: string }[] = [
   { id: 'low', get label() { return t('推理强度::低'); }, get short() { return t('推理强度::低'); }, get detail() { return t('日常问答，优先速度'); } },
   { id: 'medium', get label() { return t('推理强度::中'); }, get short() { return t('推理强度::中'); }, get detail() { return t('平衡速度与质量'); } },
@@ -148,16 +171,23 @@ const historyGroups = computed(() => {
   }
   return groups.filter(group => group.sessions.length);
 });
-const starters = computed(() => {
-  const copy = assistantCopy(uiLocale.value).starters;
-  const prompts = assistantTaskPrompts.starters;
-  return [
-    { label: copy.summary, prompt: prompts.summary, icon: AlignLeft },
-    { label: copy.polish, prompt: prompts.polish, icon: Pencil },
-    { label: copy.translate, prompt: prompts.translate, icon: Languages },
-    { label: copy.tasks, prompt: prompts.tasks, icon: CircleCheck },
-  ];
-});
+const composerContext = computed(() => composerContextKind({
+  hasSelection: !!assistant.selection,
+  fileCount: assistant.files.length,
+  attachmentCount: assistant.attachments.length,
+  hasActiveDocument: !!workspace.active,
+}));
+type WelcomeItem =
+  | { kind: 'builtin'; id: string; label: string; icon: Component; starter: WelcomeStarter }
+  | { kind: 'extension'; id: string; label: string; icon: Component; starter: WorkbenchAssistantStarter };
+// Built-in, workbench and plugin starters share one list capped at four.
+const welcomeItems = computed<WelcomeItem[]>(() => mergeWelcomeStarters<WelcomeItem, WelcomeItem>(
+  composerContext.value,
+  welcomeStarters(composerContext.value, assistantCopy(uiLocale.value).starters, assistantTaskPrompts.starters, t)
+    .map(starter => ({ kind: 'builtin', id: starter.id, label: starter.label, icon: starter.icon, starter })),
+  extensionStarters.value.map(starter => ({ kind: 'extension', id: `extension-${starter.id}`, label: starter.label, icon: starter.icon ?? Sparkles, starter })),
+));
+const welcomeTitle = computed(() => welcomeHeading(composerContext.value, t));
 const extensionStarters = computed(() =>
   assistantExtension.value?.starters?.({ demo: assistant.demo }) ?? [],
 );
@@ -209,16 +239,69 @@ const capabilityPillLabel = computed(() => {
   if (contexts > 0) return t('{0} 个 @上下文', [contexts]);
   return t('扩展能力');
 });
-const mentionProviders = computed(() =>
+const slashCommands = computed(() =>
+  listAssistantSlashCommands(
+    {
+      canUseCodingMode: assistant.canUseCodingMode,
+      codingMode: assistant.codingMode,
+      hasMessages: !!assistant.session?.messages.length,
+      skillCount: assistant.availableSkills.length,
+      demo: assistant.demo,
+    },
+    t,
+  ),
+);
+const slashOptions = computed(() =>
+  slashTrigger.value
+    ? filterSlashCommands(slashCommands.value, slashTrigger.value.query, {
+        inlineOnly: !!slashTrigger.value.inline,
+        whileBusyOnly: assistant.busy,
+      })
+    : [],
+);
+const slashMenuOpen = computed(
+  () =>
+    !!slashTrigger.value &&
+    (!slashTrigger.value.inline || slashOptions.value.length > 0) &&
+    (!assistant.busy || slashOptions.value.length > 0) &&
+    !draftLocked.value &&
+    !assistant.pendingUserInput,
+);
+const pendingSlashInvocation = computed(() => {
+  const parsed = parseSlashCommandInvocation(assistant.prompt, slashCommands.value);
+  if (!parsed) return null;
+  if (assistant.attachments.length && !parsed.command.requiresModel) return null;
+  return parsed;
+});
+const mentionFiles = computed<MentionFileEntry[]>(() =>
+  (workspace.workspace?.files ?? [])
+    .filter(file => file.kind === 'file')
+    .map(file => ({
+      id: file.id,
+      name: file.name,
+      path: file.path,
+      isAssistantDoc: isAssistantFile(file.path),
+    })),
+);
+const hasMentionSources = computed(
+  () => workspace.pluginContextProviders.length > 0 || mentionFiles.value.length > 0,
+);
+const mentionCandidates = computed(() =>
   mentionTrigger.value
-    ? filterPluginContextProviders(workspace.pluginContextProviders, mentionTrigger.value.query)
+    ? buildMentionCandidates(
+        workspace.pluginContextProviders,
+        mentionFiles.value,
+        mentionTrigger.value.query,
+        workspace.active?.id,
+      )
     : [],
 );
 const mentionMenuOpen = computed(
   () =>
+    !slashMenuOpen.value &&
     !!mentionTrigger.value &&
-    workspace.pluginContextProviders.length > 0 &&
-    !controlsLocked.value &&
+    hasMentionSources.value &&
+    !draftLocked.value &&
     !assistant.pendingUserInput,
 );
 const skillOptions = computed(() =>
@@ -226,12 +309,33 @@ const skillOptions = computed(() =>
 );
 const skillMenuOpen = computed(
   () =>
+    !slashMenuOpen.value &&
     !mentionMenuOpen.value &&
     !!skillTrigger.value &&
-    assistant.availableSkills.length > 0 &&
-    !controlsLocked.value &&
+    !draftLocked.value &&
     !assistant.pendingUserInput,
 );
+const activeComposerMenuId = computed(() =>
+  slashMenuOpen.value
+    ? 'assistant-slash-options'
+    : mentionMenuOpen.value
+      ? 'assistant-mention-options'
+      : skillMenuOpen.value
+        ? 'assistant-skill-options'
+        : undefined,
+);
+const activeComposerDescendantId = computed(() => {
+  if (slashMenuOpen.value && slashOptions.value[slashActiveIndex.value]) {
+    return `assistant-slash-item-${slashActiveIndex.value}`;
+  }
+  if (mentionMenuOpen.value && mentionCandidates.value[mentionActiveIndex.value]) {
+    return `assistant-mention-item-${mentionActiveIndex.value}`;
+  }
+  if (skillMenuOpen.value && skillOptions.value[skillActiveIndex.value]) {
+    return `assistant-skill-item-${skillActiveIndex.value}`;
+  }
+  return undefined;
+});
 const sourceFiles = computed(() => workspace.workspace?.files.filter(file => file.kind === 'file' && isAssistantFile(file.path) &&
   file.path.toLocaleLowerCase().includes(query.value.toLocaleLowerCase())).slice(0, 100) ?? []);
 const displayed = computed(() => assistant.session?.messages.slice(-visibleMessages.value) ?? []);
@@ -290,14 +394,14 @@ function searchModels() {
   void nextTick(() => panel.value?.querySelector<HTMLElement>(searchingModels.value ? '#assistant-model-search' : `[aria-label="${t('搜索模型列表')}"]`)?.focus({ preventScroll: true }));
 }
 function dragReferences(event: DragEvent) {
-  if (controlsLocked.value || !event.dataTransfer?.types.includes(entryReferenceDragType)) return;
+  if (draftLocked.value || !event.dataTransfer?.types.includes(entryReferenceDragType)) return;
   event.preventDefault(); event.stopPropagation();
   event.dataTransfer.dropEffect = 'copy';
 }
 function dropReferences(event: DragEvent) {
   if (!event.dataTransfer?.types.includes(entryReferenceDragType)) return;
   event.preventDefault(); event.stopPropagation();
-  if (controlsLocked.value) return;
+  if (draftLocked.value) return;
   const targets = droppedEntryReferences(event.dataTransfer.getData(entryReferenceDragType), workspace.referenceTargets);
   for (const target of targets) {
     if (isAssistantFile(target.path)) {
@@ -312,7 +416,7 @@ function dropReferences(event: DragEvent) {
   void nextTick(() => textarea.value?.focus());
 }
 function toggleSource(id: string) {
-  if (assistant.busy) return;
+  if (draftLocked.value) return;
   if (assistant.files.includes(id)) {
     assistant.files = assistant.files.filter(file => file !== id);
     if (assistant.selection?.fileId === id) assistant.selection = null;
@@ -401,8 +505,218 @@ async function exportAnswer() {
   message.proposals ??= []; message.proposals.push(proposal); exportMessage.value = undefined;
   await assistant.review(proposal);
 }
+function refreshSlashTrigger() {
+  if (isComposing.value || !textarea.value) {
+    slashTrigger.value = null;
+    return;
+  }
+  const caret = textarea.value.selectionStart ?? assistant.prompt.length;
+  const detected = detectSlashCommandTrigger(assistant.prompt, caret);
+  if (!detected) {
+    slashTrigger.value = null;
+    slashDismissedAt.value = null;
+    return;
+  }
+  if (slashDismissedAt.value === detected.start) {
+    slashTrigger.value = null;
+    return;
+  }
+  slashDismissedAt.value = null;
+  slashTrigger.value = detected;
+  if (slashActiveIndex.value >= slashOptions.value.length) {
+    slashActiveIndex.value = 0;
+  }
+}
+function dismissSlashMenu() {
+  if (slashTrigger.value) {
+    slashDismissedAt.value = slashTrigger.value.start;
+    slashTrigger.value = null;
+  }
+}
+async function executeSlashCommand(command: SlashCommandDefinition, args = '') {
+  closePopover();
+  slashTrigger.value = null;
+  slashDismissedAt.value = null;
+  slashActiveIndex.value = 0;
+  notice.value = '';
+
+  switch (command.id) {
+    case 'btw': {
+      const question = args.trim();
+      if (!question) {
+        assistant.prompt = '/btw ';
+        notice.value = t('请在 /btw 后输入想顺便问的问题');
+        focusComposerEnd();
+        return;
+      }
+      assistant.prompt = '';
+      void assistant.askBtw(question);
+      return;
+    }
+    case 'plan':
+    case 'goal':
+    case 'grill-me':
+    case 'learn': {
+      assistant.prompt = args ? `/${command.name} ${args}` : `/${command.name}`;
+      await assistant.send();
+      return;
+    }
+    case 'compact': {
+      assistant.prompt = '';
+      if (!assistant.session?.messages.length) {
+        notice.value = t('当前会话暂无可压缩的消息');
+        return;
+      }
+      await assistant.compactCurrentSession();
+      if (!assistant.error) notice.value = t('已压缩当前会话上下文');
+      return;
+    }
+    case 'new': {
+      assistant.newSession();
+      notice.value = t('已新建会话');
+      void nextTick(() => textarea.value?.focus({ preventScroll: true }));
+      return;
+    }
+    case 'fork': {
+      assistant.prompt = '';
+      const lastMessage = assistant.session?.messages.at(-1);
+      if (!lastMessage) {
+        notice.value = t('当前会话暂无消息，无法分叉');
+        return;
+      }
+      await assistant.forkSession(lastMessage.id);
+      if (!assistant.error) notice.value = t('已从当前最新消息分叉新会话');
+      void nextTick(() => textarea.value?.focus({ preventScroll: true }));
+      return;
+    }
+    case 'clear': {
+      assistant.prompt = '';
+      assistant.files = [];
+      assistant.selection = null;
+      assistant.pluginContextKeys = [];
+      for (const item of [...assistant.attachments]) {
+        assistant.removeAttachment(item.id);
+      }
+      notice.value = t('已清空草稿与已选上下文');
+      void nextTick(() => textarea.value?.focus({ preventScroll: true }));
+      return;
+    }
+    case 'model': {
+      assistant.prompt = '';
+      panel.value?.querySelector<HTMLButtonElement>(`[aria-label="${t('选择助手模型')}"]`)?.click();
+      return;
+    }
+    case 'skills': {
+      await assistant.refreshSkills();
+      if (!assistant.availableSkills.length) {
+        assistant.prompt = '';
+        notice.value = t('当前未发现 Agent Skill（可在 .tano/skills/ 或 .agents/skills/ 添加 SKILL.md）');
+        return;
+      }
+      assistant.prompt = '$';
+      skillDismissedAt.value = null;
+      void nextTick(() => {
+        textarea.value?.focus({ preventScroll: true });
+        textarea.value?.setSelectionRange(1, 1);
+        refreshAllComposerTriggers();
+      });
+      return;
+    }
+    case 'memory': {
+      assistant.prompt = '';
+      const wsId = workspace.workspace?.id;
+      if (!wsId) {
+        notice.value = t('请先打开工作区');
+        return;
+      }
+      try {
+        const provider = memoryRegistry.active();
+        const recalled = await provider.recall({
+          workspaceId: wsId,
+          query: args || ' ',
+          limit: 5,
+        });
+        if (!recalled.items.length && !recalled.profileSummary) {
+          notice.value = args
+            ? t('记忆提供方「{0}」中未找到与「{1}」相关的记录', [provider.name, args])
+            : t('记忆提供方「{0}」当前暂无长期记忆', [provider.name]);
+        } else {
+          const preview = recalled.items
+            .slice(0, 3)
+            .map(item => item.content.slice(0, 40))
+            .join('；');
+          notice.value = args
+            ? t('记忆检索「{0}」命中 {1} 条：{2}', [args, recalled.items.length, preview || recalled.profileSummary?.slice(0, 60) || ''])
+            : t('当前记忆提供方：{0} · 已命中 {1} 条记录{2}', [
+                provider.name,
+                recalled.items.length,
+                preview ? `（${preview}）` : '',
+              ]);
+        }
+      } catch (reason) {
+        notice.value = t('读取长期记忆失败：{0}', [String(reason)]);
+      }
+      void nextTick(() => textarea.value?.focus({ preventScroll: true }));
+      return;
+    }
+    case 'mcp': {
+      assistant.prompt = '';
+      const wsId = workspace.workspace?.id;
+      const nativeDesktop = runtime.native && !runtime.mobile && runtime.adapter.mode === 'desktop';
+      if (!nativeDesktop || !wsId) {
+        notice.value = t('外部 MCP 服务仅在桌面端工作区可用');
+        return;
+      }
+      try {
+        const bridge = await loadExternalMcpBridge({ workspaceId: wsId, nativeDesktop });
+        if (!bridge.deferredGroups.length) {
+          notice.value = t('未检测到已连接的外部 MCP 服务（可在 .tano/mcp.json 配置）');
+        } else {
+          const summary = bridge.deferredGroups
+            .map(group => `${group.id.replace(/^mcp:/, '')}(${group.tools.length})`)
+            .join('、');
+          notice.value = t('已连接 {0} 个外部 MCP 服务：{1}', [bridge.deferredGroups.length, summary]);
+        }
+      } catch (reason) {
+        notice.value = t('检查 MCP 服务失败：{0}', [String(reason)]);
+      }
+      void nextTick(() => textarea.value?.focus({ preventScroll: true }));
+      return;
+    }
+    case 'coding': {
+      assistant.prompt = '';
+      if (!assistant.canUseCodingMode) {
+        notice.value = t('当前环境不支持代码与终端模式');
+        return;
+      }
+      assistant.toggleCodingMode();
+      notice.value = assistant.codingMode
+        ? t('已开启桌面代码编辑与终端模式')
+        : t('已切换为纯文档助手模式');
+      void nextTick(() => textarea.value?.focus({ preventScroll: true }));
+      return;
+    }
+  }
+}
+function selectSlashCommand(command: SlashCommandDefinition, mode: 'execute' | 'fill' = 'execute') {
+  const trigger = slashTrigger.value;
+  if (mode === 'fill' || (command.acceptsArgs && trigger && !trigger.query.includes(' '))) {
+    if (!trigger) return;
+    const applied = applySlashCommandFill(assistant.prompt, trigger, command);
+    assistant.prompt = applied.text;
+    slashTrigger.value = null;
+    slashDismissedAt.value = null;
+    slashActiveIndex.value = 0;
+    void nextTick(() => {
+      textarea.value?.focus({ preventScroll: true });
+      textarea.value?.setSelectionRange(applied.caret, applied.caret);
+    });
+    return;
+  }
+  void executeSlashCommand(command);
+}
 function refreshMentionTrigger() {
-  if (isComposing.value || !textarea.value || !workspace.pluginContextProviders.length) {
+  if (isComposing.value || !textarea.value || !hasMentionSources.value) {
     mentionTrigger.value = null;
     return;
   }
@@ -419,7 +733,7 @@ function refreshMentionTrigger() {
   }
   mentionDismissedAt.value = null;
   mentionTrigger.value = detected;
-  if (mentionActiveIndex.value >= mentionProviders.value.length) {
+  if (mentionActiveIndex.value >= mentionCandidates.value.length) {
     mentionActiveIndex.value = 0;
   }
 }
@@ -429,29 +743,40 @@ function dismissMentionMenu() {
     mentionTrigger.value = null;
   }
 }
-function selectMention(entry: ActivePluginContextProvider) {
+function selectMention(candidate: MentionCandidate) {
   const trigger = mentionTrigger.value;
   if (!trigger) return;
-  const applied = applyMentionSelection(
-    assistant.prompt,
-    trigger,
-    entry,
-    workspace.pluginContextProviders,
-  );
-  assistant.prompt = applied.text;
-  if (!assistant.pluginContextKeys.includes(entry.key) && assistant.pluginContextKeys.length < 4) {
-    assistant.togglePluginContext(entry.key);
+  let caret = 0;
+  if (candidate.kind === 'plugin') {
+    const applied = applyMentionSelection(
+      assistant.prompt,
+      trigger,
+      candidate.entry,
+      workspace.pluginContextProviders,
+    );
+    assistant.prompt = applied.text;
+    caret = applied.caret;
+    if (!assistant.pluginContextKeys.includes(candidate.entry.key) && assistant.pluginContextKeys.length < 4) {
+      assistant.togglePluginContext(candidate.entry.key);
+    }
+  } else {
+    const applied = applyFileMentionSelection(assistant.prompt, trigger, candidate.file);
+    assistant.prompt = applied.text;
+    caret = applied.caret;
+    if (candidate.file.isAssistantDoc && !assistant.files.includes(candidate.file.id)) {
+      toggleSource(candidate.file.id);
+    }
   }
   mentionTrigger.value = null;
   mentionDismissedAt.value = null;
   mentionActiveIndex.value = 0;
   void nextTick(() => {
     textarea.value?.focus({ preventScroll: true });
-    textarea.value?.setSelectionRange(applied.caret, applied.caret);
+    textarea.value?.setSelectionRange(caret, caret);
   });
 }
 function refreshSkillTrigger() {
-  if (isComposing.value || !textarea.value || !assistant.availableSkills.length) {
+  if (isComposing.value || !textarea.value) {
     skillTrigger.value = null;
     return;
   }
@@ -491,31 +816,147 @@ function selectSkill(entry: AssistantSkillSummary) {
     textarea.value?.setSelectionRange(applied.caret, applied.caret);
   });
 }
-function onComposerInput() {
+function refreshAllComposerTriggers() {
+  refreshSlashTrigger();
   refreshMentionTrigger();
   refreshSkillTrigger();
+}
+function onComposerInput() {
+  refreshAllComposerTriggers();
 }
 function onComposerKeyup(event: KeyboardEvent) {
   if (['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(event.key)) return;
-  refreshMentionTrigger();
-  refreshSkillTrigger();
+  refreshAllComposerTriggers();
+}
+function focusComposerEnd() {
+  void nextTick(() => {
+    const el = textarea.value;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    const end = el.value.length;
+    el.setSelectionRange(end, end);
+    refreshAllComposerTriggers();
+  });
+}
+let voiceCaret: { start: number; end: number } | undefined;
+const voice = useVoiceInput({
+  canUseApi: () => assistant.canTranscribeApi,
+  transcribe: (request, signal) => assistant.transcribeAudio(request, signal),
+  language: () => uiLocale.value,
+  onTranscript: text => {
+    const inserted = insertTranscriptAtCaret(
+      assistant.prompt,
+      text,
+      voiceCaret?.start,
+      voiceCaret?.end,
+      20_000,
+    );
+    assistant.prompt = inserted.text;
+    voiceCaret = undefined;
+    notice.value = '';
+    void nextTick(() => {
+      const el = textarea.value;
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      el.setSelectionRange(inserted.caret, inserted.caret);
+      refreshAllComposerTriggers();
+    });
+  },
+  onError: message => {
+    notice.value = message;
+  },
+});
+function startVoiceInput() {
+  closePopover();
+  const el = textarea.value;
+  voiceCaret = {
+    start: el?.selectionStart ?? assistant.prompt.length,
+    end: el?.selectionEnd ?? assistant.prompt.length,
+  };
+  notice.value = '';
+  void voice.start();
+}
+function editQueuedMessage(id?: string) {
+  if (assistant.editQueued(id)) {
+    notice.value = '';
+    focusComposerEnd();
+  }
+}
+async function submitComposer() {
+  closePopover();
+  const parsed = pendingSlashInvocation.value;
+  if (parsed?.command.id === 'btw' && !draftLocked.value) {
+    await executeSlashCommand(parsed.command, parsed.args);
+    return;
+  }
+  if (assistant.busy) {
+    if (assistant.enqueue()) {
+      notice.value = '';
+      slashTrigger.value = null;
+      mentionTrigger.value = null;
+      skillTrigger.value = null;
+      focusComposerEnd();
+    }
+    return;
+  }
+  if (parsed && !controlsLocked.value) {
+    await executeSlashCommand(parsed.command, parsed.args);
+    return;
+  }
+  await assistant.send();
+}
+async function steerComposer() {
+  closePopover();
+  slashTrigger.value = null;
+  mentionTrigger.value = null;
+  skillTrigger.value = null;
+  await assistant.steerDraft();
 }
 function sendKey(event: KeyboardEvent) {
-  if (mentionMenuOpen.value) {
-    if (event.key === 'ArrowDown' && mentionProviders.value.length) {
+  if (slashMenuOpen.value) {
+    if (event.key === 'ArrowDown' && slashOptions.value.length) {
       event.preventDefault();
-      mentionActiveIndex.value = (mentionActiveIndex.value + 1) % mentionProviders.value.length;
+      slashActiveIndex.value = (slashActiveIndex.value + 1) % slashOptions.value.length;
+      revealActiveSuggestion();
       return;
     }
-    if (event.key === 'ArrowUp' && mentionProviders.value.length) {
+    if (event.key === 'ArrowUp' && slashOptions.value.length) {
+      event.preventDefault();
+      slashActiveIndex.value =
+        (slashActiveIndex.value - 1 + slashOptions.value.length) % slashOptions.value.length;
+      revealActiveSuggestion();
+      return;
+    }
+    if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey && !event.isComposing && slashOptions.value.length) {
+      event.preventDefault();
+      const target = slashOptions.value[slashActiveIndex.value] ?? slashOptions.value[0];
+      if (target) selectSlashCommand(target, event.key === 'Tab' ? 'fill' : 'execute');
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      dismissSlashMenu();
+      return;
+    }
+  }
+  if (mentionMenuOpen.value) {
+    if (event.key === 'ArrowDown' && mentionCandidates.value.length) {
+      event.preventDefault();
+      mentionActiveIndex.value = (mentionActiveIndex.value + 1) % mentionCandidates.value.length;
+      revealActiveSuggestion();
+      return;
+    }
+    if (event.key === 'ArrowUp' && mentionCandidates.value.length) {
       event.preventDefault();
       mentionActiveIndex.value =
-        (mentionActiveIndex.value - 1 + mentionProviders.value.length) % mentionProviders.value.length;
+        (mentionActiveIndex.value - 1 + mentionCandidates.value.length) % mentionCandidates.value.length;
+      revealActiveSuggestion();
       return;
     }
-    if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey && !event.isComposing && mentionProviders.value.length) {
+    if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey && !event.isComposing && mentionCandidates.value.length) {
       event.preventDefault();
-      const target = mentionProviders.value[mentionActiveIndex.value] ?? mentionProviders.value[0];
+      const target = mentionCandidates.value[mentionActiveIndex.value] ?? mentionCandidates.value[0];
       if (target) selectMention(target);
       return;
     }
@@ -530,12 +971,14 @@ function sendKey(event: KeyboardEvent) {
     if (event.key === 'ArrowDown' && skillOptions.value.length) {
       event.preventDefault();
       skillActiveIndex.value = (skillActiveIndex.value + 1) % skillOptions.value.length;
+      revealActiveSuggestion();
       return;
     }
     if (event.key === 'ArrowUp' && skillOptions.value.length) {
       event.preventDefault();
       skillActiveIndex.value =
         (skillActiveIndex.value - 1 + skillOptions.value.length) % skillOptions.value.length;
+      revealActiveSuggestion();
       return;
     }
     if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey && !event.isComposing && skillOptions.value.length) {
@@ -551,8 +994,62 @@ function sendKey(event: KeyboardEvent) {
       return;
     }
   }
-  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); void assistant.send(); }
+  if (event.key === 'ArrowUp' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.isComposing
+    && !assistant.prompt && !assistant.attachments.length && assistant.queuedMessages.length) {
+    event.preventDefault();
+    editQueuedMessage();
+    return;
+  }
+  if (assistant.busy && (event.metaKey || event.ctrlKey) && event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    void steerComposer();
+    return;
+  }
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); void submitComposer(); }
 }
+// Keep the keyboard-highlighted suggestion visible while arrowing through a long list.
+// Pointer hover also moves the highlight but must never scroll the list under the cursor.
+function revealActiveSuggestion() {
+  void nextTick(() => {
+    const id = activeComposerDescendantId.value;
+    const item = id ? panel.value?.querySelector<HTMLElement>(`#${id}`) : undefined;
+    item?.scrollIntoView?.({ block: 'nearest' });
+  });
+}
+// Each command gets an icon that hints at what it does.
+const slashCommandIcons: Partial<Record<SlashCommandDefinition['id'], Component>> = {
+  btw: MessageSquarePlus,
+  plan: ListChecks, goal: Target, 'grill-me': Flame, learn: GraduationCap,
+  compact: FoldVertical, new: MessageCirclePlus, fork: GitBranch, clear: Eraser,
+  model: Cpu, skills: Sparkles, memory: Brain, mcp: Server, coding: Code,
+};
+async function copyBtwAnswer() {
+  if (!assistant.btw?.answer) return;
+  try { await navigator.clipboard.writeText(assistant.btw.answer); notice.value = t('已复制'); }
+  catch { notice.value = t('无法访问剪贴板'); }
+}
+function mentionFileIcon(path: string) {
+  if (/\.(md|markdown)$/i.test(path)) return FileText;
+  if (/\.(csv|tsv|xlsx?|table)$/i.test(path)) return Sheet;
+  return FileIcon;
+}
+function parentFolder(path: string) {
+  const index = path.lastIndexOf('/');
+  return index > 0 ? path.slice(0, index) : '';
+}
+// The /, @ and $ suggestions span the composer and grow upward into the free space.
+const suggestionPosition = ref<Record<string, string>>({});
+function updateSuggestionPosition() {
+  const trigger = slashMenuOpen.value ? slashTrigger.value : mentionMenuOpen.value ? mentionTrigger.value : skillMenuOpen.value ? skillTrigger.value : null;
+  const area = panel.value?.querySelector('.assistant-composer-area');
+  if (!trigger || !area) return;
+  const bounds = area.getBoundingClientRect();
+  const topBoundary = panel.value?.querySelector('.assistant-heading')?.getBoundingClientRect().bottom ?? 0;
+  suggestionPosition.value = { maxHeight: `${Math.max(96, Math.min(320, bounds.top - topBoundary - 12))}px` };
+}
+watch(() => [activeComposerMenuId.value, slashTrigger.value?.start, mentionTrigger.value?.start, skillTrigger.value?.start, assistant.prompt], () => {
+  if (activeComposerMenuId.value) void nextTick(updateSuggestionPosition);
+});
 function togglePopover(kind: NonNullable<typeof popover.value>, event: MouseEvent) {
   popoverTrigger = event.currentTarget as HTMLButtonElement;
   if (popover.value === kind) { closePopover(true); return; }
@@ -603,7 +1100,9 @@ function outsidePopover(event: PointerEvent) {
   if (!(isElement(event.target)) || !panel.value?.contains(event.target) ||
     !event.target.closest('.assistant-popover, [data-assistant-popover]')) closePopover();
   if (!(isElement(event.target)) || !event.target.closest('.assistant-mention-menu, .assistant-composer textarea')) {
+    slashTrigger.value = null;
     mentionTrigger.value = null;
+    skillTrigger.value = null;
   }
 }
 function openHistory() {
@@ -649,10 +1148,11 @@ function startNewSession() {
   assistant.newSession(); closePopover(); notice.value = '';
   void nextTick(() => textarea.value?.focus());
 }
-function preparePrompt(prompt: string) {
+function preparePrompt(starter: WelcomeStarter) {
   closePopover();
+  const prompt = starter.prompt;
   const fileId = workspace.active?.id;
-  if (fileId && !assistant.files.includes(fileId)) {
+  if (starter.attachActiveDocument && !assistant.files.length && fileId) {
     if (assistant.files.length >= 20) { notice.value = t('一次最多选择 20 篇文档，请先移除一篇参考文档'); return; }
     assistant.files.push(fileId);
   }
@@ -693,10 +1193,13 @@ function blockedToolReasonLabel(reason?: 'workspace-read-only' | 'team-read-only
   return t('当前工作区为只读');
 }
 function resizeInput() {
-  if (!textarea.value) return;
+  const element = textarea.value;
+  if (!element) return;
+  // Size the textarea at once; its reveal wrapper tweens the visible height, so
+  // existing lines move with the top edge instead of scrolling up ahead of it.
   // Let each display mode's CSS minimum size the empty composer.
-  textarea.value.style.height = '0px';
-  textarea.value.style.height = `${Math.min(168, textarea.value.scrollHeight)}px`;
+  element.style.height = '0px';
+  element.style.height = `${Math.min(168, element.scrollHeight)}px`;
   updateMenuPosition();
 }
 function updateMenuPosition() {
@@ -716,6 +1219,22 @@ function updateMenuPosition() {
   const topBoundary = element.querySelector('.assistant-heading')?.getBoundingClientRect().bottom ?? element.getBoundingClientRect().top;
   menuMaxHeight.value = Math.max(80, triggerBounds.top - topBoundary - 16);
 }
+// The chip row and the textarea tween their own heights, so whatever sits above
+// a change (chips, the composer's top edge) glides while the button row stays put.
+const contextsReveal = ref<HTMLElement>();
+let stopContextsTween: (() => void) | undefined;
+watch(contextsReveal, element => {
+  stopContextsTween?.();
+  stopContextsTween = element ? followContentHeight(element) : undefined;
+}, { flush: 'post' });
+onBeforeUnmount(() => stopContextsTween?.());
+const textareaReveal = ref<HTMLElement>();
+let stopTextareaTween: (() => void) | undefined;
+watch(textareaReveal, element => {
+  stopTextareaTween?.();
+  stopTextareaTween = element ? followContentHeight(element) : undefined;
+}, { flush: 'post' });
+onBeforeUnmount(() => stopTextareaTween?.());
 function viewportResized() {
   cancelModeAnimation();
   resized();
@@ -728,7 +1247,7 @@ function resized() {
       left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
       top: Math.max(8, Math.min(rect.top, window.innerHeight - height - 8)) };
   }
-  updateScroll(); updateMenuPosition();
+  updateScroll(); updateMenuPosition(); updateSuggestionPosition();
 }
 function updateScroll() {
   const element = messages.value;
@@ -766,6 +1285,8 @@ onBeforeUnmount(() => {
 });
 watch(() => assistant.prompt, value => {
   if (!value) {
+    slashTrigger.value = null;
+    slashDismissedAt.value = null;
     mentionTrigger.value = null;
     mentionDismissedAt.value = null;
     skillTrigger.value = null;
@@ -900,30 +1421,29 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
         <LoadingSkeleton v-if="assistant.loading && !assistant.session?.messages.length" :rows="5" />
         <div
           v-else-if="!assistant.session?.messages.length"
-          v-enter-stagger="'.assistant-welcome-mark, .assistant-welcome > h3, .assistant-starter, .assistant-extension-starters'"
+          v-enter-stagger="'.assistant-welcome-mark, .assistant-welcome-body h3, .assistant-starters > button'"
           class="assistant-welcome"
         >
           <!-- Reserved for platform AI settings; currently greets with a flutter. -->
           <button type="button" class="assistant-welcome-mark" :aria-label="t('同页助手')" :data-tooltip="t('同页助手')" @click="welcomeButterfly?.flutter()">
             <AssistantButterfly ref="welcomeButterfly" class="assistant-welcome-butterfly" />
           </button>
-          <h3>{{ t('今天想从哪里开始？') }}</h3>
-          <div class="assistant-starters">
-            <button v-for="starter in starters" :key="starter.label" class="assistant-starter" :disabled="controlsLocked || !workspace.active" @click="preparePrompt(starter.prompt)"><component :is="starter.icon" :size="18" /><span>{{ starter.label }}</span></button>
-          </div>
-          <div v-if="extensionStarters.length" class="assistant-extension-starters" :aria-label="t('工作台与插件快捷入口')">
-            <button
-              v-for="starter in extensionStarters"
-              :key="starter.id"
-              type="button"
-              class="assistant-extension-starter"
-              :disabled="controlsLocked || (starter.requiresActiveDocument && !workspace.active)"
-              @click="prepareExtensionPrompt(starter)"
-            >
-              <component :is="starter.icon ?? Sparkles" :size="16" />
-              <span>{{ starter.label }}</span>
-            </button>
-          </div>
+          <!-- Starters follow what the composer carries: a quote, one note, several notes, attachments or nothing. -->
+          <Transition name="assistant-welcome-swap" mode="out-in">
+            <div :key="composerContext" class="assistant-welcome-body" :data-context="composerContext">
+              <h3>{{ welcomeTitle }}</h3>
+              <div class="assistant-starters" :aria-label="t('快捷开始')">
+                <button
+                  v-for="item in welcomeItems"
+                  :key="item.id"
+                  type="button"
+                  :class="item.kind === 'builtin' ? 'assistant-starter' : 'assistant-extension-starter'"
+                  :disabled="controlsLocked || (item.kind === 'extension' && item.starter.requiresActiveDocument && !workspace.active)"
+                  @click="item.kind === 'builtin' ? preparePrompt(item.starter) : prepareExtensionPrompt(item.starter)"
+                ><component :is="item.icon" :size="17" /><span>{{ item.label }}</span></button>
+              </div>
+            </div>
+          </Transition>
         </div>
         <button v-if="(assistant.session?.messages.length ?? 0) > visibleMessages" class="assistant-text-action" @click="visibleMessages += 30">{{ t('查看较早消息') }}</button>
         <div v-if="displayed.length" class="assistant-conversation-meta">{{ t('同页助手 ·') }} {{ messageTime(displayed[0]!.createdAt) }}</div>
@@ -1043,8 +1563,8 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
         </div>
         <div v-surface-motion="'AssistantPanel:6'" v-if="popover === 'add'" :key="addView" id="assistant-add-options" class="assistant-popover assistant-add-menu" data-surface-role="popover" :style="menuPosition" :aria-label="addView === 'sources' ? t('选择参考文档') : t('添加内容')">
           <template v-if="addView === 'main'">
-            <button class="assistant-menu-item" data-menu-item :disabled="controlsLocked" @click="openSources"><Paperclip :size="18" /><span class="assistant-menu-label">{{ t('添加参考文档') }}</span><ChevronRight :size="15" /></button>
-            <button class="assistant-menu-item" data-menu-item :disabled="controlsLocked || !workspace.active" @click="addCurrentNote"><FileText :size="18" /><span class="assistant-menu-label">{{ t('引用当前笔记') }}</span><Check v-if="workspace.active && assistant.files.includes(workspace.active.id)" :size="16" class="assistant-menu-check" /></button>
+            <button class="assistant-menu-item" data-menu-item :disabled="draftLocked" @click="openSources"><Paperclip :size="18" /><span class="assistant-menu-label">{{ t('添加参考文档') }}</span><ChevronRight :size="15" /></button>
+            <button class="assistant-menu-item" data-menu-item :disabled="draftLocked || !workspace.active" @click="addCurrentNote"><FileText :size="18" /><span class="assistant-menu-label">{{ t('引用当前笔记') }}</span><Check v-if="workspace.active && assistant.files.includes(workspace.active.id)" :size="16" class="assistant-menu-check" /></button>
             <template v-if="workspace.pluginContextProviders.length">
               <div class="assistant-menu-divider" />
               <button
@@ -1054,7 +1574,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
                 :class="{ selected: assistant.pluginContextKeys.includes(entry.key) }"
                 :aria-pressed="assistant.pluginContextKeys.includes(entry.key)"
                 :data-tooltip="`${entry.pluginName} · ${entry.provider.description}`"
-                :disabled="controlsLocked"
+                :disabled="draftLocked"
                 data-menu-item
                 @click="assistant.togglePluginContext(entry.key)"
               >
@@ -1070,7 +1590,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
             <div class="assistant-popover-heading"><button class="icon-button" :aria-label="t('返回添加内容')" :data-tooltip="t('返回')" @click="addView = 'main'"><ArrowLeft :size="16" /></button><span>{{ t('参考文档') }}</span><small>{{ assistant.files.length }} / 20</small><button class="icon-button" :aria-label="t('完成参考文档选择')" :data-tooltip="t('完成')" @click="closePopover(true)"><Check :size="16" /></button></div>
             <label class="assistant-menu-search"><Search :size="15" /><input v-model="query" :aria-label="t('搜索参考文档')" :placeholder="t('搜索文档路径')" /></label>
             <div class="assistant-menu-scroll panel-scrollbar">
-              <button v-for="file in sourceFiles" :key="file.id" class="assistant-menu-item assistant-source-option" :class="{ selected: assistant.files.includes(file.id) }" :aria-pressed="assistant.files.includes(file.id)" :data-tooltip="file.path" :disabled="controlsLocked" data-menu-item @click="toggleSource(file.id)"><FileText :size="16" /><span class="assistant-menu-label">{{ file.path }}</span><Check v-if="assistant.files.includes(file.id)" :size="16" class="assistant-menu-check" /></button>
+              <button v-for="file in sourceFiles" :key="file.id" class="assistant-menu-item assistant-source-option" :class="{ selected: assistant.files.includes(file.id) }" :aria-pressed="assistant.files.includes(file.id)" :data-tooltip="file.path" :disabled="draftLocked" data-menu-item @click="toggleSource(file.id)"><FileText :size="16" /><span class="assistant-menu-label">{{ file.path }}</span><Check v-if="assistant.files.includes(file.id)" :size="16" class="assistant-menu-check" /></button>
               <p v-if="!sourceFiles.length" class="assistant-menu-empty">{{ query ? t('没有找到匹配的文档或数据表') : t('暂无 Markdown 文档或数据表') }}</p>
             </div>
           </template>
@@ -1158,54 +1678,88 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
           </div>
         </div>
         <div
+          v-if="slashMenuOpen"
+          v-surface-motion="'AssistantPanel:slash'"
+          id="assistant-slash-options"
+          class="assistant-popover assistant-mention-menu"
+          data-surface-role="popover"
+          role="listbox"
+          :style="suggestionPosition"
+          :aria-label="t('斜杠命令联想')"
+        >
+          <div class="assistant-menu-scroll panel-scrollbar">
+            <button
+              v-for="(cmd, index) in slashOptions"
+              :id="`assistant-slash-item-${index}`"
+              :key="cmd.id"
+              type="button"
+              role="option"
+              class="assistant-mention-option"
+              :class="{ selected: index === slashActiveIndex }"
+              :aria-selected="index === slashActiveIndex"
+              :title="`/${cmd.name} · ${cmd.label} · ${cmd.description}`"
+              @mouseenter="slashActiveIndex = index"
+              @mousedown.prevent="selectSlashCommand(cmd, 'execute')"
+            >
+              <component :is="slashCommandIcons[cmd.id] ?? Terminal" :size="13" />
+              <strong>{{ cmd.name }}<em v-if="cmd.argHint">{{ cmd.argHint }}</em></strong>
+              <span>{{ cmd.description }}</span>
+            </button>
+            <p v-if="!slashOptions.length" class="assistant-menu-empty">{{ t('没有匹配的命令') }}</p>
+          </div>
+        </div>
+        <div
           v-if="mentionMenuOpen"
+          v-surface-motion="'AssistantPanel:mention'"
           id="assistant-mention-options"
           class="assistant-popover assistant-mention-menu" data-surface-role="popover"
           role="listbox"
-          :aria-label="t('插件上下文联想')"
+          :style="suggestionPosition"
+          :aria-label="t('上下文引用联想')"
         >
-          <div class="assistant-popover-heading">
-            <span>{{ t('引用插件上下文') }}</span>
-            <small>{{ t('↑↓ 选择 · Enter 确认') }}</small>
-          </div>
           <div class="assistant-menu-scroll panel-scrollbar">
             <button
-              v-for="(entry, index) in mentionProviders"
+              v-for="(candidate, index) in mentionCandidates"
               :id="`assistant-mention-item-${index}`"
-              :key="entry.key"
+              :key="candidate.key"
               type="button"
               role="option"
-              class="assistant-menu-item assistant-mention-option"
+              class="assistant-mention-option"
               :class="{ selected: index === mentionActiveIndex }"
               :aria-selected="index === mentionActiveIndex"
+              :title="candidate.kind === 'plugin' ? `${candidate.token} · ${candidate.entry.pluginName} · ${candidate.entry.provider.description}` : candidate.file.path"
               @mouseenter="mentionActiveIndex = index"
-              @mousedown.prevent="selectMention(entry)"
+              @mousedown.prevent="selectMention(candidate)"
             >
-              <Plug :size="14" />
-              <span class="assistant-mention-body">
-                <span class="assistant-mention-title">
-                  <code>{{ formatPluginMentionToken(entry, workspace.pluginContextProviders) }}</code>
-                  <span>{{ entry.provider.label }}</span>
-                </span>
-                <small>{{ entry.pluginName }} · {{ entry.provider.description }}</small>
-              </span>
-              <Check v-if="assistant.pluginContextKeys.includes(entry.key)" :size="14" class="assistant-menu-check" />
+              <template v-if="candidate.kind === 'plugin'">
+                <Plug :size="13" />
+                <strong>{{ candidate.token }}</strong>
+                <span>{{ candidate.entry.provider.label }} · {{ candidate.entry.pluginName }}</span>
+              </template>
+              <template v-else>
+                <component :is="mentionFileIcon(candidate.file.path)" :size="13" />
+                <strong>{{ candidate.file.name }}</strong>
+                <span>{{ candidate.file.id === workspace.active?.id ? t('当前文档') : parentFolder(candidate.file.path) }}</span>
+              </template>
+              <Check
+                v-if="candidate.kind === 'plugin' ? assistant.pluginContextKeys.includes(candidate.entry.key) : assistant.files.includes(candidate.file.id)"
+                :size="13"
+                class="assistant-menu-check"
+              />
             </button>
-            <p v-if="!mentionProviders.length" class="assistant-menu-empty">{{ t('没有匹配的插件上下文') }}</p>
+            <p v-if="!mentionCandidates.length" class="assistant-menu-empty">{{ t('没有匹配的文件或插件上下文') }}</p>
           </div>
         </div>
         <div
           v-if="skillMenuOpen"
+          v-surface-motion="'AssistantPanel:skill'"
           id="assistant-skill-options"
           class="assistant-popover assistant-mention-menu"
           data-surface-role="popover"
           role="listbox"
+          :style="suggestionPosition"
           :aria-label="t('技能联想')"
         >
-          <div class="assistant-popover-heading">
-            <span>{{ t('调用 Agent Skill') }}</span>
-            <small>{{ t('↑↓ 选择 · Enter 确认') }}</small>
-          </div>
           <div class="assistant-menu-scroll panel-scrollbar">
             <button
               v-for="(entry, index) in skillOptions"
@@ -1213,33 +1767,150 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
               :key="entry.name"
               type="button"
               role="option"
-              class="assistant-menu-item assistant-mention-option"
+              class="assistant-mention-option"
               :class="{ selected: index === skillActiveIndex }"
               :aria-selected="index === skillActiveIndex"
+              :title="`$${entry.name} · ${entry.sourceLabel ?? entry.source} · ${entry.description}`"
               @mouseenter="skillActiveIndex = index"
               @mousedown.prevent="selectSkill(entry)"
             >
-              <Sparkles :size="14" />
-              <span class="assistant-mention-body">
-                <span class="assistant-mention-title">
-                  <code>${{ entry.name }}</code>
-                  <span>{{ entry.sourceLabel ?? entry.source }}</span>
-                </span>
-                <small>{{ entry.description }}</small>
-              </span>
+              <Wand :size="13" />
+              <strong>{{ entry.name }}</strong>
+              <span>{{ entry.description }}</span>
             </button>
-            <p v-if="!skillOptions.length" class="assistant-menu-empty">{{ t('没有匹配的技能') }}</p>
+            <p v-if="!skillOptions.length" class="assistant-menu-empty">{{ assistant.availableSkills.length ? t('没有匹配的技能') : t('当前未发现 Agent Skill（可在 .tano/skills/ 或 .agents/skills/ 添加 SKILL.md）') }}</p>
           </div>
         </div>
       <AssistantQuestionCard v-if="assistant.pendingUserInput" :key="assistant.pendingUserInput.request.id" :request="assistant.pendingUserInput.request" />
-      <form v-else class="assistant-composer" data-surface-role="card" @submit.prevent="closePopover(); assistant.send()">
-        <div v-if="assistant.files.length || assistant.selection || assistant.attachments.length || assistant.pluginContextKeys.length" class="assistant-contexts">
+      <template v-else>
+      <section v-if="assistant.btw" class="assistant-btw-card" :aria-label="t('顺便问一下回答')" data-surface-role="card">
+        <header class="assistant-btw-header">
+          <span class="assistant-btw-title">
+            <MessageSquarePlus :size="13" />
+            <strong>{{ t('顺便问一下') }}</strong>
+            <small>{{ t('独立上下文 · 不写入主会话') }}</small>
+          </span>
+          <div class="assistant-btw-actions">
+            <button
+              v-if="assistant.btw.answer"
+              type="button"
+              class="icon-button"
+              :aria-label="t('复制顺便问一下回答')"
+              :data-tooltip="t('复制回答')"
+              @click="copyBtwAnswer"
+            ><Copy :size="12" /></button>
+            <button
+              v-if="assistant.btw.state === 'running'"
+              type="button"
+              class="icon-button"
+              :aria-label="t('停止顺便问一下生成')"
+              :data-tooltip="t('停止生成')"
+              @click="assistant.stopBtw()"
+            ><Square :size="11" fill="currentColor" /></button>
+            <button
+              type="button"
+              class="icon-button"
+              :aria-label="t('关闭顺便问一下')"
+              :data-tooltip="t('关闭')"
+              @click="assistant.dismissBtw()"
+            ><X :size="13" /></button>
+          </div>
+        </header>
+        <div class="assistant-btw-body panel-scrollbar">
+          <p class="assistant-btw-question">{{ assistant.btw.question }}</p>
+          <div v-if="assistant.btw.answer" class="assistant-answer assistant-btw-answer">
+            <MarkdownEditor
+              :model-value="assistant.btw.answer"
+              :document-id="`assistant-btw-${assistant.btw.id}`"
+              readonly
+              :reveal-markdown="false"
+              open-links-on-tap
+              :resolve-image="() => null"
+            />
+          </div>
+          <p v-else-if="assistant.btw.state === 'running'" class="assistant-btw-status">
+            <LoaderCircle :size="13" class="assistant-process-spinner" />
+            <span>{{ t('正在快速回答…') }}</span>
+          </p>
+          <p v-if="assistant.btw.error" class="assistant-message-error">{{ assistant.btw.error }}</p>
+          <p v-else-if="assistant.btw.state === 'cancelled'" class="assistant-btw-status">{{ t('已停止') }}</p>
+        </div>
+      </section>
+      <AssistantQueueTray
+        v-if="assistant.queuedMessages.length"
+        :items="assistant.queuedMessages"
+        :busy="assistant.busy"
+        :disabled="draftLocked"
+        @steer="assistant.steerQueued($event)"
+        @edit="editQueuedMessage($event)"
+        @remove="assistant.removeQueued($event)"
+        @resume="assistant.resumeQueue()"
+        @clear="assistant.clearQueue()"
+      />
+      <form class="assistant-composer" @submit.prevent="submitComposer" @keydown.esc="voice.state.value !== 'idle' && voice.cancel()">
+        <VoiceInputBar
+          v-if="voice.state.value !== 'idle'"
+          :state="voice.state.value"
+          :mode="voice.mode.value"
+          :elapsed-ms="voice.elapsedMs.value"
+          :levels="voice.levels.value"
+          :interim-text="voice.interimText.value"
+          @confirm="voice.confirm()"
+          @cancel="voice.cancel()"
+        />
+        <template v-else>
+        <div
+          v-if="assistant.workflowMode"
+          class="assistant-workflow-bar"
+          :class="`is-${assistant.workflowMode}`"
+          role="status"
+        >
+          <span class="assistant-workflow-badge">
+            <component :is="slashCommandIcons[assistant.workflowMode] ?? Terminal" :size="13" />
+            <strong v-if="assistant.workflowMode === 'plan'">{{ t('计划模式 · 只读沙箱') }}</strong>
+            <strong v-else-if="assistant.workflowMode === 'grill-me'">{{ t('深度追问 · 只读访谈') }}</strong>
+            <strong v-else>{{ t('深度目标 · 自动闭环') }}</strong>
+          </span>
+          <div class="assistant-workflow-actions">
+            <button
+              v-if="assistant.workflowMode === 'plan' && assistant.session?.messages.length"
+              type="button"
+              class="assistant-workflow-cta"
+              :disabled="assistant.busy || assistant.loading || assistant.applying"
+              @click="assistant.approvePlanAndExecute()"
+            >{{ t('按计划执行') }}</button>
+            <button
+              v-else-if="assistant.workflowMode === 'grill-me' && assistant.session?.messages.length"
+              type="button"
+              class="assistant-workflow-cta"
+              :disabled="assistant.busy || assistant.loading || assistant.applying"
+              @click="assistant.synthesizeGrillToPlan()"
+            >{{ t('生成实施计划') }}</button>
+            <button
+              v-else-if="assistant.workflowMode === 'goal' && assistant.session?.messages.length && !assistant.busy"
+              type="button"
+              class="assistant-workflow-cta"
+              :disabled="assistant.loading || assistant.applying"
+              @click="assistant.continueGoal()"
+            >{{ t('继续推进') }}</button>
+            <button
+              type="button"
+              class="icon-button assistant-workflow-exit"
+              :aria-label="t('退出当前模式')"
+              :data-tooltip="t('退出模式')"
+              :disabled="assistant.busy"
+              @click="assistant.setWorkflowMode(null)"
+            ><X :size="12" /></button>
+          </div>
+        </div>
+        <div ref="contextsReveal" class="assistant-contexts-reveal"><div>
+        <div v-if="assistant.files.length || assistant.selection || assistant.attachments.length || assistant.pluginContextKeys.length" class="assistant-contexts" :aria-label="t('已附加的上下文')">
           <button
             v-for="key in assistant.pluginContextKeys"
             :key="`plugin-ctx-${key}`"
             type="button"
             class="assistant-context"
-            :disabled="controlsLocked"
+            :disabled="draftLocked"
             :data-tooltip="t('移除插件上下文：{0}', [workspace.pluginContextProviders.find(item => item.key === key)?.provider.label ?? key])"
             @click="assistant.togglePluginContext(key)"
           >
@@ -1247,34 +1918,37 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
             <span>@{{ workspace.pluginContextProviders.find(item => item.key === key)?.provider.id ?? key }}</span>
             <X :size="12" />
           </button>
-          <button v-for="id in assistant.files.filter(id => id !== assistant.selection?.fileId)" :key="id" type="button" class="assistant-context" :disabled="assistant.busy" :data-tooltip="t('移除参考：{0}', [workspace.workspace?.files.find(file => file.id === id)?.path ?? id])" @click="toggleSource(id)"><FileText :size="13" /><span>{{ workspace.workspace?.files.find(file => file.id === id)?.name ?? t('已移除文档') }}</span><X :size="12" /></button>
-          <div v-if="assistant.selection" class="assistant-context assistant-selection" :title="`${workspace.workspace?.files.find(file => file.id === assistant.selection?.fileId)?.path ?? assistant.selection.fileId}\n${assistant.selection.text}`" :aria-label="t('引用文字：{0}', [assistant.selection.text])"><Quote :size="13" /><span>{{ assistant.selection.text }}</span><button type="button" class="icon-button" :aria-label="t('清除助手选区')" :data-tooltip="t('清除选区')" :disabled="assistant.busy" @click="assistant.selection = null"><X :size="13" /></button></div>
+          <button v-for="id in assistant.files.filter(id => id !== assistant.selection?.fileId)" :key="id" type="button" class="assistant-context" :disabled="draftLocked" :data-tooltip="t('移除参考：{0}', [workspace.workspace?.files.find(file => file.id === id)?.path ?? id])" @click="toggleSource(id)"><FileText :size="13" /><span>{{ workspace.workspace?.files.find(file => file.id === id)?.name ?? t('已移除文档') }}</span><X :size="12" /></button>
+          <div v-if="assistant.selection" :key="`selection-${assistant.selection.text}`" class="assistant-context assistant-selection" :title="`${workspace.workspace?.files.find(file => file.id === assistant.selection?.fileId)?.path ?? assistant.selection.fileId}\n${assistant.selection.text}`" :aria-label="t('引用文字：{0}', [assistant.selection.text])"><Quote :size="13" /><span>{{ assistant.selection.text }}</span><button type="button" class="icon-button" :aria-label="t('清除助手选区')" :data-tooltip="t('清除选区')" :disabled="draftLocked" @click="assistant.selection = null"><X :size="13" /></button></div>
           <button v-for="attachment in assistant.attachments" :key="attachment.id" type="button" class="assistant-context"
-            :disabled="controlsLocked" :aria-label="t('移除附件：{0}', [attachment.name])"
+            :disabled="draftLocked" :aria-label="t('移除附件：{0}', [attachment.name])"
             :data-tooltip="t('移除附件：{0}', [attachment.name])" @click="removeAttachment(attachment.id)">
             <component :is="attachment.kind === 'image' ? ImageIcon : FileText" :size="13" /><span>{{ attachment.name }}</span><X :size="12" />
           </button>
         </div>
+        </div></div>
+        <div ref="textareaReveal" class="assistant-textarea-reveal">
         <textarea
           ref="textarea"
           v-model="assistant.prompt"
-          rows="2"
+          rows="1"
           maxlength="20000"
           :aria-label="t('给助手的任务')"
-          :placeholder="t('问问同页助手…')"
-          :aria-expanded="mentionMenuOpen || undefined"
-          :aria-controls="mentionMenuOpen ? 'assistant-mention-options' : undefined"
-          :aria-activedescendant="mentionMenuOpen && mentionProviders[mentionActiveIndex] ? `assistant-mention-item-${mentionActiveIndex}` : undefined"
+          :placeholder="assistant.busy ? t('助手正在回复… 输入下一条消息按 Enter 排队') : t('问问同页助手… 输入 @ 引用、/ 命令、$ 技能')"
+          :aria-expanded="!!activeComposerMenuId || undefined"
+          :aria-controls="activeComposerMenuId"
+          :aria-activedescendant="activeComposerDescendantId"
           @input="onComposerInput"
-          @click="refreshMentionTrigger(); refreshSkillTrigger()"
+          @click="refreshAllComposerTriggers()"
           @keyup="onComposerKeyup"
           @compositionstart="isComposing = true"
-          @compositionend="isComposing = false; refreshMentionTrigger(); refreshSkillTrigger()"
+          @compositionend="isComposing = false; refreshAllComposerTriggers()"
           @keydown="sendKey"
           @paste="pasteAttachments"
         />
+        </div>
         <div class="assistant-compose-actions">
-          <button type="button" class="icon-button assistant-compose-tool" :data-tooltip="t('添加内容')" :aria-label="t('添加内容')" :disabled="controlsLocked" :aria-expanded="popover === 'add'" aria-controls="assistant-add-options" data-assistant-popover @click="togglePopover('add', $event)"><Plus :size="20" /></button>
+          <button type="button" class="icon-button assistant-compose-tool" :data-tooltip="t('添加内容')" :aria-label="t('添加内容')" :disabled="draftLocked" :aria-expanded="popover === 'add'" aria-controls="assistant-add-options" data-assistant-popover @click="togglePopover('add', $event)"><Plus :size="15" :stroke-width="2" /></button>
           <button
             v-if="showCapabilityPill"
             type="button"
@@ -1287,15 +1961,32 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
             data-assistant-popover
             @click="togglePopover('capabilities', $event)"
           >
-            <ShieldAlert v-if="hasCapabilityRestriction" :size="13" />
-            <Plug v-else :size="13" />
+            <ShieldAlert v-if="hasCapabilityRestriction" :size="13" :stroke-width="2" />
+            <Plug v-else :size="13" :stroke-width="2" />
             <span>{{ capabilityPillLabel }}</span>
           </button>
-          <button type="button" class="assistant-compose-model" :data-tooltip="`${assistant.connection?.name ?? t('模型连接')} · ${modelLabel}`" :aria-label="t('选择助手模型')" :aria-expanded="popover === 'model'" aria-controls="assistant-model-options" data-assistant-popover @click="togglePopover('model', $event)"><span>{{ modelLabel }}</span></button>
-          <button v-if="assistant.connection?.kind === 'codex-cli'" type="button" class="assistant-compose-reasoning" :data-tooltip="t('推理强度：{0}', [reasoningLabel])" :aria-label="t('选择推理强度')" :disabled="controlsLocked" :aria-expanded="popover === 'reasoning'" aria-controls="assistant-reasoning-options" data-assistant-popover @click="togglePopover('reasoning', $event)"><span>{{ reasoningLabel }}</span></button>
-          <button v-if="assistant.busy" type="button" class="icon-button assistant-stop" :aria-label="t('停止助手生成')" :data-tooltip="t('停止生成')" @click="assistant.stop()"><Square :size="16" /></button><button v-else class="primary-button assistant-send" :aria-label="t('发送给助手')" :data-tooltip="t('发送')" :disabled="!assistant.hasDraft || !assistant.connection || !assistant.modelId || assistant.loading || assistant.applying"><ArrowUp :size="18" /></button>
+          <button type="button" class="assistant-compose-model" :data-tooltip="`${assistant.connection?.name ?? t('模型连接')} · ${modelLabel}`" :aria-label="t('选择助手模型')" :aria-expanded="popover === 'model'" aria-controls="assistant-model-options" data-assistant-popover @click="togglePopover('model', $event)"><span>{{ modelLabel }}</span><ChevronDown :size="12" :stroke-width="2" class="assistant-compose-caret" /></button>
+          <button v-if="assistant.connection?.kind === 'codex-cli'" type="button" class="assistant-compose-reasoning" :data-tooltip="t('推理强度：{0}', [reasoningLabel])" :aria-label="t('选择推理强度')" :disabled="controlsLocked" :aria-expanded="popover === 'reasoning'" aria-controls="assistant-reasoning-options" data-assistant-popover @click="togglePopover('reasoning', $event)"><span>{{ reasoningLabel }}</span><ChevronDown :size="12" :stroke-width="2" class="assistant-compose-caret" /></button>
+          <button
+            v-if="voice.supported.value"
+            type="button"
+            class="icon-button assistant-compose-tool assistant-voice-trigger"
+            :aria-label="t('语音输入')"
+            :data-tooltip="t('语音输入')"
+            :disabled="draftLocked"
+            @click="startVoiceInput"
+          >
+            <Mic :size="16" />
+          </button>
+          <template v-if="assistant.busy">
+            <button type="button" class="icon-button assistant-stop" :aria-label="t('停止助手生成')" :data-tooltip="t('停止生成')" @click="assistant.stop()"><Square :size="12" fill="currentColor" /></button>
+            <button v-if="assistant.hasDraft" class="primary-button assistant-send assistant-queue-submit" :aria-label="pendingSlashInvocation?.command.id === 'btw' ? t('顺便问一下') : t('加入待发送队列')" :data-tooltip="pendingSlashInvocation?.command.id === 'btw' ? t('顺便问一下（不打断主任务）') : t('加入队列 (Enter)')" :disabled="!assistant.connection || !assistant.modelId || draftLocked"><ArrowUp :size="17" :stroke-width="2.25" /></button>
+          </template>
+          <button v-else class="assistant-send" :aria-label="t('发送给助手')" :data-tooltip="t('发送')" :disabled="((!pendingSlashInvocation || pendingSlashInvocation.command.requiresModel) && (!assistant.hasDraft || !assistant.connection || !assistant.modelId)) || assistant.loading || assistant.applying"><ArrowUp :size="17" :stroke-width="2.25" /></button>
         </div>
+        </template>
       </form>
+      </template>
       </div>
     </template>
   </aside>
@@ -1364,7 +2055,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-error-link { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .assistant-error-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .assistant-notice { color: var(--text-secondary); background: var(--surface); }
-.assistant-popover { position: absolute; z-index: 5; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); box-shadow: 0 8px 28px rgb(0 0 0 / 10%); font-size: 12px; line-height: 16px; }
+.assistant-popover { position: absolute; z-index: 5; padding: 4px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: 12px; background: var(--paper); box-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 10px 32px -6px rgb(0 0 0 / 14%); font-size: 12px; line-height: 16px; }
 .assistant-more-menu { top: calc(100% - 4px); right: 17px; width: 180px; }
 .assistant-mode-menu { z-index: 10; top: calc(100% - 4px); right: 50px; width: 184px; }
 .assistant-mode-menu .assistant-mode-icon { width: 16px; height: 16px; }
@@ -1372,63 +2063,72 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-display-mode[aria-expanded='true'] { background: var(--surface); }
 .assistant-inbox-entry { position: relative; }
 .assistant-inbox-badge { position: absolute; top: 1px; right: 0; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: var(--text); color: var(--paper); font-size: 9px; font-weight: 600; line-height: 14px; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
-.assistant-more-menu > button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 26px; padding: 4px 7px; border-radius: 6px; font-size: 12px; line-height: 16px; text-align: left; }
+.assistant-more-menu > button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 5px 8px; border-radius: 8px; font-size: 12px; line-height: 16px; text-align: left; transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard); }
 .assistant-more-menu > button > svg { width: 14px; height: 14px; }
 .assistant-more-menu > button:hover { background: var(--surface); }
 .assistant-model-menu, .assistant-add-menu { z-index: 70; max-height: min(440px, var(--assistant-menu-max-height)); overflow: auto; }
-.assistant-model-menu { width: min(332px, 100%); }
-.assistant-reasoning-menu { z-index: 70; width: min(270px, 100%); max-height: min(440px, var(--assistant-menu-max-height)); overflow: auto; }
-.assistant-add-menu { width: min(306px, 100%); }
+.assistant-model-menu { width: min(288px, 100%); }
+.assistant-reasoning-menu { z-index: 70; width: min(264px, 100%); max-height: min(440px, var(--assistant-menu-max-height)); overflow: auto; }
+.assistant-add-menu { width: min(248px, 100%); }
 .assistant-history-menu { top: calc(100% + 2px); left: 12px; width: min(360px, calc(100% - 24px)); max-height: min(440px, calc(100dvh - 90px)); overflow: auto; }
 .assistant-model-menu, .assistant-add-menu, .assistant-history-menu { display: flex; flex-direction: column; overflow: hidden; }
 .assistant-model-menu > :not(.assistant-menu-scroll), .assistant-add-menu > :not(.assistant-menu-scroll), .assistant-history-menu > :not(.assistant-menu-scroll) { flex-shrink: 0; }
-.assistant-popover-heading { display: flex; align-items: center; gap: 6px; padding: 0 7px 4px; color: var(--muted); font-size: 11px; }
-.assistant-popover-heading > span { flex: 1; min-width: 0; }
+.assistant-popover-heading { display: flex; align-items: center; gap: 4px; min-height: 26px; padding: 0 4px 2px 8px; color: var(--muted); font-size: 11px; }
+.assistant-popover-heading > span { display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0; font-weight: 500; }
 .assistant-popover-heading small { color: var(--muted); font-size: 11px; white-space: nowrap; }
-.assistant-popover-heading .icon-button { flex: 0 0 24px; width: 24px; height: 24px; border-radius: 5px; }
-.assistant-popover-heading .icon-button > svg { width: 14px; height: 14px; }
-.assistant-menu-item { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 26px; padding: 4px 7px; border-radius: 6px; color: var(--text-secondary); font-size: 12px; line-height: 16px; text-align: left; }
+.assistant-popover-heading .icon-button { flex: 0 0 22px; width: 22px; height: 22px; min-height: 22px; border-radius: 6px; }
+.assistant-popover-heading .icon-button > svg { width: 13px; height: 13px; }
+.assistant-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 4px 8px; border-radius: 7px; color: var(--text-secondary); font-size: 12px; line-height: 16px; text-align: left; transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard); }
 .assistant-menu-item:hover:not(:disabled), .assistant-menu-item.selected { background: var(--surface); color: var(--text); }
-.assistant-menu-item > svg { flex-shrink: 0; width: 14px; height: 14px; color: var(--muted); }
+.assistant-menu-item > svg { flex-shrink: 0; width: 14px; height: 14px; color: var(--muted); transition: color var(--motion-quick) var(--ease-standard); }
+.assistant-menu-item:hover:not(:disabled) > svg, .assistant-menu-item.selected > svg { color: var(--text-secondary); }
 .assistant-model-icon-slot { display: grid; place-items: center; flex: 0 0 18px; }
 .assistant-menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assistant-menu-check { color: var(--text) !important; }
 .assistant-menu-count { color: var(--muted); font-size: 11px; white-space: nowrap; }
-.assistant-menu-badge { flex-shrink: 0; padding: 2px 4px; border-radius: 3px; color: var(--muted); background: var(--hover); font-size: 10px; line-height: 1.2; }
-.assistant-menu-divider { height: 1px; margin: 3px -6px; background: var(--line); }
+.assistant-menu-badge { flex-shrink: 0; padding: 1px 5px; border-radius: 999px; color: var(--muted); background: var(--surface); font-size: 10px; line-height: 14px; }
+.assistant-menu-divider { height: 1px; margin: 4px 4px; background: color-mix(in srgb, var(--line) 70%, transparent); }
 .assistant-history-group h3 { margin: 0; padding: 4px 7px 3px; color: var(--muted); font-size: 11px; font-weight: 500; }
 .assistant-menu-scroll { flex: 1 1 auto; max-height: 258px; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .assistant-model-menu .assistant-menu-scroll { --scrollbar-size: 6px; margin-right: -6px; padding-right: 6px; overflow-x: hidden; }
 .assistant-model-menu .assistant-menu-scroll::-webkit-scrollbar-thumb { border-right-width: 0; }
 .assistant-menu-empty { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 16px 7px; color: var(--muted); font-size: 12px; }
-.assistant-reasoning-heading { margin: 0; padding: 5px 9px 6px; color: var(--muted); font-size: 11px; font-weight: 500; }
-.assistant-reasoning-option { padding: 4px 9px; }
-.assistant-reasoning-label { display: grid; flex: 1; min-width: 0; gap: 1px; }
-.assistant-reasoning-label > span { color: var(--text); font-weight: 500; }
-.assistant-reasoning-label small { color: var(--muted); font-size: 11px; line-height: 14px; }
-.assistant-reasoning-help { margin: 4px -6px 0; padding: 7px 15px 4px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+.assistant-reasoning-heading { margin: 0; padding: 4px 8px 4px; color: var(--muted); font-size: 11px; font-weight: 500; }
+.assistant-reasoning-option { padding: 4px 8px; }
+.assistant-reasoning-label { display: flex; align-items: baseline; flex: 1; min-width: 0; gap: 8px; white-space: nowrap; }
+.assistant-reasoning-label > span { flex-shrink: 0; color: var(--text); font-weight: 500; }
+.assistant-reasoning-label small { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 11px; line-height: 16px; }
+.assistant-reasoning-help { margin: 4px -4px 0; padding: 6px 12px 2px; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); color: var(--muted); font-size: 11px; }
 .assistant-model-error { margin: 4px 7px; color: var(--danger); font-size: 11px; overflow-wrap: anywhere; }
-.assistant-menu-search { display: flex; align-items: center; gap: 6px; margin: 2px 7px 4px; padding: 4px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
-.assistant-menu-search input { width: 100%; min-width: 0; border: 0; padding: 0; background: transparent; color: var(--text); font-size: 12px; }
+.assistant-menu-search { display: flex; align-items: center; gap: 7px; margin: 2px 3px 5px; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--surface) 60%, var(--paper)); color: var(--muted); transition: border-color var(--motion-quick) var(--ease-standard), background-color var(--motion-quick) var(--ease-standard); }
+.assistant-menu-search:focus-within { border-color: var(--control-border); background: var(--paper); }
+.assistant-menu-search input { width: 100%; min-width: 0; border: 0; padding: 0; background: transparent; color: var(--text); font-size: 12px; outline: none; box-shadow: none; }
 .assistant-menu-search svg { flex-shrink: 0; width: 14px; height: 14px; }
 .assistant-model-search-reveal { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--motion-base) var(--ease-standard); }
 .assistant-model-search-reveal.expanded { grid-template-rows: 1fr; }
 .assistant-model-search-reveal > div { min-height: 0; overflow: hidden; }
-.assistant-model-menu .assistant-menu-search { margin: 3px 7px 6px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.assistant-model-menu .assistant-menu-search { margin: 3px 3px 6px; }
 .assistant-model-menu .assistant-menu-search input { outline: none; box-shadow: none; }
 .assistant-manual-model { display: flex; align-items: center; gap: 5px; padding: 4px 7px 6px; font-size: 12px; }
 .assistant-manual-model input { flex: 1; width: 100%; min-width: 0; padding: 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); color: var(--text); }
 .assistant-manual-model input:focus { outline: none; border-color: var(--focus-ring); }
 .assistant-session-option small { flex-shrink: 0; color: var(--muted); font-size: 11px; }
 .assistant-history-group + .assistant-history-group { margin-top: 3px; }
-.assistant-contexts { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; max-height: 116px; overflow: auto; padding: 0 0 8px; }
+.assistant-contexts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-height: 116px; overflow: auto; padding: 0 0 10px; }
 .assistant-text-action { display: inline-flex; align-items: center; gap: 5px; border: 0; padding: 5px 0; color: var(--text-secondary); background: transparent; font-size: 12px; }
 .assistant-text-action:hover { color: var(--text); }
-.assistant-context { display: inline-flex; align-items: center; gap: 5px; max-width: min(220px, 100%); padding: 4px 7px; border: 1px solid var(--assistant-composer-line); border-radius: 5px; color: var(--assistant-composer-muted); background: color-mix(in srgb, var(--surface) 55%, var(--paper)); font-size: 11px; }
-.assistant-context:hover { border-color: var(--line); background: var(--surface); color: var(--text-secondary); }
+.assistant-context { display: inline-flex; align-items: center; gap: 5px; max-width: min(240px, 100%); height: 26px; padding: 0 6px 0 8px; border: 1px solid var(--assistant-composer-line); border-radius: 8px; color: var(--text-secondary); background: color-mix(in srgb, var(--surface) 60%, var(--paper)); font-size: 12px; line-height: 1; animation: assistant-chip-in var(--motion-base) var(--ease-spring-smooth, var(--ease-standard)) both; transition: border-color var(--motion-quick) var(--ease-standard), background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard); }
+@keyframes assistant-chip-in { from { opacity: 0; transform: scale(0.92); } }
+.assistant-context > svg:first-child { color: var(--muted); }
+.assistant-context > svg:last-child:not(:first-child), .assistant-selection .icon-button { opacity: 0.55; transition: opacity var(--motion-quick) var(--ease-standard); }
+.assistant-context:hover > svg:last-child, .assistant-selection:hover .icon-button { opacity: 1; }
+.assistant-context:hover:not(:disabled) { border-color: var(--line); background: var(--surface); color: var(--text); }
+.assistant-selection { position: relative; padding-left: 12px; }
+.assistant-selection::before { content: ''; position: absolute; left: 5px; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: color-mix(in srgb, var(--green, var(--text)) 70%, transparent); }
+.assistant-selection > svg:first-child { display: none; }
 .assistant-context span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assistant-context svg { flex-shrink: 0; }
-.assistant-selection .icon-button { flex-shrink: 0; width: 12px; height: 13px; min-width: 0; padding: 0; color: inherit; }
+.assistant-selection .icon-button { flex-shrink: 0; width: 16px; height: 16px; min-width: 0; padding: 0; border-radius: 4px; color: inherit; }
 .assistant-sent-selection span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assistant-transcript { position: relative; flex: 1; min-height: 0; display: flex; }
 .assistant-messages { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain; padding: 12px 26px 18px; }
@@ -1438,15 +2138,20 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-welcome-mark:focus-visible { outline: 2px solid var(--green); outline-offset: 4px; }
 @media (hover: hover) { .assistant-welcome-mark:hover { border-color: var(--control-border); box-shadow: 0 4px 16px rgb(0 0 0 / 9%); } }
 .assistant-welcome-butterfly { width: 30px; height: 30px; }
-.assistant-welcome h3 { margin: 0 0 17px; font-size: 19px; line-height: 1.5; font-weight: 600; }
-.assistant-starters { display: grid; gap: 1px; }
-.assistant-starter { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 38px; padding: 7px 8px; margin-left: -8px; border-radius: 6px; color: var(--text-secondary); text-align: left; font-size: 14px; }
-.assistant-starters button svg { flex-shrink: 0; }
-.assistant-starters button:hover:not(:disabled) { background: var(--surface); color: var(--text); }
-.assistant-extension-starters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-.assistant-extension-starter { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text-secondary); font-size: 12px; }
-.assistant-extension-starter:hover:not(:disabled) { border-color: var(--control-border); color: var(--text); }
-.assistant-extension-starter svg { flex-shrink: 0; color: var(--muted); }
+.assistant-welcome-body { display: grid; }
+.assistant-welcome h3 { margin: 0 0 14px; font-size: 19px; line-height: 1.5; font-weight: 600; }
+.assistant-starters { display: grid; gap: 2px; margin-left: -10px; }
+.assistant-starters > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 38px; padding: 7px 10px; border-radius: 10px; color: var(--text-secondary); text-align: left; font-size: 14px; transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard), transform var(--motion-quick) var(--ease-standard); }
+.assistant-starters > button svg { flex-shrink: 0; color: var(--muted); transition: color var(--motion-quick) var(--ease-standard); }
+.assistant-starters > button:hover:not(:disabled) svg { color: var(--text); }
+.assistant-starters > button:active:not(:disabled) { transform: scale(0.985); }
+.assistant-starters > button:disabled { opacity: 0.5; }
+.assistant-starters > button:hover:not(:disabled) { background: var(--surface); color: var(--text); }
+.assistant-welcome-swap-enter-active { transition: opacity var(--motion-base) var(--ease-standard), transform var(--motion-base) var(--ease-spring-smooth, var(--ease-standard)); }
+.assistant-welcome-swap-leave-active { transition: opacity var(--motion-quick) var(--ease-exit), transform var(--motion-quick) var(--ease-exit); }
+.assistant-welcome-swap-enter-from { opacity: 0; transform: translateY(6px); }
+.assistant-welcome-swap-leave-to { opacity: 0; transform: translateY(-4px); }
+@media (prefers-reduced-motion: reduce) { .assistant-welcome-swap-enter-active, .assistant-welcome-swap-leave-active { transition: none; } .assistant-context { animation: none; } }
 .assistant-conversation-meta { flex: 0 0 auto; padding: 4px 0 18px; color: var(--muted); font-size: 11px; text-align: center; }
 .assistant-message { flex-shrink: 0; width: 100%; padding: 10px 0 4px; }
 .assistant-message-user { display: flex; flex-direction: column; align-items: flex-end; color: var(--text-secondary); }
@@ -1487,15 +2192,25 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-jump-latest { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--text); color: var(--paper); box-shadow: 0 3px 10px rgb(0 0 0 / 12%); }
 .assistant-jump-latest:hover { color: var(--paper); background: var(--text-secondary); }
 .assistant-composer-area { position: relative; flex: 0 0 auto; min-width: 0; margin: 4px 18px 18px; }
+.assistant-composer-area .assistant-popover { transform-origin: bottom left; animation: assistant-popover-in var(--motion-base) var(--ease-spring-smooth, var(--ease-standard)) both; transition: translate var(--motion-quick) var(--ease-exit), scale var(--motion-quick) var(--ease-exit); }
+:is(.assistant-model-menu, .assistant-reasoning-menu) { transform-origin: bottom right; }
+.assistant-mention-menu { transform-origin: bottom center; }
+.assistant-composer-area .assistant-popover[data-surface-leaving] { translate: 0 4px; scale: 0.98; }
+@keyframes assistant-popover-in { from { translate: 0 6px; scale: 0.97; } }
+@media (prefers-reduced-motion: reduce) { .assistant-composer-area .assistant-popover { animation: none; transition: none; } }
 .assistant-composer-area-question { display: flex; flex-direction: column; flex-shrink: 1; min-height: 0; max-height: min(60%, 460px); }
-.assistant-composer { --assistant-composer-padding-inline: 12px; --assistant-composer-muted: color-mix(in srgb, var(--muted) 80%, var(--paper)); --assistant-composer-placeholder: color-mix(in srgb, var(--muted) 45%, var(--paper)); --assistant-composer-line: color-mix(in srgb, var(--line) 65%, var(--paper)); padding: 12px var(--assistant-composer-padding-inline) 9px; border: 1px solid var(--assistant-composer-line); border-radius: 18px; background: var(--paper); box-shadow: 0 2px 6px rgb(0 0 0 / 2%); transition: border-color 120ms ease; }
-.assistant-composer:focus-within { border-color: color-mix(in srgb, var(--line) 90%, var(--paper)); }
+.assistant-composer { --assistant-composer-padding-inline: 16px; --assistant-composer-muted: color-mix(in srgb, var(--text-secondary) 80%, var(--paper)); --assistant-composer-placeholder: color-mix(in srgb, var(--muted) 85%, var(--paper)); --assistant-composer-line: color-mix(in srgb, var(--line) 70%, var(--paper)); position: relative; padding: 13px var(--assistant-composer-padding-inline) 9px; border: 1px solid var(--assistant-composer-line); border-radius: calc(var(--radius-card, 10px) + 12px); background: var(--paper); box-shadow: 0 0 0 4px color-mix(in srgb, var(--surface) 55%, transparent), 0 2px 6px -2px rgb(0 0 0 / 6%); transition: border-color var(--motion-base) var(--ease-standard), box-shadow var(--motion-base) var(--ease-standard); }
+.assistant-composer:focus-within { border-color: color-mix(in srgb, var(--line) 100%, var(--paper)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--surface) 90%, transparent), 0 4px 14px -6px rgb(0 0 0 / 10%); }
 :global(:root[data-theme='dark'] .assistant-composer) { --assistant-composer-placeholder: var(--assistant-composer-muted); }
+.assistant-contexts-reveal > div { display: flow-root; }
+/* Clip only while tweening (set by the tween); the textarea extends into the inline padding. */
+.assistant-textarea-reveal { margin-inline-end: calc(-1 * var(--assistant-composer-padding-inline)); }
+.assistant-composer .assistant-textarea-reveal > textarea { width: 100%; }
 .assistant-composer textarea {
   display: block;
   width: calc(100% + var(--assistant-composer-padding-inline));
   resize: none;
-  min-height: 52px;
+  min-height: 24px;
   max-height: 168px;
   border: 0;
   background: transparent;
@@ -1504,27 +2219,50 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
   padding-inline-end: var(--assistant-composer-padding-inline);
   font: inherit;
   font-size: 14px;
-  line-height: 1.65;
+  line-height: 24px;
 }
 .assistant-composer textarea::placeholder { color: var(--assistant-composer-placeholder); opacity: 1; }
 .assistant-composer textarea:focus { outline: none; }
-.assistant-compose-actions { display: flex; align-items: center; gap: 1px; min-height: 30px; margin-top: 7px; }
-.assistant-compose-tool { flex: 0 0 28px; width: 28px; height: 28px; border-radius: 6px; color: var(--assistant-composer-muted); }
-.assistant-compose-tool[aria-expanded='true'] { background: var(--surface); }
-.assistant-compose-tool:hover, .assistant-compose-tool[aria-expanded='true'] { color: var(--text-secondary); }
-.assistant-compose-capabilities { display: inline-flex; align-items: center; gap: 4px; max-width: 44%; min-width: 0; height: 26px; padding: 0 7px; margin-left: 3px; border-radius: 999px; border: 1px solid transparent; background: color-mix(in srgb, var(--surface) 70%, var(--paper)); color: var(--assistant-composer-muted); font-size: 11px; white-space: nowrap; }
+.assistant-workflow-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 12px; line-height: 1.3; }
+.assistant-workflow-bar.is-plan { border-color: color-mix(in srgb, var(--accent, #2563eb) 32%, var(--line)); background: color-mix(in srgb, var(--accent, #2563eb) 8%, var(--paper)); }
+.assistant-workflow-bar.is-grill-me { border-color: color-mix(in srgb, var(--warning, #b97a16) 35%, var(--line)); background: color-mix(in srgb, var(--warning, #b97a16) 9%, var(--paper)); }
+.assistant-workflow-bar.is-goal { border-color: color-mix(in srgb, var(--success, #16a34a) 32%, var(--line)); background: color-mix(in srgb, var(--success, #16a34a) 8%, var(--paper)); }
+.assistant-workflow-badge { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--text); }
+.assistant-workflow-badge strong { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.assistant-workflow-actions { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.assistant-workflow-cta { height: 22px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--text); font-size: 11px; font-weight: 500; line-height: 1; white-space: nowrap; transition: background-color var(--motion-quick) var(--ease-standard), border-color var(--motion-quick) var(--ease-standard); }
+.assistant-workflow-cta:hover:not(:disabled) { border-color: var(--accent, var(--line)); background: var(--surface); }
+.assistant-workflow-cta:disabled { opacity: 0.5; }
+.assistant-workflow-exit { width: 20px; height: 20px; min-height: 20px; padding: 0; border-radius: 5px; color: var(--text-secondary); }
+.assistant-btw-card { margin: 0 0 8px; border: 1px solid color-mix(in srgb, var(--accent, #2563eb) 28%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--accent, #2563eb) 4%, var(--paper)); overflow: hidden; }
+.assistant-btw-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 10px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 60%, transparent); }
+.assistant-btw-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--text); }
+.assistant-btw-title strong { font-weight: 500; white-space: nowrap; }
+.assistant-btw-title small { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.assistant-btw-actions { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.assistant-btw-actions .icon-button { width: 22px; height: 22px; min-height: 22px; padding: 0; border-radius: 5px; color: var(--text-secondary); }
+.assistant-btw-body { max-height: 220px; overflow-y: auto; padding: 8px 10px; display: grid; gap: 6px; }
+.assistant-btw-question { margin: 0; font-size: 12px; font-weight: 500; color: var(--text-secondary); line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+.assistant-btw-answer { font-size: 13px; }
+.assistant-btw-status { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--muted); }
+.assistant-compose-actions { display: flex; align-items: center; gap: 2px; min-height: 32px; margin: 10px -6px 0 -4px; }
+.assistant-compose-tool { flex: 0 0 26px; width: 26px; height: 26px; min-height: 26px; padding: 0; border-radius: 50%; color: var(--text-secondary); transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard); }
+.assistant-compose-tool svg { transition: transform var(--motion-base) var(--ease-spring-smooth, var(--ease-standard)); }
+.assistant-compose-tool[aria-expanded='true'] svg { transform: rotate(45deg); }
+.assistant-compose-tool:hover:not(:disabled), .assistant-compose-tool[aria-expanded='true'] { background: var(--surface); color: var(--text); }
+.assistant-compose-capabilities { display: inline-flex; align-items: center; gap: 4px; max-width: 44%; min-width: 0; height: 26px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent; color: var(--text-secondary); font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard); }
 .assistant-compose-capabilities span { overflow: hidden; text-overflow: ellipsis; }
 .assistant-compose-capabilities svg { flex-shrink: 0; }
-.assistant-compose-capabilities:hover, .assistant-compose-capabilities[aria-expanded='true'] { background: var(--surface); color: var(--text-secondary); }
+.assistant-compose-capabilities:hover, .assistant-compose-capabilities[aria-expanded='true'] { border-color: var(--line); background: var(--surface); color: var(--text); }
 .assistant-compose-capabilities.restricted { border-color: color-mix(in srgb, var(--warning, #b97a16) 35%, transparent); background: color-mix(in srgb, var(--warning, #b97a16) 12%, var(--paper)); color: var(--warning, #9a620b); }
-.assistant-capability-menu { z-index: 70; width: min(336px, 100%); max-height: min(420px, var(--assistant-menu-max-height)); display: flex; flex-direction: column; overflow: hidden; }
+.assistant-capability-menu { z-index: 70; width: min(320px, 100%); max-height: min(420px, var(--assistant-menu-max-height)); display: flex; flex-direction: column; overflow: hidden; }
 .assistant-capability-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 6px 6px; padding: 6px 8px; border-radius: 6px; font-size: 11px; line-height: 1.45; }
 .assistant-capability-banner.warning { background: color-mix(in srgb, var(--warning, #b97a16) 12%, var(--paper)); color: var(--warning, #9a620b); }
 .assistant-capability-action { flex-shrink: 0; padding: 2px 7px; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; font-size: 11px; }
 .assistant-capability-group { padding: 4px 2px; }
 .assistant-capability-group + .assistant-capability-group { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 6px; }
-.assistant-capability-group h4 { margin: 0 0 4px; padding: 0 6px; color: var(--muted); font-size: 11px; font-weight: 500; }
-.assistant-capability-row { display: grid; gap: 2px; padding: 5px 7px; border-radius: 6px; }
+.assistant-capability-group h4 { margin: 0 0 2px; padding: 0 8px; color: var(--muted); font-size: 11px; font-weight: 500; }
+.assistant-capability-row { display: grid; gap: 2px; padding: 5px 8px; border-radius: 7px; }
 .assistant-capability-row.warning { color: var(--warning, #9a620b); }
 .assistant-capability-row.disabled { opacity: 0.6; }
 .assistant-capability-row-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -1533,23 +2271,30 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-capability-item-text { display: grid; flex: 1; min-width: 0; gap: 1px; }
 .assistant-capability-item-text > span { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assistant-capability-item-text small { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.assistant-mention-menu { z-index: 75; left: 0; right: 0; bottom: calc(100% + 6px); display: flex; flex-direction: column; overflow: hidden; max-height: min(260px, var(--assistant-menu-max-height)); }
-.assistant-mention-option { align-items: flex-start; padding: 6px 8px; }
-.assistant-mention-option > svg { margin-top: 2px; }
-.assistant-mention-body { display: grid; flex: 1; min-width: 0; gap: 2px; }
-.assistant-mention-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.assistant-mention-title code { padding: 1px 4px; border-radius: 4px; background: var(--surface); color: var(--text); font-size: 11px; }
-.assistant-mention-title > span { color: var(--text); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.assistant-mention-body small { color: var(--muted); font-size: 11px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.assistant-compose-model { display: inline-flex; align-items: center; min-width: 0; max-width: 52%; margin-left: auto; padding: 6px 5px; border-radius: 10px; color: var(--assistant-composer-muted); font-size: 12px; }
+.assistant-mention-menu { z-index: 75; left: 0; right: 0; bottom: calc(100% + 6px); display: flex; flex-direction: column; overflow: hidden; max-height: min(320px, var(--assistant-menu-max-height)); padding: 4px; border-radius: 12px; }
+.assistant-mention-menu .assistant-menu-scroll { --scrollbar-size: 6px; max-height: none; margin-right: -4px; padding-right: 4px; overflow-x: hidden; }
+.assistant-mention-menu .assistant-menu-scroll::-webkit-scrollbar-thumb { border-right-width: 0; }
+.assistant-mention-option { display: flex; align-items: center; gap: 8px; width: 100%; height: 26px; padding: 0 10px; border-radius: 6px; color: var(--muted); font-size: 12px; line-height: 26px; text-align: left; white-space: nowrap; transition: background-color var(--motion-quick) var(--ease-standard); }
+.assistant-mention-option.selected { background: var(--surface); }
+.assistant-mention-option > svg { flex-shrink: 0; width: 14px; height: 14px; color: var(--text-secondary); }
+.assistant-mention-option > strong em { margin-left: 4px; color: var(--muted); font-style: normal; font-weight: 400; }
+.assistant-mention-option > strong { flex-shrink: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-size: 12.5px; font-weight: 500; }
+.assistant-mention-option > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: color-mix(in srgb, var(--muted) 90%, var(--paper)); }
+.assistant-mention-option > .assistant-menu-check { margin-left: auto; }
+.assistant-compose-model { display: inline-flex; align-items: center; gap: 3px; min-width: 0; max-width: 52%; height: 26px; margin-left: auto; padding: 0 6px 0 9px; border-radius: 999px; color: var(--text-secondary); font-size: 12px; font-weight: 500; line-height: 1; transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard); }
+.assistant-compose-caret { flex-shrink: 0; opacity: 0.7; transition: transform var(--motion-base) var(--ease-spring-smooth, var(--ease-standard)); }
+[aria-expanded='true'] > .assistant-compose-caret { transform: rotate(180deg); }
 .assistant-compose-model span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.assistant-compose-model:hover, .assistant-compose-model[aria-expanded='true'] { background: var(--surface); color: var(--text-secondary); }
-.assistant-compose-reasoning { display: inline-flex; align-items: center; flex-shrink: 0; padding: 6px 4px; border-radius: 10px; color: var(--assistant-composer-muted); font-size: 12px; white-space: nowrap; }
-.assistant-compose-reasoning:hover:not(:disabled), .assistant-compose-reasoning[aria-expanded='true'] { background: var(--surface); color: var(--text-secondary); }
-.assistant-send, .assistant-stop { display: grid; place-items: center; flex: 0 0 30px; width: 30px; height: 30px; min-height: 30px; padding: 0; margin-left: 4px; border-radius: 50%; }
+.assistant-compose-model:hover, .assistant-compose-model[aria-expanded='true'] { background: var(--surface); color: var(--text); }
+.assistant-compose-reasoning { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; height: 26px; padding: 0 6px 0 8px; border-radius: 999px; color: var(--muted); font-size: 12px; line-height: 1; white-space: nowrap; transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard); }
+.assistant-compose-reasoning:hover:not(:disabled), .assistant-compose-reasoning[aria-expanded='true'] { background: var(--surface); color: var(--text); }
+.assistant-send, .assistant-stop { display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; min-height: 32px; padding: 0; margin-left: 6px; border: 0; border-radius: 50%; transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard), transform var(--motion-quick) var(--ease-spring-smooth, var(--ease-standard)); }
+.assistant-send:active:not(:disabled), .assistant-stop:active { transform: scale(0.9); }
+.assistant-stop { background: var(--text); color: var(--paper); }
+.assistant-stop:hover { background: var(--text-secondary); color: var(--paper); }
 .assistant-send { background: var(--text); color: var(--paper); }
 .assistant-send:hover:not(:disabled) { background: var(--text-secondary); }
-.assistant-send:disabled { background: color-mix(in srgb, var(--surface) 55%, var(--paper)); color: color-mix(in srgb, var(--control-border) 60%, var(--paper)); opacity: 1; }
+.assistant-send:disabled { background: color-mix(in srgb, var(--text) 14%, var(--paper)); color: var(--paper); opacity: 1; }
 .assistant-progress { display: flex; flex-shrink: 0; align-items: flex-start; gap: 16px; margin: 12px 0 6px; color: var(--muted); font-size: 11px; line-height: 1.6; }
 .assistant-progress-status { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 50%; overflow-wrap: anywhere; }
 .assistant-progress-status svg { flex-shrink: 0; }
@@ -1574,14 +2319,14 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-panel-floating .assistant-welcome-mark { width: 48px; height: 48px; margin-bottom: 16px; border: 0; box-shadow: none; }
 .assistant-panel-floating .assistant-welcome-butterfly { width: 36px; height: 36px; }
 .assistant-panel-floating .assistant-welcome h3 { margin-bottom: 12px; font-size: 17px; }
-.assistant-panel-floating .assistant-starters button { min-height: 35px; gap: 10px; font-size: 13px; }
+.assistant-panel-floating .assistant-starters > button { min-height: 35px; gap: 10px; font-size: 13px; }
 .assistant-panel-floating .assistant-conversation-meta { padding-bottom: 12px; }
 .assistant-panel-floating .assistant-message-user .assistant-message-text { padding: 8px 14px; border-radius: 18px; }
 .assistant-panel-floating .assistant-composer-area { margin: 0 14px 14px; }
-.assistant-panel-floating .assistant-composer { padding-bottom: 8px; box-shadow: none; }
-.assistant-panel-floating .assistant-composer textarea { min-height: 40px; }
-.assistant-panel-floating .assistant-compose-actions { margin-top: 4px; }
-.assistant-panel-floating .assistant-context { padding: 3px 6px; }
+.assistant-panel-floating .assistant-composer { padding-bottom: 8px; border-radius: calc(var(--radius-card, 10px) + 10px); }
+.assistant-panel-floating .assistant-composer textarea { min-height: 24px; }
+.assistant-panel-floating .assistant-compose-actions { margin-top: 8px; }
+.assistant-panel-floating .assistant-context { height: 24px; }
 .assistant-panel-fullscreen { position: relative; inset: auto; z-index: auto; flex: 1; width: 100%; height: 100%; border-left: 0; background: transparent; }
 .assistant-panel-fullscreen .assistant-heading { background: transparent; }
 .assistant-panel-fullscreen .assistant-messages { scrollbar-gutter: stable both-edges; }

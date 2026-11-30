@@ -52,6 +52,10 @@ export function buildAssistantPluginBridge(options: {
   externalMcp?: CompiledMcpBridge;
   subagentRunner?: (task: string, scopePath: string | undefined, signal: AbortSignal) => Promise<unknown>;
   supportsImageAttachments?: boolean;
+  /** Hard read-only sandbox (used by /plan & /grill-me): strips edit/write/shell and mutating plugin tools. */
+  readOnlySandbox?: boolean;
+  eagerMemoryTools?: boolean;
+  eagerDiagnosticsTools?: boolean;
 }) {
   const {
     runtime,
@@ -67,9 +71,12 @@ export function buildAssistantPluginBridge(options: {
     externalMcp,
     subagentRunner,
     supportsImageAttachments,
+    readOnlySandbox,
+    eagerMemoryTools,
+    eagerDiagnosticsTools,
   } = options;
 
-  const workspaceReadOnly = !!workspace.workspace?.readOnly;
+  const workspaceReadOnly = !!workspace.workspace?.readOnly || !!readOnlySandbox;
   const nativeDesktop =
     !inline &&
     !background &&
@@ -261,28 +268,35 @@ export function buildAssistantPluginBridge(options: {
       tools: [WEB_FETCH_TOOL_SCHEMA],
     });
   }
+  const eagerMemoryList: NonNullable<AssistantRequest['tools']> = [];
+  const eagerDiagnosticsList: NonNullable<AssistantRequest['tools']> = [];
   if (!inline && !background) {
-    deferredToolGroups.push({
-      id: 'diagnostics',
-      summary: '实时诊断：对 Markdown 执行语法/规范检查，或对源码文件查询本机 LSP 类型诊断',
-      tools: [
-        {
-          type: 'function',
-          function: {
-            name: 'check_diagnostics',
-            description: '检查工作区内 Markdown 文件的语法/规范问题，或对 .ts/.rs/.py/.go 源码查询本机 LSP 实时诊断。',
-            parameters: {
-              type: 'object',
-              additionalProperties: false,
-              properties: {
-                path: { type: 'string', description: '工作区内文件相对路径' },
-              },
-              required: ['path'],
+    const diagnosticsTools: NonNullable<AssistantRequest['tools']> = [
+      {
+        type: 'function',
+        function: {
+          name: 'check_diagnostics',
+          description: '检查工作区内 Markdown 文件的语法/规范问题，或对 .ts/.rs/.py/.go 源码查询本机 LSP 实时诊断。',
+          parameters: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              path: { type: 'string', description: '工作区内文件相对路径' },
             },
+            required: ['path'],
           },
         },
-      ],
-    });
+      },
+    ];
+    if (eagerDiagnosticsTools) {
+      eagerDiagnosticsList.push(...diagnosticsTools);
+    } else {
+      deferredToolGroups.push({
+        id: 'diagnostics',
+        summary: '实时诊断：对 Markdown 执行语法/规范检查，或对源码文件查询本机 LSP 类型诊断',
+        tools: diagnosticsTools,
+      });
+    }
     const activeMem = memoryRegistry.active();
     const memoryTools: NonNullable<AssistantRequest['tools']> = [
       {
@@ -356,11 +370,15 @@ export function buildAssistantPluginBridge(options: {
         },
       },
     ];
-    deferredToolGroups.push({
-      id: 'memory',
-      summary: `长期记忆（当前可插拔引擎：${activeMem.name}）：检索、写入${activeMem.trace ? '、溯源回查' : ''}与遗忘跨会话长期记忆`,
-      tools: memoryTools,
-    });
+    if (eagerMemoryTools) {
+      eagerMemoryList.push(...memoryTools);
+    } else {
+      deferredToolGroups.push({
+        id: 'memory',
+        summary: `长期记忆（当前可插拔引擎：${activeMem.name}）：检索、写入${activeMem.trace ? '、溯源回查' : ''}与遗忘跨会话长期记忆`,
+        tools: memoryTools,
+      });
+    }
   }
   if (subagentRunner) {
     deferredToolGroups.push({
@@ -373,7 +391,7 @@ export function buildAssistantPluginBridge(options: {
     deferredToolGroups.push(...externalMcp.deferredGroups);
   }
 
-  const eagerTools = [...unifiedCoreTools, ...eagerPluginTools];
+  const eagerTools = [...unifiedCoreTools, ...eagerPluginTools, ...eagerMemoryList, ...eagerDiagnosticsList];
   const hasAnyBridgeCapability =
     eagerTools.length > 0 || deferredToolGroups.length > 0 || extensionToolNames.size > 0;
 
@@ -398,6 +416,12 @@ export function buildAssistantPluginBridge(options: {
             throw new Error('插件工具参数必须为对象');
           const args = parsedArgs as Record<string, unknown>;
           if (useUnifiedFiles && UNIFIED_FILE_TOOL_NAMES.has(call.function.name)) {
+            if (
+              readOnlySandbox &&
+              ['edit', 'write', 'shell', 'shell_task', 'code_edit', 'code_write', 'shell_exec'].includes(call.function.name)
+            ) {
+              throw new Error('当前处于只读模式（Plan / Grill-Me），禁止修改文件或执行终端命令');
+            }
             return executeCodingHarnessTool(call, args, {
               workspaceId: expected.id,
               runId,
