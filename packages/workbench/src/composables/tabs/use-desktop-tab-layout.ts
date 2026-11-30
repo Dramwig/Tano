@@ -2,6 +2,7 @@ import { nextTick, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } fro
 import { animate } from 'motion/mini';
 import { springEasing } from '@tano/editor/motion';
 import { tabLayoutRect } from '../../tabs/tab-layout';
+import { settlingTab } from '../../tabs/tab-settle';
 import type { DocumentTab, useWorkspaceStore } from '../../stores/workspace';
 import type { useWindowContext } from '../../windows/context';
 
@@ -167,7 +168,11 @@ export function useDesktopTabLayout(options: DesktopTabLayoutOptions) {
       if (opening) {
         const width = frozenTabWidths.value[tab.dataset.id!]!;
         const fromWidth = before?.box.width ?? 0;
-        const opacity = before?.opacity ?? 0;
+        // A settling tab's opacity belongs to the release motion: it stays hidden
+        // under the landing preview and is revealed in the same frame the preview
+        // hides. Fading it in here would show both layers at once.
+        const settling = settlingTab.value?.id === tab.dataset.id;
+        const opacity = settling ? 1 : before?.opacity ?? 0;
         if (Math.abs(fromWidth - width) < 0.5 && opacity === 1) continue;
         const flex = tab.style.flex;
         const overflow = tab.style.overflow;
@@ -175,7 +180,9 @@ export function useDesktopTabLayout(options: DesktopTabLayoutOptions) {
         tab.style.overflow = 'clip';
         moveTabElement(
           tab,
-          { flexBasis: [`${fromWidth}px`, `${width}px`], opacity: [opacity, 1] },
+          settling
+            ? { flexBasis: [`${fromWidth}px`, `${width}px`] }
+            : { flexBasis: [`${fromWidth}px`, `${width}px`], opacity: [opacity, 1] },
           () => {
             tab.style.flex = flex;
             tab.style.overflow = overflow;
