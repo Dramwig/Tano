@@ -1,6 +1,21 @@
 import { test, expect } from '@playwright/test';
 import sharp from 'sharp';
 
+// The native (OLE) tab drag path lives in the composable since the DesktopTabs split.
+// Fail loudly if the overrides stop matching instead of silently testing the page path.
+async function forceNativeTabDrag(page) {
+  await page.route('**/use-desktop-tab-drag.ts*', async route => {
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replace(/const nativeTabDrag = [^;]+;/, 'const nativeTabDrag = true;')
+      .replace('detachable: !!props.detachable', 'detachable: true');
+    if (!body.includes('const nativeTabDrag = true;') || body.includes('detachable: !!props.detachable') || !body.includes('detachable: true')) {
+      throw new Error('use-desktop-tab-drag.ts no longer matches the native drag overrides');
+    }
+    await route.fulfill({ response, body });
+  });
+}
+
 test('tab activation waits for a completed click across panes and cancelled drags', async ({ page }) => {
   await page.route('**/use-workbench.ts*', async route => {
     const response = await route.fetch();
@@ -62,9 +77,9 @@ for (const count of [0, 2, 10]) test(`incoming auxiliary tab reserves track spac
   await page.route('**/DesktopTabs.vue', async route => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text())
-      .replace(/const nativeTabDrag = [^;]+;/, 'const nativeTabDrag = true;').replace('detachable: !!props.detachable', 'detachable: true')
       .replace('const windowContext = useWindowContext();', 'const windowContext = { ...useWindowContext(), native: { listen: async () => () => {} } };') });
   });
+  await forceNativeTabDrag(page);
   await page.goto('http://127.0.0.1:43845');
   const strip = page.locator('.desktop-tab-strip').first();
   await expect(strip).toBeVisible();
@@ -155,9 +170,9 @@ for (const direction of ['auxiliary-to-main', 'main-to-auxiliary']) test(`active
   await page.route('**/DesktopTabs.vue', async route => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text())
-      .replace(/const nativeTabDrag = [^;]+;/, 'const nativeTabDrag = true;').replace('detachable: !!props.detachable', 'detachable: true')
       .replace('const windowContext = useWindowContext();', 'const windowContext = { ...useWindowContext(), native: { listen: async () => () => {} } };') });
   });
+  await forceNativeTabDrag(page);
   await page.goto('http://127.0.0.1:43845');
   await expect(page.locator('.desktop-tab').first()).toBeVisible();
   const result = await page.evaluate(async direction => {
@@ -589,12 +604,12 @@ test('native tab drag stays alive through snapping and hands an outside release 
   await page.route('**/DesktopTabs.vue', async route => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text())
-      .replace(/const nativeTabDrag = [^;]+;/, 'const nativeTabDrag = true;').replace('detachable: !!props.detachable', 'detachable: true')
       .replace('const windowContext = useWindowContext();', `const windowContext = { ...useWindowContext(), native: {
         label: 'main', innerPosition: async () => ({ x: 0, y: 0 }), scaleFactor: async () => 1,
-        listen: async () => () => {},
+        listen: async (event, handler) => { (window.__nativeListeners ??= {})[event] = handler; return () => {}; },
       } };`) });
   });
+  await forceNativeTabDrag(page);
   await page.goto('http://127.0.0.1:43845');
   await expect(page.locator('.desktop-tab').first()).toBeVisible();
   await page.locator('.desktop-tab-add').first().click();
@@ -616,6 +631,8 @@ test('native tab drag stays alive through snapping and hands an outside release 
         if (command === 'tab_drag_release') {
           window.__nativePreview = args.preview;
           window.__nativeSourceLabel = args.windowLabel;
+          // Like the real host, confirm the topmost overlay so the DOM copy stays hidden.
+          window.__nativeListeners?.['tano-tab-drag-overlay-ready']?.({ payload: { dragId: args.dragId } });
           return new Promise(resolve => { window.__releaseNativeDrag = resolve; });
         }
         if (command.endsWith('cursor_position')) return { x: 1500, y: 1000 };
@@ -658,17 +675,24 @@ test('native tab drag stays alive through snapping and hands an outside release 
   await expect(close).toBeHidden();
   expect(await close.evaluate(node => getComputedStyle(node).pointerEvents)).toBe('none');
   // Native cursor coordinates model an OS-level release beyond the WebView.
-  await page.mouse.move(1100, 80, { steps: 5 });
-  await page.mouse.move(1101, 80);
-  await page.mouse.move(1100, 80);
+  // Stay on the tab bar row (the layout moved it to the top of the window).
+  const rowY = Math.round(first.y + first.height / 2);
+  await page.mouse.move(1100, rowY, { steps: 5 });
+  await page.mouse.move(1101, rowY);
+  await page.mouse.move(1100, rowY);
   // The native bitmap owns the floating preview throughout this drag.
   await expect(page.locator('.desktop-tab-drag-preview')).toBeHidden();
-  await expect.poll(() => page.locator('.desktop-tab-drag-preview').evaluate(node => {
+  await expect.poll(() => page.locator('.desktop-tab-drag-preview').evaluate((node, rowY) => {
     const box = node.getBoundingClientRect();
-    return box.left < 1100 && box.right > 1100 && box.top < 80 && box.bottom > 80;
-  })).toBe(true);
+    return box.left < 1100 && box.right > 1100 && box.top < rowY && box.bottom > rowY;
+  }, rowY)).toBe(true);
   await expect.poll(() => tabs.evaluateAll(nodes => nodes.flatMap(node => node.getAnimations()).filter(animation => animation.playState === 'running').length)).toBe(0);
-  const positions = await page.evaluate(async () => {
+  // Re-entering over the source slot (before the neighbour) reopens it; leaving collapses it.
+  const enterX = Math.round(first.x + 20);
+  await page.evaluate(([x, y]) => window.dispatchEvent(new DragEvent('dragover', { bubbles: true, clientX: x, clientY: y })), [enterX, rowY]);
+  await expect.poll(() => tabs.nth(1).evaluate(node => node.getBoundingClientRect().x)).toBeGreaterThan(first.x + first.width - 1);
+  await expect.poll(() => tabs.evaluateAll(nodes => nodes.flatMap(node => node.getAnimations()).filter(animation => animation.playState === 'running').length)).toBe(0);
+  const positions = await page.evaluate(async ({ rowY, enterX }) => {
     const neighbor = document.querySelectorAll('.desktop-tab')[1];
     const sample = () => neighbor.getBoundingClientRect().x;
     const record = async (event, duration = 450) => {
@@ -683,12 +707,12 @@ test('native tab drag stays alive through snapping and hands an outside release 
       return { before, samples, after: sample() };
     };
     const leave = await record(new DragEvent('dragleave', { bubbles: true }));
-    const enter = await record(new DragEvent('dragover', { bubbles: true, clientX: 1100, clientY: 80 }));
+    const enter = await record(new DragEvent('dragover', { bubbles: true, clientX: enterX, clientY: rowY }));
     const leaveAgain = await record(new DragEvent('dragleave', { bubbles: true }));
-    const partialEnter = await record(new DragEvent('dragover', { bubbles: true, clientX: 1100, clientY: 80 }), 80);
+    const partialEnter = await record(new DragEvent('dragover', { bubbles: true, clientX: enterX, clientY: rowY }), 80);
     const reversed = await record(new DragEvent('dragleave', { bubbles: true }));
     return { leave, enter, leaveAgain, partialEnter, reversed };
-  });
+  }, { rowY, enterX });
   for (const motion of [positions.leave, positions.enter, positions.leaveAgain]) {
     const lower = Math.min(motion.before, motion.after), upper = Math.max(motion.before, motion.after);
     expect(upper - lower).toBeGreaterThan(first.width - 1);
