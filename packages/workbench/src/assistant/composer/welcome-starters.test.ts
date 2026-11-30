@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assistantCopy, assistantTaskPrompts } from '@tano/protocol/assistant-language';
+import { assistantCopy } from '@tano/protocol/assistant-language';
 import { composerContextKind, mergeWelcomeStarters, welcomeHeading, welcomeStarters } from './welcome-starters';
 
 const base = { hasSelection: false, fileCount: 0, attachmentCount: 0, hasActiveDocument: false };
@@ -22,26 +22,26 @@ describe('welcomeStarters', () => {
   const copy = assistantCopy('zh-CN').starters;
   const t = (message: string) => message;
 
-  it('keeps the shared note prompts for a single document', () => {
-    const starters = welcomeStarters('document', copy, assistantTaskPrompts.starters, t);
+  it('localizes note prompts through the UI translator for a single document', () => {
+    const starters = welcomeStarters('document', copy, t);
     expect(starters.map(item => item.prompt)).toEqual([
-      assistantTaskPrompts.starters.summary,
-      assistantTaskPrompts.starters.polish,
-      assistantTaskPrompts.starters.translate,
-      assistantTaskPrompts.starters.tasks,
+      '请总结这篇笔记，提炼核心观点与重点。',
+      '请直接润色这篇笔记，保留原意与原文语言，让表达更清晰自然。',
+      '请结合这篇笔记的内容与对话上下文，将其翻译为合适的目标语言，并保留原有的 Markdown 格式。',
+      '请从这篇笔记中提取待办事项，列出行动、负责人和截止时间；未明确的信息请标为待确认。',
     ]);
     expect(starters.every(item => item.attachActiveDocument)).toBe(true);
   });
 
   it('offers distinct, non-empty actions for every state', () => {
     for (const kind of ['selection', 'document', 'documents', 'attachments', 'workspace'] as const) {
-      const starters = welcomeStarters(kind, copy, assistantTaskPrompts.starters, t);
+      const starters = welcomeStarters(kind, copy, t);
       expect(starters).toHaveLength(4);
       expect(new Set(starters.map(item => item.id)).size).toBe(starters.length);
       expect(starters.every(item => item.label && item.prompt.trim())).toBe(true);
       expect(welcomeHeading(kind, t)).toBeTruthy();
     }
-    expect(welcomeStarters('selection', copy, assistantTaskPrompts.starters, t).some(item => item.attachActiveDocument)).toBe(false);
+    expect(welcomeStarters('selection', copy, t).some(item => item.attachActiveDocument)).toBe(false);
   });
 });
 

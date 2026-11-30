@@ -52,7 +52,7 @@ import {
 
 export type AssistantConnectionCheck = { fingerprint: string; elapsedMs?: number; checkedAt?: number; message: string; failed: boolean };
 
-export type AssistantDisplayMode = 'sidebar' | 'floating' | 'fullscreen';
+export type AssistantDisplayMode = 'sidebar' | 'floating' | 'fullscreen' | 'window';
 
 export interface AssistantBtwState {
   id: string;
@@ -206,8 +206,8 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     if (mode === 'fullscreen' && !workspace.activeId) workspace.createBlankTab();
     fullscreenTabId.value = mode === 'fullscreen' ? workspace.activeId : '';
     displayMode.value = mode;
-    // Fullscreen belongs to a document tab; remember the reusable panel layout.
-    if (!inline && mode !== 'fullscreen') {
+    // Fullscreen belongs to a document tab and window opens a separate native window; remember the reusable in-window layout.
+    if (!inline && mode !== 'fullscreen' && mode !== 'window') {
       try { localStorage.setItem(displayModePreferenceKey, mode); } catch { /* Storage may be unavailable. */ }
     }
   }
@@ -262,37 +262,61 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
   const selection = ref<{ fileId: string; text: string; from?: number; to?: number } | null>(null);
   const prompt = ref(''), error = ref(''), progress = ref('');
   const hasDraft = computed(() => !!(prompt.value.trim() || attachments.value.length));
-  function addClipboardAttachments(pasted: readonly File[]): string {
+  function addClipboardAttachments(
+    pasted: readonly File[],
+    fingerprints?: readonly (string | undefined)[],
+  ): { notice: string; items: AssistantDraftAttachment[] } {
     if (!attachmentsEnabled || !workspace.workspace || loading.value || applying.value || (!queueEnabled && busy.value))
-      return t('当前无法添加附件');
+      return { notice: t('当前无法添加附件'), items: [] };
     let notice = '';
     const next = [...attachments.value];
+    const items: AssistantDraftAttachment[] = [];
     let bytes = next.reduce((total, item) => total + item.file.size, 0);
-    for (const file of pasted) {
+    for (const [index, file] of pasted.entries()) {
+      const attachment = describeAssistantAttachment(file, fingerprints?.[index]);
+      if (!attachment) {
+        notice ||= t('无法读取附件：{0}', [file.name]);
+        continue;
+      }
+      // 同一张图片多次粘贴时复用已有附件，只上传一份，正文各处共享同一索引。
+      const existing = attachment.kind === 'image' && attachment.fingerprint
+        ? next.find(item => item.kind === 'image' && item.file.size === attachment.file.size && item.fingerprint === attachment.fingerprint)
+        : undefined;
+      if (existing) {
+        items.push(existing);
+        continue;
+      }
       if (next.length >= maxAssistantAttachments) {
         notice ||= t('一次最多添加 {0} 个附件', [maxAssistantAttachments]);
         break;
       }
-      const attachment = describeAssistantAttachment(file);
-      if (!attachment) {
-        notice ||= t('无法读取附件：{0}', [file.name]);
-        continue;
+      if (next.some(item => item.name === attachment.name)) {
+        const dot = attachment.name.lastIndexOf('.');
+        const stem = dot > 0 ? attachment.name.slice(0, dot) : attachment.name;
+        const ext = dot > 0 ? attachment.name.slice(dot) : '';
+        let suffix = 2;
+        while (next.some(item => item.name === `${stem} (${suffix})${ext}`)) suffix++;
+        attachment.name = `${stem} (${suffix})${ext}`;
       }
       if (bytes + file.size > assistantAttachmentBytes.text + assistantAttachmentBytes.media) {
         notice ||= t('附件超过大小限制：{0}', [attachment.name]);
         continue;
       }
       next.push(attachment);
+      items.push(attachment);
       bytes += file.size;
     }
     attachments.value = next;
-    return notice;
+    return { notice, items };
   }
   function removeAttachment(id: string) {
     if (!loading.value && !applying.value && (queueEnabled || !busy.value)) attachments.value = attachments.value.filter(item => item.id !== id);
   }
   let builtInPrompt: string | undefined;
-  watch(prompt, value => { if (value !== builtInPrompt) builtInPrompt = undefined; }, { flush: 'sync' });
+  // 引用以 `@…` 串写进正文（追加在末尾）时，内置提示词仍算内置来源。
+  const keepsBuiltInPrompt = (value: string) => builtInPrompt !== undefined && value.startsWith(builtInPrompt)
+    && /^(?:[ \t\u2002]+@[^\n]+)?[ \t\u2002]*$/.test(value.slice(builtInPrompt.length));
+  watch(prompt, value => { if (!keepsBuiltInPrompt(value)) builtInPrompt = undefined; }, { flush: 'sync' });
   function setBuiltInPrompt(value: string) {
     builtInPrompt = value;
     prompt.value = value;
@@ -554,7 +578,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       selection: selection.value,
       attachments: attachments.value,
       pluginContextKeys: pluginContextKeys.value,
-      promptOrigin: prompt.value === builtInPrompt ? 'builtin' : 'user',
+      promptOrigin: keepsBuiltInPrompt(prompt.value) ? 'builtin' : 'user',
     });
   }
   function clearLiveComposer(clearSelection = false) {

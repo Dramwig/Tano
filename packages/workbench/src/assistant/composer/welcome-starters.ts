@@ -43,7 +43,7 @@ export function composerContextKind(state: ComposerContextState): ComposerContex
 export interface WelcomeStarter {
   id: string;
   label: string;
-  /** Built-in English template; the language policy picks the reply language. */
+  /** Localized starter prompt matching the current UI language. */
   prompt: string;
   icon: Component;
   /** Reference the active note when nothing else is attached yet. */
@@ -52,71 +52,62 @@ export interface WelcomeStarter {
 
 type Translate = (message: string, values?: readonly unknown[]) => string;
 
-/** Prompts for the note-level starters live in the shared protocol catalog. */
-export interface NoteStarterPrompts {
-  summary: string;
-  polish: string;
-  translate: string;
-  tasks: string;
-}
-
 export function welcomeStarters(
   kind: ComposerContextKind,
   copy: AssistantCopy['starters'],
-  notePrompts: NoteStarterPrompts,
   t: Translate,
 ): WelcomeStarter[] {
   switch (kind) {
     case 'selection':
       return [
         { id: 'selection-explain', label: t('解释这段文字'), icon: MessageCircleQuestion,
-          prompt: 'Explain the quoted passage in plain language, covering key terms and how it fits into the surrounding document.' },
+          prompt: t('请用通俗易懂的语言解释这段引用内容，说明关键概念以及它在上下文中的作用。') },
         { id: 'selection-rewrite', label: t('改写得更清晰'), icon: Pencil,
-          prompt: 'Rewrite the quoted passage so it is clearer and more concise, preserving its meaning and original language.' },
+          prompt: t('请改写这段引用内容，使其更清晰简洁，同时保留原意和原文语言。') },
         { id: 'selection-translate', label: t('翻译这段文字'), icon: Languages,
-          prompt: 'Translate the quoted passage, choosing an appropriate target language from its content and the conversation context. Preserve its Markdown formatting.' },
+          prompt: t('请结合这段引用内容与对话上下文，将其翻译为合适的目标语言，并保留原有的 Markdown 格式。') },
         { id: 'selection-continue', label: t('顺着这段继续写'), icon: PenLine,
-          prompt: 'Continue writing from the quoted passage, matching the tone, terminology and structure of the document.' },
+          prompt: t('请顺着这段引用内容继续写，保持与原文一致的语气、术语和结构。') },
       ];
     case 'documents':
       return [
         { id: 'documents-compare', label: t('对比这些文档'), icon: GitCompareArrows,
-          prompt: 'Compare the referenced documents. Highlight where they agree, where they differ, and anything only one of them covers.' },
+          prompt: t('请对比这些参考文档，指出它们的共同点、差异点，以及仅在某篇文档中出现的内容。') },
         { id: 'documents-synthesize', label: t('综合提炼要点'), icon: Layers,
-          prompt: 'Synthesize the referenced documents into one structured summary of their key ideas, citing which document each point comes from.' },
+          prompt: t('请综合这些参考文档，整理成一份结构化的核心要点总结，并标注每条要点的来源文档。') },
         { id: 'documents-conflicts', label: t('找出矛盾与重复'), icon: SearchCheck,
-          prompt: 'Review the referenced documents for contradictions, outdated statements and duplicated content, and list each finding with its sources.' },
+          prompt: t('请检查这些参考文档中的矛盾、过时表述和重复内容，并逐条列出及注明来源。') },
         { id: 'documents-tasks', label: t('汇总待办事项'), icon: ListChecks,
-          prompt: 'Collect the action items from all referenced documents, including actions, owners and deadlines. Mark unspecified information as to be confirmed.' },
+          prompt: t('请汇总所有参考文档中的待办事项，列出行动、负责人和截止时间；未明确的信息请标为待确认。') },
       ];
     case 'attachments':
       return [
         { id: 'attachments-describe', label: t('描述附件内容'), icon: Eye,
-          prompt: 'Describe the attached content and point out the details that matter most.' },
+          prompt: t('请描述这些附件的内容，并指出其中最关键的细节。') },
         { id: 'attachments-extract', label: t('提取其中的文字'), icon: ScanText,
-          prompt: 'Extract the text from the attachments and keep its original structure as Markdown.' },
+          prompt: t('请提取附件中的文字，并按原有结构整理为 Markdown。') },
         { id: 'attachments-note', label: t('整理成一篇笔记'), icon: Combine,
-          prompt: 'Organize the attached content into a well-structured Markdown note with a title, sections and key takeaways.' },
+          prompt: t('请将附件内容整理成一篇结构清晰的 Markdown 笔记，包含标题、章节和核心要点。') },
         { id: 'attachments-summary', label: t('总结附件要点'), icon: AlignLeft,
-          prompt: 'Summarize the key points of the attached content in a short bulleted list.' },
+          prompt: t('请用简短的项目符号列表总结附件内容的核心要点。') },
       ];
     case 'workspace':
       return [
         { id: 'workspace-draft', label: t('起草一篇新笔记'), icon: FilePen,
-          prompt: 'Help me draft a new note. Ask about the topic and audience first if they are unclear.' },
+          prompt: t('请帮我起草一篇新笔记。如果主题和受众还不明确，请先向我确认。') },
         { id: 'workspace-brainstorm', label: t('一起头脑风暴'), icon: Lightbulb,
-          prompt: 'Brainstorm with me. Ask what I am working on, then offer varied ideas and angles.' },
+          prompt: t('请和我一起头脑风暴。先问问我正在做什么，然后从不同角度给出多样化的想法。') },
         { id: 'workspace-search', label: t('在工作区里查找'), icon: Search,
-          prompt: 'Search this workspace for notes related to the topic I describe next and summarize what you find, with links to the notes.' },
+          prompt: t('请在这个工作区中查找与我接下来描述的主题相关的笔记，总结找到的内容并附上笔记链接。') },
         { id: 'workspace-plan', label: t('规划下一步计划'), icon: ListChecks,
-          prompt: 'Help me plan my next steps. Ask what I want to achieve, then break it into concrete, ordered tasks.' },
+          prompt: t('请帮我规划下一步计划。先问问我想达成什么目标，再拆解为具体、有序的任务。') },
       ];
     case 'document':
       return [
-        { id: 'note-summary', label: copy.summary, prompt: notePrompts.summary, icon: AlignLeft, attachActiveDocument: true },
-        { id: 'note-polish', label: copy.polish, prompt: notePrompts.polish, icon: Pencil, attachActiveDocument: true },
-        { id: 'note-translate', label: copy.translate, prompt: notePrompts.translate, icon: Languages, attachActiveDocument: true },
-        { id: 'note-tasks', label: copy.tasks, prompt: notePrompts.tasks, icon: CircleCheck, attachActiveDocument: true },
+        { id: 'note-summary', label: copy.summary, prompt: t('请总结这篇笔记，提炼核心观点与重点。'), icon: AlignLeft, attachActiveDocument: true },
+        { id: 'note-polish', label: copy.polish, prompt: t('请直接润色这篇笔记，保留原意与原文语言，让表达更清晰自然。'), icon: Pencil, attachActiveDocument: true },
+        { id: 'note-translate', label: copy.translate, prompt: t('请结合这篇笔记的内容与对话上下文，将其翻译为合适的目标语言，并保留原有的 Markdown 格式。'), icon: Languages, attachActiveDocument: true },
+        { id: 'note-tasks', label: copy.tasks, prompt: t('请从这篇笔记中提取待办事项，列出行动、负责人和截止时间；未明确的信息请标为待确认。'), icon: CircleCheck, attachActiveDocument: true },
       ];
   }
 }

@@ -8,13 +8,31 @@ import { DemoAdapter } from '../../workspace/adapter';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { useAssistantStore } from '../store';
 import AssistantPanel from './AssistantPanel.vue';
+import { preloadAssistantMarkdownEditor } from '../../shell/workbench-async-components';
 import { setUiLocale, preloadUiLocale } from '../../i18n/i18n';
 import { assistantTaskPrompts } from '../language';
 import { demoAssistantTransport } from '../transport';
 import type { AssistantTransport } from '@tano/protocol';
+import { composerEditorOf } from '../composer/composer-editor';
 let app: ReturnType<typeof createApp> | undefined;
 let pinia: ReturnType<typeof createPinia>;
 let root: HTMLDivElement;
+const composerInput = () => root.querySelector<HTMLElement>('.assistant-composer-input')!;
+const composerEditor = () => composerEditorOf(composerInput())!;
+/** Type into the composer the way a browser reports it: one cancelable beforeinput per character. */
+function typeInComposer(text: string) {
+  for (const data of text) composerInput().dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', data, bubbles: true, cancelable: true }));
+}
+function editComposer(inputType: string) {
+  const event = new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true });
+  composerInput().dispatchEvent(event);
+  return event;
+}
+function keyInComposer(key: string, init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+  composerInput().dispatchEvent(event);
+  return event;
+}
 afterEach(() => { setUiLocale('zh-CN'); app?.unmount(); root?.remove(); useWorkspaceStore(pinia).dispose(); disposePinia(pinia); vi.unstubAllGlobals(); });
 it('opens task evidence from an assistant report and disables references in a different workspace', async () => {
   localStorage.clear();
@@ -63,9 +81,10 @@ it('prepares automatic translation in one click without rewriting a draft on loc
   const buttons = () => [...root.querySelectorAll<HTMLButtonElement>('.assistant-starter')];
   expect(buttons().map(button => button.textContent)).toEqual(['Summarize this note', 'Polish this note', 'Translate this note', 'Extract action items']);
   buttons()[2]!.click(); await nextTick();
-  expect(assistant.prompt).toBe(assistantTaskPrompts.starters.translate);
+  // 当前文档作为内联引用追加在提示词后面。
+  expect(assistant.prompt).toBe(`${assistantTaskPrompts.starters.translate}\u2002@${workspace.active!.path}\u2002`);
   expect(assistant.files).toContain(workspace.active!.id);
-  expect(document.activeElement).toBe(root.querySelector('textarea'));
+  expect(document.activeElement).toBe(composerInput());
   expect(buttons()[2]!.hasAttribute('aria-haspopup')).toBe(false);
   expect(buttons()[2]!.querySelectorAll('svg')).toHaveLength(1);
   expect(root.querySelector('.assistant-popover')).toBeNull();
@@ -74,7 +93,7 @@ it('prepares automatic translation in one click without rewriting a draft on loc
   expect(assistant.prompt).toBe('用户草稿 {0}: please answer in Japanese');
   expect(buttons().map(button => button.textContent)).toContain('翻译这篇笔记');
   buttons()[2]!.click(); await nextTick();
-  expect(assistant.prompt).toBe(assistantTaskPrompts.starters.translate);
+  expect(assistant.prompt).toBe(`请结合这篇笔记的内容与对话上下文，将其翻译为合适的目标语言，并保留原有的 Markdown 格式。\u2002@${workspace.active!.path}\u2002`);
   expect(assistant.files.filter(id => id === workspace.active!.id)).toHaveLength(1);
   expect(root.querySelector('.assistant-popover')).toBeNull();
 });
@@ -120,7 +139,7 @@ it('keeps failure counts visible after folding and does not export intermediate 
     ] }];
   await nextTick();
   expect(root.querySelector('.assistant-process summary')?.textContent).toContain('1 次失败');
-  expect(root.querySelector('.assistant-message-error')?.textContent).toContain('连接中断');
+  expect(root.querySelector('.assistant-run-detail')?.textContent).toContain('连接中断');
   expect(root.querySelector<HTMLButtonElement>('[aria-label="复制助手回答"]')!.disabled).toBe(true);
   expect(root.querySelector<HTMLButtonElement>('[aria-label="将助手回答保存为文档"]')!.disabled).toBe(true);
   root.querySelector<HTMLElement>('.assistant-process summary')!.click(); await nextTick();
@@ -257,10 +276,11 @@ it('preserves partially streamed Markdown in the folded work log after interrupt
   expect(process.open).toBe(false);
   process.querySelector('summary')!.click();
   await vi.waitFor(() => expect(process.querySelector('.assistant-answer pre')?.textContent).toContain('尚未写完'));
-  expect(root.querySelector('.assistant-message-error')?.textContent).toContain('已中断');
+  expect(root.querySelector('.assistant-run-summary')?.textContent).toContain('已中断');
+  expect(root.querySelector('.assistant-message-error')).toBeNull();
 });
 
-it('shows sent documents above the user bubble while keeping retrieved sources and answer links with the reply', async () => {
+it('shows sent selections above the user bubble while keeping retrieved sources and answer links with the reply', async () => {
   const { workspace, assistant } = await mountEmptyConversation();
   const source = await workspace.assistantSnapshot({ id: workspace.workspace!.id, path: workspace.workspace!.path }, workspace.active!.id);
   source.id = 'S1';
@@ -298,10 +318,10 @@ it('shows sent documents above the user bubble while keeping retrieved sources a
   await nextTick();
   expect(open).not.toHaveBeenCalled();
   expect(workspace.tabs.map(tab => tab.id)).toEqual(tabsBefore);
-  // Older saved conversations still place their reference cards above the prompt.
+  // Document references are rendered inline rather than as a top pill row; only selections remain above the prompt.
   delete assistant.session!.messages[1]!.attachedSourceIds;
   await nextTick();
-  expect(user.querySelectorAll('.assistant-attachments button')).toHaveLength(2);
+  expect(user.querySelectorAll('.assistant-attachments button')).toHaveLength(1);
   expect(reply.querySelector('.assistant-citations')).toBeNull();
   assistant.session!.messages[1]!.attachedSourceIds = [];
   await nextTick();
@@ -309,22 +329,50 @@ it('shows sent documents above the user bubble while keeping retrieved sources a
   expect(reply.querySelectorAll('.assistant-citations button')).toHaveLength(2);
 });
 
+it('renders sent file references inline like the composer without a top file pill row', async () => {
+  const { workspace, assistant } = await mountEmptyConversation();
+  const active = workspace.active!;
+  const other = workspace.workspace!.files.find(file => file.kind === 'file' && file.id !== active.id)!;
+  const source = await workspace.assistantSnapshot({ id: workspace.workspace!.id, path: workspace.workspace!.path }, active.id);
+  source.id = 'S1';
+  const historical = { ...source, id: 'S2', fileId: 'removed-file', path: '已归档文档.md' };
+  assistant.session!.messages = [
+    { id: 'question', role: 'user', content: `@${active.path}\u2002对比\u2002@${historical.path}\u2002的差异`, createdAt: 1 },
+    { id: 'answer', role: 'assistant', content: '好的', createdAt: 1, state: 'completed', sources: [source, historical], attachedSourceIds: ['S1', 'S2'] },
+  ];
+  await nextTick();
+  const user = root.querySelector('.assistant-message-user')!;
+  expect(user.querySelector('.assistant-attachments')).toBeNull();
+  const refs = user.querySelectorAll<HTMLElement>('.assistant-message-text .assistant-inline-reference');
+  expect(refs).toHaveLength(2);
+  expect(refs[0]!.querySelector('.assistant-inline-reference-name')!.textContent).toBe(active.path);
+  expect(refs[0]!.querySelector('svg')).not.toBeNull();
+  expect(refs[1]!.querySelector('.assistant-inline-reference-name')!.textContent).toBe(historical.path);
+  expect(refs[1]!.querySelector('svg')).not.toBeNull();
+  expect(user.querySelector('.assistant-message-text')!.textContent).toBe(`${active.path}对比${historical.path}的差异`);
+  // Clicking an inline file reference opens the referenced document.
+  await workspace.openFile(other);
+  expect(workspace.active?.id).toBe(other.id);
+  refs[0]!.click();
+  await vi.waitFor(() => expect(workspace.active?.id).toBe(active.id));
+});
+
 it('moves the same conversation between sidebar, floating and the current tab with a keyboard-accessible mode menu', async () => {
   const { workspace, assistant } = await mountEmptyConversation('#assistant-test-fullscreen');
   const host = document.createElement('div'); host.id = 'assistant-test-fullscreen'; root.append(host);
   const originalPanel = root.querySelector('.assistant-panel');
-  const originalInput = root.querySelector('textarea');
+  const originalInput = composerInput();
   assistant.prompt = '未发送的草稿';
   const files = [...assistant.files];
   await nextTick();
   const choose = async (mode: string) => {
-    document.querySelector<HTMLButtonElement>('[aria-label="切换助手显示模式"]')!.click(); await nextTick();
-    const menu = document.querySelector('#assistant-display-options')!;
-    expect(menu.querySelector('[aria-checked="true"]')!.textContent).toContain(({ sidebar: '侧栏', floating: '浮动', fullscreen: '全屏' })[assistant.displayMode]);
+    document.querySelector<HTMLButtonElement>('[aria-label="助手更多选项"]')!.click(); await nextTick();
+    const menu = document.querySelector('#assistant-more-options')!;
+    expect(menu.querySelector('[aria-checked="true"]')!.textContent).toContain(({ sidebar: '侧栏', floating: '浮动', fullscreen: '全屏', window: '独立窗口' })[assistant.displayMode]);
     [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find(button => button.textContent === mode)!.click();
     await nextTick(); await nextTick();
-    expect(document.querySelector('#assistant-display-options')).toBeNull();
-    expect(document.querySelector('textarea')).toBe(originalInput);
+    expect(document.querySelector('#assistant-more-options')).toBeNull();
+    expect(document.querySelector('.assistant-composer-input')).toBe(originalInput);
     expect(assistant.prompt).toBe('未发送的草稿');
   };
   await choose('浮动');
@@ -335,11 +383,13 @@ it('moves the same conversation between sidebar, floating and the current tab wi
   await choose('全屏');
   expect(host.querySelector('.assistant-panel-fullscreen')).toBe(originalPanel);
   expect(assistant.fullscreenTabId).toBe(workspace.activeId);
-  document.querySelector<HTMLButtonElement>('[aria-label="切换助手显示模式"]')!.click(); await nextTick();
-  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+  document.querySelector<HTMLButtonElement>('[aria-label="助手更多选项"]')!.click(); await nextTick();
+  expect(document.activeElement!.textContent).toBe('侧栏');
+  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
   expect(document.activeElement!.textContent).toBe('全屏');
   document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await nextTick();
-  expect(document.activeElement).toBe(document.querySelector('[aria-label="切换助手显示模式"]'));
+  expect(document.activeElement).toBe(document.querySelector('[aria-label="助手更多选项"]'));
   await choose('侧栏');
   expect(root.querySelector('.assistant-panel-sidebar')).toBe(originalPanel);
   expect(host.querySelector('.assistant-panel')).toBeNull();
@@ -349,6 +399,23 @@ it('moves the same conversation between sidebar, floating and the current tab wi
   expect(originalPanel!.parentElement).toBe(host);
   await choose('侧栏');
   expect(assistant.files).toEqual(files);
+});
+
+it('shows the separate window display mode only when supported and switches into window mode', async () => {
+  const { assistant } = await mountEmptyConversation();
+  document.querySelector<HTMLButtonElement>('[aria-label="助手更多选项"]')!.click(); await nextTick();
+  expect([...document.querySelectorAll<HTMLButtonElement>('#assistant-more-options [role="menuitemradio"]')].map(button => button.textContent)).toEqual(['侧栏', '浮动', '全屏']);
+  app?.unmount(); root.remove();
+  root = document.createElement('div'); document.body.append(root);
+  app = createApp(() => h(AssistantPanel, { canOpenWindow: true })).use(pinia); app.mount(root);
+  await nextTick();
+  document.querySelector<HTMLButtonElement>('[aria-label="助手更多选项"]')!.click(); await nextTick();
+  const options = [...document.querySelectorAll<HTMLButtonElement>('#assistant-more-options [role="menuitemradio"]')];
+  expect(options.map(button => button.textContent)).toEqual(['侧栏', '浮动', '全屏', '独立窗口']);
+  options[3]!.click();
+  await nextTick();
+  expect(assistant.displayMode).toBe('window');
+  expect(root.querySelector('.assistant-panel-window')).not.toBeNull();
 });
 
 it('opens model recovery after a provider error without sending or changing the draft and references', async () => {
@@ -386,7 +453,7 @@ it('restores the same fullscreen conversation when a compact pane replaces its h
   await nextTick(); await nextTick();
   expect(replacement.querySelector('.assistant-panel')).toBe(originalPanel);
   expect(originalPanel.style.display).not.toBe('none');
-  expect(originalPanel.querySelector('textarea')!.value).toBe('保留草稿');
+  expect(composerEditorOf(originalPanel.querySelector('.assistant-composer-input'))!.value).toBe('保留草稿');
   expect(assistant.displayMode).toBe('fullscreen');
 });
 
@@ -394,10 +461,16 @@ it('prepares a starter draft with the current document without sending', async (
   const { workspace, assistant } = await mountEmptyConversation();
   root.querySelector<HTMLButtonElement>('.assistant-starters button')!.click();
   await nextTick();
-  expect(assistant.prompt).toBe('Summarize this note and extract its key ideas and main points.');
+  expect(assistant.prompt).toBe(`请总结这篇笔记，提炼核心观点与重点。\u2002@${workspace.active!.path}\u2002`);
   expect(assistant.files).toEqual([workspace.active!.id]);
+  // 引用是输入框里真实占位的不可编辑元素：图标 + 名称，不再有叠在 textarea 下面的镜像层。
+  const reference = composerInput().querySelector<HTMLElement>('.assistant-inline-reference')!;
+  expect(reference.getAttribute('contenteditable')).toBe('false');
+  expect(reference.querySelector('.assistant-inline-reference-name')!.textContent).toBe(workspace.active!.path);
+  expect(reference.querySelector('svg')).not.toBeNull();
+  expect(root.querySelector('textarea, .assistant-composer-mirror')).toBeNull();
   expect(assistant.session!.messages).toHaveLength(0);
-  expect(document.activeElement).toBe(root.querySelector('textarea'));
+  expect(document.activeElement).toBe(composerInput());
   root.querySelector<HTMLButtonElement>('.assistant-starters button')!.click();
   expect(assistant.files).toHaveLength(1);
 });
@@ -415,15 +488,15 @@ it('selects a model in the composer and dismisses menus without losing focus', a
   expect(assistant.modelId).toBe(assistant.models[0]);
   expect(root.querySelector('.assistant-compose-model')!.textContent).toContain(assistant.modelId);
   root.querySelector<HTMLButtonElement>('[aria-label="选择助手模型"]')!.click(); await nextTick();
-  root.querySelector('textarea')!.dispatchEvent(new Event('pointerdown', { bubbles: true })); await nextTick();
+  composerInput()!.dispatchEvent(new Event('pointerdown', { bubbles: true })); await nextTick();
   expect(root.querySelector('#assistant-model-options')).toBeNull();
   root.querySelector<HTMLButtonElement>('[aria-label="助手更多选项"]')!.click(); await nextTick();
   root.querySelector('#assistant-more-options')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await nextTick();
   expect(root.querySelector('#assistant-more-options')).toBeNull();
   expect(document.activeElement).toBe(root.querySelector('[aria-label="助手更多选项"]'));
-  root.querySelector('textarea')!.focus();
-  root.querySelector('textarea')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  expect(document.activeElement).toBe(root.querySelector('textarea'));
+  composerInput()!.focus();
+  composerInput()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  expect(document.activeElement).toBe(composerInput());
 });
 
 it('switches the connection from its list and returns to model selection', async () => {
@@ -433,10 +506,12 @@ it('switches the connection from its list and returns to model selection', async
   assistant.connections.push(connection);
   await assistant.selectModel('模拟响应');
   root.querySelector<HTMLButtonElement>('[aria-label="选择助手模型"]')!.click(); await nextTick();
+  const modelPopover = root.querySelector('#assistant-model-options');
   root.querySelector<HTMLButtonElement>('[aria-label="搜索模型列表"]')!.click(); await nextTick();
   const search = root.querySelector<HTMLInputElement>('[aria-label="搜索模型"]')!;
   search.value = 'previous-model'; search.dispatchEvent(new Event('input')); await nextTick();
   root.querySelector<HTMLButtonElement>('[aria-label="选择模型连接"]')!.click(); await nextTick();
+  expect(root.querySelector('#assistant-model-options')).toBe(modelPopover);
   const connections = root.querySelectorAll<HTMLButtonElement>('#assistant-model-options button[aria-pressed]');
   expect(Array.from(connections, button => button.querySelector('.assistant-menu-label')?.textContent)).toEqual(assistant.connections.map(connection => connection.name));
   expect(connections[1]!.querySelector('.connection-avatar')?.getAttribute('data-brand')).toBe('siliconcloud');
@@ -503,33 +578,76 @@ it('uses an inline reference picker to attach a document', async () => {
   expect(root.querySelector('.assistant-transcript')).not.toBeNull();
   root.querySelector<HTMLButtonElement>('[aria-label="完成参考文档选择"]')!.click(); await nextTick();
   expect(root.querySelector('#assistant-add-options')).toBeNull();
-  expect(root.querySelector('.assistant-context')!.textContent).toContain(workspace.active!.path);
-
+  // 引用写进正文：不再挂在输入框上方，而是以「图标 + 名称」内联在文字里。
+  expect(root.querySelector('.assistant-context')).toBeNull();
+  expect(assistant.prompt).toBe(`\u2002@${workspace.active!.path}\u2002`);
+  expect(root.querySelector('.assistant-inline-reference')!.textContent).toContain(workspace.active!.path);
+  // 删掉正文里的引用串，附加的文档随之移除。
+  assistant.prompt = '';
+  await nextTick();
+  expect(assistant.files).toEqual([]);
 });
 
 function pasteIntoAssistant(files: File[] = [], items: Partial<DataTransferItem>[] = []) {
   const event = new Event('paste', { bubbles: true, cancelable: true });
   Object.defineProperty(event, 'clipboardData', { value: { files, items } });
-  root.querySelector('textarea')!.dispatchEvent(event);
+  composerInput()!.dispatchEvent(event);
   return event;
 }
 
-it('pastes multiple files and image clipboard items without replacing the draft or intercepting plain text', async () => {
+it('pastes multiple files and image clipboard items inline without replacing the draft or intercepting plain text', async () => {
   const { assistant } = await mountEmptyConversation();
   assistant.prompt = '对照这些内容';
+  await nextTick();
+  composerEditorOf(composerInput())!.setSelectionRange(assistant.prompt.length, assistant.prompt.length);
   expect(pasteIntoAssistant([], [{ kind: 'string', type: 'text/plain' }]).defaultPrevented).toBe(false);
   const notes = new File(['笔记'], 'notes.md');
   const table = new File(['name,score'], 'scores.csv');
   const screenshot = new File(['image'], 'image.png', { type: 'image/png' });
   expect(pasteIntoAssistant([notes, table]).defaultPrevented).toBe(true);
+  await vi.waitFor(() => expect(assistant.attachments.map(file => file.name)).toEqual(['notes.md', 'scores.csv']));
   expect(pasteIntoAssistant([], [{ kind: 'file', getAsFile: () => screenshot }]).defaultPrevented).toBe(true);
+  await vi.waitFor(() => expect(assistant.attachments.map(file => file.name)).toEqual(['notes.md', 'scores.csv', 'image.png']));
   await nextTick();
-  expect(assistant.prompt).toBe('对照这些内容');
-  expect([...root.querySelectorAll('.assistant-context')].map(chip => chip.textContent)).toEqual(['notes.md', 'scores.csv', 'image.png']);
-  root.querySelector<HTMLButtonElement>('[aria-label="移除附件：image.png"]')!.click();
+  expect(root.querySelector('.assistant-context')).toBeNull();
+  expect(assistant.prompt).toBe('对照这些内容\u2002@notes.md\u2002\u2002@scores.csv\u2002\u2002@image.png\u2002');
+  expect([...composerInput().querySelectorAll('.assistant-inline-reference-name')].map(el => el.textContent)).toEqual(['notes.md', 'scores.csv', '图片 1']);
+  expect(composerInput().querySelector('img.assistant-inline-reference-thumb')).not.toBeNull();
+  // 输入框内点击图片引用即可全屏展开大图，支持缩放与关闭。
+  composerInput().querySelector<HTMLElement>('.assistant-inline-reference[data-has-preview="true"]')!.click();
+  await nextTick();
+  expect(document.querySelector('.assistant-image-lightbox')).not.toBeNull();
+  expect(document.querySelector('.assistant-image-lightbox-zoom-value')?.textContent?.trim()).toBe('100%');
+  document.querySelector<HTMLButtonElement>('[aria-label="放大"]')!.click();
+  await nextTick();
+  expect(document.querySelector('.assistant-image-lightbox-zoom-value')?.textContent?.trim()).toBe('125%');
+  document.querySelector<HTMLButtonElement>('.assistant-image-lightbox-close')!.click();
+  await nextTick();
+  expect(document.querySelector('.assistant-image-lightbox')).toBeNull();
+  // 删除行内附件引用会同步移除附件，按 Ctrl+Z 撤销会一并恢复。
+  composerInput().dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', cancelable: true, bubbles: true }));
   await nextTick();
   expect(assistant.attachments.map(file => file.name)).toEqual(['notes.md', 'scores.csv']);
-  expect(document.activeElement).toBe(root.querySelector('textarea'));
+  composerInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true, bubbles: true }));
+  await nextTick();
+  expect(assistant.attachments.map(file => file.name)).toEqual(['notes.md', 'scores.csv', 'image.png']);
+  // 同一张图片再次粘贴时只保留单个附件文件，正文里插入指向同一图片的索引；删掉其中一处不影响附件。
+  const sameScreenshot = new File(['image'], 'image.png', { type: 'image/png' });
+  expect(pasteIntoAssistant([sameScreenshot]).defaultPrevented).toBe(true);
+  await vi.waitFor(() => expect(composerInput().querySelectorAll('.assistant-inline-reference-name')).toHaveLength(4));
+  expect(assistant.attachments.map(file => file.name)).toEqual(['notes.md', 'scores.csv', 'image.png']);
+  expect([...composerInput().querySelectorAll('.assistant-inline-reference-name')].map(el => el.textContent)).toEqual(['notes.md', 'scores.csv', '图片 1', '图片 1']);
+  composerInput().dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', cancelable: true, bubbles: true }));
+  await nextTick();
+  expect(assistant.attachments.map(file => file.name)).toEqual(['notes.md', 'scores.csv', 'image.png']);
+  // 粘贴不同内容的同名图片时才作为第二张图片，行内分别显示为「图片 1」「图片 2」。
+  const screenshot2 = new File(['image-2'], 'image.png', { type: 'image/png' });
+  expect(pasteIntoAssistant([screenshot2]).defaultPrevented).toBe(true);
+  await vi.waitFor(() => expect(assistant.attachments.map(file => file.name)).toEqual(['notes.md', 'scores.csv', 'image.png', 'image (2).png']));
+  await nextTick();
+  expect([...composerInput().querySelectorAll('.assistant-inline-reference-name')].map(el => el.textContent)).toEqual(['notes.md', 'scores.csv', '图片 1', '图片 2']);
+  expect(composerInput().querySelectorAll('img.assistant-inline-reference-thumb')).toHaveLength(2);
+  expect(document.activeElement).toBe(composerInput());
   assistant.newSession();
   expect(assistant.attachments).toEqual([]);
 });
@@ -544,7 +662,9 @@ it('detects clipboard text without relying on extensions and sends binary attach
   const utf16 = new File([Uint8Array.of(0xff, 0xfe, 0x68, 0x00, 0x69, 0x00)], 'script.ps1');
   const document = new File([Uint8Array.of(0x50, 0x4b, 3, 4, 0)], 'guide.docx');
   const image = new File(['image'], 'image.png', { type: 'image/png' });
-  pasteIntoAssistant([notes, batch, utf16, document, image]);
+  const duplicateImage = new File(['image'], 'image.png', { type: 'image/png' });
+  pasteIntoAssistant([notes, batch, utf16, document, image, duplicateImage]);
+  await vi.waitFor(() => expect(assistant.attachments).toHaveLength(5));
   await nextTick();
   const send = root.querySelector<HTMLButtonElement>('.assistant-send')!;
   expect(send.disabled).toBe(false);
@@ -567,20 +687,33 @@ it('detects clipboard text without relying on extensions and sends binary attach
     { name: 'guide.docx', kind: 'file' },
     { name: 'image.png', kind: 'image' },
   ]);
-  expect(saved.content).toBe('');
+  expect(saved.content).toBe('@Makefile\u2002\u2002@local-desktop.bat\u2002\u2002@script.ps1\u2002\u2002@guide.docx\u2002\u2002@image.png\u2002\u2002@image.png');
   expect(assistant.attachments).toEqual([]);
-  expect(root.querySelector('[aria-label="已发送的附件"]')?.textContent).toContain('image.png');
+  const userBubble = root.querySelector('.assistant-message-user')!;
+  expect(userBubble.querySelector('.assistant-attachments')).toBeNull();
+  expect([...userBubble.querySelectorAll('.assistant-message-text .assistant-inline-reference-name')].map(el => el.textContent))
+    .toEqual(['Makefile', 'local-desktop.bat', 'script.ps1', 'guide.docx', '图片 1', '图片 1']);
+  const sentImgRef = userBubble.querySelectorAll<HTMLElement>('.assistant-message-text .assistant-inline-reference')[4]!;
+  expect(sentImgRef.querySelector('img.assistant-inline-reference-thumb')).not.toBeNull();
+  sentImgRef.click();
+  await nextTick();
+  expect(globalThis.document.querySelector('.assistant-image-lightbox')).not.toBeNull();
+  globalThis.document.querySelector<HTMLButtonElement>('.assistant-image-lightbox-close')!.click();
+  await nextTick();
+  expect(globalThis.document.querySelector('.assistant-image-lightbox')).toBeNull();
 });
 
 it.each([
-  ['image.png', 'image/png'],
-  ['project.zip', ''],
-])('can paste %s and keeps it in the draft when the selected connection cannot send it', async (name, type) => {
+  ['image.png', 'image/png', '图片 1'],
+  ['project.zip', '', 'project.zip'],
+])('can paste %s and keeps it in the draft when the selected connection cannot send it', async (name, type, label) => {
   const { assistant } = await mountEmptyConversation();
   await assistant.selectModel('demo');
   expect(pasteIntoAssistant([new File([Uint8Array.of(0, 0xff)], name, { type })]).defaultPrevented).toBe(true);
+  await vi.waitFor(() => expect(assistant.attachments).toHaveLength(1));
   await nextTick();
-  expect(root.querySelector('.assistant-context')?.textContent).toBe(name);
+  expect(root.querySelector('.assistant-context')).toBeNull();
+  expect(composerInput().querySelector('.assistant-inline-reference-name')?.textContent).toBe(label);
   await assistant.send();
   expect(assistant.error).toContain(`当前模型连接无法接收此附件：${name}`);
   expect(assistant.attachments).toHaveLength(1);
@@ -620,6 +753,42 @@ it('adds dragged sources once and rejects cross-workspace references', async () 
   drop('foreign'); expect(assistant.files).toEqual([]);
   drop(workspace.workspace!.id); drop(workspace.workspace!.id);
   expect(assistant.files).toEqual(targets.map(target => target.id));
+});
+
+it('inserts dragged desktop files and images inline into the composer', async () => {
+  const { assistant } = await mountEmptyConversation();
+  assistant.prompt = '请分析';
+  await nextTick();
+  composerEditorOf(composerInput())!.setSelectionRange(assistant.prompt.length, assistant.prompt.length);
+  const panel = root.querySelector('.assistant-panel')!;
+  const script = new File(['echo hello'], 'start-antigravity-proxy.bat');
+  const screenshot = new File(['png-bytes'], 'image.png', { type: 'image/png' });
+  const dragOver = new Event('dragover', { bubbles: true, cancelable: true });
+  Object.defineProperty(dragOver, 'dataTransfer', { value: { types: ['Files'], files: [script, screenshot], dropEffect: 'none' } });
+  panel.dispatchEvent(dragOver);
+  await nextTick();
+  expect(dragOver.defaultPrevented).toBe(true);
+  expect(root.querySelector('.assistant-composer')?.classList.contains('is-drop-target')).toBe(true);
+  const drop = new Event('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(drop, 'dataTransfer', {
+    value: {
+      types: ['Files'],
+      files: [script, screenshot],
+      items: [
+        { kind: 'file', getAsFile: () => script, webkitGetAsEntry: () => ({ isDirectory: false }) },
+        { kind: 'file', getAsFile: () => screenshot, webkitGetAsEntry: () => ({ isDirectory: false }) },
+        { kind: 'file', getAsFile: () => new File([], 'folder'), webkitGetAsEntry: () => ({ isDirectory: true }) },
+      ],
+    },
+  });
+  panel.dispatchEvent(drop);
+  expect(drop.defaultPrevented).toBe(true);
+  await vi.waitFor(() => expect(assistant.attachments.map(item => item.name)).toEqual(['start-antigravity-proxy.bat', 'image.png']));
+  await nextTick();
+  expect(root.querySelector('.assistant-composer')?.classList.contains('is-drop-target')).toBe(false);
+  expect(assistant.prompt).toBe('请分析\u2002@start-antigravity-proxy.bat\u2002\u2002@image.png\u2002');
+  expect([...composerInput().querySelectorAll('.assistant-inline-reference-name')].map(el => el.textContent))
+    .toEqual(['start-antigravity-proxy.bat', '图片 1']);
 });
 
 it('opens keyboard-navigable @ context autocomplete, inserts mention, and mounts context chip', async () => {
@@ -668,25 +837,14 @@ it('opens keyboard-navigable @ context autocomplete, inserts mention, and mounts
   workspace.personalCodePluginPolicy = 'read-only';
   await nextTick();
 
-  // Capability pill shows team read-only policy restriction & lists tools/contexts in popover
-  const capBtn = root.querySelector<HTMLButtonElement>('.assistant-compose-capabilities')!;
-  expect(capBtn.classList.contains('restricted')).toBe(true);
-  expect(capBtn.textContent).toContain('团队只读策略');
-  capBtn.click();
-  await nextTick();
-  const capPopover = root.querySelector('#assistant-capability-options')!;
-  expect(capPopover.textContent).toContain('团队工作区策略：个人代码插件仅允许只读操作');
-  expect(capPopover.textContent).toContain('新建卡片');
-  expect(capPopover.textContent).toContain('@board');
-  capBtn.click();
-  await nextTick();
+  // The composer stays minimal: no capability pill; plugin contexts are reached through @.
+  expect(root.querySelector('.assistant-compose-capabilities')).toBeNull();
 
   // Typing "@" in composer opens mention listbox and supports ArrowDown + Enter without sending
-  const box = root.querySelector<HTMLTextAreaElement>('textarea')!;
-  assistant.prompt = '结合 @';
+  const box = composerInput();
+  assistant.prompt = '结合 ';
   await nextTick();
-  box.setSelectionRange(assistant.prompt.length, assistant.prompt.length);
-  box.dispatchEvent(new Event('input', { bubbles: true }));
+  typeInComposer('@');
   await nextTick();
   expect(root.querySelector('#assistant-mention-options')).not.toBeNull();
   const options = root.querySelectorAll('.assistant-mention-option');
@@ -700,7 +858,7 @@ it('opens keyboard-navigable @ context autocomplete, inserts mention, and mounts
 
   box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   await nextTick();
-  expect(assistant.prompt).toBe('结合 @backlog ');
+  expect(assistant.prompt).toBe('结合\u2002@backlog\u2002');
   expect(assistant.pluginContextKeys).toEqual(['kanban-board:backlog']);
   expect(assistant.session!.messages).toHaveLength(0);
   expect(root.querySelector('#assistant-mention-options')).toBeNull();
@@ -714,25 +872,23 @@ it('supports @ workspace file mentions, / slash commands, and $ skill triggers i
   ];
   await nextTick();
 
-  const box = root.querySelector<HTMLTextAreaElement>('textarea')!;
+  const box = composerInput();
 
   // 1. "@" triggers workspace file mention and attaches the Markdown doc to assistant.files
-  assistant.prompt = '参考 @';
+  assistant.prompt = '参考 ';
   await nextTick();
-  box.setSelectionRange(assistant.prompt.length, assistant.prompt.length);
-  box.dispatchEvent(new Event('input', { bubbles: true }));
+  typeInComposer('@');
   await nextTick();
   expect(root.querySelector('#assistant-mention-options')).not.toBeNull();
   box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   await nextTick();
-  expect(assistant.prompt).toContain(`@${activeFile.path} `);
+  expect(assistant.prompt).toContain(`\u2002@${activeFile.path}\u2002`);
   expect(assistant.files).toContain(activeFile.id);
 
   // 2. "/" triggers slash command menu and executes /clear without sending to model
-  assistant.prompt = '/cle';
+  assistant.prompt = '/cl';
   await nextTick();
-  box.setSelectionRange(assistant.prompt.length, assistant.prompt.length);
-  box.dispatchEvent(new Event('input', { bubbles: true }));
+  typeInComposer('e');
   await nextTick();
   expect(root.querySelector('#assistant-slash-options')).not.toBeNull();
   expect(root.querySelector('#assistant-slash-options')!.textContent).toContain('clear');
@@ -743,10 +899,9 @@ it('supports @ workspace file mentions, / slash commands, and $ skill triggers i
   expect(root.querySelector('.assistant-notice')?.textContent).toContain('已清空草稿与已选上下文');
 
   // 3. "$" triggers Agent Skill menu and inserts $release-check
-  assistant.prompt = '请用 $rel';
+  assistant.prompt = '请用 $re';
   await nextTick();
-  box.setSelectionRange(assistant.prompt.length, assistant.prompt.length);
-  box.dispatchEvent(new Event('input', { bubbles: true }));
+  typeInComposer('l');
   await nextTick();
   expect(root.querySelector('#assistant-skill-options')).not.toBeNull();
   box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
@@ -773,7 +928,7 @@ it('supports Codex-style message queueing, editing via ArrowUp, pausing on stop,
   const { assistant } = await mountEmptyConversation(undefined, customTransport);
   await assistant.selectModel(assistant.models[0] ?? 'demo');
 
-  const box = root.querySelector<HTMLTextAreaElement>('textarea')!;
+  const box = composerInput();
   assistant.prompt = '第一条问题';
   await nextTick();
   box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
@@ -813,7 +968,134 @@ it('supports Codex-style message queueing, editing via ArrowUp, pausing on stop,
   expect(assistant.queuedMessages.map(item => item.prompt)).toEqual(['第二条排队']);
 });
 
+it('keeps composer focus without placeholder swap when clicking new session', async () => {
+  await mountEmptyConversation();
+  const box = composerInput();
+  const newSessionButton = root.querySelector<HTMLButtonElement>('button[aria-label="新建助手会话"]')!;
+
+  box.focus();
+  await nextTick();
+  expect(box.getAttribute('aria-placeholder')).toBe('输入 @ 引用、/ 命令、$ 技能');
+
+  const mousedown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+  newSessionButton.dispatchEvent(mousedown);
+  expect(mousedown.defaultPrevented).toBe(true);
+
+  newSessionButton.click();
+  await nextTick();
+  expect(box.getAttribute('aria-placeholder')).toBe('输入 @ 引用、/ 命令、$ 技能');
+});
+
+it('supports Ctrl+Z and Ctrl+Y/Ctrl+Shift+Z across inline reference edits', async () => {
+  const { workspace, assistant } = await mountEmptyConversation();
+  const activeFile = workspace.active!;
+  composerInput().focus();
+
+  // Insert an inline file reference via @ mention completion
+  typeInComposer('@');
+  await nextTick();
+  root.querySelector<HTMLButtonElement>('#assistant-mention-item-0')!
+    .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  await nextTick();
+  const token = `\u2002@${activeFile.path}\u2002`;
+  expect(assistant.prompt).toBe(token);
+  expect(assistant.files).toContain(activeFile.id);
+  expect(composerInput().querySelectorAll('.assistant-inline-reference')).toHaveLength(1);
+
+  // Backspace right after the reference removes it as one unit (with its separators).
+  composerEditor().setSelectionRange(token.length, token.length);
+  expect(editComposer('deleteContentBackward').defaultPrevented).toBe(true);
+  await nextTick();
+  expect(assistant.prompt).toBe('');
+  expect(assistant.files).not.toContain(activeFile.id);
+  expect(composerInput().querySelector('.assistant-inline-reference')).toBeNull();
+
+  // Ctrl+Z restores the reference and re-attaches the document
+  const undo = keyInComposer('z', { ctrlKey: true });
+  await nextTick();
+  expect(undo.defaultPrevented).toBe(true);
+  expect(assistant.prompt).toBe(token);
+  expect(assistant.files).toContain(activeFile.id);
+  expect(composerInput().querySelectorAll('.assistant-inline-reference')).toHaveLength(1);
+
+  // Ctrl+Y redoes the deletion
+  const redo = keyInComposer('y', { ctrlKey: true });
+  await nextTick();
+  expect(redo.defaultPrevented).toBe(true);
+  expect(assistant.prompt).toBe('');
+  expect(assistant.files).not.toContain(activeFile.id);
+
+  // Ctrl+Z twice walks back through mention completion to '@' and then Ctrl+Shift+Z redoes
+  keyInComposer('z', { ctrlKey: true });
+  await nextTick();
+  expect(assistant.prompt).toBe(token);
+  keyInComposer('z', { ctrlKey: true });
+  await nextTick();
+  expect(assistant.prompt).toBe('@');
+  keyInComposer('Z', { ctrlKey: true, shiftKey: true });
+  await nextTick();
+  expect(assistant.prompt).toBe(token);
+  // The browser's own undo (Edit menu / context menu) goes through the same stack.
+  expect(editComposer('historyUndo').defaultPrevented).toBe(true);
+  await nextTick();
+  expect(assistant.prompt).toBe('@');
+});
+
+it('undoes a continuous typing run like 1111111111111111 in a single Ctrl+Z', async () => {
+  const { assistant } = await mountEmptyConversation();
+  composerInput().focus();
+
+  typeInComposer('1111111111111111');
+  await nextTick();
+  expect(assistant.prompt).toBe('1111111111111111');
+  expect(composerEditor().value).toBe('1111111111111111');
+
+  keyInComposer('z', { ctrlKey: true });
+  await nextTick();
+  expect(assistant.prompt).toBe('');
+
+  keyInComposer('y', { ctrlKey: true });
+  await nextTick();
+  expect(assistant.prompt).toBe('1111111111111111');
+});
+
+it('keeps separate undo steps for typing, a new line and typing after moving the caret', async () => {
+  const { assistant } = await mountEmptyConversation();
+  composerInput().focus();
+  typeInComposer('abc');
+  editComposer('insertLineBreak');
+  typeInComposer('de');
+  composerEditor().setSelectionRange(1, 1);
+  typeInComposer('X');
+  await nextTick();
+  expect(assistant.prompt).toBe('aXbc\nde');
+  const steps: string[] = [];
+  for (let index = 0; index < 4; index++) {
+    keyInComposer('z', { ctrlKey: true });
+    await nextTick();
+    steps.push(assistant.prompt);
+  }
+  expect(steps).toEqual(['abc\nde', 'abc\n', 'abc', '']);
+});
+
+it('pastes plain text into the composer and keeps a typed reference as one undo step', async () => {
+  const { workspace, assistant } = await mountEmptyConversation();
+  composerInput().focus();
+  typeInComposer('看');
+  const paste = new Event('paste', { bubbles: true, cancelable: true });
+  Object.defineProperty(paste, 'clipboardData', { value: { files: [], items: [], getData: (type: string) => type === 'text/plain' ? ` @${workspace.active!.path} 写摘要` : '' } });
+  composerInput().dispatchEvent(paste);
+  await nextTick(); await nextTick();
+  expect(paste.defaultPrevented).toBe(true);
+  // 粘贴进来的引用自动补上分隔字符并渲染成引用元素；补字符与粘贴算同一步撤销。
+  expect(assistant.prompt).toBe(`看\u2002@${workspace.active!.path}\u2002写摘要`);
+  expect(composerInput().querySelectorAll('.assistant-inline-reference')).toHaveLength(1);
+  keyInComposer('z', { ctrlKey: true });
+  await nextTick();
+  expect(assistant.prompt).toBe('看');
+});
+
 beforeAll(async () => {
   const { uiLocales } = await import('../../i18n/locale');
-  await Promise.all(uiLocales.map(preloadUiLocale));
+  await Promise.all([preloadAssistantMarkdownEditor(), ...uiLocales.map(preloadUiLocale)]);
 });

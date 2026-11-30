@@ -495,6 +495,10 @@ describe('assistant session coordination', () => {
     expect(store.isFullscreenTab('other')).toBe(false);
     fixture.workspace.activeId = 'other';
     expect(store.fullscreenTabId).toBe('abc123');
+    store.setDisplayMode('window');
+    expect(store.displayMode).toBe('window');
+    expect(store.fullscreenTabId).toBe('');
+    expect(localStorage.getItem('tano.preference.assistantDisplayMode')).toBe('floating');
     store.setDisplayMode('sidebar');
     expect(store.fullscreenTabId).toBe('');
     expect(store.session).toBe(current);
@@ -682,7 +686,7 @@ describe('assistant session coordination', () => {
     fixture.workspace.capabilities.features.objectReferences = false;
     const store = await ready(); await store.selectModel('test'); store.prompt = '总结工作区'; await store.send();
     const names = vi.mocked(transport.request).mock.calls[0][1].tools!.map(tool => tool.function.name);
-    expect(names).toContain('search_documents'); expect(names).toContain('read_document');
+    expect(names).toContain('find'); expect(names).toContain('grep'); expect(names).toContain('read');
     expect(names).not.toContain('read_workspace_objects'); expect(names).not.toContain('query_tasks');
   });
   it('persists models separately for conversations and restores them after reopening', async () => {

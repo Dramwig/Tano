@@ -26,19 +26,50 @@ export interface AssistantDraftAttachment {
   name: string;
   kind: AssistantMediaKind;
   mime: string;
+  fingerprint?: string;
 }
 
 export function clipboardAssistantFiles(data: DataTransfer | null): File[] {
   if (!data) return [];
-  const files = Array.from(data.files);
-  if (files.length) return files;
-  return Array.from(data.items).flatMap(item => {
-    const file = item.kind === 'file' ? item.getAsFile() : null;
-    return file ? [file] : [];
-  });
+  let sawDirectory = false;
+  if (data.items?.length) {
+    const fromItems = Array.from(data.items).flatMap(item => {
+      if (item.kind !== 'file') return [];
+      const entry = (item as DataTransferItem & { webkitGetAsEntry?: () => { isDirectory?: boolean } | null }).webkitGetAsEntry?.();
+      if (entry?.isDirectory) {
+        sawDirectory = true;
+        return [];
+      }
+      const file = item.getAsFile();
+      return file ? [file] : [];
+    });
+    if (fromItems.length || sawDirectory) return fromItems;
+  }
+  return Array.from(data.files ?? []);
 }
 
-export function describeAssistantAttachment(file: File): AssistantDraftAttachment | undefined {
+export async function fingerprintAttachmentFile(file: File): Promise<string> {
+  const data = typeof file.arrayBuffer === 'function'
+    ? await file.arrayBuffer()
+    : await readClipboardFile(file, true) as ArrayBuffer;
+  const bytes = new Uint8Array(data);
+  if (typeof crypto !== 'undefined' && crypto.subtle && typeof crypto.subtle.digest === 'function') {
+    try {
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    } catch { /* Fall back to deterministic local hash when WebCrypto is unavailable. */ }
+  }
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i++) {
+    const byte = bytes[i]!;
+    h1 = Math.imul(h1 ^ byte, 0x01000193);
+    h2 = Math.imul(h2 ^ ((byte + i) & 0xff), 0x01000193);
+  }
+  return `${bytes.length.toString(16)}-${(h1 >>> 0).toString(16).padStart(8, '0')}-${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+export function describeAssistantAttachment(file: File, fingerprint?: string): AssistantDraftAttachment | undefined {
   const extension = /\.([^.]+)$/.exec(file.name)?.[1].toLowerCase() ?? '';
   const media = Object.values(mediaTypes).find(type => type === file.type)
     ?? (Object.hasOwn(mediaTypes, extension) ? mediaTypes[extension] : undefined);
@@ -47,7 +78,7 @@ export function describeAssistantAttachment(file: File): AssistantDraftAttachmen
   const kind = media === 'application/pdf' ? 'pdf' : media ? 'image' : 'file';
   const reportedMime = file.type.length <= 127 && validMime.test(file.type) && file.type !== genericMime ? file.type : undefined;
   const officeMime = Object.hasOwn(officeTypes, extension) ? officeTypes[extension] : undefined;
-  return { id: crypto.randomUUID(), file, name, kind, mime: media ?? officeMime ?? reportedMime ?? genericMime };
+  return { id: crypto.randomUUID(), file, name, kind, mime: media ?? officeMime ?? reportedMime ?? genericMime, ...(fingerprint ? { fingerprint } : {}) };
 }
 
 function readClipboardFile(file: Blob, asText: boolean): Promise<string | ArrayBuffer> {
