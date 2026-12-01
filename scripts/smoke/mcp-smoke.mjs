@@ -41,7 +41,35 @@ const client = connections[0].client;
 try {
   await Promise.all(connections.map(({ client, transport }) => client.connect(transport)));
   const tools = await client.listTools();
-  assert.equal(tools.tools.length, 18);
+  assert.deepEqual(tools.tools.map((tool) => tool.name).sort(), [
+    'tano_core_diagnostics',
+    'tano_create_document',
+    'tano_forge_inspect',
+    'tano_forge_trial',
+    'tano_forge_upsert',
+    'tano_gateway_capabilities',
+    'tano_get_operation',
+    'tano_get_proposal',
+    'tano_list_activity',
+    'tano_list_documents',
+    'tano_live_proposal_status',
+    'tano_overlay_inspect',
+    'tano_overlay_propose',
+    'tano_plugins_inspect',
+    'tano_propose_changes',
+    'tano_propose_document',
+    'tano_query_files',
+    'tano_query_objects',
+    'tano_query_relations',
+    'tano_query_table',
+    'tano_read_activity',
+    'tano_read_document',
+    'tano_read_document_identity',
+    'tano_read_file',
+    'tano_read_workspace_rules',
+    'tano_workbench_commands',
+    'tano_write_document',
+  ]);
   const create = await client.callTool({
     name: 'tano_create_document',
     arguments: { path: 'Shared.md', content: '# Shared\n\nFirst\n' },

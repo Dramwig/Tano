@@ -78,7 +78,7 @@ for (const mode of ['floating', 'sidebar', 'fullscreen']) {
     await expect(page.locator('.ProseMirror p').first()).toHaveText('Alpha bravo charlie');
     await page.keyboard.press('Control+Shift+a');
     await expect(prompt).toBeFocused();
-    await expect(prompt).toHaveValue('保留这条未发送的草稿');
+    await expect(prompt).toHaveText('保留这条未发送的草稿');
   });
 }
 

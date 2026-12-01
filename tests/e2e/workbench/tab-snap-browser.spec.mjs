@@ -687,8 +687,14 @@ test('native tab drag stays alive through snapping and hands an outside release 
   // The native bitmap owns the floating preview throughout this drag.
   await expect(page.locator('.desktop-tab-drag-preview')).toBeHidden();
   expect(await tabs.first().evaluate(node => getComputedStyle(node).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
-  await expect.poll(() => page.locator('.desktop-tab-drag-preview').evaluate(node => getComputedStyle(node).boxShadow)).toContain('8px 22px');
-  expect(await page.locator('.desktop-tab-drag-preview').evaluate(node => getComputedStyle(node).borderRadius)).toBe('8px');
+  const bitmap = await page.evaluate(() => {
+    const { width, height, rgba, grabX, grabY } = window.__nativePreview;
+    const bytes = atob(rgba);
+    const alpha = (x, y) => bytes.charCodeAt(4 * (y * width + x) + 3);
+    return { corner: alpha(0, 0), center: alpha(width >> 1, height >> 1),
+      grabInside: grabX >= 0 && grabY >= 0 && grabX < width && grabY < height };
+  });
+  expect(bitmap).toEqual({ corner: 0, center: 255, grabInside: true });
   const close = tabs.first().locator('.desktop-tab-close');
   await expect(close).toBeHidden();
   expect(await close.evaluate(node => getComputedStyle(node).pointerEvents)).toBe('none');
@@ -700,10 +706,8 @@ test('native tab drag stays alive through snapping and hands an outside release 
   await page.mouse.move(1100, rowY);
   // The native bitmap owns the floating preview throughout this drag.
   await expect(page.locator('.desktop-tab-drag-preview')).toBeHidden();
-  await expect.poll(() => page.locator('.desktop-tab-drag-preview').evaluate((node, rowY) => {
-    const box = node.getBoundingClientRect();
-    return box.left < 1100 && box.right > 1100 && box.top < rowY && box.bottom > rowY;
-  }, rowY)).toBe(true);
+  await expect(tabs.first()).toHaveClass(/desktop-tab-dragging/);
+  expect(await page.evaluate(() => window.__dragEnds)).toBe(0);
   await expect.poll(() => tabs.evaluateAll(nodes => nodes.flatMap(node => node.getAnimations()).filter(animation => animation.playState === 'running').length)).toBe(0);
   // Re-entering over the source slot (before the neighbour) reopens it; leaving collapses it.
   const enterX = Math.round(first.x + 20);
@@ -745,7 +749,7 @@ test('native tab drag stays alive through snapping and hands an outside release 
   expect((await tabs.first().boundingBox()).width).toBeCloseTo(first.width, 2);
   await expect.poll(() => tabs.nth(1).evaluate(node => node.getBoundingClientRect().x)).toBeCloseTo(first.x, 2);
   await page.mouse.up();
-  await page.evaluate(() => window.__releaseNativeDrag({ x: 1500, y: 1000 }));
+  await page.evaluate(() => window.__releaseNativeDrag({ x: 1500, y: 1000, localX: 1500, localY: 1000, overSource: false }));
   await expect.poll(() => page.evaluate(() => window.__detached.length)).toBe(1);
   expect(await page.evaluate(() => window.__detached[0][1])).toMatchObject({ x: 1500, y: 1000, insideSourceWindow: false });
 });

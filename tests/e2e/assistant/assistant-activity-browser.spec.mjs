@@ -22,7 +22,7 @@ test('lays out the reasoning choices and keeps them selectable', async ({ page }
   await expect(selected).toBeChecked();
   await expect(selected).toHaveAccessibleDescription('平衡速度与质量');
   await expect(selected.locator('.assistant-menu-check')).toBeVisible();
-  await expect(menu.locator('.assistant-reasoning-help')).toHaveCSS('border-top-width', '1px');
+  await expect(menu.getByRole('img', { name: '用于当前对话。可用强度取决于所选模型。' })).toBeVisible();
   await menu.getByRole('radio', { name: '低', exact: true }).click();
   await expect(menu).toBeHidden();
   await expect(trigger).toHaveText('低');
@@ -47,7 +47,7 @@ test('opens model connection settings from the model picker', async ({ page }) =
   await panel.getByRole('button', { name: '选择助手模型', exact: true }).click();
   const picker = panel.locator('#assistant-model-options');
   const currentConnection = picker.getByRole('button', { name: '选择模型连接', exact: true });
-  await expect(currentConnection.locator('.connection-avatar')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(currentConnection.locator('.connection-avatar')).toHaveAttribute('data-fallback', 'initials');
   const searchToggle = picker.getByRole('button', { name: '搜索模型列表', exact: true });
   const searchReveal = picker.locator('.assistant-model-search-reveal');
   await expect(searchReveal).toHaveCSS('transition-property', 'grid-template-rows');
@@ -80,7 +80,7 @@ test('opens model connection settings from the model picker', async ({ page }) =
   await page.mouse.wheel(0, 120);
   await expect.poll(() => modelList.evaluate(list => list.scrollTop)).toBeGreaterThan(0);
   await currentConnection.click();
-  await expect(picker.locator('.connection-avatar').first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(picker.locator('.connection-avatar').first()).toHaveAttribute('data-fallback', 'initials');
   await picker.getByRole('button', { name: '返回模型列表', exact: true }).click();
   await picker.getByRole('button', { name: '手动指定对话模型', exact: true }).click();
   const modelId = picker.getByRole('textbox', { name: '当前对话的模型 ID', exact: true });
@@ -107,7 +107,7 @@ test('opens model connection settings from the missing connection alert', async 
     assistant.connections = [];
   });
 
-  const composer = page.locator('.assistant-composer textarea');
+  const composer = page.locator('.assistant-composer-input');
   await composer.fill('总结这篇笔记');
   await composer.press('Enter');
   const alert = page.locator('.assistant-panel').getByRole('alert');
@@ -169,7 +169,7 @@ for (const locale of ['zh-CN', 'en-US']) test(`streams and folds assistant tool 
       if (document.querySelector('.assistant-process[open]')) window.sawAssistantProcessOpen = true;
     }).observe(document.body, { childList: true, attributes: true, subtree: true });
   });
-  await panel.locator('textarea').fill(locale === 'en-US' ? 'Suggest an edit to this note.' : '请提出润色建议。');
+  await panel.locator('.assistant-composer-input').fill(locale === 'en-US' ? 'Suggest an edit to this note.' : '请提出润色建议。');
   await panel.locator('.assistant-send').click();
   await expect(panel.locator('.assistant-process')).toHaveCount(1);
   await expect(panel.locator('.assistant-stop')).toHaveCount(0);

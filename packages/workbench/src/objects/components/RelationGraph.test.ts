@@ -131,7 +131,7 @@ it('moves a node without opening it, releases it on cancellation and opens on a 
 });
 
 it('pans and zooms the viewport and preserves the camera while switching tabs', async () => {
-  const group = svg.firstElementChild!;
+  const group = svg.querySelector(':scope > g')!;
   const original = group.getAttribute('transform');
   pointer(svg, 'pointerdown', 200, 100);
   pointer(svg, 'pointermove', 320, 180);
@@ -161,10 +161,10 @@ it('keeps toolbar controls in the shared header only while the graph tab is acti
     await nextTick();
     expect(root.querySelector('.graph-controls')).toBeNull();
     expect(target.querySelectorAll('.graph-controls')).toHaveLength(1);
-    const original = svg.firstElementChild!.getAttribute('transform');
+    const original = svg.querySelector(':scope > g')!.getAttribute('transform');
     (target.querySelector('[aria-label="放大图谱"]') as HTMLButtonElement).click();
     await nextTick();
-    expect(svg.firstElementChild!.getAttribute('transform')).not.toBe(original);
+    expect(svg.querySelector(':scope > g')!.getAttribute('transform')).not.toBe(original);
     active.value = false;
     await nextTick();
     expect(target.querySelector('.graph-controls')).toBeNull();

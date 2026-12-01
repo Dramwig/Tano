@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 for (const [theme, width, height] of [['light', 1440, 940], ['dark', 1440, 940], ['light', 390, 744], ['light', 1000, 600]]) {
   test(`CC Switch dialog has an opaque themed surface and scrolls (${theme}, ${width}x${height})`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.setViewportSize({ width: 1440, height: 940 });
@@ -9,8 +10,7 @@ for (const [theme, width, height] of [['light', 1440, 940], ['dark', 1440, 940],
     await page.goto('http://127.0.0.1:43845');
     await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('assistant'));
     // Replace only native discovery. Render the real app, settings and theme styles.
-    await page.evaluate(theme => {
-      document.documentElement.dataset.theme = theme;
+    await page.evaluate(() => {
       const assistant = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
       assistant.demo = false;
       assistant.canImportCcSwitch = true;
@@ -18,7 +18,7 @@ for (const [theme, width, height] of [['light', 1440, 940], ['dark', 1440, 940],
         id: String(index), name: `提供商 ${index + 1}`, source: index < 5 ? 'claude' : 'codex',
         endpoint: 'https://example.com/v1', reason: index < 5 ? '暂不支持此接口协议' : null,
       }));
-    }, theme);
+    });
     await page.getByRole('button', { name: /^切换上下文：/ }).click();
     await page.getByRole('button', { name: '设置', exact: true }).click();
     await page.locator('.settings-nav button').filter({ hasText: /^助手$/ }).click();
