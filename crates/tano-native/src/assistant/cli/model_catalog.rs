@@ -20,8 +20,12 @@ pub async fn models(
             .to_vec());
     }
     let runs = data.join("runs");
-    std::fs::create_dir_all(&runs).map_err(|_| "无法创建 CLI 临时目录")?;
-    let directory = tempfile::tempdir_in(runs).map_err(|_| "无法创建 CLI 临时目录")?;
+    let directory = tokio::task::spawn_blocking(move || {
+        std::fs::create_dir_all(&runs).map_err(|_| "无法创建 CLI 临时目录")?;
+        tempfile::tempdir_in(runs).map_err(|_| "无法创建 CLI 临时目录".to_string())
+    })
+    .await
+    .map_err(|_| "创建 CLI 临时目录任务异常中止".to_string())??;
     let mut command = Command::new(executable);
     command
         .args(["app-server", "--listen", "stdio://"])

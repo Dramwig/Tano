@@ -65,7 +65,7 @@ struct BgTaskEntry {
     log: Arc<Mutex<BgTaskLog>>,
     child: Arc<tokio::sync::Mutex<Option<Child>>>,
     #[cfg(windows)]
-    tree: Arc<Mutex<Option<super::cli::ProcessTree>>>,
+    tree: Arc<Mutex<Option<crate::assistant::cli::ProcessTree>>>,
 }
 
 #[derive(Default)]
@@ -136,11 +136,10 @@ impl BackgroundProcessManager {
         let mut child = proc.spawn().map_err(|e| format!("无法启动后台进程：{e}"))?;
 
         #[cfg(windows)]
-        let tree = Arc::new(Mutex::new(
-            child
-                .id()
-                .and_then(|pid| super::cli::ProcessTree::attach(pid).ok()),
-        ));
+        let tree =
+            Arc::new(Mutex::new(child.id().and_then(|pid| {
+                crate::assistant::cli::ProcessTree::attach(pid).ok()
+            })));
 
         let stdout = child.stdout.take();
         let stderr = child.stderr.take();
@@ -438,7 +437,7 @@ pub async fn assistant_shell_task(
     action: String,
     task_id: Option<String>,
     state: State<'_, AppState>,
-    assistant_state: State<'_, super::AssistantState>,
+    assistant_state: State<'_, crate::assistant::AssistantState>,
 ) -> Result<ShellTaskActionResult, String> {
     let _ = with_workspace_session(&workspace_id, state, |_| Ok(()))?;
     match action.as_str() {
@@ -477,7 +476,7 @@ pub async fn assistant_code_rollback(
     workspace_id: String,
     run_id: String,
     state: State<'_, AppState>,
-    assistant_state: State<'_, super::AssistantState>,
+    assistant_state: State<'_, crate::assistant::AssistantState>,
 ) -> Result<CodeRollbackResult, String> {
     let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
     assistant_state

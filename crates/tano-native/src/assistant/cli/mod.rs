@@ -22,11 +22,9 @@ pub enum Kind {
     ClaudeCli,
 }
 
-#[path = "cli_models.rs"]
 mod model_catalog;
 pub use model_catalog::models;
 
-#[path = "cli_stream.rs"]
 mod streaming;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

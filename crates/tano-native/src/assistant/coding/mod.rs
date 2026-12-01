@@ -1,3 +1,7 @@
+pub(crate) mod lsp;
+pub(crate) mod pty;
+pub(crate) mod runtime;
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -211,8 +215,14 @@ fn resolve_write_file(root: &Path, rel: &str) -> Result<(PathBuf, String), Strin
     for component in rel_path.components() {
         if let Component::Normal(part) = component {
             current.push(part);
-            if current.exists() {
-                let canon = std::fs::canonicalize(&current).map_err(|_| "无法解析目标路径")?;
+            if let Ok(meta) = std::fs::symlink_metadata(&current) {
+                let canon = std::fs::canonicalize(&current).map_err(|_| {
+                    if meta.file_type().is_symlink() {
+                        "不允许写入指向无效或工作区之外的符号链接"
+                    } else {
+                        "无法解析目标路径"
+                    }
+                })?;
                 if !canon.starts_with(&canon_root) {
                     return Err("不允许写入工作区之外的路径或符号链接".into());
                 }
@@ -887,23 +897,26 @@ pub async fn assistant_code_edit(
     assistant_state: State<'_, super::AssistantState>,
 ) -> Result<CodeEditResult, String> {
     let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
-    if let Some(ref rid) = run_id {
-        if let Ok((existing, rel)) = resolve_existing_file(&root, &path) {
-            if let Ok(bytes) = std::fs::read(&existing) {
-                assistant_state.checkpoints.record_before_write(
-                    &workspace_id,
-                    rid,
-                    &rel,
-                    Some(bytes),
-                );
-            }
-        }
-    }
-    tokio::task::spawn_blocking(move || {
-        code_edit_impl(&root, &path, &old_text, &new_text, &base_hash)
+    let need_checkpoint = run_id.is_some();
+    let (snapshot, edit_res) = tokio::task::spawn_blocking(move || {
+        let snap = if need_checkpoint {
+            resolve_existing_file(&root, &path)
+                .ok()
+                .and_then(|(existing, rel)| std::fs::read(&existing).ok().map(|bytes| (rel, bytes)))
+        } else {
+            None
+        };
+        let res = code_edit_impl(&root, &path, &old_text, &new_text, &base_hash);
+        (snap, res)
     })
     .await
-    .map_err(|_| "代码编辑任务异常中止".to_string())?
+    .map_err(|_| "代码编辑任务异常中止".to_string())?;
+    if let (Some(rid), Some((rel, bytes))) = (run_id.as_deref(), snapshot) {
+        assistant_state
+            .checkpoints
+            .record_before_write(&workspace_id, rid, &rel, Some(bytes));
+    }
+    edit_res
 }
 
 #[tauri::command]
@@ -917,23 +930,31 @@ pub async fn assistant_code_write(
     assistant_state: State<'_, super::AssistantState>,
 ) -> Result<CodeWriteResult, String> {
     let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
-    if let Some(ref rid) = run_id {
-        if let Ok((target, rel)) = resolve_write_file(&root, &path) {
-            let orig = if target.is_file() {
-                std::fs::read(&target).ok()
-            } else {
-                None
-            };
-            assistant_state
-                .checkpoints
-                .record_before_write(&workspace_id, rid, &rel, orig);
-        }
-    }
-    tokio::task::spawn_blocking(move || {
-        code_write_impl(&root, &path, &content, base_hash.as_deref())
+    let need_checkpoint = run_id.is_some();
+    let (snapshot, write_res) = tokio::task::spawn_blocking(move || {
+        let snap = if need_checkpoint {
+            resolve_write_file(&root, &path).ok().map(|(target, rel)| {
+                let orig = if target.is_file() {
+                    std::fs::read(&target).ok()
+                } else {
+                    None
+                };
+                (rel, orig)
+            })
+        } else {
+            None
+        };
+        let res = code_write_impl(&root, &path, &content, base_hash.as_deref());
+        (snap, res)
     })
     .await
-    .map_err(|_| "代码写入任务异常中止".to_string())?
+    .map_err(|_| "代码写入任务异常中止".to_string())?;
+    if let (Some(rid), Some((rel, orig))) = (run_id.as_deref(), snapshot) {
+        assistant_state
+            .checkpoints
+            .record_before_write(&workspace_id, rid, &rel, orig);
+    }
+    write_res
 }
 
 #[tauri::command]

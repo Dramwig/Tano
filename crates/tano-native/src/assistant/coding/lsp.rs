@@ -202,7 +202,7 @@ struct LspClientHandle {
     server_id: String,
     child: Mutex<Option<Child>>,
     #[cfg(windows)]
-    _tree: Option<super::cli::ProcessTree>,
+    _tree: Option<crate::assistant::cli::ProcessTree>,
     stdin: AsyncMutex<ChildStdin>,
     diagnostics: Arc<Mutex<HashMap<String, Vec<LspDiagnosticItem>>>>,
     diag_tx: watch::Sender<u64>,
@@ -230,7 +230,7 @@ impl LspClientHandle {
         #[cfg(windows)]
         let tree = child
             .id()
-            .and_then(|pid| super::cli::ProcessTree::attach(pid).ok());
+            .and_then(|pid| crate::assistant::cli::ProcessTree::attach(pid).ok());
 
         let mut stdin = child.stdin.take().ok_or("无法打开 LSP stdin")?;
         let mut stdout = BufReader::new(child.stdout.take().ok_or("无法打开 LSP stdout")?);
@@ -447,7 +447,7 @@ pub async fn assistant_lsp_diagnostics(
     workspace_id: String,
     path: String,
     state: State<'_, AppState>,
-    assistant_state: State<'_, super::AssistantState>,
+    assistant_state: State<'_, crate::assistant::AssistantState>,
 ) -> Result<LspDiagnosticsResult, String> {
     let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
     let Some(spec) = server_spec_for_path(&path) else {
@@ -460,8 +460,15 @@ pub async fn assistant_lsp_diagnostics(
         });
     };
 
-    let full_path = resolve_workspace_file(&root, &path)?;
-    let text = std::fs::read_to_string(&full_path).map_err(|_| "无法读取文件内容")?;
+    let root_for_read = root.clone();
+    let path_for_read = path.clone();
+    let (full_path, text) = tokio::task::spawn_blocking(move || {
+        let full_path = resolve_workspace_file(&root_for_read, &path_for_read)?;
+        let text = std::fs::read_to_string(&full_path).map_err(|_| "无法读取文件内容")?;
+        Ok::<(PathBuf, String), String>((full_path, text))
+    })
+    .await
+    .map_err(|_| "读取 LSP 诊断文件任务异常中止".to_string())??;
     let uri = path_to_file_uri(&full_path);
     let key = format!("{workspace_id}:{}", spec.id);
 

@@ -468,7 +468,7 @@ pub async fn assistant_pty_spawn(
     cols: Option<u16>,
     rows: Option<u16>,
     state: State<'_, AppState>,
-    assistant_state: State<'_, super::AssistantState>,
+    assistant_state: State<'_, crate::assistant::AssistantState>,
 ) -> Result<PtySessionSummary, String> {
     let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
     let (work_dir, rel_cwd) = resolve_pty_dir(&root, cwd.as_deref())?;
@@ -489,7 +489,7 @@ pub async fn assistant_pty_write(
     task_id: String,
     input: String,
     state: State<'_, AppState>,
-    assistant_state: State<'_, super::AssistantState>,
+    assistant_state: State<'_, crate::assistant::AssistantState>,
 ) -> Result<(), String> {
     let _ = with_workspace_session(&workspace_id, state, |_| Ok(()))?;
     assistant_state
@@ -504,7 +504,7 @@ pub async fn assistant_pty_resize(
     cols: u16,
     rows: u16,
     state: State<'_, AppState>,
-    assistant_state: State<'_, super::AssistantState>,
+    assistant_state: State<'_, crate::assistant::AssistantState>,
 ) -> Result<(), String> {
     let _ = with_workspace_session(&workspace_id, state, |_| Ok(()))?;
     assistant_state
@@ -518,7 +518,7 @@ pub async fn assistant_pty_read(
     task_id: String,
     strip_ansi: Option<bool>,
     state: State<'_, AppState>,
-    assistant_state: State<'_, super::AssistantState>,
+    assistant_state: State<'_, crate::assistant::AssistantState>,
 ) -> Result<PtyReadResult, String> {
     let _ = with_workspace_session(&workspace_id, state, |_| Ok(()))?;
     assistant_state
@@ -530,7 +530,7 @@ pub async fn assistant_pty_read(
 pub async fn assistant_pty_list(
     workspace_id: String,
     state: State<'_, AppState>,
-    assistant_state: State<'_, super::AssistantState>,
+    assistant_state: State<'_, crate::assistant::AssistantState>,
 ) -> Result<Vec<PtySessionSummary>, String> {
     let _ = with_workspace_session(&workspace_id, state, |_| Ok(()))?;
     Ok(assistant_state.pty.list(&workspace_id))
@@ -541,7 +541,7 @@ pub async fn assistant_pty_kill(
     workspace_id: String,
     task_id: String,
     state: State<'_, AppState>,
-    assistant_state: State<'_, super::AssistantState>,
+    assistant_state: State<'_, crate::assistant::AssistantState>,
 ) -> Result<PtySessionSummary, String> {
     let _ = with_workspace_session(&workspace_id, state, |_| Ok(()))?;
     assistant_state.pty.kill(&workspace_id, &task_id)
