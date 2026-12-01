@@ -266,7 +266,7 @@ try {
 }
 
 function selectInstalledPlugins(page) {
-  return page.getByRole('navigation', { name: '插件中心导航' })
+  return page.getByRole('navigation', { name: '市场导航' })
     .getByRole('button', { name: /^已安装/ }).click();
 }
 

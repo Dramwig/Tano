@@ -32,8 +32,8 @@ async function startInline(page, locale = 'zh-CN') {
   await prepareSelection(page, locale);
   await page.locator('.selection-toolbar').getByRole('button', { name: locale === 'en-US' ? 'Open Tano Assistant' : '打开 Tano 助手', exact: true }).click();
   const inline = page.locator('.inline-assistant');
-  await expect(inline.locator('input')).toBeVisible();
-  await inline.locator('input').fill(locale === 'en-US' ? 'Explain this sentence.' : '解释这句话。');
+  await expect(inline.locator('.inline-assistant-input input[maxlength]')).toBeVisible();
+  await inline.locator('.inline-assistant-input input[maxlength]').fill(locale === 'en-US' ? 'Explain this sentence.' : '解释这句话。');
   await inline.locator('.inline-assistant-send').click();
   await expect(inline.locator('.inline-assistant-conversation')).toBeVisible();
   // This is the real inline -> panel action, after the editor has lost focus.
@@ -44,10 +44,15 @@ async function startInline(page, locale = 'zh-CN') {
 for (const locale of ['zh-CN', 'en-US']) test(`keeps the inline selection for a follow-up in ${locale}`, async ({ page }, testInfo) => {
   await startInline(page, locale);
   const panel = page.locator('.assistant-panel');
-  await panel.locator('textarea').fill(locale === 'en-US' ? 'Edit this in English.' : '改为英文');
+  await panel.locator('.assistant-composer-input').fill(locale === 'en-US' ? 'Edit this in English.' : '改为英文');
   await panel.locator('.assistant-send').click();
   await expect(panel.locator('.assistant-message-assistant')).toHaveCount(2);
   await expect(panel.locator('.assistant-stop')).toHaveCount(0);
+  const changes = panel.locator('.assistant-file-change').last();
+  await changes.locator('summary').click();
+  await changes.getByRole('button', { name: locale === 'en-US' ? 'View diff' : '查看差异', exact: true }).click();
+  await changes.getByRole('button', { name: locale === 'en-US' ? 'Apply changes' : '应用修改', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('assistant').session.messages.at(-1).proposals[0].status)).toBe('applied');
   const result = await page.evaluate(() => {
     const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
     const assistant = pinia._s.get('assistant');
@@ -71,8 +76,8 @@ for (const locale of ['zh-CN', 'en-US']) for (const sourceMode of [false, true])
     await expect(panel.locator('.assistant-contexts > .assistant-context')).toHaveCount(1);
     await expect(panel.locator('.assistant-selection')).toHaveAttribute('title', `inline-context.md\n${selected}`);
     await expect(page.locator('.inline-assistant')).toHaveCount(0);
-    await expect(panel.locator('textarea')).toBeFocused();
-    await panel.locator('textarea').fill(locale === 'en-US' ? 'Explain this sentence.' : '解释这句话。');
+    await expect(panel.locator('.assistant-composer-input')).toBeFocused();
+    await panel.locator('.assistant-composer-input').fill(locale === 'en-US' ? 'Explain this sentence.' : '解释这句话。');
     await page.screenshot({ path: testInfo.outputPath(`launcher-quote-${locale}-${sourceMode ? 'source' : 'rich'}.png`) });
     await panel.locator('.assistant-send').click();
     await expect(panel.locator('.assistant-message-assistant')).toHaveCount(1);
@@ -106,13 +111,17 @@ for (const locale of ['zh-CN', 'en-US']) for (const sourceMode of [false, true])
     expect((await snapshot()).selection).toEqual({ text: selected, from: markdown.indexOf(selected), to: markdown.indexOf(selected) + selected.length });
     await panel.locator('.assistant-selection button').click();
     await expect(panel.locator('.assistant-selection')).toHaveCount(0);
-    await expect(panel.locator('.assistant-contexts > .assistant-context')).toHaveCount(1);
-    await expect(panel.locator('.assistant-contexts > .assistant-context')).toContainText('inline-context.md');
+    await expect(panel.locator('.assistant-contexts')).toHaveCount(0);
     await expect(sentQuote).toHaveText(selected);
-    await panel.locator('textarea').fill(locale === 'en-US' ? 'Summarize the document.' : '总结全文。');
+    const composer = panel.locator('.assistant-composer-input');
+    await composer.fill('@inline-context');
+    await panel.getByRole('option').filter({ hasText: 'inline-context' }).first().click();
+    await composer.press('End');
+    await page.keyboard.insertText(locale === 'en-US' ? ' Summarize the document.' : ' 总结全文。');
     await panel.locator('.assistant-send').click();
     await expect(panel.locator('.assistant-message-assistant')).toHaveCount(2);
     await expect(panel.locator('.assistant-stop')).toHaveCount(0);
+    expect(await snapshot()).toMatchObject({ path: 'inline-context.md' });
     expect((await snapshot()).selection).toBeUndefined();
     await expect(panel.locator('.assistant-message-user').nth(1).locator('.assistant-sent-selection')).toHaveCount(0);
     await expect(sentQuote).toHaveText(selected);
@@ -155,7 +164,7 @@ test('keeps stale inline context scoped and stops instead of editing another sen
     workspace.active.content = workspace.active.content.replace('用于测试普通相对链接与 Wiki 链接。', '这句话已被另一个编辑操作修改。');
   });
   const panel = page.locator('.assistant-panel');
-  await panel.locator('textarea').fill('改为英文');
+  await panel.locator('.assistant-composer-input').fill('改为英文');
   await panel.locator('.assistant-send').click();
   await expect(panel).toContainText('选区内容已变化，请重新选择后发送');
   await expect(panel.locator('.assistant-message-assistant')).toHaveCount(1);
