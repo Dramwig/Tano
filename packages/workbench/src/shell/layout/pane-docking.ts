@@ -1,11 +1,42 @@
 import { dockSideAt } from './pane-layout';
+import { NEAR_TAB_STRIP_BELOW, tabDragSlot, type TabDragGeometry } from '../../tabs/tab-docking';
 import { tabLayoutRect } from '../../tabs/tab-layout';
 import type { PaneDrop } from './pane-layout';
 
+function stripNearPoint(
+  x: number,
+  y: number,
+  document: Document,
+  hit: Element | null,
+): HTMLElement | undefined {
+  if (hit && !hit.closest('.workspace-layout, .desktop-window-titlebar')) return undefined;
+  for (const candidate of document.querySelectorAll<HTMLElement>('[data-tab-pane-id]')) {
+    if (candidate.closest('[inert]')) continue;
+    const rect = candidate.getBoundingClientRect();
+    if (
+      rect.right > rect.left &&
+      rect.bottom > rect.top &&
+      x >= rect.left &&
+      x <= rect.right &&
+      y >= rect.top &&
+      y <= rect.bottom + NEAR_TAB_STRIP_BELOW
+    ) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
 // Both captured pointer drags and Windows native drags use the same hit test.
-export function paneDropAt(x: number, y: number, document: Document = globalThis.document): PaneDrop | undefined {
+export function paneDropAt(
+  x: number,
+  y: number,
+  document: Document = globalThis.document,
+  drag?: TabDragGeometry,
+): PaneDrop | undefined {
   const hit = document.elementFromPoint(x, y);
-  const strip = hit?.closest<HTMLElement>('[data-tab-pane-id]');
+  const strip =
+    hit?.closest<HTMLElement>('[data-tab-pane-id]') ?? stripNearPoint(x, y, document, hit);
   const host = hit?.closest<HTMLElement>('.workspace-panes');
   // Previewing resizes visible panes. Hit-test their original rectangles to
   // retain the narrow edge band and release the preview when leaving that band.
@@ -19,9 +50,22 @@ export function paneDropAt(x: number, y: number, document: Document = globalThis
   const paneId = strip?.dataset.tabPaneId ?? pane?.dataset.paneId;
   if (!paneId) return;
   if (strip) {
-    const tabs = [...strip.querySelectorAll<HTMLElement>('.desktop-tab')];
-    const index = tabs.findIndex(tab => { const box = tabLayoutRect(tab); return x < box.left + box.width / 2; });
-    return { paneId, side: 'center', index: index < 0 ? tabs.length : index };
+    const list = strip.classList.contains('desktop-tab-list')
+      ? strip
+      : strip.querySelector<HTMLElement>('.desktop-tab-list');
+    const listRect = list?.getBoundingClientRect();
+    const listRight =
+      listRect && listRect.right > listRect.left ? listRect.right : undefined;
+    const boxes = [...strip.querySelectorAll<HTMLElement>('.desktop-tab')].map((tab) => ({
+      id: tab.dataset.id,
+      ...tabLayoutRect(tab),
+      away: tab.classList.contains('desktop-tab-away'),
+    }));
+    return {
+      paneId,
+      side: 'center',
+      index: tabDragSlot(boxes, x, drag, listRight).fence,
+    };
   }
   if (!pane) return;
   const rect = (region ?? pane).getBoundingClientRect();

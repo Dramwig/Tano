@@ -4,13 +4,17 @@ import {
   nativeCursorPosition as cursorPosition,
   nativeInvoke as invoke,
 } from '../../platform/native-bridge';
+import { startDragWheelScroll } from '../../platform/drag-wheel-scroll';
 import { isNode } from '@tano/editor/dom-realm';
 import type { DetachedDropPoint } from '../../windows/position';
 import {
+  NEAR_TAB_STRIP_BELOW,
   finishedTabDrag,
   parseTabDragMeta,
   tabDockIndex,
   tabDragMetaType,
+  tabDragSlot,
+  type TabDragGeometry,
   type TabDragMeta,
 } from '../../tabs/tab-docking';
 import { paneDropAt as hitTestPane } from '../../shell/layout/pane-docking';
@@ -71,7 +75,8 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
   const cancelAnimationFrame = (id: number) => window.cancelAnimationFrame(id);
   const getComputedStyle = (element: Element, pseudo?: string | null) =>
     window.getComputedStyle(element, pseudo);
-  const paneDropAt = (x: number, y: number) => hitTestPane(x, y, document);
+  const paneDropAt = (x: number, y: number, drag?: TabDragGeometry) =>
+    hitTestPane(x, y, document, drag);
 
   const paneSlot = computed(() =>
     store.paneDrop?.paneId === props.paneId ? store.paneDrop?.index : undefined,
@@ -90,19 +95,31 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
   }
 
   let sourcePaneDrop: PaneDrop | undefined;
+  function samePaneDrop(a: PaneDrop | undefined, b: PaneDrop | undefined) {
+    return a?.paneId === b?.paneId && a?.side === b?.side && a?.index === b?.index;
+  }
   function clearSourcePaneDrop() {
     if (sourcePaneDrop && store.paneDrop === sourcePaneDrop) store.paneDrop = undefined;
     sourcePaneDrop = undefined;
   }
-  function updatePaneDrop(x: number, y: number, id: string) {
+  function updatePaneDrop(x: number, y: number, id: string, drag?: TabDragGeometry) {
     if (!props.paneId) return;
-    const drop = paneDropAt(x, y);
+    const drop = paneDropAt(x, y, drag);
     const source = store.panes.find((pane) => pane.tabs.includes(id));
-    clearSourcePaneDrop();
-    if (drop && !(drop.side !== 'center' && source?.id === drop.paneId && source.tabs.length === 1)) {
-      store.paneDrop = drop;
-      sourcePaneDrop = store.paneDrop;
+    const next =
+      drop && !(drop.side !== 'center' && source?.id === drop.paneId && source.tabs.length === 1)
+        ? drop
+        : undefined;
+    if (!next) {
+      clearSourcePaneDrop();
+      return;
     }
+    if (sourcePaneDrop && store.paneDrop === sourcePaneDrop && samePaneDrop(sourcePaneDrop, next)) {
+      return;
+    }
+    clearSourcePaneDrop();
+    store.paneDrop = next;
+    sourcePaneDrop = store.paneDrop;
   }
 
   const draggingId = ref('');
@@ -125,6 +142,8 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
   }
 
   let nativePositionId = '';
+  let stopDragWheel: (() => void) | undefined;
+  let pendingNativePoint: { x: number; y: number; host: boolean } | undefined;
   let unlistenNativePosition: (() => void) | undefined;
   let unlistenOverlayReady: (() => void) | undefined;
   const outgoingId = ref('');
@@ -320,38 +339,55 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
   let suppressClick = false;
   let clickTimer: ReturnType<typeof setTimeout> | undefined;
 
-  function updateDropTargetAt(x: number, y: number, id: string) {
+  function setDropTarget(next: { id: string; side: 'before' | 'after' } | undefined) {
+    const previous = dropTarget.value;
+    if (previous?.id === next?.id && previous?.side === next?.side) return;
+    dropTarget.value = next;
+  }
+
+  function updateDropTargetAt(x: number, drag: TabDragGeometry, onStrip: boolean) {
     const list = tabList.value;
-    dropTarget.value = undefined;
-    if (!list || !overStrip(x, y)) return;
-    // Same pointer-based rule as the pane hit test (pane-docking.ts), so the
-    // reorder target and the pane slot never disagree. Past the last tab: append.
-    const tabs = [...list.querySelectorAll<HTMLElement>('.desktop-tab')];
-    const target = tabs.find((tab) => x < tabLayoutRect(tab).right) ?? tabs.at(-1);
-    if (!target || target.dataset.id === id) return;
-    const rect = tabLayoutRect(target);
-    dropTarget.value = {
-      id: target.dataset.id!,
-      side: x < rect.left + rect.width / 2 ? 'before' : 'after',
-    };
+    if (!list || !onStrip) {
+      setDropTarget(undefined);
+      return;
+    }
+    // Same card-centered rule as the pane hit test (pane-docking.ts), so the
+    // reorder target and the pane slot never disagree.
+    const listRect = list.getBoundingClientRect();
+    const listRight = listRect.right > listRect.left ? listRect.right : undefined;
+    const boxes = [...list.querySelectorAll<HTMLElement>('.desktop-tab')].map((tab) => ({
+      id: tab.dataset.id,
+      ...tabLayoutRect(tab),
+      away: tab.classList.contains('desktop-tab-away'),
+    }));
+    setDropTarget(tabDragSlot(boxes, x, drag, listRight).target);
+  }
+
+  function stripRowContainer(list: HTMLElement) {
+    return list.closest<HTMLElement>(
+      '.workspace-tabbar, .workspace-pane-tabbar, .desktop-window-titlebar',
+    );
   }
 
   function stripPoint(x: number, y: number) {
     const list = tabList.value;
     if (!list) return;
     const outside = x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight;
+    if (!outside) return;
     const bounds = list.getBoundingClientRect();
+    const row = stripRowContainer(list)?.getBoundingClientRect();
+    const minX = row && row.right > row.left ? Math.min(bounds.left, row.left) : bounds.left;
+    const maxX = row && row.right > row.left ? Math.max(bounds.right, row.right) : bounds.right;
     if (
-      !outside ||
-      x < bounds.left - 24 ||
-      x > bounds.right + 24 ||
+      x < minX - 24 ||
+      x > maxX + 24 ||
       y < bounds.top - NEAR_STRIP ||
-      y > bounds.bottom
+      y > bounds.bottom + (bounds.bottom > bounds.top ? NEAR_TAB_STRIP_BELOW : 0)
     ) {
       return;
     }
     return {
-      x: Math.max(bounds.left, Math.min(x, bounds.right - 1)),
+      x: Math.max(minX, Math.min(x, maxX - 1)),
       y: (bounds.top + bounds.bottom) / 2,
     };
   }
@@ -364,12 +400,11 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     const list = tabList.value;
     if (!list) return false;
     const rows = list.getBoundingClientRect();
-    if (y < rows.top || y > rows.bottom) return false;
+    const belowTolerance = rows.bottom > rows.top ? NEAR_TAB_STRIP_BELOW : 0;
+    if (y < rows.top || y > rows.bottom + belowTolerance) return false;
     if (x >= rows.left - 24 && x <= rows.right + 24) return true;
-    const row = list
-      .closest<HTMLElement>('.workspace-tabbar, .desktop-window-titlebar')
-      ?.getBoundingClientRect();
-    return !!row && row.width > 0 && x >= row.left && x <= row.right;
+    const row = stripRowContainer(list)?.getBoundingClientRect();
+    return !!row && row.right > row.left && x >= row.left && x <= row.right;
   }
 
   function updateDropTarget() {
@@ -377,15 +412,23 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
       const near = stripPoint(gesture.x, gesture.y);
       const x = near?.x ?? gesture.x;
       const y = near?.y ?? gesture.y;
-      updateDropTargetAt(x, y, gesture.id);
-      updatePaneDrop(x, y, gesture.id);
+      const onStrip = overStrip(x, y);
+      const drag: TabDragGeometry = {
+        id: gesture.id,
+        width: gesture.width,
+        centerOffset: gesture.width / 2 - gesture.grabX,
+      };
+      updateDropTargetAt(x, drag, onStrip);
+      const rows = tabList.value?.getBoundingClientRect();
+      const paneY =
+        onStrip && rows && rows.bottom > rows.top
+          ? Math.min(y, (rows.top + rows.bottom) / 2)
+          : y;
+      updatePaneDrop(x, paneY, gesture.id, drag);
       // One rule: the slot is held only while the pointer is over this tab strip.
       // Anywhere else (content area, another pane, outside the window) it
       // collapses at once, so neighbours never depend on a 32px split band.
-      sourceAway.value = !overStrip(x, y);
-      // The preview stays under the pointer. Only the empty slot in the track
-      // shows where the tab will land; it is placed there on release.
-      if (dragPreview.value) dragPreview.value.top = gesture.y - gesture.grabY;
+      sourceAway.value = !onStrip;
     }
   }
 
@@ -393,19 +436,24 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     const list = tabList.value;
     if (!list) return null;
     const rect = list.getBoundingClientRect();
+    const row = stripRowContainer(list)?.getBoundingClientRect();
+    const minX = row && row.right > row.left ? Math.min(rect.left, row.left) : rect.left;
+    const maxX = row && row.right > row.left ? Math.max(rect.right, row.right) : rect.right;
     if (
-      x < rect.left - 24 ||
-      x > rect.right + 24 ||
+      x < minX - 24 ||
+      x > maxX + 24 ||
       y < rect.top - 24 ||
-      y > rect.bottom + 24
+      y > rect.bottom + NEAR_TAB_STRIP_BELOW
     ) {
       return null;
     }
-    const centers = [...list.querySelectorAll<HTMLElement>('.desktop-tab')].map((tab) => {
-      const box = tabLayoutRect(tab);
-      return box.left + box.width / 2;
-    });
-    return tabDockIndex(x + centerOffset, centers);
+    const listRight = rect.right > rect.left ? rect.right : undefined;
+    const boxes = [...list.querySelectorAll<HTMLElement>('.desktop-tab')].map((tab) => ({
+      id: tab.dataset.id,
+      ...tabLayoutRect(tab),
+      away: tab.classList.contains('desktop-tab-away'),
+    }));
+    return tabDragSlot(boxes, x, { centerOffset }, listRight).fence;
   }
 
   function isFileDropSurface(target: EventTarget | null) {
@@ -414,7 +462,7 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
       !!(
         tabList.value?.parentElement?.contains(target) ||
         blankTrack.value?.contains(target) ||
-        tabList.value?.closest('.workspace-tabbar')?.contains(target)
+        tabList.value?.closest('.workspace-tabbar, .workspace-pane-tabbar')?.contains(target)
       )
     );
   }
@@ -456,6 +504,7 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     const slot = fileSlot.value;
     if (!list || !slot) return;
     const bounds = list.getBoundingClientRect();
+    const beforeScroll = list.scrollLeft;
     // Same guard as scrollWhileDragging: the reserved slot spacer and a strip
     // that is still resizing look like overflow. Scrolling into them pushed the
     // first tab under the navigation buttons and widened the visible gap.
@@ -469,7 +518,7 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     // A slot that was already scrolled into before must not stay there.
     const maxScroll = realScrollRange(list, bounds);
     if (list.scrollLeft > maxScroll) list.scrollLeft = maxScroll;
-    slot.index = fileIndexAt(slot.x);
+    if (list.scrollLeft !== beforeScroll) slot.index = fileIndexAt(slot.x);
     fileScrollFrame = requestAnimationFrame(scrollWhileFileDragging);
   }
 
@@ -484,7 +533,15 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     }
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
-    fileSlot.value = { index: fileIndexAt(event.clientX), x: event.clientX, y: event.clientY };
+    const nextIndex = fileIndexAt(event.clientX);
+    const current = fileSlot.value;
+    if (current) {
+      current.index = nextIndex;
+      current.x = event.clientX;
+      current.y = event.clientY;
+    } else {
+      fileSlot.value = { index: nextIndex, x: event.clientX, y: event.clientY };
+    }
     if (!fileScrollFrame) fileScrollFrame = requestAnimationFrame(scrollWhileFileDragging);
   }
 
@@ -523,7 +580,13 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
       clearIncomingSlot();
       return;
     }
-    const drop = props.paneId ? paneDropAt(event.clientX, event.clientY) : undefined;
+    const drop = props.paneId
+      ? paneDropAt(event.clientX, event.clientY, {
+          id: meta.tabId,
+          width: meta.width,
+          centerOffset: meta.centerOffset,
+        })
+      : undefined;
     const index = props.paneId
       ? drop?.paneId === props.paneId
         ? drop.index
@@ -586,10 +649,15 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
   function scrollWhileDragging() {
     const list = tabList.value;
     if (!gesture || !draggingId.value || !list) return;
+    const point = pendingNativePoint;
+    pendingNativePoint = undefined;
+    if (point && !finishingDrag) updateNativePosition(point.x, point.y);
     const bounds = list.getBoundingClientRect();
+    const beforeScroll = list.scrollLeft;
+    const belowTolerance = bounds.bottom > bounds.top ? NEAR_TAB_STRIP_BELOW : 0;
     if (
       gesture.y >= bounds.top &&
-      gesture.y <= bounds.bottom &&
+      gesture.y <= bounds.bottom + belowTolerance &&
       gesture.x >= bounds.left - 24 &&
       gesture.x <= bounds.right + 24
     ) {
@@ -602,14 +670,15 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
       // tabs), which looked like overflow, scrolled every tab left, and snapped
       // back to 0 once the strip had grown.
       if (!tabLayoutAnimating.value) {
-        const maxScroll = realScrollRange(list, bounds);
-        if (gesture.x < bounds.left + 32) list.scrollLeft = Math.max(0, list.scrollLeft - 10);
-        else if (gesture.x > bounds.right - 32 && list.scrollLeft < maxScroll) {
-          list.scrollLeft = Math.min(maxScroll, list.scrollLeft + 10);
+        if (gesture.x < bounds.left + 32) {
+          if (beforeScroll > 0) list.scrollLeft = Math.max(0, beforeScroll - 10);
+        } else if (gesture.x > bounds.right - 32) {
+          const maxScroll = realScrollRange(list, bounds);
+          if (beforeScroll < maxScroll) list.scrollLeft = Math.min(maxScroll, beforeScroll + 10);
         }
       }
     }
-    updateDropTarget();
+    if (list.scrollLeft !== beforeScroll) updateDropTarget();
     scrollFrame = requestAnimationFrame(scrollWhileDragging);
   }
 
@@ -669,17 +738,28 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
       cancelTabMoves();
       draggingId.value = gesture.id;
       suppressClick = true;
+      stopDragWheel?.();
+      stopDragWheel = startDragWheelScroll(document, {
+        onSettle: () => updateDropTarget(),
+      });
       scrollFrame = requestAnimationFrame(scrollWhileDragging);
     }
-    dragPreview.value = {
-      id: gesture.id,
-      path: gesture.path,
-      dirty: gesture.dirty,
-      left: gesture.x - gesture.grabX,
-      top: gesture.y - gesture.grabY,
-      width: gesture.width,
-      height: gesture.height,
-    };
+    const left = gesture.x - gesture.grabX;
+    const top = gesture.y - gesture.grabY;
+    if (dragPreview.value?.id === gesture.id) {
+      dragPreview.value.left = left;
+      dragPreview.value.top = top;
+    } else {
+      dragPreview.value = {
+        id: gesture.id,
+        path: gesture.path,
+        dirty: gesture.dirty,
+        left,
+        top,
+        width: gesture.width,
+        height: gesture.height,
+      };
+    }
     event.preventDefault();
     updateDropTarget();
   }
@@ -695,6 +775,8 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     gesture = undefined;
     clearSourcePaneDrop();
     cancelAnimationFrame(scrollFrame);
+    stopDragWheel?.();
+    stopDragWheel = undefined;
     nativeDragging = false;
     nativeOutside = false;
     nativeDropSeen = false;
@@ -708,6 +790,7 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     clearTimeout(overlayFallback);
     nativeImage = undefined;
     nativePositionId = '';
+    pendingNativePoint = undefined;
     dragPreview.value = undefined;
     dropTarget.value = undefined;
     if (current.pointerId >= 0 && current.element.hasPointerCapture(current.pointerId)) {
@@ -726,7 +809,7 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     const native = nativeDragging;
     const landing =
       result.kind !== 'detach' && draggingId.value && dragPreview.value
-        ? { ...dragPreview.value }
+        ? { ...dragPreview.value, left: current.x - current.grabX, top: current.y - current.grabY }
         : undefined;
     clearGesture();
     if (native && result.kind !== 'detach') notifyDragFinished(current.id);
@@ -800,23 +883,36 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     }
   }
 
-  async function finishAtSystemCursor(drop?: { x: number; y: number }) {
+  async function finishAtSystemCursor(drop?: {
+    x: number;
+    y: number;
+    localX?: number | null;
+    localY?: number | null;
+  }) {
     if (!gesture || finishingDrag) return;
     finishingDrag = true;
     const current = gesture;
     try {
-      const appWindow = windowContext.native!;
-      const [cursor, origin, scale] = await Promise.all([
-        drop ? Promise.resolve(drop) : cursorPosition(),
-        appWindow.innerPosition(),
-        appWindow.scaleFactor(),
-      ]);
-      if (gesture !== current) return;
-      current.x = (cursor.x - origin.x) / scale;
-      current.y = (cursor.y - origin.y) / scale;
+      let cursor: { x: number; y: number };
+      if (drop && typeof drop.localX === 'number' && typeof drop.localY === 'number') {
+        cursor = drop;
+        current.x = drop.localX;
+        current.y = drop.localY;
+      } else {
+        const appWindow = windowContext.native!;
+        const [resolvedCursor, origin, scale] = await Promise.all([
+          drop ? Promise.resolve(drop) : cursorPosition(),
+          appWindow.innerPosition(),
+          appWindow.scaleFactor(),
+        ]);
+        if (gesture !== current) return;
+        cursor = resolvedCursor;
+        current.x = (cursor.x - origin.x) / scale;
+        current.y = (cursor.y - origin.y) / scale;
+      }
       const near = stripPoint(current.x, current.y);
       if (nativeOutside && !near) {
-        dropTarget.value = undefined;
+        setDropTarget(undefined);
         clearSourcePaneDrop();
       } else {
         updateDropTarget();
@@ -826,6 +922,17 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
         current.x < window.innerWidth &&
         current.y >= 0 &&
         current.y < window.innerHeight;
+      if (nativeDragging && (withinWindow || near) && !dragPreview.value) {
+        dragPreview.value = {
+          id: current.id,
+          path: current.path,
+          dirty: current.dirty,
+          left: current.x - current.grabX,
+          top: current.y - current.grabY,
+          width: current.width,
+          height: current.height,
+        };
+      }
       // No OS drop arrived over this window: deliver the reference ourselves, as
       // for captured pointer drags, and swallow the OS drop if it still shows up.
       if (nativeDragging && !nativeDropSeen && !referenceInserted && withinWindow && !near) {
@@ -876,6 +983,7 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
         clearTimeout(overlayFallback);
         overlayFallback = setTimeout(() => {
           overlayPending.value = false;
+          if (gesture === current) updateNativePosition(current.x, current.y, true);
         }, 500);
         // tabDragImage already paints at device pixels; the icon is decoded and
         // the bitmap encoded before the drag started, so this normally resolves at once.
@@ -894,7 +1002,9 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
             grabY: Math.round((current.grabY + TAB_DRAG_IMAGE_INSET.y) * scale),
           };
         } else {
+          clearTimeout(overlayFallback);
           overlayPending.value = false;
+          updateNativePosition(current.x, current.y, true);
         }
       }
       // The topmost native overlay draws the card everywhere, so the source
@@ -904,6 +1014,8 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
       const drop = await invoke<{
         x: number;
         y: number;
+        localX?: number | null;
+        localY?: number | null;
         cancelled?: boolean;
         overSource?: boolean;
       }>('tab_drag_release', {
@@ -920,10 +1032,21 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
       // dragleave must not turn an invalid drop on this window into a detach
       // (which collapses the tab and makes its neighbours jump).
       if (typeof drop.overSource === 'boolean') nativeOutside = !drop.overSource;
+      const releaseNearStrip =
+        typeof drop.localX === 'number' &&
+        typeof drop.localY === 'number' &&
+        (overStrip(drop.localX, drop.localY) || !!stripPoint(drop.localX, drop.localY));
       // Let the browser finish its native drop dispatch before changing the tab tree.
       // Released over this window, the drop may still be in flight: wait for it
       // (briefly) so an inserted reference is known before the release resolves.
-      if (!nativeOutside && !nativeDropSeen) {
+      // Strip reorders and pane docks never insert references, so they settle at once.
+      if (
+        !nativeOutside &&
+        !nativeDropSeen &&
+        !releaseNearStrip &&
+        !dropTarget.value &&
+        !sourcePaneDrop
+      ) {
         await new Promise<void>((resolve) => {
           const done = () => {
             clearTimeout(timer);
@@ -934,7 +1057,9 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
           nativeDropSignal = done;
         });
       }
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (!releaseNearStrip && !dropTarget.value && !sourcePaneDrop) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
       const ownLayout = store.windowLayouts?.[windowContext.id];
       if (
         store.windowLayouts &&
@@ -1022,6 +1147,11 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     };
     nativeDragging = true;
     nativePositionId = crypto.randomUUID();
+    stopDragWheel?.();
+    stopDragWheel = startDragWheelScroll(document, {
+      dragId: nativePositionId,
+      onSettle: () => updateDropTarget(),
+    });
     nativeOutside = false;
     draggingId.value = id;
     requestAnimationFrame(() => {
@@ -1037,42 +1167,64 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     nativeOutside = false;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-    updateNativePosition(event.clientX, event.clientY);
+    queueNativePosition(event.clientX, event.clientY, false);
   }
 
-  function updateNativePosition(x: number, y: number) {
+  // Native coordinates keep tracking across iframes; DOM dragover accepts drops
+  // and provides a fallback. Coalesce both inputs before reading layout.
+  function queueNativePosition(x: number, y: number, host: boolean) {
+    if (!nativeDragging || !gesture || finishingDrag) return;
+    if (host || !pendingNativePoint?.host) pendingNativePoint = { x, y, host };
+  }
+
+  function updateNativePosition(x: number, y: number, refresh = false) {
     if (!nativeDragging || !gesture) return;
+    const withinWindow = x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight;
+    if (!refresh && gesture.x === x && gesture.y === y &&
+      (!withinWindow || nativeOverlay.value || overlayPending.value || dragPreview.value)) {
+      return;
+    }
     gesture.x = x;
     gesture.y = y;
-    if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) {
-      sourceAway.value = !stripPoint(x, y);
+    if (!withinWindow) {
+      const near = stripPoint(x, y);
+      sourceAway.value = !near;
       // The native drag image owns this area.
       dragPreview.value = undefined;
-      if (stripPoint(x, y)) {
+      if (near) {
         updateDropTarget();
         return;
       }
-      dropTarget.value = undefined;
+      setDropTarget(undefined);
       clearSourcePaneDrop();
       return;
     }
-    // Native drag ghosts are owned by WebView/OS and can disappear over the
-    // source window. Render the in-window preview explicitly, as for pointers.
-    dragPreview.value = {
-      id: gesture.id,
-      path: gesture.path,
-      dirty: gesture.dirty,
-      left: gesture.x - gesture.grabX,
-      top: gesture.y - gesture.grabY,
-      width: gesture.width,
-      height: gesture.height,
-    };
+    // The host draws the card already. Avoid reactive rendering of its hidden copy.
+    if (!nativeOverlay.value && !overlayPending.value) {
+      const left = gesture.x - gesture.grabX;
+      const top = gesture.y - gesture.grabY;
+      if (dragPreview.value?.id === gesture.id) {
+        dragPreview.value.left = left;
+        dragPreview.value.top = top;
+      } else {
+        dragPreview.value = {
+          id: gesture.id,
+          path: gesture.path,
+          dirty: gesture.dirty,
+          left,
+          top,
+          width: gesture.width,
+          height: gesture.height,
+        };
+      }
+    }
     updateDropTarget();
   }
 
   function nativeDragLeave(event: DragEvent) {
     if (!nativeDragging || !gesture || event.relatedTarget) return;
     nativeOutside = true;
+    pendingNativePoint = undefined;
     dragPreview.value = undefined;
     // No dragover follows outside the WebView. Invalidate the last point so the
     // animation-frame hit test cannot keep a squeezed preview alive there.
@@ -1145,7 +1297,7 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
       mounted = true;
       void windowContext.native!
         .listen<{ dragId: string; x: number; y: number }>('tano-tab-drag-position', ({ payload }) => {
-          if (payload.dragId === nativePositionId) updateNativePosition(payload.x, payload.y);
+          if (payload.dragId === nativePositionId) queueNativePosition(payload.x, payload.y, true);
         })
         .then((unlisten) => {
           if (mounted) unlistenNativePosition = unlisten;

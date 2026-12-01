@@ -1,5 +1,6 @@
 import { ownerWindow } from '@tano/editor/dom-realm';
 import { EASE_EXIT, MOTION_DURATION, canAnimate } from '@tano/editor/motion';
+import { startDragWheelScroll } from '../platform/drag-wheel-scroll';
 import { nativeInvoke, nativeListen } from '../platform/native-bridge';
 import { TAB_DRAG_IMAGE_INSET, encodeTabDragImage, tabDragImage } from '../tabs/tab-drag-image';
 
@@ -49,7 +50,7 @@ export function warmFileDragIcon(row: HTMLElement) {
  * is not clipped at the window edge. The page card stays hidden underneath, follows
  * the host's positions, and only shows for the release fade. */
 export function fileDragImage(row: HTMLElement, label: string, pointer: { x: number; y: number },
-  native?: FileDragNative) {
+  native?: FileDragNative, callbacks?: FileDragCallbacks) {
   const win = ownerWindow(row);
   const doc = row.ownerDocument;
   const scale = win.devicePixelRatio || 1;
@@ -69,7 +70,7 @@ export function fileDragImage(row: HTMLElement, label: string, pointer: { x: num
   // Keep the cursor near the card's left edge, vertically centred on the row grab point.
   const grabX = Math.min(Math.max(pointer.x - rect.left, 12), width - 12);
   const hot = { x: insetX + grabX, y: insetY + CARD_HEIGHT / 2 };
-  startCard(doc, canvas, scale, hot, pointer, native);
+  startCard(doc, canvas, scale, hot, pointer, native, callbacks);
   // Fully transparent native image: the page card is the only visible one.
   const blank = doc.createElement('canvas');
   blank.width = blank.height = 1;
@@ -81,17 +82,25 @@ export function fileDragImage(row: HTMLElement, label: string, pointer: { x: num
 }
 
 /** Native window the drag starts in; `label` is what `tab_drag_release` expects. */
-export interface FileDragNative { label: string }
+export interface FileDragNative {
+  label: string;
+  onWheelSettle?: (point: { x: number; y: number }) => void;
+}
+
+export interface FileDragCallbacks {
+  onWheelSettle?: (point: { x: number; y: number }) => void;
+}
 
 // If the host never confirms its overlay, the page card comes back after this.
 const OVERLAY_FALLBACK = 500;
 const ENCODE_WAIT = 150;
 let nativeDragSeq = 0;
 
-let card: { element: HTMLCanvasElement; detach: () => void } | undefined;
+let card: { element: HTMLCanvasElement; sync: () => void; detach: () => void } | undefined;
 
 function startCard(doc: Document, source: HTMLCanvasElement, scale: number,
-  hot: { x: number; y: number }, pointer: { x: number; y: number }, native?: FileDragNative) {
+  hot: { x: number; y: number }, pointer: { x: number; y: number },
+  native?: FileDragNative, callbacks?: FileDragCallbacks) {
   if (card) { card.detach(); card.element.remove(); card = undefined; }
   // A canvas copy paints synchronously (an <img> from a data URL would decode late).
   const element = doc.createElement('canvas');
@@ -101,8 +110,17 @@ function startCard(doc: Document, source: HTMLCanvasElement, scale: number,
   element.setAttribute('aria-hidden', 'true');
   element.style.cssText = `position:fixed;left:0;top:0;width:${source.width / scale}px;height:${source.height / scale}px;` +
     'pointer-events:none;z-index:2147483000;transform-origin:30% 50%;will-change:translate;';
-  const place = (x: number, y: number) => { element.style.translate = `${x - hot.x}px ${y - hot.y}px`; };
-  place(pointer.x, pointer.y);
+  let lastX = pointer.x;
+  let lastY = pointer.y;
+  let pageVisible = !native;
+  const dragId = native ? `file-drag-${++nativeDragSeq}` : undefined;
+  const sync = () => { element.style.translate = `${lastX - hot.x}px ${lastY - hot.y}px`; };
+  const place = (x: number, y: number) => {
+    lastX = x;
+    lastY = y;
+    if (pageVisible) sync();
+  };
+  sync();
   doc.body.append(element);
   const win = ownerWindow(doc.body);
   // `drag` fires on the source for the whole gesture; (0, 0) marks the final or
@@ -112,29 +130,40 @@ function startCard(doc: Document, source: HTMLCanvasElement, scale: number,
   };
   const end = () => settleFileDragCard();
   let stopNative = () => {};
+  const stopWheel = startDragWheelScroll(doc, {
+    dragId,
+    onSettle: callbacks?.onWheelSettle ?? native?.onWheelSettle,
+  });
   win.addEventListener('drag', move as EventListener, true);
   win.addEventListener('dragover', move as EventListener, true);
   win.addEventListener('dragend', end, true);
   const current = {
     element,
+    sync,
     detach: () => {
       win.removeEventListener('drag', move as EventListener, true);
       win.removeEventListener('dragover', move as EventListener, true);
       win.removeEventListener('dragend', end, true);
+      stopWheel();
       stopNative();
     },
   };
   card = current;
-  if (native) stopNative = startNativeOverlay(current, source, scale, hot, place, native, win);
+  if (native && dragId) {
+    stopNative = startNativeOverlay(current, dragId, source, scale, hot, place, () => {
+      pageVisible = true;
+      sync();
+      element.style.opacity = '';
+    }, native, win);
+  }
 }
 
 /** Hands the card to the host overlay used by tab drags. Returns a cleanup for the
  * page-side listeners; the host overlay itself ends when the mouse button is released. */
-function startNativeOverlay(current: NonNullable<typeof card>, source: HTMLCanvasElement,
+function startNativeOverlay(current: NonNullable<typeof card>, dragId: string, source: HTMLCanvasElement,
   scale: number, hot: { x: number; y: number }, place: (x: number, y: number) => void,
-  native: FileDragNative, win: Window) {
+  showPage: () => void, native: FileDragNative, win: Window) {
   const { element } = current;
-  const dragId = `file-drag-${++nativeDragSeq}`;
   let active = true;
   const unlisten: Array<() => void> = [];
   const listen = <T>(event: string, handler: (payload: T) => void) => {
@@ -145,7 +174,6 @@ function startNativeOverlay(current: NonNullable<typeof card>, source: HTMLCanva
   // One renderer at a time: hide the page card right away rather than show two
   // copies that drift apart, and bring it back if the overlay never shows up.
   element.style.opacity = '0';
-  const showPage = () => { element.style.opacity = ''; };
   let fallback: number | undefined = win.setTimeout(showPage, OVERLAY_FALLBACK);
   listen<{ dragId: string; x: number; y: number }>('tano-tab-drag-position', (payload) => {
     if (payload.dragId !== dragId) return;
@@ -201,8 +229,9 @@ export function settleFileDragCard() {
   const current = card;
   if (!current) return;
   card = undefined;
-  const { element, detach } = current;
+  const { element, sync, detach } = current;
   detach(); // stop following the pointer, keep the element for the fade
+  sync();
   const removeCard = () => element.remove();
   if (!canAnimate(element)) {
     removeCard();

@@ -824,6 +824,7 @@ button:hover {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-anchor: none;
   overscroll-behavior: contain;
   margin: 0;
   padding-bottom: 16px;

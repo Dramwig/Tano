@@ -482,8 +482,7 @@ async function onTabKeydown(event: KeyboardEvent) {
         ...previewStyle,
         opacity: previewOpacity,
         filter: referenceReveal ? `blur(${referenceReveal.opacity * 4}px)` : undefined,
-        left: `${dragPreview.left}px`,
-        top: `${dragPreview.top}px`,
+        translate: `${dragPreview.left}px ${dragPreview.top}px`,
         width: `${dragPreview.width}px`,
         height: `${dragPreview.height}px`,
       }"

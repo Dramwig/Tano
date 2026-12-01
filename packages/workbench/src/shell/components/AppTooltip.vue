@@ -157,6 +157,7 @@ function show(button: HTMLElement, point?: { x: number; y: number }) {
 }
 function enter(event: PointerEvent | FocusEvent) {
   if ('pointerType' in event && event.pointerType === 'touch') return;
+  if ('buttons' in event && event.buttons !== 0) return;
   const target = event.target;
   if (!(isElement(target))) return;
   const button = target.closest<HTMLElement>(`[data-tooltip], ${editorLinkSelector}`);
@@ -205,6 +206,7 @@ onMounted(() => {
   document.addEventListener('focusin', enter, true);
   document.addEventListener('focusout', leave, true);
   document.addEventListener('pointerdown', dismiss, true);
+  document.addEventListener('dragstart', hide, true);
   document.addEventListener('click', dismiss, true);
   window.addEventListener('keydown', escape, true);
   window.addEventListener('scroll', scroll, true);
@@ -224,6 +226,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('focusin', enter, true);
   document.removeEventListener('focusout', leave, true);
   document.removeEventListener('pointerdown', dismiss, true);
+  document.removeEventListener('dragstart', hide, true);
   document.removeEventListener('click', dismiss, true);
   window.removeEventListener('keydown', escape, true);
   window.removeEventListener('scroll', scroll, true);

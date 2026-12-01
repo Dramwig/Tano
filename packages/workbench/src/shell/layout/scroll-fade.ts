@@ -11,12 +11,22 @@ export const vScrollFade: ObjectDirective<HTMLElement> = {
     const cancelAnimationFrame = (id: number) => window.cancelAnimationFrame(id);
     const { ResizeObserver, MutationObserver } = window;
     let frame = 0;
+    let lastTop = '';
+    let lastBottom = '';
     const update = () => {
       frame = 0;
       const top = Math.max(0, element.scrollTop);
       const bottom = Math.max(0, element.scrollHeight - element.clientHeight - top - 1);
-      element.style.setProperty('--scroll-fade-top', `${Math.min(18, top)}px`);
-      element.style.setProperty('--scroll-fade-bottom', `${Math.min(18, bottom)}px`);
+      const nextTop = `${Math.round(Math.min(18, top) * 2) / 2}px`;
+      const nextBottom = `${Math.round(Math.min(18, bottom) * 2) / 2}px`;
+      if (nextTop !== lastTop) {
+        lastTop = nextTop;
+        element.style.setProperty('--scroll-fade-top', nextTop);
+      }
+      if (nextBottom !== lastBottom) {
+        lastBottom = nextBottom;
+        element.style.setProperty('--scroll-fade-bottom', nextBottom);
+      }
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);

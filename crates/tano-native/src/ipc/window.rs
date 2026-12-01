@@ -65,46 +65,85 @@ pub(crate) async fn tab_drag_release(
                 .map_err(|e| e.to_string())?
                 .map(|bitmap| tab_drag_preview::Preview::new(bitmap, source as _))
                 .transpose()?;
+            let wheel = crate::window::drag_wheel::DragWheelCapture::new(source as _);
             let mut overlay_announced = false;
+            let mut last_cursor: Option<(i32, i32)> = None;
+            let mut last_emit: Option<std::time::Instant> = None;
             while unsafe { GetAsyncKeyState(VK_LBUTTON.into()) < 0 } {
                 if unsafe { GetAsyncKeyState(VK_ESCAPE.into()) < 0 } {
                     return Ok(serde_json::json!({"x": 0, "y": 0, "cancelled": true}));
                 }
                 let mut cursor = POINT { x: 0, y: 0 };
                 if unsafe { GetCursorPos(&mut cursor) } != 0 {
-                    if let Some(preview) = &preview {
-                        preview.update(cursor, source as _)?;
-                        // The card is now really on screen: only then may the
-                        // renderer hand its DOM copy over, so it never vanishes first.
-                        if !overlay_announced {
-                            overlay_announced = true;
+                    let moved = last_cursor != Some((cursor.x, cursor.y));
+                    if moved || !overlay_announced {
+                        last_cursor = Some((cursor.x, cursor.y));
+                        if let Some(preview) = &preview {
+                            preview.update(cursor, source as _)?;
+                            // The card is now really on screen: only then may the
+                            // renderer hand its DOM copy over, so it never vanishes first.
+                            if !overlay_announced {
+                                overlay_announced = true;
+                                if let Some(drag_id) = &drag_id {
+                                    let _ = window.emit(
+                                        "tano-tab-drag-overlay-ready",
+                                        serde_json::json!({ "dragId": drag_id }),
+                                    );
+                                }
+                            }
+                        }
+                        if moved
+                            && last_emit.is_none_or(|at| {
+                                at.elapsed() >= std::time::Duration::from_millis(8)
+                            })
+                        {
                             if let Some(drag_id) = &drag_id {
-                                let _ = window.emit(
-                                    "tano-tab-drag-overlay-ready",
-                                    serde_json::json!({ "dragId": drag_id }),
-                                );
+                                let mut local = cursor;
+                                if unsafe {
+                                    windows_sys::Win32::Graphics::Gdi::ScreenToClient(
+                                        source as _,
+                                        &mut local,
+                                    )
+                                } != 0
+                                {
+                                    last_emit = Some(std::time::Instant::now());
+                                    let _ = window.emit(
+                                        "tano-tab-drag-position",
+                                        serde_json::json!({
+                                            "dragId": drag_id,
+                                            "x": local.x as f64 / scale,
+                                            "y": local.y as f64 / scale,
+                                        }),
+                                    );
+                                }
                             }
                         }
                     }
+                }
+                if let Some((delta_x, delta_y)) = wheel.poll(4) {
                     if let Some(drag_id) = &drag_id {
-                        let mut local = cursor;
-                        if unsafe {
-                            windows_sys::Win32::Graphics::Gdi::ScreenToClient(
-                                source as _,
-                                &mut local,
-                            )
-                        } != 0
+                        let mut local = POINT { x: 0, y: 0 };
+                        if unsafe { GetCursorPos(&mut local) } != 0
+                            && unsafe {
+                                windows_sys::Win32::Graphics::Gdi::ScreenToClient(
+                                    source as _,
+                                    &mut local,
+                                )
+                            } != 0
                         {
                             let _ = window.emit(
-                                "tano-tab-drag-position",
+                                "tano-tab-drag-wheel",
                                 serde_json::json!({
-                                    "dragId": drag_id, "x": local.x as f64 / scale, "y": local.y as f64 / scale
+                                    "dragId": drag_id,
+                                    "x": local.x as f64 / scale,
+                                    "y": local.y as f64 / scale,
+                                    "deltaX": delta_x,
+                                    "deltaY": delta_y,
                                 }),
                             );
                         }
                     }
                 }
-                std::thread::sleep(std::time::Duration::from_millis(16));
             }
             let mut point = POINT { x: 0, y: 0 };
             if unsafe { GetCursorPos(&mut point) } == 0 {
@@ -121,7 +160,18 @@ pub(crate) async fn tab_drag_release(
                 let hit = WindowFromPoint(point);
                 !hit.is_null() && GetAncestor(hit, GA_ROOT) as usize == source
             };
-            Ok(serde_json::json!({"x": point.x, "y": point.y, "overSource": over_source}))
+            let mut local = point;
+            let local_point = unsafe {
+                windows_sys::Win32::Graphics::Gdi::ScreenToClient(source as _, &mut local) != 0
+            }
+            .then(|| (local.x as f64 / scale, local.y as f64 / scale));
+            Ok(serde_json::json!({
+                "x": point.x,
+                "y": point.y,
+                "localX": local_point.map(|(x, _)| x),
+                "localY": local_point.map(|(_, y)| y),
+                "overSource": over_source,
+            }))
         })
         .await
         .map_err(|error| error.to_string())?

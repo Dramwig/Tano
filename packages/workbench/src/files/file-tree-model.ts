@@ -15,12 +15,24 @@ export function indexFileTree(entries: readonly FileEntry[]) {
     if (!folders.has(parent)) folders.set(parent, children);
     children.push(file);
   }
-  for (const children of folders.values()) children.sort((a, b) => {
-    if (a.kind !== b.kind) return a.kind === 'directory' ? -1 : 1;
-    if (a.path === '开始使用.md') return -1;
-    if (b.path === '开始使用.md') return 1;
-    return compareNames(a.name, b.name);
-  });
+  for (const children of folders.values()) children.sort(compareEntries);
+  return folders;
+}
+
+function compareEntries(a: FileEntry, b: FileEntry) {
+  if (a.kind !== b.kind) return a.kind === 'directory' ? -1 : 1;
+  if (a.path === '开始使用.md') return -1;
+  if (b.path === '开始使用.md') return 1;
+  return compareNames(a.name, b.name);
+}
+
+/** Overlay transient drag slots without sorting the unchanged workspace again. */
+export function withFileTreeDropPreview(base: Map<string, FileEntry[]>, preview: readonly FileEntry[]) {
+  if (!preview.length) return base;
+  const folders = new Map(base);
+  for (const [parent, placeholders] of indexFileTree(preview)) {
+    folders.set(parent, [...(base.get(parent) ?? []), ...placeholders].sort(compareEntries));
+  }
   return folders;
 }
 

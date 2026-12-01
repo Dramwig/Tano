@@ -453,11 +453,31 @@ export function staggerIn(root: Element | null | undefined, selector: string, op
   return picked;
 }
 
-export function flipFrom(element: HTMLElement, from: DOMRect, to: DOMRect = element.getBoundingClientRect(), delay = 0) {
-  const dx = from.left - to.left, dy = from.top - to.top;
+const flips = new WeakMap<HTMLElement, Animation>();
+
+export function settleFlip(element: HTMLElement) {
+  flips.get(element)?.cancel();
+  flips.delete(element);
+}
+
+export function flipFrom(
+  element: HTMLElement,
+  from: DOMRect,
+  to?: DOMRect,
+  delay = 0,
+  kind: SpringKind = 'snappy',
+) {
+  if (!to) settleFlip(element);
+  const target = to ?? element.getBoundingClientRect();
+  settleFlip(element);
+  const dx = from.left - target.left, dy = from.top - target.top;
   if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
-  element.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }],
-    { duration: MOTION_DURATION.snappy, easing: spring('snappy'), composite: 'add', delay, fill: 'backwards' });
+  const animation = element.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }],
+    { duration: MOTION_DURATION[kind], easing: spring(kind), delay, fill: 'backwards' });
+  flips.set(element, animation);
+  const clear = () => { if (flips.get(element) === animation) flips.delete(element); };
+  animation.onfinish = clear;
+  animation.oncancel = clear;
 }
 
 /* Height motion ------------------------------------------------------------ */
@@ -518,11 +538,30 @@ export function collapseElement(element: HTMLElement, enter: boolean, done: () =
   animation.addEventListener('cancel', done);
 }
 
+function scrollContainer(element: HTMLElement): HTMLElement | undefined {
+  const win = ownerWindow(element);
+  for (let node = element.parentElement; node && node !== element.ownerDocument.documentElement; node = node.parentElement) {
+    if (node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1) {
+      const style = win.getComputedStyle(node);
+      if (/^(auto|scroll|overlay)$/.test(style.overflowY) || /^(auto|scroll|overlay)$/.test(style.overflowX)) {
+        return node;
+      }
+    }
+  }
+  return undefined;
+}
+
 /** Snapshot keyed children before a render; call the returned `play()` after
  * the DOM has updated. Unchanged keys move with FLIP, new keys rise in and
  * removed keys leave through a ghost. Read-only between calls. */
-export function captureList(root: HTMLElement | null | undefined, selector: string, key: (element: HTMLElement) => string | undefined, options: { enter?: boolean; exit?: boolean; maxEnter?: number; strip?: string[]; fold?: boolean } = {}) {
+export function captureList(root: HTMLElement | null | undefined, selector: string, key: (element: HTMLElement) => string | undefined, options: { enter?: boolean; exit?: boolean; maxEnter?: number; strip?: string[]; fold?: boolean; slot?: boolean } = {}) {
   if (!root || !canAnimate(root) || !root.getClientRects().length) return () => {};
+  const slotMode = !!options.slot;
+  const allowExit = options.exit !== false && !slotMode;
+  const allowFold = !!options.fold && !slotMode;
+  const scroller = scrollContainer(root);
+  const scrollLeft = scroller?.scrollLeft ?? 0;
+  const scrollTop = scroller?.scrollTop ?? 0;
   const before = new Map<string, Snapshot>();
   const view = root.getBoundingClientRect();
   for (const element of root.querySelectorAll<HTMLElement>(selector)) {
@@ -534,7 +573,7 @@ export function captureList(root: HTMLElement | null | undefined, selector: stri
       before.set(id, { rect });
       continue;
     }
-    before.set(id, { rect, ghost: options.exit === false ? undefined : element });
+    before.set(id, { rect, ghost: allowExit ? element : undefined });
   }
   // Clone now: the original node will be detached or reused after the render.
   for (const snapshot of before.values()) if (snapshot.ghost) snapshot.ghost = snapshot.ghost.cloneNode(true) as HTMLElement;
@@ -543,14 +582,23 @@ export function captureList(root: HTMLElement | null | undefined, selector: stri
     const seen = new Set<string>();
     let entering = 0;
     const host = root;
-    const next = root.getBoundingClientRect();
-    const rows: { id: string; element: HTMLElement; rect: DOMRect }[] = [];
-    const after = new Map<string, DOMRect>();
+    const candidates: { id: string; element: HTMLElement }[] = [];
     for (const element of root.querySelectorAll<HTMLElement>(selector)) {
       if (element.closest('[data-motion-ghost]')) continue;
       const id = key(element);
       if (!id) continue;
+      // Settle interrupted FLIPs before reading layout so `after` measures the
+      // true destination box in a single pass instead of stacking animations.
+      if (before.has(id)) settleFlip(element);
       seen.add(id);
+      candidates.push({ id, element });
+    }
+    const scrollDx = (scroller?.scrollLeft ?? 0) - scrollLeft;
+    const scrollDy = (scroller?.scrollTop ?? 0) - scrollTop;
+    const next = root.getBoundingClientRect();
+    const rows: { id: string; element: HTMLElement; rect: DOMRect }[] = [];
+    const after = new Map<string, DOMRect>();
+    for (const { id, element } of candidates) {
       const rect = element.getBoundingClientRect();
       rows.push({ id, element, rect });
       after.set(id, rect);
@@ -558,14 +606,15 @@ export function captureList(root: HTMLElement | null | undefined, selector: stri
     const near = (rect: DOMRect) => rect.bottom >= next.top - 80 && rect.top <= next.bottom + 80;
     const edgeOf = (id: string | undefined, side: 'top' | 'bottom'): Edge | undefined => {
       const from = id ? before.get(id)?.rect : undefined, to = id ? after.get(id) : undefined;
-      return from && to ? { from: from[side], to: to[side] } : undefined;
+      return from && to ? { from: from[side] - (side === 'top' || side === 'bottom' ? scrollDy : 0), to: to[side] } : undefined;
     };
     const leavingAny = [...before.keys()].some(id => !seen.has(id));
     // Collapse: hold the followers while the leaving rows start fading.
-    const delay = options.fold && options.exit !== false && leavingAny ? FOLD_EXIT_DELAY : 0;
+    const delay = allowFold && allowExit && leavingAny ? FOLD_EXIT_DELAY : 0;
+    const flipKind: SpringKind = slotMode ? 'smooth' : 'snappy';
     let below: string | undefined;
     const enterEdge = new Map<string, Edge>();
-    if (options.fold) for (let index = rows.length - 1; index >= 0; index--) {
+    if (allowFold) for (let index = rows.length - 1; index >= 0; index--) {
       const { id } = rows[index];
       if (before.has(id)) below = id;
       else { const edge = edgeOf(below, 'top'); if (edge) enterEdge.set(id, edge); }
@@ -573,8 +622,19 @@ export function captureList(root: HTMLElement | null | undefined, selector: stri
     for (const { id, element, rect } of rows) {
       if (!near(rect)) continue;
       const previous = before.get(id);
-      if (previous) { flipFrom(element, previous.rect, rect, delay); continue; }
+      if (previous) {
+        const adjusted = scrollDx || scrollDy
+          ? ({ left: previous.rect.left - scrollDx, top: previous.rect.top - scrollDy } as DOMRect)
+          : previous.rect;
+        flipFrom(element, adjusted, rect, delay, flipKind);
+        continue;
+      }
       if (options.enter === false || entering >= (options.maxEnter ?? 24)) continue;
+      if (slotMode) {
+        entering++;
+        element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOTION_DURATION.exit, easing: spring('smooth'), fill: 'backwards' });
+        continue;
+      }
       const edge = enterEdge.get(id);
       if (!edge) { riseIn(element, Math.min(entering++, 10) * 14, 4); continue; }
       // Expand: uncovered in place by the rows moving down, fading in.
@@ -583,13 +643,13 @@ export function captureList(root: HTMLElement | null | undefined, selector: stri
       clip.onfinish = () => clip.cancel();
       element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOTION_DURATION.smooth, easing: spring('smooth'), delay, fill: 'backwards' });
     }
-    if (options.exit === false) return;
+    if (!allowExit) return;
     below = undefined;
     const old = [...before];
     for (let index = old.length - 1; index >= 0; index--) {
       const [id, snapshot] = old[index];
       if (seen.has(id)) { below = id; continue; }
-      const edge = options.fold ? edgeOf(below, 'top') : undefined;
+      const edge = allowFold ? edgeOf(below, 'top') : undefined;
       ghostExit(snapshot.ghost, snapshot.rect, host, { strip: options.strip, cover: edge && { edge, delay } });
     }
   };

@@ -251,3 +251,18 @@ it('only shows truncated tooltips when a target element actually overflows', asy
     card.remove();
   }
 });
+
+it('suppresses hover hints while a button is held and hides active hints on dragstart', async () => {
+  button.dataset.tooltip = '新标签页';
+  button.dispatchEvent(new MouseEvent('pointerover', { bubbles: true, buttons: 1 }));
+  await vi.advanceTimersByTimeAsync(250); await flush();
+  expect(hint()).toBeNull();
+
+  button.dispatchEvent(new MouseEvent('pointerover', { bubbles: true, buttons: 0 }));
+  await vi.advanceTimersByTimeAsync(250); await flush();
+  expect(hint()?.textContent).toContain('新标签页');
+
+  button.dispatchEvent(new Event('dragstart', { bubbles: true }));
+  await flush();
+  expect(hint()).toBeNull();
+});
