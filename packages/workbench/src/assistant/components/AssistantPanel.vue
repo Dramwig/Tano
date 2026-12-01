@@ -2784,7 +2784,9 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-panel-fullscreen { position: relative; inset: auto; z-index: auto; flex: 1; width: 100%; height: 100%; border-left: 0; background: transparent; }
 .assistant-panel-fullscreen .assistant-heading { background: transparent; }
 /* Standalone window: one row shared with the native window controls (138px, see DesktopWindow). */
-.assistant-heading.assistant-heading-windowed { height: var(--desktop-titlebar-height, 44px); min-height: 0; padding: 0 142px 0 10px; user-select: none; }
+.assistant-heading.assistant-heading-windowed { height: var(--desktop-titlebar-height, 44px); min-height: 0; padding: 0 142px 0 10px; cursor: grab; user-select: none; }
+.assistant-heading.assistant-heading-windowed:active { cursor: grabbing; }
+.assistant-heading-windowed .assistant-popover { cursor: default; }
 .assistant-heading-windowed .assistant-title { font-size: 13px; }
 .assistant-heading-windowed .assistant-more-menu { right: 138px; }
 /* macOS: traffic lights sit on the left (~70px incl. inset), nothing on the right. */
