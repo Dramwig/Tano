@@ -154,7 +154,10 @@ pub async fn authorize(
         .remove(&session.account.provider)
         .ok_or("尚未配置此平台的 OAuth 应用，请按账号导入文档配置后重启")?;
     let redirect = callback_url(&config.redirect_uri)?;
-    let listener = std::net::TcpListener::bind(("127.0.0.1", redirect.port().unwrap()))
+    let port = redirect
+        .port()
+        .ok_or_else(|| "OAuth 回调地址缺少有效端口".to_string())?;
+    let listener = std::net::TcpListener::bind(("127.0.0.1", port))
         .map_err(|_| "账号授权回调端口被占用，请完成已有授权或修改配置")?;
     listener
         .set_nonblocking(true)

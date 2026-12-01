@@ -9,6 +9,7 @@ const AUXILIARY_PREFIX: &str = "aux-";
 enum Kind {
     Tab,
     Settings,
+    Assistant,
 }
 
 fn request(opener: &str, url: &str) -> Option<(String, Kind)> {
@@ -28,6 +29,7 @@ fn request(opener: &str, url: &str) -> Option<(String, Kind)> {
     let kind = match kind {
         "tab" => Kind::Tab,
         "settings" => Kind::Settings,
+        "assistant" => Kind::Assistant,
         _ => return None,
     };
     Some((format!("{AUXILIARY_PREFIX}{id}"), kind))
@@ -69,6 +71,18 @@ pub fn create_main(
                 .on_new_window(|_, _| NewWindowResponse::Deny);
             builder = match kind {
                 Kind::Tab => builder.min_inner_size(800.0, 580.0),
+                Kind::Assistant => {
+                    let builder = builder.min_inner_size(360.0, 440.0);
+                    // macOS keeps the system traffic lights, overlaid on the
+                    // assistant heading (44px tall, see AssistantPanel.vue).
+                    #[cfg(target_os = "macos")]
+                    let builder = builder
+                        .decorations(true)
+                        .title_bar_style(tauri::TitleBarStyle::Overlay)
+                        .hidden_title(true)
+                        .traffic_light_position(tauri::LogicalPosition::new(16.0, 15.0));
+                    builder
+                }
                 Kind::Settings => {
                     let Some(parent) = handle.get_webview_window("main") else {
                         return NewWindowResponse::Deny;
@@ -103,6 +117,10 @@ mod tests {
         assert_eq!(
             request("main", "about:blank#tano-aux=settings&kind=settings"),
             Some(("aux-settings".into(), Kind::Settings))
+        );
+        assert_eq!(
+            request("main", "about:blank#tano-aux=assistant&kind=assistant"),
+            Some(("aux-assistant".into(), Kind::Assistant))
         );
         for url in [
             "about:blank",

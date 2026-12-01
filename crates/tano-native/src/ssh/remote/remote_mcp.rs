@@ -74,11 +74,15 @@ pub async fn sync_remote_mcp(
     transport: &dyn RemoteTransport,
     local_script: &Path,
 ) -> Result<SshMcpSyncResult, String> {
-    if !local_script.is_file() {
-        return Err("本机未找到打包的 tano-mcp.cjs，请先运行 npm run mcp:build".into());
-    }
-    let local_bytes =
-        std::fs::read(local_script).map_err(|e| format!("无法读取 tano-mcp.cjs：{e}"))?;
+    let script_path = local_script.to_path_buf();
+    let local_bytes = tokio::task::spawn_blocking(move || {
+        if !script_path.is_file() {
+            return Err("本机未找到打包的 tano-mcp.cjs，请先运行 npm run mcp:build".to_string());
+        }
+        std::fs::read(&script_path).map_err(|e| format!("无法读取 tano-mcp.cjs：{e}"))
+    })
+    .await
+    .map_err(|_| "读取 tano-mcp.cjs 任务异常中止".to_string())??;
     let local_sha = hash(&local_bytes);
 
     let node_out = transport
@@ -234,12 +238,24 @@ pub async fn read_remote_agent_changes(
         .await
         .map_err(|e| format!("读取远端 Agent 活动日志失败：{e}"))?;
 
-    let temp_dir = tempfile::tempdir().map_err(|e| e.to_string())?;
-    let agents_dir = temp_dir.path().join("agents");
-    std::fs::create_dir_all(&agents_dir).map_err(|e| e.to_string())?;
-    let local_db = agents_dir.join(format!("{workspace_id}.sqlite"));
-    std::fs::write(&local_db, bytes).map_err(|e| e.to_string())?;
-    agent::changes_for_root_str(temp_dir.path(), workspace_id, remote_root, selected)
+    let workspace_id_owned = workspace_id.to_owned();
+    let remote_root_owned = remote_root.to_owned();
+    let selected_owned = selected.map(str::to_owned);
+    tokio::task::spawn_blocking(move || {
+        let temp_dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+        let agents_dir = temp_dir.path().join("agents");
+        std::fs::create_dir_all(&agents_dir).map_err(|e| e.to_string())?;
+        let local_db = agents_dir.join(format!("{workspace_id_owned}.sqlite"));
+        std::fs::write(&local_db, bytes).map_err(|e| e.to_string())?;
+        agent::changes_for_root_str(
+            temp_dir.path(),
+            &workspace_id_owned,
+            &remote_root_owned,
+            selected_owned.as_deref(),
+        )
+    })
+    .await
+    .map_err(|_| "解析远端 Agent 活动日志任务异常中止".to_string())?
 }
 
 #[cfg(test)]
