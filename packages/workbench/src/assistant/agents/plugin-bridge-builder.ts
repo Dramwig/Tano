@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { nativeInvoke as invoke } from '../../platform/native-bridge';
 import { lintMarkdown, type AssistantRequest, type AssistantToolCall } from '@tano/protocol';
 import type { AssistantDeferredToolGroup } from '../engine';
 import { memoryRegistry } from '../context/memory';
@@ -82,7 +82,7 @@ export function buildAssistantPluginBridge(options: {
     !background &&
     runtime.native &&
     !runtime.mobile &&
-    runtime.adapter.mode === 'desktop';
+    runtime.adapter?.mode === 'desktop';
   const nativeCodeEnabled = nativeDesktop && !!codingMode && !workspaceReadOnly;
   const includeShell = nativeCodeEnabled;
   const useUnifiedFiles = !!unifiedFiles && !inline && !background;

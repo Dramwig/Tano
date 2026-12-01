@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import './plugin-center.css';
 import { computed, inject, ref, watch } from 'vue';
-import { ArrowUpRight, Download, LoaderCircle, ShieldCheck } from 'lucide-vue-next';
+import { Download, FileInput, Info, LoaderCircle, PanelsTopLeft, ShieldCheck, SquareTerminal, TriangleAlert } from 'lucide-vue-next';
 import { checkPluginCompatibility, type PluginMode } from '@tano/protocol';
 import { t } from '../../../i18n/i18n';
 import { vEnterStagger } from '../../../shell/layout/enter-stagger';
@@ -67,6 +67,16 @@ const active = ref('详细信息');
 watch(tabs, (values) => {
   if (!values.includes(active.value)) active.value = values[0];
 });
+const catalogEntry = computed(() => bundledPluginCatalog.find((item) => item.manifest.id === props.pluginId));
+const installKind = computed(() => {
+  const item = selectedInstallation.value;
+  if (!item) return '';
+  if (item.system) return t('系统插件');
+  return item.scope === 'user' ? t('全局插件') : t('工作区插件');
+});
+const hasDetailSections = computed(
+  () => Boolean(detail.value?.appearance) || Boolean(detail.value?.objectTypes.length) || Boolean(detail.value?.relationTypes.length),
+);
 const modeLabels: Record<PluginMode, string> = {
   get required() {
     return t('必需');
@@ -85,376 +95,793 @@ const modeLabels: Record<PluginMode, string> = {
 <template>
   <article
     v-if="detail"
-    v-enter-stagger="{ items: '.detail-heading, .dialog-intro, .detail-footer, .center-nav, .detail-description, .detail-section', key: detail.id }"
+    v-enter-stagger="{ items: '.pd-hero, .pd-notice, .pd-tabs, .pd-body', key: detail.id }"
     class="plugin-detail-page"
   >
-    <p v-if="error || store.pluginError" role="alert">{{ error || store.pluginError }}</p>
-    <p v-if="status" role="status">{{ status }}</p>
+    <div class="pd-shell">
+      <p v-if="error || store.pluginError" class="pd-notice pd-error" role="alert">
+        <TriangleAlert :size="15" aria-hidden="true" /><span>{{ error || store.pluginError }}</span>
+      </p>
+      <p v-if="status" class="pd-notice" role="status">{{ status }}</p>
 
-    <div class="detail-heading">
-      <PluginIcon :id="detail.id" />
-      <div>
-        <h3>{{ detail.name }}</h3>
-        <p>
-          v{{ detail.version }} · {{ detail.id
-          }}<span v-if="selectedInstallation?.system"> · {{ t('系统插件') }}</span>
-          <span v-else-if="selectedInstallation?.scope === 'user'"> · {{ t('全局插件') }}</span>
-          <span v-else-if="selectedInstallation"> · {{ t('工作区插件') }}</span>
-        </p>
+      <header class="pd-hero">
+        <PluginIcon :id="detail.id" :size="88" />
+        <div class="pd-hero-copy">
+          <h1>{{ detail.name }}</h1>
+          <p v-if="detail.description" class="pd-summary">{{ detail.description }}</p>
+          <div class="pd-meta">
+            <span>v{{ detail.version }}</span>
+            <span v-if="installKind">{{ installKind }}</span>
+            <span v-else-if="catalogEntry">{{ t(catalogEntry.category.label) }}</span>
+            <span v-if="selectedInstallation" class="pd-state" :class="{ enabled: selectedInstallation.enabled }"
+              ><i aria-hidden="true" />{{ selectedInstallation.enabled ? t('已启用') : t('已停用') }}</span
+            >
+          </div>
+          <div class="detail-footer pd-actions">
+            <template v-if="selectedInstallation"
+              ><button
+                class="pc-button pc-secondary"
+                :disabled="
+                  busy ||
+                  selectedInstallation.rule?.mode === 'required' ||
+                  selectedInstallation.rule?.mode === 'disabled'
+                "
+                @click="change({ id: detail.id, enabled: !selectedInstallation.enabled })"
+              >
+                {{ selectedInstallation.enabled ? t('停用插件') : t('启用插件') }}</button
+              ><button
+                v-if="!selectedInstallation.system"
+                class="pc-button pc-text uninstall"
+                :disabled="busy || (selectedInstallation.scope !== 'user' && !store.canManagePlugins)"
+                @click="change({ uninstall: detail.id })"
+              >
+                {{ t('卸载插件') }}
+              </button></template
+            ><template v-else>
+              <button
+                class="pc-button pc-primary"
+                :disabled="busy || !store.canManagePlugins"
+                @click="installFromCatalog(detail, 'workspace')"
+              >
+                <Download v-if="!busy" :size="15" /><LoaderCircle v-else class="pc-spin" :size="15" />{{
+                  busy ? t('正在安装…') : t('安装插件')
+                }}
+              </button>
+              <button
+                v-if="!userScopeBlocked"
+                class="pc-button pc-secondary"
+                :disabled="busy"
+                @click="installFromCatalog(detail, 'user')"
+              >
+                {{ t('安装为全局插件') }}
+              </button>
+            </template>
+          </div>
+        </div>
+      </header>
+
+      <p v-if="!compatibility.compatible" role="alert" class="pd-notice pd-warning">
+        <TriangleAlert :size="15" aria-hidden="true" /><span>{{ compatibility.reason }}</span>
+      </p>
+      <p v-if="selectedInstallation?.shadowedUserPlugin" role="status" class="pd-notice">
+        <Info :size="15" aria-hidden="true" /><span>{{
+          t('当前工作区已锁定此插件版本，正在优先使用工作区版本；切换到其他工作区后恢复你的全局版本。')
+        }}</span>
+      </p>
+
+      <nav class="center-nav pd-tabs" :aria-label="t('插件详情')">
+        <button
+          v-for="tab in tabs"
+          :key="tab"
+          type="button"
+          :class="{ active: active === tab }"
+          :aria-pressed="active === tab"
+          @click="active = tab"
+        >
+          {{ t(tab) }}
+        </button>
+      </nav>
+
+      <div class="pd-body">
+        <div class="pd-main">
+          <section v-if="active === tabKeys.details">
+            <!-- The hero already shows the description; repeat a fallback only when it is missing. -->
+            <p v-if="!detail.description" class="pd-description">
+              {{ t('为当前工作区添加自定义对象与关系。') }}
+            </p>
+            <section v-if="detail.appearance" class="pd-section">
+              <h2>{{ t('主题与图标') }}</h2>
+              <ul class="pd-list">
+                <li v-for="color in detail.appearance.colors" :key="`color-${color.id}`">
+                  <span class="pd-label">{{ t('配色主题') }}</span><strong>{{ color.label }}</strong>
+                </li>
+                <li v-for="icons in detail.appearance.icons" :key="`icons-${icons.id}`">
+                  <span class="pd-label">{{ t('文件与目录图标') }}</span><strong>{{ icons.label }}</strong>
+                </li>
+                <li
+                  v-for="iconRef in (detail.appearance.iconRefs ?? []).filter((ref) => !detail?.appearance?.icons?.some((item) => item.id === ref.id))"
+                  :key="`ref-${iconRef.id}`"
+                >
+                  <span class="pd-label">{{ t('文件与目录图标') }}</span><strong>{{ iconRef.label }}</strong>
+                </li>
+                <li v-for="layout in detail.appearance.layouts" :key="`layout-${layout.id}`">
+                  <span class="pd-label">{{ t('布局风格') }}</span><strong>{{ layout.label }}</strong>
+                </li>
+                <li v-for="shape in detail.appearance.shapes" :key="`shape-${shape.id}`">
+                  <span class="pd-label">{{ t('形态与密度') }}</span><strong>{{ shape.label }}</strong>
+                </li>
+                <li v-for="preset in detail.appearance.presets" :key="`preset-${preset.id}`">
+                  <span class="pd-label">{{ t('主题预设') }}</span><strong>{{ preset.label }}</strong>
+                </li>
+              </ul>
+              <p class="pd-hint">
+                {{ t('安装后在设置 → 外观应用预设，或分别选择配色、图标、布局和形态。未指定的项保持当前。') }}
+              </p>
+            </section>
+            <section v-if="detail.objectTypes.length" class="pd-section">
+              <h2>{{ t('扩展对象') }} <span class="pd-count">{{ detail.objectTypes.length }}</span></h2>
+              <ul class="pd-list">
+                <li v-for="type in detail.objectTypes" :key="type.type">
+                  <strong>{{ type.label }}</strong>
+                  <span class="pd-muted">{{ type.fields?.map((field) => field.label).join('、') || t('无额外字段') }}</span>
+                </li>
+              </ul>
+            </section>
+            <section v-if="detail.relationTypes.length" class="pd-section">
+              <h2>{{ t('连接关系') }} <span class="pd-count">{{ detail.relationTypes.length }}</span></h2>
+              <div class="pd-chips">
+                <span v-for="relation in detail.relationTypes" :key="relation.type">{{ relation.label }}</span>
+              </div>
+            </section>
+            <p v-if="!hasDetailSections" class="pd-empty">
+              {{ t('此插件没有新增对象类型。') }}
+            </p>
+          </section>
+
+          <section v-if="active === tabKeys.features">
+            <section v-if="detailViews.length" class="pd-section">
+              <h2>{{ t('视图') }} <span class="pd-count">{{ detailViews.length }}</span></h2>
+              <ul class="pd-list">
+                <li v-for="view in detailViews" :key="view.key">
+                  <PanelsTopLeft :size="15" class="pd-row-icon" aria-hidden="true" />
+                  <strong>{{ view.label }}</strong>
+                  <button
+                    type="button"
+                    class="pc-button pc-secondary pd-row-action"
+                    :disabled="!store.pluginViews.some((item) => item.key === view.key)"
+                    @click="store.openPluginView(view.pluginId, view.id)"
+                  >
+                    {{ t('打开') }}
+                  </button>
+                </li>
+              </ul>
+            </section>
+            <section v-if="commands.length" class="pd-section">
+              <h2>{{ t('命令') }} <span class="pd-count">{{ commands.length }}</span></h2>
+              <ul class="pd-list">
+                <li v-for="command in commands" :key="command.id">
+                  <SquareTerminal :size="15" class="pd-row-icon" aria-hidden="true" />
+                  <strong>{{ command.label }}</strong>
+                  <kbd v-if="command.shortcut" class="pd-kbd">{{ command.shortcut }}</kbd>
+                </li>
+              </ul>
+            </section>
+            <section v-if="fileHandlers.length" class="pd-section">
+              <h2>{{ t('文件打开器') }} <span class="pd-count">{{ fileHandlers.length }}</span></h2>
+              <ul class="pd-list">
+                <li v-for="(handler, index) in fileHandlers" :key="index">
+                  <FileInput :size="15" class="pd-row-icon" aria-hidden="true" />
+                  <span class="pd-chips">
+                    <span v-for="extension in handler.extensions" :key="extension">{{ extension }}</span>
+                  </span>
+                  <span class="pd-muted pd-row-end">{{ handler.mode === 'editor' ? t('编辑') : t('预览') }}</span>
+                </li>
+              </ul>
+            </section>
+          </section>
+
+          <section v-if="active === tabKeys.permissions">
+            <section v-if="detail.manifestVersion === 2" class="pd-section">
+              <h2>{{ t('运行权限') }}</h2>
+              <ul class="pd-list">
+                <li v-for="permission in detail.permissions" :key="permission">
+                  <ShieldCheck :size="15" class="pd-row-icon" aria-hidden="true" />
+                  <span>{{ permissionLabels[permission] }}</span>
+                </li>
+                <li v-if="!detail.permissions.length">
+                  <ShieldCheck :size="15" class="pd-row-icon" aria-hidden="true" />
+                  <span>{{ t('仅显示插件界面') }}</span>
+                </li>
+                <li v-if="detail.networkOrigins.length">
+                  <span class="pd-label">{{ t('网络来源：') }}</span>
+                  <span class="pd-chips"><span v-for="origin in detail.networkOrigins" :key="origin">{{ origin }}</span></span>
+                </li>
+                <li v-if="detail.nativeCommands.length">
+                  <span class="pd-label">{{ t('本机能力：') }}</span>
+                  <span class="pd-chips"><span v-for="command in detail.nativeCommands" :key="command">{{ command }}</span></span>
+                </li>
+              </ul>
+              <p class="pd-hint">
+                {{
+                  selectedInstallation?.system
+                    ? t('随应用提供，默认启用，无需单独授权；版本随应用更新。')
+                    : t('授权绑定当前内容摘要；更新后需要重新授权。')
+                }}
+              </p>
+              <div
+                v-if="selectedInstallation && !selectedInstallation.system"
+                class="pd-inline-actions"
+              >
+                <button class="pc-button pc-secondary" @click="authorize(!selectedInstallation.authorized)">
+                  {{ selectedInstallation.authorized ? t('撤销此设备授权') : t('授权此版本运行') }}
+                </button>
+                <button
+                  v-if="
+                    selectedInstallation.scope === 'user' &&
+                    !selectedInstallation.globallyAuthorized &&
+                    store.canManagePlugins
+                  "
+                  class="pc-button pc-secondary"
+                  @click="authorize(true, { allWorkspaces: true })"
+                >
+                  {{ t('在我的全部个人工作区授权此版本') }}
+                </button>
+              </div>
+              <p v-if="selectedInstallation?.globallyAuthorized" class="pd-hint">
+                {{ t('此精确版本已授权在你可管理的个人工作区自动运行；非管理员的团队工作区仍需单独授权。') }}
+              </p>
+              <p
+                v-if="selectedInstallation?.scope === 'user' && selectedInstallation.personalCodePolicy === 'block'"
+                role="alert"
+                class="pd-notice pd-warning"
+              >
+                <TriangleAlert :size="15" aria-hidden="true" /><span>{{ t('当前工作区管理员策略禁止个人代码插件运行。') }}</span>
+              </p>
+              <p
+                v-else-if="selectedInstallation?.scope === 'user' && selectedInstallation.personalCodePolicy === 'read-only'"
+                role="status"
+                class="pd-notice"
+              >
+                <Info :size="15" aria-hidden="true" /><span>{{ t('当前工作区管理员策略仅允许个人代码插件只读访问，所有写入操作将被拦截。') }}</span>
+              </p>
+            </section>
+          </section>
+
+          <section v-if="active === tabKeys.settings">
+            <section v-if="selectedInstallation?.scope === 'user'" class="pd-section plugin-policy">
+              <h2>{{ t('全局插件设置') }}</h2>
+              <p class="pd-hint">{{ t('此插件为全局安装，跨工作区生效；设置保存在当前设备的应用数据中，不写入工作区文件。') }}</p>
+              <PluginSettingsForm v-if="settingsSchema?.length" v-model="settingsText" :schema="settingsSchema" :disabled="busy" :developer-mode="isDeveloperMode" />
+              <label v-else
+                >{{ t('个人设置')
+                }}<textarea
+                  v-model="settingsText"
+                  :aria-label="t('插件个人设置')"
+                  rows="4"
+                  spellcheck="false"
+                />
+              </label>
+              <label v-if="detail.manifestVersion === 2"
+                >{{ t('限制可访问目录（可选，每行一个目录前缀）')
+                }}<textarea
+                  v-model="pathScopesText"
+                  :aria-label="t('插件目录权限范围')"
+                  :placeholder="t('例如：日报/')"
+                  rows="2"
+                  spellcheck="false"
+                />
+              </label>
+              <div class="pd-inline-actions">
+                <button class="pc-button pc-primary" :disabled="busy" @click="saveUserSettings">
+                  {{ t('保存全局设置') }}
+                </button>
+              </div>
+            </section>
+            <section
+              v-else-if="selectedInstallation?.rule && !selectedInstallation.system && store.canManagePlugins"
+              class="pd-section plugin-policy"
+            >
+              <h2>{{ t('工作区规则') }}</h2>
+              <p class="pd-hint">
+                {{
+                  t(
+                    '保存后影响此工作区的所有成员。必需仍需成员各自授权代码；禁止会在成员同步后停止运行，共享设置变更会重新启动已授权实例。',
+                  )
+                }}
+              </p>
+              <label
+                >{{ t('启用方式')
+                }}<select v-model="policyMode" :aria-label="t('插件工作区规则')">
+                  <option value="required">{{ t('必需') }}</option>
+                  <option value="recommended">{{ t('推荐') }}</option>
+                  <option value="optional">{{ t('允许自行启用') }}</option>
+                  <option value="disabled">{{ t('禁止') }}</option>
+                </select></label
+              >
+              <PluginSettingsForm v-if="settingsSchema?.length" v-model="settingsText" :schema="settingsSchema" :disabled="busy" :developer-mode="isDeveloperMode" />
+              <label v-else
+                >{{ t('共享设置')
+                }}<textarea
+                  v-model="settingsText"
+                  :aria-label="t('插件共享设置')"
+                  rows="4"
+                  spellcheck="false"
+                />
+              </label>
+              <label v-if="detail.manifestVersion === 2"
+                >{{ t('限制可访问目录（可选，每行一个目录前缀）')
+                }}<textarea
+                  v-model="pathScopesText"
+                  :aria-label="t('插件目录权限范围')"
+                  :placeholder="t('例如：日报/')"
+                  rows="2"
+                  spellcheck="false"
+                />
+              </label>
+              <label v-if="detail.manifestVersion === 2 && isDeveloperMode"
+                >{{ t('插件包 HTTPS 地址（可选）')
+                }}<input v-model="sourceUrl" :aria-label="t('插件包下载地址')" type="url"
+              /></label>
+              <div class="pd-inline-actions">
+                <button class="pc-button pc-primary" :disabled="busy" @click="savePolicy">
+                  {{ t('保存工作区规则') }}
+                </button>
+              </div>
+            </section>
+            <p v-else-if="selectedInstallation?.rule && !selectedInstallation.system" class="pd-hint">
+              {{ t('启用方式由工作区管理员控制：') }}{{ modeLabels[selectedInstallation.rule.mode] }}
+            </p>
+            <PluginMaintenance
+              v-if="selectedInstallation && !selectedInstallation.system && detail.manifestVersion === 2"
+              :id="detail.id"
+              :developer-mode="isDeveloperMode"
+            />
+          </section>
+        </div>
+
+        <aside class="pd-aside" :aria-label="t('插件信息')">
+          <h2>{{ t('插件信息') }}</h2>
+          <dl>
+            <div>
+              <dt>{{ t('版本') }}</dt>
+              <dd>{{ detail.version }}</dd>
+            </div>
+            <div>
+              <dt>{{ t('标识符') }}</dt>
+              <dd class="pd-mono">{{ detail.id }}</dd>
+            </div>
+            <div v-if="catalogEntry">
+              <dt>{{ t('分类') }}</dt>
+              <dd>{{ t(catalogEntry.category.label) }}</dd>
+            </div>
+            <div v-if="installKind">
+              <dt>{{ t('安装范围') }}</dt>
+              <dd>{{ installKind }}</dd>
+            </div>
+          </dl>
+          <p class="pd-scope">
+            <ShieldCheck :size="15" aria-hidden="true" /><span
+              >{{
+                !selectedInstallation
+                  ? t('插件操作遵循你的文档权限。')
+                  : selectedInstallation.system
+                    ? t('系统插件随应用提供；启用偏好仅保存在此设备。')
+                    : selectedInstallation.scope === 'user'
+                      ? t('全局插件保存在此设备的应用数据中，跨工作区生效，不写入工作区文件。')
+                      : t('版本与共享设置保存在工作区；代码和缓存保存在应用数据中。')
+              }}<template v-if="selectedInstallation"> {{ t('插件操作遵循你的文档权限。') }}</template></span
+            >
+          </p>
+        </aside>
       </div>
-      <span
-        v-if="selectedInstallation"
-        class="plugin-state"
-        :class="{ enabled: selectedInstallation.enabled }"
-        >{{ selectedInstallation.enabled ? t('已启用') : t('已停用') }}</span
-      >
     </div>
-    <p v-if="!compatibility.compatible" role="alert" class="dialog-intro">
-      {{ compatibility.reason }}
-    </p>
-    <p v-if="selectedInstallation?.shadowedUserPlugin" role="status" class="dialog-intro">
-      {{ t('当前工作区已锁定此插件版本，正在优先使用工作区版本；切换到其他工作区后恢复你的全局版本。') }}
-    </p>
-    <footer class="detail-footer">
-      <template v-if="selectedInstallation"
-        ><button
-          v-if="!selectedInstallation.system"
-          class="pc-button pc-text uninstall"
-          :disabled="busy || (selectedInstallation.scope !== 'user' && !store.canManagePlugins)"
-          @click="change({ uninstall: detail.id })"
-        >
-          {{ t('卸载插件') }}</button
-        ><button
-          class="pc-button pc-secondary"
-          :disabled="
-            busy ||
-            selectedInstallation.rule?.mode === 'required' ||
-            selectedInstallation.rule?.mode === 'disabled'
-          "
-          @click="change({ id: detail.id, enabled: !selectedInstallation.enabled })"
-        >
-          {{ selectedInstallation.enabled ? t('停用插件') : t('启用插件') }}
-        </button></template
-      ><template v-else>
-        <button
-          class="pc-button pc-primary"
-          :disabled="busy || !store.canManagePlugins"
-          @click="installFromCatalog(detail, 'workspace')"
-        >
-          <Download v-if="!busy" :size="15" /><LoaderCircle v-else class="pc-spin" :size="15" />{{
-            busy ? t('正在安装…') : t('安装插件')
-          }}
-        </button>
-        <button
-          v-if="!userScopeBlocked"
-          class="pc-button pc-secondary"
-          :disabled="busy"
-          @click="installFromCatalog(detail, 'user')"
-        >
-          {{ t('安装为全局插件') }}
-        </button>
-      </template>
-    </footer>
-    <nav class="center-nav" :aria-label="t('插件详情')">
-      <button
-        v-for="tab in tabs"
-        :key="tab"
-        :class="{ active: active === tab }"
-        :aria-pressed="active === tab"
-        @click="active = tab"
-      >
-        {{ t(tab) }}
-      </button>
-    </nav>
-    <section v-if="active === tabKeys.details">
-      <p class="detail-description">
-        {{ detail.description || t('为当前工作区添加自定义对象与关系。') }}
-      </p>
-      <section v-if="detail.appearance" class="detail-section">
-        <h4>{{ t('主题与图标') }}</h4>
-        <p v-for="color in detail.appearance.colors" :key="color.id">
-          {{ t('配色主题') }}：{{ color.label }}
-        </p>
-        <p v-for="icons in detail.appearance.icons" :key="icons.id">
-          {{ t('文件与目录图标') }}：{{ icons.label }}
-        </p>
-        <p
-          v-for="iconRef in (detail.appearance.iconRefs ?? []).filter((ref) => !detail?.appearance?.icons?.some((item) => item.id === ref.id))"
-          :key="iconRef.id"
-        >
-          {{ t('文件与目录图标') }}：{{ iconRef.label }}
-        </p>
-        <p v-for="layout in detail.appearance.layouts" :key="layout.id">
-          {{ t('布局风格') }}：{{ layout.label }}
-        </p>
-        <p v-for="shape in detail.appearance.shapes" :key="shape.id">
-          {{ t('形态与密度') }}：{{ shape.label }}
-        </p>
-        <p v-for="preset in detail.appearance.presets" :key="preset.id">
-          {{ t('主题预设') }}：{{ preset.label }}
-        </p>
-        <p>
-          {{
-            t('安装后在设置 → 外观应用预设，或分别选择配色、图标、布局和形态。未指定的项保持当前。')
-          }}
-        </p>
-      </section>
-      <section class="detail-section">
-        <h4>
-          {{ t('扩展对象') }} <span>{{ detail.objectTypes.length }}</span>
-        </h4>
-        <div v-for="type in detail.objectTypes" :key="type.type" class="detail-type">
-          <strong>{{ type.label }}</strong>
-          <p>{{ type.fields?.map((field) => field.label).join('、') || t('无额外字段') }}</p>
-        </div>
-        <p v-if="!detail.objectTypes.length" class="dialog-intro">
-          {{ t('此插件没有新增对象类型。') }}
-        </p>
-      </section>
-      <section class="detail-section">
-        <h4>
-          {{ t('连接关系') }} <span>{{ detail.relationTypes.length }}</span>
-        </h4>
-        <div class="detail-relations">
-          <span v-for="relation in detail.relationTypes" :key="relation.type">{{
-            relation.label
-          }}</span
-          ><span v-if="!detail.relationTypes.length">{{ t('无新增关系类型') }}</span>
-        </div>
-      </section>
-    </section>
-    <section v-if="active === tabKeys.permissions">
-      <section v-if="detail.manifestVersion === 2" class="detail-section">
-        <h4>{{ t('运行权限') }}</h4>
-        <p>
-          {{
-            detail.permissions.map((permission) => permissionLabels[permission]).join('、') ||
-            t('仅显示插件界面')
-          }}
-        </p>
-        <p v-if="detail.networkOrigins.length">
-          {{ t('网络来源：') }}{{ detail.networkOrigins.join('、') }}
-        </p>
-        <p v-if="detail.nativeCommands.length">
-          {{ t('本机能力：') }}{{ detail.nativeCommands.join('、') }}
-        </p>
-        <p class="dialog-intro">
-          {{
-            selectedInstallation?.system
-              ? t('随应用提供，默认启用，无需单独授权；版本随应用更新。')
-              : t('授权绑定当前内容摘要；更新后需要重新授权。')
-          }}
-        </p>
-        <button
-          v-if="selectedInstallation && !selectedInstallation.system"
-          class="pc-button pc-secondary"
-          @click="authorize(!selectedInstallation.authorized)"
-        >
-          {{ selectedInstallation.authorized ? t('撤销此设备授权') : t('授权此版本运行') }}
-        </button>
-        <button
-          v-if="
-            selectedInstallation?.scope === 'user' &&
-            !selectedInstallation.globallyAuthorized &&
-            store.canManagePlugins
-          "
-          class="pc-button pc-secondary"
-          @click="authorize(true, { allWorkspaces: true })"
-        >
-          {{ t('在我的全部个人工作区授权此版本') }}
-        </button>
-        <p v-if="selectedInstallation?.globallyAuthorized" class="dialog-intro">
-          {{ t('此精确版本已授权在你可管理的个人工作区自动运行；非管理员的团队工作区仍需单独授权。') }}
-        </p>
-        <p
-          v-if="selectedInstallation?.scope === 'user' && selectedInstallation.personalCodePolicy === 'block'"
-          role="alert"
-          class="dialog-intro"
-        >
-          {{ t('当前工作区管理员策略禁止个人代码插件运行。') }}
-        </p>
-        <p
-          v-else-if="selectedInstallation?.scope === 'user' && selectedInstallation.personalCodePolicy === 'read-only'"
-          role="status"
-          class="dialog-intro"
-        >
-          {{ t('当前工作区管理员策略仅允许个人代码插件只读访问，所有写入操作将被拦截。') }}
-        </p>
-      </section>
-    </section>
-    <section v-if="active === tabKeys.settings">
-      <section
-        v-if="selectedInstallation?.scope === 'user'"
-        class="detail-section plugin-policy"
-      >
-        <h4>{{ t('全局插件设置') }}</h4>
-        <p>{{ t('此插件为全局安装，跨工作区生效；设置保存在当前设备的应用数据中，不写入工作区文件。') }}</p>
-        <PluginSettingsForm v-if="settingsSchema?.length" v-model="settingsText" :schema="settingsSchema" :disabled="busy" :developer-mode="isDeveloperMode" />
-        <label v-else
-          >{{ t('个人设置')
-          }}<textarea
-            v-model="settingsText"
-            :aria-label="t('插件个人设置')"
-            rows="4"
-            spellcheck="false"
-          />
-        </label>
-        <label v-if="detail.manifestVersion === 2"
-          >{{ t('限制可访问目录（可选，每行一个目录前缀）')
-          }}<textarea
-            v-model="pathScopesText"
-            :aria-label="t('插件目录权限范围')"
-            :placeholder="t('例如：日报/')"
-            rows="2"
-            spellcheck="false"
-          />
-        </label>
-        <button class="pc-button pc-secondary" :disabled="busy" @click="saveUserSettings">
-          {{ t('保存全局设置') }}
-        </button>
-      </section>
-      <section
-        v-else-if="selectedInstallation?.rule && !selectedInstallation.system && store.canManagePlugins"
-        class="detail-section plugin-policy"
-      >
-        <h4>{{ t('工作区规则') }}</h4>
-        <p>
-          {{
-            t(
-              '保存后影响此工作区的所有成员。必需仍需成员各自授权代码；禁止会在成员同步后停止运行，共享设置变更会重新启动已授权实例。',
-            )
-          }}
-        </p>
-        <label
-          >{{ t('启用方式')
-          }}<select v-model="policyMode" :aria-label="t('插件工作区规则')">
-            <option value="required">{{ t('必需') }}</option>
-            <option value="recommended">{{ t('推荐') }}</option>
-            <option value="optional">{{ t('允许自行启用') }}</option>
-            <option value="disabled">{{ t('禁止') }}</option>
-          </select></label
-        >
-        <PluginSettingsForm v-if="settingsSchema?.length" v-model="settingsText" :schema="settingsSchema" :disabled="busy" :developer-mode="isDeveloperMode" />
-        <label v-else
-          >{{ t('共享设置')
-          }}<textarea
-            v-model="settingsText"
-            :aria-label="t('插件共享设置')"
-            rows="4"
-            spellcheck="false"
-          />
-        </label>
-        <label v-if="detail.manifestVersion === 2"
-          >{{ t('限制可访问目录（可选，每行一个目录前缀）')
-          }}<textarea
-            v-model="pathScopesText"
-            :aria-label="t('插件目录权限范围')"
-            :placeholder="t('例如：日报/')"
-            rows="2"
-            spellcheck="false"
-          />
-        </label>
-        <label v-if="detail.manifestVersion === 2 && isDeveloperMode"
-          >{{ t('插件包 HTTPS 地址（可选）')
-          }}<input v-model="sourceUrl" :aria-label="t('插件包下载地址')" type="url"
-        /></label>
-        <button class="pc-button pc-secondary" :disabled="busy" @click="savePolicy">
-          {{ t('保存工作区规则') }}
-        </button>
-      </section>
-      <p
-        v-else-if="selectedInstallation?.rule && !selectedInstallation.system"
-        class="dialog-intro"
-      >
-        {{ t('启用方式由工作区管理员控制：') }}{{ modeLabels[selectedInstallation.rule.mode] }}
-      </p>
-      <PluginMaintenance
-        v-if="selectedInstallation && !selectedInstallation.system && detail.manifestVersion === 2"
-        :id="detail.id"
-        :developer-mode="isDeveloperMode"
-      />
-      <p class="detail-scope">
-        <ShieldCheck :size="17" /><span
-          >{{
-            selectedInstallation?.system
-              ? t('系统插件随应用提供；启用偏好仅保存在此设备。')
-              : selectedInstallation?.scope === 'user'
-                ? t('全局插件保存在此设备的应用数据中，跨工作区生效，不写入工作区文件。')
-                : t('版本与共享设置保存在工作区；代码和缓存保存在应用数据中。')
-          }}<br />{{ t('插件操作遵循你的文档权限。') }}</span
-        >
-      </p>
-    </section>
-    <section v-if="active === tabKeys.features">
-      <div v-for="view in detailViews" :key="view.key">
-        {{ view.label }}
-        <button
-          class="pc-button pc-secondary"
-          :disabled="!store.pluginViews.some((item) => item.key === view.key)"
-          @click="store.openPluginView(view.pluginId, view.id)"
-        >
-          {{ t('打开') }}
-        </button>
-      </div>
-      <p v-for="command in commands" :key="command.id">
-        {{ command.label }} {{ command.shortcut }}
-      </p>
-      <section v-if="fileHandlers.length" class="detail-section">
-        <h4>{{ t('文件打开器') }}</h4>
-        <p v-for="(handler, index) in fileHandlers" :key="index">
-          {{ handler.extensions.join('、') }} · {{ handler.mode === 'editor' ? t('编辑') : t('预览') }}
-        </p>
-      </section>
-    </section>
   </article>
 </template>
 <style scoped>
 .plugin-detail-page {
-  padding: 28px;
   height: 100%;
   overflow: auto;
   color: var(--text);
+  container-type: inline-size;
+  font-size: 13px;
+  line-height: 1.6;
 }
-.detail-heading {
+.pd-shell {
+  width: min(1040px, 100%);
+  margin: 0 auto;
+  padding: 44px 44px 64px;
+}
+.pd-hero {
   display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+.pd-hero :deep(.plugin-icon) {
+  filter: drop-shadow(0 6px 14px rgb(21 35 29 / 14%));
+}
+.pd-hero-copy {
+  flex: 1;
+  min-width: 0;
+  padding-top: 2px;
+}
+.pd-hero h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.5px;
+  overflow-wrap: anywhere;
+}
+.pd-summary {
+  max-width: 620px;
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.pd-meta {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 20px;
+  gap: 4px 0;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
 }
-.detail-heading :deep(.plugin-icon) {
-  width: 64px;
-  height: 64px;
-}
-h3 {
-  font-size: 24px;
-  margin: 0 0 8px;
-}
-.detail-heading p {
+.pd-meta > span + span::before {
+  content: '·';
+  margin: 0 8px;
   color: var(--muted);
 }
-.detail-footer,
-nav {
-  display: flex;
-  gap: 12px;
-  margin: 24px 0;
+.pd-state {
+  display: inline-flex;
+  align-items: center;
 }
-.detail-section {
-  margin: 24px 0;
+.pd-state i {
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--switch-off);
+}
+.pd-state.enabled {
+  color: var(--text-secondary);
+}
+.pd-state.enabled i {
+  background: var(--brand-green);
+}
+.pd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 18px 0 0;
+}
+.pd-actions .uninstall {
+  margin-right: 0;
+}
+.pd-actions .pc-button {
+  min-height: 34px;
+  border-radius: 999px;
+  padding-inline: 16px;
+}
+.pd-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.pd-hero + .pd-notice {
+  margin-top: 24px;
+}
+.pd-notice svg {
+  flex: none;
+  margin-top: 3px;
+}
+.pd-error {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.pd-warning {
+  border: 1px solid var(--warning-border);
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+.pd-tabs {
+  margin: 32px 0 0;
+  border-bottom: 1px solid var(--line);
+}
+.pd-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
+  align-items: start;
+  gap: 56px;
+  padding-top: 28px;
+}
+.pd-main {
+  min-width: 0;
+}
+.pd-main > section > :first-child {
+  margin-top: 0;
+}
+.pd-description {
+  max-width: 680px;
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+.pd-section {
+  margin-top: 32px;
+}
+.pd-main > section > .pd-section:first-child {
+  margin-top: 0;
+}
+.pd-empty {
+  margin: 0;
+  padding: 28px 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pd-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.pd-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 17px;
+  text-align: center;
+}
+.pd-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.pd-list > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+.pd-list > li + li {
+  border-top: 1px solid var(--line);
+}
+.pd-list strong {
+  flex: none;
+  font-weight: 500;
+}
+.pd-label {
+  flex: none;
+  min-width: 96px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pd-muted {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.pd-row-icon {
+  flex: none;
+  color: var(--muted);
+}
+.pd-row-action,
+.pd-kbd,
+.pd-row-end {
+  margin-left: auto;
+}
+.pd-row-action {
+  min-height: 28px;
+  padding: 3px 12px;
+}
+.pd-kbd {
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: 11px/18px var(--font-mono);
+}
+.pd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.pd-chips > span {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.pd-hint {
+  max-width: 680px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.pd-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.pd-section .pd-notice {
+  margin: 14px 0 0;
+}
+.plugin-policy {
+  display: grid;
+  gap: 14px;
+  max-width: 600px;
+}
+.plugin-policy h2 {
+  margin-bottom: -4px;
+}
+.plugin-policy .pd-hint {
+  margin: 0;
 }
 .plugin-policy label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+.plugin-policy input,
+.plugin-policy textarea,
+.plugin-policy select {
   display: block;
-  margin: 12px 0;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  transition:
+    border-color var(--motion-quick) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard);
 }
-input,
-textarea,
-select {
-  display: block;
-  width: min(100%, 600px);
+.plugin-policy textarea {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.7;
+  resize: vertical;
 }
-.detail-type {
-  margin: 12px 0;
+.plugin-policy input:hover,
+.plugin-policy textarea:hover,
+.plugin-policy select:hover {
+  border-color: var(--control-border);
 }
-.detail-relations {
-  display: flex;
+.plugin-policy input:focus-visible,
+.plugin-policy textarea:focus-visible,
+.plugin-policy select:focus-visible {
+  outline: none;
+  border-color: var(--control-border);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 6%, transparent);
+}
+.plugin-policy .pd-inline-actions {
+  margin-top: 2px;
+}
+.pd-aside {
+  position: sticky;
+  top: 24px;
+  min-width: 0;
+}
+.pd-aside h2 {
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.pd-aside dl {
+  display: grid;
   gap: 12px;
+  margin: 0;
+}
+.pd-aside dl > div {
+  display: grid;
+  gap: 2px;
+}
+.pd-aside dt {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.pd-aside dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.pd-mono {
+  font-family: var(--font-mono);
+  font-size: 12px !important;
+  user-select: text;
+}
+.pd-scope {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+.pd-scope svg {
+  flex: none;
+  margin-top: 2px;
+}
+.pd-main :deep(.plugin-maintenance),
+.pd-main > section > :deep(section:not(.pd-section)) {
+  margin-top: 32px;
+}
+@container (max-width: 820px) {
+  .pd-shell {
+    padding: 32px 28px 48px;
+  }
+  .pd-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+  .pd-aside {
+    position: static;
+    order: 2;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+  }
+  .pd-aside dl {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+}
+@container (max-width: 520px) {
+  .pd-shell {
+    padding: 24px 18px 40px;
+  }
+  .pd-hero {
+    gap: 16px;
+  }
+  .pd-hero :deep(.plugin-icon) {
+    width: 60px !important;
+    height: 60px !important;
+  }
+  .pd-hero h1 {
+    font-size: 22px;
+  }
+  .pd-label {
+    min-width: 0;
+  }
 }
 </style>

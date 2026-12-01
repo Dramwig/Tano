@@ -4,6 +4,7 @@ import { t } from '../../../i18n/i18n';
 import { nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { ChevronRight, MoreHorizontal, Settings2 } from 'lucide-vue-next';
 import type { WorkbenchActions } from '../../../runtime';
+import { preloadSettingsPanel } from '../../workbench-async-components';
 
 const props = defineProps<{ actions: WorkbenchActions }>();
 const menuId = useId();
@@ -106,7 +107,12 @@ onBeforeUnmount(() => {
     <slot name="workspaces" />
     <div class="menu-divider" />
     <slot name="settings">
-      <button type="button" @click="props.actions.openSettings()"><Settings2 :size="16" />{{ t('设置') }}</button>
+      <button
+        type="button"
+        @pointerenter="preloadSettingsPanel()"
+        @focus="preloadSettingsPanel()"
+        @click="props.actions.openSettings()"
+      ><Settings2 :size="16" />{{ t('设置') }}</button>
     </slot>
     <button ref="trigger" type="button" class="workspace-more-trigger"
       aria-haspopup="menu" :aria-expanded="opened" :aria-controls="opened ? menuId : undefined"

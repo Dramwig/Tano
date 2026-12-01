@@ -23,6 +23,12 @@ import fireworks from '../../assets/model-icons/lobehub/fireworks-color.svg?raw'
 import openai from '../../assets/model-icons/lobehub/openai.svg?raw';
 import grok from '../../assets/model-icons/lobehub/grok.svg?raw';
 import groq from '../../assets/model-icons/lobehub/groq.svg?raw';
+import tanoLogo from '../../assets/tano-logo.svg?raw';
+
+const tano = tanoLogo
+  .replace('viewBox="145 125 965 965"', 'viewBox="271 263 720 720"')
+  .replace(/\b(id|aria-labelledby)="([^"]+)"/g, '$1="tano-brand-$2"')
+  .replace(/url\(#([^)]+)\)/g, 'url(#tano-brand-$1)');
 
 // Brand avatars use bundled color artwork independently of monochrome model menus.
 export const connectionBrandIcons: Readonly<Record<string, string>> = {
@@ -51,4 +57,5 @@ export const connectionBrandIcons: Readonly<Record<string, string>> = {
   openai: openai.replaceAll('currentColor', '#19C37D'),
   grok,
   groq: groq.replaceAll('currentColor', '#F55036'),
+  tano,
 };

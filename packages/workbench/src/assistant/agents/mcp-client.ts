@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { nativeInvoke as invoke } from '../../platform/native-bridge';
 import type { AssistantRequest } from '@tano/protocol';
 import { wrapUntrustedPluginData } from '../../plugins/runtime/assistant-bridge';
 import type { AssistantDeferredToolGroup } from '../engine';

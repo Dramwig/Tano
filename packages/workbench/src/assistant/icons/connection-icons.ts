@@ -31,7 +31,7 @@ const providers: [string, string, string[]][] = [
   ['fireworks', 'Fireworks AI', ['fireworks.ai']],
 ];
 export const connectionIconOptions = [...providers.map(([id, label]) => ({ id, label })), ...agentIconOptions];
-export type ConnectionIdentity = Pick<AssistantConnection, 'name' | 'endpoint' | 'kind' | 'icon'>;
+export type ConnectionIdentity = Pick<AssistantConnection, 'name' | 'endpoint' | 'kind' | 'icon' | 'platformProvider' | 'managed'>;
 function serviceUrl(endpoint: string): URL | undefined {
   try {
     const url = new URL(endpoint);
@@ -41,12 +41,13 @@ function serviceUrl(endpoint: string): URL | undefined {
 }
 export function connectionIcon(connection: ConnectionIdentity) {
   const url = serviceUrl(connection.endpoint);
-  const detected = connection.kind === 'codex-cli' ? 'codex' : connection.kind === 'claude-cli' ? 'claudecode'
+  const detected = (connection.platformProvider || connection.managed) ? 'tano'
+    : connection.kind === 'codex-cli' ? 'codex' : connection.kind === 'claude-cli' ? 'claudecode'
     : providers.find(([, , domains]) => domains.some(domain => url?.hostname === domain || url?.hostname.endsWith(`.${domain}`)))?.[0];
   const selected = connection.icon && connection.icon !== 'auto' ? connection.icon : detected;
   const svg = agentIconOptions.find(option => option.id === selected)?.svg
     ?? legacyColorfulIcons.find(option => option.id === selected)?.svg
-    ?? (selected && selected !== 'initials' && providers.some(([id]) => id === selected)
+    ?? (selected && selected !== 'initials' && Object.hasOwn(connectionBrandIcons, selected)
       ? connectionBrandIcons[selected] : undefined);
   return {
     brand: svg ? selected : undefined,

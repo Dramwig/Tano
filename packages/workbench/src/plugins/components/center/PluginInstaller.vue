@@ -6,7 +6,8 @@ import LoadingSkeleton from '../../../shell/components/LoadingSkeleton.vue';
 import { retiredSystemPlugin, type MarketplaceBreadcrumbPage, type MarketplaceSection } from '../../workspace-plugins';
 import { t } from '../../../i18n/i18n';
 import { vEnterStagger } from '../../../shell/layout/enter-stagger';
-import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, useSlots, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useSlots, watch } from 'vue';
+import { useWindowContext } from '../../../windows/context';
 import {
   Check,
   ChevronDown,
@@ -224,7 +225,28 @@ watch(
   },
   { immediate: true },
 );
+const { window: hostWindow } = useWindowContext();
+function editableTarget(target: EventTarget | null) {
+  const element = target as HTMLElement | null;
+  return Boolean(element?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]'));
+}
+/** `/` jumps to the market search while the market page is the visible surface. */
+function focusSearchShortcut(event: KeyboardEvent) {
+  if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+  if (editableTarget(event.target) || !search.value?.offsetParent) return;
+  event.preventDefault();
+  search.value.focus();
+  search.value.select();
+}
+function searchKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  if (query.value) query.value = '';
+  else search.value?.blur();
+}
+onMounted(() => hostWindow.addEventListener('keydown', focusSearchShortcut));
 onBeforeUnmount(() => {
+  hostWindow.removeEventListener('keydown', focusSearchShortcut);
   store.setMarketplaceBreadcrumb([]);
 });
 function openTemplateFromFeatured(id: string) {
@@ -308,9 +330,12 @@ watch(
                 type="search"
                 :aria-label="searchPlaceholder"
                 :placeholder="searchPlaceholder"
+                aria-keyshortcuts="/"
+                @keydown="searchKeydown"
               />
               <button
                 v-if="query"
+                type="button"
                 :aria-label="t('清空搜索')"
                 @click="
                   query = '';
@@ -382,7 +407,7 @@ watch(
               <select v-model="category" :aria-label="t('插件分类')">
                 <option value="all">{{ t('全部分类') }}</option>
                 <option v-for="group in categories" :key="group.id" :value="group.id">
-                  {{ group.label }} · {{ group.count }}
+                  {{ t(group.label) }} · {{ group.count }}
                 </option>
               </select>
               <ChevronDown :size="13" aria-hidden="true" />

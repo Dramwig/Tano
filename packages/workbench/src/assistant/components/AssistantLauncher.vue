@@ -7,6 +7,7 @@ import { shortcutAriaLabel, shortcutKeys, shortcutLabel } from '../../shell/navi
 import type { ShortcutBinding } from '../../shell/navigation/shortcuts';
 import { butterflyPerchDirective, useButterflyController } from '../butterfly/butterfly-vue';
 import type { ButterflyPerch } from '../butterfly/butterfly-vue';
+import { preloadAssistantPanel } from '../../shell/workbench-async-components';
 
 const props = defineProps<{ busy?: boolean; scope?: string; contextLabel?: string; shortcut?: ShortcutBinding }>();
 const emit = defineEmits<{ open: [] }>();
@@ -19,6 +20,7 @@ const hintId = useId();
 const hint = computed(() => away.value ? t('点此返回 · Esc 也可返回') : props.busy ? t('正在忙，点开看看进展') : props.contextLabel ?? t('聊聊这篇文档'));
 const butterflyMark = ref<InstanceType<typeof AssistantButterfly>>();
 function greet(event: PointerEvent) {
+  void preloadAssistantPanel();
   if (event.pointerType !== 'touch' && !away.value) butterflyMark.value?.flutter();
 }
 </script>
@@ -33,6 +35,7 @@ function greet(event: PointerEvent) {
     :aria-keyshortcuts="!away && shortcutAriaLabel(shortcut) || undefined"
     @mousedown.prevent
     @pointerenter="greet"
+    @focus="preloadAssistantPanel()"
     @click="away ? controller?.returnHome() : emit('open')"
   >
     <span :id="hintId" class="assistant-launcher-hint" role="tooltip">

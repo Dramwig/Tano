@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t } from '../../../i18n/i18n';
-import { LoaderCircle, MoreHorizontal, Plus } from 'lucide-vue-next';
+import { Check, LoaderCircle, MoreHorizontal } from 'lucide-vue-next';
 import type { PluginManifest } from '@tano/protocol';
 import type { PluginInstallScope } from '../../workspace-plugins';
 import PluginIcon from '../PluginIcon.vue';
@@ -18,114 +18,218 @@ const emit = defineEmits<{ details: []; install: [] }>();
 </script>
 
 <template>
-  <article class="plugin-entry" :aria-label="plugin.name">
+  <article
+    class="plugin-entry"
+    :class="{ 'is-installed': installed, 'is-disabled': showState && installed && !enabled }"
+    :aria-label="plugin.name"
+  >
+    <!-- The main button stretches over the whole card (see ::before) so the entire card opens details. -->
     <button class="entry-main" :aria-label="t('查看{0}详情', [plugin.name])" @click="emit('details')">
       <PluginIcon :id="plugin.id" compact />
       <span class="entry-copy">
-        <strong :title="plugin.name">{{ plugin.name }}</strong>
+        <span class="entry-title">
+          <strong :title="plugin.name">{{ plugin.name }}</strong>
+          <span v-if="showState && installed && scope === 'user'" class="entry-badge">{{ t('全局') }}</span>
+        </span>
         <span class="entry-description" :title="plugin.description">{{ plugin.description }}</span>
       </span>
     </button>
-    <span v-if="showState && installed && scope === 'user'" class="entry-state">{{ t('全局') }}</span>
-    <span v-if="showState && installed" class="entry-state" :class="{ enabled }">{{
-      enabled ? t('已启用') : t('已停用')
-    }}</span>
-    <button
-      v-if="installed"
-      class="entry-action"
-      :aria-label="t('管理{0}', [plugin.name])"
-      :data-tooltip="t('管理{0}', [plugin.name])"
-      @click="emit('details')"
-    >
-      <MoreHorizontal :size="18" :stroke-width="1.6" />
-    </button>
-    <button
-      v-else
-      class="entry-action"
-      :disabled="busy"
-      :aria-label="`${pending ? t('正在安装') : t('安装')}${plugin.name}`"
-      :data-tooltip="t('安装{0}', [plugin.name])"
-      @click="emit('install')"
-    >
-      <LoaderCircle v-if="pending" class="entry-spinner" :size="17" /><Plus
+    <div class="entry-side">
+      <span v-if="showState && installed" class="entry-state" :class="{ enabled }">{{
+        enabled ? t('已启用') : t('已停用')
+      }}</span>
+      <span v-else-if="installed" class="entry-installed"><Check :size="13" :stroke-width="2" />{{ t('已安装') }}</span>
+      <button
+        v-if="installed"
+        type="button"
+        class="entry-action"
+        :aria-label="t('管理{0}', [plugin.name])"
+        :data-tooltip="t('管理{0}', [plugin.name])"
+        @click="emit('details')"
+      >
+        <MoreHorizontal :size="17" :stroke-width="1.7" />
+      </button>
+      <button
         v-else
-        :size="20"
-        :stroke-width="1.5"
-      />
-    </button>
+        type="button"
+        class="entry-install"
+        :class="{ pending }"
+        :disabled="busy"
+        :aria-label="`${pending ? t('正在安装') : t('安装')}${plugin.name}`"
+        @click="emit('install')"
+      >
+        <LoaderCircle v-if="pending" class="entry-spinner" :size="13" aria-hidden="true" />
+        <span>{{ pending ? t('正在安装') : t('安装') }}</span>
+      </button>
+    </div>
   </article>
 </template>
 
 <style scoped>
 .plugin-entry {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
-  min-height: 76px;
-  padding: 10px 8px;
-  border-radius: 8px;
+  min-height: 88px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  transition:
+    border-color var(--motion-quick) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard);
 }
-.plugin-entry:hover,
-.plugin-entry:focus-within {
-  background: var(--surface);
+.plugin-entry:hover {
+  border-color: var(--control-border);
+  box-shadow: 0 6px 20px -12px rgb(0 0 0 / 18%);
+}
+.plugin-entry:has(.entry-main:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 .entry-main {
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: 14px;
   flex: 1;
   min-width: 0;
   padding: 0;
   text-align: left;
   background: transparent;
-  border-radius: 4px;
+}
+.entry-main::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.entry-main:focus-visible {
+  outline: none;
+}
+.entry-main :deep(.plugin-icon) {
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+.plugin-entry:hover .entry-main :deep(.plugin-icon) {
+  transform: translateY(-1px);
+}
+.is-disabled .entry-main :deep(.plugin-icon) {
+  opacity: 0.5;
+  filter: grayscale(1);
 }
 .entry-copy {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
-.entry-copy strong,
-.entry-description {
-  display: block;
+.entry-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.entry-title strong {
   overflow: hidden;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.entry-copy strong {
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 20px;
+.entry-badge {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 17px;
 }
 .entry-description {
+  display: -webkit-box;
+  overflow: hidden;
   color: var(--muted);
   font-size: 12px;
-  line-height: 19px;
+  line-height: 18px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+/* Controls sit above the stretched card button. */
+.entry-side {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+}
+.entry-installed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
 }
 .entry-action {
   display: grid;
   place-items: center;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   padding: 0;
-  border-radius: 6px;
-  color: var(--text-secondary);
+  border-radius: 8px;
+  color: var(--muted);
 }
 .entry-action:hover:not(:disabled) {
   background: var(--hover);
   color: var(--text);
 }
-.entry-state {
-  flex: none;
-  font-size: 11px;
+.entry-install {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 56px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.entry-install:hover:not(:disabled) {
+  background: var(--selected);
+}
+.entry-install.pending {
   color: var(--muted);
+  opacity: 1;
+}
+.entry-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.entry-state::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--switch-off);
 }
 .entry-state.enabled {
-  color: var(--green);
+  color: var(--text-secondary);
+}
+.entry-state.enabled::before {
+  background: var(--brand-green);
 }
 .entry-spinner {
   animation: plugin-loading 1s linear infinite;
@@ -137,19 +241,19 @@ const emit = defineEmits<{ details: []; install: [] }>();
 }
 @media (max-width: 480px) {
   .plugin-entry {
-    gap: 6px;
-    padding-inline: 4px;
+    gap: 8px;
+    padding: 12px;
   }
   .entry-main {
     gap: 11px;
-  }
-  .entry-state {
-    font-size: 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .entry-spinner {
     animation: none;
+  }
+  .plugin-entry:hover .entry-main :deep(.plugin-icon) {
+    transform: none;
   }
 }
 </style>

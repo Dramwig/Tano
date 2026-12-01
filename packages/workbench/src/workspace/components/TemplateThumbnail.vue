@@ -27,7 +27,7 @@ const lines = computed(() => {
   </div>
 </template>
 <style scoped>
-.template-thumbnail { --template-tint: #9db7a8; aspect-ratio: 1.6; padding: 19px 23px 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--text) 3%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--template-tint) 15%, var(--paper)); }
+.template-thumbnail { --template-tint: #9db7a8; aspect-ratio: 1.6; padding: 19px 23px 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--text) 4%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--template-tint) 15%, var(--paper)); }
 .tone-blue { --template-tint: #9aadc2; } .tone-sand { --template-tint: #d7c5a2; } .tone-lavender { --template-tint: #b2a8c3; }
 .template-mini-page { width: 160%; min-height: 390px; padding: 29px 30px; transform: scale(.625); transform-origin: top left; background: var(--paper); color: var(--text-secondary); border: 0; border-radius: 2px 2px 0 0; box-shadow: 0 4px 14px #00000004; }
 .template-mini-page > strong { display: block; color: var(--text); font-size: 22px; line-height: 30px; margin-bottom: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

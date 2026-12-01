@@ -319,7 +319,7 @@ export const usePlanSyncStore = defineStore('plan-sync', () => {
         await plans.create(draft(item.value, kind, { importKey: key }), scope, workspaceId);
         seen.add(key); imported++;
       }
-      plans.view = scope;
+      if (plans.view !== 'all') plans.view = scope;
       return { imported, skipped };
     });
   }

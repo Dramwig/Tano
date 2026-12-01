@@ -9,7 +9,8 @@ import { t } from '../../../i18n/i18n';
 import './review-card.css';
 import { captureReviewRail, updateReviewRail, removeReviewRail } from './review-rail';
 import { computed, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, ref, watch } from 'vue';
-import { Check, X } from 'lucide-vue-next';
+import { AlertTriangle, Check, Loader2, RotateCw, X } from 'lucide-vue-next';
+import { readableError } from '../../../shell/error-text';
 import type { createHeadlessMarkdown } from '@tano/editor/headless';
 import type { CommentMention, SuggestionDecorations } from '@tano/protocol';
 import { suggestionReviewThread } from '@tano/protocol';
@@ -28,6 +29,9 @@ const projection = computed(() => store.projection(props.document.id));
 const suggesting = computed(() => !!session.value?.mode && !props.managed);
 const content = computed(() => suggesting.value ? projection.value.content : props.document.content);
 function transformChange(raw: string, before: string, after: string) { return preserveSuggestedSource(raw, before, after); }
+// Retry only helps when local edits are pending; otherwise the failure came from loading and reload is the only useful step.
+const unsaved = computed(() => store.unsaved(props.document.id));
+const errorBusy = computed(() => !!session.value && (session.value.saving || session.value.reviewing || session.value.loading));
 const locked = computed(() => props.readonly || !!session.value?.reviewing || (suggesting.value && (!!session.value?.loading || !!session.value?.error)));
 const selected = ref('');
 const conversations = new Map<string, InstanceType<typeof CommentConversation>>();
@@ -208,10 +212,21 @@ async function removeReply(id: string, change: CommentMessageRemoval) {
     <div v-if="session?.saving" class="suggestion-toolbar">
       <span role="status">{{ t('正在保存建议…') }}</span>
     </div>
-    <div v-if="session?.error" class="suggestion-error" role="alert">{{ session.error }}
-      <button type="button" @click="action(() => store.persist(session!))">{{ t('重试保存') }}</button>
-      <button type="button" @click="action(() => store.load(document.id, true))">{{ t('重新载入') }}</button>
-      <button type="button" :disabled="session.saving || session.reviewing" @click="action(() => store.preserveLocalCopy(document.id))">{{ t('另存本机建议副本') }}</button>
+    <div v-if="session?.error" class="suggestion-error" role="alert">
+      <AlertTriangle class="suggestion-error-icon" :size="16" aria-hidden="true" />
+      <div class="suggestion-error-text">
+        <strong>{{ unsaved ? t('修改建议还没保存') : t('修改建议暂时无法同步') }}</strong>
+        <span>{{ readableError(session.error) }}</span>
+      </div>
+      <div class="suggestion-error-actions">
+        <template v-if="unsaved">
+          <button type="button" class="is-primary" :disabled="errorBusy" @click="action(() => store.persist(session!))">
+            <Loader2 v-if="session.saving" class="spin" :size="13" /><RotateCw v-else :size="13" />{{ t('重试保存') }}</button>
+          <button type="button" :disabled="errorBusy" @click="action(() => store.preserveLocalCopy(document.id))">{{ t('另存本机建议副本') }}</button>
+        </template>
+        <button v-else type="button" class="is-primary" :disabled="errorBusy" @click="action(() => store.load(document.id, true))">
+          <Loader2 v-if="session.loading" class="spin" :size="13" /><RotateCw v-else :size="13" />{{ t('重新载入') }}</button>
+      </div>
     </div>
     <div class="suggestion-layout" :class="{ 'has-suggestions': visible.length }">
       <div class="suggestion-content">
@@ -278,7 +293,28 @@ async function removeReply(id: string, change: CommentMessageRemoval) {
 .suggestion-change del, .suggestion-change ins { color: var(--suggestion-color); background: var(--suggestion-bg); }
 .suggestion-change ins { text-decoration: none; }
 .suggestion-card pre { white-space: pre-wrap; max-height: 220px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); padding: 6px; }
-.suggestion-warning, .suggestion-error { color: #aa6620; }
-.suggestion-error { padding: 10px; border: 1px solid currentColor; border-radius: 8px; margin-bottom: 12px; font-size: 12px; }
-.suggestion-error button { margin-left: 8px; text-decoration: underline; }
+.suggestion-warning { color: var(--warning); }
+.suggestion-error {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px;
+  margin-bottom: 16px; padding: 10px 10px 10px 14px; border-radius: 10px;
+  background: var(--warning-bg); border: 1px solid var(--warning-border); color: var(--warning);
+  font-size: 12px; line-height: 1.5;
+}
+.suggestion-error-icon { flex: none; align-self: flex-start; margin-top: 1px; }
+.suggestion-error-text { display: flex; flex-direction: column; gap: 1px; flex: 1 1 220px; min-width: 0; }
+.suggestion-error-text strong { font-size: 13px; font-weight: 500; }
+.suggestion-error-text span { opacity: .82; overflow-wrap: anywhere; }
+.suggestion-error-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.suggestion-error-actions button {
+  display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px;
+  border: 1px solid var(--warning-border); border-radius: 7px; background: transparent;
+  color: var(--warning); font-size: 12px; white-space: nowrap; cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.suggestion-error-actions button.is-primary { background: var(--paper); }
+.suggestion-error-actions button:hover:not(:disabled) { background: color-mix(in srgb, var(--warning) 9%, transparent); }
+.suggestion-error-actions button.is-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--warning) 6%, var(--paper)); }
+.suggestion-error-actions button:disabled { opacity: .55; cursor: default; }
+.suggestion-error-actions button:focus-visible { outline: 2px solid var(--warning-border); outline-offset: 1px; }
+.suggestion-error-actions .spin { animation: spin 1s linear infinite; }
 </style>

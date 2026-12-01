@@ -202,7 +202,7 @@ async function enable() {
       uploadNew: false,
       color: color.value,
     });
-    reset(); await sync.sync(connectionId); plans.view = target.value; message.value = t('连接已启用，首次同步完成。');
+    reset(); await sync.sync(connectionId); if (plans.view !== 'all') plans.view = target.value; message.value = t('连接已启用，首次同步完成。');
   });
 }
 async function readFile(event: Event) {

@@ -2366,10 +2366,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
           :style="{ left: `${composerReferenceHover.x}px`, top: `${composerReferenceHover.y}px` }">
           <template v-if="composerReferenceHover.previewUrl">
             <img class="assistant-inline-reference-preview" :src="composerReferenceHover.previewUrl" alt="" />
-            <div class="assistant-inline-reference-preview-meta">
-              <span>{{ composerReferenceHover.label }}</span>
-              <small v-if="composerReferenceHover.dims">{{ composerReferenceHover.dims }}</small>
-            </div>
+            <span v-if="composerReferenceHover.dims" class="assistant-inline-reference-preview-dims">{{ composerReferenceHover.dims }}</span>
           </template>
           <bdi v-else dir="ltr">{{ composerReferenceHover.label }}</bdi>
         </div>
@@ -2402,10 +2399,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
     <div v-if="messageImageHover" class="assistant-inline-reference-tip assistant-message-image-tip is-image" role="tooltip"
       :style="{ left: `${messageImageHover.x}px`, top: `${messageImageHover.y}px` }">
       <img class="assistant-inline-reference-preview" :src="messageImageHover.url" alt="" />
-      <div class="assistant-inline-reference-preview-meta">
-        <span>{{ messageImageHover.label }}</span>
-        <small v-if="messageImageHover.dims">{{ messageImageHover.dims }}</small>
-      </div>
+      <span v-if="messageImageHover.dims" class="assistant-inline-reference-preview-dims">{{ messageImageHover.dims }}</span>
     </div>
     <AssistantImageLightbox :image="imageLightbox" @close="closeImageLightbox" />
   </aside>
@@ -2702,8 +2696,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-inline-reference-tip.is-image { z-index: 60; padding: 6px; border-radius: 10px; direction: ltr; white-space: normal; overflow: visible; max-width: 244px; }
 .assistant-message-image-tip { z-index: 80; }
 .assistant-inline-reference-preview { display: block; max-width: 230px; max-height: 156px; border-radius: 6px; object-fit: contain; background: var(--surface); }
-.assistant-inline-reference-preview-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 5px; padding-inline: 2px; font-size: 11px; line-height: 14px; color: var(--text-secondary); }
-.assistant-inline-reference-preview-meta small { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.assistant-inline-reference-preview-dims { position: absolute; top: 9px; right: 11px; color: #fff; opacity: 0.45; mix-blend-mode: difference; font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .assistant-composer-input :deep(.assistant-inline-reference), .assistant-message-text .assistant-inline-reference, .assistant-inline-reference-tip { transition: none; animation: none; } }
 .assistant-workflow-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 12px; line-height: 1.3; }
 .assistant-workflow-bar.is-plan { border-color: color-mix(in srgb, var(--accent, #2563eb) 32%, var(--line)); background: color-mix(in srgb, var(--accent, #2563eb) 8%, var(--paper)); }

@@ -15,7 +15,7 @@ import {
 } from '../../tabs/tab-docking';
 import { paneDropAt as hitTestPane } from '../../shell/layout/pane-docking';
 import { tabLayoutRect } from '../../tabs/tab-layout';
-import { TAB_DRAG_IMAGE_INSET, tabDragImage, tabDragImageReady } from '../../tabs/tab-drag-image';
+import { TAB_DRAG_IMAGE_INSET, encodeTabDragImage, tabDragImage } from '../../tabs/tab-drag-image';
 import { resolveTabRelease, type TabRelease } from '../../tabs/tab-release';
 import { useTabReleaseMotion } from '../../tabs/use-tab-release-motion';
 import type { PaneDrop } from '../../shell/layout/pane-layout';
@@ -120,17 +120,7 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
   function makeNativeImage(id: string, canvas: HTMLCanvasElement) {
     // Encoded while the pointer is still down, so the overlay can appear on the
     // very first drag frame instead of after a per-byte string conversion.
-    const encoded = tabDragImageReady(canvas)
-      .then(() => {
-        const data = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data;
-        if (!data) return undefined;
-        let binary = '';
-        for (let i = 0; i < data.length; i += 0x8000) {
-          binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
-        }
-        return btoa(binary);
-      })
-      .catch(() => undefined);
+    const encoded = encodeTabDragImage(canvas);
     return { id, canvas, encoded };
   }
 

@@ -52,3 +52,19 @@ it('updates the icon and open details when status changes', async () => {
   expect(button.classList.contains('needs-attention')).toBe(true);
   expect(dialog()?.textContent).toContain('连接中断');
 });
+it('keeps the panel aligned when the trigger is press-scaled on click', async () => {
+  const { button } = await mount();
+  Object.defineProperty(button, 'offsetWidth', { configurable: true, value: 24 });
+  Object.defineProperty(button, 'offsetHeight', { configurable: true, value: 26 });
+  let rect = new DOMRect(100, 10, 24, 26);
+  vi.spyOn(button, 'getBoundingClientRect').mockImplementation(() => rect);
+  button.dispatchEvent(new Event('pointerenter')); await nextTick(); await nextTick();
+  const panel = dialog() as HTMLElement;
+  expect(panel.style.left).toBe('100px');
+  expect(panel.style.top).toBe('42px');
+  // Simulate 0.9 press scale around the trigger's center during click.
+  rect = new DOMRect(101.2, 11.3, 21.6, 23.4);
+  button.click(); await nextTick(); await nextTick();
+  expect(panel.style.left).toBe('100px');
+  expect(panel.style.top).toBe('42px');
+});

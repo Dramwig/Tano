@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { inject, onBeforeUnmount, onMounted, toRefs } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref, toRefs, watch } from 'vue';
+import { splitNotice } from '../error-text';
 import { AlertTriangle, ArrowRight, FileText, LoaderCircle, X } from 'lucide-vue-next';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import WindowScope from '../../windows/WindowScope.vue';
@@ -111,6 +112,19 @@ const {
   modalError,
   setModalInputElement,
 } = toRefs(modals);
+
+// Session-recovery warnings are re-emitted on every journal write; dismissing
+// hides this exact message until a different one (or none) arrives.
+const dismissedSession = ref('');
+watch(() => store.value.sessionError, (message) => { if (message !== dismissedSession.value) dismissedSession.value = ''; });
+const notices = computed(() => {
+  const list: { id: string; title: string; detail: string; dismiss: () => void }[] = [];
+  if (fatal.value) list.push({ id: 'fatal', ...splitNotice(fatal.value, t('操作没有完成')), dismiss: () => { fatal.value = ''; } });
+  const session = store.value.sessionError;
+  if (session && session !== dismissedSession.value)
+    list.push({ id: 'session', ...splitNotice(session, t('恢复记录未更新')), dismiss: () => { dismissedSession.value = session; } });
+  return list;
+});
 </script>
 
 <template>
@@ -215,11 +229,17 @@ const {
       <div v-if="store.fileMutationPending" class="file-mutation-status" role="status">
         {{ t('正在同步更改…') }}
       </div>
-      <div v-if="fatal || store.sessionError" class="error-toast" role="alert">
-        <AlertTriangle :size="18" /><span>{{ fatal || store.sessionError }}</span
-        ><button v-if="fatal" class="icon-button" :aria-label="t('关闭通知')" @click="fatal = ''">
-          <X :size="16" />
-        </button>
+      <div v-if="notices.length" class="notice-stack">
+        <div v-for="item in notices" :key="item.id" class="error-toast" role="alert">
+          <span class="error-toast-icon"><AlertTriangle :size="14" /></span>
+          <div class="error-toast-text">
+            <strong>{{ item.title }}</strong>
+            <span v-if="item.detail">{{ item.detail }}</span>
+          </div>
+          <button class="error-toast-close" type="button" :aria-label="t('关闭通知')" @click="item.dismiss()">
+            <X :size="14" />
+          </button>
+        </div>
       </div>
 
       <NewTabPicker

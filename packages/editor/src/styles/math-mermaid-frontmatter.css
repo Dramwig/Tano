@@ -344,9 +344,15 @@
 /* Height animations temporarily clip the disclosure and its rows. A menu
    must remain visible and clickable beyond all of those animated bounds. */
 .frontmatter-panel:has(.frontmatter-type-menu),
-.frontmatter-panel:has(.frontmatter-type-menu)::details-content,
 .frontmatter-content:has(.frontmatter-type-menu),
 .frontmatter-property:has(.frontmatter-type-menu) {
+  overflow: visible !important;
+}
+/* Not `.frontmatter-panel:has(...)::details-content`: Chromium cannot scope a
+   `:has()` that leads into a pseudo-element, so that selector re-styled the
+   whole app shell on every DOM insert/remove. The panel's own disclosure
+   content is never clipped (surface-motion.css skips .frontmatter-panel). */
+.frontmatter-panel::details-content {
   overflow: visible !important;
 }
 .frontmatter-panel:has(.frontmatter-type-menu) {

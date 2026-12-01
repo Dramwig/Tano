@@ -73,3 +73,22 @@ it('distinguishes model providers from coding tools and preserves explicit choic
   expect(connectionIcon({ ...base, kind: 'codex-cli', icon: 'openai' }).svg).toBe(gpt.svg);
   expect(connectionIcon({ ...base, kind: 'claude-cli', icon: 'agent-cat' }).brand).toBe('agent-cat');
 });
+
+it('renders the Tano brand icon for platform providers and keeps compact initials single-line', () => {
+  const official = connectionIcon({ name: '同页官方 · 自动', endpoint: '', platformProvider: true });
+  expect(official.brand).toBe('tano');
+  expect(official.svg).toContain('tano-brand-front');
+  expect(connectionIcon({ name: '同页官方 · 自动', endpoint: '', managed: true }).brand).toBe('tano');
+
+  const root = document.createElement('div');
+  const app = createApp(() => h(AssistantConnectionAvatar, {
+    connection: { name: '中文中转', endpoint: '', icon: 'initials' },
+    size: 18,
+  }));
+  app.mount(root);
+  try {
+    expect(root.querySelector('.connection-avatar')?.getAttribute('data-fallback')).toBe('initials');
+    expect(root.textContent).toBe('中');
+    expect((root.querySelector('.connection-avatar-initials') as HTMLElement)?.style.fontSize).toBe('10px');
+  } finally { app.unmount(); }
+});

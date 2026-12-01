@@ -23,9 +23,15 @@ function close() { cancelClose(); opened.value = false; pinned.value = false; }
 function place() {
   if (!opened.value || !trigger.value || !panel.value) return;
   const anchor = trigger.value.getBoundingClientRect(), bounds = panel.value.getBoundingClientRect();
+  // Press motion scales the trigger around its center during pointerdown/click;
+  // derive the unscaled layout edges so clicking does not shift an open panel.
+  const width = trigger.value.offsetWidth || anchor.width;
+  const height = trigger.value.offsetHeight || anchor.height;
+  const left = anchor.left + (anchor.width - width) / 2;
+  const bottom = anchor.bottom - (anchor.height - height) / 2;
   position.value = {
-    left: `${Math.max(8, Math.min(anchor.left, window.innerWidth - bounds.width - 8))}px`,
-    top: `${Math.max(8, Math.min(anchor.bottom + 6, window.innerHeight - bounds.height - 8))}px`,
+    left: `${Math.max(8, Math.min(left, window.innerWidth - bounds.width - 8))}px`,
+    top: `${Math.max(8, Math.min(bottom + 6, window.innerHeight - bounds.height - 8))}px`,
   };
 }
 async function show() { cancelClose(); opened.value = true; await nextTick(); place(); }

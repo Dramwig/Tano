@@ -11,12 +11,13 @@
   position: sticky;
   top: -1px;
   z-index: 2;
-  padding: 1px 0 20px;
+  padding: 1px 0 0;
+  margin-bottom: 24px;
   background: var(--paper);
 }
 .center-heading {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
 }
@@ -25,10 +26,10 @@
 }
 .center-heading h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: 26px;
   font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: -0.4px;
+  line-height: 1.35;
+  letter-spacing: -0.5px;
 }
 .center-heading p {
   margin: 6px 0 0;
@@ -39,22 +40,33 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding-top: 1px;
+  padding-bottom: 2px;
 }
 .plugin-search {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: clamp(200px, 22vw, 280px);
-  height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 20px;
+  width: clamp(220px, 24vw, 300px);
+  height: 36px;
+  padding: 0 8px 0 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
   color: var(--muted);
+  background: var(--surface);
+  cursor: text;
+  transition:
+    background var(--motion-quick) var(--ease-standard),
+    border-color var(--motion-quick) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard);
+}
+.plugin-search:hover {
+  background: var(--hover);
 }
 .plugin-search:focus-within {
   border-color: var(--control-border);
-  box-shadow: 0 0 0 2px var(--surface);
+  background: var(--paper);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text-secondary);
 }
 .plugin-search > svg {
   flex: none;
@@ -70,7 +82,10 @@
   color: var(--text);
   background: transparent;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+}
+.plugin-search input:focus-visible {
+  outline: none;
 }
 .plugin-search input::placeholder {
   color: var(--muted);
@@ -82,8 +97,8 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border-radius: 50%;
   color: var(--muted);
@@ -97,9 +112,9 @@
   justify-content: center;
   gap: 7px;
   min-height: 32px;
-  padding: 6px 12px;
+  padding: 6px 14px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 12px;
   font-weight: 500;
   line-height: 1.5;
@@ -147,47 +162,84 @@
 }
 .catalog-navigation {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 20px;
-  margin-top: 27px;
+  gap: 8px 20px;
+  margin-top: 22px;
+  border-bottom: 1px solid var(--line);
 }
 .center-nav {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px;
+  align-items: stretch;
+  gap: 26px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.center-nav::-webkit-scrollbar {
+  display: none;
 }
 .center-nav > button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 6px 15px;
-  border-radius: 20px;
+  flex: none;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 1px;
+  border-radius: 0;
   color: var(--muted);
   font-size: 13px;
+  white-space: nowrap;
+}
+.center-nav > button::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--text);
+  transform: scaleX(0);
+  transition: transform var(--motion-base) var(--ease-standard);
 }
 .center-nav > button.active {
-  background: var(--surface);
   color: var(--text);
   font-weight: 500;
+}
+.center-nav > button.active::after {
+  transform: scaleX(1);
 }
 .center-nav > button:hover {
   color: var(--text);
 }
+.center-nav > button:focus-visible {
+  outline-offset: -4px;
+  border-radius: 6px;
+}
 .nav-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 400;
+  line-height: 17px;
+  text-align: center;
   font-variant-numeric: tabular-nums;
+}
+.center-nav > button.active .nav-count {
+  background: var(--selected);
+  color: var(--text-secondary);
 }
 .catalog-filters {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  padding-bottom: 5px;
 }
 .catalog-filter {
   position: relative;
@@ -197,33 +249,35 @@
 }
 .catalog-filter select {
   max-width: 210px;
-  min-height: 32px;
-  padding: 5px 24px 5px 10px;
+  min-height: 30px;
+  padding: 4px 26px 4px 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   appearance: none;
-  background: var(--paper);
+  background: transparent;
   color: var(--text-secondary);
   font-size: 12px;
   cursor: pointer;
   text-overflow: ellipsis;
+  transition: background var(--motion-quick) var(--ease-standard);
 }
-.catalog-filter select:hover {
+.catalog-filter select:hover,
+.catalog-filter select:focus-visible {
   background: var(--surface);
 }
 .catalog-filter svg {
   position: absolute;
-  right: 7px;
+  right: 8px;
   pointer-events: none;
 }
 .catalog-results {
-  padding-top: 12px;
+  padding-top: 4px;
 }
 .catalog-heading {
   display: flex;
   align-items: baseline;
   gap: 9px;
-  margin: 0 8px 16px;
+  margin: 0 2px 14px;
 }
 .catalog-heading h2 {
   margin: 0;
@@ -239,8 +293,7 @@
 .plugin-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 40px;
-  row-gap: 3px;
+  gap: 12px;
 }
 .catalog-more {
   display: flex;
@@ -526,7 +579,6 @@
 @media (min-width: 1660px) {
   .plugin-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: 28px;
   }
 }
 @media (max-width: 1050px) {
@@ -541,9 +593,6 @@
     flex: 1;
     width: auto;
   }
-  .plugin-list {
-    column-gap: 20px;
-  }
 }
 @media (max-width: 850px) {
   .plugin-list {
@@ -552,7 +601,7 @@
 }
 @media (max-width: 480px) {
   .catalog-controls {
-    padding-bottom: 15px;
+    margin-bottom: 18px;
   }
   .center-heading h1 {
     font-size: 22px;
@@ -564,8 +613,8 @@
   .catalog-filter select {
     max-width: 135px;
   }
-  .center-nav > button {
-    padding: 6px 12px;
+  .center-nav {
+    gap: 20px;
   }
   .catalog-heading {
     margin-inline: 4px;

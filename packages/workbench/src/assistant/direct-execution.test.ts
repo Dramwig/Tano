@@ -88,8 +88,8 @@ it('keeps suggestions unwritten and executes a later instruction without changin
   expect(reply().proposals![0].status).toBe('ready'); expect((await adapter.read('note.md')).content).toContain('beta');
   const suggestion = reply().proposals![0];
   requests = []; steps = [edit]; assistant.prompt = '现在直接修改正文'; await assistant.send();
-  expect(requests[0].tools?.some(tool => tool.function.name === 'edit_document')).toBe(true);
-  expect(requests[0].tools?.some(tool => tool.function.name === 'propose_edit')).toBe(true);
+  expect(requests[0].tools?.some(tool => tool.function.name === 'edit')).toBe(true);
+  expect(requests[0].tools?.some(tool => tool.function.name === 'write')).toBe(true);
   expect(reply().proposals![0].status).toBe('applied'); expect((await adapter.read('note.md')).content).toContain('changed');
   expect(suggestion.status).toBe('ready');
 });

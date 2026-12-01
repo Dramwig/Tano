@@ -11,6 +11,12 @@
   box-shadow: var(--surface-dialog-shadow);
 }
 
+/* Non-modal floating panels sit directly over the workspace without a dimmed backdrop,
+   so they use the tighter popover elevation instead of the wide modal dialog shadow. */
+[data-surface-role='dialog'].assistant-panel-floating {
+  box-shadow: var(--surface-popover-shadow);
+}
+
 :is([data-surface-role='popover'], .dropdown) {
   background: var(--surface-raised);
   color: var(--text);

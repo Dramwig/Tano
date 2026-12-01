@@ -3,7 +3,14 @@ import {
   getNativeWindowByLabel,
   nativeMonitorFromPoint as monitorFromPoint,
 } from '../platform/native-bridge';
-import { SETTINGS_WIDTH, SETTINGS_HEIGHT, centeredSettingsPosition } from './position';
+import {
+  ASSISTANT_HEIGHT,
+  ASSISTANT_WIDTH,
+  SETTINGS_HEIGHT,
+  SETTINGS_WIDTH,
+  assistantWindowPosition,
+  centeredSettingsPosition,
+} from './position';
 import { markRaw, nextTick, onBeforeUnmount, shallowReactive, watch } from 'vue';
 import { createWindowContext, type WindowContext } from './context';
 import { openAuxWindow, type AuxWindow } from './aux-window';
@@ -12,7 +19,7 @@ import { layoutPanes } from '../shell/layout/pane-layout';
 
 export interface AuxiliaryEntry {
   id: string;
-  kind: 'tab' | 'settings';
+  kind: 'tab' | 'settings' | 'assistant';
   aux: AuxWindow;
   context: WindowContext;
   disposeListener?: () => void;
@@ -59,7 +66,9 @@ export function useAuxiliaryWindows(store: ReturnType<typeof useWorkspaceStore>,
   }
 
   async function create(id: string, kind: AuxiliaryEntry['kind'], title: string, position?: { x: number; y: number }, prepareContent?: (entry: AuxiliaryEntry) => void) {
-    const aux = openAuxWindow({ name: id, kind, title, width: kind === 'settings' ? SETTINGS_WIDTH : 1100, height: kind === 'settings' ? SETTINGS_HEIGHT : 760, left: position?.x, top: position?.y });
+    const width = kind === 'settings' ? SETTINGS_WIDTH : kind === 'assistant' ? ASSISTANT_WIDTH : 1100;
+    const height = kind === 'settings' ? SETTINGS_HEIGHT : kind === 'assistant' ? ASSISTANT_HEIGHT : 760;
+    const aux = openAuxWindow({ name: id, kind, title, width, height, left: position?.x, top: position?.y });
     const context = await createWindowContext(id, `aux-${id}`, aux.window).catch(error => { aux.close(); throw error; });
     const entry: AuxiliaryEntry = markRaw({ id, kind, aux, context, destroyed: false });
     entries.set(id, entry);
@@ -81,14 +90,15 @@ export function useAuxiliaryWindows(store: ReturnType<typeof useWorkspaceStore>,
           await open(id, kind, title, position).then(replacement => showError(replacement.context)).catch(store.report);
         }
       });
-      if (kind === 'settings' && context.native) {
+      if ((kind === 'settings' || kind === 'assistant') && !position && context.native) {
         const parent = await getNativeWindowByLabel('main');
         if (!parent) throw new Error('Main window is unavailable');
-        const [position, size] = await Promise.all([parent.outerPosition(), parent.outerSize()]);
-        const monitor = await monitorFromPoint(position.x + size.width / 2, position.y + size.height / 2);
+        const [parentPos, size] = await Promise.all([parent.outerPosition(), parent.outerSize()]);
+        const monitor = await monitorFromPoint(parentPos.x + size.width / 2, parentPos.y + size.height / 2);
+        const computePosition = kind === 'settings' ? centeredSettingsPosition : assistantWindowPosition;
         for (let pass = 0; pass < 2; pass++) {
           const childSize = await context.native.outerSize();
-          await context.native.setPosition(createNativePhysicalPosition(centeredSettingsPosition({ position, size }, childSize, monitor?.workArea)));
+          await context.native.setPosition(createNativePhysicalPosition(computePosition({ position: parentPos, size }, childSize, monitor?.workArea)));
         }
       }
       prepareContent?.(entry);

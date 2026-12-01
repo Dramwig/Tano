@@ -91,6 +91,34 @@ function keydown(event: KeyboardEvent) {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'p') { event.preventDefault(); if (!event.repeat && !event.isComposing && event.keyCode !== 229) void print(); }
   else if (event.key === 'Escape') { event.preventDefault(); void close(); }
 }
+function isSameOriginStylesheet(href: string): boolean {
+  try {
+    const resolved = new URL(href, window.location.href);
+    return resolved.origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+function sanitizePrintHtml(html: string): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  for (const el of doc.querySelectorAll('script, iframe, object, embed, form, base, meta, link')) {
+    el.remove();
+  }
+  for (const el of doc.querySelectorAll('*')) {
+    for (const attr of [...el.attributes]) {
+      const name = attr.name.toLowerCase();
+      const val = attr.value.trim().toLowerCase();
+      if (
+        name.startsWith('on') ||
+        ((name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action') &&
+          (val.startsWith('javascript:') || val.startsWith('vbscript:')))
+      ) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  }
+  return doc.body.innerHTML;
+}
 async function receive(content: PrintWindowContent) {
   if (received) return;
   received = true;
@@ -99,7 +127,7 @@ async function receive(content: PrintWindowContent) {
     document.title = content.title;
     document.documentElement.lang = content.lang;
     document.documentElement.classList.add('document-printing');
-    const links = content.stylesheets.map(href => new Promise<void>((resolve, reject) => {
+    const links = content.stylesheets.filter(isSameOriginStylesheet).map(href => new Promise<void>((resolve, reject) => {
       const link = document.createElement('link');
       link.rel = 'stylesheet'; link.href = href;
       link.onload = () => resolve(); link.onerror = () => reject(new Error(t('无法加载打印样式')));
@@ -109,8 +137,9 @@ async function receive(content: PrintWindowContent) {
       const style = document.createElement('style'); style.textContent = css;
       document.head.append(style); addedStyles.push(style);
     }
-    paper.innerHTML = content.html;
-    fallbackContent.value = content.html;
+    const safeHtml = sanitizePrintHtml(content.html);
+    paper.innerHTML = safeHtml;
+    fallbackContent.value = safeHtml;
     await Promise.all(links);
     await Promise.all([...paper.querySelectorAll<HTMLImageElement>('img[src]')].map(image => { image.loading = 'eager'; return image.decode(); }));
     await document.fonts.ready;

@@ -82,8 +82,8 @@ describe('assistant prompt modes and tool contract', () => {
     expect(system(request).includes('must call ask_user')).toBe(mode === 'sidebar');
     if (mode === 'inline') expect(messages[1].content).toContain('has no file changes list or accept button');
     expect(request.messages.at(-1)?.content).toBe(`补充一句说明\n${assistantSourceSeparator()}${JSON.stringify([source])}`);
-    for (const name of ['edit_document', 'propose_edit'])
-      expect(request.tools?.find(tool => tool.function.name === name)?.function.description).toContain(editDocumentRules);
+    expect(request.tools?.find(tool => tool.function.name === 'edit_document')?.function.description).toContain(editDocumentRules);
+    expect(request.tools?.some(tool => tool.function.name === 'propose_edit')).toBe(false);
   });
 
   it('offers text clarification without advertising disabled tools', async () => {

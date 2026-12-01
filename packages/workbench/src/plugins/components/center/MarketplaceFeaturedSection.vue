@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { ArrowRight, FileText, LayoutTemplate, Puzzle, Search } from 'lucide-vue-next';
+import { ArrowRight, LayoutTemplate, Puzzle, Search } from 'lucide-vue-next';
 import type { PluginManifest } from '@tano/protocol';
 import { t } from '../../../i18n/i18n';
 import type { InstalledObjectPlugin } from '../../workspace-plugins';
@@ -8,6 +8,7 @@ import { builtinTemplates } from '../../../workspace/demo/workspace-templates';
 import { filterTemplates, templateInfo } from '../../../workspace/demo/template-catalog';
 import TemplateThumbnail from '../../../workspace/components/TemplateThumbnail.vue';
 import PluginListItem from './PluginListItem.vue';
+import PluginIcon from '../PluginIcon.vue';
 
 const props = defineProps<{
   query: string;
@@ -37,6 +38,8 @@ const matchedTemplates = computed(() => filterTemplates(orderedTemplates, 'all',
 const featuredTemplates = computed(() =>
   searching.value ? matchedTemplates.value : matchedTemplates.value.slice(0, 3),
 );
+/** A few real plugin icons decorate the plugin banner, mirroring the template banner's pages. */
+const bannerIcons = computed(() => props.plugins.slice(0, 3).map((plugin) => plugin.id));
 const emptySearch = computed(
   () => searching.value && !featuredPlugins.value.length && !featuredTemplates.value.length,
 );
@@ -50,6 +53,9 @@ const emptySearch = computed(
           <span class="banner-eyebrow"><Puzzle :size="14" aria-hidden="true" />{{ t('扩展能力') }}</span>
           <strong>{{ t('为工作台装上趁手的插件。') }}</strong>
           <span class="banner-link">{{ t('浏览全部插件') }}<ArrowRight :size="14" /></span>
+        </div>
+        <div class="banner-icons" aria-hidden="true">
+          <PluginIcon v-for="id in bannerIcons" :id="id" :key="id" :size="52" />
         </div>
       </button>
       <button type="button" class="marketplace-banner banner-templates" @click="emit('browse-templates')">
@@ -114,7 +120,6 @@ const emptySearch = computed(
         >
           <TemplateThumbnail :template="item" />
           <div class="featured-template-caption">
-            <FileText :size="16" />
             <div>
               <strong>{{ t(item.name) }}</strong>
               <p>{{ templateInfo(item).description }}</p>
@@ -140,8 +145,7 @@ const emptySearch = computed(
 .marketplace-featured {
   display: flex;
   flex-direction: column;
-  gap: 32px;
-  padding-top: 8px;
+  gap: 40px;
 }
 .marketplace-banners {
   display: grid;
@@ -152,20 +156,28 @@ const emptySearch = computed(
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 144px;
-  padding: 24px 26px;
+  min-height: 156px;
+  padding: 26px 28px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 14px;
   text-align: left;
   overflow: hidden;
   color: var(--text);
   isolation: isolate;
+  transition: box-shadow var(--motion-base) var(--ease-standard);
+}
+.marketplace-banner:hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
 }
 .banner-plugins {
-  background: color-mix(in srgb, #a6b39a 22%, var(--paper));
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, #a6b39a 30%, transparent), transparent 60%),
+    color-mix(in srgb, #a6b39a 16%, var(--paper));
 }
 .banner-templates {
-  background: color-mix(in srgb, #d1bd93 21%, var(--paper));
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, #d1bd93 30%, transparent), transparent 60%),
+    color-mix(in srgb, #d1bd93 15%, var(--paper));
 }
 .marketplace-banner > div:first-child {
   position: relative;
@@ -175,9 +187,9 @@ const emptySearch = computed(
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
-  color: var(--text-secondary);
   margin-bottom: 8px;
+  color: var(--text-secondary);
+  font-size: 11.5px;
 }
 .marketplace-banner strong {
   display: block;
@@ -190,15 +202,51 @@ const emptySearch = computed(
 .banner-link {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 14px;
-  font-size: 12px;
+  gap: 6px;
+  margin-top: 16px;
   color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+.banner-link svg {
+  transition: transform var(--motion-base) var(--ease-standard);
 }
 .marketplace-banner:hover .banner-link {
   color: var(--text);
-  text-decoration: underline;
-  text-underline-offset: 4px;
+}
+.marketplace-banner:hover .banner-link svg {
+  transform: translateX(3px);
+}
+.banner-icons {
+  position: absolute;
+  top: 50%;
+  right: 40px;
+  width: 132px;
+  height: 120px;
+  pointer-events: none;
+  transform: translateY(-50%) rotate(-8deg);
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+.banner-icons :deep(.plugin-icon) {
+  position: absolute;
+  filter: drop-shadow(0 6px 10px rgb(21 35 29 / 14%));
+}
+.banner-icons :deep(.plugin-icon:nth-child(1)) {
+  top: 8px;
+  left: 0;
+}
+.banner-icons :deep(.plugin-icon:nth-child(2)) {
+  top: 0;
+  left: 70px;
+  transform: rotate(10deg);
+}
+.banner-icons :deep(.plugin-icon:nth-child(3)) {
+  top: 64px;
+  left: 34px;
+  transform: rotate(-4deg);
+}
+.marketplace-banner:hover .banner-icons {
+  transform: translateY(calc(-50% - 3px)) rotate(-6deg);
 }
 .banner-thumbnails {
   position: absolute;
@@ -207,6 +255,10 @@ const emptySearch = computed(
   top: 24px;
   width: 50%;
   height: 180px;
+  transition: transform var(--motion-base) var(--ease-standard);
+}
+.marketplace-banner:hover .banner-thumbnails {
+  transform: translateY(-4px);
 }
 .banner-thumbnails :deep(.template-thumbnail) {
   position: absolute;
@@ -215,7 +267,7 @@ const emptySearch = computed(
   padding: 0;
   background: transparent;
   border: 0;
-  box-shadow: 0 2px 12px #00000008;
+  box-shadow: 0 6px 18px -6px rgb(0 0 0 / 14%);
   transform: rotate(-12deg);
 }
 .banner-thumbnails :deep(.template-thumbnail + .template-thumbnail) {
@@ -236,7 +288,7 @@ const emptySearch = computed(
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 4px;
+  padding: 0 2px;
 }
 .featured-heading > div {
   display: flex;
@@ -245,27 +297,37 @@ const emptySearch = computed(
 }
 .featured-heading h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.5;
+  letter-spacing: -0.2px;
 }
 .featured-more {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 6px;
+  gap: 4px;
+  padding: 4px 8px;
+  margin-right: -8px;
   border: 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--muted);
   font-size: 12px;
 }
+.featured-more svg {
+  transition: transform var(--motion-base) var(--ease-standard);
+}
 .featured-more:hover {
   color: var(--text);
+  background: var(--surface);
+}
+.featured-more:hover svg {
+  transform: translateX(2px);
 }
 .featured-template-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px 18px;
+  gap: 24px 18px;
   align-items: start;
 }
 .featured-template-card {
@@ -275,25 +337,24 @@ const emptySearch = computed(
   min-width: 0;
   text-align: left;
   border: 0;
-  border-radius: 6px;
+  border-radius: 10px;
   background: transparent;
   color: var(--text);
 }
 .featured-template-card :deep(.template-thumbnail) {
-  transition: box-shadow 0.15s;
+  transition:
+    box-shadow var(--motion-base) var(--ease-standard),
+    transform var(--motion-base) var(--ease-standard);
 }
 .featured-template-card:hover :deep(.template-thumbnail) {
-  box-shadow: 0 0 0 1px var(--control-border);
+  box-shadow: 0 10px 24px -14px rgb(0 0 0 / 28%), 0 0 0 1px var(--line);
+  transform: translateY(-2px);
 }
 .featured-template-caption {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 10px 2px 0;
-}
-.featured-template-caption > svg {
-  flex-shrink: 0;
-  margin-top: 2px;
+  padding: 12px 2px 0;
 }
 .featured-template-caption > div {
   flex: 1;
@@ -301,21 +362,32 @@ const emptySearch = computed(
 }
 .featured-template-caption > span {
   flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface);
   color: var(--muted);
-  font-size: 10px;
-  line-height: 22px;
+  font-size: 10.5px;
+  line-height: 18px;
+  margin-top: 2px;
 }
 .featured-template-caption strong {
   display: block;
-  font-size: 13px;
+  font-size: 13.5px;
+  font-weight: 500;
   line-height: 22px;
   overflow-wrap: anywhere;
 }
 .featured-template-caption p {
   margin: 2px 0 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
+}
+@media (max-width: 1100px) {
+  .banner-icons {
+    right: 22px;
+    opacity: 0.9;
+  }
 }
 @media (max-width: 760px) {
   .marketplace-banners {
@@ -328,6 +400,16 @@ const emptySearch = computed(
 @media (max-width: 480px) {
   .featured-template-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .banner-icons {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .banner-icons,
+  .banner-thumbnails,
+  .featured-template-card :deep(.template-thumbnail) {
+    transition: none;
   }
 }
 </style>

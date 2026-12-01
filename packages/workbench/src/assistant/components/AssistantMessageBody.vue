@@ -50,19 +50,29 @@ const waitingCopy = computed(() => assistantCopy(uiLocale.value).run.waiting);
 </template>
 
 <style scoped>
-.assistant-process { margin: 4px 0 12px; color: var(--muted); font-size: 12px; }
-.assistant-process > summary { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; cursor: pointer; list-style: none; padding: 5px 0; }
+.assistant-process { margin: 2px 0 10px; color: var(--muted); font-size: 12px; }
+/* The summary is a quiet pill: no chrome at rest, a soft fill on hover so it reads as clickable. */
+.assistant-process > summary { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; margin-left: -8px; padding: 4px 10px 4px 8px; border-radius: 8px; cursor: pointer; list-style: none; line-height: 18px; transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard); }
 .assistant-process > summary::-webkit-details-marker { display: none; }
-.assistant-process > summary:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; border-radius: 4px; }
+.assistant-process > summary:hover { background: var(--surface); color: var(--text-secondary); }
+.assistant-process > summary:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+.assistant-process-chevron { flex-shrink: 0; opacity: 0.8; transition: transform var(--motion-base) var(--ease-spring-smooth, var(--ease-standard)); }
 .assistant-process[open] .assistant-process-chevron { transform: rotate(90deg); }
-.assistant-process-count { opacity: .8; }
+.assistant-process-count, .assistant-process-failures { font-variant-numeric: tabular-nums; }
+.assistant-process-count { opacity: 0.85; }
+.assistant-process-count::before, .assistant-process-failures::before { content: '·'; margin-right: 6px; color: var(--muted); opacity: 0.7; }
 .assistant-process-failures, .assistant-tool-step[data-status="failed"] { color: var(--danger, #b44235); }
-.assistant-process-items { margin: 6px 0 0 6px; padding-left: 14px; border-left: 1px solid var(--line); }
+.assistant-process-items { margin: 6px 0 4px 6px; padding: 2px 0 2px 16px; border-left: 1px solid color-mix(in srgb, var(--line) 70%, transparent); animation: assistant-process-in var(--motion-base) var(--ease-standard) both; }
+@keyframes assistant-process-in { from { opacity: 0; transform: translateY(-3px); } }
 .assistant-process-item + .assistant-process-item { margin-top: 10px; }
-.assistant-tool-step-heading { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.assistant-tool-step-heading { display: flex; align-items: center; gap: 8px; min-width: 0; line-height: 18px; }
+.assistant-tool-step-heading > span { min-width: 0; overflow: hidden; color: var(--text-secondary); text-overflow: ellipsis; white-space: nowrap; }
+.assistant-tool-step-heading > svg { flex-shrink: 0; }
+.assistant-tool-step[data-status="succeeded"] .assistant-tool-step-heading > svg { color: var(--muted); }
+.assistant-tool-step[data-status="failed"] .assistant-tool-step-heading > span { color: inherit; }
 .assistant-tool-step-heading small { margin-left: auto; flex-shrink: 0; font-size: 11px; }
-.assistant-tool-step-error { margin: 5px 0 0 20px; overflow-wrap: anywhere; }
+.assistant-tool-step-error { margin: 4px 0 0 21px; overflow-wrap: anywhere; }
 .assistant-process-spinner { animation: assistant-process-spin 1.4s linear infinite; flex-shrink: 0; }
 @keyframes assistant-process-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .assistant-process-spinner { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .assistant-process-spinner, .assistant-process-items { animation: none; } .assistant-process-chevron { transition: none; } }
 </style>

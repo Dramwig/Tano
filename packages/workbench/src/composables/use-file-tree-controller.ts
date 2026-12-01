@@ -23,7 +23,8 @@ import { DROP_PLACEHOLDER_PREFIX } from '../files/file-tree-model';
 import { planFolderConversion, type FolderConversionKind } from '../files/folder-conversion';
 import { indexFolderHomes } from '../files/folder-home';
 import { t } from '../i18n/i18n';
-import { mobile } from '../platform/platform';
+import { isNativeRuntime } from '../platform/native-bridge';
+import { mobile, nativeOs } from '../platform/platform';
 import type { useWorkspaceStore } from '../stores/workspace';
 import { pageRouteUrl } from '../shell/navigation/web-navigation';
 import type { WindowContext } from '../windows/context';
@@ -486,7 +487,14 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
         selection.length === 1
           ? row.querySelector('.tree-label')?.textContent?.trim() || file.name
           : t('{0} 个文档', [selection.length]);
-      const image = fileDragImage(row, label, { x: event.clientX, y: event.clientY });
+      // Windows desktop: the host overlay (shared with tab drags) draws the card so it
+      // follows the cursor smoothly instead of waiting for sparse dragover events.
+      const context = activeWindow.value;
+      const native =
+        nativeOs === 'windows' && isNativeRuntime() && context.document === row.ownerDocument
+          ? { label: context.label }
+          : undefined;
+      const image = fileDragImage(row, label, { x: event.clientX, y: event.clientY }, native);
       if (image) event.dataTransfer.setDragImage(image.canvas, image.x, image.y);
     }
   }

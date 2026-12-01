@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const uiText = (locale, key) => locale === 'zh-CN' ? key : read(`../../../packages/workbench/src/i18n/locales/${locale}.json`)[key];
 
-for (const locale of ['zh-CN', 'en-US', 'zh-TW', 'ja-JP', 'es-ES', 'de-DE']) test(`uses English AI task prompts with ${locale} UI and responses while preserving the document`, async ({ page }, testInfo) => {
+for (const locale of ['zh-CN', 'en-US', 'zh-TW', 'ja-JP', 'es-ES', 'de-DE']) test(`uses localized starter prompts with ${locale} UI and responses while preserving the document`, async ({ page }, testInfo) => {
   const copy = read(`../../../packages/protocol/src/domain/locales/${locale}.json`);
   await page.addInitScript(value => localStorage.setItem('tano.preference.locale', value), locale);
   await page.goto('http://127.0.0.1:43845');
@@ -15,7 +15,7 @@ for (const locale of ['zh-CN', 'en-US', 'zh-TW', 'ja-JP', 'es-ES', 'de-DE']) tes
   await expect(panel.locator('.assistant-starter')).toHaveCount(4);
   const translate = panel.getByRole('button', { name: copy.starters.translate, exact: true });
   await translate.click();
-  const translationPrompt = 'Translate this note, choosing an appropriate target language based on its content and the conversation context. Preserve its Markdown formatting.';
+  const translationPrompt = uiText(locale, '请结合这篇笔记的内容与对话上下文，将其翻译为合适的目标语言，并保留原有的 Markdown 格式。');
   await expect(panel.locator('textarea')).toHaveValue(translationPrompt);
   await expect(panel.locator('textarea')).toBeFocused();
   await expect(translate).not.toHaveAttribute('aria-haspopup');
@@ -25,7 +25,7 @@ for (const locale of ['zh-CN', 'en-US', 'zh-TW', 'ja-JP', 'es-ES', 'de-DE']) tes
   await translate.click();
   await expect(panel.locator('textarea')).toHaveValue(translationPrompt);
   await panel.getByRole('button', { name: copy.starters.summary, exact: true }).click();
-  await expect(panel.locator('textarea')).toHaveValue('Summarize this note and extract its key ideas and main points.');
+  await expect(panel.locator('textarea')).toHaveValue(uiText(locale, '请总结这篇笔记，提炼核心观点与重点。'));
   await panel.getByRole('button', { name: locale === 'en-US' ? 'Select assistant model' : uiText(locale, '选择助手模型'), exact: true }).click();
   await panel.locator('.assistant-model-option').filter({ hasText: '简洁模拟' }).click();
   await panel.locator('.assistant-send').click();

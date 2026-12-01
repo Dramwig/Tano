@@ -1,5 +1,7 @@
 import { defineAsyncComponent } from 'vue';
 import MarkdownEditorSkeleton from '../documents/components/MarkdownEditorSkeleton.vue';
+import { preloadableAsyncComponent, preloadSettingsPage } from '../settings/settings-pages';
+import { readSettingsPage } from '../settings/settings-preference';
 import { loadingComponent } from './loading-component';
 
 // Keep the document layout mounted while only the editor implementation loads.
@@ -38,12 +40,42 @@ export const AgentPanel = loadingComponent(() => import('../assistant/components
 // The panel owns its placement (Teleport for floating/fullscreen). A generic
 // loading skeleton here would enter the pane's flex row and shrink the editor
 // on the first open, then disappear when the panel teleports out.
-export const AssistantPanel = defineAsyncComponent(
+const assistantMarkdownEditorEntry = preloadableAsyncComponent(() => import('@tano/editor'));
+export const AssistantMarkdownEditor = assistantMarkdownEditorEntry.component;
+export function preloadAssistantMarkdownEditor(): Promise<void> {
+  return assistantMarkdownEditorEntry.preload().then(
+    () => undefined,
+    () => undefined,
+  );
+}
+const assistantPanelEntry = preloadableAsyncComponent(
   () => import('../assistant/components/AssistantPanel.vue'),
 );
+export const AssistantPanel = assistantPanelEntry.component;
+export function preloadAssistantPanel(): Promise<void> {
+  return Promise.all([
+    assistantPanelEntry.preload().then(
+      () => undefined,
+      () => undefined,
+    ),
+    preloadAssistantMarkdownEditor(),
+  ]).then(() => undefined);
+}
 export const DiffDialog = defineAsyncComponent(() => import('../documents/components/review/DiffDialog.vue'));
 export const MobileRecycle = defineAsyncComponent(() => import('./components/MobileRecycle.vue'));
-export const SettingsPanel = defineAsyncComponent(() => import('../settings/components/SettingsPanel.vue'));
+const settingsPanelEntry = preloadableAsyncComponent(
+  () => import('../settings/components/SettingsPanel.vue'),
+);
+export const SettingsPanel = settingsPanelEntry.component;
+export function preloadSettingsPanel(pageId?: string): Promise<void> {
+  return Promise.all([
+    settingsPanelEntry.preload().then(
+      () => undefined,
+      () => undefined,
+    ),
+    preloadSettingsPage(pageId ?? readSettingsPage()),
+  ]).then(() => undefined);
+}
 export const ObjectDetailModal = defineAsyncComponent(
   () => import('../objects/components/ObjectDetailModal.vue'),
 );

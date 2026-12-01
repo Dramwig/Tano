@@ -8,7 +8,7 @@ import { springEasing } from '@tano/editor/motion';
  */
 const props = withDefaults(defineProps<{ open: boolean; id?: string; lazy?: boolean }>(), { lazy: false });
 const emit = defineEmits<{ settled: [] }>();
-const ITEM_SELECTOR = '.plan-events > li, .plan-source-row, .plan-source-add, .plan-source-group-label, .sidebar-calendar-empty';
+const ITEM_SELECTOR = '.plan-events > li, .plan-source-row, .plan-source-group-label, .sidebar-calendar-empty';
 const running = new Map<Element, ReturnType<typeof animate>[]>();
 
 function reduced(el: Element) {

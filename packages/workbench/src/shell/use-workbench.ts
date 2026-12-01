@@ -114,6 +114,63 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       if (open) assistantPanelMounted.value = true;
     },
   );
+  const ASSISTANT_WINDOW_ID = 'assistant';
+  let openingAssistantWindow = false;
+  watch(
+    () => [assistant.opened, assistant.displayMode] as const,
+    async ([opened, mode], [_prevOpened, prevMode]) => {
+      if (opened && mode === 'window') {
+        if (!native || mobile) {
+          assistant.setDisplayMode(prevMode && prevMode !== 'window' ? prevMode : 'floating');
+          return;
+        }
+        const label = assistant.session?.messages.length ? assistant.session.title : t('Tano 助手');
+        openingAssistantWindow = true;
+        try {
+          const entry = await auxiliaryWindows.open(
+            ASSISTANT_WINDOW_ID,
+            'assistant',
+            label + ' — Tano / 同页',
+          );
+          if (!assistant.opened || assistant.displayMode !== 'window') {
+            void auxiliaryWindows.close(ASSISTANT_WINDOW_ID);
+            return;
+          }
+          activeWindow.value = entry.context;
+        } catch (error) {
+          if (assistant.displayMode === 'window') {
+            assistant.setDisplayMode(prevMode && prevMode !== 'window' ? prevMode : 'floating');
+          }
+          store.report(error);
+        } finally {
+          openingAssistantWindow = false;
+        }
+        return;
+      }
+      if (auxiliaryWindows.entries.has(ASSISTANT_WINDOW_ID)) {
+        void auxiliaryWindows.close(ASSISTANT_WINDOW_ID);
+        if (opened && prevMode === 'window') {
+          activeWindow.value = mainWindow;
+          void mainWindow.native?.setFocus().catch(() => {});
+        }
+      }
+    },
+  );
+  watch(
+    () => auxiliaryWindows.entries.has(ASSISTANT_WINDOW_ID),
+    (hasWindow, hadWindow) => {
+      if (
+        hadWindow &&
+        !hasWindow &&
+        !openingAssistantWindow &&
+        assistant.opened &&
+        assistant.displayMode === 'window'
+      ) {
+        assistant.opened = false;
+        if (activeWindow.value.id === ASSISTANT_WINDOW_ID) activeWindow.value = mainWindow;
+      }
+    },
+  );
   const inlineRunner = useInlineAssistantStore();
   const butterfly = provideButterflyController();
   const vButterflyPerch = butterflyPerchDirective(butterfly);

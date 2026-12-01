@@ -77,9 +77,16 @@
         content-visibility var(--motion-spring, 320ms) allow-discrete;
     }
     details:not(.frontmatter-panel)[open]::details-content { block-size: auto; opacity: 1; }
-    details:not(.frontmatter-panel):has(.frontmatter-type-menu, .tano-panel-actions, .data-option-popover)::details-content {
-      overflow: visible;
+    /* Popovers inside a disclosure must escape its clip. `:has()` sits on the
+       <details> and hands the value to ::details-content through a custom
+       property: Chromium cannot scope `X:has(...)::details-content`, so that
+       form re-styled the entire app shell on every DOM insert/remove (each
+       drag-over that moved a tree row or a tab slot). */
+    details:not(.frontmatter-panel) { --details-content-overflow: clip; }
+    details:not(.frontmatter-panel):has(.frontmatter-type-menu, .tano-panel-actions, .data-option-popover) {
+      --details-content-overflow: visible;
     }
+    details:not(.frontmatter-panel)::details-content { overflow: var(--details-content-overflow, clip); }
   }
 }
 [data-surface-leaving], [data-surface-leaving] * { pointer-events: none !important; }

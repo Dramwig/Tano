@@ -24,6 +24,27 @@ export function detachedWindowPosition(
 
 export const SETTINGS_WIDTH = 1080;
 export const SETTINGS_HEIGHT = 780;
+export const ASSISTANT_WIDTH = 480;
+export const ASSISTANT_HEIGHT = 680;
+
+export function assistantWindowPosition(
+  parent: { position: { x: number; y: number }; size: { width: number; height: number } },
+  assistantSize: { width: number; height: number },
+  workArea?: { position: { x: number; y: number }; size: { width: number; height: number } },
+) {
+  const margin = 24;
+  const x = parent.position.x + parent.size.width - assistantSize.width - margin;
+  const y = parent.position.y + parent.size.height - assistantSize.height - margin;
+  if (!workArea) return { x: Math.round(x), y: Math.round(y) };
+  const left = workArea.position.x;
+  const top = workArea.position.y;
+  const right = left + workArea.size.width - assistantSize.width;
+  const bottom = top + workArea.size.height - assistantSize.height;
+  return {
+    x: Math.round(Math.max(left, Math.min(x, Math.max(left, right)))),
+    y: Math.round(Math.max(top, Math.min(y, Math.max(top, bottom)))),
+  };
+}
 
 export function centeredSettingsPosition(
   parent: { position: { x: number; y: number }; size: { width: number; height: number } },

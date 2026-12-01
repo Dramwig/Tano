@@ -226,9 +226,11 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
         v-if="
           assistant.available &&
           assistantPanelMounted &&
+          assistant.displayMode !== 'window' &&
           (assistant.displayMode !== 'fullscreen' || ownsFullscreenAssistant)
         "
         :compact="compactPanes"
+        :can-open-window="native && !mobile"
         :toggle-shortcut="shortcuts.toggleAssistant"
         :fullscreen-target="assistantHosts.get(assistant.fullscreenPaneId ?? '')"
         :navigation-visible="store.activeId === ASSISTANT_TAB_ID"
