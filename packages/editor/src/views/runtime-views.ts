@@ -6,16 +6,16 @@ import type { NodeViewConstructor, MarkViewConstructor } from '@milkdown/kit/pro
 import { Selection, TextSelection } from '@milkdown/kit/prose/state';
 import { closeHistory } from '@milkdown/kit/prose/history';
 import type { ExternalCodeBlockRenderer } from '../plugins/external-decorations';
-import { createMermaidRenderer } from './mermaid-preview';
-import type { MermaidRenderer } from './mermaid-preview';
+import { createMermaidRenderer } from './previews/mermaid-preview';
+import type { MermaidRenderer } from './previews/mermaid-preview';
 import type { WorkspaceCapabilities } from '../core/runtime';
 import { featureEnabled, recognizesMath, newMathSyntax } from '../core/runtime';
-import { mermaidHighlightRanges } from '../plugins/mermaid-highlight';
-import { floatingPanelPosition, observePanelPosition, positionAnchoredPanel } from '../core/panel-position';
-import type { PanelSide } from '../core/panel-position';
+import { mermaidHighlightRanges } from '../plugins/source/mermaid-highlight';
+import { floatingPanelPosition, observePanelPosition, positionAnchoredPanel } from '../core/layout/panel-position';
+import type { PanelSide } from '../core/layout/panel-position';
 import { activateEditorPanel, announceEditorPanel, createEditorPanel, onOtherEditorPanel } from '../core/editor-panel';
-import { matchingCodeLanguages } from '../markdown/code-languages';
-import type { CodeLanguage } from '../markdown/code-languages';
+import { matchingCodeLanguages } from '../markdown/extensions/code-languages';
+import type { CodeLanguage } from '../markdown/extensions/code-languages';
 
 /** Preserve the shared document schema and source while changing workspace presentation. */
 export function runtimeMarkViews(policy: WorkspaceCapabilities): Record<string, MarkViewConstructor> {

@@ -1,26 +1,41 @@
 <script setup lang="ts">
 import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
 import { t } from '../../i18n/i18n';
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { ArrowRight, Check, Eye, FilePlus2, FileText, Files, LayoutTemplate, Plus, Save, Search, X } from 'lucide-vue-next';
+import type { MarketplaceBreadcrumbPage } from '../../plugins/workspace-plugins';
 import MarkdownEditor from '@tano/editor';
 import type { FileEntry } from '@tano/protocol';
 import { localDayKey } from '../../plans/calendar';
-import { builtinTemplates, nameTemplate, renderTemplate, templateVariables } from '../workspace-templates';
-import type { DocumentTemplate } from '../workspace-templates';
-import { filterTemplates, templateCategories, templateDocumentPath, templateInfo, templatePreview } from '../template-catalog';
-import type { TemplateCategory } from '../template-catalog';
+import { builtinTemplates, nameTemplate, renderTemplate, templateVariables } from '../demo/workspace-templates';
+import type { DocumentTemplate } from '../demo/workspace-templates';
+import { filterTemplates, templateCategories, templateDocumentPath, templateInfo, templatePreview } from '../demo/template-catalog';
+import type { TemplateCategory } from '../demo/template-catalog';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { recordHelpCompleted } from '../../help/help-checklist';
 import TemplateThumbnail from './TemplateThumbnail.vue';
-import WorkspaceBreadcrumb from '../../shell/components/WorkspaceBreadcrumb.vue';
+import WorkspaceBreadcrumb from '../../shell/components/sidebar/WorkspaceBreadcrumb.vue';
 
-const props = defineProps<{ source?: string; demoLabel?: string | null; initialize?: { title: string; apply: (content: string) => void } }>();
-const emit = defineEmits<{ close: []; openFile: [file: FileEntry]; openDirectory: [path: string] }>();
+const props = defineProps<{
+  source?: string;
+  demoLabel?: string | null;
+  initialize?: { title: string; apply: (content: string) => void | Promise<void> };
+  embedded?: boolean;
+  externalQuery?: string;
+  initialTemplateId?: string;
+}>();
+const emit = defineEmits<{
+  close: [];
+  openFile: [file: FileEntry];
+  openDirectory: [path: string];
+  clearQuery: [];
+  breadcrumb: [pages: MarketplaceBreadcrumbPage[]];
+}>();
 const store = useWorkspaceStore(), workspaceId = store.workspace!.id;
 const page = ref<HTMLElement>(), scroller = ref<HTMLElement>();
 const custom = ref<DocumentTemplate[]>([]), selected = ref<DocumentTemplate>();
 const query = ref(''), category = ref<TemplateCategory>('all');
+const activeQuery = computed(() => (props.embedded && props.externalQuery !== undefined ? props.externalQuery : query.value));
 const mode = ref<'browse' | 'detail' | 'preview' | 'edit'>('browse');
 const busy = ref(false), loading = ref(true), error = ref(''), loadError = ref('');
 const body = ref(''), templateName = ref(''), editBase = ref<DocumentTemplate>();
@@ -29,8 +44,8 @@ const labels: Record<string, string> = { get title() { return t('标题'); }, ge
 const templateLabel = (template: DocumentTemplate) => template.path ? template.name : t(template.name);
 const order = ['meeting', 'weekly', 'project', 'todo', 'study', 'travel', 'handoff'];
 const builtins = [...builtinTemplates].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-const visibleBuiltins = computed(() => filterTemplates(builtins, category.value, query.value));
-const visibleCustom = computed(() => filterTemplates(custom.value, category.value, query.value));
+const visibleBuiltins = computed(() => filterTemplates(builtins, category.value, activeQuery.value));
+const visibleCustom = computed(() => filterTemplates(custom.value, category.value, activeQuery.value));
 const variables = computed(() => templateVariables(selected.value?.content ?? ''));
 const fields = computed(() => variables.value.filter(key => !props.initialize || key !== 'title'));
 const missing = computed(() => variables.value.filter(key => !values.value[key]?.trim()));
@@ -101,22 +116,58 @@ async function create() {
   if (!canAdd.value) return;
   busy.value = true; error.value = '';
   try {
-    if (props.initialize) props.initialize.apply(rendered.value);
+    if (props.initialize) await props.initialize.apply(rendered.value);
     else await store.create(targetPath.value.trim(), false, rendered.value, workspaceId);
     recordHelpCompleted('use-template'); emit('close');
   } catch (reason) { error.value = reason instanceof Error ? reason.message : String(reason); }
   finally { busy.value = false; }
 }
+function resetFilters() {
+  query.value = '';
+  category.value = 'all';
+  emit('clearQuery');
+}
+function resetToBrowse() {
+  if (!busy.value && mode.value !== 'browse') void navigate('browse');
+}
+function openTemplateById(id?: string) {
+  if (!id) return;
+  const match = builtins.find(item => item.id === id) ?? custom.value.find(item => item.id === id);
+  if (match) choose(match);
+}
+const embeddedSubPages = computed<MarketplaceBreadcrumbPage[]>(() => [
+  ...(selected.value && (mode.value === 'detail' || mode.value === 'preview')
+    ? [{
+        id: 'template-detail',
+        label: templateLabel(selected.value),
+        current: mode.value === 'detail',
+        disabled: busy.value,
+        action: () => { if (!busy.value) void navigate('detail'); },
+      }]
+    : []),
+  ...(mode.value === 'preview' ? [{ id: 'template-preview', label: t('预览'), current: true }] : []),
+  ...(mode.value === 'edit' ? [{ id: 'template-edit', label: editBase.value?.path ? t('编辑模板') : t('创建模板'), current: true }] : []),
+]);
+watch(embeddedSubPages, (pages) => {
+  if (props.embedded) emit('breadcrumb', pages);
+}, { immediate: true });
+defineExpose({ resetToBrowse });
+watch(() => props.initialTemplateId, (id) => {
+  if (id) openTemplateById(id);
+});
 onMounted(async () => {
-  page.value?.querySelector<HTMLElement>('h1[tabindex]')?.focus({ preventScroll: true });
+  if (!props.embedded) page.value?.querySelector<HTMLElement>('h1[tabindex]')?.focus({ preventScroll: true });
   try { await load(); } catch (reason) { loadError.value = String(reason); }
-  finally { loading.value = false; }
+  finally {
+    loading.value = false;
+    if (props.initialTemplateId) openTemplateById(props.initialTemplateId);
+  }
 });
 </script>
 
 <template>
-  <section ref="page" class="template-library" :aria-label="t('模板库')">
-    <header class="topbar template-library-nav">
+  <section ref="page" class="template-library" :class="{ 'is-embedded': embedded }" :aria-label="t('模板库')">
+    <header v-if="!embedded" class="topbar template-library-nav">
       <slot name="navigation" />
       <div class="template-breadcrumb" :class="{ 'template-breadcrumb-preview': mode === 'preview' }"><WorkspaceBreadcrumb
         :workspace-id="store.workspace?.id" :workspace-name="store.workspace?.name ?? 'Tano'"
@@ -127,10 +178,19 @@ onMounted(async () => {
       <button v-if="mode === 'preview'" class="template-button template-button-primary" @click="navigate('detail')"><FilePlus2 :size="15" />{{ t('使用模板') }}</button>
     </header>
 
-    <div ref="scroller" class="template-library-scroll panel-scrollbar">
+    <div ref="scroller" class="template-library-scroll" :class="{ 'panel-scrollbar': !embedded }">
       <main class="template-library-content" :class="{ 'template-preview-content': mode === 'preview' }">
+        <div v-if="embedded && initialize" class="template-init-banner" role="status">
+          <span>{{ t('正在为「{0}」选择模板', [initialize.title]) }}</span>
+          <button type="button" class="template-button" :disabled="busy" @click="emit('close')">{{ t('取消并返回') }}</button>
+        </div>
+        <div v-if="embedded && mode === 'preview'" class="template-embedded-bar">
+          <button type="button" class="template-button template-button-primary" @click="navigate('detail')">
+            <FilePlus2 :size="15" />{{ t('使用模板') }}
+          </button>
+        </div>
         <template v-if="mode === 'browse'">
-          <div class="template-library-hero">
+          <div v-if="!embedded" class="template-library-hero">
             <div><h1 tabindex="-1">{{ t('下一页，从这里开始。') }}</h1><p>{{ t('为工作、学习和生活，找到一个好用的起点。') }}</p></div>
             <div class="template-search"><Search :size="17" /><input v-model="query" :aria-label="t('搜索模板')" :placeholder="t('搜索模板')" type="search" /><button v-if="query" class="icon-button" :aria-label="t('清空搜索')" @click="query = ''"><X :size="15" /></button></div>
           </div>
@@ -141,7 +201,7 @@ onMounted(async () => {
             <button class="template-button" :disabled="disabled" @click="edit(true)"><Plus :size="15" />{{ t('创建模板') }}</button>
           </div>
           <p v-if="loadError" class="template-error" role="alert">{{ loadError }}</p>
-          <div v-if="category === 'all' && !query.trim()" class="template-collections">
+          <div v-if="category === 'all' && !activeQuery.trim()" class="template-collections">
             <button class="template-collection collection-work" @click="category = 'work'">
               <div><strong>{{ t('让工作，有条不紊。') }}</strong><span>{{ t('浏览工作模板') }}<ArrowRight :size="15" /></span></div>
               <div class="template-collection-pages" aria-hidden="true"><TemplateThumbnail :template="builtins[2]!" /><TemplateThumbnail :template="builtins[0]!" /></div>
@@ -152,25 +212,25 @@ onMounted(async () => {
             </button>
           </div>
           <section v-if="visibleBuiltins.length" class="template-section" :aria-label="t('精选模板')">
-            <div class="template-section-heading"><h2>{{ query.trim() ? t('搜索结果') : category === 'all' ? t('精选模板') : t('{0}模板', [templateCategories.find(item => item.id === category)?.label]) }}</h2><span>{{ visibleBuiltins.length }} {{ t('个模板') }}</span></div>
+            <div class="template-section-heading"><h2>{{ activeQuery.trim() ? t('搜索结果') : category === 'all' ? t('精选模板') : t('{0}模板', [templateCategories.find(item => item.id === category)?.label]) }}</h2><span>{{ visibleBuiltins.length }} {{ t('个模板') }}</span></div>
             <div class="template-grid">
               <button v-for="item in visibleBuiltins" :key="item.id" class="template-card" :data-template-id="item.id" :aria-label="t('查看{0}模板', [templateLabel(item)])" @click="choose(item)">
                 <TemplateThumbnail :template="item" />
-                <div class="template-card-caption"><FileText :size="17" /><div><strong>{{ templateLabel(item) }}</strong><p>{{ templateInfo(item).description }}</p></div><span>{{ t('内置') }}</span></div>
+                <div class="template-card-caption"><div><strong>{{ templateLabel(item) }}</strong><p>{{ templateInfo(item).description }}</p></div><span>{{ t('内置') }}</span></div>
               </button>
             </div>
           </section>
-          <section v-if="(category === 'all' || category === 'custom') && (!query.trim() || visibleCustom.length)" class="template-section" :aria-label="t('我的模板')">
+          <section v-if="(category === 'all' || category === 'custom') && (!activeQuery.trim() || visibleCustom.length)" class="template-section" :aria-label="t('我的模板')">
             <div class="template-section-heading"><h2>{{ t('我的模板') }}</h2><span>{{ t('当前工作区') }}</span></div>
             <LoadingSkeleton v-if="loading && !visibleCustom.length" :rows="4" />
             <div v-else-if="visibleCustom.length" class="template-grid">
               <button v-for="item in visibleCustom" :key="item.id" class="template-card" :data-template-id="item.id" :aria-label="t('查看{0}模板', [templateLabel(item)])" @click="choose(item)">
-                <TemplateThumbnail :template="item" /><div class="template-card-caption"><FileText :size="17" /><div><strong>{{ templateLabel(item) }}</strong><p>{{ templateInfo(item).description }}</p></div><span>{{ t('工作区') }}</span></div>
+                <TemplateThumbnail :template="item" /><div class="template-card-caption"><div><strong>{{ templateLabel(item) }}</strong><p>{{ templateInfo(item).description }}</p></div><span>{{ t('工作区') }}</span></div>
               </button>
             </div>
             <div v-else class="template-custom-empty"><Files :size="26" /><div><strong>{{ t('把常用的内容，留作下一次的起点') }}</strong><p>{{ t('将文档保存为模板，在这个工作区重复使用。') }}</p></div><button class="template-button" :disabled="disabled" @click="edit(true)"><Plus :size="15" />{{ t('创建模板') }}</button></div>
           </section>
-          <div v-if="!visibleBuiltins.length && !visibleCustom.length && (query.trim() || !['all', 'custom'].includes(category))" class="template-no-results" role="status"><Search :size="28" /><h2>{{ t('没有找到匹配的模板') }}</h2><p>{{ t('试试其他关键词，或查看全部模板。') }}</p><button class="template-button" @click="query = ''; category = 'all'">{{ t('查看全部模板') }}</button></div>
+          <div v-if="!visibleBuiltins.length && !visibleCustom.length && (activeQuery.trim() || !['all', 'custom'].includes(category))" class="template-no-results" role="status"><Search :size="28" /><h2>{{ t('没有找到匹配的模板') }}</h2><p>{{ t('试试其他关键词，或查看全部模板。') }}</p><button class="template-button" @click="resetFilters">{{ t('查看全部模板') }}</button></div>
           <p class="template-library-note">{{ t('内置模板与当前工作区模板') }}</p>
         </template>
 
@@ -194,8 +254,8 @@ onMounted(async () => {
               </div>
             </div>
             <aside v-if="mode === 'detail'" class="template-detail-sidebar" :aria-label="t('使用模板')">
-              <div class="template-detail-heading"><span class="template-detail-category">{{ templateCategories.find(item => item.id === templateInfo(selected!).category)?.label }}</span><h1 tabindex="-1">{{ templateLabel(selected) }}</h1><p>{{ templateInfo(selected).description }}</p></div>
-              <div class="template-author"><FileText :size="19" />{{ selected.path ? t('当前工作区 · 自定义模板') : t('同页 · 内置模板') }}</div>
+              <div class="template-detail-heading"><span class="template-detail-category" :class="`tone-${templateInfo(selected!).tone}`">{{ templateCategories.find(item => item.id === templateInfo(selected!).category)?.label }}</span><h1 tabindex="-1">{{ templateLabel(selected) }}</h1><p>{{ templateInfo(selected).description }}</p></div>
+              <div class="template-author"><FileText :size="15" />{{ selected.path ? t('当前工作区 · 自定义模板') : t('同页 · 内置模板') }}</div>
               <form @submit.prevent="create">
                 <button type="submit" class="template-button template-button-primary template-wide" :disabled="!canAdd"><FilePlus2 :size="17" />{{ busy ? t('正在添加…') : addLabel }}</button>
                 <button type="button" class="template-button template-wide" @click="navigate('preview')"><Eye :size="17" />{{ t('预览模板') }}</button>
@@ -222,6 +282,12 @@ onMounted(async () => {
 
 <style scoped>
 .template-library { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; width: 100%; color: var(--text); container-type: inline-size; }
+.template-library.is-embedded .template-library-scroll { overflow: visible; }
+.template-library.is-embedded .template-library-content { max-width: none; margin: 0; padding: 0 0 24px; }
+/* The market header is sticky above an embedded library, so the detail sidebar scrolls normally there. */
+.template-library.is-embedded .template-detail-sidebar { position: static; }
+.template-init-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 13px; color: var(--text); }
+.template-embedded-bar { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-bottom: 12px; }
 .template-library-nav > .template-button { flex-shrink: 0; }
 .template-breadcrumb { display: flex; flex: 1; min-width: 0; }
 .template-breadcrumb :deep(.breadcrumb) { flex: 1; }
@@ -234,49 +300,52 @@ onMounted(async () => {
 .template-library p { margin: 0; line-height: 1.7; }
 .template-library-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 6px 0 34px; }
 .template-library-hero p { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
-.template-search { display: flex; align-items: center; gap: 10px; flex: 0 1 330px; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); background: var(--paper); }
-.template-search:focus-within { border-color: var(--green); }
+.template-search { display: flex; align-items: center; gap: 10px; flex: 0 1 330px; height: 40px; padding: 0 12px; border: 1px solid transparent; border-radius: 10px; color: var(--muted); background: var(--surface); transition: background var(--motion-quick) var(--ease-standard), border-color var(--motion-quick) var(--ease-standard), box-shadow var(--motion-base) var(--ease-standard); }
+.template-search:hover { background: var(--hover); }
+.template-search:focus-within { border-color: var(--control-border); background: var(--paper); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 6%, transparent); }
 .template-search input { flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: transparent; height: 100%; font-size: 13px; }
 .template-search input::-webkit-search-cancel-button { display: none; }
 .template-search .icon-button { width: 25px; height: 25px; }
-.template-browse-toolbar { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
-.template-browse-toolbar > .template-button { margin: 4px 0 4px auto; }
-.template-categories { display: flex; align-items: center; gap: 28px; }
-.template-categories button { position: relative; padding: 12px 0 15px; border: 0; border-radius: 0; background: transparent; color: var(--muted); font-size: 13px; line-height: 18px; white-space: nowrap; }
-.template-categories button.selected { color: var(--text); font-weight: 500; }
-.template-categories button.selected::after { position: absolute; bottom: 0; left: 0; right: 0; height: 2px; border-radius: 1px; background: var(--text); content: ''; }
-.template-categories button:hover:not(.selected) { color: var(--text); }
+.template-browse-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 24px; }
+.template-browse-toolbar > .template-button { margin-left: auto; }
+.template-categories { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.template-categories button { height: 30px; padding: 0 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--text-secondary); font-size: 12.5px; line-height: 18px; white-space: nowrap; }
+.template-categories button:hover:not(.selected) { border-color: var(--control-border); color: var(--text); }
+.template-categories button.selected { border-color: var(--text); background: var(--text); color: var(--paper); font-weight: 500; }
 .template-collections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 30px; }
-.template-collection { position: relative; display: flex; align-items: center; min-height: 148px; padding: 26px; border: 0; border-radius: 6px; text-align: left; overflow: hidden; color: var(--text); isolation: isolate; }
-.collection-work { background: color-mix(in srgb, #a6b39a 22%, var(--paper)); }
-.collection-life { background: color-mix(in srgb, #d1bd93 21%, var(--paper)); }
+.template-collection { position: relative; display: flex; align-items: center; min-height: 148px; padding: 26px 28px; border: 0; border-radius: 14px; text-align: left; overflow: hidden; color: var(--text); isolation: isolate; transition: box-shadow var(--motion-base) var(--ease-standard); }
+.template-collection:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent); }
+.collection-work { background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, #a6b39a 30%, transparent), transparent 60%), color-mix(in srgb, #a6b39a 16%, var(--paper)); }
+.collection-life { background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, #d1bd93 30%, transparent), transparent 60%), color-mix(in srgb, #d1bd93 15%, var(--paper)); }
 .template-collection > div:first-child { position: relative; z-index: 1; }
 .template-collection strong { display: block; max-width: 230px; font-size: 20px; line-height: 1.5; font-weight: 600; letter-spacing: -.5px; }
-.template-collection span { display: inline-flex; align-items: center; gap: 10px; margin-top: 17px; font-size: 11px; }
-.template-collection:hover span { text-decoration: underline; text-underline-offset: 4px; }
-.template-collection-pages { position: absolute; pointer-events: none; left: 64%; top: 28px; width: 50%; height: 180px; }
-.template-collection-pages :deep(.template-thumbnail) { position: absolute; width: 155px; height: 210px; padding: 0; background: transparent; border: 0; box-shadow: 0 2px 12px #00000006; transform: rotate(-12deg); }
+.template-collection span { display: inline-flex; align-items: center; gap: 6px; margin-top: 16px; color: var(--text-secondary); font-size: 12px; font-weight: 500; }
+.template-collection span svg { transition: transform var(--motion-base) var(--ease-standard); }
+.template-collection:hover span { color: var(--text); }
+.template-collection:hover span svg { transform: translateX(3px); }
+.template-collection-pages { position: absolute; pointer-events: none; left: 64%; top: 28px; width: 50%; height: 180px; transition: transform var(--motion-base) var(--ease-standard); }
+.template-collection:hover .template-collection-pages { transform: translateY(-4px); }
+.template-collection-pages :deep(.template-thumbnail) { position: absolute; width: 155px; height: 210px; padding: 0; background: transparent; border: 0; box-shadow: 0 6px 18px -6px rgb(0 0 0 / 14%); transform: rotate(-12deg); }
 .template-collection-pages :deep(.template-thumbnail + .template-thumbnail) { left: 84px; top: 20px; transform: rotate(10deg); }
 .template-collection-pages :deep(.template-mini-page) { min-height: 340px; }
-.template-section { margin-bottom: 36px; }
-.template-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.template-section { margin-bottom: 40px; }
+.template-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 0 2px; }
 .template-section-heading > span { color: var(--muted); font-size: 12px; }
-.template-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 18px; align-items: start; }
-.template-card { display: block; width: 100%; padding: 0; min-width: 0; text-align: left; border: 0; border-radius: 6px; background: transparent; color: var(--text); }
-.template-card :deep(.template-thumbnail) { transition: box-shadow .15s; }
-.template-card:hover :deep(.template-thumbnail) { box-shadow: 0 0 0 1px var(--control-border); }
-.template-card-caption { display: flex; align-items: flex-start; gap: 8px; padding: 11px 2px 0; }
-.template-card-caption > svg { flex-shrink: 0; margin-top: 2px; }
+.template-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 18px; align-items: start; }
+.template-card { display: block; width: 100%; padding: 0; min-width: 0; text-align: left; border: 0; border-radius: 10px; background: transparent; color: var(--text); }
+.template-card :deep(.template-thumbnail) { transition: box-shadow var(--motion-base) var(--ease-standard), transform var(--motion-base) var(--ease-standard); }
+.template-card:hover :deep(.template-thumbnail) { box-shadow: 0 10px 24px -14px rgb(0 0 0 / 28%), 0 0 0 1px var(--line); transform: translateY(-2px); }
+.template-card-caption { display: flex; align-items: flex-start; gap: 8px; padding: 12px 2px 0; }
 .template-card-caption > div { flex: 1; min-width: 0; }
-.template-card-caption > span { flex-shrink: 0; color: var(--muted); font-size: 10px; line-height: 22px; }
-.template-card-caption strong { display: block; font-size: 13px; line-height: 22px; overflow-wrap: anywhere; }
-.template-card-caption p { margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.6; }
-.template-button { display: inline-flex; justify-content: center; align-items: center; gap: 7px; padding: 8px 13px; min-height: 34px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--text); font-size: 12px; line-height: 18px; }
-.template-button:hover:not(:disabled) { background: var(--surface); }
+.template-card-caption > span { flex-shrink: 0; margin-top: 2px; padding: 0 6px; border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 10.5px; line-height: 18px; }
+.template-card-caption strong { display: block; font-size: 13.5px; font-weight: 500; line-height: 22px; overflow-wrap: anywhere; }
+.template-card-caption p { margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.template-button { display: inline-flex; justify-content: center; align-items: center; gap: 7px; padding: 7px 14px; min-height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--text); font-size: 12.5px; font-weight: 500; line-height: 18px; }
+.template-button:hover:not(:disabled) { background: var(--surface); border-color: var(--control-border); }
 .template-button-primary { background: var(--text); border-color: var(--text); color: var(--paper); }
 .template-button-primary:hover:not(:disabled) { background: var(--text-secondary); border-color: var(--text-secondary); }
 .template-button:disabled { opacity: .45; }
-.template-custom-empty { display: flex; align-items: center; gap: 18px; padding: 28px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); }
+.template-custom-empty { display: flex; align-items: center; gap: 18px; padding: 24px 26px; border: 1px dashed var(--control-border); border-radius: 12px; color: var(--muted); }
 .template-custom-empty > svg { flex-shrink: 0; opacity: .7; }
 .template-custom-empty > div { flex: 1; }
 .template-custom-empty strong { color: var(--text-secondary); font-size: 13px; font-weight: 500; }
@@ -287,40 +356,47 @@ onMounted(async () => {
 .template-library-note { text-align: center; color: var(--muted); font-size: 11px; padding-top: 8px; }
 .template-detail-heading { margin: 4px 0 28px; }
 .template-detail-heading > p { margin-top: 9px; font-size: 13px; color: var(--muted); }
-.template-detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; align-items: start; gap: 44px; }
-.template-document-stage { background: var(--surface); border: 0; border-radius: 6px; padding: 32px; min-width: 0; }
-.template-document-paper { min-height: 720px; padding: 40px 34px 56px; background: var(--paper); box-shadow: 0 2px 14px #00000004; overflow: hidden; overflow-wrap: anywhere; }
+.template-detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; align-items: start; gap: 48px; }
+.template-document-stage { --template-tint: #9db7a8; background: color-mix(in srgb, var(--template-tint) 13%, var(--paper)); border: 0; border-radius: 14px; padding: 40px 40px 0; min-width: 0; overflow: hidden; }
+.template-document-stage.tone-blue, .template-detail-category.tone-blue { --template-tint: #9aadc2; } .template-document-stage.tone-sand, .template-detail-category.tone-sand { --template-tint: #d7c5a2; } .template-document-stage.tone-lavender, .template-detail-category.tone-lavender { --template-tint: #b2a8c3; }
+.template-document-paper { min-height: 720px; padding: 44px 40px 56px; border-radius: 6px 6px 0 0; background: var(--paper); box-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 12px 32px -16px rgb(0 0 0 / 16%); overflow: hidden; overflow-wrap: anywhere; }
 .template-document-paper :deep(.tano-editor) { min-height: 0; }
 .template-document-paper :deep(.ProseMirror) { min-height: 0; font-size: 13px; line-height: 1.8; padding: 0; }
 .template-document-paper :deep(.ProseMirror h1) { font-size: 25px; margin: 0 0 22px; }
 .template-document-paper :deep(.ProseMirror h2) { font-size: 17px; margin: 26px 0 12px; }
 .template-document-paper :deep(.ProseMirror h3) { font-size: 15px; }
 .template-document-paper :deep(.ProseMirror table) { font-size: 12px; }
-.template-detail-sidebar { min-width: 0; padding-top: 12px; }
-.template-detail-sidebar .template-detail-heading { margin: 0 0 20px; }
-.template-detail-category { display: block; color: var(--muted); font-size: 12px; margin-bottom: 18px; }
-.template-detail-sidebar h1 { font-size: 32px; }
-.template-detail-sidebar .template-detail-heading p { margin-top: 14px; }
-.template-author { display: flex; align-items: center; gap: 10px; color: var(--text-secondary); font-size: 12px; margin: 0 0 28px; }
-.template-wide { width: 100%; min-height: 40px; font-size: 13px; margin-bottom: 10px; }
-.template-fields { display: grid; gap: 15px; padding-top: 24px; margin-top: 24px; border-top: 1px solid var(--line); }
+.template-detail-sidebar { position: sticky; top: 16px; min-width: 0; padding-top: 4px; }
+.template-detail-sidebar .template-detail-heading { margin: 0 0 16px; }
+.template-detail-category { --template-tint: #9db7a8; display: inline-flex; align-items: center; height: 22px; padding: 0 9px; margin-bottom: 14px; border-radius: 999px; background: color-mix(in srgb, var(--template-tint) 22%, var(--paper)); color: var(--text-secondary); font-size: 11.5px; font-weight: 500; }
+.template-detail-sidebar h1 { font-size: 26px; letter-spacing: -.5px; line-height: 1.3; }
+.template-detail-sidebar .template-detail-heading p { margin-top: 8px; color: var(--text-secondary); }
+.template-author { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; margin: 0 0 24px; }
+.template-wide { width: 100%; min-height: 40px; border-radius: 10px; font-size: 13px; margin-bottom: 8px; }
+.template-fields { display: grid; gap: 14px; padding-top: 22px; margin-top: 22px; border-top: 1px solid var(--line); }
 .template-fields h2 { font-size: 12px; margin-bottom: 2px; }
 .template-library label { display: grid; gap: 7px; min-width: 0; font-size: 12px; line-height: 18px; color: var(--text-secondary); }
 .template-library input, .template-library textarea { color: var(--text); font-family: inherit; }
-.template-fields input, .template-edit-form input, .template-edit-form textarea { width: 100%; min-width: 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); font-size: 13px; line-height: 20px; }
-.template-library input:focus-visible, .template-library textarea:focus-visible, .template-library button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.template-fields input, .template-edit-form input, .template-edit-form textarea { width: 100%; min-width: 0; padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); font-size: 13px; line-height: 20px; transition: border-color var(--motion-quick) var(--ease-standard), box-shadow var(--motion-base) var(--ease-standard); }
+.template-fields input:hover:not(:disabled), .template-edit-form input:hover:not(:disabled), .template-edit-form textarea:hover:not(:disabled) { border-color: var(--control-border); }
+.template-fields input:focus-visible, .template-edit-form input:focus-visible, .template-edit-form textarea:focus-visible { outline: none; border-color: var(--control-border); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 6%, transparent); }
+.template-library button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .template-search input:focus-visible { outline: none; }
 .template-hint { margin-top: 12px !important; font-size: 11px; color: var(--muted); }
 .template-target { display: flex; gap: 7px; margin-top: 3px !important; font-size: 11px; color: var(--muted); }
 .template-target svg { flex-shrink: 0; margin-top: 3px; color: var(--green); }
-.template-about { margin-top: 28px; padding-top: 23px; border-top: 1px solid var(--line); }
+.template-about { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--line); }
 .template-about h2 { display: flex; align-items: center; gap: 7px; font-size: 13px; }
 .template-about p { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: 12px; }
 .template-about p svg { flex-shrink: 0; }
-.template-customize { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-top: 25px; padding: 20px 0 0; border: 0; border-top: 1px solid var(--line); color: var(--text-secondary); background: transparent; font-size: 12px; }
+.template-customize { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-top: 22px; padding: 12px 12px; border: 0; border-radius: 10px; color: var(--text-secondary); background: var(--surface); font-size: 12.5px; }
+.template-customize svg { transition: transform var(--motion-base) var(--ease-standard); }
+.template-customize:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.template-customize:hover:not(:disabled) svg { transform: translateX(2px); }
 .template-detail-layout.is-preview { display: block; }
 .template-preview-content { max-width: 950px; }
-.is-preview .template-document-paper { padding: 44px 54px 60px; }
+.is-preview .template-document-paper { padding: 52px 60px 64px; }
+.template-library-content.template-preview-content { max-width: 950px; }
 .is-preview .template-document-paper :deep(.ProseMirror) { font-size: 15px; }
 .template-edit-form { display: grid; gap: 20px; max-width: 760px; }
 .template-edit-form textarea { resize: vertical; min-height: 280px; font-family: var(--font-mono); font-size: 12px; line-height: 1.8; }
@@ -335,7 +411,7 @@ onMounted(async () => {
   .template-collection strong { font-size: 17px; max-width: 190px; }
   .template-collection-pages { left: 70%; }
   .template-detail-layout { grid-template-columns: minmax(0, 1fr) 235px; gap: 22px; }
-  .template-document-stage { padding: 18px; }
+  .template-document-stage { padding: 20px 20px 0; }
   .template-document-paper { padding: 24px 20px 36px; }
   .template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -355,7 +431,8 @@ onMounted(async () => {
   .template-detail-layout { display: flex; flex-direction: column; gap: 24px; }
   .template-detail-sidebar { order: -1; width: 100%; }
   .template-about, .template-customize { margin-top: 18px; }
-  .template-document-stage { width: 100%; padding: 14px; }
+  .template-document-stage { width: 100%; padding: 14px 14px 0; }
+  .template-detail-sidebar { position: static; }
   .template-document-paper, .is-preview .template-document-paper { padding: 24px 20px 36px; }
   .template-custom-empty { flex-wrap: wrap; padding: 22px; }
   .template-custom-empty > div { min-width: 160px; }
@@ -365,5 +442,5 @@ onMounted(async () => {
   .template-grid { grid-template-columns: minmax(0, 1fr); }
   .template-custom-empty > svg { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .template-card :deep(.template-thumbnail) { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .template-card :deep(.template-thumbnail), .template-collection-pages { transition: none; } }
 </style>

@@ -4,7 +4,7 @@ import { rewriteDocumentLinks } from '@tano/editor/document-links';
 import { mergeMarkdown } from '@tano/markdown';
 import { indexFolderHomes, type FolderHomeFileName } from './folder-home';
 import { resolveWikiLink } from '../objects/wiki-links';
-import { assistantHash } from '../assistant/hash';
+import { assistantHash } from '../assistant/context/hash';
 import { appearanceProperty, appearanceText, updateAppearance } from '../documents/document-appearance';
 
 export type FolderConversionKind = 'child' | 'flatten';

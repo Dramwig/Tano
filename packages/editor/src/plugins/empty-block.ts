@@ -3,7 +3,7 @@ import type { Node } from '@milkdown/kit/prose/model';
 import { NodeSelection, Plugin, Selection, TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorState, Transaction } from '@milkdown/kit/prose/state';
 import { closeHistory } from '@milkdown/kit/prose/history';
-import { isCalloutHeader } from '../markdown/callout';
+import { isCalloutHeader } from '../markdown/extensions/callout';
 
 function emptyBlock(node: Node): boolean {
   if (node.isTextblock) return node.content.size === 0;

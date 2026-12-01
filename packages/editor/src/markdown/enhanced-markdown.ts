@@ -4,7 +4,7 @@ import remarkParse from 'remark-parse';
 import type { Parent, Root, RootContent } from 'mdast';
 import type { Handle } from 'mdast-util-to-markdown';
 import { defaultHandlers } from 'mdast-util-to-markdown';
-import { parseColumnWidths } from '../core/column-widths';
+import { parseColumnWidths } from '../core/layout/column-widths';
 
 export type EnhancedKind = 'toggle' | 'tabs' | 'columns' | 'panel' | 'file' | 'embed';
 export interface EnhancedNode extends Parent {

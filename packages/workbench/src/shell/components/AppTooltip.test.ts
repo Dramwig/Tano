@@ -2,14 +2,14 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, type App } from 'vue';
 import AppTooltip from './AppTooltip.vue';
-import WorkspaceBreadcrumb from './WorkspaceBreadcrumb.vue';
+import WorkspaceBreadcrumb from './sidebar/WorkspaceBreadcrumb.vue';
 import { settingHint } from '../../settings/setting-examples';
 import { windowContextKey } from '../../windows/context';
 
 // Rendering engines are exercised in browser tests; these tests cover hint lifecycle/props.
-vi.mock('../../settings/components/RenderedExample.vue', () => ({ default: { props: { markdown: String, source: String, folded: Boolean }, template: '<div class="rendered-example" inert :data-markdown="markdown" :data-source="source" :data-folded="folded" />' } }));
-vi.mock('../../settings/components/SourceExample.vue', () => ({ default: { props: ['markdown'], template: '<div data-renderer="source" :data-markdown="markdown" />' } }));
-vi.mock('../../settings/components/ExampleViewport.vue', () => ({ default: { template: '<div><slot /></div>' } }));
+vi.mock('../../settings/components/examples/RenderedExample.vue', () => ({ default: { props: { markdown: String, source: String, folded: Boolean }, template: '<div class="rendered-example" inert :data-markdown="markdown" :data-source="source" :data-folded="folded" />' } }));
+vi.mock('../../settings/components/examples/SourceExample.vue', () => ({ default: { props: ['markdown'], template: '<div data-renderer="source" :data-markdown="markdown" />' } }));
+vi.mock('../../settings/components/examples/ExampleViewport.vue', () => ({ default: { template: '<div><slot /></div>' } }));
 
 let app: App | undefined;
 let root: HTMLElement;
@@ -250,4 +250,19 @@ it('only shows truncated tooltips when a target element actually overflows', asy
   } finally {
     card.remove();
   }
+});
+
+it('suppresses hover hints while a button is held and hides active hints on dragstart', async () => {
+  button.dataset.tooltip = '新标签页';
+  button.dispatchEvent(new MouseEvent('pointerover', { bubbles: true, buttons: 1 }));
+  await vi.advanceTimersByTimeAsync(250); await flush();
+  expect(hint()).toBeNull();
+
+  button.dispatchEvent(new MouseEvent('pointerover', { bubbles: true, buttons: 0 }));
+  await vi.advanceTimersByTimeAsync(250); await flush();
+  expect(hint()?.textContent).toContain('新标签页');
+
+  button.dispatchEvent(new Event('dragstart', { bubbles: true }));
+  await flush();
+  expect(hint()).toBeNull();
 });

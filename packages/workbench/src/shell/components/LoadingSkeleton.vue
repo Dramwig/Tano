@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '../../i18n/i18n';
 import { startupSkeleton } from '../startup-skeleton';
-import '../../styles/loading-skeleton.css';
+import '../../styles/overlays/loading-skeleton.css';
 withDefaults(defineProps<{ variant?: 'shell' | 'document' | 'editor' | 'list' | 'tree'; rows?: number; label?: string }>(), { variant: 'list', rows: 4 });
 </script>
 

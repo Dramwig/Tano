@@ -26,18 +26,18 @@ import type { EditorView } from '@milkdown/kit/prose/view';
 import { callCommand } from '@milkdown/kit/utils';
 import { referenceUrl, type CommentAnchor, type ReferenceIdentity } from '@tano/protocol';
 import { isHTMLElement } from '../primitives/dom-realm';
-import { completeInlineObjectSpacing } from '../core/auto-spacing';
-import { blockCommand, blockCommandNames } from './block-commands';
+import { completeInlineObjectSpacing } from '../core/clipboard/auto-spacing';
+import { blockCommand, blockCommandNames } from './blocks/block-commands';
 import {
   commentSpansForSelection,
   projectCommentText,
   proseRangesForCommentSpans,
   type CommentGeometry,
-} from '../core/comment-projection';
+} from '../core/layout/comment-projection';
 import { blockType, commandEnabled } from '../core/document-model';
 import { safeResourceUrl } from '../markdown/enhanced-markdown';
 import type { EditorExtension } from '../core/extension';
-import { inlineMath } from '../markdown/math';
+import { inlineMath } from '../markdown/extensions/math';
 import { markdownPositionMap, type ModeSelection } from '../core/mode-selection';
 import { openReferencePicker } from '../core/reference-picker';
 import type { WorkspaceCapabilities } from '../core/runtime';
@@ -45,10 +45,10 @@ import { pageSearchKey, proseSearchRanges } from '../core/search';
 import { splitFrontmatter } from '../markdown/syntax';
 import { backgroundColor, highlight, subscript, superscript, textColor, underline } from '../markdown/text-styles';
 import { normalizeTextColor } from '../markdown/text-style-markdown';
-import { wikiLink } from '../markdown/wiki-link';
-import { parseWikiLink } from '../markdown/wiki-link-markdown';
+import { wikiLink } from '../markdown/extensions/wiki-link';
+import { parseWikiLink } from '../markdown/extensions/wiki-link-markdown';
 import { referenceFlashKey } from './editor-decorations';
-import type { LocalSourceState } from './inline-source-controller';
+import type { LocalSourceState } from './source/inline-source-controller';
 
 export interface EditorCommandsOptions {
   getEditor: () => Editor | undefined;

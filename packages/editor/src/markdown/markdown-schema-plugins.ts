@@ -1,12 +1,12 @@
 import type { MilkdownPlugin } from '@milkdown/kit/ctx';
 import { tableBreaksRemark } from './table-markdown';
-import { codeBlankLinesRemark } from './code-blank-lines';
+import { codeBlankLinesRemark } from './extensions/code-blank-lines';
 import { listMarkdown } from './list-markdown';
 import { textStyles } from './text-styles';
-import { wikiLink, wikiLinkRemark } from './wiki-link';
-import { mathRemark, inlineMath, blockMath } from './math';
+import { wikiLink, wikiLinkRemark } from './extensions/wiki-link';
+import { mathRemark, inlineMath, blockMath } from './extensions/math';
 import { enhanced } from './enhanced';
-import { references } from './references';
+import { references } from './extensions/references';
 import { rawBlocks } from './raw-block';
 import { liveSource, liveInlineSource } from './live-source';
 import { nestedEmphasisRemark } from './nested-emphasis';

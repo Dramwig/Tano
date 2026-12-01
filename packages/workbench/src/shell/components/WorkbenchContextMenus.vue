@@ -37,7 +37,7 @@ import {
   workbenchShellKey,
   workbenchTreeMenusKey,
 } from '../workbench-context';
-import PageDisplayOptions from './PageDisplayOptions.vue';
+import PageDisplayOptions from './toolbar/PageDisplayOptions.vue';
 import PluginMenu from '../../plugins/components/PluginMenu.vue';
 
 const shell = inject(workbenchShellKey);

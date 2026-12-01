@@ -29,3 +29,9 @@ tauri-plugin-single-instance = "2"
 [dev-dependencies]
 tauri = { version = "2", features = ["test"] }
 tempfile = "3"
+
+# Unoptimized tauri/wry/webview2-com and tano-native make the WebView2 native
+# drag loop run at ~9fps in `npm run desktop` (release builds are unaffected).
+# Optimize dependencies only; the app crate itself stays fast to rebuild.
+[profile.dev.package."*"]
+opt-level = 2

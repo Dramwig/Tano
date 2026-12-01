@@ -1,5 +1,5 @@
 import { canonicalPluginJson, parsePluginPackage, type PluginPackage, type WorkspacePluginRule } from '@tano/protocol';
-import { pluginIntegrity } from './packages';
+import { pluginIntegrity } from './catalog/packages';
 
 /** Trusted product registrations, never supplied by a workspace manifest or catalog. */
 const loaders = {

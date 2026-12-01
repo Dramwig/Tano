@@ -372,6 +372,7 @@ fn validate(session: &WorkspaceSession) -> Result<(), String> {
                 && id != "view:graph"
                 && id != "view:plugins"
                 && id != "view:calendar"
+                && id != "view:mail"
                 && id != "view:settings"
                 && id != "view:assistant"
                 && id != "tables"
@@ -930,6 +931,7 @@ mod tests {
         saved.tabs.extend([
             "view:plugins".into(),
             "view:calendar".into(),
+            "view:mail".into(),
             "plugin:git-inspector:changes".into(),
             long.clone(),
         ]);

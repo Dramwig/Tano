@@ -21,22 +21,22 @@ import workbenchPackage from '../../package.json';
 import type { useDocumentIndex } from '../documents/document-index';
 import type { OpenDocument } from '../documents/document-session';
 import { t } from '../i18n/i18n';
-import { PluginAttachmentReader } from '../plugins/attachment-reader';
-import { listActivePluginContextProviders } from '../plugins/assistant-bridge';
-import { PluginQueryPager, pluginChanges } from '../plugins/data';
-import type { PluginDevelopmentState } from '../plugins/development';
+import { PluginAttachmentReader } from '../plugins/runtime/attachment-reader';
+import { listActivePluginContextProviders } from '../plugins/runtime/assistant-bridge';
+import { PluginQueryPager, pluginChanges } from '../plugins/runtime/data';
+import type { PluginDevelopmentState } from '../plugins/catalog/development';
 import type { PluginRuntimeState } from '../plugins/host';
-import { canManageWorkspacePlugins } from '../plugins/policy';
+import { canManageWorkspacePlugins } from '../plugins/catalog/policy';
 import {
   dispatchPluginRpcCall,
   type PluginAiRunner,
   type PluginEditorBridge,
-} from '../plugins/plugin-rpc-router';
+} from '../plugins/sandbox/plugin-rpc-router';
 import {
   createPluginUiDialogs,
   type PluginUiDialogRequest,
   type PluginUiToastItem,
-} from '../plugins/plugin-ui-dialogs';
+} from '../plugins/runtime/plugin-ui-dialogs';
 import {
   pluginViewKey,
   pluginWorkbenchCodeBlockRenderers,

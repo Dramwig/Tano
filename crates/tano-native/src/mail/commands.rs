@@ -692,34 +692,79 @@ pub async fn mail_attachment_download(
     attachment_id: String,
 ) -> Result<MailDownloadedAttachment, String> {
     let dir = data_dir(&app)?;
-    let store = MailStore::open(&dir)?;
-    let (message_id, part_id, filename, content_type, _size_bytes, cache_path) =
-        store.get_attachment_row(&attachment_id)?;
-
-    if let Some(existing_path) = cache_path {
-        if let Ok(bytes) = std::fs::read(&existing_path) {
-            return Ok(MailDownloadedAttachment {
-                id: attachment_id,
-                filename,
-                content_type,
-                size_bytes: bytes.len() as u64,
-                bytes_base64: base64::engine::general_purpose::STANDARD.encode(&bytes),
-            });
-        }
+    let dir_for_lookup = dir.clone();
+    let att_id_for_lookup = attachment_id.clone();
+    enum AttachmentLookup {
+        Cached(MailDownloadedAttachment),
+        Fetch {
+            filename: String,
+            content_type: String,
+            part_index: usize,
+            uid: u32,
+            folder_remote_name: String,
+            account: super::types::MailAccount,
+        },
     }
 
-    let detail = store.get_message_detail(&message_id)?;
-    let folder = store.get_folder(&detail.summary.folder_id)?;
-    let account = accounts::get_account(&dir, &detail.summary.account_id)?;
+    let lookup = tokio::task::spawn_blocking(move || {
+        let store = MailStore::open(&dir_for_lookup)?;
+        let (message_id, part_id, filename, content_type, _size_bytes, cache_path) =
+            store.get_attachment_row(&att_id_for_lookup)?;
+        if let Some(existing_path) = cache_path {
+            if let Ok(bytes) = std::fs::read(&existing_path) {
+                return Ok::<AttachmentLookup, String>(AttachmentLookup::Cached(
+                    MailDownloadedAttachment {
+                        id: att_id_for_lookup,
+                        filename,
+                        content_type,
+                        size_bytes: bytes.len() as u64,
+                        bytes_base64: base64::engine::general_purpose::STANDARD.encode(&bytes),
+                    },
+                ));
+            }
+        }
+        let detail = store.get_message_detail(&message_id)?;
+        let folder = store.get_folder(&detail.summary.folder_id)?;
+        let account = accounts::get_account(&dir_for_lookup, &detail.summary.account_id)?;
+        let part_index: usize = part_id
+            .parse()
+            .map_err(|_| "附件分片标识无效".to_string())?;
+        Ok(AttachmentLookup::Fetch {
+            filename,
+            content_type,
+            part_index,
+            uid: detail.summary.uid,
+            folder_remote_name: folder.remote_name,
+            account,
+        })
+    })
+    .await
+    .map_err(|_| "读取附件元数据中断".to_string())??;
+
+    let (filename, content_type, part_index, uid, folder_remote_name, account) = match lookup {
+        AttachmentLookup::Cached(cached) => return Ok(cached),
+        AttachmentLookup::Fetch {
+            filename,
+            content_type,
+            part_index,
+            uid,
+            folder_remote_name,
+            account,
+        } => (
+            filename,
+            content_type,
+            part_index,
+            uid,
+            folder_remote_name,
+            account,
+        ),
+    };
+
     let creds = state.resolve_credentials(&dir, &account).await?;
-    let uid = detail.summary.uid;
-    let part_index: usize = part_id
-        .parse()
-        .map_err(|_| "附件分片标识无效".to_string())?;
     let att_id = attachment_id.clone();
 
     let bytes = tokio::task::spawn_blocking(move || {
-        let raw = imap_client::fetch_message_raw(&account, &creds, &folder.remote_name, uid)?;
+        let raw = imap_client::fetch_message_raw(&account, &creds, &folder_remote_name, uid)?;
         let bytes = mime::extract_attachment_bytes(&raw, part_index)?;
         let store = MailStore::open(&dir)?;
         store.save_attachment_bytes(&account.id, &att_id, &bytes)?;

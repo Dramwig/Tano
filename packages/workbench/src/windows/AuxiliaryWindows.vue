@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { computed, inject, watch } from 'vue';
-import { workbenchShellKey } from '../shell/workbench-context';
-import { layoutPanes } from '../shell/pane-layout';
+import { t } from '../i18n/i18n';
+import { mobile, nativeOs } from '../platform/platform';
+import { getNativeWindowByLabel } from '../platform/native-bridge';
+import { AssistantPanel } from '../shell/workbench-async-components';
+import { workbenchDocumentsKey, workbenchPrefsKey, workbenchShellKey } from '../shell/workbench-context';
+import { layoutPanes } from '../shell/layout/pane-layout';
 import AppTooltip from '../shell/components/AppTooltip.vue';
 import WorkbenchSettings from '../settings/components/WorkbenchSettings.vue';
 import DesktopWindow from '../shell/components/DesktopWindow.vue';
@@ -9,9 +13,19 @@ import WorkbenchPanes from '../shell/components/WorkbenchPanes.vue';
 import WindowScope from './WindowScope.vue';
 
 const workbench = inject(workbenchShellKey);
-if (!workbench) throw new Error('Workbench context is required');
+const prefs = inject(workbenchPrefsKey);
+const documents = inject(workbenchDocumentsKey);
+if (!workbench || !prefs || !documents) throw new Error('Workbench context is required');
 const entries = computed(() => [...workbench.auxiliaryWindows.entries.values()]);
+function openAssistantSettings() {
+  workbench!.openSettings('assistant');
+  void getNativeWindowByLabel('main').then(main => main?.setFocus()).catch(() => {});
+}
 watch(() => entries.value.map(entry => {
+  if (entry.kind === 'assistant') {
+    const label = workbench.assistant.session?.messages.length ? workbench.assistant.session.title : t('Tano 助手');
+    return { entry, title: label + ' — Tano / 同页' };
+  }
   const state = workbench.store.windowLayouts[entry.id];
   const active = state && layoutPanes(state.layout).find(pane => pane.id === state.activePaneId)?.activeId;
   const tab = workbench.store.tabs.find(tab => tab.id === active);
@@ -29,8 +43,27 @@ watch(() => entries.value.map(entry => {
   <Teleport v-for="entry in entries" :key="entry.id" :to="entry.aux.mount">
     <WindowScope :context="entry.context">
       <AppTooltip />
-      <DesktopWindow>
+      <DesktopWindow :native-controls="entry.kind === 'assistant' && nativeOs === 'macos'">
         <WorkbenchSettings v-if="entry.kind === 'settings'" windowed />
+        <div v-else-if="entry.kind === 'assistant'" class="assistant-windowed-shell">
+          <AssistantPanel
+            v-if="workbench.assistant.available"
+            windowed
+            :can-open-window="workbench.native && !mobile"
+            :toggle-shortcut="prefs.shortcuts.toggleAssistant"
+            @open-reference="workbench.openReference"
+            @reveal-selection="documents.revealAssistantSelection"
+            @open-settings="openAssistantSettings"
+          >
+            <template #quota>
+              <component
+                :is="workbench.extensions.regions['assistant-quota']"
+                v-if="workbench.extensions.regions['assistant-quota']"
+                :actions="workbench.extensionActions"
+              />
+            </template>
+          </AssistantPanel>
+        </div>
         <div v-else class="app-shell sidebar-hidden">
           <div class="main-column"><WorkbenchPanes /></div>
         </div>

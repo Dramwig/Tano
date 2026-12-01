@@ -45,6 +45,13 @@
   }
   :root[data-layout='islands']:not([data-layout-theme='builtin:inset']) .sidebar > * { min-width: 0; }
   :root[data-layout='islands']:not([data-layout-theme='builtin:inset']) .sidebar > .sidebar-resize-handle { right: calc(var(--island-gap) * -.5 - 5px); }
+  :root[data-layout='islands']:not([data-layout-theme='builtin:inset']) .sidebar > .sidebar-resize-handle::before {
+    top: calc(var(--island-top) + var(--radius-card));
+    bottom: var(--radius-card);
+  }
+  :root[data-layout='islands']:not([data-layout-theme='builtin:inset']) .sidebar > .sidebar-resize-handle::after {
+    top: calc(50% + var(--island-top) * .5);
+  }
   :root[data-layout='islands']:not([data-layout-theme='builtin:inset']) .sidebar-header { height: var(--island-top); padding-inline: 4px; }
   :root[data-layout='islands']:not([data-layout-theme='builtin:inset']) .sidebar-header + * { margin-top: 6px; }
   :root[data-layout='islands']:not([data-layout-theme='builtin:inset']) .sidebar-bottom {

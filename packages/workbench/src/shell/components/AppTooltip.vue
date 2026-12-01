@@ -5,15 +5,15 @@ const { window, document } = useWindowContext();
 import { isElement, isNode } from '@tano/editor/dom-realm';
 import ShortcutHint from '@tano/editor/shortcut-hint';
 import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
-import { shortcutLabel } from '../shortcuts';
+import { shortcutLabel } from '../navigation/shortcuts';
 import { featureDefinitions } from '@tano/editor/runtime';
 import type { DocumentFeature } from '@tano/editor/runtime';
 import { isSettingExample, type SettingExampleKey } from '../../settings/setting-examples';
 import { blockTypes } from '@tano/editor/selection-context';
 
 const CapabilityExample = defineAsyncComponent(() => import('../../workspace/components/CapabilityExample.vue'));
-const BlockExample = defineAsyncComponent(() => import('../../settings/components/BlockExample.vue'));
-const SettingExample = defineAsyncComponent(() => import('../../settings/components/SettingExample.vue'));
+const BlockExample = defineAsyncComponent(() => import('../../settings/components/examples/BlockExample.vue'));
+const SettingExample = defineAsyncComponent(() => import('../../settings/components/examples/SettingExample.vue'));
 
 // Mount once per workbench. Delegation also covers menus teleported to body.
 // Controls opt in with data-tooltip and optional data-tooltip-shortcut (Mod+I).
@@ -157,6 +157,7 @@ function show(button: HTMLElement, point?: { x: number; y: number }) {
 }
 function enter(event: PointerEvent | FocusEvent) {
   if ('pointerType' in event && event.pointerType === 'touch') return;
+  if ('buttons' in event && event.buttons !== 0) return;
   const target = event.target;
   if (!(isElement(target))) return;
   const button = target.closest<HTMLElement>(`[data-tooltip], ${editorLinkSelector}`);
@@ -205,6 +206,7 @@ onMounted(() => {
   document.addEventListener('focusin', enter, true);
   document.addEventListener('focusout', leave, true);
   document.addEventListener('pointerdown', dismiss, true);
+  document.addEventListener('dragstart', hide, true);
   document.addEventListener('click', dismiss, true);
   window.addEventListener('keydown', escape, true);
   window.addEventListener('scroll', scroll, true);
@@ -224,6 +226,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('focusin', enter, true);
   document.removeEventListener('focusout', leave, true);
   document.removeEventListener('pointerdown', dismiss, true);
+  document.removeEventListener('dragstart', hide, true);
   document.removeEventListener('click', dismiss, true);
   window.removeEventListener('keydown', escape, true);
   window.removeEventListener('scroll', scroll, true);

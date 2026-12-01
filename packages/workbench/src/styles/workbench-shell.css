@@ -71,7 +71,7 @@
 
 /* Bundled Simplified Chinese face for the interface default (界面字体 → 内置):
    Noto Sans CJK SC (思源黑体) Regular/Medium/Bold, GB2312 subsets renamed per
-   OFL (docs/THIRD_PARTY_NOTICES.md, scripts/fonts/subset-ui-cjk.py). Every
+   OFL (docs/policy/THIRD_PARTY_NOTICES.md, scripts/fonts/subset-ui-cjk.py). Every
    weight comes from this one family; the 系统字体 and 自定义 choices replace it
    entirely. Characters outside the subset fall through to the platform stack. */
 @font-face {
@@ -325,6 +325,11 @@ button:hover {
   min-width: calc(var(--sidebar-width) - 15px);
 }
 .sidebar > .sidebar-resize-handle {
+  --resize-rail: color-mix(in srgb, var(--text) 14%, transparent);
+  --resize-rail-active: color-mix(in srgb, var(--text) 26%, transparent);
+  --resize-pill: color-mix(in srgb, var(--text) 24%, transparent);
+  --resize-pill-active: color-mix(in srgb, var(--text) 42%, transparent);
+  --resize-pill-ring: color-mix(in srgb, var(--paper) 65%, transparent);
   position: absolute;
   top: 0;
   right: -5px;
@@ -339,19 +344,81 @@ button:hover {
   /* Focus alone must not leave a persistent highlight on the resize edge. */
   outline: none;
 }
+.sidebar-resize-handle::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 50%;
+  width: 1px;
+  border-radius: 999px;
+  transform: translateX(-50%) scaleY(0.96);
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    var(--resize-rail) 28px,
+    var(--resize-rail) calc(100% - 28px),
+    transparent 100%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-quick) var(--ease-standard),
+    transform var(--motion-base) var(--ease-spring-smooth),
+    width var(--motion-quick) var(--ease-standard);
+}
 .sidebar-resize-handle::after {
   content: '';
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 4px;
-  width: 2px;
-  background: transparent;
-  transition: background 120ms ease;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--resize-pill);
+  box-shadow: 0 0 0 1px var(--resize-pill-ring);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scaleY(0.55);
+  transition:
+    opacity var(--motion-quick) var(--ease-standard),
+    transform var(--motion-base) var(--ease-spring-smooth),
+    width var(--motion-quick) var(--ease-standard),
+    height var(--motion-base) var(--ease-spring-smooth),
+    background-color var(--motion-quick) var(--ease-standard);
 }
-.sidebar-resize-handle:hover::after,
+.sidebar-resize-handle:hover::before,
+.sidebar-resize-handle:focus-visible::before,
+.sidebar-resizing .sidebar-resize-handle::before {
+  opacity: 1;
+  transform: translateX(-50%) scaleY(1);
+}
+.sidebar-resize-handle:focus-visible::before,
+.sidebar-resizing .sidebar-resize-handle::before {
+  --resize-rail: var(--resize-rail-active);
+  width: 2px;
+}
+.sidebar-resize-handle:hover::after {
+  opacity: 1;
+  transform: translate(-50%, -50%) scaleY(1);
+}
+.sidebar-resize-handle:focus-visible::after,
 .sidebar-resizing .sidebar-resize-handle::after {
-  background: var(--green);
+  width: 4px;
+  height: 44px;
+  background: var(--resize-pill-active);
+  opacity: 1;
+  transform: translate(-50%, -50%) scaleY(1);
+}
+@media (forced-colors: active) {
+  .sidebar-resize-handle:hover::before,
+  .sidebar-resize-handle:focus-visible::before,
+  .sidebar-resizing .sidebar-resize-handle::before,
+  .sidebar-resize-handle:hover::after,
+  .sidebar-resize-handle:focus-visible::after,
+  .sidebar-resizing .sidebar-resize-handle::after {
+    background: Highlight;
+  }
 }
 .sidebar-resizing,
 .sidebar-resizing * {
@@ -757,6 +824,7 @@ button:hover {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-anchor: none;
   overscroll-behavior: contain;
   margin: 0;
   padding-bottom: 16px;
@@ -1106,6 +1174,12 @@ button:hover {
   position: relative;
   z-index: 2;
   margin-bottom: calc(-1 * var(--topbar-height));
+  /* The floating control cards (~39px) are taller than the compact 36px pane
+     topbar; centring them pushed their top edge under the tab bar. Pin them to
+     the top with the same 8px inset as the right edge and let them overhang
+     the (transparent) bar downward instead. */
+  align-items: flex-start;
+  padding-top: 8px;
   background: transparent;
   pointer-events: none;
 }

@@ -15,6 +15,7 @@ import {
   reactive,
   ref,
   shallowRef,
+  useId,
   watch,
 } from 'vue';
 import { Focus, GitFork, Minus, Plus, Settings2, X } from 'lucide-vue-next';
@@ -34,6 +35,8 @@ const host = ref<HTMLElement>();
 const viewport = ref<SVGSVGElement>();
 const size = reactive({ width: 800, height: 600 });
 const camera = reactive({ x: 0, y: 0, k: 1 });
+// Per-instance id: several graph panes can be mounted at once.
+const labelHaloId = `graph-label-halo-${useId()}`;
 const physics = reactive({ ...graphPhysics });
 const layout = shallowRef<ReturnType<typeof createGraphLayout>>();
 const hovered = ref('');
@@ -71,6 +74,15 @@ watch(layout, () => {
     edgeElements.set(el.getAttribute('data-edge')!, el));
   paintPositions();
 }, { flush: 'post' });
+// Labels fade out as the camera zooms out (fully visible at k >= 0.85, gone at
+// k <= 0.45). The upper bound matches the large-graph v-if threshold below so
+// labels are already transparent when that cut-off removes them.
+const LABEL_FADE_START = 0.85;
+const LABEL_FADE_END = 0.45;
+const labelOpacity = computed(() => {
+  const t = (camera.k - LABEL_FADE_END) / (LABEL_FADE_START - LABEL_FADE_END);
+  return Math.round(Math.max(0, Math.min(1, t)) * 100) / 100;
+});
 const transform = computed(
   () => `translate(${size.width / 2 + camera.x},${size.height / 2 + camera.y}) scale(${camera.k})`,
 );
@@ -439,7 +451,13 @@ onBeforeUnmount(() => {
     <svg
       ref="viewport"
       class="graph-viewport"
-      :class="{ 'is-dragging': dragging, 'is-panning': panning, 'is-zooming': zooming }"
+      :class="{
+        'is-dragging': dragging,
+        'is-panning': panning,
+        'is-zooming': zooming,
+        'labels-hidden': labelOpacity === 0,
+      }"
+      :style="{ '--graph-label-opacity': labelOpacity }"
       :viewBox="`0 0 ${size.width} ${size.height}`"
       tabindex="0"
       role="group"
@@ -453,6 +471,22 @@ onBeforeUnmount(() => {
       @wheel.prevent="wheel"
       @keydown="keyboard"
     >
+      <defs>
+        <!-- Soft paper-coloured halo behind labels: a slightly dilated, blurred copy of the
+             glyphs, so overlapping labels fade into each other instead of being cut by a
+             hard-edged knockout stroke. -->
+        <filter :id="labelHaloId" x="-10%" y="-60%" width="120%" height="220%">
+          <feMorphology in="SourceAlpha" operator="dilate" radius="1" result="spread" />
+          <feGaussianBlur in="spread" stdDeviation="2.4" result="soft" />
+          <feFlood class="graph-label-halo-flood" result="paper" />
+          <feComposite in="paper" in2="soft" operator="in" result="halo" />
+          <feMerge>
+            <feMergeNode in="halo" />
+            <feMergeNode in="halo" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
       <g :transform="transform">
         <g class="graph-edges" aria-hidden="true">
           <line
@@ -505,12 +539,13 @@ onBeforeUnmount(() => {
           @keydown.space.stop.prevent="openNode(node.id)"
         >
           <title>{{ node.path }}</title>
-          <circle class="graph-node-hit" :r="Math.max(16, nodeRadius(node) + 8)" />
+          <circle class="graph-node-hit" :r="nodeRadius(node) + 6" />
           <circle class="graph-node-halo" :r="nodeRadius(node) + 5" />
           <circle class="graph-node-dot" :r="nodeRadius(node)" />
           <text
             v-if="nodes.length < 180 || camera.k > 0.85 || neighbours.has(node.id)"
             :y="nodeRadius(node) + 17"
+            :filter="`url(#${labelHaloId})`"
             text-anchor="middle"
           >
             {{ node.label }}
@@ -639,11 +674,11 @@ onBeforeUnmount(() => {
 .is-dragging .graph-node {
   cursor: grabbing;
 }
-.graph-viewport.is-panning .graph-node text,
-.graph-viewport.is-dragging .graph-node text {
-  display: none;
+.graph-viewport {
+  --graph-hover-ease: 180ms ease;
 }
 .graph-viewport.is-zooming .graph-node,
+.graph-viewport.is-zooming .graph-node text,
 .graph-viewport.is-zooming .graph-edges line {
   transition: none;
 }
@@ -656,8 +691,9 @@ onBeforeUnmount(() => {
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
   transition:
-    opacity 120ms,
-    stroke 120ms;
+    opacity var(--graph-hover-ease),
+    stroke var(--graph-hover-ease),
+    stroke-width var(--graph-hover-ease);
 }
 .graph-edges line.highlighted {
   stroke: var(--green);
@@ -669,14 +705,14 @@ onBeforeUnmount(() => {
 .graph-node {
   cursor: pointer;
   outline: none;
-  transition: opacity 120ms;
+  transition: opacity var(--graph-hover-ease);
 }
 .graph-node-hit {
   fill: transparent;
 }
 .graph-node-dot {
   fill: var(--graph-node, #626971);
-  transition: fill 120ms;
+  transition: fill var(--graph-hover-ease);
 }
 .graph-node.orphan .graph-node-dot {
   fill: var(--graph-orphan, #b2b8be);
@@ -684,6 +720,7 @@ onBeforeUnmount(() => {
 .graph-node-halo {
   fill: var(--green);
   opacity: 0;
+  transition: opacity var(--graph-hover-ease);
 }
 .graph-node.highlighted .graph-node-halo,
 .graph-node:focus-visible .graph-node-halo {
@@ -695,17 +732,31 @@ onBeforeUnmount(() => {
 .graph-node.dimmed {
   opacity: 0.22;
 }
+.graph-label-halo-flood {
+  flood-color: var(--paper);
+}
 .graph-node text {
   fill: var(--text-secondary);
   font-size: 12px;
-  paint-order: stroke;
-  stroke: var(--paper);
-  stroke-width: 4px;
-  stroke-linejoin: round;
+  opacity: var(--graph-label-opacity, 1);
+  /* Labels are decoration only: hover/click is driven by the node circle. */
+  pointer-events: none;
+  transition:
+    opacity var(--graph-hover-ease),
+    fill var(--graph-hover-ease),
+    visibility var(--graph-hover-ease);
+}
+/* The hovered/focused node and its neighbours keep their labels at any zoom. */
+.graph-node.highlighted text,
+.graph-node.neighbour text,
+.graph-node:focus-visible text {
+  opacity: 1;
+}
+.labels-hidden .graph-node:not(.highlighted):not(.neighbour):not(:focus-visible) text {
+  visibility: hidden;
 }
 .graph-node.highlighted text {
   fill: var(--green);
-  font-weight: 600;
 }
 .graph-controls {
   position: absolute;

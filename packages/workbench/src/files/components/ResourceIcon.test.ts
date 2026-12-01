@@ -4,7 +4,7 @@ import { createApp, h, nextTick, reactive } from 'vue';
 import { FileIconRegistry, fileIconRegistryKey } from '../../file-icons/registry';
 import FileTree from './FileTree.vue';
 import FolderView from './FolderView.vue';
-import WorkspaceBreadcrumb from '../../shell/components/WorkspaceBreadcrumb.vue';
+import WorkspaceBreadcrumb from '../../shell/components/sidebar/WorkspaceBreadcrumb.vue';
 import ResourceIcon from './ResourceIcon.vue';
 
 it('renders embedded artwork and light variants without document silhouettes or labels', async () => {

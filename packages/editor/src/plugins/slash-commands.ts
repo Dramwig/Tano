@@ -9,12 +9,12 @@ import { Plugin, PluginKey, Selection, TextSelection } from '@milkdown/kit/prose
 import type { EditorState, Transaction } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import { closeHistory } from '@milkdown/kit/prose/history';
-import { blockCommand } from './block-commands';
+import { blockCommand } from './blocks/block-commands';
 import { blockType, blockTypes, commandEnabled } from '../core/document-model';
 import type { DocumentFeatures } from '../core/runtime';
 import { safeResourceUrl } from '../markdown/enhanced-markdown';
 import { referencePickerKey } from '../core/reference-picker';
-import { isCalloutHeader } from '../markdown/callout';
+import { isCalloutHeader } from '../markdown/extensions/callout';
 
 export interface ExternalSlashCommand {
   id: string;

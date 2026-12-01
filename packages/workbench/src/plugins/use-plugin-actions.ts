@@ -8,7 +8,7 @@ import {
   type PluginMode,
 } from '@tano/protocol';
 import type { PluginChange } from './workspace-plugins';
-import { bundledPluginCatalog, type PluginCatalogEntry } from './plugin-catalog';
+import { bundledPluginCatalog, type PluginCatalogEntry } from './catalog/plugin-catalog';
 export function matchesPlugin(plugin: PluginManifest, query: string) {
   return `${plugin.name} ${plugin.id} ${plugin.description ?? ''} ${plugin.objectTypes.map((type) => `${type.label} ${type.type}`).join(' ')} ${plugin.relationTypes.map((type) => type.label).join(' ')}`
     .toLocaleLowerCase()

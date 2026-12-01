@@ -103,6 +103,8 @@
 }
 .desktop-tab-drag-preview {
   position: fixed;
+  left: 0;
+  top: 0;
   z-index: 1000;
   display: flex;
   align-items: center;
@@ -118,6 +120,8 @@
   font-size: 13px;
   pointer-events: none;
   user-select: none;
+  contain: layout style;
+  will-change: translate;
   animation: desktop-tab-lift var(--motion-spring, 0.32s) var(--ease-spring-smooth, ease-out) both;
   transition: border-radius 0.24s ease-out, box-shadow 0.24s ease-out;
 }

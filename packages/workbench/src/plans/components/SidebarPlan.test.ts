@@ -664,7 +664,7 @@ it('keeps workspace records read-only while allowing creation in the independent
   submit();
   await vi.waitFor(() => expect(usePlanStore().personal).toHaveLength(1));
   expect(store.objects).toHaveLength(1);
-  expect(control<HTMLButtonElement>('计划范围').textContent).toContain('个人');
+  expect(usePlanStore().view).toBe('personal');
   control<HTMLInputElement>('完成：只读项目之外的个人任务').click();
   await vi.waitFor(() => expect(usePlanStore().personal[0]!.object.properties.completed).toBe(true));
 });
@@ -699,42 +699,21 @@ it('defaults to the selected source and scopes detail selection and completion f
   expect(scopeSelect().value).toBe('personal');
 });
 
-it('switches the sidebar range from the heading and closes the menu on Escape or outside focus', async () => {
-  const trigger = control<HTMLButtonElement>('计划范围');
-  expect(root.querySelector('select')).toBeNull();
-  trigger.click();
+it('replaces the heading scope menu with the calendars and sources section', async () => {
+  const plans = usePlanStore();
+  plans.view = 'all';
   await nextTick();
-  expect(document.activeElement?.getAttribute('aria-label')).toBe(store.workspace!.name);
-  control<HTMLElement>('查看计划').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
-  expect(document.activeElement?.getAttribute('aria-label')).toBe('个人');
-  (document.activeElement as HTMLButtonElement).click();
+  expect(root.querySelector('.plan-view-trigger')).toBeNull();
+  expect(root.querySelector('#plan-view-menu')).toBeNull();
+  expect(section('日历与来源').textContent).toContain('Tano 个人');
+  // Unchecking the workspace source defaults quick-add to personal.
+  const workspaceRow = [...section('日历与来源').querySelectorAll<HTMLLabelElement>('.plan-source-row')].find((row) =>
+    row.textContent?.includes(store.workspace!.name),
+  )!;
+  workspaceRow.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
   await nextTick();
-  expect(usePlanStore().view).toBe('personal');
-  expect(document.activeElement).toBe(trigger);
-  trigger.click();
-  await nextTick();
-  control<HTMLElement>('查看计划').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-  await nextTick();
-  expect(control<HTMLElement>('查看计划')).toBeNull();
-  trigger.click();
-  await nextTick();
-  control<HTMLButtonElement>('回到今天').focus();
-  await nextTick();
-  expect(control<HTMLElement>('查看计划')).toBeNull();
-});
-
-it.each([
-  ['the blank heading area', '.sidebar-calendar-heading', false],
-  ['outside content that stops pointer propagation', '.sidebar-calendar-month', true],
-] as const)('closes the range menu when pressing %s', async (_name, selector, stopPropagation) => {
-  control<HTMLButtonElement>('计划范围').click();
-  await nextTick();
-  const target = root.querySelector<HTMLElement>(selector)!;
-  if (stopPropagation) target.addEventListener('pointerdown', event => event.stopPropagation(), { once: true });
-  target.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-  await nextTick();
-  expect(control<HTMLElement>('查看计划')).toBeNull();
-  expect(control<HTMLButtonElement>('计划范围').getAttribute('aria-expanded')).toBe('false');
+  await quickAdd('仅勾选个人时的默认任务');
+  expect(scopeSelect().value).toBe('personal');
 });
 
 it('explains an outdated desktop host only in personal views and resumes after an explicit retry', async () => {
@@ -783,10 +762,8 @@ it('keeps All available with no workspace and shows personal sources', async () 
   plans.view = 'all';
   await nextTick();
   expect(root.textContent).toContain('主页事项');
-  expect(root.textContent).toContain('个人');
-  control<HTMLButtonElement>('计划范围').click();
-  await nextTick();
-  expect(document.querySelector<HTMLButtonElement>('[role=menuitemradio][aria-label="全部"]')!.disabled).toBe(false);
+  expect(section('日历与来源').textContent).toContain('Tano 个人');
+  expect(root.querySelector('.plan-view-trigger')).toBeNull();
 });
 
 it('highlights the calendar viewport range across rows and follows range updates', async () => {

@@ -40,10 +40,10 @@ import {
   shortcutLabel,
   shortcutPreferenceKey,
   type ShortcutId,
-} from '../shell/shortcuts';
+} from '../shell/navigation/shortcuts';
 import type { useWorkspaceStore } from '../stores/workspace';
 import { applyAppearance, applyTheme, resolveThemeMode, type ThemePreference } from '../appearance/theme';
-import { parseToolbarMode, toolbarPreferenceKey } from '../shell/toolbar-preference';
+import { parseToolbarMode, toolbarPreferenceKey } from '../shell/layout/toolbar-preference';
 import { useEditorFontFamily } from '../appearance/use-editor-font';
 import type { WindowContext } from '../windows/context';
 

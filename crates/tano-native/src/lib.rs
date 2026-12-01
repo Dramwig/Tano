@@ -9,6 +9,8 @@ pub mod error;
 mod import;
 mod ipc;
 #[cfg(desktop)]
+pub(crate) mod live_bridge;
+#[cfg(desktop)]
 pub mod mail;
 mod plans;
 #[cfg(desktop)]
@@ -222,6 +224,17 @@ pub fn configure_with_commands(
     let builder = builder.manage(mail::MailState::default());
     #[cfg(desktop)]
     let builder = builder.manage(ssh::SshState::default());
+    #[cfg(desktop)]
+    let builder = builder
+        .manage(live_bridge::LiveBridgeState::default())
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry, ()>::new("tano-live-bridge")
+                .setup(|app, _| {
+                    live_bridge::start(app.clone());
+                    Ok(())
+                })
+                .build(),
+        );
     builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -239,6 +252,7 @@ pub fn configure_with_commands(
                     .stop_window(window.label());
                 if window.label() == "main" {
                     window.state::<ssh::SshState>().cancel_all_prompts();
+                    window.state::<live_bridge::LiveBridgeState>().cleanup();
                 }
             }
         })

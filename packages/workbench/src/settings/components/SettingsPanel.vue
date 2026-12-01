@@ -20,31 +20,34 @@ import {
 import { defaultCapabilities, defaultEditorPreferences, type EditorPreferences } from '@tano/editor/runtime';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { isFeatureEnabled } from '../../features';
-import { SettingsSshPage } from '../../shell/workbench-async-components';
 import { glassMaterials, type AppearanceSelection } from '../../appearance/appearance';
 import { defaultSplitFontSettings, type SplitFontSettings, type VisualFontChoice } from '../../appearance/editor-font';
 import { glassWallpaper } from '../../appearance/glass-wallpaper';
 import { t, uiSearchText } from '../../i18n/i18n';
-import { vEnterStagger } from '../../shell/enter-stagger';
+import { vEnterStagger } from '../../shell/layout/enter-stagger';
 import { readSettingsPage, rememberSettingsPage } from '../settings-preference';
-import { defaultShortcutBindings, type ShortcutBindings } from '../../shell/shortcuts';
+import {
+  AssistantSettings,
+  preloadSettingsPage,
+  SettingsAboutPage,
+  SettingsAppearancePage,
+  SettingsDocumentAppearancePage,
+  SettingsDocumentsPage,
+  SettingsEditingPage,
+  SettingsPluginSurface as PluginSurface,
+  SettingsSshPage,
+  SettingsWorkspacePage,
+  ShortcutSettings,
+} from '../settings-pages';
+import { defaultShortcutBindings, type ShortcutBindings } from '../../shell/navigation/shortcuts';
 import { fixedColorMode, type ThemePreference } from '../../appearance/theme';
-import type { ToolbarMode } from '../../shell/toolbar-preference';
+import type { ToolbarMode } from '../../shell/layout/toolbar-preference';
 import { useWindowContext } from '../../windows/context';
 import type { CapabilityPatch } from '../../workspace/workspace-capabilities';
 import type { WorkspaceSettingsPatch } from '../../workspace/workspace-settings';
 import '../../styles/settings.css';
-import AssistantSettings from '../../assistant/components/AssistantSettings.vue';
 import ModalBackdrop from '../../shell/components/ModalBackdrop.vue';
-import PluginSurface from '../../plugins/components/PluginSurface.vue';
-import ShortcutSettings from './ShortcutSettings.vue';
 import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
-import SettingsAboutPage from './SettingsAboutPage.vue';
-import SettingsAppearancePage from './SettingsAppearancePage.vue';
-import SettingsDocumentAppearancePage from './SettingsDocumentAppearancePage.vue';
-import SettingsDocumentsPage from './SettingsDocumentsPage.vue';
-import SettingsEditingPage from './SettingsEditingPage.vue';
-import SettingsWorkspacePage from './SettingsWorkspacePage.vue';
 import {
   settingsPanelContextKey,
   type SettingsAction,
@@ -273,6 +276,7 @@ watch(
 );
 const visiblePages = computed(() => {
   const query = search.value.trim().toLocaleLowerCase();
+  if (!query) return availablePages.value;
   return availablePages.value.filter(
     (item) =>
       `${item.group} ${item.label} ${item.terms}`.toLocaleLowerCase().includes(query) ||
@@ -467,6 +471,8 @@ function keydown(event: KeyboardEvent) {
                 type="button"
                 :class="{ selected: page === item.id }"
                 :aria-current="page === item.id ? 'page' : undefined"
+                @pointerenter="preloadSettingsPage(item.id)"
+                @focus="preloadSettingsPage(item.id)"
                 @click="page = item.id"
               >
                 <component :is="item.icon" :size="16" :stroke-width="1.75" />{{ item.label }}

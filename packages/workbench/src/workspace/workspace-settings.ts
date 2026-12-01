@@ -1,8 +1,8 @@
 import { isShortId, workspaceSettingsPath } from '@tano/protocol';
 import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano/protocol';
-import { builtinWorkspaceIcon } from './workspace-icons';
-import { parsePageTitleSource } from '../shell/page-title-source';
-import type { PageTitleSource } from '../shell/page-title-source';
+import { builtinWorkspaceIcon } from './icons/workspace-icons';
+import { parsePageTitleSource } from '../shell/navigation/page-title-source';
+import type { PageTitleSource } from '../shell/navigation/page-title-source';
 import { folderHomeFileNames, type FolderHomeFileName } from '../files/folder-home';
 
 export interface WorkspaceSettings {

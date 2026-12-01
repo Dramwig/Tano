@@ -13,9 +13,9 @@ if (-not $env:JAVA_HOME) {
 }
 if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
 if (-not $env:NDK_HOME) { $env:NDK_HOME = Join-Path $env:ANDROID_HOME 'ndk\28.2.13676358' }
-if (-not $env:JAVA_HOME) { throw 'Set JAVA_HOME to JDK 17+ or install Android Studio. See docs/mobile.md.' }
+if (-not $env:JAVA_HOME) { throw 'Set JAVA_HOME to JDK 17+ or install Android Studio. See docs/development/mobile.md.' }
 foreach ($tanoRequired in @((Join-Path $env:JAVA_HOME 'bin\java.exe'), (Join-Path $env:NDK_HOME 'source.properties'), (Join-Path $env:ANDROID_HOME 'platforms\android-36\android.jar'), (Join-Path $env:ANDROID_HOME 'build-tools\35.0.0\aapt2.exe'), (Join-Path $env:ANDROID_HOME 'build-tools\36.0.0\aapt2.exe'))) {
-    if (-not (Test-Path -LiteralPath $tanoRequired)) { throw "Android prerequisite missing: $tanoRequired. See docs/mobile.md." }
+    if (-not (Test-Path -LiteralPath $tanoRequired)) { throw "Android prerequisite missing: $tanoRequired. See docs/development/mobile.md." }
 }
 if ($Action -eq 'check') {
     & (Join-Path $env:JAVA_HOME 'bin\java.exe') -version

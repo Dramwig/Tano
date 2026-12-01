@@ -100,7 +100,7 @@ pub(crate) async fn agent_setup(
             };
             Ok(
                 serde_json::json!({"bundled": exists, "config": {"mcpServers": {"tano": {
-                    "command": "node", "args": [plain(&script), "--workspace", plain(&s.root), "--data-dir", plain(&app_data(&app)?)]
+                    "command": "node", "args": [plain(&script), "--workspace", plain(&s.root), "--data-dir", plain(&app_data(&app)?), "--live-ui"]
                 }}}}),
             )
         })

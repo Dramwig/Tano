@@ -9,7 +9,7 @@ const target = process.argv[2] || 'x86_64';
 if (!['x86_64', 'aarch64'].includes(target)) throw new Error('Use x86_64 or aarch64');
 const sdk = process.env.ANDROID_HOME;
 const ndk = process.env.NDK_HOME;
-if (!sdk || !ndk) throw new Error('Set ANDROID_HOME and NDK_HOME; see docs/local-development.md');
+if (!sdk || !ndk) throw new Error('Set ANDROID_HOME and NDK_HOME; see docs/development/local-development.md');
 const windows = process.platform === 'win32';
 const host = windows
   ? 'windows-x86_64'

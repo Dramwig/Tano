@@ -3,13 +3,13 @@
  * opened with `window.open()` that shares this window's JavaScript realm, so
  * Vue can render straight into it without booting a second workbench.
  *
- * See docs/zh/auxiliary-windows.md.
+ * See docs/features/auxiliary-windows.md.
  */
 
 export type AuxWindowOptions = {
   /** Popup name; reusing a name navigates the existing popup instead of opening a new one. */
   name: string;
-  kind: 'tab' | 'settings';
+  kind: 'tab' | 'settings' | 'assistant';
   title: string;
   width: number;
   height: number;

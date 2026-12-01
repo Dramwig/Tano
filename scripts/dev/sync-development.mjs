@@ -31,7 +31,7 @@ export async function syncDevelopment(api, repository, { checkOnly = false } = {
       '',
       'If there are conflicts, resolve them on a temporary branch created from dev, merge main into',
       'that branch, and submit it to dev. Do not use the conflict editor to commit changes onto main.',
-      'See docs/branching.md for the integration and release policy.',
+      'See docs/development/branching.md for the integration and release policy.',
     ].join('\n'),
     maintainer_can_modify: false,
   };

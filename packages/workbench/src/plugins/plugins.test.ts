@@ -4,11 +4,11 @@ import { reactive } from 'vue';
 import { ObjectTypeRegistry, bundledObjectPlugins, parsePluginPackage, parsePluginPolicy, parsePluginView, workspacePluginPath } from '@tano/protocol';
 import { DemoAdapter } from '../workspace/adapter';
 import { WorkspacePluginHost } from './workspace-plugins';
-import { loadPluginPolicy, savePluginRule } from './policy';
+import { loadPluginPolicy, savePluginRule } from './catalog/policy';
 import { documentOverviewPlugin } from './example';
-import { PluginPackageCache } from './packages';
+import { PluginPackageCache } from './catalog/packages';
 import { PluginExecutionHost, type PluginRuntimeState } from './host';
-import type { PluginSandboxFactory } from './sandbox';
+import type { PluginSandboxFactory } from './sandbox/sandbox';
 
 beforeEach(() => localStorage.clear());
 const rule = (index = 0) => ({ manifest: bundledObjectPlugins[index]!, mode: 'recommended' as const, settings: {} });

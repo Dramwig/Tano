@@ -7,7 +7,7 @@ import {
 } from '@tano/editor/runtime';
 import { isFeatureEnabled } from '../../features';
 import { t, uiSearchText } from '../../i18n/i18n';
-import { shortcutDefinitions } from '../../shell/shortcuts';
+import { shortcutDefinitions } from '../../shell/navigation/shortcuts';
 
 export type SettingSearchEntry = {
   id: string;
@@ -151,6 +151,6 @@ export function buildSettingSearchEntries(options: {
     ...(showDeveloperMode
       ? [settingSearchEntry('about', 'about-developer-mode', '开发者模式', developerModeDescription, 'devtools debug inspect 调试')]
       : []),
-    settingSearchEntry('about', 'about-links', '资源与支持', '打开官网、使用文档、发行说明，或反馈问题。', 'website docs documentation help release notes changelog feedback issue GitHub tano.page 官网 文档 帮助 更新日志 反馈'),
+    settingSearchEntry('about', 'about-links', '资源与支持', '打开官网、使用文档、发行说明、反馈问题，或访问 GitHub 仓库。', 'website docs documentation help release notes changelog feedback issue GitHub repository repo source tano.page 官网 文档 帮助 更新日志 反馈 仓库 源码'),
   ];
 }

@@ -6,7 +6,7 @@ import {
   isWorkspaceInternalPath,
   type WorkspaceAdapter,
 } from '@tano/protocol';
-import { ASSISTANT_TAB_ID } from '../assistant/navigation';
+import { ASSISTANT_TAB_ID } from '../assistant/context/navigation';
 import type { useAssistantStore } from '../assistant/store';
 import { isTableTab } from '../data-tables/data-tables';
 import { GRAPH_TAB_ID } from '../documents/document-graph';
@@ -34,7 +34,6 @@ export interface WorkbenchHelpDeps {
   modal: Ref<string>;
   settingsPanel: Ref<boolean>;
   importPanel: Ref<boolean>;
-  templateLibraryOpen: Ref<boolean>;
   agentPanel: Ref<boolean>;
   objectDetail: Ref<unknown>;
   planArchiveOpen: Ref<boolean>;
@@ -68,7 +67,6 @@ export function useWorkbenchHelp(deps: WorkbenchHelpDeps) {
     modal,
     settingsPanel,
     importPanel,
-    templateLibraryOpen,
     agentPanel,
     objectDetail,
     planArchiveOpen,
@@ -150,7 +148,6 @@ export function useWorkbenchHelp(deps: WorkbenchHelpDeps) {
         modal.value ||
         settingsPanel.value ||
         importPanel.value ||
-        templateLibraryOpen.value ||
         agentPanel.value ||
         objectDetail.value ||
         planArchiveOpen.value ||

@@ -3,9 +3,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { createNativePluginConnections, createNativePluginServices } from './native';
 import { parsePluginPackage } from '@tano/protocol';
-import { PluginPackageCache } from './packages';
+import { PluginPackageCache } from './catalog/packages';
 import { PluginExecutionHost, type PluginNativeContext } from './host';
-import type { PluginSandboxFactory } from './sandbox';
+import type { PluginSandboxFactory } from './sandbox/sandbox';
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 afterEach(() => { vi.resetAllMocks(); localStorage.clear(); });
 

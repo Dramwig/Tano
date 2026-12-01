@@ -1,6 +1,6 @@
 
 import { isNode } from '../primitives/dom-realm';
-import { observePanelPosition } from './panel-position';
+import { observePanelPosition } from './layout/panel-position';
 
 const openEvent = 'tano-editor-panel-open';
 

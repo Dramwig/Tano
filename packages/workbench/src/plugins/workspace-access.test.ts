@@ -9,7 +9,7 @@ import type { PluginPackage, PluginPermission } from '@tano/protocol';
 import { nextTick } from 'vue';
 
 const bridge = vi.hoisted(() => ({ receive: undefined as ((message: unknown) => void) | undefined, send: vi.fn() }));
-vi.mock('./sandbox', () => ({ createPluginSandbox: (_source: string, receive: (message: unknown) => void) => {
+vi.mock('./sandbox/sandbox', () => ({ createPluginSandbox: (_source: string, receive: (message: unknown) => void) => {
   if (_source === documentOverviewPlugin.source) bridge.receive = receive;
   return { send: bridge.send, dispose: vi.fn() };
 } }));

@@ -6,7 +6,7 @@ import { useWorkbenchRuntime } from '../../runtime';
 import { createAccountImportService } from '../../account-import/service';
 import { nativeImportHost } from '../../account-import/native';
 import type { ImportAccount, ImportCapability, ImportProviderId, ImportResource } from '../../account-import/types';
-import type { PreparedImport } from '../../documents/document-import';
+import type { PreparedImport } from '../../documents/io/document-import';
 
 const props = defineProps<{ provider: { id: ImportProviderId; name: string; detail: string; icon: string; color: string; accept: string } }>();
 const emit = defineEmits<{ file: []; prepared: [result: PreparedImport, sourceCount: number] }>();

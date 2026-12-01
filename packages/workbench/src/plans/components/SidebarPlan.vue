@@ -1,16 +1,12 @@
 <script setup lang="ts">
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
 import { t, uiLocale } from '../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, onUpdated, ref, useId, watch } from 'vue';
 import {
   CalendarDays,
-  Check,
   ChevronDown,
   CircleCheck,
-  Cloud,
   FolderOpen,
-  Layers3,
   CircleAlert,
   Plus,
   ListTodo,
@@ -32,14 +28,13 @@ import { usePlanStore } from '../../stores/plans';
 import type { PlanScope } from '../../stores/plans';
 import { planKey, sourcePlanKey } from '../personal-plans';
 import { isVirtualOccurrence } from '../recurrence';
-import { useWorkbenchRuntime } from '../../runtime';
 import PlanEventList from './PlanEventList.vue';
 import { createPlanListMotion } from './plan-list-motion';
 import { usePlanSyncStore } from '../../stores/plan-sync';
 import { connectionColorCss, defaultConnectionColor } from '../../plan-sync/types';
 import type { SyncKind } from '../../plan-sync/types';
-import CalendarQuickCreateDialog from './CalendarQuickCreateDialog.vue';
-import type { QuickCreateDraft } from './CalendarQuickCreateDialog.vue';
+import CalendarQuickCreateDialog from './calendar/CalendarQuickCreateDialog.vue';
+import type { QuickCreateDraft } from './calendar/CalendarQuickCreateDialog.vue';
 import { writePlanDate } from '../plan-date';
 import type { PlanDateValue } from '../plan-date';
 import { isPlanCompletionLocked, withPlanCompleted } from '@tano/protocol';
@@ -61,7 +56,7 @@ const emit = defineEmits<{ 'select-date': [date: Date]; 'select-event': [id: str
 const store = useWorkspaceStore();
 const plans = usePlanStore();
 const sync = usePlanSyncStore();
-function openConnections(kind: SyncKind) { viewOpen.value = false; sync.openDialog(kind); }
+function openConnections(kind: SyncKind) { sync.openDialog(kind); }
 const sourcesExpanded = ref(true);
 const unscheduledExpanded = ref(true);
 const unscheduledListId = useId();
@@ -74,6 +69,10 @@ function syncLayout() { listMotion?.sync(); }
 const completedBump = ref(false);
 let completedBumpTimer: ReturnType<typeof setTimeout> | undefined;
 const sourcesListId = useId();
+const workspaceGroupExpanded = ref(true);
+const personalGroupExpanded = ref(true);
+const workspaceGroupId = useId();
+const personalGroupId = useId();
 const workspaceConnections = computed(() =>
   sync.connections.filter((c) => c.scope === 'workspace' && c.workspaceId === store.workspace?.id),
 );
@@ -107,56 +106,10 @@ function sourceColor(connection: (typeof sync.connections)[number], index: numbe
 function workspaceColor(index: number) {
   return connectionColorCss(defaultConnectionColor(index + 1));
 }
-const personalNative = useWorkbenchRuntime().native;
-const viewPicker = ref<HTMLElement>();
-const viewTrigger = ref<HTMLButtonElement>();
-const viewMenu = ref<HTMLElement>();
-const viewMenuPosition = ref({ left: '0px', top: '0px' });
-const viewOpen = ref(false);
-watch(() => props.active, (active) => { if (!active) viewOpen.value = false; });
-watch(() => props.workspaceOnly, () => { viewOpen.value = false; closeCreate(); });
+watch(() => props.workspaceOnly, () => { closeCreate(); });
 const effectiveView = computed(() => props.workspaceOnly ? 'workspace' : plans.view);
-const viewLabel = computed(() => ({ workspace: store.workspace?.name ?? t('工作区'), personal: t('个人'), all: t('全部') })[effectiveView.value]);
 const personalIssue = computed(() => !!plans.loadError || !!plans.errors.length);
 const personalIssueTitle = computed(() => plans.requiresDesktopRestart ? t('个人计划需更新桌面程序') : t('个人计划暂时无法读取'));
-const personalConnectionCount = computed(() => sync.connections.filter(c => c.scope === 'personal').length);
-const viewOptions = computed(() => [
-  { value: 'workspace' as const, get label() { return store.workspace?.name ?? t('工作区'); }, icon: FolderOpen, detail: store.workspace?.name ?? t('尚未打开工作区'), disabled: !store.workspace },
-  { value: 'personal' as const, get label() { return t('个人'); }, icon: UserRound, detail: personalIssue.value ? personalIssueTitle.value : personalNative ? personalConnectionCount.value ? t('本设备 · {0} 个同步连接', [personalConnectionCount.value]) : t('本设备 · 未连接同步服务') : t('仅当前浏览器 · 未同步'), disabled: false },
-  { value: 'all' as const, get label() { return t('全部'); }, icon: Layers3, get detail() { return t('个人 + 当前工作区'); }, disabled: false },
-]);
-async function toggleViewMenu() {
-  viewOpen.value = !viewOpen.value;
-  if (!viewOpen.value) return;
-  await nextTick();
-  placeViewMenu();
-  viewMenu.value?.querySelector<HTMLElement>('[aria-checked="true"]:not(:disabled)')?.focus({ preventScroll: true });
-}
-function placeViewMenu() {
-  if (!viewOpen.value || !viewMenu.value || !viewPicker.value || !viewTrigger.value) return;
-  const anchor = viewPicker.value.getBoundingClientRect();
-  const trigger = viewTrigger.value.getBoundingClientRect();
-  const { width, height } = viewMenu.value.getBoundingClientRect();
-  const margin = 12;
-  viewMenuPosition.value = {
-    left: `${Math.max(margin, Math.min(anchor.left, window.innerWidth - width - margin))}px`,
-    top: `${Math.max(margin, Math.min(trigger.bottom + 8, window.innerHeight - height - margin))}px`,
-  };
-}
-async function closeViewMenu() {
-  viewOpen.value = false;
-  await nextTick();
-  viewTrigger.value?.focus();
-}
-function chooseView(value: typeof plans.view) {
-  if (props.workspaceOnly) return;
-  plans.view = value;
-  void closeViewMenu();
-}
-function dismissViewMenu(event: Event) {
-  if (event.target instanceof Node && !viewTrigger.value?.contains(event.target) && !viewMenu.value?.contains(event.target)) viewOpen.value = false;
-}
-watch(() => plans.view, () => { viewOpen.value = false; });
 const WEEK_HEIGHT = 30;
 const BUFFER_WEEKS = 26;
 const VISIBLE_WEEKS = 6;
@@ -235,7 +188,6 @@ function openContextMenu(record: ObjectRecord, event: MouseEvent | KeyboardEvent
   const row = event.currentTarget as HTMLElement;
   contextTrigger = row.querySelector<HTMLElement>('.plan-event-detail');
   const rect = row.getBoundingClientRect();
-  viewOpen.value = false;
   context.value = {
     key: planKey(record),
     x: event instanceof MouseEvent ? event.clientX : rect.left + 24,
@@ -312,27 +264,20 @@ interface EventDraft extends QuickCreateDraft {
   workspaceId?: string;
 }
 const draft = ref<EventDraft>();
-function onPickerKeydown(event: KeyboardEvent, picker?: HTMLElement) {
-  const options = [
-    ...(picker?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]:not(:disabled), [role="menuitem"]:not(:disabled)') ?? []),
-  ];
-  if (!options.length) return;
-  const index = options.indexOf(document.activeElement as HTMLButtonElement);
-  let next: number;
-  if (event.key === 'ArrowDown') next = (index + 1) % options.length;
-  else if (event.key === 'ArrowUp') next = (index + options.length - 1) % options.length;
-  else if (event.key === 'Home') next = 0;
-  else if (event.key === 'End') next = options.length - 1;
-  else return;
-  event.preventDefault();
-  options[next]?.focus();
-}
 function addEvent(kind: 'event' | 'task') {
   if (cannotAdd.value || saving.value) return;
-  viewOpen.value = false;
   if (draft.value) return;
   previousCreateFocus = document.activeElement as HTMLElement | null;
-  const preferred: PlanScope = props.workspaceOnly ? 'workspace' : plans.defaultScope;
+  const workspaceHidden =
+    !props.workspaceOnly &&
+    Boolean(store.workspace) &&
+    !sync.isSourceVisible(workspaceSourceId.value, false) &&
+    sync.isSourceVisible('local:personal', false);
+  const preferred: PlanScope = props.workspaceOnly
+    ? 'workspace'
+    : workspaceHidden
+      ? 'personal'
+      : plans.defaultScope;
   const scope: PlanScope = preferred === 'personal'
     ? (canCreatePersonal.value ? 'personal' : 'workspace')
     : (canCreateWorkspace.value ? 'workspace' : 'personal');
@@ -639,16 +584,11 @@ watch(
 );
 onMounted(() => {
   if (listRoot.value) listMotion = createPlanListMotion(listRoot.value);
-  document.addEventListener('pointerdown', dismissViewMenu, true);
-  document.addEventListener('focusin', dismissViewMenu, true);
-  window.addEventListener('resize', placeViewMenu);
-  document.addEventListener('scroll', placeViewMenu, true);
   // The sidebar is initially hidden with v-show; restore its position when it opens.
   resizeObserver = new ResizeObserver(() => {
     if (viewport.value?.clientHeight) {
       viewport.value.scrollTop = savedScrollTop;
-      placeViewMenu();
-    } else viewOpen.value = false;
+    }
   });
   if (viewport.value) resizeObserver.observe(viewport.value);
 });
@@ -656,10 +596,6 @@ onBeforeUnmount(() => {
   listMotion?.dispose();
   finishCalendarDrag();
   resizeObserver?.disconnect();
-  document.removeEventListener('pointerdown', dismissViewMenu, true);
-  document.removeEventListener('focusin', dismissViewMenu, true);
-  window.removeEventListener('resize', placeViewMenu);
-  document.removeEventListener('scroll', placeViewMenu, true);
 });
 </script>
 
@@ -667,30 +603,11 @@ onBeforeUnmount(() => {
   <div ref="listRoot" class="sidebar-calendar" role="region" :aria-label="t('计划侧栏')">
     <LoadingSkeleton v-if="store.workspaceLoading?.objects && plans.view === 'workspace'" variant="tree" :rows="6" />
     <div v-show="!store.workspaceLoading?.objects || plans.view !== 'workspace'" class="component-loading-content">
-    <div ref="viewPicker" class="sidebar-calendar-heading">
+    <div class="sidebar-calendar-heading">
       <div class="sidebar-calendar-month">
         <span :title="monthTitle"><template v-if="uiLocale !== 'zh-CN'">{{ month.toLocaleDateString(uiLocale, { month: 'short', year: 'numeric' }) }}</template><template v-else><span class="sidebar-calendar-year">{{ month.getFullYear() }} {{ t('年') }} </span>{{ month.getMonth() + 1 }} {{ t('月') }}</template></span>
-        <button v-if="!workspaceOnly" ref="viewTrigger" type="button" class="plan-view-trigger" :aria-label="t('计划范围')" aria-haspopup="menu" aria-controls="plan-view-menu" :aria-expanded="viewOpen" :data-tooltip="viewOptions.find(option => option.value === plans.view)?.detail" @click="toggleViewMenu" @keydown.down.prevent="viewOpen || toggleViewMenu()">
-          <span>{{ viewLabel }}</span><ChevronDown :size="12" aria-hidden="true" />
-        </button>
         <button type="button" class="sidebar-calendar-today" :aria-label="t('回到今天')" @click="goToToday">{{ t('今天') }}</button>
       </div>
-      <Teleport to="body">
-        <div v-surface-motion="'SidebarPlan:0'" v-if="viewOpen" id="plan-view-menu" ref="viewMenu" class="plan-scope-menu plan-view-menu" data-surface-role="popover" :style="viewMenuPosition" role="menu" :aria-label="t('查看计划')" @keydown="onPickerKeydown($event, viewMenu)" @keydown.esc.stop.prevent="closeViewMenu()">
-          <span class="plan-scope-menu-heading">{{ t('查看计划') }}</span>
-          <button v-for="option in viewOptions" :key="option.value" type="button" role="menuitemradio" :aria-label="option.label" :aria-checked="effectiveView === option.value" :disabled="option.disabled" @click="chooseView(option.value)">
-            <component :is="option.icon" :size="16" aria-hidden="true" />
-            <span><strong>{{ option.label }}</strong><small :title="option.detail">{{ option.detail }}</small></span>
-            <Check v-if="effectiveView === option.value" :size="14" aria-hidden="true" />
-            <CircleAlert v-else-if="option.value === 'personal' && personalIssue" :size="14" class="plan-issue-icon" aria-hidden="true" />
-          </button>
-          <div class="plan-connections-menu">
-            <button type="button" role="menuitem" @click="openConnections('calendar')"><Cloud :size="15" /><span>{{ t('日历同步与导入') }}</span></button>
-            <button type="button" role="menuitem" @click="openConnections('todo')"><ListTodo :size="15" /><span>{{ t('Todo 同步与导入') }}</span></button>
-          </div>
-          <p v-if="store.isDemo" class="plan-view-footnote">{{ t('浏览器演示 · 数据仅保存在本浏览器') }}</p>
-        </div>
-      </Teleport>
     </div>
     <p v-if="effectiveView !== 'personal' && !store.capabilities.features.objectReferences" class="plan-storage-note">
       {{ t('事件编辑需在工作区设置中启用对象功能。') }}
@@ -910,7 +827,19 @@ onBeforeUnmount(() => {
       <PlanCollapse :id="sourcesListId" :open="sourcesExpanded" @settled="syncLayout">
       <div class="plan-sources-body">
         <div v-if="store.workspace || otherLocalWorkspaces.length" class="plan-source-group">
-          <span class="plan-source-group-label"><FolderOpen :size="11" aria-hidden="true" />{{ isWorkspaceOnly ? t('当前工作区') : t('工作区') }}</span>
+          <button
+            type="button"
+            class="plan-source-group-label"
+            data-no-press
+            :aria-expanded="workspaceGroupExpanded"
+            :aria-controls="workspaceGroupId"
+            @click="workspaceGroupExpanded = !workspaceGroupExpanded"
+          >
+            <FolderOpen :size="11" aria-hidden="true" />{{ isWorkspaceOnly ? t('当前工作区') : t('工作区') }}
+            <ChevronDown class="plan-source-group-chevron" :size="11" aria-hidden="true" />
+          </button>
+          <PlanCollapse :id="workspaceGroupId" :open="workspaceGroupExpanded" @settled="syncLayout">
+          <div class="plan-source-group-rows">
           <PlanSourceRow
             v-if="store.workspace"
             :name="store.workspace.name"
@@ -938,14 +867,27 @@ onBeforeUnmount(() => {
             :checked="plans.isWorkspaceAggregated(ws.id)"
             @toggle="plans.toggleAggregatedWorkspace(ws.id)"
           />
+          </div>
+          </PlanCollapse>
         </div>
         <div class="plan-source-group">
-          <span class="plan-source-group-label">
+          <button
+            type="button"
+            class="plan-source-group-label"
+            data-no-press
+            :aria-expanded="personalGroupExpanded"
+            :aria-controls="personalGroupId"
+            @click="personalGroupExpanded = !personalGroupExpanded"
+          >
             <UserRound :size="11" aria-hidden="true" />{{ isWorkspaceOnly ? t('个人与云端 · 叠加参考') : t('个人与云端') }}
-          </span>
+            <ChevronDown class="plan-source-group-chevron" :size="11" aria-hidden="true" />
+          </button>
+          <PlanCollapse :id="personalGroupId" :open="personalGroupExpanded" @settled="syncLayout">
+          <div class="plan-source-group-rows">
           <PlanSourceRow
             :name="t('Tano 个人')"
             color="#64748b"
+            :issue="personalIssue ? personalIssueTitle : undefined"
             :checked="sync.isSourceVisible('local:personal', isWorkspaceOnly)"
             @toggle="sync.toggleSourceVisibility('local:personal', isWorkspaceOnly)"
           />
@@ -959,15 +901,8 @@ onBeforeUnmount(() => {
             :checked="sync.isSourceVisible(`conn:${conn.id}`, isWorkspaceOnly)"
             @toggle="sync.toggleSourceVisibility(`conn:${conn.id}`, isWorkspaceOnly)"
           />
-          <button
-            v-if="!sync.connections.length"
-            type="button"
-            class="plan-source-add"
-            @click="openConnections('calendar')"
-          >
-            <span class="plan-source-add-icon" aria-hidden="true"><Plus :size="10" :stroke-width="2.5" /></span>
-            <span>{{ t('连接日历或导入 .ics') }}</span>
-          </button>
+          </div>
+          </PlanCollapse>
         </div>
       </div>
       </PlanCollapse>
@@ -987,11 +922,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 @layer components {
-.plan-view-trigger { display: flex; flex-shrink: 0; align-items: center; gap: 4px; height: 24px; padding: 2px 6px; border-radius: 5px; color: var(--muted); font-size: 12px; font-weight: 400; line-height: inherit; }
-.plan-view-trigger > svg { color: var(--muted); }
-.plan-view-trigger:hover,
-.plan-view-trigger[aria-expanded='true'] { background: var(--hover); color: var(--text); }
-.plan-view-footnote { margin: 6px 5px 2px; padding: 8px 4px 2px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; line-height: 1.5; }
 .plan-load-notice { margin: 0 0 14px; border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; color: var(--muted); font-size: 11px; line-height: 1.6; }
 .plan-load-notice summary { display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; }
 .plan-load-notice summary::-webkit-details-marker { display: none; }
@@ -1000,7 +930,6 @@ onBeforeUnmount(() => {
 .plan-load-notice[open] summary > svg:last-child { transform: rotate(180deg); }
 .plan-load-notice p { margin: 7px 0; overflow-wrap: anywhere; }
 .plan-load-notice button { color: var(--green); }
-.plan-issue-icon { color: var(--warning); }
 .sidebar-calendar {
   flex: 1;
   min-height: 0;
@@ -1092,57 +1021,6 @@ onBeforeUnmount(() => {
 .plan-completed-toggle:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .plan-completed-toggle > svg { opacity: 0.7; transform: rotate(-90deg); transition: transform 180ms var(--ease-standard, ease); }
 .plan-completed-toggle[aria-expanded='true'] > svg { transform: rotate(0); }
-.plan-scope-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 2;
-  width: min(264px, calc(100vw - 80px));
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--paper);
-  box-shadow: 0 8px 28px #0f0f0f20;
-}
-.plan-scope-menu-heading {
-  display: block;
-  padding: 5px 9px 7px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.plan-scope-menu button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px;
-  border-radius: 6px;
-  text-align: left;
-  color: var(--text-secondary);
-}
-.plan-scope-menu button > span { flex: 1; min-width: 0; }
-.plan-scope-menu button > svg { flex: 0 0 auto; }
-.plan-scope-menu strong { display: block; color: var(--text); font-size: 13px; font-weight: 500; }
-.plan-scope-menu small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
-.plan-scope-menu button[aria-checked='true'] { background: var(--accent); color: var(--green); }
-.plan-scope-menu button:not(:disabled):hover { background: var(--hover); }
-.plan-view-menu {
-  position: fixed;
-  right: auto;
-  z-index: 40;
-  width: 248px;
-  max-width: calc(100vw - 24px);
-  max-height: calc(100dvh - 24px);
-  overflow-y: auto;
-  padding: 4px;
-}
-.plan-view-menu .plan-scope-menu-heading { padding: 4px 8px 6px; line-height: 16px; }
-.plan-view-menu button { gap: 8px; padding: 6px 8px; line-height: 18px; }
-.plan-view-menu strong { line-height: 18px; }
-.plan-view-menu small { margin-top: 0; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plan-view-menu button:disabled { opacity: 0.5; cursor: not-allowed; }
-.plan-connections-menu { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
-.plan-connections-menu button { font-size: 12px; }
 .plan-error {
   color: var(--danger, #b54141);
   font-size: 12px;
@@ -1150,8 +1028,6 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 .plan-add:focus-visible,
-.plan-view-trigger:focus-visible,
-.plan-view-menu button:focus-visible,
 .plan-load-notice summary:focus-visible,
 .plan-load-notice button:focus-visible {
   outline: 2px solid var(--green);
@@ -1420,41 +1296,39 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 5px;
+  width: 100%;
   padding: 2px 8px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
   color: var(--muted);
+  font: inherit;
   font-size: 10.5px;
   font-weight: 500;
   letter-spacing: 0.02em;
+  text-align: left;
+  transition: color 140ms ease;
 }
+.plan-source-group-label:hover { color: var(--text); }
+.plan-source-group-label:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
 .plan-source-group-label > svg {
   opacity: 0.7;
 }
-.plan-source-add {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 30px;
-  margin-top: 2px;
-  padding: 0 8px;
-  border-radius: 7px;
-  color: var(--muted);
-  font: inherit;
-  font-size: 12px;
-  text-align: left;
-  transition: background-color 140ms ease, color 140ms ease;
+.plan-source-group-label > .plan-source-group-chevron {
+  opacity: 0;
+  transform: rotate(-90deg);
+  transition: transform 180ms var(--ease-standard, ease), opacity 140ms ease;
 }
-.plan-source-add:hover {
-  background: var(--hover);
-  color: var(--green);
-}
-.plan-source-add-icon {
+.plan-source-group-label[aria-expanded='true'] > .plan-source-group-chevron { transform: rotate(0); }
+.plan-source-group-label:hover > .plan-source-group-chevron,
+.plan-source-group-label:focus-visible > .plan-source-group-chevron,
+.plan-source-group-label[aria-expanded='false'] > .plan-source-group-chevron { opacity: 0.7; }
+.plan-source-group-rows {
   display: grid;
-  place-items: center;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1.2px currentColor;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 1px;
 }
-.plan-source-add:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
 }
 </style>

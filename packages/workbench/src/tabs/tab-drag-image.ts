@@ -11,6 +11,22 @@ const readiness = new WeakMap<HTMLCanvasElement, Promise<void>>();
 /** Resolves once the tab icon is painted, so the bitmap never ships a placeholder glyph. */
 export const tabDragImageReady = (canvas: HTMLCanvasElement) => readiness.get(canvas) ?? Promise.resolve();
 
+/** Base64 RGBA pixels for the native drag overlay (`tab_drag_release`'s `preview`),
+ * taken once the icon has been painted. Resolves `undefined` if the canvas cannot be read. */
+export function encodeTabDragImage(canvas: HTMLCanvasElement): Promise<string | undefined> {
+  return tabDragImageReady(canvas)
+    .then(() => {
+      const data = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data;
+      if (!data) return undefined;
+      let binary = '';
+      for (let i = 0; i < data.length; i += 0x8000) {
+        binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
+      }
+      return btoa(binary);
+    })
+    .catch(() => undefined);
+}
+
 /** Painted at device pixels (`scale`), so the native overlay stays as crisp as the DOM. */
 export interface TabDragImageOptions {
   /** Card size in CSS px; defaults to the element's own box. */

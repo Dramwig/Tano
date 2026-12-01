@@ -4,7 +4,7 @@ const { window, document } = useWindowContext();
 
 import { onBeforeUnmount, onMounted } from 'vue';
 import AssistantButterfly from './AssistantButterfly.vue';
-import type { ButterflyController } from '../butterfly';
+import type { ButterflyController } from '../butterfly/butterfly';
 
 const props = defineProps<{ controller: ButterflyController }>();
 const state = props.controller.state;

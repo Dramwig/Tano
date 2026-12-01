@@ -6,7 +6,8 @@ import { Minus, X } from 'lucide-vue-next';
 import { useWindowContext } from '../../windows/context';
 import { useWindowControlsLayer } from '../window-controls-layer';
 
-defineProps<{ view?: Component }>();
+/** nativeControls: the OS draws the window buttons (macOS traffic lights). */
+const props = defineProps<{ view?: Component; nativeControls?: boolean }>();
 
 const appWindow = useWindowContext().native!;
 const maximized = ref(false);
@@ -55,7 +56,7 @@ async function toggleMaximize() {
         <img src="../../assets/tano-logo.svg" alt="" draggable="false" />
       </div>
     </header>
-    <Teleport v-if="controlsTarget" :to="controlsTarget">
+    <Teleport v-if="controlsTarget && !props.nativeControls" :to="controlsTarget">
       <div ref="controls" popover="manual" class="desktop-window-actions" :aria-label="t('窗口控制')" @click.stop @pointerdown.stop @keydown.stop>
         <button type="button" :aria-label="t('最小化')" :data-tooltip="t('最小化')" @click="appWindow.minimize()">
           <Minus :size="15" :stroke-width="1.6" />
@@ -227,6 +228,24 @@ async function toggleMaximize() {
 /* Settings paint the whole window. The titlebar sits above that surface. */
 :root:has(.settings-windowed) .desktop-window-titlebar {
   background: transparent;
+}
+/* The assistant window has no separate title strip: its own heading carries
+   the title, drag area and the native controls in a single row. */
+.desktop-window:has(.assistant-windowed-shell) {
+  --desktop-titlebar-height: 44px;
+}
+.desktop-window:has(.assistant-windowed-shell) .desktop-window-titlebar {
+  display: none;
+}
+:root:has(.assistant-windowed-shell) .desktop-window-actions {
+  height: 44px;
+}
+.desktop-window-content > .assistant-windowed-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--paper);
 }
 .desktop-window-actions button {
   display: grid;

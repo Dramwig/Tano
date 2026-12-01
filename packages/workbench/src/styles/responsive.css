@@ -147,8 +147,9 @@
   .welcome h1 {
     font-size: 24px;
   }
-  .error-toast {
-    max-width: calc(100vw - 30px);
+  .notice-stack {
+    right: 16px;
+    bottom: calc(max(14px, env(safe-area-inset-bottom, 0px)) + 54px + 12px);
   }
 }
 

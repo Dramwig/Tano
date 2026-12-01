@@ -5,7 +5,7 @@ const getComputedStyle = (element: Element, pseudo?: string | null) => window.ge
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { t } from '../../i18n/i18n';
-import { vEnterStagger } from '../../shell/enter-stagger';
+import { vEnterStagger } from '../../shell/layout/enter-stagger';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { CalendarDays, ClipboardList, LayoutTemplate, ListTodo, MoreHorizontal, Sparkles } from 'lucide-vue-next';
 const props = defineProps<{ assistant: boolean; assistantBusy: boolean }>();

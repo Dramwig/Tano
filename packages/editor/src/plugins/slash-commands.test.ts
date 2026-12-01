@@ -9,7 +9,7 @@ import { TextSelection } from '@milkdown/kit/prose/state';
 import { $prose } from '@milkdown/kit/utils';
 import { defaultCapabilities, type DocumentFeatures } from '../core/runtime';
 import { enhanced } from '../markdown/enhanced';
-import { mathRemark, blockMath, inlineMath } from '../markdown/math';
+import { mathRemark, blockMath, inlineMath } from '../markdown/extensions/math';
 import { applySlashCommand, slashCommands, slashItems, slashQuery } from './slash-commands';
 
 let editor: Editor | undefined;

@@ -23,9 +23,11 @@ import { DROP_PLACEHOLDER_PREFIX } from '../files/file-tree-model';
 import { planFolderConversion, type FolderConversionKind } from '../files/folder-conversion';
 import { indexFolderHomes } from '../files/folder-home';
 import { t } from '../i18n/i18n';
-import { mobile } from '../platform/platform';
+import { isDragWheelGliding } from '../platform/drag-wheel-scroll';
+import { isNativeRuntime } from '../platform/native-bridge';
+import { mobile, nativeOs } from '../platform/platform';
 import type { useWorkspaceStore } from '../stores/workspace';
-import { pageRouteUrl } from '../shell/web-navigation';
+import { pageRouteUrl } from '../shell/navigation/web-navigation';
 import type { WindowContext } from '../windows/context';
 
 export type WorkspaceEntry = Pick<RecentWorkspace, 'id' | 'name' | 'path' | 'icon'>;
@@ -387,16 +389,15 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
       : !sessionBlocksFileMutation(file.id);
   }
 
+  const canMoveSelection = computed(() =>
+    !!draggedEntry.value &&
+    draggedEntry.value.workspaceId === workspace.value?.id &&
+    draggedSelection.value.length > 0 &&
+    draggedSelection.value.every(canMoveEntry),
+  );
+
   function planDropIn(folder: string): FileMovePreview[] | null {
-    const drag = draggedEntry.value;
-    if (
-      !drag ||
-      !workspace.value ||
-      drag.workspaceId !== workspace.value.id ||
-      !draggedSelection.value.length ||
-      !draggedSelection.value.every(canMoveEntry)
-    )
-      return null;
+    if (!workspace.value || !canMoveSelection.value) return null;
     try {
       return planFileMovePreview(draggedSelection.value, folder, workspace.value.files);
     } catch {
@@ -404,19 +405,31 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
     }
   }
 
+  // Share the current hover plan between dragover and the placeholder render.
+  // Reactive workspace/selection changes invalidate it even if the pointer stays put.
+  const hoverFolder = ref<string | null>(null);
+  const hoverPlan = computed(() => hoverFolder.value === null ? null : planDropIn(hoverFolder.value));
+
   // Slot preview: while a valid folder is hovered, the tree shows where the dragged
   // entries would land as placeholder rows (the real rows stay put so the native
   // drag source is never re-parented mid-drag).
   const dropPlaceholders = computed<FileEntry[]>(() => {
     const folder = dropFolder.value;
     if (folder === null || !draggedEntry.value) return [];
-    const changes = planDropIn(folder);
+    const changes = hoverPlan.value;
     if (!changes) return [];
     const byId = new Map(changes.map((change) => [change.id, change.to]));
     return draggedSelection.value.flatMap((file) => {
       const path = byId.get(file.id);
       return path
-        ? [{ ...file, id: `${DROP_PLACEHOLDER_PREFIX}${file.id}`, path, name: basename(path) }]
+        ? [
+            {
+              ...file,
+              id: `${DROP_PLACEHOLDER_PREFIX}${folder}:${file.id}`,
+              path,
+              name: basename(path),
+            },
+          ]
         : [];
     });
   });
@@ -486,9 +499,49 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
         selection.length === 1
           ? row.querySelector('.tree-label')?.textContent?.trim() || file.name
           : t('{0} 个文档', [selection.length]);
-      const image = fileDragImage(row, label, { x: event.clientX, y: event.clientY });
+      // Windows desktop: the host overlay (shared with tab drags) draws the card so it
+      // follows the cursor smoothly instead of waiting for sparse dragover events.
+      const context = activeWindow.value;
+      const native =
+        nativeOs === 'windows' && isNativeRuntime() && context.document === row.ownerDocument
+          ? { label: context.label }
+          : undefined;
+      const image = fileDragImage(row, label, { x: event.clientX, y: event.clientY }, native, {
+        onWheelSettle: ({ x, y }) => updateDropTargetAtPoint(x, y),
+      });
       if (image) event.dataTransfer.setDragImage(image.canvas, image.x, image.y);
     }
+  }
+
+  function updateDropTargetAtPoint(x: number, y: number) {
+    if (!draggedEntry.value) return;
+    const hit = activeWindow.value.document.elementFromPoint(x, y);
+    if (!hit) return;
+    let folder: string | null = null;
+    if (hit.closest('.workspace-root-header')) {
+      folder = '';
+    } else {
+      const row = hit.closest<HTMLElement>('.tree-row[data-entry-id]:not(.tree-row-placeholder)');
+      if (row) {
+        const entry = treeFiles.value.find((item) => item.id === row.dataset.entryId);
+        if (entry) folder = entry.kind === 'directory' ? entry.path : parentPath(entry.path);
+      } else if (hit.closest('.tree-scroll')) {
+        const group = hit.closest<HTMLElement>('ul[role="group"]');
+        const ownerRow = group?.parentElement?.querySelector<HTMLElement>(
+          ':scope > .tree-row[data-entry-id]',
+        );
+        const ownerEntry = ownerRow
+          ? treeFiles.value.find((item) => item.id === ownerRow.dataset.entryId)
+          : undefined;
+        folder = ownerEntry?.kind === 'directory' ? ownerEntry.path : '';
+      }
+    }
+    if (folder === null) return;
+    cancelDropLeave();
+    hoverFolder.value = folder;
+    const valid = hoverPlan.value !== null;
+    dropFolder.value = valid ? folder : null;
+    dropPointer = { x, y };
   }
 
   function fileDragEnd() {
@@ -497,6 +550,7 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
     draggedSelection.value = [];
     dropFolder.value = null;
     dropPointer = undefined;
+    hoverFolder.value = null;
     cancelDropLeave();
   }
 
@@ -504,10 +558,16 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
     event.preventDefault();
     event.stopPropagation();
     cancelDropLeave();
+    const gliding = isDragWheelGliding(activeWindow.value.document);
+    if (gliding && !pointerMovedSinceTarget(event)) return;
     if (dropFolder.value !== null && dropFolder.value !== folder && !pointerMovedSinceTarget(event))
       folder = dropFolder.value;
-    const valid = planDropIn(folder) !== null;
-    if (event.dataTransfer) event.dataTransfer.dropEffect = valid ? 'move' : 'none';
+    hoverFolder.value = folder;
+    const valid = hoverPlan.value !== null;
+    const sameParent =
+      !valid && canMoveSelection.value &&
+      draggedSelection.value.every((entry) => parentPath(entry.path) === folder);
+    if (event.dataTransfer) event.dataTransfer.dropEffect = valid || sameParent ? 'move' : 'none';
     setDropFolder(valid ? folder : null, event);
   }
 
@@ -530,6 +590,7 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
     event.stopPropagation();
     const drag = draggedEntry.value;
     const entries = draggedSelection.value;
+    // Commit against the current workspace, not the speculative hover plan.
     const preview = planDropIn(folder);
     fileDragEnd();
     if (!preview || !drag) return;

@@ -1,10 +1,10 @@
 import type { Node } from '@milkdown/kit/prose/model';
 import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorState } from '@milkdown/kit/prose/state';
-import { sourceStyleRanges } from '../plugins/source-highlight';
-import { isBlockContainer } from '../plugins/block-tree';
-import { BlockRangeSelection } from '../plugins/block-selection';
-import { blockContentStart, calloutMarker } from '../markdown/callout';
+import { sourceStyleRanges } from '../plugins/source/source-highlight';
+import { isBlockContainer } from '../plugins/blocks/block-tree';
+import { BlockRangeSelection } from '../plugins/blocks/block-selection';
+import { blockContentStart, calloutMarker } from '../markdown/extensions/callout';
 
 // Preserve the editor API while allowing the workbench to load metadata without ProseMirror.
 export * from './selection-context';

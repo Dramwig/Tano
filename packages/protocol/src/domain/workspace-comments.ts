@@ -8,8 +8,8 @@ import {
   type CommentMention,
   type CommentMessage,
   type CommentThread,
-} from '../comments';
-import { commentDataPath } from '../workspace-paths';
+} from '../editing/comments';
+import { commentDataPath } from '../files/workspace-paths';
 import type { Workspace, WorkspaceAdapter } from '../types';
 
 export interface CommentAuthor { id: string; name: string }

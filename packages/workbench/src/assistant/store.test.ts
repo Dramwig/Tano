@@ -495,6 +495,10 @@ describe('assistant session coordination', () => {
     expect(store.isFullscreenTab('other')).toBe(false);
     fixture.workspace.activeId = 'other';
     expect(store.fullscreenTabId).toBe('abc123');
+    store.setDisplayMode('window');
+    expect(store.displayMode).toBe('window');
+    expect(store.fullscreenTabId).toBe('');
+    expect(localStorage.getItem('tano.preference.assistantDisplayMode')).toBe('floating');
     store.setDisplayMode('sidebar');
     expect(store.fullscreenTabId).toBe('');
     expect(store.session).toBe(current);
@@ -682,7 +686,7 @@ describe('assistant session coordination', () => {
     fixture.workspace.capabilities.features.objectReferences = false;
     const store = await ready(); await store.selectModel('test'); store.prompt = '总结工作区'; await store.send();
     const names = vi.mocked(transport.request).mock.calls[0][1].tools!.map(tool => tool.function.name);
-    expect(names).toContain('search_documents'); expect(names).toContain('read_document');
+    expect(names).toContain('find'); expect(names).toContain('grep'); expect(names).toContain('read');
     expect(names).not.toContain('read_workspace_objects'); expect(names).not.toContain('query_tasks');
   });
   it('persists models separately for conversations and restores them after reopening', async () => {
@@ -811,6 +815,124 @@ describe('assistant session coordination', () => {
     restored.messages = [{ id: 'reply', role: 'assistant', content: 'answer', createdAt: 1, model: 'legacy-model' }];
     history.push(restored);
     const store = await ready(); expect(store.modelId).toBe('legacy-model');
+  });
+
+  it('queues follow-up messages while busy and drains them sequentially after normal completion', async () => {
+    const store = await ready();
+    await store.selectModel('test');
+    const gates: Array<() => void> = [];
+    const seenPrompts: string[] = [];
+    vi.mocked(transport.request).mockImplementation(async (_id, request, _signal, chunk) => {
+      const lastUser = [...request.messages].reverse().find(m => m.role === 'user');
+      seenPrompts.push(typeof lastUser?.content === 'string' ? lastUser.content.split('\n\n')[0]! : '');
+      await new Promise<void>(resolve => { gates.push(resolve); });
+      chunk(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: `ok-${seenPrompts.length}` }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+    });
+
+    store.prompt = '第一条';
+    const firstRun = store.send();
+    await vi.waitFor(() => expect(gates).toHaveLength(1));
+    expect(store.busy).toBe(true);
+
+    store.prompt = '第二条';
+    await store.send();
+    store.prompt = '第三条';
+    expect(store.enqueue()).toBe(true);
+    expect(store.prompt).toBe('');
+    expect(store.queuedMessages.map(item => item.prompt)).toEqual(['第二条', '第三条']);
+
+    gates[0]!();
+    await firstRun;
+    await vi.waitFor(() => expect(gates).toHaveLength(2));
+    expect(store.queuedMessages.map(item => item.prompt)).toEqual(['第三条']);
+
+    gates[1]!();
+    await vi.waitFor(() => expect(gates).toHaveLength(3));
+    expect(store.queuedMessages).toHaveLength(0);
+
+    gates[2]!();
+    await vi.waitFor(() => expect(store.busy).toBe(false));
+    expect(seenPrompts).toEqual(['第一条', '第二条', '第三条']);
+    expect(store.session!.messages.filter(m => m.role === 'user').map(m => m.content)).toEqual(['第一条', '第二条', '第三条']);
+  });
+
+  it('pauses queued messages on stop and resumes them when requested', async () => {
+    const store = await ready();
+    await store.selectModel('test');
+    const seenPrompts: string[] = [];
+    let releaseFirst!: () => void;
+    let calls = 0;
+    vi.mocked(transport.request).mockImplementation(async (_id, request, signal, chunk) => {
+      calls++;
+      const lastUser = [...request.messages].reverse().find(m => m.role === 'user');
+      seenPrompts.push(typeof lastUser?.content === 'string' ? lastUser.content.split('\n\n')[0]! : '');
+      if (calls === 1) {
+        await new Promise<void>((resolve, reject) => {
+          releaseFirst = resolve;
+          signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
+        });
+      }
+      chunk(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'done' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+    });
+
+    store.prompt = '运行中';
+    const first = store.send();
+    await vi.waitFor(() => expect(calls).toBe(1));
+    store.prompt = '排队消息';
+    expect(store.enqueue()).toBe(true);
+    store.stop();
+    await first;
+    expect(store.busy).toBe(false);
+    expect(store.queuedMessages.map(item => item.prompt)).toEqual(['排队消息']);
+    expect(seenPrompts).toEqual(['运行中']);
+
+    await store.resumeQueue();
+    await vi.waitFor(() => expect(store.busy).toBe(false));
+    expect(store.queuedMessages).toHaveLength(0);
+    expect(seenPrompts).toEqual(['运行中', '排队消息']);
+    void releaseFirst;
+  });
+
+  it('steers an active run immediately and preserves unsaved composer draft when editing a queued item', async () => {
+    const store = await ready();
+    await store.selectModel('test');
+    const seenPrompts: string[] = [];
+    let calls = 0;
+    vi.mocked(transport.request).mockImplementation(async (_id, request, signal, chunk) => {
+      calls++;
+      const lastUser = [...request.messages].reverse().find(m => m.role === 'user');
+      seenPrompts.push(typeof lastUser?.content === 'string' ? lastUser.content.split('\n\n')[0]! : '');
+      if (calls === 1) {
+        await new Promise<void>((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
+        });
+      }
+      chunk(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'steered' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+    });
+
+    store.prompt = '长任务';
+    const first = store.send();
+    await vi.waitFor(() => expect(calls).toBe(1));
+    store.prompt = '普通排队';
+    store.enqueue();
+    store.prompt = '紧急修正';
+    store.enqueue();
+
+    // Edit first queued message while composer already has an unsaved draft
+    store.prompt = '未提交草稿';
+    const firstQueuedId = store.queuedMessages[0]!.id;
+    expect(store.editQueued(firstQueuedId)).toBe(true);
+    expect(store.prompt).toBe('普通排队');
+    expect(store.queuedMessages.map(item => item.prompt)).toEqual(['紧急修正', '未提交草稿']);
+
+    // Steer the urgent queued message to interrupt current run and execute immediately
+    const urgentId = store.queuedMessages[0]!.id;
+    await store.steerQueued(urgentId);
+    await first;
+    await vi.waitFor(() => expect(calls).toBe(3));
+    await vi.waitFor(() => expect(store.busy).toBe(false));
+    expect(seenPrompts).toEqual(['长任务', '紧急修正', '未提交草稿']);
+    expect(store.prompt).toBe('普通排队');
   });
 });
 

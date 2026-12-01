@@ -1,6 +1,6 @@
 import { computed, ref, watch, type Ref } from 'vue';
 import { Bot, Mail, Settings2 } from 'lucide-vue-next';
-import { ASSISTANT_TAB_ID } from '../assistant/navigation';
+import { ASSISTANT_TAB_ID } from '../assistant/context/navigation';
 import { GRAPH_TAB_ID } from '../documents/document-graph';
 import { isFeatureEnabled } from '../features';
 import type { AttachmentService } from '../files/attachments';
@@ -15,7 +15,7 @@ import {
   resolvePluginSidebar,
   useWorkbenchNavigation,
   type WorkspaceSidebarView,
-} from '../shell/workbench-navigation';
+} from '../shell/navigation/workbench-navigation';
 import type { usePlanStore } from '../stores/plans';
 import type { useWorkspaceStore } from '../stores/workspace';
 import { native } from '../workspace/adapter';

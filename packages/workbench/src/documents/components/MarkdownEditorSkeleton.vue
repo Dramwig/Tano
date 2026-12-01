@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { splitFrontmatter } from '@tano/editor/syntax';
 import { frontmatterProperties } from '@tano/editor/frontmatter-display';
 import { t } from '../../i18n/i18n';
-import '../../styles/loading-skeleton.css';
+import '../../styles/overlays/loading-skeleton.css';
 
 defineOptions({ inheritAttrs: false });
 const props = withDefaults(defineProps<{ modelValue: string; showDocumentProperties?: boolean }>(), { showDocumentProperties: true });

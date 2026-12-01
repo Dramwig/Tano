@@ -9,8 +9,8 @@ import {
   type Workspace,
 } from '@tano/protocol';
 import { PluginExecutionHost, type PluginRuntimeState } from './host';
-import { PluginPackageCache } from './packages';
-import type { PluginSandboxFactory } from './sandbox';
+import { PluginPackageCache } from './catalog/packages';
+import type { PluginSandboxFactory } from './sandbox/sandbox';
 import { documentOverviewPlugin } from './example';
 import PluginSettingsForm from './components/PluginSettingsForm.vue';
 

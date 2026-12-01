@@ -33,9 +33,9 @@ import { vSurfaceMotion } from '../primitives/surface-motion';
 import ShortcutHint from '../primitives/ShortcutHint.vue';
 import WechatLogo from '../clipboard-icons/wechat.vue';
 import ZhihuLogo from '../clipboard-icons/zhihu.vue';
-import { blockContainerOptions } from '../plugins/block-menu-structure';
+import { blockContainerOptions } from '../plugins/blocks/block-menu-structure';
 import type { SlashTranslate } from '../plugins/slash-commands';
-import type { BlockMenuState, BlockSubmenuKind } from '../plugins/block-menu-controller';
+import type { BlockMenuState, BlockSubmenuKind } from '../plugins/blocks/block-menu-controller';
 
 const props = defineProps<{
   menu: BlockMenuState | null;

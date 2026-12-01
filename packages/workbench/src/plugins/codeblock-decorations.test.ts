@@ -9,7 +9,7 @@ import {
   type Workspace,
 } from '@tano/protocol';
 import { PluginExecutionHost, type PluginRuntimeState } from './host';
-import { PluginPackageCache } from './packages';
+import { PluginPackageCache } from './catalog/packages';
 import { pluginWorkbenchCodeBlockRenderers, pluginWorkbenchDecorations } from './workbench';
 import type { InstalledObjectPlugin } from './workspace-plugins';
 

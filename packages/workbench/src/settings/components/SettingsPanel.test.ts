@@ -11,14 +11,15 @@ import type { CapabilityPatch } from '../../workspace/workspace-capabilities';
 import type { SettingsPageContext } from '../../runtime';
 import { defaultWorkspaceSettings } from '../../workspace/workspace-settings';
 import type { WorkspaceSettingsPatch } from '../../workspace/workspace-settings';
-import type { ToolbarMode } from '../../shell/toolbar-preference';
+import type { ToolbarMode } from '../../shell/layout/toolbar-preference';
 import type { SplitFontSettings, VisualFontChoice } from '../../appearance/editor-font';
 import { helpPreferenceKey, readHelpPreferences, useHelpPreferences } from '../../help/help-guidance';
 import { setUiLocale, preloadUiLocale } from '../../i18n/i18n';
 import { localePreferenceKey, readUiLocale } from '../../i18n/locale';
 import { settingsPagePreferenceKey } from '../settings-preference';
+import { preloadAllSettingsPages } from '../settings-pages';
 
-vi.mock('../../shell/components/UpdatePanel.vue', () => ({
+vi.mock('../../shell/components/sidebar/UpdatePanel.vue', () => ({
   default: { template: '<div class="update-panel-stub">应用更新</div>' },
 }));
 
@@ -842,12 +843,13 @@ it('toggles developer mode from the about page on desktop and web, and hides it 
   expect(root.querySelector('[role="switch"][aria-label="开发者模式"]')).toBeNull();
 });
 
-it('links the about page to the website, documentation, releases, and feedback', () => {
+it('links the about page to the website, documentation, releases, feedback, and GitHub repository', () => {
   const href = (id: string) => root.querySelector<HTMLAnchorElement>(`[data-about-link="${id}"]`)?.getAttribute('href');
   expect(href('website')).toBe('https://tano.page/');
   expect(href('docs')).toBe('https://tano.page/zh-cn/docs/');
   expect(href('releases')).toBe('https://github.com/Dramwig/Tano/releases');
   expect(href('issues')).toBe('https://github.com/Dramwig/Tano/issues');
+  expect(href('github')).toBe('https://github.com/Dramwig/Tano');
   expect(root.querySelector('.settings-about-copy')?.getAttribute('aria-label')).toBe('复制版本信息');
 });
 
@@ -1046,7 +1048,7 @@ it('selects colors and icons independently and explains unavailable selections',
 
 beforeAll(async () => {
   const { uiLocales } = await import('../../i18n/locale');
-  await Promise.all(uiLocales.map(preloadUiLocale));
+  await Promise.all([preloadAllSettingsPages(), ...uiLocales.map(preloadUiLocale)]);
 });
 
 it('exposes autocomplete switches and separate Chinese syntax defaults', async () => {

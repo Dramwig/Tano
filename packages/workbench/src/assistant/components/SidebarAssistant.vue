@@ -4,7 +4,7 @@ import { Plus, MessageSquare, Search } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
 import { useAssistantStore } from '../store';
 import { useWorkspaceStore } from '../../stores/workspace';
-import { openAssistantPage } from '../navigation';
+import { openAssistantPage } from '../context/navigation';
 const assistant = useAssistantStore();
 const workspace = useWorkspaceStore();
 const query = ref('');

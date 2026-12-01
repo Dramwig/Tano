@@ -4,12 +4,11 @@ const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { t } from '../../i18n/i18n';
-import { vEnterStagger } from '../../shell/enter-stagger';
+import { vEnterStagger } from '../../shell/layout/enter-stagger';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
   ArrowDown,
   ArrowUp,
-  BookOpen,
   CornerDownLeft,
   FilePlus2,
   FileText,
@@ -138,10 +137,11 @@ async function onSearchKeydown(event: KeyboardEvent) {
       @keydown.esc.stop.prevent="emit('close')"
     >
       <!-- Rows enter once as the dialog opens; filtering never replays it. -->
-      <section v-enter-stagger="{ items: '.new-tab-context, .new-tab-group, .new-tab-choice, .new-tab-empty', delay: 40, step: 20 }"
-        class="modal new-tab-picker" data-surface-role="dialog" role="dialog" aria-modal="true" :aria-label="t('打开文件')">
+      <section v-enter-stagger="{ items: '.new-tab-group, .new-tab-choice, .new-tab-empty', delay: 40, step: 20 }"
+        class="new-tab-picker" data-surface-role="dialog" role="dialog" aria-modal="true" :aria-label="t('打开文件')">
         <div class="new-tab-search">
-          <Search :size="21" :stroke-width="1.6" />
+          <label class="new-tab-field">
+          <Search :size="15" :stroke-width="1.8" aria-hidden="true" />
           <input
             ref="input"
             v-model="query"
@@ -152,20 +152,21 @@ async function onSearchKeydown(event: KeyboardEvent) {
             aria-expanded="true"
             aria-controls="new-tab-choices"
             :aria-activedescendant="choices[selected] ? `new-tab-choice-${selected}` : undefined"
+            autocomplete="off"
+            spellcheck="false"
             @keydown="onSearchKeydown"
           />
+          </label>
           <button
-            class="icon-button"
+            type="button"
+            class="new-tab-close"
             :aria-label="t('关闭打开文件面板')"
-            :data-tooltip="t('关闭 · Esc')"
+            :data-tooltip="t('关闭')"
+            data-tooltip-shortcut="Escape"
             @click="emit('close')"
           >
-            <X :size="17" />
+            <X :size="15" aria-hidden="true" />
           </button>
-        </div>
-        <div class="new-tab-context">
-          <BookOpen :size="14" /><span>{{ store.workspace?.name }}</span
-          ><i />{{ t('按标题或路径搜索') }}
         </div>
         <div
           id="new-tab-choices"
@@ -204,23 +205,23 @@ async function onSearchKeydown(event: KeyboardEvent) {
                       ? FileText
                       : FilePlus2
                 "
-                :size="18"
-                :stroke-width="1.6"
+                :size="16"
+                :stroke-width="1.7"
+                aria-hidden="true"
               />
               <span class="new-tab-choice-title">{{ choice.label }}</span>
-              <span v-if="choice.file" class="new-tab-choice-path">{{
-                choice.file.path.includes('/')
-                  ? choice.file.path.slice(0, choice.file.path.lastIndexOf('/'))
-                  : store.workspace?.name
+              <span class="new-tab-choice-path">{{
+                choice.file?.path.includes('/') ? choice.file.path.slice(0, choice.file.path.lastIndexOf('/')) : ''
               }}</span>
-              <span v-if="choice.file && openIds.has(choice.file.id)" class="new-tab-open-label"
+              <!-- Outside search the 已打开 group heading already says this. -->
+              <span v-if="query.trim() && choice.file && openIds.has(choice.file.id)" class="new-tab-open-label"
                 >{{ t('已打开') }}</span
               >
-              <CornerDownLeft v-if="selected === index" class="new-tab-enter" :size="14" />
+              <CornerDownLeft class="new-tab-enter" :size="13" aria-hidden="true" />
             </button>
           </template>
           <div v-if="!matches.length" class="new-tab-empty">
-            <Search :size="26" :stroke-width="1.3" />
+            <Search :size="22" :stroke-width="1.4" />
             <p>{{ query.trim() ? t('没有找到匹配的文档') : t('工作区里还没有文档') }}</p>
             <span>{{
               query.trim()
@@ -233,8 +234,9 @@ async function onSearchKeydown(event: KeyboardEvent) {
         </div>
         <p v-if="error" class="new-tab-error" role="alert">{{ error }}</p>
         <footer class="new-tab-footer">
-          <span><ArrowUp :size="12" /><ArrowDown :size="12" />{{ t('选择') }}</span
-          ><span><CornerDownLeft :size="13" />{{ t('打开') }}</span><span>{{ t('Esc 关闭') }}</span
+          <span><kbd><ArrowUp :size="11" /></kbd><kbd><ArrowDown :size="11" /></kbd>{{ t('选择') }}</span
+          ><span><kbd><CornerDownLeft :size="11" /></kbd>{{ t('打开') }}</span
+          ><span><kbd>Esc</kbd>{{ t('关闭') }}</span
           ><span class="new-tab-count">{{
             opening ? t('正在打开…') : t('{0} / {1} 篇文档', [Math.min(matches.length, 60), matches.length])
           }}</span>
@@ -253,118 +255,141 @@ async function onSearchKeydown(event: KeyboardEvent) {
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: clamp(36px, 8vh, 80px) 24px 24px;
-  background: #37352f08;
+  padding: clamp(32px, 8vh, 72px) 16px 16px;
 }
 .new-tab-picker {
   display: flex;
   flex-direction: column;
-  width: 600px;
-  height: min(640px, calc(100dvh - 140px));
+  width: min(600px, 100%);
+  height: min(560px, calc(100dvh - 128px));
   max-height: 100%;
-  padding: 0;
   overflow: hidden;
-  border-radius: 18px;
-  border-color: var(--line);
-  box-shadow:
-    0 18px 60px #20232624,
-    0 4px 12px #20232612;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-dialog);
 }
+
+/* Search: a filled field (surface roles paint the input) with the close button beside it. */
 .new-tab-search {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 12px;
-  padding: 10px 16px 4px 20px;
-  color: var(--muted);
+  gap: 8px;
+  padding: 12px 12px 10px;
 }
-.new-tab-search input {
+.new-tab-field {
+  display: flex;
   flex: 1;
   min-width: 0;
-  padding: 10px 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  font-size: 16px;
-  outline: none;
-}
-.new-tab-search:focus-within > svg {
-  color: var(--green);
-}
-.new-tab-search input::placeholder {
-  color: var(--muted);
-}
-.new-tab-context {
-  display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 10px 20px 17px;
+  padding-left: 10px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
   color: var(--muted);
-  font-size: 12px;
+  cursor: text;
 }
-.new-tab-context > span {
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.new-tab-field:focus-within > svg {
+  color: var(--text-secondary);
 }
-.new-tab-context i {
-  height: 11px;
-  margin: 0 3px;
-  border-left: 1px solid var(--line);
+.new-tab-field > svg {
+  flex: none;
 }
+.new-tab-field input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding-block: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+}
+.new-tab-field input::placeholder {
+  color: var(--muted);
+}
+.new-tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+}
+.new-tab-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Results */
 .new-tab-choices {
   flex: 1;
   min-height: 0;
-  padding: 0 12px 18px;
+  padding: 2px 8px 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 .new-tab-group {
-  padding: 23px 10px 9px;
+  padding: 14px 10px 4px;
   color: var(--muted);
   font-size: 11px;
   font-weight: 500;
+  line-height: 16px;
 }
 .new-tab-choice {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 38px;
-  padding: 8px 11px;
-  border-radius: 9px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
   text-align: left;
   font-size: 13px;
+  line-height: 20px;
+  transition: none;
 }
 .new-tab-choice-selected {
-  background: var(--hover);
+  background: color-mix(in srgb, var(--accent) 45%, var(--hover));
 }
 .new-tab-choice > svg {
+  flex: none;
+  color: var(--muted);
+}
+.new-tab-choice-selected > svg:first-child {
   color: var(--text-secondary);
 }
 .new-tab-choice-title {
+  flex: none;
+  max-width: 60%;
   overflow: hidden;
+  color: var(--text);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .new-tab-choice-path {
   flex: 1;
-  min-width: 30px;
+  min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--muted);
   font-size: 12px;
-}
-.new-tab-open-label {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 10px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
+.new-tab-open-label {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+/* Keep the slot so rows do not shift as the selection moves. */
 .new-tab-enter {
-  margin-left: auto;
+  flex: none;
   color: var(--muted) !important;
+  visibility: hidden;
+}
+.new-tab-choice-selected .new-tab-enter {
+  visibility: visible;
 }
 .new-tab-choice:focus-visible {
   outline-offset: -2px;
@@ -372,39 +397,66 @@ async function onSearchKeydown(event: KeyboardEvent) {
 .new-tab-empty {
   display: grid;
   justify-items: center;
-  padding: 55px 12px;
+  gap: 4px;
+  padding: 56px 12px;
   color: var(--muted);
+  text-align: center;
 }
 .new-tab-empty p {
-  margin: 14px 0 6px;
+  margin: 8px 0 0;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: 13px;
 }
 .new-tab-empty span {
   font-size: 12px;
 }
 .new-tab-error {
-  padding: 0 22px;
+  margin: 0;
+  padding: 6px 20px;
   color: var(--danger);
   font-size: 12px;
 }
+
+/* Footer: keyboard hints as small key caps, count on the right. */
 .new-tab-footer {
   display: flex;
+  flex: none;
   align-items: center;
   flex-wrap: wrap;
-  gap: 16px;
-  padding: 13px 16px;
+  gap: 14px;
+  padding: 8px 14px;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 11px;
+  line-height: 18px;
 }
 .new-tab-footer > span {
   display: inline-flex;
   align-items: center;
   gap: 3px;
 }
+.new-tab-footer kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: max(0px, calc(var(--radius-control) - 2px));
+  background: var(--surface);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 10px;
+}
+.new-tab-footer kbd:last-of-type {
+  margin-right: 3px;
+}
 .new-tab-count {
   margin-left: auto;
+}
+@media (max-width: 480px) {
+  .new-tab-backdrop { padding: 16px 12px 12px; }
+  .new-tab-picker { height: calc(100dvh - 68px); }
+  .new-tab-footer > span:not(.new-tab-count) { display: none; }
 }
 }
 </style>

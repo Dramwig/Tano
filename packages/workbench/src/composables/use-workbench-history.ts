@@ -5,7 +5,7 @@ import { native } from '../workspace/adapter';
 import { isTableTab, tableFileId } from '../data-tables/data-tables';
 import { t } from '../i18n/i18n';
 import type { useWorkspaceStore } from '../stores/workspace';
-import { pageRoutePath, parsePageRoute } from '../shell/web-navigation';
+import { pageRoutePath, parsePageRoute } from '../shell/navigation/web-navigation';
 import type { WindowContext } from '../windows/context';
 
 export interface WorkbenchHistoryDeps {

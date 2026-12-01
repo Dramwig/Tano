@@ -3,8 +3,8 @@ import { afterEach, expect, it } from 'vitest';
 import { createApp, h, nextTick, ref } from 'vue';
 import type { App } from 'vue';
 import ShortcutSettings from './ShortcutSettings.vue';
-import { defaultShortcutBindings } from '../../shell/shortcuts';
-import type { ShortcutBindings } from '../../shell/shortcuts';
+import { defaultShortcutBindings } from '../../shell/navigation/shortcuts';
+import type { ShortcutBindings } from '../../shell/navigation/shortcuts';
 
 let app: App | undefined;
 let root: HTMLDivElement;

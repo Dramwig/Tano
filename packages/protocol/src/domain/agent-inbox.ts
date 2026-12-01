@@ -1,5 +1,5 @@
 import { isAssistantModelId } from '../assistant';
-import type { AgentInbox, AgentInboxStorage, AgentTask, MentionEvent, MentionSource } from '../mentions';
+import type { AgentInbox, AgentInboxStorage, AgentTask, MentionEvent, MentionSource } from '../workspace/mentions';
 
 /** All transitions use the host's CAS, including claims from another window/device. */
 export class AgentTaskQueue {

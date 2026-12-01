@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref } from 'vue';
-import { ArrowUpRight, BookOpen, Check, Copy, Globe, MessageCircle, Monitor, ScrollText } from 'lucide-vue-next';
+import { ArrowUpRight, BookOpen, Check, Copy, Github, Globe, MessageCircle, Monitor, ScrollText } from 'lucide-vue-next';
 import { openExternalUrl } from '../../files/attachments';
 import { helpDocumentationUrl } from '../../help/help-content';
 import { t, uiLocale } from '../../i18n/i18n';
 import { useWindowContext } from '../../windows/context';
-import UpdatePanel from '../../shell/components/UpdatePanel.vue';
+import UpdatePanel from '../../shell/components/sidebar/UpdatePanel.vue';
 import { settingsPanelContextKey } from './settings-context';
 
 const { window } = useWindowContext();
@@ -25,6 +25,7 @@ const aboutLinks = computed(() => [
   { id: 'docs', icon: BookOpen, label: t('使用文档'), description: t('上手指南与功能说明'), url: aboutUrls.value.docs },
   { id: 'releases', icon: ScrollText, label: t('发行说明'), description: t('查看每个版本的变化'), url: aboutUrls.value.releases },
   { id: 'issues', icon: MessageCircle, label: t('反馈问题'), description: t('报告问题或提出建议'), url: aboutUrls.value.issues },
+  { id: 'github', icon: Github, label: t('GitHub 仓库'), description: 'github.com/Dramwig/Tano', url: aboutUrls.value.source },
 ]);
 
 const aboutLinkError = ref('');

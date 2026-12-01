@@ -8,8 +8,8 @@ import { t, uiIconLabel } from '../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { Search, Upload } from 'lucide-vue-next';
 import WorkspaceIcon from './WorkspaceIcon.vue';
-import { filterWorkspaceIconGroups, workspaceBuiltinIconGroups, workspaceEmojiGroups } from '../workspace-icons';
-import { iconImageMaxBytes, iconImageProblem } from '../icon-image';
+import { filterWorkspaceIconGroups, workspaceBuiltinIconGroups, workspaceEmojiGroups } from '../icons/workspace-icons';
+import { iconImageMaxBytes, iconImageProblem } from '../icons/icon-image';
 
 export interface WorkspaceIconPickerExtraTab {
   id: string;

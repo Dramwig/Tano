@@ -18,7 +18,7 @@ import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench, createLocalExtensions } from '../runtime';
 import { useWorkspaceStore } from '../stores/workspace';
 import { useAssistantStore } from '../assistant/store';
-import { pluginAssistantWireName } from './assistant-bridge';
+import { pluginAssistantWireName } from './runtime/assistant-bridge';
 
 const PROVIDER_SRC = '/* e2e-provider-v2 */';
 const CONSUMER_SRC = '/* e2e-consumer-v2 */';
@@ -29,7 +29,7 @@ const sandboxes = vi.hoisted(() => ({
   createdCards: [] as Record<string, unknown>[],
 }));
 
-vi.mock('./sandbox', () => ({
+vi.mock('./sandbox/sandbox', () => ({
   createPluginSandbox: (source: string, receive: (message: unknown) => void) => {
     const sent: unknown[] = [];
     if (source === PROVIDER_SRC || source === CONSUMER_SRC) {

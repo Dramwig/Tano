@@ -40,8 +40,24 @@ fn desktop_handler(command: &str) -> Option<InvokeHandler> {
             plugin_native::plugin_native_cancel,
         ]);
     }
-    if command == "open_devtools" {
-        return Some(tauri::generate_handler![window::open_devtools]);
+    if matches!(
+        command,
+        "open_devtools" | "window_list_descriptors" | "window_capture_snapshot"
+    ) {
+        return Some(tauri::generate_handler![
+            window::open_devtools,
+            crate::window::capture::window_list_descriptors,
+            crate::window::capture::window_capture_snapshot,
+        ]);
+    }
+    if command.starts_with("live_bridge_") {
+        return Some(tauri::generate_handler![
+            crate::live_bridge::live_bridge_respond,
+            crate::live_bridge::live_bridge_status,
+            crate::live_bridge::live_bridge_set_enabled,
+            crate::live_bridge::live_bridge_malleable_read,
+            crate::live_bridge::live_bridge_malleable_write,
+        ]);
     }
     if command.starts_with("assistant_") {
         return Some(tauri::generate_handler![
@@ -53,6 +69,7 @@ fn desktop_handler(command: &str) -> Option<InvokeHandler> {
             assistant::quota::assistant_quota,
             assistant::quota::assistant_quota_save,
             assistant::assistant_models,
+            assistant::assistant_transcribe,
             assistant::assistant_connection_save,
             assistant::assistant_connection_remove,
             assistant::assistant_request,
@@ -64,6 +81,27 @@ fn desktop_handler(command: &str) -> Option<InvokeHandler> {
             assistant::assistant_session_delete,
             assistant::assistant_external_sessions,
             assistant::assistant_external_result,
+            assistant::coding::assistant_code_read,
+            assistant::coding::assistant_code_edit,
+            assistant::coding::assistant_code_write,
+            assistant::coding::assistant_code_find,
+            assistant::coding::assistant_code_grep,
+            assistant::coding::assistant_code_project_rules,
+            assistant::coding::assistant_shell_exec,
+            assistant::coding_runtime::assistant_shell_task,
+            assistant::coding_runtime::assistant_code_rollback,
+            assistant::lsp::assistant_lsp_diagnostics,
+            assistant::pty::assistant_pty_spawn,
+            assistant::pty::assistant_pty_write,
+            assistant::pty::assistant_pty_resize,
+            assistant::pty::assistant_pty_read,
+            assistant::pty::assistant_pty_list,
+            assistant::pty::assistant_pty_kill,
+            assistant::mcp_client::assistant_mcp_servers_list,
+            assistant::mcp_client::assistant_mcp_tool_call,
+            assistant::web::assistant_web_fetch,
+            assistant::skills::assistant_skills_list,
+            assistant::skills::assistant_skill_read,
         ]);
     }
     if command.starts_with("ssh_") {

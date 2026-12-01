@@ -25,6 +25,7 @@ pub struct Preview {
     old: HGDIOBJ,
     size: SIZE,
     grab: POINT,
+    shown: std::cell::Cell<bool>,
 }
 
 impl Preview {
@@ -76,6 +77,7 @@ impl Preview {
                     x: data.grab_x,
                     y: data.grab_y,
                 },
+                shown: std::cell::Cell::new(false),
             };
             if preview.dc.is_null() {
                 return Err(std::io::Error::last_os_error().to_string());
@@ -113,35 +115,51 @@ impl Preview {
                 x: cursor.x - self.grab.x,
                 y: cursor.y - self.grab.y,
             };
-            let origin = POINT { x: 0, y: 0 };
-            let blend = BLENDFUNCTION {
-                BlendOp: AC_SRC_OVER as u8,
-                BlendFlags: 0,
-                SourceConstantAlpha: 255,
-                AlphaFormat: AC_SRC_ALPHA as u8,
-            };
-            if UpdateLayeredWindow(
+            if !self.shown.get() {
+                let origin = POINT { x: 0, y: 0 };
+                let blend = BLENDFUNCTION {
+                    BlendOp: AC_SRC_OVER as u8,
+                    BlendFlags: 0,
+                    SourceConstantAlpha: 255,
+                    AlphaFormat: AC_SRC_ALPHA as u8,
+                };
+                if UpdateLayeredWindow(
+                    self.hwnd,
+                    null_mut(),
+                    &position,
+                    &self.size,
+                    self.dc,
+                    &origin,
+                    0,
+                    &blend,
+                    ULW_ALPHA,
+                ) == 0
+                {
+                    return Err(std::io::Error::last_os_error().to_string());
+                }
+                if SetWindowPos(
+                    self.hwnd,
+                    HWND_TOPMOST,
+                    position.x,
+                    position.y,
+                    0,
+                    0,
+                    SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                ) == 0
+                {
+                    return Err(std::io::Error::last_os_error().to_string());
+                }
+                self.shown.set(true);
+            } else if UpdateLayeredWindow(
                 self.hwnd,
                 null_mut(),
                 &position,
-                &self.size,
-                self.dc,
-                &origin,
+                null(),
+                null_mut(),
+                null(),
                 0,
-                &blend,
-                ULW_ALPHA,
-            ) == 0
-            {
-                return Err(std::io::Error::last_os_error().to_string());
-            }
-            if SetWindowPos(
-                self.hwnd,
-                HWND_TOPMOST,
-                position.x,
-                position.y,
+                null(),
                 0,
-                0,
-                SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
             ) == 0
             {
                 return Err(std::io::Error::last_os_error().to_string());
@@ -230,6 +248,11 @@ mod tests {
             // Over the source window it stays visible (topmost), never covered.
             preview.update(POINT { x: 150, y: 150 }, source).unwrap();
             assert_ne!(IsWindowVisible(hwnd), 0);
+            assert_ne!(GetWindowRect(hwnd, &mut rect), 0);
+            assert_eq!(
+                (rect.left, rect.top, rect.right - rect.left),
+                (130, 138, 120)
+            );
             drop(preview);
             assert_eq!(IsWindow(hwnd), 0);
             DestroyWindow(source);

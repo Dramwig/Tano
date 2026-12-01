@@ -1,11 +1,11 @@
-import { transformObjectReferences } from './object-reference-markdown';
+import { transformObjectReferences } from './extensions/object-reference-markdown';
 import { unified } from 'unified';
 import { styleDelimiters, styleDelimiterConstruct } from './style-delimiters';
 import { transformTableBreaks } from './table-markdown';
 import type { Plugin } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
-import { remarkMathSyntax as remarkMath } from './math-markdown';
+import { remarkMathSyntax as remarkMath } from './extensions/math-markdown';
 import type { Html, Nodes, Parent, PhrasingContent, Root } from 'mdast';
 import type { Handle } from 'mdast-util-to-markdown';
 

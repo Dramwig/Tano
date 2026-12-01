@@ -13,7 +13,7 @@ import { useWorkspaceStore } from '../../stores/workspace';
 import { sshClient } from '../../ssh/client';
 import { native } from '../../workspace/adapter';
 import { mobile } from '../../platform/platform';
-import ChangeDiff from './ChangeDiff.vue';
+import ChangeDiff from './proposals/ChangeDiff.vue';
 const props = defineProps<{ workspaceId: string }>();
 const emit = defineEmits<{ close: [] }>();
 const workspace = useWorkspaceStore();

@@ -4,7 +4,7 @@ import { createApp, h, markRaw, nextTick, reactive, ref } from 'vue';
 import type { App } from 'vue';
 import DesktopTabs from './DesktopTabs.vue';
 import WorkspacePanes from '../../shell/components/WorkspacePanes.vue';
-import { dockLayout, layoutPanes, newPane } from '../../shell/pane-layout';
+import { dockLayout, layoutPanes, newPane } from '../../shell/layout/pane-layout';
 import { finishedTabDrag, tabDragMetaType } from '../tab-docking';
 import { animate } from 'motion/mini';
 import { workbenchPrefsKey, type WorkbenchPrefsContext } from '../../shell/workbench-context';
@@ -569,7 +569,12 @@ it('shows the insertion side and commits only on release, suppressing the traili
   expect(root.querySelector('.desktop-tab-dragging')).toBeNull();
 });
 
-it.each([390, 410])('shows one pane insertion marker on either side of the same boundary at x=%s', async x => {
+it.each([
+  { x: 290, index: 2 },
+  { x: 310, index: 2 },
+  { x: 390, index: 3 },
+  { x: 410, index: 3 },
+])('shows one pane insertion marker and card-centered slot at x=$x', async ({ x, index }) => {
   app.unmount();
   fixture.store.panes = [{ id: 'pane', tabs: ['a', 'b', 'c'], activeId: 'b' }];
   fixture.store.focusPane = vi.fn();
@@ -578,8 +583,8 @@ it.each([390, 410])('shows one pane insertion marker on either side of the same 
   app.mount(root.querySelector('.desktop-window-tab-slot')!);
   const list = root.querySelector<HTMLElement>('.desktop-tab-list')!;
   list.getBoundingClientRect = () => ({ left: 0, right: 600, top: 0, bottom: 36 }) as DOMRect;
-  root.querySelectorAll<HTMLElement>('.desktop-tab').forEach((tab, index) => {
-    tab.getBoundingClientRect = () => ({ left: index * 200, right: (index + 1) * 200, top: 0, bottom: 36, width: 200, height: 36 }) as DOMRect;
+  root.querySelectorAll<HTMLElement>('.desktop-tab').forEach((tab, idx) => {
+    tab.getBoundingClientRect = () => ({ left: idx * 200, right: (idx + 1) * 200, top: 0, bottom: 36, width: 200, height: 36 }) as DOMRect;
   });
   const button = root.querySelector<HTMLButtonElement>('.desktop-tab-switch')!;
   button.setPointerCapture = vi.fn();
@@ -595,8 +600,62 @@ it.each([390, 410])('shows one pane insertion marker on either side of the same 
     expect(markers[0]?.getAttribute('data-id')).toBe('c');
     expect(root.querySelector('.desktop-tab-drop-before, .desktop-tab-drop-after')).toBeNull();
     pointer(button, 'pointerup', x);
-    expect(fixture.store.dockTab).toHaveBeenCalledExactlyOnceWith('a', { paneId: 'pane', side: 'center', index: 2 });
+    expect(fixture.store.dockTab).toHaveBeenCalledExactlyOnceWith('a', { paneId: 'pane', side: 'center', index });
     expect(fixture.store.moveDocument).not.toHaveBeenCalled();
+  } finally {
+    delete (document as Partial<Document>).elementFromPoint;
+  }
+});
+
+it('snaps to the second slot when grabbed near the left edge or slightly below the tab strip', async () => {
+  app.unmount();
+  fixture.store.tabs = fixture.store.tabs.slice(0, 2);
+  fixture.store.panes = [{ id: 'pane', tabs: ['a', 'b'], activeId: 'a' }];
+  fixture.store.focusPane = vi.fn();
+  fixture.store.dockTab = vi.fn();
+  root.innerHTML =
+    '<div class="workspace-layout"><div class="workspace-pane-tabbars"><div class="workspace-pane-tabbar"><div class="workspace-tabbar" data-tab-pane-id="pane"><div class="desktop-window-tab-slot"></div></div></div></div><section class="workspace-pane" data-pane-id="pane"><header class="topbar"></header></section></div>';
+  app = createApp(DesktopTabs, { paneId: 'pane' });
+  app.mount(root.querySelector('.desktop-window-tab-slot')!);
+  const tabbar = root.querySelector<HTMLElement>('.workspace-tabbar')!;
+  tabbar.getBoundingClientRect = () =>
+    ({ left: 0, right: 900, top: 0, bottom: 36, width: 900, height: 36 }) as DOMRect;
+  const list = root.querySelector<HTMLElement>('.desktop-tab-list')!;
+  list.getBoundingClientRect = () => ({ left: 0, right: 400, top: 0, bottom: 36 }) as DOMRect;
+  root.querySelectorAll<HTMLElement>('.desktop-tab').forEach((tab, index) => {
+    tab.getBoundingClientRect = () =>
+      ({ left: index * 200, right: (index + 1) * 200, top: 0, bottom: 36, width: 200, height: 36 }) as DOMRect;
+  });
+  const topbar = root.querySelector<HTMLElement>('.topbar')!;
+  Object.defineProperty(document, 'elementFromPoint', {
+    configurable: true,
+    value: vi.fn((_x: number, y: number) => (y <= 36 ? tabbar : topbar)),
+  });
+  const button = root.querySelector<HTMLButtonElement>('.desktop-tab-switch')!;
+  button.setPointerCapture = vi.fn();
+  button.hasPointerCapture = () => true;
+  button.releasePointerCapture = vi.fn();
+  try {
+    // Image 2 case: grabbed near the left icon (x=35 -> grabX=35) and dragged so the card
+    // [120..320] visually covers >50% of tab 'b' [200..400], even though cursor x=155 < 200.
+    pointer(button, 'pointerdown', 35, 18);
+    pointer(button, 'pointermove', 155, 18);
+    await nextTick();
+    expect(root.querySelector<HTMLElement>('[data-id="b"]')?.style.transform).toBe('translateX(-200px)');
+    expect(root.querySelector('[data-id="a"]')?.classList.contains('desktop-tab-away')).toBe(false);
+
+    // Image 1 case: dragged to the right of 'b' (x=430, over '+'/blank tabbar) with cursor y=48
+    // drifting 12px below the 36px tabbar onto `.topbar` — keeps slot 2 open and docks at index 2.
+    pointer(button, 'pointermove', 430, 48);
+    await nextTick();
+    expect(root.querySelector('[data-id="a"]')?.classList.contains('desktop-tab-away')).toBe(false);
+    expect(root.querySelector<HTMLElement>('[data-id="b"]')?.style.transform).toBe('translateX(-200px)');
+    pointer(button, 'pointerup', 430, 48);
+    expect(fixture.store.dockTab).toHaveBeenCalledExactlyOnceWith('a', {
+      paneId: 'pane',
+      side: 'center',
+      index: 2,
+    });
   } finally {
     delete (document as Partial<Document>).elementFromPoint;
   }
@@ -615,16 +674,14 @@ it('shows the dragged tab under the pointer, including outside the strip, and re
   const preview = document.body.querySelector<HTMLElement>('.desktop-tab-drag-preview')!;
   expect(preview.querySelector('.workspace-emoji-icon')?.getAttribute('data-emoji')).toBe('🌿');
   expect(preview.textContent).toContain('a');
-  expect(preview.style.left).toBe('180px');
   // Not pulled into the track: it follows the pointer; only the slot moves.
-  expect(preview.style.top).toBe('2px');
+  expect(preview.style.translate).toBe('180px 2px');
   expect(root.querySelector<HTMLElement>('.desktop-tab-dragging')?.style.transform).toMatch(/translateX/);
   expect(preview.style.width).toBe('200px');
 
   pointer(buttons[0], 'pointermove', 300, 80);
   await nextTick();
-  expect(preview.style.left).toBe('220px');
-  expect(preview.style.top).toBe('62px');
+  expect(preview.style.translate).toBe('220px 62px');
   expect(root.querySelector('.desktop-tab-drop-before, .desktop-tab-drop-after')).toBeNull();
 
   pointer(buttons[0], 'pointercancel', 300, 80);
@@ -720,16 +777,19 @@ it('uses a native drag image and reorders a tab at the release point', async () 
   await vi.waitFor(() => expect(nativeEvents.listeners.get('tano-tab-drag-position')?.size).toBe(1));
   const args = (nativeCore.invoke.mock.calls as unknown as [string, { dragId: string }][]) .find(call => call[0] === 'tab_drag_release')![1];
   // Crossing an iframe stops DOM dragover, but OS coordinates must keep moving.
-  for (const handler of nativeEvents.listeners.get('tano-tab-drag-position') ?? []) {
-    handler({ payload: { dragId: args.dragId, x: 300, y: 500 } });
-  }
+  const position = [...(nativeEvents.listeners.get('tano-tab-drag-position') ?? [])][0]!;
+  position({ payload: { dragId: args.dragId, x: 250, y: 400 } });
+  position({ payload: { dragId: args.dragId, x: 300, y: 500 } });
+  window.dispatchEvent(new MouseEvent('dragover', { clientX: 275, clientY: 450, cancelable: true }));
   await nextTick();
-  expect(document.body.querySelector<HTMLElement>('.desktop-tab-drag-preview')?.style.top).toBe('482px');
-  for (const handler of nativeEvents.listeners.get('tano-tab-drag-position') ?? []) {
-    handler({ payload: { dragId: args.dragId, x: 300, y: 650 } });
-  }
+  expect(document.body.querySelector('.desktop-tab-drag-preview')).toBeNull();
+  vi.mocked(requestAnimationFrame).mock.calls.at(-1)![0](performance.now());
   await nextTick();
-  expect(document.body.querySelector<HTMLElement>('.desktop-tab-drag-preview')?.style.top).toBe('632px');
+  expect(document.body.querySelector<HTMLElement>('.desktop-tab-drag-preview')?.style.translate).toBe('220px 482px');
+  position({ payload: { dragId: args.dragId, x: 300, y: 650 } });
+  vi.mocked(requestAnimationFrame).mock.calls.at(-1)![0](performance.now());
+  await nextTick();
+  expect(document.body.querySelector<HTMLElement>('.desktop-tab-drag-preview')?.style.translate).toBe('220px 632px');
   pointer(button, 'pointercancel', 80);
   pointer(button, 'lostpointercapture', 80);
   await nextTick();
@@ -740,10 +800,12 @@ it('uses a native drag image and reorders a tab at the release point', async () 
   expect(root.querySelector('.desktop-tab-list-dragging')).not.toBeNull();
   expect(fixture.store.moveDocument).not.toHaveBeenCalled();
   expect(onDetachTab).not.toHaveBeenCalled();
-  nativeWindow.cursorPosition.mockResolvedValueOnce({ x: 440, y: 18 });
-  await releaseNativeAtCursor();
-  await vi.waitFor(() => expect(fixture.store.moveDocument).toHaveBeenCalledWith('a', 'c', 'before'));
-  expect(fixture.store.moveDocument).toHaveBeenCalledWith('a', 'c', 'before');
+  // The OS release point wins even when a different drag sample is queued.
+  position({ payload: { dragId: args.dragId, x: 300, y: 18 } });
+  const released = { x: 440, y: 18, localX: 440, localY: 18, overSource: true };
+  releaseNative(released);
+  await vi.waitFor(() => expect(fixture.store.moveDocument).toHaveBeenCalledWith('a', 'c', 'after'));
+  expect(fixture.store.moveDocument).toHaveBeenCalledWith('a', 'c', 'after');
   expect(onDetachTab).not.toHaveBeenCalled();
 
   fixture.store.moveDocument.mockClear();
@@ -1225,6 +1287,7 @@ it.each([false, true])('previews a pane edge and docks on release without detach
     Object.defineProperty(start, 'dataTransfer', { value: { setData: vi.fn(), setDragImage: vi.fn() } });
     button.dispatchEvent(start);
     window.dispatchEvent(new MouseEvent('dragover', { bubbles: true, cancelable: true, clientX: 590, clientY: 250 }));
+    vi.mocked(requestAnimationFrame).mock.calls.at(-1)![0](performance.now());
   } else {
     pointer(button, 'pointerdown', 80);
     pointer(button, 'pointermove', 590, 250);
@@ -1235,6 +1298,7 @@ it.each([false, true])('previews a pane edge and docks on release without detach
     window.dispatchEvent(new MouseEvent('dragleave', { bubbles: true, clientX: -1, clientY: 250 }));
     expect(fixture.store.paneDrop).toBeUndefined();
     window.dispatchEvent(new MouseEvent('dragover', { bubbles: true, cancelable: true, clientX: 590, clientY: 250 }));
+    vi.mocked(requestAnimationFrame).mock.calls.at(-1)![0](performance.now());
     expect(fixture.store.paneDrop).toEqual({ paneId: 'pane', side: 'right' });
     nativeWindow.cursorPosition.mockResolvedValueOnce({ x: 590, y: 250 });
     await releaseNativeAtCursor();

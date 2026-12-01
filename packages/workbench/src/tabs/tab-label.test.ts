@@ -11,7 +11,7 @@ it.each([
   [{}, '窗口'],
   [{ calendar: true, path: '' }, '计划'],
   [{ graph: true, path: '' }, '关系图谱'],
-  [{ plugins: true, path: '' }, '插件'],
+  [{ plugins: true, path: '' }, '市场'],
   [{ blank: true, path: '' }, '新标签页'],
   [{ dataTable: { name: '项目进度', dirty: false } }, '项目进度'],
   [{ directory: { name: '资料', path: '资料', missing: false } }, '资料'],

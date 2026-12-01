@@ -21,6 +21,8 @@ export interface AssistantConnection {
   quota?: AssistantQuotaConfig;
   kind?: 'api' | 'codex-cli' | 'claude-cli';
   cliPath?: string;
+  /** When true on CLI connections, keep native CLI tools, files, terminal, web, MCP, and hooks instead of strict isolation. */
+  cliNativeCapabilities?: boolean;
   executionTarget?: AssistantExecutionTarget;
   /** Legacy connection default, used when restoring a conversation without its own selection. */
   reasoningEffort?: AssistantReasoningEffort;
@@ -259,9 +261,18 @@ export interface AssistantImportCandidate {
   reason: string | null;
 }
 
+export interface AssistantTranscriptionRequest {
+  /** Base64-encoded audio payload (e.g. webm/opus, mp4, wav). */
+  audioBase64: string;
+  mimeType: string;
+  fileName?: string;
+  language?: string;
+  model?: string;
+}
+
 export interface AssistantTransport {
-  inbox?: import('./mentions').AgentInboxStorage;
-  hostedInbox?: import('./mentions').HostedAgentInbox;
+  inbox?: import('./workspace/mentions').AgentInboxStorage;
+  hostedInbox?: import('./workspace/mentions').HostedAgentInbox;
   readConnectionKey?(connectionId: string): Promise<string>;
   scanCcSwitch?(path?: string): Promise<AssistantImportCandidate[]>;
   importCcSwitch?(ids: string[], path?: string): Promise<void>;
@@ -274,6 +285,7 @@ export interface AssistantTransport {
   saveConnection(connection: Omit<AssistantConnection, 'hasKey'>, key?: string): Promise<void>;
   removeConnection(id: string): Promise<void>;
   request(connectionId: string, request: AssistantRequest, signal: AbortSignal, chunk: (bytes: Uint8Array) => void): Promise<void>;
+  transcribe?(connectionId: string, request: AssistantTranscriptionRequest, signal: AbortSignal): Promise<string>;
   loadSessions(workspaceId: string): Promise<AssistantSession[]>;
   saveSession(session: AssistantSession): Promise<number>;
   deleteSession(workspaceId: string, id: string, expectedRevision: number): Promise<void>;

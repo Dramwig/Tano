@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { t } from '../../i18n/i18n';
-import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch, type ComputedRef } from 'vue';
 import { captureList } from '@tano/editor/motion';
-import { flattenFileTree, indexFileTree, isDropPlaceholderId } from '../file-tree-model';
+import { DROP_PLACEHOLDER_PREFIX, flattenFileTree, indexFileTree, isDropPlaceholderId, withFileTreeDropPreview } from '../file-tree-model';
 import { warmFileDragIcon } from '../file-drag-image';
 import { indexFolderHomes, type FolderHomeFileName } from '../folder-home';
 import { treeRowHeight, useFileTreeViewport } from '../file-tree-viewport';
+import { isDragWheelGliding } from '../../platform/drag-wheel-scroll';
 import {
   ChevronRight,
   ChevronDown,
@@ -75,12 +76,21 @@ const isCollapsed = (path: string) =>
   largeTree.value ? !expanded.value.has(path) : collapsed.value.has(path);
 const treeElement = ref<HTMLElement>();
 const virtual = computed(() => !props.loading && props.depth === 0 && largeTree.value);
-const homes = computed(() => indexFolderHomes(props.entries, props.folderHomeFileName));
-const hiddenHomeIds = computed(() => new Set([...homes.value.values()].map(file => file.id).filter(id => id !== props.revealedHomeId)));
-const folders = computed(() => indexFileTree([
-  ...props.entries.filter(file => !hiddenHomeIds.value.has(file.id)),
-  ...(props.draggedId ? props.dropPreview : []),
-]));
+interface FileTreeIndexScope {
+  homes: ComputedRef<Map<string, FileEntry>>;
+  hiddenHomeIds: ComputedRef<Set<string>>;
+  folders: ComputedRef<Map<string, FileEntry[]>>;
+}
+const treeIndexKey = Symbol.for('tano-file-tree-index');
+const parentIndex = props.depth > 0 ? inject<FileTreeIndexScope | undefined>(treeIndexKey, undefined) : undefined;
+const homes = parentIndex?.homes ?? computed(() => indexFolderHomes(props.entries, props.folderHomeFileName));
+const hiddenHomeIds = parentIndex?.hiddenHomeIds ?? computed(() => new Set([...homes.value.values()].map(file => file.id).filter(id => id !== props.revealedHomeId)));
+const baseFolders = parentIndex ? undefined : computed(() =>
+  indexFileTree(props.entries.filter(file => !hiddenHomeIds.value.has(file.id))));
+const folders = parentIndex?.folders ?? computed(() => props.draggedId
+  ? withFileTreeDropPreview(baseFolders!.value, props.dropPreview)
+  : baseFolders!.value);
+if (!parentIndex) provide(treeIndexKey, { homes, hiddenHomeIds, folders });
 const homeFor = (file: FileEntry) => file.kind === 'directory' ? homes.value.get(file.path) : undefined;
 const isSelected = (file: FileEntry) => props.selectedIds.has(file.id) ||
   (!!homeFor(file) && hiddenHomeIds.value.has(homeFor(file)!.id) && props.selectedIds.has(homeFor(file)!.id));
@@ -91,19 +101,21 @@ const rows = computed(() => props.loading ? [] : virtual.value
 // One motion scope per tree: nested folders report structure changes to the
 // root, which FLIPs moved rows, rises new rows in and ghosts removed rows out.
 const treeMotionKey = Symbol.for('tano-file-tree-motion');
-const parentTreeMotion = inject<(() => void) | undefined>(treeMotionKey, undefined);
+const parentTreeMotion = inject<((mode?: 'fold' | 'slot') => void) | undefined>(treeMotionKey, undefined);
 let pendingTreeMotion: (() => void) | undefined;
-function beginRootTreeMotion() {
+function beginRootTreeMotion(mode: 'fold' | 'slot' = 'fold') {
   const root = treeElement.value;
   if (pendingTreeMotion || !root?.querySelector('.tree-row[data-entry-id]')) return;
   pendingTreeMotion = captureList(root, '.tree-row[data-entry-id]', row => row.dataset.entryId,
-    { maxEnter: 24, strip: ['data-entry-id'], fold: true });
+    { maxEnter: 24, strip: ['data-entry-id'], fold: mode === 'fold', slot: mode === 'slot' });
   void nextTick(() => { const play = pendingTreeMotion; pendingTreeMotion = undefined; play?.(); });
 }
 const beginTreeMotion = parentTreeMotion ?? beginRootTreeMotion;
 if (!parentTreeMotion) provide(treeMotionKey, beginRootTreeMotion);
-watch(() => rows.value.map(row => row.file.id).join('\n'), (_next, previous) => {
-  if (previous) beginTreeMotion();
+watch(() => rows.value.map(row => row.file.id).join('\n'), (next, previous) => {
+  if (!previous) return;
+  const slotChange = !!props.draggedId || previous.includes(DROP_PLACEHOLDER_PREFIX) || next.includes(DROP_PLACEHOLDER_PREFIX);
+  beginTreeMotion(slotChange ? 'slot' : 'fold');
 }, { flush: 'pre' });
 const { windowRows, focused, reveal, focus } = useFileTreeViewport(treeElement, virtual, rows,
   () => [props.renamingId, props.draggedId, props.contextSelected]);
@@ -196,6 +208,10 @@ function treeDragOver(event: DragEvent) {
 function rowDragOver(file: FileEntry, event: DragEvent) {
   const folder = file.kind === 'directory' ? file.path : props.parent;
   emit('dragOver', folder, event);
+  if (isDragWheelGliding(treeElement.value?.ownerDocument)) {
+    cancelHoverExpand();
+    return;
+  }
   if (file.kind !== 'directory' || !props.draggedId || !isCollapsed(file.path)) return;
   if (hoverExpandPath === file.path) return;
   cancelHoverExpand();
@@ -216,6 +232,67 @@ function rowDrop(file: FileEntry, event: DragEvent) {
   if (file.kind === 'directory') cancelHoverExpand(file.path);
   emit('drop', file.kind === 'directory' ? file.path : props.parent, event);
 }
+let dragScrollFrame = 0;
+let dragScrollVelocity = 0;
+let dragScroller: HTMLElement | null = null;
+function stopDragScroll() {
+  if (dragScrollFrame) cancelAnimationFrame(dragScrollFrame);
+  dragScrollFrame = 0;
+  dragScrollVelocity = 0;
+}
+function stepDragScroll() {
+  if (!dragScroller || !dragScrollVelocity || !props.draggedId || isDragWheelGliding(dragScroller.ownerDocument)) {
+    stopDragScroll();
+    return;
+  }
+  dragScroller.scrollTop += dragScrollVelocity;
+  dragScrollFrame = requestAnimationFrame(stepDragScroll);
+}
+watch(
+  () => props.depth === 0 && !!props.draggedId,
+  (active, _, onCleanup) => {
+    if (!active) {
+      if (props.depth === 0) cancelHoverExpand();
+      stopDragScroll();
+      return;
+    }
+    const scroller = treeElement.value?.closest<HTMLElement>('.tree-scroll') ?? null;
+    if (!scroller) return;
+    dragScroller = scroller;
+    const edge = 36;
+    const onOver = (event: DragEvent) => {
+      if (isDragWheelGliding(scroller.ownerDocument)) {
+        stopDragScroll();
+        return;
+      }
+      const rect = scroller.getBoundingClientRect();
+      if (event.clientY < rect.top || event.clientY > rect.bottom) {
+        stopDragScroll();
+        return;
+      }
+      if (event.clientY < rect.top + edge) {
+        dragScrollVelocity = -Math.ceil(((rect.top + edge - event.clientY) / edge) * 9);
+      } else if (event.clientY > rect.bottom - edge) {
+        dragScrollVelocity = Math.ceil(((event.clientY - (rect.bottom - edge)) / edge) * 9);
+      } else {
+        stopDragScroll();
+        return;
+      }
+      if (!dragScrollFrame) dragScrollFrame = requestAnimationFrame(stepDragScroll);
+    };
+    const onLeave = (event: DragEvent) => {
+      if (!scroller.contains(event.relatedTarget as Node | null)) stopDragScroll();
+    };
+    scroller.addEventListener('dragover', onOver, true);
+    scroller.addEventListener('dragleave', onLeave, true);
+    onCleanup(() => {
+      scroller.removeEventListener('dragover', onOver, true);
+      scroller.removeEventListener('dragleave', onLeave, true);
+      stopDragScroll();
+      dragScroller = null;
+    });
+  },
+);
 watch(
   () => props.draggedId,
   (draggedId) => {
@@ -258,7 +335,7 @@ function contextEntry(file: FileEntry, event: MouseEvent) {
   if (touchFileId === file.id) heldFileId = file.id;
   emit('context', file, event);
 }
-onBeforeUnmount(() => { cancelHoverExpand(); cancelTouchHold(); });
+onBeforeUnmount(() => { cancelHoverExpand(); cancelTouchHold(); stopDragScroll(); });
 function keyboardContext(file: FileEntry, event: KeyboardEvent) {
   if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
   event.preventDefault();

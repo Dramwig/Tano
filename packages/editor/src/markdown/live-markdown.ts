@@ -3,10 +3,10 @@ import type { EditorState } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import { refractor } from 'refractor';
 import latex from 'refractor/latex';
-import { sourceStyleRanges } from '../plugins/source-highlight';
+import { sourceStyleRanges } from '../plugins/source/source-highlight';
 import { defaultCapabilities } from '../core/runtime';
-import { mathHighlightRanges } from '../plugins/math-highlight';
-import { mermaidHighlightRanges } from '../plugins/mermaid-highlight';
+import { mathHighlightRanges } from '../plugins/source/math-highlight';
+import { mermaidHighlightRanges } from '../plugins/source/mermaid-highlight';
 
 if (!refractor.registered('latex')) refractor.register(latex);
 

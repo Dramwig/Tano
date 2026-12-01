@@ -4,9 +4,9 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { canonicalPluginJson, parsePluginAutomationJob, type PluginAutomationJob, type PluginAutomationRun } from '@tano/protocol';
 import { useWorkbenchRuntime } from '../../runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
-import { AutomationSubmissions } from '../automation-submissions';
-import { pluginPermissionLabels as permissions } from '../plugin-permissions';
-import { assistantHash } from '../../assistant/hash';
+import { AutomationSubmissions } from '../runtime/automation-submissions';
+import { pluginPermissionLabels as permissions } from '../catalog/plugin-permissions';
+import { assistantHash } from '../../assistant/context/hash';
 import PluginAutomationWebhook from './PluginAutomationWebhook.vue';
 
 const runtime = useWorkbenchRuntime(), store = useWorkspaceStore(), provider = runtime.plugins?.automations;

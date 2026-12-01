@@ -29,12 +29,12 @@ import { appearanceText } from '../../documents/document-appearance';
 import { useWindowContext } from '../../windows/context';
 import type { DetachedDropPoint } from '../../windows/position';
 import { workbenchPrefsKey } from '../../shell/workbench-context';
-import { useDesktopTabLayout } from '../../composables/use-desktop-tab-layout';
-import { useDesktopTabDrag } from '../../composables/use-desktop-tab-drag';
-import { useDesktopTabMenu } from '../../composables/use-desktop-tab-menu';
+import { useDesktopTabLayout } from '../../composables/tabs/use-desktop-tab-layout';
+import { useDesktopTabDrag } from '../../composables/tabs/use-desktop-tab-drag';
+import { useDesktopTabMenu } from '../../composables/tabs/use-desktop-tab-menu';
 import PluginIcon from '../../plugins/components/PluginIcon.vue';
 import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
-import ButtonVisibilityGroup from '../../shell/components/ButtonVisibilityGroup.vue';
+import ButtonVisibilityGroup from '../../shell/components/toolbar/ButtonVisibilityGroup.vue';
 import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import ResourceIcon from '../../files/components/ResourceIcon.vue';
 
@@ -482,8 +482,7 @@ async function onTabKeydown(event: KeyboardEvent) {
         ...previewStyle,
         opacity: previewOpacity,
         filter: referenceReveal ? `blur(${referenceReveal.opacity * 4}px)` : undefined,
-        left: `${dragPreview.left}px`,
-        top: `${dragPreview.top}px`,
+        translate: `${dragPreview.left}px ${dragPreview.top}px`,
         width: `${dragPreview.width}px`,
         height: `${dragPreview.height}px`,
       }"

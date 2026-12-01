@@ -4,7 +4,7 @@ import { captureList } from '@tano/editor/motion';
 import { ArrowUp } from 'lucide-vue-next';
 import { isDataTableFilePath, isMarkdown, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano/protocol';
 import { uiLocale, t } from '../../i18n/i18n';
-import { vEnterStagger } from '../../shell/enter-stagger';
+import { vEnterStagger } from '../../shell/layout/enter-stagger';
 import { indexFolderHomes, type FolderHomeFileName } from '../folder-home';
 import DocumentFileIcon from '../../documents/components/DocumentFileIcon.vue';
 import ResourceIcon from './ResourceIcon.vue';
@@ -84,7 +84,6 @@ const fileSize = (file: FileEntry) => file.kind === 'directory' ? '—' : file.s
 .folder-view-name > :first-child { flex-shrink: 0; color: var(--muted); }
 .folder-view-name > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .folder-view-date, .folder-view-type, .folder-view-size { color: var(--muted); }
-.folder-view-size { text-align: right; }
 .folder-view-empty { padding: 48px 12px; text-align: center; color: var(--muted); }
 @media (max-width: 900px) {
   .folder-view { padding: 20px 16px; }

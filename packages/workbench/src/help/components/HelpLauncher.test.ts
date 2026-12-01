@@ -6,7 +6,7 @@ import HelpLauncher from './HelpLauncher.vue';
 import { helpPreferenceKey, helpTiming, readHelpPreferences, useHelpPreferences } from '../help-guidance';
 import { helpChecklist, type HelpContext } from '../help-content';
 import { helpChecklistKey, readHelpCompleted, recordHelpCompleted } from '../help-checklist';
-import { createButterflyIdleTrigger } from '../../assistant/butterfly-idle';
+import { createButterflyIdleTrigger } from '../../assistant/butterfly/butterfly-idle';
 
 let app: App | undefined;
 let root: HTMLElement;

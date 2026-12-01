@@ -2,8 +2,8 @@
 import { t } from '../../i18n/i18n';
 import { ref, watch } from 'vue';
 import { useWorkspaceStore } from '../../stores/workspace';
-import PluginViewNode from './PluginViewNode.vue';
-import PluginCustomView from './PluginCustomView.vue';
+import PluginViewNode from './views/PluginViewNode.vue';
+import PluginCustomView from './views/PluginCustomView.vue';
 import type { PluginViewNode as ViewNode } from '@tano/protocol';
 import type { PluginRuntimeState } from '../host';
 const store = useWorkspaceStore();

@@ -8,7 +8,7 @@ import { MAIL_TAB_ID } from './mail/types';
 import ReferenceGraphPopover from './objects/components/ReferenceGraphPopover.vue';
 import { CALENDAR_TAB_ID } from './plans/calendar';
 import { mobile } from './platform/platform';
-import PluginStatusBar from './plugins/components/PluginStatusBar.vue';
+import PluginStatusBar from './plugins/components/views/PluginStatusBar.vue';
 import WorkbenchSettings from './settings/components/WorkbenchSettings.vue';
 import { SETTINGS_TAB_ID } from './settings/settings-tab';
 import AppMenu from './shell/components/AppMenu.vue';
@@ -16,9 +16,9 @@ import AppTooltip from './shell/components/AppTooltip.vue';
 import WorkbenchContextMenus from './shell/components/WorkbenchContextMenus.vue';
 import WorkbenchModals from './shell/components/WorkbenchModals.vue';
 import WorkbenchPanes from './shell/components/WorkbenchPanes.vue';
-import WorkbenchSidebar from './shell/components/WorkbenchSidebar.vue';
+import WorkbenchSidebar from './shell/components/sidebar/WorkbenchSidebar.vue';
 import WorkspacePanes from './shell/components/WorkspacePanes.vue';
-import { runWorkbenchCommandOrPlugin } from './shell/use-workbench-commands';
+import { runWorkbenchCommandOrPlugin } from './shell/navigation/use-workbench-commands';
 import { useWorkbench, type WorkbenchProps } from './shell/use-workbench';
 import {
   CalendarView,
@@ -306,6 +306,8 @@ const brandButton = ref<HTMLElement | null>(null);
             :error="inlineAssistantError"
             :message="inlineAssistantMessage"
             :placeholder="inlineAssistant.blankBlock ? t('描述你想生成的内容…') : undefined"
+            :can-transcribe-api="inlineRunner.canTranscribeApi"
+            :transcribe-audio="inlineRunner.transcribeAudio"
             @submit="submitInlineAssistant"
             @stop="inlineRunner.stop()"
             @conversation="continueInlineConversation"

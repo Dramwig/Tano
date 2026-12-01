@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue';
 import { Bot, FileText, RotateCcw, ScrollText, Settings2, X } from 'lucide-vue-next';
-import { agentInboxKey, type useAgentInboxController } from '../agent-controller';
+import { agentInboxKey, type useAgentInboxController } from '../agents/agent-controller';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { t } from '../../i18n/i18n';
 import type { AssistantSession } from '@tano/protocol';

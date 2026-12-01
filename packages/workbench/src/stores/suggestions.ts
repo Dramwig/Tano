@@ -184,6 +184,7 @@ export const useSuggestionStore = defineStore('document-suggestions', () => {
       session.viewVersion++;
     } finally { session.reviewing = false; }
   }
+  function unsaved(fileId: string) { const session = get(fileId); return !!session && dirty(session); }
   workspace.setSuggestionPersistence({ flush, pending: () => pending.value });
-  return { get, load, edit, projection, toggle, reject, accept, changeReply, publish, persist, preserveLocalCopy, pending, flush };
+  return { get, load, unsaved, edit, projection, toggle, reject, accept, changeReply, publish, persist, preserveLocalCopy, pending, flush };
 });

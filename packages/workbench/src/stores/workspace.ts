@@ -7,7 +7,7 @@ import {
   type RecentWorkspace,
   type Workspace,
 } from '@tano/protocol';
-import { createWorkspaceAssistantBridge } from '../assistant/workspace-bridge';
+import { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
 import { createDataTableController } from '../data-tables/data-table-controller';
 import { useDocumentIndex } from '../documents/document-index';
 import { createDocumentSession, documentDirty as dirty, type OpenDocument } from '../documents/document-session';
@@ -579,6 +579,10 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     createBlankTab: tabsLayout.createBlankTab,
     openGraphTab: docIO.openGraphTab,
     openPluginsTab: docIO.openPluginsTab,
+    marketplaceNavigation: docIO.marketplaceNavigation,
+    marketplaceBreadcrumb: docIO.marketplaceBreadcrumb,
+    setMarketplaceBreadcrumb: docIO.setMarketplaceBreadcrumb,
+    navigateMarketplaceBreadcrumb: docIO.navigateMarketplaceBreadcrumb,
     openPluginDetail: docIO.openPluginDetail,
     openCalendarTab: tabsLayout.openCalendarTab,
     registerViews: tabsLayout.registerViews,

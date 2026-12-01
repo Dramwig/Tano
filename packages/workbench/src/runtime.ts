@@ -97,10 +97,11 @@ export interface WorkbenchAssistantToolExecutionContext {
   workspacePath: string;
   runId: string;
   activeDocumentId?: string;
+  supportsImageAttachments?: boolean;
   signal: AbortSignal;
 }
 export type WorkbenchAssistantToolExecutionResult =
-  | { kind: 'result'; data: unknown }
+  | { kind: 'result'; data: unknown; attachments?: import('@tano/protocol').AssistantMediaAttachment[] }
   | { kind: 'proposal'; proposal: import('@tano/protocol').AssistantProposal };
 export interface WorkbenchAssistantStarter {
   id: string;
@@ -152,7 +153,7 @@ export interface WorkbenchAssistantExtension {
   }): readonly WorkbenchAssistantCapabilityNote[];
 }
 export interface WorkbenchExtensions {
-  commands?: import('./shell/command-palette').WorkbenchCommand[];
+  commands?: import('./shell/navigation/command-palette').WorkbenchCommand[];
   editing: EditingSession;
   /** Per-document persistence state, supplied by hosts that synchronize content. */
   documentStatus?(id: string): DocumentSyncStatus | undefined;
@@ -219,6 +220,11 @@ export function configureWorkbench(pinia: Pinia, runtime: WorkbenchRuntime) {
   if (runtimes.has(pinia)) throw new Error('工作台实例已配置；切换存储请创建新实例');
   runtimes.set(pinia, runtime);
   if (runtime.documentCoverBaseUrl) customCoverBaseUrlCount++;
+  if (runtime.native && !runtime.mobile) {
+    void import('./assistant/agents/live-bridge')
+      .then(mod => mod.startDesktopLiveBridge(pinia))
+      .catch(() => {});
+  }
   return pinia;
 }
 export function configureWorkbenchWithCloudExtension(
@@ -241,8 +247,8 @@ export function resolveOverlayExtension(runtime: WorkbenchRuntime): WorkbenchOve
 export function resolveAssistantExtension(runtime: WorkbenchRuntime): WorkbenchAssistantExtension | undefined {
   return runtime.assistantExtension ?? runtime.extensions?.().assistant;
 }
-export function useWorkbenchRuntime(): WorkbenchRuntime {
-  const pinia = getActivePinia();
+export function useWorkbenchRuntime(explicitPinia?: Pinia): WorkbenchRuntime {
+  const pinia = explicitPinia ?? getActivePinia();
   const runtime = pinia && runtimes.get(pinia);
   if (!runtime) throw new Error('工作台缺少存储配置');
   return runtime;

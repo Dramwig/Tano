@@ -13,12 +13,12 @@ import {
   type Workspace,
 } from '@tano/protocol';
 import { PluginExecutionHost, type PluginRuntimeState } from './host';
-import { PluginPackageCache } from './packages';
+import { PluginPackageCache } from './catalog/packages';
 import { pluginWorkbenchStatusBarItems } from './workbench';
 import type { InstalledObjectPlugin } from './workspace-plugins';
 import PluginUiDialog from './components/PluginUiDialog.vue';
-import PluginStatusBar from './components/PluginStatusBar.vue';
-import PluginDocumentSlot from './components/PluginDocumentSlot.vue';
+import PluginStatusBar from './components/views/PluginStatusBar.vue';
+import PluginDocumentSlot from './components/views/PluginDocumentSlot.vue';
 
 function createMemoryStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   const data = new Map<string, string>();

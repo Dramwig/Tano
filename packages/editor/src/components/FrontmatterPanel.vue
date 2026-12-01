@@ -32,7 +32,7 @@ import {
   removeFrontmatterProperty,
   updateFrontmatterProperty,
   type FrontmatterValueKind,
-} from '../markdown/frontmatter-display';
+} from '../markdown/extensions/frontmatter-display';
 import type { SlashTranslate } from '../plugins/slash-commands';
 
 const props = defineProps<{

@@ -9,8 +9,8 @@ import { parseDocumentLayout } from '@tano/protocol';
 import type { TableLayout } from '@tano/protocol';
 import MarkdownEditor from '../views/MarkdownEditor.vue';
 import { moveTableLine, tableLineAction, tableLineSelection } from './table-commands';
-import { tablesInDocument } from '../core/table-layout';
-import { createTableDragPreview } from '../views/table-drag-preview';
+import { tablesInDocument } from '../core/layout/table-layout';
+import { createTableDragPreview } from '../views/previews/table-drag-preview';
 
 vi.mock('mermaid', () => ({ default: { initialize: vi.fn(), render: vi.fn() } }));
 let app: App | undefined;

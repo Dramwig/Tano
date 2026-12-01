@@ -816,6 +816,9 @@
   border-color: var(--control-border);
   background: var(--hover);
 }
+.settings-about-link:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
 .settings-about-link-icon {
   display: grid;
   flex: none;

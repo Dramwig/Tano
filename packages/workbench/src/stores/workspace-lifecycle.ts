@@ -12,7 +12,7 @@ import {
   type WorkspaceSession,
 } from '@tano/protocol';
 import { isFeatureEnabled } from '../features';
-import type { createWorkspaceAssistantBridge } from '../assistant/workspace-bridge';
+import type { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
 import type { createDataTableController } from '../data-tables/data-table-controller';
 import type { OpenDocument } from '../documents/document-session';
 import type { InstalledObjectPlugin } from '../plugins/workspace-plugins';

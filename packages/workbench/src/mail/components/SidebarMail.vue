@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import '../../styles/mail.css';
+import '../../styles/overlays/mail.css';
 import { computed, onMounted, reactive, watch } from 'vue';
 import {
   ChevronRight,

@@ -5,7 +5,7 @@ import { sanitizeCustomFontName, type VisualFontChoice } from '../../appearance/
 import { t } from '../../i18n/i18n';
 import { settingHint } from '../setting-examples';
 import { useEditorFontFamily } from '../../appearance/use-editor-font';
-import type { ToolbarMode } from '../../shell/toolbar-preference';
+import type { ToolbarMode } from '../../shell/layout/toolbar-preference';
 import { settingsPanelContextKey } from './settings-context';
 
 const ctx = inject(settingsPanelContextKey);

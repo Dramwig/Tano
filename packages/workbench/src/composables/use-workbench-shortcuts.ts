@@ -2,16 +2,16 @@ import type { Ref } from 'vue';
 import type { EditorSelectionContext } from '@tano/editor/selection-context';
 import type { FileEntry } from '@tano/protocol';
 import type { useAssistantStore } from '../assistant/store';
-import type { DocumentExportFormat } from '../documents/document-export';
+import type { DocumentExportFormat } from '../documents/io/document-export';
 import type FileTree from '../files/components/FileTree.vue';
 import type { SelectionTodoSession } from '../plans/selection-todo';
 import type { WorkbenchExtensions } from '../runtime';
 import type { SettingsPageId } from '../settings/settings-window';
 import type PageSearch from '../shell/components/PageSearch.vue';
-import type { ShortcutBindings } from '../shell/shortcuts';
-import { useSurfaceDismissal } from '../shell/use-surface-dismissal';
-import { useWorkbenchCommands } from '../shell/use-workbench-commands';
-import { useWorkbenchKeybindings } from '../shell/use-workbench-keybindings';
+import type { ShortcutBindings } from '../shell/navigation/shortcuts';
+import { useSurfaceDismissal } from '../shell/navigation/use-surface-dismissal';
+import { useWorkbenchCommands } from '../shell/navigation/use-workbench-commands';
+import { useWorkbenchKeybindings } from '../shell/navigation/use-workbench-keybindings';
 import type { MarkdownEditor } from '../shell/workbench-async-components';
 import type { useUpdatesStore } from '../stores/updates';
 import type { useWorkspaceStore } from '../stores/workspace';
@@ -19,7 +19,7 @@ import type { WindowContext } from '../windows/context';
 import type { useAuxiliaryWindows } from '../windows/manager';
 import { useWindowEventBridge } from '../windows/use-window-event-bridge';
 
-export { runWorkbenchCommandOrPlugin } from '../shell/use-workbench-commands';
+export { runWorkbenchCommandOrPlugin } from '../shell/navigation/use-workbench-commands';
 
 export interface WorkbenchShortcutsDeps {
   store: ReturnType<typeof useWorkspaceStore>;
@@ -67,7 +67,6 @@ export interface WorkbenchShortcutsDeps {
   historyPanel: Ref<boolean>;
   historyPage: Ref<'versions' | 'updates'>;
   referenceGraphOpened: Ref<boolean>;
-  templateLibraryOpen: Ref<boolean>;
   touchOutlineOpen: Ref<boolean>;
   calendarModeOpen: Ref<boolean>;
   selectedDiff: Ref<unknown>;

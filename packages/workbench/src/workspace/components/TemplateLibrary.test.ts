@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue';
 import type { App } from 'vue';
 import TemplateLibrary from './TemplateLibrary.vue';
-import type { DocumentTemplate } from '../workspace-templates';
+import type { DocumentTemplate } from '../demo/workspace-templates';
 
 const mock = vi.hoisted(() => ({ store: null as any }));
 vi.mock('../../stores/workspace', () => ({ useWorkspaceStore: () => mock.store }));

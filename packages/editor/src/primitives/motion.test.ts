@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { installInteractionMotion, springEasing } from './motion';
+import { captureList, installInteractionMotion, springEasing } from './motion';
 
 type Call = { element: HTMLElement; frames: Keyframe[]; options: KeyframeAnimationOptions | number };
 let calls: Call[] = [];
@@ -76,4 +76,40 @@ it('samples springs that start at rest and land exactly on target', () => {
   const peak = Math.max(...Array.from({ length: 100 }, (_, index) => springEasing('bouncy')(index / 100)));
   expect(peak).toBeGreaterThan(1.08);
   expect(Math.max(...Array.from({ length: 100 }, (_, index) => springEasing('smooth')(index / 100)))).toBeLessThanOrEqual(1);
+});
+
+it('cancels interrupted FLIPs and skips fold delays and ghosts in slot mode', () => {
+  const cancelled = vi.fn();
+  Object.defineProperty(HTMLElement.prototype, 'animate', {
+    configurable: true,
+    value(this: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions) {
+      calls.push({ element: this, frames, options });
+      return { cancel: cancelled, onfinish: null, oncancel: null } as unknown as Animation;
+    },
+  });
+  document.body.innerHTML = '<ul><li data-id="slot">slot</li><li data-id="row">row</li></ul>';
+  const root = document.querySelector('ul')!;
+  const row = root.querySelector<HTMLElement>('[data-id="row"]')!;
+  let rowTop = 34;
+  root.getBoundingClientRect = () => ({ left: 0, top: 0, right: 200, bottom: 200, width: 200, height: 200 } as DOMRect);
+  root.getClientRects = () => [root.getBoundingClientRect()] as unknown as DOMRectList;
+  row.getBoundingClientRect = () => ({ left: 0, top: rowTop, right: 200, bottom: rowTop + 32, width: 200, height: 32 } as DOMRect);
+  const firstSlot = root.querySelector<HTMLElement>('[data-id="slot"]')!;
+  firstSlot.getBoundingClientRect = () => ({ left: 0, top: 0, right: 200, bottom: 32, width: 200, height: 32 } as DOMRect);
+
+  const playFirst = captureList(root, 'li[data-id]', el => el.dataset.id, { slot: true });
+  firstSlot.remove();
+  rowTop = 0;
+  playFirst();
+  expect(document.querySelector('[data-motion-ghost]')).toBeNull();
+  const move = calls.find(call => call.element === row)!;
+  expect((move.options as KeyframeAnimationOptions).delay).toBe(0);
+  expect((move.options as KeyframeAnimationOptions).composite).toBeUndefined();
+
+  // Interrupting mid-flight cancels the previous FLIP instead of stacking.
+  rowTop = 16;
+  const playSecond = captureList(root, 'li[data-id]', el => el.dataset.id, { slot: true });
+  rowTop = 34;
+  playSecond();
+  expect(cancelled).toHaveBeenCalledOnce();
 });

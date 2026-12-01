@@ -22,7 +22,7 @@ const sandboxBridge = vi.hoisted(() => ({
   receive: undefined as ((message: unknown) => void) | undefined,
   send: vi.fn(),
 }));
-vi.mock('./sandbox', () => ({
+vi.mock('./sandbox/sandbox', () => ({
   createPluginSandbox: (source: string, receive: (message: unknown) => void) => {
     if (source === TEST_PLUGIN_SOURCE) {
       sandboxBridge.receive = receive;

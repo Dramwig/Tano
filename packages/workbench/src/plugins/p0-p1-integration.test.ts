@@ -14,11 +14,11 @@ import {
   isOverlaySidebarNavHidden,
   overlaySidebarNavOrderStyle,
   resolveOverlayTabView,
-} from './overlay-mapping';
-import { PluginPackageCache } from './packages';
+} from './runtime/overlay-mapping';
+import { PluginPackageCache } from './catalog/packages';
 import { PluginExecutionHost } from './host';
 import type { PluginWorkbenchView } from './workbench';
-import workerSource from './worker.js?raw';
+import workerSource from './sandbox/worker.js?raw';
 
 function createMemoryStorage() {
   const map = new Map<string, string>();

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { centeredSettingsPosition, detachedWindowPosition } from './position';
+import { assistantWindowPosition, centeredSettingsPosition, detachedWindowPosition } from './position';
 
 it('keeps the centered window inside the monitor work area near an edge', () => {
   expect(centeredSettingsPosition(
@@ -29,4 +29,17 @@ it('keeps the independent window visible when released near a monitor edge', () 
     { position: { x: 0, y: 0 }, size: { width: 1920, height: 1040 } },
   );
   expect(position).toEqual({ x: 1400, y: 940 });
+});
+
+it('places the assistant window near the bottom-right of the main window clamped to work area', () => {
+  expect(assistantWindowPosition(
+    { position: { x: 100, y: 80 }, size: { width: 1200, height: 800 } },
+    { width: 480, height: 680 },
+    { position: { x: 0, y: 0 }, size: { width: 1920, height: 1040 } },
+  )).toEqual({ x: 796, y: 176 });
+  expect(assistantWindowPosition(
+    { position: { x: 1600, y: 600 }, size: { width: 1000, height: 800 } },
+    { width: 480, height: 680 },
+    { position: { x: 0, y: 0 }, size: { width: 1920, height: 1040 } },
+  )).toEqual({ x: 1440, y: 360 });
 });

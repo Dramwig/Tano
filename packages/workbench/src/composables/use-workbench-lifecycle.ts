@@ -1,7 +1,7 @@
 import { nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
-import type { useAgentInboxController } from '../assistant/agent-controller';
-import { ASSISTANT_TAB_ID, openAssistantPage } from '../assistant/navigation';
+import type { useAgentInboxController } from '../assistant/agents/agent-controller';
+import { ASSISTANT_TAB_ID, openAssistantPage } from '../assistant/context/navigation';
 import type { useAssistantStore, useInlineAssistantStore } from '../assistant/store';
 import { tableFileId } from '../data-tables/data-tables';
 import { t } from '../i18n/i18n';
@@ -10,6 +10,7 @@ import { expandRecurringPlans } from '../plans/recurrence';
 import { nativeListen as listen } from '../platform/native-bridge';
 import { mobile } from '../platform/platform';
 import type { WorkbenchExtensions } from '../runtime';
+import { preloadAssistantPanel, preloadSettingsPanel } from '../shell/workbench-async-components';
 import type { retainWorkbenchSession } from '../shell/workbench-session';
 import type { usePlanStore } from '../stores/plans';
 import type { useUpdatesStore } from '../stores/updates';
@@ -108,6 +109,7 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
 
   let unmounted = false;
   let reminderTimer: ReturnType<typeof setInterval> | undefined;
+  let cancelSettingsPreload: (() => void) | undefined;
   let unlistenClose: (() => void) | undefined;
   let unlistenWatchError: (() => void) | undefined;
 
@@ -203,6 +205,24 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
     await nextTick();
 
     await history.finishInitialPageRouting(props.createWorkspace);
+    if (unmounted) return;
+    const scheduleIdle = (task: () => void, delayMs: number) => {
+      if (typeof requestIdleCallback === 'function') {
+        const idleId = requestIdleCallback(task, { timeout: delayMs });
+        return () => cancelIdleCallback(idleId);
+      }
+      const timerId = setTimeout(task, delayMs);
+      return () => clearTimeout(timerId);
+    };
+    cancelSettingsPreload = scheduleIdle(() => {
+      if (unmounted) return;
+      void preloadSettingsPanel().finally(() => {
+        if (unmounted) return;
+        cancelSettingsPreload = scheduleIdle(() => {
+          if (!unmounted) void preloadAssistantPanel();
+        }, 2000);
+      });
+    }, 2000);
     if (native && !mobile) {
       void updates.initialize();
     }
@@ -240,6 +260,7 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
   onBeforeUnmount(() => {
     unmounted = true;
     clearInterval(reminderTimer);
+    cancelSettingsPreload?.();
     document.documentElement.style.removeProperty('--sidebar-width');
     workbenchSession.release();
     window.removeEventListener('popstate', history.handlePagePopState);

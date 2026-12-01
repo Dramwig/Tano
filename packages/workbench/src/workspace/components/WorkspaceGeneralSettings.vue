@@ -5,10 +5,10 @@ import { Check, Copy, Download } from 'lucide-vue-next';
 import type { Workspace } from '@tano/protocol';
 import { defaultWorkspaceSettings } from '../workspace-settings';
 import type { WorkspaceSettings, WorkspaceSettingsPatch } from '../workspace-settings';
-import type { PageTitleSource } from '../../shell/page-title-source';
+import type { PageTitleSource } from '../../shell/navigation/page-title-source';
 import { folderHomeFileNames, type FolderHomeFileName } from '../../files/folder-home';
 import WorkspaceIconPicker from './WorkspaceIconPicker.vue';
-import { iconImage } from '../icon-image';
+import { iconImage } from '../icons/icon-image';
 
 const props = defineProps<{
   workspace: (Pick<Workspace, 'name' | 'path' | 'readOnly' | 'canManageSettings'> & { id?: string }) | null;
