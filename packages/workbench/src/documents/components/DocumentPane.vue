@@ -22,7 +22,6 @@ import {
   workbenchPrefsKey,
   workbenchShellKey,
 } from '../../shell/workbench-context';
-import AssistantLauncher from '../../assistant/components/AssistantLauncher.vue';
 import ButtonVisibilityGroup from '../../shell/components/toolbar/ButtonVisibilityGroup.vue';
 import LayoutDocumentChrome from '../../shell/components/toolbar/LayoutDocumentChrome.vue';
 import PageSearch from '../../shell/components/PageSearch.vue';
@@ -62,7 +61,6 @@ const {
   assistant,
   extensions,
   extensionActions,
-  paneButterflyScope,
   documentToolItems,
   closeButtonVisibilityMenus,
   attachments,
@@ -532,13 +530,6 @@ const {
       </main>
     </div>
     <DocumentScrollbar v-if="!touchLayout" :scroll-element="paneScrolls.get(pane.id)" />
-    <AssistantLauncher
-      v-if="assistant.available && !assistant.opened"
-      :scope="paneButterflyScope(pane.id, active.id)"
-      :shortcut="shortcuts.toggleAssistant"
-      :busy="assistant.busy || assistant.applying"
-      @open="openAssistant(pane.id, active.id, { forcePanel: true })"
-    />
   </div>
 </template>
 

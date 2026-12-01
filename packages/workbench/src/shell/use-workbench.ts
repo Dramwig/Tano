@@ -25,6 +25,7 @@ import { native } from '../workspace/adapter';
 import { agentInboxKey, useAgentInboxController } from '../assistant/agents/agent-controller';
 import { butterflyScope } from '../assistant/butterfly/butterfly';
 import { butterflyPerchDirective, provideButterflyController } from '../assistant/butterfly/butterfly-vue';
+import { ASSISTANT_TAB_ID } from '../assistant/context/navigation';
 import { useAssistantStore, useInlineAssistantStore } from '../assistant/store';
 import type { AttachmentStatusUpdate } from '../files/attachment-status';
 import { nativeAttachments } from '../files/attachments';
@@ -42,7 +43,6 @@ import { useWorkbenchPreferences } from '../composables/use-workbench-preference
 import { useWorkbenchSettings } from '../composables/use-workbench-settings';
 import { useWorkbenchShortcuts } from '../composables/use-workbench-shortcuts';
 import { useWorkbenchViews } from '../composables/use-workbench-views';
-import { isTableTab } from '../data-tables/data-tables';
 import { appearanceText } from '../documents/document-appearance';
 import { useDocumentFavicon } from '../documents/document-favicon';
 import { t } from '../i18n/i18n';
@@ -183,14 +183,17 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       store.activeId,
       assistant.available,
       assistant.opened,
-      store.documents.length,
+      assistant.displayMode,
+      assistant.fullscreenTabId,
     ],
     () => {
       butterfly.setContext(
         paneButterflyScope(store.activePaneId, store.activeId),
-        assistant.available &&
+        !!store.workspace &&
+          assistant.available &&
           !assistant.opened &&
-          (isTableTab(store.activeId) || !!store.documentForTab(store.activeId)),
+          store.activeId !== ASSISTANT_TAB_ID &&
+          !assistant.isFullscreenTab(store.activeId),
       );
     },
     { immediate: true },

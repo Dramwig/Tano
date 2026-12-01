@@ -15,7 +15,7 @@ import { assistantCopy } from '../language';
 import { computed, defineAsyncComponent, defineComponent, getCurrentInstance, h, inject, provide, render as renderVNode, shallowRef, type Component, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { agentInboxKey, type useAgentInboxController } from '../agents/agent-controller';
 import { ArrowDown, ArrowLeft, ArrowUp, AtSign, Brain, Code, Eraser, ExternalLink, File as FileIcon, Flame, FoldVertical, GraduationCap, Info, ListChecks, MessageSquarePlus, Server, Sheet, Target, Wand, Bot, Check, ChevronDown, ChevronRight, ChevronsRight, CircleAlert, Copy, Cpu, createLucideIcon, FilePlus2, FileText, GitBranch, History, LoaderCircle, MessageCircle, MessageCirclePlus, Mic, Minus, MoreHorizontal, Pencil, Plug, Plus, RefreshCw, Reply, Quote, Search, Settings2, Sparkles, Square, SquareSlash, Terminal, Trash2, Undo2, X } from 'lucide-vue-next';
-import { confirmEntryReferenceDrop, droppedEntryReferences, entryReferenceDragType, referenceMarkdown } from '@tano/protocol';
+import { confirmEntryReferenceDrop, droppedEntryReferences, editableDocumentKind, entryReferenceDragType, fileHandlers, isDataTableFilePath, referenceMarkdown } from '@tano/protocol';
 import type { AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSkillSummary, AssistantSource, ReferenceIdentity } from '@tano/protocol';
 import {
   applySkillSelection,
@@ -52,7 +52,8 @@ import {
 import { followContentHeight } from '../composer/height-tween';
 import { ComposerEditor, type ComposerEditorSegment } from '../composer/composer-editor';
 import { fileIconRegistry, fileIconRegistryKey } from '../../file-icons/registry';
-import { composerContextKind, mergeWelcomeStarters, welcomeHeading, welcomeStarters, type WelcomeStarter } from '../composer/welcome-starters';
+import { isTableTab, tableFileId } from '../../data-tables/data-tables';
+import { composerContextKind, mergeWelcomeStarters, welcomeHeading, welcomeStarters, type ActiveFileKind, type WelcomeStarter } from '../composer/welcome-starters';
 import { insertTranscriptAtCaret, useVoiceInput } from '../composer/voice-input';
 import {
   appendInlineReferences,
@@ -195,11 +196,35 @@ const historyGroups = computed(() => {
   }
   return groups.filter(group => group.sessions.length);
 });
+const activeFileKind = computed<ActiveFileKind | undefined>(() => {
+  if (assistant.files.length === 1) {
+    const fileId = assistant.files[0]!;
+    const entry = workspace.workspace?.files.find(item => item.id === fileId);
+    if (entry && isDataTableFilePath(entry.path)) return 'table';
+    const openDoc = workspace.documents.find(item => item.id === fileId);
+    if (openDoc?.format === 'code' || (entry && editableDocumentKind(entry.path) === 'code')) return 'code';
+    return 'document';
+  }
+  if (isTableTab(workspace.activeId)) return 'table';
+  if (workspace.active) return workspace.active.format === 'code' ? 'code' : 'document';
+  if (workspace.activeId.startsWith('attachment:')) {
+    const attachment = workspace.tabs.find(tab => tab.id === workspace.activeId)?.attachment;
+    if (attachment) {
+      const preview = fileHandlers.resolve(attachment.path).preview;
+      if (preview === 'image') return 'image';
+      if (preview === 'pdf') return 'pdf';
+      return 'file';
+    }
+  }
+  return undefined;
+});
 const composerContext = computed(() => composerContextKind({
   hasSelection: !!assistant.selection,
   fileCount: assistant.files.length,
   attachmentCount: assistant.attachments.length,
   hasActiveDocument: !!workspace.active,
+  activeFileKind: activeFileKind.value,
+  attachmentKinds: assistant.attachments.map(item => item.kind),
 }));
 type WelcomeItem =
   | { kind: 'builtin'; id: string; label: string; icon: Component; starter: WelcomeStarter }
@@ -1592,10 +1617,17 @@ function startNewSession() {
 function preparePrompt(starter: WelcomeStarter) {
   closePopover();
   const prompt = starter.prompt;
-  const fileId = workspace.active?.id;
-  if (starter.attachActiveDocument && !assistant.files.length && fileId) {
-    if (assistant.files.length >= 20) { notice.value = t('一次最多选择 20 篇文档，请先移除一篇参考文档'); return; }
-    assistant.files.push(fileId);
+  if (starter.attachActiveDocument && !assistant.files.length && !assistant.attachments.length) {
+    const fileId = isTableTab(workspace.activeId)
+      ? tableFileId(workspace.activeId)
+      : workspace.active?.id;
+    if (fileId) {
+      if (assistant.files.length >= 20) { notice.value = t('一次最多选择 20 篇文档，请先移除一篇参考文档'); return; }
+      assistant.files.push(fileId);
+    } else if (workspace.activeId.startsWith('attachment:')) {
+      const attachment = workspace.tabs.find(tab => tab.id === workspace.activeId)?.attachment;
+      if (attachment) void assistant.attachWorkspaceFile(attachment);
+    }
   }
   assistant.setBuiltInPrompt(prompt);
   void nextTick(() => composerEditor.value?.focus());
@@ -2637,7 +2669,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 @media (prefers-reduced-motion: reduce) { .assistant-composer-area .assistant-popover { animation: none; transition: none; } }
 .assistant-composer-area-question { display: flex; flex-direction: column; flex-shrink: 1; min-height: 0; max-height: min(60%, 460px); }
 /* --assistant-composer-bleed：输入区向左探出、再用等量内边距抵回，文字位置不变，行首引用的悬停底色不会被裁掉。 */
-.assistant-composer { --assistant-composer-padding-inline: 16px; --assistant-composer-bleed: 6px; --assistant-composer-muted: color-mix(in srgb, var(--text-secondary) 80%, var(--paper)); --assistant-composer-placeholder: color-mix(in srgb, var(--muted) 85%, var(--paper)); --assistant-composer-line: color-mix(in srgb, var(--line) 70%, var(--paper)); position: relative; padding: 13px var(--assistant-composer-padding-inline) 9px; border: 1px solid var(--assistant-composer-line); border-radius: calc(var(--radius-card, 10px) + 12px); background: var(--paper); box-shadow: 0 2px 6px -2px rgb(0 0 0 / 6%); transition: border-color var(--motion-base) var(--ease-standard), box-shadow var(--motion-base) var(--ease-standard); }
+.assistant-composer { --assistant-composer-padding-inline: 16px; --assistant-composer-bleed: 6px; --assistant-composer-muted: color-mix(in srgb, var(--text-secondary) 80%, var(--paper)); --assistant-composer-placeholder: color-mix(in srgb, var(--muted) 85%, var(--paper)); --assistant-composer-line: color-mix(in srgb, var(--line) 70%, var(--paper)); position: relative; margin: 0; padding: 13px var(--assistant-composer-padding-inline) 9px; border: 1px solid var(--assistant-composer-line); border-radius: calc(var(--radius-card, 10px) + 12px); background: var(--paper); box-shadow: 0 2px 6px -2px rgb(0 0 0 / 6%); transition: border-color var(--motion-base) var(--ease-standard), box-shadow var(--motion-base) var(--ease-standard); }
 .assistant-composer:focus-within { border-color: color-mix(in srgb, var(--line) 100%, var(--paper)); box-shadow: 0 4px 14px -6px rgb(0 0 0 / 10%); }
 .assistant-composer.is-drop-target { border-color: var(--syntax-blue); background: color-mix(in srgb, var(--syntax-blue) 4%, var(--paper)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--syntax-blue) 16%, transparent); }
 :global(:root[data-theme='dark'] .assistant-composer) { --assistant-composer-placeholder: var(--assistant-composer-muted); }

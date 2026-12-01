@@ -45,7 +45,7 @@ import { resolveOverlayTabView } from '../../plugins/runtime/overlay-mapping';
 import WorkbenchSettings from '../../settings/components/WorkbenchSettings.vue';
 import WorkspacePanes from './WorkspacePanes.vue';
 import { usePlanSyncStore } from '../../stores/plan-sync';
-import type { DocumentTab } from '../../stores/workspace-types';
+import type { DocumentTab, OpenDocument } from '../../stores/workspace-types';
 
 const windowContext = useWindowContext();
 const isAuxiliaryWindow = windowContext.id !== 'main';
@@ -163,6 +163,22 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
     tab,
   });
 }
+
+function showPaneAssistantLauncher(activeId: string) {
+  return (
+    !!workspace.value &&
+    assistant.value.available &&
+    !assistant.value.opened &&
+    activeId !== ASSISTANT_TAB_ID &&
+    !assistant.value.isFullscreenTab(activeId)
+  );
+}
+
+function assistantLauncherLabel(activeId: string, active?: OpenDocument) {
+  if (active) return t('聊聊这篇文档');
+  if (isTableTab(activeId)) return t('聊聊这张数据表');
+  return t('聊聊当前工作区');
+}
 </script>
 
 <template>
@@ -278,23 +294,14 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
             />
           </KeepAlive>
 
-          <div v-if="workspace && isTableTab(pane.activeId)" class="data-table-assistant-page">
-            <DataTablePage
-              :key="`${workspace.id}:${pane.activeId}`"
-              :table-id="tableFileId(pane.activeId)"
-              :touch-layout="touchLayout"
-              :comment-author="extensions.commentAuthor?.() ?? { id: 'local', name: t('本机用户') }"
-              :controls-target="isAuxiliaryWindow ? undefined : `#data-table-controls-${pane.id}`"
-            />
-            <AssistantLauncher
-              v-if="assistant.available && !assistant.opened"
-              :scope="paneButterflyScope(pane.id, pane.activeId)"
-              :shortcut="shortcuts.toggleAssistant"
-              :context-label="t('聊聊这张数据表')"
-              :busy="assistant.busy || assistant.applying"
-              @open="openAssistant(pane.id, pane.activeId, { forcePanel: true })"
-            />
-          </div>
+          <DataTablePage
+            v-if="workspace && isTableTab(pane.activeId)"
+            :key="`${workspace.id}:${pane.activeId}`"
+            :table-id="tableFileId(pane.activeId)"
+            :touch-layout="touchLayout"
+            :comment-author="extensions.commentAuthor?.() ?? { id: 'local', name: t('本机用户') }"
+            :controls-target="isAuxiliaryWindow ? undefined : `#data-table-controls-${pane.id}`"
+          />
           <FolderView
             v-if="workspace && tab?.directory"
             :directory="tab.directory"
@@ -445,6 +452,14 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
               (activeDocumentSidebarView ||
                 (active.format !== 'code' && showOutline && (!touchLayout || touchOutlineOpen)))
             "
+          />
+          <AssistantLauncher
+            v-if="showPaneAssistantLauncher(pane.activeId)"
+            :scope="paneButterflyScope(pane.id, pane.activeId)"
+            :shortcut="shortcuts.toggleAssistant"
+            :context-label="assistantLauncherLabel(pane.activeId, active)"
+            :busy="assistant.busy || assistant.applying"
+            @open="openAssistant(pane.id, pane.activeId, { forcePanel: true })"
           />
         </div>
       </div>

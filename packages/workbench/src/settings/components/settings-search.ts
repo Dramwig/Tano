@@ -128,6 +128,7 @@ export function buildSettingSearchEntries(options: {
       settingSearchEntry('shortcuts', `shortcut-${item.id}`, item.label, 'scope' in item ? item.scope : '', 'shortcut keybinding keyboard'),
     ),
     settingSearchEntry('assistant', 'assistant-connections', '模型连接', '管理助手使用的 API 或 CLI 连接。', 'assistant model connection API CLI'),
+    settingSearchEntry('assistant', 'assistant-auto-reference-file', '默认引用当前页面文件', '打开助手时自动将当前打开的文档或数据表加入参考上下文；关闭后仍可手动 @ 引用或选中文本提问。', 'assistant context reference active file document table'),
     ...featureDefinitions.map((feature) =>
       settingSearchEntry('documents', `documents-${feature.key}`, feature.label, '', 'Markdown extension'),
     ),

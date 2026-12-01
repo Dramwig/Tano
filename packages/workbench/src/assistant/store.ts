@@ -1,13 +1,16 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
 import {
+  fileHandlers,
   isAssistantModelId,
   parseAssistantSession,
   parseAssistantAnswers,
+  relativeWorkspaceReference,
 } from '@tano/protocol';
-import type { AssistantQuestion, AssistantQuestionAnswer, AssistantUserInput } from '@tano/protocol';
+import type { AssistantQuestion, AssistantQuestionAnswer, AssistantUserInput, FileEntry } from '@tano/protocol';
 import type { AssistantActivity, AssistantConnection, AssistantQuotaResult, AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSession, AssistantSkillSummary, AssistantSource, AssistantTranscriptionRequest } from '@tano/protocol';
 import { useWorkspaceStore } from '../stores/workspace';
+import { nativeAttachments } from '../files/attachments';
 import { recordHelpCompleted } from '../help/help-checklist';
 import { useWorkbenchRuntime } from '../runtime';
 import { demoAssistantTransport, nativeAssistantTransport } from './transport';
@@ -66,12 +69,17 @@ export const assistantConnectionRequiredMessage = '请先配置模型连接';
 
 const displayModePreferenceKey = 'tano.preference.assistantDisplayMode';
 const codingModePreferenceKey = 'tano.preference.assistantCodingMode';
+const autoReferenceActiveFilePreferenceKey = 'tano.preference.assistantAutoReferenceActiveFile';
 function preferredDisplayMode(): 'sidebar' | 'floating' {
   try { return localStorage.getItem(displayModePreferenceKey) === 'sidebar' ? 'sidebar' : 'floating'; }
   catch { return 'floating'; }
 }
 function preferredCodingMode(): boolean {
   try { return localStorage.getItem(codingModePreferenceKey) !== '0'; }
+  catch { return true; }
+}
+function preferredAutoReferenceActiveFile(): boolean {
+  try { return localStorage.getItem(autoReferenceActiveFilePreferenceKey) !== '0'; }
   catch { return true; }
 }
 
@@ -195,6 +203,15 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       /* Storage may be unavailable. */
     }
   }
+  const autoReferenceActiveFile = ref(preferredAutoReferenceActiveFile());
+  function setAutoReferenceActiveFile(enabled: boolean) {
+    autoReferenceActiveFile.value = enabled;
+    try {
+      localStorage.setItem(autoReferenceActiveFilePreferenceKey, enabled ? '1' : '0');
+    } catch {
+      /* Storage may be unavailable. */
+    }
+  }
   const opened = ref(false), loading = ref(false), busy = ref(false), applying = ref(false);
   const displayMode = ref<AssistantDisplayMode>(inline ? 'floating' : preferredDisplayMode());
   const fullscreenTabId = ref('');
@@ -311,6 +328,44 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
   }
   function removeAttachment(id: string) {
     if (!loading.value && !applying.value && (queueEnabled || !busy.value)) attachments.value = attachments.value.filter(item => item.id !== id);
+  }
+  async function attachWorkspaceFile(file: Pick<FileEntry, 'path' | 'name'>): Promise<boolean> {
+    const currentWorkspace = workspace.workspace;
+    if (!attachmentsEnabled || !currentWorkspace || busy.value || loading.value || applying.value) return false;
+    const fingerprint = `workspace:${currentWorkspace.id}:${file.path}`;
+    if (attachments.value.some(item => item.fingerprint === fingerprint)) return false;
+    const attachmentService = runtime.attachments
+      ?? (runtime.native && runtime.adapter.mode === 'desktop' ? nativeAttachments : undefined);
+    let bytes: Uint8Array | undefined;
+    try {
+      if (attachmentService?.readAttachment) {
+        bytes = await attachmentService.readAttachment(currentWorkspace.id, file.path);
+      } else if (attachmentService?.imageUrl) {
+        const url = attachmentService.imageUrl(currentWorkspace, '', relativeWorkspaceReference('', file.path));
+        if (!url) return false;
+        const response = await fetch(url);
+        if (!response.ok) return false;
+        bytes = new Uint8Array(await response.arrayBuffer());
+      } else {
+        return false;
+      }
+    } catch {
+      return false;
+    }
+    if (
+      !opened.value ||
+      busy.value ||
+      loading.value ||
+      applying.value ||
+      workspace.workspace?.id !== currentWorkspace.id ||
+      attachments.value.some(item => item.fingerprint === fingerprint)
+    ) {
+      return false;
+    }
+    const mime = fileHandlers.resolve(file.path).mime;
+    const attachmentFile = new File([bytes.slice().buffer], file.name, { type: mime });
+    const added = addClipboardAttachments([attachmentFile], [fingerprint]);
+    return added.items.length > 0;
   }
   let builtInPrompt: string | undefined;
   // 引用以 `@…` 串写进正文（追加在末尾）时，内置提示词仍算内置来源。
@@ -1207,7 +1262,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     stop();
     abortModels();
   });
-  return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, toggleCodingMode, workflowMode, setWorkflowMode, approvePlanAndExecute, synthesizeGrillToPlan, continueGoal, btw, askBtw, stopBtw, dismissBtw, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
-    files, pluginContextKeys, togglePluginContext, availableSkills, refreshSkills, compactCurrentSession, forkSession, rollbackCodeRun, attachmentsEnabled, attachments, addClipboardAttachments, removeAttachment, selection, prompt, hasDraft, setBuiltInPrompt, queuedMessages, enqueue, removeQueued, clearQueue, editQueued, steerQueued, steerDraft, resumeQueue, canTranscribeApi, transcribeAudio, error, progress, pendingUserInput, startDocumentDraft, submitUserInput, reasoningEffort, selectReasoningEffort, replyTarget, open, stop, settle, send, newSession, selectSession, deleteSession, review, verify,
+  return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, toggleCodingMode, autoReferenceActiveFile, setAutoReferenceActiveFile, workflowMode, setWorkflowMode, approvePlanAndExecute, synthesizeGrillToPlan, continueGoal, btw, askBtw, stopBtw, dismissBtw, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
+    files, pluginContextKeys, togglePluginContext, availableSkills, refreshSkills, compactCurrentSession, forkSession, rollbackCodeRun, attachmentsEnabled, attachments, addClipboardAttachments, attachWorkspaceFile, removeAttachment, selection, prompt, hasDraft, setBuiltInPrompt, queuedMessages, enqueue, removeQueued, clearQueue, editQueued, steerQueued, steerDraft, resumeQueue, canTranscribeApi, transcribeAudio, error, progress, pendingUserInput, startDocumentDraft, submitUserInput, reasoningEffort, selectReasoningEffort, replyTarget, open, stop, settle, send, newSession, selectSession, deleteSession, review, verify,
     undo, reject, publishSuggestions, saveConnection, removeConnection, reloadConnections, checkConnection, readConnectionKey, queryQuota, saveQuota, setManaged: (check: (id: string) => boolean) => { managed = check; } };
 }
