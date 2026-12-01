@@ -227,7 +227,8 @@ function weekCells(week: Date, rendered: boolean): CellDayView[] {
   color: var(--text-secondary);
   font-size: 12px;
 }
-.calendar-month-date.month-start { width: auto; min-width: 26px; padding: 0 8px; color: var(--text); font-weight: 600; }
+.calendar-month-date.month-start { width: auto; min-width: 26px; padding: 0 8px; font-weight: 600; }
+.calendar-month-date.month-start:not(.today) { color: var(--text); }
 .calendar-month-date:hover:not(.today) { background: var(--hover); color: var(--text); }
 .calendar-month-date.today:hover { background: var(--green-fill-hover); color: var(--on-accent, white); }
 .calendar-month-event { width: 100%; }

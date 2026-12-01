@@ -50,7 +50,7 @@ test('workspace browsing preserves content and assistant drafts across entry poi
   await expect(editor).toBeVisible();
   await expect(page).toHaveURL(/\/p\//);
   const original = page.url();
-  await selectView(page, '事件与任务');
+  await selectView(page, '计划');
   await expect(editor).toBeVisible();
   expect(page.url()).toBe(original);
   await expect(page.getByRole('button', { name: '计划范围', exact: true })).toBeDisabled();
@@ -116,7 +116,7 @@ test('module navigation keeps the main content until a sidebar item is opened', 
   const content = await calendar.textContent();
   const calendarUrl = page.url();
   await selectContext(page, 'workspace');
-  await selectView(page, '事件与任务');
+  await selectView(page, '计划');
   await expect(calendar).toBeVisible();
   await expect(calendar).toHaveText(content);
   if (await messages.count()) {

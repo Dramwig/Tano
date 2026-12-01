@@ -145,7 +145,14 @@ export function openAuxWindow(options: AuxWindowOptions, opener: Window = window
     popup.close();
     throw new AuxWindowError(`新窗口不同源，无法共享 JS：${String(error)}`);
   }
-  // about:blank starts with an empty document; give it a minimal skeleton.
+  // about:blank starts in Quirks Mode without a doctype (which e.g. gives <form>
+  // a default 1em bottom margin in Chromium). Write an HTML5 doctype so auxiliary
+  // windows match the main window's Standards Mode layout.
+  if (!target.doctype) {
+    target.open();
+    target.write('<!doctype html><html><head></head><body></body></html>');
+    target.close();
+  }
   if (!target.head) target.documentElement.append(target.createElement('head'));
   if (!target.body) target.documentElement.append(target.createElement('body'));
   target.title = options.title;

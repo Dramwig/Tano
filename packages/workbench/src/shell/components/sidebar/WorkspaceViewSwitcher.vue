@@ -18,7 +18,7 @@ const emit = defineEmits<{ open: []; 'update:modelValue': [value: string] }>();
 const views = computed(() => {
   const base = [
     { id: 'repository', label: t('文件'), icon: FolderOpen },
-    ...(store.workspaceSettings.showPlan ? [{ id: 'events', label: t('事件与任务'), icon: CalendarDays }] : []),
+    ...(store.workspaceSettings.showPlan ? [{ id: 'events', label: t('计划'), icon: CalendarDays }] : []),
     ...(assistant.available ? [{ id: 'assistant', label: t('助手'), icon: Bot }] : []),
     ...(store.workspaceSettings.showPlugins ? [{ id: 'plugin-views', label: t('插件'), icon: Puzzle }] : []),
     ...store.pluginViews.filter(view => view.location === 'sidebar').map(view => ({ id: `plugin-sidebar:${view.key}`, label: view.label, icon: PluginIcon, pluginId: view.pluginId })),
