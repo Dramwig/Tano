@@ -18,8 +18,8 @@ async function openPluginCenter(page) {
   await page.getByRole('button', { name: /^切换上下文：/ }).click();
   await page.getByRole('button', { name: '更多操作', exact: true }).click();
   await page.getByRole('menuitem', { name: /命令中心/ }).click();
-  await page.getByRole('combobox', { name: '搜索命令' }).fill('打开插件中心');
-  await page.getByRole('option').filter({ hasText: '打开插件中心' }).click();
+  await page.getByRole('combobox', { name: '搜索命令' }).fill('打开市场');
+  await page.getByRole('option').filter({ hasText: '打开市场' }).click();
 }
 
 async function showInstalledPlugins(page) {
@@ -435,7 +435,7 @@ test('watches source edits through developer mode, keeps the last build on compi
 test('stores large packages in IndexedDB, migrates legacy bytes, and enforces the cache quota atomically', async ({ page }) => {
   await page.goto(origin);
   const result = await page.evaluate(async moduleUrl => {
-    const { PluginPackageCache, pluginIntegrity } = await import(`${moduleUrl}/packages.ts`);
+    const { PluginPackageCache, pluginIntegrity } = await import(`${moduleUrl}/catalog/packages.ts`);
     const { documentOverviewPlugin } = await import(`${moduleUrl}/example.ts`);
     const cache = new PluginPackageCache();
     const legacyHash = await pluginIntegrity(documentOverviewPlugin);
@@ -510,7 +510,7 @@ for (const desktopCsp of [true, false]) for (const navigation of ['navigation', 
   });
   await page.goto(origin);
   await page.evaluate(async moduleUrl => {
-    const { createPluginUiSandbox, uiInnerBootstrap } = await import(`${moduleUrl}/ui-sandbox.ts`);
+    const { createPluginUiSandbox, uiInnerBootstrap } = await import(`${moduleUrl}/sandbox/ui-sandbox.ts`);
     const container = document.createElement('div'); container.style.cssText = 'position:fixed;inset:0;height:400px;z-index:99999;background:white'; document.body.append(container);
     window.uiMessages = []; window.uiFailure = ''; window.uiLogs = [];
     window.uiSandbox = createPluginUiSandbox(container, { html: '<h1 id="state"></h1><button id="send">发送界面消息</button><button id="navigate">测试导航</button><button id="form">测试表单</button>',
@@ -615,7 +615,7 @@ test('runs the SDK in a CSP sandbox and blocks ambient network, cookies and pare
   await page.goto(origin);
   const result = await page.evaluate(async moduleUrl => {
     const { PluginExecutionHost } = await import(`${moduleUrl}/host.ts`);
-    const { PluginPackageCache } = await import(`${moduleUrl}/packages.ts`);
+    const { PluginPackageCache } = await import(`${moduleUrl}/catalog/packages.ts`);
     const { documentOverviewPlugin } = await import(`${moduleUrl}/example.ts`);
     const pkg = { ...documentOverviewPlugin, source: `
       const checks = { document: typeof document, localStorage: typeof localStorage, parent: typeof parent };
@@ -785,7 +785,7 @@ test('uses plugin pages without desktop tabs, sidebar, settings, menus, palette 
   await expect(sidebar.getByText('示例命令 4 文档', { exact: true })).toBeVisible();
   await selectWorkspaceSidebarTab(page, '插件');
   await sidebar.getByLabel('更多操作', { exact: true }).click();
-  await sidebar.getByRole('button', { name: '插件中心…', exact: true }).click();
+  await sidebar.getByRole('button', { name: '打开市场…', exact: true }).click();
   await page.locator('.plugin-center:not(.plugin-center-sidebar)').getByRole('button', { name: /^已安装/ }).click();
   await page.locator('.plugin-center:not(.plugin-center-sidebar)').getByRole('button', { name: '查看工作台示例详情' }).click();
   await page.getByRole('button', { name: '停用插件', exact: true }).click();

@@ -7,7 +7,7 @@ export async function openPluginCenter(page) {
   await selectWorkspaceSidebarTab(page, '插件');
   const sidebar = page.getByRole('region', { name: '插件', exact: true });
   await sidebar.getByLabel('更多操作', { exact: true }).click();
-  await sidebar.getByRole('button', { name: '插件中心…', exact: true }).click();
+  await sidebar.getByRole('button', { name: '打开市场…', exact: true }).click();
 }
 
 export async function openPluginImport(page) {

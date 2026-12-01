@@ -160,7 +160,7 @@ test('legacy plugin navigation opens the merged sidebar', async ({ page }) => {
   await expect(sidebar.locator('.outline-search')).toHaveCSS('border-radius', '6px');
   await expect(sidebar.locator('details[open] .dropdown')).toHaveCSS('opacity', '1');
   await page.screenshot({ path: test.info().outputPath('plugin-explorer-controls.png') });
-  await sidebar.getByRole('button', { name: '插件中心…', exact: true }).click();
+  await sidebar.getByRole('button', { name: '打开市场…', exact: true }).click();
   await expect(page.locator('.plugin-center:not(.plugin-center-sidebar)')).toBeVisible();
   await expect(viewTabs(page).getByRole('tab', { name: '插件', exact: true })).toHaveCount(1);
   await expect(viewTabs(page).getByRole('tab')).toHaveCount(4);
