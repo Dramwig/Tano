@@ -1,17 +1,24 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest';
+import { localePreferenceKey } from '@tano/workbench/locale';
 
 const app = vi.hoisted(() => ({
   mount: vi.fn(),
+  unmount: vi.fn(),
   tick: vi.fn<() => Promise<void>>(),
   platform: vi.fn<() => Promise<void>>(),
   create: vi.fn(),
+  feature: vi.fn<() => boolean>(),
   windowLabel: 'main',
   print: vi.fn<() => Promise<boolean>>(),
 }));
 vi.mock('vue', async importOriginal => ({
   ...await importOriginal<typeof import('vue')>(),
-  createApp: (...args: unknown[]) => { app.create(...args); return { use: () => ({ mount: app.mount }) }; },
+  createApp: (...args: unknown[]) => {
+    app.create(...args);
+    const vueApp = { mount: app.mount, unmount: app.unmount, use: () => vueApp };
+    return vueApp;
+  },
   nextTick: app.tick,
 }));
 vi.mock('pinia', () => ({ createPinia: () => ({}) }));
@@ -22,6 +29,7 @@ vi.mock('@tano/workbench/adapter', () => ({ native: true, NativeAdapter: class {
 vi.mock('@tano/workbench/platform', () => ({ mobile: false, initializePlatform: app.platform }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: app.windowLabel }) }));
 vi.mock('@tano/workbench/styles.css', () => ({}));
+vi.mock('@tano/workbench/features', () => ({ isFeatureEnabled: app.feature }));
 vi.mock('@tano/workbench/settings-window', () => ({ settingsWindowRequest: () => undefined }));
 vi.mock('@tano/workbench/print-window', () => ({ startDocumentPrintWindow: app.print }));
 vi.mock('@tano/workbench/plugins/catalog', () => ({ HttpPluginCatalog: class {} }));
@@ -34,10 +42,13 @@ vi.mock('./StandaloneFile.vue', () => ({ default: { name: 'StandaloneFile' } }))
 vi.mock('@tano/workbench/desktop-window', () => ({ default: {} }));
 
 beforeEach(() => {
+  document.body.innerHTML = '<div id="app"><main id="tano-startup">Loading</main></div>';
   app.mount.mockReset();
+  app.unmount.mockReset();
   app.tick.mockReset().mockResolvedValue(undefined);
   app.platform.mockReset().mockResolvedValue(undefined);
   app.create.mockReset();
+  app.feature.mockReset().mockReturnValue(false);
   app.windowLabel = 'main';
   app.print.mockReset().mockResolvedValue(false);
 });
@@ -85,4 +96,60 @@ it('preserves timeout recovery when platform initialization finishes after cance
   platformReady();
   await expect(starting).rejects.toThrow('Startup timed out');
   expect(app.mount).not.toHaveBeenCalled();
+});
+
+it('mounts the workbench in the kernel child container when agentKernel is enabled', async () => {
+  app.feature.mockReturnValue(true);
+  const { start } = await import('./start');
+  await start();
+  const root = document.getElementById('app')!;
+  const host = root.firstElementChild as HTMLElement;
+  expect(app.feature).toHaveBeenCalledExactlyOnceWith('agentKernel');
+  expect(app.create).toHaveBeenCalledExactlyOnceWith(expect.anything(), { view: { name: 'WorkspaceShell' } });
+  expect(app.mount).toHaveBeenCalledExactlyOnceWith(host);
+  expect(host.parentElement).toBe(root);
+  expect(host.style.display).toBe('contents');
+  expect(document.getElementById('tano-startup')).toBeNull();
+  expect(app.tick).toHaveBeenCalledOnce();
+});
+
+it('mounts directly on #app when agentKernel is disabled', async () => {
+  const { start } = await import('./start');
+  await start();
+  expect(app.feature).toHaveBeenCalledExactlyOnceWith('agentKernel');
+  expect(app.mount).toHaveBeenCalledExactlyOnceWith('#app');
+});
+
+it.each([
+  ['zh-CN', '无法打开同页', '重新启动', '复制错误信息'],
+  ['en-US', 'Unable to open Tano', 'Reload', 'Copy error details'],
+])('shows localized kernel recovery for %s when workbench activation fails', async (locale, title, restart, copy) => {
+  app.feature.mockReturnValue(true);
+  app.mount.mockImplementation(() => { throw new Error('Workbench mount failed'); });
+  localStorage.setItem(localePreferenceKey, locale);
+  const { start } = await import('./start');
+  await start();
+  const root = document.getElementById('app')!;
+  expect(root.querySelector('h1')?.textContent).toBe(title);
+  expect(root.querySelector('pre')?.textContent).toContain('Workbench mount failed');
+  expect([...root.querySelectorAll('button')].map(button => button.textContent)).toEqual([restart, copy]);
+  expect(app.tick).not.toHaveBeenCalled();
+});
+
+it('unmounts a kernel-booted workbench on timeout while awaiting its DOM updates', async () => {
+  app.feature.mockReturnValue(true);
+  let flushed!: () => void;
+  app.tick.mockImplementation(() => new Promise<void>(resolve => { flushed = resolve; }));
+  const { start } = await import('./start');
+  const controller = new AbortController();
+  const starting = start(controller.signal);
+  const rejected = expect(starting).rejects.toThrow('Startup timed out');
+  await vi.waitFor(() => expect(app.tick).toHaveBeenCalledOnce());
+  controller.abort(new Error('Startup timed out'));
+  const root = document.getElementById('app')!;
+  root.textContent = 'host timeout recovery';
+  flushed();
+  await rejected;
+  expect(app.unmount).toHaveBeenCalledOnce();
+  expect(root.textContent).toBe('host timeout recovery');
 });

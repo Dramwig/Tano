@@ -11,6 +11,7 @@ import { HttpPluginCatalog } from '@tano/workbench/plugins/catalog';
 import { createNativePluginConnections, createNativePluginServices } from '@tano/workbench/plugins/native';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { startDocumentPrintWindow } from '@tano/workbench/print-window';
+import { isFeatureEnabled } from '@tano/workbench/features';
 
 export async function start(signal?: AbortSignal) {
   await initializeUiLocale();
@@ -42,12 +43,50 @@ export async function start(signal?: AbortSignal) {
   const plugins = { ...(catalogUrl ? { catalog: new HttpPluginCatalog(catalogUrl) } : {}),
     ...(native && !mobile ? { native: createNativePluginServices(), connections: createNativePluginConnections() } : {}) };
   const pinia = configureWorkbench(createPinia(), { ...storage, native, mobile, plugins, extensions: () => extensions });
-  watchEffect(() => {
+  const startTitleEffect = () => watchEffect(() => {
     document.documentElement.lang = uiLocale.value;
     document.title = native
       ? t('Tano / 同页 — 本地工作区')
       : locale === 'en-us' ? 'Tano — English Markdown demo' : 'Tano / 同页 — 中文 Markdown 演示';
   });
+  if (isFeatureEnabled('agentKernel')) {
+    const [{ createKernel }, { createTanoWorkbenchModule }, { tanoRecoveryCopy }] = await Promise.all([
+      import('@tano/kernel'),
+      import('./distro/tano-workbench-module'),
+      import('./distro/recovery-copy'),
+    ]);
+    signal?.throwIfAborted();
+    const root = document.getElementById('app');
+    if (!root) throw new Error('找不到工作台根元素');
+    const kernel = createKernel({ recoveryCopy: tanoRecoveryCopy(uiLocale.value) });
+    kernel.attachRoot(root);
+    const workbench = createTanoWorkbenchModule({
+      view: view.default, desktopFrame: native && !mobile ? desktopFrame!.default : undefined,
+      pinia, startTitleEffect,
+    });
+    const unload = () => kernel.unload(workbench.manifest.id);
+    const abort = () => { void unload(); };
+    signal?.addEventListener('abort', abort, { once: true });
+    try {
+      try {
+        await kernel.load(workbench);
+      } catch (error) {
+        signal?.throwIfAborted();
+        await kernel.enterRecovery(error, signal);
+        return;
+      }
+      signal?.throwIfAborted();
+      await nextTick();
+      signal?.throwIfAborted();
+    } catch (error) {
+      await unload();
+      throw error;
+    } finally {
+      signal?.removeEventListener('abort', abort);
+    }
+    return;
+  }
+  startTitleEffect();
   const app = native && !mobile
     ? createApp(desktopFrame!.default, { view: view.default })
     : createApp(view.default);

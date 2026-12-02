@@ -12,6 +12,7 @@ export { createFeatureGate, defineFeatures, resolveFeatureChannel };
 export type { FeatureChannel, FeatureDefinition };
 
 export const features = defineFeatures({
+  agentKernel: { status: 'dev', note: 'Boot the workbench as a factory module on the agent-native kernel (ADR 0001).' },
   assistantClipboardAttachments: { status: 'dev', note: 'Paste local files and images into the assistant composer.' },
   codeFileEditing: { status: 'dev', note: 'In-place CodeMirror editing with three-way merge for plain-text and source code files.' },
   desktopMailClient: { status: 'dev', note: 'Desktop native IMAP/SMTP mail client with calendar and document integration.' },
