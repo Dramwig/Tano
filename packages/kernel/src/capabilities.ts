@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: MIT
 import type { ModuleScope } from './scope';
 import { createStorageCapability, STORAGE_CAPABILITY, type StorageDriver } from './storage';
+import { isSandboxMethod } from './sandbox/index';
+import type { CapabilityEffects } from './types';
+
+const STAGED = Object.freeze({ ok: false, reason: 'staged' } as const);
 
 interface Provider {
   scope?: ModuleScope;
   value: unknown;
+  reads?: ReadonlySet<string>;
 }
 
 export class CapabilityTable {
@@ -14,7 +19,7 @@ export class CapabilityTable {
     storage: StorageDriver | undefined,
     private readonly onWithdraw: (name: string, providerId: string) => void,
   ) {
-    if (storage) this.#providers.set(STORAGE_CAPABILITY, { value: createStorageCapability(storage) });
+    if (storage) this.#providers.set(STORAGE_CAPABILITY, { value: createStorageCapability(storage), reads: new Set(['read']) });
   }
 
   inspect(): Record<string, string> {
@@ -23,7 +28,7 @@ export class CapabilityTable {
     ));
   }
 
-  bind(scope: ModuleScope, previous?: ModuleScope) {
+  bind(scope: ModuleScope, previous?: ModuleScope, staged = Boolean(previous)) {
     const { id, requires = [], provides = [] } = scope.manifest;
     const registered = new Map<string, Provider>();
     let replacing = previous;
@@ -42,6 +47,38 @@ export class CapabilityTable {
       }
       return resolve(name);
     };
+    const requireProvider = (name: string) => {
+      const provider = access(name);
+      if (!provider) throw new Error(`Missing capability "${name}" for ${id}`);
+      return provider;
+    };
+    const methodOf = (value: unknown, method: string) => {
+      if (!value || (typeof value !== 'object' && typeof value !== 'function')) return undefined;
+      const descriptor = Object.getOwnPropertyDescriptor(value, method);
+      return typeof descriptor?.value === 'function' ? descriptor.value : undefined;
+    };
+    const call = (name: string, method: string, args: readonly unknown[]) => {
+      if (!isSandboxMethod(method) || !Array.isArray(args)) throw new Error('Invalid capability call');
+      const provider = requireProvider(name);
+      const invoke = methodOf(provider.value, method);
+      if (!invoke) throw new Error(`Unknown method "${method}" for capability "${name}"`);
+      if (staged && !published && !provider.reads?.has(method)) return STAGED;
+      return Reflect.apply(invoke, provider.value, args);
+    };
+    const handle = (name: string, provider: Provider) => {
+      const { value } = provider;
+      if (!staged || !value || (typeof value !== 'object' && typeof value !== 'function')) return value;
+      if (typeof value === 'function') {
+        return (...args: unknown[]) => {
+          const current = requireProvider(name).value;
+          if (typeof current !== 'function') throw new Error(`Invalid callable capability "${name}"`);
+          return published ? Reflect.apply(current, undefined, args) : STAGED;
+        };
+      }
+      return Object.freeze(Object.fromEntries(Object.keys(value)
+        .filter(method => isSandboxMethod(method) && methodOf(value, method))
+        .map(method => [method, (...args: unknown[]) => call(name, method, args)])));
+    };
     const assertAvailable = (name: string) => {
       const provider = this.#providers.get(name);
       if (provider && provider.scope !== replacing) {
@@ -56,20 +93,22 @@ export class CapabilityTable {
 
     return {
       capability<T>(name: string): T {
-        const provider = access(name);
-        if (!provider) throw new Error(`Missing capability "${name}" for ${id}`);
-        return provider.value as T;
+        return handle(name, requireProvider(name)) as T;
       },
       optionalCapability<T>(name: string): T | undefined {
-        return access(name)?.value as T | undefined;
+        const provider = access(name);
+        return provider ? handle(name, provider) as T : undefined;
       },
-      provide: <T>(name: string, value: T) => {
+      call,
+      provide: <T>(name: string, value: T, effects?: CapabilityEffects) => {
         scope.signal.throwIfAborted();
         if (!provides.includes(name)) throw new Error(`${id} did not declare provided capability "${name}"`);
         if (name === STORAGE_CAPABILITY) throw new Error(`Capability "${name}" is reserved for the kernel`);
         if (registered.has(name)) throw new Error(`${id} already provided capability "${name}"`);
         assertAvailable(name);
-        const provider = { scope, value };
+        const reads = effects?.reads ? new Set(effects.reads) : undefined;
+        for (const method of effects?.writes ?? []) reads?.delete(method);
+        const provider = { scope, value, reads };
         registered.set(name, provider);
         if (published) this.#providers.set(name, provider);
         scope.addCleanup(() => {

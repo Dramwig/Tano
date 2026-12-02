@@ -22,7 +22,7 @@ afterEach(() => document.body.replaceChildren());
 it.each([
   [{ abi: 2 as typeof KERNEL_ABI_VERSION }, /Unsupported kernel ABI/],
   [{ id: 'a..broken' }, /Invalid module id/],
-  [{ domain: 'sandboxed' }, /Sandboxed modules are not implemented/],
+  [{ domain: 'sandboxed' }, /Sandbox executor is unavailable/],
   [{ domain: 'unknown' as ModuleManifest['domain'] }, /Invalid execution domain/],
   [{ requires: [{ name: 'files' }, { name: 'files' }] }, /Invalid manifest requires/],
 ] satisfies Array<[Partial<ModuleManifest>, RegExp]>)('rejects invalid manifests (%j)', async (manifest, error) => {

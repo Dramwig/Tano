@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: MIT
+import { errorMessage } from '../scope';
+import type { BootGuardStore, SandboxedModulePackage } from '../sandbox/index';
+import type { SwapResult } from '../types';
+import { MODULE_HISTORY_LIMIT, type ApprovalPresenter, type InstallFailure, type InstallResult, type KernelNotice, type ModuleHistoryEntry, type ModuleStore, type ModuleVersion, type StageCheck, type StageReport, type StageResult } from './index';
+import { checkPackageSize, packageBytes, packageDiff, packageHash, parseSandboxPackage } from './package';
+
+const MAX_DRAFTS = 32;
+
+export function createModuleManager(options: {
+  store?: ModuleStore;
+  bootGuard?: BootGuardStore;
+  approve?: ApprovalPresenter;
+  stageCheck?: StageCheck;
+  onNotice?: (notice: KernelNotice) => void;
+  currentHash: (id: string) => string | undefined;
+  apply: (pkg: SandboxedModulePackage, hash: string, save: () => void, signal?: AbortSignal) => Promise<SwapResult>;
+}) {
+  const drafts = new Map<string, { pkg: SandboxedModulePackage; hash: string; bytes: number; report: StageReport }>();
+  const busy = new Set<string>();
+  let restored = false;
+  const failed = (phase: InstallFailure['phase'], error: unknown): InstallFailure =>
+    ({ ok: false, phase, error: errorMessage(error) });
+
+  async function prepare(input: unknown) {
+    const pkg = parseSandboxPackage(input);
+    const encoded = packageBytes(pkg);
+    checkPackageSize(encoded.length);
+    const report = await options.stageCheck?.(pkg) ?? { errors: [], warnings: [] };
+    return { pkg, hash: await packageHash(encoded), bytes: encoded.length, report };
+  }
+
+  async function stage(input: unknown): Promise<StageResult> {
+    try {
+      const draft = await prepare(input);
+      const { report, bytes, hash } = draft;
+      if (report.errors.length) return { ...failed('stage', report.errors[0].message), phase: 'stage', report };
+      const draftId = crypto.randomUUID();
+      drafts.set(draftId, draft);
+      if (drafts.size > MAX_DRAFTS) drafts.delete(drafts.keys().next().value!);
+      return { ok: true, draftId, report, bytes, hash };
+    } catch (error) {
+      const message = errorMessage(error);
+      return { ok: false, phase: 'stage', error: message,
+        report: { errors: [{ code: 'invalid_package', location: 'package', message }], warnings: [] } };
+    }
+  }
+
+  async function authorize(
+    draft: Awaited<ReturnType<typeof prepare>>,
+    rollback: boolean,
+    signal?: AbortSignal,
+  ): Promise<InstallResult> {
+    const { pkg, hash, bytes, report } = draft;
+    const id = pkg.manifest.id;
+    if (report.errors.length) return failed('stage', report.errors[0].message);
+    if (!options.store || !options.approve || !options.bootGuard) return failed('approval', 'Sandbox approval, history, or boot guard is unavailable');
+    if (busy.has(id)) return failed('approval', `Module ${id} already has a pending operation`);
+    busy.add(id);
+    try {
+      signal?.throwIfAborted();
+      const history = options.store.history(id);
+      const previous = history.find(entry => entry.hash === options.currentHash(id)) ?? history[0];
+      const approved = await options.approve({
+        operation: rollback ? 'rollback' : previous ? 'replace' : 'install',
+        manifest: pkg.manifest,
+        takesRoot: pkg.manifest.surfaces?.includes('root') ?? false,
+        bytes, hash, diff: packageDiff(previous?.pkg, pkg), report,
+      }, signal);
+      signal?.throwIfAborted();
+      if (!approved) return failed('approval', 'Module approval declined');
+      const version = { pkg, hash, bytes, approvedAt: Date.now() };
+      const result = await options.apply(pkg, hash, () => {
+        const latest = options.store!.history(id).filter(entry => entry.hash !== hash);
+        options.store!.save(id, [version, ...latest].slice(0, MODULE_HISTORY_LIMIT));
+      }, signal);
+      return result.ok ? { ...result, id, version: pkg.manifest.version, hash } : result;
+    } catch (error) {
+      return failed('approval', error);
+    } finally {
+      busy.delete(id);
+    }
+  }
+
+  async function install(draftId: string, signal?: AbortSignal): Promise<InstallResult> {
+    const draft = drafts.get(draftId);
+    if (!draft) return failed('stage', 'Module draft expired or was not found');
+    const result = await authorize(draft, false, signal);
+    if (result.ok) drafts.delete(draftId);
+    return result;
+  }
+
+  async function rollback(id: string, signal?: AbortSignal): Promise<InstallResult> {
+    try {
+      const current = options.currentHash(id);
+      const stored = options.store?.history(id).find(entry => entry.hash !== current);
+      if (!stored) return failed('history', `No known good version of ${id} is available`);
+      const prepared = await prepare(stored.pkg);
+      if (prepared.hash !== stored.hash || prepared.pkg.manifest.id !== id) return failed('history', 'Stored module integrity check failed');
+      return await authorize(prepared, true, signal);
+    } catch (error) {
+      return failed('history', error);
+    }
+  }
+
+  function history(): ModuleHistoryEntry[] {
+    if (!options.store) return [];
+    return options.store.ids().map(id => ({
+      id,
+      versions: options.store!.history(id).map(({ pkg, hash, bytes, approvedAt }) =>
+        ({ version: pkg.manifest.version, hash, bytes, approvedAt })),
+    }));
+  }
+
+  async function restoreAfterBoot() {
+    if (restored || !options.bootGuard) return;
+    restored = true;
+    const interrupted = new Set(options.bootGuard.read());
+    for (const id of interrupted) {
+      options.onNotice?.({ kind: 'boot-skip', id, message: `Skipped ${id} after an interrupted activation` });
+      options.bootGuard.setPending(id, false);
+    }
+    // A boot that encountered an interrupted activation stays on the factory distro.
+    if (interrupted.size || !options.store) return;
+    for (const id of options.store.ids()) {
+      const stored = options.store.history(id)[0];
+      if (!stored || stored.pkg.manifest.surfaces?.includes('root') || busy.has(id)) continue;
+      busy.add(id);
+      try {
+        const prepared = await prepare(stored.pkg);
+        if (prepared.hash !== stored.hash || prepared.pkg.manifest.id !== id || prepared.report.errors.length) {
+          throw new Error('Stored module did not pass integrity or stage checks');
+        }
+        const result = await options.apply(prepared.pkg, prepared.hash, () => {});
+        if (!result.ok) throw new Error(result.error);
+      } catch (error) {
+        options.onNotice?.({ kind: 'sandbox-failure', id, message: errorMessage(error) });
+      } finally {
+        busy.delete(id);
+      }
+    }
+  }
+
+  return { stage, install, rollback, history, restoreAfterBoot };
+}

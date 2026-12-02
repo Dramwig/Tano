@@ -27,7 +27,7 @@ export class ModuleScope {
     this.#cleanups.push(fn);
   }
 
-  dispose(): Promise<void> {
+  dispose(reason?: unknown): Promise<void> {
     if (this.#disposal) return this.#disposal;
     this.#disposal = Promise.resolve().then(async () => {
       while (this.#cleanups.length > 0) {
@@ -38,7 +38,7 @@ export class ModuleScope {
         }
       }
     });
-    this.#controller.abort();
+    this.#controller.abort(reason);
     return this.#disposal;
   }
 }

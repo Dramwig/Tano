@@ -15,11 +15,11 @@ function copyNames(names: readonly string[] | undefined, field: string) {
 }
 
 export function validateManifest(manifest: ModuleManifest): ModuleManifest {
+  if (!manifest || typeof manifest !== 'object') throw new Error('Missing module manifest');
   const { id, version, abi, origin, domain } = manifest;
   if (typeof id !== 'string' || !moduleId.test(id)) throw new Error(`Invalid module id: ${id}`);
   if (abi !== KERNEL_ABI_VERSION) throw new Error(`Unsupported kernel ABI for ${id}: ${abi}`);
-  if (domain === 'sandboxed') throw new Error(`Sandboxed modules are not implemented: ${id}`);
-  if (domain !== 'trusted') throw new Error(`Invalid execution domain for ${id}: ${domain}`);
+  if (domain !== 'trusted' && domain !== 'sandboxed') throw new Error(`Invalid execution domain for ${id}: ${domain}`);
   if (!origins.has(origin)) throw new Error(`Invalid module origin for ${id}: ${origin}`);
   if (typeof version !== 'string' || !version.trim()) throw new Error(`Missing version for ${id}`);
 

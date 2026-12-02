@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: MIT
+import type { ModuleScope } from '../scope';
+import type { ModuleContext } from '../types';
+import { isSandboxMethod, SANDBOX_LIMITS, type SandboxedModulePackage, type SandboxExecutor, type SandboxInstance } from './index';
+import { watchSandbox } from './watchdog';
+
+export function activateSandbox(
+  executor: SandboxExecutor,
+  pkg: SandboxedModulePackage,
+  scope: ModuleScope,
+  context: ModuleContext,
+  callCapability: (name: string, method: string, args: readonly unknown[]) => unknown,
+  onFailure: (error: unknown) => void,
+) {
+  let uiHost: HTMLElement | undefined;
+  for (const slot of context.manifest.surfaces ?? []) {
+    context.mount(slot, host => { if (slot === 'root') uiHost = host; });
+  }
+  let instance: SandboxInstance | undefined;
+  let failed = false;
+  let terminated = false;
+  function terminate() {
+    if (!instance || terminated) return;
+    terminated = true;
+    instance.terminate();
+  }
+  function fail(error: unknown) {
+    if (failed || scope.signal.aborted) return;
+    failed = true;
+    try {
+      terminate();
+    } finally {
+      onFailure(error);
+    }
+  }
+  const sandbox = executor.start(pkg, {
+    signal: scope.signal,
+    uiHost,
+    async onCall(request) {
+      scope.signal.throwIfAborted();
+      if (request.kind === 'capability') return callCapability(request.name, request.method, request.args);
+      if (request.kind !== 'provide' || !Array.isArray(request.methods) || request.methods.length === 0 ||
+        request.methods.length > SANDBOX_LIMITS.concurrent || request.methods.some(method => !isSandboxMethod(method)) ||
+        new Set(request.methods).size !== request.methods.length) {
+        throw new Error('Invalid sandbox capability registration');
+      }
+      // A sandbox provider cannot certify that its callbacks are read-only.
+      const methods = request.methods.map(method => [method, (...args: unknown[]) => sandbox.call(request.name, method, args)] as const);
+      context.provide(request.name, Object.freeze(Object.fromEntries(methods)));
+      return null;
+    },
+    onLog: context.log,
+    onFailure: fail,
+  });
+  instance = sandbox;
+  scope.addCleanup(() => {
+    if (terminated) return;
+    if (failed || !sandbox.dispose) terminate();
+    else return sandbox.dispose();
+  });
+  scope.signal.throwIfAborted();
+  return { ...watchSandbox(sandbox, scope.signal, fail), terminate };
+}
