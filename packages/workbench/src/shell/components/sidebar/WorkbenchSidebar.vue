@@ -32,6 +32,7 @@ import SidebarNavigation from './SidebarNavigation.vue';
 import SidebarUpdateButton from './SidebarUpdateButton.vue';
 import WorkspaceSidebar from './WorkspaceSidebar.vue';
 import WorkspaceViewSwitcher from './WorkspaceViewSwitcher.vue';
+import { vUiNode } from '../../../ui-tree/vue';
 
 const props = defineProps<{
   appMenuOpen: boolean;
@@ -180,11 +181,16 @@ function setBrandButton(el: unknown) {
     :content-element="mainColumn"
     @dismiss="sidebar = false"
   >
-    <div ref="sidebarHeader" class="sidebar-header">
+    <div
+      ref="sidebarHeader"
+      v-ui-node="{ id: 'sidebar:header', parent: 'sidebar', kind: 'section', label: t('顶部快捷栏'), defaultAction: false }"
+      class="sidebar-header"
+    >
       <div class="sidebar-brand-slot">
         <button
           v-if="native && !mobile"
           :ref="setBrandButton"
+          v-ui-node="{ id: 'sidebar:btn:app-menu', parent: 'sidebar:header', kind: 'item', label: t('同页主菜单'), state: { open: props.appMenuOpen } }"
           type="button"
           class="brand brand-menu-button"
           aria-haspopup="menu"
@@ -218,6 +224,7 @@ function setBrandButton(el: unknown) {
         <template v-if="navigationModule === 'workspace'">
           <button
             v-if="isVisible('search') && !isOverlaySidebarNavHidden('search', store.overlaySnapshot?.hiddenSidebarItems)"
+            v-ui-node="{ id: 'sidebar:btn:search', parent: 'sidebar:header', kind: 'item', commandId: 'workbench.search', label: t('查找文档') }"
             type="button"
             class="icon-button"
             :aria-label="t('查找文档')"
@@ -230,6 +237,7 @@ function setBrandButton(el: unknown) {
           </button>
           <button
             v-if="store.workspaceSettings.showGraph && isVisible('graph') && !isOverlaySidebarNavHidden('graph', store.overlaySnapshot?.hiddenSidebarItems)"
+            v-ui-node="{ id: 'sidebar:btn:graph', parent: 'sidebar:header', kind: 'item', commandId: 'workbench.graph', label: t('关系图谱'), state: { active: activeId === GRAPH_TAB_ID } }"
             type="button"
             class="icon-button"
             :aria-label="t('打开关系图谱')"
@@ -352,6 +360,7 @@ function setBrandButton(el: unknown) {
       >
         <button
           v-if="isVisible('create')"
+          v-ui-node="{ id: 'sidebar:btn:new-document', parent: 'sidebar:files', kind: 'item', commandId: 'workbench.new', label: t('新建文档') }"
           type="button"
           class="icon-button"
           :aria-label="t('新建文档')"
@@ -364,6 +373,7 @@ function setBrandButton(el: unknown) {
         </button>
         <button
           v-if="isVisible('folder')"
+          v-ui-node="{ id: 'sidebar:btn:new-folder', parent: 'sidebar:files', kind: 'item', commandId: 'workbench.folder', label: t('新建文件夹') }"
           type="button"
           class="icon-button"
           :aria-label="t('新建文件夹')"
@@ -384,6 +394,7 @@ function setBrandButton(el: unknown) {
     <div
       v-show="sidebarView === 'repository'"
       id="sidebar-repository-panel"
+      v-ui-node="sidebarView === 'repository' ? { id: 'sidebar:files', parent: 'sidebar', kind: 'section', label: t('工作区文件树'), defaultAction: false } : false"
       class="sidebar-content"
     >
       <div
@@ -464,7 +475,10 @@ function setBrandButton(el: unknown) {
       </div>
     </template>
 
-    <div class="sidebar-bottom">
+    <div
+      v-ui-node="{ id: 'sidebar:footer', parent: 'sidebar', kind: 'section', label: t('侧栏底部栏'), ariaFallback: { lazy: true }, defaultAction: false }"
+      class="sidebar-bottom"
+    >
       <WorkspacePickerMenu />
       <component
         :is="extensions.regions['sidebar-footer']"

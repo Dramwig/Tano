@@ -483,6 +483,22 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
     });
   }
 
+  function queryPluginUiTree(pluginId: string, viewId: string) {
+    if (!workspace.value) return Promise.resolve([]);
+    return pluginExecutor.queryPluginUiTree(pluginId, viewId);
+  }
+
+  function executePluginUiTreeAction(
+    pluginId: string,
+    viewId: string,
+    nodeId: string,
+    action: string,
+    args: Record<string, unknown>,
+  ) {
+    if (!workspace.value) return Promise.reject(new Error('请先打开工作区'));
+    return pluginExecutor.executePluginUiTreeAction(pluginId, viewId, nodeId, action, args);
+  }
+
   function interactWithPlugin(interaction: PluginInteraction) {
     if (workspace.value?.id !== interaction.workspaceId)
       return Promise.reject(new Error('工作区已切换，请重新打开插件界面'));
@@ -637,6 +653,8 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
     interactWithPlugin,
     invokePluginAssistantTool,
     queryPluginAssistantContext,
+    queryPluginUiTree,
+    executePluginUiTreeAction,
     setPluginAiRunner: (runner?: PluginAiRunner) => {
       pluginAiRunner = runner;
     },

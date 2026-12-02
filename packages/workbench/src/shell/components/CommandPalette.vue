@@ -11,6 +11,7 @@ import { useWorkspaceStore } from '../../stores/workspace';
 import { shortcutLabel } from '../navigation/shortcuts';
 import { matchesCommand } from '../navigation/command-palette';
 import type { WorkbenchCommand } from '../navigation/command-palette';
+import { vUiNode } from '../../ui-tree/vue';
 const props = defineProps<{
   commands: WorkbenchCommand[];
 }>();
@@ -57,7 +58,29 @@ onBeforeUnmount(() => { closeSurfaceDialog(dialog.value); if (before?.isConnecte
 
 </script>
 <template>
-  <dialog v-surface-motion="'CommandPalette:0'" ref="dialog" class="command-palette" data-surface-role="dialog" :aria-label="t('命令中心')" @cancel.prevent="emit('close')" @keydown="keydown" @click="event => { if (event.target === dialog) emit('close'); }">
+  <dialog
+    v-surface-motion="'CommandPalette:0'"
+    v-ui-node="{
+      id: 'modal:command-palette',
+      parent: 'modals',
+      kind: 'modal',
+      label: t('命令中心'),
+      state: { query, matchCount: commands.length },
+      ariaFallback: { maxControls: 25 },
+      actions: [
+        {
+          name: 'close',
+          description: '关闭命令中心',
+          risk: 'reversible',
+          run: () => {
+            emit('close');
+            return { message: '已关闭命令中心' };
+          },
+        },
+      ],
+    }"
+    ref="dialog"
+    class="command-palette" data-surface-role="dialog" :aria-label="t('命令中心')" @cancel.prevent="emit('close')" @keydown="keydown" @click="event => { if (event.target === dialog) emit('close'); }">
     <div class="command-palette-body">
       <div class="command-search">
         <input ref="input" v-model="query" role="combobox" :aria-label="t('搜索命令')" aria-autocomplete="list" aria-controls="workbench-command-list" :aria-activedescendant="selected >= 0 && commands[selected] ? `workbench-command-${selected}` : undefined" aria-expanded="true" :placeholder="t('搜索命令…')" autocomplete="off" spellcheck="false" />

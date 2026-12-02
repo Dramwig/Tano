@@ -1,3 +1,4 @@
+import { reactive } from 'vue';
 import { dataEvaluator, dataViewRows, dataValueText } from '@tano/protocol';
 export { canonicalFormula, displayFormula, dataEvaluator, dataViewRows, dataValueText, aggregateData } from '@tano/protocol';
 export type { CellResult } from '@tano/protocol';
@@ -10,6 +11,16 @@ import type {
   DataValue,
   DataView,
 } from '@tano/protocol';
+
+/** Shared reactive map of active viewId per data-table fileId (used by DataTablePage and AUTP). */
+export const activeTableViewIds = reactive<Record<string, string>>({});
+export function getActiveTableViewId(fileId: string): string | undefined {
+  return activeTableViewIds[fileId] || undefined;
+}
+export function setActiveTableViewId(fileId: string, viewId: string): void {
+  if (!fileId) return;
+  activeTableViewIds[fileId] = viewId;
+}
 export const tableTabId = (id: string) => `table:${id}`;
 // A table may be opened more than once from the file context menu.  Keep the
 // file id at the start of the tab id so routes and persisted table state still

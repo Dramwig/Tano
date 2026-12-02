@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AssistantProposal } from '@tano/protocol';
 import { dispatchLiveBridgeRequest, updateTrackedLiveProposalStatus } from './live-bridge';
+import { WorkbenchUiTreeHost } from '../../ui-tree';
 
 function createDeps(overrides?: { readOnly?: boolean; safeMode?: boolean }) {
   const sampleProposal: AssistantProposal = {
@@ -108,5 +109,87 @@ describe('Workbench Unified Capability Bus (dispatchLiveBridgeRequest)', () => {
     expect(cap.ok).toBe(true);
     expect(cap.attachments).toHaveLength(1);
     expect(cap.attachments?.[0]?.mime).toBe('image/png');
+  });
+
+  it('dispatches AUTP ui.capabilities, ui.inspect, ui.query, and ui.act with risk enforcement', async () => {
+    const toggleSpy = vi.fn();
+    let sidebarOpen = true;
+    const uiTreeHost = new WorkbenchUiTreeHost({
+      hostName: 'Tano Test',
+      buildRoot: () => ({
+        focusedNodeId: 'tab:doc:1',
+        root: {
+          id: 'workbench',
+          kind: 'app',
+          state: { sidebar: sidebarOpen ? 'open' : 'collapsed' },
+          actions: [{ name: 'toggle_sidebar', description: '切换侧边栏', risk: 'reversible' }],
+          children: [
+            {
+              id: 'tab:doc:1',
+              kind: 'document_tab',
+              label: '草稿.md',
+              state: { dirty: true },
+              actions: [{ name: 'close', description: '关闭草稿标签', risk: 'confirm' }],
+            },
+          ],
+        },
+      }),
+      executeAction: (nodeId, action) => {
+        if (nodeId === 'workbench' && action === 'toggle_sidebar') {
+          sidebarOpen = !sidebarOpen;
+          toggleSpy();
+        }
+      },
+    });
+
+    const deps = {
+      runtime: { native: true, mobile: false, adapter: { mode: 'desktop' } } as never,
+      workspace: {
+        workspace: { id: 'ws-ui', path: '/tmp/ws-ui', readOnly: false, files: [] },
+        active: null,
+        installedPlugins: [],
+        pluginRuntime: [],
+      } as never,
+      uiTreeHost,
+    };
+
+    const caps = await dispatchLiveBridgeRequest(
+      { requestId: 'u1', method: 'ui.capabilities', params: {}, workspaceId: 'ws-ui', clientName: 'codex', access: 'read' },
+      deps,
+    );
+    expect(caps.ok).toBe(true);
+    expect((caps.data as { protocol: string; protocolVersion: string }).protocol).toBe('autp');
+
+    const inspected = await dispatchLiveBridgeRequest(
+      { requestId: 'u2', method: 'ui.inspect', params: { format: 'compact' }, workspaceId: 'ws-ui', clientName: 'codex', access: 'read' },
+      deps,
+    );
+    expect(inspected.ok).toBe(true);
+    expect((inspected.data as { compact: string }).compact).toContain('document_tab#tab:doc:1 "草稿.md"');
+
+    // read access denies reversible ui.act
+    const denied = await dispatchLiveBridgeRequest(
+      { requestId: 'u3', method: 'ui.act', params: { nodeId: 'workbench', action: 'toggle_sidebar' }, workspaceId: 'ws-ui', clientName: 'codex', access: 'read' },
+      deps,
+    );
+    expect(denied.ok).toBe(false);
+    expect(denied.code).toBe('access_denied');
+
+    // review access executes reversible ui.act
+    const executed = await dispatchLiveBridgeRequest(
+      { requestId: 'u4', method: 'ui.act', params: { nodeId: 'workbench', action: 'toggle_sidebar' }, workspaceId: 'ws-ui', clientName: 'codex', access: 'review' },
+      deps,
+    );
+    expect(executed.ok).toBe(true);
+    expect(toggleSpy).toHaveBeenCalledTimes(1);
+
+    // confirm action stages review proposal instead of executing silently
+    const staged = await dispatchLiveBridgeRequest(
+      { requestId: 'u5', method: 'ui.act', params: { nodeId: 'tab:doc:1', action: 'close', reason: '关闭草稿' }, workspaceId: 'ws-ui', clientName: 'claude-code', access: 'review' },
+      deps,
+    );
+    expect(staged.ok).toBe(true);
+    expect((staged.data as { status: string; proposalId: string }).status).toBe('awaiting_review');
+    expect((staged.data as { proposalId: string }).proposalId).toBeTruthy();
   });
 });

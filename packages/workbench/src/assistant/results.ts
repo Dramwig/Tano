@@ -32,6 +32,10 @@ export function assistantToolLabel(name: string) {
   if (name === 'memory_store') return t('写入长期记忆');
   if (name === 'memory_trace') return t('回溯记忆证据链');
   if (name === 'memory_forget') return t('移除长期记忆');
+  if (name === 'ui_inspect') return t('读取工作台语义树');
+  if (name === 'ui_query') return t('检索工作台界面节点');
+  if (name === 'ui_act') return t('执行工作台界面操作');
+  if (name === 'ui_capture') return t('截取工作台节点视觉快照');
   if (name === 'goal_complete') return t('目标完成核验');
   if (name.startsWith('mcp__')) return t('调用外部 MCP 工具');
   try {

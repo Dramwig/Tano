@@ -6,7 +6,7 @@ import { useWindowContext } from '../../windows/context';
 import { useWindowControlsLayer } from '../window-controls-layer';
 
 /** nativeControls: the OS draws the window buttons (macOS traffic lights). */
-const props = defineProps<{ view?: Component; nativeControls?: boolean }>();
+const props = defineProps<{ view?: Component; nativeControls?: boolean; title?: string }>();
 
 const appWindow = useWindowContext().native!;
 const maximized = ref(false);
@@ -53,6 +53,7 @@ async function toggleMaximize() {
         @dblclick="toggleMaximize"
       >
         <img src="../../assets/tano-logo.svg" alt="" draggable="false" />
+        <span v-if="props.title" class="desktop-window-title-text">{{ props.title }}</span>
       </div>
     </header>
     <Teleport v-if="controlsTarget && !props.nativeControls" :to="controlsTarget">
@@ -218,6 +219,13 @@ async function toggleMaximize() {
   padding-left: 12px;
   font-size: 12px;
   cursor: grab;
+}
+.desktop-window-title-text {
+  font-weight: 600;
+  color: var(--ink, currentColor);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .desktop-window-drag:active {
   cursor: grabbing;

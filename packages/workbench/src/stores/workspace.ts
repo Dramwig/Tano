@@ -607,6 +607,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     pluginContextProviders: plugins.pluginContextProviders,
     invokePluginAssistantTool: plugins.invokePluginAssistantTool,
     queryPluginAssistantContext: plugins.queryPluginAssistantContext,
+    queryPluginUiTree: plugins.queryPluginUiTree,
+    executePluginUiTreeAction: plugins.executePluginUiTreeAction,
     setPluginAiRunner: plugins.setPluginAiRunner,
     overlaySnapshot: plugins.overlaySnapshot,
     setSafeMode: plugins.setSafeMode,

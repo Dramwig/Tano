@@ -11,6 +11,12 @@ import { resolveAssistantExtension, type useWorkbenchRuntime } from '../../runti
 import { useSuggestionStore } from '../../stores/suggestions';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import { applyCodingShellProposal, CODING_EXTENSION_NAMESPACE, CODING_SHELL_ACTION } from '../agents/coding-harness';
+import {
+  applyUiTreeProposal,
+  UI_TREE_ACT_ACTION,
+  UI_TREE_EXTENSION_NAMESPACE,
+} from '../../ui-tree';
+import { resolveWorkbenchUiTreeHost } from '../../runtime';
 import type { AssistantExecutionResult } from '../execution';
 import { assistantCopy, formatAssistantText } from '../language';
 
@@ -137,6 +143,19 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
           submitting = true;
           const shellApplied = await applyCodingShellProposal(proposal, extAction.payload);
           proposal.applied = shellApplied;
+          proposal.status = 'applied';
+          proposal.error = undefined;
+          await persist(target);
+          return;
+        }
+        if (extAction.namespace === UI_TREE_EXTENSION_NAMESPACE && extAction.action === UI_TREE_ACT_ACTION) {
+          const uiTreeHost = resolveWorkbenchUiTreeHost();
+          if (!uiTreeHost) throw new Error('当前工作台未启用语义化 UI 树宿主');
+          proposal.status = 'applying';
+          await persist(target);
+          submitting = true;
+          const uiApplied = await applyUiTreeProposal(uiTreeHost, proposal);
+          proposal.applied = uiApplied;
           proposal.status = 'applied';
           proposal.error = undefined;
           await persist(target);

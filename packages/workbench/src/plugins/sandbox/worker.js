@@ -3,6 +3,7 @@ const pending = new Map();
 const commands = new Map();
 const actions = new Map();
 const viewMessages = new Map();
+const uiTreeProviders = new Map();
 const assistantTools = new Map();
 const assistantContextProviders = new Map();
 const services = new Map();
@@ -81,7 +82,18 @@ const tano = Object.freeze({
     renderCustom: (id, state) => call('views.renderCustom', { id, state }),
     open: id => call('views.open', { id }),
     onMessage: (id, handler) => { viewMessages.set(id, handler); return () => viewMessages.delete(id); },
-    onAction: (id, handler) => { actions.set(id, handler); return () => actions.delete(id); } }),
+    onAction: (id, handler) => { actions.set(id, handler); return () => actions.delete(id); },
+    registerUiTreeProvider: (id, provider) => {
+      if (!provider || typeof provider.provideChildren !== 'function') throw new Error('UI 树提供者必须实现 provideChildren');
+      uiTreeProviders.set(id, provider);
+      void call('views.registerUiTreeProvider', { id }).catch(() => {});
+      return () => {
+        if (uiTreeProviders.get(id) === provider) {
+          uiTreeProviders.delete(id);
+          void call('views.unregisterUiTreeProvider', { id }).catch(() => {});
+        }
+      };
+    } }),
   ui: Object.freeze({
     pick: options => call('ui.pick', { options }, 300000),
     prompt: options => call('ui.prompt', { options }, 300000),
@@ -167,6 +179,16 @@ onmessage = async ({ data }) => {
         const handler = services.get(data.name);
         if (!handler) throw new Error('插件服务处理函数尚未注册');
         const result = await handler(data.payload?.args ?? null, { pluginId: data.payload?.callerPluginId ?? '' });
+        postMessage({ type: 'invoked', id: data.id, result });
+      } else if (data.kind === 'ui-tree-provide') {
+        const provider = uiTreeProviders.get(data.name);
+        if (!provider) throw new Error('插件视图 UI 树提供者尚未注册');
+        const result = await provider.provideChildren();
+        postMessage({ type: 'invoked', id: data.id, result });
+      } else if (data.kind === 'ui-tree-act') {
+        const provider = uiTreeProviders.get(data.name);
+        if (!provider || typeof provider.executeAction !== 'function') throw new Error('插件视图 UI 树提供者未实现 executeAction');
+        const result = await provider.executeAction(data.payload?.nodeId ?? '', data.payload?.action ?? '', data.payload?.args ?? {});
         postMessage({ type: 'invoked', id: data.id, result });
       } else {
         const handler = data.kind === 'command' ? commands.get(data.name) : data.kind === 'message' ? viewMessages.get(data.name) : actions.get(data.name);

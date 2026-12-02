@@ -10,6 +10,7 @@ enum Kind {
     Tab,
     Settings,
     Assistant,
+    Devtools,
 }
 
 fn request(opener: &str, url: &str) -> Option<(String, Kind)> {
@@ -30,6 +31,7 @@ fn request(opener: &str, url: &str) -> Option<(String, Kind)> {
         "tab" => Kind::Tab,
         "settings" => Kind::Settings,
         "assistant" => Kind::Assistant,
+        "devtools" => Kind::Devtools,
         _ => return None,
     };
     Some((format!("{AUXILIARY_PREFIX}{id}"), kind))
@@ -71,6 +73,7 @@ pub fn create_main(
                 .on_new_window(|_, _| NewWindowResponse::Deny);
             builder = match kind {
                 Kind::Tab => builder.min_inner_size(800.0, 580.0),
+                Kind::Devtools => builder.min_inner_size(680.0, 480.0),
                 Kind::Assistant => {
                     let builder = builder.min_inner_size(360.0, 440.0);
                     // macOS keeps the system traffic lights, overlaid on the
@@ -121,6 +124,13 @@ mod tests {
         assert_eq!(
             request("main", "about:blank#tano-aux=assistant&kind=assistant"),
             Some(("aux-assistant".into(), Kind::Assistant))
+        );
+        assert_eq!(
+            request(
+                "main",
+                "about:blank#tano-aux=ui-tree-devtools&kind=devtools"
+            ),
+            Some(("aux-ui-tree-devtools".into(), Kind::Devtools))
         );
         for url in [
             "about:blank",

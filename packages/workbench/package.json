@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/App.vue",
     "./runtime": "./src/runtime.ts",
+    "./ui-tree": "./src/ui-tree/index.ts",
     "./plugin-sdk": "./src/plugins/plugin-sdk.ts",
     "./plugins/data": "./src/plugins/runtime/plugin-data.ts",
     "./plugins/catalog": "./src/plugins/catalog/catalog.ts",

@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tano.page/schemas/autp/0.1/ui-tree.schema.json",
+  "title": "Agent UI Tree Protocol (AUTP) v0.1",
+  "description": "Open, transport-agnostic semantic UI tree and node-scoped action protocol for LLM agents and external harnesses.",
+  "type": "object",
+  "$defs": {
+    "UiActionRisk": {
+      "type": "string",
+      "enum": ["read", "reversible", "confirm", "destructive"]
+    },
+    "UiTreeErrorCode": {
+      "type": "string",
+      "enum": [
+        "node_not_found",
+        "action_not_supported",
+        "invalid_args",
+        "stale_revision",
+        "confirmation_required",
+        "access_denied",
+        "provider_error",
+        "host_unavailable",
+        "capture_unavailable"
+      ]
+    },
+    "UiStatePrimitive": {
+      "type": ["string", "number", "boolean", "null"]
+    },
+    "UiActionDescriptor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description", "risk"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "risk": { "$ref": "#/$defs/UiActionRisk" },
+        "paramsSchema": {
+          "type": "object"
+        }
+      }
+    },
+    "UiTreeNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,160}$"
+        },
+        "ref": {
+          "type": "string",
+          "pattern": "^n[1-9][0-9]*$"
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string"
+        },
+        "state": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/UiStatePrimitive" }
+        },
+        "actions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/UiActionDescriptor" }
+        },
+        "children": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/UiTreeNode" }
+        },
+        "hasMore": { "type": "boolean" },
+        "visualFallback": { "type": "boolean" },
+        "untrustedSource": { "type": "string" }
+      }
+    },
+    "UiTreeDiff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fromRevision", "toRevision", "addedIds", "removedIds", "updatedIds"],
+      "properties": {
+        "fromRevision": { "type": "integer", "minimum": 0 },
+        "toRevision": { "type": "integer", "minimum": 0 },
+        "addedIds": { "type": "array", "items": { "type": "string" } },
+        "removedIds": { "type": "array", "items": { "type": "string" } },
+        "updatedIds": { "type": "array", "items": { "type": "string" } },
+        "focusChanged": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "from": { "type": "string" },
+            "to": { "type": "string" }
+          }
+        }
+      }
+    },
+    "UiTreeCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol",
+        "protocolVersion",
+        "formats",
+        "supportsRefs",
+        "supportsDiff",
+        "supportsVisualFallback",
+        "supportsPlugins"
+      ],
+      "properties": {
+        "protocol": { "const": "autp" },
+        "protocolVersion": { "const": "0.1" },
+        "formats": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["compact", "json"] }
+        },
+        "supportsRefs": { "type": "boolean" },
+        "supportsDiff": { "type": "boolean" },
+        "supportsVisualFallback": { "type": "boolean" },
+        "supportsPlugins": { "type": "boolean" },
+        "hostName": { "type": "string" },
+        "hostVersion": { "type": "string" }
+      }
+    },
+    "UiInspectRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nodeId": { "type": "string" },
+        "depth": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "format": { "type": "string", "enum": ["compact", "json"] },
+        "includeActionSchemas": { "type": "boolean" },
+        "maxBytes": { "type": "integer", "minimum": 1024, "maximum": 128000 }
+      }
+    },
+    "UiInspectResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol", "protocolVersion", "revision"],
+      "properties": {
+        "protocol": { "const": "autp" },
+        "protocolVersion": { "const": "0.1" },
+        "revision": { "type": "integer", "minimum": 0 },
+        "focusedNodeId": { "type": "string" },
+        "truncated": { "type": "boolean" },
+        "root": { "$ref": "#/$defs/UiTreeNode" },
+        "compact": { "type": "string" }
+      }
+    },
+    "UiQueryRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "type": "string" },
+        "labelContains": { "type": "string" },
+        "hasAction": { "type": "string" },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+      }
+    },
+    "UiQueryMatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "type": "string" },
+        "ref": { "type": "string", "pattern": "^n[1-9][0-9]*$" },
+        "kind": { "type": "string" },
+        "label": { "type": "string" },
+        "parentId": { "type": "string" },
+        "state": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/UiStatePrimitive" }
+        },
+        "actions": { "type": "array", "items": { "type": "string" } },
+        "hasMore": { "type": "boolean" },
+        "untrustedSource": { "type": "string" }
+      }
+    },
+    "UiQueryResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol", "protocolVersion", "revision", "matches", "totalMatched", "truncated"],
+      "properties": {
+        "protocol": { "const": "autp" },
+        "protocolVersion": { "const": "0.1" },
+        "revision": { "type": "integer", "minimum": 0 },
+        "matches": { "type": "array", "items": { "$ref": "#/$defs/UiQueryMatch" } },
+        "totalMatched": { "type": "integer", "minimum": 0 },
+        "truncated": { "type": "boolean" }
+      }
+    },
+    "UiActRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodeId", "action"],
+      "properties": {
+        "nodeId": { "type": "string", "minLength": 1 },
+        "action": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+        "args": { "type": "object" },
+        "expectedRevision": { "type": "integer", "minimum": 0 },
+        "reason": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "UiActResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol", "protocolVersion", "ok", "revision", "status"],
+      "properties": {
+        "protocol": { "const": "autp" },
+        "protocolVersion": { "const": "0.1" },
+        "ok": { "type": "boolean" },
+        "revision": { "type": "integer", "minimum": 0 },
+        "status": { "type": "string", "enum": ["executed", "confirmation_required", "denied"] },
+        "code": { "$ref": "#/$defs/UiTreeErrorCode" },
+        "message": { "type": "string" },
+        "nodeId": { "type": "string" },
+        "action": { "type": "string" },
+        "risk": { "$ref": "#/$defs/UiActionRisk" },
+        "diff": { "$ref": "#/$defs/UiTreeDiff" },
+        "updatedNode": { "$ref": "#/$defs/UiTreeNode" },
+        "updatedCompact": { "type": "string" }
+      }
+    },
+    "UiCaptureRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodeId"],
+      "properties": {
+        "nodeId": { "type": "string", "minLength": 1 },
+        "expectedRevision": { "type": "integer", "minimum": 0 },
+        "padding": { "type": "integer", "minimum": 0, "maximum": 48 },
+        "maxDimension": { "type": "integer", "minimum": 320, "maximum": 1600 }
+      }
+    },
+    "UiCaptureResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol", "protocolVersion", "ok", "revision"],
+      "properties": {
+        "protocol": { "const": "autp" },
+        "protocolVersion": { "const": "0.1" },
+        "ok": { "type": "boolean" },
+        "revision": { "type": "integer", "minimum": 0 },
+        "nodeId": { "type": "string" },
+        "kind": { "type": "string" },
+        "mime": { "type": "string", "enum": ["image/png", "image/jpeg"] },
+        "base64": { "type": "string" },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "redacted": { "type": "boolean" },
+        "code": { "$ref": "#/$defs/UiTreeErrorCode" },
+        "message": { "type": "string" }
+      }
+    }
+  }
+}

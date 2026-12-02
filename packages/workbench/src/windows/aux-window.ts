@@ -9,7 +9,7 @@
 export type AuxWindowOptions = {
   /** Popup name; reusing a name navigates the existing popup instead of opening a new one. */
   name: string;
-  kind: 'tab' | 'settings' | 'assistant';
+  kind: 'tab' | 'settings' | 'assistant' | 'devtools';
   title: string;
   width: number;
   height: number;

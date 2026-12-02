@@ -21,7 +21,17 @@ import {
   describeInstalledPluginsForAssistant,
   wrapUntrustedPluginData,
 } from '../../plugins/runtime/assistant-bridge';
-import { resolveAssistantExtension, type useWorkbenchRuntime } from '../../runtime';
+import {
+  resolveAssistantExtension,
+  resolveWorkbenchUiTreeHost,
+  type useWorkbenchRuntime,
+} from '../../runtime';
+import { isFeatureEnabled } from '../../features';
+import {
+  buildUiTreeAssistantTools,
+  executeUiTreeAssistantTool,
+  UI_TREE_TOOL_NAMES,
+} from '../../ui-tree';
 import type { useWorkspaceStore } from '../../stores/workspace';
 
 const VISUAL_EXTENSION_TOOL_NAMES = new Set([
@@ -56,6 +66,7 @@ export function buildAssistantPluginBridge(options: {
   readOnlySandbox?: boolean;
   eagerMemoryTools?: boolean;
   eagerDiagnosticsTools?: boolean;
+  eagerUiTree?: boolean;
 }) {
   const {
     runtime,
@@ -74,6 +85,7 @@ export function buildAssistantPluginBridge(options: {
     readOnlySandbox,
     eagerMemoryTools,
     eagerDiagnosticsTools,
+    eagerUiTree,
   } = options;
 
   const workspaceReadOnly = !!workspace.workspace?.readOnly || !!readOnlySandbox;
@@ -261,6 +273,26 @@ export function buildAssistantPluginBridge(options: {
       });
     }
   }
+  const uiTreeHost =
+    !inline && !background && isFeatureEnabled('workbenchUiTree')
+      ? resolveWorkbenchUiTreeHost()
+      : undefined;
+  const eagerUiTreeTools: NonNullable<AssistantRequest['tools']> = [];
+  if (uiTreeHost) {
+    const uiTools = buildUiTreeAssistantTools({
+      includeCapture: !!supportsImageAttachments && uiTreeHost.capabilities().supportsVisualFallback,
+    });
+    if (eagerUiTree) {
+      eagerUiTreeTools.push(...uiTools);
+    } else {
+      deferredToolGroups.push({
+        id: 'workbench_ui',
+        summary:
+          '语义化工作台树（AUTP v0.1）：非多模态查看当前桌面端窗口/分屏/标签/侧边栏/弹窗状态，并操控界面导航与布局',
+        tools: uiTools,
+      });
+    }
+  }
   if (nativeDesktop) {
     deferredToolGroups.push({
       id: 'web',
@@ -391,7 +423,7 @@ export function buildAssistantPluginBridge(options: {
     deferredToolGroups.push(...externalMcp.deferredGroups);
   }
 
-  const eagerTools = [...unifiedCoreTools, ...eagerPluginTools, ...eagerMemoryList, ...eagerDiagnosticsList];
+  const eagerTools = [...unifiedCoreTools, ...eagerUiTreeTools, ...eagerPluginTools, ...eagerMemoryList, ...eagerDiagnosticsList];
   const hasAnyBridgeCapability =
     eagerTools.length > 0 || deferredToolGroups.length > 0 || extensionToolNames.size > 0;
 
@@ -400,6 +432,7 @@ export function buildAssistantPluginBridge(options: {
         tools: eagerTools,
         isPluginTool: (name: string) =>
           (useUnifiedFiles && UNIFIED_FILE_TOOL_NAMES.has(name)) ||
+          (!!uiTreeHost && UI_TREE_TOOL_NAMES.has(name)) ||
           (nativeDesktop && name === 'web_fetch') ||
           (!inline && !background && ['check_diagnostics', 'memory_recall', 'memory_store', 'memory_trace', 'memory_forget'].includes(name)) ||
           (!!subagentRunner && name === 'run_subagent') ||
@@ -429,6 +462,16 @@ export function buildAssistantPluginBridge(options: {
               nativeCodeEnabled,
               includeShell,
               managedDocs,
+            });
+          }
+          if (uiTreeHost && UI_TREE_TOOL_NAMES.has(call.function.name)) {
+            return executeUiTreeAssistantTool({
+              host: uiTreeHost,
+              toolName: call.function.name,
+              args,
+              workspaceId: expected.id,
+              runId,
+              readOnly: workspaceReadOnly,
             });
           }
           if (nativeDesktop && call.function.name === 'web_fetch') {
