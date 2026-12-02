@@ -36,7 +36,7 @@ export function referenceViews(
   enabled: () => boolean,
   open: (identity: ReferenceIdentity) => void,
   revealSource: () => boolean,
-  editSource: (view: EditorView, pos: number) => void,
+  editSource: (view: EditorView, pos: number, event?: MouseEvent) => void,
 ): Record<string, NodeViewConstructor> {
   return Object.fromEntries(
     ['tano_reference', 'tano_reference_block'].map((type) => [
@@ -83,7 +83,7 @@ export function referenceViews(
         button.onclick = (event) => {
           if (canEditSource() && !event.ctrlKey && !event.metaKey && !event.altKey) {
             const pos = getPos();
-            if (typeof pos === 'number') editSource(view, pos);
+            if (typeof pos === 'number') editSource(view, pos, event);
             return;
           }
           const identity = parseReferenceUrl(current.attrs.url);

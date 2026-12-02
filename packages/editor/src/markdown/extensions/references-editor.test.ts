@@ -86,6 +86,29 @@ it.each(['task', 'person', 'document', 'event', 'asset'])(
     expect(errors).toEqual([]);
   },
 );
+it('places the caret at the clicked coordinates when revealing an inline reference', async () => {
+  const target: ReferenceTarget = {
+    workspace: 'ws',
+    type: 'document',
+    id: 'a00001',
+    name: '新建文档 3',
+    path: '新建文档 3.md',
+  };
+  const { editor, errors } = await mount('[[object://document/a00001]]\n', true, [target]);
+  const view = editor.value!.withContext((ctx) => ctx.get(editorViewCtx));
+  const posAtCoords = vi.spyOn(view, 'posAtCoords').mockReturnValue({ pos: 14, inside: 14 });
+  root
+    .querySelector<HTMLButtonElement>('.tano-reference button')!
+    .dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 120, clientY: 24 }));
+  await nextTick();
+  expect(posAtCoords).toHaveBeenCalledWith({ left: 120, top: 24 });
+  expect(root.querySelector('[data-tano-live-inline-source]')?.textContent).toBe(
+    '[[object://document/a00001]]',
+  );
+  expect(view.state.selection.from).toBe(14);
+  expect(view.state.selection.empty).toBe(true);
+  expect(errors).toEqual([]);
+});
 it('creates an inline Todo reference after selected prose and supports undo without losing the source', async () => {
   const { value, editor } = await mount('before selected after\n', false, [{ workspace: 'ws', type: 'event', id: 'b00001', name: 'Task', path: '.tano/objects/b00001.tano.json' }]);
   editor.value!.withContext(ctx => {
