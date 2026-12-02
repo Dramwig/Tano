@@ -20,11 +20,12 @@ const forbidden = new Set([
 ]);
 
 const workspaceDag = new Map([
+  ['packages/kernel', new Set()],
   ['packages/protocol', new Set()],
   ['packages/markdown', new Set(['@tano/protocol'])],
   ['packages/editor', new Set(['@tano/protocol', '@tano/markdown'])],
   ['packages/workbench', new Set(['@tano/protocol', '@tano/markdown', '@tano/editor'])],
-  ['apps/client', new Set(['@tano/protocol', '@tano/markdown', '@tano/editor', '@tano/workbench'])],
+  ['apps/client', new Set(['@tano/kernel', '@tano/protocol', '@tano/markdown', '@tano/editor', '@tano/workbench'])],
   ['apps/mcp', new Set(['@tano/protocol'])],
 ]);
 
@@ -65,7 +66,7 @@ function extractScriptBlocks(filePath, text) {
   return blocks;
 }
 
-function collectModuleSpecifiers(filePath, text) {
+function collectModuleSpecifiers(filePath, text, kernelSource = false) {
   const results = [];
   if (filePath.endsWith('.css')) {
     for (const match of text.matchAll(/@import\s+(?:url\()?\s*(['"])([^'"]+)\1/g)) {
@@ -75,6 +76,11 @@ function collectModuleSpecifiers(filePath, text) {
   }
   for (const block of extractScriptBlocks(filePath, text)) {
     const source = ts.createSourceFile(filePath, block, ts.ScriptTarget.Latest, true);
+    if (kernelSource) {
+      for (const ref of source.typeReferenceDirectives) {
+        results.push({ specifier: ref.fileName, typeOnly: true });
+      }
+    }
     const visit = (node) => {
       if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
         results.push({
@@ -88,11 +94,19 @@ function collectModuleSpecifiers(filePath, text) {
         });
       } else if (
         ts.isCallExpression(node) &&
-        node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+        (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+          (kernelSource && ts.isIdentifier(node.expression) && node.expression.text === 'require')) &&
         node.arguments.length > 0 &&
-        ts.isStringLiteral(node.arguments[0])
+        ts.isStringLiteralLike(node.arguments[0])
       ) {
         results.push({ specifier: node.arguments[0].text, typeOnly: false });
+      } else if (kernelSource && ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) &&
+        ts.isStringLiteralLike(node.argument.literal)) {
+        results.push({ specifier: node.argument.literal.text, typeOnly: true });
+      } else if (kernelSource && ts.isImportEqualsDeclaration(node) &&
+        ts.isExternalModuleReference(node.moduleReference) && node.moduleReference.expression &&
+        ts.isStringLiteralLike(node.moduleReference.expression)) {
+        results.push({ specifier: node.moduleReference.expression.text, typeOnly: node.isTypeOnly });
       }
       ts.forEachChild(node, visit);
     };
@@ -156,6 +170,14 @@ for (const p of [
 for (const [pkgRel, allowedInternal] of workspaceDag) {
   const pkgDir = path.join(root, pkgRel);
   const manifest = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8'));
+  const kernelSource = pkgRel === 'packages/kernel';
+  if (kernelSource) {
+    for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies', 'bundleDependencies', 'bundledDependencies']) {
+      if (Object.hasOwn(manifest, field)) {
+        failures.push(`${pkgRel}/package.json: zero-dependency kernel must not declare ${field}`);
+      }
+    }
+  }
   const declaredRuntime = new Set([
     ...Object.keys(manifest.dependencies ?? {}),
     ...Object.keys(manifest.peerDependencies ?? {}),
@@ -182,18 +204,23 @@ for (const [pkgRel, allowedInternal] of workspaceDag) {
   }
 
   for (const f of walk(path.join(pkgDir, 'src'))) {
-    if (/\.(test|spec)(\.[^/\\]+)?\.(ts|tsx|mjs|js)$/.test(f)) continue;
-    if (!/\.(ts|vue|mjs|css)$/.test(f)) continue;
+    if (/\.(test|spec)(\.[^/\\]+)?\.(ts|tsx|m?js|cjs|jsx|mts|cts)$/.test(f)) continue;
+    const sourcePattern = kernelSource ? /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|vue|css)$/ : /\.(ts|vue|mjs|css)$/;
+    if (!sourcePattern.test(f)) continue;
     const relative = path.relative(root, f).replaceAll('\\', '/');
     const text = fs.readFileSync(f, 'utf8');
-    for (const { specifier, typeOnly } of collectModuleSpecifiers(f, text)) {
+    for (const { specifier, typeOnly } of collectModuleSpecifiers(f, text, kernelSource)) {
+      if (kernelSource && !/^\.\.?\//.test(specifier)) {
+        failures.push(`${relative}: kernel source must use a relative import (${specifier})`);
+        continue;
+      }
       if (pkgRel === 'packages/protocol' && path.basename(f) !== 'index.ts' && (specifier === './index' || specifier === './index.ts')) {
         failures.push(`${relative}: internal protocol module must not import barrel ./index`);
       }
       if (specifier.startsWith('.')) {
         const resolvedRel = path.relative(root, path.resolve(path.dirname(f), specifier)).replaceAll('\\', '/');
         const targetWs = resolvedRel.split('/').slice(0, 2).join('/');
-        if ((targetWs.startsWith('apps/') || targetWs.startsWith('packages/')) && targetWs !== pkgRel) {
+        if ((kernelSource || targetWs.startsWith('apps/') || targetWs.startsWith('packages/')) && targetWs !== pkgRel) {
           failures.push(`${relative}: cross-workspace relative import ${specifier} must use package export instead`);
         }
         continue;
@@ -267,4 +294,4 @@ if (fs.existsSync(storesDir)) {
 }
 
 if (failures.length) throw new Error([...new Set(failures)].join('\n'));
-console.log('Public, DAG, explicit-exports, phantom-dependency, store-acyclic, and protocol-barrel boundaries verified.');
+console.log('Public, DAG, zero-dependency kernel, explicit-exports, phantom-dependency, store-acyclic, and protocol-barrel boundaries verified.');

@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: MIT
+import { KERNEL_ABI_VERSION, type ModuleManifest } from './types';
+
+const moduleId = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
+const origins = new Set(['factory', 'user', 'workspace', 'community']);
+
+function copyNames(names: readonly string[] | undefined, field: string) {
+  if (names === undefined) return undefined;
+  if (!Array.isArray(names)) throw new Error(`Invalid manifest ${field}: expected an array`);
+  const copy = [...names];
+  if (copy.some(name => typeof name !== 'string' || !name.trim()) || new Set(copy).size !== copy.length) {
+    throw new Error(`Invalid manifest ${field}: expected unique, non-empty names`);
+  }
+  return Object.freeze(copy);
+}
+
+export function validateManifest(manifest: ModuleManifest): ModuleManifest {
+  const { id, version, abi, origin, domain } = manifest;
+  if (typeof id !== 'string' || !moduleId.test(id)) throw new Error(`Invalid module id: ${id}`);
+  if (abi !== KERNEL_ABI_VERSION) throw new Error(`Unsupported kernel ABI for ${id}: ${abi}`);
+  if (domain === 'sandboxed') throw new Error(`Sandboxed modules are not implemented: ${id}`);
+  if (domain !== 'trusted') throw new Error(`Invalid execution domain for ${id}: ${domain}`);
+  if (!origins.has(origin)) throw new Error(`Invalid module origin for ${id}: ${origin}`);
+  if (typeof version !== 'string' || !version.trim()) throw new Error(`Missing version for ${id}`);
+
+  const { requires } = manifest;
+  if (requires !== undefined) {
+    if (!Array.isArray(requires) || [...requires].some(requirement => !requirement ||
+      (requirement.optional !== undefined && typeof requirement.optional !== 'boolean'))) {
+      throw new Error('Invalid manifest requires: expected capability requirements');
+    }
+    copyNames(requires.map(requirement => requirement.name), 'requires');
+  }
+  const provides = copyNames(manifest.provides, 'provides');
+  const surfaces = copyNames(manifest.surfaces, 'surfaces');
+  return Object.freeze({
+    id, version, abi, origin, domain,
+    ...(requires && { requires: Object.freeze(requires.map(({ name, optional }) =>
+      Object.freeze(optional === undefined ? { name } : { name, optional }),
+    )) }),
+    ...(provides && { provides }),
+    ...(surfaces && { surfaces }),
+  });
+}

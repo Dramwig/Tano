@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@tano/editor": "0.18.0",
+    "@tano/kernel": "0.18.0",
     "@tano/markdown": "0.18.0",
     "@tano/protocol": "0.18.0",
     "@tano/workbench": "0.18.0",
