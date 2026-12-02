@@ -1,5 +1,4 @@
-import { nativeInvoke as invoke } from '../../platform/native-bridge';
-import { lintMarkdown, type AssistantRequest, type AssistantToolCall } from '@tano/protocol';
+import type { AssistantRequest, AssistantToolCall } from '@tano/protocol';
 import type { AssistantDeferredToolGroup } from '../engine';
 import { memoryRegistry } from '../context/memory';
 import {
@@ -11,9 +10,8 @@ import {
 import { invokeExternalMcpTool, type CompiledMcpBridge } from './mcp-client';
 import {
   executeWebFetchTool,
-  SUBAGENT_TOOL_SCHEMA,
   WEB_FETCH_TOOL_SCHEMA,
-} from './subagent';
+} from './web-fetch';
 import {
   canPluginToolExecute,
   compilePluginAssistantTools,
@@ -33,11 +31,6 @@ import {
   UI_TREE_TOOL_NAMES,
 } from '../../ui-tree';
 import type { useWorkspaceStore } from '../../stores/workspace';
-
-const VISUAL_EXTENSION_TOOL_NAMES = new Set([
-  'inspect_workbench_visual_state',
-  'capture_workbench_snapshot',
-]);
 
 const PLUGIN_OPS_TOOL_NAMES = new Set([
   'inspect_plugins',
@@ -60,12 +53,10 @@ export function buildAssistantPluginBridge(options: {
   managedDocs?: ManagedDocumentBridge;
   mentionedPluginIds?: readonly string[];
   externalMcp?: CompiledMcpBridge;
-  subagentRunner?: (task: string, scopePath: string | undefined, signal: AbortSignal) => Promise<unknown>;
   supportsImageAttachments?: boolean;
   /** Hard read-only sandbox (used by /plan & /grill-me): strips edit/write/shell and mutating plugin tools. */
   readOnlySandbox?: boolean;
   eagerMemoryTools?: boolean;
-  eagerDiagnosticsTools?: boolean;
   eagerUiTree?: boolean;
 }) {
   const {
@@ -80,11 +71,9 @@ export function buildAssistantPluginBridge(options: {
     managedDocs,
     mentionedPluginIds,
     externalMcp,
-    subagentRunner,
     supportsImageAttachments,
     readOnlySandbox,
     eagerMemoryTools,
-    eagerDiagnosticsTools,
     eagerUiTree,
   } = options;
 
@@ -199,30 +188,12 @@ export function buildAssistantPluginBridge(options: {
     }
   }
 
-  // Split extension tools strictly into 'visual' vs 'malleable' (single ownership).
-  const visualExtensionTools: NonNullable<AssistantRequest['tools']> = [];
-  const malleableExtensionTools: NonNullable<AssistantRequest['tools']> = [];
-  for (const toolSchema of extensionTools) {
-    if (VISUAL_EXTENSION_TOOL_NAMES.has(toolSchema.function.name)) {
-      visualExtensionTools.push(toolSchema);
-    } else {
-      malleableExtensionTools.push(toolSchema);
-    }
-  }
-
   const deferredToolGroups: AssistantDeferredToolGroup[] = [];
-  if (visualExtensionTools.length) {
-    deferredToolGroups.push({
-      id: 'visual',
-      summary: '视觉自测：检查工作台 CSS/对比度/布局状态，或按窗口/工作区/标签页/组件粒度截取可视化快照',
-      tools: visualExtensionTools,
-    });
-  }
-  if (malleableExtensionTools.length) {
+  if (extensionTools.length) {
     deferredToolGroups.push({
       id: 'malleable',
       summary: '工作台可塑与插件工坊：调整个人界面微调层（Overlay），或创建/试运行 Plugin Forge 插件草稿',
-      tools: malleableExtensionTools,
+      tools: extensionTools,
       ...(extensionPromptHints.length ? { promptHints: extensionPromptHints } : {}),
     });
   }
@@ -288,7 +259,7 @@ export function buildAssistantPluginBridge(options: {
       deferredToolGroups.push({
         id: 'workbench_ui',
         summary:
-          '语义化工作台树（AUTP v0.1）：非多模态查看当前桌面端窗口/分屏/标签/侧边栏/弹窗状态，并操控界面导航与布局',
+          '语义化工作台树（AUTP v0.1）：查看窗口/分屏/标签/侧边栏/弹窗语义树，操控界面布局，观测全局或指定节点的主题/CSS/对比度与排版样式，并截取任意可见节点画面',
         tools: uiTools,
       });
     }
@@ -301,34 +272,7 @@ export function buildAssistantPluginBridge(options: {
     });
   }
   const eagerMemoryList: NonNullable<AssistantRequest['tools']> = [];
-  const eagerDiagnosticsList: NonNullable<AssistantRequest['tools']> = [];
   if (!inline && !background) {
-    const diagnosticsTools: NonNullable<AssistantRequest['tools']> = [
-      {
-        type: 'function',
-        function: {
-          name: 'check_diagnostics',
-          description: '检查工作区内 Markdown 文件的语法/规范问题，或对 .ts/.rs/.py/.go 源码查询本机 LSP 实时诊断。',
-          parameters: {
-            type: 'object',
-            additionalProperties: false,
-            properties: {
-              path: { type: 'string', description: '工作区内文件相对路径' },
-            },
-            required: ['path'],
-          },
-        },
-      },
-    ];
-    if (eagerDiagnosticsTools) {
-      eagerDiagnosticsList.push(...diagnosticsTools);
-    } else {
-      deferredToolGroups.push({
-        id: 'diagnostics',
-        summary: '实时诊断：对 Markdown 执行语法/规范检查，或对源码文件查询本机 LSP 类型诊断',
-        tools: diagnosticsTools,
-      });
-    }
     const activeMem = memoryRegistry.active();
     const memoryTools: NonNullable<AssistantRequest['tools']> = [
       {
@@ -412,18 +356,11 @@ export function buildAssistantPluginBridge(options: {
       });
     }
   }
-  if (subagentRunner) {
-    deferredToolGroups.push({
-      id: 'subagent',
-      summary: '只读调研子代理：在独立上下文中执行源码/资料调研并仅返回精炼结论',
-      tools: [SUBAGENT_TOOL_SCHEMA],
-    });
-  }
   if (externalMcp?.deferredGroups.length) {
     deferredToolGroups.push(...externalMcp.deferredGroups);
   }
 
-  const eagerTools = [...unifiedCoreTools, ...eagerUiTreeTools, ...eagerPluginTools, ...eagerMemoryList, ...eagerDiagnosticsList];
+  const eagerTools = [...unifiedCoreTools, ...eagerUiTreeTools, ...eagerPluginTools, ...eagerMemoryList];
   const hasAnyBridgeCapability =
     eagerTools.length > 0 || deferredToolGroups.length > 0 || extensionToolNames.size > 0;
 
@@ -434,8 +371,7 @@ export function buildAssistantPluginBridge(options: {
           (useUnifiedFiles && UNIFIED_FILE_TOOL_NAMES.has(name)) ||
           (!!uiTreeHost && UI_TREE_TOOL_NAMES.has(name)) ||
           (nativeDesktop && name === 'web_fetch') ||
-          (!inline && !background && ['check_diagnostics', 'memory_recall', 'memory_store', 'memory_trace', 'memory_forget'].includes(name)) ||
-          (!!subagentRunner && name === 'run_subagent') ||
+          (!inline && !background && ['memory_recall', 'memory_store', 'memory_trace', 'memory_forget'].includes(name)) ||
           !!externalMcp?.toolMap.has(name) ||
           PLUGIN_OPS_TOOL_NAMES.has(name) ||
           extensionToolNames.has(name) ||
@@ -451,7 +387,7 @@ export function buildAssistantPluginBridge(options: {
           if (useUnifiedFiles && UNIFIED_FILE_TOOL_NAMES.has(call.function.name)) {
             if (
               readOnlySandbox &&
-              ['edit', 'write', 'shell', 'shell_task', 'code_edit', 'code_write', 'shell_exec'].includes(call.function.name)
+              ['edit', 'write', 'shell'].includes(call.function.name)
             ) {
               throw new Error('当前处于只读模式（Plan / Grill-Me），禁止修改文件或执行终端命令');
             }
@@ -476,27 +412,6 @@ export function buildAssistantPluginBridge(options: {
           }
           if (nativeDesktop && call.function.name === 'web_fetch') {
             return { kind: 'result' as const, data: await executeWebFetchTool(args) };
-          }
-          if (!inline && !background && call.function.name === 'check_diagnostics') {
-            const relPath = typeof args.path === 'string' ? args.path.trim().replace(/\\/g, '/') : '';
-            if (!relPath) throw new Error('check_diagnostics 缺少有效的 path 参数');
-            if (relPath.toLowerCase().endsWith('.md')) {
-              const doc = managedDocs ? await managedDocs.readByPath(relPath) : null;
-              const text = doc?.content ?? (nativeDesktop
-                ? ((await invoke<{ content?: string }>('assistant_code_read', { workspaceId: expected.id, path: relPath, limit: 1000 }))?.content ?? '')
-                : '');
-              return {
-                kind: 'result' as const,
-                data: { path: relPath, available: true, server: 'markdownlint', diagnostics: lintMarkdown(text) },
-              };
-            }
-            if (!nativeDesktop) {
-              return { kind: 'result' as const, data: { path: relPath, available: false, diagnostics: [] } };
-            }
-            return {
-              kind: 'result' as const,
-              data: await invoke('assistant_lsp_diagnostics', { workspaceId: expected.id, path: relPath }),
-            };
           }
           if (!inline && !background && call.function.name === 'memory_recall') {
             const query = typeof args.query === 'string' ? args.query : '';
@@ -542,13 +457,6 @@ export function buildAssistantPluginBridge(options: {
               kind: 'result' as const,
               data: await memoryRegistry.active().forget(expected.id, args.memoryId.trim()),
             };
-          }
-          if (subagentRunner && call.function.name === 'run_subagent') {
-            if (typeof args.task !== 'string' || !args.task.trim()) {
-              throw new Error('run_subagent 缺少有效的 task 参数');
-            }
-            const scopePath = typeof args.path === 'string' && args.path.trim() ? args.path.trim() : undefined;
-            return { kind: 'result' as const, data: await subagentRunner(args.task.trim(), scopePath, signal) };
           }
           const mcpTarget = externalMcp?.toolMap.get(call.function.name);
           if (mcpTarget) {

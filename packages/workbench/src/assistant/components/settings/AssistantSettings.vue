@@ -591,7 +591,7 @@ onBeforeUnmount(() => {
         <div v-if="native && !mobile" class="settings-row" data-settings-key="assistant-coding-mode">
           <div>
             <strong>{{ t('默认常驻代码与终端能力') }}</strong>
-            <p>{{ t('开启后，桌面端助手默认启用本机工作区源码编辑与终端命令（shell / shell_task）能力；关闭后仅保留文档与对象工具。') }}</p>
+            <p>{{ t('开启后，桌面端助手默认启用本机工作区源码编辑与终端命令（shell）能力；关闭后仅保留文档与对象工具。') }}</p>
           </div>
           <button
             type="button"

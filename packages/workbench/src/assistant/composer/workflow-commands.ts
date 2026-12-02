@@ -13,8 +13,6 @@ export interface ResolvedWorkflowCommand {
   goalMode?: boolean;
   /** Optional elevated tool-calling round limit for this turn. */
   maxRounds?: number;
-  /** Whether diagnostics tools should be eagerly exposed from round 1. */
-  eagerDiagnosticsTools?: boolean;
   /** Whether long-term memory tools should be eagerly exposed from round 1. */
   eagerMemoryTools?: boolean;
 }
@@ -30,8 +28,6 @@ export interface WorkflowRuntimePolicy {
   goalMode: boolean;
   /** Optional elevated round limit. */
   maxRounds?: number;
-  /** Eagerly expose check_diagnostics from round 1. */
-  eagerDiagnosticsTools: boolean;
   /** Eagerly expose memory_* tools from round 1. */
   eagerMemoryTools: boolean;
 }
@@ -67,7 +63,7 @@ const WORKFLOW_DIRECTIVES: Readonly<Record<AssistantWorkflowCommandId, string>> 
   goal: [
     '当前处于 /goal（深度目标模式 · 自动闭环）。宿主已提高工具轮次与提案预算，并启用了 goal_complete 完成核验门禁，请严格遵循以下工作流：',
     '1. 端到端达成目标：将用户目标拆解为清晰里程碑，逐项彻底调查、实施并推进，不要停留在肤浅大纲或半成品。',
-    '2. 持续自检与闭环验证：每完成关键修改后主动核对结果（重读改动文件、调用 check_diagnostics 或运行测试），发现边界问题或错误时自行修复。',
+    '2. 持续自检与闭环验证：每完成关键修改后主动核对结果（重读改动文件、检查 edit/write 返回的诊断结果或运行测试），发现边界问题或错误时自行修复。',
     '3. 显式闭环：全部完成并实际核验后，必须先调用 goal_complete(summary, verified=true) 登记核验结果，再输出简洁的最终交付总结；若遇到必须由用户介入的外部阻塞，请调用 ask_user 或调用 goal_complete(verified=false, blocked=true, blockerReason=...)。',
   ].join('\n'),
   'grill-me': [
@@ -98,7 +94,7 @@ export function resolveWorkflowCommand(
     userPrompt,
     systemDirective: WORKFLOW_DIRECTIVES[id],
     ...(id === 'plan' || id === 'grill-me' ? { readOnlySandbox: true } : {}),
-    ...(id === 'goal' ? { goalMode: true, maxRounds: 40, eagerDiagnosticsTools: true } : {}),
+    ...(id === 'goal' ? { goalMode: true, maxRounds: 40 } : {}),
     ...(id === 'learn' ? { eagerMemoryTools: true } : {}),
   };
 }
@@ -164,7 +160,6 @@ export function resolveWorkflowRuntimePolicy(
   const readOnlySandbox = activeMode === 'plan' || activeMode === 'grill-me';
   const goalMode = activeMode === 'goal' && !readOnlySandbox;
   const eagerMemoryTools = inlineCommands.some(cmd => cmd.eagerMemoryTools);
-  const eagerDiagnosticsTools = goalMode;
 
   return {
     activeMode,
@@ -172,7 +167,6 @@ export function resolveWorkflowRuntimePolicy(
     readOnlySandbox,
     goalMode,
     ...(goalMode ? { maxRounds: 40 } : {}),
-    eagerDiagnosticsTools,
     eagerMemoryTools,
   };
 }

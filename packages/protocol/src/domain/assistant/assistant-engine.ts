@@ -495,7 +495,7 @@ export async function runAssistant(options: {
           groups: {
             type: 'array',
             items: { type: 'string' },
-            description: '要加载的能力组 ID 列表，例如 ["tasks_objects"]、["visual"] 或 ["plugin:mail"]',
+            description: '要加载的能力组 ID 列表，例如 ["tasks_objects"]、["workbench_ui"] 或 ["plugin:mail"]',
           },
         },
         required: ['groups'],

@@ -32,7 +32,6 @@ describe('assistant workflow slash commands', () => {
     expect(goal.userPrompt).toBe('/goal 完成夜间文档整理并验证');
     expect(goal.goalMode).toBe(true);
     expect(goal.maxRounds).toBe(40);
-    expect(goal.eagerDiagnosticsTools).toBe(true);
 
     const grill = resolveWorkflowCommand('grill-me', '新的插件权限模型');
     expect(grill.id).toBe('grill-me');
@@ -107,7 +106,6 @@ describe('assistant workflow slash commands', () => {
     expect(goalSwitch.readOnlySandbox).toBe(false);
     expect(goalSwitch.goalMode).toBe(true);
     expect(goalSwitch.maxRounds).toBe(40);
-    expect(goalSwitch.eagerDiagnosticsTools).toBe(true);
   });
 
   it('enforces readOnly tool stripping and goal_complete verification gate in runAssistant', async () => {

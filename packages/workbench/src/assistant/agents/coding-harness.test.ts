@@ -3,7 +3,9 @@ import { parsePluginManifest, type AssistantRequest, type AssistantSource, type 
 import {
   CODING_EXTENSION_NAMESPACE,
   CODING_SHELL_ACTION,
+  UNIFIED_FILE_TOOL_NAMES,
   applyCodingShellProposal,
+  buildUnifiedCoreTools,
   classifyShellCommand,
   executeCodingHarnessTool,
   type ManagedDocumentBridge,
@@ -130,6 +132,84 @@ describe('executeCodingHarnessTool (Unified Pi file primitives)', () => {
       );
       expect(applied.hash).toBe(CODING_SHELL_ACTION);
       expect(invokeNative).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it('exposes a pure synchronous shell schema and rejects removed aliases', async () => {
+    const tools = buildUnifiedCoreTools({ includeShell: true, readOnly: false });
+    expect(tools.map(t => t.function.name)).toEqual(['find', 'grep', 'read', 'edit', 'write', 'shell']);
+    expect([...UNIFIED_FILE_TOOL_NAMES]).toEqual(['find', 'grep', 'read', 'edit', 'write', 'shell']);
+
+    const shellTool = tools.find(t => t.function.name === 'shell')!;
+    const params = shellTool.function.parameters as { required?: string[]; properties?: Record<string, unknown> };
+    expect(params.required).toEqual(['command']);
+    expect(Object.keys(params.properties ?? {}).sort()).toEqual(['command', 'cwd', 'reason', 'timeoutMs']);
+
+    const invokeNative = vi.fn(async (cmd: string, args: Record<string, unknown>) => ({ cmd, args }));
+    const ctx = { workspaceId: 'ws-1', runId: 'run-1', signal, nativeCodeEnabled: true, includeShell: true, invokeNative };
+
+    for (const removed of ['code_find', 'code_grep', 'code_read', 'code_edit', 'code_write', 'shell_exec', 'shell_task']) {
+      await expect(
+        executeCodingHarnessTool(
+          { id: `removed-${removed}`, type: 'function', function: { name: removed, arguments: '{}' } },
+          {},
+          ctx,
+        ),
+      ).rejects.toThrow(`未知文件/终端工具：${removed}`);
+    }
+  });
+
+  it('attaches Markdown lint and LSP diagnostics automatically on write', async () => {
+    const applyProposal = vi.fn(async (proposal: { path: string; content: string }) => ({
+      status: 'applied' as const,
+      written: true,
+      fileId: 'f-new',
+      path: proposal.path,
+      source: {
+        id: 'S2',
+        workspaceId: 'ws-1',
+        fileId: 'f-new',
+        path: proposal.path,
+        content: proposal.content,
+        hash: 'hash-new',
+        origin: 'disk' as const,
+      },
+    }));
+    const managedDocs: ManagedDocumentBridge = {
+      findFiles: vi.fn(async () => ({ files: [], totalMatched: 0, truncated: false })),
+      grepFiles: vi.fn(async () => ({ matches: [], scannedFiles: 0, truncated: false })),
+      readByPath: vi.fn(async () => null),
+      applyProposal,
+    };
+    const invokeNative = vi.fn(async (cmd: string) => {
+      if (cmd === 'assistant_code_write') return { path: 'src/app.ts', baseHash: 'h2', written: true };
+      if (cmd === 'assistant_lsp_diagnostics') {
+        return { available: true, diagnostics: [{ line: 1, severity: 'error', message: 'Type mismatch' }] };
+      }
+      return {};
+    });
+
+    const mdWrite = await executeCodingHarnessTool(
+      { id: 'w1', type: 'function', function: { name: 'write', arguments: '{}' } },
+      { path: 'notes/draft.md', content: '# Title\n\n### Skipped H2\n' },
+      { workspaceId: 'ws-1', runId: 'run-1', signal, nativeCodeEnabled: true, includeShell: false, managedDocs, invokeNative },
+    );
+    expect(mdWrite.kind).toBe('result');
+    if (mdWrite.kind === 'result') {
+      const data = mdWrite.data as { diagnostics?: unknown[] };
+      expect(Array.isArray(data.diagnostics)).toBe(true);
+      expect(data.diagnostics!.length).toBeGreaterThan(0);
+    }
+
+    const tsWrite = await executeCodingHarnessTool(
+      { id: 'w2', type: 'function', function: { name: 'write', arguments: '{}' } },
+      { path: 'src/app.ts', content: 'const x: number = "oops";\n' },
+      { workspaceId: 'ws-1', runId: 'run-1', signal, nativeCodeEnabled: true, includeShell: false, managedDocs, invokeNative },
+    );
+    expect(tsWrite.kind).toBe('result');
+    if (tsWrite.kind === 'result') {
+      const data = tsWrite.data as { diagnostics?: { message: string }[] };
+      expect(data.diagnostics).toEqual([{ line: 1, severity: 'error', message: 'Type mismatch' }]);
     }
   });
 });

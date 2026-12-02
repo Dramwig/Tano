@@ -48,7 +48,7 @@ export function assistantSystemMessages(options: {
   skillsCatalog?: readonly { name: string; description: string; source: string }[];
 }): AssistantWireMessage[] {
   const names = new Set(options.tools.map(tool => tool.function.name));
-  const hasShell = names.has('shell') || names.has('shell_exec');
+  const hasShell = names.has('shell');
   const common = [
     commonRulesBase[0]!,
     hasShell ? shellBoundaryRule : strictBoundaryRule,

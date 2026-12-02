@@ -1028,7 +1028,7 @@ async function copy(message: AssistantMessage) {
 }
 function hasCodeEdits(message: AssistantMessage) {
   return assistant.canUseCodingMode && !!message.toolResults?.some(
-    item => item.status === 'succeeded' && ['edit', 'write', 'code_edit', 'code_write'].includes(item.name),
+    item => item.status === 'succeeded' && ['edit', 'write'].includes(item.name),
   );
 }
 async function forkFrom(message: AssistantMessage) {

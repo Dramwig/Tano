@@ -31,7 +31,6 @@ import { createAssistantConnectionActions } from './context/connection-actions';
 import { loadCodingProjectRules, type ManagedDocumentBridge } from './agents/coding-harness';
 import { loadExternalMcpBridge } from './agents/mcp-client';
 import { buildAssistantPluginBridge } from './agents/plugin-bridge-builder';
-import { executeReadOnlySubagent } from './agents/subagent';
 import { buildAssistantSkillRegistry, listAvailableSkills } from './skills';
 import { buildForkedSession, compactSessionWithLlm, rollbackCodeCheckpoint } from './context/compaction';
 import { memoryRegistry } from './context/memory';
@@ -975,30 +974,11 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
         managedDocs,
         mentionedPluginIds: matchedProviders.map(entry => entry.pluginId),
         externalMcp,
-        ...(!inline && !background
-          ? {
-              subagentRunner: (task: string, scopePath: string | undefined, signal: AbortSignal) =>
-                executeReadOnlySubagent({
-                  task,
-                  scopePath,
-                  transport: executionTransport,
-                  connectionId: config.id,
-                  model,
-                  workspaceId: expected.id,
-                  runId: reply!.id,
-                  nativeCodeEnabled: nativeDesktop && codingActive,
-                  managedDocs,
-                  skills: skillsRegistry,
-                  signal,
-                }),
-            }
-          : {}),
         supportsImageAttachments: connection.value
           ? (transport.supportsMediaAttachments?.(connection.value, 'image') ?? true)
           : true,
         readOnlySandbox: workflowPolicy?.readOnlySandbox,
         eagerMemoryTools: workflowPolicy?.eagerMemoryTools,
-        eagerDiagnosticsTools: workflowPolicy?.eagerDiagnosticsTools,
       });
       const baseRounds = codingActive ? 20 : undefined;
       const effectiveMaxRounds = workflowPolicy?.maxRounds
