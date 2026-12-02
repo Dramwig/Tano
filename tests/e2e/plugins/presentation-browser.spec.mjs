@@ -101,6 +101,10 @@ test('offline presentation plugin renders PPT and PPTX in the real sandbox and h
   await page.screenshot({ animations: 'disabled', path: resolve('artifacts/presentation-preview/loading-desktop.png') });
   await page.locator('body').press('Control+b');
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => {
+    const bounds = await ui.locator('.loading-paper').first().boundingBox();
+    return bounds ? bounds.x + bounds.width : Infinity;
+  }).toBeLessThanOrEqual(390);
   const skeletonBounds = await ui.locator('.loading-paper').first().boundingBox();
   expect(skeletonBounds.x).toBeGreaterThanOrEqual(0);
   expect(skeletonBounds.x + skeletonBounds.width).toBeLessThanOrEqual(390);
