@@ -11,6 +11,17 @@ import {
 } from './index';
 
 describe('AUTP protocol (ui-tree)', () => {
+  it('preserves the lazy expansion marker alongside already visible children', () => {
+    const root: UiTreeNode = {
+      id: 'sidebar:footer', kind: 'section', hasMore: true,
+      children: [{ id: 'sidebar:settings', kind: 'button' }],
+    };
+    const indexed = indexAndPruneUiTree(root, { maxDepth: 3 });
+    expect(indexed.root.hasMore).toBe(true);
+    expect(indexed.root.children?.map(child => child.id)).toEqual(['sidebar:settings']);
+    expect(indexed.truncated).toBe(false);
+  });
+
   const sampleTree = (): UiTreeNode => ({
     id: 'workbench',
     kind: 'app',

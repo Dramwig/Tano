@@ -76,6 +76,7 @@ export function indexAndPruneUiTree(
       ...(node.state ? { state: { ...node.state } } : {}),
       ...(node.actions?.length ? { actions: node.actions.map(a => ({ ...a })) } : {}),
       ...(node.visualFallback ? { visualFallback: true } : {}),
+      ...(node.hasMore ? { hasMore: true } : {}),
       ...(node.untrustedSource ? { untrustedSource: node.untrustedSource } : {}),
     };
 
@@ -98,8 +99,6 @@ export function indexAndPruneUiTree(
         }
         if (children.length) cloned.children = children;
       }
-    } else if (node.hasMore) {
-      cloned.hasMore = true;
     }
 
     activeStack.delete(node);
