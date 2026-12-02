@@ -1,27 +1,2 @@
 // SPDX-License-Identifier: MIT
-export {
-  AUTP_ID_ATTR,
-  AUTP_IGNORE_ATTR,
-  AUTP_NODE_ATTR,
-  AUTP_REDACT_ATTR,
-  AUTP_RISK_ATTR,
-  accessibleNameOf,
-  countAriaFallbackControls,
-  createPortalDismissAction,
-  inferDefaultElementActions,
-  isElementDisabled,
-  isElementVisible,
-  isIgnoredByAutp,
-  isRedactedElement,
-  normalizeAutpId,
-  readAutpRiskAttribute,
-  runCompiledActions,
-  scanActivePortals,
-  scanAriaFallbackControls,
-  setNativeInputValue,
-  type AriaScanResult,
-  type DiscoveredPortal,
-  type DomActionExecutionResult,
-  type DomCompiledAction,
-  type DomScanOptions,
-} from './dom-compiler';
+export * from '@autp/dom';

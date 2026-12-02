@@ -70,11 +70,11 @@ onBeforeUnmount(() => { closeSurfaceDialog(dialog.value); if (before?.isConnecte
       actions: [
         {
           name: 'close',
-          description: '关闭命令中心',
+          description: t('关闭命令中心'),
           risk: 'reversible',
           run: () => {
             emit('close');
-            return { message: '已关闭命令中心' };
+            return { message: t('已关闭命令中心') };
           },
         },
       ],

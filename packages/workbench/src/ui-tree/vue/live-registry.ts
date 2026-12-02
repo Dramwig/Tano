@@ -366,6 +366,7 @@ export class UiNodeLiveRegistry implements UiLiveRegistryLike {
           registeredElements,
           eagerAriaContainers,
           globalUsedIds,
+          { ignoreSelectors: ['aside.sidebar'] },
         );
         const unmappedModalIndices = children
           .map((child, idx) => ({ child, idx }))

@@ -22,7 +22,6 @@
     "./plugin-data": "./src/domain/plugin-data.ts",
     "./plugin-sdk": "./src/domain/plugin-sdk.ts",
     "./ui-tree": "./src/domain/ui-tree/index.ts",
-    "./ui-tree.schema.json": "./ui-tree.schema.json",
     "./untrusted-data": "./src/domain/untrusted-data.ts",
     "./workspace-comments": "./src/domain/workspace-comments.ts",
     "./manifest.schema.json": "./manifest.schema.json"
@@ -34,6 +33,7 @@
     "LICENSE"
   ],
   "dependencies": {
+    "@autp/protocol": "0.1.0-alpha.2",
     "yaml": "^2.9.1"
   }
 }

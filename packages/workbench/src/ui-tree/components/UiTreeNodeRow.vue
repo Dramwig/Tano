@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { ChevronRight } from 'lucide-vue-next';
 import type { UiTreeNode } from '@tano/protocol/ui-tree';
+import { t } from '../../i18n/i18n';
 
 /** One flat row of the semantic tree (the list itself is flattened by the inspector). */
 const props = defineProps<{
@@ -77,10 +78,10 @@ const countHint = computed(() => {
         v-if="node.hasMore"
         type="button"
         class="autp-chip autp-chip-button"
-        data-tooltip="按需下钻，以此节点为根重新加载"
+        :data-tooltip="t('按需下钻，以此节点为根重新加载')"
         @click.stop="emit('drill')"
       >
-        ⋯ 下钻
+        {{ t('⋯ 下钻') }}
       </button>
     </span>
   </div>

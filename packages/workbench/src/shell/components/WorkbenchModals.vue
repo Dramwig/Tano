@@ -289,12 +289,12 @@ watch(
             actions: [
               {
                 name: 'close',
-                description: `关闭弹窗「${modalTitle || String(modal)}」`,
+                description: t('关闭弹窗「{0}」', [modalTitle || String(modal)]),
                 risk: 'reversible',
                 run: () => {
                   const id = String(modal);
                   modal = '';
-                  return { message: `已关闭弹窗 ${id}` };
+                  return { message: t('已关闭弹窗 {0}', [id]) };
                 },
               },
             ],

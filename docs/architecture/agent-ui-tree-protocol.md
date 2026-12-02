@@ -4,6 +4,8 @@
 
 **AUTP（Agent UI Tree Protocol）** 是一套与前端框架、宿主软件和传输层无关的开放协议标准，用于让纯文本大语言模型与外部 Agent Harness 以**非多模态、低 Token、可审计、可组合**的方式感知实时应用界面并执行节点级语义动作。
 
+开放标准及通用参考实现由上游 [autp-protocol/autp](https://github.com/autp-protocol/autp) 维护；本文说明 Tano 的消费方式与宿主集成。Tano 精确依赖 `@autp/protocol@0.1.0-alpha.2` 和 `@autp/dom@0.1.0-alpha.2`，通用协议与 DOM 编译逻辑直接来自上游包，不再在本仓库维护副本。
+
 ## 为什么需要 AUTP
 
 在现代 GUI Agent 演进中，现有方案存在明显断层：
@@ -33,7 +35,7 @@ AUTP 将两者的优势融合：**树状实时语义感知 + 节点级业务动�
 | `ui.act` | 动作 | 在指定 `nodeId`（稳定 ID 或当前 `revision` 的短 `ref`）上执行声明过的 `action`，返回执行回执、结构化 `diff` 与受影响局部子树。 |
 | `ui.capture` | 只读（可选） | **视觉逃生舱**：对标注了 `visualFallback: true`（`*visual`）的节点截取真实渲染快照（含宿主敏感信息脱敏），用于排版、对比度或 Canvas 视觉自检。 |
 
-机器可校验的 JSON Schema 位于 [ui-tree.schema.json](../../packages/protocol/ui-tree.schema.json)，TypeScript 参考实现导出自 `@tano/protocol/ui-tree`。
+机器可校验的 JSON Schema 位于上游 [ui-tree.schema.json](https://github.com/autp-protocol/autp/blob/v0.1.0-alpha.2/schema/ui-tree.schema.json)，也可通过 `@autp/protocol/schema` 访问。TypeScript 参考实现由 `@autp/protocol` 导出；Tano 的 `@tano/protocol/ui-tree` 保留为透传入口。原本仓库的 `@tano/protocol/ui-tree.schema.json` 导出已移除，消费者应改用上游 Schema 入口。
 
 ## 紧凑文本树格式（`compact`）
 
@@ -65,11 +67,15 @@ AUTP 将两者的优势融合：**树状实时语义感知 + 节点级业务动�
 
 ## 在 Tano 中的三层落地
 
-1. **Layer 1（协议开放）**：`@tano/protocol/ui-tree` 与 `ui-tree.schema.json` 以 MIT 许可开源。
+1. **Layer 1（协议开放）**：消费 MIT 许可的上游 `@autp/protocol`（类型、校验、紧凑序列化、差异与风险策略）和 `@autp/dom`（HTML/ARIA 编译、浮层扫描与基础动作）。`@tano/protocol/ui-tree` 与工作台 `ui-tree/dom` 仅透传导出上游能力；协议和 DOM 回归测试继续在 Tano 中运行。
 2. **Layer 2（系统软件开放）**：
    - 内置同页助手通过延迟加载工具组 `workbench_ui`（`ui_inspect`、`ui_query`、`ui_act`）操控桌面端，`confirm` 级动作生成同页助手审阅确认卡片。
    - 外部 Harness Agent 通过 Tano Live Bridge（`ui.capabilities` / `ui.inspect` / `ui.query` / `ui.act`）与 `apps/mcp`（`tano_ui_inspect` / `tano_ui_query` / `tano_ui_act`）共享同一棵实时工作台树。
 3. **Layer 3（可拓展性）**：宿主树通过 `WorkbenchUiTreeHost` 的组合式 Provider 挂载点向核心视图（文档大纲、数据表视图）和 v2 插件开放扩展，插件节点自动隔离命名空间并复用宿主安全边界。
+
+Tano 的 registry、host provider、workbench binding、领域 providers、Vue 绑定、助手工具、高亮与 Inspector 仍由本仓库维护。紧凑侧栏抽屉已由 `sidebar` 语义节点表示，因此 `live-registry.ts` 调用上游 `scanActivePortals` 时显式传入 `{ ignoreSelectors: ['aside.sidebar'] }`，避免重复挂载到弹窗层。
+
+上游默认标签、动作描述与错误提示使用英文；页面提供的中文可访问名称和 Tano 宿主层文案继续保留。程序分支与回归测试应使用 `UiTreeError.code`，不依赖错误提示的语言。
 
 ---
 

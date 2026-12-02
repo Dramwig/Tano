@@ -75,7 +75,7 @@ describe('AUTP protocol (ui-tree)', () => {
 
     const cyclic: UiTreeNode = { id: 'a', kind: 'app', children: [] };
     cyclic.children!.push(cyclic);
-    expect(() => indexAndPruneUiTree(cyclic)).toThrowError(/循环引用/);
+    expect(() => indexAndPruneUiTree(cyclic)).toThrowError(expect.objectContaining({ code: 'provider_error' }));
   });
 
   it('renders deterministic compact DSL with refs, risk suffixes, and visual markers', () => {
@@ -115,9 +115,9 @@ describe('AUTP protocol (ui-tree)', () => {
       },
     };
     expect(() => validateActionArgs(descriptor, { ratio: 0.4, axis: 'horizontal' })).not.toThrow();
-    expect(() => validateActionArgs(descriptor, {})).toThrowError(/缺少必填参数/);
-    expect(() => validateActionArgs(descriptor, { ratio: 'bad' })).toThrowError(/必须为有限数字/);
-    expect(() => validateActionArgs(descriptor, { ratio: 0.5, extra: true })).toThrowError(/未知参数/);
+    expect(() => validateActionArgs(descriptor, {})).toThrowError(expect.objectContaining({ code: 'invalid_args' }));
+    expect(() => validateActionArgs(descriptor, { ratio: 'bad' })).toThrowError(expect.objectContaining({ code: 'invalid_args' }));
+    expect(() => validateActionArgs(descriptor, { ratio: 0.5, extra: true })).toThrowError(expect.objectContaining({ code: 'invalid_args' }));
   });
 
   it('computes structural diff between revisions', () => {

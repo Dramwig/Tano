@@ -381,7 +381,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     ) {
       return false;
     }
-    const mime = fileHandlers.resolve(file.path).mime;
+    const mime = fileHandlers.resolve(file.path).mimeType;
     const attachmentFile = new File([bytes.slice().buffer], file.name, { type: mime });
     const added = addClipboardAttachments([attachmentFile], [fingerprint]);
     return added.items.length > 0;

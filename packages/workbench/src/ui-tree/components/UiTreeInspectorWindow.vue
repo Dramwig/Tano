@@ -14,6 +14,7 @@ import {
 } from 'lucide-vue-next';
 import type { UiActResponse, UiCaptureResponse, UiStatePrimitive, UiTreeNode } from '@tano/protocol/ui-tree';
 import { resolveWorkbenchUiTreeHost } from '../../runtime';
+import { t } from '../../i18n/i18n';
 import { useWindowContext } from '../../windows/context';
 import {
   buildElementIndex,
@@ -645,7 +646,7 @@ watch(includeSchemas, () => {
         class="autp-icon-btn"
         :class="{ on: picking }"
         :aria-pressed="picking"
-        data-tooltip="在 Tano 窗口中选择一个元素以检查（Ctrl+Shift+C）"
+        :data-tooltip="t('在 Tano 窗口中选择一个元素以检查（Ctrl+Shift+C）')"
         @click="viewMode = 'tree'; togglePicking()"
       >
         <SquareMousePointer :size="15" :stroke-width="1.75" />
@@ -667,21 +668,21 @@ watch(includeSchemas, () => {
         </button>
       </div>
       <div class="autp-topbar-end">
-        <span class="autp-meta" :data-tooltip="`Compact 体积 ${compactBytes} B`">
-          rev {{ revision }} · {{ totalNodeCount }} 节点 · ~{{ estimatedTokens }} tok
+        <span class="autp-meta" :data-tooltip="t('Compact 体积 {0} B', [compactBytes])">
+          rev {{ revision }} · {{ t('{0} 节点', [totalNodeCount]) }} · ~{{ estimatedTokens }} tok
         </span>
         <span class="autp-sep" />
         <button
           type="button"
           class="autp-icon-btn"
           :aria-pressed="autoRefresh"
-          :data-tooltip="autoRefresh ? '暂停自动刷新' : '恢复自动刷新（每秒）'"
+          :data-tooltip="autoRefresh ? t('暂停自动刷新') : t('恢复自动刷新（每秒）')"
           @click="autoRefresh = !autoRefresh"
         >
           <Pause v-if="autoRefresh" :size="14" :stroke-width="1.75" />
           <Play v-else :size="14" :stroke-width="1.75" />
         </button>
-        <button type="button" class="autp-icon-btn" data-tooltip="立即刷新" @click="refresh">
+        <button type="button" class="autp-icon-btn" :data-tooltip="t('立即刷新')" @click="refresh">
           <RefreshCw :size="14" :stroke-width="1.75" />
         </button>
       </div>
@@ -702,16 +703,16 @@ watch(includeSchemas, () => {
             v-if="drillRootId"
             type="button"
             class="autp-icon-btn"
-            data-tooltip="返回根节点"
+            :data-tooltip="t('返回根节点')"
             @click="resetDrill"
           >
             <CornerLeftUp :size="14" :stroke-width="1.75" />
           </button>
           <label class="autp-filter">
             <Filter :size="12" :stroke-width="1.75" />
-            <input v-model="filterQuery" type="search" placeholder="筛选（标签 / ID / 类型）" spellcheck="false" />
+            <input v-model="filterQuery" type="search" :placeholder="t('筛选（标签 / ID / 类型）')" spellcheck="false" />
           </label>
-          <span v-if="matchedIds" class="autp-meta">{{ matchedIds.size }} 个匹配</span>
+          <span v-if="matchedIds" class="autp-meta">{{ t('{0} 个匹配', [matchedIds.size]) }}</span>
         </div>
 
         <div
@@ -719,7 +720,7 @@ watch(includeSchemas, () => {
           class="autp-tree"
           role="tree"
           tabindex="0"
-          aria-label="语义 UI 树"
+          :aria-label="t('语义 UI 树')"
           @keydown="onTreeKeydown"
           @mouseleave="leaveTree"
           @blur="leaveTree"
@@ -740,7 +741,7 @@ watch(includeSchemas, () => {
             @toggle="toggleNode(row.node.id)"
             @drill="drillInto(row.node.id)"
           />
-          <div v-if="!rootNode" class="autp-empty">暂无语义树数据</div>
+          <div v-if="!rootNode" class="autp-empty">{{ t('暂无语义树数据') }}</div>
         </div>
 
         <footer v-if="selectedPath.length" class="autp-crumbs" @mouseleave="leaveTree">
@@ -762,7 +763,7 @@ watch(includeSchemas, () => {
         class="autp-resizer"
         role="separator"
         aria-orientation="vertical"
-        aria-label="调整侧栏宽度"
+        :aria-label="t('调整侧栏宽度')"
         @pointerdown="startResize"
       />
 
@@ -777,7 +778,7 @@ watch(includeSchemas, () => {
             :aria-selected="detailTab === 'props'"
             @click="detailTab = 'props'"
           >
-            属性
+            {{ t('属性') }}
           </button>
           <button
             type="button"
@@ -787,14 +788,14 @@ watch(includeSchemas, () => {
             :aria-selected="detailTab === 'actions'"
             @click="detailTab = 'actions'"
           >
-            动作
+            {{ t('动作') }}
             <span v-if="selectedNode?.actions?.length" class="autp-count">{{ selectedNode.actions.length }}</span>
           </button>
         </div>
 
         <div v-if="selectedNode && detailTab === 'props'" class="autp-side-body">
           <details class="autp-pane" open>
-            <summary><ChevronRight class="autp-caret" :size="12" :stroke-width="2.25" />节点</summary>
+            <summary><ChevronRight class="autp-caret" :size="12" :stroke-width="2.25" />{{ t('节点') }}</summary>
             <dl class="autp-props">
               <template v-for="[key, value] in nodeProps" :key="key">
                 <dt>{{ key }}</dt>
@@ -810,10 +811,10 @@ watch(includeSchemas, () => {
                 <dd :class="valueClass(value)">{{ formatValue(value) }}</dd>
               </template>
             </dl>
-            <div v-else class="autp-empty">无状态</div>
+            <div v-else class="autp-empty">{{ t('无状态') }}</div>
           </details>
           <details v-if="selectedNode.visualFallback" class="autp-pane" open>
-            <summary><ChevronRight class="autp-caret" :size="12" :stroke-width="2.25" />视觉逃生舱 (ui.capture)</summary>
+            <summary><ChevronRight class="autp-caret" :size="12" :stroke-width="2.25" />{{ t('视觉逃生舱 (ui.capture)') }}</summary>
             <div class="autp-capture-panel">
               <div class="autp-capture-bar">
                 <button
@@ -823,7 +824,7 @@ watch(includeSchemas, () => {
                   @click="captureSelectedNode"
                 >
                   <Play :size="11" :stroke-width="2" />
-                  {{ capturing ? '截取中…' : supportsVisualCapture ? '截取快照' : '宿主未注册截图驱动' }}
+                  {{ capturing ? t('截取中…') : supportsVisualCapture ? t('截取快照') : t('宿主未注册截图驱动') }}
                 </button>
                 <button
                   v-if="capturePreview?.ok"
@@ -831,7 +832,7 @@ watch(includeSchemas, () => {
                   class="autp-run"
                   @click="capturePreview = null"
                 >
-                  清除预览
+                  {{ t('清除预览') }}
                 </button>
               </div>
               <div
@@ -855,7 +856,7 @@ watch(includeSchemas, () => {
           <div class="autp-subbar autp-subbar-plain">
             <label class="autp-check">
               <input v-model="allowConfirm" type="checkbox" />
-              允许直接执行 confirm 动作
+              {{ t('允许直接执行 confirm 动作') }}
             </label>
           </div>
           <div
@@ -869,21 +870,21 @@ watch(includeSchemas, () => {
             <span class="autp-meta">rev {{ lastAct.response.revision }}</span>
             <span v-if="lastAct.response.message" class="autp-receipt-msg">{{ lastAct.response.message }}</span>
           </div>
-          <div v-if="!selectedNode.actions?.length" class="autp-empty">当前节点无可用动作</div>
+          <div v-if="!selectedNode.actions?.length" class="autp-empty">{{ t('当前节点无可用动作') }}</div>
           <ul v-else class="autp-actions">
             <li v-for="act in selectedNode.actions" :key="act.name" class="autp-action">
               <div class="autp-action-head">
-                <span class="autp-risk" :class="`risk-${act.risk}`" :data-tooltip="`风险等级：${act.risk}`" />
+                <span class="autp-risk" :class="`risk-${act.risk}`" :data-tooltip="t('风险等级：{0}', [act.risk])" />
                 <span class="autp-mono autp-action-name">{{ act.name }}</span>
                 <span class="autp-risk-text">{{ act.risk }}</span>
                 <button
                   type="button"
                   class="autp-run"
-                  :data-tooltip="`在 ${selectedNode.id} 上执行 ${act.name}`"
+                  :data-tooltip="t('在 {0} 上执行 {1}', [selectedNode.id, act.name])"
                   @click="runAction(selectedNode.id, act.name)"
                 >
                   <Play :size="11" :stroke-width="2" />
-                  运行
+                  {{ t('运行') }}
                 </button>
               </div>
               <div class="autp-action-desc">{{ act.description }}</div>
@@ -912,20 +913,20 @@ watch(includeSchemas, () => {
         <button
           type="button"
           class="autp-icon-btn"
-          data-tooltip="清空日志"
+          :data-tooltip="t('清空日志')"
           :disabled="!actionLogs.length"
           @click="actionLogs = []; expandedLogIds = new Set()"
         >
           <Ban :size="14" :stroke-width="1.75" />
         </button>
-        <span class="autp-meta">{{ actionLogs.length }} 条调用</span>
+        <span class="autp-meta">{{ t('{0} 条调用', [actionLogs.length]) }}</span>
       </div>
       <div v-if="!actionLogs.length" class="autp-empty autp-empty-center">
-        暂无动作调用记录。在「语义树 › 动作」中运行任意动作，这里会记录耗时、回执与 Tree Diff。
+        {{ t('暂无动作调用记录。在「语义树 › 动作」中运行任意动作，这里会记录耗时、回执与 Tree Diff。') }}
       </div>
       <div v-else class="autp-table" role="table">
         <div class="autp-tr autp-th" role="row">
-          <span>时间</span><span>状态</span><span>动作</span><span>节点</span><span>耗时</span><span>rev</span>
+          <span>{{ t('时间') }}</span><span>{{ t('状态') }}</span><span>{{ t('动作') }}</span><span>{{ t('节点') }}</span><span>{{ t('耗时') }}</span><span>rev</span>
         </div>
         <template v-for="entry in actionLogs" :key="entry.id">
           <div
@@ -955,15 +956,15 @@ watch(includeSchemas, () => {
       <div class="autp-subbar">
         <label v-if="viewMode === 'compact'" class="autp-check">
           <input v-model="includeSchemas" type="checkbox" />
-          附带动作参数签名
+          {{ t('附带动作参数签名') }}
         </label>
         <span class="autp-meta">
-          {{ viewMode === 'compact' ? `${compactBytes} B · 约 ${estimatedTokens} tokens` : `${codeLines.length} 行` }}
+          {{ viewMode === 'compact' ? t('{0} B · 约 {1} tokens', [compactBytes, estimatedTokens]) : t('{0} 行', [codeLines.length]) }}
         </span>
         <button
           type="button"
           class="autp-icon-btn autp-push"
-          :data-tooltip="copied ? '已复制' : '复制全部'"
+          :data-tooltip="copied ? t('已复制') : t('复制全部')"
           @click="copyPayload"
         >
           <Check v-if="copied" :size="14" :stroke-width="1.75" />

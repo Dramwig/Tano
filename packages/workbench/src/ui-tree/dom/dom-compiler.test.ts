@@ -6,7 +6,7 @@ import { createPinia } from 'pinia';
 import { registerWorkbenchUiTreeHost } from '../../runtime';
 import { WorkbenchUiTreeHost } from '../registry';
 import { provideUiNodeRegistry, vUiNode } from '../vue';
-import { scanAriaFallbackControls } from './dom-compiler';
+import { scanAriaFallbackControls } from './index';
 
 function createSkeletonHost(initialModals: Array<{ id: string; label: string }> = []) {
   return new WorkbenchUiTreeHost({
@@ -49,6 +49,26 @@ function createSkeletonHost(initialModals: Array<{ id: string; label: string }> 
 }
 
 describe('AUTP Level 0 DOM compiler & Level 1 Action-First standard', () => {
+  it('keeps the compact sidebar drawer out of the modal layer while discovering other dialogs', async () => {
+    const host = createSkeletonHost();
+    const container = document.createElement('div');
+    container.innerHTML = `
+      <aside class="sidebar" role="dialog" aria-label="侧栏" data-autp-id="drawer:sidebar"></aside>
+      <section role="dialog" aria-label="普通弹窗" data-autp-id="dialog:other"></section>
+    `;
+    document.body.appendChild(container);
+    try {
+      const snap = await host.inspect({ format: 'json', depth: 5 });
+      const modals = snap.root?.children?.find(node => node.id === 'modals');
+      expect(modals?.children?.map(node => node.id)).toEqual(['dialog:other']);
+      expect(modals?.state?.count).toBe(1);
+      expect(snap.root?.children?.filter(node => node.id === 'sidebar')).toHaveLength(1);
+      expect(host.resolveNodeElement('drawer:sidebar')).toBeNull();
+    } finally {
+      container.remove();
+    }
+  });
+
   it('supports all 4 zero-JS data-autp-* attributes, data-testid reuse, and badge-stable IDs', () => {
     const container = document.createElement('div');
     container.innerHTML = `

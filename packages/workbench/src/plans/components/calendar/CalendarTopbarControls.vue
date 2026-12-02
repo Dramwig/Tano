@@ -236,7 +236,7 @@ onMounted(() => {
 function closeMenusOnOutside(event: PointerEvent) {
   const target = event.target as Node | null;
   if (!target) return;
-  const targetElement = target instanceof window.Element ? target : null;
+  const targetElement = target.nodeType === 1 /* ELEMENT_NODE */ ? target as Element : null;
   if (
     props.calendarModeOpen &&
     modeAnchor.value &&
