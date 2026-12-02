@@ -25,6 +25,9 @@ vi.mock('pinia', () => ({ createPinia: () => ({}) }));
 vi.mock('@tano/workbench/runtime', () => ({
   configureWorkbench: () => ({}), createLocalExtensions: () => ({}),
 }));
+vi.mock('@tano/workbench/stores/workspace', () => ({
+  useWorkspaceStore: () => ({ workspace: null, documents: [] }),
+}));
 vi.mock('@tano/workbench/adapter', () => ({ native: true, NativeAdapter: class {} }));
 vi.mock('@tano/workbench/platform', () => ({ mobile: false, initializePlatform: app.platform }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: app.windowLabel }) }));

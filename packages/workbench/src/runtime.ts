@@ -10,6 +10,9 @@ import type { SettingsPageId } from './settings/settings-window';
 import type { PluginRuntimeServices } from './plugins/host';
 import type { ImportAccountHost } from './account-import/types';
 import type { DocumentSyncStatus } from './documents/document-status';
+import type { WorkbenchKernelBridge } from './kernel/bridge';
+
+export type { WorkbenchKernelBridge } from './kernel/bridge';
 
 export interface WorkbenchActions {
   closeMenus(): void;
@@ -183,6 +186,7 @@ export const DEFAULT_DOCUMENT_COVER_BASE_URL = 'https://assets.tano.page/covers'
 
 export interface WorkbenchRuntime {
   adapter: WorkspaceAdapter;
+  kernel?: WorkbenchKernelBridge;
   /** Absolute, localized documentation root supplied by the product host. */
   documentationBaseUrl?: string;
   /** Optional HTTPS/relative base URL hosting curated document cover WebP files. */

@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: MIT
+// @vitest-environment jsdom
+import { KERNEL_ABI_VERSION, type ModuleApproval } from '@tano/kernel';
+import { afterEach, expect, it, vi } from 'vitest';
+import { createApprovalPresenter } from './approval';
+import { createTakeoverBar } from './window-bar';
+
+const request: ModuleApproval = {
+  operation: 'install',
+  manifest: { id: 'local.board', version: '1.0.0', origin: 'user', domain: 'sandboxed', abi: KERNEL_ABI_VERSION,
+    requires: [{ name: 'workspace.files' }, { name: 'workspace.write', optional: true }], surfaces: ['root'] },
+  takesRoot: true, bytes: 120, hash: 'a'.repeat(64), diff: '+const title = "<h1>Board</h1>";',
+  report: { errors: [], warnings: [{ code: 'example', location: 'worker', message: '请审阅' }] },
+};
+
+afterEach(() => document.body.replaceChildren());
+
+it('shows approval details, defaults focus to reject, reveals the literal diff and declines on Escape', async () => {
+  const present = createApprovalPresenter();
+  const result = present(request);
+  const layer = document.querySelector<HTMLElement>('[data-kernel-chrome="approval"]')!;
+  const dialog = layer.shadowRoot!.querySelector('dialog')!;
+  expect(dialog.open).toBe(true);
+  expect(dialog.textContent).toContain('接管整个窗口');
+  expect(dialog.textContent).toContain('local.board · 1.0.0 · 来源：用户');
+  expect(dialog.textContent).toContain('workspace.write（可选）');
+  expect(dialog.textContent).toContain(request.hash);
+  expect(dialog.textContent).toContain('120 字节');
+  expect(dialog.textContent).toContain('预检警告 · worker · 请审阅');
+  expect(layer.shadowRoot!.activeElement?.textContent).toBe('拒绝');
+  const details = dialog.querySelector('details')!;
+  expect(details.open).toBe(false);
+  details.querySelector('summary')!.click();
+  expect(details.open).toBe(true);
+  expect(details.querySelector('pre')?.textContent).toBe(request.diff);
+  expect(details.querySelector('h1')).toBeNull();
+  dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await expect(result).resolves.toBe(false);
+  expect(layer.isConnected).toBe(false);
+});
+
+it('approves from the trusted dialog and cancels a pending prompt when the caller aborts', async () => {
+  const present = createApprovalPresenter();
+  const approved = present(request);
+  const shadow = document.querySelector('[data-kernel-chrome="approval"]')!.shadowRoot!;
+  [...shadow.querySelectorAll('button')].find(node => node.textContent === '批准')!.click();
+  await expect(approved).resolves.toBe(true);
+  const controller = new AbortController();
+  const canceled = present(request, controller.signal);
+  controller.abort();
+  await expect(canceled).resolves.toBe(false);
+});
+
+it('provides an exit on the browser window bar', () => {
+  const bar = document.createElement('header');
+  const exit = vi.fn();
+  createTakeoverBar()(bar, request.manifest, exit);
+  expect(bar.textContent).toContain('local.board');
+  const buttons = bar.querySelectorAll('button');
+  expect(buttons).toHaveLength(1);
+  buttons[0].click();
+  expect(exit).toHaveBeenCalledOnce();
+});
