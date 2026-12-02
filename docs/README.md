@@ -15,6 +15,7 @@ Tano is a File-Native Workspace: real files remain the source of truth while peo
 | [Cloud Extension API](architecture/cloud-extension.md) | Optional overlay contract and repository boundary |
 | [Workspace Contract v1 (ZH)](architecture/workspace-contract.md) | File, Object, View, stable IDs, provenance, and conflicts |
 | [Product strategy (ZH)](architecture/product-strategy.md) | File-Native Workspace positioning and delivery order |
+| [ADR 0001: Agent-native kernel (ZH)](architecture/agent-native-kernel.md) | Kernel/distro split, self-hosting, execution domains, roadmap |
 | [Git and version history (ZH)](architecture/git.md) | Local Git inspection and cloud history boundary |
 | [Workspace sync and Git backend (ZH)](architecture/git-sync.md) | Workspace sync architecture with Git backend |
 | [Reliable Sync / Cloud (ZH)](architecture/reliable-sync.md) | Reliable sync contract and boundaries |
