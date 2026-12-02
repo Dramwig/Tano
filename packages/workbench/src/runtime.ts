@@ -215,7 +215,46 @@ export interface CloudExtension {
 }
 
 const runtimes = new WeakMap<Pinia, WorkbenchRuntime>();
+const uiTreeHosts = new WeakMap<Pinia, import('./ui-tree/registry').UiTreeHostLike>();
+const uiTreeCaptureHandlers = new WeakMap<Pinia, import('./ui-tree/registry').UiTreeCaptureHandler>();
 let customCoverBaseUrlCount = 0;
+
+export function registerWorkbenchUiTreeHost(
+  pinia: Pinia,
+  host: import('./ui-tree/registry').UiTreeHostLike,
+): () => void {
+  uiTreeHosts.set(pinia, host);
+  const existingCapture = uiTreeCaptureHandlers.get(pinia);
+  if (existingCapture) {
+    host.setCaptureHandler(existingCapture);
+  }
+  return () => {
+    if (uiTreeHosts.get(pinia) === host) {
+      uiTreeHosts.delete(pinia);
+    }
+  };
+}
+
+export function registerWorkbenchUiTreeCaptureHandler(
+  pinia: Pinia,
+  handler: import('./ui-tree/registry').UiTreeCaptureHandler,
+): () => void {
+  uiTreeCaptureHandlers.set(pinia, handler);
+  uiTreeHosts.get(pinia)?.setCaptureHandler(handler);
+  return () => {
+    if (uiTreeCaptureHandlers.get(pinia) === handler) {
+      uiTreeCaptureHandlers.delete(pinia);
+      uiTreeHosts.get(pinia)?.setCaptureHandler(undefined);
+    }
+  };
+}
+
+export function resolveWorkbenchUiTreeHost(
+  explicitPinia?: Pinia,
+): import('./ui-tree/registry').UiTreeHostLike | undefined {
+  const pinia = explicitPinia ?? getActivePinia();
+  return pinia ? uiTreeHosts.get(pinia) : undefined;
+}
 export function configureWorkbench(pinia: Pinia, runtime: WorkbenchRuntime) {
   if (runtimes.has(pinia)) throw new Error('工作台实例已配置；切换存储请创建新实例');
   runtimes.set(pinia, runtime);

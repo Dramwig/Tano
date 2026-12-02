@@ -28,7 +28,8 @@ import { useWorkspaceStore, type DocumentTab } from '../../stores/workspace';
 import { appearanceText } from '../../documents/document-appearance';
 import { useWindowContext } from '../../windows/context';
 import type { DetachedDropPoint } from '../../windows/position';
-import { workbenchPrefsKey } from '../../shell/workbench-context';
+import { isFeatureEnabled } from '../../features';
+import { workbenchPrefsKey, workbenchShellKey } from '../../shell/workbench-context';
 import { useDesktopTabLayout } from '../../composables/tabs/use-desktop-tab-layout';
 import { useDesktopTabDrag } from '../../composables/tabs/use-desktop-tab-drag';
 import { useDesktopTabMenu } from '../../composables/tabs/use-desktop-tab-menu';
@@ -62,8 +63,12 @@ const emit = defineEmits<{
 
 const store = useWorkspaceStore();
 const workbenchPrefs = inject(workbenchPrefsKey, null);
+const workbenchShell = inject(workbenchShellKey, null);
 const canOpenDevtools = computed(
   () => !!nativeOs && !mobile && (props.developerMode ?? workbenchPrefs?.developerMode === true),
+);
+const canOpenUiTree = computed(
+  () => canOpenDevtools.value && isFeatureEnabled('workbenchUiTree') && !!workbenchShell?.openUiTreeInspector,
 );
 const windowContext = useWindowContext();
 
@@ -159,6 +164,7 @@ const menu = useDesktopTabMenu({
   closeTab,
   onNewTab: () => emit('new-tab'),
   onDetachTab: (id) => emit('detach-tab', id),
+  onOpenUiTree: () => workbenchShell?.openUiTreeInspector?.(),
 });
 
 const {
@@ -468,6 +474,9 @@ async function onTabKeydown(event: KeyboardEvent) {
           <div class="menu-divider" role="separator" />
           <button type="button" role="menuitem" @click="contextAction('open-devtools')">
             <Bug :size="15" />{{ t('打开调试窗口') }}
+          </button>
+          <button v-if="canOpenUiTree" type="button" role="menuitem" @click="contextAction('open-ui-tree')">
+            <GitFork :size="15" />{{ t('打开 UI 树检查器') }}
           </button>
         </template>
       </template>

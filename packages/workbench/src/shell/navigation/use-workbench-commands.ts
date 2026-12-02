@@ -68,6 +68,7 @@ export interface WorkbenchCommandsDeps {
   selectModule: (id: string) => void;
   openCalendar: (date?: Date) => void;
   openSettings: (page?: SettingsPageId) => void;
+  openUiTreeInspector?: () => void;
 }
 
 /**
@@ -647,6 +648,19 @@ export function useWorkbenchCommands(deps: WorkbenchCommandsDeps) {
         },
         run: () => openSettings('about'),
       },
+      ...(isFeatureEnabled('workbenchUiTree') && native && !mobile && deps.openUiTreeInspector
+        ? [
+            {
+              id: 'workbench.ui-tree-inspector',
+              category: t('开发者'),
+              get label() {
+                return t('打开语义化 UI 树检查器 (AUTP DevTools)');
+              },
+              keywords: 'autp ui tree devtools inspector 语义树 工作台树',
+              run: () => deps.openUiTreeInspector?.(),
+            },
+          ]
+        : []),
       {
         id: 'workbench.check-updates',
         category: t('设置'),

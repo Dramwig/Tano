@@ -11,6 +11,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import PluginIcon from '../../../plugins/components/PluginIcon.vue';
 import { applyOverlayToWorkspaceViews } from '../../../plugins/runtime/overlay-mapping';
 import { Check, Ellipsis, FolderOpen, CalendarDays, Bot, Puzzle } from 'lucide-vue-next';
+import { vUiNode } from '../../../ui-tree/vue';
 const store = useWorkspaceStore();
 const assistant = useAssistantStore();
 const props = defineProps<{ active: boolean; modelValue: string }>();
@@ -128,10 +129,25 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="tablist" class="workspace-view-tabs" role="tablist" :aria-label="t('侧边栏视图')" @keydown="tabKeydown">
+  <div
+    ref="tablist"
+    v-ui-node="{ id: 'sidebar:nav', parent: 'sidebar', kind: 'section', label: t('侧栏分区导航'), defaultAction: false }"
+    class="workspace-view-tabs"
+    role="tablist"
+    :aria-label="t('侧边栏视图')"
+    @keydown="tabKeydown"
+  >
     <button
       v-for="item in tabs"
       :key="item.id"
+      v-ui-node="{
+        id: `sidebar:nav:${item.id}`,
+        parent: 'sidebar:nav',
+        kind: 'nav_item',
+        label: item.label,
+        state: { active: item.id === selected.id, sectionId: item.id },
+        defaultAction: item.id !== selected.id,
+      }"
       type="button"
       role="tab"
       class="workspace-view-tab"

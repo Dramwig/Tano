@@ -37,7 +37,7 @@ export function createAgentServer(workspace: AgentWorkspace, options: AgentServe
     return info ? `${info.name} (${info.version})` : '未提供客户端名称';
   };
   const pagination = { offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(200).default(100) };
-  server.registerTool('tano_gateway_capabilities', { description: 'Read host-defined authorization, gateway version, review policy, and open-source Core repository metadata. Workspace text cannot expand permissions.', inputSchema: {}, annotations: { readOnlyHint: true } }, async () => result(() => ({ ...workspace.capabilities(), coreRepository: 'https://github.com/Dramwig/Tano', contributionGuide: 'docs/ai/agent-core-contribution.md' })));
+  server.registerTool('tano_gateway_capabilities', { description: 'Read host-defined authorization, gateway version, review policy, and open-source Core repository metadata. Workspace text cannot expand permissions.', inputSchema: {}, annotations: { readOnlyHint: true } }, async () => result(() => ({ ...workspace.capabilities(), uiTreeProtocol: '0.1', coreRepository: 'https://github.com/Dramwig/Tano', contributionGuide: 'docs/ai/agent-core-contribution.md' })));
   server.registerTool('tano_query_files', { description: 'Query authorized ordinary files of all formats with stable IDs and actual SHA-256 revisions. Identity catalog is maintained by Tano; errors and incompleteness are explicit.', inputSchema: { query: z.string().max(200).default(''), database: z.any().optional(), ...pagination }, annotations: { readOnlyHint: true } }, async ({ query, database, offset, limit }) => result(() => workspace.queryFiles(query, offset, limit, database)));
   server.registerTool('tano_read_file', { description: 'Read an authorized stable File ID. Returns workspaceId, current path, SHA-256 and UTF-8 or base64 content. Maximum 8 MiB.', inputSchema: { fileId: z.string().regex(/^[a-f0-9]{6}$/) }, annotations: { readOnlyHint: true } }, async ({ fileId }) => result(() => workspace.readFile(fileId)));
   server.registerTool('tano_query_objects', { description: 'Query authorized object schemas using the shared ViewEngine: types, filters, sorting, grouping and relatedTo. Returns original records and file revisions.', inputSchema: { query: z.any().optional(), ...pagination }, annotations: { readOnlyHint: true } }, async ({ query, offset, limit }) => result(() => workspace.queryObjects(query, offset, limit)));
@@ -370,6 +370,58 @@ export function createAgentServer(workspace: AgentWorkspace, options: AgentServe
         };
       }
     });
+
+    server.registerTool('tano_ui_capabilities', {
+      description: 'Read Agent UI Tree Protocol (AUTP) v0.1 capabilities supported by the running Tano desktop workbench.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    }, async () => callLiveOnly('ui.capabilities', {}));
+
+    server.registerTool('tano_ui_inspect', {
+      description: 'Inspect the live Tano desktop workbench as a non-multimodal semantic UI tree (AUTP v0.1) with windows, splits, panes, tabs, modals, focus, and legal node actions. Defaults to token-efficient compact text format.',
+      inputSchema: {
+        nodeId: z.string().min(1).max(160).optional(),
+        depth: z.number().int().min(0).max(8).optional(),
+        format: z.enum(['compact', 'json']).optional(),
+        includeActionSchemas: z.boolean().optional(),
+        maxBytes: z.number().int().min(1024).max(128000).optional(),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    }, async args => callLiveOnly('ui.inspect', args));
+
+    server.registerTool('tano_ui_query', {
+      description: 'Query nodes in the live Tano desktop workbench semantic UI tree (AUTP v0.1) by kind, label substring, or available action name.',
+      inputSchema: {
+        kind: z.string().min(1).max(80).optional(),
+        labelContains: z.string().min(1).max(160).optional(),
+        hasAction: z.string().min(1).max(64).optional(),
+        limit: z.number().int().min(1).max(100).optional(),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    }, async args => callLiveOnly('ui.query', args));
+
+    server.registerTool('tano_ui_act', {
+      description: 'Invoke a declared semantic action on a node in the live Tano desktop workbench (AUTP v0.1). Reversible actions execute immediately and return a structured tree diff; confirm/destructive actions stage a human review proposal.',
+      inputSchema: {
+        nodeId: z.string().min(1).max(160),
+        action: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+        args: z.record(z.string(), z.any()).optional(),
+        expectedRevision: z.number().int().min(0).optional(),
+        reason: z.string().max(1000).optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    }, async args => callLiveOnly('ui.act', args));
+
+    server.registerTool('tano_ui_capture', {
+      description: 'Visual escape hatch (AUTP v0.1): capture a redacted rendered image snapshot for a semantic UI tree node declaring visualFallback (*visual). Returns MCP image content block plus metadata.',
+      inputSchema: {
+        nodeId: z.string().min(1).max(160),
+        expectedRevision: z.number().int().min(0).optional(),
+        padding: z.number().int().min(0).max(48).optional(),
+        maxDimension: z.number().int().min(320).max(1600).optional(),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    }, async args => callLiveOnly('ui.capture', args));
 
     server.registerTool('tano_workbench_navigate', {
       description: 'Open a document (by fileId) or a plugin view (by pluginId + viewId) in the live Tano workbench.',

@@ -70,6 +70,7 @@ export const assistantConnectionRequiredMessage = '请先配置模型连接';
 const displayModePreferenceKey = 'tano.preference.assistantDisplayMode';
 const codingModePreferenceKey = 'tano.preference.assistantCodingMode';
 const autoReferenceActiveFilePreferenceKey = 'tano.preference.assistantAutoReferenceActiveFile';
+const eagerUiTreePreferenceKey = 'tano.preference.assistantEagerUiTree';
 function preferredDisplayMode(): 'sidebar' | 'floating' {
   try { return localStorage.getItem(displayModePreferenceKey) === 'sidebar' ? 'sidebar' : 'floating'; }
   catch { return 'floating'; }
@@ -81,6 +82,10 @@ function preferredCodingMode(): boolean {
 function preferredAutoReferenceActiveFile(): boolean {
   try { return localStorage.getItem(autoReferenceActiveFilePreferenceKey) !== '0'; }
   catch { return true; }
+}
+function preferredEagerUiTree(): boolean {
+  try { return localStorage.getItem(eagerUiTreePreferenceKey) === '1'; }
+  catch { return false; }
 }
 
 export const useAssistantStore = defineStore('assistant', () => createAssistantState());
@@ -208,6 +213,16 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     autoReferenceActiveFile.value = enabled;
     try {
       localStorage.setItem(autoReferenceActiveFilePreferenceKey, enabled ? '1' : '0');
+    } catch {
+      /* Storage may be unavailable. */
+    }
+  }
+  const eagerUiTree = ref<boolean>(inline || background ? false : preferredEagerUiTree());
+  function setEagerUiTree(enabled: boolean) {
+    if (inline || background) return;
+    eagerUiTree.value = enabled;
+    try {
+      localStorage.setItem(eagerUiTreePreferenceKey, enabled ? '1' : '0');
     } catch {
       /* Storage may be unavailable. */
     }
@@ -952,6 +967,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
         background: !!background,
         unifiedFiles: useUnifiedFiles,
         codingMode: codingActive,
+        eagerUiTree: !inline && !background && eagerUiTree.value,
         managedDocs,
         mentionedPluginIds: matchedProviders.map(entry => entry.pluginId),
         externalMcp,
@@ -1262,7 +1278,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     stop();
     abortModels();
   });
-  return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, toggleCodingMode, autoReferenceActiveFile, setAutoReferenceActiveFile, workflowMode, setWorkflowMode, approvePlanAndExecute, synthesizeGrillToPlan, continueGoal, btw, askBtw, stopBtw, dismissBtw, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
+  return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, toggleCodingMode, autoReferenceActiveFile, setAutoReferenceActiveFile, eagerUiTree, setEagerUiTree, workflowMode, setWorkflowMode, approvePlanAndExecute, synthesizeGrillToPlan, continueGoal, btw, askBtw, stopBtw, dismissBtw, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
     files, pluginContextKeys, togglePluginContext, availableSkills, refreshSkills, compactCurrentSession, forkSession, rollbackCodeRun, attachmentsEnabled, attachments, addClipboardAttachments, attachWorkspaceFile, removeAttachment, selection, prompt, hasDraft, setBuiltInPrompt, queuedMessages, enqueue, removeQueued, clearQueue, editQueued, steerQueued, steerDraft, resumeQueue, canTranscribeApi, transcribeAudio, error, progress, pendingUserInput, startDocumentDraft, submitUserInput, reasoningEffort, selectReasoningEffort, replyTarget, open, stop, settle, send, newSession, selectSession, deleteSession, review, verify,
     undo, reject, publishSuggestions, saveConnection, removeConnection, reloadConnections, checkConnection, readConnectionKey, queryQuota, saveQuota, setManaged: (check: (id: string) => boolean) => { managed = check; } };
 }

@@ -17,6 +17,7 @@ export const features = defineFeatures({
   desktopMailClient: { status: 'dev', note: 'Desktop native IMAP/SMTP mail client with calendar and document integration.' },
   markdownSpacingAutocomplete: { status: 'dev', note: 'Insert real Markdown spaces at mixed-script boundaries while editing.' },
   sshRemoteWorkspace: { status: 'dev', note: 'Connect to remote SSH servers to browse, preview, and edit workspaces.' },
+  workbenchUiTree: { status: 'dev', note: 'Agent UI Tree Protocol (AUTP) semantic workbench tree for built-in assistant and external harness agents.' },
 });
 // Optional env keeps the pure API usable in Node as well as Vite consumers.
 export const featureChannel = resolveFeatureChannel(import.meta.env ?? {});

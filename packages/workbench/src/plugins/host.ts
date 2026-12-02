@@ -64,7 +64,12 @@ export interface PluginNativeContext { workspaceId: string; pluginId: string; in
 export interface PluginRuntimeState {
   id: string; instanceId: string; name: string; status: 'idle' | 'loading' | 'running' | 'blocked' | 'error'; message: string;
   commands: PluginCommandDefinition[];
-  views: (PluginViewDefinition & { header?: PluginViewHeader; tree?: PluginViewNode; custom?: { bundle: PluginUiBundle; state: PluginJson } })[];
+  views: (PluginViewDefinition & {
+    header?: PluginViewHeader;
+    tree?: PluginViewNode;
+    hasUiTreeProvider?: boolean;
+    custom?: { bundle: PluginUiBundle; state: PluginJson };
+  })[];
   assistantTools?: PluginAssistantToolDefinition[];
   assistantContextProviders?: PluginAssistantContextProviderDefinition[];
   statusBar?: PluginStatusBarItem[];
@@ -189,6 +194,7 @@ export class PluginExecutionHost {
       'views.documentSidebar',
       'views.documentHeader',
       'views.documentFooter',
+      'views.uiTree',
       'fileHandlers',
       'settingsSchema',
       'activationEvents',
@@ -428,6 +434,20 @@ export class PluginExecutionHost {
       const list = session.state.assistantContextProviders ?? [];
       if (!list.some(item => item.id === provider.id)) session.state.assistantContextProviders = [...list, provider];
       this.publish(); return null;
+    }
+    if (method === 'views.registerUiTreeProvider' || method === 'views.unregisterUiTreeProvider') {
+      const viewId = String(params.id ?? '');
+      const viewDef = session.manifest.views.find(item => item.id === viewId);
+      if (!viewDef) throw new Error('视图没有在清单中声明');
+      const existing = session.state.views.find(item => item.id === viewId);
+      const registered = method === 'views.registerUiTreeProvider';
+      if (existing) {
+        existing.hasUiTreeProvider = registered;
+      } else if (registered) {
+        session.state.views.push({ ...viewDef, hasUiTreeProvider: true });
+      }
+      this.publish();
+      return null;
     }
     if (method === 'services.register') {
       const serviceDef = session.manifest.services?.find(item => item.name === params.name);
@@ -889,6 +909,64 @@ export class PluginExecutionHost {
       content = new TextDecoder('utf-8', { fatal: false }).decode(encoded.subarray(0, maxBytes)) + '\n...[已按上下文上限截断]';
     }
     return { title, content, ...(metadata !== undefined ? { metadata } : {}) };
+  }
+  async queryPluginUiTree(pluginId: string, viewId: string): Promise<unknown[]> {
+    const session = this.sessions.get(pluginId);
+    if (!session || session.state.status !== 'running') return [];
+    if (session.scope === 'user' && session.personalCodePolicy === 'block') return [];
+    const view = session.state.views.find(item => item.id === viewId);
+    if (!view?.hasUiTreeProvider) return [];
+    if (session.pending.size >= 32) throw new Error('插件操作过多，请稍后重试');
+    this.assert(session);
+    const id = ++session.invocation;
+    const raw = await new Promise<unknown>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        session.pending.delete(id);
+        reject(new Error('插件 UI 树读取超时'));
+      }, 2000);
+      session.pending.set(id, { resolve, reject, timer });
+      session.sandbox?.send({ type: 'invoke', id, kind: 'ui-tree-provide', name: viewId, payload: {} });
+    });
+    const parsed = parsePluginJson(raw ?? [], 32 * 1024);
+    return Array.isArray(parsed) ? parsed : [];
+  }
+  async executePluginUiTreeAction(
+    pluginId: string,
+    viewId: string,
+    nodeId: string,
+    action: string,
+    args: Record<string, unknown>,
+  ): Promise<{ message?: string }> {
+    const session = this.sessions.get(pluginId);
+    if (!session || session.state.status !== 'running') throw new Error('插件尚未运行');
+    if (session.scope === 'user' && session.personalCodePolicy === 'block')
+      throw new Error('此工作区管理员策略禁止个人代码插件运行');
+    if (session.scope === 'user' && session.personalCodePolicy === 'read-only')
+      throw new Error('此工作区管理员策略仅允许个人代码插件只读访问');
+    const view = session.state.views.find(item => item.id === viewId);
+    if (!view?.hasUiTreeProvider) throw new Error('插件视图未注册自定义 UI 树提供者');
+    if (session.pending.size >= 32) throw new Error('插件操作过多，请稍后重试');
+    this.assert(session);
+    const safeArgs = parsePluginJson(args ?? {}, 16 * 1024);
+    const id = ++session.invocation;
+    const raw = await new Promise<unknown>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        session.pending.delete(id);
+        reject(new Error('插件 UI 树动作执行超时'));
+      }, 10000);
+      session.pending.set(id, { resolve, reject, timer });
+      session.sandbox?.send({
+        type: 'invoke',
+        id,
+        kind: 'ui-tree-act',
+        name: viewId,
+        payload: { nodeId, action, args: safeArgs },
+      });
+    });
+    if (pluginRecord(raw) && typeof raw.message === 'string') {
+      return { message: raw.message.slice(0, 300) };
+    }
+    return {};
   }
   notify(event: PluginEvent) {
     const permission = event.type === 'documents.changed' ? 'documents.read' : event.type === 'objects.changed' ? 'objects.read' : event.type === 'relations.changed' ? 'relations.read' : undefined;

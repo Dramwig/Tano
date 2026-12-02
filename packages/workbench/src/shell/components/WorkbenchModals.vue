@@ -27,6 +27,7 @@ import CommandPalette from './CommandPalette.vue';
 import NewTabPicker from '../../tabs/components/NewTabPicker.vue';
 import PluginUiDialog from '../../plugins/components/PluginUiDialog.vue';
 import WorkbenchSettings from '../../settings/components/WorkbenchSettings.vue';
+import { vUiNode } from '../../ui-tree/vue';
 
 const shell = inject(workbenchShellKey);
 const modals = inject(workbenchModalsKey);
@@ -256,6 +257,25 @@ const notices = computed(() => {
         @mousedown.self="!modalBusy && !updateLock && (modal = '')"
       >
         <section
+          v-ui-node="{
+            id: `modal:${modal}`,
+            parent: 'modals',
+            kind: 'modal',
+            label: modalTitle || String(modal),
+            ariaFallback: { maxControls: 25 },
+            actions: [
+              {
+                name: 'close',
+                description: `关闭弹窗「${modalTitle || String(modal)}」`,
+                risk: 'reversible',
+                run: () => {
+                  const id = String(modal);
+                  modal = '';
+                  return { message: `已关闭弹窗 ${id}` };
+                },
+              },
+            ],
+          }"
           :class="modal === 'search' ? 'search-modal' : 'modal'"
           :data-surface-role="modal === 'search' ? undefined : 'dialog'"
           role="dialog"
@@ -396,6 +416,7 @@ const notices = computed(() => {
                 type="submit"
                 class="primary-button"
                 :class="{ destructive: modal === 'delete' }"
+                :data-autp-risk="modal === 'delete' ? 'destructive' : undefined"
                 :disabled="modalBusy || (modal === 'delete' && !modalDeleteEntries.length)"
               >
                 <LoaderCircle v-if="modalBusy" class="spinning" :size="16" />{{

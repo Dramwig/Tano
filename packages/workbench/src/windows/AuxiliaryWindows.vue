@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, watch } from 'vue';
+import { computed, defineAsyncComponent, inject, watch } from 'vue';
 import { t } from '../i18n/i18n';
 import { mobile, nativeOs } from '../platform/platform';
 import { getNativeWindowByLabel } from '../platform/native-bridge';
@@ -12,6 +12,10 @@ import DesktopWindow from '../shell/components/DesktopWindow.vue';
 import WorkbenchPanes from '../shell/components/WorkbenchPanes.vue';
 import WindowScope from './WindowScope.vue';
 
+const UiTreeInspectorWindow = defineAsyncComponent(
+  () => import('../ui-tree/components/UiTreeInspectorWindow.vue'),
+);
+
 const workbench = inject(workbenchShellKey);
 const prefs = inject(workbenchPrefsKey);
 const documents = inject(workbenchDocumentsKey);
@@ -22,6 +26,9 @@ function openAssistantSettings() {
   void getNativeWindowByLabel('main').then(main => main?.setFocus()).catch(() => {});
 }
 watch(() => entries.value.map(entry => {
+  if (entry.kind === 'devtools') {
+    return { entry, title: 'AUTP UI Tree Inspector — Tano / 同页' };
+  }
   if (entry.kind === 'assistant') {
     const label = workbench.assistant.session?.messages.length ? workbench.assistant.session.title : t('Tano 助手');
     return { entry, title: label + ' — Tano / 同页' };
@@ -43,8 +50,12 @@ watch(() => entries.value.map(entry => {
   <Teleport v-for="entry in entries" :key="entry.id" :to="entry.aux.mount">
     <WindowScope :context="entry.context">
       <AppTooltip />
-      <DesktopWindow :native-controls="entry.kind === 'assistant' && nativeOs === 'macos'">
+      <DesktopWindow
+        :native-controls="entry.kind === 'assistant' && nativeOs === 'macos'"
+        :title="entry.kind === 'devtools' ? 'AUTP DevTools — Semantic UI Tree (v0.1)' : undefined"
+      >
         <WorkbenchSettings v-if="entry.kind === 'settings'" windowed />
+        <UiTreeInspectorWindow v-else-if="entry.kind === 'devtools'" />
         <div v-else-if="entry.kind === 'assistant'" class="assistant-windowed-shell">
           <AssistantPanel
             v-if="workbench.assistant.available"

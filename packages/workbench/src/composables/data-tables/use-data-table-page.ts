@@ -12,6 +12,7 @@ import { dataTableName, safeRemoteImage, validDataValue } from '@tano/protocol';
 import { t } from '../../i18n/i18n';
 import { useWorkspaceStore, type OpenDocument } from '../../stores/workspace';
 import {
+  activeTableViewIds,
   canonicalFormula,
   copyTable,
   dataEvaluator,
@@ -19,6 +20,7 @@ import {
   dataViewRows,
   displayFormula,
   newDataView,
+  setActiveTableViewId,
   tableItemId,
 } from '../../data-tables/data-tables';
 import { nativeAttachments, openExternalUrl } from '../../files/attachments';
@@ -27,6 +29,7 @@ import { startColumnPointerReorder, startRowPointerReorder } from '../../data-ta
 import { appearanceText } from '../../documents/document-appearance';
 import { addDataField, createAndSelectDataOption } from '../../data-tables/data-table-properties';
 import { useWindowContext } from '../../windows/context';
+import { useUiNode } from '../../ui-tree/vue';
 import { useDataTableIo } from './use-data-table-io';
 
 export interface DataTableConfirmAction {
@@ -128,7 +131,68 @@ export function useDataTablePage(props: DataTablePageProps) {
   );
 
   const query = ref('');
-  const viewId = ref('');
+  const viewId = ref(activeTableViewIds[props.tableId] ?? '');
+  watch(
+    () => activeTableViewIds[props.tableId],
+    (externalViewId) => {
+      if (externalViewId && externalViewId !== viewId.value) {
+        viewId.value = externalViewId;
+      }
+    },
+  );
+  watch(viewId, (nextId) => {
+    if (nextId && activeTableViewIds[props.tableId] !== nextId) {
+      setActiveTableViewId(props.tableId, nextId);
+    }
+  });
+
+  // Component-native AUTP node enrichment: directly exposes local table view & filter actions.
+  useUiNode({
+    id: () => `tab:table:${props.tableId}`,
+    kind: 'table_tab',
+    label: () => title.value,
+    state: () => ({
+      ...(viewId.value ? { activeViewId: viewId.value } : {}),
+      ...(query.value ? { filterQuery: query.value } : {}),
+      viewCount: table.value?.views.length ?? 0,
+      rowCount: table.value?.rows.length ?? 0,
+    }),
+    actions: () => [
+      {
+        name: 'switch_view',
+        description: '切换数据表当前视图（按视图 ID）',
+        risk: 'reversible',
+        paramsSchema: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['viewId'],
+          properties: { viewId: { type: 'string' } },
+        },
+        run: (args) => {
+          const next = typeof args.viewId === 'string' ? args.viewId : '';
+          const exists = table.value?.views.some((v) => v.id === next);
+          if (!exists) throw new Error(`未找到数据表视图：${next}`);
+          viewId.value = next;
+          return { message: `已切换数据表视图：${next}` };
+        },
+      },
+      {
+        name: 'set_filter',
+        description: '设置数据表搜索过滤关键词（传入空字符串清除过滤）',
+        risk: 'reversible',
+        paramsSchema: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['query'],
+          properties: { query: { type: 'string' } },
+        },
+        run: (args) => {
+          query.value = typeof args.query === 'string' ? args.query : '';
+          return { message: query.value ? `已过滤数据表：${query.value}` : '已清除数据表过滤' };
+        },
+      },
+    ],
+  });
   const settings = ref(false);
   const message = ref('');
   const working = ref(false);

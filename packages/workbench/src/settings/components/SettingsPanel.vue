@@ -54,6 +54,7 @@ import {
   type SettingsPanelProps,
 } from './settings-context';
 import { buildSettingSearchEntries, type SettingSearchEntry } from './settings-search';
+import { vUiNode, type UiNodeDirectiveValue } from '../../ui-tree/vue';
 
 const { window, document } = useWindowContext();
 type Page = string;
@@ -417,6 +418,45 @@ function keydown(event: KeyboardEvent) {
     first?.focus();
   }
 }
+
+const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
+  id: props.tabbed ? 'tab:view:settings' : 'modal:settings',
+  parent: props.tabbed ? undefined : 'modals',
+  kind: props.tabbed ? 'view_tab' : 'modal',
+  label: t('设置'),
+  state: { activePage: page.value },
+  ariaFallback: { maxControls: 40 },
+  actions: [
+    {
+      name: 'select_page',
+      description: '切换设置分类页（如 appearance / editing / shortcuts / assistant / workspace）',
+      risk: 'reversible',
+      paramsSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['page'],
+        properties: { page: { type: 'string' } },
+      },
+      run: (args) => {
+        if (typeof args.page === 'string') page.value = args.page;
+        return { message: `已切换设置页：${String(args.page)}` };
+      },
+    },
+    ...(!props.tabbed
+      ? [
+          {
+            name: 'close',
+            description: '关闭设置弹窗',
+            risk: 'reversible' as const,
+            run: () => {
+              emit('close');
+              return { message: '已关闭设置弹窗' };
+            },
+          },
+        ]
+      : []),
+  ],
+}));
 </script>
 
 <template>
@@ -430,6 +470,7 @@ function keydown(event: KeyboardEvent) {
   >
     <section
       ref="settingsDialog"
+      v-ui-node="settingsUiNode"
       class="settings-dialog workbench-modal-surface"
       :class="{ 'settings-tabbed-dialog': tabbed }"
       :data-surface-role="!windowed && !tabbed ? 'dialog' : undefined"

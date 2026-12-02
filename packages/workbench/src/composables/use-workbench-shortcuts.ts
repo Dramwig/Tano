@@ -103,6 +103,7 @@ export interface WorkbenchShortcutsDeps {
   selectModule: (id: string) => void;
   openCalendar: (date?: Date) => void;
   openSettings: (page?: SettingsPageId) => void;
+  openUiTreeInspector?: () => void;
   closeFileContextMenu: (restoreFocus?: boolean) => void;
   closeDirectoryContextMenu: () => void;
   closeWorkspaceEntryContextMenu: (restoreFocus?: boolean) => void;

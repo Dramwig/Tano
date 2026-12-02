@@ -2,6 +2,7 @@
 import { t } from '../../../i18n/i18n';
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { MOTION_DURATION, spring } from '@tano/editor/motion';
+import { vUiNode } from '../../../ui-tree/vue';
 
 const props = defineProps<{
   open: boolean;
@@ -82,7 +83,13 @@ onBeforeUnmount(cancelMotion);
 
 <template>
   <Transition name="sidebar">
-    <aside ref="drawer" v-show="open" class="sidebar" :aria-label="t('工作区侧栏')" tabindex="-1"
+    <aside
+      ref="drawer"
+      v-show="open"
+      v-ui-node="open ? { id: 'sidebar', kind: 'sidebar', defaultAction: false } : false"
+      class="sidebar"
+      :aria-label="t('工作区侧栏')"
+      tabindex="-1"
       :role="compact ? 'dialog' : undefined" :aria-modal="compact && open || undefined" @keydown="drawerKeydown"
       :inert="!open || undefined" :aria-hidden="!open">
       <!-- The sidebar's own front panel, used by layouts where the sidebar is a card (see .sidebar-surface). -->
