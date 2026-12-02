@@ -1004,6 +1004,18 @@ fn request_body(config: &Connection, request: Value) -> Result<Value, String> {
                             | "update_task"
                             | "update_assignment"
                             | "change_relation"
+                            | "find"
+                            | "grep"
+                            | "read"
+                            | "edit"
+                            | "write"
+                            | "read_skill"
+                            | "load_tools"
+                            | "kernel_inspect"
+                            | "kernel_stage"
+                            | "kernel_install"
+                            | "kernel_rollback"
+                            | "kernel_exit_takeover"
                     )
                 )
             })
@@ -1788,6 +1800,56 @@ mod tests {
             };
             assert_eq!(name, "read_reference_context");
         }
+    }
+    #[test]
+    fn kernel_tools_follow_the_connection_tool_permission() {
+        let names = [
+            "find",
+            "grep",
+            "read",
+            "edit",
+            "write",
+            "read_skill",
+            "load_tools",
+            "kernel_inspect",
+            "kernel_stage",
+            "kernel_install",
+            "kernel_rollback",
+            "kernel_exit_takeover",
+        ];
+        let tools: Vec<_> = names
+            .iter()
+            .map(|name| json!({"type": "function", "function": {"name": name, "parameters": {"type": "object"}}}))
+            .collect();
+        let request = json!({
+            "model": "test",
+            "messages": [{"role": "user", "content": "Open a board"}],
+            "tools": tools
+        });
+        let mut connection: Connection = serde_json::from_value(json!({
+            "id": "kernel-smoke", "name": "Kernel", "endpoint": "http://127.0.0.1:43847/v1",
+            "tools": false, "maxOutputTokens": 2048
+        }))
+        .unwrap();
+        assert!(request_body(&connection, request.clone()).is_err());
+
+        connection.tools = true;
+        for protocol in [Protocol::ChatCompletions, Protocol::Responses] {
+            connection.protocol = protocol;
+            let body = request_body(&connection, request.clone()).unwrap();
+            for (index, name) in names.iter().enumerate() {
+                let tool = &body["tools"][index];
+                let wire_name = match protocol {
+                    Protocol::ChatCompletions => &tool["function"]["name"],
+                    Protocol::Responses => &tool["name"],
+                };
+                assert_eq!(wire_name, *name);
+            }
+        }
+
+        let mut unknown = request;
+        unknown["tools"][0]["function"]["name"] = json!("kernel_unrecognized");
+        assert!(request_body(&connection, unknown).is_err());
     }
     #[test]
     fn reasoning_override_round_trips_without_changing_legacy_connections() {

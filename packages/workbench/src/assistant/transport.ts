@@ -6,6 +6,7 @@ import { assistantClipboardSeparator } from './context/attachments';
 import type { AssistantConnection, AssistantRequest, AssistantSession, AssistantSource, AssistantTranscriptionRequest, AssistantTransport } from '@tano/protocol';
 import { assistantCopy, assistantRequestLocale, assistantSourceSeparator, assistantTaskPrompts, formatAssistantText } from './language';
 import { loadLocaleCatalogs } from '../i18n/locale-catalogs';
+import { demoKernelFrame } from '../kernel/demo';
 
 export function nativeAssistantTransport(): AssistantTransport {
   let compatible: Promise<void> | undefined;
@@ -155,9 +156,10 @@ export function demoAssistantTransport(): AssistantTransport {
       const source = sources[0];
       const question = sourceMessage.slice(0, sourceStart).split(assistantClipboardSeparator)[0]!;
       const direct = request.tools?.some(tool => tool.function.name === 'edit_document') && !/建议|方案|先.*看|不要|暂不|仅分析|suggest|proposal|do not|don't/i.test(question);
-      const frames: unknown[] = [];
+      const kernelFrame = demoKernelFrame(request, question, locale === 'en-US');
+      const frames: unknown[] = kernelFrame ? [kernelFrame] : [];
       const answeredQuestions = toolResponse && request.messages.some(message => message.tool_calls?.some(call => call.id === last.tool_call_id && call.function.name === 'ask_user'));
-      if (!toolResponse && [assistantTaskPrompts.startDraft, '开始草稿'].includes(question.trim()) && request.tools?.some(tool => tool.function.name === 'ask_user')) {
+      if (!frames.length && !toolResponse && [assistantTaskPrompts.startDraft, '开始草稿'].includes(question.trim()) && request.tools?.some(tool => tool.function.name === 'ask_user')) {
         frames.push({ choices: [{ index: 0, delta: { content: demo.clarifying } }] });
         frames.push({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'demo_questions', type: 'function', function: {
           name: 'ask_user', arguments: JSON.stringify({ questions: [
