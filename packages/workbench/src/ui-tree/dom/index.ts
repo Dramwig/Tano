@@ -7,6 +7,7 @@ export {
   AUTP_RISK_ATTR,
   accessibleNameOf,
   countAriaFallbackControls,
+  createPortalDismissAction,
   inferDefaultElementActions,
   isElementDisabled,
   isElementVisible,

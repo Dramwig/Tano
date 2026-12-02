@@ -102,6 +102,33 @@
         }
       }
     },
+    "UiTreeCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol",
+        "protocolVersion",
+        "formats",
+        "supportsRefs",
+        "supportsDiff",
+        "supportsVisualFallback",
+        "supportsPlugins"
+      ],
+      "properties": {
+        "protocol": { "const": "autp" },
+        "protocolVersion": { "const": "0.1" },
+        "formats": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["compact", "json"] }
+        },
+        "supportsRefs": { "type": "boolean" },
+        "supportsDiff": { "type": "boolean" },
+        "supportsVisualFallback": { "type": "boolean" },
+        "supportsPlugins": { "type": "boolean" },
+        "hostName": { "type": "string" },
+        "hostVersion": { "type": "string" }
+      }
+    },
     "UiInspectRequest": {
       "type": "object",
       "additionalProperties": false,
@@ -135,6 +162,38 @@
         "labelContains": { "type": "string" },
         "hasAction": { "type": "string" },
         "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+      }
+    },
+    "UiQueryMatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind"],
+      "properties": {
+        "id": { "type": "string" },
+        "ref": { "type": "string", "pattern": "^n[1-9][0-9]*$" },
+        "kind": { "type": "string" },
+        "label": { "type": "string" },
+        "parentId": { "type": "string" },
+        "state": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/UiStatePrimitive" }
+        },
+        "actions": { "type": "array", "items": { "type": "string" } },
+        "hasMore": { "type": "boolean" },
+        "untrustedSource": { "type": "string" }
+      }
+    },
+    "UiQueryResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol", "protocolVersion", "revision", "matches", "totalMatched", "truncated"],
+      "properties": {
+        "protocol": { "const": "autp" },
+        "protocolVersion": { "const": "0.1" },
+        "revision": { "type": "integer", "minimum": 0 },
+        "matches": { "type": "array", "items": { "$ref": "#/$defs/UiQueryMatch" } },
+        "totalMatched": { "type": "integer", "minimum": 0 },
+        "truncated": { "type": "boolean" }
       }
     },
     "UiActRequest": {

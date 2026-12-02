@@ -199,14 +199,18 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       if (btwController === abort) btwController = undefined;
     }
   }
-  function toggleCodingMode() {
-    if (!canUseCodingMode.value || busy.value || loading.value || applying.value) return;
-    codingMode.value = !codingMode.value;
+  function setCodingMode(enabled: boolean) {
+    if (inline || background || busy.value || loading.value || applying.value) return;
+    codingMode.value = enabled;
     try {
-      localStorage.setItem(codingModePreferenceKey, codingMode.value ? '1' : '0');
+      localStorage.setItem(codingModePreferenceKey, enabled ? '1' : '0');
     } catch {
       /* Storage may be unavailable. */
     }
+  }
+  function toggleCodingMode() {
+    if (!canUseCodingMode.value) return;
+    setCodingMode(!codingMode.value);
   }
   const autoReferenceActiveFile = ref(preferredAutoReferenceActiveFile());
   function setAutoReferenceActiveFile(enabled: boolean) {
@@ -1278,7 +1282,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     stop();
     abortModels();
   });
-  return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, toggleCodingMode, autoReferenceActiveFile, setAutoReferenceActiveFile, eagerUiTree, setEagerUiTree, workflowMode, setWorkflowMode, approvePlanAndExecute, synthesizeGrillToPlan, continueGoal, btw, askBtw, stopBtw, dismissBtw, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
+  return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, setCodingMode, toggleCodingMode, autoReferenceActiveFile, setAutoReferenceActiveFile, eagerUiTree, setEagerUiTree, workflowMode, setWorkflowMode, approvePlanAndExecute, synthesizeGrillToPlan, continueGoal, btw, askBtw, stopBtw, dismissBtw, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
     files, pluginContextKeys, togglePluginContext, availableSkills, refreshSkills, compactCurrentSession, forkSession, rollbackCodeRun, attachmentsEnabled, attachments, addClipboardAttachments, attachWorkspaceFile, removeAttachment, selection, prompt, hasDraft, setBuiltInPrompt, queuedMessages, enqueue, removeQueued, clearQueue, editQueued, steerQueued, steerDraft, resumeQueue, canTranscribeApi, transcribeAudio, error, progress, pendingUserInput, startDocumentDraft, submitUserInput, reasoningEffort, selectReasoningEffort, replyTarget, open, stop, settle, send, newSession, selectSession, deleteSession, review, verify,
     undo, reject, publishSuggestions, saveConnection, removeConnection, reloadConnections, checkConnection, readConnectionKey, queryQuota, saveQuota, setManaged: (check: (id: string) => boolean) => { managed = check; } };
 }

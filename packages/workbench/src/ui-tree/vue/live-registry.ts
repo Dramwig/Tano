@@ -5,6 +5,7 @@ import type { UiTreeActionResult } from '../registry';
 import {
   AUTP_NODE_ATTR,
   countAriaFallbackControls,
+  createPortalDismissAction,
   inferDefaultElementActions,
   isElementVisible,
   readAutpRiskAttribute,
@@ -419,6 +420,8 @@ export class UiNodeLiveRegistry implements UiLiveRegistryLike {
           } else if (!existingChildIds.has(portal.id)) {
             existingChildIds.add(portal.id);
             this.latestAriaElements.set(portal.id, portal.element);
+            const dismissAction = createPortalDismissAction(portal.element, portal.label);
+            this.latestActionDefs.set(portal.id, [dismissAction]);
             const scanned = scanAriaFallbackControls(
               portal.element,
               portal.id,
@@ -434,6 +437,7 @@ export class UiNodeLiveRegistry implements UiLiveRegistryLike {
               label: portal.label,
               state: { source: 'aria', portal: true },
               ...(options.supportsVisualFallback ? { visualFallback: true } : {}),
+              actions: toDescriptors([dismissAction]),
               ...(scanned.nodes.length ? { children: scanned.nodes } : {}),
               ...(scanned.hasMore ? { hasMore: true } : {}),
             });

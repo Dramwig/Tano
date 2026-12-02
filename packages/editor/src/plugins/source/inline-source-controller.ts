@@ -773,12 +773,13 @@ export function createInlineSourceController(options: InlineSourceControllerOpti
       : caretBlockSourceTransaction(ctx, state, tr);
   }
 
-  function activateReferenceSource(view: EditorView, pos: number) {
+  function activateReferenceSource(view: EditorView, pos: number, event?: MouseEvent) {
     if (readonly() || !revealMarkdown() || !referencesEnabled() || view.composing) return;
     const node = view.state.doc.nodeAt(pos);
     if (node?.type.name !== 'tano_reference') return;
     view.focus();
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+    focusRevealedSource(view, event);
   }
 
   function activateLocalSource(ctx: Ctx, view: EditorView, event: MouseEvent | KeyboardEvent) {

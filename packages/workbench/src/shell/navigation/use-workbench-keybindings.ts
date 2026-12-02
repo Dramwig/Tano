@@ -18,6 +18,7 @@ export interface WorkbenchKeybindingsDeps {
   assistant: ReturnType<typeof useAssistantStore>;
   editing: WorkbenchExtensions['editing'];
   activeWindow: Ref<WindowContext>;
+  modalWindow?: Ref<WindowContext>;
   compactPanes: Ref<boolean>;
   sidebar: Ref<boolean>;
   shortcuts: Ref<ShortcutBindings>;
@@ -63,6 +64,7 @@ export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
     assistant,
     editing,
     activeWindow,
+    modalWindow,
     compactPanes,
     sidebar,
     shortcuts,
@@ -271,11 +273,17 @@ export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
     return false;
   }
 
+  function isModalWindowEvent(event: KeyboardEvent) {
+    const host = modalWindow?.value ?? activeWindow.value;
+    const source = (event.currentTarget as Window | null) ?? event.view ?? window;
+    return source === host.window;
+  }
+
   function keydown(event: KeyboardEvent) {
     const { document } = activeWindow.value;
     if (openingWorkspace.value) return;
     if (importPanel.value) return;
-    if (settingsPanel.value) {
+    if (settingsPanel.value && isModalWindowEvent(event)) {
       if (event.key === 'Escape') settingsPanel.value = false;
       return;
     }
@@ -305,7 +313,7 @@ export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
       return;
     }
     if (event.key === 'Escape' && !modalBusy.value) {
-      modal.value = '';
+      if (modal.value && isModalWindowEvent(event)) modal.value = '';
       menu.value = false;
       workspaceMenu.value = false;
       if (compactPanes.value) sidebar.value = false;

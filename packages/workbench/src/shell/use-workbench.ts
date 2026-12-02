@@ -75,6 +75,7 @@ export interface WorkbenchProps {
 export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => void) {
   const mainWindow = useWindowContext();
   const activeWindow = shallowRef(mainWindow);
+  const modalWindow = shallowRef(mainWindow);
   const store = useWorkspaceStore();
   const auxiliaryWindows = useAuxiliaryWindows(
     store,
@@ -83,7 +84,9 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       return store.flush();
     },
     (context) => {
-      activeWindow.value = context;
+      if (auxiliaryWindows.entries.get(context.id)?.kind === 'tab') {
+        activeWindow.value = context;
+      }
     },
   );
   const startupPending = ref(true);
@@ -128,7 +131,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
         const label = assistant.session?.messages.length ? assistant.session.title : t('Tano 助手');
         openingAssistantWindow = true;
         try {
-          const entry = await auxiliaryWindows.open(
+          await auxiliaryWindows.open(
             ASSISTANT_WINDOW_ID,
             'assistant',
             label + ' — Tano / 同页',
@@ -137,7 +140,6 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
             void auxiliaryWindows.close(ASSISTANT_WINDOW_ID);
             return;
           }
-          activeWindow.value = entry.context;
         } catch (error) {
           if (assistant.displayMode === 'window') {
             assistant.setDisplayMode(prevMode && prevMode !== 'window' ? prevMode : 'floating');
@@ -696,7 +698,6 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     workspaceAdapter,
     extensions,
     auxiliaryWindows,
-    activeWindow,
     navigationContext,
     compactPanes,
     sidebar,
@@ -768,6 +769,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     auxiliaryWindows,
     mainWindow,
     activeWindow,
+    modalWindow,
     isAuxiliaryWindow,
     compactPanes,
     sidebar,
@@ -1158,6 +1160,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       busy,
       auxiliaryWindows,
       activeWindow,
+      modalWindow,
       detachedTitle: modals.detachedTitle,
       compactPanes,
       touchLayout,

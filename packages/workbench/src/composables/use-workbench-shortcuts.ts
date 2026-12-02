@@ -30,6 +30,7 @@ export interface WorkbenchShortcutsDeps {
   auxiliaryWindows: ReturnType<typeof useAuxiliaryWindows>;
   mainWindow: WindowContext;
   activeWindow: Ref<WindowContext>;
+  modalWindow?: Ref<WindowContext>;
   isAuxiliaryWindow: boolean;
   compactPanes: Ref<boolean>;
   sidebar: Ref<boolean>;

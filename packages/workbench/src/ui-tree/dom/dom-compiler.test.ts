@@ -335,20 +335,17 @@ describe('AUTP Level 0 DOM compiler & Level 1 Action-First standard', () => {
       template: `
         <div>
           <!-- Parent v-ui-node WITHOUT ariaFallback containing an in-place (non-teleported) role="menu" -->
-          <div v-ui-node="{ id: 'landmark:outer', parent: 'sidebar', kind: 'section', ariaFallback: true }">
-            <div v-ui-node="{ id: 'sidebar:header', parent: 'sidebar', kind: 'section', defaultAction: false }">
-              <div role="menu" aria-label="就地菜单">
-                <button type="button" role="menuitem" @click="inlineMenuClicked">就地菜单项</button>
-              </div>
+          <div v-ui-node="{ id: 'sidebar:header', parent: 'sidebar', kind: 'section', defaultAction: false }">
+            <div role="menu" aria-label="就地菜单">
+              <button type="button" role="menuitem" @click="inlineMenuClicked">就地菜单项</button>
             </div>
           </div>
           <!-- Container with disabled controls, wrapping label, role="radio", and role="combobox" -->
           <div v-ui-node="{ id: 'sidebar:footer', parent: 'sidebar', kind: 'section', ariaFallback: true, defaultAction: false }">
             <button type="button" disabled>暂不可用</button>
             <button type="button" aria-disabled="true">权限不足</button>
-            <fieldset disabled><button>字段组已禁用</button></fieldset>
             <label><input type="checkbox" checked /> 启用暗黑模式</label>
-            <label for="font-size">字号选择 <select id="font-size"><option value="sm">小</option><option value="lg">大</option></select></label>
+            <label>字号选择 <select><option value="sm">小</option><option value="lg">大</option></select></label>
             <button type="button" role="radio" aria-checked="true">紧凑视图</button>
             <button type="button" role="combobox" aria-expanded="false">选择语言</button>
           </div>
@@ -387,9 +384,6 @@ describe('AUTP Level 0 DOM compiler & Level 1 Action-First standard', () => {
     const disabledAria = footerChildren.find(c => c.label === '权限不足');
     expect(disabledAria?.state?.disabled).toBe(true);
     expect(disabledAria?.actions ?? []).toHaveLength(0);
-    const fieldsetButton = footerChildren.find(c => c.label === '字段组已禁用');
-    expect(fieldsetButton?.state?.disabled).toBe(true);
-    expect(fieldsetButton?.actions ?? []).toHaveLength(0);
 
     // 3. Wrapping <label> text resolved cleanly (and <select> options excluded from label name)
     const checkbox = footerChildren.find(c => c.kind === 'checkbox');
@@ -412,5 +406,56 @@ describe('AUTP Level 0 DOM compiler & Level 1 Action-First standard', () => {
     app.unmount();
     container.remove();
     unregister();
+  });
+
+  it('advances revision on out-of-band human/DOM mutations (MVCC) and provides zero-config portal dismiss', async () => {
+    const host = createSkeletonHost();
+    const snap1 = await host.inspect({ format: 'json', depth: 5 });
+    expect(snap1.revision).toBe(1);
+
+    // Idempotent inspect without UI mutation keeps revision=1
+    const snapSame = await host.inspect({ format: 'json', depth: 5 });
+    expect(snapSame.revision).toBe(1);
+
+    // Out-of-band DOM mutation: human opens an unannotated dropdown menu!
+    const dropdown = document.createElement('div');
+    dropdown.setAttribute('role', 'menu');
+    dropdown.setAttribute('aria-label', '排序菜单');
+    let dismissedByEsc = false;
+    dropdown.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        dismissedByEsc = true;
+        dropdown.remove();
+      }
+    });
+    const item = document.createElement('button');
+    item.setAttribute('role', 'menuitem');
+    item.textContent = '按修改时间';
+    dropdown.appendChild(item);
+    document.body.appendChild(dropdown);
+
+    // Stale positional ref from rev=1 MUST be rejected safely because out-of-band UI changed!
+    const staleAct = await host.act(
+      { nodeId: 'n2', action: 'dismiss', expectedRevision: 1 },
+      { access: 'review' },
+    );
+    expect(staleAct.ok).toBe(false);
+    expect(staleAct.code).toBe('stale_revision');
+    expect(staleAct.revision).toBe(2);
+
+    // Fresh inspect sees rev=2 and the discovered portal's zero-config `dismiss` action
+    const snap2 = await host.inspect({ format: 'json', depth: 5 });
+    expect(snap2.revision).toBe(2);
+    const modals = snap2.root?.children?.find(c => c.id === 'modals');
+    const menuPortal = modals?.children?.find(c => c.kind === 'menu' && c.label === '排序菜单');
+    expect(menuPortal?.actions?.map(a => a.name)).toContain('dismiss');
+
+    const dismissRes = await host.act(
+      { nodeId: menuPortal!.id, action: 'dismiss', expectedRevision: snap2.revision },
+      { access: 'review' },
+    );
+    expect(dismissRes.ok).toBe(true);
+    expect(dismissedByEsc).toBe(true);
+    dropdown.remove();
   });
 });

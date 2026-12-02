@@ -268,6 +268,8 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
           ...(deps.mailEnabled && deps.openMail ? [{ id: 'mail', label: '邮箱' }] : []),
         ],
         sidebarNavItems,
+        // Live Vue workbench relies on Tier 0 real DOM controls in `.sidebar-bottom` (no phantom shadow buttons).
+        sidebarFooterButtons: [],
         workspaceId: ws?.id,
         workspaceName: ws?.name,
         workspaceReadOnly: ws?.readOnly,

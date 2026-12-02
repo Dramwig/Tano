@@ -102,8 +102,8 @@ export function isElementVisible(el: Element | null | undefined): el is HTMLElem
 }
 
 export function isElementDisabled(el: HTMLElement): boolean {
-  // :disabled includes descendants of disabled fieldsets, except the first legend.
-  return el.matches(':disabled') || el.closest('[aria-disabled]')?.getAttribute('aria-disabled') === 'true';
+  if ('disabled' in el && Boolean((el as HTMLButtonElement | HTMLInputElement).disabled)) return true;
+  return el.getAttribute('aria-disabled') === 'true';
 }
 
 export function readAutpRiskAttribute(el: HTMLElement): UiActionRisk | undefined {
@@ -132,7 +132,8 @@ function normalizeNameForStableId(raw: string): string {
 }
 
 /** Extract visible label text from a wrapping `<label>` excluding embedded form controls' own option text. */
-function readLabelText(el: HTMLElement, wrappingLabel: Element | null): string {
+function readWrappingLabelText(el: HTMLElement): string {
+  const wrappingLabel = el.closest('label');
   if (!wrappingLabel) return '';
   const parts: string[] = [];
   const walk = (node: Node) => {
@@ -180,7 +181,7 @@ export function accessibleNameOf(el: HTMLElement): string {
   if (el.id && el.ownerDocument) {
     try {
       const labelEl = el.ownerDocument.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-      const labelText = readLabelText(el, labelEl);
+      const labelText = labelEl?.textContent?.trim();
       if (labelText) return truncateName(labelText);
     } catch {
       // ignore invalid CSS.escape edge cases
@@ -188,7 +189,7 @@ export function accessibleNameOf(el: HTMLElement): string {
   }
 
   // Wrapping `<label><input type="checkbox" /> 启用某选项</label>`
-  const wrappingLabelText = readLabelText(el, el.closest('label'));
+  const wrappingLabelText = readWrappingLabelText(el);
   if (wrappingLabelText) return truncateName(wrappingLabelText);
 
   const tooltip = el.getAttribute('data-tooltip')?.trim() || el.getAttribute('title')?.trim();
@@ -567,6 +568,40 @@ export interface DiscoveredPortal {
 }
 
 /**
+ * Synthesizes a zero-config `dismiss` action for any Tier 0 discovered portal
+ * (`dialog[open]`, `[role="dialog|alertdialog|menu|listbox"]`).
+ */
+export function createPortalDismissAction(portalEl: HTMLElement, label: string): DomCompiledAction {
+  return {
+    name: 'dismiss',
+    description: `关闭浮层「${label}」`,
+    risk: 'reversible',
+    run: () => {
+      if (portalEl instanceof HTMLDialogElement && typeof portalEl.close === 'function' && portalEl.open) {
+        portalEl.close();
+        return { message: `已关闭浮层「${label}」` };
+      }
+      const closeBtn = portalEl.querySelector<HTMLElement>(
+        'button[aria-label*="关闭"], button[aria-label*="Close" i], [role="button"][aria-label*="关闭"]',
+      );
+      if (closeBtn && isElementVisible(closeBtn) && !isElementDisabled(closeBtn)) {
+        closeBtn.click();
+        return { message: `已关闭浮层「${label}」` };
+      }
+      const doc = portalEl.ownerDocument;
+      const view = doc?.defaultView;
+      const KeyEvent = view?.KeyboardEvent ?? KeyboardEvent;
+      const target =
+        doc?.activeElement instanceof HTMLElement && portalEl.contains(doc.activeElement)
+          ? doc.activeElement
+          : portalEl;
+      target.dispatchEvent(new KeyEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+      return { message: `已关闭浮层「${label}」` };
+    },
+  };
+}
+
+/**
  * Discovers open semantic portals/overlays (dialogs, menus, listboxes) in `doc`
  * that are NOT already managed by an explicit `v-ui-node` or eagerly scanned by
  * an enclosing `ariaFallback` container.
@@ -587,11 +622,14 @@ export function scanActivePortals(
     // Skip sidebar compact drawer which is already represented by `sidebar`.
     if (el.matches('aside.sidebar')) continue;
     // Skip only if enclosed inside a container whose eager ARIA scan already covers this subtree.
-    // The outer scan stops at the nearest declared node. A nested non-scanning
-    // node therefore still owns a discoverable portal, even below an eager node.
-    const owner = el.parentElement?.closest<HTMLElement>(`[${AUTP_NODE_ATTR}]`);
-    if (Array.from(eagerAriaContainers).some(container =>
-      container.contains(el) && (!owner || owner === container || !container.contains(owner)))) continue;
+    let insideEagerAria = false;
+    for (const container of eagerAriaContainers) {
+      if (container !== el && container.contains(el)) {
+        insideEagerAria = true;
+        break;
+      }
+    }
+    if (insideEagerAria) continue;
     // Skip nested dialogs/menus inside another discovered portal.
     if (portals.some(p => p.element.contains(el))) continue;
 

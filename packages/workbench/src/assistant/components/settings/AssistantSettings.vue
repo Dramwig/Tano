@@ -588,6 +588,24 @@ onBeforeUnmount(() => {
             <span />
           </button>
         </div>
+        <div v-if="native && !mobile" class="settings-row" data-settings-key="assistant-coding-mode">
+          <div>
+            <strong>{{ t('默认常驻代码与终端能力') }}</strong>
+            <p>{{ t('开启后，桌面端助手默认启用本机工作区源码编辑与终端命令（shell / shell_task）能力；关闭后仅保留文档与对象工具。') }}</p>
+          </div>
+          <button
+            type="button"
+            class="settings-switch"
+            :class="{ on: assistant.codingMode }"
+            role="switch"
+            :aria-checked="assistant.codingMode"
+            :aria-label="t('默认常驻代码与终端能力')"
+            :disabled="assistant.busy || assistant.loading"
+            @click="assistant.setCodingMode(!assistant.codingMode)"
+          >
+            <span />
+          </button>
+        </div>
         <div
           v-if="native && !mobile && isFeatureEnabled('workbenchUiTree')"
           class="settings-row"

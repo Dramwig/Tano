@@ -95,6 +95,7 @@ export interface WorkbenchUiTreeAdapter {
     sidebarSection?: string;
     sidebarHeaderButtons?: readonly WorkbenchUiSidebarAction[];
     sidebarNavItems?: readonly WorkbenchUiSidebarAction[];
+    sidebarFooterButtons?: readonly WorkbenchUiSidebarAction[];
     workspaceId?: string;
     workspaceName?: string;
     workspaceReadOnly?: boolean;
@@ -491,28 +492,26 @@ export function createWorkbenchShellProvider(adapter: WorkbenchUiTreeAdapter): U
         });
       }
 
+      const footerButtons = state.sidebarFooterButtons ?? [
+        ...(state.workspaceId && adapter.toggleWorkspaceMenu
+          ? [{ id: 'workspace-switcher', label: state.workspaceName || '切换工作区' }]
+          : []),
+        { id: 'settings', label: '设置' },
+      ];
       sidebarChildren.push({
         id: 'sidebar:footer',
         kind: 'section',
         label: '侧栏底部栏',
-        children: [
-          ...(state.workspaceId && adapter.toggleWorkspaceMenu
-            ? [
-                {
-                  id: 'sidebar:btn:workspace-switcher',
-                  kind: 'item',
-                  label: state.workspaceName || '切换工作区',
-                  actions: [{ name: 'activate', description: '打开工作区切换菜单', risk: 'reversible' as const }],
-                },
-              ]
-            : []),
-          {
-            id: 'sidebar:btn:settings',
-            kind: 'item',
-            label: '设置',
-            actions: [{ name: 'activate', description: '打开应用设置', risk: 'reversible' as const }],
-          },
-        ],
+        ...(footerButtons.length
+          ? {
+              children: footerButtons.map(btn => ({
+                id: `sidebar:btn:${safeSegment(btn.id)}`,
+                kind: 'item',
+                label: btn.label,
+                actions: [{ name: 'activate', description: `点击侧栏底部按钮「${btn.label}」`, risk: 'reversible' as const }],
+              })),
+            }
+          : {}),
       });
 
       const mainWindowChildren: UiTreeNode[] = [];

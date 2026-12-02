@@ -2,7 +2,7 @@ import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
 import { installInteractionMotion } from '@tano/editor/motion';
 import type { useWorkspaceStore } from '../stores/workspace';
 import type { WindowContext } from './context';
-import type { useAuxiliaryWindows } from './manager';
+import type { AuxiliaryEntry, useAuxiliaryWindows } from './manager';
 
 export interface WindowEventBridgeDeps {
   store: ReturnType<typeof useWorkspaceStore>;
@@ -49,7 +49,17 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
     mobileBack,
   } = deps;
 
-  function bindAuxiliaryEvents(context: WindowContext) {
+  function bindAuxiliaryEvents(entry: AuxiliaryEntry) {
+    const { context, kind } = entry;
+    const stopMotion = installInteractionMotion(context.document);
+    // Tool/panel windows (AUTP DevTools, standalone Settings, standalone Assistant)
+    // must not steal activeWindow or forward clicks/Escape into main workbench overlays.
+    if (kind !== 'tab') {
+      return () => {
+        stopMotion();
+        if (activeWindow.value === context) activeWindow.value = mainWindow;
+      };
+    }
     const focus = () => {
       activeWindow.value = context;
       const paneId = store.windowLayouts[context.id]?.activePaneId;
@@ -71,7 +81,6 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
     ];
     for (const [name, handler, capture] of handlers)
       context.window.addEventListener(name, handler, capture);
-    const stopMotion = installInteractionMotion(context.document);
     return () => {
       for (const [name, handler, capture] of handlers)
         context.window.removeEventListener(name, handler, capture);
@@ -92,10 +101,10 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
       }
       for (const entry of entries) {
         if (!auxiliaryEventDisposers.has(entry.id))
-          auxiliaryEventDisposers.set(entry.id, bindAuxiliaryEvents(entry.context));
+          auxiliaryEventDisposers.set(entry.id, bindAuxiliaryEvents(entry));
       }
     },
-    { flush: 'sync' },
+    { immediate: true, flush: 'sync' },
   );
 
   const focusMain = () => {

@@ -8,16 +8,18 @@
   .settings-row select, .settings-row input, .settings-nav button, .settings-search, .settings-close,
   .settings-font-controls button, .pc-button, .primary-button,
   .modal input, .modal button,
-  /* The floating assistant is a dialog-role surface with its own pill and circle controls. */
-  [data-surface-role='dialog']:not(.assistant-panel) :is(input, select, button),
-  .command-palette input, .tano-editor-panel button
+  /* The floating assistant is a dialog-role surface with its own pill and circle controls;
+     the command palette search input is an inline transparent header field. */
+  [data-surface-role='dialog']:not(.assistant-panel) :is(select, button),
+  [data-surface-role='dialog']:not(.assistant-panel, .command-palette) input,
+  .tano-editor-panel button
 ):not([role='switch']) {
   /* Switches are pills in every shape; the dialog-wide button sweep must not square them off. */
   border-radius: var(--radius-control);
 }
 
 :root[data-shape-theme] :is(
-  .settings-row select, .settings-row input, .modal input, [data-surface-role='dialog']:not(.assistant-panel) :is(input, select)
+  .settings-row select, .settings-row input, .modal input, [data-surface-role='dialog']:not(.assistant-panel, .command-palette) :is(input, select)
 ) {
   padding-block: var(--space-control-y);
   padding-left: var(--space-control-x);
@@ -33,7 +35,8 @@
 
 :root[data-shape-theme] :is(
   [data-surface-role='card'],
-  [data-surface-role='popover'],
+  /* The floating search bar keeps its pill radius across shape themes. */
+  [data-surface-role='popover']:not(.search-input-wrap),
   [data-surface-role='section'],
   .dropdown,
   .tano-prose pre,
