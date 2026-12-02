@@ -2,9 +2,9 @@ import { test, expect } from '@playwright/test';
 
 test('toggle blocks animate both directions and reverse without losing content', async ({ page }) => {
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('toggle-motion.md', false, '<details>\n<summary>Toggle</summary>\n\nBody paragraph\n\n- One\n- Two\n\n</details>\n\nFollowing paragraph\n');
   });
   const block = page.locator('.tano-toggle');

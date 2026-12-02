@@ -5,7 +5,7 @@ for (const width of [1280, 390]) test(`source line numbers follow the caret and 
   await page.goto('http://127.0.0.1:43845');
   await page.locator('.ProseMirror').first().waitFor();
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('源码行号.md', false, '# 标题\n\n第一段\n第二段\n第三段\n');
   });
   await page.getByRole('button', { name: '切换源码模式', exact: true }).click();
@@ -36,7 +36,7 @@ for (const width of [1280, 390]) test(`source line numbers follow the caret and 
   toggle = await openMenu();
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
-  await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').flush());
+  await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').flush());
   await page.reload();
   await page.getByRole('button', { name: '切换源码模式', exact: true }).click();
   await expect.poll(displayedNumbers).toEqual(['1', '2', '3', '4', '5', '6']);

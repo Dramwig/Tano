@@ -8,9 +8,9 @@ test('shows current guidance, respects demo limits, and preserves existing progr
     localStorage.setItem('tano.preference.helpLesson.v1.document', JSON.stringify({ stage: 'assistant', first: 'assistant' }));
   });
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('帮助引导验收.md', false, '# 帮助引导\n\n记录一些想法。');
   });
   await page.getByRole('button', { name: '帮助与上手', exact: true }).click();
@@ -25,7 +25,7 @@ test('shows current guidance, respects demo limits, and preserves existing progr
   await page.screenshot({ path: testInfo.outputPath('help-guidance.png') });
   await page.keyboard.press('Escape');
   await page.evaluate(() => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     store.workspace.readOnly = true;
     localStorage.setItem('tano.preference.helpLesson.v1.document', JSON.stringify({ stage: 'organize', first: 'create-folder' }));
   });

@@ -70,10 +70,10 @@ async function openDocument(kind) {
     return '#scroll';
   }
   await page.goto(values.url);
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   const content = kind === 'qa' ? qa : kind === 'long' ? long : plain;
   await page.evaluate(async ({ kind, content }) => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create(`frame-pacing-${kind}.md`, false, content);
   }, { kind, content });
   await page.waitForSelector('.ProseMirror');

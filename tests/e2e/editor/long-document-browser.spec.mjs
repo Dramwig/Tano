@@ -7,14 +7,14 @@ test('long documents keep controls bounded while scrolling, folding and editing 
     `## Section ${i + 1}\n\nParagraph ${i + 1}: ${'Long document text with 中文内容. '.repeat(12)}\n\n`).join('');
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async markdown => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('long-viewport.md', false, markdown);
   }, markdown);
   const prose = page.locator('.ProseMirror');
   await expect(prose.locator('h2')).toHaveCount(800);
-  const content = () => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
+  const content = () => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
   await expect.poll(() => page.locator('.tano-block-handle').count()).toBeGreaterThan(0);
   expect(await page.locator('.tano-block-handle').count()).toBeLessThan(50);
   for (const fraction of [0.5, 1, 0, 1]) {
@@ -71,9 +71,9 @@ test('outline follows scroll snapshots and refreshes its index after wrapping ch
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     const text = Array.from({ length: 12 }, (_, i) => `## Reading section ${i + 1}\n\n${'正文 English paragraph. '.repeat(100)}\n\n`).join('');
     await store.create('outline-scroll-snapshot.md', false, text);
   });

@@ -72,7 +72,7 @@ test('phones and wide tablets keep one page without exposing restored desktop ta
   await page.setViewportSize({ width: 1180, height: 820 });
   await expect(page.locator('html')).not.toHaveClass(/compact-layout/);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     const first = store.activeId;
     await store.openFileInNewTab(store.workspace.files.find(file => file.path === '01-基础块与行内.md'));
     store.dockTab(store.activeId, { paneId: store.activePaneId, side: 'right' });
@@ -87,7 +87,7 @@ test('phones and wide tablets keep one page without exposing restored desktop ta
   await expect(page.locator('.workspace-pane')).toHaveCount(1);
   await expect(page.locator('.workspace-tabbar, .pane-divider')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '01-基础块与行内.md', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => JSON.stringify(document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').layout))).toBe(await page.evaluate(() => window.mobileLayoutFixture.layout));
+  expect(await page.evaluate(() => JSON.stringify(document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').layout))).toBe(await page.evaluate(() => window.mobileLayoutFixture.layout));
   await assertFits(page);
   expect(errors).toEqual([]);
 });
@@ -128,13 +128,13 @@ test('small phones can edit and reload a saved document', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const errors = await open(page);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('移动端编辑.md', false, '# 手机写作\n\n保存之前\n');
   });
   await page.getByRole('button', { name: '切换源码模式', exact: true }).tap();
   const editor = page.getByRole('textbox', { name: 'Markdown 源码', exact: true });
   await editor.fill('# 手机写作\n\n手机和平板保存测试\n');
-  await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').flush());
+  await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').flush());
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true })).toContainText('手机和平板保存测试');
   await assertFits(page);
@@ -158,7 +158,7 @@ test('a floating assistant fits the phone after a tablet drag', async ({ page })
   await page.setViewportSize({ width: 1180, height: 820 });
   const errors = await open(page);
   await page.evaluate(() => {
-    const assistant = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
+    const assistant = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
     assistant.setDisplayMode('floating');
     assistant.opened = true;
   });

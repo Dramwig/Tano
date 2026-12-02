@@ -13,7 +13,7 @@ test('file tree switches between Markdown and Office previews in the current tab
   page.on('pageerror', error => pageErrors.push(String(error)));
   await page.goto('http://127.0.0.1:43845');
   await expect(page.locator('.tree-row').first()).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia
+  await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia
     ._s.get('workspace').pluginRuntime.filter(plugin =>
       ['word-preview', 'presentation-preview'].includes(plugin.id) && plugin.status === 'running').length)).toBe(2);
   const fixtures = {
@@ -22,7 +22,7 @@ test('file tree switches between Markdown and Office previews in the current tab
     'slides.pptx': [...readFileSync(resolve('tests/fixtures/presentation-preview/fixture.pptx'))],
   };
   const ids = await page.evaluate(async ({ fixtures, runtimePath }) => {
-    const app = document.querySelector('#app').__vue_app__;
+    const app = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__;
     const store = app.config.globalProperties.$pinia._s.get('workspace');
     const { useWorkbenchRuntime } = await import(runtimePath);
     const runtime = app.runWithContext(() => useWorkbenchRuntime());
@@ -57,7 +57,7 @@ test('file tree switches between Markdown and Office previews in the current tab
   await expect(tabs).toHaveCount(tabCount);
 
   const navigate = direction => page.evaluate(direction =>
-    document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').navigateHistory(direction), direction);
+    document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').navigateHistory(direction), direction);
   await navigate(-1);
   await expect(slide).toBeVisible();
   await navigate(-1);

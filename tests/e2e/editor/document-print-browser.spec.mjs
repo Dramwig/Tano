@@ -32,9 +32,9 @@ async function prepare(page, content = '正文起点\n', preferences = {}) {
   }, preferences);
   await page.route(image, route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="120"><rect width="600" height="120" fill="#e0f2fe"/><text x="30" y="70" font-size="28">PRINT IMAGE</text></svg>' }));
   await page.goto(url);
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async content => {
-    await document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').create('打印验证.md', false, content);
+    await document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').create('打印验证.md', false, content);
   }, content);
   await expect(page.locator('#app .ProseMirror').first()).toContainText('正文');
 }
