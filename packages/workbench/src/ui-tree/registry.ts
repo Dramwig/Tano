@@ -22,6 +22,8 @@ import {
   type UiTreeCapabilities,
   type UiTreeNode,
 } from '@tano/protocol/ui-tree';
+import { BenchDomTree } from './bench/dom-tree';
+import { isBenchBuild, type BenchOptions } from './bench/control';
 import { UiNodeLiveRegistry } from './vue/live-registry';
 import type { UiLiveRegistryLike } from './vue/types';
 
@@ -128,6 +130,34 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
   private readonly providers = new Map<string, UiTreeSubtreeProvider>();
   private readonly liveRegistry = new UiNodeLiveRegistry();
   private captureHandler?: UiTreeCaptureHandler;
+  private readonly benchDomTree = new BenchDomTree();
+  private benchOptions: BenchOptions = { tierMode: 'full', bypassConfirmationForBench: false };
+
+  configureBench(options: Partial<BenchOptions>): BenchOptions {
+    if (!isBenchBuild()) throw new Error('AUTP benchmark controls are disabled in this build');
+    if (!options || typeof options !== 'object' ||
+      Object.keys(options).some(key => !['tierMode', 'bypassConfirmationForBench'].includes(key)) ||
+      (options.tierMode !== undefined && !['l0', 'l0_l1', 'full'].includes(options.tierMode)) ||
+      (options.bypassConfirmationForBench !== undefined && typeof options.bypassConfirmationForBench !== 'boolean')) {
+      throw new Error('Invalid AUTP benchmark configuration');
+    }
+    const next = { ...this.benchOptions, ...options };
+    if (next.tierMode !== this.benchOptions.tierMode || next.bypassConfirmationForBench !== this.benchOptions.bypassConfirmationForBench) {
+      this.benchOptions = next;
+      this.lastSnapshot = undefined;
+      this.lastBaseDigest = undefined;
+      this.bumpRevision();
+    }
+    return { ...this.benchOptions };
+  }
+
+  async captureForBench(request: UiCaptureRequest, handler: UiTreeCaptureHandler): Promise<UiCaptureResponse> {
+    if (!isBenchBuild()) throw new Error('AUTP benchmark controls are disabled in this build');
+    const previous = this.captureHandler;
+    this.captureHandler = handler;
+    try { return await this.capture(request); }
+    finally { this.captureHandler = previous; }
+  }
 
   constructor(private readonly rootProvider: UiTreeRootProvider) {
     this.liveRegistry.onChange(() => {
@@ -140,6 +170,10 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
   }
 
   resolveNodeElement(nodeId: string): HTMLElement | null {
+    if (this.benchOptions.tierMode === 'l0') {
+      this.benchDomTree.compose(undefined, true, isBenchBuild() || !!this.captureHandler);
+      return this.benchDomTree.resolveElement(nodeId);
+    }
     return this.liveRegistry.resolveElement(nodeId);
   }
 
@@ -150,8 +184,8 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
       formats: ['compact', 'json'],
       supportsRefs: true,
       supportsDiff: true,
-      supportsVisualFallback: !!this.captureHandler,
-      supportsPlugins: true,
+      supportsVisualFallback: isBenchBuild() || !!this.captureHandler,
+      supportsPlugins: this.benchOptions.tierMode === 'full',
       ...(this.rootProvider.hostName ? { hostName: this.rootProvider.hostName } : {}),
       ...(this.rootProvider.hostVersion ? { hostVersion: this.rootProvider.hostVersion } : {}),
     };
@@ -190,10 +224,13 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
     expandTargetId?: string,
     expandLazyAria = false,
   ): Promise<{ root: UiTreeNode; focusedNodeId?: string }> {
+    if (this.benchOptions.tierMode === 'l0') {
+      return this.benchDomTree.compose(expandTargetId, expandLazyAria, isBenchBuild() || !!this.captureHandler || !!this.rootProvider.supportsVisualFallback);
+    }
     const built = this.rootProvider.buildRoot();
     let composedRoot = built.root;
 
-    if (this.providers.size) {
+    if (this.benchOptions.tierMode === 'full' && this.providers.size) {
       const allProviders = [...this.providers.values()];
 
       const matchingProviders = (node: UiTreeNode): UiTreeSubtreeProvider[] =>
@@ -246,7 +283,7 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
 
     // Overlay & attach component-native live Vue nodes (`v-ui-node` / `useUiNode`) + Tier 0 ARIA/Portals.
     composedRoot = this.liveRegistry.mergeIntoTree(composedRoot, {
-      supportsVisualFallback: !!this.captureHandler || !!this.rootProvider.supportsVisualFallback,
+      supportsVisualFallback: isBenchBuild() || !!this.captureHandler || !!this.rootProvider.supportsVisualFallback,
       expandTargetId,
       expandLazyAria,
     });
@@ -276,7 +313,9 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
    */
   private async syncExternalRevision(): Promise<{ root: UiTreeNode; focusedNodeId?: string }> {
     const base = await this.composeTree(undefined, false);
-    const digest = this.computeTreeDigest(base.root, base.focusedNodeId);
+    const digestTree = this.benchOptions.tierMode === 'l0'
+      ? this.benchDomTree.compose(undefined, true, isBenchBuild() || !!this.captureHandler) : base;
+    const digest = this.computeTreeDigest(digestTree.root, digestTree.focusedNodeId);
     if (
       this.lastBaseDigest &&
       this.lastBaseDigest.digest !== digest &&
@@ -525,7 +564,7 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
         message: `当前访问权限（${options.access}）不允许执行风险级别为 ${descriptor.risk} 的 UI 动作`,
       };
     }
-    if (decision === 'confirm' && !options.allowConfirmed) {
+    if (decision === 'confirm' && !options.allowConfirmed && !this.benchOptions.bypassConfirmationForBench) {
       return {
         protocol: 'autp',
         protocolVersion: AUTP_PROTOCOL_VERSION,
@@ -544,14 +583,16 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
     let actionResult: UiTreeActionResult | void = undefined;
     try {
       let handled = false;
-      const liveAttempt = await this.liveRegistry.executeAction(targetNode.id, descriptor.name, args);
+      const liveAttempt = this.benchOptions.tierMode === 'l0'
+        ? { handled: true, result: await this.benchDomTree.executeAction(targetNode.id, descriptor.name, args) }
+        : await this.liveRegistry.executeAction(targetNode.id, descriptor.name, args);
       if (liveAttempt.handled) {
         actionResult = liveAttempt.result;
         handled = true;
         // Let Vue reactive DOM updates flush before computing the post-action diff.
         await Promise.resolve();
       }
-      if (!handled) {
+      if (!handled && this.benchOptions.tierMode === 'full') {
         for (const provider of this.providers.values()) {
           if (!provider.executeAction) continue;
           const owned =

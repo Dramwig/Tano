@@ -34,6 +34,7 @@ import {
   createSidebarFilesProvider,
 } from './providers';
 import { WorkbenchUiTreeHost } from './registry';
+import { installBenchControl, isBenchBuild } from './bench/control';
 import { provideUiNodeRegistry } from './vue';
 
 export interface WorkbenchUiTreeBindingDeps {
@@ -74,8 +75,8 @@ export interface WorkbenchUiTreeBindingDeps {
   exitSafeMode?: () => void;
   runPinnedCommand?: (commandId: string) => Promise<void> | void;
   workbenchCommands: Ref<WorkbenchCommand[]>;
-  paneSource: (paneId: string) => boolean;
-  setPaneSource: (paneId: string, source: boolean) => void;
+  paneSource: (tabId: string) => boolean;
+  setPaneSource: (tabId: string, source: boolean) => void;
   jumpToHeading?: (index: number) => void;
   getModals: () => WorkbenchUiModalSnapshot[];
   closeModal: (modalId: string) => void;
@@ -202,17 +203,16 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
 
   const provider = createWorkbenchShellProvider({
     hostVersion: deps.appVersion,
-    supportsVisualFallback: deps.supportsVisualFallback,
+    supportsVisualFallback: isBenchBuild() || deps.supportsVisualFallback,
     getState() {
       const ws = deps.store.workspace;
       const context = deps.navigationContext.value;
       const activeSection = context === 'home' ? deps.sidebarView.value : deps.workspaceView.value;
       const tabMap = new Map<string, WorkbenchUiTabSnapshot>();
-      const activePaneSource = deps.paneSource(deps.store.activePaneId);
       for (const tab of deps.store.tabs) {
         tabMap.set(
           tab.id,
-          toTabSnapshot(tab, deps.store.activeId, tab.id === deps.store.activeId ? activePaneSource : false),
+          toTabSnapshot(tab, deps.store.activeId, deps.paneSource(tab.id)),
         );
       }
 
@@ -336,8 +336,7 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
       await deps.store.flush();
     },
     setTabSourceMode(tabId, source) {
-      deps.store.activeId = tabId;
-      deps.setPaneSource(deps.store.activePaneId, source);
+      deps.setPaneSource(tabId, source);
     },
     dockTab(tabId, paneId, side) {
       deps.store.dockTab(tabId, { paneId, side });
@@ -369,7 +368,7 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
       },
     };
   });
-  const disposers: (() => void)[] = [];
+  const disposers: (() => void)[] = [installBenchControl(host)];
 
   disposers.push(
     host.registerProvider(

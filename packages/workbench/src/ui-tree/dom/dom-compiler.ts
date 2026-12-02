@@ -49,6 +49,10 @@ export interface DomScanOptions {
   lazy?: boolean;
   /** Optional shared global ID set for cross-container collision deduplication. */
   usedIds?: Set<string>;
+  /** Compile native controls even if a higher-tier declaration exists (tier ablation). */
+  ignoreExplicitNodes?: boolean;
+  /** Partition a page into disjoint native landmark scopes. */
+  includeElement?: (element: HTMLElement) => boolean;
 }
 
 const INTERACTIVE_SELECTOR = [
@@ -475,16 +479,17 @@ function deriveControlNodeId(
   );
 }
 
-function collectEligibleControls(containerEl: HTMLElement): HTMLElement[] {
+function collectEligibleControls(containerEl: HTMLElement, options?: DomScanOptions): HTMLElement[] {
   const candidates = [...containerEl.querySelectorAll<HTMLElement>(INTERACTIVE_SELECTOR)];
   const eligible: HTMLElement[] = [];
   for (const el of candidates) {
     if (!isElementVisible(el)) continue;
     // Skip controls already declared by a descendant explicit `v-ui-node`.
     const closestExplicit = el.closest(`[${AUTP_NODE_ATTR}]`);
-    if (closestExplicit && closestExplicit !== containerEl && containerEl.contains(closestExplicit)) {
+    if (!options?.ignoreExplicitNodes && closestExplicit && closestExplicit !== containerEl && containerEl.contains(closestExplicit)) {
       continue;
     }
+    if (options?.includeElement && !options.includeElement(el)) continue;
     const cls = classifyControl(el);
     const label = accessibleNameOf(el);
     if (!label && !cls.isInput && !cls.isToggle) continue;
@@ -494,8 +499,8 @@ function collectEligibleControls(containerEl: HTMLElement): HTMLElement[] {
 }
 
 /** Fast count of eligible interactive controls inside a collapsed landmark. */
-export function countAriaFallbackControls(containerEl: HTMLElement): number {
-  return collectEligibleControls(containerEl).length;
+export function countAriaFallbackControls(containerEl: HTMLElement, options?: DomScanOptions): number {
+  return collectEligibleControls(containerEl, options).length;
 }
 
 export interface AriaScanResult {
@@ -522,7 +527,7 @@ export function scanAriaFallbackControls(
   const actions = new Map<string, DomCompiledAction[]>();
   let hasMore = false;
 
-  const eligible = collectEligibleControls(containerEl);
+  const eligible = collectEligibleControls(containerEl, options);
   for (const el of eligible) {
     if (nodes.length >= maxControls) {
       hasMore = true;
