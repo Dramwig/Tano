@@ -34,6 +34,7 @@ import {
   createSidebarFilesProvider,
 } from './providers';
 import { WorkbenchUiTreeHost } from './registry';
+import { createDefaultUiCaptureHandler, createDefaultUiVisualStateProvider } from './visual';
 import { provideUiNodeRegistry } from './vue';
 
 export interface WorkbenchUiTreeBindingDeps {
@@ -455,6 +456,25 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
   );
 
   const unregister = registerWorkbenchUiTreeHost(pinia, host);
+  if (!host.hasVisualStateProvider()) {
+    disposers.push(
+      host.setVisualStateProvider(
+        createDefaultUiVisualStateProvider({
+          nativeDesktop: deps.supportsVisualFallback,
+          getSafeMode: () => Boolean(deps.getStatusBar?.()?.safeMode),
+        }),
+      ),
+    );
+  }
+  if (deps.supportsVisualFallback && !host.capabilities().supportsVisualFallback) {
+    disposers.push(
+      host.setCaptureHandler(
+        createDefaultUiCaptureHandler({
+          getSafeMode: () => Boolean(deps.getStatusBar?.()?.safeMode),
+        }),
+      ),
+    );
+  }
   try {
     provideUiNodeRegistry(host.getLiveRegistry());
   } catch {

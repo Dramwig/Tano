@@ -83,6 +83,28 @@ export type UiTreeCaptureHandler = (
   options: { padding?: number; maxDimension?: number; element?: HTMLElement | null },
 ) => Promise<UiTreeCaptureOutput>;
 
+export interface UiVisualStateRequest {
+  nodeId?: string;
+  expectedRevision?: number;
+}
+
+export interface UiVisualStateResponse {
+  protocol: 'autp';
+  protocolVersion: string;
+  ok: boolean;
+  revision: number;
+  nodeId?: string;
+  kind?: string;
+  data?: unknown;
+  code?: string;
+  message?: string;
+}
+
+export type UiTreeVisualStateProvider = (options: {
+  node?: UiTreeNode;
+  element?: HTMLElement | null;
+}) => Promise<unknown> | unknown;
+
 /** Structural interface avoiding nominal private-field conflicts across monorepo symlinks. */
 export interface UiTreeHostLike {
   capabilities(): UiTreeCapabilities;
@@ -90,12 +112,15 @@ export interface UiTreeHostLike {
   getRevision(): number;
   registerProvider(provider: UiTreeSubtreeProvider): () => void;
   setCaptureHandler(handler?: UiTreeCaptureHandler): () => void;
+  setVisualStateProvider?(provider?: UiTreeVisualStateProvider): () => void;
+  hasVisualStateProvider?(): boolean;
   getLiveRegistry?(): UiLiveRegistryLike;
   resolveNodeElement?(nodeId: string): HTMLElement | null;
   inspect(request?: UiInspectRequest): Promise<UiInspectResponse>;
   query(request?: UiQueryRequest): Promise<UiQueryResponse>;
   act(request: UiActRequest, options: UiActOptions): Promise<UiActResponse>;
   capture(request: UiCaptureRequest): Promise<UiCaptureResponse>;
+  visualState?(request?: UiVisualStateRequest): Promise<UiVisualStateResponse>;
 }
 
 const PROVIDER_TIMEOUT_MS = 1500;
@@ -128,6 +153,7 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
   private readonly providers = new Map<string, UiTreeSubtreeProvider>();
   private readonly liveRegistry = new UiNodeLiveRegistry();
   private captureHandler?: UiTreeCaptureHandler;
+  private visualStateProvider?: UiTreeVisualStateProvider;
 
   constructor(private readonly rootProvider: UiTreeRootProvider) {
     this.liveRegistry.onChange(() => {
@@ -164,6 +190,19 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
         this.captureHandler = undefined;
       }
     };
+  }
+
+  setVisualStateProvider(provider?: UiTreeVisualStateProvider): () => void {
+    this.visualStateProvider = provider;
+    return () => {
+      if (this.visualStateProvider === provider) {
+        this.visualStateProvider = undefined;
+      }
+    };
+  }
+
+  hasVisualStateProvider(): boolean {
+    return !!this.visualStateProvider;
   }
 
   bumpRevision(): number {
@@ -672,19 +711,6 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
       };
     }
 
-    if (!targetNode.visualFallback) {
-      return {
-        protocol: 'autp',
-        protocolVersion: AUTP_PROTOCOL_VERSION,
-        ok: false,
-        revision: this.revision,
-        nodeId: targetNode.id,
-        kind: targetNode.kind,
-        code: 'capture_unavailable',
-        message: `节点 ${targetNode.id} 未声明 visualFallback，不支持视觉快照截取`,
-      };
-    }
-
     try {
       const padding =
         typeof request.padding === 'number' && Number.isFinite(request.padding)
@@ -722,4 +748,141 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
       };
     }
   }
+
+  async visualState(request: UiVisualStateRequest = {}): Promise<UiVisualStateResponse> {
+    const trimmed = request.nodeId?.trim() ?? '';
+    const isRef = trimmed !== '' && /^n[1-9][0-9]*$/.test(trimmed);
+    if (isRef && request.expectedRevision === undefined) {
+      return {
+        protocol: 'autp',
+        protocolVersion: AUTP_PROTOCOL_VERSION,
+        ok: false,
+        revision: this.revision,
+        code: 'invalid_args',
+        message: `使用短句柄 "${trimmed}" 查询视觉状态时必须提供 expectedRevision`,
+      };
+    }
+
+    await this.syncExternalRevision();
+    if (request.expectedRevision !== undefined && request.expectedRevision !== this.revision) {
+      return {
+        protocol: 'autp',
+        protocolVersion: AUTP_PROTOCOL_VERSION,
+        ok: false,
+        revision: this.revision,
+        code: 'stale_revision',
+        message: `界面版本已变更（期望 rev=${request.expectedRevision}，当前 rev=${this.revision}），请重新调用 ui.inspect`,
+      };
+    }
+
+    let targetNode: UiTreeNode | undefined;
+    if (trimmed) {
+      const snap =
+        isRef && this.lastSnapshot && this.lastSnapshot.revision === this.revision
+          ? this.lastSnapshot
+          : await this.captureFullSnapshot(trimmed);
+      try {
+        targetNode = this.resolveTargetNode(trimmed, snap, request.expectedRevision);
+      } catch (error) {
+        return {
+          protocol: 'autp',
+          protocolVersion: AUTP_PROTOCOL_VERSION,
+          ok: false,
+          revision: this.revision,
+          code: error instanceof UiTreeError ? error.code : 'node_not_found',
+          message: error instanceof Error ? error.message : String(error),
+        };
+      }
+    }
+
+    const element = targetNode ? this.resolveNodeElement(targetNode.id) : null;
+
+    try {
+      if (this.visualStateProvider) {
+        const data = await this.visualStateProvider({ node: targetNode, element });
+        return {
+          protocol: 'autp',
+          protocolVersion: AUTP_PROTOCOL_VERSION,
+          ok: true,
+          revision: this.revision,
+          ...(targetNode ? { nodeId: targetNode.id, kind: targetNode.kind } : {}),
+          data,
+        };
+      }
+
+      const fallbackData = readDefaultDomVisualState(targetNode, element);
+      return {
+        protocol: 'autp',
+        protocolVersion: AUTP_PROTOCOL_VERSION,
+        ok: true,
+        revision: this.revision,
+        ...(targetNode ? { nodeId: targetNode.id, kind: targetNode.kind } : {}),
+        data: fallbackData,
+      };
+    } catch (error) {
+      return {
+        protocol: 'autp',
+        protocolVersion: AUTP_PROTOCOL_VERSION,
+        ok: false,
+        revision: this.revision,
+        ...(targetNode ? { nodeId: targetNode.id, kind: targetNode.kind } : {}),
+        code: 'provider_error',
+        message: error instanceof Error ? error.message : String(error),
+      };
+    }
+  }
+}
+
+function readDefaultDomVisualState(node?: UiTreeNode, element?: HTMLElement | null): Record<string, unknown> {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return { available: false };
+  }
+  if (node) {
+    if (!element || !element.isConnected) {
+      return {
+        available: true,
+        mounted: false,
+        nodeId: node.id,
+        kind: node.kind,
+      };
+    }
+    const r = element.getBoundingClientRect();
+    const cs = window.getComputedStyle(element);
+    return {
+      available: true,
+      mounted: true,
+      nodeId: node.id,
+      kind: node.kind,
+      visible: cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0,
+      rect: {
+        x: Math.round(r.x),
+        y: Math.round(r.y),
+        width: Math.round(r.width),
+        height: Math.round(r.height),
+      },
+      overflowX: element.scrollWidth > element.clientWidth + 1,
+      overflowY: element.scrollHeight > element.clientHeight + 1,
+      scrollTop: Math.round(element.scrollTop),
+      scrollHeight: Math.round(element.scrollHeight),
+      styles: {
+        fontSize: cs.fontSize,
+        lineHeight: cs.lineHeight,
+        maxWidth: cs.maxWidth,
+        color: cs.color,
+        backgroundColor: cs.backgroundColor,
+      },
+    };
+  }
+  const rootEl = document.documentElement;
+  const themeAttr = rootEl.dataset.theme ?? '';
+  const themeMode = themeAttr === 'dark' ? 'dark' : themeAttr === 'light' ? 'light' : 'unknown';
+  return {
+    available: true,
+    themeMode,
+    viewport: {
+      width: Math.round(window.innerWidth),
+      height: Math.round(window.innerHeight),
+      devicePixelRatio: Number((window.devicePixelRatio || 1).toFixed(2)),
+    },
+  };
 }

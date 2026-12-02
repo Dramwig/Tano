@@ -20,22 +20,37 @@ function createDeps(overrides?: { readOnly?: boolean; safeMode?: boolean }) {
   const assistantExtension = {
     listTools: () => [
       { type: 'function' as const, function: { name: 'propose_workbench_overlay', description: '', parameters: {} } },
-      { type: 'function' as const, function: { name: 'capture_workbench_snapshot', description: '', parameters: {} } },
     ],
     executeTool: vi.fn(async (name: string) => {
       if (name === 'propose_workbench_overlay') {
         return { kind: 'proposal' as const, proposal: { ...sampleProposal } };
       }
-      if (name === 'capture_workbench_snapshot') {
-        return {
-          kind: 'result' as const,
-          data: { granularity: 'workspace', imageAttached: true },
-          attachments: [{ name: 'tano-workspace.png', mime: 'image/png', data: 'AAAA' }],
-        };
-      }
       return undefined;
     }),
   };
+
+  const uiTreeHost = new WorkbenchUiTreeHost({
+    hostName: 'Tano Live Test',
+    buildRoot: () => ({
+      root: {
+        id: 'workbench',
+        kind: 'app',
+        label: 'Tano',
+      },
+    }),
+    executeAction: () => {},
+  });
+  uiTreeHost.setCaptureHandler(async () => ({
+    mime: 'image/png',
+    base64: 'AAAA',
+    width: 800,
+    height: 600,
+    redacted: true,
+  }));
+  uiTreeHost.setVisualStateProvider(async () => ({
+    available: true,
+    themeMode: 'light',
+  }));
 
   const runtime = {
     native: true,
@@ -53,7 +68,7 @@ function createDeps(overrides?: { readOnly?: boolean; safeMode?: boolean }) {
     openPluginView: vi.fn(),
   } as unknown as Parameters<typeof dispatchLiveBridgeRequest>[1]['workspace'];
 
-  return { runtime, workspace, assistantExtension };
+  return { runtime, workspace, assistantExtension, uiTreeHost };
 }
 
 describe('Workbench Unified Capability Bus (dispatchLiveBridgeRequest)', () => {
@@ -66,7 +81,7 @@ describe('Workbench Unified Capability Bus (dispatchLiveBridgeRequest)', () => {
       deps,
     );
     expect(status.ok).toBe(true);
-    expect((status.data as { extensionTools: string[] }).extensionTools).toContain('capture_workbench_snapshot');
+    expect((status.data as { extensionTools: string[] }).extensionTools).toContain('propose_workbench_overlay');
 
     // 2. workspace mismatch rejected
     const mismatch = await dispatchLiveBridgeRequest(
@@ -101,9 +116,16 @@ describe('Workbench Unified Capability Bus (dispatchLiveBridgeRequest)', () => {
     expect(tracked.ok).toBe(true);
     expect((tracked.data as { written: boolean }).written).toBe(true);
 
-    // 5. visual.capture relays image attachment
+    // 5. visual.capture & ui.visual_state relay via unified uiTreeHost
+    const vis = await dispatchLiveBridgeRequest(
+      { requestId: 'r5b', method: 'ui.visual_state', params: {}, workspaceId: 'ws-live', clientName: 'codex', access: 'read' },
+      deps,
+    );
+    expect(vis.ok).toBe(true);
+    expect((vis.data as { ok: boolean; data: { themeMode: string } }).data.themeMode).toBe('light');
+
     const cap = await dispatchLiveBridgeRequest(
-      { requestId: 'r6', method: 'visual.capture', params: { target: { granularity: 'workspace' } }, workspaceId: 'ws-live', clientName: 'codex', access: 'read' },
+      { requestId: 'r6', method: 'visual.capture', params: {}, workspaceId: 'ws-live', clientName: 'codex', access: 'read' },
       deps,
     );
     expect(cap.ok).toBe(true);

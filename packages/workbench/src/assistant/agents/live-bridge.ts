@@ -96,8 +96,6 @@ const DIRECT_TOOL_METHOD_MAP: Record<string, { tool: string; requiresReview?: bo
   'forge.inspect': { tool: 'forge_inspect_drafts' },
   'forge.upsert': { tool: 'forge_upsert_draft', requiresReview: true },
   'forge.trial': { tool: 'forge_trial_draft' },
-  'visual.inspect': { tool: 'inspect_workbench_visual_state' },
-  'visual.capture': { tool: 'capture_workbench_snapshot' },
 };
 
 /**
@@ -273,11 +271,35 @@ export async function dispatchLiveBridgeRequest(
       return { ok: true, data: outcome };
     }
 
-    if (request.method === 'ui.capture') {
+    if (request.method === 'ui.visual_state' || request.method === 'visual.inspect') {
+      if (!uiTreeHost?.visualState) {
+        return { ok: false, code: 'host_unavailable', error: '当前工作台未启用语义化 UI 树视觉状态能力（ui_visual_state）' };
+      }
+      const outcome = await uiTreeHost.visualState({
+        ...(typeof params.nodeId === 'string' && params.nodeId.trim() ? { nodeId: params.nodeId.trim() } : {}),
+        ...(typeof params.expectedRevision === 'number' ? { expectedRevision: params.expectedRevision } : {}),
+      });
+      if (!outcome.ok) {
+        return {
+          ok: false,
+          code: outcome.code ?? 'provider_error',
+          error: outcome.message || '工作台视觉状态查询失败',
+          data: outcome,
+        };
+      }
+      return { ok: true, data: outcome };
+    }
+
+    if (request.method === 'ui.capture' || request.method === 'visual.capture') {
       if (!uiTreeHost) {
         return { ok: false, code: 'host_unavailable', error: '当前工作台未启用语义化 UI 树（AUTP）' };
       }
-      const nodeId = typeof params.nodeId === 'string' ? params.nodeId.trim() : '';
+      const nodeId =
+        typeof params.nodeId === 'string' && params.nodeId.trim()
+          ? params.nodeId.trim()
+          : request.method === 'visual.capture'
+            ? 'workbench'
+            : '';
       if (!nodeId) {
         return { ok: false, code: 'invalid_args', error: 'ui.capture 需要提供有效的 nodeId' };
       }

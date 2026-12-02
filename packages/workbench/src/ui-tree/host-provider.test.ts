@@ -202,11 +202,16 @@ describe('WorkbenchUiTreeHost & shell provider (AUTP)', () => {
     }
     expect(captureSpy).toHaveBeenCalledTimes(1);
 
-    // Non-visual nodes (like modals layer) are rejected cleanly
-    const nonVisual = await host.capture({ nodeId: 'modals' });
-    expect(nonVisual.ok).toBe(false);
-    expect(nonVisual.code).toBe('capture_unavailable');
+    // Any visible semantic node (even without visualFallback) can now be captured via host captureHandler
+    const otherNode = await host.capture({ nodeId: 'modals' });
+    expect(otherNode.ok).toBe(true);
+    expect(captureSpy).toHaveBeenCalledTimes(2);
     unregister();
+
+    // After unregistering capture handler, capture returns capture_unavailable
+    const afterUnregister = await host.capture({ nodeId: 'tab:doc-1' });
+    expect(afterUnregister.ok).toBe(false);
+    expect(afterUnregister.code).toBe('capture_unavailable');
   });
 
   it('covers home context, all sidebar sections, refined tabs, assistant panel, aux windows, status bar, and modals', async () => {

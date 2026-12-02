@@ -120,6 +120,7 @@ describe('workbench_ui 4 tools integration (ui_inspect / ui_query / ui_act / ui_
       'ui_inspect',
       'ui_query',
       'ui_act',
+      'ui_visual_state',
       'ui_capture',
     ]);
     expect(built.pluginBridge).toBeDefined();
@@ -164,7 +165,23 @@ describe('workbench_ui 4 tools integration (ui_inspect / ui_query / ui_act / ui_
     expect(actData.diff.updatedIds).toContain('workbench');
     expect(actData.diff.updatedIds).toContain('sidebar');
 
-    // 4. ui_capture returns image attachment with valid PNG signature
+    // 4. ui_visual_state (global and node-scoped)
+    const visualOut = await built.pluginBridge!.executeTool(
+      {
+        id: 'c3b',
+        type: 'function',
+        function: {
+          name: 'ui_visual_state',
+          arguments: JSON.stringify({ nodeId: 'sidebar', expectedRevision: actData.revision }),
+        },
+      },
+      signal,
+    );
+    expect(visualOut.kind).toBe('result');
+    if (visualOut.kind !== 'result') return;
+    expect(visualOut.data).toMatchObject({ ok: true, nodeId: 'sidebar', kind: 'sidebar' });
+
+    // 5. ui_capture returns image attachment with valid PNG signature (works for any node, even without visualFallback)
     const capOut = await built.pluginBridge!.executeTool(
       {
         id: 'c4',
@@ -189,7 +206,7 @@ describe('workbench_ui 4 tools integration (ui_inspect / ui_query / ui_act / ui_
     expect(headerHex).toBe('89504e470d0a1a0a');
   });
 
-  it('places all 4 tools in eagerTools when eagerUiTree=true and hides ui_capture when model lacks image support', () => {
+  it('places all 5 tools in eagerTools when eagerUiTree=true and hides ui_capture when model lacks image support', () => {
     const { built: eager } = setupBridgeTest({
       eagerUiTree: true,
       withCapture: true,
@@ -200,6 +217,7 @@ describe('workbench_ui 4 tools integration (ui_inspect / ui_query / ui_act / ui_
       'ui_inspect',
       'ui_query',
       'ui_act',
+      'ui_visual_state',
       'ui_capture',
     ]);
 
@@ -212,6 +230,7 @@ describe('workbench_ui 4 tools integration (ui_inspect / ui_query / ui_act / ui_
       'ui_inspect',
       'ui_query',
       'ui_act',
+      'ui_visual_state',
     ]);
   });
 });

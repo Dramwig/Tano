@@ -6,3 +6,4 @@ export * from './workbench-binding';
 export * from './providers';
 export * from './dom';
 export * from './vue';
+export * from './visual';

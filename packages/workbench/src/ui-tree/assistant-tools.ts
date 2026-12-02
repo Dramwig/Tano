@@ -10,6 +10,7 @@ export const UI_TREE_TOOL_NAMES = new Set([
   'ui_inspect',
   'ui_query',
   'ui_act',
+  'ui_visual_state',
   'ui_capture',
 ]);
 
@@ -75,6 +76,29 @@ export function buildUiTreeAssistantTools(
         },
       },
     },
+    {
+      type: 'function',
+      function: {
+        name: 'ui_visual_state',
+        description:
+          '只读观测工作台的视觉与样式状态：不传 nodeId 时返回全局明暗主题、解析后的 CSS 语义变量、WCAG 对比度自检、视口与多窗口列表；传入 nodeId（或短句柄 ref）时返回该节点对应 DOM 的实际边界框、可见性、溢出与计算排版样式。',
+        parameters: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            nodeId: {
+              type: 'string',
+              description: '可选：目标节点稳定 ID（如 sidebar / tab:doc:f01abc）或本次 revision 的短句柄 ref；留空返回全局视觉态',
+            },
+            expectedRevision: {
+              type: 'integer',
+              description: '可选乐观锁：最近一次 ui_inspect 返回的 revision（使用短句柄 ref 时必填）',
+            },
+          },
+          required: [],
+        },
+      },
+    },
   ];
 
   if (options.includeCapture) {
@@ -83,12 +107,12 @@ export function buildUiTreeAssistantTools(
       function: {
         name: 'ui_capture',
         description:
-          '视觉逃生舱（AUTP v0.1）：对工作台语义树中标有 *visual（visualFallback）的节点截取真实渲染快照（自动脱敏）。仅在纯文本语义树不足以判断排版、颜色对比度、图片或自定义 Canvas 视觉效果时使用。',
+          '截取工作台语义树中指定可见节点的真实渲染画面并返回给多模态模型（绝不截取系统其他窗口，自动脱敏）。支持任意已挂载 DOM 的语义节点以及窗口/工作区/标签页/标题等节点。',
         parameters: {
           type: 'object',
           additionalProperties: false,
           properties: {
-            nodeId: { type: 'string', description: '目标节点稳定 ID 或本次 revision 的短句柄 ref' },
+            nodeId: { type: 'string', description: '目标节点稳定 ID（如 workbench / sidebar / tab:doc:f01abc / tab:doc:f01abc:h0）或本次 revision 的短句柄 ref' },
             expectedRevision: { type: 'integer', description: '可选乐观锁（使用短句柄 ref 时必填）' },
             padding: { type: 'integer', description: '可选裁剪边距像素（0–48）' },
             maxDimension: { type: 'integer', description: '可选最大边长像素（320–1600）' },
@@ -106,6 +130,7 @@ export function uiTreeToolLabel(name: string): string | undefined {
   if (name === 'ui_inspect') return '读取工作台语义树';
   if (name === 'ui_query') return '检索工作台界面节点';
   if (name === 'ui_act') return '执行工作台界面操作';
+  if (name === 'ui_visual_state') return '观测工作台视觉与样式状态';
   if (name === 'ui_capture') return '截取工作台节点视觉快照';
   return undefined;
 }
@@ -227,6 +252,17 @@ export async function executeUiTreeAssistantTool(options: {
       };
     }
 
+    return { kind: 'result', data: response };
+  }
+
+  if (toolName === 'ui_visual_state') {
+    if (!host.visualState) {
+      throw new Error('当前工作台宿主不支持 ui_visual_state');
+    }
+    const response = await host.visualState({
+      ...(typeof args.nodeId === 'string' && args.nodeId.trim() ? { nodeId: args.nodeId.trim() } : {}),
+      ...(typeof args.expectedRevision === 'number' ? { expectedRevision: args.expectedRevision } : {}),
+    });
     return { kind: 'result', data: response };
   }
 

@@ -217,6 +217,10 @@ export interface CloudExtension {
 const runtimes = new WeakMap<Pinia, WorkbenchRuntime>();
 const uiTreeHosts = new WeakMap<Pinia, import('./ui-tree/registry').UiTreeHostLike>();
 const uiTreeCaptureHandlers = new WeakMap<Pinia, import('./ui-tree/registry').UiTreeCaptureHandler>();
+const uiTreeVisualStateProviders = new WeakMap<
+  Pinia,
+  import('./ui-tree/registry').UiTreeVisualStateProvider
+>();
 let customCoverBaseUrlCount = 0;
 
 export function registerWorkbenchUiTreeHost(
@@ -227,6 +231,10 @@ export function registerWorkbenchUiTreeHost(
   const existingCapture = uiTreeCaptureHandlers.get(pinia);
   if (existingCapture) {
     host.setCaptureHandler(existingCapture);
+  }
+  const existingVisualState = uiTreeVisualStateProviders.get(pinia);
+  if (existingVisualState) {
+    host.setVisualStateProvider?.(existingVisualState);
   }
   return () => {
     if (uiTreeHosts.get(pinia) === host) {
@@ -245,6 +253,20 @@ export function registerWorkbenchUiTreeCaptureHandler(
     if (uiTreeCaptureHandlers.get(pinia) === handler) {
       uiTreeCaptureHandlers.delete(pinia);
       uiTreeHosts.get(pinia)?.setCaptureHandler(undefined);
+    }
+  };
+}
+
+export function registerWorkbenchUiTreeVisualStateProvider(
+  pinia: Pinia,
+  provider: import('./ui-tree/registry').UiTreeVisualStateProvider,
+): () => void {
+  uiTreeVisualStateProviders.set(pinia, provider);
+  uiTreeHosts.get(pinia)?.setVisualStateProvider?.(provider);
+  return () => {
+    if (uiTreeVisualStateProviders.get(pinia) === provider) {
+      uiTreeVisualStateProviders.delete(pinia);
+      uiTreeHosts.get(pinia)?.setVisualStateProvider?.(undefined);
     }
   };
 }
