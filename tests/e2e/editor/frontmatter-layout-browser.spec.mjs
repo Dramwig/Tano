@@ -15,9 +15,9 @@ async function settleProperties(panel) {
 
 test('document properties collapse once without a second native disclosure transition', async ({ page }) => {
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('collapse-properties.md', false, '---\nowner: Tester\nscore: 100\n---\n\n# Properties\n');
   });
   const panel = page.locator('.frontmatter-panel');
@@ -49,9 +49,9 @@ test('document properties collapse once without a second native disclosure trans
 
 test('property text keeps its geometry throughout press and editor replacement', async ({ page }) => {
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('press-layout.md', false, '---\nupdated_at: 2026-09-26T09:00:00+08:00\n---\n\n# Press feedback\n');
   });
   const panel = page.locator('.frontmatter-panel');
@@ -128,9 +128,9 @@ test('property text keeps its geometry throughout press and editor replacement',
 
 test('null placeholder stays in place when entering and leaving editing', async ({ page }) => {
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('null-layout.md', false, '---\nempty: null\nafter: next row\n---\n\n# Null property\n');
   });
   const panel = page.locator('.frontmatter-panel');
@@ -184,9 +184,9 @@ async function textInk(page, locator) {
 test('multiline property editors and validation stay inside their row', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('json-layout.md', false, '---\ndescription: |\n  First line of a multiline string.\n  Second line keeps its line break.\nnested:\n  owner: Tester\n  score: 100\nitems:\n  - name: Document\n    done: true\n  - name: Attachment\n    done: false\nenabled: true\ndisabled: false\nafter: next row\n---\n\n# JSON properties\n');
   });
   const panel = page.locator('.frontmatter-panel');

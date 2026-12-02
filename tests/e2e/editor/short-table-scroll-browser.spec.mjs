@@ -12,10 +12,10 @@ test('short QA document keeps table controls aligned while scrolling and preserv
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 1080 });
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   const markdown = await readFile(new URL('../../markdown-test-workspace/en-US/00-getting-started.md', import.meta.url), 'utf8');
   await page.evaluate(async markdown => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('short-table-scroll.md', false, markdown);
   }, markdown);
   const prose = page.locator('.ProseMirror');
@@ -43,7 +43,7 @@ test('short QA document keeps table controls aligned while scrolling and preserv
   await checkAlignment();
   await page.locator('.document-layout').evaluate(scroll => { scroll.scrollTop += 60; });
   await checkAlignment();
-  const content = () => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
+  const content = () => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
   expect(await content()).toBe(markdown);
   const rows = await table.locator('tr').count();
   await insertion.click();
@@ -62,9 +62,9 @@ test('table row and column grips keep their drag targets after scrolling', async
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     const markdown = '# Table handles\n\n| A | B | C |\n| --- | --- | --- |\n| alpha | beta | gamma |\n| one | two | three |\n| red | green | blue |\n\n' + '后续正文。\n\n'.repeat(50);
     await store.create('table-grip-scroll.md', false, markdown);
   });

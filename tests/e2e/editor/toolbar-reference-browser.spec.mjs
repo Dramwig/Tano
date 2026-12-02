@@ -27,9 +27,9 @@ async function prepare(page, mode = 'selection') {
     localStorage.setItem('tano.preference.toolbarMode', mode);
   }, mode);
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async content => {
-    const workspace = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const workspace = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await workspace.create('引用目标.md', false, '# 引用目标\n');
     await workspace.create('工具栏测试.md', false, content);
   }, markdown);
@@ -64,7 +64,7 @@ for (const mode of ['selection', 'fixed', 'bottom', 'left', 'right']) {
     if (mode === 'fixed') await menu.getByRole('menuitem', { name: '复制 Markdown', exact: true }).press('ControlOrMeta+c');
     else await menu.getByRole('menuitem', { name: '复制 Markdown', exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__copiedMarkdown?.trim())).toBe(selected);
-    await expect.poll(() => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toBe(markdown);
+    await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toBe(markdown);
   });
 }
 
@@ -118,7 +118,7 @@ for (const [action, expected, container = '折叠块'] of [
 ]) test(`selected block handle menu applies ${action} ${container} to the whole group`, async ({ page }) => {
   await prepare(page, 'fixed');
   await page.evaluate(async () => {
-    await document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace')
+    await document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace')
       .create('多选菜单.md', false, '一\n\n二\n\n三\n\n四\n');
   });
   const paragraphs = page.locator('.ProseMirror > p');
@@ -164,7 +164,7 @@ for (const [button, label, value, result] of [
   await expect(input).toBeFocused();
   await input.fill(value);
   await toolbar.getByRole('button', { name: '应用', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toContain(result);
+  await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toContain(result);
   await expect(page.locator('.ProseMirror').first()).toContainText('前文');
   await expect(page.locator('.ProseMirror').first()).toContainText('后文。');
 });
@@ -178,7 +178,7 @@ test(`${mode}: opens the reference picker from More and inserts the chosen docum
   await picker.getByRole('option').filter({ hasText: '引用目标' }).click();
   await expect(picker).toBeHidden();
   await expect(page.locator('.ProseMirror').first()).toContainText('引用目标');
-  await expect.poll(() => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toContain('object://document/');
+  await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toContain('object://document/');
 });
 }
 
@@ -190,5 +190,5 @@ for (const action of ['Escape', 'outside']) test(`closes the form with ${action}
   if (action === 'Escape') await input.press('Escape');
   else await page.locator('.sidebar-header').click({ position: { x: 1, y: 1 } });
   await expect(input).toBeHidden();
-  expect(await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toBe(markdown);
+  expect(await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toBe(markdown);
 });

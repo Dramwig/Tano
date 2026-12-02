@@ -11,9 +11,9 @@ for (const locale of ['zh-CN', 'en-US']) {
         if (window.top === window) localStorage.setItem('tano.preference.locale', value);
       }, locale);
       await page.goto(process.env.TANO_PREVIEW_URL ?? 'http://127.0.0.1:43845');
-      await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+      await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
       await page.evaluate(async () => {
-        const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+        const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
         await store.create('slash-menu.md', false, '');
       });
       const prose = page.locator('.ProseMirror').first();
@@ -74,9 +74,9 @@ for (const locale of ['zh-CN', 'en-US']) {
 
 test('keeps native IME preedit open, searches committed Chinese, and dismisses committed garbage', async ({ page }) => {
   await page.goto(process.env.TANO_PREVIEW_URL ?? 'http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    await document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').create('slash-ime.md', false, '');
+    await document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').create('slash-ime.md', false, '');
   });
   const prose = page.locator('.ProseMirror').first();
   const menu = page.locator('.tano-slash-menu');
@@ -106,9 +106,9 @@ test('keeps native IME preedit open, searches committed Chinese, and dismisses c
 
 test('every slash command has an inert rendered hover example', async ({ page }, testInfo) => {
   await page.goto(process.env.TANO_PREVIEW_URL ?? 'http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    await document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').create('slash-examples.md', false, '');
+    await document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').create('slash-examples.md', false, '');
   });
   const prose = page.locator('.ProseMirror').first();
   await prose.click();

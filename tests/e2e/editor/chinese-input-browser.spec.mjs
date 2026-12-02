@@ -6,7 +6,7 @@ async function open(page) {
     if (window.top === window) localStorage.setItem('tano.preference.locale', 'zh-CN');
   });
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
 }
 async function settings(page) {
   await page.getByRole('button', { name: /^切换上下文：/ }).click();
@@ -16,7 +16,7 @@ async function settings(page) {
 }
 async function create(page, name, content = '输入：\n') {
   await page.evaluate(async ({ name, content }) => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create(name, false, content);
   }, { name, content });
 }

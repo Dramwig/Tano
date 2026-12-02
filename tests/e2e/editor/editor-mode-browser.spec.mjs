@@ -73,14 +73,14 @@ for (const source of [false, true]) {
     await editorElement.evaluate(el => el.focus({ preventScroll: true }));
     await page.keyboard.type('SUGGESTED');
     await expect.poll(editableText).toContain('SUGGESTED');
-    const original = await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
+    const original = await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
     expect(original).toBe(markdown);
     await page.locator('.suggestion-mode-badge button').click();
     await expect.poll(editableText).not.toContain('SUGGESTED');
     await assertSameEditor();
     await editorElement.evaluate(el => el.focus({ preventScroll: true }));
     await page.keyboard.press('Control+z');
-    expect(await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toBe(original);
+    expect(await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toBe(original);
     await page.getByRole('button', { name: '文档操作', exact: true }).click();
     await page.getByRole('button', { name: '建议编辑', exact: true }).click();
     await expect.poll(editableText).toContain('SUGGESTED');
@@ -103,9 +103,9 @@ async function state(page) {
 async function open(page) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(origin);
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async markdown => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('mode-switch.md', false, markdown);
   }, markdown);
   await expect(page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true })).toBeVisible();
@@ -134,7 +134,7 @@ test('keeps the caret and its viewport height through both mode switches in a lo
   await expect.poll(async () => Math.abs((await state(page)).top - before.top)).toBeLessThan(3);
   expect((await state(page)).focus).toBe(true);
   await page.keyboard.type('INSERTED');
-  await expect.poll(() => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content))
+  await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content))
     .toContain(markdown.slice(offset - 8, offset) + 'INSERTED' + markdown.slice(offset, offset + 8));
 });
 

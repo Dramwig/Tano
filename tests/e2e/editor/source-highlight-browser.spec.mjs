@@ -24,10 +24,10 @@ test('source highlighting runs in the real worker and applies patches, rapid edi
     };
   });
   await page.goto(process.env.TANO_TEST_URL ?? 'http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   const text = '# 长文档\n\n输入位置\n\n' + '段落包含 **加粗**、==高亮==、&amp; 实体与 $x^2$。\n\n'.repeat(2000);
   await page.evaluate(async text => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('source-incremental.md', false, text);
   }, text);
   await expect(page.locator('.ProseMirror')).toContainText('输入位置');
@@ -43,7 +43,7 @@ test('source highlighting runs in the real worker and applies patches, rapid edi
   await expect.poll(() => page.evaluate(() => window.sourceWorkerState.patches)).toBeGreaterThan(0);
   await expect.poll(() => page.evaluate(() => window.sourceWorkerState.partialReplies)).toBeGreaterThan(0);
   await page.keyboard.press('Control+z');
-  const content = () => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
+  const content = () => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
   await expect.poll(content).toBe(text);
   await expect(page.locator('.cm-source-highlight').filter({ hasText: '新增高亮' })).toHaveCount(0);
   await page.keyboard.type('==rapid== **bold**', { delay: 2 });

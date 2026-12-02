@@ -142,7 +142,7 @@ test('legacy plugin navigation opens the merged sidebar', async ({ page }) => {
   await page.goto(process.env.TANO_NAV_TEST_URL || 'http://127.0.0.1:43845');
   await expect(page.locator('.sidebar-view-header')).toBeVisible();
   await page.evaluate(() => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     localStorage.setItem('tano.preference.navigationContext', JSON.stringify({ version: 1, context: 'workspace', workspaces: { [store.workspace.id]: { module: 'workspace', view: 'plugins' } } }));
   });
   await page.reload();
@@ -187,7 +187,7 @@ test('existing table files still open from the file tree', async ({ page }) => {
   await page.goto(process.env.TANO_NAV_TEST_URL || 'http://127.0.0.1:43845');
   await expect(page.locator('.tree-row').first()).toBeVisible();
   const id = await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     const id = await store.createDataTable();
     const markdownFile = store.workspace.files.find(file => file.path.endsWith('.md'));
     await store.openFile(markdownFile);
@@ -224,11 +224,11 @@ test('plugin explorer opens detail pages and restores independent sidebar views'
  await expect(page.getByRole('region', { name:'任务看板 · 任务看板', exact:true })).toBeVisible();
  await page.reload();
  await expect(selectedView(page, '任务看板')).toBeVisible();
- await page.evaluate(async () => { const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace'); await store.updateWorkspaceSettings(store.workspace.id, { key:'showPlugins', value:false, previous:true }); });
+ await page.evaluate(async () => { const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace'); await store.updateWorkspaceSettings(store.workspace.id, { key:'showPlugins', value:false, previous:true }); });
  await expect(viewTabs(page).getByRole('tab', { name:'插件', exact:true })).toHaveCount(0);
  await expect(viewTabs(page).getByRole('tab', { name:'任务看板', exact:true })).toBeVisible();
  await page.evaluate(async () => {
- const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+ const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
  await store.changePlugin({ uninstall:'kanban' }, store.workspace.id);
  });
  await expect(selectedView(page, '文件')).toBeVisible();

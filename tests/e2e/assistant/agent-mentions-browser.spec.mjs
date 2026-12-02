@@ -8,12 +8,12 @@ test('dispatches document and discussion mentions in the background and preserve
   await page.addInitScript(() => { if (window.top === window) localStorage.setItem('tano.preference.locale', 'zh-CN'); });
   await page.goto('http://127.0.0.1:43845');
   await expect(page).toHaveTitle(/Tano|同页/);
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const workspace = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const workspace = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await workspace.create('机器人测试.md', false, '# 机器人测试\n\n请总结这段内容。\n');
   });
-  await page.waitForFunction(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').objects
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').objects
     .some(item => item.object.properties.memberKind === 'agent'));
   const editor = page.locator('.milkdown-host .ProseMirror').first();
   await editor.locator('p').first().click();

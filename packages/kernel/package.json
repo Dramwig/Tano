@@ -1,0 +1,10 @@
+{
+  "name": "@tano/kernel",
+  "version": "0.18.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "license": "MIT"
+}

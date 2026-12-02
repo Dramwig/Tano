@@ -6,9 +6,9 @@ test('column previews follow pointer frames without rerendering the table', asyn
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 950 });
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     const id = await store.createDataTable();
     store.editDataTable(id, table => {
       table.fields = ['name', 'tags', 'done', 'status'].map(id => ({ id, name: id, type: 'text' }));
@@ -17,7 +17,7 @@ test('column previews follow pointer frames without rerendering the table', asyn
     });
   });
   await expect.poll(() => page.evaluate(() => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     return store.dataTableRecords.every(record => !record.saving && JSON.stringify(record.draft) === JSON.stringify(record.table));
   })).toBe(true);
   const grid = page.locator('.data-grid').first();
@@ -82,9 +82,9 @@ test('row previews animate vertically, cancel cleanly, and respect groups and so
   page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 950 });
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     window.rowTableId = await store.createDataTable();
     store.editDataTable(window.rowTableId, table => {
       table.fields = [{ id: 'name', name: '名称', type: 'text' }, { id: 'group', name: '分组', type: 'text' }];
@@ -92,7 +92,7 @@ test('row previews animate vertically, cancel cleanly, and respect groups and so
     });
   });
   await expect.poll(() => page.evaluate(() => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     return store.dataTableRecords.every(record => !record.saving && JSON.stringify(record.draft) === JSON.stringify(record.table));
   })).toBe(true);
   const grid = page.locator('.data-grid').first();
@@ -148,14 +148,14 @@ test('row previews animate vertically, cancel cleanly, and respect groups and so
   await expect.poll(order).toEqual(['row0', 'row1', 'row2', 'row3', 'row4', 'row5']);
   expect(await grid.locator('tr[data-row]').evaluateAll(rows => rows.some(row => row.style.transform || row.style.opacity || row.style.transition))).toBe(false);
   await page.evaluate(() => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     store.editDataTable(window.rowTableId, table => { table.views[0].groupBy = 'group'; });
   });
   await drag('row0', 'row4');
   await page.mouse.up();
   await expect.poll(order).toEqual(['row0', 'row1', 'row2', 'row3', 'row4', 'row5']);
   await page.evaluate(() => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     store.editDataTable(window.rowTableId, table => { table.views[0].sorts = [{ field: 'name', direction: 'asc' }]; });
   });
   await expect(grid.locator('.data-row-drag').first()).toBeDisabled();

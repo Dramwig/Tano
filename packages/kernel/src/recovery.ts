@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: MIT
+
+export interface RecoveryCopy {
+  title: string;
+  recentErrors: string;
+  restart: string;
+  copyErrors: string;
+  copyFailed: string;
+}
+
+const defaultCopy: RecoveryCopy = {
+  title: '启动失败',
+  recentErrors: '最近错误',
+  restart: '重新启动',
+  copyErrors: '复制错误信息',
+  copyFailed: '无法复制，请手动复制选中的错误信息。',
+};
+
+export function renderRecovery(
+  host: HTMLElement,
+  reason: string,
+  errors: readonly string[],
+  copyOverride?: Partial<RecoveryCopy>,
+  restart?: () => void,
+): void {
+  const copy = { ...defaultCopy, ...copyOverride };
+  const details = errors.length ? [reason, '', copy.recentErrors, ...errors].join('\n') : reason;
+  try {
+    const doc = host.ownerDocument;
+    const shell = doc.createElement('main');
+    shell.style.cssText =
+      'box-sizing:border-box;min-height:100dvh;padding:32px;background:var(--paper,#fff);color:var(--text,#222);font:14px/1.6 system-ui,sans-serif';
+    const title = doc.createElement('h1');
+    title.textContent = copy.title;
+    const log = doc.createElement('pre');
+    log.textContent = details;
+    log.style.cssText = 'max-width:70ch;white-space:pre-wrap;overflow-wrap:anywhere';
+    const buttons = doc.createElement('div');
+    buttons.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px';
+
+    function addButton(label: string, action: () => void) {
+      const button = doc.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.style.cssText =
+        'padding:6px 12px;border:1px solid var(--line,#aaa);border-radius:4px;background:var(--paper,#fff);color:inherit;font:inherit;cursor:pointer';
+      button.addEventListener('click', action);
+      buttons.append(button);
+    }
+
+    const status = doc.createElement('p');
+    status.setAttribute('role', 'status');
+    addButton(copy.restart, restart ?? (() => doc.defaultView?.location.reload()));
+    addButton(copy.copyErrors, async () => {
+      try {
+        const clipboard = doc.defaultView?.navigator.clipboard;
+        if (!clipboard) throw new Error('Clipboard unavailable');
+        await clipboard.writeText(details);
+        status.textContent = '';
+      } catch {
+        doc.getSelection()?.selectAllChildren(log);
+        status.textContent = copy.copyFailed;
+      }
+    });
+    shell.append(title, log, buttons, status);
+    host.replaceChildren(shell);
+  } catch {
+    host.textContent = `${copy.title}\n${details}`;
+  }
+}

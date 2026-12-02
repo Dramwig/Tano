@@ -8,9 +8,9 @@ async function open(page, content) {
   await expect(page).toHaveURL(origin + '/');
   await expect(page).toHaveTitle(/Tano|同页/);
   await expect(page.locator('vite-error-overlay')).toHaveCount(0);
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async content => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('arrow-down-regression.md', false, content);
   }, content);
   const prose = page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true });

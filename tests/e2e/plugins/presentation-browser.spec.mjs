@@ -8,10 +8,10 @@ test('offline presentation plugin renders PPT and PPTX in the real sandbox and h
   page.on('pageerror', error => errors.push(String(error)));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   expect(await page.title()).toBeTruthy();
-  await expect.poll(() => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(p => p.id === 'presentation-preview')?.status)).toBe('running');
-  await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView('presentation-preview', 'slides'));
+  await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(p => p.id === 'presentation-preview')?.status)).toBe('running');
+  await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView('presentation-preview', 'slides'));
   const surface = page.locator('.plugin-surface[data-plugin="presentation-preview"]');
   const ui = surface.frameLocator('iframe[title="插件界面隔离容器"]').frameLocator('iframe[title="插件自定义界面"]');
   const toolbar = page.getByRole('toolbar', { name: '演示文稿预览操作' });
@@ -84,7 +84,7 @@ test('offline presentation plugin renders PPT and PPTX in the real sandbox and h
   }
   // Exercise the workspace -> authorized Worker -> chunked UI path, not just the file picker.
   await page.evaluate(async ({ bytes, runtimePath }) => {
-    const app = document.querySelector('#app').__vue_app__;
+    const app = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__;
     const store = app.config.globalProperties.$pinia._s.get('workspace');
     const { useWorkbenchRuntime } = await import(runtimePath);
     const runtime = app.runWithContext(() => useWorkbenchRuntime());
@@ -153,19 +153,19 @@ test('offline presentation plugin renders PPT and PPTX in the real sandbox and h
   await expect(ui.locator('#app')).toHaveAttribute('aria-busy', 'false');
   await expect(ui.locator('#paper > svg')).toHaveCount(0);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.changePlugin({ id: 'presentation-preview', enabled: false }, store.workspace.id);
     await store.openAttachmentInNewTab(store.workspace.files.find(file => file.path === 'plugin-workspace.pptx'));
   });
   await expect(page.getByText('请在插件中启用系统插件「演示文稿预览」，然后重新打开文件。')).toBeVisible();
   await expect(surface.locator('iframe')).toHaveCount(0);
   await page.reload();
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
-  await expect.poll(() => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').installedPlugins.find(p => p.manifest.id === 'presentation-preview')?.enabled)).toBe(false);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').installedPlugins.find(p => p.manifest.id === 'presentation-preview')?.enabled)).toBe(false);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.changePlugin({ id: 'presentation-preview', enabled: true }, store.workspace.id);
   });
-  await expect.poll(() => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(p => p.id === 'presentation-preview')?.status)).toBe('running');
+  await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(p => p.id === 'presentation-preview')?.status)).toBe('running');
   expect(network).toEqual([]); expect(errors).toEqual([]);
 });

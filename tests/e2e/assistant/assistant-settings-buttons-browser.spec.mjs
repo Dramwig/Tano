@@ -7,9 +7,9 @@ async function openConnectionEditor(page) {
     if (window === window.top) localStorage.setItem('tano.preference.locale', 'zh-CN');
   });
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('assistant'));
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('assistant'));
   await page.evaluate(() => {
-    document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('assistant').demo = false;
+    document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('assistant').demo = false;
   });
   await page.getByRole('button', { name: /^切换上下文：/ }).click();
   await page.getByRole('button', { name: '设置', exact: true }).click();

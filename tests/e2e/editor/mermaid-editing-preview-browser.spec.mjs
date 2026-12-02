@@ -10,9 +10,9 @@ test('previews Mermaid source while typing and persists the independent setting'
     if (window.top === window) localStorage.setItem('tano.preference.locale', 'zh-CN');
   });
   await page.goto(origin);
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async content => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('Mermaid 编辑预览.md', false, content);
   }, markdown);
   const prose = page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true });

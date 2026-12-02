@@ -8,8 +8,8 @@ test('system Word viewer renders source layout offline and keeps controls in the
   page.on('pageerror', error => errors.push(String(error)));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await page.goto('http://127.0.0.1:43845');
-  await expect.poll(() => page.evaluate(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.pluginRuntime.find(p => p.id === 'word-preview')?.status)).toBe('running');
-  await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView('word-preview', 'document'));
+  await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.pluginRuntime.find(p => p.id === 'word-preview')?.status)).toBe('running');
+  await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView('word-preview', 'document'));
   const surface = page.locator('.plugin-surface[data-plugin="word-preview"]');
   const ui = surface.frameLocator('iframe[title="插件界面隔离容器"]').frameLocator('iframe[title="插件自定义界面"]');
   const toolbar = page.getByRole('toolbar', { name: 'Word 文档预览操作' });
@@ -86,7 +86,7 @@ test('system Word viewer renders source layout offline and keeps controls in the
   await page.screenshot({ animations: 'disabled', path: resolve('artifacts/word-preview/docx-mobile.png') });
   await page.keyboard.press('Escape');
   await page.evaluate(async ({ bytes, runtimePath }) => {
-    const app = document.querySelector('#app').__vue_app__, store = app.config.globalProperties.$pinia._s.get('workspace');
+    const app = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__, store = app.config.globalProperties.$pinia._s.get('workspace');
     const { useWorkbenchRuntime } = await import(runtimePath);
     const runtime = app.runWithContext(() => useWorkbenchRuntime());
     runtime.attachments = { readAttachment: () => new Promise(resolve => { window.releasePreviewRead = () => resolve(new Uint8Array(bytes)); }) };
@@ -129,7 +129,7 @@ test('system Word viewer renders source layout offline and keeps controls in the
   await expect(ui.locator('.preview-loading')).toBeHidden();
   await expect(ui.locator('#app')).toHaveAttribute('aria-busy', 'false'); await expect(ui.locator('#paper')).toBeEmpty();
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.changePlugin({ id: 'word-preview', enabled: false }, store.workspace.id);
     await store.openAttachmentInNewTab(store.workspace.files.find(file => file.path === 'workspace.docx'));
   });

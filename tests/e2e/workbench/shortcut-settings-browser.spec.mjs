@@ -3,8 +3,8 @@ const origin = process.env.TANO_SHORTCUT_TEST_URL || 'http://127.0.0.1:43845';
 async function prepare(page) {
   await page.addInitScript(() => localStorage.setItem('tano.preference.locale', 'zh-CN'));
   await page.goto(origin);
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
-  await page.evaluate(async () => { await document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').create('快捷键验证.md', false, 'Alpha\n'); });
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.evaluate(async () => { await document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').create('快捷键验证.md', false, 'Alpha\n'); });
   await expect(page.locator('.ProseMirror p').first()).toHaveText('Alpha');
 }
 async function settings(page) {

@@ -6,9 +6,9 @@ const markdown = `# 目标文档\n\n前一段保持不变。\n\n${selected}\n\n�
 async function prepareSelection(page, locale = 'zh-CN', sourceMode = false) {
   await page.addInitScript(value => localStorage.setItem('tano.preference.locale', value), locale);
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('assistant')?.connections.length);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('assistant')?.connections.length);
   await page.evaluate(async markdown => {
-    const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+    const pinia = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia;
     await pinia._s.get('workspace').create('inline-context.md', false, markdown);
     await pinia._s.get('assistant').selectModel('简洁模拟');
   }, markdown);
@@ -52,9 +52,9 @@ for (const locale of ['zh-CN', 'en-US']) test(`keeps the inline selection for a 
   await changes.locator('summary').click();
   await changes.getByRole('button', { name: locale === 'en-US' ? 'View diff' : '查看差异', exact: true }).click();
   await changes.getByRole('button', { name: locale === 'en-US' ? 'Apply changes' : '应用修改', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('assistant').session.messages.at(-1).proposals[0].status)).toBe('applied');
+  await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('assistant').session.messages.at(-1).proposals[0].status)).toBe('applied');
   const result = await page.evaluate(() => {
-    const pinia = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia;
+    const pinia = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia;
     const assistant = pinia._s.get('assistant');
     const reply = assistant.session.messages.at(-1);
     return { selection: reply.sources[0].selection, state: reply.state, proposal: reply.proposals[0], document: pinia._s.get('workspace').active.content };
@@ -89,11 +89,11 @@ for (const locale of ['zh-CN', 'en-US']) for (const sourceMode of [false, true])
     await page.screenshot({ path: testInfo.outputPath(`sent-quote-${locale}-${sourceMode ? 'source' : 'rich'}.png`) });
     // Navigate away first: the target editor may need to mount before revealing the quote.
     await page.evaluate(async () => {
-      const workspace = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+      const workspace = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
       await workspace.create('jump-away.md', false, '# Another document\n');
     });
     if (locale === 'en-US') await page.emulateMedia({ reducedMotion: 'reduce' });
-    const tabIds = () => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').tabs.map(tab => tab.id));
+    const tabIds = () => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').tabs.map(tab => tab.id));
     const tabsBeforeJump = await tabIds();
     await sentQuote.click();
     const flash = page.locator('.tano-reference-flash');
@@ -106,8 +106,8 @@ for (const locale of ['zh-CN', 'en-US']) for (const sourceMode of [false, true])
     await expect(flash).toHaveText(selected);
     expect(await tabIds()).toEqual(tabsBeforeJump);
     await expect(flash).toHaveCount(0, { timeout: 5000 });
-    expect(await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toBe(markdown);
-    const snapshot = () => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('assistant').session.messages.at(-1).sources[0]);
+    expect(await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toBe(markdown);
+    const snapshot = () => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('assistant').session.messages.at(-1).sources[0]);
     expect((await snapshot()).selection).toEqual({ text: selected, from: markdown.indexOf(selected), to: markdown.indexOf(selected) + selected.length });
     await panel.locator('.assistant-selection button').click();
     await expect(panel.locator('.assistant-selection')).toHaveCount(0);
@@ -131,7 +131,7 @@ test('reuses the current duplicate tab and replaces the current page when the qu
   await startInline(page);
   const quote = page.locator('.assistant-sent-selection').first();
   const alias = await page.evaluate(async () => {
-    const workspace = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const workspace = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     const file = workspace.workspace.files.find(file => file.id === workspace.active.id);
     await workspace.openFileInNewTab(file);
     return { activeId: workspace.activeId, tabs: workspace.tabs.map(tab => tab.id) };
@@ -139,11 +139,11 @@ test('reuses the current duplicate tab and replaces the current page when the qu
   await quote.click();
   await expect(page.locator('.tano-reference-flash')).toHaveText(selected);
   expect(await page.evaluate(() => {
-    const workspace = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const workspace = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     return { activeId: workspace.activeId, tabs: workspace.tabs.map(tab => tab.id) };
   })).toEqual(alias);
   const before = await page.evaluate(async () => {
-    const workspace = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const workspace = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     const targetId = workspace.active.id;
     await workspace.create('replacement-page.md', false, '# Replacement page\n');
     for (const tab of [...workspace.tabs]) if (tab.document?.id === targetId) await workspace.close(tab.id);
@@ -152,7 +152,7 @@ test('reuses the current duplicate tab and replaces the current page when the qu
   await quote.click();
   await expect(page.locator('.tano-reference-flash')).toHaveText(selected);
   expect(await page.evaluate(() => {
-    const workspace = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const workspace = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     return { count: workspace.tabs.length, targetId: workspace.active.id, tabIds: workspace.tabs.map(tab => tab.id) };
   })).toEqual({ count: before.count, targetId: before.targetId, tabIds: expect.not.arrayContaining([before.previousId]) });
 });
@@ -160,7 +160,7 @@ test('reuses the current duplicate tab and replaces the current page when the qu
 test('keeps stale inline context scoped and stops instead of editing another sentence', async ({ page }) => {
   await startInline(page);
   await page.evaluate(() => {
-    const workspace = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const workspace = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     workspace.active.content = workspace.active.content.replace('用于测试普通相对链接与 Wiki 链接。', '这句话已被另一个编辑操作修改。');
   });
   const panel = page.locator('.assistant-panel');
@@ -168,6 +168,6 @@ test('keeps stale inline context scoped and stops instead of editing another sen
   await panel.locator('.assistant-send').click();
   await expect(panel).toContainText('选区内容已变化，请重新选择后发送');
   await expect(panel.locator('.assistant-message-assistant')).toHaveCount(1);
-  expect(await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content))
+  expect(await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content))
     .toBe(markdown.replace(selected, '这句话已被另一个编辑操作修改。'));
 });

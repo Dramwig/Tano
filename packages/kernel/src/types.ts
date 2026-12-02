@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: MIT
+
+export const KERNEL_ABI_VERSION = 1 as const;
+
+export type ModuleOrigin = 'factory' | 'user' | 'workspace' | 'community';
+export type ExecutionDomain = 'trusted' | 'sandboxed';
+export type Disposer = () => void | Promise<void>;
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+
+export interface CapabilityRequirement {
+  readonly name: string;
+  readonly optional?: boolean;
+}
+
+export interface ModuleManifest {
+  readonly id: string;
+  readonly version: string;
+  readonly abi: typeof KERNEL_ABI_VERSION;
+  readonly origin: ModuleOrigin;
+  readonly domain: ExecutionDomain;
+  readonly requires?: readonly CapabilityRequirement[];
+  readonly provides?: readonly string[];
+  readonly surfaces?: readonly string[];
+}
+
+export interface ModuleContext {
+  readonly manifest: ModuleManifest;
+  readonly signal: AbortSignal;
+  capability<T>(name: string): T;
+  optionalCapability<T>(name: string): T | undefined;
+  provide<T>(name: string, impl: T): void;
+  mount(slot: string, render: (host: HTMLElement) => Disposer | void): void;
+  onDispose(fn: Disposer): void;
+  log(level: LogLevel, message: string, data?: unknown): void;
+  reportFailure(error: unknown): void;
+}
+
+export interface KernelModule {
+  manifest: ModuleManifest;
+  activate(ctx: ModuleContext): void | Promise<void>;
+  snapshotState?(): unknown;
+  migrate?(previous: unknown, previousVersion: string): void;
+}
+
+export type ModuleState = 'registered' | 'active' | 'failed' | 'disposed';
+
+export interface KernelInspection {
+  modules: Array<{
+    manifest: ModuleManifest;
+    state: ModuleState;
+    activatedAt?: number;
+    lastError?: string;
+  }>;
+  capabilities: Record<string, string>;
+  surfaces: Record<string, string>;
+  recentErrors: Array<{ moduleId: string; message: string }>;
+}
+
+export type SwapPhase = 'stage' | 'activate' | 'migrate' | 'observe' | 'commit';
+export type SwapResult =
+  | { ok: true; migrated: boolean }
+  | { ok: false; phase: SwapPhase; error: string };

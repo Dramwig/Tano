@@ -5,9 +5,9 @@ const origin = 'http://127.0.0.1:43845';
 async function open(page) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(origin);
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('enter-regression.md', false, '124242342\n\n');
   });
   const prose = page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true });
@@ -18,7 +18,7 @@ async function open(page) {
 }
 
 function markdown(page) {
-  return page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
+  return page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
 }
 
 for (const text of ['234234', '**234234**']) {
