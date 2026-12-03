@@ -92,6 +92,7 @@ beforeEach(() => {
     dirty: () => false,
     canNavigateHistory: vi.fn(() => false),
     navigateHistory: vi.fn(),
+    tabDetachBlockedMessage: vi.fn(),
     moveDocument: vi.fn(),
     close: vi.fn(),
     report: vi.fn(),
@@ -224,6 +225,12 @@ it('renders extension labels and icons and allows shared extension views to move
   await nextTick();
   const detach = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent?.includes('在新窗口中打开'))!;
   expect(detach.disabled).toBe(false);
+  fixture.store.tabDetachBlockedMessage.mockReturnValue('暂不能移动到辅助窗口');
+  tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  await nextTick();
+  const blocked = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(button => button.textContent?.includes('在新窗口中打开'))!;
+  expect(blocked.disabled).toBe(true);
+  expect(blocked.getAttribute('aria-description')).toBe('暂不能移动到辅助窗口');
   root.querySelector<HTMLButtonElement>('[aria-label="关闭 扩展页面"]')!.click();
   expect(fixture.store.close).toHaveBeenCalledWith('view:sample');
 });

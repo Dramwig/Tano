@@ -55,6 +55,7 @@ export interface NavigationItem {
   sidebarMatches?(view: string): boolean;
   retainSidebar?: boolean;
   workspaceIcon?: Component;
+  open?(): void;
 }
 
 export type CommandContribution = (WorkbenchCommand | {

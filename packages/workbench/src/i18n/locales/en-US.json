@@ -3701,6 +3701,7 @@
   "在新标签页中打开": "Open in new tab",
   "在新窗口打开": "Open in new window",
   "在新窗口中打开": "Open in new window",
+  "此标签页不支持拆分窗口。": "This tab cannot be moved to a separate window.",
   "在行首输入 - 和空格，把想法逐条列出。": "Type - and Space at the start of a line to list ideas.",
   "在行首输入 - 和空格；按 Enter 继续添加下一项。": "Start a line with - and a space; press Enter to add another item.",
   "在行首输入 # 和空格，写一个标题。": "Type # and Space at the start of a line for a heading.",

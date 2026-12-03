@@ -155,6 +155,11 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
   );
 
   const tabTarget = (id: string) => tabAliases.value.get(id) ?? id;
+  function tabDetachBlockedMessage(id: string) {
+    const target = tabTarget(id);
+    const view = views.value.get(target) ?? withdrawnViews.value.get(target);
+    return view?.detachable === false ? view.detachBlockedMessage ?? t('此标签页不支持拆分窗口。') : undefined;
+  }
   function newTabAlias(target: string) {
     const id = isTableTab(target)
       ? `${target}:${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`
@@ -299,6 +304,10 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     const source = Object.entries(windowLayouts.value).find(([, state]) =>
       layoutPanes(state.layout).some((pane) => pane.tabs.includes(id)),
     )?.[0];
+    if (owner && owner !== 'main' && owner !== source && tabDetachBlockedMessage(id)) {
+      paneDrop.value = undefined;
+      return;
+    }
     if (owner && (owner !== 'main' || source !== 'main')) {
       applyWindowLayouts(moveWindowTab(windowLayouts.value, id, owner, drop), id);
       paneDrop.value = undefined;
@@ -351,10 +360,12 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
   }
 
   function moveTabToWindow(id: string, targetId: string, drop: PaneDrop) {
+    if (targetId !== 'main' && tabDetachBlockedMessage(id)) return;
     applyWindowLayouts(moveWindowTab(windowLayouts.value, id, targetId, drop), id);
   }
 
   function moveTabToAuxiliaryWindow(id: string, windowId: string) {
+    if (tabDetachBlockedMessage(id)) return;
     applyWindowLayouts(moveTabToNewWindow(windowLayouts.value, id, windowId), id);
   }
 
@@ -614,7 +625,10 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
   function openViewTab(id: string) {
     if (!views.value.has(id)) throw new Error(t('扩展视图未注册：{0}', [id]));
     if (!workspace.value && views.value.get(id)?.scope !== 'account') return;
-    if (!tabIds.value.includes(id)) tabIds.value.push(id);
+    if (!tabIds.value.includes(id)) {
+      if (tabDetachBlockedMessage(id)) focusPane(windowLayouts.value.main.activePaneId);
+      tabIds.value.push(id);
+    }
     activeId.value = id;
     ensureTabNavigation(id);
     touchNavigation();
@@ -627,6 +641,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     isNavigationPage,
     isUtilityTab,
     isUnavailableTab,
+    tabDetachBlockedMessage,
     registerViews,
     tabIds,
     tabAliases,

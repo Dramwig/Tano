@@ -6,6 +6,7 @@ import type { Pinia } from 'pinia';
 import type { WorkbenchKernelBridge } from '@tano/workbench/runtime';
 import { useWorkspaceStore } from '@tano/workbench/stores/workspace';
 import { factoryAgentSuite } from '../agent-suite';
+import { createSandboxWorkbench } from '../sandbox-workbench';
 import { createApprovalPresenter } from './approval';
 import { checkSandboxModule } from './preflight';
 import { createKernelRepository } from './repository';
@@ -18,9 +19,10 @@ export function createClientKernel(native: boolean, recoveryCopy: Partial<Recove
     chrome.onNotice({ kind: succeeded ? 'factory-agent-restored' : 'sandbox-failure', id: AGENT_SUITE_ID, message });
   });
   const chrome = createKernelHostChrome(document, restoreAgent);
+  const workbenchContributions = createSandboxWorkbench(document);
   const kernel = createKernel({
     recoveryCopy,
-    sandboxExecutor: clientSandboxExecutor,
+    sandboxExecutor: workbenchContributions.wrapExecutor(clientSandboxExecutor),
     factoryAgentSuite,
     ...createKernelRepository(),
     approve: createApprovalPresenter(),
@@ -33,7 +35,7 @@ export function createClientKernel(native: boolean, recoveryCopy: Partial<Recove
   const { inspect, inspectSummary, stage, install, rollback, exitTakeover, harness, rollbackAgentSuite } = kernel;
   const bridge: WorkbenchKernelBridge = { inspect, inspectSummary, stage, install, rollback, exitTakeover, harness, rollbackAgentSuite };
   return {
-    kernel, bridge,
+    kernel, bridge, workbenchContributions,
     workspaceSource(pinia: Pinia, adapter: WorkspaceAdapter) {
       return {
         adapter,

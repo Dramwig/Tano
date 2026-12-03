@@ -21,7 +21,7 @@ const views = computed(() => {
     { id: 'repository', label: t('文件'), icon: FolderOpen },
     ...contributions.entries('sidebarItems').flatMap(item =>
       item.workspaceIcon && item.available !== false
-        ? [{ id: item.id, label: item.label, icon: item.workspaceIcon }]
+        ? [{ id: item.id, label: item.label, icon: item.workspaceIcon, open: item.open }]
         : [],
     ),
     ...(contributions.get('sidebarItems', 'plugin-views') ? store.pluginViews : [])
@@ -72,6 +72,11 @@ function toggle() {
 }
 function select(id: string, fromMenu = false) {
   if (fromMenu) close(true);
+  const item = views.value.find(view => view.id === id);
+  if (item && 'open' in item && item.open) {
+    item.open();
+    return;
+  }
   if (id !== props.modelValue) emit('update:modelValue', id);
 }
 /** Roving focus across the tab row: arrows move, Enter/Space activate (manual activation). */

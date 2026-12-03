@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { packageBytes, parseSandboxPackage, SANDBOX_LIMITS, type StageIssue, type StageReport } from '@tano/kernel';
+import { hasSandboxView } from '../sandbox-workbench/config';
 
 const secret = /(?:-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|\b(?:sk-(?:proj-)?[\w-]{24,}|gh[op]_[A-Za-z0-9]{24,}|github_pat_[\w-]{24,}|AKIA[A-Z0-9]{16}|AIza[\w-]{30,}|xox[baprs]-[\d-]{10,})\b)/;
 const localPath = /(?:\bfile:\/\/|(?:^|[\s'"\x60(=])[A-Za-z]:[\\/]|(?:^|[\s'"\x60(=])\/(?:Users|home|etc|tmp|private|var)\/|(?:^|[\s'"\x60(=])\\\\\\\\[\w.-]+\\)/i;
@@ -54,6 +55,12 @@ export function checkSandboxModule(input: unknown, origin: 'user' | 'factory' = 
   }
   if (packageBytes(pkg).length > SANDBOX_LIMITS.sourceBytes) {
     return { warnings, errors: [{ code: 'source_size', location: 'package', message: '源码包超过大小上限。' }] };
+  }
+  const takesRoot = pkg.manifest.surfaces?.includes('root') ?? false;
+  if (hasSandboxView(pkg) && !pkg.ui) {
+    errors.push({ code: 'missing_view_ui', location: 'ui', message: '沙箱标签页需要提供 UI 文件。' });
+  } else if (pkg.ui && !takesRoot && !hasSandboxView(pkg)) {
+    errors.push({ code: 'unused_ui', location: 'ui', message: 'UI 文件需要由窗口接管或工作台标签页显示。' });
   }
   const units: Array<[string, string]> = [['worker', pkg.worker]];
   if (pkg.ui) units.push(['ui.source', pkg.ui.source], ['ui.html', pkg.ui.html], ['ui.css', pkg.ui.css]);

@@ -22,16 +22,24 @@ export interface CapabilityRequirement {
 export interface CapabilityBinding {
   validate(config: CapabilityConfig, manifest: ModuleManifest): StageReport | void;
   describe(config: CapabilityConfig, manifest: ModuleManifest): readonly string[];
-  bind(moduleId: string, config: CapabilityConfig, context: {
-    manifest: ModuleManifest;
-    signal: AbortSignal;
-  }): Disposer;
+  bind(moduleId: string, config: CapabilityConfig, context: CapabilityCaller): Disposer;
+}
+
+export interface CapabilityCaller {
+  readonly manifest: ModuleManifest;
+  readonly signal: AbortSignal;
 }
 
 export interface CapabilityEffects {
   readonly reads?: readonly string[];
   readonly writes?: readonly string[];
   readonly binding?: CapabilityBinding;
+  /** These methods receive a trusted caller context before the declared RPC arguments. */
+  readonly contextual?: readonly string[];
+  readonly documentation?: {
+    description: string;
+    configSchema?: CapabilityConfig;
+  };
 }
 
 export interface ModuleManifest {

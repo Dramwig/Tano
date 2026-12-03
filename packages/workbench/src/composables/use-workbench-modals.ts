@@ -375,6 +375,12 @@ export function useWorkbenchModals(deps: WorkbenchModalsDeps) {
       settled?.();
       return;
     }
+    const blocked = store.tabDetachBlockedMessage(id);
+    if (blocked) {
+      store.report(blocked);
+      settled?.();
+      return;
+    }
     detachingTab = true;
     try {
       await editing.flush();

@@ -90,6 +90,7 @@ export async function start(signal?: AbortSignal) {
       view: view.default, desktopFrame: native && !mobile ? desktopFrame!.default : undefined,
       pinia, startTitleEffect,
       contributions: { registry, context: contributionContext },
+      sandboxWorkbench: sandbox?.workbenchContributions,
       deferRender(mount) { mountWorkbench = mount; },
       ...(sandbox && { workspaceSource: sandbox.workspaceSource(pinia, storage.adapter) }),
     });

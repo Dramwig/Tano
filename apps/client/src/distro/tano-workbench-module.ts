@@ -6,6 +6,7 @@ import type { Pinia } from 'pinia';
 import { createApp, type Component } from 'vue';
 import { version } from '../../package.json';
 import { provideWorkspaceCapabilities, workspaceCapabilityNames } from './kernel/workspace-capabilities';
+import { sandboxWorkbenchCapabilities, type createSandboxWorkbench } from './sandbox-workbench';
 
 type WorkspaceSource = Parameters<typeof provideWorkspaceCapabilities>[1];
 
@@ -16,6 +17,7 @@ interface WorkbenchModuleDependencies {
   startTitleEffect(): Disposer;
   workspaceSource?: WorkspaceSource;
   contributions?: { registry: WorkbenchContributionRegistry; context: FactoryContributionContext };
+  sandboxWorkbench?: ReturnType<typeof createSandboxWorkbench>;
   deferRender?(mount: () => void): void;
 }
 
@@ -23,6 +25,7 @@ export function createTanoWorkbenchModule(deps: WorkbenchModuleDependencies): Ke
   const provides = [
     ...(deps.workspaceSource ? workspaceCapabilityNames : []),
     ...(deps.contributions ? factoryCapabilityNames : []),
+    ...(deps.sandboxWorkbench ? sandboxWorkbenchCapabilities : []),
   ];
   return {
     manifest: {
@@ -42,6 +45,7 @@ export function createTanoWorkbenchModule(deps: WorkbenchModuleDependencies): Ke
         const shell = factoryContributions.find(group => group.id === 'shell')!;
         ctx.onDispose(registry.register({ id: shell.id, contributions: shell.create(context)! }));
         provideFactoryContributionCapabilities(ctx, registry);
+        deps.sandboxWorkbench?.provide(ctx, registry, context.store);
       }
       const app = deps.desktopFrame
         ? createApp(deps.desktopFrame, { view: deps.view })

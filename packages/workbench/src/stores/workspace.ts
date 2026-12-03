@@ -464,6 +464,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     windowLayouts: tabsLayout.windowLayouts,
     moveTabToWindow: tabsLayout.moveTabToWindow,
     moveTabToAuxiliaryWindow: tabsLayout.moveTabToAuxiliaryWindow,
+    tabDetachBlockedMessage: tabsLayout.tabDetachBlockedMessage,
     closeAuxiliaryWindow: tabsLayout.closeAuxiliaryWindow,
     panes: tabsLayout.panes,
     activePaneId: tabsLayout.activePaneId,

@@ -13,11 +13,19 @@ interface Provider {
   value: unknown;
   reads?: ReadonlySet<string>;
   binding?: CapabilityBinding;
+  contextual?: ReadonlySet<string>;
+  documentation?: CapabilityEffects['documentation'];
 }
 
 export interface ScopedCapability extends Provider {
   name: string;
   onStagedWrite?(method: string, args: readonly unknown[]): void;
+}
+
+function methodOf(value: unknown, method: string) {
+  if (!value || (typeof value !== 'object' && typeof value !== 'function')) return undefined;
+  const descriptor = Object.getOwnPropertyDescriptor(value, method);
+  return typeof descriptor?.value === 'function' ? descriptor.value : undefined;
 }
 
 export class CapabilityTable {
@@ -28,7 +36,10 @@ export class CapabilityTable {
     storage: StorageDriver | undefined,
     private readonly onWithdraw: (name: string, providerId: string) => void,
   ) {
-    if (storage) this.#providers.set(STORAGE_CAPABILITY, { value: createStorageCapability(storage), reads: new Set(['read']) });
+    if (storage) this.#providers.set(STORAGE_CAPABILITY, {
+      value: createStorageCapability(storage), reads: new Set(['read']),
+      documentation: { description: 'Read and conditionally write host-managed storage.' },
+    });
   }
 
   inspect(): Record<string, string> {
@@ -39,6 +50,28 @@ export class CapabilityTable {
 
   inspectBindings() {
     return [...this.#bindings].map(({ moduleId, capability }) => ({ moduleId, capability }));
+  }
+
+  describeCapabilities(scoped?: ScopedCapability) {
+    const available = [...this.#providers.keys()].flatMap(name => {
+      const provider = this.#resolve(name);
+      return provider ? [{ name, provider }] : [];
+    });
+    if (scoped) available.push({ name: scoped.name, provider: scoped });
+    return available.flatMap(({ name, provider }) => {
+      const value = provider.value;
+      const keys = value && typeof value === 'object' ? Object.keys(value) : [];
+      const methods = keys.filter(method => isSandboxMethod(method) && methodOf(value, method));
+      if (!methods.length && !provider.binding && !provider.documentation) return [];
+      return [{
+        name,
+        description: provider.documentation?.description ?? '',
+        reads: methods.filter(method => provider.reads?.has(method)),
+        writes: methods.filter(method => !provider.reads?.has(method)),
+        supportsConfig: Boolean(provider.binding),
+        ...(provider.documentation?.configSchema !== undefined && { configSchema: provider.documentation.configSchema }),
+      }];
+    });
   }
 
   planBindings(manifest: ModuleManifest) {
@@ -88,11 +121,6 @@ export class CapabilityTable {
       if (!provider) throw new Error(`Missing capability "${name}" for ${id}`);
       return provider;
     };
-    const methodOf = (value: unknown, method: string) => {
-      if (!value || (typeof value !== 'object' && typeof value !== 'function')) return undefined;
-      const descriptor = Object.getOwnPropertyDescriptor(value, method);
-      return typeof descriptor?.value === 'function' ? descriptor.value : undefined;
-    };
     const call = (name: string, method: string, args: readonly unknown[]) => {
       if (!isSandboxMethod(method) || !Array.isArray(args)) throw new Error('Invalid capability call');
       const provider = requireProvider(name);
@@ -102,7 +130,8 @@ export class CapabilityTable {
         if (name === scoped?.name) scoped.onStagedWrite?.(method, args);
         return STAGED;
       }
-      return Reflect.apply(invoke, provider.value, args);
+      const callArgs = provider.contextual?.has(method) ? [{ manifest: scope.manifest, signal: scope.signal }, ...args] : args;
+      return Reflect.apply(invoke, provider.value, callArgs);
     };
     const handle = (name: string, provider: Provider) => {
       const { value } = provider;
@@ -149,7 +178,11 @@ export class CapabilityTable {
         assertAvailable(name);
         const reads = effects?.reads ? new Set(effects.reads) : undefined;
         for (const method of effects?.writes ?? []) reads?.delete(method);
-        const provider = { scope, value, reads, binding: effects?.binding };
+        const provider = {
+          scope, value, reads, binding: effects?.binding,
+          contextual: effects?.contextual && new Set(effects.contextual),
+          documentation: effects?.documentation,
+        };
         registered.set(name, provider);
         if (published) this.#providers.set(name, provider);
         scope.addCleanup(async () => {

@@ -11,9 +11,10 @@ interface UnavailableGroup {
   files: readonly PaneMatcher[];
 }
 type FlushFileHandlers = (handlers: readonly FileHandlerContribution[]) => Promise<unknown>;
+type RegisteredGroup = WorkbenchContributionGroup & { previous?: RegisteredGroup };
 
 export function createWorkbenchContributionRegistry() {
-  const groups = shallowRef<readonly WorkbenchContributionGroup[]>([]);
+  const groups = shallowRef<readonly RegisteredGroup[]>([]);
   const unavailableGroups = shallowRef<readonly UnavailableGroup[]>([]);
   const enableGroup = shallowRef<(id: string) => Promise<void>>();
   let orderedGroupIds: readonly string[] = [];
@@ -64,16 +65,21 @@ export function createWorkbenchContributionRegistry() {
     return entries(point).find(item => item.id === id);
   }
 
-  function register(group: WorkbenchContributionGroup): () => Promise<void> {
-    if (groups.value.some(existing => existing.id === group.id))
+  function register(group: WorkbenchContributionGroup, replace = false): () => Promise<void> {
+    const previous = groups.value.find(existing => existing.id === group.id);
+    if (previous && !replace)
       throw new Error('工作台贡献组已注册：' + group.id);
+    if (previous && (previous.contributions.fileHandlers?.length || group.contributions.fileHandlers?.length)) {
+      throw new Error('热替换工作台贡献时必须先撤回文件处理器');
+    }
 
     const contributions: WorkbenchContributionGroup['contributions'] = {};
     const points: Partial<Record<ContributionPoint, readonly { id: string }[]>> = contributions;
     for (const point of Object.keys(group.contributions) as ContributionPoint[]) {
       const additions = group.contributions[point];
       if (!additions?.length) continue;
-      const ids = new Set(entries(point).map(item => item.id));
+      const ids = new Set(groups.value.filter(existing => existing !== previous)
+        .flatMap<{ id: string }>(existing => existing.contributions[point] ?? []).map(item => item.id));
       for (const item of additions) {
         if (!item.id || ids.has(item.id))
           throw new Error('无效或重复的工作台贡献：' + point + '/' + item.id);
@@ -82,17 +88,29 @@ export function createWorkbenchContributionRegistry() {
       points[point] = [...additions];
     }
 
-    const registered = { id: group.id, contributions };
-    groups.value = [...groups.value, registered].sort((left, right) => order(left.id) - order(right.id));
+    const registered: RegisteredGroup = { id: group.id, contributions, previous };
+    groups.value = previous
+      ? groups.value.map(existing => existing === previous ? registered : existing)
+      : [...groups.value, registered].sort((left, right) => order(left.id) - order(right.id));
     unavailableGroups.value = unavailableGroups.value.filter(item => item.id !== group.id);
     let withdrawing: Promise<void> | undefined;
     return function withdraw() {
-      if (!groups.value.includes(registered)) return Promise.resolve();
+      const head = groups.value.find(existing => existing.id === registered.id);
+      if (head !== registered) {
+        // A committed successor survives predecessor disposal. If a candidate
+        // rolls back, its predecessor is still present and can be restored.
+        let current = head;
+        while (current?.previous && current.previous !== registered) current = current.previous;
+        if (current?.previous === registered) current.previous = registered.previous;
+        return Promise.resolve();
+      }
       if (!withdrawing) {
         const handlers = contributions.fileHandlers;
         const remove = () => {
-          if (group.keepUnavailable) rememberUnavailable(registered);
-          groups.value = groups.value.filter(existing => existing !== registered);
+          if (group.keepUnavailable && !registered.previous) rememberUnavailable(registered);
+          groups.value = groups.value.flatMap(existing =>
+            existing !== registered ? [existing] : registered.previous ? [registered.previous] : [],
+          );
         };
         if (!handlers?.length || !flushFileHandlers) {
           remove();

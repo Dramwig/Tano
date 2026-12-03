@@ -6,7 +6,7 @@ const vite = 'npm run dev -w @tano/client -- --host 127.0.0.1 --port 43845';
 export default defineConfig({
   testDir: '.', testMatch: '*-browser.spec.mjs', workers: 1, timeout: 45000,
   ...(staticWorkbench && {
-    testIgnore: ['**/agent-suite-browser.spec.mjs', '**/kernel-browser.spec.mjs'],
+    testIgnore: ['**/agent-suite-browser.spec.mjs', '**/kernel-browser.spec.mjs', '**/sandbox-contributions-browser.spec.mjs'],
     grepInvert: /factory contributions withdraw and restore/,
   }),
   use: { locale: 'zh-CN', headless: true, channel: !process.env.CI && process.platform === 'win32' ? 'msedge' : undefined, screenshot: 'only-on-failure' },

@@ -173,15 +173,17 @@ export function createKernel(options: KernelOptions = {}) {
       }
       return record.probe ? record.probe.stage(pkg) : summarizeStage(await manager.stage({ pkg }));
     }
-    return {
+    const provider: ScopedCapability = {
       name: MODULES_CAPABILITY,
       // Working-copy operations mutate only the calling scope's private
       // memory. They never publish a module or change its running state.
-      reads: new Set(['inspect', 'inspectSummary', 'history', 'readSource', 'stage', ...Object.keys(workingCopies)]),
+      reads: new Set(['inspect', 'inspectSummary', 'listCapabilities', 'history', 'readSource', 'stage', ...Object.keys(workingCopies)]),
+      documentation: { description: 'Inspect and manage sandbox modules through isolated working copies and user approval.' },
       value: {
         ...workingCopies,
         inspect,
         inspectSummary,
+        listCapabilities: () => capabilities.describeCapabilities(provider),
         history: (id: string) => manager.historyFor(id),
         readSource: (id: string) => record.probe ? record.probe.readSource(id) : readSource(id),
         stage,
@@ -191,6 +193,7 @@ export function createKernel(options: KernelOptions = {}) {
       },
       onStagedWrite: (method, args) => record.probe?.stagedWrite(method, args),
     };
+    return provider;
   }
 
   function bind(record: ModuleRecord, predecessor?: ModuleRecord, staged = false) {

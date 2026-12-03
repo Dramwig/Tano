@@ -17,7 +17,10 @@ export function parseSandboxPackage(input: unknown, origin: 'user' | 'factory' =
   }
   if (typeof source.worker !== 'string') throw new Error('A sandbox module requires Worker source');
   const takesRoot = manifest.surfaces?.includes('root') ?? false;
-  if (takesRoot !== (source.ui !== undefined)) throw new Error('A root surface requires a UI bundle and vice versa');
+  if (takesRoot && source.ui === undefined) throw new Error('A root surface requires a UI bundle');
+  if (!takesRoot && source.ui !== undefined && !manifest.requires?.some(({ config }) => config !== undefined)) {
+    throw new Error('A UI bundle requires a surface or configured capability');
+  }
   let ui: SandboxedModulePackage['ui'];
   if (source.ui !== undefined) {
     if (!source.ui || typeof source.ui !== 'object' ||
