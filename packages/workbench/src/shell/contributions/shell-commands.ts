@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { computed } from 'vue';
 import { storeToRefs, type Pinia } from 'pinia';
 import { defaultSelectionContext } from '@tano/editor/selection-context';

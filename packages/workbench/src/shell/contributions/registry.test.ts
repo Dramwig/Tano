@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { createPinia } from 'pinia';
 import { watchEffect } from 'vue';
 import { describe, expect, it, vi } from 'vitest';

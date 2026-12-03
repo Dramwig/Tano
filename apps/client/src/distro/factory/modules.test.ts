@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
 import { createKernel, KERNEL_ABI_VERSION } from '@tano/kernel';
 import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '@tano/workbench/distro';

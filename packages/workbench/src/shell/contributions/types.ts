@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { Pinia } from 'pinia';
 import type { FileEntry } from '@tano/protocol';
 import type { Component, Ref } from 'vue';

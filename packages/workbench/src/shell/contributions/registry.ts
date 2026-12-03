@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { getActivePinia, type Pinia } from 'pinia';
 import { readonly, shallowRef } from 'vue';
 import type { FileHandlerContribution, PaneContentContext, WorkbenchContributionGroup, WorkbenchContributions } from './types';

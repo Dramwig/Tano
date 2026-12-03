@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { t } from '../../i18n/i18n';
 import type { FactoryContributionDefinition } from '../../shell/contributions/types';
 import { createDocumentOutlineProvider } from '../../ui-tree/providers/document-provider';

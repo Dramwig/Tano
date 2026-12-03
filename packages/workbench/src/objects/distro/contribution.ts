@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { FactoryContributionDefinition } from '../../shell/contributions/types';
 import { ObjectDetailModal } from '../../shell/workbench-async-components';
 import ReferenceGraphPopover from '../components/ReferenceGraphPopover.vue';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { CalendarDays } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
 import type { FactoryContributionDefinition, PaneContentContext } from '../../shell/contributions/types';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { KERNEL_ABI_VERSION, type createKernel, type ModuleContext } from '@tano/kernel';
 import {
   factoryContributions,

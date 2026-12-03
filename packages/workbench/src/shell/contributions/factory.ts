@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { assistantContribution } from '../../assistant/distro/contribution';
 import { dataTablesContribution } from '../../data-tables/contribution';
 import { markdownEditorContribution } from '../../documents/editor/contribution';

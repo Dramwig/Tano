@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { errorMessage, type ModuleScope } from '../scope';
 import type { CapabilityBinding, CapabilityConfig, Disposer, ModuleManifest } from '../types';
 import type { StageIssue, StageReport } from './index';

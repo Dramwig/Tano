@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { CapabilityConfig } from '../types';
 
 export const MAX_CAPABILITY_CONFIG_BYTES = 16 * 1024;

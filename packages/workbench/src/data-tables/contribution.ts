@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { isDataTableFilePath } from '@tano/protocol';
 import { t } from '../i18n/i18n';
 import { createDataTableUiProvider } from '../ui-tree/providers/table-provider';

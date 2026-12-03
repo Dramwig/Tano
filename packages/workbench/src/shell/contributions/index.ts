@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 export { createWorkbenchContributionRegistry, useWorkbenchContributions } from './registry';
 export type { WorkbenchContributionRegistry } from './registry';
 export type {

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { CapabilityConfig, ModuleManifest, SandboxedModulePackage, StageReport } from '@tano/kernel';
 import { CalendarDays, ChartNoAxesColumn, Clock, FileText, LayoutDashboard, ListTodo, Sparkles, Timer } from 'lucide-vue-next';
 

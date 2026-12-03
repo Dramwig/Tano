@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { turnReceipts } from './agent-suite-fixture.mjs';
 
 export const pomodoroId = 'fixture.pomodoro';

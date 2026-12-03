@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
 import { createPinia, disposePinia } from 'pinia';
 import { afterEach, expect, it } from 'vitest';

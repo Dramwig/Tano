@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { Mail } from 'lucide-vue-next';
 import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
