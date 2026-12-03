@@ -4,6 +4,7 @@ import { t } from '../i18n/i18n';
 import { createDataTableUiProvider } from '../ui-tree/providers/table-provider';
 import type { FactoryContributionDefinition } from '../shell/contributions/types';
 import DataTablePane from './components/DataTablePane.vue';
+import DataTableToolbarHost from './components/DataTableToolbarHost.vue';
 import { getActiveTableViewId, isTableTab, setActiveTableViewId, tableFileId } from './data-tables';
 
 export const dataTablesContribution: FactoryContributionDefinition = {
@@ -14,6 +15,12 @@ export const dataTablesContribution: FactoryContributionDefinition = {
       component: DataTablePane,
       renderWhileLoading: true,
       matches: ({ tabId, file }) => isTableTab(tabId) && (!file || isDataTableFilePath(file.path)),
+    }],
+    topbarItems: [{
+      id: 'data-table-controls',
+      section: 'trailing',
+      component: DataTableToolbarHost,
+      matches: ({ tabId }) => isTableTab(tabId),
     }],
     commands: [{
       id: 'workbench.table',

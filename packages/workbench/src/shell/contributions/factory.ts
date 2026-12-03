@@ -34,6 +34,7 @@ export function registerFactoryContributions(
   context: FactoryContributionContext,
 ) {
   if (bootstrapped.has(registry)) return;
+  registry.setGroupOrder(factoryContributions.map(({ id }) => id));
   for (const group of factoryContributions) {
     const contributions = group.create(context);
     if (contributions) registry.register({ id: group.id, contributions });

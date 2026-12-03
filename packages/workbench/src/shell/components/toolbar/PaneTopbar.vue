@@ -9,17 +9,12 @@ import {
   MessageSquareDiff,
   PanelLeftOpen,
   Puzzle,
-  Store,
   X,
 } from 'lucide-vue-next';
 import type { WorkspacePane } from '@tano/protocol';
-import { isTableTab } from '../../../data-tables/data-tables';
-import { GRAPH_TAB_ID } from '../../../documents/document-graph';
 import { t } from '../../../i18n/i18n';
-import { CALENDAR_TAB_ID } from '../../../plans/calendar';
 import { mobile } from '../../../platform/platform';
 import { pluginPreviewStatus, pluginViewHeader } from '../../../plugins/runtime/view-header';
-import { PLUGINS_TAB_ID } from '../../../plugins/workspace-plugins';
 import type { DocumentTab, OpenDocument } from '../../../stores/workspace-types';
 import { shortcutAriaLabel, shortcutKeys } from '../../navigation/shortcuts';
 import {
@@ -28,6 +23,7 @@ import {
   workbenchShellKey,
   workbenchTreeMenusKey,
 } from '../../workbench-context';
+import { useWorkbenchContributions } from '../../contributions/registry';
 import ButtonVisibilityGroup from './ButtonVisibilityGroup.vue';
 import WorkspaceBreadcrumb from '../sidebar/WorkspaceBreadcrumb.vue';
 import DocumentStatus from '../../../documents/components/DocumentStatus.vue';
@@ -35,10 +31,9 @@ import DocumentActionMenu from '../../../documents/components/menus/DocumentActi
 import MarkdownRevealToggle from '../../../documents/components/menus/MarkdownRevealToggle.vue';
 import SourceCodeIcon from '../../../documents/components/menus/SourceCodeIcon.vue';
 import PluginViewHeader from '../../../plugins/components/views/PluginViewHeader.vue';
-import CalendarTopbarControls from '../../../plans/components/calendar/CalendarTopbarControls.vue';
 import SshStatusBadge from '../../../ssh/components/SshStatusBadge.vue';
 
-defineProps<{
+const props = defineProps<{
   pane: WorkspacePane;
   active?: OpenDocument;
   tab?: DocumentTab;
@@ -74,16 +69,6 @@ const {
   paneButterflyScope,
   touchLayout,
   attachments,
-  calendarToolItems,
-  planView,
-  calendarPeriod,
-  calendarModeOpen,
-  calendarModeLabel,
-  calendarModeOptions,
-  calendarMode,
-  selectPlanView,
-  selectCalendarMode,
-  openPlanArchive,
   documentToolItems,
 } = toRefs(shell);
 const { tabsEnabled, shortcuts, revealMarkdown } = toRefs(prefs);
@@ -101,11 +86,17 @@ const {
   setPaneSource,
 } = toRefs(documents);
 const { treeDocumentIcons, loadTreeDocumentIcon } = toRefs(treeMenus);
-const marketplaceBreadcrumbPages = computed(() => {
-  const pages = store.value.marketplaceBreadcrumb;
-  if (!pages.length) return [{ id: 'market', label: t('市场'), icon: Store, current: true }];
-  return pages.map((page, index) => (index === 0 ? { ...page, icon: Store } : page));
-});
+const contributions = useWorkbenchContributions();
+const paneContext = computed(() => ({
+  tabId: props.pane.activeId,
+  tab: props.tab,
+  document: props.active,
+  file: props.tab?.file,
+}));
+const topbar = computed(() => contributions.resolveTabView(paneContext.value)?.topbar);
+const renderedItems = computed(() => contributions.entries('topbarItems').filter(item =>
+  item.component && (item.matches?.(paneContext.value) ?? true),
+));
 </script>
 
 <template>
@@ -114,8 +105,8 @@ const marketplaceBreadcrumbPages = computed(() => {
     :items="topbarVisibilityItems(pane.activeId, !!active, pane.id === store.activePaneId)"
     preference-key="tano.preference.documentHiddenTools"
     tag="header"
-    :group-class="pane.activeId === GRAPH_TAB_ID ? 'topbar graph-topbar' : 'topbar'"
-    :label="pane.activeId === GRAPH_TAB_ID ? t('图谱顶部栏') : t('文档顶部栏')"
+    :group-class="topbar?.className ? 'topbar ' + topbar.className : 'topbar'"
+    :label="topbar?.label ?? t('文档顶部栏')"
     :menu-label="t('顶部栏显示设置')"
     @open="closeButtonVisibilityMenus"
   >
@@ -125,9 +116,9 @@ const marketplaceBreadcrumbPages = computed(() => {
         (!sidebar && !(native && !mobile && workspace))
       "
       class="topbar-navigation"
-      :data-surface-role="pane.activeId === GRAPH_TAB_ID ? 'card' : undefined"
+      :data-surface-role="topbar?.surfaceRole"
       role="group"
-      :aria-label="pane.activeId === GRAPH_TAB_ID ? t('图谱导航') : t('文档导航')"
+      :aria-label="topbar?.navigationLabel ?? t('文档导航')"
     >
       <button
         v-if="!sidebar && !(native && !mobile && workspace)"
@@ -171,11 +162,7 @@ const marketplaceBreadcrumbPages = computed(() => {
         label: t('面包屑'),
         kind: 'component',
       }"
-      v-if="
-        isVisible('breadcrumb') &&
-        pane.activeId !== CALENDAR_TAB_ID &&
-        pane.activeId !== GRAPH_TAB_ID
-      "
+      v-if="isVisible('breadcrumb') && !topbar?.hideBreadcrumb"
       :workspace-id="workspace?.id"
       :workspace-name="workspace?.name ?? 'Tano'"
       :workspace-icon="store.workspaceSettings.icon"
@@ -188,7 +175,7 @@ const marketplaceBreadcrumbPages = computed(() => {
       :directory="!!tab?.directory"
       :demo-label="store.isDemo ? workspaceStatusLabel : undefined"
       :read-only="workspace?.readOnly"
-      :pages="pane.activeId === PLUGINS_TAB_ID ? marketplaceBreadcrumbPages : undefined"
+      :pages="topbar?.breadcrumbPages?.()"
       @navigate="store.navigateMarketplaceBreadcrumb($event)"
       @open="(file) => { store.focusPane(pane.id); openEntry(file); }"
       @open-directory="(path) => { store.focusPane(pane.id); void openBreadcrumbDirectory(path); }"
@@ -261,22 +248,15 @@ const marketplaceBreadcrumbPages = computed(() => {
         {{ t('重试') }}
       </button>
     </DocumentStatus>
-    <CalendarTopbarControls
-      v-if="pane.activeId === CALENDAR_TAB_ID"
-      section="leading"
+    <component
+      v-for="item in renderedItems.filter(item => item.section === 'leading')"
+      :key="item.id"
+      :is="item.component"
+      :pane="pane"
+      :section="item.section"
       :is-visible="isVisible"
-      :plan-view="planView"
-      :calendar-period="calendarPeriod"
-      :calendar-mode="calendarMode"
-      :calendar-mode-label="calendarModeLabel"
-      :calendar-mode-options="calendarModeOptions"
-      :calendar-mode-open="calendarModeOpen"
-      @update:calendar-mode-open="calendarModeOpen = $event"
-      @select-plan-view="selectPlanView"
-      @select-mode="selectCalendarMode"
-      @open-archive="openPlanArchive"
     />
-    <div class="topbar-right" :data-surface-role="pane.activeId === GRAPH_TAB_ID ? 'card' : undefined">
+    <div class="topbar-right" :data-surface-role="topbar?.surfaceRole">
       <PluginViewHeader
         v-if="tab?.pluginView && workspace"
         :view="tab.pluginView"
@@ -320,8 +300,7 @@ const marketplaceBreadcrumbPages = computed(() => {
           workspaceStatusLabel &&
           (!store.isDemo ||
             !isVisible('breadcrumb') ||
-            pane.activeId === CALENDAR_TAB_ID ||
-            pane.activeId === GRAPH_TAB_ID)
+            topbar?.hideBreadcrumb)
         "
         :class="store.isDemo ? 'demo-badge' : 'local-badge'"
         :title="store.isDemo ? t('浏览器演示 · 数据仅保存在本浏览器') : undefined"
@@ -329,31 +308,14 @@ const marketplaceBreadcrumbPages = computed(() => {
         <LockKeyhole v-if="workspace?.readOnly" :size="14" />
         {{ workspaceStatusLabel }}
       </span>
-      <div
-        :id="`graph-controls-${pane.id}`"
-        v-show="pane.activeId === GRAPH_TAB_ID"
-        class="graph-toolbar-host"
-      />
-      <div v-if="isTableTab(pane.activeId)" :id="`data-table-controls-${pane.id}`" />
-      <CalendarTopbarControls
-        v-if="pane.activeId === CALENDAR_TAB_ID"
-        section="trailing"
+      <component
+        v-for="item in renderedItems.filter(item => item.section === 'trailing')"
+        :key="item.id"
+        :is="item.component"
+        :pane="pane"
+        :section="item.section"
         :is-visible="isVisible"
-        :plan-view="planView"
-        :calendar-period="calendarPeriod"
-        :calendar-mode="calendarMode"
-        :calendar-mode-label="calendarModeLabel"
-        :calendar-mode-options="calendarModeOptions"
-        :calendar-mode-open="calendarModeOpen"
-        @update:calendar-mode-open="calendarModeOpen = $event"
-        @select-plan-view="selectPlanView"
-        @select-mode="selectCalendarMode"
-        @open-archive="openPlanArchive"
-      >
-        <template #filters>
-          <div :id="`calendar-filters-${pane.id}`" class="calendar-filters-host" />
-        </template>
-      </CalendarTopbarControls>
+      />
       <div
         v-if="active && active.format !== 'code' && documentSuggestions.get(active.id)?.mode && !editing.isManaging(active.id)"
         class="suggestion-mode-badge"

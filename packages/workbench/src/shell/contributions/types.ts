@@ -2,7 +2,7 @@
 import type { Pinia } from 'pinia';
 import type { FileEntry } from '@tano/protocol';
 import type { Component, Ref } from 'vue';
-import type { SettingsPage, WorkbenchViewTab } from '../../runtime';
+import type { SettingsPage, WorkbenchView, WorkbenchViewTab } from '../../runtime';
 import type { DocumentTab, OpenDocument } from '../../stores/workspace-types';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import type { UiTreeSubtreeProvider } from '../../ui-tree/registry';
@@ -27,6 +27,15 @@ export interface TabViewContribution {
   auxiliaryTopbar?: boolean;
   auxiliaryTopbarMatches?(context: PaneContentContext): boolean;
   home?: boolean;
+  topbar?: {
+    hideBreadcrumb?: boolean;
+    className?: string;
+    label?: string;
+    navigationLabel?: string;
+    surfaceRole?: 'card';
+    breadcrumbPages?(): { id: string; label: string; icon?: Component; current?: boolean; disabled?: boolean }[];
+  };
+  extension?: WorkbenchView;
 }
 
 export interface FileHandlerContribution {
@@ -51,11 +60,19 @@ export interface NavigationItem {
 export type CommandContribution = (WorkbenchCommand | {
   id: string;
   resolve(context: WorkbenchCommandsDeps): WorkbenchCommand;
-}) & { placement?: 'file' | 'editor' };
+}) & { placement?: 'file' | 'editor' | 'extension' };
 
 export interface CommandSource {
   id: string;
   setup(deps: WorkbenchCommandsDeps, pinia: Pinia, registry: WorkbenchContributionRegistry): Ref<WorkbenchCommand[]>;
+}
+
+export interface TopbarItem {
+  id: string;
+  label?: string;
+  component?: Component;
+  section?: 'leading' | 'trailing';
+  matches?(context: PaneContentContext): boolean;
 }
 
 export interface WorkbenchContributions {
@@ -63,7 +80,7 @@ export interface WorkbenchContributions {
   fileHandlers: FileHandlerContribution;
   sidebarItems: NavigationItem;
   headerItems: NavigationItem;
-  topbarItems: NavigationItem;
+  topbarItems: TopbarItem;
   documentToolItems: NavigationItem;
   commands: CommandContribution;
   commandSources: CommandSource;
@@ -74,6 +91,7 @@ export interface WorkbenchContributions {
 
 export interface WorkbenchContributionGroup {
   id: string;
+  keepUnavailable?: boolean;
   contributions: { [K in keyof WorkbenchContributions]?: readonly WorkbenchContributions[K][] };
 }
 

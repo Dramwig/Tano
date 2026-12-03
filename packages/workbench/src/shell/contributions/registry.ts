@@ -1,14 +1,60 @@
 // SPDX-License-Identifier: MIT
 import { getActivePinia, type Pinia } from 'pinia';
-import { shallowRef } from 'vue';
+import { readonly, shallowRef } from 'vue';
 import type { FileHandlerContribution, PaneContentContext, WorkbenchContributionGroup, WorkbenchContributions } from './types';
 
 type ContributionPoint = keyof WorkbenchContributions;
+type PaneMatcher = Pick<FileHandlerContribution, 'matches'>;
+interface UnavailableGroup {
+  id: string;
+  tabs: readonly ((context: PaneContentContext) => boolean)[];
+  files: readonly PaneMatcher[];
+}
 type FlushFileHandlers = (handlers: readonly FileHandlerContribution[]) => Promise<unknown>;
 
 export function createWorkbenchContributionRegistry() {
   const groups = shallowRef<readonly WorkbenchContributionGroup[]>([]);
+  const unavailableGroups = shallowRef<readonly UnavailableGroup[]>([]);
+  const enableGroup = shallowRef<(id: string) => Promise<void>>();
+  let orderedGroupIds: readonly string[] = [];
   let flushFileHandlers: FlushFileHandlers | undefined;
+
+  function setGroupOrder(ids: readonly string[]) {
+    orderedGroupIds = [...ids];
+  }
+
+  function order(id: string) {
+    const position = orderedGroupIds.indexOf(id);
+    return position < 0 ? orderedGroupIds.length : position;
+  }
+
+  function setEnableGroup(enable: (id: string) => Promise<void>) {
+    enableGroup.value = enable;
+    return () => {
+      if (enableGroup.value === enable) enableGroup.value = undefined;
+    };
+  }
+
+  function rememberUnavailable(group: WorkbenchContributionGroup) {
+    const { id, contributions } = group;
+    const tabs = (contributions.tabViews ?? []).map(({ id: tabId, matches }) =>
+      (context: PaneContentContext) => context.tabId === tabId || !!matches?.(context),
+    );
+    const files = (contributions.fileHandlers ?? []).map(({ matches }) => ({ matches }));
+    unavailableGroups.value = [...unavailableGroups.value.filter(item => item.id !== id), { id, tabs, files }];
+  }
+
+  function isGroupUnavailable(id: string) {
+    return unavailableGroups.value.some(group => group.id === id);
+  }
+
+  function unavailableTabOwner(context: PaneContentContext) {
+    return unavailableGroups.value.find(group => group.tabs.some(matches => matches(context)))?.id;
+  }
+
+  function unavailableFileOwner(context: PaneContentContext) {
+    return unavailableGroups.value.find(group => group.files.some(handler => handler.matches(context)))?.id;
+  }
 
   function entries<K extends ContributionPoint>(point: K): readonly WorkbenchContributions[K][] {
     return groups.value.flatMap(group => group.contributions[point] ?? []);
@@ -37,13 +83,15 @@ export function createWorkbenchContributionRegistry() {
     }
 
     const registered = { id: group.id, contributions };
-    groups.value = [...groups.value, registered];
+    groups.value = [...groups.value, registered].sort((left, right) => order(left.id) - order(right.id));
+    unavailableGroups.value = unavailableGroups.value.filter(item => item.id !== group.id);
     let withdrawing: Promise<void> | undefined;
     return function withdraw() {
       if (!groups.value.includes(registered)) return Promise.resolve();
       if (!withdrawing) {
         const handlers = contributions.fileHandlers;
         const remove = () => {
+          if (group.keepUnavailable) rememberUnavailable(registered);
           groups.value = groups.value.filter(existing => existing !== registered);
         };
         if (!handlers?.length || !flushFileHandlers) {
@@ -83,7 +131,11 @@ export function createWorkbenchContributionRegistry() {
     return best;
   }
 
-  return { entries, get, register, resolveTabView, resolveFileHandler, setFileHandlerFlush };
+  return {
+    entries, get, register, resolveTabView, resolveFileHandler, setFileHandlerFlush, setGroupOrder,
+    unavailableTabOwner, unavailableFileOwner, rememberUnavailable, isGroupUnavailable,
+    enableGroup: readonly(enableGroup), setEnableGroup,
+  };
 }
 
 export type WorkbenchContributionRegistry = ReturnType<typeof createWorkbenchContributionRegistry>;

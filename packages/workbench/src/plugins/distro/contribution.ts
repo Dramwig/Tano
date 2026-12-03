@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { Puzzle } from 'lucide-vue-next';
+import { Puzzle, Store } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
 import type { FactoryContributionDefinition } from '../../shell/contributions/types';
 import { createPluginViewUiProvider } from '../../ui-tree/providers/plugin-provider';
@@ -12,7 +12,18 @@ export const pluginsContribution: FactoryContributionDefinition = {
   id: 'plugins',
   create: ({ store }) => ({
     tabViews: [
-      { id: PLUGINS_TAB_ID, component: MarketplacePane, lifetime: 'open' },
+      {
+        id: PLUGINS_TAB_ID,
+        component: MarketplacePane,
+        lifetime: 'open',
+        topbar: {
+          breadcrumbPages() {
+            const pages = store.marketplaceBreadcrumb;
+            if (!pages.length) return [{ id: 'market', label: t('市场'), icon: Store, current: true }];
+            return pages.map((page, index) => index === 0 ? { ...page, icon: Store } : page);
+          },
+        },
+      },
       {
         id: 'plugin-view',
         component: PluginPane,

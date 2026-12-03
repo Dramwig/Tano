@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkbenchContributions } from '../../shell/contributions/registry';
 import { computed, inject, ref, toRefs } from 'vue';
 import { AlertTriangle, ArrowUpRight, Eye, ListTodo, WrapText } from 'lucide-vue-next';
 import { defaultSelectionContext } from '@tano/editor/selection-context';
@@ -49,11 +50,14 @@ const codeLanguageTag = computed(() => {
 const codeLineCount = computed(() => props.active.content.split('\n').length);
 const canSwitchCodePreview = computed(() => /\.(json|jsonc|csv|tsv)$/i.test(props.active.path));
 
+const contributions = useWorkbenchContributions();
 const shell = inject(workbenchShellKey);
 const prefs = inject(workbenchPrefsKey);
 const documents = inject(workbenchDocumentsKey);
 const modals = inject(workbenchModalsKey);
 if (!shell || !prefs || !documents || !modals) throw new Error('Workbench context is required');
+
+const assistantAvailable = computed(() => shell.assistant.available && !!contributions.get('regions', 'assistant-panel'));
 
 const {
   workspace,
@@ -165,7 +169,7 @@ const {
     :readonly="paneReadonly(active)"
     :revision="paneSearchRevisions[pane.id]"
   />
-  <div :key="active.id" class="document-scroll-shell" :class="{ 'has-assistant-launcher': assistant.available }">
+  <div :key="active.id" class="document-scroll-shell" :class="{ 'has-assistant-launcher': assistantAvailable }">
     <div
       :id="`document-scroll-${pane.id}`"
       :ref="(el) => setPaneElement('scroll', pane.id, el)"
@@ -186,7 +190,7 @@ const {
           v-if="!isCodeDocument"
           :shortcuts="shortcuts"
           v-model:mode="toolbarMode"
-          :assistant="assistant.available"
+          :assistant="assistantAvailable"
           :assistant-disabled="assistantTaskActive()"
           @assistant="openAssistant(pane.id, active.id)"
           annotation
@@ -493,7 +497,7 @@ const {
                 #empty-document
               >
                 <DocumentStarter
-                  :assistant="assistant.available"
+                  :assistant="assistantAvailable"
                   :assistant-busy="assistant.busy || assistant.applying || assistant.loading"
                   @draft="startDocumentDraft(pane.id, active.id)"
                   @initialize="quickInitialize(pane.id, active.id, $event)"
@@ -515,7 +519,7 @@ const {
               :ref="(el) => setPaneComments(pane.id, el)"
               :workspace-id="workspace.id"
               :document="active"
-              :assistant="assistant.available"
+              :assistant="assistantAvailable"
               @assistant="discussWithAssistant(pane.id, active.id, $event)"
               :readonly="suggestions.readonly"
               :author="extensions.commentAuthor?.() ?? { id: 'local', name: t('本机用户') }"

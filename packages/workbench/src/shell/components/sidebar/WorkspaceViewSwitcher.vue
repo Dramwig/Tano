@@ -24,7 +24,8 @@ const views = computed(() => {
         ? [{ id: item.id, label: item.label, icon: item.workspaceIcon }]
         : [],
     ),
-    ...store.pluginViews.filter(view => view.location === 'sidebar').map(view => ({ id: `plugin-sidebar:${view.key}`, label: view.label, icon: PluginIcon, pluginId: view.pluginId })),
+    ...(contributions.get('sidebarItems', 'plugin-views') ? store.pluginViews : [])
+      .filter(view => view.location === 'sidebar').map(view => ({ id: `plugin-sidebar:${view.key}`, label: view.label, icon: PluginIcon, pluginId: view.pluginId })),
   ];
   const snapshot = store.overlaySnapshot;
   return applyOverlayToWorkspaceViews(base, snapshot?.hiddenSidebarItems, snapshot?.sidebarOrder);

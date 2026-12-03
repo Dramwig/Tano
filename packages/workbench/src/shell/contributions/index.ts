@@ -12,3 +12,4 @@ export type {
   WorkbenchContributions,
 } from './types';
 export { factoryContributions, registerFactoryContributions } from './factory';
+export { registerWorkbenchExtensionContributions } from './extension-adapter';

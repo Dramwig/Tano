@@ -1738,10 +1738,14 @@ function viewportResized() {
 function resized() {
   if (floatingRect.value) {
     const rect = floatingRect.value;
-    const width = Math.min(rect.width, window.innerWidth - 16), height = Math.min(rect.height, window.innerHeight - 16);
+    // On touch browsers, an overflowing dragged panel can inflate innerWidth
+    // beyond the layout viewport and prevent the compact layout from kicking in.
+    const { clientWidth, clientHeight } = (panel.value?.ownerDocument ?? document).documentElement;
+    const width = Math.min(rect.width, clientWidth - 16);
+    const height = Math.min(rect.height, clientHeight - 16);
     floatingRect.value = { width, height,
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
-      top: Math.max(8, Math.min(rect.top, window.innerHeight - height - 8)) };
+      left: Math.max(8, Math.min(rect.left, clientWidth - width - 8)),
+      top: Math.max(8, Math.min(rect.top, clientHeight - height - 8)) };
   }
   updateScroll(); updateMenuPosition(); updateSuggestionPosition();
 }

@@ -59,7 +59,6 @@ const {
   assistant,
   assistantTab,
   extensionViews,
-  viewActions,
   setAssistantHost,
   mailEnabled,
   touchLayout,
@@ -91,12 +90,18 @@ const activeDocumentSidebarView = computed(() =>
 );
 
 function activeOverlayTabView(activeTabId: string) {
-  if (!workspace.value) return null;
+  if (!workspace.value || !contributions.get('sidebarItems', 'plugin-views')) return null;
   return resolveOverlayTabView(activeTabId, {
     safeMode: store.value.overlaySnapshot?.safeMode,
     homeTabView: store.value.pluginHomeTabView,
     newTabView: store.value.pluginNewTabView,
   });
+}
+
+function unavailablePane(tabId: string, tab?: DocumentTab) {
+  const context = { tabId, tab, document: tab?.document, file: tab?.file };
+  return (!contributions.resolveTabView(context) && contributions.unavailableTabOwner(context))
+    || (!contributions.resolveFileHandler(context) && contributions.unavailableFileOwner(context));
 }
 
 function showAuxiliaryTopbar(tabId: string, tab?: DocumentTab) {
@@ -106,6 +111,7 @@ function showAuxiliaryTopbar(tabId: string, tab?: DocumentTab) {
 }
 
 function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
+  if (unavailablePane(activeId, tab) || contributions.resolveTabView({ tabId: activeId, tab })) return false;
   return isEmptyPaneFallback({
     activeId,
     hasWorkspace: !!workspace.value,
@@ -195,7 +201,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
         :class="{ 'workspace-card': tabsEnabled && !compactPanes }"
       >
         <PaneTopbar
-          v-if="!isAuxiliaryWindow || showAuxiliaryTopbar(pane.activeId, tab)"
+          v-if="!unavailablePane(pane.activeId, tab) && (!isAuxiliaryWindow || showAuxiliaryTopbar(pane.activeId, tab))"
           :pane="pane"
           :active="active"
           :tab="tab"
@@ -208,15 +214,6 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
             :active="active"
             :is-auxiliary-window="isAuxiliaryWindow"
           />
-
-          <template v-for="view in extensionViews" :key="view.id">
-            <component
-              v-if="pane.activeId === view.id"
-              :is="view.component"
-              :actions="viewActions[view.id]"
-            />
-          </template>
-
 
           <ContributedFileView
             :pane="pane"
@@ -282,6 +279,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
           <DocumentInspector
             v-if="
               active &&
+              !unavailablePane(pane.activeId, tab) &&
               !(assistantEnabled && assistant.opened && assistant.displayMode === 'sidebar') &&
               !isAuxiliaryWindow &&
               pane.id === store.activePaneId &&

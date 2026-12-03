@@ -47,7 +47,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', dismissMenus);
 });
 const PluginImportDialog = defineAsyncComponent(() => import('./center/PluginImportDialog.vue'));
-const props = defineProps<{ developerMode?: boolean }>();
+const props = withDefaults(defineProps<{ developerMode?: boolean }>(), { developerMode: undefined });
 const workbench = inject(workbenchPrefsKey, null);
 const isDeveloperMode = computed(() => props.developerMode ?? Boolean(workbench?.developerMode));
 const store = useWorkspaceStore();

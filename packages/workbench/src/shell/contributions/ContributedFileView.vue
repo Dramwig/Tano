@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { WorkspacePane } from '@tano/protocol';
 import type { DocumentTab, OpenDocument } from '../../stores/workspace-types';
+import DisabledContributionPane from './DisabledContributionPane.vue';
 import { useWorkbenchContributions } from './registry';
 
 const props = defineProps<{
@@ -12,16 +13,19 @@ const props = defineProps<{
   isAuxiliaryWindow: boolean;
 }>();
 const registry = useWorkbenchContributions();
-const handler = computed(() => registry.resolveFileHandler({
+const context = computed(() => ({
   tabId: props.pane.activeId,
   tab: props.tab,
   document: props.active,
   file: props.tab?.file,
 }));
+const handler = computed(() => registry.resolveFileHandler(context.value));
+const disabled = computed(() => handler.value ? undefined : registry.unavailableFileOwner(context.value));
 </script>
 
 <template>
-  <slot v-if="loading && !handler?.renderWhileLoading" name="loading" />
+  <DisabledContributionPane v-if="disabled" :group-id="disabled" />
+  <slot v-else-if="loading && !handler?.renderWhileLoading" name="loading" />
   <component
     v-else-if="handler"
     :is="handler.component"

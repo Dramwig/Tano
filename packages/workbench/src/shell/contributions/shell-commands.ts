@@ -70,14 +70,14 @@ export function createShellCommands(
   const fileCommands = computed(() => registeredCommands('file'));
   const editorCommands = computed(() => registeredCommands('editor'));
   const otherCommands = computed(() => registeredCommands());
-  function registeredCommands(placement?: 'file' | 'editor') {
+  function registeredCommands(placement?: 'file' | 'editor' | 'extension') {
     return contributions.entries('commands')
       .filter(item => item.placement === placement)
       .map(item => 'resolve' in item ? item.resolve(deps) : item);
   }
 
   const workbenchCommands = computed<WorkbenchCommand[]>(() => {
-    const hasDocument = !!active.value;
+    const hasDocument = !!active.value && !!contributions.get('fileHandlers', 'editor.markdown');
     const writableWorkspace =
       !!workspace.value && !workspace.value.readOnly && !busy.value && !updateLock.value;
     const standardEditor = hasDocument && !editing.active && !editing.activeBusy;
@@ -362,7 +362,7 @@ export function createShellCommands(
           toggleWorkspaceMenu();
         },
       },
-      ...(extensions.commands ?? []),
+      ...registeredCommands('extension'),
       {
         id: 'workbench.repository',
         category: t('工作区'),

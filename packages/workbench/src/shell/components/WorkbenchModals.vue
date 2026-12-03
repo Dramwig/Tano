@@ -11,10 +11,6 @@ import {
   DocumentHistoryPanel,
   ImportPanel,
   MobileRecycle,
-  PlanArchiveDialog,
-  PlanConnectionsDialog,
-  PlanDetailPanel,
-  SelectionTodoDialog,
   SshAuthPromptModal,
   SshConnectModal,
 } from '../workbench-async-components';
@@ -224,27 +220,31 @@ watch(
         @open-reference="openObjectReference"
         @saved="objectDetail = { record: $event }"
       />
-      <PlanArchiveDialog
-        v-if="planArchiveOpen"
+      <component
+        :is="contributions.get('regions', 'plan-archive')?.component"
+        v-if="planArchiveOpen && contributions.get('regions', 'plan-archive')"
         :scope="calendarScope"
         @close="planArchiveOpen = false"
         @select-event="showPlanEvent"
       />
-      <PlanConnectionsDialog
-        v-if="planSync.dialogKind"
+      <component
+        :is="contributions.get('regions', 'plan-connections')?.component"
+        v-if="planSync.dialogKind && contributions.get('regions', 'plan-connections')"
         :initial-kind="planSync.dialogKind"
         @close="planSync.closeDialog()"
       />
-      <PlanDetailPanel
-        v-if="planDetail"
+      <component
+        :is="contributions.get('regions', 'plan-detail')?.component"
+        v-if="planDetail && contributions.get('regions', 'plan-detail')"
         :key="`${planDetail.source?.scope}:${planDetail.source?.id}:${planDetail.object.id}`"
         :record="planDetail"
         @close="planDetail = undefined"
         @open-reference="openPlanReference"
         @open-record="planDetail = $event"
       />
-      <SelectionTodoDialog
-        v-if="selectionTodo"
+      <component
+        :is="contributions.get('regions', 'selection-todo')?.component"
+        v-if="selectionTodo && contributions.get('regions', 'selection-todo')"
         :session="selectionTodo"
         @close="selectionTodo = undefined"
         @open-task="
@@ -270,6 +270,7 @@ watch(
 
       <NewTabPicker
         v-if="modal === 'newTab'"
+        :data-tables="!!contributions.get('fileHandlers', 'data-tables')"
         @close="modal = ''"
         @new-document="createNewDocument"
         @new-table="createNewEntry('table')"

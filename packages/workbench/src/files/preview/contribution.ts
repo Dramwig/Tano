@@ -8,7 +8,7 @@ export const attachmentsContribution: FactoryContributionDefinition = {
     fileHandlers: [{
       id: 'attachment-preview',
       component: AttachmentPane,
-      matches: ({ tab }) => !!tab?.attachmentPreview,
+      matches: ({ tab, tabId }) => !!tab?.attachmentPreview || tabId.startsWith('attachment:'),
     }],
   }),
 };

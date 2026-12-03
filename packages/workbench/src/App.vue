@@ -44,14 +44,12 @@ const {
   butterfly,
   switchingWorkspace,
   mainColumn,
-  extensionViews,
   viewActions,
   startupPending,
   filesPending,
   openReference,
   assistantTab,
   homeContent,
-  homeExtension,
   inlineAssistant,
   inlineAssistantPrompt,
   inlineAssistantState,
@@ -231,26 +229,18 @@ const brandButton = ref<HTMLElement | null>(null);
         </template>
         <template #default="{ pane }">
           <ContributedPaneViews :pane="pane" :is-auxiliary-window="false" />
-          <template v-for="view in extensionViews" :key="view.id">
-            <component
-              v-if="pane.activeId === view.id"
-              :is="view.component"
-              :actions="viewActions[view.id]"
-            />
-          </template>
         </template>
       </WorkspacePanes>
       <template v-else-if="homeContent && !startupPending">
-        <component :is="homeView.component" v-if="homeView" />
         <component
-          v-else-if="homeExtension"
-          :is="homeExtension.component"
-          :actions="viewActions[homeExtension.id]"
+          v-if="homeView"
+          :is="homeView.component"
+          v-bind="homeView.extension ? { actions: viewActions[homeView.id] } : {}"
         />
       </template>
       <div v-else class="editor-empty"><div class="editor-empty-mark" aria-hidden="true" /></div>
       <PluginStatusBar
-        v-if="workspace && !isAuxiliaryWindow"
+        v-if="workspace && !isAuxiliaryWindow && contributions.get('sidebarItems', 'plugin-views')"
         :items="store.pluginStatusBarItems"
         :workspace-id="workspace.id"
         :active-document-id="store.active?.id"

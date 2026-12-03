@@ -1,4 +1,6 @@
 {
+  "该模块已停用": "This module is disabled",
+  "重新启用": "Re-enable",
   "Agent 工具链已切换到 {0}（SHA-256 {1}）": "Agent toolchain switched to {0} (SHA-256 {1})",
   "Agent 工具链 {0} 的切换已取消。{1}": "Switch to Agent toolchain {0} was cancelled. {1}",
   "Agent 工具链 {0} 的首次调用失败。{1}": "Agent toolchain {0} failed on its first call. {1}",

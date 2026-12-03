@@ -9,7 +9,7 @@ export const folderHomeContribution: FactoryContributionDefinition = {
       id: 'folder-home',
       component: FolderPane,
       renderWhileLoading: true,
-      matches: ({ tab }) => !!tab?.directory,
+      matches: ({ tab, tabId }) => !!tab?.directory || tabId.startsWith('directory:'),
     }],
   }),
 };

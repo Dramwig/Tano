@@ -65,6 +65,7 @@ import { useWindowContext } from '../windows/context';
 import { useAuxiliaryWindows } from '../windows/manager';
 import { bindWorkbenchUiTree } from '../ui-tree';
 import { useViewport } from './layout/viewport';
+import { registerWorkbenchExtensionContributions } from './contributions/extension-adapter';
 import { registerFactoryContributions } from './contributions/factory';
 import { useWorkbenchContributions } from './contributions/registry';
 import { retainWorkbenchSession } from './workbench-session';
@@ -83,7 +84,9 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
   const pinia = getActivePinia()!;
   const contributions = useWorkbenchContributions(pinia);
   const runtime = useWorkbenchRuntime();
-  registerFactoryContributions(contributions, { pinia, store, native: runtime.native, mobile: runtime.mobile });
+  if (runtime.contributionLoading !== 'kernel') {
+    registerFactoryContributions(contributions, { pinia, store, native: runtime.native, mobile: runtime.mobile });
+  }
   const auxiliaryWindows = useAuxiliaryWindows(
     store,
     async () => {
@@ -232,7 +235,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     useWorkbenchRuntime().attachments ?? (localNative ? nativeAttachments : undefined);
   const workspaceAdapter = useWorkbenchRuntime().adapter;
   const documentationBaseUrl = useWorkbenchRuntime().documentationBaseUrl;
-  const extensions = useWorkbenchRuntime().extensions?.() ?? createLocalExtensions();
+  const extensions = registerWorkbenchExtensionContributions(contributions, () => runtime.extensions?.() ?? createLocalExtensions());
   const editing = extensions.editing;
   onScopeDispose(contributions.setFileHandlerFlush(async handlers => {
     const affected = store.tabs.some(tab => handlers.some(handler => handler.matches({
@@ -1212,7 +1215,6 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       sidebarNavigationItems: views.sidebarNavigationItems,
       repositoryActionItems: views.repositoryActionItems,
       documentToolItems: views.documentToolItems,
-      calendarToolItems: views.calendarToolItems,
       topbarVisibilityItems: views.topbarVisibilityItems,
       closeButtonVisibilityMenus,
       workspaceMenu,

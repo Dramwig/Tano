@@ -1,9 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue';
-import { GRAPH_TAB_ID } from '../documents/document-graph';
 import type { AttachmentService } from '../files/attachments';
 import { t } from '../i18n/i18n';
 import { MAIL_TAB_ID } from '../mail/types';
-import { CALENDAR_TAB_ID } from '../plans/calendar';
 import type { WorkbenchExtensions } from '../runtime';
 import type { SettingsPageId } from '../settings/settings-window';
 import {
@@ -52,7 +50,7 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
     () => contributions.entries('tabViews'),
     (registered) => {
       const views = registered.flatMap(({ id, tab }) => tab ? [{ ...tab, id }] : []);
-      store.registerViews([...extensionViews, ...views], { preserveOpen: true });
+      store.registerViews(views, { preserveOpen: true });
     },
     { immediate: true, flush: 'sync' },
   );
@@ -80,6 +78,17 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
   const { context: navigationContext, module: navigationModule, workspaceView, sidebarView } =
     navigation;
   let personalPlanScope: typeof plans.view = 'all';
+
+  watch(
+    () => contributions.entries('sidebarItems'),
+    (items, previous) => {
+      if (navigationContext.value !== 'workspace') return;
+      const current = sidebarView.value;
+      const removed = previous.some(item => !items.includes(item) &&
+        (item.id === current || item.sidebarMatches?.(current)));
+      if (removed) navigation.selectWorkspaceView('repository');
+    },
+  );
 
   watch(
     [navigationContext, navigationModule],
@@ -240,24 +249,18 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
 
   const topbarItems = computed(() => contributions.entries('topbarItems'));
 
-  const calendarToolItems = [
-    { id: 'calendar-period', get label() { return t('日历日期'); } },
-    { id: 'calendar-mode', get label() { return t('日历视图'); } },
-    { id: 'calendar-events', get label() { return t('已归档事项'); } },
-  ];
-
   function topbarVisibilityItems(tabId: string, hasDocument: boolean, activePane: boolean) {
     return [
-      ...topbarItems.value.filter(
-        (item) => item.id !== 'breadcrumb' || (tabId !== CALENDAR_TAB_ID && tabId !== GRAPH_TAB_ID),
-      ),
+      ...topbarItems.value.filter(item => item.id === 'breadcrumb' && !contributions.resolveTabView({ tabId })?.topbar?.hideBreadcrumb)
+        .map(item => ({ id: item.id, label: item.label! })),
       ...(hasDocument || tabId.startsWith('attachment:')
         ? [{ id: 'document-status', get label() { return t('文章状态'); } }]
         : []),
       ...(activePane && extensions.regions['editing-status']
         ? [{ id: 'editing-status', get label() { return t('同步状态'); } }]
         : []),
-      ...(tabId === CALENDAR_TAB_ID ? calendarToolItems : []),
+      ...topbarItems.value.filter(item => item.id !== 'breadcrumb' && item.label && (item.matches?.({ tabId }) ?? true))
+        .map(item => ({ id: item.id, label: item.label! })),
       ...(tabId.startsWith('attachment:') && attachments
         ? [{ id: 'attachment-export', get label() { return t('导出附件'); } }]
         : []),
@@ -292,7 +295,6 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
     sidebarHeaderItems,
     repositoryActionItems,
     documentToolItems,
-    calendarToolItems,
     topbarVisibilityItems,
   };
 }

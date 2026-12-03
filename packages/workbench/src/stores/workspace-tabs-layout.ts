@@ -19,6 +19,7 @@ import { dockLayout, layoutPanes, reconcileLayout, type PaneDrop } from '../shel
 import { bundledPluginCatalog } from '../plugins/catalog/plugin-catalog';
 import { isPluginPreviewTab, type PluginWorkbenchView } from '../plugins/workbench';
 import type { WorkbenchViewTab } from '../runtime';
+import { useWorkbenchContributions } from '../shell/contributions/registry';
 import { useTabNavigation } from '../tabs/tab-navigation';
 import {
   closeWindowLayout,
@@ -70,6 +71,11 @@ export interface WorkspaceTabsLayoutDeps {
 }
 
 export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
+  const contributions = useWorkbenchContributions();
+
+  function isUnavailableTab(tabId: string) {
+    return !!(contributions.unavailableTabOwner({ tabId }) || contributions.unavailableFileOwner({ tabId }));
+  }
   const {
     workspace,
     fileRegistry,
@@ -136,6 +142,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
   const isUtilityTab = (id: string) =>
     isBuiltinTab(id) ||
     views.value.has(id) ||
+    withdrawnViews.value.has(id) ||
     pluginViews.value.some((view) => view.key === id && view.location === 'tab');
 
   let activationRevision = 0;
@@ -619,6 +626,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     attachmentForTab,
     isNavigationPage,
     isUtilityTab,
+    isUnavailableTab,
     registerViews,
     tabIds,
     tabAliases,
