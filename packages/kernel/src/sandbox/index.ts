@@ -8,6 +8,7 @@ export const SANDBOX_LIMITS = Object.freeze({
   concurrent: 16,
   callsPerSecond: 100,
   startupMs: 15_000,
+  approvalMs: 120_000,
   probeMs: 2_000,
 });
 

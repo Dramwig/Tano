@@ -12,7 +12,7 @@ import { MODULES_CAPABILITY, requestsModulePrivilege, type ApprovalPresenter, ty
 import { renderRecovery, type RecoveryCopy } from './recovery';
 import { RootStack, type TakeoverRenderer } from './root-stack';
 import { activateSandbox } from './sandbox/activation';
-import type { BootGuardStore, SandboxedModulePackage, SandboxExecutor } from './sandbox/index';
+import { SANDBOX_LIMITS, type BootGuardStore, type SandboxedModulePackage, type SandboxExecutor } from './sandbox/index';
 import { errorMessage, ModuleScope } from './scope';
 import type { StorageDriver } from './storage';
 import { SurfaceTable } from './surface';
@@ -62,8 +62,6 @@ interface ModuleRecord {
   };
   probe?: ReturnType<typeof createAgentProbe>;
 }
-
-const MODULE_APPROVAL_MS = 120_000;
 
 function observe(ms: number, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted();
@@ -148,7 +146,7 @@ export function createKernel(options: KernelOptions = {}) {
     // validation of an already approved record.
     function requestSignal() {
       const turnSignal = manifest.id === AGENT_SUITE_ID ? activeTurn?.signal : undefined;
-      return AbortSignal.any([signal, AbortSignal.timeout(MODULE_APPROVAL_MS), ...(turnSignal ? [turnSignal] : [])]);
+      return AbortSignal.any([signal, AbortSignal.timeout(SANDBOX_LIMITS.approvalMs), ...(turnSignal ? [turnSignal] : [])]);
     }
     return {
       name: MODULES_CAPABILITY,
@@ -454,9 +452,7 @@ export function createKernel(options: KernelOptions = {}) {
     activeTurn = createAgentTurn({
       description: structuredClone(api.description),
       version,
-      rollback: () => modules.get(AGENT_SUITE_ID)?.hash === version.hash
-        ? manager.rollback(AGENT_SUITE_ID)
-        : Promise.resolve({ ok: false, phase: 'history', error: 'The active agent version has already changed' }),
+      rollback: () => rollbackAgentSuite(version.hash),
     }, async (name, args, notify, turnSignal) => {
       try {
         record.scope.signal.throwIfAborted();
@@ -473,6 +469,13 @@ export function createKernel(options: KernelOptions = {}) {
       }
     }, () => { activeTurn = undefined; }, signal);
     return activeTurn.session;
+  }
+
+  async function rollbackAgentSuite(expectedHash: string): Promise<InstallResult> {
+    if (modules.get(AGENT_SUITE_ID)?.hash !== expectedHash) {
+      return { ok: false, phase: 'history', error: 'The active agent version has already changed' };
+    }
+    return manager.rollback(AGENT_SUITE_ID);
   }
 
   async function loadFactoryAgent(select: boolean): Promise<InstallResult> {
@@ -558,5 +561,5 @@ export function createKernel(options: KernelOptions = {}) {
 
   return { attachRoot: (host: HTMLElement) => surfaces.root.attach(host), load, swap, unload, inspect, enterRecovery,
     stage: manager.stage, install: manager.install, rollback: manager.rollback, restoreAfterBoot, exitTakeover,
-    harness, restoreFactoryAgent: () => loadFactoryAgent(true) };
+    harness, rollbackAgentSuite, restoreFactoryAgent: () => loadFactoryAgent(true) };
 }

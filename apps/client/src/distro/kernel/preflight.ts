@@ -44,11 +44,11 @@ function scanScript(location: string, source: string, errors: StageIssue[]) {
   }
 }
 
-export function checkSandboxModule(input: unknown): StageReport {
+export function checkSandboxModule(input: unknown, origin: 'user' | 'factory' = 'user'): StageReport {
   const errors: StageIssue[] = [];
   const warnings: StageIssue[] = [];
   let pkg;
-  try { pkg = parseSandboxPackage(input); }
+  try { pkg = parseSandboxPackage(input, origin); }
   catch (error) {
     return { warnings, errors: [{ code: 'invalid_manifest', location: 'manifest', message: error instanceof Error ? error.message : String(error) }] };
   }

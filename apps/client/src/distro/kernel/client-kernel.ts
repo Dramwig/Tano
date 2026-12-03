@@ -5,6 +5,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { Pinia } from 'pinia';
 import type { WorkbenchKernelBridge } from '@tano/workbench/runtime';
 import { useWorkspaceStore } from '@tano/workbench/stores/workspace';
+import { factoryAgentSuite } from '../agent-suite';
 import { createApprovalPresenter } from './approval';
 import { checkSandboxModule } from './preflight';
 import { createKernelRepository } from './repository';
@@ -16,15 +17,16 @@ export function createClientKernel(native: boolean, recoveryCopy: Partial<Recove
   const kernel = createKernel({
     recoveryCopy,
     sandboxExecutor: clientSandboxExecutor,
+    factoryAgentSuite,
     ...createKernelRepository(),
     approve: createApprovalPresenter(),
-    stageCheck: checkSandboxModule,
+    stageCheck: pkg => checkSandboxModule(pkg, pkg.manifest.origin === 'factory' ? 'factory' : 'user'),
     renderTakeover: createTakeoverBar(native ? getCurrentWindow() : undefined),
     onTakeover: manifest => chrome.onTakeover(Boolean(manifest)),
     onNotice: chrome.onNotice,
   });
-  const { inspect, stage, install, rollback, exitTakeover } = kernel;
-  const bridge: WorkbenchKernelBridge = { inspect, stage, install, rollback, exitTakeover };
+  const { inspect, stage, install, rollback, exitTakeover, harness, rollbackAgentSuite } = kernel;
+  const bridge: WorkbenchKernelBridge = { inspect, stage, install, rollback, exitTakeover, harness, rollbackAgentSuite };
   return {
     kernel, bridge,
     workspaceSource(pinia: Pinia, adapter: WorkspaceAdapter) {

@@ -7,6 +7,7 @@
     ".": "./src/App.vue",
     "./runtime": "./src/runtime.ts",
     "./features": "./src/features.ts",
+    "./kernel/factory-tools": "./src/kernel/tool-definitions.ts",
     "./ui-tree": "./src/ui-tree/index.ts",
     "./plugin-sdk": "./src/plugins/plugin-sdk.ts",
     "./plugins/data": "./src/plugins/runtime/plugin-data.ts",

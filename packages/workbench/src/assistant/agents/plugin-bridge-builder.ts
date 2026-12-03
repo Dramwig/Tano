@@ -25,7 +25,8 @@ import {
   type useWorkbenchRuntime,
 } from '../../runtime';
 import { isFeatureEnabled } from '../../features';
-import { buildKernelTools, executeKernelTool, kernelToolSummary } from '../../kernel/assistant-tools';
+import { kernelToolGroup } from '../../kernel/assistant-tools';
+import type { WorkbenchAgentHarness } from '../../kernel/bridge';
 import {
   buildUiTreeAssistantTools,
   executeUiTreeAssistantTool,
@@ -59,6 +60,7 @@ export function buildAssistantPluginBridge(options: {
   readOnlySandbox?: boolean;
   eagerMemoryTools?: boolean;
   eagerUiTree?: boolean;
+  kernelHarness?: WorkbenchAgentHarness;
 }) {
   const {
     runtime,
@@ -76,6 +78,7 @@ export function buildAssistantPluginBridge(options: {
     readOnlySandbox,
     eagerMemoryTools,
     eagerUiTree,
+    kernelHarness,
   } = options;
 
   const workspaceReadOnly = !!workspace.workspace?.readOnly || !!readOnlySandbox;
@@ -251,11 +254,9 @@ export function buildAssistantPluginBridge(options: {
       : undefined;
   const eagerUiTreeTools: NonNullable<AssistantRequest['tools']> = [];
   const kernel = !inline && !background && isFeatureEnabled('agentKernel') ? runtime.kernel : undefined;
-  const kernelTools = kernel ? buildKernelTools(Boolean(readOnlySandbox)) : [];
-  const kernelToolNames = new Set(kernelTools.map(tool => tool.function.name));
-  if (kernelTools.length) deferredToolGroups.push({
-    id: 'kernel', summary: readOnlySandbox ? '读取内核的模块与版本状态。' : kernelToolSummary, tools: kernelTools,
-  });
+  const kernelTools = kernel && kernelToolGroup(kernel, kernelHarness, workspaceReadOnly);
+  const kernelToolNames = new Set(kernelTools?.group.tools.map(tool => tool.function.name));
+  if (kernelTools) deferredToolGroups.push(kernelTools.group);
   if (uiTreeHost) {
     const uiTools = buildUiTreeAssistantTools({
       includeCapture: !!supportsImageAttachments && uiTreeHost.capabilities().supportsVisualFallback,
@@ -392,8 +393,8 @@ export function buildAssistantPluginBridge(options: {
           if (!parsedArgs || typeof parsedArgs !== 'object' || Array.isArray(parsedArgs))
             throw new Error('插件工具参数必须为对象');
           const args = parsedArgs as Record<string, unknown>;
-          if (kernel && kernelToolNames.has(call.function.name)) {
-            return { kind: 'result' as const, data: await executeKernelTool(kernel, call.function.name, args, signal) };
+          if (kernelTools && kernelToolNames.has(call.function.name)) {
+            return { kind: 'result' as const, data: await kernelTools.execute(call.function.name, args, signal) };
           }
           if (useUnifiedFiles && UNIFIED_FILE_TOOL_NAMES.has(call.function.name)) {
             if (
