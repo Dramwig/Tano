@@ -1,4 +1,8 @@
 {
+  "Agent 工具链已切换到 {0}（SHA-256 {1}）": "La cadena de herramientas del agente cambió a {0} (SHA-256 {1})",
+  "Agent 工具链 {0} 的切换已取消。{1}": "Se canceló el cambio a la cadena de herramientas del agente {0}. {1}",
+  "Agent 工具链 {0} 的首次调用失败。{1}": "La primera llamada a la cadena de herramientas del agente {0} falló. {1}",
+  "回到上一版本": "Volver a la versión anterior",
   "功能": "Funciones",
   "权限": "Permisos",
   "插件中心…": "Centro de plugins…",

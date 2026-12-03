@@ -54,6 +54,10 @@ Tano 目前是一个 File-Native 工作台：Markdown 文件是内容事实源�
 
 内核 ABI 用 `KERNEL_ABI_VERSION` 独立版本化，承诺不破坏已发布的用户态模块。发行版 API（如 `editor.markdown`）随产品演进，不受该承诺约束。`CLOUD_EXTENSION_API_VERSION` 在过渡期继续有效。
 
+P4 的工作台外壳以 `tano.workbench` 启动，持有实例级贡献注册表并提供标签视图、文件处理器、侧栏项、顶栏项、命令、设置页和命名区域等贡献能力。出厂受信模块在外壳的 Vue 应用中登记组件，模块作用域销毁时撤回贡献。关闭 `agentKernel` 时，外壳按固定顺序静态登记同一批贡献组。
+
+`requires` 的条目可携带 JSON `config`。能力提供者可在登记能力时提供绑定钩子。`validate(config)` 在预检时执行，问题并入预检报告。`describe(config)` 提供审批界面逐项展示的纯文本条目。`bind(moduleId, config)` 只在提交时执行，返回模块作用域销毁时执行的撤回函数。候选期间不绑定。绑定按声明顺序执行，失败时撤回本次已执行的绑定并回滚候选。热替换时先绑定新版本，再撤回旧版本。内核不解释 `config` 的产品语义。
+
 ### D2 · 自举的定义与验收
 
 自举不是热重载。参照编译器自举：编译器源码由编译器自己编译，新二进制写在别处，旧版本运行到新版本验证通过为止，并永远保留种子编译器。
@@ -68,7 +72,7 @@ Tano 目前是一个 File-Native 工作台：Markdown 文件是内容事实源�
 
 模型权重不在自举范围内；Tano 自举的是模型外层的 harness。
 
-P3 的 `agent.suite` 包含 Agent 开发模块时使用的提示词片段、内核工具定义与实现，以及自举探针。文档、对象等工作区工具留在发行版，对话界面在 P4 迁入模块。出厂镜像和生成版本使用同一种沙箱源码包格式，由 `origin: 'factory'` 和 `origin: 'user'` 标记来源。运行中的工具链可以读取并改写种子源码，生成待批准的版本。
+P3 的 `agent.suite` 包含 Agent 开发模块时使用的提示词片段、内核工具定义与实现，以及自举探针。文档、对象等工作区工具留在发行版，P4 将现有 Vue 助手界面拆入出厂受信模块 `tano.assistant`。可由 Agent 改写的沙箱对话界面移到 P6，以 P4b 沙箱标签视图贡献为前提。出厂镜像和生成版本使用同一种沙箱源码包格式，由 `origin: 'factory'` 和 `origin: 'user'` 标记来源。运行中的工具链可以读取并改写种子源码，生成待批准的版本。
 
 **Agent 是用户态模块，不是内核原语。** 只有这样它才能被自己改写。内核只提供模块管理系统调用，Agent 是持有这些能力的特权模块。
 
@@ -135,7 +139,7 @@ Plugin V2 运行时即沙箱域执行器，Plugin manifest 将演进为模块 ma
 ### D8 · 包结构与分发
 
 1. 内核位于独立包 `packages/kernel`（工作区名 `@tano/kernel`），不依赖 vue、pinia 或任何 `@tano/*` 包，`boundary:check` 强制此约束。Vue 渲染适配属于发行版。
-2. P1 阶段内核为私有工作区包，只被 `apps/client` 使用，不进入 Core 导出。当 `@tano/workbench` 需要依赖它时，它作为第六个 `@tano.page` Core 包发布，并同步修订 [Core 分发](../release/core-distribution.md) 与导出、发布脚本。
+2. P1 阶段内核为私有工作区包，只被 `apps/client` 使用，不进入 Core 导出。至 P4 结束，贡献注册表与贡献组仍位于 `@tano/workbench`，内核适配位于 `apps/client/src/distro/`。P5 将内核作为第六个 `@tano.page` Core 包发布，并同步修订 [Core 分发](../release/core-distribution.md) 与导出、发布脚本。
 3. “可独立使用”的验收是：仓库内存在一个不含 Tano 产品语义的示例发行版，能在内核上启动并通过测试。
 
 ### D9 · 复用现有资产
@@ -146,6 +150,8 @@ Plugin V2 运行时即沙箱域执行器，Plugin manifest 将演进为模块 ma
 | Forge 编译、规范化、预检、UI 试跑探针（当前位于产品侧 malleable） | `swap` 的 Stage 与观察窗口；逐步下沉 Core |
 | AUTP `ui.inspect` / `ui.query` | `inspect` 的界面部分 |
 | `WorkbenchExtensions` 的 regions、views、settingsPages、assistant、commands | 出厂发行版向内核登记的能力；`CloudExtension v1` 过渡期保持兼容 |
+
+`WorkbenchExtensions` 通过兼容适配登记到同一个贡献注册表，在工作台实例生命周期内保持固定。`CLOUD_EXTENSION_API_VERSION` 不变。
 
 自举工具链（inspect / stage / swap / rollback、内核层审批界面、恢复壳、出厂 `agent.suite`）全部位于 Core。产品侧提供模型、同步、分发与社区目录。
 
@@ -176,8 +182,10 @@ Plugin V2 运行时即沙箱域执行器，Plugin manifest 将演进为模块 ma
 | P1 | `packages/kernel` 最小实现；现有工作台作为单个出厂模块经内核启动；纯 DOM 恢复壳 | 开启 `agentKernel` 时用户可见行为不变；内核包零依赖；内核单测覆盖生命周期、能力、挂载、swap 回滚、条件写入 |
 | P2 | 沙箱域：以 Plugin V2 运行时承载模块，可接管 `root`；inspect / stage / swap / rollback 系统调用；Forge 预检下沉；内核层审批界面 | 沙箱模块接管界面后可一键恢复且磁盘文件不变；死循环模块被终止并回滚；未受信工作区不执行任何模块代码 |
 | P3 | `agent.suite` 模块化，完成 D2 自举验收 | v1 → v2 → v3 通过；失败自动回到已知良好版本 |
-| P4 | 拆分出厂发行版（外壳、编辑器、助手、对象系统）；纯移动提交与行为提交分开 | 每次拆分后现有测试通过 |
+| P4a | 将出厂发行版拆为可静态登记或由内核加载的贡献组；纯移动提交与行为提交分开 | 出厂模块逐个卸载并恢复，Markdown 草稿先保存；关闭开关的回归通过；两条路径兼容 CloudExtension v1；AUTP 随模块撤回更新；浏览器启动中位数回退不超过 10% |
+| P4b | 沙箱模块通过声明式能力绑定贡献一个标签视图和若干命令 | 脚本模型验收覆盖审批、命令事件、视图状态保持、热替换、拒绝与回滚、卸载及 P2–P3.5 回归；真实模型三次至少两次在五分钟内完成番茄钟用例，P3.5 三步各复跑一次 |
 | P5 | 内核独立文档、ABI 文档、非 Tano 示例发行版；作为 Core 包发布 | 示例发行版可启动并通过本地测试 |
+| P6 | 沙箱对话界面，由 `agent.suite` 提供可被 Agent 改写的对话视图 | 基于 P4b 视图贡献，出厂版本以同一沙箱格式交付，支持富消息、提案卡片与提及 |
 
 P2 中，工作台通过结构化的内核桥接口调用内核。客户端连接桥接口和私有工作区包 `@tano/kernel`，Core 保持原有导出包清单。
 
