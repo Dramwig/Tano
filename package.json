@@ -61,7 +61,8 @@
     "plugin:word": "node scripts/build/build-word-preview.mjs",
     "plugin:material-icons": "node --use-env-proxy scripts/build/build-material-icon-theme.mjs",
     "plugin:vscode-icons": "node --use-env-proxy scripts/build/build-vscode-icons.mjs",
-    "features:check": "node scripts/dev/features-check.mjs"
+    "features:check": "node scripts/dev/features-check.mjs",
+    "kernel:example": "vite examples/kernel-distros/hello --host 127.0.0.1"
   },
   "devDependencies": {
     "@excalidraw/excalidraw": "0.18.1",

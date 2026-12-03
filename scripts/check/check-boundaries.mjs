@@ -246,6 +246,20 @@ for (const [pkgRel, allowedInternal] of workspaceDag) {
   }
 }
 
+// Independent example: its only library is the kernel, including in test code.
+const hello = path.join(root, 'examples/kernel-distros/hello');
+for (const file of walk(hello)) {
+  const code = fs.readFileSync(file, 'utf8');
+  const imports = file.endsWith('package.json')
+    ? Object.keys(JSON.parse(code).dependencies ?? {})
+    : /\.[cm]?[jt]s$/.test(file) ? collectModuleSpecifiers(file, code, true).map(item => item.specifier) : [];
+  for (const spec of imports) {
+    if (/^@tano\/kernel(?:\/|$)/.test(spec) || spec.startsWith('node:')) continue;
+    if (spec.startsWith('.') && path.resolve(path.dirname(file), spec).startsWith(hello + path.sep)) continue;
+    failures.push(`${path.relative(root, file)}: independent example import ${spec}`);
+  }
+}
+
 // 3. Workbench stores static import cycle guard (both runtime and type-only imports).
 const storesDir = path.join(root, 'packages/workbench/src/stores');
 if (fs.existsSync(storesDir)) {
