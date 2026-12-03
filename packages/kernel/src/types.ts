@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import type { ModuleHistoryEntry } from './modules/index';
 
 export const KERNEL_ABI_VERSION = 1 as const;
 
@@ -10,6 +11,11 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 export interface CapabilityRequirement {
   readonly name: string;
   readonly optional?: boolean;
+}
+
+export interface CapabilityEffects {
+  readonly reads?: readonly string[];
+  readonly writes?: readonly string[];
 }
 
 export interface ModuleManifest {
@@ -28,7 +34,7 @@ export interface ModuleContext {
   readonly signal: AbortSignal;
   capability<T>(name: string): T;
   optionalCapability<T>(name: string): T | undefined;
-  provide<T>(name: string, impl: T): void;
+  provide<T>(name: string, impl: T, effects?: CapabilityEffects): void;
   mount(slot: string, render: (host: HTMLElement) => Disposer | void): void;
   onDispose(fn: Disposer): void;
   log(level: LogLevel, message: string, data?: unknown): void;
@@ -53,7 +59,9 @@ export interface KernelInspection {
   }>;
   capabilities: Record<string, string>;
   surfaces: Record<string, string>;
+  rootStack: string[];
   recentErrors: Array<{ moduleId: string; message: string }>;
+  moduleHistory: ModuleHistoryEntry[];
 }
 
 export type SwapPhase = 'stage' | 'activate' | 'migrate' | 'observe' | 'commit';

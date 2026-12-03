@@ -1,49 +1,44 @@
 // SPDX-License-Identifier: MIT
 import type { ModuleScope } from './scope';
+import { RootStack, type RootMount } from './root-stack';
 import type { Disposer } from './types';
 
 const ROOT = 'root';
 
 interface Mount {
   scope: ModuleScope;
-  container?: HTMLElement;
+  root?: RootMount;
 }
 
 export class SurfaceTable {
-  readonly #mounts = new Map<string, Mount>();
-  #root?: HTMLElement;
+  readonly #named = new Map<string, Mount>();
 
-  attachRoot(host: HTMLElement): void {
-    if (this.#root && this.#root !== host) throw new Error('A root host is already attached');
-    this.#root = host;
-  }
-
-  get rootHost(): HTMLElement {
-    if (!this.#root) throw new Error('Attach a root host first');
-    return this.#root;
-  }
+  constructor(readonly root = new RootStack()) {}
 
   inspect(): Record<string, string> {
-    return Object.fromEntries([...this.#mounts].map(([slot, mount]) =>
-      [slot, mount.scope.manifest.id],
-    ));
+    return Object.fromEntries([
+      ...[...this.#named].map(([slot, mount]) => [slot, mount.scope.manifest.id]),
+      ...(this.root.top ? [[ROOT, this.root.top.scope.manifest.id]] : []),
+    ]);
   }
 
-  bind(scope: ModuleScope, previous?: ModuleScope) {
+  bind(scope: ModuleScope, previous?: ModuleScope, options: { staged?: boolean; takeover?: boolean } = {}) {
     const declared = scope.manifest.surfaces ?? [];
     const mounted = new Map<string, Mount>();
     let replacing = previous;
+    let staged = options.staged ?? Boolean(previous);
 
     const assertAvailable = (slot: string) => {
-      const mount = this.#mounts.get(slot);
+      if (slot === ROOT && (options.takeover || (replacing && this.root.includes(replacing)))) return;
+      const mount = slot === ROOT ? this.root.top : this.#named.get(slot);
       if (mount && mount.scope !== replacing) {
         throw new Error(`Surface "${slot}" is already mounted by ${mount.scope.manifest.id}`);
       }
     };
     const release = (slot: string, mount: Mount) => {
       if (mounted.get(slot) === mount) mounted.delete(slot);
-      if (this.#mounts.get(slot) === mount) this.#mounts.delete(slot);
-      mount.container?.remove();
+      if (this.#named.get(slot) === mount) this.#named.delete(slot);
+      if (mount.root) this.root.remove(mount.root);
     };
 
     return {
@@ -52,18 +47,16 @@ export class SurfaceTable {
         if (!declared.includes(slot)) throw new Error(`${scope.manifest.id} did not declare surface "${slot}"`);
         if (mounted.has(slot)) throw new Error(`${scope.manifest.id} already mounted surface "${slot}"`);
         assertAvailable(slot);
-        // Only root has a host in P1. Named slots reserve ownership.
-        const container = slot === ROOT ? this.rootHost.ownerDocument.createElement('div') : undefined;
-        const mount = { scope, container };
+        // Named slots reserve ownership. Root also gets a real rendering surface.
+        const root = slot === ROOT ? this.root.create(scope, staged, Boolean(options.takeover)) : undefined;
+        const mount = { scope, root };
         mounted.set(slot, mount);
-        if (!replacing) this.#mounts.set(slot, mount);
+        if (!staged && slot !== ROOT) this.#named.set(slot, mount);
         scope.addCleanup(() => release(slot, mount));
-        if (!container) return;
+        if (!root) return;
+        if (root.barCleanup) scope.addCleanup(root.barCleanup);
         try {
-          // A fresh activation mounts on a connected element. A swap renders
-          // off-DOM until the candidate passes the observation window.
-          if (!replacing) this.rootHost.replaceChildren(container);
-          const dispose = render(container);
+          const dispose = render(root.content);
           if (dispose) scope.addCleanup(dispose);
         } catch (error) {
           release(slot, mount);
@@ -75,17 +68,19 @@ export class SurfaceTable {
           if (!mounted.has(slot)) throw new Error(`Candidate did not mount declared surface "${slot}"`);
         }
       },
-      commit: () => {
+      checkAvailable() {
         for (const slot of mounted.keys()) assertAvailable(slot);
-        const root = mounted.get(ROOT)?.container;
-        const previousRoot = this.#mounts.get(ROOT);
-        if (root) this.rootHost.replaceChildren(root);
-        else if (previousRoot?.scope === replacing) previousRoot?.container?.remove();
-        for (const [slot, mount] of this.#mounts) {
-          if (mount.scope === replacing) this.#mounts.delete(slot);
+      },
+      commit: () => {
+        this.root.publish(mounted.get(ROOT)?.root, replacing);
+        for (const [slot, mount] of this.#named) {
+          if (mount.scope === replacing) this.#named.delete(slot);
         }
-        for (const [slot, mount] of mounted) this.#mounts.set(slot, mount);
+        for (const [slot, mount] of mounted) {
+          if (slot !== ROOT) this.#named.set(slot, mount);
+        }
         replacing = undefined;
+        staged = false;
       },
     };
   }

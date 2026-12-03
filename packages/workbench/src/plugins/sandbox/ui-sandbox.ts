@@ -25,9 +25,10 @@ export interface PluginUiSandbox {
 export type PluginUiSandboxFactory = typeof createPluginUiSandbox;
 export function createPluginUiSandbox(container: HTMLElement, bundle: PluginUiBundle, state: PluginJson,
   receive: (message: PluginJson) => Promise<void>, failed: (error: string) => void,
-  diagnostic?: (level: string, message: string) => void): PluginUiSandbox {
+  diagnostic?: (level: string, message: string) => void,
+  options?: { scriptsOnly?: boolean }): PluginUiSandbox {
   const frame = document.createElement('iframe');
-  frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-downloads');
+  frame.setAttribute('sandbox', options?.scriptsOnly ? 'allow-scripts' : 'allow-scripts allow-forms allow-downloads');
   frame.setAttribute('referrerpolicy', 'no-referrer');
   frame.setAttribute('allow', "camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'; payment 'none'; usb 'none'; serial 'none'; bluetooth 'none'; display-capture 'none'");
   frame.title = '插件界面隔离容器';

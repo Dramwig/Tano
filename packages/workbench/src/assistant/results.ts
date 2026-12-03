@@ -6,6 +6,7 @@ export {
   type AssistantDisplayPart,
 } from '@tano/protocol/assistant-history';
 import { t, uiLocale } from '../i18n/i18n';
+import { kernelToolLabel } from '../kernel/assistant-tools';
 import { resolveAssistantExtension, useWorkbenchRuntime } from '../runtime';
 import { assistantCopy } from './language';
 
@@ -34,6 +35,8 @@ export function assistantToolLabel(name: string) {
   if (name === 'ui_act') return t('执行工作台界面操作');
   if (name === 'ui_capture') return t('截取工作台节点视觉快照');
   if (name === 'goal_complete') return t('目标完成核验');
+  const kernelLabel = kernelToolLabel(name);
+  if (kernelLabel) return t(kernelLabel);
   if (name.startsWith('mcp__')) return t('调用外部 MCP 工具');
   try {
     const customLabel = resolveAssistantExtension(useWorkbenchRuntime())?.toolLabel?.(name);

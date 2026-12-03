@@ -3,7 +3,14 @@ export { createKernel, DEFAULT_OBSERVE_MS, type KernelOptions } from './kernel';
 export type { RecoveryCopy } from './recovery';
 export { STORAGE_CAPABILITY, type StorageCapability, type StorageDriver } from './storage';
 export { KERNEL_ABI_VERSION } from './types';
+export { SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type BootGuardStore, type SandboxedModulePackage, type SandboxCall,
+  type SandboxExecutor, type SandboxHost, type SandboxInstance, type SandboxProbe } from './sandbox/index';
+export type { TakeoverRenderer } from './root-stack';
+export { MODULE_HISTORY_LIMIT, type ApprovalPresenter, type InstallResult, type KernelNotice, type ModuleApproval,
+  type ModuleStore, type ModuleVersion, type StageCheck, type StageIssue, type StageReport, type StageResult } from './modules/index';
+export { parseSandboxPackage, packageBytes } from './modules/package';
 export type {
+  CapabilityEffects,
   CapabilityRequirement,
   Disposer,
   ExecutionDomain,

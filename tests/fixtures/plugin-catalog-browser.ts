@@ -3,9 +3,9 @@ import { createPinia, setActivePinia } from 'pinia';
 import { configureWorkbench } from '../../packages/workbench/src/runtime';
 import { DemoAdapter } from '../../packages/workbench/src/workspace/adapter';
 import { useWorkspaceStore } from '../../packages/workbench/src/stores/workspace';
-import { HttpPluginCatalog } from '../../packages/workbench/src/plugins/catalog';
-import PluginDetailPage from '../../packages/workbench/src/plugins/components/PluginDetailPage.vue';
-import PluginInstaller from '../../packages/workbench/src/plugins/components/PluginInstaller.vue';
+import { HttpPluginCatalog } from '@tano/workbench/plugins/catalog';
+import PluginDetailPage from '../../packages/workbench/src/plugins/components/center/PluginDetailPage.vue';
+import PluginInstaller from '../../packages/workbench/src/plugins/components/center/PluginInstaller.vue';
 
 export async function mountCatalog(source: string) {
   const pinia = configureWorkbench(createPinia(), { adapter: new DemoAdapter({ files: {} }), native: false, mobile: false,

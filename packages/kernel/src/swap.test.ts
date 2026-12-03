@@ -53,7 +53,9 @@ it('commits the candidate DOM and capabilities after migration and observation',
   const next = versioned('2.0.0', ctx => {
     ctx.provide('search', 'new provider');
     ctx.mount('root', host => {
-      expect(host.isConnected).toBe(false);
+      expect(host.isConnected).toBe(true);
+      expect(host.hasAttribute('inert')).toBe(true);
+      expect(host.style.visibility).toBe('hidden');
       newMount = host;
       host.textContent = 'new DOM';
     });
@@ -69,7 +71,7 @@ it('commits the candidate DOM and capabilities after migration and observation',
   const swapping = kernel.swap('example', next, { observeMs: 25 });
   await vi.advanceTimersByTimeAsync(24);
   expect(root.firstElementChild).toBe(oldMount);
-  expect(root.textContent).toBe('old DOM');
+  expect(oldMount?.textContent).toBe('old DOM');
   expect(cleanup).not.toHaveBeenCalled();
   expect(readSearch()).toBe('old provider');
   expect(current.snapshotState).toHaveBeenCalledOnce();

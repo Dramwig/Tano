@@ -316,7 +316,11 @@ test('discovers reviewed releases, installs exact bytes without implicit trust, 
     await page.goto(origin);
     await page.evaluate(async url => { const fixture = await import(url); window.catalogFixture = await fixture.mountCatalog('https://catalog.example.com/index.json'); }, `/@fs/${resolve('tests/fixtures/plugin-catalog-browser.ts').replaceAll('\\', '/')}`);
     const center = page.locator('#catalog-fixture');
-    await center.getByRole('button', { name: '社区目录', exact: true }).click();
+    const openCommunity = async () => {
+      await center.getByRole('button', { name: '插件', exact: true }).click();
+      await center.getByRole('combobox', { name: '插件来源' }).selectOption('community');
+    };
+    await openCommunity();
     await center.getByRole('button', { name: '查看社区插件 社区示例' }).click();
     await expect(center.getByText('示例发布者', { exact: true })).toBeVisible();
     await center.getByRole('combobox', { name: '目录插件版本' }).selectOption(releases[0].integrity);
@@ -330,7 +334,7 @@ test('discovers reviewed releases, installs exact bytes without implicit trust, 
   await page.getByRole('button', { name: '授权此版本运行', exact: true }).click();
     await closePluginDetails(page);
     await expect(center.getByText('社区代码 1.0.0 正在运行', { exact: true })).toBeVisible();
-    await center.getByRole('button', { name: '社区目录', exact: true }).click();
+    await openCommunity();
     await center.getByRole('button', { name: '查看社区插件 社区示例' }).click();
     await expect(center.getByText('新增权限：保存插件本机状态')).toBeVisible();
     await page.screenshot({ path: 'artifacts/plugin-catalog-preview.png' });

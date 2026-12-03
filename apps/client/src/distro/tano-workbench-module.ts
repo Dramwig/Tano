@@ -3,12 +3,16 @@ import { KERNEL_ABI_VERSION, type Disposer, type KernelModule } from '@tano/kern
 import type { Pinia } from 'pinia';
 import { createApp, type Component } from 'vue';
 import { version } from '../../package.json';
+import { provideWorkspaceCapabilities, workspaceCapabilityNames } from './kernel/workspace-capabilities';
+
+type WorkspaceSource = Parameters<typeof provideWorkspaceCapabilities>[1];
 
 interface WorkbenchModuleDependencies {
   view: Component;
   desktopFrame?: Component;
   pinia: Pinia;
   startTitleEffect(): Disposer;
+  workspaceSource?: WorkspaceSource;
 }
 
 export function createTanoWorkbenchModule(deps: WorkbenchModuleDependencies): KernelModule {
@@ -20,9 +24,11 @@ export function createTanoWorkbenchModule(deps: WorkbenchModuleDependencies): Ke
       origin: 'factory',
       domain: 'trusted',
       surfaces: ['root'],
+      ...(deps.workspaceSource && { provides: workspaceCapabilityNames }),
     },
     activate(ctx) {
       ctx.onDispose(deps.startTitleEffect());
+      if (deps.workspaceSource) provideWorkspaceCapabilities(ctx, deps.workspaceSource);
       const app = deps.desktopFrame
         ? createApp(deps.desktopFrame, { view: deps.view })
         : createApp(deps.view);

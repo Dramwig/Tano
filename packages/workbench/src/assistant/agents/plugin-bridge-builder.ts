@@ -25,6 +25,7 @@ import {
   type useWorkbenchRuntime,
 } from '../../runtime';
 import { isFeatureEnabled } from '../../features';
+import { buildKernelTools, executeKernelTool, kernelToolSummary } from '../../kernel/assistant-tools';
 import {
   buildUiTreeAssistantTools,
   executeUiTreeAssistantTool,
@@ -249,6 +250,12 @@ export function buildAssistantPluginBridge(options: {
       ? resolveWorkbenchUiTreeHost()
       : undefined;
   const eagerUiTreeTools: NonNullable<AssistantRequest['tools']> = [];
+  const kernel = !inline && !background && isFeatureEnabled('agentKernel') ? runtime.kernel : undefined;
+  const kernelTools = kernel ? buildKernelTools(Boolean(readOnlySandbox)) : [];
+  const kernelToolNames = new Set(kernelTools.map(tool => tool.function.name));
+  if (kernelTools.length) deferredToolGroups.push({
+    id: 'kernel', summary: readOnlySandbox ? '读取内核的模块与版本状态。' : kernelToolSummary, tools: kernelTools,
+  });
   if (uiTreeHost) {
     const uiTools = buildUiTreeAssistantTools({
       includeCapture: !!supportsImageAttachments && uiTreeHost.capabilities().supportsVisualFallback,
@@ -370,6 +377,7 @@ export function buildAssistantPluginBridge(options: {
         isPluginTool: (name: string) =>
           (useUnifiedFiles && UNIFIED_FILE_TOOL_NAMES.has(name)) ||
           (!!uiTreeHost && UI_TREE_TOOL_NAMES.has(name)) ||
+          kernelToolNames.has(name) ||
           (nativeDesktop && name === 'web_fetch') ||
           (!inline && !background && ['memory_recall', 'memory_store', 'memory_trace', 'memory_forget'].includes(name)) ||
           !!externalMcp?.toolMap.has(name) ||
@@ -384,6 +392,9 @@ export function buildAssistantPluginBridge(options: {
           if (!parsedArgs || typeof parsedArgs !== 'object' || Array.isArray(parsedArgs))
             throw new Error('插件工具参数必须为对象');
           const args = parsedArgs as Record<string, unknown>;
+          if (kernel && kernelToolNames.has(call.function.name)) {
+            return { kind: 'result' as const, data: await executeKernelTool(kernel, call.function.name, args, signal) };
+          }
           if (useUnifiedFiles && UNIFIED_FILE_TOOL_NAMES.has(call.function.name)) {
             if (
               readOnlySandbox &&

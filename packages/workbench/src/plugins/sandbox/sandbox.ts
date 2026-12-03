@@ -6,7 +6,8 @@ export interface PluginSandbox {
   dispose(): void;
   gracefulDispose?(timeoutMs?: number): void;
 }
-export type PluginSandboxFactory = (source: string, receive: (message: unknown) => void, failed: (error: string) => void) => PluginSandbox;
+export type PluginSandboxFactory = (source: string, receive: (message: unknown) => void, failed: (error: string) => void,
+  options?: { workerPrelude?: string }) => PluginSandbox;
 
 /** The outer frame is trusted glue only. Plugin code has no DOM, storage, cookies or IPC. */
 export const sandboxBootstrap = `addEventListener('message', function initialize(event) {
@@ -22,7 +23,7 @@ export const sandboxBootstrap = `addEventListener('message', function initialize
   addEventListener('pagehide', () => { worker.terminate(); port.close(); });
 });`;
 
-export const createPluginSandbox: PluginSandboxFactory = (source, receive, failed) => {
+export const createPluginSandbox: PluginSandboxFactory = (source, receive, failed, options) => {
   const frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-scripts');
   frame.setAttribute('aria-hidden', 'true');
@@ -35,7 +36,7 @@ export const createPluginSandbox: PluginSandboxFactory = (source, receive, faile
   channel.port1.onmessageerror = () => failed('插件消息无法解码');
   frame.onload = () => {
     if (disposed) return;
-    frame.contentWindow?.postMessage({ type: 'tano-plugin-init', source: `${workerSource}\n(async () => {\n${source}\n})().then(() => postMessage({ type: 'ready' }), error => postMessage({ type: 'failed', error: String(error) }));` }, '*', [channel.port2]);
+    frame.contentWindow?.postMessage({ type: 'tano-plugin-init', source: `${options?.workerPrelude ?? workerSource}\n(async () => {\n${source}\n})().then(() => postMessage({ type: 'ready' }), error => postMessage({ type: 'failed', error: String(error) }));` }, '*', [channel.port2]);
   };
   // The frame's opaque origin and its restrictive CSP also apply to the blob Worker.
   // There are no plugin-controlled URLs or HTML in this document.

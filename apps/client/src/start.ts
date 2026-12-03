@@ -42,7 +42,7 @@ export async function start(signal?: AbortSignal) {
   const catalogUrl = import.meta.env.VITE_TANO_PLUGIN_CATALOG_URL?.trim();
   const plugins = { ...(catalogUrl ? { catalog: new HttpPluginCatalog(catalogUrl) } : {}),
     ...(native && !mobile ? { native: createNativePluginServices(), connections: createNativePluginConnections() } : {}) };
-  const pinia = configureWorkbench(createPinia(), { ...storage, native, mobile, plugins, extensions: () => extensions });
+  const runtime = { ...storage, native, mobile, plugins, extensions: () => extensions };
   const startTitleEffect = () => watchEffect(() => {
     document.documentElement.lang = uiLocale.value;
     document.title = native
@@ -58,11 +58,18 @@ export async function start(signal?: AbortSignal) {
     signal?.throwIfAborted();
     const root = document.getElementById('app');
     if (!root) throw new Error('找不到工作台根元素');
-    const kernel = createKernel({ recoveryCopy: tanoRecoveryCopy(uiLocale.value) });
+    const recoveryCopy = tanoRecoveryCopy(uiLocale.value);
+    const sandbox = !mobile && (!native || windowLabel === 'main')
+      ? (await import('./distro/kernel/client-kernel')).createClientKernel(native, recoveryCopy)
+      : undefined;
+    signal?.throwIfAborted();
+    const kernel = sandbox?.kernel ?? createKernel({ recoveryCopy });
+    const pinia = configureWorkbench(createPinia(), { ...runtime, ...(sandbox && { kernel: sandbox.bridge }) });
     kernel.attachRoot(root);
     const workbench = createTanoWorkbenchModule({
       view: view.default, desktopFrame: native && !mobile ? desktopFrame!.default : undefined,
       pinia, startTitleEffect,
+      ...(sandbox && { workspaceSource: sandbox.workspaceSource(pinia, storage.adapter) }),
     });
     const unload = () => kernel.unload(workbench.manifest.id);
     const abort = () => { void unload(); };
@@ -78,6 +85,7 @@ export async function start(signal?: AbortSignal) {
       signal?.throwIfAborted();
       await nextTick();
       signal?.throwIfAborted();
+      sandbox?.restore();
     } catch (error) {
       await unload();
       throw error;
@@ -86,6 +94,7 @@ export async function start(signal?: AbortSignal) {
     }
     return;
   }
+  const pinia = configureWorkbench(createPinia(), runtime);
   startTitleEffect();
   const app = native && !mobile
     ? createApp(desktopFrame!.default, { view: view.default })

@@ -4,8 +4,8 @@ import type { PluginAutomationProvider, PluginPackage } from '../../packages/pro
 import { configureWorkbench } from '../../packages/workbench/src/runtime';
 import { DemoAdapter } from '../../packages/workbench/src/workspace/adapter';
 import { useWorkspaceStore } from '../../packages/workbench/src/stores/workspace';
-import PluginDetailPage from '../../packages/workbench/src/plugins/components/PluginDetailPage.vue';
-import PluginInstaller from '../../packages/workbench/src/plugins/components/PluginInstaller.vue';
+import PluginDetailPage from '../../packages/workbench/src/plugins/components/center/PluginDetailPage.vue';
+import PluginInstaller from '../../packages/workbench/src/plugins/components/center/PluginInstaller.vue';
 
 export async function mountAutomations(pkg: PluginPackage) {
   const request = async (workspace: string, path: string, method: string, body: unknown, signal: AbortSignal, key?: string) => {
