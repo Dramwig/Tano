@@ -31,13 +31,17 @@ pub fn run() {
     let shell = shell_open::prepare();
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
-    let builder = builder
-        .manage(shell)
-        .setup(|app| {
+    let builder = {
+        let builder = builder.manage(shell).setup(|app| {
             shell_open::create_initial(app.handle())?;
             Ok(())
-        })
-        .plugin(tauri_plugin_single_instance::init(shell_open::receive));
+        });
+        if tano_native::benchmark_app_data_override().is_some() {
+            builder
+        } else {
+            builder.plugin(tauri_plugin_single_instance::init(shell_open::receive))
+        }
+    };
     #[cfg(desktop)]
     let builder = tano_native::configure_with_commands(
         builder,
