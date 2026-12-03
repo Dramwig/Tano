@@ -5,7 +5,13 @@ import { buildKernelTools } from './tool-definitions';
 
 const labels: Record<string, string> = {
   kernel_inspect: '查看内核与模块版本',
-  kernel_read_module_source: '读取模块源码',
+  kernel_read_module_source: '查看模块源码文件',
+  kernel_checkout: '检出模块工作副本',
+  kernel_create_module: '创建模块工作副本',
+  kernel_read_module_file: '按行读取模块源码',
+  kernel_edit_module_file: '局部编辑模块源码',
+  kernel_write_module_file: '写入模块源码文件',
+  kernel_discard_copy: '丢弃模块工作副本',
   kernel_stage: '预检沙箱模块草稿',
   kernel_install: '请求审批并安装沙箱模块',
   kernel_rollback: '请求切回已知良好版本',
@@ -35,8 +41,11 @@ export function kernelToolGroup(bridge: WorkbenchKernelBridge, harness?: Workben
       signal.throwIfAborted();
       if (active) return active.execute(name, args);
       if (name !== 'kernel_inspect') throw new Error(`未知的内核工具：${name}`);
-      const inspection = bridge.inspect();
-      return readOnly ? inspection : { inspection, notice: unavailable };
+      const id = (args as { id?: unknown } | null)?.id;
+      const inspection = bridge.inspectSummary ? bridge.inspectSummary(typeof id === 'string' ? id : undefined) : bridge.inspect();
+      const result = readOnly ? inspection : { inspection, notice: unavailable };
+      if (new TextEncoder().encode(JSON.stringify(result)).length < 64_000) return result;
+      return { truncationNotice: '内核摘要超过输出上限，请用 kernel_inspect({id}) 查询指定模块。' };
     },
   };
 }

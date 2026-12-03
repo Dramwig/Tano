@@ -18,6 +18,7 @@ export interface WorkbenchAgentHarness {
 /** Structural host contract. Workbench can use Core without the private client kernel. */
 export interface WorkbenchKernelBridge {
   inspect(): unknown;
+  inspectSummary?(id?: string): unknown;
   stage(pkg: unknown): Promise<
     { ok: true; draftId: string; report: StageReport; bytes: number; hash: string } |
     (KernelFailure & { report: StageReport })

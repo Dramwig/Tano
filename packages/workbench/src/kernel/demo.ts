@@ -89,15 +89,40 @@ export function demoKernelFrame(request: AssistantRequest, question: string, eng
       function: { name, arguments: JSON.stringify(args) } }] } }],
   });
   const reply = (zh: string, en: string) => ({ choices: [{ index: 0, delta: { content: english ? en : zh } }] });
-  const previous = last.role === 'tool'
-    ? request.messages.flatMap(message => message.tool_calls ?? []).find(call => call.id === last.tool_call_id)?.function.name
-    : undefined;
+  let turnStart = request.messages.length;
+  while (turnStart > 0 && request.messages[turnStart - 1]?.role !== 'user') turnStart--;
+  const turn = request.messages.slice(turnStart);
+  const calls = new Map(turn.flatMap(message => message.tool_calls ?? []).map(call => [call.id, call.function]));
+  const receipts = turn.flatMap(message => message.role !== 'tool' ? [] : [{
+    invocation: calls.get(message.tool_call_id!), result: JSON.parse(message.content ?? '{}'),
+  }]);
+  const previous = receipts.at(-1)?.invocation?.name;
   if (last.role === 'user' && !tools.has('kernel_stage') && tools.has('load_tools') &&
     request.messages.some(message => message.role === 'system' && /(?:^|\n)- kernel:/.test(message.content ?? ''))) {
     return call('load_tools', { groups: ['kernel'] });
   }
+  const pkg = boardPackage(english, /故意|错误版本|broken|fail/i.test(question));
+  if ((last.role === 'user' || previous === 'load_tools') && tools.has('kernel_create_module')) {
+    return call('kernel_create_module', { manifest: pkg.manifest });
+  }
+  // Keep the demo usable with previously installed ABI 1 Agent versions.
   if ((last.role === 'user' || previous === 'load_tools') && tools.has('kernel_stage')) {
-    return call('kernel_stage', { pkg: boardPackage(english, /故意|错误版本|broken|fail/i.test(question)) });
+    return call('kernel_stage', { pkg });
+  }
+  if (previous === 'kernel_create_module' || previous === 'kernel_write_module_file' || previous === 'kernel_read_module_source') {
+    const copyId = receipts.find(receipt => receipt.invocation?.name === 'kernel_create_module')?.result.copyId;
+    const written = receipts.filter(receipt => receipt.invocation?.name === 'kernel_write_module_file');
+    if (!copyId || written.some(receipt => !receipt.result.ok)) {
+      return reply('无法写入看板工作副本。', 'Could not write the task board working copy.');
+    }
+    const files = [['worker.js', pkg.worker], ['ui.html', pkg.ui.html], ['ui.css', pkg.ui.css], ['ui.js', pkg.ui.source]];
+    const next = files[written.length];
+    if (!next) return call('kernel_stage', { copyId });
+    const [path, content] = next;
+    const outline = receipts.find(receipt => receipt.invocation?.name === 'kernel_read_module_source')?.result;
+    if (written.length === 2 && !outline) return call('kernel_read_module_source', { ref: copyId });
+    const baseHash = outline?.files?.find((file: { path: string }) => file.path === path)?.hash;
+    return call('kernel_write_module_file', { copyId, path, content, ...(baseHash && { baseHash }) });
   }
   if (previous === 'kernel_stage' && tools.has('kernel_install')) {
     const stage = JSON.parse(last.content ?? '{}');

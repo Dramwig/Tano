@@ -120,9 +120,10 @@ ${workerSource}
         if (packet.transferred) {
           const fromHarness = message.type === 'invoked' && typeof message.id === 'string' && pending.get(message.id)?.transfer;
           const request = message.request;
-          const moduleStage = message.type === 'call' && pluginRecord(request) &&
-            request.kind === 'capability' && request.name === MODULES_CAPABILITY && request.method === 'stage';
-          if (!fromHarness && !moduleStage) throw new Error('Unexpected module package transfer');
+          const moduleSource = message.type === 'call' && pluginRecord(request) && request.kind === 'capability' &&
+            request.name === MODULES_CAPABILITY && typeof request.method === 'string' &&
+            ['stage', 'writeFile', 'editFile'].includes(request.method);
+          if (!fromHarness && !moduleSource) throw new Error('Unexpected module package transfer');
         }
         switch (message.type) {
           case 'ready': resolveReady(); break;
