@@ -105,6 +105,14 @@ export { createKernelRepository } from './repository.js';
 export { createApprovalPresenter, type ApprovalCopy } from './approval.js';
 export { createTakeoverBar, type WindowControls } from './window-bar.js';
 
+// dom/package-packets.d.mts
+// SPDX-License-Identifier: Apache-2.0
+export function createPackagePackets(limits: { messageBytes: number; sourceBytes: number }, privileged: boolean): {
+  encode(value: unknown, packageTransfer?: boolean): unknown[];
+  decode(packet: unknown): { value: unknown; transferred: boolean } | undefined;
+  maxBytes: number;
+};
+
 // dom/repository.d.ts
 import { type BootGuardStore, type ModuleStore } from '../index.js';
 export declare function createKernelRepository(storage?: Pick<Storage, 'getItem' | 'setItem'>): {
@@ -201,8 +209,8 @@ export interface WorkerFrame {
 export declare function workerFrame(source: string, receive: (message: unknown) => void, failed: (error: string) => void, prelude: string, title?: string, decodeError?: string): WorkerFrame;
 
 // index.d.ts
-export { createKernel, DEFAULT_OBSERVE_MS, type KernelOptions } from './kernel.js';
-export { AGENT_SUITE_CONTRACT, AGENT_SUITE_ID, AGENT_HARNESS, type AgentHarnessDescription, type AgentHarnessSession, type AgentSuiteEvent, type AgentSuiteVersion, type AgentToolSchema, } from './agent-suite/contract.js';
+export { createKernel, type KernelOptions } from './kernel.js';
+export { AGENT_SUITE_CONTRACT, AGENT_SUITE_ID, REQUIRED_AGENT_TOOLS, AGENT_HARNESS, type AgentHarnessDescription, type AgentHarnessSession, type AgentSuiteEvent, type AgentSuiteVersion, type AgentToolSchema, } from './agent-suite/contract.js';
 export type { RecoveryCopy } from './recovery.js';
 export { STORAGE_CAPABILITY, type StorageCapability, type StorageDriver } from './storage.js';
 export { KERNEL_ABI_VERSION } from './types.js';
@@ -422,6 +430,8 @@ export declare const sandboxBootstrap = "addEventListener('message', function in
 // sandbox-glue/index.d.ts
 export { sandboxBootstrap } from './bootstrap.js';
 export { kernelWorkerSource, uiSandboxBootstrap, uiSandboxHash, uiInnerBootstrap, uiInnerHash, viewClientSource } from './sources.js';
+export { createKernelWorkerPrelude } from './worker-prelude.js';
+export { createPackagePackets } from '../dom/package-packets.mjs';
 
 // sandbox-glue/sources.d.ts
 export declare const kernelWorkerSource: string;
@@ -431,6 +441,10 @@ export declare const uiSandboxHash = "sha256-wtE8Dds/kP88bVOgeS39++BL74UubvyPojY
 export declare const uiInnerBootstrap: string;
 export declare const uiInnerHash = "sha256-P5ZdN4WrfG4W8bRc6EVq4b3kO6ADXLEDtdOYQg0IEzE=";
 export declare const viewClientSource: string;
+
+// sandbox-glue/worker-prelude.d.ts
+import type { ModuleManifest } from '../types.js';
+export declare function createKernelWorkerPrelude(manifest: ModuleManifest): string;
 
 // sandbox/index.d.ts
 import type { LogLevel, ModuleManifest } from '../types.js';

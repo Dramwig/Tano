@@ -3,7 +3,7 @@ import { AGENT_HARNESS, MODULES_CAPABILITY, SANDBOX_HEARTBEAT, SANDBOX_LIMITS, t
 import { parseFrameJson, isRecord } from './frame-json.js';
 import { workerFrame, type WorkerFrame } from './worker-frame.js';
 import { viewFrame, type ViewFrame } from './view-frame.js';
-import { kernelWorkerSource as workerSource, packetsSource } from '../sandbox-glue/sources.js';
+import { createKernelWorkerPrelude } from '../sandbox-glue/worker-prelude.js';
 import { createPackagePackets } from './package-packets.mjs';
 
 const levels = new Set<unknown>(['debug', 'info', 'warn', 'error']);
@@ -32,16 +32,9 @@ export function createSandboxExecutor(options: {
   const createView = options.createView ?? viewFrame;
   return {
     start(pkg, host) {
-      const identity = { id: pkg.manifest.id, version: pkg.manifest.version };
       const privileged = pkg.manifest.requires?.some(requirement => requirement.name === MODULES_CAPABILITY) ?? false;
       const packets = createPackagePackets(SANDBOX_LIMITS, privileged);
-      const prelude = `(() => {
-  const limits = ${JSON.stringify(SANDBOX_LIMITS)};
-  const manifest = ${JSON.stringify(identity)};
-  const canTransferPackages = ${privileged};
-  ${packetsSource.replace(/^export /m, '')}
-  ${workerSource}
-  })();`;
+      const prelude = createKernelWorkerPrelude(pkg.manifest);
       let worker: WorkerFrame | undefined;
       let ui: ViewFrame | undefined;
       let closed = false;

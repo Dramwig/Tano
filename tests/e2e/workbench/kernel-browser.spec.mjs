@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { createHash } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -276,4 +277,17 @@ test('measures a stalled UI in a disposable browser profile and verifies recover
   } finally {
     await browser.stop();
   }
+});
+
+test('boots an approved module from an existing ABI 1 storage record', async ({ page }) => {
+  const manifest = { id: 'legacy.counter', version: '1', abi: 1, origin: 'user', domain: 'sandboxed' };
+  const pkg = { manifest, worker: 'kernel.log("info", "legacy ready");' };
+  const bytes = Buffer.from(JSON.stringify(pkg));
+  const stored = { [manifest.id]: [{ pkg, bytes: bytes.length, hash: createHash('sha256').update(bytes).digest('hex'), approvedAt: 1 }] };
+  await page.addInitScript(value => {
+    if (window.top === window) localStorage.setItem('tano.kernel.modules.v1', JSON.stringify(value));
+  }, stored);
+  await openDemo(page);
+  await expect.poll(async () => (await invoke(page, 'inspect')).modules.find(m => m.manifest.id === 'legacy.counter')?.state).toBe('active');
+  await expect(dialog(page)).toHaveCount(0);
 });

@@ -47,7 +47,7 @@ This requirement applies to release work, not ordinary non-release Git operation
 4. Prepare and smoke-test the seven registry artifacts locally, then run
    **Publish reviewed Core packages** manually with the tag and exact local
    evidence, or publish locally with `npm run core:publish -- --apply --evidence
-   <json>`. Follow [Core distribution](core-distribution.md). Five npm packages
+   <json>`. Follow [Core distribution](core-distribution.md). Six npm packages
    use `@tano.page`; the Rust crate uses crates.io. Publish the small discovery
    manifest with the Core GitHub Release.
 5. In the consumer, run `npm run core:sync -- --registry <manifest-file-or-url>`

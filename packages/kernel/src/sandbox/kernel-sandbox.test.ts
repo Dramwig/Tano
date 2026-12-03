@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
+import { DEFAULT_OBSERVE_MS } from '../kernel';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
-  createKernel, DEFAULT_OBSERVE_MS, KERNEL_ABI_VERSION, SANDBOX_HEARTBEAT,
+  createKernel, KERNEL_ABI_VERSION, SANDBOX_HEARTBEAT,
   type KernelOptions, type ModuleContext, type ModuleVersion, type SandboxedModulePackage,
   type SandboxHost,
 } from '../index';

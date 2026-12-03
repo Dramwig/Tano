@@ -42,14 +42,16 @@ A candidate must call `readSource('agent.suite')` in its `selfTest()`, stage an 
 | --- | --- |
 | `.` | `createKernel`, module/storage/agent constants, `parseSandboxPackage`, `packageBytes`, manifests, capabilities, lifecycle, approval, errors, store and executor interfaces |
 | `./dom` | `createSandboxExecutor`, `createApprovalPresenter`, `createTakeoverBar`, `createKernelRepository`, `workerFrame`, `viewFrame` and their option/control/probe types |
-| `./sandbox-glue` | `sandboxBootstrap`, `kernelWorkerSource`, `uiSandboxBootstrap`, `uiSandboxHash`, `uiInnerBootstrap`, `uiInnerHash`, `viewClientSource` |
+| `./sandbox-glue` | `sandboxBootstrap`, `kernelWorkerSource`, `createKernelWorkerPrelude`, `createPackagePackets`, `uiSandboxBootstrap`, `uiSandboxHash`, `uiInnerBootstrap`, `uiInnerHash`, `viewClientSource` |
 | `./testing` | `conformanceCases`, `checkExecutor`, `ConformanceCase` |
 | `./schema/manifest.json`, `./schema/sandbox-package.json` | ABI 1 JSON Schemas |
 
 The kernel, approval surface, recovery shell, factory seed and history storage form the trusted base. A trusted factory module executes in the host realm and must register cleanup. User modules run in a Worker in an opaque frame. Their views run in a separate opaque iframe with restrictive CSP. The host owns navigation, capability permissions and visible approval. The reference adapter gates message size, rate, concurrency and deadlines. A blocked Worker loses its heartbeat and the candidate is discarded. Browser isolation provides no hard process memory or CPU quota. A native supervisor can additionally restart an unresponsive WebView.
 
+Use `createKernelWorkerPrelude(pkg.manifest)` for the complete classic Worker ABI prelude. The host side of its packet protocol uses `createPackagePackets(SANDBOX_LIMITS, privileged)`, enabling package transfer only for declared module-management clients. The required harness tool names are also exported as `REQUIRED_AGENT_TOOLS`.
+
 To implement `SandboxExecutor.start(pkg, host)`, return a `SandboxInstance` with a readiness promise, RPC methods, heartbeat, view probe and immediate termination. Route declared capability requests through `host.onCall`. Forward logging and fatal errors, retire pending requests and close all realms on teardown. A UI probe must measure an actual render in a connected host. Keep proposal approval outside the candidate. Run every `conformanceCases` entry through `checkExecutor(executor, element, scenario)` in a browser. Test full boot, history and rollback in the host as well.
 
 ## Unreleased host API changes
 
-The first standalone release adds the DOM, sandbox-glue, testing and schema entry points. Default diagnostics and recovery copy are English. Existing ABI 1 packages and the contract 1 harness format remain supported. Hosts can supply localized copy and window controls.
+The first standalone release adds the DOM, sandbox-glue, testing and schema entry points. The dialog class also identifies the shadow host. Its dialog is available to host styles through `::part(dialog)`. The observation timer is an internal implementation detail. Default diagnostics and recovery copy are English. Existing ABI 1 packages and the contract 1 harness format remain supported. Hosts can supply localized copy and window controls.

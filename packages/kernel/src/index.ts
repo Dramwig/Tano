@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-export { createKernel, DEFAULT_OBSERVE_MS, type KernelOptions } from './kernel.js';
+export { createKernel, type KernelOptions } from './kernel.js';
 export {
-  AGENT_SUITE_CONTRACT, AGENT_SUITE_ID, AGENT_HARNESS,
+  AGENT_SUITE_CONTRACT, AGENT_SUITE_ID, REQUIRED_AGENT_TOOLS, AGENT_HARNESS,
   type AgentHarnessDescription, type AgentHarnessSession, type AgentSuiteEvent, type AgentSuiteVersion, type AgentToolSchema,
 } from './agent-suite/contract.js';
 export type { RecoveryCopy } from './recovery.js';

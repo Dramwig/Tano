@@ -47,6 +47,7 @@ export async function checkExecutor(executor: SandboxExecutor, container: HTMLEl
     }
     const reason = String(await failure);
     const expected = { 'message-size': /size|limit|large/i, 'message-rate': /rate/i, navigation: /./ }[scenario];
+    if (scenario === 'navigation' && container.querySelector('iframe')) throw new Error('Unapproved navigation retained a live frame');
     if (!expected.test(reason)) throw new Error(`Unexpected failure for ${scenario}: ${reason}`);
   }
   try { await Promise.race([check(), deadline]); }

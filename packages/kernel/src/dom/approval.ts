@@ -31,7 +31,11 @@ export function createApprovalPresenter(options: { document?: Document; copy?: P
     // Keep workbench portals, including the native controls popover, out of this dialog.
     const shadow = layer.attachShadow({ mode: 'open' });
     const dialog = doc.createElement('dialog');
-    if (options.dialogClass) dialog.className = options.dialogClass;
+    if (options.dialogClass) {
+      layer.className = options.dialogClass;
+      dialog.className = options.dialogClass;
+    }
+    dialog.setAttribute('part', 'dialog');
     dialog.setAttribute('aria-labelledby', 'kernel-approval-title');
     dialog.style.cssText = 'box-sizing:border-box;width:min(620px,94vw);max-height:86dvh;overflow:auto;padding:24px;border:1px solid var(--line,#aaa);border-radius:10px;background:var(--paper,#fff);color:var(--text,#222);font:14px/1.55 system-ui,sans-serif';
     const title = doc.createElement('h2');

@@ -74,4 +74,3 @@ export function createTakeoverBar(options: { native?: WindowControls; restoreAge
     return () => { disposed = true; };
   };
 }
-
