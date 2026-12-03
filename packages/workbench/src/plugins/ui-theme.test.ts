@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { applyAppearance, applyTheme, resolvedTheme } from '../appearance/theme';
 import type { TanoPluginViewApi } from './plugin-sdk';
 import { createPluginUiSandbox } from './sandbox/ui-sandbox';
+import { viewClientSource } from '@tano/kernel/sandbox-glue';
 import clientSource from './sandbox/ui-client.js?raw';
 
 afterEach(() => { applyAppearance(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
@@ -59,7 +60,7 @@ it('installs immutable v2 shape snapshots in the real UI client without changing
     { id: 'sample:crisp', label: '直角', tokens: { 'radius-card': '0px' } }, 'light');
   const initial = resolvedTheme();
   const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
-  const start = new AsyncFunction('initialTheme', 'document', 'parent', 'console', 'addEventListener', 'removeEventListener', `${clientSource}\nreturn tanoView;`);
+  const start = new AsyncFunction('initialTheme', 'document', 'parent', 'console', 'addEventListener', 'removeEventListener', `${viewClientSource}\n${clientSource}\nreturn tanoView;`);
   const loading: Promise<TanoPluginViewApi> = start(initial, doc, parent, {}, events.addEventListener.bind(events), events.removeEventListener.bind(events));
   expect(parent.postMessage).toHaveBeenCalledWith({ type: 'tano-view-connect' }, '*');
   events.dispatchEvent(Object.assign(new Event('message'), { source: parent,

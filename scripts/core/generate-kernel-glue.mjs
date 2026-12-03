@@ -6,6 +6,7 @@ const base = new URL('../../packages/kernel/src/sandbox-glue/', import.meta.url)
 const read = async name => (await readFile(new URL(name, base), 'utf8')).replaceAll('\r\n', '\n');
 const files = {
   kernelWorkerSource: 'kernel-worker.js',
+  packetsSource: '../dom/package-packets.mjs',
   uiSandboxBootstrap: 'ui-outer.js',
   uiInnerBootstrap: 'ui-inner.js',
   viewClientSource: 'view-client.js',

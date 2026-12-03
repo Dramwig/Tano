@@ -7,7 +7,9 @@
     ".": "./src/index.ts",
     "./sandbox-glue": "./src/sandbox-glue/index.ts",
     "./schema/manifest.json": "./schema/manifest.json",
-    "./schema/sandbox-package.json": "./schema/sandbox-package.json"
+    "./schema/sandbox-package.json": "./schema/sandbox-package.json",
+    "./dom": "./src/dom/index.ts",
+    "./testing": "./src/testing/index.ts"
   },
   "license": "Apache-2.0"
 }
