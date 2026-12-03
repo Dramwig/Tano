@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: MIT
+import { GRAPH_TAB_ID } from '../../documents/document-graph';
+import { t } from '../../i18n/i18n';
+import type { FactoryContributionDefinition } from '../../shell/contributions/types';
+import GraphHeaderItem from './GraphHeaderItem.vue';
+import GraphPane from './GraphPane.vue';
+import GraphToolbarHost from './GraphToolbarHost.vue';
+
+export const graphContribution: FactoryContributionDefinition = {
+  id: 'graph',
+  create({ store }) {
+    return {
+      tabViews: [{
+        id: GRAPH_TAB_ID,
+        component: GraphPane,
+        lifetime: 'cached',
+        topbar: {
+          hideBreadcrumb: true,
+          className: 'graph-topbar',
+          get label() { return t('图谱顶部栏'); },
+          get navigationLabel() { return t('图谱导航'); },
+          surfaceRole: 'card',
+        },
+      }],
+      topbarItems: [{ id: 'graph-controls', section: 'trailing', component: GraphToolbarHost }],
+      headerItems: [{
+        id: 'graph',
+        get label() { return t('关系图谱'); },
+        get available() { return store.workspaceSettings.showGraph; },
+        component: GraphHeaderItem,
+      }],
+      commands: [{
+        id: 'workbench.graph',
+        get category() { return t('工作区'); },
+        get label() { return t('打开关系图谱'); },
+        get available() { return store.workspaceSettings.showGraph; },
+        run: () => store.openGraphTab(),
+      }],
+    };
+  },
+};

@@ -53,10 +53,16 @@ export async function start(signal?: AbortSignal) {
       : locale === 'en-us' ? 'Tano — English Markdown demo' : 'Tano / 同页 — 中文 Markdown 演示';
   });
   if (isFeatureEnabled('agentKernel')) {
-    const [{ createKernel }, { createTanoWorkbenchModule }, { tanoRecoveryCopy }] = await Promise.all([
+    const [
+      { createKernel }, { createTanoWorkbenchModule }, { tanoRecoveryCopy },
+      { createFactoryModuleLoader }, { useWorkbenchContributions }, { useWorkspaceStore },
+    ] = await Promise.all([
       import('@tano/kernel'),
       import('./distro/tano-workbench-module'),
       import('./distro/recovery-copy'),
+      import('./distro/factory/modules'),
+      import('@tano/workbench/distro'),
+      import('@tano/workbench/stores/workspace'),
     ]);
     signal?.throwIfAborted();
     const root = document.getElementById('app');
@@ -67,19 +73,41 @@ export async function start(signal?: AbortSignal) {
       : undefined;
     signal?.throwIfAborted();
     const kernel = sandbox?.kernel ?? createKernel({ recoveryCopy });
-    const pinia = configureWorkbench(createPinia(), { ...runtime, ...(sandbox && { kernel: sandbox.bridge }) });
+    const pinia = configureWorkbench(createPinia(), {
+      ...runtime,
+      contributionLoading: 'kernel',
+      ...(sandbox && { kernel: sandbox.bridge }),
+    });
+    const registry = useWorkbenchContributions(pinia);
+    const contributionContext = { pinia, store: useWorkspaceStore(pinia), native, mobile };
+    const modules = createFactoryModuleLoader(kernel, registry, contributionContext, {
+      onError(id, error) { console.error('Failed to load factory contribution module', id, error); },
+    });
+    let mountWorkbench: (() => void) | undefined;
+    const clearEnable = registry.setEnableGroup(id => modules.load('tano.' + id));
     kernel.attachRoot(root);
     const workbench = createTanoWorkbenchModule({
       view: view.default, desktopFrame: native && !mobile ? desktopFrame!.default : undefined,
       pinia, startTitleEffect,
+      contributions: { registry, context: contributionContext },
+      sandboxWorkbench: sandbox?.workbenchContributions,
+      deferRender(mount) { mountWorkbench = mount; },
       ...(sandbox && { workspaceSource: sandbox.workspaceSource(pinia, storage.adapter) }),
     });
-    const unload = () => kernel.unload(workbench.manifest.id);
-    const abort = () => { void unload(); };
+    const unload = async () => {
+      clearEnable();
+      await modules.stop();
+      await kernel.unload(workbench.manifest.id);
+    };
+    const abort = () => { void unload().catch(console.error); };
     signal?.addEventListener('abort', abort, { once: true });
     try {
       try {
         await kernel.load(workbench);
+        await modules.start(signal);
+        signal?.throwIfAborted();
+        if (!mountWorkbench) throw new Error('Workbench root surface did not initialize');
+        mountWorkbench();
       } catch (error) {
         signal?.throwIfAborted();
         await kernel.enterRecovery(error, signal);
@@ -89,6 +117,10 @@ export async function start(signal?: AbortSignal) {
       await nextTick();
       signal?.throwIfAborted();
       sandbox?.restore(watchdogRecovery);
+      if (import.meta.env.DEV) {
+        const devTools = Object.freeze({ list: modules.list, load: modules.load, unload: modules.unload });
+        Object.defineProperty(window, '__TANO_FACTORY_MODULES__', { value: devTools, configurable: true });
+      }
     } catch (error) {
       await unload();
       throw error;

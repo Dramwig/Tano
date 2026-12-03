@@ -39,7 +39,7 @@ export function provideWorkspaceCapabilities(context: ModuleContext, source: Sou
       checkWorkspace(workspace);
       return { content, hash };
     },
-  }, { reads: ['list', 'read'] });
+  }, { reads: ['list', 'read'], documentation: { description: '列出并读取当前工作区的 Markdown 文档。' } });
   const writeIfMatch: StorageDriver['writeIfMatch'] = async (id, content, baseHash) => {
     const workspace = openWorkspace();
     const file = files(workspace).find(candidate => candidate.id === id);
@@ -53,5 +53,7 @@ export function provideWorkspaceCapabilities(context: ModuleContext, source: Sou
     if (result.status === 'missing') return { ok: false, reason: 'missing' };
     return { ok: false, reason: 'conflict', currentHash: result.snapshot.hash };
   };
-  context.provide('workspace.write', { writeIfMatch }, { writes: ['writeIfMatch'] });
+  context.provide('workspace.write', { writeIfMatch }, {
+    writes: ['writeIfMatch'], documentation: { description: '使用基线哈希对当前工作区的 Markdown 文档执行条件写入。' },
+  });
 }

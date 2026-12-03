@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AssistantAgentSuiteEvent } from '@tano/protocol';
+import { t } from '../i18n/i18n';
 
 defineProps<{ events: AssistantAgentSuiteEvent[]; disabled: boolean }>();
 const emit = defineEmits<{ rollback: [hash: string] }>();
@@ -7,12 +8,12 @@ const emit = defineEmits<{ rollback: [hash: string] }>();
 
 <template>
   <div v-for="(event, index) in events" :key="index" class="agent-suite-notice" role="status">
-    <span v-if="event.kind === 'switched'">Agent 工具链已切换到 {{ event.version }}（SHA-256 {{ event.hash }}）</span>
-    <span v-else-if="event.kind === 'discarded'">Agent 工具链 {{ event.version }} 的切换已取消。{{ event.reason }}</span>
+    <span v-if="event.kind === 'switched'">{{ t('Agent 工具链已切换到 {0}（SHA-256 {1}）', [event.version, event.hash]) }}</span>
+    <span v-else-if="event.kind === 'discarded'">{{ t('Agent 工具链 {0} 的切换已取消。{1}', [event.version, event.reason]) }}</span>
     <template v-else>
-      <span>Agent 工具链 {{ event.version }} 的首次调用失败。{{ event.error }}</span>
+      <span>{{ t('Agent 工具链 {0} 的首次调用失败。{1}', [event.version, event.error]) }}</span>
       <button v-if="!events.slice(index + 1).some(item => item.kind === 'switched')" type="button"
-        class="assistant-text-action" :disabled="disabled" @click="emit('rollback', event.hash)">回到上一版本</button>
+        class="assistant-text-action" :disabled="disabled" @click="emit('rollback', event.hash)">{{ t('回到上一版本') }}</button>
     </template>
   </div>
 </template>

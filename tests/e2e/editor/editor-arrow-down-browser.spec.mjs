@@ -16,7 +16,13 @@ async function open(page, content) {
   const prose = page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true });
   await expect(prose).toBeVisible();
   await prose.focus();
-  await page.keyboard.press('Control+End');
+  if (content === '---') {
+    await page.getByRole('button', { name: /选中第 1 个分隔线块/ }).dispatchEvent('click');
+    await page.keyboard.press('Escape');
+    await expect(prose.locator(':scope > .ProseMirror-selectednode')).toBeVisible();
+  } else {
+    await page.keyboard.press('Control+End');
+  }
   return prose;
 }
 
@@ -51,7 +57,12 @@ test('wrapped lines move normally before appending; Shift+Down and slash navigat
   page.on('pageerror', error => errors.push(String(error)));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   const prose = await open(page, '自动换行内容。'.repeat(80));
-  await page.keyboard.press('Control+Home');
+  await expect.poll(async () => (await prose.locator(':scope > p').boundingBox())?.height).toBeGreaterThan(40);
+  await prose.evaluate(element => {
+    let component = element.closest('.milkdown-host').__vueParentComponent;
+    while (!component.exposed?.restoreModeSelection) component = component.parent;
+    component.exposed.restoreModeSelection({ anchor: 0, head: 0 });
+  });
   const before = await page.evaluate(() => window.getSelection().anchorOffset);
   await page.keyboard.press('ArrowDown');
   await expect(prose.locator(':scope > p')).toHaveCount(1);

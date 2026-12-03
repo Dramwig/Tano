@@ -21,6 +21,7 @@ import type { FileEntry } from '@tano/protocol';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { tableFileId } from '../../data-tables/data-tables';
 
+const props = withDefaults(defineProps<{ dataTables?: boolean }>(), { dataTables: true });
 const emit = defineEmits<{ close: []; 'new-document': []; 'new-table': [] }>();
 const store = useWorkspaceStore();
 const query = ref('');
@@ -40,7 +41,7 @@ const matches = computed(() => {
     .filter(
       (file) =>
         file.kind === 'file' &&
-        (isMarkdown(file.path) || isDataTableFilePath(file.path)) &&
+        (isMarkdown(file.path) || (props.dataTables && isDataTableFilePath(file.path))) &&
         !isWorkspaceInternalPath(file.path) &&
         terms.every((term) => file.path.toLocaleLowerCase().includes(term)),
     )
@@ -56,7 +57,7 @@ const choices = computed<Choice[]>(() => [
   ...(!store.workspace?.readOnly
     ? [
         { id: 'create', get label() { return t('新建文档'); }, group: '' },
-        { id: 'create-table', get label() { return t('新建数据表'); }, group: '' },
+        ...(props.dataTables ? [{ id: 'create-table', get label() { return t('新建数据表'); }, group: '' }] : []),
       ]
     : []),
   ...matches.value.slice(0, 60).map((file) => ({

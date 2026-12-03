@@ -63,7 +63,8 @@ it('uses trusted inspection in a read-only turn with a working harness', async (
 
 it('advertises small working-copy edits and keeps the package staging option', () => {
   const schema = new Map(buildKernelTools(false).map(({ function: tool }) => [tool.name, tool]));
-  expect(schema.size).toBe(12);
+  expect(schema.size).toBe(13);
+  expect(schema.get('kernel_capabilities')?.description).toContain('JSON Schema');
   expect(schema.get('kernel_stage')?.parameters).toMatchObject({
     oneOf: [{ required: ['copyId'] }, { required: ['pkg'] }],
   });

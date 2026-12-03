@@ -5,6 +5,7 @@ test.use({ locale: 'zh-CN' });
 
 test('workspace search shows only the search bar until a query is entered', async ({ page }) => {
   await page.goto(process.env.TANO_NAV_TEST_URL || 'http://127.0.0.1:43845');
+  await expect(page.locator('.ProseMirror').first()).toBeVisible();
   await page.getByRole('button', { name: '查找文档', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '找到那一页' });
   const input = dialog.getByRole('searchbox');
@@ -36,8 +37,13 @@ const viewTabs = page => page.getByRole('tablist', { name: '侧边栏视图', ex
 // Sidebar views are icon tabs; views beyond the row's capacity live in the trailing "more" menu.
 async function selectView(page, name) {
   const tab = viewTabs(page).getByRole('tab', { name, exact: true });
-  if (await tab.count()) return tab.click();
-  await viewTabs(page).getByRole('tab', { name: '更多', exact: true }).click();
+  const overflow = viewTabs(page).locator('[role="tab"][aria-haspopup="menu"]');
+  await expect(tab.or(overflow).first()).toBeVisible();
+  if (await tab.count()) {
+    if (await tab.getAttribute('aria-selected') !== 'true') await tab.click();
+    return;
+  }
+  await overflow.click();
   await page.getByRole('menuitemradio', { name, exact: true }).click();
 }
 const selectedView = (page, name) => viewTabs(page).getByRole('tab', { name, exact: true, selected: true });
@@ -53,23 +59,25 @@ test('workspace browsing preserves content and assistant drafts across entry poi
   await selectView(page, '计划');
   await expect(editor).toBeVisible();
   expect(page.url()).toBe(original);
-  await expect(page.getByRole('button', { name: '计划范围', exact: true })).toBeDisabled();
+  await expect(page.getByRole('region', { name: '日历与来源', exact: true })
+    .getByRole('button', { name: '当前工作区', exact: true })).toBeVisible();
   await selectContext(page, 'home');
   await page.locator('.sidebar-navigation').getByRole('button', { name: '计划', exact: true }).click();
-  await expect(page.getByRole('button', { name: '计划范围', exact: true })).toBeEnabled();
+  await expect(page.getByRole('region', { name: '日历与来源', exact: true })
+    .getByRole('button', { name: '工作区', exact: true })).toBeVisible();
   await expect(editor).toBeVisible();
   expect(page.url()).toBe(original);
   await expect(page.locator('.sidebar-view-header')).toBeHidden();
   await selectContext(page, 'workspace');
   await selectView(page, '助手');
   await page.locator('.assistant-navigation-new').click();
-  await page.locator('.assistant-panel textarea').fill('尚未发送的助手草稿');
+  await page.locator('.assistant-panel .assistant-composer-input[contenteditable="true"]').fill('尚未发送的助手草稿');
   await selectView(page, '文件');
   await page.locator('.tree-row[title^="01-"]').click();
   await expect(editor).toBeVisible();
   await selectView(page, '助手');
   await page.locator('.assistant-navigation-session').first().click();
-  await expect(page.locator('.assistant-panel textarea')).toHaveValue('尚未发送的助手草稿');
+  await expect(page.locator('.assistant-panel .assistant-composer-input[contenteditable="true"]')).toHaveText('尚未发送的助手草稿');
   expect(errors).toEqual([]);
 });
 
@@ -80,7 +88,7 @@ test('mobile assistant can reopen navigation and return to a document', async ({
   await page.getByRole('group', { name: '文档导航', exact: true }).getByRole('button', { name: '展开侧栏', exact: true }).click();
   await selectView(page, '助手');
   await page.locator('.assistant-navigation-new').click();
-  await expect(page.locator('.assistant-panel textarea')).toBeVisible();
+  await expect(page.locator('.assistant-panel .assistant-composer-input[contenteditable="true"]')).toBeVisible();
   await expect(page.getByRole('dialog', { name: '工作区侧栏', exact: true })).toBeHidden();
   await page.getByRole('button', { name: '展开侧栏', exact: true }).click();
   await selectView(page, '文件');
@@ -140,11 +148,16 @@ test('module navigation keeps the main content until a sidebar item is opened', 
 
 test('legacy plugin navigation opens the merged sidebar', async ({ page }) => {
   await page.goto(process.env.TANO_NAV_TEST_URL || 'http://127.0.0.1:43845');
+  await expect(page.locator('.ProseMirror').first()).toBeVisible();
   await expect(page.locator('.sidebar-view-header')).toBeVisible();
-  await page.evaluate(() => {
+  const workspaceId = await page.evaluate(() => {
     const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
-    localStorage.setItem('tano.preference.navigationContext', JSON.stringify({ version: 1, context: 'workspace', workspaces: { [store.workspace.id]: { module: 'workspace', view: 'plugins' } } }));
+    return store.workspace.id;
   });
+  await page.addInitScript(id => {
+    if (window.top !== window) return;
+    localStorage.setItem('tano.preference.navigationContext', JSON.stringify({ version: 1, context: 'workspace', workspaces: { [id]: { module: 'workspace', view: 'plugins' } } }));
+  }, workspaceId);
   await page.reload();
   await expect(selectedView(page, '插件')).toBeVisible();
   const sidebar = page.getByRole('region', { name: '插件', exact: true });
@@ -157,7 +170,7 @@ test('legacy plugin navigation opens the merged sidebar', async ({ page }) => {
   await sidebar.getByLabel('更多操作', { exact: true }).click();
   const menuRadius = await page.evaluate(() => document.documentElement.hasAttribute('data-shape-theme') ? getComputedStyle(document.documentElement).getPropertyValue('--radius-card').trim() : '8px');
   await expect(sidebar.locator('details[open] .dropdown')).toHaveCSS('border-radius', menuRadius);
-  await expect(sidebar.locator('.outline-search')).toHaveCSS('border-radius', '6px');
+  await expect(sidebar.locator('.outline-search')).toHaveCSS('border-radius', '8px');
   await expect(sidebar.locator('details[open] .dropdown')).toHaveCSS('opacity', '1');
   await page.screenshot({ path: test.info().outputPath('plugin-explorer-controls.png') });
   await sidebar.getByRole('button', { name: '打开市场…', exact: true }).click();
@@ -167,17 +180,20 @@ test('legacy plugin navigation opens the merged sidebar', async ({ page }) => {
 
 });
 
-test('database creation and saved-view entry points are absent', async ({ page }) => {
+test('file-backed data table creation is available without legacy database entry points', async ({ page }) => {
   await page.goto(process.env.TANO_NAV_TEST_URL || 'http://127.0.0.1:43845');
-  await expect(page.locator('.tree-row').first()).toBeVisible();
+  await expect(page.locator('.ProseMirror').first()).toBeVisible();
   await expect(viewTabs(page).getByRole('tab', { name: '数据库与视图', exact: true })).toHaveCount(0);
-  await page.locator('.tree-row').first().click({ button: 'right' });
-  await expect(page.getByRole('menuitem', { name: /新建数据表|数据库视图/ })).toHaveCount(0);
+  await page.getByRole('treeitem', { name: '示例项目', exact: true }).click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: '在此新建数据表', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /数据库视图/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.keyboard.press('ControlOrMeta+Shift+P');
   const palette = page.getByRole('dialog', { name: '命令中心', exact: true });
   await expect(palette).toBeVisible();
-  for (const query of ['新建数据表', '新建配件选择表', '打开视图：']) {
+  await palette.getByRole('combobox', { name: '搜索命令' }).fill('新建数据表');
+  await expect(palette.getByRole('option', { name: /新建数据表/ })).toBeVisible();
+  for (const query of ['新建配件选择表', '打开视图：']) {
     await palette.getByRole('combobox', { name: '搜索命令' }).fill(query);
     await expect(palette.getByRole('option')).toHaveCount(0);
   }
@@ -199,6 +215,9 @@ test('existing table files still open from the file tree', async ({ page }) => {
 
 test('plugin explorer opens detail pages and restores independent sidebar views', async ({ page }) => {
  test.setTimeout(90000);
+ await page.addInitScript(() => {
+   if (window.top === window) localStorage.setItem('tano.preference.developerMode', 'true');
+ });
  await page.goto(process.env.TANO_NAV_TEST_URL || 'http://127.0.0.1:43845');
  await selectView(page, '插件');
  const explorer = page.locator('.plugin-explorer');

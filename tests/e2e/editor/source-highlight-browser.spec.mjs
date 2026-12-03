@@ -30,11 +30,11 @@ test('source highlighting runs in the real worker and applies patches, rapid edi
     const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('source-incremental.md', false, text);
   }, text);
-  await expect(page.locator('.ProseMirror')).toContainText('输入位置');
-  await page.getByRole('button', { name: '切换源码模式', exact: true }).first().click();
+  const richEditor = page.locator('.ProseMirror');
+  await expect(richEditor.getByText('输入位置', { exact: true })).toBeVisible();
+  await richEditor.press('Control+Shift+E');
   await expect.poll(() => page.evaluate(() => window.sourceWorkerState.replies)).toBeGreaterThan(0);
-  await page.locator('.cm-content').click();
-  await page.keyboard.press('Control+Home');
+  await page.locator('.cm-content').press('Control+Home');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('End');

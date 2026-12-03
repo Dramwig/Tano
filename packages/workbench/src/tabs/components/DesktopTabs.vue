@@ -208,6 +208,9 @@ const {
 } = drag;
 
 const { contextMenuElement, contextMenu, openContextMenu, contextAction } = menu;
+const detachBlocked = computed(() => contextMenu.value?.tabId
+  ? store.tabDetachBlockedMessage(contextMenu.value.tabId)
+  : undefined);
 
 async function onTabKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && hasActiveGesture()) {
@@ -452,7 +455,8 @@ async function onTabKeydown(event: KeyboardEvent) {
         </template>
         <template v-if="detachable">
           <div class="menu-divider" role="separator" />
-          <button type="button" role="menuitem" @click="contextAction('detach')">
+          <button type="button" role="menuitem" :disabled="!!detachBlocked" :title="detachBlocked"
+            :aria-description="detachBlocked" @click="contextAction('detach')">
             <ExternalLink :size="15" />{{ t('在新窗口中打开') }}
           </button>
         </template>

@@ -176,8 +176,8 @@ export function createWorkspaceSession(deps: WorkspaceSessionDeps) {
         ...requested.filter(
           (id) =>
             planned.has(id) ||
-            tabsLayout.isUtilityTab(id) ||
-            id.startsWith('plugin:'),
+            (!tabsLayout.isUnavailableTab(id) &&
+              (tabsLayout.isUtilityTab(id) || id.startsWith('plugin:'))),
         ),
         ...planned,
       ]),
@@ -263,7 +263,7 @@ export function createWorkspaceSession(deps: WorkspaceSessionDeps) {
       ?.map((id) => remapped.get(id) ?? id)
       .filter(
         (id) =>
-          tabsLayout.isUtilityTab(id) || documents.value.some((doc) => doc.id === id),
+          (!tabsLayout.isUnavailableTab(id) && tabsLayout.isUtilityTab(id)) || documents.value.some((doc) => doc.id === id),
       );
     tabIds.value = [...new Set([...(restored ?? []), ...documents.value.map((doc) => doc.id)])];
     const currentActive = remapped.get(activeId.value) ?? activeId.value;

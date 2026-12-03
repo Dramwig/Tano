@@ -1,4 +1,10 @@
 {
+  "该模块已停用": "Este módulo está desactivado",
+  "重新启用": "Volver a activar",
+  "Agent 工具链已切换到 {0}（SHA-256 {1}）": "La cadena de herramientas del agente cambió a {0} (SHA-256 {1})",
+  "Agent 工具链 {0} 的切换已取消。{1}": "Se canceló el cambio a la cadena de herramientas del agente {0}. {1}",
+  "Agent 工具链 {0} 的首次调用失败。{1}": "La primera llamada a la cadena de herramientas del agente {0} falló. {1}",
+  "回到上一版本": "Volver a la versión anterior",
   "功能": "Funciones",
   "权限": "Permisos",
   "插件中心…": "Centro de plugins…",
@@ -1596,6 +1602,7 @@
   "向右分屏": "Dividir a la derecha",
   "向下分屏": "Dividir a continuación",
   "在新窗口中打开": "Abrir en ventana nueva",
+  "此标签页不支持拆分窗口。": "Esta pestaña no se puede mover a otra ventana.",
   "关闭标签页": "Cerrar pestaña",
   "关闭其他标签页": "Cerrar otras pestañas",
   "关闭右侧标签页": "Cerrar pestañas a la derecha",

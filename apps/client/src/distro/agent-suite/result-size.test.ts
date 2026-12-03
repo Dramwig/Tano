@@ -49,10 +49,21 @@ it('keeps every factory kernel tool result below the assistant limit with a near
     },
   });
   await kernel.restoreAfterBoot();
+  const configSchema = { type: 'object', properties: { title: { type: 'string' } } };
   for (let index = 0; index < 30; index++) {
+    const capability = `test.contribution${index}`;
     await kernel.load({
-      manifest: { id: `test.inspection${index}`, abi: 1, origin: 'factory', domain: 'trusted', version: '1' },
-      activate() {},
+      manifest: {
+        id: `test.inspection${index}`, abi: 1, origin: 'factory', domain: 'trusted', version: '1', provides: [capability],
+      },
+      activate(ctx) {
+        ctx.provide(capability, { read() {}, write() {} }, {
+          reads: ['read'],
+          writes: ['write'],
+          documentation: { description: 'A test contribution.', configSchema },
+          binding: { validate() {}, describe: () => [], bind: () => () => {} },
+        });
+      },
     });
   }
   const turn = kernel.harness()!;
@@ -69,6 +80,14 @@ it('keeps every factory kernel tool result below the assistant limit with a near
   expect(packageBytes({ manifest, worker }).length).toBeGreaterThan(SANDBOX_LIMITS.sourceBytes - 1200);
   try {
     expect(await tool('kernel_inspect')).toMatchObject({ truncationNotice: expect.stringContaining('id') });
+    expect((await tool('kernel_capabilities')).capabilities).toContainEqual({
+      name: 'test.contribution0',
+      description: 'A test contribution.',
+      reads: ['read'],
+      writes: ['write'],
+      supportsConfig: true,
+      configSchema,
+    });
     const created = await tool('kernel_create_module', { manifest });
     const { copyId } = created;
     expect(await tool('kernel_write_module_file', { copyId, path: 'worker.js', content: worker })).toMatchObject({ ok: true });
@@ -93,7 +112,7 @@ it('keeps every factory kernel tool result below the assistant limit with a near
     expect(await tool('kernel_discard_copy', { copyId: checked })).toMatchObject({ discarded: true });
     expect(await tool('kernel_exit_takeover')).toMatchObject({ ok: true });
     expect(exercised).toEqual(new Set(turn.description.tools.map(tool => tool.name)));
-    expect(exercised.size).toBe(12);
+    expect(exercised.size).toBe(13);
   } finally {
     await turn.finish(true);
   }

@@ -47,6 +47,7 @@ export interface ModuleApproval {
   hash: string;
   diff: string;
   report: StageReport;
+  bindings: readonly string[];
 }
 
 export type ApprovalPresenter = (request: ModuleApproval, signal?: AbortSignal) => Promise<boolean>;

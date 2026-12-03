@@ -59,10 +59,14 @@ for (const mode of ['selection', 'fixed', 'bottom', 'left', 'right']) {
     expect(Math.abs(rect.x - point.x)).toBeLessThan(2);
     expect(Math.abs(rect.y - point.y)).toBeLessThan(2);
     await expect(menu.getByRole('menuitem')).toHaveCount(1);
-    await expect(menu.locator('.menu-shortcut')).toHaveText(/Ctrl \+ C|⌘ \+ C/);
+    const copyFormats = menu.getByRole('menuitem', { name: '复制为', exact: true });
+    await copyFormats.click();
+    const copy = menu.getByRole('menu', { name: '复制为', exact: true })
+      .getByRole('menuitem', { name: '复制 Markdown', exact: true });
+    await expect(copy.locator('.menu-shortcut')).toHaveText(/Ctrl \+ C|⌘ \+ C/);
     await page.evaluate(() => { window.__copiedMarkdown = null; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async text => { window.__copiedMarkdown = text; } } }); });
-    if (mode === 'fixed') await menu.getByRole('menuitem', { name: '复制 Markdown', exact: true }).press('ControlOrMeta+c');
-    else await menu.getByRole('menuitem', { name: '复制 Markdown', exact: true }).click();
+    if (mode === 'fixed') await copy.press('ControlOrMeta+c');
+    else await copy.click();
     await expect.poll(() => page.evaluate(() => window.__copiedMarkdown?.trim())).toBe(selected);
     await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toBe(markdown);
   });
@@ -78,6 +82,7 @@ test('right click text menu only offers copy and Escape preserves content', asyn
   await expect(menu).toBeHidden();
   await target.click({ button: 'right', position: { x: 300, y: 10 } });
   await expect(menu.getByRole('menuitem')).toHaveCount(1);
+  await menu.getByRole('menuitem', { name: '复制为', exact: true }).click();
   await expect(menu.getByRole('menuitem', { name: '复制 Markdown', exact: true })).toBeVisible();
   await expect(page.locator('.ProseMirror p')).toHaveText(`前文${selected}后文。`);
   await expect(target).toHaveText('工具栏测试');
@@ -132,7 +137,7 @@ for (const [action, expected, container = '折叠块'] of [
   const menu = page.getByRole('menu', { name: '2 个块的操作', exact: true });
   await expect(menu).toBeVisible();
   await expect(page.locator('.tano-block-selected')).toHaveCount(2);
-  await expect(menu.getByRole('menuitem', { name: '删除块', exact: true }).locator('.menu-shortcut')).toContainText('Backspace');
+  await expect(menu.getByRole('menuitem', { name: '删除块', exact: true }).locator('.shortcut-hint')).toHaveAttribute('aria-label', /Backspace/);
   if (action === '上移块') await menu.getByRole('menuitem', { name: action, exact: true }).press('Alt+ArrowUp');
   else await menu.getByRole('menuitem', { name: action, exact: true }).click();
   if (action === '合并放入新块') {
@@ -146,7 +151,7 @@ for (const [action, expected, container = '折叠块'] of [
   if (action === '合并放入新块') {
     await expect(page.locator('.ProseMirror')).toContainText('二');
     await expect(page.locator('.ProseMirror')).toContainText('三');
-    await page.locator('.tano-block-handle').nth(1).dispatchEvent('click');
+    await page.locator('.tano-block-handle[data-block-depth="0"][data-block-index="1"]').dispatchEvent('click');
     await page.locator('.block-context-menu').getByRole('menuitem', { name: '展开', exact: true }).click();
     await expect(paragraphs).toHaveText(['一', '二', '三', '四']);
   }

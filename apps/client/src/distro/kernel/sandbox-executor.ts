@@ -184,6 +184,7 @@ ${workerSource}
       },
       async ping() { await request('pong', { type: 'ping' }, SANDBOX_HEARTBEAT.timeoutMs); },
       async probe() { return ui?.probe?.(SANDBOX_LIMITS.probeMs); },
+      emitEvent(name, payload) { send({ type: 'event', name, payload }); },
       terminate: () => close(false),
       dispose: () => close(true),
     };

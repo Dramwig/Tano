@@ -9,6 +9,8 @@ const app = vi.hoisted(() => ({
   platform: vi.fn<() => Promise<void>>(),
   create: vi.fn(),
   feature: vi.fn<() => boolean>(),
+  factoryStart: vi.fn<() => Promise<void>>(),
+  factoryStop: vi.fn<() => Promise<void>>(),
   windowLabel: 'main',
   print: vi.fn<() => Promise<boolean>>(),
 }));
@@ -24,6 +26,18 @@ vi.mock('vue', async importOriginal => ({
 vi.mock('pinia', () => ({ createPinia: () => ({}) }));
 vi.mock('@tano/workbench/runtime', () => ({
   configureWorkbench: () => ({}), createLocalExtensions: () => ({}),
+}));
+vi.mock('@tano/workbench/distro', () => ({
+  factoryContributions: [{ id: 'shell', create: () => ({}) }],
+  useWorkbenchContributions: () => ({
+    register: () => () => {},
+    setEnableGroup: () => () => {},
+  }),
+}));
+vi.mock('./distro/factory/modules', () => ({
+  factoryCapabilityNames: [],
+  provideFactoryContributionCapabilities: () => {},
+  createFactoryModuleLoader: () => ({ start: app.factoryStart, stop: app.factoryStop }),
 }));
 vi.mock('@tano/workbench/stores/workspace', () => ({
   useWorkspaceStore: () => ({ workspace: null, documents: [] }),
@@ -52,6 +66,9 @@ beforeEach(() => {
   app.platform.mockReset().mockResolvedValue(undefined);
   app.create.mockReset();
   app.feature.mockReset().mockReturnValue(false);
+  app.factoryStart.mockReset().mockResolvedValue(undefined);
+  app.factoryStop.mockReset().mockResolvedValue(undefined);
+  Reflect.deleteProperty(window, '__TANO_FACTORY_MODULES__');
   app.windowLabel = 'main';
   app.print.mockReset().mockResolvedValue(false);
 });
@@ -110,6 +127,7 @@ it('mounts the workbench in the kernel child container when agentKernel is enabl
   expect(app.feature).toHaveBeenCalledExactlyOnceWith('agentKernel');
   expect(app.create).toHaveBeenCalledExactlyOnceWith(expect.anything(), { view: { name: 'WorkspaceShell' } });
   expect(app.mount).toHaveBeenCalledExactlyOnceWith(host);
+  expect(app.factoryStart).toHaveBeenCalledBefore(app.mount);
   expect(host.parentElement).toBe(root);
   expect(host.style.display).toBe('contents');
   expect(document.getElementById('tano-startup')).toBeNull();
@@ -121,6 +139,7 @@ it('mounts directly on #app when agentKernel is disabled', async () => {
   await start();
   expect(app.feature).toHaveBeenCalledExactlyOnceWith('agentKernel');
   expect(app.mount).toHaveBeenCalledExactlyOnceWith('#app');
+  expect(app.factoryStart).not.toHaveBeenCalled();
 });
 
 it.each([

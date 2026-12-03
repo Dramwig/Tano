@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkbenchContributions } from '../contributions/registry';
 import { computed, inject, onBeforeUnmount, onMounted, ref, toRefs, watch } from 'vue';
 import { splitNotice } from '../error-text';
 import { AlertTriangle, ArrowRight, FileText, LoaderCircle, X } from 'lucide-vue-next';
@@ -10,11 +11,6 @@ import {
   DocumentHistoryPanel,
   ImportPanel,
   MobileRecycle,
-  ObjectDetailModal,
-  PlanArchiveDialog,
-  PlanConnectionsDialog,
-  PlanDetailPanel,
-  SelectionTodoDialog,
   SshAuthPromptModal,
   SshConnectModal,
 } from '../workbench-async-components';
@@ -29,6 +25,7 @@ import PluginUiDialog from '../../plugins/components/PluginUiDialog.vue';
 import WorkbenchSettings from '../../settings/components/WorkbenchSettings.vue';
 import { vUiNode } from '../../ui-tree/vue';
 
+const contributions = useWorkbenchContributions();
 const shell = inject(workbenchShellKey);
 const modals = inject(workbenchModalsKey);
 if (!shell || !modals) throw new Error('Workbench context is required');
@@ -213,8 +210,9 @@ watch(
           selectedDiff = $event;
         "
       />
-      <ObjectDetailModal
-        v-if="objectDetail && workspace"
+      <component
+        :is="contributions.get('regions', 'object-detail')?.component"
+        v-if="objectDetail && workspace && contributions.get('regions', 'object-detail')"
         :key="`${workspace.id}:${objectDetail.record?.object.id ?? `new:${objectDetail.initialType ?? ''}`}`"
         :record="objectDetail.record"
         :initial-type="objectDetail.initialType"
@@ -222,27 +220,31 @@ watch(
         @open-reference="openObjectReference"
         @saved="objectDetail = { record: $event }"
       />
-      <PlanArchiveDialog
-        v-if="planArchiveOpen"
+      <component
+        :is="contributions.get('regions', 'plan-archive')?.component"
+        v-if="planArchiveOpen && contributions.get('regions', 'plan-archive')"
         :scope="calendarScope"
         @close="planArchiveOpen = false"
         @select-event="showPlanEvent"
       />
-      <PlanConnectionsDialog
-        v-if="planSync.dialogKind"
+      <component
+        :is="contributions.get('regions', 'plan-connections')?.component"
+        v-if="planSync.dialogKind && contributions.get('regions', 'plan-connections')"
         :initial-kind="planSync.dialogKind"
         @close="planSync.closeDialog()"
       />
-      <PlanDetailPanel
-        v-if="planDetail"
+      <component
+        :is="contributions.get('regions', 'plan-detail')?.component"
+        v-if="planDetail && contributions.get('regions', 'plan-detail')"
         :key="`${planDetail.source?.scope}:${planDetail.source?.id}:${planDetail.object.id}`"
         :record="planDetail"
         @close="planDetail = undefined"
         @open-reference="openPlanReference"
         @open-record="planDetail = $event"
       />
-      <SelectionTodoDialog
-        v-if="selectionTodo"
+      <component
+        :is="contributions.get('regions', 'selection-todo')?.component"
+        v-if="selectionTodo && contributions.get('regions', 'selection-todo')"
         :session="selectionTodo"
         @close="selectionTodo = undefined"
         @open-task="
@@ -268,6 +270,7 @@ watch(
 
       <NewTabPicker
         v-if="modal === 'newTab'"
+        :data-tables="!!contributions.get('fileHandlers', 'data-tables')"
         @close="modal = ''"
         @new-document="createNewDocument"
         @new-table="createNewEntry('table')"

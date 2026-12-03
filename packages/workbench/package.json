@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/App.vue",
     "./runtime": "./src/runtime.ts",
+    "./distro": "./src/shell/contributions/index.ts",
     "./features": "./src/features.ts",
     "./kernel/factory-tools": "./src/kernel/tool-definitions.ts",
     "./ui-tree": "./src/ui-tree/index.ts",

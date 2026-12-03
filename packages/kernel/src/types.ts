@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ModuleHistoryEntry } from './modules/index';
+import type { ModuleHistoryEntry, StageReport } from './modules/index';
 
 export const KERNEL_ABI_VERSION = 1 as const;
 
@@ -8,14 +8,38 @@ export type ExecutionDomain = 'trusted' | 'sandboxed';
 export type Disposer = () => void | Promise<void>;
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
+export type CapabilityConfig =
+  | null | boolean | number | string
+  | readonly CapabilityConfig[]
+  | { readonly [key: string]: CapabilityConfig };
+
 export interface CapabilityRequirement {
   readonly name: string;
   readonly optional?: boolean;
+  readonly config?: CapabilityConfig;
+}
+
+export interface CapabilityBinding {
+  validate(config: CapabilityConfig, manifest: ModuleManifest): StageReport | void;
+  describe(config: CapabilityConfig, manifest: ModuleManifest): readonly string[];
+  bind(moduleId: string, config: CapabilityConfig, context: CapabilityCaller): Disposer;
+}
+
+export interface CapabilityCaller {
+  readonly manifest: ModuleManifest;
+  readonly signal: AbortSignal;
 }
 
 export interface CapabilityEffects {
   readonly reads?: readonly string[];
   readonly writes?: readonly string[];
+  readonly binding?: CapabilityBinding;
+  /** These methods receive a trusted caller context before the declared RPC arguments. */
+  readonly contextual?: readonly string[];
+  readonly documentation?: {
+    description: string;
+    configSchema?: CapabilityConfig;
+  };
 }
 
 export interface ModuleManifest {
@@ -58,6 +82,7 @@ export interface KernelInspection {
     lastError?: string;
   }>;
   capabilities: Record<string, string>;
+  bindings: Array<{ moduleId: string; capability: string }>;
   surfaces: Record<string, string>;
   rootStack: string[];
   recentErrors: Array<{ moduleId: string; message: string }>;

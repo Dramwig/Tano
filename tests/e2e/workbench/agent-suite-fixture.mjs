@@ -3,7 +3,7 @@
 export const suitePrompt = version => `P3 自举验收 v${version}`;
 
 const self = 'agent.suite';
-export const versionString = version => version === 1 ? '1.1.0' : `${version}.0.0`;
+export const versionString = version => version === 1 ? '1.2.0' : `${version}.0.0`;
 const providerAnchor = "await kernel.provide('agent.harness',";
 const diffTool = {
   name: 'kernel_diff_module', description: '比较两个模块或工作副本的源码文件。',
@@ -36,7 +36,7 @@ ${providerAnchor}` };
   return { oldText, newText: oldText + '\n  throw new Error("P3 v4 deliberately fails the self-test");' };
 }
 
-function turnReceipts(request) {
+export function turnReceipts(request) {
   const start = request.messages.findLastIndex(message => message.role === 'user');
   const turn = request.messages.slice(start + 1);
   const calls = new Map(turn.flatMap(message => message.tool_calls ?? []).map(call => [call.id, call.function.name]));

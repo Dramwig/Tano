@@ -17,6 +17,7 @@ import {
 import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench, createLocalExtensions } from '../runtime';
 import { useWorkspaceStore } from '../stores/workspace';
+import { useWorkbenchContributions } from '../shell/contributions/registry';
 import { useAssistantStore } from '../assistant/store';
 import { pluginAssistantWireName } from './runtime/assistant-bridge';
 
@@ -431,6 +432,18 @@ describe('Combined Phase 0-4 Plugin Ecosystem End-to-End Integration', () => {
       });
       expect(aiRes.error).toBeUndefined();
       expect((aiRes.result as { data: { tag: string } }).data).toEqual({ tag: 'urgent' });
+
+      // Withdrawing the trusted UI group also suspends its Plugin V2 host.
+      const contributions = useWorkbenchContributions();
+      const group = { id: 'plugins', keepUnavailable: true, contributions: {} };
+      const withdraw = contributions.register(group);
+      await withdraw();
+      expect(workspace.pluginRuntime).toEqual([]);
+      expect(workspace.pluginCommands).toEqual([]);
+      expect(workspace.pluginHomeTabView).toBeNull();
+      expect(workspace.installedPlugins.some(plugin => plugin.manifest.id === 'suite-provider')).toBe(true);
+      contributions.register(group);
+      expect(workspace.pluginHomeTabView?.key).toBe('plugin:suite-provider:home');
 
       // Safe Mode via CloudExtension hook immediately disables custom homeTab & 3rd-party plugins
       workspace.setSafeMode(true);

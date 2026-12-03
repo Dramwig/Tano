@@ -18,6 +18,7 @@ const diagram = [
 const markdown = `## 跟一个完整例子\n\n正文：读取 README，告诉我项目怎么启动。\n\n\`\`\`mermaid\n${diagram}\n\`\`\`\n\n关键点：工具结果进入历史。\n\n后续正文。\n`;
 
 test('leaving Mermaid source restores the complete diagram in one frame', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => {

@@ -1,3 +1,4 @@
+import { useWorkbenchContributions } from '../contributions/registry';
 import { onBeforeUnmount, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { isElement } from '@tano/editor/dom-realm';
@@ -59,6 +60,7 @@ export interface WorkbenchKeybindingsDeps {
 }
 
 export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
+  const contributions = useWorkbenchContributions();
   const {
     store,
     assistant,
@@ -138,7 +140,8 @@ export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
     )
       return;
     let action: (() => void) | undefined;
-    const standardEditor = !!active.value && !editing.active && !editing.activeBusy;
+    const editorEnabled = !!contributions.get('fileHandlers', 'editor.markdown');
+    const standardEditor = editorEnabled && !!active.value && !editing.active && !editing.activeBusy;
     if (
       activeWindow.value.id === 'main' &&
       workspace.value &&
@@ -168,6 +171,7 @@ export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
     else if (
       workspace.value &&
       assistant.available &&
+      contributions.get('regions', 'assistant-panel') &&
       matchesShortcut(event, 'toggleAssistant', shortcuts.value)
     )
       action = toggleAssistant;

@@ -1,4 +1,10 @@
 {
+  "该模块已停用": "This module is disabled",
+  "重新启用": "Re-enable",
+  "Agent 工具链已切换到 {0}（SHA-256 {1}）": "Agent toolchain switched to {0} (SHA-256 {1})",
+  "Agent 工具链 {0} 的切换已取消。{1}": "Switch to Agent toolchain {0} was cancelled. {1}",
+  "Agent 工具链 {0} 的首次调用失败。{1}": "Agent toolchain {0} failed on its first call. {1}",
+  "回到上一版本": "Return to previous version",
   " · {0} 项": " · {0} items",
   " · 截止 {0}": " · Due {0}",
   " · 全天": " · All day",
@@ -3695,6 +3701,7 @@
   "在新标签页中打开": "Open in new tab",
   "在新窗口打开": "Open in new window",
   "在新窗口中打开": "Open in new window",
+  "此标签页不支持拆分窗口。": "This tab cannot be moved to a separate window.",
   "在行首输入 - 和空格，把想法逐条列出。": "Type - and Space at the start of a line to list ideas.",
   "在行首输入 - 和空格；按 Enter 继续添加下一项。": "Start a line with - and a space; press Enter to add another item.",
   "在行首输入 # 和空格，写一个标题。": "Type # and Space at the start of a line for a heading.",

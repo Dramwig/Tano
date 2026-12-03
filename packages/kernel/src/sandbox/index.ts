@@ -42,6 +42,7 @@ export interface SandboxInstance {
   call(name: string, method: string, args: readonly unknown[]): Promise<unknown>;
   ping(): Promise<void>;
   probe(): Promise<SandboxProbe | undefined>;
+  emitEvent?(name: string, payload: unknown): void;
   terminate(): void;
   /** Executors can offer a bounded graceful shutdown for healthy modules. */
   dispose?(): void | Promise<void>;

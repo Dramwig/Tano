@@ -7,6 +7,7 @@ export {
 export type { RecoveryCopy } from './recovery';
 export { STORAGE_CAPABILITY, type StorageCapability, type StorageDriver } from './storage';
 export { KERNEL_ABI_VERSION } from './types';
+export { MAX_CAPABILITY_CONFIG_BYTES } from './modules/capability-config';
 export { SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type BootGuardStore, type SandboxedModulePackage, type SandboxCall,
   type SandboxExecutor, type SandboxHost, type SandboxInstance, type SandboxProbe } from './sandbox/index';
 export type { TakeoverRenderer } from './root-stack';
@@ -14,6 +15,9 @@ export { MODULE_HISTORY_LIMIT, MODULES_CAPABILITY, type ApprovalPresenter, type 
   type ModuleStore, type ModuleVersion, type StageCheck, type StageIssue, type StageReport, type StageResult } from './modules/index';
 export { parseSandboxPackage, packageBytes } from './modules/package';
 export type {
+  CapabilityBinding,
+  CapabilityCaller,
+  CapabilityConfig,
   CapabilityEffects,
   CapabilityRequirement,
   Disposer,

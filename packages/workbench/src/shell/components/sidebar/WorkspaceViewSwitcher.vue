@@ -6,23 +6,26 @@ import { isNode } from '@tano/editor/dom-realm';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { t } from '../../../i18n/i18n';
 import { useWorkspaceStore } from '../../../stores/workspace';
-import { useAssistantStore } from '../../../assistant/store';
+import { useWorkbenchContributions } from '../../contributions/registry';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import PluginIcon from '../../../plugins/components/PluginIcon.vue';
 import { applyOverlayToWorkspaceViews } from '../../../plugins/runtime/overlay-mapping';
-import { Check, Ellipsis, FolderOpen, CalendarDays, Bot, Puzzle } from 'lucide-vue-next';
+import { Check, Ellipsis, FolderOpen } from 'lucide-vue-next';
 import { vUiNode } from '../../../ui-tree/vue';
 const store = useWorkspaceStore();
-const assistant = useAssistantStore();
+const contributions = useWorkbenchContributions();
 const props = defineProps<{ active: boolean; modelValue: string }>();
 const emit = defineEmits<{ open: []; 'update:modelValue': [value: string] }>();
 const views = computed(() => {
   const base = [
     { id: 'repository', label: t('文件'), icon: FolderOpen },
-    ...(store.workspaceSettings.showPlan ? [{ id: 'events', label: t('计划'), icon: CalendarDays }] : []),
-    ...(assistant.available ? [{ id: 'assistant', label: t('助手'), icon: Bot }] : []),
-    ...(store.workspaceSettings.showPlugins ? [{ id: 'plugin-views', label: t('插件'), icon: Puzzle }] : []),
-    ...store.pluginViews.filter(view => view.location === 'sidebar').map(view => ({ id: `plugin-sidebar:${view.key}`, label: view.label, icon: PluginIcon, pluginId: view.pluginId })),
+    ...contributions.entries('sidebarItems').flatMap(item =>
+      item.workspaceIcon && item.available !== false
+        ? [{ id: item.id, label: item.label, icon: item.workspaceIcon, open: item.open }]
+        : [],
+    ),
+    ...(contributions.get('sidebarItems', 'plugin-views') ? store.pluginViews : [])
+      .filter(view => view.location === 'sidebar').map(view => ({ id: `plugin-sidebar:${view.key}`, label: view.label, icon: PluginIcon, pluginId: view.pluginId })),
   ];
   const snapshot = store.overlaySnapshot;
   return applyOverlayToWorkspaceViews(base, snapshot?.hiddenSidebarItems, snapshot?.sidebarOrder);
@@ -69,6 +72,11 @@ function toggle() {
 }
 function select(id: string, fromMenu = false) {
   if (fromMenu) close(true);
+  const item = views.value.find(view => view.id === id);
+  if (item && 'open' in item && item.open) {
+    item.open();
+    return;
+  }
   if (id !== props.modelValue) emit('update:modelValue', id);
 }
 /** Roving focus across the tab row: arrows move, Enter/Space activate (manual activation). */

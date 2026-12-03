@@ -33,6 +33,16 @@ export function createApprovalPresenter(doc = document): ApprovalPresenter {
     const capabilities = request.manifest.requires ?? [];
     const capabilityNames = capabilities.map(({ name, optional }) => optional ? `${name}（可选）` : name);
     paragraph(`申请能力：${capabilityNames.join('、') || '无'}`);
+    if (request.bindings.length) {
+      const bindings = doc.createElement('ul');
+      bindings.setAttribute('aria-label', '工作台贡献');
+      for (const description of request.bindings) {
+        const item = doc.createElement('li');
+        item.textContent = description;
+        bindings.append(item);
+      }
+      dialog.append(bindings);
+    }
     if (request.privileged) {
       const warning = paragraph('特权能力：可修改其他模块。安装或切换模块版本仍需要你的批准。');
       warning.style.cssText = 'border:2px solid currentColor;padding:10px;border-radius:4px;font-weight:700';

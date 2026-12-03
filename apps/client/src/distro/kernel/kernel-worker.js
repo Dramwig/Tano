@@ -4,6 +4,7 @@ const pending = new Map();
 const provided = new Map();
 const disposed = [];
 const uiHandlers = new Set();
+const eventHandlers = new Set();
 const post = globalThis.postMessage.bind(globalThis);
 const encoder = new TextEncoder();
 const packets = createPackagePackets(limits, canTransferPackages);
@@ -70,6 +71,15 @@ Object.defineProperty(globalThis, 'kernel', {
       send({ type: 'log', level, message: String(message).slice(0, 1500), ...(data !== undefined && { data }) });
     },
     reportFailure,
+    events: Object.freeze({
+      on(name, handler) {
+        if (typeof name !== 'string' || typeof handler !== 'function' || closing) throw new Error('A named event handler is required');
+        if (eventHandlers.size >= limits.callsPerSecond) throw new Error('Too many event handlers');
+        const entry = { name, handler };
+        eventHandlers.add(entry);
+        return () => eventHandlers.delete(entry);
+      },
+    }),
     ui: Object.freeze({
       post(payload) {
         const message = { type: 'ui-state', payload };
@@ -114,6 +124,10 @@ addEventListener('message', async ({ data: packet }) => {
   } else if (data?.type === 'ui-message') {
     try { for (const handler of uiHandlers) await handler(data.payload); }
     catch (error) { reportFailure(error); }
+  } else if (data?.type === 'event' && !closing) {
+    try {
+      for (const entry of [...eventHandlers]) if (entry.name === data.name) await entry.handler(data.payload);
+    } catch (error) { reportFailure(error); }
   } else if (data?.type === 'deactivate' && !closing) {
     closing = true;
     for (const handler of disposed.reverse()) {

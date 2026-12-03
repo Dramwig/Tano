@@ -187,6 +187,7 @@ export const DEFAULT_DOCUMENT_COVER_BASE_URL = 'https://assets.tano.page/covers'
 export interface WorkbenchRuntime {
   adapter: WorkspaceAdapter;
   kernel?: WorkbenchKernelBridge;
+  contributionLoading?: 'kernel';
   /** Absolute, localized documentation root supplied by the product host. */
   documentationBaseUrl?: string;
   /** Optional HTTPS/relative base URL hosting curated document cover WebP files. */
