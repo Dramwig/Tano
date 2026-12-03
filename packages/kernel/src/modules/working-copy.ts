@@ -55,7 +55,7 @@ export function readLines(
   content: string, hash: string, offset = 1, limit = 400, column = 1,
 ) {
   if (![offset, limit, column].every(value => Number.isSafeInteger(value) && value >= 1)) {
-    throw new Error('offset、limit 和 column 必须为正整数');
+    throw new Error('offset, limit and column must be positive integers');
   }
   const lines = content.split(/\r?\n/);
   const totalLines = lines.length;
@@ -66,7 +66,7 @@ export function readLines(
   const stop = Math.min(totalLines, offset + Math.min(limit, 1000) - 1);
   while (nextOffset <= stop) {
     const line = lines[nextOffset - 1];
-    if (nextColumn > line.length + 1) throw new Error('column 超出当前行长度');
+    if (nextColumn > line.length + 1) throw new Error('column exceeds the line length');
     const source = line.slice(nextColumn - 1);
     const rendered = numbered(nextOffset, source);
     const bytes = jsonBytes(rendered) + 2;
@@ -90,7 +90,7 @@ export function readLines(
     text: output.join('\n'), totalLines, hash, baseHash: hash, startLine: offset, endLine,
     ...(nextOffset <= totalLines && {
       nextOffset, ...(nextColumn > 1 && { nextColumn }),
-      truncationNotice: `[输出已截断：显示第 ${offset}-${endLine} 行，共 ${totalLines} 行；可传 ${cursor} 继续读取]`,
+      truncationNotice: `[Truncated: lines ${offset}-${endLine} of ${totalLines}. Continue with ${cursor}.]`,
     }),
   };
 }
@@ -98,7 +98,7 @@ export function readLines(
 function excerpt(lines: string[], start: number, count: number) {
   return lines.slice(start, start + count).map((line, index) => {
     const text = fitText(line, 1000);
-    return numbered(start + index + 1, text === line ? line : text + '… [该行已截断]');
+    return numbered(start + index + 1, text === line ? line : text + '… [line truncated]');
   }).join('\n');
 }
 
@@ -132,22 +132,22 @@ function closestExcerpt(content: string, oldText: string) {
 export function hashConflict(hash: string) {
   return {
     ok: false, code: 'base_hash_conflict', hash, baseHash: hash,
-    error: '文件在读取后已被修改（baseHash 不一致），请重新调用 kernel_read_module_file 后再试',
+    error: 'File changed since reading (baseHash mismatch). Call kernel_read_module_file again.',
   } as const;
 }
 
 export function applyEdit(content: string, oldText: string, newText: string, baseHash: string, hash: string) {
   if (baseHash.trim() !== hash) return hashConflict(hash);
-  if (oldText.length === 0) return { ok: false, code: 'empty_match', error: 'oldText 不能为空' } as const;
+  if (oldText.length === 0) return { ok: false, code: 'empty_match', error: 'oldText must be non-empty' } as const;
   const index = content.indexOf(oldText);
   if (index < 0) {
     return {
-      ok: false, code: 'no_match', error: 'oldText 在文件中不存在，请核对最相似的片段及其缩进与换行',
+      ok: false, code: 'no_match', error: 'oldText not found. Check indentation and line breaks in the closest excerpt.',
       closest: closestExcerpt(content, oldText),
     } as const;
   }
   if (content.indexOf(oldText, index + 1) >= 0) {
-    return { ok: false, code: 'ambiguous_match', error: 'oldText 在文件中不唯一，请携带更多上下文行' } as const;
+    return { ok: false, code: 'ambiguous_match', error: 'oldText is ambiguous. Include more context lines.' } as const;
   }
   const updated = content.slice(0, index) + newText + content.slice(index + oldText.length);
   const first = content.slice(0, index).split('\n').length - 1;
@@ -156,6 +156,6 @@ export function applyEdit(content: string, oldText: string, newText: string, bas
   const start = Math.max(0, first - 3);
   const end = Math.min(lines.length, first + changedLines + 3);
   const context = end - start <= 14 ? excerpt(lines, start, end - start)
-    : excerpt(lines, start, 7) + '\n… [修改内容已截断]\n' + excerpt(lines, end - 7, 7);
+    : excerpt(lines, start, 7) + '\n… [edit truncated]\n' + excerpt(lines, end - 7, 7);
   return { ok: true, content: updated, context } as const;
 }

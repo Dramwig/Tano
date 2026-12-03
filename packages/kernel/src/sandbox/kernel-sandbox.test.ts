@@ -107,7 +107,7 @@ it('pushes root owners and restores mounted predecessors on exit', async () => {
   const factory = root.firstElementChild;
   await install(kernel, modulePackage());
   await install(kernel, modulePackage('test.other'));
-  expect(root.querySelector('[data-kernel-takeover="test.other"] button')?.textContent).toContain('退出');
+  expect(root.querySelector('[data-kernel-takeover="test.other"] button')?.textContent).toContain('Exit');
   expect(factory?.hasAttribute('inert')).toBe(true);
   expect(kernel.inspect().rootStack).toEqual(['factory', 'test.board', 'test.other']);
   await expect(kernel.exitTakeover()).resolves.toMatchObject({ id: 'test.other' });

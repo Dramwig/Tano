@@ -35,5 +35,8 @@ const diagnostics: Record<Exclude<UiLocale, 'zh-CN'>, DiagnosticsCopy> = {
 
 export function tanoRecoveryCopy(locale: UiLocale): Partial<RecoveryCopy> {
   const { failure: title, retry: restart } = startupCopy(locale);
-  return locale === 'zh-CN' ? { title } : { title, restart, ...diagnostics[locale] };
+  return locale === 'zh-CN' ? {
+    title, restart: '重新启动', recentErrors: '最近错误', restoreAgent: '恢复出厂 Agent',
+    copyErrors: '复制错误信息', copyFailed: '无法复制，请手动复制选中的错误信息。',
+  } : { title, restart, ...diagnostics[locale] };
 }

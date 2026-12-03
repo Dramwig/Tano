@@ -3,7 +3,7 @@ import { AGENT_HARNESS, MODULES_CAPABILITY, SANDBOX_HEARTBEAT, SANDBOX_LIMITS, t
 import { parsePluginJson, pluginRecord } from '@tano/protocol';
 import { createPluginSandbox, type PluginSandbox } from '@tano/workbench/plugins/sandbox';
 import { createPluginUiSandbox, type PluginUiSandbox } from '@tano/workbench/plugins/ui-sandbox';
-import workerSource from './kernel-worker.js?raw';
+import { kernelWorkerSource as workerSource } from '@tano/kernel/sandbox-glue';
 import { createPackagePackets } from './package-packets.mjs';
 import packetsSource from './package-packets.mjs?raw';
 

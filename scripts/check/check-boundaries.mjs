@@ -24,7 +24,7 @@ const workspaceDag = new Map([
   ['packages/protocol', new Set()],
   ['packages/markdown', new Set(['@tano/protocol'])],
   ['packages/editor', new Set(['@tano/protocol', '@tano/markdown'])],
-  ['packages/workbench', new Set(['@tano/protocol', '@tano/markdown', '@tano/editor'])],
+  ['packages/workbench', new Set(['@tano/kernel', '@tano/protocol', '@tano/markdown', '@tano/editor'])],
   ['apps/client', new Set(['@tano/kernel', '@tano/protocol', '@tano/markdown', '@tano/editor', '@tano/workbench'])],
   ['apps/mcp', new Set(['@tano/protocol'])],
 ]);

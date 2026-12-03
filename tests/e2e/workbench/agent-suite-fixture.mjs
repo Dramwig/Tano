@@ -3,7 +3,7 @@
 export const suitePrompt = version => `P3 自举验收 v${version}`;
 
 const self = 'agent.suite';
-export const versionString = version => version === 1 ? '1.2.0' : `${version}.0.0`;
+export const versionString = version => version === 1 ? '1.3.0' : `${version}.0.0`;
 const providerAnchor = "await kernel.provide('agent.harness',";
 const diffTool = {
   name: 'kernel_diff_module', description: '比较两个模块或工作副本的源码文件。',

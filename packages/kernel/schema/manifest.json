@@ -1,0 +1,76 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "SPDX-License-Identifier: Apache-2.0",
+  "$id": "urn:kernel:manifest:1",
+  "type": "object",
+  "required": [
+    "id",
+    "version",
+    "abi",
+    "origin",
+    "domain"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "abi": {
+      "const": 1
+    },
+    "origin": {
+      "enum": [
+        "factory",
+        "user",
+        "workspace",
+        "community"
+      ]
+    },
+    "domain": {
+      "enum": [
+        "trusted",
+        "sandboxed"
+      ]
+    },
+    "requires": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "optional": {
+            "type": "boolean"
+          },
+          "config": {}
+        }
+      }
+    },
+    "provides": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "surfaces": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    }
+  }
+}

@@ -38,10 +38,10 @@ it('unloads all modules, shows the reason and diagnostics, and wires restart and
     expect(kernel.inspect().modules.map(module => module.state)).toEqual(['disposed', 'disposed']);
     expect(root.querySelector('h1')?.textContent).toBe('Recovery');
     const details = root.querySelector('pre')?.textContent;
-    expect(details).toBe('boot failure\n\n最近错误\nexample: module diagnostic');
+    expect(details).toBe('boot failure\n\nRecent errors\nexample: module diagnostic');
     const [restartButton, copyButton] = root.querySelectorAll('button');
     expect(restartButton.textContent).toBe('Restart');
-    expect(copyButton.textContent).toBe('复制错误信息');
+    expect(copyButton.textContent).toBe('Copy error details');
     restartButton.click();
     copyButton.click();
     expect(restart).toHaveBeenCalledOnce();
@@ -58,7 +58,7 @@ it('uses literal plain text if building the recovery shell fails', async () => {
   vi.spyOn(root, 'replaceChildren').mockImplementationOnce(() => { throw new Error('DOM failed'); });
   await kernel.enterRecovery('<bad startup>');
   expect(root.childElementCount).toBe(0);
-  expect(root.textContent).toBe('启动失败\n<bad startup>');
+  expect(root.textContent).toBe('Startup failed\n<bad startup>');
 });
 
 it('does not replace the host fallback when recovery is aborted during cleanup', async () => {

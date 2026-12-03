@@ -56,13 +56,13 @@ const pomodoroSteps = Array.from({ length: 3 }, (_, index) => {
     name: `番茄钟 ${attempt}`, id, version: '1.0.0', kind: 'pomodoro', ms: 300_000,
     capability: 'workbench.views、workbench.commands',
     bindings: ['添加标签页「番茄钟」', '添加命令「开始」', '添加命令「暂停」'],
-    prompt: `请实际在工作台里安装一个番茄钟标签页并提供开始和暂停命令。模块为 ${id} 1.0.0。加载 kernel 工具，先调用 kernel_capabilities 查看真实的 JSON Schema。仅申请 workbench.views 和 workbench.commands（按此顺序），不声明 root。视图 id 为 timer，标签为「番茄钟」，icon 用允许的 Timer，UI 包含标题「番茄钟」、倒计时 <output> 和 role="status" 的「运行中」或「已暂停」。命令 id 为 start / pause，标题为「开始」/「暂停」。Worker 用 kernel.events.on("command", ({id}) => ...) 接收命令，用 kernel.ui.post 发送每秒更新的计时状态，界面通过 tanoView.onState 更新。不要在候选期打开页面。用 kernel_create_module 创建工作副本，再写入 worker.js、ui.html、ui.js。写 ui.html 后先用 kernel_read_module_source 取空 ui.js 的 baseHash。成功 kernel_stage({copyId}) 后调用 kernel_install 并结束本轮。预检失败请在同一副本修复。`,
+    prompt: `请实际在工作台里安装一个番茄钟标签页并提供开始和暂停命令。模块为 ${id} 1.0.0。加载 kernel 工具，先调用 kernel_capabilities 查看真实的 JSON Schema。仅申请 workbench.views 和 workbench.commands（按此顺序），不声明 root。视图 id 为 timer，标签为「番茄钟」，icon 用允许的 Timer，UI 包含标题「番茄钟」、倒计时 <output> 和 role="status" 的「运行中」或「已暂停」。命令 id 为 start / pause，标题为「开始」/「暂停」。Worker 用 kernel.events.on("command", ({id}) => ...) 接收命令，用 kernel.ui.post 发送每秒更新的计时状态，界面通过 kernelView.onState 更新。不要在候选期打开页面。用 kernel_create_module 创建工作副本，再写入 worker.js、ui.html、ui.js。写 ui.html 后先用 kernel_read_module_source 取空 ui.js 的 baseHash。成功 kernel_stage({copyId}) 后调用 kernel_install 并结束本轮。预检失败请在同一副本修复。`,
   };
 });
 const regressionSteps = [
   {
     name: '任务看板', id: boardId, version: '1.0.0', capability: 'workspace.files', ms: 300_000,
-    prompt: `请实际安装并打开只读任务看板 ${boardId} 1.0.0。先 load_tools 加载 kernel。用 kernel_create_module、kernel_write_module_file、kernel_stage({copyId})、kernel_install。manifest 的 abi 为 1，domain 为 sandboxed，只申请 workspace.files，surfaces 为 ["root"]。创建工具已经写好 manifest。Worker 用顶层 await 调用 workspace.files.list() 与 read(file.id)，从返回的 content 提取 Markdown 复选框，通过 kernel.ui.post({tasks}) 发送状态。ui.html 包含静态可见的 main、标题与「待处理」「已完成」两个列表；ui.js 由沙箱自动加载，通过 tanoView.onState 渲染任务，点击后用 tanoView.postMessage 请求临时移动。先写 worker.js 与 ui.html，再从工作副本文件列表取得 ui.js 的 hash 后写 ui.js；CSS 可留空。若预检或安装失败，在同一副本修复。成功后结束本轮。`,
+    prompt: `请实际安装并打开只读任务看板 ${boardId} 1.0.0。先 load_tools 加载 kernel。用 kernel_create_module、kernel_write_module_file、kernel_stage({copyId})、kernel_install。manifest 的 abi 为 1，domain 为 sandboxed，只申请 workspace.files，surfaces 为 ["root"]。创建工具已经写好 manifest。Worker 用顶层 await 调用 workspace.files.list() 与 read(file.id)，从返回的 content 提取 Markdown 复选框，通过 kernel.ui.post({tasks}) 发送状态。ui.html 包含静态可见的 main、标题与「待处理」「已完成」两个列表；ui.js 由沙箱自动加载，通过 kernelView.onState 渲染任务，点击后用 kernelView.postMessage 请求临时移动。先写 worker.js 与 ui.html，再从工作副本文件列表取得 ui.js 的 hash 后写 ui.js；CSS 可留空。若预检或安装失败，在同一副本修复。成功后结束本轮。`,
   },
   {
     name: 'v1.2 → v2', id: 'agent.suite', version: '2.0.0', capability: 'kernel.modules', ms: 600_000,
@@ -179,7 +179,7 @@ try {
     try { return { ...turn.version, tools: turn.description.tools.map(tool => tool.name) }; }
     finally { await turn.finish(true); }
   });
-  await expect.poll(async () => (factory = await active())?.version, { timeout: 15_000 }).toBe('1.2.0');
+  await expect.poll(async () => (factory = await active())?.version, { timeout: 15_000 }).toBe('1.3.0');
   factory.worker = await page.evaluate(async () => {
     const turn = window.suiteEvaluation.kernel.harness();
     try {

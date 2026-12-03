@@ -1,14 +1,9 @@
 import { parsePluginJson, pluginRecord, type PluginJson, type PluginUiBundle } from '@tano/protocol';
 import { resolvedTheme, themeChangedEvent } from '../../appearance/theme';
-import outerSource from './ui-outer.js?raw';
+import { uiSandboxBootstrap, uiSandboxHash, uiInnerBootstrap, uiInnerHash, viewClientSource } from '@tano/kernel/sandbox-glue';
 import clientSource from './ui-client.js?raw';
-import innerSource from './ui-inner.js?raw';
 
-// Keep the hash in desktop CSP in sync using the sandbox hash regression test.
-export const uiSandboxBootstrap = outerSource.replaceAll('\r\n', '\n');
-export const uiSandboxHash = 'sha256-mttmlt/RorVenHE6uCEgyXxhCOzmzxA4bSqs3JcgTSI=';
-export const uiInnerBootstrap = innerSource.replaceAll('\r\n', '\n');
-export const uiInnerHash = 'sha256-P5ZdN4WrfG4W8bRc6EVq4b3kO6ADXLEDtdOYQg0IEzE=';
+export { uiSandboxBootstrap, uiSandboxHash, uiInnerBootstrap, uiInnerHash };
 export interface PluginUiProbeResult {
   domNodeCount: number;
   textPreview: string;
@@ -97,7 +92,7 @@ export function createPluginUiSandbox(container: HTMLElement, bundle: PluginUiBu
     if (initialized) { fail('插件界面容器发生了未授权导航'); return; }
     initialized = true;
     // Vue may wrap component props in a Proxy, which structured clone cannot transfer.
-    frame.contentWindow?.postMessage({ type: 'tano-view-init', bundle: { html: bundle.html, css: bundle.css, source: bundle.source }, clientSource: `const initialTheme = ${JSON.stringify(resolvedTheme())};\n${clientSource}`, innerSource: uiInnerBootstrap, innerHash: uiInnerHash, state: latest }, '*', [channel.port2]);
+    frame.contentWindow?.postMessage({ type: 'tano-view-init', frameTitle: '插件自定义界面', navigationError: '插件界面发生了未授权导航', bundle: { html: bundle.html, css: bundle.css, source: bundle.source }, clientSource: `const initialTheme = ${JSON.stringify(resolvedTheme())};\n${viewClientSource}\n${clientSource}`, innerSource: uiInnerBootstrap, innerHash: uiInnerHash, state: latest }, '*', [channel.port2]);
   };
   frame.srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '${uiSandboxHash}' '${uiInnerHash}' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><script>${uiSandboxBootstrap}</script>`;
   container.append(frame);

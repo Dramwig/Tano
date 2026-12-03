@@ -16,13 +16,13 @@ interface Copy {
 }
 
 function filePath(path: string): ModulePath {
-  if (!modulePaths.some(allowed => allowed === path)) throw new Error('未知模块文件');
+  if (!modulePaths.some(allowed => allowed === path)) throw new Error('Unknown module file');
   return path as ModulePath;
 }
 
 function getFile(files: ModuleFiles, path: ModulePath) {
   const content = files[path];
-  if (content === undefined) throw new Error(`找不到模块文件 ${path}`);
+  if (content === undefined) throw new Error(`Module file not found: ${path}`);
   return content;
 }
 
@@ -45,7 +45,7 @@ function validatedSummary(files: ModuleFiles) {
     }, manifest.origin === 'factory' ? 'factory' : 'user').manifest;
     return { manifest: { id, version, abi, origin, domain } };
   } catch {
-    return { manifest: null, notice: 'manifest.json 尚未通过校验，请读取该文件检查。' };
+    return { manifest: null, notice: 'Read manifest.json to inspect validation errors.' };
   }
 }
 
@@ -74,14 +74,14 @@ export function createWorkingCopies(
 
   function get(copyId: string) {
     const copy = copies.get(copyId);
-    if (!copy) throw new Error('工作副本不存在、已丢弃或已淘汰');
+    if (!copy) throw new Error('Working copy missing, discarded or evicted');
     put(copyId, copy);
     return copy;
   }
 
   function active(id: string) {
     const pkg = source(id);
-    if (!pkg) throw new Error('找不到当前启用的沙箱模块');
+    if (!pkg) throw new Error('Active sandbox module not found');
     return pkg;
   }
 
@@ -141,24 +141,24 @@ export function createWorkingCopies(
       const name = filePath(path);
       const previous = get(copyId).files[name];
       if (previous !== undefined) {
-        if (!baseHash?.trim()) throw new Error('覆写已有文件必须提供 baseHash，请先调用 kernel_read_module_file');
+        if (!baseHash?.trim()) throw new Error('Overwriting a file requires baseHash. Call kernel_read_module_file first.');
         const hash = await textHash(previous);
         if (hash !== baseHash.trim()) return hashConflict(hash);
       } else if (baseHash !== undefined) {
-        throw new Error('文件不存在，请重新查看工作副本的文件列表');
+        throw new Error('File missing. Check the working copy file list.');
       }
       return update(copyId, name, content, previous);
     },
     discard: (copyId: string) => ({ ok: true, discarded: copies.delete(copyId) }),
     forStage(copyId: string) {
       const copy = get(copyId);
-      if (copy.files['worker.js'] === undefined) throw new Error('请先在工作副本中写入 worker.js');
+      if (copy.files['worker.js'] === undefined) throw new Error('Write worker.js in the working copy first');
       let pkg;
       try { pkg = filesPackage(copy.files); }
-      catch { throw new Error('manifest.json 不是有效的 JSON，请修正后重新预检'); }
+      catch { throw new Error('Invalid manifest.json. Fix the JSON before staging.'); }
       const manifest = userManifest(pkg.manifest);
       if (manifest.version === copy.baseVersion && copy.baseVersion !== undefined) {
-        throw new Error('请在 manifest.json 中修改 version，再重新预检');
+        throw new Error('Change the version in manifest.json before staging');
       }
       return { pkg: { ...pkg, manifest }, baseId: copy.baseId };
     },

@@ -164,7 +164,7 @@ export function createKernel(options: KernelOptions = {}) {
           const copy = forStage(selection.copyId);
           const { id } = copy.pkg.manifest;
           if (id !== copy.baseId && (modules.has(id) || candidates.has(id) || manager.historyFor(id).length)) {
-            throw new Error('manifest.json 的 id 已被另一个模块使用，请沿用原 id 或使用未占用的 id');
+            throw new Error('The manifest id is already in use. Keep the original id or choose an unused id.');
           }
           pkg = copy.pkg;
         }

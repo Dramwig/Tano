@@ -9,19 +9,8 @@ export interface PluginSandbox {
 export type PluginSandboxFactory = (source: string, receive: (message: unknown) => void, failed: (error: string) => void,
   options?: { workerPrelude?: string }) => PluginSandbox;
 
-/** The outer frame is trusted glue only. Plugin code has no DOM, storage, cookies or IPC. */
-export const sandboxBootstrap = `addEventListener('message', function initialize(event) {
-  if (event.source !== parent || event.data?.type !== 'tano-plugin-init' || !event.ports[0]) return;
-  removeEventListener('message', initialize);
-  const port = event.ports[0];
-  const url = URL.createObjectURL(new Blob([event.data.source], { type: 'text/javascript' }));
-  const worker = new Worker(url);
-  URL.revokeObjectURL(url);
-  port.onmessage = event => worker.postMessage(event.data);
-  worker.onmessage = event => port.postMessage(event.data);
-  worker.onerror = event => { event.preventDefault(); port.postMessage({ type: 'failed', error: event.message || '插件脚本执行失败' }); };
-  addEventListener('pagehide', () => { worker.terminate(); port.close(); });
-});`;
+export { sandboxBootstrap } from '@tano/kernel/sandbox-glue';
+import { sandboxBootstrap } from '@tano/kernel/sandbox-glue';
 
 export const createPluginSandbox: PluginSandboxFactory = (source, receive, failed, options) => {
   const frame = document.createElement('iframe');
@@ -40,7 +29,7 @@ export const createPluginSandbox: PluginSandboxFactory = (source, receive, faile
   };
   // The frame's opaque origin and its restrictive CSP also apply to the blob Worker.
   // There are no plugin-controlled URLs or HTML in this document.
-  frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HqAH3w25zKsq8qlxnq/FqwEwwxm4jFIT+lkTXMahrdU=' blob:; worker-src blob:; connect-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><script>${sandboxBootstrap}</script>`;
+  frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8uwCEjktGw3SUIGoQYbNNVXl/pwk+fiVdOEI9G0PxIg=' blob:; worker-src blob:; connect-src 'none'; child-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><script>${sandboxBootstrap}</script>`;
   document.body.append(frame);
   const teardown = () => {
     channel.port1.close(); channel.port2.close(); frame.remove();

@@ -21,7 +21,7 @@ export function stageInput(input: unknown): { pkg: unknown } | { copyId: string 
     if (Object.hasOwn(input, 'copyId')) {
       const { copyId } = input as { copyId: unknown };
       if (hasPackage || typeof copyId !== 'string' || !copyId.trim()) {
-        throw new Error('预检只接受一个 pkg 或 copyId 参数');
+        throw new Error('Stage requires exactly one of pkg and copyId');
       }
       return { copyId };
     }
@@ -206,7 +206,7 @@ export function createModuleManager(options: {
     async stage(input: unknown) {
       try {
         const selection = stageInput(input);
-        if ('copyId' in selection) throw new Error('工作副本只对创建它的模块可见');
+        if ('copyId' in selection) throw new Error('Working copies are private to the creating module');
         return stagePackage(selection.pkg, 'user', true);
       } catch (error) {
         return stageFailure(error);

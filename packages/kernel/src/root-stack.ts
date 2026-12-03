@@ -100,7 +100,7 @@ export class RootStack {
         name.textContent = scope.manifest.id;
         const exit = doc.createElement('button');
         exit.type = 'button';
-        exit.textContent = '退出并返回工作台';
+        exit.textContent = 'Exit takeover';
         exit.addEventListener('click', () => this.exit?.());
         bar.append(name, exit);
       }

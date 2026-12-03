@@ -10,12 +10,12 @@ export interface RecoveryCopy {
 }
 
 const defaultCopy: RecoveryCopy = {
-  title: '启动失败',
-  recentErrors: '最近错误',
-  restart: '重新启动',
-  restoreAgent: '恢复出厂 Agent',
-  copyErrors: '复制错误信息',
-  copyFailed: '无法复制，请手动复制选中的错误信息。',
+  title: 'Startup failed',
+  recentErrors: 'Recent errors',
+  restart: 'Restart',
+  restoreAgent: 'Restore factory Agent',
+  copyErrors: 'Copy error details',
+  copyFailed: 'Copy failed. Copy the selected error details manually.',
 };
 
 export function renderRecovery(
