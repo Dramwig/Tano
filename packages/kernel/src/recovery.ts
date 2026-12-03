@@ -4,6 +4,7 @@ export interface RecoveryCopy {
   title: string;
   recentErrors: string;
   restart: string;
+  restoreAgent: string;
   copyErrors: string;
   copyFailed: string;
 }
@@ -12,6 +13,7 @@ const defaultCopy: RecoveryCopy = {
   title: '启动失败',
   recentErrors: '最近错误',
   restart: '重新启动',
+  restoreAgent: '恢复出厂 Agent',
   copyErrors: '复制错误信息',
   copyFailed: '无法复制，请手动复制选中的错误信息。',
 };
@@ -22,6 +24,7 @@ export function renderRecovery(
   errors: readonly string[],
   copyOverride?: Partial<RecoveryCopy>,
   restart?: () => void,
+  restoreAgent?: () => void,
 ): void {
   const copy = { ...defaultCopy, ...copyOverride };
   const details = errors.length ? [reason, '', copy.recentErrors, ...errors].join('\n') : reason;
@@ -51,6 +54,7 @@ export function renderRecovery(
     const status = doc.createElement('p');
     status.setAttribute('role', 'status');
     addButton(copy.restart, restart ?? (() => doc.defaultView?.location.reload()));
+    if (restoreAgent) addButton(copy.restoreAgent, restoreAgent);
     addButton(copy.copyErrors, async () => {
       try {
         const clipboard = doc.defaultView?.navigator.clipboard;

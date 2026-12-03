@@ -124,9 +124,9 @@ it('mounts directly on #app when agentKernel is disabled', async () => {
 });
 
 it.each([
-  ['zh-CN', '无法打开同页', '重新启动', '复制错误信息'],
-  ['en-US', 'Unable to open Tano', 'Reload', 'Copy error details'],
-])('shows localized kernel recovery for %s when workbench activation fails', async (locale, title, restart, copy) => {
+  ['zh-CN', '无法打开同页', '重新启动', '恢复出厂 Agent', '复制错误信息'],
+  ['en-US', 'Unable to open Tano', 'Reload', 'Restore factory Agent', 'Copy error details'],
+])('shows localized kernel recovery for %s when workbench activation fails', async (locale, title, restart, restoreAgent, copy) => {
   app.feature.mockReturnValue(true);
   app.mount.mockImplementation(() => { throw new Error('Workbench mount failed'); });
   localStorage.setItem(localePreferenceKey, locale);
@@ -135,7 +135,7 @@ it.each([
   const root = document.getElementById('app')!;
   expect(root.querySelector('h1')?.textContent).toBe(title);
   expect(root.querySelector('pre')?.textContent).toContain('Workbench mount failed');
-  expect([...root.querySelectorAll('button')].map(button => button.textContent)).toEqual([restart, copy]);
+  expect([...root.querySelectorAll('button')].map(button => button.textContent)).toEqual([restart, restoreAgent, copy]);
   expect(app.tick).not.toHaveBeenCalled();
 });
 

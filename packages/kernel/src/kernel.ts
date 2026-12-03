@@ -44,6 +44,7 @@ export interface KernelOptions {
   onTakeover?: (manifest: ModuleManifest | undefined) => void;
   onNotice?: (notice: KernelNotice) => void;
   factoryAgentSuite?: SandboxedModulePackage;
+  onRestoreFactoryAgent?: () => void;
 }
 
 type LoadableModule = KernelModule | SandboxedModulePackage;
@@ -486,11 +487,19 @@ export function createKernel(options: KernelOptions = {}) {
       if (report.errors.length) throw new Error(report.errors[0].message);
       const current = readSource(AGENT_SUITE_ID);
       const save = () => { if (select) manager.selectFactory(AGENT_SUITE_ID); };
+      if (select) {
+        await activeTurn?.session.finish(false);
+        if (recovery) {
+          save();
+          const restart = options.restart ?? (() => surfaces.root.host?.ownerDocument.defaultView?.location.reload());
+          restart();
+          return { ok: true, id: AGENT_SUITE_ID, hash, version: pkg.manifest.version, migrated: false };
+        }
+      }
       if (current?.manifest.origin === 'factory' && modules.get(AGENT_SUITE_ID)?.hash === hash) {
         save();
         return { ok: true, id: AGENT_SUITE_ID, hash, version: pkg.manifest.version, migrated: false };
       }
-      if (select) await activeTurn?.session.finish(false);
       const result = await applySandbox(pkg, hash, save, undefined, false);
       return result.ok ? { ...result, id: AGENT_SUITE_ID, hash, version: pkg.manifest.version } : result;
     } catch (error) {
@@ -554,7 +563,7 @@ export function createKernel(options: KernelOptions = {}) {
       signal?.throwIfAborted();
       renderRecovery(host, errorMessage(reason),
         recentErrors.slice(-5).map(({ moduleId, message }) => `${moduleId}: ${message}`),
-        options.recoveryCopy, options.restart);
+        options.recoveryCopy, options.restart, options.onRestoreFactoryAgent);
     });
     return recovery;
   }

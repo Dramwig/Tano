@@ -3,7 +3,8 @@
 import { KERNEL_ABI_VERSION, type ModuleApproval } from '@tano/kernel';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApprovalPresenter } from './approval';
-import { createTakeoverBar } from './window-bar';
+import { createFactoryAgentRestore } from './restore-agent';
+import { createKernelHostChrome, createTakeoverBar } from './window-bar';
 
 const request: ModuleApproval = {
   operation: 'install',
@@ -69,4 +70,26 @@ it('provides an exit on the browser window bar', () => {
   expect(buttons).toHaveLength(1);
   buttons[0].click();
   expect(exit).toHaveBeenCalledOnce();
+});
+
+it('asks once before resetting the agent and lets the user cancel without changing it', async () => {
+  const restore = vi.fn().mockResolvedValue({ ok: true, version: '1.0.0' });
+  const report = vi.fn();
+  const requestRestore = createFactoryAgentRestore(restore, report);
+  const chrome = createKernelHostChrome(document, requestRestore);
+  chrome.onNotice({ kind: 'boot-skip', id: 'agent.suite', message: 'Interrupted' });
+  const notice = document.querySelector('[data-kernel-chrome="notice"]')!;
+  const entry = notice.querySelector('button')!;
+  expect(entry.textContent).toBe('恢复出厂 Agent');
+  entry.click();
+  const query = () => document.querySelector('[data-kernel-chrome="restore-agent"]')!.shadowRoot!;
+  expect(query().activeElement?.textContent).toBe('取消');
+  (query().activeElement as HTMLButtonElement).click();
+  expect(restore).not.toHaveBeenCalled();
+  entry.click();
+  entry.click();
+  expect(document.querySelectorAll('[data-kernel-chrome="restore-agent"]')).toHaveLength(1);
+  [...query().querySelectorAll('button')].find(button => button.textContent === '确认恢复')!.click();
+  await vi.waitFor(() => expect(report).toHaveBeenCalledWith('已恢复出厂 Agent 1.0.0。', true));
+  expect(restore).toHaveBeenCalledOnce();
 });

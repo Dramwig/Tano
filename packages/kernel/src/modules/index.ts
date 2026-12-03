@@ -64,7 +64,7 @@ export interface ModuleHistoryEntry {
 }
 
 export interface KernelNotice {
-  kind: 'boot-skip' | 'sandbox-failure';
+  kind: 'boot-skip' | 'sandbox-failure' | 'factory-agent-restored';
   id: string;
   message: string;
 }
