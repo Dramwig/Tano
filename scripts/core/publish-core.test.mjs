@@ -29,7 +29,7 @@ async function fixture() {
   await writeFile(join(out, 'core-registry.json'), manifestBytes);
   await mkdir(join(out, 'smoke'));
   await writeFile(join(out, 'smoke/summary.json'), JSON.stringify({ sourceCommit: manifest.sourceCommit,
-    distributionSha256: sha256(manifestBytes), passed: ['installation', 'workbench-production-build', 'mcp-roundtrip'] }));
+    distributionSha256: sha256(manifestBytes), passed: ['installation', 'workbench-production-build', 'mcp-roundtrip', 'kernel-esm'] }));
   const evidencePath = join(out, 'evidence.json');
   await writeFile(evidencePath, JSON.stringify({ sourceCommit: manifest.sourceCommit,
     commands: ['npm run check', 'npm run test:native', 'npm run mcp:smoke', 'npm run core:registry:smoke'].map(command => ({ command, exitCode: 0 })) }));
@@ -42,7 +42,7 @@ it('keeps the dry run offline and previews the same Core distribution', async ()
   const run = vi.fn();
   const loadAuth = vi.fn();
   await expect(publishCore({ ...f, npmCli: '/npm.js', run, loadAuth })).resolves.toEqual(f.manifest);
-  expect(run).toHaveBeenCalledTimes(5);
+  expect(run).toHaveBeenCalledTimes(6);
   for (const [, args] of run.mock.calls) expect(args).toEqual(expect.arrayContaining(['publish', '--dry-run']));
   expect(f.fetchImpl).not.toHaveBeenCalled();
   expect(loadAuth).not.toHaveBeenCalled();
@@ -53,7 +53,7 @@ it('retries a partial publication by skipping only identical existing versions',
     if (command === 'git') return args[0] === 'rev-parse' ? f.manifest.sourceCommit : '';
     if (args[1] === 'view') {
       const item = f.manifest.packages.find(p => args[2].startsWith(p.publishedName + '@'));
-      if (item === f.manifest.packages[0]) return JSON.stringify({ dist: { integrity: item.integrity }, tanoCore: { sourceCommit: f.manifest.sourceCommit } });
+      if (item.name === '@tano/protocol') return JSON.stringify({ dist: { integrity: item.integrity }, tanoCore: { sourceCommit: f.manifest.sourceCommit } });
       const error = new Error('missing'); error.stderr = 'E404'; throw error;
     }
     if (args[1] === 'publish') published.push(args[2]);
@@ -61,7 +61,7 @@ it('retries a partial publication by skipping only identical existing versions',
   };
   await publishCore({ ...f, apply: true, npmCli: '/npm.js', run,
     fetchImpl: async url => url === protocolUrl ? new Response() : Response.json({ version: { checksum: f.manifest.native.sha256 } }) });
-  expect(published).toHaveLength(4);
+  expect(published).toHaveLength(5);
   expect(published.some(path => path.endsWith('protocol.tgz'))).toBe(false);
 });
 it('rejects a version collision before any remote writes', async () => {
@@ -140,7 +140,7 @@ it('publishes the complete set without passing the npm token to Cargo or enablin
       return 'dramwig';
     },
   });
-  expect(commands.filter(c => c.args[1] === 'publish')).toHaveLength(5);
+  expect(commands.filter(c => c.args[1] === 'publish')).toHaveLength(6);
   expect(commands.some(c => c.command === 'cargo' && c.args[0] === 'publish')).toBe(true);
   expect(disposed).toBe(true);
 });

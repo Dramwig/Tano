@@ -50,6 +50,8 @@ const run = async (name, command, args, cwd = project) => {
   } finally { await new Promise(resolve => log.end(resolve)); }
 };
 try {
+  const { corePackages } = await import('../core/core-distribution.mjs');
+  assert.deepEqual(manifest.packages.map(p => p.name).sort(), corePackages.map(name => '@tano/' + name).sort());
   const scopes = new Set(manifest.packages.map(p => p.publishedName.split('/')[0]));
   await writeFile(join(project, '.npmrc'), [...scopes].map(scope => `${scope}:registry=${origin}`).join('\n') + '\n');
   const dependencies = Object.fromEntries(manifest.packages.map(p => [p.name,
@@ -79,10 +81,13 @@ createApp(Workbench).use(createPinia()).mount('#app');\n`);
   // Match the actual cloud consumer: absolute public asset URLs belong to its host.
   await writeFile(join(project, 'vite.config.mjs'), "import { defineConfig } from 'vite'; import vue from '@vitejs/plugin-vue'; export default defineConfig({ plugins: [vue({ template: { transformAssetUrls: { includeAbsolute: false } } })], build: { outDir: 'dist' } });\n");
   await run('build', process.execPath, [join(project, 'node_modules/vite/bin/vite.js'), 'build']);
+  const lifecycle = await readFile(resolve('examples/kernel-distros/hello/tests/lifecycle.mjs'), 'utf8');
+  await writeFile(join(project, 'kernel-test.mjs'), lifecycle);
+  await run('kernel-esm', process.execPath, ['--test', 'kernel-test.mjs']);
   await run('mcp', process.execPath, [resolve('scripts/smoke/mcp-smoke.mjs'), join(project, 'node_modules/@tano/mcp/dist/tano-mcp.cjs')], process.cwd());
   await writeFile(join(logDirectory, 'summary.json'), JSON.stringify({ sourceCommit: manifest.sourceCommit,
     distributionSha256: createHash('sha256').update(await readFile(join(directory, 'core-registry.json'))).digest('hex'),
-    passed: ['installation', 'workbench-production-build', 'mcp-roundtrip'] }, null, 2) + '\n');
+    passed: ['installation', 'workbench-production-build', 'mcp-roundtrip', 'kernel-esm'] }, null, 2) + '\n');
   console.log(`PASS isolated registry installation, Vue/workbench production build and shipped MCP roundtrip: Core ${manifest.version}`);
 } finally {
   await new Promise(resolve => server.close(resolve));

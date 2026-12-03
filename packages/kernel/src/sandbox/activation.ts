@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ModuleScope } from '../scope';
-import type { ModuleContext } from '../types';
-import { isSandboxMethod, SANDBOX_LIMITS, type SandboxedModulePackage, type SandboxExecutor, type SandboxInstance } from './index';
-import { watchSandbox } from './watchdog';
+import type { ModuleScope } from '../scope.js';
+import type { ModuleContext } from '../types.js';
+import { isSandboxMethod, SANDBOX_LIMITS, type SandboxedModulePackage, type SandboxExecutor, type SandboxInstance } from './index.js';
+import { watchSandbox } from './watchdog.js';
 
 export function activateSandbox(
   executor: SandboxExecutor,

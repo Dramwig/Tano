@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-import { errorMessage } from '../scope';
-import type { BootGuardStore, SandboxedModulePackage } from '../sandbox/index';
-import type { ModuleManifest, SwapResult } from '../types';
-import type { CapabilityBindingPlan } from './capability-bindings';
-import { MODULE_HISTORY_LIMIT, requestsModulePrivilege, type ApprovalPresenter, type InstallFailure, type InstallResult, type KernelNotice, type ModuleHistoryEntry, type ModuleStore, type StageCheck, type StageReport, type StageResult } from './index';
-import { checkPackageSize, packageBytes, packageDiff, packageHash, parseSandboxPackage } from './package';
+import { errorMessage } from '../scope.js';
+import type { BootGuardStore, SandboxedModulePackage } from '../sandbox/index.js';
+import type { ModuleManifest, SwapResult } from '../types.js';
+import type { CapabilityBindingPlan } from './capability-bindings.js';
+import { MODULE_HISTORY_LIMIT, requestsModulePrivilege, type ApprovalPresenter, type InstallFailure, type InstallResult, type KernelNotice, type ModuleHistoryEntry, type ModuleStore, type StageCheck, type StageReport, type StageResult } from './index.js';
+import { checkPackageSize, packageBytes, packageDiff, packageHash, parseSandboxPackage } from './package.js';
 
 const MAX_DRAFTS = 32;
 

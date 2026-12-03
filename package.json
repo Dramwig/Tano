@@ -62,7 +62,8 @@
     "plugin:material-icons": "node --use-env-proxy scripts/build/build-material-icon-theme.mjs",
     "plugin:vscode-icons": "node --use-env-proxy scripts/build/build-vscode-icons.mjs",
     "features:check": "node scripts/dev/features-check.mjs",
-    "kernel:example": "vite examples/kernel-distros/hello --host 127.0.0.1"
+    "kernel:example": "vite examples/kernel-distros/hello --host 127.0.0.1",
+    "kernel:api:update": "node scripts/core/kernel/build.mjs --update"
   },
   "devDependencies": {
     "@excalidraw/excalidraw": "0.18.1",

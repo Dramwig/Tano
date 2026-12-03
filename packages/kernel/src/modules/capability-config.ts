@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { CapabilityConfig } from '../types';
+import type { CapabilityConfig } from '../types.js';
 
 export const MAX_CAPABILITY_CONFIG_BYTES = 16 * 1024;
 const MAX_CONFIG_DEPTH = 48;

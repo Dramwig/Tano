@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { Disposer, ModuleManifest } from './types';
+import type { Disposer, ModuleManifest } from './types.js';
 
 export function errorMessage(error: unknown): string {
   try {

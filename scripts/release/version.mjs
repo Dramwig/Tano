@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+const helloManifest = 'examples/kernel-distros/hello/package.json';
 const cargoPackages = [
   ['apps/client/src-tauri/Cargo.toml', 'tano'],
   ['crates/tano-native/Cargo.toml', 'tano-native'],
@@ -94,6 +95,8 @@ function inventory(root) {
 export function checkVersions(root = repository, tag) {
   const { version, packages, names } = inventory(root);
   const errors = [];
+  if (existsSync(join(root, helloManifest)) && json(root, helloManifest).dependencies['@tano/kernel'] !== `npm:@tano.page/kernel@${version}`)
+    errors.push(`${helloManifest}: kernel alias must pin Core ${version}`);
   if (tag && (tag !== `core-v${version}` || !/^core-v\d+\.\d+\.\d+$/.test(tag)))
     errors.push(`Tag ${tag} must equal stable Core version core-v${version}`);
   for (const [path, pkg] of packages) {
@@ -139,6 +142,11 @@ export function setVersions(root, version) {
   const { packages, names } = inventory(root);
   const changes = new Map();
   const updated = new Map();
+  if (existsSync(join(root, helloManifest))) {
+    const example = json(root, helloManifest);
+    example.dependencies['@tano/kernel'] = `npm:@tano.page/kernel@${version}`;
+    changes.set(helloManifest, formatJson(example, read(root, helloManifest)));
+  }
   for (const [path, pkg] of packages) {
     const file = path ? `${path}/package.json` : 'package.json';
     pkg.version = version;

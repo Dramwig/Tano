@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { SandboxedModulePackage } from '../sandbox/index';
-import { packageHash } from './package';
+import type { SandboxedModulePackage } from '../sandbox/index.js';
+import { packageHash } from './package.js';
 
 export const modulePaths = ['manifest.json', 'worker.js', 'ui.html', 'ui.css', 'ui.js'] as const;
 export type ModulePath = typeof modulePaths[number];

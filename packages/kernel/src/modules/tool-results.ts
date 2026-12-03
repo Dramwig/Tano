@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { KernelInspection } from '../types';
-import type { StageIssue, StageResult } from './index';
-import { encoder } from './working-copy';
+import type { KernelInspection } from '../types.js';
+import type { StageIssue, StageResult } from './index.js';
+import { encoder } from './working-copy.js';
 
 // Leave space for the Worker RPC envelope, as well as for the assistant's
 // 64,000-byte result budget.

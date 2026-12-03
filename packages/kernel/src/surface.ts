@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ModuleScope } from './scope';
-import { RootStack, type RootMount } from './root-stack';
-import type { Disposer } from './types';
+import type { ModuleScope } from './scope.js';
+import { RootStack, type RootMount } from './root-stack.js';
+import type { Disposer } from './types.js';
 
 const ROOT = 'root';
 

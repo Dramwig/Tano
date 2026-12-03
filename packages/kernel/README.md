@@ -1,22 +1,55 @@
-# @tano/kernel
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+# Kernel
 
-工作台内核是 [ADR 0001](../../docs/architecture/agent-native-kernel.md) 的私有、零运行时依赖工作区包。宿主决定加载哪些受信模块。内核管理生命周期、能力、挂载和恢复。P1 中，桌面和浏览器客户端均可通过 `agentKernel` 开关将工作台作为单一出厂模块 `tano.workbench` 启动。
+Build an application from trusted factory modules and replaceable sandbox modules. The runtime manages capability handles, candidate activation, approval, rollback, root surfaces and a self-hosting tool suite. It has no runtime dependencies. The host supplies the application's UI and data model.
 
-## 内核 API
+## Install and start
 
-| API | 行为 |
-| --- | --- |
-| `createKernel(options)`、`attachRoot(host)` | 创建实例并指定 `root` 宿主。内核为根挂载创建独立子容器。其他命名插槽登记占用关系。 |
-| `load(module)`、`unload(id)` | 校验 ABI 和声明。受信域启动出厂模块，沙箱包交给宿主注入的执行器。卸载时中止作用域，并按登记逆序清理。 |
-| `ModuleContext` | 通过声明读取或提供能力、挂载界面、登记清理、写入日志或上报失败。可选能力在每次查询时反映当前提供者。撤回必选能力会将使用者标记为失败。 |
-| `swap(id, next, { observeMs })` | 保留旧模块，激活候选并按需迁移旧状态。候选挂载在隐藏且 `inert` 的容器中，写类能力返回 `staged`。观察通过后提交，失败时释放候选。 |
-| `stage(pkg)`、`install(draftId)` | 校验包并生成内存中的草稿。经审批后运行候选，通过观察后保存已批准版本。 |
-| `rollback(id)`、`exitTakeover()` | 重新审批后切换到已知良好版本，或退出当前接管并恢复上一位根挂载者。 |
-| `restoreAfterBoot()` | 处理启动保护标记。正常启动时可恢复已批准的后台模块，接管窗口由用户重新批准。 |
-| `inspect()` | 返回可序列化的模块状态、能力提供者、插槽归属、根接管栈、最近错误和版本摘要。 |
-| `kernel.storage` | 宿主通过 `options.storage` 提供驱动。能力只暴露 `read` 和携带基线 hash 的 `writeIfMatch`。 |
-| `enterRecovery(reason, signal?)` | 卸载模块并显示纯 DOM 恢复壳。宿主可通过 `recoveryCopy` 和 `restart` 提供文案和重启回调，默认重载出厂入口。 |
+The public package name is `@tano.page/kernel`. For the import spelling used by the example, install it as an alias. During release preparation, use the locally exported archive.
 
-## 后续阶段
+```sh
+npm install @tano/kernel@npm:@tano.page/kernel
+# For an unpublished development build:
+npm install /absolute/path/to/tano-kernel-VERSION-HASH.tgz
+```
 
-P2 由客户端注入沙箱执行器、应用数据仓库、启动保护、预检和审批。沙箱包提供经典 Worker 源码和可选的根界面，候选的读方法须由能力提供者显式标注。工作区模块加载、受信域提升和 Agent 自举留给后续阶段。
+A browser host needs a root element and reference adapters. Run on localhost or HTTPS for Web Crypto.
+
+```js
+import { createKernel } from '@tano/kernel';
+import {
+  createApprovalPresenter, createKernelRepository, createSandboxExecutor, createTakeoverBar,
+} from '@tano/kernel/dom';
+
+const runtime = createKernel({
+  ...createKernelRepository(),
+  approve: createApprovalPresenter(),
+  sandboxExecutor: createSandboxExecutor(),
+  renderTakeover: createTakeoverBar(),
+});
+runtime.attachRoot(document.querySelector('#app'));
+await runtime.load({
+  manifest: { id: 'hello', version: '1', abi: 1, domain: 'trusted', origin: 'factory', surfaces: ['root'] },
+  activate(ctx) { ctx.mount('root', element => { element.textContent = 'Hello'; }); },
+});
+await runtime.restoreAfterBoot();
+
+const draft = await runtime.stage({
+  manifest: { id: 'focus', version: '1', abi: 1, domain: 'sandboxed', origin: 'user', surfaces: ['root'] },
+  worker: 'kernel.ui.post("Ready");',
+  ui: { html: '<p>Hello</p>', css: '', source: "kernelView.onState(s => { if (s) document.querySelector('p').textContent = s; });" },
+});
+if (draft.ok) await runtime.install(draft.draftId);
+```
+
+For a headless host, import the root entry in Node ESM, load factory modules, and supply a `StorageDriver` when modules need conditional writes. DOM access starts when you attach or render a surface. The portable Hello Notes example includes installation, bindings, rollback and an editable factory suite. Within the source checkout run `npm run kernel:example`. Outside the checkout copy `examples/kernel-distros/hello`, install the exported archive there, then run `npm run build`, `npm test`, and `npm start`. Its tests use Node's built-in test runner and a local Chromium browser. Set `CHROME_BIN` to select the executable.
+
+## Host integration
+
+Call `stage` and display the trusted approval prompt before applying a user package. The reference repository accepts a Web Storage-compatible object with `getItem` and `setItem`. Scope this store to one application/profile. Saved history uses content hashes and approval receipts. The boot guard records interrupted activation and starts the factory distribution on the next boot. Call `restoreAfterBoot()` after trusted providers are ready.
+
+Supply a factory package named `agent.suite` to enable self-hosting. Open a turn with `harness()`, dispatch tools through that session and call `finish(completed)` when the turn ends. The active toolchain stays available while a candidate is tested. Keep an independent host action for `restoreFactoryAgent()`.
+
+The DOM adapters require sandboxed iframes, Workers, MessageChannel, blob URLs and modal dialogs. Hosts with a document CSP must authorize the fixed bootstrap hashes and blob Workers/scripts as required by their browser. Local storage and UI approval belong to trusted host code. An embedded hostile top-level page, a compromised host or unsandboxed trusted code can control both. A headless or native host can implement its own executor, storage and approval policy.
+
+See the [ABI and executor guide](ABI.md).

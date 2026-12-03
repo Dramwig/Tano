@@ -1,0 +1,55 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+# Public kernel contracts
+
+## Compatibility
+
+| Contract | Version | Scope |
+| --- | --- | --- |
+| Module ABI | `KERNEL_ABI_VERSION = 1` | Manifest, serialized sandbox package, Worker API and view messages |
+| Self-hosting | `AGENT_SUITE_CONTRACT = 1` | Harness description, tools, module-management capability and candidate probe |
+| Host API | Core package version | Runtime options, adapters, storage, approval, testing and exported types |
+
+Within either numbered contract release, changes are additive. An incompatible change introduces a new contract number. The runtime must continue loading the previous version at least until the next Core major release, with deprecation announced in the changelog at least one Core minor release in advance. Before Core 1.0, a minor release may change the host API incompatibly. Each such change requires a reviewed declaration snapshot and a changelog entry.
+
+## Module ABI 1
+
+A manifest identifies a module by `id`, `version`, `abi`, `domain` and `origin`. It can declare `requires`, `provides` and `surfaces`. A requirement can be optional and carry JSON configuration. Its provider validates that configuration during staging, describes the contribution for approval and binds it at commit. The returned disposer withdraws the contribution.
+
+A sandbox package contains the manifest, classic Worker body and optional `ui: { html, css, source }`. A root takeover requires a UI. A UI without a root requires a configured binding. Standalone validation uses the manifest and package JSON schemas. Register the manifest schema with the validator before compiling the package schema. The runtime also verifies caller-supplied origin, unique requirement names, UTF-8 byte budgets and JSON depth. Canonical package bytes and SHA-256 identify the approved source.
+
+| Worker API | Behavior |
+| --- | --- |
+| `kernel.manifest` | Immutable id and version |
+| `kernel.capability(name)[method](...args)` | Calls a declared capability over RPC |
+| `kernel.provide(name, implementation)` | Registers methods for a declared capability |
+| `kernel.events.on(name, handler)` | Receives host events and returns an unsubscribe function |
+| `kernel.ui.post(state)` / `kernel.ui.onMessage(handler)` | Publishes view state and receives view events |
+| `kernel.log(level, message, data?)`, `kernel.reportFailure(error)`, `kernel.onDispose(fn)` | Diagnostics, failure notification and bounded cleanup |
+
+In view source, `kernelView.onState(handler)` delivers the latest state and subsequent updates. `kernelView.postMessage(payload)` returns a promise for host delivery. `kernelView.theme()` returns a frozen `{ mode, properties }` with CSS custom-property names including the leading `--`. `kernelView.onTheme(handler)` delivers the current theme and updates. Both subscriptions return an unsubscribe function. A distribution may supply its own extended view API in addition to these four methods.
+
+## Self-hosting contract 1
+
+The factory seed and generated versions use the same package format. The reserved module `agent.suite` is headless and sandboxed. It requires `kernel.modules` and provides only `agent.harness`. Its `describe()` returns the contract number, manifest version, prompt hints and tool schemas. It must expose `kernel_inspect`, `kernel_read_module_source`, `kernel_stage` and `kernel_install` through `execute(name, args)`.
+
+`kernel.modules` exposes inspection, capability discovery, source/history, staging, install, rollback and takeover exit. The working-copy methods are `checkout`, `create`, `outline`, `readFile`, `editFile`, `writeFile` and `discard`. Copies belong to the creating module. Overwriting a file requires its base hash. Stage a copy with `{ copyId }` and use the returned draft id for installation.
+
+A candidate must call `readSource('agent.suite')` in its `selfTest()`, stage an otherwise identical package with a different version, and attempt to install that exact draft. It returns the read identity, stage receipt and staged-write denial. The kernel checks the actual calls and receipts. A successful replacement waits for turn completion. A failed probe retains the active version. Factory restore selects the seed again.
+
+## Host API and trust boundary
+
+| Import subpath | Public surface |
+| --- | --- |
+| `.` | `createKernel`, module/storage/agent constants, `parseSandboxPackage`, `packageBytes`, manifests, capabilities, lifecycle, approval, errors, store and executor interfaces |
+| `./dom` | `createSandboxExecutor`, `createApprovalPresenter`, `createTakeoverBar`, `createKernelRepository`, `workerFrame`, `viewFrame` and their option/control/probe types |
+| `./sandbox-glue` | `sandboxBootstrap`, `kernelWorkerSource`, `uiSandboxBootstrap`, `uiSandboxHash`, `uiInnerBootstrap`, `uiInnerHash`, `viewClientSource` |
+| `./testing` | `conformanceCases`, `checkExecutor`, `ConformanceCase` |
+| `./schema/manifest.json`, `./schema/sandbox-package.json` | ABI 1 JSON Schemas |
+
+The kernel, approval surface, recovery shell, factory seed and history storage form the trusted base. A trusted factory module executes in the host realm and must register cleanup. User modules run in a Worker in an opaque frame. Their views run in a separate opaque iframe with restrictive CSP. The host owns navigation, capability permissions and visible approval. The reference adapter gates message size, rate, concurrency and deadlines. A blocked Worker loses its heartbeat and the candidate is discarded. Browser isolation provides no hard process memory or CPU quota. A native supervisor can additionally restart an unresponsive WebView.
+
+To implement `SandboxExecutor.start(pkg, host)`, return a `SandboxInstance` with a readiness promise, RPC methods, heartbeat, view probe and immediate termination. Route declared capability requests through `host.onCall`. Forward logging and fatal errors, retire pending requests and close all realms on teardown. A UI probe must measure an actual render in a connected host. Keep proposal approval outside the candidate. Run every `conformanceCases` entry through `checkExecutor(executor, element, scenario)` in a browser. Test full boot, history and rollback in the host as well.
+
+## Unreleased host API changes
+
+The first standalone release adds the DOM, sandbox-glue, testing and schema entry points. Default diagnostics and recovery copy are English. Existing ABI 1 packages and the contract 1 harness format remain supported. Hosts can supply localized copy and window controls.

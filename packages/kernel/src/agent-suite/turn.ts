@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import { errorMessage } from '../scope';
-import type { SwapResult } from '../types';
-import type { AgentHarnessSession, AgentSuiteEvent, AgentSuiteVersion } from './contract';
+import { errorMessage } from '../scope.js';
+import type { SwapResult } from '../types.js';
+import type { AgentHarnessSession, AgentSuiteEvent, AgentSuiteVersion } from './contract.js';
 
 export interface AgentSwitch {
   version: AgentSuiteVersion;

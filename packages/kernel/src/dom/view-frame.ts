@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import { uiInnerBootstrap, uiInnerHash, uiSandboxBootstrap, uiSandboxHash, viewClientSource } from '../sandbox-glue/index';
-import type { SandboxedModulePackage } from '../sandbox/index';
-import { parseFrameJson, isRecord, type FrameJson } from './frame-json';
+import { uiInnerBootstrap, uiInnerHash, uiSandboxBootstrap, uiSandboxHash, viewClientSource } from '../sandbox-glue/index.js';
+import type { SandboxedModulePackage } from '../sandbox/index.js';
+import { parseFrameJson, isRecord, type FrameJson } from './frame-json.js';
 export interface ViewProbeResult {
   domNodeCount: number;
   textPreview: string;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { LogLevel, ModuleManifest } from '../types';
+import type { LogLevel, ModuleManifest } from '../types.js';
 
 export const SANDBOX_LIMITS = Object.freeze({
   sourceBytes: 256 * 1024,

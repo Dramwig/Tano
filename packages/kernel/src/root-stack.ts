@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ModuleScope } from './scope';
-import type { Disposer, ModuleManifest } from './types';
+import type { ModuleScope } from './scope.js';
+import type { Disposer, ModuleManifest } from './types.js';
 
 export type TakeoverRenderer = (bar: HTMLElement, manifest: ModuleManifest, exit: () => void) => Disposer | void;
 

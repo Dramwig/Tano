@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { SANDBOX_LIMITS, type SandboxExecutor, type SandboxedModulePackage } from '../sandbox/index';
+import { SANDBOX_LIMITS, type SandboxExecutor, type SandboxedModulePackage } from '../sandbox/index.js';
 
 export type ConformanceCase = 'lifecycle' | 'message-size' | 'message-rate' | 'navigation';
 export const conformanceCases: readonly ConformanceCase[] = ['lifecycle', 'message-size', 'message-rate', 'navigation'];

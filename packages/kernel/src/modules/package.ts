@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { validateManifest } from '../manifest';
-import { SANDBOX_LIMITS, type SandboxedModulePackage } from '../sandbox/index';
+import { validateManifest } from '../manifest.js';
+import { SANDBOX_LIMITS, type SandboxedModulePackage } from '../sandbox/index.js';
 
 export function parseSandboxPackage(input: unknown, origin: 'user' | 'factory' = 'user'): SandboxedModulePackage {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid sandbox module package');

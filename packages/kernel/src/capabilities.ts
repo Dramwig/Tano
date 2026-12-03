@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ModuleScope } from './scope';
-import { planCapabilityBindings, type BindingProvider, type CapabilityBindingPlan } from './modules/capability-bindings';
-import { createStorageCapability, STORAGE_CAPABILITY, type StorageDriver } from './storage';
-import { isSandboxMethod } from './sandbox/index';
-import type { CapabilityBinding, CapabilityEffects, Disposer, ModuleManifest } from './types';
-import { MODULES_CAPABILITY } from './modules/index';
+import type { ModuleScope } from './scope.js';
+import { planCapabilityBindings, type BindingProvider, type CapabilityBindingPlan } from './modules/capability-bindings.js';
+import { createStorageCapability, STORAGE_CAPABILITY, type StorageDriver } from './storage.js';
+import { isSandboxMethod } from './sandbox/index.js';
+import type { CapabilityBinding, CapabilityEffects, Disposer, ModuleManifest } from './types.js';
+import { MODULES_CAPABILITY } from './modules/index.js';
 
 const STAGED = Object.freeze({ ok: false, reason: 'staged' } as const);
 

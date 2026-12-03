@@ -29,3 +29,7 @@ for (const [label, expected, pkg] of [
 it('ships the checked-in sandbox sources exactly', () => {
   execFileSync(process.execPath, ['scripts/core/generate-kernel-glue.mjs', '--check']);
 });
+
+it('matches the published entry points and declaration signatures', () => {
+  execFileSync(process.execPath, ['scripts/core/kernel/build.mjs']);
+}, 30_000);

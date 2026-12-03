@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { TakeoverRenderer } from '../index';
+import type { TakeoverRenderer } from '../index.js';
 
 export interface WindowControls {
   isMaximized(): Promise<boolean>;

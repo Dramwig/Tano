@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ApprovalPresenter, ModuleApproval } from '../index';
+import type { ApprovalPresenter, ModuleApproval } from '../index.js';
 
 const defaultCopy = {
   rollback: 'Approve version rollback',

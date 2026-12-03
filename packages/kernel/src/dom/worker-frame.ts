@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { sandboxBootstrap } from '../sandbox-glue/index';
+import { sandboxBootstrap } from '../sandbox-glue/index.js';
 export interface WorkerFrame {
   send(message: unknown): void;
   dispose(): void;

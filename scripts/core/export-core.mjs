@@ -2,18 +2,21 @@ import { mkdir, readFile, readdir, writeFile, lstat, rename } from 'node:fs/prom
 import { resolve, relative, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { corePackages } from './core-distribution.mjs';
+import { prepareKernelPackage } from './kernel/build.mjs';
 import { createHash } from 'node:crypto';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const output = resolve(process.argv[2] ?? join(root, 'artifacts/core'));
 await mkdir(output, { recursive: true });
-const packages = ['packages/protocol', 'packages/markdown', 'packages/editor', 'packages/workbench', 'apps/mcp'];
+const kernel = await prepareKernelPackage();
+const packages = corePackages.map(name => name === 'kernel' ? kernel : join(root, name === 'mcp' ? 'apps/mcp' : 'packages/' + name));
 const version = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version;
 const npmCli = process.env.npm_execpath;
 if (!npmCli?.endsWith('.js')) throw new Error('Run through npm run core:export -- <output-directory>');
 const files = [];
 for (const folder of packages) {
-  const packed = JSON.parse(execFileSync(process.execPath, [npmCli, 'pack', '--json', '--ignore-scripts', '--pack-destination', output], { cwd: join(root, folder), encoding: 'utf8' }))[0];
+  const packed = JSON.parse(execFileSync(process.execPath, [npmCli, 'pack', '--json', '--ignore-scripts', '--pack-destination', output], { cwd: folder, encoding: 'utf8' }))[0];
   if (packed.version !== version) throw new Error(`${packed.name} version differs from public Tano ${version}`);
   const bytes = await readFile(join(output, packed.filename));
   const sha256 = createHash('sha256').update(bytes).digest('hex');

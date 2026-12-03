@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-import { AGENT_HARNESS, MODULES_CAPABILITY, SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type LogLevel, type SandboxCall, type SandboxExecutor } from '../index';
-import { parseFrameJson, isRecord } from './frame-json';
-import { workerFrame, type WorkerFrame } from './worker-frame';
-import { viewFrame, type ViewFrame } from './view-frame';
-import { kernelWorkerSource as workerSource, packetsSource } from '../sandbox-glue/sources';
+import { AGENT_HARNESS, MODULES_CAPABILITY, SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type LogLevel, type SandboxCall, type SandboxExecutor } from '../index.js';
+import { parseFrameJson, isRecord } from './frame-json.js';
+import { workerFrame, type WorkerFrame } from './worker-frame.js';
+import { viewFrame, type ViewFrame } from './view-frame.js';
+import { kernelWorkerSource as workerSource, packetsSource } from '../sandbox-glue/sources.js';
 import { createPackagePackets } from './package-packets.mjs';
 
 const levels = new Set<unknown>(['debug', 'info', 'warn', 'error']);

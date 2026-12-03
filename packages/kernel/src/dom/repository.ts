@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { MODULE_HISTORY_LIMIT, parseSandboxPackage, type BootGuardStore, type ModuleStore, type ModuleVersion } from '../index';
+import { MODULE_HISTORY_LIMIT, parseSandboxPackage, type BootGuardStore, type ModuleStore, type ModuleVersion } from '../index.js';
 
 const MODULES_KEY = 'tano.kernel.modules.v1';
 const BOOT_KEY = 'tano.kernel.boot.v1';
