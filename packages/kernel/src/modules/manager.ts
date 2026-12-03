@@ -112,7 +112,7 @@ export function createModuleManager(options: {
     }));
   }
 
-  async function restoreAfterBoot() {
+  async function restoreAfterBoot(factoryOnly = false) {
     if (restored || !options.bootGuard) return;
     restored = true;
     const interrupted = new Set(options.bootGuard.read());
@@ -121,7 +121,7 @@ export function createModuleManager(options: {
       options.bootGuard.setPending(id, false);
     }
     // A boot that encountered an interrupted activation stays on the factory distro.
-    if (interrupted.size || !options.store) return;
+    if (factoryOnly || interrupted.size || !options.store) return;
     for (const id of options.store.ids()) {
       const stored = options.store.history(id)[0];
       if (!stored || stored.pkg.manifest.surfaces?.includes('root') || busy.has(id)) continue;

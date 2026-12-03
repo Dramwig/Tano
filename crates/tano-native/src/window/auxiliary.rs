@@ -5,6 +5,16 @@ use tauri::{
 
 const AUXILIARY_PREFIX: &str = "aux-";
 
+pub(crate) fn close_shared_windows(app: &tauri::AppHandle) {
+    for (label, window) in app.webview_windows() {
+        if label.starts_with(AUXILIARY_PREFIX) {
+            if let Err(error) = window.destroy() {
+                eprintln!("Unable to destroy auxiliary window {label} on main navigation: {error}");
+            }
+        }
+    }
+}
+
 #[derive(Debug, PartialEq)]
 enum Kind {
     Tab,
@@ -41,6 +51,7 @@ pub fn create_main(
     app: &tauri::AppHandle,
     config: &tauri::utils::config::WindowConfig,
 ) -> tauri::Result<tauri::WebviewWindow> {
+    super::watchdog::remember_main_config(app, config);
     let handle = app.clone();
     WebviewWindowBuilder::from_config(app, config)?
         .on_page_load(|main, payload| {
@@ -49,13 +60,7 @@ pub fn create_main(
             }
             // These popups render from the old main document's Vue tree. On
             // reload, window.close() can leave the native WebView2 host alive.
-            for (label, window) in main.webview_windows() {
-                if label.starts_with(AUXILIARY_PREFIX) {
-                    if let Err(error) = window.destroy() {
-                        eprintln!("Unable to destroy auxiliary window {label} on main navigation: {error}");
-                    }
-                }
-            }
+            close_shared_windows(main.app_handle());
         })
         .on_new_window(move |url, features| {
             let Some((label, kind)) = request("main", url.as_str()) else {

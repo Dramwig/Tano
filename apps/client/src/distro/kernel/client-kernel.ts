@@ -37,8 +37,8 @@ export function createClientKernel(native: boolean, recoveryCopy: Partial<Recove
         },
       };
     },
-    restore() {
-      void kernel.restoreAfterBoot().catch(error => chrome.onNotice({
+    restore(factoryOnly = false) {
+      void kernel.restoreAfterBoot(factoryOnly).catch(error => chrome.onNotice({
         kind: 'sandbox-failure', id: 'kernel', message: error instanceof Error ? error.message : String(error),
       }));
     },

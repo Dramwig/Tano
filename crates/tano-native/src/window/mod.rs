@@ -7,3 +7,5 @@ pub(crate) mod drag_wheel;
 pub(crate) mod printing;
 #[cfg(windows)]
 pub(crate) mod tab_drag_preview;
+#[cfg(desktop)]
+pub(crate) mod watchdog;
