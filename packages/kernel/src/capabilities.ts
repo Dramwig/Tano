@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 import type { ModuleScope } from './scope';
+import { planCapabilityBindings, type BindingProvider, type CapabilityBindingPlan } from './modules/capability-bindings';
 import { createStorageCapability, STORAGE_CAPABILITY, type StorageDriver } from './storage';
 import { isSandboxMethod } from './sandbox/index';
-import type { CapabilityEffects } from './types';
+import type { CapabilityBinding, CapabilityEffects, Disposer, ModuleManifest } from './types';
 import { MODULES_CAPABILITY } from './modules/index';
 
 const STAGED = Object.freeze({ ok: false, reason: 'staged' } as const);
@@ -11,6 +12,7 @@ interface Provider {
   scope?: ModuleScope;
   value: unknown;
   reads?: ReadonlySet<string>;
+  binding?: CapabilityBinding;
 }
 
 export interface ScopedCapability extends Provider {
@@ -20,6 +22,7 @@ export interface ScopedCapability extends Provider {
 
 export class CapabilityTable {
   readonly #providers = new Map<string, Provider>();
+  readonly #bindings = new Set<{ moduleId: string; capability: string; provider: BindingProvider; revoke: Disposer }>();
 
   constructor(
     storage: StorageDriver | undefined,
@@ -34,6 +37,32 @@ export class CapabilityTable {
     ));
   }
 
+  inspectBindings() {
+    return [...this.#bindings].map(({ moduleId, capability }) => ({ moduleId, capability }));
+  }
+
+  planBindings(manifest: ModuleManifest) {
+    return planCapabilityBindings(manifest, name => this.#resolve(name));
+  }
+
+  applyBindings(scope: ModuleScope, plan: CapabilityBindingPlan) {
+    plan.apply(scope, (capability, provider, withdraw) => {
+      const binding = {
+        moduleId: scope.manifest.id, capability, provider,
+        revoke: (): ReturnType<Disposer> => {
+          if (this.#bindings.delete(binding)) return withdraw();
+        },
+      };
+      this.#bindings.add(binding);
+      scope.addCleanup(binding.revoke);
+    });
+  }
+
+  #resolve(name: string) {
+    const provider = this.#providers.get(name);
+    return provider?.scope?.signal.aborted ? undefined : provider;
+  }
+
   bind(scope: ModuleScope, previous?: ModuleScope, staged = Boolean(previous), scoped?: ScopedCapability) {
     const { id, requires = [], provides = [] } = scope.manifest;
     const registered = new Map<string, Provider>();
@@ -42,8 +71,8 @@ export class CapabilityTable {
 
     const resolve = (name: string) => {
       if (scoped?.name === name) return scoped;
-      const provider = this.#providers.get(name);
-      if (!provider || provider.scope?.signal.aborted) return undefined;
+      const provider = this.#resolve(name);
+      if (!provider) return undefined;
       if (replacing && provider.scope === replacing) return undefined;
       return provider;
     };
@@ -120,12 +149,14 @@ export class CapabilityTable {
         assertAvailable(name);
         const reads = effects?.reads ? new Set(effects.reads) : undefined;
         for (const method of effects?.writes ?? []) reads?.delete(method);
-        const provider = { scope, value, reads };
+        const provider = { scope, value, reads, binding: effects?.binding };
         registered.set(name, provider);
         if (published) this.#providers.set(name, provider);
-        scope.addCleanup(() => {
+        scope.addCleanup(async () => {
           registered.delete(name);
           withdraw(name, provider);
+          const bindings = [...this.#bindings].filter(binding => binding.provider === provider);
+          await Promise.all(bindings.map(async binding => binding.revoke()));
         });
       },
       checkRequirements() {

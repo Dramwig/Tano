@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { errorMessage } from '../scope';
 import type { BootGuardStore, SandboxedModulePackage } from '../sandbox/index';
-import type { SwapResult } from '../types';
+import type { ModuleManifest, SwapResult } from '../types';
+import type { CapabilityBindingPlan } from './capability-bindings';
 import { MODULE_HISTORY_LIMIT, requestsModulePrivilege, type ApprovalPresenter, type InstallFailure, type InstallResult, type KernelNotice, type ModuleHistoryEntry, type ModuleStore, type StageCheck, type StageReport, type StageResult } from './index';
 import { checkPackageSize, packageBytes, packageDiff, packageHash, parseSandboxPackage } from './package';
 
@@ -34,15 +35,16 @@ export function createModuleManager(options: {
   bootGuard?: BootGuardStore;
   approve?: ApprovalPresenter;
   stageCheck?: StageCheck;
+  planBindings: (manifest: ModuleManifest) => CapabilityBindingPlan;
   onNotice?: (notice: KernelNotice) => void;
   currentHash: (id: string) => string | undefined;
   readSource: (id: string) => SandboxedModulePackage | null;
   factorySource?: (id: string) => SandboxedModulePackage | undefined;
   validateUserPackage?: (pkg: SandboxedModulePackage) => void;
   beforeAuthorize?: (id: string) => void | Promise<void>;
-  apply: (pkg: SandboxedModulePackage, hash: string, save: () => void, signal?: AbortSignal) => Promise<SwapResult>;
+  apply: (pkg: SandboxedModulePackage, hash: string, save: () => void, bindings: CapabilityBindingPlan, signal?: AbortSignal) => Promise<SwapResult>;
 }) {
-  const drafts = new Map<string, { pkg: SandboxedModulePackage; hash: string; bytes: number; report: StageReport }>();
+  const drafts = new Map<string, Awaited<ReturnType<typeof prepare>>>();
   const busy = new Set<string>();
   let restored = false;
   const failed = (phase: InstallFailure['phase'], error: unknown): InstallFailure =>
@@ -53,8 +55,13 @@ export function createModuleManager(options: {
     if (origin === 'user') options.validateUserPackage?.(pkg);
     const encoded = packageBytes(pkg);
     checkPackageSize(encoded.length);
-    const report = await options.stageCheck?.(pkg) ?? { errors: [], warnings: [] };
-    return { pkg, hash: await packageHash(encoded), bytes: encoded.length, report };
+    const bindings = options.planBindings(pkg.manifest);
+    const checked = await options.stageCheck?.(pkg);
+    const report = {
+      errors: [...bindings.report.errors, ...(checked?.errors ?? [])],
+      warnings: [...bindings.report.warnings, ...(checked?.warnings ?? [])],
+    };
+    return { pkg, hash: await packageHash(encoded), bytes: encoded.length, report, bindings };
   }
 
   async function stagePackage(input: unknown, origin: 'user' | 'factory', retain: boolean): Promise<StageResult> {
@@ -78,7 +85,7 @@ export function createModuleManager(options: {
     rollback: boolean,
     signal?: AbortSignal,
   ): Promise<InstallResult> {
-    const { pkg, hash, bytes, report } = draft;
+    const { pkg, hash, bytes, report, bindings } = draft;
     const id = pkg.manifest.id;
     if (report.errors.length) return failed('stage', report.errors[0].message);
     if (!options.store || !options.approve || !options.bootGuard) return failed('approval', 'Sandbox approval, history, or boot guard is unavailable');
@@ -88,6 +95,8 @@ export function createModuleManager(options: {
       signal?.throwIfAborted();
       await options.beforeAuthorize?.(id);
       signal?.throwIfAborted();
+      try { bindings.assertAvailable(); }
+      catch (error) { return failed('stage', error); }
       const history = options.store.history(id);
       const previous = history.find(entry => entry.hash === options.currentHash(id)) ?? history[0];
       const active = options.readSource(id);
@@ -98,6 +107,7 @@ export function createModuleManager(options: {
         takesRoot: pkg.manifest.surfaces?.includes('root') ?? false,
         ...(privileged && { privileged: true }),
         bytes, hash, diff: packageDiff(active ?? previous?.pkg, pkg), report,
+        bindings: bindings.descriptions,
       }, signal);
       signal?.throwIfAborted();
       if (!approved) return failed('approval', 'Module approval declined');
@@ -109,7 +119,7 @@ export function createModuleManager(options: {
         }
         const latest = options.store!.history(id).filter(entry => entry.hash !== hash);
         options.store!.save(id, [version, ...latest].slice(0, MODULE_HISTORY_LIMIT), 'history');
-      }, signal);
+      }, bindings, signal);
       return result.ok ? { ...result, id, version: pkg.manifest.version, hash } : result;
     } catch (error) {
       return failed('approval', error);
@@ -182,7 +192,7 @@ export function createModuleManager(options: {
         if (requestsModulePrivilege(prepared.pkg.manifest) && stored.privileged !== true) {
           throw new Error('Stored module requires explicit approval for kernel.modules');
         }
-        const result = await options.apply(prepared.pkg, prepared.hash, () => {});
+        const result = await options.apply(prepared.pkg, prepared.hash, () => {}, prepared.bindings);
         if (!result.ok) throw new Error(result.error);
       } catch (error) {
         options.onNotice?.({ kind: 'sandbox-failure', id, message: errorMessage(error) });

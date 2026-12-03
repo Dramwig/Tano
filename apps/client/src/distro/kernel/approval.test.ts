@@ -11,6 +11,7 @@ const request: ModuleApproval = {
   manifest: { id: 'local.board', version: '1.0.0', origin: 'user', domain: 'sandboxed', abi: KERNEL_ABI_VERSION,
     requires: [{ name: 'workspace.files' }, { name: 'workspace.write', optional: true }], surfaces: ['root'] },
   takesRoot: true, bytes: 120, hash: 'a'.repeat(64), diff: '+const title = "<h1>Board</h1>";',
+  bindings: [],
   report: { errors: [], warnings: [{ code: 'example', location: 'worker', message: '请审阅' }] },
 };
 
@@ -60,6 +61,16 @@ it('highlights module-management privilege while keeping reject focused', async 
   expect(shadow.activeElement?.textContent).toBe('拒绝');
   (shadow.activeElement as HTMLButtonElement).click();
   await expect(outcome).resolves.toBe(false);
+});
+
+it('lists each binding as literal text in the approval dialog', async () => {
+  const bindings = ['添加标签页「<番茄钟>」', '添加命令「开始」', '添加命令「暂停」'];
+  const result = createApprovalPresenter()({ ...request, takesRoot: false, bindings });
+  const dialog = document.querySelector('[data-kernel-chrome="approval"]')!.shadowRoot!;
+  expect([...dialog.querySelectorAll('ul[aria-label="工作台贡献"] li')].map(item => item.textContent)).toEqual(bindings);
+  expect(Array.from(dialog.querySelectorAll('li')).every(item => item.childElementCount === 0)).toBe(true);
+  (dialog.activeElement as HTMLButtonElement).click();
+  await expect(result).resolves.toBe(false);
 });
 it('provides an exit on the browser window bar', () => {
   const bar = document.createElement('header');

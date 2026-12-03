@@ -19,6 +19,7 @@ export function summarizeInspection(snapshot: KernelInspection, id?: string) {
   const recentErrors = snapshot.recentErrors.filter(item => id === undefined || item.moduleId === id);
   const capabilities = Object.entries(snapshot.capabilities).filter(([, owner]) => id === undefined || owner === id);
   const surfaces = Object.entries(snapshot.surfaces).filter(([, owner]) => id === undefined || owner === id);
+  const bindings = snapshot.bindings.filter(({ moduleId }) => id === undefined || moduleId === id);
   return {
     modules: modules.slice(0, INSPECT_LIMIT).map(({ manifest, state }) => ({
       manifest: { id: clip(manifest.id, 120), version: clip(manifest.version, 80), origin: manifest.origin, domain: manifest.domain },
@@ -33,10 +34,14 @@ export function summarizeInspection(snapshot: KernelInspection, id?: string) {
     rootStack: snapshot.rootStack.slice(-8).map(owner => clip(owner, 120)),
     capabilities: Object.fromEntries(capabilities.slice(0, 12).map(([name, owner]) => [clip(name, 120), clip(owner, 120)])),
     surfaces: Object.fromEntries(surfaces.slice(0, 12).map(([name, owner]) => [clip(name, 120), clip(owner, 120)])),
+    bindings: bindings.slice(0, INSPECT_LIMIT).map(({ moduleId, capability }) => ({
+      moduleId: clip(moduleId, 120), capability: clip(capability, 120),
+    })),
     recentErrors: recentErrors.slice(-5).map(({ message, moduleId }) => ({ moduleId: clip(moduleId, 120), message: clip(message) })),
     moduleCount: modules.length,
     ...((modules.length > INSPECT_LIMIT || histories.length > (id === undefined ? 8 : 1) ||
-      recentErrors.length > 5 || capabilities.length > 12 || surfaces.length > 12 || snapshot.rootStack.length > 8) && {
+      recentErrors.length > 5 || capabilities.length > 12 || surfaces.length > 12 ||
+      bindings.length > INSPECT_LIMIT || snapshot.rootStack.length > 8) && {
         truncationNotice: '仅显示部分内核摘要；可用 kernel_inspect({id}) 查询指定模块。',
       }),
   };

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { KERNEL_ABI_VERSION, type ModuleManifest } from './types';
+import { copyCapabilityConfig } from './modules/capability-config';
 
 const moduleId = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
 const origins = new Set(['factory', 'user', 'workspace', 'community']);
@@ -35,9 +36,14 @@ export function validateManifest(manifest: ModuleManifest): ModuleManifest {
   const surfaces = copyNames(manifest.surfaces, 'surfaces');
   return Object.freeze({
     id, version, abi, origin, domain,
-    ...(requires && { requires: Object.freeze(requires.map(({ name, optional }) =>
-      Object.freeze(optional === undefined ? { name } : { name, optional }),
-    )) }),
+    ...(requires && { requires: Object.freeze(requires.map(requirement => {
+      const { name, optional } = requirement;
+      return Object.freeze({
+        name,
+        ...(optional !== undefined && { optional }),
+        ...(Object.hasOwn(requirement, 'config') && { config: copyCapabilityConfig(requirement.config) }),
+      });
+    })) }),
     ...(provides && { provides }),
     ...(surfaces && { surfaces }),
   });

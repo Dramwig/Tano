@@ -6,6 +6,7 @@ import { createAgentProbe, validateDescription, validateSuiteManifest } from './
 import { createAgentTurn } from './agent-suite/turn';
 import { CapabilityTable, type ScopedCapability } from './capabilities';
 import { validateManifest } from './manifest';
+import type { CapabilityBindingPlan } from './modules/capability-bindings';
 import { createModuleManager, stageFailure, stageInput } from './modules/manager';
 import { parseSandboxPackage } from './modules/package';
 import { createWorkingCopies } from './modules/working-copies';
@@ -90,7 +91,7 @@ export function createKernel(options: KernelOptions = {}) {
   const capabilities = new CapabilityTable(options.storage, (name, providerId) => {
     for (const record of modules.values()) {
       if (record.scope.signal.aborted || (record.state !== 'active' && record.state !== 'failed')) continue;
-      if (record.scope.manifest.requires?.some(req => req.name === name && !req.optional)) {
+      if (record.scope.manifest.requires?.some(req => req.name === name && (!req.optional || req.config !== undefined))) {
         record.state = 'failed';
         recordError(record, `Required capability "${name}" was withdrawn by ${providerId}`);
       }
@@ -102,6 +103,7 @@ export function createKernel(options: KernelOptions = {}) {
   const manager = createModuleManager({
     store: options.moduleStore, bootGuard: options.bootGuard, approve: options.approve,
     stageCheck: options.stageCheck, onNotice: options.onNotice,
+    planBindings: manifest => capabilities.planBindings(manifest),
     currentHash: id => {
       const current = modules.get(id);
       return id !== AGENT_SUITE_ID && current?.scope.signal.aborted ? undefined : current?.hash;
@@ -253,6 +255,8 @@ export function createKernel(options: KernelOptions = {}) {
     if (manifest.origin !== 'factory' || !('activate' in module)) {
       throw new Error('Only factory modules may use the trusted domain');
     }
+    const bindings = capabilities.planBindings(manifest);
+    bindings.assertAvailable();
     const record = register(module, manifest);
     const { access, context } = bind(record);
     modules.set(id, record);
@@ -262,6 +266,7 @@ export function createKernel(options: KernelOptions = {}) {
       context.signal.throwIfAborted();
       access.checkRequirements();
       access.checkProviders();
+      capabilities.applyBindings(record.scope, bindings);
       markActive(record);
       access.publish();
     } catch (error) {
@@ -290,20 +295,24 @@ export function createKernel(options: KernelOptions = {}) {
       if (!Number.isInteger(observeMs) || observeMs < 0 || observeMs > 2_147_483_647) {
         throw new Error('observeMs must be a non-negative timer interval in milliseconds');
       }
-      return await activateCandidate(next, manifest, previous, { observeMs });
+      const bindings = capabilities.planBindings(manifest);
+      bindings.assertAvailable();
+      return await activateCandidate(next, manifest, previous, { observeMs, bindings });
     } catch (error) {
       return { ok: false, phase: 'stage', error: errorMessage(error) };
     }
   }
 
   async function applySandbox(
-    pkg: SandboxedModulePackage, hash: string, save: () => void, signal?: AbortSignal, defer = true,
+    pkg: SandboxedModulePackage, hash: string, save: () => void,
+    bindings: CapabilityBindingPlan, signal?: AbortSignal, defer = true,
   ): Promise<SwapResult> {
     const { id } = pkg.manifest;
     try {
       if (recovery) throw new Error('The kernel is in recovery');
       if (!options.sandboxExecutor) throw new Error(`Sandbox executor is unavailable: ${id}`);
       if (!options.bootGuard) throw new Error('Sandbox boot guard is unavailable');
+      bindings.assertAvailable();
       validateSuiteManifest(pkg.manifest);
       const current = modules.get(id);
       if (candidates.has(id) || (id !== AGENT_SUITE_ID && current?.scope.manifest.origin === 'factory') ||
@@ -317,7 +326,7 @@ export function createKernel(options: KernelOptions = {}) {
       const turn = defer && id === AGENT_SUITE_ID ? activeTurn : undefined;
       const candidateSignal = turn ? AbortSignal.any(signal ? [signal, turn.signal] : [turn.signal]) : signal;
       return await activateCandidate(pkg, pkg.manifest, current, {
-        observeMs: DEFAULT_OBSERVE_MS, hash, save, signal: candidateSignal, turn,
+        observeMs: DEFAULT_OBSERVE_MS, hash, save, signal: candidateSignal, turn, bindings,
       });
     } catch (error) {
       return { ok: false, phase: 'stage', error: errorMessage(error) };
@@ -340,8 +349,9 @@ export function createKernel(options: KernelOptions = {}) {
 
   async function activateCandidate(
     next: LoadableModule, manifest: ModuleManifest, previous: ModuleRecord | undefined,
-    { observeMs, hash, save, signal, turn }: {
+    { observeMs, hash, save, signal, turn, bindings }: {
       observeMs: number; hash?: string; save?: () => void; signal?: AbortSignal; turn?: ReturnType<typeof createAgentTurn>;
+      bindings: CapabilityBindingPlan;
     },
   ): Promise<SwapResult> {
     let phase: SwapPhase = 'stage';
@@ -387,6 +397,7 @@ export function createKernel(options: KernelOptions = {}) {
         access.checkRequirements();
         access.checkProviders();
         view.checkAvailable();
+        capabilities.applyBindings(candidate.scope, bindings);
         clearBootGuard();
         save?.();
         view.commit();
@@ -509,7 +520,7 @@ export function createKernel(options: KernelOptions = {}) {
     try {
       const factory = options.factoryAgentSuite;
       if (!factory || factory.manifest.id !== AGENT_SUITE_ID) throw new Error('The factory agent source is unavailable');
-      const { pkg, hash, report } = await manager.prepare(factory, 'factory');
+      const { pkg, hash, report, bindings } = await manager.prepare(factory, 'factory');
       if (report.errors.length) throw new Error(report.errors[0].message);
       const current = readSource(AGENT_SUITE_ID);
       const save = () => { if (select) manager.selectFactory(AGENT_SUITE_ID); };
@@ -526,7 +537,7 @@ export function createKernel(options: KernelOptions = {}) {
         save();
         return { ok: true, id: AGENT_SUITE_ID, hash, version: pkg.manifest.version, migrated: false };
       }
-      const result = await applySandbox(pkg, hash, save, undefined, false);
+      const result = await applySandbox(pkg, hash, save, bindings, undefined, false);
       return result.ok ? { ...result, id: AGENT_SUITE_ID, hash, version: pkg.manifest.version } : result;
     } catch (error) {
       return { ok: false, phase: 'stage', error: errorMessage(error) };
@@ -573,6 +584,7 @@ export function createKernel(options: KernelOptions = {}) {
         ...(lastError !== undefined && { lastError }),
       })),
       capabilities: capabilities.inspect(),
+      bindings: capabilities.inspectBindings(),
       surfaces: surfaces.inspect(),
       rootStack: surfaces.root.inspect(),
       recentErrors: recentErrors.map(entry => ({ ...entry })),
