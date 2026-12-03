@@ -148,9 +148,17 @@ pub(crate) fn with_session_id_for_journal<T>(
     f(active.id())
 }
 
+pub fn benchmark_app_data_override() -> Option<PathBuf> {
+    let value = std::env::var_os("TANO_BENCH_APP_DATA_DIR")?;
+    let path = PathBuf::from(value);
+    if path.as_os_str().is_empty() || !path.is_absolute() {
+        return None;
+    }
+    Some(path)
+}
+
 pub fn cache_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let dir = app_data(app)?;
     Ok(dir.join("index.sqlite"))
 }
 
@@ -197,7 +205,10 @@ pub fn assert_cloud_sync_available(data: &Path, workspace_id: &str) -> Result<()
 }
 
 pub fn app_data(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let directory = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let directory = match benchmark_app_data_override() {
+        Some(path) => path,
+        None => app.path().app_data_dir().map_err(|e| e.to_string())?,
+    };
     std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
     Ok(directory)
 }

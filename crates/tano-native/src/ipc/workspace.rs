@@ -19,6 +19,9 @@ pub(crate) fn workspace_switch_blocked(app: &tauri::AppHandle) -> bool {
 }
 
 pub(crate) fn workspace_lock_directory(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    if crate::benchmark_app_data_override().is_some() {
+        return Ok(app_data(app)?.join("locks"));
+    }
     #[cfg(desktop)]
     {
         Ok(workspace_lock::shared_directory(
