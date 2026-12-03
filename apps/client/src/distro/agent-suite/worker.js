@@ -22,6 +22,9 @@ const handlers = {
       factoryAgentRestore: '内核窗口栏、恢复壳和启动跳过提示提供「恢复出厂 Agent」。',
     };
   },
+  async kernel_capabilities() {
+    return { capabilities: await modules.listCapabilities() };
+  },
   async kernel_read_module_source(args) {
     const outline = await modules.outline(requiredString(args, args.ref === undefined ? 'id' : 'ref'));
     return { ...outline, readHint: '用 kernel_read_module_file 按行读取。' };

@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
+import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
-import { pomodoroId, pomodoroPackage } from './sandbox-contributions-fixture.mjs';
+import { pomodoroId, pomodoroPackage, pomodoroPrompt } from './sandbox-contributions-fixture.mjs';
 
 const base = 'http://127.0.0.1:43845';
 const approval = page => page.getByRole('dialog', { name: '批准运行沙箱模块', exact: true });
 const overlay = page => page.locator('[data-sandbox-tab-overlay]');
 const timer = page => overlay(page).locator('iframe').contentFrame().locator('iframe').contentFrame();
 const timerTab = page => page.getByRole('tab', { name: '番茄钟', exact: true });
+const modelUrl = '/@fs/' + fileURLToPath(new URL('./sandbox-contributions-fixture.mjs', import.meta.url)).replaceAll('\\', '/');
 
 async function prepare(page) {
   await page.addInitScript(() => {
@@ -26,6 +28,17 @@ async function prepare(page) {
     expect(body).not.toBe(script);
     await route.fulfill({ response, body });
   });
+  await page.route(url => url.pathname.endsWith('/kernel/demo.ts'), async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const renamed = source.replace('export function demoKernelFrame(', 'function originalDemoKernelFrame(');
+    expect(renamed).not.toBe(source);
+    await route.fulfill({ response, body: renamed + `
+import { pomodoroModelFrame } from ${JSON.stringify(modelUrl)};
+export function demoKernelFrame(request, question, english) {
+  return pomodoroModelFrame(request, question) ?? originalDemoKernelFrame(request, question, english);
+}` });
+  });
   await page.goto(base);
   await expect(page.locator('.ProseMirror').first()).toBeVisible();
 }
@@ -34,10 +47,14 @@ async function install(page, pkg) {
   const stage = await page.evaluate(pkg => window.p4SandboxKernel.stage(pkg), pkg);
   expect(stage, JSON.stringify(stage)).toMatchObject({ ok: true });
   const installing = page.evaluate(draftId => window.p4SandboxKernel.install(draftId), stage.draftId);
+  await approve(page);
+  return installing;
+}
+
+async function approve(page) {
   await expect(approval(page).getByRole('list', { name: '工作台贡献' }).getByRole('listitem'))
     .toHaveText(['添加标签页「番茄钟」', '添加命令「开始」', '添加命令「暂停」']);
   await approval(page).getByRole('button', { name: '批准', exact: true }).click();
-  return installing;
 }
 
 async function command(page, title) {
@@ -50,8 +67,16 @@ async function command(page, title) {
 }
 
 test('keeps a contributed timer alive, replaces it in place and withdraws its entries', async ({ page }) => {
+  test.setTimeout(90_000);
   await prepare(page);
-  expect(await install(page, pomodoroPackage())).toMatchObject({ ok: true, version: '1' });
+  await page.getByRole('button', { name: '打开同页助手', exact: true }).click();
+  await page.getByRole('button', { name: '选择助手模型', exact: true }).click();
+  await page.getByRole('button', { name: '使用模型 模拟响应', exact: true }).click();
+  await page.getByRole('textbox', { name: '给助手的任务' }).fill(pomodoroPrompt);
+  await page.getByRole('button', { name: '发送给助手', exact: true }).click();
+  await approve(page);
+  await expect(page.getByText('P4 番茄钟已安装。', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '收起助手', exact: true }).click();
   await expect(timerTab(page)).toHaveCount(0);
   await expect(overlay(page)).toHaveAttribute('inert', '');
   const entry = page.getByRole('tab', { name: '打开 番茄钟', exact: true });

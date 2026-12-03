@@ -5,6 +5,7 @@ import { buildKernelTools } from './tool-definitions';
 
 const labels: Record<string, string> = {
   kernel_inspect: '查看内核与模块版本',
+  kernel_capabilities: '查看可申请的内核能力',
   kernel_read_module_source: '查看模块源码文件',
   kernel_checkout: '检出模块工作副本',
   kernel_create_module: '创建模块工作副本',

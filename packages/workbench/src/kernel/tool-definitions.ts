@@ -32,11 +32,14 @@ const modulePackage = {
           type: 'array',
           items: {
             type: 'object', additionalProperties: false, required: ['name'],
-            properties: { name: { type: 'string' }, optional: { type: 'boolean' } },
+            properties: {
+              name: { type: 'string' }, optional: { type: 'boolean' },
+              config: { description: '声明式 JSON 配置。先用 kernel_capabilities 获取该能力的 JSON Schema。' },
+            },
           },
         },
         provides: { type: 'array', items: { type: 'string' } },
-        surfaces: { type: 'array', items: { type: 'string' }, description: '接管窗口时声明 ["root"]，并提供 ui。' },
+        surfaces: { type: 'array', items: { type: 'string' }, description: '接管窗口时声明 ["root"] 并提供 ui。添加工作台标签页时改用 workbench.views 配置，不声明 root。' },
       },
     },
     worker: { type: 'string', description: '经典 Worker 源码，允许直接 await，使用全局 kernel。' },
@@ -51,12 +54,14 @@ const modulePackage = {
   },
 };
 
-export const kernelToolSummary = '创建、修改和安装沙箱模块，例如临时接管 Tano 窗口的任务看板。';
+export const kernelToolSummary = '创建、修改和安装沙箱模块，可添加工作台标签页与命令，也可按需临时接管窗口。';
 export const kernelToolHints = [
   '修改已有模块：kernel_checkout → kernel_read_module_source（看文件列表）→ kernel_read_module_file → kernel_edit_module_file → kernel_stage({copyId}) → kernel_install。记得更新 manifest.json 的 version。失败时继续在同一个 copyId 上编辑后重新预检。',
   '新建模块先用 kernel_create_module，再用 kernel_write_module_file 分别写入 worker.js 等文件。写入 UI 文件会为其余 UI 文件创建空内容，覆写前请从文件列表取得 hash。',
   '修改 agent.suite 自身时保留 describe、execute、selfTest 与必需工具。安装在当前轮结束后切换。可从内核窗口栏或启动跳过提示选择「恢复出厂 Agent」。',
   'Worker 使用 kernel.capability(name).方法(...参数)、kernel.provide(name,实现)、kernel.onDispose(fn)、kernel.log(level,msg)、kernel.reportFailure(error)、kernel.ui.post(msg) 和 kernel.ui.onMessage(fn)。',
+  '工作台中的独立工具优先添加标签页和命令。通过 kernel_capabilities 获取当前能力与 configSchema，再填入 manifest 的 requires[].config。选择 workbench.views 时提供 UI 文件，不声明 root。仅在明确需要替换整个工作台时使用 surfaces: ["root"]。',
+  'Worker 通过 kernel.events.on("command", ({id}) => ...) 接收已登记的命令，用 kernel.events.on("workspaceChanged", ({id}) => ...) 处理工作区切换。kernel.capability("workbench.views").open(本模块的视图 id) 在运行时打开标签页，候选期返回 {ok:false,reason:"staged"}。',
   '只申请用到的能力。workspace.files.list() 返回 Markdown 的 id、path 和 modified，read(id) 返回 content 与 hash。workspace.write.writeIfMatch(id,content,baseHash) 使用条件写入，候选期返回 {ok:false,reason:"staged"}。',
   '界面通过 tanoView.onState(handler) 接收状态，通过 tanoView.postMessage(payload) 发回事件。源码包上限 256 KiB，Worker 消息 64 KiB，界面消息 16 KiB。脚本使用经典脚本体，避免 import、export、动态执行、网络地址、绝对路径和凭据。',
 ];
@@ -69,6 +74,7 @@ export function buildKernelTools(readOnly: boolean): NonNullable<AssistantReques
   };
   const tools = readOnly ? [inspect] : [
     inspect,
+    { name: 'kernel_capabilities', description: '列出当前可申请的能力、读写方法、说明、是否支持 config 和对应的 JSON Schema。', parameters: noArgs },
     {
       name: 'kernel_stage', description: '优先用 copyId 预检工作副本。兼容直接提交 pkg。两者只能传一个。成功后将 draftId 交给 kernel_install。',
       parameters: { ...object({ copyId, pkg: modulePackage }, []), oneOf: [{ required: ['copyId'] }, { required: ['pkg'] }] },
