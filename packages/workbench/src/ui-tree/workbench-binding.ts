@@ -22,10 +22,6 @@ import {
   type WorkbenchUiStatusBarSnapshot,
   type WorkbenchUiTabSnapshot,
 } from './host-provider';
-import {
-  createPluginViewUiProvider,
-  createSidebarFilesProvider,
-} from './providers';
 import { WorkbenchUiTreeHost } from './registry';
 import { createDefaultUiCaptureHandler, createDefaultUiVisualStateProvider } from './visual';
 import { provideUiNodeRegistry } from './vue';
@@ -51,8 +47,8 @@ export interface WorkbenchUiTreeBindingDeps {
   toggleWorkspaceMenu?: () => void;
   createNewDocument?: () => Promise<void> | void;
   createNewFolder?: () => Promise<void> | void;
-  mailEnabled?: boolean;
-  assistantAvailable?: boolean;
+  mailEnabled?: () => boolean;
+  assistantAvailable?: () => boolean;
   showGraph?: () => boolean;
   showPlan?: () => boolean;
   showPlugins?: () => boolean;
@@ -228,7 +224,7 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
         context === 'home'
           ? [
               { id: 'plan', label: '计划', active: activeSection === 'plan' },
-              ...(deps.mailEnabled
+              ...(deps.mailEnabled?.()
                 ? [{ id: MAIL_TAB_ID, label: '邮箱', active: activeSection === MAIL_TAB_ID }]
                 : []),
               ...extSidebars,
@@ -239,7 +235,7 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
                 ...(deps.showPlan?.() !== false
                   ? [{ id: 'events', label: '计划', active: activeSection === 'events' }]
                   : []),
-                ...(deps.assistantAvailable !== false
+                ...(deps.assistantAvailable?.() !== false
                   ? [{ id: 'assistant', label: '助手', active: activeSection === 'assistant' }]
                   : []),
                 ...(deps.showPlugins?.() !== false
@@ -259,7 +255,7 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
           ...(context === 'workspace' && ws && deps.openGraph && deps.showGraph?.() !== false
             ? [{ id: 'graph', label: '关系图谱' }]
             : []),
-          ...(deps.mailEnabled && deps.openMail ? [{ id: 'mail', label: '邮箱' }] : []),
+          ...(deps.mailEnabled?.() && deps.openMail ? [{ id: 'mail', label: '邮箱' }] : []),
         ],
         sidebarNavItems,
         // Live Vue workbench relies on Tier 0 real DOM controls in `.sidebar-bottom` (no phantom shadow buttons).
@@ -374,55 +370,6 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
     },
     { immediate: true, flush: 'sync' },
   ));
-
-  disposers.push(
-    host.registerProvider(
-      createPluginViewUiProvider({
-        getPluginView: (tabId) => {
-          const tab = deps.store.tabs.find(t => t.id === tabId);
-          const pv = tab?.pluginView;
-          if (!pv) return undefined;
-          const runtime = deps.store.pluginRuntime?.find(r => r.id === pv.pluginId);
-          const viewState = runtime?.views.find(v => v.id === pv.id);
-          return {
-            pluginId: pv.pluginId,
-            viewId: pv.id,
-            instanceId: runtime?.instanceId ?? '',
-            status: runtime?.status ?? 'idle',
-            tree: viewState?.tree,
-            hasUiTreeProvider: viewState?.hasUiTreeProvider,
-          };
-        },
-        queryCustomUiTree: (pluginId, viewId) =>
-          deps.store.queryPluginUiTree ? deps.store.queryPluginUiTree(pluginId, viewId) : Promise.resolve([]),
-        executeCustomUiTreeAction: (pluginId, viewId, nodeId, action, args) =>
-          deps.store.executePluginUiTreeAction
-            ? deps.store.executePluginUiTreeAction(pluginId, viewId, nodeId, action, args)
-            : Promise.reject(new Error('当前工作台未启用插件自定义 UI 树执行器')),
-        triggerPluginAction: async (pluginId, instanceId, viewId, action, values) => {
-          const workspaceId = deps.store.workspace?.id;
-          if (!workspaceId) return;
-          await deps.store.interactWithPlugin?.({
-            workspaceId,
-            pluginId,
-            instanceId,
-            kind: 'action',
-            name: viewId,
-            payload: { action, values: values ?? {} },
-          });
-        },
-      }),
-    ),
-  );
-
-  disposers.push(
-    host.registerProvider(
-      createSidebarFilesProvider({
-        getFiles: () => deps.store.workspace?.files ?? [],
-        openFile: (file) => deps.store.openFile(file),
-      }),
-    ),
-  );
 
   const unregister = registerWorkbenchUiTreeHost(pinia, host);
   if (!host.hasVisualStateProvider()) {

@@ -1,16 +1,10 @@
 <script setup lang="ts">
-import { ref, toRefs } from 'vue';
+import { computed, ref, toRefs } from 'vue';
 import { PanelLeftOpen } from 'lucide-vue-next';
-import AssistantButterflyLayer from './assistant/components/AssistantButterflyLayer.vue';
 import FileMetadataPanel from './files/components/FileMetadataPanel.vue';
 import { t } from './i18n/i18n';
-import { MAIL_TAB_ID } from './mail/types';
-import ReferenceGraphPopover from './objects/components/ReferenceGraphPopover.vue';
-import { CALENDAR_TAB_ID } from './plans/calendar';
 import { mobile } from './platform/platform';
 import PluginStatusBar from './plugins/components/views/PluginStatusBar.vue';
-import WorkbenchSettings from './settings/components/WorkbenchSettings.vue';
-import { SETTINGS_TAB_ID } from './settings/settings-tab';
 import AppMenu from './shell/components/AppMenu.vue';
 import AppTooltip from './shell/components/AppTooltip.vue';
 import WorkbenchContextMenus from './shell/components/WorkbenchContextMenus.vue';
@@ -20,13 +14,9 @@ import WorkbenchSidebar from './shell/components/sidebar/WorkbenchSidebar.vue';
 import WorkspacePanes from './shell/components/WorkspacePanes.vue';
 import { runWorkbenchCommandOrPlugin } from './shell/navigation/use-workbench-commands';
 import { useWorkbench, type WorkbenchProps } from './shell/use-workbench';
-import {
-  CalendarView,
-  InlineAssistantInput,
-  MailWorkspaceView,
-} from './shell/workbench-async-components';
+import ContributedPaneViews from './shell/contributions/ContributedPaneViews.vue';
+import { useWorkbenchContributions } from './shell/contributions/registry';
 import { provideWorkbenchContexts } from './shell/workbench-context';
-import { usePlanSyncStore } from './stores/plan-sync';
 import DesktopTabs from './tabs/components/DesktopTabs.vue';
 import AuxiliaryWindows from './windows/AuxiliaryWindows.vue';
 import WindowScope from './windows/WindowScope.vue';
@@ -36,7 +26,8 @@ const emit = defineEmits<{ ready: [] }>();
 const { prefs, shell, documents, treeMenus, modals } = provideWorkbenchContexts(
   useWorkbench(props, emit),
 );
-const planSync = usePlanSyncStore();
+const contributions = useWorkbenchContributions();
+const homeView = computed(() => contributions.entries('tabViews').find(view => view.home && view.id === shell.homeContent));
 
 const {
   native,
@@ -55,22 +46,11 @@ const {
   mainColumn,
   extensionViews,
   viewActions,
-  mailEnabled,
   startupPending,
   filesPending,
   openReference,
   assistantTab,
   homeContent,
-  calendarDate,
-  calendarViewportRange,
-  planView,
-  calendarMode,
-  plans,
-  calendarScope,
-  selectCalendarMode,
-  showCalendarDay,
-  showCalendarMonth,
-  showPlanEvent,
   homeExtension,
   inlineAssistant,
   inlineAssistantPrompt,
@@ -148,7 +128,7 @@ const brandButton = ref<HTMLElement | null>(null);
     <div class="liquid-backdrop" aria-hidden="true"></div>
     <Teleport :to="activeWindow.overlays">
       <WindowScope :key="activeWindow.id" :context="activeWindow">
-        <AssistantButterflyLayer :controller="butterfly" />
+        <component :is="contributions.get('regions', 'assistant-butterfly')?.component" :controller="butterfly" />
       </WindowScope>
     </Teleport>
     <Teleport :to="activeWindow.overlays">
@@ -203,8 +183,9 @@ const brandButton = ref<HTMLElement | null>(null);
       </button>
       <Teleport :to="activeWindow.overlays">
         <WindowScope :key="activeWindow.id" :context="activeWindow">
-          <ReferenceGraphPopover
-            v-if="referenceGraphTarget && !switchingWorkspace"
+          <component
+            :is="contributions.get('regions', 'reference-graph')?.component"
+            v-if="referenceGraphTarget && !switchingWorkspace && contributions.get('regions', 'reference-graph')"
             v-model:opened="referenceGraphOpened"
             variant="panel"
             :identity="{ type: 'document', id: referenceGraphTarget.id }"
@@ -249,8 +230,7 @@ const brandButton = ref<HTMLElement | null>(null);
           </div>
         </template>
         <template #default="{ pane }">
-          <WorkbenchSettings v-if="pane.activeId === SETTINGS_TAB_ID" tabbed />
-          <MailWorkspaceView v-else-if="mailEnabled && pane.activeId === MAIL_TAB_ID" />
+          <ContributedPaneViews :pane="pane" :is-auxiliary-window="false" />
           <template v-for="view in extensionViews" :key="view.id">
             <component
               v-if="pane.activeId === view.id"
@@ -261,22 +241,7 @@ const brandButton = ref<HTMLElement | null>(null);
         </template>
       </WorkspacePanes>
       <template v-else-if="homeContent && !startupPending">
-        <CalendarView
-          v-if="homeContent === CALENDAR_TAB_ID"
-          :date="calendarDate"
-          :plan-view="planView"
-          :mode="calendarMode"
-          :records="planSync.visibleRecords(false, calendarScope)"
-          @select-mode="selectCalendarMode"
-          @visible-month="calendarDate = $event"
-          @visible-year="calendarDate = $event"
-          @visible-timeline="calendarDate = $event"
-          @visible-range="calendarViewportRange = $event"
-          @select-date="showCalendarDay"
-          @select-month="showCalendarMonth"
-          @select-event="showPlanEvent"
-        />
-        <MailWorkspaceView v-else-if="mailEnabled && homeContent === MAIL_TAB_ID" />
+        <component :is="homeView.component" v-if="homeView" />
         <component
           v-else-if="homeExtension"
           :is="homeExtension.component"
@@ -297,8 +262,9 @@ const brandButton = ref<HTMLElement | null>(null);
       />
       <Teleport :to="activeWindow.overlays">
         <WindowScope :key="activeWindow.id" :context="activeWindow">
-          <InlineAssistantInput
-            v-if="inlineAssistant && !switchingWorkspace"
+          <component
+            :is="contributions.get('regions', 'assistant-inline')?.component"
+            v-if="inlineAssistant && !switchingWorkspace && contributions.get('regions', 'assistant-inline')"
             :anchor="inlineAssistant.anchor"
             v-model:value="inlineAssistantPrompt"
             :state="inlineAssistantState"

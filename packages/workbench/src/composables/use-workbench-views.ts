@@ -1,15 +1,10 @@
 import { computed, ref, watch, type Ref } from 'vue';
-import { Bot, Mail, Settings2 } from 'lucide-vue-next';
-import { ASSISTANT_TAB_ID } from '../assistant/context/navigation';
 import { GRAPH_TAB_ID } from '../documents/document-graph';
-import { isFeatureEnabled } from '../features';
 import type { AttachmentService } from '../files/attachments';
 import { t } from '../i18n/i18n';
 import { MAIL_TAB_ID } from '../mail/types';
 import { CALENDAR_TAB_ID } from '../plans/calendar';
-import { mobile } from '../platform/platform';
-import type { WorkbenchExtensions, WorkbenchViewTab } from '../runtime';
-import { SETTINGS_TAB_ID } from '../settings/settings-tab';
+import type { WorkbenchExtensions } from '../runtime';
 import type { SettingsPageId } from '../settings/settings-window';
 import {
   resolvePluginSidebar,
@@ -18,9 +13,10 @@ import {
 } from '../shell/navigation/workbench-navigation';
 import type { usePlanStore } from '../stores/plans';
 import type { useWorkspaceStore } from '../stores/workspace';
-import { native } from '../workspace/adapter';
 import { useWorkbenchCalendar } from './use-workbench-calendar';
 import { useWorkbenchContributions } from '../shell/contributions/registry';
+import { settingsTabView } from '../shell/contributions/shell-contribution';
+import { mailTabView } from '../mail/distro/contribution';
 import type { NavigationItem } from '../shell/contributions/types';
 
 export interface WorkbenchViewsDeps {
@@ -50,32 +46,16 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
 
   const extensionViews = extensions.views ?? [];
   const contributions = useWorkbenchContributions();
-  const settingsTabView: WorkbenchViewTab = {
-    id: SETTINGS_TAB_ID,
-    get label() {
-      return t('设置');
-    },
-    icon: Settings2,
-    scope: 'account',
-    detachable: true,
-  };
-  const mailEnabled = isFeatureEnabled('desktopMailClient') && native && !mobile;
-  const mailTabView: WorkbenchViewTab = {
-    id: MAIL_TAB_ID,
-    get label() {
-      return t('邮箱');
-    },
-    icon: Mail,
-    scope: 'account',
-    detachable: false,
-  };
+  const mailEnabled = computed(() => contributions.entries('tabViews').some(view => view.id === MAIL_TAB_ID));
 
-  store.registerViews([
-    ...extensionViews,
-    settingsTabView,
-    ...(mailEnabled ? [mailTabView] : []),
-    { id: ASSISTANT_TAB_ID, label: t('助手'), icon: Bot },
-  ]);
+  watch(
+    () => contributions.entries('tabViews'),
+    (registered) => {
+      const views = registered.flatMap(({ id, tab }) => tab ? [{ ...tab, id }] : []);
+      store.registerViews([...extensionViews, ...views], { preserveOpen: true });
+    },
+    { immediate: true, flush: 'sync' },
+  );
 
   const activeExtensionView = computed(() =>
     extensionViews.find((view) => view.id === store.activeId),
@@ -216,7 +196,7 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
   );
 
   function openMail() {
-    if (!mailEnabled) return;
+    if (!mailEnabled.value) return;
     if (navigationContext.value === 'home') personalPlanScope = plans.view;
     calendar.rememberCalendar();
     navigation.openInHome(MAIL_TAB_ID);
@@ -226,16 +206,15 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
     if (compactPanes.value) sidebar.value = false;
   }
   watch(
-    () => navigation.homeModule.value,
-    (mod) => {
-      if (!mailEnabled && mod === MAIL_TAB_ID) navigation.homeModule.value = 'plan';
+    [navigation.homeModule, mailEnabled],
+    ([mod, enabled]) => {
+      if (!enabled && mod === MAIL_TAB_ID) navigation.homeModule.value = 'plan';
     },
     { immediate: true },
   );
 
   const sidebarNavigationItems = computed(() => [
-    { id: 'plan', get label() { return t('计划'); } },
-    ...(mailEnabled ? [{ id: MAIL_TAB_ID, get label() { return t('邮箱'); } }] : []),
+    ...contributions.entries('sidebarItems').filter(item => item.component && item.available !== false),
     ...extensionViews
       .filter((view) => view.sidebar)
       .map((view) => ({ id: view.id, label: view.label })),
@@ -244,7 +223,6 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
   const sidebarHeaderItems = computed<NavigationItem[]>(() => [
     ...(navigationModule.value === 'workspace'
       ? [
-          { id: 'search', get label() { return t('查找文档'); } },
           ...contributions.entries('headerItems').filter(item => item.available !== false),
         ]
       : []),
@@ -260,7 +238,7 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
 
   const documentToolItems = computed(() => contributions.entries('documentToolItems'));
 
-  const topbarItems = [{ id: 'breadcrumb', get label() { return t('面包屑'); } }];
+  const topbarItems = computed(() => contributions.entries('topbarItems'));
 
   const calendarToolItems = [
     { id: 'calendar-period', get label() { return t('日历日期'); } },
@@ -270,7 +248,7 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
 
   function topbarVisibilityItems(tabId: string, hasDocument: boolean, activePane: boolean) {
     return [
-      ...topbarItems.filter(
+      ...topbarItems.value.filter(
         (item) => item.id !== 'breadcrumb' || (tabId !== CALENDAR_TAB_ID && tabId !== GRAPH_TAB_ID),
       ),
       ...(hasDocument || tabId.startsWith('attachment:')

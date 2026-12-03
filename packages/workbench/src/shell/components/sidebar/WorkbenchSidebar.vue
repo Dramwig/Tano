@@ -1,24 +1,18 @@
 <script setup lang="ts">
 import { inject, nextTick, onBeforeUnmount, ref, toRefs, watch } from 'vue';
-import { CalendarDays, FolderPlus, Mail, Search, SquarePen } from 'lucide-vue-next';
+import { FolderPlus, SquarePen } from 'lucide-vue-next';
 import { openExternalUrl } from '../../../files/attachments';
 import FileTree from '../../../files/components/FileTree.vue';
 import HelpLauncher from '../../../help/components/HelpLauncher.vue';
 import { t } from '../../../i18n/i18n';
-import { MAIL_TAB_ID } from '../../../mail/types';
 import { useMailStore } from '../../../stores/mail';
 import { mobile } from '../../../platform/platform';
-import PluginExplorer from '../../../plugins/components/PluginExplorer.vue';
 import PluginView from '../../../plugins/components/views/PluginView.vue';
 import { isOverlaySidebarNavHidden } from '../../../plugins/runtime/overlay-mapping';
 import WorkspacePickerMenu from '../../../workspace/components/WorkspacePickerMenu.vue';
+import { useWorkbenchContributions } from '../../contributions/registry';
 import { vScrollFade } from '../../layout/scroll-fade';
 import { playSidebarEntrance } from '../../layout/sidebar-entrance';
-import {
-  SidebarAssistant,
-  SidebarMail,
-  SidebarPlan,
-} from '../../workbench-async-components';
 import {
   workbenchDocumentsKey,
   workbenchModalsKey,
@@ -51,6 +45,8 @@ if (!shell || !prefs || !documents || !treeMenus || !modals) {
   throw new Error('Workbench context is required');
 }
 
+const contributions = useWorkbenchContributions();
+
 const {
   native,
   workspace,
@@ -78,15 +74,10 @@ const {
   selectWorkspaceView,
   workspaceMenu,
   mailEnabled,
-  openMail,
   repositoryActionItems,
   createNewDocument,
   createNewEntry,
   noteCount,
-  sidebarCalendarDate,
-  calendarViewportRange,
-  openCalendar,
-  showPlanEvent,
   extensions,
   extensionActions,
   openSettings,
@@ -221,19 +212,6 @@ function setBrandButton(el: unknown) {
         @open="closeButtonVisibilityMenus"
       >
         <template v-if="navigationModule === 'workspace'">
-          <button
-            v-if="isVisible('search') && !isOverlaySidebarNavHidden('search', store.overlaySnapshot?.hiddenSidebarItems)"
-            v-ui-node="{ id: 'sidebar:btn:search', parent: 'sidebar:header', kind: 'item', commandId: 'workbench.search', label: t('查找文档') }"
-            type="button"
-            class="icon-button"
-            :aria-label="t('查找文档')"
-            :data-tooltip="t('查找文档')"
-            :data-tooltip-shortcut="shortcuts.findDocument"
-            :disabled="!workspace"
-            @click="showModal('search')"
-          >
-            <Search :size="16" :stroke-width="1.6" />
-          </button>
           <template v-for="item in sidebarHeaderItems" :key="item.id">
             <component
               :is="item.component"
@@ -264,37 +242,13 @@ function setBrandButton(el: unknown) {
       :overlay-order="store.overlaySnapshot?.sidebarOrder"
       @open="closeButtonVisibilityMenus"
     >
-      <button
-        v-if="isVisible('plan')"
-        type="button"
-        class="sidebar-navigation-button"
-        :style="orderStyle('plan')"
-        :aria-label="t('计划')"
-        :data-tooltip="t('计划')"
-        aria-controls="sidebar-plan-panel"
-        :aria-pressed="navigationModule === 'plan'"
-        @click="selectModule('plan')"
-      >
-        <CalendarDays :size="18" :stroke-width="1.6" aria-hidden="true" />
-        <span :aria-hidden="navigationModule !== 'plan'"><span>{{ t('计划') }}</span></span>
-      </button>
-      <button
-        v-if="mailEnabled && isVisible(MAIL_TAB_ID)"
-        type="button"
-        class="sidebar-navigation-button"
-        :style="orderStyle(MAIL_TAB_ID)"
-        :aria-label="mail.totalUnread > 0 ? t('邮箱（{0} 封未读）', [mail.totalUnread]) : t('邮箱')"
-        :data-tooltip="mail.totalUnread > 0 ? t('邮箱（{0} 封未读）', [mail.totalUnread]) : t('邮箱')"
-        :aria-controls="`sidebar-${MAIL_TAB_ID}`"
-        :aria-pressed="sidebarView === MAIL_TAB_ID"
-        @click="openMail()"
-      >
-        <Mail :size="18" :stroke-width="1.6" aria-hidden="true" />
-        <span :aria-hidden="sidebarView !== MAIL_TAB_ID"><span>{{ t('邮箱') }}</span></span>
-        <small v-if="mail.totalUnread > 0" class="sidebar-nav-badge" aria-hidden="true">
-          {{ mail.totalUnread > 99 ? '99+' : mail.totalUnread }}
-        </small>
-      </button>
+      <template v-for="item in contributions.entries('sidebarItems')" :key="item.id">
+        <component
+          :is="item.component"
+          v-if="item.component && item.available !== false && isVisible(item.id)"
+          :style="orderStyle(item.id)"
+        />
+      </template>
       <template v-for="view in extensionViews" :key="view.id">
         <button
           v-if="
@@ -378,9 +332,8 @@ function setBrandButton(el: unknown) {
       </ButtonVisibilityGroup>
     </div>
 
-    <PluginExplorer v-if="sidebarView === 'plugin-views'" />
     <PluginView
-      v-else-if="sidebarView.startsWith('plugin-sidebar:')"
+      v-if="contributions.get('sidebarItems', 'plugin-views') && sidebarView.startsWith('plugin-sidebar:')"
       :view-key="sidebarView.slice(15)"
     />
     <div
@@ -437,25 +390,13 @@ function setBrandButton(el: unknown) {
       </div>
     </div>
 
-    <SidebarAssistant
-      v-if="sidebarView === 'assistant'"
-      @open="compactPanes && (sidebar = false)"
-    />
-    <SidebarPlan
-      v-show="sidebarView === 'plan' || sidebarView === 'events'"
-      :active="sidebar && (sidebarView === 'plan' || sidebarView === 'events')"
-      :workspace-only="navigationContext === 'workspace'"
-      id="sidebar-plan-panel"
-      :date="sidebarCalendarDate"
-      :viewport-range="calendarViewportRange"
-      @select-date="openCalendar"
-      @select-event="showPlanEvent"
-    />
-    <SidebarMail
-      v-if="mailEnabled && sidebarView === MAIL_TAB_ID"
-      :id="`sidebar-${MAIL_TAB_ID}`"
-      @open-mail="openMail"
-    />
+    <template v-for="item in contributions.entries('sidebarItems')" :key="item.id">
+      <component
+        :is="item.sidebar"
+        v-if="item.sidebar && item.available !== false && (item.retainSidebar || (item.sidebarMatches ? item.sidebarMatches(sidebarView) : item.id === sidebarView))"
+        v-show="item.sidebarMatches ? item.sidebarMatches(sidebarView) : item.id === sidebarView"
+      />
+    </template>
     <template v-for="view in extensionViews" :key="view.id">
       <div
         v-if="view.sidebar"

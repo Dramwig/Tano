@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
+import type { Pinia } from 'pinia';
 import type { FileEntry } from '@tano/protocol';
-import type { Component } from 'vue';
+import type { Component, Ref } from 'vue';
 import type { SettingsPage, WorkbenchViewTab } from '../../runtime';
 import type { DocumentTab, OpenDocument } from '../../stores/workspace-types';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import type { UiTreeSubtreeProvider } from '../../ui-tree/registry';
 import type { WorkbenchUiTreeBindingDeps } from '../../ui-tree/workbench-binding';
+import type { WorkbenchContributionRegistry } from './registry';
 import type { WorkbenchCommandsDeps } from '../navigation/use-workbench-commands';
 import type { WorkbenchCommand } from '../navigation/command-palette';
 
@@ -23,6 +25,8 @@ export interface TabViewContribution {
   matches?(context: PaneContentContext): boolean;
   lifetime?: 'cached' | 'open';
   auxiliaryTopbar?: boolean;
+  auxiliaryTopbarMatches?(context: PaneContentContext): boolean;
+  home?: boolean;
 }
 
 export interface FileHandlerContribution {
@@ -38,12 +42,21 @@ export interface NavigationItem {
   label: string;
   component?: Component;
   available?: boolean;
+  sidebar?: Component;
+  sidebarMatches?(view: string): boolean;
+  retainSidebar?: boolean;
+  workspaceIcon?: Component;
 }
 
 export type CommandContribution = (WorkbenchCommand | {
   id: string;
   resolve(context: WorkbenchCommandsDeps): WorkbenchCommand;
-}) & { placement?: 'file' };
+}) & { placement?: 'file' | 'editor' };
+
+export interface CommandSource {
+  id: string;
+  setup(deps: WorkbenchCommandsDeps, pinia: Pinia, registry: WorkbenchContributionRegistry): Ref<WorkbenchCommand[]>;
+}
 
 export interface WorkbenchContributions {
   tabViews: TabViewContribution;
@@ -53,6 +66,7 @@ export interface WorkbenchContributions {
   topbarItems: NavigationItem;
   documentToolItems: NavigationItem;
   commands: CommandContribution;
+  commandSources: CommandSource;
   settingsPages: SettingsPage;
   regions: { id: string; component: Component };
   uiTreeProviders: { id: string; create(deps: WorkbenchUiTreeBindingDeps): UiTreeSubtreeProvider };
@@ -64,6 +78,7 @@ export interface WorkbenchContributionGroup {
 }
 
 export interface FactoryContributionContext {
+  pinia: Pinia;
   store: ReturnType<typeof useWorkspaceStore>;
   native: boolean;
   mobile: boolean;

@@ -8,7 +8,7 @@ import {
   shallowRef,
   watch,
 } from 'vue';
-import { storeToRefs } from 'pinia';
+import { getActivePinia, storeToRefs } from 'pinia';
 import { version as appVersion } from '../../package.json';
 import {
   editableDocumentKind,
@@ -80,9 +80,10 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
   const activeWindow = shallowRef(mainWindow);
   const modalWindow = shallowRef(mainWindow);
   const store = useWorkspaceStore();
-  const contributions = useWorkbenchContributions();
+  const pinia = getActivePinia()!;
+  const contributions = useWorkbenchContributions(pinia);
   const runtime = useWorkbenchRuntime();
-  registerFactoryContributions(contributions, { store, native: runtime.native, mobile: runtime.mobile });
+  registerFactoryContributions(contributions, { pinia, store, native: runtime.native, mobile: runtime.mobile });
   const auxiliaryWindows = useAuxiliaryWindows(
     store,
     async () => {
@@ -984,15 +985,15 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     openMarketplace,
     openSearch: () => modals.showModal('search'),
     openGraph: () => store.openGraphTab(),
-    openMail: views.mailEnabled ? views.openMail : undefined,
+    openMail: views.openMail,
     toggleWorkspaceMenu,
     createNewDocument: modals.createNewDocument,
     createNewFolder: () => modals.createNewEntry('folder'),
-    mailEnabled: views.mailEnabled,
-    assistantAvailable: assistant.available,
+    mailEnabled: () => views.mailEnabled.value,
+    assistantAvailable: () => !!contributions.get('sidebarItems', 'assistant')?.available,
     showGraph: () => contributions.entries('headerItems').some(item => item.id === 'graph' && item.available !== false),
-    showPlan: () => store.workspaceSettings.showPlan,
-    showPlugins: () => store.workspaceSettings.showPlugins,
+    showPlan: () => contributions.entries('sidebarItems').some(item => item.id === 'events' && item.available !== false),
+    showPlugins: () => contributions.entries('sidebarItems').some(item => item.id === 'plugin-views' && item.available !== false),
     getExtensionSidebarViews: () =>
       extensionViews
         .filter((v) => v.sidebar && store.workspaceSettings.showCollaborationViews)
@@ -1010,8 +1011,8 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     selectCalendarMode: (mode) =>
       calendar.selectCalendarMode(mode as Parameters<typeof calendar.selectCalendarMode>[0]),
     getAssistantPanel: () => ({
-      available: assistant.available,
-      opened: assistant.opened,
+      available: !!contributions.get('regions', 'assistant-panel') && assistant.available,
+      opened: !!contributions.get('regions', 'assistant-panel') && assistant.opened,
       displayMode: assistant.displayMode,
       busy: assistant.busy,
       sessionTitle: assistant.session?.title,

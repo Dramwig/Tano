@@ -95,6 +95,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
   } = deps;
 
   const views = shallowRef<ReadonlyMap<string, WorkbenchViewTab>>(new Map());
+  const withdrawnViews = shallowRef<ReadonlyMap<string, WorkbenchViewTab>>(new Map());
   const isDirectoryTab = (id: string) => id.startsWith('directory:');
   function directoryForTab(id: string) {
     if (!isDirectoryTab(id)) return undefined;
@@ -161,16 +162,20 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     tabAliases.value = next;
   }
 
-  function registerViews(definitions: readonly WorkbenchViewTab[]) {
+  function registerViews(definitions: readonly WorkbenchViewTab[], { preserveOpen = false } = {}) {
     const next = new Map<string, WorkbenchViewTab>();
     for (const { id, label, icon, scope, detachable, detachBlockedMessage } of definitions) {
       if (!/^view:[a-z][a-z0-9-]*$/.test(id) || isBuiltinTab(id) || next.has(id) || !label.trim())
         throw new Error(t('无效或重复的扩展视图：{0}', [id]));
       next.set(id, { id, label, icon, scope, detachable, detachBlockedMessage });
     }
-    // Register before session restoration. Refuse to strand an already open view.
-    if (tabIds.value.some((id) => views.value.has(id) && !next.has(id)))
-      throw new Error('请先关闭扩展标签页，再移除视图');
+    const withdrawn = new Map<string, WorkbenchViewTab>();
+    for (const id of tabIds.value) {
+      const previous = views.value.get(id) ?? withdrawnViews.value.get(id);
+      if (previous && !next.has(id)) withdrawn.set(id, previous);
+    }
+    if (!preserveOpen && withdrawn.size) throw new Error('请先关闭扩展标签页，再移除视图');
+    withdrawnViews.value = withdrawn;
     views.value = next;
   }
 
@@ -471,7 +476,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
         graph: id === GRAPH_TAB_ID,
         plugins: id === PLUGINS_TAB_ID,
         calendar: id === CALENDAR_TAB_ID,
-        view: views.value.get(id),
+        view: views.value.get(id) ?? withdrawnViews.value.get(id),
         pluginView: pluginViews.value.find((view) => view.key === id && view.location === 'tab'),
         document,
         file: tableFile ?? attachment ?? fileRegistry.value?.get(targetId),

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkbenchContributions } from '../contributions/registry';
 import { computed, inject, onBeforeUnmount, onMounted, ref, toRefs, watch } from 'vue';
 import { splitNotice } from '../error-text';
 import { AlertTriangle, ArrowRight, FileText, LoaderCircle, X } from 'lucide-vue-next';
@@ -10,7 +11,6 @@ import {
   DocumentHistoryPanel,
   ImportPanel,
   MobileRecycle,
-  ObjectDetailModal,
   PlanArchiveDialog,
   PlanConnectionsDialog,
   PlanDetailPanel,
@@ -29,6 +29,7 @@ import PluginUiDialog from '../../plugins/components/PluginUiDialog.vue';
 import WorkbenchSettings from '../../settings/components/WorkbenchSettings.vue';
 import { vUiNode } from '../../ui-tree/vue';
 
+const contributions = useWorkbenchContributions();
 const shell = inject(workbenchShellKey);
 const modals = inject(workbenchModalsKey);
 if (!shell || !modals) throw new Error('Workbench context is required');
@@ -213,8 +214,9 @@ watch(
           selectedDiff = $event;
         "
       />
-      <ObjectDetailModal
-        v-if="objectDetail && workspace"
+      <component
+        :is="contributions.get('regions', 'object-detail')?.component"
+        v-if="objectDetail && workspace && contributions.get('regions', 'object-detail')"
         :key="`${workspace.id}:${objectDetail.record?.object.id ?? `new:${objectDetail.initialType ?? ''}`}`"
         :record="objectDetail.record"
         :initial-type="objectDetail.initialType"

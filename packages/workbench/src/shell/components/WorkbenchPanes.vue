@@ -1,24 +1,13 @@
 <script setup lang="ts">
 import { computed, inject, toRefs } from 'vue';
 import { PanelLeftOpen } from 'lucide-vue-next';
-import { ASSISTANT_TAB_ID, openAssistantPage } from '../../assistant/context/navigation';
-import { isTableTab } from '../../data-tables/data-tables';
 import { t } from '../../i18n/i18n';
-import { MAIL_TAB_ID } from '../../mail/types';
-import { CALENDAR_TAB_ID } from '../../plans/calendar';
 import { mobile } from '../../platform/platform';
-import { PLUGINS_TAB_ID } from '../../plugins/workspace-plugins';
-import { SETTINGS_TAB_ID } from '../../settings/settings-tab';
-import { layoutPanes } from '../layout/pane-layout';
+import { useWorkbenchContributions } from '../contributions/registry';
 import ContributedFileView from '../contributions/ContributedFileView.vue';
 import ContributedPaneViews from '../contributions/ContributedPaneViews.vue';
 import { isEmptyPaneFallback } from '../layout/pane-registry';
 import { useWindowContext } from '../../windows/context';
-import {
-  AssistantPanel,
-  CalendarView,
-  MailWorkspaceView,
-} from '../workbench-async-components';
 import {
   workbenchDocumentsKey,
   workbenchModalsKey,
@@ -26,21 +15,15 @@ import {
   workbenchShellKey,
   workbenchTreeMenusKey,
 } from '../workbench-context';
-import AssistantLauncher from '../../assistant/components/AssistantLauncher.vue';
 import DesktopTabs from '../../tabs/components/DesktopTabs.vue';
 import DocumentInspector from '../../documents/components/DocumentInspector.vue';
 import DocumentLoading from '../../documents/components/DocumentLoading.vue';
 import EmptyEditor from '../../documents/components/EmptyEditor.vue';
 import PaneTopbar from './toolbar/PaneTopbar.vue';
-import PluginDetailPage from '../../plugins/components/center/PluginDetailPage.vue';
-import PluginsTabPage from '../../plugins/components/center/PluginsTabPage.vue';
 import PluginSurface from '../../plugins/components/views/PluginSurface.vue';
-import PluginView from '../../plugins/components/views/PluginView.vue';
 import { resolveOverlayTabView } from '../../plugins/runtime/overlay-mapping';
-import WorkbenchSettings from '../../settings/components/WorkbenchSettings.vue';
 import WorkspacePanes from './WorkspacePanes.vue';
-import { usePlanSyncStore } from '../../stores/plan-sync';
-import type { DocumentTab, OpenDocument } from '../../stores/workspace-types';
+import type { DocumentTab } from '../../stores/workspace-types';
 
 const windowContext = useWindowContext();
 const isAuxiliaryWindow = windowContext.id !== 'main';
@@ -59,12 +42,11 @@ const modals = inject(workbenchModalsKey);
 if (!shell || !prefs || !documents || !treeMenus || !modals) {
   throw new Error('Workbench context is required');
 }
-const planSync = usePlanSyncStore();
+const contributions = useWorkbenchContributions();
 
 const {
   native,
   workspace,
-  navigationContext,
   startupPending,
   filesPending,
   compactPanes: mainCompactPanes,
@@ -75,33 +57,12 @@ const {
   createNewDocument,
   detachTab,
   assistant,
-  assistantPanelMounted,
-  assistantHosts,
   assistantTab,
-  openReference,
-  openSettings,
-  extensions,
-  extensionActions,
   extensionViews,
   viewActions,
-  templateSource,
-  templateInitialization,
-  dismissTemplateInitialization,
   setAssistantHost,
   mailEnabled,
-  paneButterflyScope,
   touchLayout,
-  plans,
-  calendarScope,
-  planView,
-  calendarDate,
-  calendarViewportRange,
-  calendarMode,
-  selectCalendarMode,
-  showCalendarDay,
-  showCalendarMonth,
-  showPlanEvent,
-  createPluginObject,
   updateLock,
   busy,
 } = toRefs(shell);
@@ -111,22 +72,16 @@ const {
   limitPageWidth,
   selectedVisualFontFamily,
   visualFontSize,
-  developerMode,
 } = toRefs(prefs);
 const {
-  revealAssistantSelection,
   showOutline,
   touchOutlineOpen,
-  openAssistant,
 } = toRefs(documents);
 const { tabFileDrag, fileDragEnd } = toRefs(treeMenus);
 const { showModal } = toRefs(modals);
 
 const compactPanes = computed(() => !isAuxiliaryWindow && mainCompactPanes.value);
-const ownsFullscreenAssistant = computed(() => {
-  const layout = store.value.windowLayouts[windowContext.id]?.layout;
-  return !!layout && layoutPanes(layout).some((pane) => pane.id === assistant.value.fullscreenPaneId);
-});
+const assistantEnabled = computed(() => !!contributions.get('regions', 'assistant-panel'));
 const extensionViewIds = computed(() => extensionViews.value.map((view) => view.id));
 const documentSidebarViews = computed(() =>
   store.value.pluginViews.filter((view) => view.location === 'documentSidebar'),
@@ -144,6 +99,12 @@ function activeOverlayTabView(activeTabId: string) {
   });
 }
 
+function showAuxiliaryTopbar(tabId: string, tab?: DocumentTab) {
+  const context = { tabId, tab };
+  const view = contributions.resolveTabView(context);
+  return view?.auxiliaryTopbar && (view.auxiliaryTopbarMatches?.(context) ?? true);
+}
+
 function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
   return isEmptyPaneFallback({
     activeId,
@@ -155,21 +116,6 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
   });
 }
 
-function showPaneAssistantLauncher(activeId: string) {
-  return (
-    !!workspace.value &&
-    assistant.value.available &&
-    !assistant.value.opened &&
-    activeId !== ASSISTANT_TAB_ID &&
-    !assistant.value.isFullscreenTab(activeId)
-  );
-}
-
-function assistantLauncherLabel(activeId: string, active?: OpenDocument) {
-  if (active) return t('聊聊这篇文档');
-  if (isTableTab(activeId)) return t('聊聊这张数据表');
-  return t('聊聊当前工作区');
-}
 </script>
 
 <template>
@@ -229,47 +175,27 @@ function assistantLauncherLabel(activeId: string, active?: OpenDocument) {
       </div>
     </template>
     <template #sidebar>
-      <AssistantPanel
-        v-if="
-          assistant.available &&
-          assistantPanelMounted &&
-          assistant.displayMode !== 'window' &&
-          (assistant.displayMode !== 'fullscreen' || ownsFullscreenAssistant)
-        "
-        :compact="compactPanes"
-        :can-open-window="native && !mobile"
-        :toggle-shortcut="shortcuts.toggleAssistant"
-        :fullscreen-target="assistantHosts.get(assistant.fullscreenPaneId ?? '')"
-        :navigation-visible="store.activeId === ASSISTANT_TAB_ID"
-        @show-navigation="sidebar = true"
-        @open-reference="openReference"
-        @reveal-selection="revealAssistantSelection"
-        @open-settings="openSettings('assistant')"
-        @closed="assistantPanelMounted = assistant.opened"
-      >
-        <template #quota>
-          <component
-            :is="extensions.regions['assistant-quota']"
-            v-if="extensions.regions['assistant-quota']"
-            :actions="extensionActions"
-          />
-        </template>
-      </AssistantPanel>
+      <component
+        :is="contributions.get('regions', 'assistant-panel')?.component"
+        v-if="assistantEnabled"
+        :compact-panes="compactPanes"
+      />
     </template>
     <template #default="{ pane, document: active, tab }">
       <div
         :id="`assistant-fullscreen-${pane.id}`"
         :ref="(el) => setAssistantHost(pane.id, el)"
+        v-if="assistantEnabled"
         v-show="assistant.isFullscreenTab(pane.activeId)"
         class="assistant-fullscreen-host workspace-card"
       />
       <div
-        v-show="!assistant.isFullscreenTab(pane.activeId)"
+        v-show="!assistantEnabled || !assistant.isFullscreenTab(pane.activeId)"
         class="workspace-page-content"
         :class="{ 'workspace-card': tabsEnabled && !compactPanes }"
       >
         <PaneTopbar
-          v-if="!isAuxiliaryWindow || pane.activeId === CALENDAR_TAB_ID || tab?.pluginView"
+          v-if="!isAuxiliaryWindow || showAuxiliaryTopbar(pane.activeId, tab)"
           :pane="pane"
           :active="active"
           :tab="tab"
@@ -283,27 +209,6 @@ function assistantLauncherLabel(activeId: string, active?: OpenDocument) {
             :is-auxiliary-window="isAuxiliaryWindow"
           />
 
-          <CalendarView
-            v-if="workspace && pane.activeId === CALENDAR_TAB_ID"
-            :loading="calendarScope === 'workspace' && store.workspaceLoading.objects"
-            :date="calendarDate"
-            :plan-view="planView"
-            :mode="calendarMode"
-            :records="planSync.visibleRecords(navigationContext === 'workspace', calendarScope)"
-            :filters-target="isAuxiliaryWindow ? undefined : `#calendar-filters-${pane.id}`"
-            @select-mode="selectCalendarMode"
-            @visible-month="calendarDate = $event"
-            @visible-year="calendarDate = $event"
-            @visible-timeline="calendarDate = $event"
-            @visible-range="calendarViewportRange = $event"
-            @select-date="showCalendarDay"
-            @select-month="showCalendarMonth"
-            @select-event="showPlanEvent"
-          />
-
-          <main v-if="pane.activeId === ASSISTANT_TAB_ID" class="assistant-page-placeholder">
-            <button @click="openAssistantPage(store, assistant)">{{ t('打开助手') }}</button>
-          </main>
           <template v-for="view in extensionViews" :key="view.id">
             <component
               v-if="pane.activeId === view.id"
@@ -312,28 +217,6 @@ function assistantLauncherLabel(activeId: string, active?: OpenDocument) {
             />
           </template>
 
-          <WorkbenchSettings v-if="pane.activeId === SETTINGS_TAB_ID" tabbed />
-          <MailWorkspaceView v-else-if="mailEnabled && pane.activeId === MAIL_TAB_ID" />
-          <PluginDetailPage
-            v-if="tab?.pluginDetail"
-            :plugin-id="tab.pluginDetail.id"
-            :developer-mode="developerMode"
-          />
-          <PluginView v-else-if="pane.activeId.startsWith('plugin:')" :view-key="pane.activeId" />
-          <PluginsTabPage
-            v-if="workspace && pane.tabs.includes(PLUGINS_TAB_ID)"
-            v-show="pane.activeId === PLUGINS_TAB_ID"
-            :workspace="workspace"
-            :object-references-enabled="store.capabilities.features.objectReferences"
-            :developer-mode="developerMode"
-            :extensions="extensions"
-            :extension-actions="extensionActions"
-            :template-source="templateSource"
-            :template-initialize="templateInitialization"
-            @enable-developer-mode="developerMode = true"
-            @create-object="createPluginObject"
-            @dismiss-template-initialize="dismissTemplateInitialization()"
-          />
 
           <ContributedFileView
             :pane="pane"
@@ -399,20 +282,18 @@ function assistantLauncherLabel(activeId: string, active?: OpenDocument) {
           <DocumentInspector
             v-if="
               active &&
-              !(assistant.opened && assistant.displayMode === 'sidebar') &&
+              !(assistantEnabled && assistant.opened && assistant.displayMode === 'sidebar') &&
               !isAuxiliaryWindow &&
               pane.id === store.activePaneId &&
               (activeDocumentSidebarView ||
                 (active.format !== 'code' && showOutline && (!touchLayout || touchOutlineOpen)))
             "
           />
-          <AssistantLauncher
-            v-if="showPaneAssistantLauncher(pane.activeId)"
-            :scope="paneButterflyScope(pane.id, pane.activeId)"
-            :shortcut="shortcuts.toggleAssistant"
-            :context-label="assistantLauncherLabel(pane.activeId, active)"
-            :busy="assistant.busy || assistant.applying"
-            @open="openAssistant(pane.id, pane.activeId, { forcePanel: true })"
+          <component
+            :is="contributions.get('regions', 'assistant-launcher')?.component"
+            v-if="assistantEnabled"
+            :pane="pane"
+            :active="active"
           />
         </div>
       </div>

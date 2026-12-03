@@ -14,6 +14,10 @@ export function createWorkbenchContributionRegistry() {
     return groups.value.flatMap(group => group.contributions[point] ?? []);
   }
 
+  function get<K extends ContributionPoint>(point: K, id: string) {
+    return entries(point).find(item => item.id === id);
+  }
+
   function register(group: WorkbenchContributionGroup): () => Promise<void> {
     if (groups.value.some(existing => existing.id === group.id))
       throw new Error('工作台贡献组已注册：' + group.id);
@@ -79,7 +83,7 @@ export function createWorkbenchContributionRegistry() {
     return best;
   }
 
-  return { entries, register, resolveTabView, resolveFileHandler, setFileHandlerFlush };
+  return { entries, get, register, resolveTabView, resolveFileHandler, setFileHandlerFlush };
 }
 
 export type WorkbenchContributionRegistry = ReturnType<typeof createWorkbenchContributionRegistry>;
