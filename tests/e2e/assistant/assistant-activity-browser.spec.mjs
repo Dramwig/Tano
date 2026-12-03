@@ -63,11 +63,12 @@ test('opens model connection settings from the model picker', async ({ page }) =
   await expect(modelList).toHaveCSS('overflow-x', 'hidden');
   expect(await modelList.evaluate(list => list.scrollHeight > list.clientHeight)).toBe(true);
   expect(await modelList.evaluate(list => getComputedStyle(list, '::-webkit-scrollbar').width)).toBe('6px');
-  const scrollbarRightInset = await modelList.evaluate(list => {
+  await expect.poll(() => modelList.evaluate(list => {
     const menu = list.closest('#assistant-model-options');
-    return menu.getBoundingClientRect().right - list.getBoundingClientRect().right - parseFloat(getComputedStyle(menu).borderRightWidth);
-  });
-  expect(Math.abs(scrollbarRightInset)).toBeLessThan(1);
+    const inset = menu.getBoundingClientRect().right - list.getBoundingClientRect().right
+      - parseFloat(getComputedStyle(menu).borderRightWidth);
+    return Math.abs(inset);
+  })).toBeLessThan(1);
   const model = picker.getByRole('button', { name: '使用模型 gpt-5', exact: true });
   await expect(model.locator('.assistant-model-icon')).toHaveCSS('width', '12px');
   const centerOffset = await model.evaluate(row => {

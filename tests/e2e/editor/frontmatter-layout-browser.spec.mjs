@@ -156,7 +156,7 @@ test('null placeholder stays in place when entering and leaving editing', async 
     await expect(placeholder).toHaveText(label);
     await settleProperties(panel);
     expect(await metrics(placeholder)).toEqual(before);
-    expect(await textInk(page, placeholder)).toEqual(ink);
+    await expect.poll(() => textInk(page, placeholder)).toEqual(ink);
     expect(await metrics(next)).toEqual(following);
     await row.locator('.frontmatter-name-input').press('Tab');
     await expect(placeholder).toHaveCount(0);
@@ -190,8 +190,9 @@ test('multiline property editors and validation stay inside their row', async ({
     await store.create('json-layout.md', false, '---\ndescription: |\n  First line of a multiline string.\n  Second line keeps its line break.\nnested:\n  owner: Tester\n  score: 100\nitems:\n  - name: Document\n    done: true\n  - name: Attachment\n    done: false\nenabled: true\ndisabled: false\nafter: next row\n---\n\n# JSON properties\n');
   });
   const panel = page.locator('.frontmatter-panel');
-  await expect(panel).toBeVisible();
-  await panel.evaluate(el => { el.open = true; });
+  await panel.locator('summary').click();
+  await expect(panel).toHaveAttribute('open', '');
+  await settleProperties(panel);
   const assertContained = async () => {
     await expect.poll(() => panel.evaluate(el => {
       const row = el.querySelector('.is-editing');

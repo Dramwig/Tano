@@ -136,6 +136,7 @@ for (const locale of ['zh-CN', 'en-US']) test(`settings explain visual behavior 
   let covered = 0;
   for (const [category, names] of Object.entries(pages)) {
     await page.locator('.settings-nav').getByRole('button', { name: names[locale === 'en-US' ? 1 : 0], exact: true }).click();
+    await expect(page.locator('.settings-main .settings-row').first()).toBeVisible();
     const controlState = () => page.locator('.settings-main').evaluate(root => [...root.querySelectorAll('input, select, [role="switch"]')].map(element => ({
       name: element.getAttribute('aria-label'), value: element.value, checked: element.getAttribute('aria-checked'), disabled: element.disabled,
     })));

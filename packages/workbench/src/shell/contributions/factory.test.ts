@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: MIT
+// @vitest-environment jsdom
+import { createPinia, disposePinia } from 'pinia';
+import { afterEach, expect, it } from 'vitest';
+import { isFeatureEnabled } from '../../features';
+import { configureWorkbench } from '../../runtime';
+import { useWorkspaceStore } from '../../stores/workspace';
+import { DemoAdapter } from '../../workspace/adapter';
+import { factoryContributions, registerFactoryContributions } from './factory';
+import { useWorkbenchContributions } from './registry';
+
+const instances: ReturnType<typeof createPinia>[] = [];
+afterEach(() => instances.splice(0).forEach(disposePinia));
+
+function make(native: boolean, mobile: boolean) {
+  const pinia = configureWorkbench(createPinia(), { adapter: new DemoAdapter(), native: false, mobile });
+  instances.push(pinia);
+  const registry = useWorkbenchContributions(pinia);
+  const context = { pinia, native, mobile, store: useWorkspaceStore(pinia) };
+  return { registry, context };
+}
+
+it('keeps the factory and platform ownership of the existing workbench entries', () => {
+  const { registry, context } = make(false, false);
+  registerFactoryContributions(registry, context);
+
+  expect(factoryContributions.map(group => group.id)).toEqual([
+    'shell', 'editor.markdown', 'plans', 'mail', 'graph', 'assistant', 'plugins',
+    'data-tables', 'folder-home', 'attachments', 'objects',
+  ]);
+  expect(registry.entries('tabViews').map(view => view.id)).toEqual([
+    'view:settings', 'view:calendar', 'view:graph', 'view:assistant', 'view:plugins', 'plugin-view',
+  ]);
+  expect(registry.entries('fileHandlers').map(handler => handler.id)).toEqual([
+    'editor.markdown', 'data-tables', 'folder-home', 'attachment-preview',
+  ]);
+  expect(registry.entries('sidebarItems').map(item => item.id)).toEqual([
+    'plan', 'events', 'assistant', 'plugin-views',
+  ]);
+  expect(registry.entries('uiTreeProviders').map(item => item.id)).toEqual([
+    'sidebar-files', 'document-outline', 'plugin-view', 'data-tables',
+  ]);
+
+  registerFactoryContributions(registry, context);
+  expect(registry.entries('headerItems').map(item => item.id)).toEqual(['search', 'graph']);
+});
+
+it('adds desktop mail contributions only when the feature and platform enable them', () => {
+  for (const [native, mobile] of [[true, false], [true, true], [false, false]]) {
+    const { registry, context } = make(native, mobile);
+    registerFactoryContributions(registry, context);
+    const expected = native && !mobile && isFeatureEnabled('desktopMailClient');
+    expect(!!registry.get('tabViews', 'view:mail')).toBe(expected);
+    expect(!!registry.get('sidebarItems', 'view:mail')).toBe(expected);
+  }
+});

@@ -19,7 +19,7 @@ test('shows current guidance, respects demo limits, and preserves existing progr
   await expect(panel).toContainText('带着参考内容提问');
   await expect(panel).not.toContainText('配置模型连接');
   // The demo has neither file duplication nor configurable model connections.
-  await expect(panel.locator('.help-preview-heading')).toContainText('/54');
+  await expect(panel.locator('.help-preview-heading')).toContainText('/53');
   await expect(panel.getByRole('link', { name: '打开同页助手', exact: true })).toHaveAttribute('href', /\/docs\/assistant$/);
   expect(await page.evaluate(() => localStorage.getItem('tano.preference.helpChecklist.v2.document'))).toBe('1');
   await page.screenshot({ path: testInfo.outputPath('help-guidance.png') });
@@ -33,5 +33,5 @@ test('shows current guidance, respects demo limits, and preserves existing progr
   await expect(panel).toContainText('打开文件夹首页');
   await expect(panel).not.toContainText('新建子文档');
   await expect(panel).not.toContainText('创建分类文件夹');
-  await expect(panel.locator('.help-preview-heading')).not.toContainText('/54');
+  await expect(panel.locator('.help-preview-heading')).not.toContainText('/53');
 });

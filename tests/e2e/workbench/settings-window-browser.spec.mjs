@@ -1,14 +1,27 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 
-for (const owner of ['main', 'auxiliary']) test(`settings float in the current window until explicitly detached (${owner})`, async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('tano.preference.locale', 'zh-CN'));
-  await page.route('**/use-workbench.ts*', async route => {
+const auxiliaryModule = '/@fs/' + fileURLToPath(
+  new URL('../../../packages/workbench/src/windows/aux-window.ts', import.meta.url),
+).replaceAll('\\', '/');
+
+async function openWithDesktopSettings(page) {
+  await page.addInitScript(() => {
+    if (window.top === window) localStorage.setItem('tano.preference.locale', 'zh-CN');
+  });
+  await page.route('**/packages/workbench/src/shell/use-workbench.ts*', async route => {
     const response = await route.fetch();
-    // Exercise desktop routing while keeping the browser's filesystem adapter.
-    const body = (await response.text()).replace(
-      /(function openSettings(?:InNewWindow)?\([^\n]+\{)/g,
-      '$1\nconst native = true; const tabsEnabled = true;',
-    );
+    const source = await response.text();
+    const body = source.replace('const tabsEnabled = native && !mobile;', 'const tabsEnabled = true;');
+    if (source === body) throw new Error('Settings fixture could not enable desktop tabs');
+    await route.fulfill({ response, body });
+  });
+  // Exercise settings detachment without starting a native filesystem adapter.
+  await page.route(/\/(?:use-workbench-settings\.ts|WorkbenchSettings\.vue)(?:\?|$)/, async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    const body = source.replace(/import \{ native \} from ["'][^"']+["'];/, 'const native = true;');
+    if (source === body) throw new Error('Settings fixture could not emulate desktop detachment');
     await route.fulfill({ response, body });
   });
   await page.goto('http://127.0.0.1:43845');
@@ -16,11 +29,14 @@ for (const owner of ['main', 'auxiliary']) test(`settings float in the current w
   await page.evaluate(() => {
     let component = document.querySelector('.workspace-layout').__vueParentComponent;
     while (component && !component.type.__file?.endsWith('/App.vue')) component = component.parent;
-    const key = Reflect.ownKeys(component.provides).find(key => key.description === 'tano-workbench');
-    window.__settingsWorkbench = component.provides[key];
+    window.__settingsWorkbench = component.setupState.shell;
+  });
+}
+
+for (const owner of ['main', 'auxiliary']) test(`settings float in the current window until explicitly detached (${owner})`, async ({ page }) => {
+  await openWithDesktopSettings(page);
+  await page.evaluate(() => {
     const workbench = window.__settingsWorkbench;
-    workbench.native = true;
-    workbench.tabsEnabled = true;
     window.__settingsOpens = [];
     workbench.auxiliaryWindows.open = async (...args) => {
       window.__settingsOpens.push(args);
@@ -30,15 +46,17 @@ for (const owner of ['main', 'auxiliary']) test(`settings float in the current w
   let target = page;
   if (owner === 'auxiliary') {
     const popup = page.waitForEvent('popup');
-    await page.evaluate(() => {
-      const child = window.open('about:blank', '_blank', 'width=1100,height=760');
-      for (const style of document.querySelectorAll('style, link[rel="stylesheet"]')) child.document.head.append(style.cloneNode(true));
+    await page.evaluate(async module => {
+      const { openAuxWindow } = await import(module);
+      const child = openAuxWindow({ name: 'settings-owner', kind: 'tab', title: 'Settings owner', width: 1100, height: 760 });
+      await child.stylesReady;
       window.__settingsWorkbench.activeWindow = {
-        id: 'settings-owner', label: 'aux-settings-owner', window: child,
-        document: child.document, overlays: child.document.body, native: undefined,
+        id: 'settings-owner', label: 'aux-settings-owner', window: child.window,
+        document: child.document, overlays: child.mount, native: undefined,
       };
-    });
+    }, auxiliaryModule);
     target = await popup;
+    await target.setViewportSize({ width: 1100, height: 760 });
   }
   await page.evaluate(() => window.__settingsWorkbench.openSettings('appearance'));
   const dialog = target.locator('.settings-dialog');
@@ -58,16 +76,10 @@ for (const { scenario, withWorkspace, width } of [
   { scenario: 'without a workspace', withWorkspace: false, width: 1280 },
   { scenario: 'in a narrow window without a workspace', withWorkspace: false, width: 680 },
 ]) test(`Home settings open as a desktop tab ${scenario}`, async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('tano.preference.locale', 'zh-CN'));
-  await page.goto('http://127.0.0.1:43845');
+  await openWithDesktopSettings(page);
   await expect(page.locator('.ProseMirror').first()).toBeVisible();
   await page.evaluate(async withWorkspace => {
-    let component = document.querySelector('.workspace-layout').__vueParentComponent;
-    while (component && !component.type.__file?.endsWith('/App.vue')) component = component.parent;
-    const key = Reflect.ownKeys(component.provides).find(key => key.description === 'tano-workbench');
-    const workbench = component.provides[key];
-    workbench.native = true;
-    workbench.tabsEnabled = true;
+    const workbench = window.__settingsWorkbench;
     if (withWorkspace) workbench.selectContext('home');
     else if (!(await workbench.store.leaveWorkspace())) throw new Error('Could not leave the demo workspace');
   }, withWorkspace);

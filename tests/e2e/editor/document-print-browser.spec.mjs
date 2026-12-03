@@ -102,7 +102,7 @@ test('menu prints the full document on light paper, with selectable PDF text, hi
   await page.emulateMedia({ media: 'screen' });
   await cancel(page);
   await expect(page.locator('#app')).toBeVisible();
-  expect(await page.locator('.document-layout').first().evaluate(element => element.scrollTop)).toBe(originalScroll);
+  await expect.poll(() => page.locator('.document-layout').first().evaluate(element => element.scrollTop)).toBe(originalScroll);
   expect(errors).toEqual([]);
 });
 

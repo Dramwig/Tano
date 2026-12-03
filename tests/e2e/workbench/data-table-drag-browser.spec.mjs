@@ -15,6 +15,7 @@ test('column previews follow pointer frames without rerendering the table', asyn
       table.rows = Array.from({ length: 100 }, (_, index) => ({ id: `row${index}`, values: { name: `记录 ${index}`, tags: '标签' } }));
       table.views[0].widths = { name: 230, tags: 110 };
     });
+    if (!await store.flush()) throw new Error('Could not save the drag fixture');
   });
   await expect.poll(() => page.evaluate(() => {
     const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
