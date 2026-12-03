@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { createKernel } from '../kernel';
-import type { ModuleVersion } from '../modules/index';
+import type { ModuleVersion, StageCheck } from '../modules/index';
 import type { SandboxedModulePackage, SandboxHost } from '../sandbox/index';
 import { KERNEL_ABI_VERSION } from '../types';
 import {
@@ -22,7 +22,7 @@ function suite(version = '1', origin: 'factory' | 'user' = 'user'): SandboxedMod
   };
 }
 
-function fixture(fault?: { version: string; step: 'contract' | 'read' | 'stage' | 'install' | 'receipt' | 'execute' }) {
+function fixture(fault?: { version: string; step: 'contract' | 'read' | 'stage' | 'install' | 'receipt' | 'execute' }, stageCheck?: StageCheck) {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   const approve = vi.fn().mockResolvedValue(true);
   const saved = new Map<string, readonly ModuleVersion[]>();
@@ -30,7 +30,7 @@ function fixture(fault?: { version: string; step: 'contract' | 'read' | 'stage' 
   const hosts = new Map<string, SandboxHost>();
   const stopped = vi.fn();
   const kernel = createKernel({
-    approve,
+    approve, stageCheck,
     factoryAgentSuite: suite('1', 'factory'),
     bootGuard: {
       read: () => [...pending],
@@ -157,6 +157,65 @@ it('requires a fresh privilege approval and rejects undeclared access', async ()
   await expect(settle(kernel.install(await draft(kernel, privileged)))).resolves.toMatchObject({ ok: false, phase: 'approval' });
   expect(approve).toHaveBeenLastCalledWith(expect.objectContaining({ privileged: true }), undefined);
   expect(hosts.has('privileged')).toBe(false);
+});
+
+it('stages a private copy as user source and retains it through a failed check and install', async () => {
+  const { kernel, hosts, approve } = fixture(undefined, pkg => ({
+    errors: pkg.worker === '// invalid' ? [{ code: 'test', location: 'worker', message: 'invalid source' }] : [],
+    warnings: [],
+  }));
+  await boot(kernel);
+  const host = hosts.get('1')!;
+  const call = (method: string, ...args: unknown[]) =>
+    host.onCall({ kind: 'capability', name: MODULES_CAPABILITY, method, args });
+  const { copyId } = await call('checkout', AGENT_SUITE_ID) as { copyId: string };
+  const { hash } = await call('readFile', copyId, 'manifest.json') as { hash: string };
+  await expect(call('stage', { copyId })).resolves.toMatchObject({ ok: false, error: expect.stringContaining('version') });
+  await expect(call('stage', { pkg: {}, copyId })).resolves.toMatchObject({ ok: false, phase: 'stage' });
+  expect(await call('editFile', copyId, 'manifest.json', '"version": "1"', '"version": "2"', hash))
+    .toMatchObject({ ok: true });
+  const worker = await call('readFile', copyId, 'worker.js') as { hash: string };
+  const invalid = await call('writeFile', copyId, 'worker.js', '// invalid', worker.hash) as { hash: string };
+  await expect(call('stage', { copyId })).resolves.toMatchObject({ ok: false, error: 'invalid source' });
+  await call('editFile', copyId, 'worker.js', '// invalid', '// repaired', invalid.hash);
+  const staged = await call('stage', { copyId }) as { ok: boolean; draftId: string };
+  expect(staged.ok).toBe(true);
+  approve.mockResolvedValueOnce(false);
+  await expect(call('install', staged.draftId)).resolves.toMatchObject({ ok: false, phase: 'approval' });
+  expect(approve).toHaveBeenCalledWith(expect.objectContaining({
+    manifest: expect.objectContaining({ version: '2', origin: 'user' }),
+  }), expect.any(AbortSignal));
+  await expect(call('stage', { copyId })).resolves.toMatchObject({ ok: true });
+  await kernel.unload(AGENT_SUITE_ID);
+  await expect(call('outline', copyId)).rejects.toThrow();
+});
+
+it('keeps predecessor copies private and permits private edits in the staged candidate scope', async () => {
+  const { kernel, hosts } = fixture();
+  await boot(kernel);
+  const external = {
+    ...suite('other'), manifest: { ...suite('other').manifest, id: 'test.other', provides: [] },
+  };
+  await settle(kernel.install(await draft(kernel, external)));
+  const bind = (version: string) => (method: string, ...args: unknown[]) => hosts.get(version)!
+    .onCall({ kind: 'capability', name: MODULES_CAPABILITY, method, args });
+  const current = bind('1');
+  const { copyId } = await current('checkout', AGENT_SUITE_ID) as { copyId: string };
+  await expect(Promise.resolve().then(() => bind('other')('outline', copyId))).rejects.toThrow(/工作副本/);
+  const manifest = await current('readFile', copyId, 'manifest.json') as { hash: string };
+  await current('editFile', copyId, 'manifest.json', '"agent.suite",\n  "version": "1"', '"test.other",\n  "version": "2"', manifest.hash);
+  await expect(current('stage', { copyId })).resolves.toMatchObject({ ok: false, error: expect.stringContaining('id') });
+
+  const turn = kernel.harness()!;
+  await expect(settle(kernel.install(await draft(kernel, suite('2'))))).resolves.toMatchObject({ pending: 'turn-end' });
+  const candidate = bind('2');
+  const own = await candidate('checkout', AGENT_SUITE_ID) as { copyId: string };
+  const worker = await candidate('readFile', own.copyId, 'worker.js') as { hash: string };
+  await expect(candidate('editFile', own.copyId, 'worker.js', 'Worker', 'candidate Worker', worker.hash))
+    .resolves.toMatchObject({ ok: true });
+  await expect(Promise.resolve().then(() => current('outline', own.copyId))).rejects.toThrow(/工作副本/);
+  await expect(candidate('discard', own.copyId)).resolves.toMatchObject({ discarded: true });
+  await turn.finish(true);
 });
 
 it.each(['contract', 'read', 'stage', 'install', 'receipt'] as const)('rolls back when the %s check fails', async step => {

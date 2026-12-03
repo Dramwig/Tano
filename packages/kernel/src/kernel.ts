@@ -6,8 +6,9 @@ import { createAgentProbe, validateDescription, validateSuiteManifest } from './
 import { createAgentTurn } from './agent-suite/turn';
 import { CapabilityTable, type ScopedCapability } from './capabilities';
 import { validateManifest } from './manifest';
-import { createModuleManager } from './modules/manager';
+import { createModuleManager, stageFailure, stageInput } from './modules/manager';
 import { parseSandboxPackage } from './modules/package';
+import { createWorkingCopies } from './modules/working-copies';
 import { MODULES_CAPABILITY, requestsModulePrivilege, type ApprovalPresenter, type InstallResult, type KernelNotice, type ModuleStore, type StageCheck } from './modules/index';
 import { renderRecovery, type RecoveryCopy } from './recovery';
 import { RootStack, type TakeoverRenderer } from './root-stack';
@@ -145,18 +146,41 @@ export function createKernel(options: KernelOptions = {}) {
     if (manifest.domain !== 'sandboxed' || !requestsModulePrivilege(manifest)) return undefined;
     // Sandboxed scopes are created by the manager only after approval or
     // validation of an already approved record.
+    const { forStage, ...workingCopies } = createWorkingCopies(readSource, signal);
     function requestSignal() {
       const turnSignal = manifest.id === AGENT_SUITE_ID ? activeTurn?.signal : undefined;
       return AbortSignal.any([signal, AbortSignal.timeout(SANDBOX_LIMITS.approvalMs), ...(turnSignal ? [turnSignal] : [])]);
     }
+    async function stage(input: unknown) {
+      let pkg: unknown;
+      try {
+        const selection = stageInput(input);
+        if ('pkg' in selection) {
+          pkg = selection.pkg;
+        } else {
+          const copy = forStage(selection.copyId);
+          const { id } = copy.pkg.manifest;
+          if (id !== copy.baseId && (modules.has(id) || candidates.has(id) || manager.historyFor(id).length)) {
+            throw new Error('manifest.json 的 id 已被另一个模块使用，请沿用原 id 或使用未占用的 id');
+          }
+          pkg = copy.pkg;
+        }
+      } catch (error) {
+        return stageFailure(error);
+      }
+      return record.probe ? record.probe.stage(pkg) : manager.stage({ pkg });
+    }
     return {
       name: MODULES_CAPABILITY,
-      reads: new Set(['inspect', 'history', 'readSource', 'stage']),
+      // Working-copy operations mutate only the calling scope's private
+      // memory. They never publish a module or change its running state.
+      reads: new Set(['inspect', 'history', 'readSource', 'stage', ...Object.keys(workingCopies)]),
       value: {
+        ...workingCopies,
         inspect,
         history: (id: string) => manager.historyFor(id),
         readSource: (id: string) => record.probe ? record.probe.readSource(id) : readSource(id),
-        stage: (pkg: unknown) => record.probe ? record.probe.stage(pkg) : manager.stage(pkg),
+        stage,
         install: (draftId: string) => manager.install(draftId, requestSignal()),
         rollback: (id: string) => manager.rollback(id, requestSignal()),
         exitTakeover,
