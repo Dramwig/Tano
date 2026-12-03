@@ -99,7 +99,7 @@ describe('assistant prompt modes and tool contract', () => {
 
   it('conditions workspace instructions on the actual advertised capabilities', async () => {
     const [limited] = await run();
-    expect(system(limited)).toContain('当前宿主未提供直接执行能力');
+    expect(system(limited)).toContain('工作区文档变更通过 propose_* 生成审阅建议');
     expect(system(limited)).toContain('No question form is available');
     expect(system(limited)).not.toContain('must call ask_user');
     expect(system(limited)).not.toContain('跟进已有事项时');
@@ -111,6 +111,21 @@ describe('assistant prompt modes and tool contract', () => {
     expect(system(enabled)).toContain('优先使用 query_tasks');
     expect(system(enabled)).toContain('不能扩大读取范围');
     expect(system(enabled)).toContain('简洁表达');
+  });
+
+  it('does not apply the document proposal workflow to deferred kernel tools', async () => {
+    const kernel = { type: 'function' as const, function: {
+      name: 'kernel_edit_module_file', description: '编辑私有工作副本', parameters: { type: 'object' },
+    } };
+    const requests = await run({
+      unifiedFiles: true,
+      deferredToolGroups: [{ id: 'kernel', summary: '编辑和安装沙箱模块', tools: [kernel] }],
+    }, { name: 'load_tools', args: { groups: ['kernel'] } });
+    expect(requests[1].tools).toContainEqual(kernel);
+    for (const request of requests) {
+      expect(system(request)).toContain('编辑和安装沙箱模块');
+      expect(system(request)).not.toContain('只能调用 propose_*');
+    }
   });
 
   it('rejects a stray inline ask_user call even if the host supplied a callback', async () => {

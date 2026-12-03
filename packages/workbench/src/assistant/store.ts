@@ -989,7 +989,10 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
         eagerMemoryTools: workflowPolicy?.eagerMemoryTools,
         kernelHarness: kernelTurn,
       });
-      const baseRounds = codingActive ? 20 : undefined;
+      // Module edits can require separate checkout, reads, edits, staging,
+      // approval, and a final reply in the same pinned Agent turn.
+      const moduleEditing = kernelTurn?.description.tools.some(tool => tool.name === 'kernel_checkout');
+      const baseRounds = codingActive || moduleEditing ? 20 : undefined;
       const effectiveMaxRounds = workflowPolicy?.maxRounds
         ? Math.max(baseRounds ?? 0, workflowPolicy.maxRounds)
         : baseRounds;

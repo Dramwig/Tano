@@ -30,8 +30,9 @@ function request(call) {
       reject(new Error('Kernel request timed out'));
     }, timeout);
     pending.set(id, { timer, resolve, reject });
-    const stagesModule = call.kind === 'capability' && call.name === 'kernel.modules' && call.method === 'stage';
-    try { send({ type: 'call', id, request: call }, stagesModule); }
+    const transfersSource = call.kind === 'capability' && call.name === 'kernel.modules' &&
+      ['stage', 'writeFile', 'editFile'].includes(call.method);
+    try { send({ type: 'call', id, request: call }, transfersSource); }
     catch (error) { clearTimeout(timer); pending.delete(id); reject(error); }
   });
 }

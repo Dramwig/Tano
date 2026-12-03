@@ -3,46 +3,37 @@
 export const suitePrompt = version => `P3 自举验收 v${version}`;
 
 const self = 'agent.suite';
-const versionString = version => `${version}.0.0`;
+export const versionString = version => version === 1 ? '1.1.0' : `${version}.0.0`;
 const providerAnchor = "await kernel.provide('agent.harness',";
 const diffTool = {
-  name: 'kernel_diff_module', description: '比较当前模块与候选的 Worker 源码。',
-  parameters: { type: 'object', required: ['pkg'], properties: { pkg: { type: 'object' } } },
+  name: 'kernel_diff_module', description: '比较两个模块或工作副本的源码文件。',
+  parameters: { type: 'object', required: ['left', 'right'], properties: {
+    left: { type: 'string' }, right: { type: 'string' },
+  } },
 };
 
-function insertWorkerSource(worker, anchor, addition) {
-  if (!worker.includes(anchor)) throw new Error('Factory source lacks the expected extension point');
-  return worker.replace(anchor, addition + '\n' + anchor);
-}
-
-function nextPackage(current, version) {
-  if (current.manifest.id !== self || current.manifest.version !== versionString(version - 1)) {
-    throw new Error('Model did not read the expected active suite version');
-  }
-  let worker = current.worker;
+function workerEdit(version) {
   if (version === 2) {
-    worker = insertWorkerSource(worker, providerAnchor, `
+    return { oldText: providerAnchor, newText: `
 tools.push(${JSON.stringify(diffTool)});
-handlers.kernel_diff_module = async ({ pkg }) => {
-  const current = await modules.readSource(pkg.manifest.id);
-  if (!current) throw new Error('找不到运行中的对照模块');
+handlers.kernel_diff_module = async ({ left, right }) => {
+  const current = await modules.outline(left);
+  const candidate = await modules.outline(right);
+  const paths = new Set([...current.files, ...candidate.files].map(file => file.path));
   return {
     currentVersion: current.manifest.version,
-    candidateVersion: pkg.manifest.version,
-    workerChanged: current.worker !== pkg.worker,
+    candidateVersion: candidate.manifest.version,
+    changed: [...paths].filter(path => current.files.find(file => file.path === path)?.hash !==
+      candidate.files.find(file => file.path === path)?.hash),
   };
 };
-`);
+${providerAnchor}` };
   }
   if (version === 3) {
-    worker = insertWorkerSource(worker, providerAnchor, "promptHints.push('在版本变化前，先比较源码再请求审批。');");
+    return { oldText: providerAnchor, newText: "promptHints.push('在版本变化前，先比较源码再请求审批。');\n" + providerAnchor };
   }
-  if (version === 4) {
-    const anchor = 'async function selfTest() {';
-    if (!worker.includes(anchor)) throw new Error('The active source has no self-test');
-    worker = worker.replace(anchor, anchor + '\n  throw new Error("P3 v4 deliberately fails the self-test");');
-  }
-  return { ...current, manifest: { ...current.manifest, version: versionString(version), origin: 'user' }, worker };
+  const oldText = 'async function selfTest() {';
+  return { oldText, newText: oldText + '\n  throw new Error("P3 v4 deliberately fails the self-test");' };
 }
 
 function turnReceipts(request) {
@@ -70,18 +61,38 @@ export function suiteModelFrame(request, question) {
     }] } }] };
   };
   if (!names.has('kernel_read_module_source') && !receipts('load_tools').length) return call('load_tools', { groups: ['kernel'] });
+  const checked = receipts('kernel_checkout')[0];
+  if (!checked) return call('kernel_checkout', { id: self });
+  const { copyId } = checked;
   const sources = receipts('kernel_read_module_source');
-  if (!sources.length) return call('kernel_read_module_source', { id: self });
+  if (!sources.length) return call('kernel_read_module_source', { ref: copyId });
   const current = sources[0];
-  if (!current?.manifest) return reply('P3 fixture: no source was returned');
-  const pkg = nextPackage(current, version);
+  if (current?.manifest?.id !== self || current.manifest.version !== versionString(version - 1)) {
+    return reply('P3 fixture: no expected source was returned');
+  }
+  const reads = receipts('kernel_read_module_file');
+  const edits = receipts('kernel_edit_module_file');
+  const manifest = reads.find(file => file.path === 'manifest.json');
+  const worker = reads.find(file => file.path === 'worker.js');
+  if (!manifest) return call('kernel_read_module_file', { ref: copyId, path: 'manifest.json' });
+  if (!edits.length) return call('kernel_edit_module_file', {
+    copyId, path: 'manifest.json', baseHash: manifest.baseHash,
+    oldText: `"version": "${current.manifest.version}"`, newText: `"version": "${versionString(version)}"`,
+  });
+  if (!worker) return call('kernel_read_module_file', { ref: copyId, path: 'worker.js' });
+  const edit = workerEdit(version);
+  if (!worker.text?.includes(edit.oldText)) return reply('P3 fixture: source lacks the expected edit anchor');
+  if (edits.length < 2) return call('kernel_edit_module_file', {
+    copyId, path: 'worker.js', baseHash: worker.baseHash, ...edit,
+  });
+  if (edits.some(receipt => !receipt.ok)) return reply('P3 fixture: source edit failed');
   const diff = receipts('kernel_diff_module')[0];
-  if (version === 3 && !diff) return call('kernel_diff_module', { pkg });
-  if (version === 3 && (!diff.workerChanged || diff.currentVersion !== '2.0.0' || diff.candidateVersion !== '3.0.0')) {
+  if (version === 3 && !diff) return call('kernel_diff_module', { left: self, right: copyId });
+  if (version === 3 && (!diff.changed?.includes('worker.js') || diff.currentVersion !== '2.0.0' || diff.candidateVersion !== '3.0.0')) {
     return reply('P3 fixture: v2 could not compare the source of v3');
   }
   const stage = receipts('kernel_stage')[0];
-  if (!stage) return call('kernel_stage', { pkg });
+  if (!stage) return call('kernel_stage', { copyId });
   if (!stage.ok) return reply(`P3 fixture: stage failed: ${stage.error}`);
   const install = receipts('kernel_install')[0];
   if (!install) return call('kernel_install', { draftId: stage.draftId });

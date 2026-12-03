@@ -2,6 +2,7 @@
 import { expect, it, vi } from 'vitest';
 import { kernelToolGroup } from './assistant-tools';
 import type { WorkbenchAgentHarness, WorkbenchKernelBridge } from './bridge';
+import { buildKernelTools, kernelToolHints } from './tool-definitions';
 
 function bridge() {
   return {
@@ -58,4 +59,24 @@ it('uses trusted inspection in a read-only turn with a working harness', async (
   await expect(adapter.execute('kernel_inspect', {}, signal)).resolves.toEqual({ modules: [] });
   await expect(adapter.execute('kernel_from_suite', {}, signal)).rejects.toThrow('未知的内核工具');
   expect(active.execute).not.toHaveBeenCalled();
+});
+
+it('advertises small working-copy edits and keeps the package staging option', () => {
+  const schema = new Map(buildKernelTools(false).map(({ function: tool }) => [tool.name, tool]));
+  expect(schema.size).toBe(12);
+  expect(schema.get('kernel_stage')?.parameters).toMatchObject({
+    oneOf: [{ required: ['copyId'] }, { required: ['pkg'] }],
+  });
+  expect(schema.get('kernel_edit_module_file')?.parameters.required)
+    .toEqual(['copyId', 'path', 'oldText', 'newText', 'baseHash']);
+  expect(schema.get('kernel_read_module_source')?.description).toContain('kernel_read_module_file');
+  expect(kernelToolHints.join('\n')).toContain('同一个 copyId');
+});
+
+it('keeps trusted inspection below the tool output limit even with an older host bridge', async () => {
+  const host = bridge();
+  host.inspect.mockReturnValue({ modules: Array.from({ length: 1200 }, () => 'module '.repeat(20)) as never[] });
+  const result = await kernelToolGroup(host).execute('kernel_inspect', {}, new AbortController().signal);
+  expect(result).toMatchObject({ truncationNotice: expect.stringContaining('id') });
+  expect(new TextEncoder().encode(JSON.stringify(result)).length).toBeLessThan(64_000);
 });

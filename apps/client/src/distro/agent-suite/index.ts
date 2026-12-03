@@ -1,13 +1,22 @@
 // SPDX-License-Identifier: MIT
 import { parseSandboxPackage } from '@tano/kernel';
-import { buildKernelTools, kernelToolSummary } from '@tano/workbench/kernel/factory-tools';
+import { buildKernelTools, kernelToolHints, kernelToolSummary } from '@tano/workbench/kernel/factory-tools';
 import manifest from './manifest.json';
 import worker from './worker.js?raw';
 
 const schemas = buildKernelTools(false).map(tool => tool.function);
+const toolSource = schemas.map(({ name, description, parameters }) => [
+  '  {',
+  `    name: ${JSON.stringify(name)},`,
+  `    description: ${JSON.stringify(description)},`,
+  `    parameters: ${JSON.stringify(parameters)},`,
+  '  },',
+].join('\n'));
 const bundledSource = [
-  `const baseTools = ${JSON.stringify(schemas, null, 2)};`,
-  `const basePrompt = ${JSON.stringify(kernelToolSummary)};`,
+  'const baseTools = [',
+  ...toolSource,
+  '];',
+  `const basePrompt = ${JSON.stringify([kernelToolSummary, ...kernelToolHints], null, 2)};`,
   worker,
 ].join('\n');
 

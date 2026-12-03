@@ -30,8 +30,8 @@ export function createClientKernel(native: boolean, recoveryCopy: Partial<Recove
     onTakeover: manifest => chrome.onTakeover(Boolean(manifest)),
     onNotice: chrome.onNotice,
   });
-  const { inspect, stage, install, rollback, exitTakeover, harness, rollbackAgentSuite } = kernel;
-  const bridge: WorkbenchKernelBridge = { inspect, stage, install, rollback, exitTakeover, harness, rollbackAgentSuite };
+  const { inspect, inspectSummary, stage, install, rollback, exitTakeover, harness, rollbackAgentSuite } = kernel;
+  const bridge: WorkbenchKernelBridge = { inspect, inspectSummary, stage, install, rollback, exitTakeover, harness, rollbackAgentSuite };
   return {
     kernel, bridge,
     workspaceSource(pinia: Pinia, adapter: WorkspaceAdapter) {

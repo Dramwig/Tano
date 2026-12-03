@@ -7,6 +7,28 @@ import { checkPackageSize, packageBytes, packageDiff, packageHash, parseSandboxP
 
 const MAX_DRAFTS = 32;
 
+export function stageFailure(error: unknown): StageResult {
+  const message = errorMessage(error);
+  return { ok: false, phase: 'stage', error: message,
+    report: { errors: [{ code: 'invalid_package', location: 'package', message }], warnings: [] } };
+}
+
+// ABI 1 Workers may still pass a package directly.
+export function stageInput(input: unknown): { pkg: unknown } | { copyId: string } {
+  if (input && typeof input === 'object') {
+    const hasPackage = Object.hasOwn(input, 'pkg');
+    if (Object.hasOwn(input, 'copyId')) {
+      const { copyId } = input as { copyId: unknown };
+      if (hasPackage || typeof copyId !== 'string' || !copyId.trim()) {
+        throw new Error('预检只接受一个 pkg 或 copyId 参数');
+      }
+      return { copyId };
+    }
+    if (hasPackage) return { pkg: (input as { pkg: unknown }).pkg };
+  }
+  return { pkg: input };
+}
+
 export function createModuleManager(options: {
   store?: ModuleStore;
   bootGuard?: BootGuardStore;
@@ -47,9 +69,7 @@ export function createModuleManager(options: {
       }
       return { ok: true, draftId, report, bytes, hash };
     } catch (error) {
-      const message = errorMessage(error);
-      return { ok: false, phase: 'stage', error: message,
-        report: { errors: [{ code: 'invalid_package', location: 'package', message }], warnings: [] } };
+      return stageFailure(error);
     }
   }
 
@@ -173,7 +193,15 @@ export function createModuleManager(options: {
   }
 
   return {
-    stage: (input: unknown) => stagePackage(input, 'user', true),
+    async stage(input: unknown) {
+      try {
+        const selection = stageInput(input);
+        if ('copyId' in selection) throw new Error('工作副本只对创建它的模块可见');
+        return stagePackage(selection.pkg, 'user', true);
+      } catch (error) {
+        return stageFailure(error);
+      }
+    },
     stageProbe: (pkg: SandboxedModulePackage) => stagePackage(pkg, pkg.manifest.origin === 'factory' ? 'factory' : 'user', false),
     prepare, selectFactory, install, rollback, history, historyFor, restoreAfterBoot,
   };
