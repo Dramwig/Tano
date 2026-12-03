@@ -221,7 +221,7 @@ test('plugin explorer opens detail pages and restores independent sidebar views'
  await page.goto(process.env.TANO_NAV_TEST_URL || 'http://127.0.0.1:43845');
  await selectView(page, '插件');
  const explorer = page.locator('.plugin-explorer');
- await expect(explorer.locator('.row')).toHaveCount(2);
+ await expect(explorer.getByRole('button', { name: '已安装 2', exact: true })).toBeVisible();
  await expect(explorer.locator('nav')).toHaveCount(0);
  await explorer.locator('.main').first().click();
  await expect(page.locator('.plugin-detail-page')).toContainText('系统插件');
