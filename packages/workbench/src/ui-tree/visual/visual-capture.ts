@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { pluginRecord, type AssistantMediaAttachment } from '@tano/protocol';
 
 export type CaptureComponentRegion =

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 export * from './registry';
 export * from './host-provider';
 export * from './assistant-tools';

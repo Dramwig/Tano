@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { KERNEL_ABI_VERSION, SANDBOX_LIMITS, type SandboxedModulePackage } from '@tano/kernel';
 import { expect, it } from 'vitest';
 import { checkSandboxModule } from './preflight';

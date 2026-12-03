@@ -39,4 +39,4 @@ npm run plugin -- verify examples/plugins/material-icon-theme/material-icon-them
 
 上游 Material Icon Theme：Copyright (c) 2025 Material Extensions，MIT。
 完整许可见 [LICENSE](LICENSE)，也包含在安装包 `appearance.icons[0].notice` 中。
-同页适配代码使用仓库 MIT 许可。品牌图标的商标权归其所有者，不代表官方关联或背书。
+同页适配代码使用仓库 Apache-2.0 许可。品牌图标的商标权归其所有者，不代表官方关联或背书。

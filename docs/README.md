@@ -87,7 +87,7 @@ Tano is a File-Native Workspace: real files remain the source of truth while peo
 
 | Document | Topic |
 | --- | --- |
-| [License and scope](policy/license.md) | MIT license and repository scope |
+| [License and scope](policy/license.md) | Apache-2.0 license and repository scope |
 | [Code signing policy](policy/code-signing-policy.md) ([中文](policy/code-signing-policy.zh.md)) | Local signing scope, roles, and status |
 | [Tano Local privacy policy](policy/local-privacy.md) ([中文](policy/local-privacy.zh.md)) | Local data, requests, and optional connections |
 | [SignPath application materials](policy/signpath-application.md) | Historical SignPath submission materials and checklist |

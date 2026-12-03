@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { AssistantRequest } from '@tano/protocol';
 
 const noArgs = { type: 'object', additionalProperties: false, properties: {}, required: [] };

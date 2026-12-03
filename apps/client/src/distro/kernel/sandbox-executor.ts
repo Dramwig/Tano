@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { AGENT_HARNESS, MODULES_CAPABILITY, SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type LogLevel, type SandboxCall, type SandboxExecutor } from '@tano/kernel';
 import { parsePluginJson, pluginRecord } from '@tano/protocol';
 import { createPluginSandbox, type PluginSandbox } from '@tano/workbench/plugins/sandbox';

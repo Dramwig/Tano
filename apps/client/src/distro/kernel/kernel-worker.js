@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 // The host wraps this prelude in a closure before adding the classic module source.
 const pending = new Map();
 const provided = new Map();

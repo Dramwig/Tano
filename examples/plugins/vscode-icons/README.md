@@ -51,5 +51,5 @@ Copyright The vscode-icons Contributors。原作者 Roberto Huertas 与 vscode-i
 - 品牌图标保留各自版权许可及商标权，遵循上游声明；不表示官方关联或背书。
 
 修改内容：将 SVG 转换为透明 32×32、32 色 PNG（无抖色），并适配同页的关联规则。
-图标转换作品继续使用 CC BY-SA 4.0，不改为 MIT；同页代码的 MIT 许可保持不变。
+图标转换作品继续使用 CC BY-SA 4.0，不改为 Apache-2.0；同页代码的 Apache-2.0 许可保持不变。
 完整来源、修改说明、许可链接与上游 MIT 全文保存在 [NOTICE.txt](NOTICE.txt)，也嵌入安装包的 `appearance.icons[0].notice`。

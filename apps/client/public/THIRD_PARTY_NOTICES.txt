@@ -38708,7 +38708,7 @@ See third_party/fiat/LICENSE.
 
 ```
 Copyright (c) 2015-2020 the fiat-crypto authors.
-SPDX-License-Identifier: MIT
+SPDX-License-Identifier: Apache-2.0
 ```
 
 s2n-bignum
@@ -64814,7 +64814,7 @@ License: MIT OR Apache-2.0 OR BSD-1-Clause
 https://github.com/mit-plv/fiat-crypto
 
 COPYRIGHT
-SPDX-License-Identifier: MIT OR Apache-2.0 OR BSD-1-Clause
+SPDX-License-Identifier: Apache-2.0 OR Apache-2.0 OR BSD-1-Clause
 
 Fiat Cryptography is licensed under the MIT License <LICENSE-MIT> or
 <http://opensource.org/licenses/MIT>, the Apache License, Version 2.0

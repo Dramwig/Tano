@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { packageBytes, parseSandboxPackage, SANDBOX_LIMITS, type StageIssue, type StageReport } from '@tano/kernel';
 
 const secret = /(?:-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|\b(?:sk-(?:proj-)?[\w-]{24,}|gh[op]_[A-Za-z0-9]{24,}|github_pat_[\w-]{24,}|AKIA[A-Z0-9]{16}|AIza[\w-]{30,}|xox[baprs]-[\d-]{10,})\b)/;

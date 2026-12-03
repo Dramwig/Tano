@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Canonical SSH remote workspace URI handling and POSIX shell escaping.
 
 use crate::error::{NativeError, NativeResult};

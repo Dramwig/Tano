@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Shared types for SSH host profiles, remote capabilities, directory browsing,
 //! interactive authentication challenges, and settings.
 

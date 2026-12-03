@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 // This codec also runs in the Worker prelude, before any module code.
 export function createPackagePackets(limits, privileged) {
   const encoder = new TextEncoder();

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { AssistantRequest } from '@tano/protocol';
 
 // The browser demo's scripted connection runs the same approval and sandbox

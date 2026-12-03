@@ -34,6 +34,6 @@ npx vitest run examples/plugins/excalidraw/plugin-excalidraw.test.ts examples/pl
 
 源码位于 `examples/plugins/excalidraw/`。专用构建脚本将固定版本官方依赖、中文语言包和字体打进隔离界面，并使用 gzip 和浏览器 `DecompressionStream` 在本地加载，使最终 JSON 插件包保持在现有 4 MiB 限额内。生成的 `packages/workbench/src/plugins/excalidraw/bundle.tano-plugin.json` 是应用离线安装源，插件中心只在用户安装时加载它；修改插件源码后需重新生成。共享工作台只携带安装包与清单，不直接依赖 React 或绘图库。
 
-同页适配代码和官方 Excalidraw 使用 MIT。参考 [Obsidian 插件](https://github.com/zsviczian/obsidian-excalidraw-plugin) 的宿主集成方式及文件格式，没有移植其 AGPL 插件代码。上游字体继续遵守各自的 OFL/MIT 等许可；完整通知位于插件的 `UPSTREAM_LICENSES.txt`、生成的 `THIRD_PARTY_NOTICES.txt` 和界面「开源许可」。
+同页适配代码使用 Apache-2.0，官方 Excalidraw 使用 MIT。参考 [Obsidian 插件](https://github.com/zsviczian/obsidian-excalidraw-plugin) 的宿主集成方式及文件格式，没有移植其 AGPL 插件代码。上游字体继续遵守各自的 OFL/MIT 等许可；完整通知位于插件的 `UPSTREAM_LICENSES.txt`、生成的 `THIRD_PARTY_NOTICES.txt` 和界面「开源许可」。
 
 自定义界面继续运行在双层不透明来源 iframe 中。为用户主动导出文件，界面 sandbox 允许下载；网络、宿主存储、Tauri IPC 和外部页面导航限制保持有效，固定启动代码及桌面 CSP 摘要同步更新。

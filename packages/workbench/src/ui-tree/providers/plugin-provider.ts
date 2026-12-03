@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { PluginViewNode } from '@tano/protocol';
 import { UiTreeError, type UiActionDescriptor, type UiTreeNode } from '@tano/protocol/ui-tree';
 import type { UiTreeSubtreeProvider } from '../registry';

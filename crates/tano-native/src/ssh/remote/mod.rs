@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Remote SSH operations (CLI, Git, MCP, search, terminal) built on `RemoteTransport`.
 
 pub mod remote_cli;

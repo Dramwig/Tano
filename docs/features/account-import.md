@@ -21,7 +21,7 @@ files; saving uses the existing Markdown import pipeline and collision handling.
 
 OAuth is offered only with a configured application. Token-only services show their
 actual inputs. The browser demo and mobile client support file import. Product hosts
-can supply `WorkbenchRuntime.accountImports` for their account backend; this MIT
+can supply `WorkbenchRuntime.accountImports` for their account backend; this Apache-2.0
 repository does not implement a hosted OAuth broker. Both local and online desktop
 workspaces use the native backend without sending credentials through a cloud server.
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 export const WORKBENCH_VISUAL_COLOR_TOKENS = [
   'paper',

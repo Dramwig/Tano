@@ -27,9 +27,9 @@ El Core de código abierto funciona localmente sin cuenta. La demo usa el almace
 
 ## Descargas oficiales
 
-[GitHub Releases](https://github.com/Dramwig/Tano/releases) ofrece los instaladores oficiales completos, creados con el Core MIT de este repositorio y una capa privada Cloud Overlay. Este repositorio y los archivos de código fuente generados por GitHub solo incluyen el Core. Sus etiquetas usan `core-vX.Y.Z`; las versiones del producto usan `vA.B.C`. Varios productos pueden reutilizar el mismo commit del Core.
+[GitHub Releases](https://github.com/Dramwig/Tano/releases) ofrece los instaladores oficiales completos, creados con el Core Apache-2.0 de este repositorio y una capa privada Cloud Overlay. Este repositorio y los archivos de código fuente generados por GitHub solo incluyen el Core. Sus etiquetas usan `core-vX.Y.Z`; las versiones del producto usan `vA.B.C`. Varios productos pueden reutilizar el mismo commit del Core.
 
-[Tano Local](https://tano.page/en-us/download/#local) es un instalador independiente creado a partir del código MIT público, sin Cloud Overlay. El paquete Windows x64 se adjunta a la versión correspondiente del Core.
+[Tano Local](https://tano.page/en-us/download/#local) es un instalador independiente creado a partir del código Apache-2.0 público, sin Cloud Overlay. El paquete Windows x64 se adjunta a la versión correspondiente del Core.
 
 Los paquetes Local siguen siendo versiones preliminares sin firma. La solicitud a SignPath Foundation del 30 de octubre de 2026 no fue aprobada y la firma aún no está habilitada. Consulta la [política de firma](../../policy/code-signing-policy.md) y la [privacidad de Local](../../policy/local-privacy.md).
 
@@ -56,4 +56,4 @@ npm run mcp:smoke
 
 `npm run check` comprueba tipos, pruebas, compilación de producción, enlaces de documentación y límites de dependencias.
 
-Tano usa la [licencia MIT](../../../LICENSE). Los componentes de terceros conservan sus licencias; consulta los [avisos de terceros](../../policy/THIRD_PARTY_NOTICES.md).
+Copyright 2026 九野通衢（深圳）科技有限公司. Tano usa la [licencia Apache-2.0](../../../LICENSE) (ver [NOTICE](../../../NOTICE)). Los componentes de terceros conservan sus licencias; consulta los [avisos de terceros](../../policy/THIRD_PARTY_NOTICES.md).

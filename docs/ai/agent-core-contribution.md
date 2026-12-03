@@ -1,6 +1,6 @@
 # Agent 诊断与开源 Core 贡献指南
 
-Tano Core 是标准 MIT 开源项目（[github.com/Dramwig/Tano](https://github.com/Dramwig/Tano)）。本文面向**内置同页助手**与**外部 Agent Harness**（Claude Code、Codex、Cursor、OpenClaw 等），说明遇到系统问题或扩展缺口时如何按阶梯决策、脱敏取证并提交高质量 Issue 或 Pull Request。
+Tano Core 是标准 Apache-2.0 开源项目（[github.com/Dramwig/Tano](https://github.com/Dramwig/Tano)）。本文面向**内置同页助手**与**外部 Agent Harness**（Claude Code、Codex、Cursor、OpenClaw 等），说明遇到系统问题或扩展缺口时如何按阶梯决策、脱敏取证并提交高质量 Issue 或 Pull Request。
 
 ## 1. 四级升级判定（不轻易修改 Core）
 
@@ -27,7 +27,7 @@ Tano Core 是标准 MIT 开源项目（[github.com/Dramwig/Tano](https://github.
 - **Markdown 文件是正文唯一真相源**：绝不把正文迁入数据库或 Yjs 二进制。
 - **不静默覆盖外部编辑**：写盘必须基于 `baseHash` 比较，独立编辑三方合并，重叠冲突保留副本。
 - **工作区整洁**：Tano 自有便携数据仅允许放在 `.tano/`，缓存与应用状态留在应用数据目录。
-- **MIT 边界清晰**：公共核心不引入云端私有业务代码，仅提供中立扩展契约。
+- **Apache-2.0 边界清晰**：公共核心不引入云端私有业务代码，仅提供中立扩展契约。
 - **禁止修改 `vendor/` 或 `node_modules/`**，不提交导出 `.tgz` 包。
 
 ## 4. 复现、脱敏取证与本地验证

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { ModuleScope } from '../scope';
 import type { ModuleContext } from '../types';
 import { isSandboxMethod, SANDBOX_LIMITS, type SandboxedModulePackage, type SandboxExecutor, type SandboxInstance } from './index';

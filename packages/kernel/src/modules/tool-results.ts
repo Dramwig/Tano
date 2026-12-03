@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { KernelInspection } from '../types';
 import type { StageIssue, StageResult } from './index';
 import { encoder } from './working-copy';

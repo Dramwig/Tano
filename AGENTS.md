@@ -15,9 +15,9 @@ Tano — Humans and agents, on the same page.
 
 ## Licensing
 
-- The local open-source product and public shared core use the standard MIT License (SPDX: `MIT`). This license choice is settled.
-- This repository contains the MIT local product and shared core. Hosted services and deployment code are outside its scope.
-- Keep license files, package metadata, and bundled notices aligned with MIT while preserving third-party license obligations. Existing published artifacts retain their accompanying licenses.
+- The local open-source product and public shared core use the standard Apache License 2.0 (SPDX: `Apache-2.0`), copyright 九野通衢（深圳）科技有限公司. This license choice is settled.
+- This repository contains the Apache-2.0 local product and shared core. Hosted services and deployment code are outside its scope.
+- Keep license files, `NOTICE`, package metadata, and bundled notices aligned with Apache-2.0 while preserving third-party license obligations. Existing published artifacts retain their accompanying licenses.
 - Follow `docs/policy/license.md` for the repository scope and licensing guidance.
 
 ## Development

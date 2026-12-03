@@ -12,8 +12,8 @@ for (const artwork of coverArtworks) {
   coverSources.get(artwork.source).push(artwork);
 }
 const coverNotices = [`Bundled art and photography covers: ${coverArtworks.length} covers from ${coverWorks.size} source works.`,
-  'Museum and Wikimedia Commons reproductions retain their individual CC0-1.0, Public Domain, or CC-BY-SA-4.0 status below. Antibes Seen from La Salis and its bundled derivatives remain CC-BY-SA-4.0; these image licenses do not change the MIT license of Tano code.',
-  'NASA photographs and observational composites are provided under NASA Media Usage Guidelines, with source-specific credits and JPL usage guidance where applicable. These images are not relicensed under CC0 or MIT. NASA, JPL, and their contributors do not endorse Tano.',
+  'Museum and Wikimedia Commons reproductions retain their individual CC0-1.0, Public Domain, or CC-BY-SA-4.0 status below. Antibes Seen from La Salis and its bundled derivatives remain CC-BY-SA-4.0; these image licenses do not change the Apache-2.0 license of Tano code.',
+  'NASA photographs and observational composites are provided under NASA Media Usage Guidelines, with source-specific credits and JPL usage guidance where applicable. These images are not relicensed under CC0 or Apache-2.0. NASA, JPL, and their contributors do not endorse Tano.',
   'Tano selects scroll details, resizes images, and encodes WebP images and thumbnails. Crop rectangles, source dimensions, source URLs, rights records, and asset hashes are retained in catalog.json.', ''];
 for (const variants of coverSources.values()) {
   const artwork = variants[0];

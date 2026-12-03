@@ -2,7 +2,7 @@
 name = "tano-native"
 version = "0.18.0"
 edition = "2021"
-license = "MIT"
+license = "Apache-2.0"
 description = "Tano local filesystem, search and desktop host core"
 include = ["src/**", "build.rs", "Cargo.toml", "LICENSE"]
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { StageResult } from '../modules/index';
 import { parseSandboxPackage } from '../modules/package';
 import type { SandboxedModulePackage } from '../sandbox/index';

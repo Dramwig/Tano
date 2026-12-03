@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import {
   AGENT_HARNESS, AGENT_SUITE_ID, type AgentHarnessDescription, type AgentHarnessSession,
 } from './agent-suite/contract';

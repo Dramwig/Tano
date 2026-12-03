@@ -28,7 +28,7 @@ const manifest = {
   description:
     'Tano local Markdown workspace MCP server with conditional writes and activity records.',
   author: 'Zixi Wang',
-  license: 'MIT',
+  license: 'Apache-2.0',
   type: 'commonjs',
   bin: { tano: 'bin/tano.cjs', 'tano-mcp': 'bin/tano.cjs' },
   files: ['bin/', 'dist/', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.txt'],
@@ -89,7 +89,7 @@ read; stale writes are rejected. Activity is stored in application data, while
 Markdown remains ordinary workspace files. Commands, file deletion, and network
 collaboration are not provided by this package.
 
-Copyright (c) 2026 Zixi Wang. Released under the MIT License.
+Copyright 2026 九野通衢（深圳）科技有限公司. Released under the Apache License, Version 2.0.
 Third-party dependencies retain their own licenses.
 `,
 );

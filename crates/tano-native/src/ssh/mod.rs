@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! SSH remote workspace subsystem (desktop-only, MIT core).
 //!
 //! Architecture:

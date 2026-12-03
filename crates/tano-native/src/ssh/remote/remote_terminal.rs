@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Launch an interactive native OS terminal connected via `ssh -t` directly into
 //! a remote SSH workspace directory.
 

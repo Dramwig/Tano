@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 // Scripted model shared by the browser spec and the local desktop model endpoint.
 export const suitePrompt = version => `P3 自举验收 v${version}`;
 

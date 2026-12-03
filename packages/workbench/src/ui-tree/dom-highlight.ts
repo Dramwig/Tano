@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 /**
  * DevTools-style element highlighting for the AUTP inspector: maps semantic
  * UI tree nodes back to the main window's DOM and paints a box-model overlay

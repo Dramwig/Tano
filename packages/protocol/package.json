@@ -26,7 +26,7 @@
     "./workspace-comments": "./src/domain/workspace-comments.ts",
     "./manifest.schema.json": "./manifest.schema.json"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "files": [
     "src",
     "manifest.schema.json",

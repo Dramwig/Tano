@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { parseSandboxPackage } from '@tano/kernel';
 import { buildKernelTools, kernelToolHints, kernelToolSummary } from '@tano/workbench/kernel/factory-tools';
 import manifest from './manifest.json';

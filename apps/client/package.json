@@ -28,7 +28,7 @@
     "vite": "^7.1.7",
     "vue-tsc": "^3.1.0"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "peerDependencies": {
     "vue": "^3.5.22"
   }

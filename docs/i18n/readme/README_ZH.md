@@ -8,7 +8,7 @@
 
 **一个服务人类与 AI Agent 的 File-Native Workspace。**
 
-[![MIT 许可证](https://img.shields.io/badge/license-MIT-green.svg)](../../../LICENSE)
+[![Apache-2.0 许可证](https://img.shields.io/badge/license-Apache--2.0-green.svg)](../../../LICENSE)
 [![基于 Tauri 2](https://img.shields.io/badge/built%20with-Tauri%202-orange.svg)](https://tauri.app/)
 [![Node.js 24.12+](https://img.shields.io/badge/Node.js-24.12%2B-339933.svg)](https://nodejs.org/)
 
@@ -33,9 +33,9 @@
 
 ## 官方下载
 
-[GitHub Releases](https://github.com/Dramwig/Tano/releases) 提供完整的 Tano 官方安装包，由本仓库的 MIT Core 与私有 Cloud Overlay 构建。本仓库源码及 GitHub 自动生成的源码压缩包只包含 Core。Core 标签使用 `core-vX.Y.Z`，Product Release 使用 `vA.B.C`；多个 Product 版本可以复用同一 Core 提交。
+[GitHub Releases](https://github.com/Dramwig/Tano/releases) 提供完整的 Tano 官方安装包，由本仓库的 Apache-2.0 Core 与私有 Cloud Overlay 构建。本仓库源码及 GitHub 自动生成的源码压缩包只包含 Core。Core 标签使用 `core-vX.Y.Z`，Product Release 使用 `vA.B.C`；多个 Product 版本可以复用同一 Core 提交。
 
-[Tano Local · 开源本地版](https://tano.page/zh-cn/download/#local)是公开 MIT 源码构建的独立安装包，不含私有 Cloud Overlay；Windows x64 包附在对应 Core Release 下。
+[Tano Local · 开源本地版](https://tano.page/zh-cn/download/#local)是公开 Apache-2.0 源码构建的独立安装包，不含私有 Cloud Overlay；Windows x64 包附在对应 Core Release 下。
 
 ### Code signing policy / 代码签名政策
 
@@ -64,7 +64,7 @@ npm run desktop
 | [Agent 工作流](../zh/agent-workflow.md) | 本地 MCP 配置与条件写入 |
 | [备份与恢复](../zh/backup-recovery.md) | 可移植数据、快照与恢复 |
 | [构建与发布](../zh/releases.md) | 桌面构建与签名更新 |
-| [许可与范围](../zh/license.md) | MIT 许可与第三方义务 |
+| [许可与范围](../zh/license.md) | Apache-2.0 许可与第三方义务 |
 
 ## 开发
 
@@ -76,4 +76,4 @@ npm run mcp:smoke
 
 `npm run check` 包含 TypeScript 检查、测试、生产构建、文档链接检查及依赖边界检查。平台环境与 Rust 格式化命令见[本地开发](../zh/local-development.md)。
 
-Tano 使用 [MIT License](../../../LICENSE)。第三方组件保留各自许可，详见[第三方说明](../../policy/THIRD_PARTY_NOTICES.md)。
+Copyright 2026 九野通衢（深圳）科技有限公司。Tano 使用 [Apache License 2.0](../../../LICENSE)（详见 [NOTICE](../../../NOTICE)）。第三方组件保留各自许可，详见[第三方说明](../../policy/THIRD_PARTY_NOTICES.md)。

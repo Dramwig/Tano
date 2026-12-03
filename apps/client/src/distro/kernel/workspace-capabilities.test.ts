@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
 import { createKernel, KERNEL_ABI_VERSION, type StorageDriver } from '@tano/kernel';
 import type { Workspace, WorkspaceAdapter } from '@tano/protocol';

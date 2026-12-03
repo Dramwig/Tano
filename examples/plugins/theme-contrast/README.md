@@ -1,6 +1,6 @@
 # 明晰主题
 
-声明式主题验收样例，包含独立的配色与图标主题。MIT License；图标路径为原创。
+声明式主题验收样例，包含独立的配色与图标主题。Apache-2.0 License；图标路径为原创。
 
 ```sh
 npm run plugin -- pack examples/plugins/theme-contrast

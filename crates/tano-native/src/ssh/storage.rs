@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Remote SSH workspace storage operations with full Tano invariants:
 //! - `.tano/config.json` (v1) and `.tano/identities.json` (v1) on remote server
 //! - Local SQLite `index.sqlite` cache for stable short IDs, scan fingerprints, and FTS5 search

@@ -4200,7 +4200,7 @@
   "Microsoft 应用 Client ID": "Microsoft App Client ID",
   "Microsoft 应用 Client ID（可选）": "Microsoft App Client ID (optional)",
   "Microsoft 租户（默认 common）": "Microsoft Tenant (default: common)",
-  "MIT 许可证": "MIT License",
+  "Apache-2.0 许可证": "Apache-2.0 License",
   "NoteStore URL（可选）": "NoteStore URL (optional)",
   "Object · 结构化语义来源": "Object · structured semantic source",
   "Obsidian 没有公开的账号内容 API。请选择本地仓库的 Markdown 或 Vault ZIP。": "Obsidian has no public account content API. Select Markdown from a local vault or a vault ZIP.",

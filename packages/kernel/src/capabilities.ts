@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { ModuleScope } from './scope';
 import { createStorageCapability, STORAGE_CAPABILITY, type StorageDriver } from './storage';
 import { isSandboxMethod } from './sandbox/index';

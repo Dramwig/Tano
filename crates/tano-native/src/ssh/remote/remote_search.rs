@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Bounded, read-only full-text search over remote SSH workspace code/text files
 //! using `rg` (ripgrep) with a POSIX `grep -rnIF` fallback.
 

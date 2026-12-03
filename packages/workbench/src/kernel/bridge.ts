@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { AssistantAgentSuiteEvent, AssistantRequest } from '@tano/protocol';
 
 type StageIssue = { code: string; location: string; message: string };

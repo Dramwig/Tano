@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 export type FeatureChannel = 'dev' | 'stable';
 export type FeatureDefinition = { status: FeatureChannel; note: string };
 

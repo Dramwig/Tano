@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Remote `tano-mcp.cjs` deployment, dual MCP configuration generation (direct
 //! remote server config + local SSH stdio bridge), and remote Agent activity log reading.
 

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { getActivePinia } from 'pinia';
 import { onScopeDispose, type Ref } from 'vue';
 import type { DataTable, FileEntry, PluginViewNode, WorkspaceLayout } from '@tano/protocol';

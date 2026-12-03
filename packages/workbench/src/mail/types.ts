@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 export const MAIL_TAB_ID = 'view:mail';
 export const UNIFIED_INBOX_ID = '__unified_inbox__';

@@ -1,6 +1,6 @@
 # ADR 0001：Agent-Native 软件内核
 
-> SPDX-License-Identifier: MIT
+> SPDX-License-Identifier: Apache-2.0
 
 | 项 | 内容 |
 | --- | --- |

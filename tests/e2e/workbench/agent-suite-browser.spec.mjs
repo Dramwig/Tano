@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { benchmarkBoard, suitePrompt, versionString } from './agent-suite-fixture.mjs';

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
 import { kernelToolGroup } from './assistant-tools';
 import type { WorkbenchAgentHarness, WorkbenchKernelBridge } from './bridge';

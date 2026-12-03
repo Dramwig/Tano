@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 /**
  * Re-exports the framework-agnostic AUTP Level 0 DOM/ARIA compiler for Vue bindings.
  */

@@ -8,7 +8,7 @@
 
 **Tano Local** 是開放原始碼的本機版本。官方 Windows x64 套件由公開的 Core 標籤手動觸發建置，並附 GitHub 建置來源證明。正式簽署流程使用 Authenticode，核准的未簽署預覽則有專屬標示。套件發佈到對應的 Core Release。Product 的最新版本標記與自動更新資訊由 Product 發行流程管理。詳見 [Local 發行與下載驗證](../../release/local-release.md)（英文）。
 
-公開儲存庫可建置完整的 MIT 本機產品。私有的 `Tano-cloud` 儲存庫透過 [Cloud Extension API](../../architecture/cloud-extension.md) 加入官方線上功能後建置安裝程式，再將安裝程式發佈為 `Dramwig/Tano` 的 Release 附件。GitHub 自動產生的原始碼壓縮檔只包含這個公開的 MIT 儲存庫。含雲端功能的執行檔是在私有儲存庫建置的。
+公開儲存庫可建置完整的 Apache-2.0 本機產品。私有的 `Tano-cloud` 儲存庫透過 [Cloud Extension API](../../architecture/cloud-extension.md) 加入官方線上功能後建置安裝程式，再將安裝程式發佈為 `Dramwig/Tano` 的 Release 附件。GitHub 自動產生的原始碼壓縮檔只包含這個公開的 Apache-2.0 儲存庫。含雲端功能的執行檔是在私有儲存庫建置的。
 
 執行 `npm run version:set -- 0.2.0` 可同時更新 Core 儲存庫的 npm 工作區、內部相依套件版本範圍、npm/Cargo 鎖定檔、Tauri 設定及 Rust crate 版本。`npm run version:check` 會驗證這些版本是否一致，也是 `npm run check` 的一部分。獨立發行的 Python 與 Rust 通訊協定輔助套件各有自己的版本。官方 Product 版本由私有的 `Tano-cloud` 獨立管理。
 

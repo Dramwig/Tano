@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
 import { KERNEL_ABI_VERSION, type ModuleApproval } from '@tano/kernel';
 import { afterEach, expect, it, vi } from 'vitest';

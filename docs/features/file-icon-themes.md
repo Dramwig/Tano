@@ -2,7 +2,7 @@
 
 File and folder defaults are owned by `packages/workbench/src/file-icons/`,
 independently of the Lucide icons used for interface controls. The built-in Tano
-vectors are original MIT-licensed assets. The default theme uses monochrome,
+vectors are original Apache-2.0-licensed assets. The default theme uses monochrome,
 rounded outlines with the same visual weight as workbench controls, inherits the
 surrounding text color in light/dark and selected states, and uses full-size
 format symbols instead of colored badges or tiny text labels. Code languages

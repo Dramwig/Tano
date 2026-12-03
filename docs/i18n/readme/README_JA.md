@@ -8,7 +8,7 @@
 
 **実ファイルを中心に、人と AI エージェントが同じワークスペースで作業する File-Native Workspace。**
 
-[![MIT License](https://img.shields.io/badge/license-MIT-green.svg)](../../../LICENSE)
+[![Apache-2.0 License](https://img.shields.io/badge/license-Apache--2.0-green.svg)](../../../LICENSE)
 [![Tauri 2](https://img.shields.io/badge/built%20with-Tauri%202-orange.svg)](https://tauri.app/)
 [![Node.js 24.12+](https://img.shields.io/badge/Node.js-24.12%2B-339933.svg)](https://nodejs.org/)
 
@@ -32,7 +32,7 @@
 
 ## 公式ダウンロード
 
-[GitHub Releases](https://github.com/Dramwig/Tano/releases) には、MIT Core と非公開の Cloud Overlay から構築した完全な公式インストーラーがあります。このリポジトリのソースと GitHub が自動生成するソースアーカイブには Core のみが含まれます。Core タグは `core-vX.Y.Z`、Product Release は `vA.B.C` を使用し、複数の Product 版が同じ Core コミットを共有できます。
+[GitHub Releases](https://github.com/Dramwig/Tano/releases) には、Apache-2.0 Core と非公開の Cloud Overlay から構築した完全な公式インストーラーがあります。このリポジトリのソースと GitHub が自動生成するソースアーカイブには Core のみが含まれます。Core タグは `core-vX.Y.Z`、Product Release は `vA.B.C` を使用し、複数の Product 版が同じ Core コミットを共有できます。
 
 ## クイックスタート
 
@@ -55,7 +55,7 @@ npm run desktop
 | [エージェントの利用](../ja/agent-workflow.md) | ローカル MCP と条件付き書き込み |
 | [バックアップと復旧](../ja/backup-recovery.md) | 持ち運べるデータ、スナップショット、復旧 |
 | [ビルドとリリース](../ja/releases.md) | デスクトップビルドと署名付き更新 |
-| [ライセンスと対象範囲](../ja/license.md) | MIT とサードパーティーのライセンス |
+| [ライセンスと対象範囲](../ja/license.md) | Apache-2.0 とサードパーティーのライセンス |
 
 ## 開発
 
@@ -67,4 +67,4 @@ npm run mcp:smoke
 
 `npm run check` は TypeScript の検査、テスト、本番ビルド、ドキュメントのリンク検査、依存関係の境界検査を実行します。OS ごとのセットアップと Rust の整形コマンドは[ローカル開発](../ja/local-development.md)を参照してください。
 
-Tano は [MIT License](../../../LICENSE) で公開されています。サードパーティーのライセンスは[通知](../../policy/THIRD_PARTY_NOTICES.md)を参照してください。
+Copyright 2026 九野通衢（深圳）科技有限公司。Tano は [Apache License 2.0](../../../LICENSE) で公開されています（[NOTICE](../../../NOTICE) を参照）。サードパーティーのライセンスは[通知](../../policy/THIRD_PARTY_NOTICES.md)を参照してください。

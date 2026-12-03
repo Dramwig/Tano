@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { Disposer, ModuleManifest } from './types';
 
 export function errorMessage(error: unknown): string {

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { expect, it } from 'vitest';
 import { SANDBOX_LIMITS, type SandboxedModulePackage } from '../sandbox/index';
 import { createWorkingCopies } from './working-copies';

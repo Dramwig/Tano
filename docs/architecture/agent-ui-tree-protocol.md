@@ -1,6 +1,6 @@
 # Agent UI Tree Protocol (AUTP) v0.1
 
-> SPDX-License-Identifier: MIT
+> SPDX-License-Identifier: Apache-2.0
 
 **AUTP（Agent UI Tree Protocol）** 是一套与前端框架、宿主软件和传输层无关的开放协议标准，用于让纯文本大语言模型与外部 Agent Harness 以**非多模态、低 Token、可审计、可组合**的方式感知实时应用界面并执行节点级语义动作。
 
@@ -67,7 +67,7 @@ AUTP 将两者的优势融合：**树状实时语义感知 + 节点级业务动�
 
 ## 在 Tano 中的三层落地
 
-1. **Layer 1（协议开放）**：消费 MIT 许可的上游 `@autp/protocol`（类型、校验、紧凑序列化、差异与风险策略）和 `@autp/dom`（HTML/ARIA 编译、浮层扫描与基础动作）。`@tano/protocol/ui-tree` 与工作台 `ui-tree/dom` 仅透传导出上游能力；协议和 DOM 回归测试继续在 Tano 中运行。
+1. **Layer 1（协议开放）**：消费 Apache-2.0（代码）与 OWFa 1.0（规范）许可的上游 `@autp/protocol`（类型、校验、紧凑序列化、差异与风险策略）和 `@autp/dom`（HTML/ARIA 编译、浮层扫描与基础动作）。`@tano/protocol/ui-tree` 与工作台 `ui-tree/dom` 仅透传导出上游能力；协议和 DOM 回归测试继续在 Tano 中运行。
 2. **Layer 2（系统软件开放）**：
    - 内置同页助手通过延迟加载工具组 `workbench_ui`（`ui_inspect`、`ui_query`、`ui_act`）操控桌面端，`confirm` 级动作生成同页助手审阅确认卡片。
    - 外部 Harness Agent 通过 Tano Live Bridge（`ui.capabilities` / `ui.inspect` / `ui.query` / `ui.act`）与 `apps/mcp`（`tano_ui_inspect` / `tano_ui_query` / `tano_ui_act`）共享同一棵实时工作台树。

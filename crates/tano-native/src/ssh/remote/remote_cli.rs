@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Execute Codex CLI or Claude CLI on a remote SSH server over the existing
 //! multiplexed SSH transport, reusing Tano's strict read-only sandbox flags and
 //! structured output validator.

@@ -10,7 +10,7 @@ The current packages distribute TypeScript/Vue sources for the consumer's
 Vue/Vite/esbuild toolchain. Install TypeScript in the consumer's build toolchain
 so Vue can resolve imported component prop types. The MCP package contains its
 standalone CJS executable.
-This does not change the public/private repository boundary or MIT licensing.
+This does not change the public/private repository boundary or Apache-2.0 licensing.
 
 ## When publication is required
 

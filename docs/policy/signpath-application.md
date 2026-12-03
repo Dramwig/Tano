@@ -29,7 +29,7 @@ Never send passwords, private keys, API tokens or backup codes with an applicati
 | Maintainer / proposed signing approver | Zixi Wang, GitHub [Dramwig](https://github.com/Dramwig) |
 | Public contact | dramwig@gmail.com |
 | Source | https://github.com/Dramwig/Tano |
-| License | MIT; third-party components retain their own licenses |
+| License | Apache-2.0; third-party components retain their own licenses |
 | Project homepage | https://github.com/Dramwig/Tano |
 | Application download page | https://github.com/Dramwig/Tano/releases/tag/core-v0.9.1 |
 | Website download | https://tano.page/en-us/download/#local |
@@ -41,7 +41,7 @@ Never send passwords, private keys, API tokens or backup codes with an applicati
 
 ### Project description
 
-Tano Local is an MIT-licensed, file-native desktop workspace for people and AI
+Tano Local is an Apache-2.0-licensed, file-native desktop workspace for people and AI
 agents. It edits ordinary Markdown files and attachments, maintains portable
 identity and object relations, protects independent external edits, and provides
 local MCP access. Local file use requires no Tano account. It uses Tauri, Rust
@@ -54,7 +54,7 @@ and document-linked remote resources; Local is not claimed to be network-isolate
 This application concerns only Tano Local from public Dramwig/Tano source. The
 maintainer also develops a separate Tano distribution with a proprietary Cloud
 Overlay and hosted services. Those components and installers are excluded and
-would not use Foundation signing. Public Local source uses standard MIT, not a
+would not use Foundation signing. Public Local source uses standard Apache-2.0, not a
 commercial dual-license arrangement. Third-party notices accompany the installer.
 
 ### Build and proposed signing process
@@ -89,7 +89,7 @@ evidence that a newer Local binary exists.
 ## 提交前检查 / maintainer checklist
 
 - [x] 维护者确认 Dramwig（Zixi Wang）负责维护、外部贡献审阅和发布签名批准。
-- [x] 已有公开 MIT 源码、Local Windows 包、工作流、校验值和来源证明。
+- [x] 已有公开 Apache-2.0 源码、Local Windows 包、工作流、校验值和来源证明。
 - [x] 已准备中英文签名政策及 Local 隐私说明，并按维护者提供的审核结果记录本次未获批状态。
 - [x] 政策和 README 入口已发布到公开仓库，英文政策已验证匿名可访问。
 - [x] 现有 Local GitHub Release 已加入政策链接；申请使用仓库主页和该 Release 下载页。

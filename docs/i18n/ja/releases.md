@@ -4,7 +4,7 @@
 
 `npm run desktop:build` でデスクトップパッケージをビルドします。ソースからのビルドにはアカウントや署名鍵は不要で、更新先も既定では設定されません。Windows の NSIS インストーラーは `apps/client/src-tauri/target/release/bundle/nsis/` に出力されます。
 
-公開リポジトリからは MIT ライセンスのローカル製品をビルドできます。公式のオンライン機能を含むインストーラーは、[Cloud Extension API](../../architecture/cloud-extension.md) を実装する非公開の `Tano-cloud` リポジトリでビルドし、`Dramwig/Tano` の Release アセットとして公開します。GitHub が自動生成するソースアーカイブには公開 Core のみが含まれ、公式バイナリ内の非公開 Cloud Overlay は含まれません。
+公開リポジトリからは Apache-2.0 ライセンスのローカル製品をビルドできます。公式のオンライン機能を含むインストーラーは、[Cloud Extension API](../../architecture/cloud-extension.md) を実装する非公開の `Tano-cloud` リポジトリでビルドし、`Dramwig/Tano` の Release アセットとして公開します。GitHub が自動生成するソースアーカイブには公開 Core のみが含まれ、公式バイナリ内の非公開 Cloud Overlay は含まれません。
 
 `npm run version:set -- 0.2.0` は公開 Core リポジトリの npm ワークスペース、内部依存関係、npm/Cargo ロックファイル、Tauri 設定、Rust crate のバージョンをまとめて更新します。`npm run version:check` は整合性を検査し、`npm run check` にも含まれます。公式 Product のバージョンは非公開の `Tano-cloud` で独立して管理します。個別に公開される Python/Rust プロトコル補助パッケージも独自のバージョンを維持します。
 

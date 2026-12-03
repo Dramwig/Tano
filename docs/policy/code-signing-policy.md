@@ -18,7 +18,7 @@ identity is SignPath Foundation, not the individual maintainer.
 
 ## Scope
 
-[Tano Local](https://tano.page/en-us/download/#local) is the MIT local desktop product
+[Tano Local](https://tano.page/en-us/download/#local) is the Apache-2.0 local desktop product
 maintained in [Dramwig/Tano](https://github.com/Dramwig/Tano). Local file use requires
 no Tano account. The proposed Windows signing scope is the project's own application
 executable and Windows x64 NSIS installer, `Tano-Local_<version>_x64-setup.exe`.
@@ -26,7 +26,7 @@ executable and Windows x64 NSIS installer, `Tano-Local_<version>_x64-setup.exe`.
 The proprietary Cloud Overlay, hosted services and Tano Product installers containing
 private code are excluded and must never use this Foundation signing subscription.
 Third-party components retain their licenses and existing signatures; their binaries
-are not signed as Tano-owned software. See [MIT](../../LICENSE), [license scope](license.md)
+are not signed as Tano-owned software. See [Apache-2.0](../../LICENSE), [license scope](license.md)
 and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Team and approval

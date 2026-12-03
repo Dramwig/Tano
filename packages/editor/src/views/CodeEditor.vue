@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
   defaultKeymap,

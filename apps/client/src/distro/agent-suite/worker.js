@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 const modules = kernel.capability('kernel.modules');
 const tools = [...baseTools];
 const promptHints = [...basePrompt];

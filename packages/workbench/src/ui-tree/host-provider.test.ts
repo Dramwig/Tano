@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from 'vitest';
 import type { WorkspaceLayout } from '@tano/protocol';
 import { dockLayout } from '../shell/layout/pane-layout';

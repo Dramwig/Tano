@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Phase 1 RemoteTransport implementation over multiplexed `russh` + `russh-sftp`.
 //! Zero remote installation required; supports `~/.ssh/config`, `ProxyJump`,
 //! `ProxyCommand`, OS SSH Agent, key/password/keyboard-interactive auth,

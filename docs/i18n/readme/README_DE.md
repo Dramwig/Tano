@@ -8,7 +8,7 @@
 
 **Ein File-Native Workspace, in dem Menschen und KI-Agenten mit denselben echten Dateien arbeiten.**
 
-[![MIT-Lizenz](https://img.shields.io/badge/license-MIT-green.svg)](../../../LICENSE)
+[![Apache-2.0-Lizenz](https://img.shields.io/badge/license-Apache--2.0-green.svg)](../../../LICENSE)
 [![Mit Tauri 2](https://img.shields.io/badge/built%20with-Tauri%202-orange.svg)](https://tauri.app/)
 [![Node.js 24.12+](https://img.shields.io/badge/Node.js-24.12%2B-339933.svg)](https://nodejs.org/)
 
@@ -32,7 +32,7 @@ Dieser Open-Source-Core funktioniert lokal ohne Benutzerkonto. Die Browserdemo n
 
 ## Offizielle Downloads
 
-[GitHub Releases](https://github.com/Dramwig/Tano/releases) bietet die vollständigen offiziellen Installer, gebaut aus diesem MIT Core und einem privaten Cloud Overlay. Der Quellcode dieses Repositories und die automatisch erzeugten GitHub-Quellarchive enthalten nur den Core. Core-Tags heißen `core-vX.Y.Z`, Product-Releases `vA.B.C`; mehrere Product-Versionen können denselben Core-Commit verwenden.
+[GitHub Releases](https://github.com/Dramwig/Tano/releases) bietet die vollständigen offiziellen Installer, gebaut aus diesem Apache-2.0 Core und einem privaten Cloud Overlay. Der Quellcode dieses Repositories und die automatisch erzeugten GitHub-Quellarchive enthalten nur den Core. Core-Tags heißen `core-vX.Y.Z`, Product-Releases `vA.B.C`; mehrere Product-Versionen können denselben Core-Commit verwenden.
 
 ## Schnellstart
 
@@ -55,7 +55,7 @@ Für eine reine Browservorschau `npm run dev` ausführen und `http://127.0.0.1:4
 | [Arbeiten mit Agenten](../de/agent-workflow.md) | Lokales MCP und bedingte Schreibvorgänge |
 | [Sicherung und Wiederherstellung](../de/backup-recovery.md) | Übertragbare Daten, Snapshots und Wiederherstellung |
 | [Builds und Releases](../de/releases.md) | Desktop-Builds und signierte Updates |
-| [Lizenz und Umfang](../de/license.md) | MIT und Lizenzen von Drittanbietern |
+| [Lizenz und Umfang](../de/license.md) | Apache-2.0 und Lizenzen von Drittanbietern |
 
 ## Entwicklung
 
@@ -67,4 +67,4 @@ npm run mcp:smoke
 
 `npm run check` führt TypeScript-Prüfungen, Tests, Produktions-Builds, Linkprüfungen der Dokumentation und Prüfungen der Abhängigkeitsgrenzen aus. Plattformspezifische Einrichtung und Rust-Formatierung stehen unter [Lokale Entwicklung](../de/local-development.md).
 
-Tano steht unter der [MIT-Lizenz](../../../LICENSE). Für Komponenten von Drittanbietern gelten deren eigene Lizenzen; siehe die [Hinweise zu Drittanbietern](../../policy/THIRD_PARTY_NOTICES.md).
+Copyright 2026 九野通衢（深圳）科技有限公司. Tano steht unter der [Apache-2.0-Lizenz](../../../LICENSE) (siehe [NOTICE](../../../NOTICE)). Für Komponenten von Drittanbietern gelten deren eigene Lizenzen; siehe die [Hinweise zu Drittanbietern](../../policy/THIRD_PARTY_NOTICES.md).

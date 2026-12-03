@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { invoke } from '@tauri-apps/api/core';
 
 const HEARTBEAT_MS = 1000;

@@ -6,7 +6,7 @@ be dispatched manually. Ordinary Git work has no mandatory test gate; publishing
 a new version requires local validation of the final release candidate.
 Development follows the [branching policy](../development/branching.md).
 
-The MIT repository owns Core versions and `core-vX.Y.Z` tags. Official Product
+The Apache-2.0 repository owns Core versions and `core-vX.Y.Z` tags. Official Product
 versions, deployment and installer publication belong to the private repository.
 A public Product `vA.B.C` tag points to its pinned Core commit; the private tag
 with the same name points to the Product commit.

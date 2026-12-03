@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { InstallResult, StageResult } from '../modules/index';
 export { MODULES_CAPABILITY } from '../modules/index';
 

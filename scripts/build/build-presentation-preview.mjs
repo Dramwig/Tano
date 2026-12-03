@@ -5,7 +5,7 @@ import { buildPlugin } from '../plugin/plugin-build.mjs';
 const root = resolve(import.meta.dirname, '../..');
 const source = resolve(root, 'examples/plugins/presentation-preview');
 const destination = resolve(root, 'packages/workbench/src/plugins/presentation-preview');
-const notices = ['Presentation Preview for Tano — MIT\n'];
+const notices = ['Presentation Preview for Tano — Apache-2.0\n'];
 for (const name of ['@web-ppt/core', 'fflate']) {
   const directory = resolve(root, 'node_modules', name);
   const pkg = JSON.parse(await readFile(resolve(directory, 'package.json'), 'utf8'));

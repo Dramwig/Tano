@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { AGENT_SUITE_ID, createKernel, type RecoveryCopy } from '@tano/kernel';
 import type { WorkspaceAdapter } from '@tano/protocol';
 import { getCurrentWindow } from '@tauri-apps/api/window';

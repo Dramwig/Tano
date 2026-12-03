@@ -8,7 +8,7 @@
 
 **A File-Native Workspace for humans and AI agents.**
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-green.svg)](LICENSE)
 [![Built with Tauri 2](https://img.shields.io/badge/built%20with-Tauri%202-orange.svg)](https://tauri.app/)
 [![Node.js 24.12+](https://img.shields.io/badge/Node.js-24.12%2B-339933.svg)](https://nodejs.org/)
 
@@ -33,10 +33,10 @@ This open-source Core works locally without an account. The browser demo uses br
 
 ## Official downloads
 
-[GitHub Releases](https://github.com/Dramwig/Tano/releases) provide the complete official Tano installers. They are built from this MIT Core plus a proprietary Cloud Overlay maintained in a private repository. This repository's source and GitHub-generated source archives contain the Core only. Core tags use `core-vX.Y.Z`; Product releases use `vA.B.C` and can share the same Core commit.
+[GitHub Releases](https://github.com/Dramwig/Tano/releases) provide the complete official Tano installers. They are built from this Apache-2.0 Core plus a proprietary Cloud Overlay maintained in a private repository. This repository's source and GitHub-generated source archives contain the Core only. Core tags use `core-vX.Y.Z`; Product releases use `vA.B.C` and can share the same Core commit.
 
 [Tano Local · open source local edition](https://tano.page/en-us/download/#local)
-is the official build of this public MIT source without the proprietary overlay.
+is the official build of this public Apache-2.0 source without the proprietary overlay.
 Windows x64 builds are attached to stable Core releases. Unsigned previews are
 explicitly labeled on the download page and include public provenance and SHA-256
 checksums. See [Local build and verification](docs/release/local-release.md).
@@ -69,7 +69,7 @@ For a browser-only preview, run `npm run dev` and open `http://127.0.0.1:43841`.
 | [Agent workflow](docs/ai/agent-workflow.md) | Local MCP setup and conditional writes |
 | [Backup and recovery](docs/architecture/backup-recovery.md) | Portable data, snapshots, and recovery |
 | [Builds and releases](docs/release/releases.md) | Desktop builds and signed updates |
-| [License and scope](docs/policy/license.md) | MIT license and third-party obligations |
+| [License and scope](docs/policy/license.md) | Apache-2.0 license and third-party obligations |
 
 ## Development
 
@@ -83,4 +83,4 @@ npm run mcp:smoke
 
 For commit message format and contribution guidance, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Tano is released under the [MIT License](LICENSE). Third-party components keep their own licenses; see [third-party notices](docs/policy/THIRD_PARTY_NOTICES.md).
+Copyright 2026 九野通衢（深圳）科技有限公司. Tano is released under the [Apache License 2.0](LICENSE) (see [NOTICE](NOTICE)). Third-party components keep their own licenses; see [third-party notices](docs/policy/THIRD_PARTY_NOTICES.md).

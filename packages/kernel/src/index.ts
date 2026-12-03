@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 export { createKernel, DEFAULT_OBSERVE_MS, type KernelOptions } from './kernel';
 export {
   AGENT_SUITE_CONTRACT, AGENT_SUITE_ID, AGENT_HARNESS,

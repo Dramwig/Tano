@@ -27,7 +27,7 @@
 
 ## 官方下載
 
-[GitHub Releases](https://github.com/Dramwig/Tano/releases) 提供完整官方安裝包，由本儲存庫的 MIT Core 與私有 Cloud Overlay 建置。本儲存庫及自動產生的原始碼壓縮檔只包含 Core。Core 標籤使用 `core-vX.Y.Z`，Product Release 使用 `vA.B.C`；多個 Product 版本可以使用同一個 Core 提交。
+[GitHub Releases](https://github.com/Dramwig/Tano/releases) 提供完整官方安裝包，由本儲存庫的 Apache-2.0 Core 與私有 Cloud Overlay 建置。本儲存庫及自動產生的原始碼壓縮檔只包含 Core。Core 標籤使用 `core-vX.Y.Z`，Product Release 使用 `vA.B.C`；多個 Product 版本可以使用同一個 Core 提交。
 
 [Tano Local 開源本機版](https://tano.page/zh-cn/download/#local) 是不含私有 Cloud Overlay 的獨立安裝包；Windows x64 包附於對應的 Core Release。
 
@@ -56,4 +56,4 @@ npm run mcp:smoke
 
 `npm run check` 包含型別檢查、測試、正式版建置、文件連結與相依邊界檢查。
 
-Tano 採用 [MIT License](../../../LICENSE)。第三方元件保留各自授權，詳見[第三方聲明](../../policy/THIRD_PARTY_NOTICES.md)。
+Copyright 2026 九野通衢（深圳）科技有限公司。Tano 採用 [Apache License 2.0](../../../LICENSE)（詳見 [NOTICE](../../../NOTICE)）。第三方元件保留各自授權，詳見[第三方聲明](../../policy/THIRD_PARTY_NOTICES.md)。

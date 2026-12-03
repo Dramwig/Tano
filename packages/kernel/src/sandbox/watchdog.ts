@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type SandboxInstance } from './index';
 
 function deadline<T>(call: () => Promise<T>, ms: number, message: string, signal: AbortSignal): Promise<T> {

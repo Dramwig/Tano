@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { KERNEL_ABI_VERSION, type Disposer, type KernelModule } from '@tano/kernel';
 import type { Pinia } from 'pinia';
 import { createApp, type Component } from 'vue';

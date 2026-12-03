@@ -4,7 +4,7 @@ Updated: October 30, 2026. [中文](local-privacy.zh.md) · [Code signing policy
 
 ## Scope and local data
 
-This policy covers the public MIT Tano Local desktop product in
+This policy covers the public Apache-2.0 Tano Local desktop product in
 [Dramwig/Tano](https://github.com/Dramwig/Tano), maintained by Zixi Wang (Dramwig).
 It describes the current public source; a released installer may contain fewer
 features. Consult its source tag and notices. Account-based Tano cloud services
