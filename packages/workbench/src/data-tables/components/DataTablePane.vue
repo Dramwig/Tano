@@ -1,0 +1,24 @@
+<script setup lang="ts">
+import { inject } from 'vue';
+import type { WorkspacePane } from '@tano/protocol';
+import { t } from '../../i18n/i18n';
+import { workbenchShellKey } from '../../shell/workbench-context';
+import { DataTablePage } from '../../shell/workbench-async-components';
+import { tableFileId } from '../data-tables';
+
+defineOptions({ inheritAttrs: false });
+defineProps<{ pane: WorkspacePane; isAuxiliaryWindow: boolean }>();
+const shell = inject(workbenchShellKey);
+if (!shell) throw new Error('Workbench context is required');
+</script>
+
+<template>
+  <DataTablePage
+    v-if="shell.workspace"
+    :key="shell.workspace.id + ':' + pane.activeId"
+    :table-id="tableFileId(pane.activeId)"
+    :touch-layout="shell.touchLayout"
+    :comment-author="shell.extensions.commentAuthor?.() ?? { id: 'local', name: t('本机用户') }"
+    :controls-target="isAuxiliaryWindow ? undefined : '#data-table-controls-' + pane.id"
+  />
+</template>

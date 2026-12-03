@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { inject, nextTick, onBeforeUnmount, ref, toRefs, watch } from 'vue';
-import { CalendarDays, FolderPlus, GitFork, Mail, Search, SquarePen } from 'lucide-vue-next';
-import { GRAPH_TAB_ID } from '../../../documents/document-graph';
+import { CalendarDays, FolderPlus, Mail, Search, SquarePen } from 'lucide-vue-next';
 import { openExternalUrl } from '../../../files/attachments';
 import FileTree from '../../../files/components/FileTree.vue';
 import HelpLauncher from '../../../help/components/HelpLauncher.vue';
@@ -235,19 +234,12 @@ function setBrandButton(el: unknown) {
           >
             <Search :size="16" :stroke-width="1.6" />
           </button>
-          <button
-            v-if="store.workspaceSettings.showGraph && isVisible('graph') && !isOverlaySidebarNavHidden('graph', store.overlaySnapshot?.hiddenSidebarItems)"
-            v-ui-node="{ id: 'sidebar:btn:graph', parent: 'sidebar:header', kind: 'item', commandId: 'workbench.graph', label: t('关系图谱'), state: { active: activeId === GRAPH_TAB_ID } }"
-            type="button"
-            class="icon-button"
-            :aria-label="t('打开关系图谱')"
-            :data-tooltip="t('关系图谱')"
-            :aria-pressed="activeId === GRAPH_TAB_ID"
-            :disabled="!workspace"
-            @click="store.openGraphTab()"
-          >
-            <GitFork :size="16" :stroke-width="1.6" />
-          </button>
+          <template v-for="item in sidebarHeaderItems" :key="item.id">
+            <component
+              :is="item.component"
+              v-if="item.component && isVisible(item.id) && !isOverlaySidebarNavHidden(item.id, store.overlaySnapshot?.hiddenSidebarItems)"
+            />
+          </template>
         </template>
         <template v-for="view in extensionViews" :key="`header-${view.id}`">
           <component

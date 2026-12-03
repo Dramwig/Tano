@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { computed, inject, toRefs } from 'vue';
 import { PanelLeftOpen } from 'lucide-vue-next';
-import { fileHandlers, parentPath, relativeWorkspaceReference } from '@tano/protocol';
 import { ASSISTANT_TAB_ID, openAssistantPage } from '../../assistant/context/navigation';
-import { isTableTab, tableFileId } from '../../data-tables/data-tables';
-import { GRAPH_TAB_ID } from '../../documents/document-graph';
+import { isTableTab } from '../../data-tables/data-tables';
 import { t } from '../../i18n/i18n';
 import { MAIL_TAB_ID } from '../../mail/types';
 import { CALENDAR_TAB_ID } from '../../plans/calendar';
@@ -12,14 +10,14 @@ import { mobile } from '../../platform/platform';
 import { PLUGINS_TAB_ID } from '../../plugins/workspace-plugins';
 import { SETTINGS_TAB_ID } from '../../settings/settings-tab';
 import { layoutPanes } from '../layout/pane-layout';
+import ContributedFileView from '../contributions/ContributedFileView.vue';
+import ContributedPaneViews from '../contributions/ContributedPaneViews.vue';
 import { isEmptyPaneFallback } from '../layout/pane-registry';
 import { useWindowContext } from '../../windows/context';
 import {
   AssistantPanel,
   CalendarView,
-  DataTablePage,
   MailWorkspaceView,
-  RelationGraph,
 } from '../workbench-async-components';
 import {
   workbenchDocumentsKey,
@@ -29,13 +27,10 @@ import {
   workbenchTreeMenusKey,
 } from '../workbench-context';
 import AssistantLauncher from '../../assistant/components/AssistantLauncher.vue';
-import AttachmentPreview from '../../files/components/AttachmentPreview.vue';
 import DesktopTabs from '../../tabs/components/DesktopTabs.vue';
 import DocumentInspector from '../../documents/components/DocumentInspector.vue';
 import DocumentLoading from '../../documents/components/DocumentLoading.vue';
-import DocumentPane from '../../documents/components/DocumentPane.vue';
 import EmptyEditor from '../../documents/components/EmptyEditor.vue';
-import FolderView from '../../files/components/FolderView.vue';
 import PaneTopbar from './toolbar/PaneTopbar.vue';
 import PluginDetailPage from '../../plugins/components/center/PluginDetailPage.vue';
 import PluginsTabPage from '../../plugins/components/center/PluginsTabPage.vue';
@@ -92,13 +87,10 @@ const {
   templateSource,
   templateInitialization,
   dismissTemplateInitialization,
-  openEntry,
-  openBreadcrumbDirectory,
   setAssistantHost,
   mailEnabled,
   paneButterflyScope,
   touchLayout,
-  attachments,
   plans,
   calendarScope,
   planView,
@@ -126,9 +118,8 @@ const {
   showOutline,
   touchOutlineOpen,
   openAssistant,
-  receiveAttachmentStatus,
 } = toRefs(documents);
-const { tabFileDrag, fileDragEnd, treeDocumentIcons, loadTreeDocumentIcon } = toRefs(treeMenus);
+const { tabFileDrag, fileDragEnd } = toRefs(treeMenus);
 const { showModal } = toRefs(modals);
 
 const compactPanes = computed(() => !isAuxiliaryWindow && mainCompactPanes.value);
@@ -285,33 +276,13 @@ function assistantLauncherLabel(activeId: string, active?: OpenDocument) {
           :is-auxiliary-window="isAuxiliaryWindow"
         />
         <div class="workspace-page-body" :class="{ 'workspace-card': !(tabsEnabled && !compactPanes) }">
-          <KeepAlive v-if="pane.tabs.includes(GRAPH_TAB_ID)">
-            <RelationGraph
-              v-if="workspace && pane.activeId === GRAPH_TAB_ID"
-              :key="`${workspace.id}:${workspace.path}`"
-              :open-in-new-tab="tabsEnabled"
-              :controls-target="isAuxiliaryWindow ? undefined : `#graph-controls-${pane.id}`"
-            />
-          </KeepAlive>
+          <ContributedPaneViews
+            :pane="pane"
+            :tab="tab"
+            :active="active"
+            :is-auxiliary-window="isAuxiliaryWindow"
+          />
 
-          <DataTablePage
-            v-if="workspace && isTableTab(pane.activeId)"
-            :key="`${workspace.id}:${pane.activeId}`"
-            :table-id="tableFileId(pane.activeId)"
-            :touch-layout="touchLayout"
-            :comment-author="extensions.commentAuthor?.() ?? { id: 'local', name: t('本机用户') }"
-            :controls-target="isAuxiliaryWindow ? undefined : `#data-table-controls-${pane.id}`"
-          />
-          <FolderView
-            v-if="workspace && tab?.directory"
-            :directory="tab.directory"
-            :entries="workspace.files"
-            :folder-home-file-name="store.workspaceSettings.folderHomeFileName"
-            :document-icons="treeDocumentIcons"
-            :load-document-icon="loadTreeDocumentIcon"
-            @open="(file) => { store.focusPane(pane.id); void openEntry(file); }"
-            @up="() => { store.focusPane(pane.id); void openBreadcrumbDirectory(parentPath(tab.directory!.path)); }"
-          />
           <CalendarView
             v-if="workspace && pane.activeId === CALENDAR_TAB_ID"
             :loading="calendarScope === 'workspace' && store.workspaceLoading.objects"
@@ -364,84 +335,66 @@ function assistantLauncherLabel(activeId: string, active?: OpenDocument) {
             @dismiss-template-initialize="dismissTemplateInitialization()"
           />
 
-          <DocumentLoading
-            v-if="
-              (!active && sessionPending) ||
-              store.restoringDocuments[pane.activeId] ||
-              store.openingDocuments[pane.id]?.tabId === pane.activeId
-            "
-            :unlimited="!limitPageWidth"
-            :touch="touchLayout"
-            :style="{
-              '--tano-prose-font-family': selectedVisualFontFamily,
-              '--tano-prose-font-size': `${visualFontSize}px`,
-            }"
-          />
-          <DocumentPane
-            v-else-if="active"
+          <ContributedFileView
             :pane="pane"
+            :tab="tab"
             :active="active"
             :is-auxiliary-window="isAuxiliaryWindow"
-          />
-          <AttachmentPreview
-            v-else-if="workspace && pane.activeId.startsWith('attachment:')"
-            status-managed
-            @status="receiveAttachmentStatus(pane.id, $event)"
-            @edit-source="(file) => { store.focusPane(pane.id); void store.openFile(file, { rawSource: true }); }"
-            :read-only="!!workspace.readOnly || updateLock || busy"
-            :controls-target="isAuxiliaryWindow ? undefined : `#attachment-controls-${pane.id}`"
-            :file="tab?.attachment"
-            :workspace-id="workspace.id"
-            :url="
-              attachments &&
-              tab?.attachment &&
-              fileHandlers.resolve(tab.attachment.path).preview !== 'office'
-                ? attachments.imageUrl(
-                    workspace,
-                    '',
-                    relativeWorkspaceReference('', tab.attachment.path),
-                  )
-                : null
+            :loading="
+              (!active && sessionPending) ||
+              !!store.restoringDocuments[pane.activeId] ||
+              store.openingDocuments[pane.id]?.tabId === pane.activeId
             "
-          />
-          <main
-            v-else-if="showEmptyPaneFallback(pane.activeId, tab)"
-            class="workspace-no-tabs"
-            :class="{ 'workspace-no-tabs-loading': sessionPending }"
           >
-            <DocumentLoading
-              v-if="sessionPending"
-              :unlimited="!limitPageWidth"
-              :touch="touchLayout"
-              :style="{
-                '--tano-prose-font-family': selectedVisualFontFamily,
-                '--tano-prose-font-size': `${visualFontSize}px`,
-              }"
-            />
-            <div
-              v-else-if="workspace && activeOverlayTabView(pane.activeId)"
-              class="plugin-overlay-tab-host"
-            >
-              <PluginSurface
-                :key="`${workspace.id}:${activeOverlayTabView(pane.activeId)!.key}`"
-                :view="activeOverlayTabView(pane.activeId)!"
-                :workspace-id="workspace.id"
-                :runtime="
-                  store.pluginRuntime.find(
-                    (runtime) => runtime.id === activeOverlayTabView(pane.activeId)!.pluginId,
-                  )
-                "
-                :execute="store.interactWithPlugin"
+            <template #loading>
+              <DocumentLoading
+                :unlimited="!limitPageWidth"
+                :touch="touchLayout"
+                :style="{
+                  '--tano-prose-font-family': selectedVisualFontFamily,
+                  '--tano-prose-font-size': `${visualFontSize}px`,
+                }"
               />
-            </div>
-            <EmptyEditor
-              v-else
-              :create-disabled="busy || !workspace || workspace.readOnly || updateLock"
-              @create="createNewDocument"
-              @open="showModal('newTab')"
-              @search="showModal('search')"
-            />
-          </main>
+            </template>
+            <main
+              v-if="showEmptyPaneFallback(pane.activeId, tab)"
+              class="workspace-no-tabs"
+              :class="{ 'workspace-no-tabs-loading': sessionPending }"
+            >
+              <DocumentLoading
+                v-if="sessionPending"
+                :unlimited="!limitPageWidth"
+                :touch="touchLayout"
+                :style="{
+                  '--tano-prose-font-family': selectedVisualFontFamily,
+                  '--tano-prose-font-size': `${visualFontSize}px`,
+                }"
+              />
+              <div
+                v-else-if="workspace && activeOverlayTabView(pane.activeId)"
+                class="plugin-overlay-tab-host"
+              >
+                <PluginSurface
+                  :key="`${workspace.id}:${activeOverlayTabView(pane.activeId)!.key}`"
+                  :view="activeOverlayTabView(pane.activeId)!"
+                  :workspace-id="workspace.id"
+                  :runtime="
+                    store.pluginRuntime.find(
+                      (runtime) => runtime.id === activeOverlayTabView(pane.activeId)!.pluginId,
+                    )
+                  "
+                  :execute="store.interactWithPlugin"
+                />
+              </div>
+              <EmptyEditor
+                v-else
+                :create-disabled="busy || !workspace || workspace.readOnly || updateLock"
+                @create="createNewDocument"
+                @open="showModal('newTab')"
+                @search="showModal('search')"
+              />
+            </main>
+          </ContributedFileView>
 
           <DocumentInspector
             v-if="

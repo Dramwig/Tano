@@ -5,6 +5,7 @@ import type { FileEntry } from '@tano/protocol';
 import type { useAssistantStore } from '../../assistant/store';
 import type { DocumentExportFormat } from '../../documents/io/document-export';
 import { t } from '../../i18n/i18n';
+import { useWorkbenchContributions } from '../contributions/registry';
 import { isFeatureEnabled } from '../../features';
 import { mobile } from '../../platform/platform';
 import { sshClient } from '../../ssh/client';
@@ -161,6 +162,14 @@ export function useWorkbenchCommands(deps: WorkbenchCommandsDeps) {
   } = deps;
   const { workspace, active, busy } = storeToRefs(store);
   const ssh = useSshStore();
+  const contributions = useWorkbenchContributions();
+  const fileCommands = computed(() => registeredCommands('file'));
+  const otherCommands = computed(() => registeredCommands());
+  function registeredCommands(placement?: 'file') {
+    return contributions.entries('commands')
+      .filter(item => item.placement === placement)
+      .map(item => 'resolve' in item ? item.resolve(deps) : item);
+  }
 
   const workbenchCommands = computed<WorkbenchCommand[]>(() => {
     const hasDocument = !!active.value;
@@ -263,15 +272,7 @@ export function useWorkbenchCommands(deps: WorkbenchCommandsDeps) {
         available: writableWorkspace,
         run: () => createNewEntry('folder'),
       },
-      {
-        id: 'workbench.table',
-        category: t('文档'),
-        get label() {
-          return t('新建数据表');
-        },
-        available: writableWorkspace,
-        run: () => createNewEntry('table'),
-      },
+      ...fileCommands.value,
       {
         id: 'workbench.import',
         category: t('文档'),
@@ -499,15 +500,7 @@ export function useWorkbenchCommands(deps: WorkbenchCommandsDeps) {
         available: store.workspaceSettings.showPlan,
         run: () => openCalendar(),
       },
-      {
-        id: 'workbench.graph',
-        category: t('工作区'),
-        get label() {
-          return t('打开关系图谱');
-        },
-        available: store.workspaceSettings.showGraph,
-        run: () => store.openGraphTab(),
-      },
+      ...otherCommands.value,
       {
         id: 'workbench.plugins',
         category: t('工作区'),

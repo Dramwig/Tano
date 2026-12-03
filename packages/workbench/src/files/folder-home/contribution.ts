@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: MIT
+import type { FactoryContributionDefinition } from '../../shell/contributions/types';
+import FolderPane from './FolderPane.vue';
+
+export const folderHomeContribution: FactoryContributionDefinition = {
+  id: 'folder-home',
+  create: () => ({
+    fileHandlers: [{
+      id: 'folder-home',
+      component: FolderPane,
+      renderWhileLoading: true,
+      matches: ({ tab }) => !!tab?.directory,
+    }],
+  }),
+};

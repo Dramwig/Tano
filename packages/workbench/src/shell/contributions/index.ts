@@ -2,6 +2,8 @@
 export { createWorkbenchContributionRegistry, useWorkbenchContributions } from './registry';
 export type { WorkbenchContributionRegistry } from './registry';
 export type {
+  FactoryContributionContext,
+  FactoryContributionDefinition,
   FileHandlerContribution,
   NavigationItem,
   PaneContentContext,
@@ -9,3 +11,4 @@ export type {
   WorkbenchContributionGroup,
   WorkbenchContributions,
 } from './types';
+export { factoryContributions, registerFactoryContributions } from './factory';

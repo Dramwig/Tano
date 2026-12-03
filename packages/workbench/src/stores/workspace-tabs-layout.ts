@@ -474,6 +474,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
         view: views.value.get(id),
         pluginView: pluginViews.value.find((view) => view.key === id && view.location === 'tab'),
         document,
+        file: tableFile ?? attachment ?? fileRegistry.value?.get(targetId),
         attachmentPreview,
         attachment,
         ...(isTableTab(targetId)

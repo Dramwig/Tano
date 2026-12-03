@@ -1,19 +1,14 @@
 // SPDX-License-Identifier: MIT
 import { getActivePinia } from 'pinia';
-import { onScopeDispose, type Ref } from 'vue';
+import { onScopeDispose, watch, type Ref } from 'vue';
 import type { DataTable, FileEntry, PluginViewNode, WorkspaceLayout } from '@tano/protocol';
 import { ASSISTANT_TAB_ID } from '../assistant/context/navigation';
-import {
-  getActiveTableViewId,
-  isTableTab,
-  setActiveTableViewId,
-  tableFileId,
-} from '../data-tables/data-tables';
 import { documentDirty } from '../documents/document-session';
 import { isFeatureEnabled } from '../features';
 import { MAIL_TAB_ID } from '../mail/types';
 import { registerWorkbenchUiTreeHost } from '../runtime';
 import { SETTINGS_TAB_ID } from '../settings/settings-tab';
+import { useWorkbenchContributions } from '../shell/contributions/registry';
 import type { DockSide } from '../shell/layout/pane-layout';
 import type { WorkbenchCommand } from '../shell/navigation/command-palette';
 import type { DocumentTab } from '../stores/workspace-types';
@@ -28,8 +23,6 @@ import {
   type WorkbenchUiTabSnapshot,
 } from './host-provider';
 import {
-  createDataTableUiProvider,
-  createDocumentOutlineProvider,
   createPluginViewUiProvider,
   createSidebarFilesProvider,
 } from './providers';
@@ -372,39 +365,15 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
   });
   const disposers: (() => void)[] = [];
 
-  disposers.push(
-    host.registerProvider(
-      createDocumentOutlineProvider({
-        getDocumentContent: (tabId) => deps.store.tabs.find(t => t.id === tabId)?.document?.content,
-        isActiveTab: (tabId) => deps.store.activeId === tabId,
-        activateTab: (tabId) => { deps.store.activeId = tabId; },
-        jumpToHeading: (index) => { deps.jumpToHeading?.(index); },
-      }),
-    ),
-  );
-
-  disposers.push(
-    host.registerProvider(
-      createDataTableUiProvider({
-        getTableByTabId: (tabId) => {
-          if (!isTableTab(tabId)) return undefined;
-          const fileId = tableFileId(tabId);
-          return deps.store.dataTableRecords?.find(
-            rec => rec.fileId === fileId || rec.draft.id === fileId,
-          )?.draft;
-        },
-        getActiveViewId: (tabId) => {
-          if (!isTableTab(tabId)) return undefined;
-          return getActiveTableViewId(tableFileId(tabId));
-        },
-        switchView: (tabId, viewId) => {
-          if (!isTableTab(tabId)) return;
-          deps.store.activeId = tabId;
-          setActiveTableViewId(tableFileId(tabId), viewId);
-        },
-      }),
-    ),
-  );
+  const contributions = useWorkbenchContributions(pinia);
+  disposers.push(watch(
+    () => contributions.entries('uiTreeProviders'),
+    (providers, _, onCleanup) => {
+      const removeProviders = providers.map(provider => host.registerProvider(provider.create(deps)));
+      onCleanup(() => removeProviders.forEach(remove => remove()));
+    },
+    { immediate: true, flush: 'sync' },
+  ));
 
   disposers.push(
     host.registerProvider(

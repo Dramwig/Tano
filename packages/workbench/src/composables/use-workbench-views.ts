@@ -20,6 +20,8 @@ import type { usePlanStore } from '../stores/plans';
 import type { useWorkspaceStore } from '../stores/workspace';
 import { native } from '../workspace/adapter';
 import { useWorkbenchCalendar } from './use-workbench-calendar';
+import { useWorkbenchContributions } from '../shell/contributions/registry';
+import type { NavigationItem } from '../shell/contributions/types';
 
 export interface WorkbenchViewsDeps {
   store: ReturnType<typeof useWorkspaceStore>;
@@ -47,6 +49,7 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
   } = deps;
 
   const extensionViews = extensions.views ?? [];
+  const contributions = useWorkbenchContributions();
   const settingsTabView: WorkbenchViewTab = {
     id: SETTINGS_TAB_ID,
     get label() {
@@ -238,13 +241,11 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
       .map((view) => ({ id: view.id, label: view.label })),
   ]);
 
-  const sidebarHeaderItems = computed(() => [
+  const sidebarHeaderItems = computed<NavigationItem[]>(() => [
     ...(navigationModule.value === 'workspace'
       ? [
           { id: 'search', get label() { return t('查找文档'); } },
-          ...(store.workspaceSettings.showGraph
-            ? [{ id: 'graph', get label() { return t('关系图谱'); } }]
-            : []),
+          ...contributions.entries('headerItems').filter(item => item.available !== false),
         ]
       : []),
     ...extensionViews
@@ -257,10 +258,7 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
     { id: 'folder', get label() { return t('新建文件夹'); } },
   ]);
 
-  const documentToolItems = [
-    { id: 'markdown-reveal', get label() { return t('光标展开源码'); } },
-    { id: 'source-mode', get label() { return t('源码模式'); } },
-  ];
+  const documentToolItems = computed(() => contributions.entries('documentToolItems'));
 
   const topbarItems = [{ id: 'breadcrumb', get label() { return t('面包屑'); } }];
 
@@ -285,7 +283,7 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
       ...(tabId.startsWith('attachment:') && attachments
         ? [{ id: 'attachment-export', get label() { return t('导出附件'); } }]
         : []),
-      ...(hasDocument ? documentToolItems : []),
+      ...(hasDocument ? documentToolItems.value : []),
     ].map((item, index, items) => ({
       ...item,
       separatorBefore: items[index - 1]?.id === 'document-status',

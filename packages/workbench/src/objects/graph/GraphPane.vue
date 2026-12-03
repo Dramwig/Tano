@@ -1,0 +1,21 @@
+<script setup lang="ts">
+import { inject } from 'vue';
+import type { WorkspacePane } from '@tano/protocol';
+import { RelationGraph } from '../../shell/workbench-async-components';
+import { workbenchPrefsKey, workbenchShellKey } from '../../shell/workbench-context';
+
+defineOptions({ inheritAttrs: false });
+defineProps<{ pane: WorkspacePane; isAuxiliaryWindow: boolean }>();
+const shell = inject(workbenchShellKey);
+const prefs = inject(workbenchPrefsKey);
+if (!shell || !prefs) throw new Error('Workbench context is required');
+</script>
+
+<template>
+  <RelationGraph
+    v-if="shell.workspace"
+    :key="shell.workspace.id + ':' + shell.workspace.path"
+    :open-in-new-tab="prefs.tabsEnabled"
+    :controls-target="isAuxiliaryWindow ? undefined : '#graph-controls-' + pane.id"
+  />
+</template>

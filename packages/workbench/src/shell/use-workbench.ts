@@ -1,6 +1,7 @@
 import {
   computed,
   nextTick,
+  onScopeDispose,
   provide,
   ref,
   shallowReactive,
@@ -64,6 +65,8 @@ import { useWindowContext } from '../windows/context';
 import { useAuxiliaryWindows } from '../windows/manager';
 import { bindWorkbenchUiTree } from '../ui-tree';
 import { useViewport } from './layout/viewport';
+import { registerFactoryContributions } from './contributions/factory';
+import { useWorkbenchContributions } from './contributions/registry';
 import { retainWorkbenchSession } from './workbench-session';
 
 export interface WorkbenchProps {
@@ -77,6 +80,9 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
   const activeWindow = shallowRef(mainWindow);
   const modalWindow = shallowRef(mainWindow);
   const store = useWorkspaceStore();
+  const contributions = useWorkbenchContributions();
+  const runtime = useWorkbenchRuntime();
+  registerFactoryContributions(contributions, { store, native: runtime.native, mobile: runtime.mobile });
   const auxiliaryWindows = useAuxiliaryWindows(
     store,
     async () => {
@@ -227,6 +233,14 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
   const documentationBaseUrl = useWorkbenchRuntime().documentationBaseUrl;
   const extensions = useWorkbenchRuntime().extensions?.() ?? createLocalExtensions();
   const editing = extensions.editing;
+  onScopeDispose(contributions.setFileHandlerFlush(async handlers => {
+    const affected = store.tabs.some(tab => handlers.some(handler => handler.matches({
+      tabId: tab.id, tab, file: tab.file, document: tab.document,
+    })));
+    if (!affected) return;
+    if (await editing.flush() === false) return false;
+    return store.flush();
+  }));
 
   const { workspace, active, activeId, activities, fatal, busy } = storeToRefs(store);
   const filesPending = computed(
@@ -976,7 +990,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     createNewFolder: () => modals.createNewEntry('folder'),
     mailEnabled: views.mailEnabled,
     assistantAvailable: assistant.available,
-    showGraph: () => store.workspaceSettings.showGraph,
+    showGraph: () => contributions.entries('headerItems').some(item => item.id === 'graph' && item.available !== false),
     showPlan: () => store.workspaceSettings.showPlan,
     showPlugins: () => store.workspaceSettings.showPlugins,
     getExtensionSidebarViews: () =>

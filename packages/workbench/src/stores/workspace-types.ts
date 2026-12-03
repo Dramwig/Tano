@@ -17,6 +17,7 @@ export interface DocumentTab {
   pluginView?: PluginWorkbenchView;
   pluginDetail?: PluginManifest;
   document?: OpenDocument;
+  file?: FileEntry;
   attachmentPreview: boolean;
   attachment?: FileEntry;
   dataTable?: { name: string; dirty: boolean; icon?: string };
