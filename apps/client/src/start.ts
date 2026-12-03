@@ -12,6 +12,7 @@ import { createNativePluginConnections, createNativePluginServices } from '@tano
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { startDocumentPrintWindow } from '@tano/workbench/print-window';
 import { isFeatureEnabled } from '@tano/workbench/features';
+import { showWatchdogRecovery, startMainWebviewHeartbeat } from './distro/watchdog';
 
 export async function start(signal?: AbortSignal) {
   await initializeUiLocale();
@@ -23,6 +24,8 @@ export async function start(signal?: AbortSignal) {
   await initializePlatform();
   signal?.throwIfAborted();
   const windowLabel = native && !mobile ? getCurrentWindow().label : '';
+  const watchdogRecovery = await startMainWebviewHeartbeat({ native, mobile, label: windowLabel }, document, signal);
+  signal?.throwIfAborted();
   const standalone = windowLabel.startsWith('file-');
   const [view, desktopFrame, storage] = await Promise.all([
     standalone ? import('./StandaloneFile.vue')
@@ -85,13 +88,14 @@ export async function start(signal?: AbortSignal) {
       signal?.throwIfAborted();
       await nextTick();
       signal?.throwIfAborted();
-      sandbox?.restore();
+      sandbox?.restore(watchdogRecovery);
     } catch (error) {
       await unload();
       throw error;
     } finally {
       signal?.removeEventListener('abort', abort);
     }
+    if (watchdogRecovery) showWatchdogRecovery(document);
     return;
   }
   const pinia = configureWorkbench(createPinia(), runtime);
@@ -101,4 +105,5 @@ export async function start(signal?: AbortSignal) {
     : createApp(view.default);
   app.use(pinia).mount('#app');
   await nextTick();
+  if (watchdogRecovery) showWatchdogRecovery(document);
 }

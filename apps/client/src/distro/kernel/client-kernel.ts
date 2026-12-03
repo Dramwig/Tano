@@ -1,30 +1,37 @@
 // SPDX-License-Identifier: MIT
-import { createKernel, type RecoveryCopy } from '@tano/kernel';
+import { AGENT_SUITE_ID, createKernel, type RecoveryCopy } from '@tano/kernel';
 import type { WorkspaceAdapter } from '@tano/protocol';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { Pinia } from 'pinia';
 import type { WorkbenchKernelBridge } from '@tano/workbench/runtime';
 import { useWorkspaceStore } from '@tano/workbench/stores/workspace';
+import { factoryAgentSuite } from '../agent-suite';
 import { createApprovalPresenter } from './approval';
 import { checkSandboxModule } from './preflight';
 import { createKernelRepository } from './repository';
+import { createFactoryAgentRestore } from './restore-agent';
 import { clientSandboxExecutor } from './sandbox-executor';
 import { createKernelHostChrome, createTakeoverBar } from './window-bar';
 
 export function createClientKernel(native: boolean, recoveryCopy: Partial<RecoveryCopy>) {
-  const chrome = createKernelHostChrome();
+  const restoreAgent = createFactoryAgentRestore(() => kernel.restoreFactoryAgent(), (message, succeeded) => {
+    chrome.onNotice({ kind: succeeded ? 'factory-agent-restored' : 'sandbox-failure', id: AGENT_SUITE_ID, message });
+  });
+  const chrome = createKernelHostChrome(document, restoreAgent);
   const kernel = createKernel({
     recoveryCopy,
     sandboxExecutor: clientSandboxExecutor,
+    factoryAgentSuite,
     ...createKernelRepository(),
     approve: createApprovalPresenter(),
-    stageCheck: checkSandboxModule,
-    renderTakeover: createTakeoverBar(native ? getCurrentWindow() : undefined),
+    stageCheck: pkg => checkSandboxModule(pkg, pkg.manifest.origin === 'factory' ? 'factory' : 'user'),
+    renderTakeover: createTakeoverBar(native ? getCurrentWindow() : undefined, restoreAgent),
+    onRestoreFactoryAgent: restoreAgent,
     onTakeover: manifest => chrome.onTakeover(Boolean(manifest)),
     onNotice: chrome.onNotice,
   });
-  const { inspect, stage, install, rollback, exitTakeover } = kernel;
-  const bridge: WorkbenchKernelBridge = { inspect, stage, install, rollback, exitTakeover };
+  const { inspect, stage, install, rollback, exitTakeover, harness, rollbackAgentSuite } = kernel;
+  const bridge: WorkbenchKernelBridge = { inspect, stage, install, rollback, exitTakeover, harness, rollbackAgentSuite };
   return {
     kernel, bridge,
     workspaceSource(pinia: Pinia, adapter: WorkspaceAdapter) {
@@ -37,8 +44,8 @@ export function createClientKernel(native: boolean, recoveryCopy: Partial<Recove
         },
       };
     },
-    restore() {
-      void kernel.restoreAfterBoot().catch(error => chrome.onNotice({
+    restore(factoryOnly = false) {
+      void kernel.restoreAfterBoot(factoryOnly).catch(error => chrome.onNotice({
         kind: 'sandbox-failure', id: 'kernel', message: error instanceof Error ? error.message : String(error),
       }));
     },

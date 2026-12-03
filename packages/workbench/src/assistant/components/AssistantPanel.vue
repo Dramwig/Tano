@@ -75,6 +75,7 @@ import AssistantModelIcon from './settings/AssistantModelIcon.vue';
 import AssistantGenerationHint from './AssistantGenerationHint.vue';
 import AssistantButterfly from './AssistantButterfly.vue';
 import AssistantMessageBody from './AssistantMessageBody.vue';
+import AgentSuiteNotices from '../../kernel/AgentSuiteNotices.vue';
 import AssistantQueueTray from './AssistantQueueTray.vue';
 import AssistantImageLightbox from './AssistantImageLightbox.vue';
 import { AssistantMarkdownEditor as MarkdownEditor } from '../../shell/workbench-async-components';
@@ -1959,6 +1960,8 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
             <template #input="{ input }"><AssistantQuestionCard v-if="input.id !== assistant.pendingUserInput?.request.id" :request="input" /></template>
             <template #text="{ content, id }"><div class="assistant-answer"><MarkdownEditor :model-value="answerMarkdown({ ...message, content })" :document-id="`assistant-${message.id}-${id}`" :reference-targets="assistant.session?.workspaceId === workspace.workspace?.id ? workspace.referenceTargets : []" readonly :reveal-markdown="false" open-links-on-tap :resolve-image="() => null" @open-link="sourceLink(message, $event)" @open-reference="openAnswerReference" @ready="answerReady" @error="notice = $event" /></div></template>
           </AssistantMessageBody>
+          <AgentSuiteNotices v-if="message.agentSuiteEvents?.length" :events="message.agentSuiteEvents"
+            :disabled="controlsLocked" @rollback="assistant.rollbackAgentSuite(message.id, $event)" />
           <!-- Failed, cancelled and interrupted runs explain themselves in AssistantRunSummary. -->
           <p v-if="message.error && !['failed', 'cancelled', 'interrupted'].includes(message.state ?? '')" class="assistant-message-error"><CircleAlert :size="14" aria-hidden="true" /><span>{{ message.error }}</span></p>
           <details v-if="!message.activity && message.toolResults?.some(result => result.status === 'failed')" class="assistant-tool-errors">

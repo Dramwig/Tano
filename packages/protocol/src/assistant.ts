@@ -190,6 +190,12 @@ export interface AssistantMediaAttachment {
   data: string;
 }
 
+export type AssistantAgentSuiteEvent = { version: string; hash: string } & (
+  | { kind: 'switched' }
+  | { kind: 'discarded'; reason: string }
+  | { kind: 'first-call-failed'; error: string }
+);
+
 export interface AssistantMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -203,6 +209,7 @@ export interface AssistantMessage {
   proposals?: AssistantProposal[];
   toolResults?: AssistantToolResult[];
   activity?: AssistantActivity[];
+  agentSuiteEvents?: AssistantAgentSuiteEvent[];
   userInputs?: AssistantUserInput[];
   usage?: { input: number; output: number };
   state?: 'running' | 'waiting' | 'completed' | 'cancelled' | 'failed' | 'interrupted';
@@ -338,6 +345,14 @@ export function parseAssistantSession(value: unknown): AssistantSession {
         (message.rules && (!Array.isArray(message.rules) || message.rules.length > 2 || message.rules.some(path => !text(path, 220)))))
       throw new Error('助手消息格式无效，原记录已保留');
     ids.add(message.id);
+    if (message.agentSuiteEvents !== undefined &&
+      (message.role !== 'assistant' || !Array.isArray(message.agentSuiteEvents) || message.agentSuiteEvents.length > 16 ||
+        message.agentSuiteEvents.some(event => !event || !text(event.version, 80) || !event.version.trim() ||
+          typeof event.hash !== 'string' || !/^[0-9a-f]{64}$/.test(event.hash) ||
+          (event.kind === 'discarded' ? !text(event.reason, 1000)
+            : event.kind === 'first-call-failed' ? !text(event.error, 1000) : event.kind !== 'switched')))) {
+      throw new Error('Agent 工具链切换记录格式无效');
+    }
     if (message.userInputs !== undefined) {
       if (message.role !== 'assistant' || !Array.isArray(message.userInputs) || message.userInputs.length > 8)
         throw new Error('助手提问记录格式无效');

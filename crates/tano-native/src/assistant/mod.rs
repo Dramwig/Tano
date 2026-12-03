@@ -975,49 +975,46 @@ fn request_body(config: &Connection, request: Value) -> Result<Value, String> {
         if !config.tools
             || tools.len() > 26
             || tools.iter().any(|tool| {
-                !matches!(
-                    tool.pointer("/function/name").and_then(Value::as_str),
-                    Some(
-                        "propose_edit"
-                            | "ask_user"
-                            | "propose_create"
-                            | "propose_delete"
-                            | "propose_rename"
-                            | "propose_move"
-                            | "search_documents"
-                            | "read_document"
-                            | "read_workspace_objects"
-                            | "read_reference_context"
-                            | "propose_event"
-                            | "propose_relation"
-                            | "propose_task_update"
-                            | "propose_assignment"
-                            | "propose_relation_change"
-                            | "query_tasks"
-                            | "edit_document"
-                            | "create_document"
-                            | "delete_document"
-                            | "rename_document"
-                            | "move_document"
-                            | "create_event"
-                            | "create_relation"
-                            | "update_task"
-                            | "update_assignment"
-                            | "change_relation"
-                            | "find"
-                            | "grep"
-                            | "read"
-                            | "edit"
-                            | "write"
-                            | "read_skill"
-                            | "load_tools"
-                            | "kernel_inspect"
-                            | "kernel_stage"
-                            | "kernel_install"
-                            | "kernel_rollback"
-                            | "kernel_exit_takeover"
+                let name = tool.pointer("/function/name").and_then(Value::as_str);
+                !name.is_some_and(is_kernel_tool_name)
+                    && !matches!(
+                        name,
+                        Some(
+                            "propose_edit"
+                                | "ask_user"
+                                | "propose_create"
+                                | "propose_delete"
+                                | "propose_rename"
+                                | "propose_move"
+                                | "search_documents"
+                                | "read_document"
+                                | "read_workspace_objects"
+                                | "read_reference_context"
+                                | "propose_event"
+                                | "propose_relation"
+                                | "propose_task_update"
+                                | "propose_assignment"
+                                | "propose_relation_change"
+                                | "query_tasks"
+                                | "edit_document"
+                                | "create_document"
+                                | "delete_document"
+                                | "rename_document"
+                                | "move_document"
+                                | "create_event"
+                                | "create_relation"
+                                | "update_task"
+                                | "update_assignment"
+                                | "change_relation"
+                                | "find"
+                                | "grep"
+                                | "read"
+                                | "edit"
+                                | "write"
+                                | "read_skill"
+                                | "load_tools"
+                        )
                     )
-                )
             })
         {
             return Err("模型工具未授权".into());
@@ -1035,6 +1032,21 @@ fn request_body(config: &Connection, request: Value) -> Result<Value, String> {
         });
     }
     Ok(body)
+}
+
+fn is_kernel_tool_name(name: &str) -> bool {
+    let Some(suffix) = name.strip_prefix("kernel_") else {
+        return false;
+    };
+    // The client dispatches only schemas declared by the conversation's approved harness.
+    suffix.len() <= 56
+        && suffix
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_lowercase)
+        && suffix
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
 }
 
 #[cfg(test)]
@@ -1802,6 +1814,15 @@ mod tests {
         }
     }
     #[test]
+    fn only_accepts_bounded_names_in_the_kernel_namespace() {
+        for name in ["kernel_", "kernel_1", "kernel_TOOL", "kernel_a.b", "shell"] {
+            assert!(!is_kernel_tool_name(name));
+        }
+        assert!(is_kernel_tool_name("kernel_diff_module"));
+        assert!(!is_kernel_tool_name(&format!("kernel_{}", "a".repeat(57))));
+    }
+
+    #[test]
     fn kernel_tools_follow_the_connection_tool_permission() {
         let names = [
             "find",
@@ -1812,10 +1833,12 @@ mod tests {
             "read_skill",
             "load_tools",
             "kernel_inspect",
+            "kernel_read_module_source",
             "kernel_stage",
             "kernel_install",
             "kernel_rollback",
             "kernel_exit_takeover",
+            "kernel_diff_module",
         ];
         let tools: Vec<_> = names
             .iter()
@@ -1848,7 +1871,9 @@ mod tests {
         }
 
         let mut unknown = request;
-        unknown["tools"][0]["function"]["name"] = json!("kernel_unrecognized");
+        unknown["tools"][0]["function"]["name"] = json!("unrecognized_tool");
+        assert!(request_body(&connection, unknown.clone()).is_err());
+        unknown["tools"][0]["function"]["name"] = json!("kernel_invalid-name");
         assert!(request_body(&connection, unknown).is_err());
     }
     #[test]

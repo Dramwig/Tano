@@ -74,7 +74,7 @@ test('offline presentation plugin renders PPT and PPTX in the real sandbox and h
     const before = await ui.locator('#paper').boundingBox();
     await openMenu();
     await menu.getByRole('button', { name: '放大', exact: true }).click();
-    expect((await ui.locator('#paper').boundingBox()).width).toBeGreaterThan(before.width);
+    await expect.poll(async () => (await ui.locator('#paper').boundingBox())?.width ?? 0).toBeGreaterThan(before.width);
     await menu.getByRole('button', { name: '适应宽度' }).click();
     await expect(menu).toBeVisible();
     await page.screenshot({ animations: 'disabled', path: resolve(`artifacts/presentation-preview/${extension}-menu-desktop.png`) });

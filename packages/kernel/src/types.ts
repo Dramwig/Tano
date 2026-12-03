@@ -64,7 +64,7 @@ export interface KernelInspection {
   moduleHistory: ModuleHistoryEntry[];
 }
 
-export type SwapPhase = 'stage' | 'activate' | 'migrate' | 'observe' | 'commit';
+export type SwapPhase = 'stage' | 'activate' | 'migrate' | 'observe' | 'self-test' | 'commit';
 export type SwapResult =
-  | { ok: true; migrated: boolean }
+  | { ok: true; migrated: boolean; pending?: 'turn-end' }
   | { ok: false; phase: SwapPhase; error: string };

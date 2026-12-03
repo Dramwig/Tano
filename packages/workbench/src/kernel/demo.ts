@@ -93,7 +93,7 @@ export function demoKernelFrame(request: AssistantRequest, question: string, eng
     ? request.messages.flatMap(message => message.tool_calls ?? []).find(call => call.id === last.tool_call_id)?.function.name
     : undefined;
   if (last.role === 'user' && !tools.has('kernel_stage') && tools.has('load_tools') &&
-    request.messages.some(message => message.role === 'system' && message.content?.includes('- kernel: 创建或更新'))) {
+    request.messages.some(message => message.role === 'system' && /(?:^|\n)- kernel:/.test(message.content ?? ''))) {
     return call('load_tools', { groups: ['kernel'] });
   }
   if ((last.role === 'user' || previous === 'load_tools') && tools.has('kernel_stage')) {

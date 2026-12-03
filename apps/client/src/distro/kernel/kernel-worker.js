@@ -6,6 +6,7 @@ const disposed = [];
 const uiHandlers = new Set();
 const post = globalThis.postMessage.bind(globalThis);
 const encoder = new TextEncoder();
+const packets = createPackagePackets(limits, canTransferPackages);
 let sequence = 0;
 let closing = false;
 
@@ -13,22 +14,24 @@ for (const name of ['Worker', 'SharedWorker', 'BroadcastChannel', 'RTCPeerConnec
   Object.defineProperty(globalThis, name, { value: undefined, writable: false, configurable: false });
 }
 
-function send(message, maxBytes = limits.messageBytes) {
-  const encoded = JSON.stringify(message);
-  if (encoder.encode(encoded).length > maxBytes) throw new Error('Kernel message exceeds size limit');
-  post(JSON.parse(encoded));
+function send(message, transfer = false) {
+  for (const packet of packets.encode(message, transfer)) post(packet);
 }
 
 function request(call) {
   if (closing || pending.size >= limits.concurrent) return Promise.reject(new Error('Kernel request unavailable'));
   return new Promise((resolve, reject) => {
     const id = ++sequence;
+    const canRequestApproval = call.kind === 'capability' && call.name === 'kernel.modules' &&
+      (call.method === 'install' || call.method === 'rollback');
+    const timeout = canRequestApproval ? limits.approvalMs + limits.startupMs : limits.startupMs;
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error('Kernel request timed out'));
-    }, limits.startupMs);
+    }, timeout);
     pending.set(id, { timer, resolve, reject });
-    try { send({ type: 'call', id, request: call }); }
+    const stagesModule = call.kind === 'capability' && call.name === 'kernel.modules' && call.method === 'stage';
+    try { send({ type: 'call', id, request: call }, stagesModule); }
     catch (error) { clearTimeout(timer); pending.delete(id); reject(error); }
   });
 }
@@ -41,6 +44,7 @@ addEventListener('unhandledrejection', event => {
 
 Object.defineProperty(globalThis, 'kernel', {
   value: Object.freeze({
+    manifest: Object.freeze(manifest),
     capability(name) {
       return new Proxy(Object.create(null), {
         get(_target, method) {
@@ -66,7 +70,11 @@ Object.defineProperty(globalThis, 'kernel', {
     },
     reportFailure,
     ui: Object.freeze({
-      post(payload) { send({ type: 'ui-state', payload }, limits.uiMessageBytes); },
+      post(payload) {
+        const message = { type: 'ui-state', payload };
+        if (encoder.encode(JSON.stringify(message)).length > limits.uiMessageBytes) throw new Error('Kernel message exceeds size limit');
+        send(message);
+      },
       onMessage(handler) {
         if (typeof handler !== 'function') throw new Error('A UI message handler is required');
         uiHandlers.add(handler);
@@ -78,7 +86,12 @@ Object.defineProperty(globalThis, 'kernel', {
   configurable: false,
 });
 
-addEventListener('message', async ({ data }) => {
+addEventListener('message', async ({ data: packet }) => {
+  let incoming;
+  try { incoming = packets.decode(packet); }
+  catch (error) { reportFailure(error); return; }
+  if (!incoming) return;
+  const { value: data } = incoming;
   if (data?.type === 'result') {
     const request = pending.get(data.id);
     if (!request) return;
@@ -93,7 +106,7 @@ addEventListener('message', async ({ data }) => {
       const method = provided.get(data.name)?.get(data.method);
       if (!method) throw new Error('Unknown kernel provider method');
       const result = await method(...data.args);
-      send({ type: 'invoked', id: data.id, result: result ?? null });
+      send({ type: 'invoked', id: data.id, result: result ?? null }, data.name === 'agent.harness' && data.method === 'execute');
     } catch (error) {
       send({ type: 'invoked', id: data.id, error: String(error).slice(0, 1000) });
     }

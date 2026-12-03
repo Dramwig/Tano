@@ -31,6 +31,7 @@ import { createAssistantConnectionActions } from './context/connection-actions';
 import { loadCodingProjectRules, type ManagedDocumentBridge } from './agents/coding-harness';
 import { loadExternalMcpBridge } from './agents/mcp-client';
 import { buildAssistantPluginBridge } from './agents/plugin-bridge-builder';
+import type { AssistantAgentSuiteEvent } from '@tano/protocol';
 import { buildAssistantSkillRegistry, listAvailableSkills } from './skills';
 import { buildForkedSession, compactSessionWithLlm, rollbackCodeCheckpoint } from './context/compaction';
 import { memoryRegistry } from './context/memory';
@@ -776,6 +777,16 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     const abort = new AbortController(); controller = abort;
     let reply: AssistantMessage | undefined;
     let completedNormally = false;
+    const workflowPolicy = !inline && !background
+      ? resolveWorkflowRuntimePolicy(workflowMode.value, question)
+      : null;
+    const kernelTurn = !inline && !background && isFeatureEnabled('agentKernel') &&
+      !workflowPolicy?.readOnlySandbox && !workspace.workspace?.readOnly
+      ? runtime.kernel?.harness?.(abort.signal)
+      : undefined;
+    const unsubscribe = kernelTurn?.onSwitched(event => {
+      if (reply) addAgentSuiteEvent(reply, event);
+    });
     try {
       const inputs = pasted.length ? await readAssistantAttachments(pasted,
         kind => transport.supportsMediaAttachments?.(config, kind) ?? false, abort.signal) : undefined;
@@ -842,9 +853,6 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       await persist(target);
       if (clearLiveDraft && epoch === generation) { attachments.value = []; pluginContextKeys.value = []; }
       const codingActive = canUseCodingMode.value && codingMode.value;
-      const workflowPolicy = !inline && !background
-        ? resolveWorkflowRuntimePolicy(workflowMode.value, question)
-        : null;
       if (workflowPolicy && epoch === generation) {
         workflowMode.value = workflowPolicy.activeMode;
       }
@@ -979,6 +987,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
           : true,
         readOnlySandbox: workflowPolicy?.readOnlySandbox,
         eagerMemoryTools: workflowPolicy?.eagerMemoryTools,
+        kernelHarness: kernelTurn,
       });
       const baseRounds = codingActive ? 20 : undefined;
       const effectiveMaxRounds = workflowPolicy?.maxRounds
@@ -1097,6 +1106,9 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
         reply.error = cancelled ? '已停止，已完成的修改保留在变更清单中，未完成的操作不会继续执行' : String(reason);
       } else if (epoch === generation) error.value = String(reason);
     } finally {
+      try { await kernelTurn?.finish(completedNormally && epoch === generation && !abort.signal.aborted); }
+      catch (reason) { if (epoch === generation) error.value = String(reason); }
+      finally { unsubscribe?.(); }
       if (reply && epoch === generation) {
         for (const item of reply.activity ?? []) if (item.kind === 'tool' && item.status === 'running') item.status = 'interrupted';
         reply.timing = { totalMs: Math.round(performance.now() - startedAt),
@@ -1121,6 +1133,33 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       if (nextDraft) void executeDraft(nextDraft, false);
     }
   }
+
+  function addAgentSuiteEvent(message: AssistantMessage, event: AssistantAgentSuiteEvent) {
+    const bounded = event.kind === 'discarded' ? { ...event, reason: event.reason.slice(0, 1000) }
+      : event.kind === 'first-call-failed' ? { ...event, error: event.error.slice(0, 1000) } : event;
+    message.agentSuiteEvents = [...(message.agentSuiteEvents ?? []).slice(-15), bounded];
+  }
+
+  async function rollbackAgentSuite(messageId: string, hash: string) {
+    const target = session.value;
+    const message = target?.messages.find(item => item.id === messageId);
+    const rollback = runtime.kernel?.rollbackAgentSuite;
+    if (busy.value || applying.value || !target || !message || !rollback || !isFeatureEnabled('agentKernel')) return;
+    applying.value = true;
+    const epoch = generation;
+    try {
+      const outcome = await rollback(hash);
+      if (!outcome.ok) throw new Error(outcome.error);
+      addAgentSuiteEvent(message, { kind: 'switched', version: outcome.version, hash: outcome.hash });
+      target.updatedAt = Date.now();
+      if (epoch === generation) await persist(target);
+    } catch (reason) {
+      if (epoch === generation) error.value = String(reason);
+    } finally {
+      if (epoch === generation) applying.value = false;
+    }
+  }
+
   async function send() {
     if (!transport || applying.value || loading.value || !hasDraft.value) return;
     if (busy.value) {
@@ -1264,5 +1303,5 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
   });
   return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, setCodingMode, toggleCodingMode, autoReferenceActiveFile, setAutoReferenceActiveFile, eagerUiTree, setEagerUiTree, workflowMode, setWorkflowMode, approvePlanAndExecute, synthesizeGrillToPlan, continueGoal, btw, askBtw, stopBtw, dismissBtw, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
     files, pluginContextKeys, togglePluginContext, availableSkills, refreshSkills, compactCurrentSession, forkSession, rollbackCodeRun, attachmentsEnabled, attachments, addClipboardAttachments, attachWorkspaceFile, removeAttachment, selection, prompt, hasDraft, setBuiltInPrompt, queuedMessages, enqueue, removeQueued, clearQueue, editQueued, steerQueued, steerDraft, resumeQueue, canTranscribeApi, transcribeAudio, error, progress, pendingUserInput, startDocumentDraft, submitUserInput, reasoningEffort, selectReasoningEffort, replyTarget, open, stop, settle, send, newSession, selectSession, deleteSession, review, verify,
-    undo, reject, publishSuggestions, saveConnection, removeConnection, reloadConnections, checkConnection, readConnectionKey, queryQuota, saveQuota, setManaged: (check: (id: string) => boolean) => { managed = check; } };
+    undo, reject, publishSuggestions, saveConnection, removeConnection, reloadConnections, checkConnection, readConnectionKey, queryQuota, saveQuota, rollbackAgentSuite, setManaged: (check: (id: string) => boolean) => { managed = check; } };
 }

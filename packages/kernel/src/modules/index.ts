@@ -3,6 +3,11 @@ import type { SandboxedModulePackage } from '../sandbox/index';
 import type { ModuleManifest, SwapPhase } from '../types';
 
 export const MODULE_HISTORY_LIMIT = 5;
+export const MODULES_CAPABILITY = 'kernel.modules';
+
+export function requestsModulePrivilege(manifest: ModuleManifest): boolean {
+  return manifest.requires?.some(({ name }) => name === MODULES_CAPABILITY) ?? false;
+}
 
 export interface StageIssue {
   code: string;
@@ -22,19 +27,22 @@ export interface ModuleVersion {
   readonly hash: string;
   readonly bytes: number;
   readonly approvedAt: number;
+  readonly privileged?: true;
 }
 
 /** Durable history is replaced in one write after approval and healthy observation. */
 export interface ModuleStore {
   ids(): readonly string[];
   history(id: string): readonly ModuleVersion[];
-  save(id: string, versions: readonly ModuleVersion[]): void;
+  save(id: string, versions: readonly ModuleVersion[], selected?: 'history' | 'factory'): void;
+  selectsFactory?(id: string): boolean;
 }
 
 export interface ModuleApproval {
   operation: 'install' | 'replace' | 'rollback';
   manifest: ModuleManifest;
   takesRoot: boolean;
+  privileged?: true;
   bytes: number;
   hash: string;
   diff: string;
@@ -47,7 +55,7 @@ export type StageResult =
   | { ok: false; phase: 'stage'; error: string; report: StageReport };
 export type InstallFailure = { ok: false; phase: SwapPhase | 'approval' | 'history'; error: string };
 export type InstallResult =
-  | { ok: true; id: string; version: string; hash: string; migrated: boolean }
+  | { ok: true; id: string; version: string; hash: string; migrated: boolean; pending?: 'turn-end' }
   | InstallFailure;
 
 export interface ModuleHistoryEntry {
@@ -56,7 +64,7 @@ export interface ModuleHistoryEntry {
 }
 
 export interface KernelNotice {
-  kind: 'boot-skip' | 'sandbox-failure';
+  kind: 'boot-skip' | 'sandbox-failure' | 'factory-agent-restored';
   id: string;
   message: string;
 }

@@ -20,7 +20,9 @@ async function openDemo(page) {
     if (window.top === window) localStorage.setItem('tano.preference.locale', 'zh-CN');
   });
   await page.goto(base);
-  await expect(workbench(page)).toBeVisible();
+  await expect(workbench(page)).toBeVisible({ timeout: 15_000 });
+  await expect.poll(async () => (await invoke(page, 'inspect')).modules
+    .find(entry => entry.manifest.id === 'agent.suite')?.state).toBe('active');
 }
 
 function invoke(page, method, ...args) {

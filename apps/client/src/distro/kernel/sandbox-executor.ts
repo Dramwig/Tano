@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
-import { SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type LogLevel, type SandboxCall, type SandboxExecutor } from '@tano/kernel';
+import { AGENT_HARNESS, MODULES_CAPABILITY, SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type LogLevel, type SandboxCall, type SandboxExecutor } from '@tano/kernel';
 import { parsePluginJson, pluginRecord } from '@tano/protocol';
 import { createPluginSandbox, type PluginSandbox } from '@tano/workbench/plugins/sandbox';
 import { createPluginUiSandbox, type PluginUiSandbox } from '@tano/workbench/plugins/ui-sandbox';
 import workerSource from './kernel-worker.js?raw';
+import { createPackagePackets } from './package-packets.mjs';
+import packetsSource from './package-packets.mjs?raw';
 
-const prelude = `(() => {\nconst limits = ${JSON.stringify(SANDBOX_LIMITS)};\n${workerSource}\n})();`;
 const levels = new Set<unknown>(['debug', 'info', 'warn', 'error']);
 type ResponseType = 'pong' | 'invoked';
 
@@ -26,12 +27,23 @@ function messageError(error: unknown) {
 
 export const clientSandboxExecutor: SandboxExecutor = {
   start(pkg, host) {
+    const identity = { id: pkg.manifest.id, version: pkg.manifest.version };
+    const privileged = pkg.manifest.requires?.some(requirement => requirement.name === MODULES_CAPABILITY) ?? false;
+    const packets = createPackagePackets(SANDBOX_LIMITS, privileged);
+    const prelude = `(() => {
+const limits = ${JSON.stringify(SANDBOX_LIMITS)};
+const manifest = ${JSON.stringify(identity)};
+const canTransferPackages = ${privileged};
+${packetsSource.replace(/^export /m, '')}
+${workerSource}
+})();`;
     let worker: PluginSandbox | undefined;
     let ui: PluginUiSandbox | undefined;
     let closed = false;
     let inFlight = 0, calls = 0, windowStart = Date.now(), lastCall = 0;
     const pending = new Map<string, {
       response: ResponseType;
+      transfer: boolean;
       resolve: (value: unknown) => void;
       reject: (error: Error) => void;
       timer: ReturnType<typeof setTimeout>;
@@ -40,9 +52,10 @@ export const clientSandboxExecutor: SandboxExecutor = {
     let rejectReady!: (error: Error) => void;
     const ready = new Promise<void>((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
     void ready.catch(() => {});
-    function send(message: Record<string, unknown>) {
+    function send(message: Record<string, unknown>, transfer = false) {
       if (closed || host.signal.aborted || !worker) throw new Error('Kernel sandbox is closed');
-      worker.send(parsePluginJson(message, SANDBOX_LIMITS.messageBytes));
+      const value = parsePluginJson(message, transfer ? packets.maxBytes : SANDBOX_LIMITS.messageBytes);
+      for (const packet of packets.encode(value, transfer)) worker.send(packet);
     }
     function close(graceful: boolean) {
       if (closed) return;
@@ -64,7 +77,7 @@ export const clientSandboxExecutor: SandboxExecutor = {
       finally { close(false); }
     }
     function request(
-      response: ResponseType, body: Record<string, unknown>, timeout: number,
+      response: ResponseType, body: Record<string, unknown>, timeout: number, transfer = false,
     ) {
       if (pending.size >= SANDBOX_LIMITS.concurrent) return Promise.reject(new Error('Too many kernel requests'));
       const id = crypto.randomUUID();
@@ -73,16 +86,18 @@ export const clientSandboxExecutor: SandboxExecutor = {
           pending.delete(id);
           reject(new Error(response === 'pong' ? 'Sandbox heartbeat timed out' : 'Kernel sandbox request timed out'));
         }, timeout);
-        pending.set(id, { response, resolve, reject, timer });
-        try { send({ ...body, id }); }
+        pending.set(id, { response, resolve, reject, timer, transfer });
+        try { send({ ...body, id }, transfer); }
         catch (error) { clearTimeout(timer); pending.delete(id); reject(error); }
       });
     }
     async function runCall(id: number, value: unknown) {
       inFlight++;
       try {
-        const result = await host.onCall(callFrom(value));
-        if (!closed && !host.signal.aborted) send({ type: 'result', id, result: result ?? null });
+        const call = callFrom(value);
+        const transfer = privileged && call.kind === 'capability' && call.name === MODULES_CAPABILITY && call.method === 'readSource';
+        const result = await host.onCall(call);
+        if (!closed && !host.signal.aborted) send({ type: 'result', id, result: result ?? null }, transfer);
       } catch (error) {
         if (!closed && !host.signal.aborted) {
           try { send({ type: 'result', id, error: messageError(error) }); }
@@ -98,8 +113,17 @@ export const clientSandboxExecutor: SandboxExecutor = {
         const now = Date.now();
         if (now - windowStart >= 1000) { windowStart = now; calls = 0; }
         if (++calls > SANDBOX_LIMITS.callsPerSecond) throw new Error('Kernel sandbox message rate exceeded');
-        const message = parsePluginJson(raw, SANDBOX_LIMITS.messageBytes);
+        const packet = packets.decode(parsePluginJson(raw, SANDBOX_LIMITS.messageBytes));
+        if (!packet) return;
+        const message = packet.transferred ? parsePluginJson(packet.value, packets.maxBytes) : packet.value;
         if (!pluginRecord(message)) throw new Error('Invalid sandbox message');
+        if (packet.transferred) {
+          const fromHarness = message.type === 'invoked' && typeof message.id === 'string' && pending.get(message.id)?.transfer;
+          const request = message.request;
+          const moduleStage = message.type === 'call' && pluginRecord(request) &&
+            request.kind === 'capability' && request.name === MODULES_CAPABILITY && request.method === 'stage';
+          if (!fromHarness && !moduleStage) throw new Error('Unexpected module package transfer');
+        }
         switch (message.type) {
           case 'ready': resolveReady(); break;
           case 'failed': fail(message.error); break;
@@ -152,7 +176,11 @@ export const clientSandboxExecutor: SandboxExecutor = {
     }
     return {
       ready,
-      call: (name, method, args) => request('invoked', { type: 'invoke', name, method, args }, SANDBOX_LIMITS.startupMs),
+      call(name, method, args) {
+        const harnessTool = name === AGENT_HARNESS && method === 'execute';
+        const timeout = harnessTool ? SANDBOX_LIMITS.approvalMs + SANDBOX_LIMITS.startupMs : SANDBOX_LIMITS.startupMs;
+        return request('invoked', { type: 'invoke', name, method, args }, timeout, privileged && harnessTool);
+      },
       async ping() { await request('pong', { type: 'ping' }, SANDBOX_HEARTBEAT.timeoutMs); },
       async probe() { return ui?.probe?.(SANDBOX_LIMITS.probeMs); },
       terminate: () => close(false),

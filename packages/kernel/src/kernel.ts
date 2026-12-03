@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: MIT
-import { CapabilityTable } from './capabilities';
+import {
+  AGENT_HARNESS, AGENT_SUITE_ID, type AgentHarnessDescription, type AgentHarnessSession,
+} from './agent-suite/contract';
+import { createAgentProbe, validateDescription, validateSuiteManifest } from './agent-suite/probe';
+import { createAgentTurn } from './agent-suite/turn';
+import { CapabilityTable, type ScopedCapability } from './capabilities';
 import { validateManifest } from './manifest';
 import { createModuleManager } from './modules/manager';
-import type { ApprovalPresenter, KernelNotice, ModuleStore, StageCheck } from './modules/index';
+import { parseSandboxPackage } from './modules/package';
+import { MODULES_CAPABILITY, requestsModulePrivilege, type ApprovalPresenter, type InstallResult, type KernelNotice, type ModuleStore, type StageCheck } from './modules/index';
 import { renderRecovery, type RecoveryCopy } from './recovery';
 import { RootStack, type TakeoverRenderer } from './root-stack';
 import { activateSandbox } from './sandbox/activation';
-import type { BootGuardStore, SandboxedModulePackage, SandboxExecutor } from './sandbox/index';
+import { SANDBOX_LIMITS, type BootGuardStore, type SandboxedModulePackage, type SandboxExecutor } from './sandbox/index';
 import { errorMessage, ModuleScope } from './scope';
 import type { StorageDriver } from './storage';
 import { SurfaceTable } from './surface';
@@ -37,6 +43,8 @@ export interface KernelOptions {
   renderTakeover?: TakeoverRenderer;
   onTakeover?: (manifest: ModuleManifest | undefined) => void;
   onNotice?: (notice: KernelNotice) => void;
+  factoryAgentSuite?: SandboxedModulePackage;
+  onRestoreFactoryAgent?: () => void;
 }
 
 type LoadableModule = KernelModule | SandboxedModulePackage;
@@ -48,6 +56,12 @@ interface ModuleRecord {
   state: ModuleState;
   activatedAt?: number;
   lastError?: string;
+  harness?: {
+    description: AgentHarnessDescription;
+    execute: (name: string, args: unknown) => Promise<unknown>;
+    firstCall: boolean;
+  };
+  probe?: ReturnType<typeof createAgentProbe>;
 }
 
 function observe(ms: number, signal: AbortSignal): Promise<void> {
@@ -81,12 +95,25 @@ export function createKernel(options: KernelOptions = {}) {
     }
   });
   let recovery: Promise<void> | undefined;
+  let activeTurn: ReturnType<typeof createAgentTurn> | undefined;
+  let restoring = false;
   const manager = createModuleManager({
     store: options.moduleStore, bootGuard: options.bootGuard, approve: options.approve,
     stageCheck: options.stageCheck, onNotice: options.onNotice,
     currentHash: id => {
       const current = modules.get(id);
-      return current?.scope.signal.aborted ? undefined : current?.hash;
+      return id !== AGENT_SUITE_ID && current?.scope.signal.aborted ? undefined : current?.hash;
+    },
+    readSource,
+    factorySource: id => id === AGENT_SUITE_ID ? options.factoryAgentSuite : undefined,
+    beforeAuthorize: id => id === AGENT_SUITE_ID
+      ? activeTurn?.discard('A new agent suite installation was requested') : undefined,
+    validateUserPackage: ({ manifest }) => {
+      validateSuiteManifest(manifest);
+      if (manifest.id === 'tano.workbench' ||
+        (manifest.id !== AGENT_SUITE_ID && modules.get(manifest.id)?.scope.manifest.origin === 'factory')) {
+        throw new Error(`Factory module ${manifest.id} cannot be replaced`);
+      }
     },
     apply: applySandbox,
   });
@@ -107,9 +134,40 @@ export function createKernel(options: KernelOptions = {}) {
     return record;
   }
 
+  function readSource(id: string): SandboxedModulePackage | null {
+    const record = modules.get(id);
+    const pkg = record?.module;
+    return record?.state === 'active' && !record.scope.signal.aborted && pkg && 'worker' in pkg ? pkg : null;
+  }
+
+  function moduleCapability(record: ModuleRecord): ScopedCapability | undefined {
+    const { manifest, signal } = record.scope;
+    if (manifest.domain !== 'sandboxed' || !requestsModulePrivilege(manifest)) return undefined;
+    // Sandboxed scopes are created by the manager only after approval or
+    // validation of an already approved record.
+    function requestSignal() {
+      const turnSignal = manifest.id === AGENT_SUITE_ID ? activeTurn?.signal : undefined;
+      return AbortSignal.any([signal, AbortSignal.timeout(SANDBOX_LIMITS.approvalMs), ...(turnSignal ? [turnSignal] : [])]);
+    }
+    return {
+      name: MODULES_CAPABILITY,
+      reads: new Set(['inspect', 'history', 'readSource', 'stage']),
+      value: {
+        inspect,
+        history: (id: string) => manager.historyFor(id),
+        readSource: (id: string) => record.probe ? record.probe.readSource(id) : readSource(id),
+        stage: (pkg: unknown) => record.probe ? record.probe.stage(pkg) : manager.stage(pkg),
+        install: (draftId: string) => manager.install(draftId, requestSignal()),
+        rollback: (id: string) => manager.rollback(id, requestSignal()),
+        exitTakeover,
+      },
+      onStagedWrite: (method, args) => record.probe?.stagedWrite(method, args),
+    };
+  }
+
   function bind(record: ModuleRecord, predecessor?: ModuleRecord, staged = false) {
     const { scope } = record;
-    const access = capabilities.bind(scope, predecessor?.scope, staged);
+    const access = capabilities.bind(scope, predecessor?.scope, staged, moduleCapability(record));
     const view = surfaces.bind(scope, predecessor?.scope, { staged, takeover: scope.manifest.domain === 'sandboxed' });
     const log: ModuleContext['log'] = (level, message, data) => {
       if (scope.signal.aborted) return;
@@ -146,6 +204,7 @@ export function createKernel(options: KernelOptions = {}) {
   async function load(module: LoadableModule): Promise<void> {
     if (recovery) throw new Error('The kernel is in recovery');
     const manifest = validateManifest(module.manifest);
+    validateSuiteManifest(manifest);
     const { id } = manifest;
     const previous = modules.get(id);
     if ((previous && !previous.scope.signal.aborted) || candidates.has(id)) {
@@ -199,6 +258,7 @@ export function createKernel(options: KernelOptions = {}) {
       }
       if (candidates.has(id)) throw new Error(`Module ${id} already has a swap in progress`);
       const manifest = validateManifest(next.manifest);
+      validateSuiteManifest(manifest);
       if (manifest.id !== id) throw new Error(`Candidate id ${manifest.id} must match ${id}`);
       if (manifest.domain !== 'trusted' || manifest.origin !== 'factory') throw new Error('Use sandbox stage and install for user modules');
       if (!Number.isInteger(observeMs) || observeMs < 0 || observeMs > 2_147_483_647) {
@@ -210,14 +270,17 @@ export function createKernel(options: KernelOptions = {}) {
     }
   }
 
-  async function applySandbox(pkg: SandboxedModulePackage, hash: string, save: () => void, signal?: AbortSignal): Promise<SwapResult> {
+  async function applySandbox(
+    pkg: SandboxedModulePackage, hash: string, save: () => void, signal?: AbortSignal, defer = true,
+  ): Promise<SwapResult> {
     const { id } = pkg.manifest;
     try {
       if (recovery) throw new Error('The kernel is in recovery');
       if (!options.sandboxExecutor) throw new Error(`Sandbox executor is unavailable: ${id}`);
       if (!options.bootGuard) throw new Error('Sandbox boot guard is unavailable');
+      validateSuiteManifest(pkg.manifest);
       const current = modules.get(id);
-      if (candidates.has(id) || current?.scope.manifest.origin === 'factory' ||
+      if (candidates.has(id) || (id !== AGENT_SUITE_ID && current?.scope.manifest.origin === 'factory') ||
         (current?.state === 'registered' && !current.scope.signal.aborted)) {
         throw new Error(`Module ${id} cannot be replaced`);
       }
@@ -225,7 +288,11 @@ export function createKernel(options: KernelOptions = {}) {
         await current.scope.dispose();
         if (recovery || modules.get(id) !== current || candidates.has(id)) throw new Error(`Module ${id} changed while waiting for cleanup`);
       }
-      return await activateCandidate(pkg, pkg.manifest, current, { observeMs: DEFAULT_OBSERVE_MS, hash, save, signal });
+      const turn = defer && id === AGENT_SUITE_ID ? activeTurn : undefined;
+      const candidateSignal = turn ? AbortSignal.any(signal ? [signal, turn.signal] : [turn.signal]) : signal;
+      return await activateCandidate(pkg, pkg.manifest, current, {
+        observeMs: DEFAULT_OBSERVE_MS, hash, save, signal: candidateSignal, turn,
+      });
     } catch (error) {
       return { ok: false, phase: 'stage', error: errorMessage(error) };
     }
@@ -247,7 +314,9 @@ export function createKernel(options: KernelOptions = {}) {
 
   async function activateCandidate(
     next: LoadableModule, manifest: ModuleManifest, previous: ModuleRecord | undefined,
-    { observeMs, hash, save, signal }: { observeMs: number; hash?: string; save?: () => void; signal?: AbortSignal },
+    { observeMs, hash, save, signal, turn }: {
+      observeMs: number; hash?: string; save?: () => void; signal?: AbortSignal; turn?: ReturnType<typeof createAgentTurn>;
+    },
   ): Promise<SwapResult> {
     let phase: SwapPhase = 'stage';
     const { id } = manifest;
@@ -258,6 +327,55 @@ export function createKernel(options: KernelOptions = {}) {
     const cancel = () => { void dispose(candidate, signal?.reason); };
     let sandbox: ReturnType<typeof activateSandbox> | undefined;
     let bootGuardSet = false;
+    let migrated = false;
+
+    function clearBootGuard() {
+      if (!bootGuardSet) return;
+      options.bootGuard!.setPending(id, false);
+      bootGuardSet = false;
+    }
+
+    function release() {
+      signal?.removeEventListener('abort', cancel);
+      if (candidates.get(id) === candidate) candidates.delete(id);
+    }
+
+    async function rollback(error: unknown, report = true): Promise<SwapResult> {
+      const message = errorMessage(error);
+      if (report && !candidate.scope.signal.aborted && candidate.lastError !== message) recordError(candidate, message);
+      try { sandbox?.terminate(); }
+      catch (terminateError) { recordError(candidate, errorMessage(terminateError)); }
+      await dispose(candidate, error);
+      try { clearBootGuard(); }
+      catch (guardError) { recordError(candidate, errorMessage(guardError)); }
+      release();
+      return { ok: false, phase, error: message };
+    }
+
+    async function commit(): Promise<SwapResult> {
+      phase = 'commit';
+      try {
+        context.signal.throwIfAborted();
+        signal?.throwIfAborted();
+        if (candidate.lastError !== undefined) throw new Error(candidate.lastError);
+        access.checkRequirements();
+        access.checkProviders();
+        view.checkAvailable();
+        clearBootGuard();
+        save?.();
+        view.commit();
+        signal?.removeEventListener('abort', cancel);
+        markActive(candidate);
+        modules.set(id, candidate);
+        access.publish();
+        if (previous) await dispose(previous);
+        release();
+        return { ok: true, migrated };
+      } catch (error) {
+        return rollback(error);
+      }
+    }
+
     try {
       signal?.throwIfAborted();
       signal?.addEventListener('abort', cancel, { once: true });
@@ -276,7 +394,6 @@ export function createKernel(options: KernelOptions = {}) {
       context.signal.throwIfAborted();
 
       phase = 'migrate';
-      let migrated = false;
       if (current && 'activate' in current && 'activate' in next && current.snapshotState && next.migrate) {
         await next.migrate(current.snapshotState(), previous.scope.manifest.version);
         migrated = true;
@@ -289,41 +406,121 @@ export function createKernel(options: KernelOptions = {}) {
       view.checkDeclaredMounts();
       if (candidate.lastError !== undefined) throw new Error(candidate.lastError);
 
-      phase = 'commit';
-      access.checkRequirements();
-      access.checkProviders();
-      view.checkAvailable();
-      signal?.throwIfAborted();
-      if (bootGuardSet) {
-        options.bootGuard!.setPending(id, false);
-        bootGuardSet = false;
+      if (id === AGENT_SUITE_ID && 'worker' in next) {
+        phase = 'self-test';
+        const api = access.registeredCapability(AGENT_HARNESS) as {
+          describe?(): Promise<unknown>;
+          execute?(name: string, args: unknown): Promise<unknown>;
+          selfTest?(): Promise<unknown>;
+        } | undefined;
+        if (!api?.describe || !api.execute || !api.selfTest) {
+          throw new Error('agent.suite did not provide all agent.harness methods');
+        }
+        const description = validateDescription(await api.describe(), manifest.version);
+        const source = readSource(id) ?? options.factoryAgentSuite ?? next;
+        const origin = source.manifest.origin === 'factory' ? 'factory' : 'user';
+        const parsed = parseSandboxPackage(source, origin);
+        const probe = createAgentProbe(parsed, manager.stageProbe);
+        candidate.probe = probe;
+        try { probe.verify(await api.selfTest()); }
+        finally { candidate.probe = undefined; }
+        context.signal.throwIfAborted();
+        candidate.harness = {
+          description, execute: api.execute, firstCall: Boolean(previous && manifest.origin === 'user'),
+        };
       }
-      save?.();
-      view.commit();
-      signal?.removeEventListener('abort', cancel);
-      markActive(candidate);
-      modules.set(id, candidate);
-      access.publish();
-      if (previous) await dispose(previous);
-      return { ok: true, migrated };
+
+      if (turn && hash) {
+        turn.defer({
+          version: { version: manifest.version, hash },
+          commit,
+          async discard(reason) { await rollback(new Error(reason), false); },
+        });
+        return { ok: true, migrated, pending: 'turn-end' };
+      }
+      return commit();
     } catch (error) {
-      const message = errorMessage(error);
-      if (!candidate.scope.signal.aborted && candidate.lastError !== message) recordError(candidate, message);
-      try { sandbox?.terminate(); }
-      catch (terminateError) { recordError(candidate, errorMessage(terminateError)); }
-      await dispose(candidate, error);
-      if (bootGuardSet) {
-        try { options.bootGuard!.setPending(id, false); }
-        catch (guardError) { recordError(candidate, errorMessage(guardError)); }
+      return rollback(error);
+    }
+  }
+
+  function harness(signal?: AbortSignal): AgentHarnessSession | undefined {
+    if (restoring || recovery || activeTurn || signal?.aborted) return undefined;
+    const record = modules.get(AGENT_SUITE_ID);
+    const api = record?.harness;
+    if (!api || record.state !== 'active' || !record.hash || record.scope.signal.aborted) return undefined;
+    const version = { version: record.scope.manifest.version, hash: record.hash };
+    activeTurn = createAgentTurn({
+      description: structuredClone(api.description),
+      version,
+      rollback: () => rollbackAgentSuite(version.hash),
+    }, async (name, args, notify, turnSignal) => {
+      try {
+        record.scope.signal.throwIfAborted();
+        const result = await api.execute(name, args);
+        if (!turnSignal.aborted) api.firstCall = false;
+        turnSignal.throwIfAborted();
+        return result;
+      } catch (error) {
+        if (api.firstCall && !turnSignal.aborted) {
+          api.firstCall = false;
+          notify({ ...version, kind: 'first-call-failed', error: errorMessage(error) });
+        }
+        throw error;
       }
-      return { ok: false, phase, error: message };
+    }, () => { activeTurn = undefined; }, signal);
+    return activeTurn.session;
+  }
+
+  async function rollbackAgentSuite(expectedHash: string): Promise<InstallResult> {
+    if (modules.get(AGENT_SUITE_ID)?.hash !== expectedHash) {
+      return { ok: false, phase: 'history', error: 'The active agent version has already changed' };
+    }
+    return manager.rollback(AGENT_SUITE_ID);
+  }
+
+  async function loadFactoryAgent(select: boolean): Promise<InstallResult> {
+    try {
+      const factory = options.factoryAgentSuite;
+      if (!factory || factory.manifest.id !== AGENT_SUITE_ID) throw new Error('The factory agent source is unavailable');
+      const { pkg, hash, report } = await manager.prepare(factory, 'factory');
+      if (report.errors.length) throw new Error(report.errors[0].message);
+      const current = readSource(AGENT_SUITE_ID);
+      const save = () => { if (select) manager.selectFactory(AGENT_SUITE_ID); };
+      if (select) {
+        await activeTurn?.session.finish(false);
+        if (recovery) {
+          save();
+          const restart = options.restart ?? (() => surfaces.root.host?.ownerDocument.defaultView?.location.reload());
+          restart();
+          return { ok: true, id: AGENT_SUITE_ID, hash, version: pkg.manifest.version, migrated: false };
+        }
+      }
+      if (current?.manifest.origin === 'factory' && modules.get(AGENT_SUITE_ID)?.hash === hash) {
+        save();
+        return { ok: true, id: AGENT_SUITE_ID, hash, version: pkg.manifest.version, migrated: false };
+      }
+      const result = await applySandbox(pkg, hash, save, undefined, false);
+      return result.ok ? { ...result, id: AGENT_SUITE_ID, hash, version: pkg.manifest.version } : result;
+    } catch (error) {
+      return { ok: false, phase: 'stage', error: errorMessage(error) };
+    }
+  }
+
+  async function restoreAfterBoot(factoryOnly = false) {
+    restoring = true;
+    try {
+      await manager.restoreAfterBoot(factoryOnly, options.factoryAgentSuite && (async () => {
+        const result = await loadFactoryAgent(false);
+        if (!result.ok) options.onNotice?.({ kind: 'sandbox-failure', id: AGENT_SUITE_ID, message: result.error });
+      }));
     } finally {
-      signal?.removeEventListener('abort', cancel);
-      candidates.delete(id);
+      restoring = false;
     }
   }
 
   async function unload(id: string): Promise<void> {
+    if (id === AGENT_SUITE_ID) await activeTurn?.session.finish(false);
     const current = modules.get(id);
     const candidate = candidates.get(id);
     await Promise.all([
@@ -366,11 +563,12 @@ export function createKernel(options: KernelOptions = {}) {
       signal?.throwIfAborted();
       renderRecovery(host, errorMessage(reason),
         recentErrors.slice(-5).map(({ moduleId, message }) => `${moduleId}: ${message}`),
-        options.recoveryCopy, options.restart);
+        options.recoveryCopy, options.restart, options.onRestoreFactoryAgent);
     });
     return recovery;
   }
 
   return { attachRoot: (host: HTMLElement) => surfaces.root.attach(host), load, swap, unload, inspect, enterRecovery,
-    stage: manager.stage, install: manager.install, rollback: manager.rollback, restoreAfterBoot: manager.restoreAfterBoot, exitTakeover };
+    stage: manager.stage, install: manager.install, rollback: manager.rollback, restoreAfterBoot, exitTakeover,
+    harness, rollbackAgentSuite, restoreFactoryAgent: () => loadFactoryAgent(true) };
 }

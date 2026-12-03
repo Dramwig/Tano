@@ -4,7 +4,7 @@ import type { Window } from '@tauri-apps/api/window';
 
 type NativeWindow = Pick<Window, 'isMaximized' | 'startDragging' | 'toggleMaximize' | 'minimize' | 'close'>;
 
-export function createTakeoverBar(native?: NativeWindow): TakeoverRenderer {
+export function createTakeoverBar(native?: NativeWindow, restoreAgent?: () => void): TakeoverRenderer {
   return (bar, manifest, exit) => {
     const doc = bar.ownerDocument;
     bar.setAttribute('aria-label', '内核窗口栏');
@@ -24,6 +24,7 @@ export function createTakeoverBar(native?: NativeWindow): TakeoverRenderer {
       return node;
     }
     button('退出并返回工作台').addEventListener('click', exit);
+    if (restoreAgent) button('恢复出厂 Agent').addEventListener('click', restoreAgent);
     if (!native) return;
     const wnd = native;
     title.title = '拖动窗口';
@@ -56,7 +57,7 @@ export function createTakeoverBar(native?: NativeWindow): TakeoverRenderer {
   };
 }
 
-export function createKernelHostChrome(doc = document) {
+export function createKernelHostChrome(doc = document, restoreAgent?: () => void) {
   const style = doc.createElement('style');
   style.textContent = ':root[data-kernel-root-taken] body > :not(#app):not([data-kernel-chrome]),' +
     ':root[data-kernel-root-taken] .desktop-window-actions { display:none!important; }';
@@ -73,13 +74,21 @@ export function createKernelHostChrome(doc = document) {
       const text = doc.createElement('span');
       text.textContent = event.kind === 'boot-skip'
         ? `上次启动中断，已跳过模块「${event.id}」。`
-        : `模块「${event.id}」已退出：${event.message}`;
+        : event.kind === 'factory-agent-restored' ? event.message : `模块「${event.id}」已退出：${event.message}`;
+      notice.append(text);
+      if (restoreAgent && (event.kind === 'boot-skip' || (event.id === 'agent.suite' && event.kind === 'sandbox-failure'))) {
+        const restore = doc.createElement('button');
+        restore.type = 'button';
+        restore.textContent = '恢复出厂 Agent';
+        restore.addEventListener('click', restoreAgent);
+        notice.append(restore);
+      }
       const dismiss = doc.createElement('button');
       dismiss.type = 'button';
       dismiss.textContent = '关闭提示';
       const current = notice;
       dismiss.addEventListener('click', () => current.remove());
-      notice.append(text, dismiss);
+      notice.append(dismiss);
       doc.body.append(notice);
     },
   };
