@@ -51,6 +51,15 @@ it('approves from the trusted dialog and cancels a pending prompt when the calle
   await expect(canceled).resolves.toBe(false);
 });
 
+it('highlights module-management privilege while keeping reject focused', async () => {
+  const present = createApprovalPresenter();
+  const outcome = present({ ...request, privileged: true });
+  const shadow = document.querySelector('[data-kernel-chrome="approval"]')!.shadowRoot!;
+  expect(shadow.querySelector('dialog')?.textContent).toContain('可修改其他模块');
+  expect(shadow.activeElement?.textContent).toBe('拒绝');
+  (shadow.activeElement as HTMLButtonElement).click();
+  await expect(outcome).resolves.toBe(false);
+});
 it('provides an exit on the browser window bar', () => {
   const bar = document.createElement('header');
   const exit = vi.fn();

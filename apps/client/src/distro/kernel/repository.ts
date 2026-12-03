@@ -4,6 +4,7 @@ import { pluginApplicationStorage } from '@tano/workbench/plugins/packages';
 
 const MODULES_KEY = 'tano.kernel.modules.v1';
 const BOOT_KEY = 'tano.kernel.boot.v1';
+const FACTORY_DEFAULTS = '$factoryDefaults';
 const moduleId = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
 
 export function createKernelRepository(storage = pluginApplicationStorage()): { moduleStore: ModuleStore; bootGuard: BootGuardStore } {
@@ -19,6 +20,13 @@ export function createKernelRepository(storage = pluginApplicationStorage()): { 
     }
     return saved;
   };
+  function factoryDefaults(modules: Record<string, unknown>): string[] {
+    const ids = modules[FACTORY_DEFAULTS] ?? [];
+    if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !moduleId.test(id))) {
+      throw new Error('内核模块启动版本记录无效');
+    }
+    return ids;
+  }
   return {
     moduleStore: {
       ids: () => Object.keys(readModules()).filter(id => moduleId.test(id)),
@@ -29,18 +37,24 @@ export function createKernelRepository(storage = pluginApplicationStorage()): { 
         if (!Array.isArray(saved) || saved.length > MODULE_HISTORY_LIMIT) throw new Error('内核模块历史无效');
         return saved.map((raw: unknown): ModuleVersion => {
           if (!raw || typeof raw !== 'object') throw new Error('内核模块历史无效');
-          const { pkg, hash, bytes, approvedAt } = raw as ModuleVersion;
+          const { pkg, hash, bytes, approvedAt, privileged } = raw as ModuleVersion;
           const parsed = parseSandboxPackage(pkg);
           if (parsed.manifest.id !== id || typeof hash !== 'string' || !/^[0-9a-f]{64}$/.test(hash) ||
             !Number.isSafeInteger(bytes) || bytes <= 0 || !Number.isFinite(approvedAt)) {
             throw new Error('内核模块历史无效');
           }
-          return { pkg: parsed, hash, bytes, approvedAt };
+          return { pkg: parsed, hash, bytes, approvedAt, ...(privileged === true && { privileged }) };
         });
       },
-      save(id, versions) {
+      selectsFactory: id => factoryDefaults(readModules()).includes(id),
+      save(id, versions, selected) {
         const modules = readModules();
-        storage.setItem(MODULES_KEY, JSON.stringify({ ...modules, [id]: versions.slice(0, MODULE_HISTORY_LIMIT) }));
+        const factory = new Set(factoryDefaults(modules));
+        if (selected === 'factory') factory.add(id);
+        if (selected === 'history') factory.delete(id);
+        storage.setItem(MODULES_KEY, JSON.stringify({
+          ...modules, [id]: versions.slice(0, MODULE_HISTORY_LIMIT), [FACTORY_DEFAULTS]: [...factory],
+        }));
       },
     },
     bootGuard: {

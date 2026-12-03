@@ -2,7 +2,7 @@
 import { errorMessage } from '../scope';
 import type { BootGuardStore, SandboxedModulePackage } from '../sandbox/index';
 import type { SwapResult } from '../types';
-import { MODULE_HISTORY_LIMIT, type ApprovalPresenter, type InstallFailure, type InstallResult, type KernelNotice, type ModuleHistoryEntry, type ModuleStore, type ModuleVersion, type StageCheck, type StageReport, type StageResult } from './index';
+import { MODULE_HISTORY_LIMIT, requestsModulePrivilege, type ApprovalPresenter, type InstallFailure, type InstallResult, type KernelNotice, type ModuleHistoryEntry, type ModuleStore, type StageCheck, type StageReport, type StageResult } from './index';
 import { checkPackageSize, packageBytes, packageDiff, packageHash, parseSandboxPackage } from './package';
 
 const MAX_DRAFTS = 32;
@@ -14,6 +14,10 @@ export function createModuleManager(options: {
   stageCheck?: StageCheck;
   onNotice?: (notice: KernelNotice) => void;
   currentHash: (id: string) => string | undefined;
+  readSource: (id: string) => SandboxedModulePackage | null;
+  factorySource?: (id: string) => SandboxedModulePackage | undefined;
+  validateUserPackage?: (pkg: SandboxedModulePackage) => void;
+  beforeAuthorize?: (id: string) => void | Promise<void>;
   apply: (pkg: SandboxedModulePackage, hash: string, save: () => void, signal?: AbortSignal) => Promise<SwapResult>;
 }) {
   const drafts = new Map<string, { pkg: SandboxedModulePackage; hash: string; bytes: number; report: StageReport }>();
@@ -22,22 +26,25 @@ export function createModuleManager(options: {
   const failed = (phase: InstallFailure['phase'], error: unknown): InstallFailure =>
     ({ ok: false, phase, error: errorMessage(error) });
 
-  async function prepare(input: unknown) {
-    const pkg = parseSandboxPackage(input);
+  async function prepare(input: unknown, origin: 'user' | 'factory' = 'user') {
+    const pkg = parseSandboxPackage(input, origin);
+    if (origin === 'user') options.validateUserPackage?.(pkg);
     const encoded = packageBytes(pkg);
     checkPackageSize(encoded.length);
     const report = await options.stageCheck?.(pkg) ?? { errors: [], warnings: [] };
     return { pkg, hash: await packageHash(encoded), bytes: encoded.length, report };
   }
 
-  async function stage(input: unknown): Promise<StageResult> {
+  async function stagePackage(input: unknown, origin: 'user' | 'factory', retain: boolean): Promise<StageResult> {
     try {
-      const draft = await prepare(input);
+      const draft = await prepare(input, origin);
       const { report, bytes, hash } = draft;
       if (report.errors.length) return { ...failed('stage', report.errors[0].message), phase: 'stage', report };
       const draftId = crypto.randomUUID();
-      drafts.set(draftId, draft);
-      if (drafts.size > MAX_DRAFTS) drafts.delete(drafts.keys().next().value!);
+      if (retain) {
+        drafts.set(draftId, draft);
+        if (drafts.size > MAX_DRAFTS) drafts.delete(drafts.keys().next().value!);
+      }
       return { ok: true, draftId, report, bytes, hash };
     } catch (error) {
       const message = errorMessage(error);
@@ -59,20 +66,29 @@ export function createModuleManager(options: {
     busy.add(id);
     try {
       signal?.throwIfAborted();
+      await options.beforeAuthorize?.(id);
+      signal?.throwIfAborted();
       const history = options.store.history(id);
       const previous = history.find(entry => entry.hash === options.currentHash(id)) ?? history[0];
+      const active = options.readSource(id);
+      const privileged = requestsModulePrivilege(pkg.manifest);
       const approved = await options.approve({
-        operation: rollback ? 'rollback' : previous ? 'replace' : 'install',
+        operation: rollback ? 'rollback' : active || previous ? 'replace' : 'install',
         manifest: pkg.manifest,
         takesRoot: pkg.manifest.surfaces?.includes('root') ?? false,
-        bytes, hash, diff: packageDiff(previous?.pkg, pkg), report,
+        ...(privileged && { privileged: true }),
+        bytes, hash, diff: packageDiff(active ?? previous?.pkg, pkg), report,
       }, signal);
       signal?.throwIfAborted();
       if (!approved) return failed('approval', 'Module approval declined');
-      const version = { pkg, hash, bytes, approvedAt: Date.now() };
+      const version = { pkg, hash, bytes, approvedAt: Date.now(), ...(privileged && { privileged: true as const }) };
       const result = await options.apply(pkg, hash, () => {
+        if (pkg.manifest.origin === 'factory') {
+          selectFactory(id);
+          return;
+        }
         const latest = options.store!.history(id).filter(entry => entry.hash !== hash);
-        options.store!.save(id, [version, ...latest].slice(0, MODULE_HISTORY_LIMIT));
+        options.store!.save(id, [version, ...latest].slice(0, MODULE_HISTORY_LIMIT), 'history');
       }, signal);
       return result.ok ? { ...result, id, version: pkg.manifest.version, hash } : result;
     } catch (error) {
@@ -94,42 +110,57 @@ export function createModuleManager(options: {
     try {
       const current = options.currentHash(id);
       const stored = options.store?.history(id).find(entry => entry.hash !== current);
-      if (!stored) return failed('history', `No known good version of ${id} is available`);
-      const prepared = await prepare(stored.pkg);
-      if (prepared.hash !== stored.hash || prepared.pkg.manifest.id !== id) return failed('history', 'Stored module integrity check failed');
+      const factory = !stored && options.factorySource?.(id);
+      if (!stored && !factory) return failed('history', `No known good version of ${id} is available`);
+      const prepared = stored ? await prepare(stored.pkg) : await prepare(factory, 'factory');
+      if (prepared.pkg.manifest.id !== id || (stored && prepared.hash !== stored.hash)) {
+        return failed('history', 'Stored module integrity check failed');
+      }
+      if (prepared.hash === current) return failed('history', `No previous version of ${id} is available`);
       return await authorize(prepared, true, signal);
     } catch (error) {
       return failed('history', error);
     }
   }
 
-  function history(): ModuleHistoryEntry[] {
-    if (!options.store) return [];
-    return options.store.ids().map(id => ({
-      id,
-      versions: options.store!.history(id).map(({ pkg, hash, bytes, approvedAt }) =>
-        ({ version: pkg.manifest.version, hash, bytes, approvedAt })),
-    }));
+  function historyFor(id: string): ModuleHistoryEntry['versions'] {
+    return options.store?.history(id).map(({ pkg, hash, bytes, approvedAt }) =>
+      ({ version: pkg.manifest.version, hash, bytes, approvedAt })) ?? [];
   }
 
-  async function restoreAfterBoot(factoryOnly = false) {
-    if (restored || !options.bootGuard) return;
+  function history(): ModuleHistoryEntry[] {
+    return options.store?.ids().map(id => ({ id, versions: historyFor(id) })) ?? [];
+  }
+
+  function selectFactory(id: string) {
+    const history = options.store?.history(id);
+    if (history) options.store!.save(id, history, 'factory');
+  }
+
+  async function restoreAfterBoot(factoryOnly = false, loadFactory?: () => Promise<void>) {
+    if (restored) return;
     restored = true;
-    const interrupted = new Set(options.bootGuard.read());
+    const interrupted = new Set(options.bootGuard?.read() ?? []);
     for (const id of interrupted) {
       options.onNotice?.({ kind: 'boot-skip', id, message: `Skipped ${id} after an interrupted activation` });
-      options.bootGuard.setPending(id, false);
+      options.bootGuard!.setPending(id, false);
     }
+    await loadFactory?.();
     // A boot that encountered an interrupted activation stays on the factory distro.
-    if (factoryOnly || interrupted.size || !options.store) return;
+    if (factoryOnly || interrupted.size || !options.store || !options.bootGuard) return;
     for (const id of options.store.ids()) {
-      const stored = options.store.history(id)[0];
-      if (!stored || stored.pkg.manifest.surfaces?.includes('root') || busy.has(id)) continue;
+      if (busy.has(id)) continue;
       busy.add(id);
       try {
+        if (options.store.selectsFactory?.(id)) continue;
+        const stored = options.store.history(id)[0];
+        if (!stored || stored.pkg.manifest.surfaces?.includes('root')) continue;
         const prepared = await prepare(stored.pkg);
         if (prepared.hash !== stored.hash || prepared.pkg.manifest.id !== id || prepared.report.errors.length) {
           throw new Error('Stored module did not pass integrity or stage checks');
+        }
+        if (requestsModulePrivilege(prepared.pkg.manifest) && stored.privileged !== true) {
+          throw new Error('Stored module requires explicit approval for kernel.modules');
         }
         const result = await options.apply(prepared.pkg, prepared.hash, () => {});
         if (!result.ok) throw new Error(result.error);
@@ -141,5 +172,9 @@ export function createModuleManager(options: {
     }
   }
 
-  return { stage, install, rollback, history, restoreAfterBoot };
+  return {
+    stage: (input: unknown) => stagePackage(input, 'user', true),
+    stageProbe: (pkg: SandboxedModulePackage) => stagePackage(pkg, pkg.manifest.origin === 'factory' ? 'factory' : 'user', false),
+    prepare, selectFactory, install, rollback, history, historyFor, restoreAfterBoot,
+  };
 }

@@ -2,12 +2,12 @@
 import { validateManifest } from '../manifest';
 import { SANDBOX_LIMITS, type SandboxedModulePackage } from '../sandbox/index';
 
-export function parseSandboxPackage(input: unknown): SandboxedModulePackage {
+export function parseSandboxPackage(input: unknown, origin: 'user' | 'factory' = 'user'): SandboxedModulePackage {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid sandbox module package');
   const source = input as SandboxedModulePackage;
   const manifest = validateManifest(source.manifest);
-  if (manifest.origin !== 'user' || manifest.domain !== 'sandboxed') {
-    throw new Error('Sandbox packages require origin "user" and domain "sandboxed"');
+  if (manifest.origin !== origin || manifest.domain !== 'sandboxed') {
+    throw new Error(`Sandbox packages require origin "${origin}" and domain "sandboxed"`);
   }
   if (manifest.id.length > 120 || manifest.version.length > 80) throw new Error('Module identity is too long');
   for (const names of [manifest.requires?.map(requirement => requirement.name), manifest.provides, manifest.surfaces]) {

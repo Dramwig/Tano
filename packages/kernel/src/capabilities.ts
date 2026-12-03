@@ -3,6 +3,7 @@ import type { ModuleScope } from './scope';
 import { createStorageCapability, STORAGE_CAPABILITY, type StorageDriver } from './storage';
 import { isSandboxMethod } from './sandbox/index';
 import type { CapabilityEffects } from './types';
+import { MODULES_CAPABILITY } from './modules/index';
 
 const STAGED = Object.freeze({ ok: false, reason: 'staged' } as const);
 
@@ -10,6 +11,11 @@ interface Provider {
   scope?: ModuleScope;
   value: unknown;
   reads?: ReadonlySet<string>;
+}
+
+export interface ScopedCapability extends Provider {
+  name: string;
+  onStagedWrite?(method: string, args: readonly unknown[]): void;
 }
 
 export class CapabilityTable {
@@ -28,13 +34,14 @@ export class CapabilityTable {
     ));
   }
 
-  bind(scope: ModuleScope, previous?: ModuleScope, staged = Boolean(previous)) {
+  bind(scope: ModuleScope, previous?: ModuleScope, staged = Boolean(previous), scoped?: ScopedCapability) {
     const { id, requires = [], provides = [] } = scope.manifest;
     const registered = new Map<string, Provider>();
     let replacing = previous;
     let published = false;
 
     const resolve = (name: string) => {
+      if (scoped?.name === name) return scoped;
       const provider = this.#providers.get(name);
       if (!provider || provider.scope?.signal.aborted) return undefined;
       if (replacing && provider.scope === replacing) return undefined;
@@ -62,7 +69,10 @@ export class CapabilityTable {
       const provider = requireProvider(name);
       const invoke = methodOf(provider.value, method);
       if (!invoke) throw new Error(`Unknown method "${method}" for capability "${name}"`);
-      if (staged && !published && !provider.reads?.has(method)) return STAGED;
+      if (staged && !published && !provider.reads?.has(method)) {
+        if (name === scoped?.name) scoped.onStagedWrite?.(method, args);
+        return STAGED;
+      }
       return Reflect.apply(invoke, provider.value, args);
     };
     const handle = (name: string, provider: Provider) => {
@@ -103,7 +113,9 @@ export class CapabilityTable {
       provide: <T>(name: string, value: T, effects?: CapabilityEffects) => {
         scope.signal.throwIfAborted();
         if (!provides.includes(name)) throw new Error(`${id} did not declare provided capability "${name}"`);
-        if (name === STORAGE_CAPABILITY) throw new Error(`Capability "${name}" is reserved for the kernel`);
+        if (name === STORAGE_CAPABILITY || name === MODULES_CAPABILITY) {
+          throw new Error(`Capability "${name}" is reserved for the kernel`);
+        }
         if (registered.has(name)) throw new Error(`${id} already provided capability "${name}"`);
         assertAvailable(name);
         const reads = effects?.reads ? new Set(effects.reads) : undefined;
@@ -123,6 +135,9 @@ export class CapabilityTable {
       },
       checkProviders() {
         for (const name of registered.keys()) assertAvailable(name);
+      },
+      registeredCapability(name: string) {
+        return registered.get(name)?.value;
       },
       publish: () => {
         for (const [name, provider] of registered) this.#providers.set(name, provider);
