@@ -39,6 +39,7 @@ export function createFactoryModuleLoader(
   registry: WorkbenchContributionRegistry,
   context: FactoryContributionContext,
   options: {
+    conversation?: import('../sandbox-workbench/conversation').ClientConversation;
     definitions?: readonly FactoryContributionDefinition[];
     onError(id: string, error: unknown): void;
   },
@@ -63,10 +64,13 @@ export function createFactoryModuleLoader(
     if (!contributions) return; // Feature and platform gates belong to the definition.
     const group: WorkbenchContributionGroup = { id: definition.id, contributions, keepUnavailable: true };
     const requires = (Object.keys(contributions) as (keyof WorkbenchContributions)[]).map(point => ({ name: names[point] }));
+    const conversation = id === 'tano.assistant' && options.conversation;
     try {
       await kernel.load({
-        manifest: { id, version, origin: 'factory', domain: 'trusted', abi: KERNEL_ABI_VERSION, requires },
+        manifest: { id, version, origin: 'factory', domain: 'trusted', abi: KERNEL_ABI_VERSION, requires,
+          ...(conversation && { provides: ['assistant.session', 'assistant.conversation'] }) },
         activate(ctx) {
+          if (conversation) conversation.provide(ctx, context.pinia);
           const handles = requires.map(({ name }) => ctx.capability<FactoryHandle>(name));
           if (!handles.length || handles.some(handle => handle[trustedRegistry] !== registry))
             throw new Error('Factory contribution capability is unavailable: ' + id);

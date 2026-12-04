@@ -78,6 +78,8 @@ import AssistantMessageBody from './AssistantMessageBody.vue';
 import AgentSuiteNotices from '../../kernel/AgentSuiteNotices.vue';
 import AssistantQueueTray from './AssistantQueueTray.vue';
 import AssistantImageLightbox from './AssistantImageLightbox.vue';
+import ConversationControls from '../conversation/ConversationControls.vue';
+import { useConversationChrome } from '../conversation/host';
 import { AssistantMarkdownEditor as MarkdownEditor } from '../../shell/workbench-async-components';
 import { shortcutAriaLabel, shortcutKeys } from '../../shell/navigation/shortcuts';
 import type { ShortcutBinding } from '../../shell/navigation/shortcuts';
@@ -105,6 +107,7 @@ const activeAgentTasks = computed(() => agentInbox?.tasks.value.filter(task => [
 // Leave the inbox view if the last robot disappears (e.g. workspace switch).
 watch(hasAgentInbox, has => { if (!has && section.value === 'inbox') section.value = 'conversation'; });
 const query = ref('');
+const conversationChrome = useConversationChrome();
 const messages = ref<HTMLElement>();
 const welcomeButterfly = ref<InstanceType<typeof AssistantButterfly>>();
 const notice = ref('');
@@ -1861,6 +1864,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
       <h2 v-else class="assistant-title-heading">
         <button class="assistant-title" :data-tooltip="title" :aria-label="t('打开助手会话记录')" :aria-expanded="popover === 'history'" aria-controls="assistant-history-options" data-assistant-popover @click="togglePopover('history', $event)"><span>{{ title }}</span><ChevronDown :size="16" /></button>
       </h2>
+      <ConversationControls v-if="conversationChrome && !windowed" :chrome="conversationChrome" />
       <template v-if="section === 'conversation'">
         <button v-if="assistant.pendingUserInput" class="icon-button" :data-tooltip="t('停止询问')" :aria-label="t('停止助手生成')" @click="assistant.stop()"><Square :size="16" /></button>
         <button v-else class="icon-button" :data-tooltip="t('新建会话')" :aria-label="t('新建助手会话')" :disabled="assistant.busy || assistant.applying" @mousedown.prevent @click="startNewSession"><MessageCirclePlus :size="18" /></button>
@@ -1901,7 +1905,8 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
       <template v-else>{{ assistant.error }}</template>
     </p>
 
-    <AgentInboxPanel v-if="section === 'inbox'" />
+    <component :is="conversationChrome.anchor" v-if="conversationChrome?.selected.value && !windowed && section === 'conversation'" />
+    <AgentInboxPanel v-else-if="section === 'inbox'" />
 
     <div v-else-if="section === 'history'" class="assistant-history">
       <div v-if="!assistant.demo" class="assistant-proposal-actions"><span>{{ t('外部 MCP 提案') }}</span><button class="icon-button" :aria-label="t('刷新外部 MCP 提案')" :data-tooltip="t('刷新提案')" :disabled="assistant.busy || assistant.applying" @click="assistant.loadExternal()"><RefreshCw :size="15" /></button></div>

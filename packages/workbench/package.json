@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/App.vue",
+    "./assistant-conversation": "./src/assistant/conversation/index.ts",
     "./runtime": "./src/runtime.ts",
     "./distro": "./src/shell/contributions/index.ts",
     "./features": "./src/features.ts",

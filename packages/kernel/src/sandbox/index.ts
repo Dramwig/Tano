@@ -25,6 +25,7 @@ export type SandboxCall =
   | { kind: 'provide'; name: string; methods: readonly string[] };
 
 export interface SandboxProbe {
+  textPreview?: string;
   emptyRender: boolean;
   rootRect: { width: number; height: number };
 }

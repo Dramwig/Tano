@@ -57,9 +57,13 @@ export function checkSandboxModule(input: unknown, origin: 'user' | 'factory' = 
     return { warnings, errors: [{ code: 'source_size', location: 'package', message: '源码包超过大小上限。' }] };
   }
   const takesRoot = pkg.manifest.surfaces?.includes('root') ?? false;
-  if (hasSandboxView(pkg) && !pkg.ui) {
+  const chat = pkg.manifest.requires?.some(r => r.name === 'assistant.conversation' && r.config !== undefined);
+  if (pkg.manifest.id === 'agent.chat' && !chat) {
+    errors.push({ code: 'missing_conversation_binding', location: 'manifest.requires', message: 'agent.chat 必须声明对话绑定。' });
+  }
+  if ((hasSandboxView(pkg) || chat) && !pkg.ui) {
     errors.push({ code: 'missing_view_ui', location: 'ui', message: '沙箱标签页需要提供 UI 文件。' });
-  } else if (pkg.ui && !takesRoot && !hasSandboxView(pkg)) {
+  } else if (pkg.ui && !takesRoot && !chat && !hasSandboxView(pkg)) {
     errors.push({ code: 'unused_ui', location: 'ui', message: 'UI 文件需要由窗口接管或工作台标签页显示。' });
   }
   const units: Array<[string, string]> = [['worker', pkg.worker]];

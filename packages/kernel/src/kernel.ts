@@ -48,6 +48,7 @@ export interface KernelOptions {
   onNotice?: (notice: KernelNotice) => void;
   factorySeeds?: readonly SandboxedModulePackage[];
   factoryAgentSuite?: SandboxedModulePackage;
+  recoveryActions?: readonly { label: string; run(): void }[];
   onRestoreFactoryAgent?: () => void;
 }
 
@@ -624,7 +625,7 @@ export function createKernel(options: KernelOptions = {}) {
       signal?.throwIfAborted();
       renderRecovery(host, errorMessage(reason),
         recentErrors.slice(-5).map(({ moduleId, message }) => `${moduleId}: ${message}`),
-        options.recoveryCopy, options.restart, options.onRestoreFactoryAgent);
+        options.recoveryCopy, options.restart, options.onRestoreFactoryAgent, options.recoveryActions);
     });
     return recovery;
   }

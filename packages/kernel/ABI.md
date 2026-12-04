@@ -56,6 +56,8 @@ To implement `SandboxExecutor.start(pkg, host)`, return a `SandboxInstance` with
 
 Trusted capability providers can supply `{ forCaller(caller) }` to allocate a handle per consuming scope. `caller.manifest.origin` identifies the source and `caller.phase` changes from `candidate` to `active` at publication. Candidate writes are staged. Configured bindings can implement `probe(id, config, caller)` after observation. A failed or timed-out probe returns phase `probe` with a stage report and preserves the active version.
 
+A host may contribute labeled actions to the DOM recovery shell through `recoveryActions`. A view executor may return `textPreview` from its rendered view probe.
+
 Hosts may register optional sandbox packages in `factorySeeds`. Checkout falls back to the supplied source. Enabling a seed uses module approval. Disabling a seed preserves its history. Repositories that persist optional seeds implement the disabled selection. `factoryAgentSuite` keeps its existing bootstrap behavior.
 
 The first standalone release adds the DOM, sandbox-glue, testing and schema entry points. The dialog class also identifies the shadow host. Its dialog is available to host styles through `::part(dialog)`. The observation timer is an internal implementation detail. Default diagnostics and recovery copy are English. Existing ABI 1 packages and the contract 1 harness format remain supported. Hosts can supply localized copy and window controls.

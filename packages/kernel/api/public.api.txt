@@ -250,6 +250,10 @@ export interface KernelOptions {
     onNotice?: (notice: KernelNotice) => void;
     factorySeeds?: readonly SandboxedModulePackage[];
     factoryAgentSuite?: SandboxedModulePackage;
+    recoveryActions?: readonly {
+        label: string;
+        run(): void;
+    }[];
     onRestoreFactoryAgent?: () => void;
 }
 type LoadableModule = KernelModule | SandboxedModulePackage;
@@ -391,7 +395,10 @@ export interface RecoveryCopy {
     copyErrors: string;
     copyFailed: string;
 }
-export declare function renderRecovery(host: HTMLElement, reason: string, errors: readonly string[], copyOverride?: Partial<RecoveryCopy>, restart?: () => void, restoreAgent?: () => void): void;
+export declare function renderRecovery(host: HTMLElement, reason: string, errors: readonly string[], copyOverride?: Partial<RecoveryCopy>, restart?: () => void, restoreAgent?: () => void, actions?: readonly {
+    label: string;
+    run(): void;
+}[]): void;
 
 // root-stack.d.ts
 import type { ModuleScope } from './scope.js';
@@ -488,6 +495,7 @@ export type SandboxCall = {
     methods: readonly string[];
 };
 export interface SandboxProbe {
+    textPreview?: string;
     emptyRender: boolean;
     rootRect: {
         width: number;

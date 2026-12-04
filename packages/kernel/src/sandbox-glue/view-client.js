@@ -73,7 +73,7 @@ port.onmessage = ({ data }) => {
   } else if (data?.type === 'probe' && Number.isSafeInteger(data.id)) {
     const app = document.querySelector('#app');
     const rect = app ? app.getBoundingClientRect() : { width: 0, height: 0 };
-    const text = (app?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const text = (app?.innerText ?? '').replace(/\s+/g, ' ').trim();
     const domNodeCount = app ? app.querySelectorAll('*').length : 0;
     const scrollWidth = document.documentElement?.scrollWidth ?? Math.round(rect.width);
     const clientWidth = document.documentElement?.clientWidth ?? Math.round(rect.width);
