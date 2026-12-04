@@ -1,0 +1,12 @@
+{
+  "$comment": "// SPDX-License-Identifier: Apache-2.0",
+  "id": "agent.chat",
+  "version": "1.0.0",
+  "abi": 1,
+  "origin": "factory",
+  "domain": "sandboxed",
+  "requires": [
+    { "name": "assistant.session" },
+    { "name": "assistant.conversation", "config": {} }
+  ]
+}

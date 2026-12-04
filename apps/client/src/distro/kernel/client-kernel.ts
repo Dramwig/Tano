@@ -5,6 +5,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { Pinia } from 'pinia';
 import type { WorkbenchKernelBridge } from '@tano/workbench/runtime';
 import { useWorkspaceStore } from '@tano/workbench/stores/workspace';
+import { factoryAgentChat } from '../agent-chat';
 import { factoryAgentSuite } from '../agent-suite';
 import { createClientConversation } from '../sandbox-workbench/conversation';
 import { createSandboxWorkbench } from '../sandbox-workbench';
@@ -28,7 +29,7 @@ export function createClientKernel(native: boolean, recoveryCopy: Partial<Recove
   const kernel = createKernel({
     recoveryCopy,
     sandboxExecutor: conversation.wrapExecutor(workbenchContributions.wrapExecutor(clientSandboxExecutor)),
-    factoryAgentSuite,
+    factoryAgentSuite, factorySeeds: [factoryAgentChat],
     ...createKernelRepository(),
     approve: createApprovalPresenter(),
     stageCheck: pkg => checkSandboxModule(pkg, pkg.manifest.origin === 'factory' ? 'factory' : 'user'),
