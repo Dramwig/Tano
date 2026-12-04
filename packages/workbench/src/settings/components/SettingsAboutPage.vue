@@ -156,6 +156,7 @@ onBeforeUnmount(() => clearTimeout(versionCopiedTimer));
     </section>
 
     <footer class="settings-about-footer">
+      <!-- i18n-ignore: registered copyright holder -->
       <span>© 2026 九野通衢 · {{ t('Apache-2.0 许可证') }}</span>
       <a
         :href="aboutUrls.source"

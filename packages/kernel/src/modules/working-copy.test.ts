@@ -59,10 +59,10 @@ it('isolates private copies, evicts the least recently used and drops them when 
   for (let count = 0; count < 6; count++) left.checkout(pkg.manifest.id);
   await left.outline(first);
   left.checkout(pkg.manifest.id);
-  expect(() => left.outline(evicted)).toThrow(/淘汰/);
-  expect(() => right.outline(first)).toThrow(/工作副本/);
+  expect(() => left.outline(evicted)).toThrow(/evicted/);
+  expect(() => right.outline(first)).toThrow(/Working cop/i);
   owner.abort();
-  expect(() => left.outline(first)).toThrow(/工作副本/);
+  expect(() => left.outline(first)).toThrow(/Working cop/i);
 });
 
 it('checks size and base hash, updates identity hashes and keeps valid data after a rejected mutation', async () => {

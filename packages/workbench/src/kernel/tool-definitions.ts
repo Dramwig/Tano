@@ -48,7 +48,7 @@ const modulePackage = {
       properties: {
         html: { type: 'string', description: '静态 HTML，渲染在隔离 iframe 内。' },
         css: { type: 'string' },
-        source: { type: 'string', description: '界面脚本通过 tanoView.onState(handler) 与 tanoView.postMessage(payload) 和 Worker 通信。' },
+        source: { type: 'string', description: '界面脚本通过 kernelView.onState(handler) 与 kernelView.postMessage(payload) 和 Worker 通信。' },
       },
     },
   },
@@ -63,7 +63,7 @@ export const kernelToolHints = [
   '工作台中的独立工具优先添加标签页和命令。通过 kernel_capabilities 获取当前能力与 configSchema，再填入 manifest 的 requires[].config。选择 workbench.views 时提供 UI 文件，不声明 root。仅在明确需要替换整个工作台时使用 surfaces: ["root"]。',
   'Worker 通过 kernel.events.on("command", ({id}) => ...) 接收已登记的命令，用 kernel.events.on("workspaceChanged", ({id}) => ...) 处理工作区切换。kernel.capability("workbench.views").open(本模块的视图 id) 在运行时打开标签页，候选期返回 {ok:false,reason:"staged"}。',
   '只申请用到的能力。workspace.files.list() 返回 Markdown 的 id、path 和 modified，read(id) 返回 content 与 hash。workspace.write.writeIfMatch(id,content,baseHash) 使用条件写入，候选期返回 {ok:false,reason:"staged"}。',
-  '界面通过 tanoView.onState(handler) 接收状态，通过 tanoView.postMessage(payload) 发回事件。源码包上限 256 KiB，Worker 消息 64 KiB，界面消息 16 KiB。脚本使用经典脚本体，避免 import、export、动态执行、网络地址、绝对路径和凭据。',
+  '界面通过 kernelView.onState(handler) 接收状态，通过 kernelView.postMessage(payload) 发回事件。源码包上限 256 KiB，Worker 消息 64 KiB，界面消息 16 KiB。脚本使用经典脚本体，避免 import、export、动态执行、网络地址、绝对路径和凭据。',
 ];
 
 export function buildKernelTools(readOnly: boolean): NonNullable<AssistantRequest['tools']> {

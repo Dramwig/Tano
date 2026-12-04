@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type SandboxInstance } from './index';
+import { SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type SandboxInstance } from './index.js';
 
 function deadline<T>(call: () => Promise<T>, ms: number, message: string, signal: AbortSignal): Promise<T> {
   signal.throwIfAborted();

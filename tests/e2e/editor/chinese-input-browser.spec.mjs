@@ -12,7 +12,9 @@ async function settings(page) {
   await page.getByRole('button', { name: /^切换上下文：/ }).click();
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.locator('.settings-nav').getByRole('button', { name: '编辑器', exact: true }).click();
-  return page.getByRole('region', { name: '中文输入优化', exact: true });
+  const section = page.getByRole('region', { name: '中文输入优化', exact: true });
+  await expect(section.getByRole('switch').first()).toBeVisible();
+  return section;
 }
 async function create(page, name, content = '输入：\n') {
   await page.evaluate(async ({ name, content }) => {

@@ -201,7 +201,7 @@ it('keeps predecessor copies private and permits private edits in the staged can
     .onCall({ kind: 'capability', name: MODULES_CAPABILITY, method, args });
   const current = bind('1');
   const { copyId } = await current('checkout', AGENT_SUITE_ID) as { copyId: string };
-  await expect(Promise.resolve().then(() => bind('other')('outline', copyId))).rejects.toThrow(/工作副本/);
+  await expect(Promise.resolve().then(() => bind('other')('outline', copyId))).rejects.toThrow(/Working cop/i);
   const manifest = await current('readFile', copyId, 'manifest.json') as { hash: string };
   await current('editFile', copyId, 'manifest.json', '"agent.suite",\n  "version": "1"', '"test.other",\n  "version": "2"', manifest.hash);
   await expect(current('stage', { copyId })).resolves.toMatchObject({ ok: false, error: expect.stringContaining('id') });
@@ -213,7 +213,7 @@ it('keeps predecessor copies private and permits private edits in the staged can
   const worker = await candidate('readFile', own.copyId, 'worker.js') as { hash: string };
   await expect(candidate('editFile', own.copyId, 'worker.js', 'Worker', 'candidate Worker', worker.hash))
     .resolves.toMatchObject({ ok: true });
-  await expect(Promise.resolve().then(() => current('outline', own.copyId))).rejects.toThrow(/工作副本/);
+  await expect(Promise.resolve().then(() => current('outline', own.copyId))).rejects.toThrow(/Working cop/i);
   await expect(candidate('discard', own.copyId)).resolves.toMatchObject({ discarded: true });
   await turn.finish(true);
 });

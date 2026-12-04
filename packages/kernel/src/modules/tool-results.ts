@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { KernelInspection } from '../types';
-import type { StageIssue, StageResult } from './index';
-import { encoder } from './working-copy';
+import type { KernelInspection } from '../types.js';
+import type { StageIssue, StageResult } from './index.js';
+import { encoder } from './working-copy.js';
 
 // Leave space for the Worker RPC envelope, as well as for the assistant's
 // 64,000-byte result budget.
@@ -9,7 +9,7 @@ const RESULT_BYTES = 60_000;
 const INSPECT_LIMIT = 24;
 
 function clip(text: string, max = 400) {
-  return text.length <= max ? text : text.slice(0, max) + '… [已截断]';
+  return text.length <= max ? text : text.slice(0, max) + '… [truncated]';
 }
 
 export function summarizeInspection(snapshot: KernelInspection, id?: string) {
@@ -42,7 +42,7 @@ export function summarizeInspection(snapshot: KernelInspection, id?: string) {
     ...((modules.length > INSPECT_LIMIT || histories.length > (id === undefined ? 8 : 1) ||
       recentErrors.length > 5 || capabilities.length > 12 || surfaces.length > 12 ||
       bindings.length > INSPECT_LIMIT || snapshot.rootStack.length > 8) && {
-        truncationNotice: '仅显示部分内核摘要；可用 kernel_inspect({id}) 查询指定模块。',
+        truncationNotice: 'Partial summary. Call kernel_inspect({id}) for a single module.',
       }),
   };
 }
@@ -55,7 +55,7 @@ export function summarizeStage(result: StageResult): StageResult {
   const { errors, warnings } = result.report;
   const keptWarnings = issues(warnings);
   if (errors.length > issueLimit || warnings.length > issueLimit) {
-    keptWarnings.push({ code: 'truncated', location: 'package', message: '预检诊断已截断，请修复已列出的问题后重新预检。' });
+    keptWarnings.push({ code: 'truncated', location: 'package', message: 'Preflight diagnostics truncated. Fix the listed issues and stage again.' });
   }
   const report = { errors: issues(errors), warnings: keptWarnings };
   return result.ok ? { ...result, report } : { ...result, report, error: clip(result.error) };
@@ -63,5 +63,5 @@ export function summarizeStage(result: StageResult): StageResult {
 
 export function boundToolResult(result: unknown) {
   if (result === undefined || encoder.encode(JSON.stringify(result)).length <= RESULT_BYTES) return result;
-  return { ok: false, code: 'result_too_large', error: '内核工具结果已超过上限，请按模块 ID 或文件行号分段查询。' };
+  return { ok: false, code: 'result_too_large', error: 'Kernel result exceeds the limit. Query by module id or line range.' };
 }

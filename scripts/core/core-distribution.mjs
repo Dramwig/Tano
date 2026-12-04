@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createHash } from 'node:crypto';
 
-export const corePackages = ['protocol', 'markdown', 'editor', 'workbench', 'mcp'];
+export const corePackages = ['kernel', 'protocol', 'markdown', 'editor', 'workbench', 'mcp'];
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 export const integrity = bytes => `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
 
@@ -43,7 +43,7 @@ export function publicationAllowed(manifest, evidence) {
         JSON.stringify(corePackages.map(name => `@tano/${name}`).sort()) ||
       manifest.packages.some(p => p.version !== manifest.version || !/^@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/.test(p.publishedName ?? '')) ||
       manifest.native?.name !== 'tano-native' || manifest.native.version !== manifest.version)
-    throw new Error('Publication requires exactly five npm packages and one matching native crate');
+    throw new Error('Publication requires exactly six npm packages and one matching native crate');
   const registry = new URL(manifest.npmRegistry);
   if (registry.protocol !== 'https:' || registry.username || registry.password || registry.search || registry.hash)
     throw new Error('Invalid npm publication registry');

@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hello Notes</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f5ef;color:#232820;font:16px/1.5 system-ui}#app{min-height:100vh}
+main{max-width:48rem;margin:auto;padding:clamp(2rem,6vw,5rem) 1.5rem}h1{font:normal clamp(3rem,8vw,5rem)/1 Georgia,serif;margin:0 0 2rem}
+nav,footer{display:flex;flex-wrap:wrap;gap:.6rem}button{font:inherit;cursor:pointer;border:1px solid #afb3a5;border-radius:5px;padding:.45rem .85rem;background:white;color:inherit}
+nav:empty{display:none}ol{min-height:5rem;padding:0;list-style:none}li{padding:.6rem 0;border-bottom:1px solid #cdd0c5}footer{border-top:1px solid #bbc0b4;padding-top:1.2rem}
+</style>
+<div id="app"></div><template id="shell"><main><h1>Hello Notes</h1><nav aria-label="Note actions"></nav><ol aria-label="Notes"></ol>
+<footer><button id="quick">Install quick notes</button><button id="focus">Open focus timer</button><button id="restore">Restore factory tools</button></footer><p role="status"></p></main></template>
+<!-- importmap -->
+<script type="module" src="./boot.js"></script></html>

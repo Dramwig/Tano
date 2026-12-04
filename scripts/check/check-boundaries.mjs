@@ -24,7 +24,7 @@ const workspaceDag = new Map([
   ['packages/protocol', new Set()],
   ['packages/markdown', new Set(['@tano/protocol'])],
   ['packages/editor', new Set(['@tano/protocol', '@tano/markdown'])],
-  ['packages/workbench', new Set(['@tano/protocol', '@tano/markdown', '@tano/editor'])],
+  ['packages/workbench', new Set(['@tano/kernel', '@tano/protocol', '@tano/markdown', '@tano/editor'])],
   ['apps/client', new Set(['@tano/kernel', '@tano/protocol', '@tano/markdown', '@tano/editor', '@tano/workbench'])],
   ['apps/mcp', new Set(['@tano/protocol'])],
 ]);
@@ -243,6 +243,20 @@ for (const [pkgRel, allowedInternal] of workspaceDag) {
         failures.push(`${relative}: use explicit @tano/workbench export instead of internal path ${specifier}`);
       }
     }
+  }
+}
+
+// Independent example: its only library is the kernel, including in test code.
+const hello = path.join(root, 'examples/kernel-distros/hello');
+for (const file of walk(hello)) {
+  const code = fs.readFileSync(file, 'utf8');
+  const imports = file.endsWith('package.json')
+    ? Object.keys(JSON.parse(code).dependencies ?? {})
+    : /\.[cm]?[jt]s$/.test(file) ? collectModuleSpecifiers(file, code, true).map(item => item.specifier) : [];
+  for (const spec of imports) {
+    if (/^@tano\/kernel(?:\/|$)/.test(spec) || spec.startsWith('node:')) continue;
+    if (spec.startsWith('.') && path.resolve(path.dirname(file), spec).startsWith(hello + path.sep)) continue;
+    failures.push(`${path.relative(root, file)}: independent example import ${spec}`);
   }
 }
 

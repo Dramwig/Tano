@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { InstallResult, StageResult } from '../modules/index';
-export { MODULES_CAPABILITY } from '../modules/index';
+import type { InstallResult, StageResult } from '../modules/index.js';
+export { MODULES_CAPABILITY } from '../modules/index.js';
 
 export const AGENT_SUITE_ID = 'agent.suite';
 export const AGENT_HARNESS = 'agent.harness';

@@ -25,7 +25,7 @@ it('rejects credential-bearing registries and invalid scopes', () => {
 });
 it('requires evidence for this exact clean stable commit before real publication', () => {
   const manifest = { format: 2, npmRegistry: 'https://registry.npmjs.org/', dirty: false, version: '0.8.2', sourceCommit: 'a'.repeat(40),
-    packages: ['protocol', 'markdown', 'editor', 'workbench', 'mcp'].map(name => ({ name: `@tano/${name}`, publishedName: `@tano.page/${name}`, version: '0.8.2' })),
+    packages: ['kernel', 'protocol', 'markdown', 'editor', 'workbench', 'mcp'].map(name => ({ name: `@tano/${name}`, publishedName: `@tano.page/${name}`, version: '0.8.2' })),
     native: { name: 'tano-native', version: '0.8.2' } };
   const evidence = { sourceCommit: manifest.sourceCommit, commands:
     ['npm run check', 'npm run test:native', 'npm run mcp:smoke', 'npm run core:registry:smoke'].map(command => ({ command, exitCode: 0 })) };
@@ -33,4 +33,9 @@ it('requires evidence for this exact clean stable commit before real publication
   expect(() => publicationAllowed({ ...manifest, dirty: true }, evidence)).toThrow('clean');
   expect(() => publicationAllowed(manifest, { ...evidence, sourceCommit: 'b'.repeat(40) })).toThrow('exact');
   expect(() => publicationAllowed(manifest, { ...evidence, commands: evidence.commands.slice(1) })).toThrow('npm run check');
+});
+
+it('rewrites the workbench kernel dependency to the exact public alias', () => {
+  const pkg = publishPackage({ name: '@tano/workbench', version: '0.18.0', dependencies: { '@tano/kernel': '^0.18.0' } }, config, 'a'.repeat(40));
+  expect(pkg.dependencies['@tano/kernel']).toBe('npm:@owner/kernel@0.18.0');
 });

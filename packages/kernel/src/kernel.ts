@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
   AGENT_HARNESS, AGENT_SUITE_ID, type AgentHarnessDescription, type AgentHarnessSession,
-} from './agent-suite/contract';
-import { createAgentProbe, validateDescription, validateSuiteManifest } from './agent-suite/probe';
-import { createAgentTurn } from './agent-suite/turn';
-import { CapabilityTable, type ScopedCapability } from './capabilities';
-import { validateManifest } from './manifest';
-import type { CapabilityBindingPlan } from './modules/capability-bindings';
-import { createModuleManager, stageFailure, stageInput } from './modules/manager';
-import { parseSandboxPackage } from './modules/package';
-import { createWorkingCopies } from './modules/working-copies';
-import { boundToolResult, summarizeInspection, summarizeStage } from './modules/tool-results';
-import { MODULES_CAPABILITY, requestsModulePrivilege, type ApprovalPresenter, type InstallResult, type KernelNotice, type ModuleStore, type StageCheck } from './modules/index';
-import { renderRecovery, type RecoveryCopy } from './recovery';
-import { RootStack, type TakeoverRenderer } from './root-stack';
-import { activateSandbox } from './sandbox/activation';
-import { SANDBOX_LIMITS, type BootGuardStore, type SandboxedModulePackage, type SandboxExecutor } from './sandbox/index';
-import { errorMessage, ModuleScope } from './scope';
-import type { StorageDriver } from './storage';
-import { SurfaceTable } from './surface';
+} from './agent-suite/contract.js';
+import { createAgentProbe, validateDescription, validateSuiteManifest } from './agent-suite/probe.js';
+import { createAgentTurn } from './agent-suite/turn.js';
+import { CapabilityTable, type ScopedCapability } from './capabilities.js';
+import { validateManifest } from './manifest.js';
+import type { CapabilityBindingPlan } from './modules/capability-bindings.js';
+import { createModuleManager, stageFailure, stageInput } from './modules/manager.js';
+import { parseSandboxPackage } from './modules/package.js';
+import { createWorkingCopies } from './modules/working-copies.js';
+import { boundToolResult, summarizeInspection, summarizeStage } from './modules/tool-results.js';
+import { MODULES_CAPABILITY, requestsModulePrivilege, type ApprovalPresenter, type InstallResult, type KernelNotice, type ModuleStore, type StageCheck } from './modules/index.js';
+import { renderRecovery, type RecoveryCopy } from './recovery.js';
+import { RootStack, type TakeoverRenderer } from './root-stack.js';
+import { activateSandbox } from './sandbox/activation.js';
+import { SANDBOX_LIMITS, type BootGuardStore, type SandboxedModulePackage, type SandboxExecutor } from './sandbox/index.js';
+import { errorMessage, ModuleScope } from './scope.js';
+import type { StorageDriver } from './storage.js';
+import { SurfaceTable } from './surface.js';
 import type {
   KernelInspection,
   KernelModule,
@@ -28,7 +28,7 @@ import type {
   ModuleState,
   SwapPhase,
   SwapResult,
-} from './types';
+} from './types.js';
 
 export const DEFAULT_OBSERVE_MS = 1_000;
 const RECENT_ERROR_LIMIT = 50;
@@ -164,7 +164,7 @@ export function createKernel(options: KernelOptions = {}) {
           const copy = forStage(selection.copyId);
           const { id } = copy.pkg.manifest;
           if (id !== copy.baseId && (modules.has(id) || candidates.has(id) || manager.historyFor(id).length)) {
-            throw new Error('manifest.json 的 id 已被另一个模块使用，请沿用原 id 或使用未占用的 id');
+            throw new Error('The manifest id is already in use. Keep the original id or choose an unused id.');
           }
           pkg = copy.pkg;
         }

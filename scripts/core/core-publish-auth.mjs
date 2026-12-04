@@ -36,7 +36,7 @@ export function validateMetadata(record, now = Date.now()) {
   if (record.format !== 1 || record.registry !== npmRegistry || record.bypass2fa !== true ||
       record.permission !== 'read-write' || record.orgPermission !== 'no-access' ||
       JSON.stringify([...(record.packages ?? [])].sort()) !== JSON.stringify(expected))
-    throw new Error(`Publication credential must allow direct publication with bypass 2FA for exactly the five Core packages. ${authSetupHint}`);
+    throw new Error(`Publication credential must allow direct publication with bypass 2FA for exactly the six Core packages. ${authSetupHint}`);
   if (!Number.isFinite(Date.parse(record.expires)) || Date.parse(record.expires) <= now)
     throw new Error(`Publication credential has expired. ${authSetupHint}`);
   return record;

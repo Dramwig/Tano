@@ -33,7 +33,7 @@ export async function publishCore({ root = repository, apply = false, evidencePa
   publicationAllowed(manifest, evidence);
   const smoke = JSON.parse(await readFile(join(directory, 'smoke/summary.json'), 'utf8'));
   if (smoke.sourceCommit !== manifest.sourceCommit || smoke.distributionSha256 !== sha256(await readFile(join(directory, 'core-registry.json'))) ||
-      !['installation', 'workbench-production-build', 'mcp-roundtrip'].every(name => smoke.passed?.includes(name)))
+      !['installation', 'workbench-production-build', 'mcp-roundtrip', 'kernel-esm'].every(name => smoke.passed?.includes(name)))
     throw new Error('Registry installation smoke must pass for these exact distribution artifacts');
   if (git(['status', '--porcelain']) || git(['rev-parse', 'HEAD']) !== manifest.sourceCommit ||
       git(['rev-parse', `core-v${manifest.version}^{commit}`]) !== manifest.sourceCommit)
@@ -43,7 +43,7 @@ export async function publishCore({ root = repository, apply = false, evidencePa
   // publish exactly the prepared archive, not silently reuse a modified source tree.
   auth = await loadAuth({ registry: manifest.npmRegistry });
   try {
-    // Never fall back to the short-lived login session and five interactive prompts.
+    // Never fall back to the short-lived login session and six interactive prompts.
     // Reject missing/expired credentials before publishing even the native crate.
     npm(['whoami', '--registry', manifest.npmRegistry]);
     const pending = [];

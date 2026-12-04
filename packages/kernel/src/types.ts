@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ModuleHistoryEntry, StageReport } from './modules/index';
+import type { ModuleHistoryEntry, StageReport } from './modules/index.js';
 
 export const KERNEL_ABI_VERSION = 1 as const;
 

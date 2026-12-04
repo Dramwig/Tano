@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { createKernel, DEFAULT_OBSERVE_MS, KERNEL_ABI_VERSION, type KernelModule, type ModuleContext } from './index';
+import { DEFAULT_OBSERVE_MS } from './kernel';
+import { createKernel, KERNEL_ABI_VERSION, type KernelModule, type ModuleContext } from './index';
 
 function versioned(version: string, activate: KernelModule['activate']): KernelModule {
   return {

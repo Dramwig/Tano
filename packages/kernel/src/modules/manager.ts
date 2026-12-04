@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-import { errorMessage } from '../scope';
-import type { BootGuardStore, SandboxedModulePackage } from '../sandbox/index';
-import type { ModuleManifest, SwapResult } from '../types';
-import type { CapabilityBindingPlan } from './capability-bindings';
-import { MODULE_HISTORY_LIMIT, requestsModulePrivilege, type ApprovalPresenter, type InstallFailure, type InstallResult, type KernelNotice, type ModuleHistoryEntry, type ModuleStore, type StageCheck, type StageReport, type StageResult } from './index';
-import { checkPackageSize, packageBytes, packageDiff, packageHash, parseSandboxPackage } from './package';
+import { errorMessage } from '../scope.js';
+import type { BootGuardStore, SandboxedModulePackage } from '../sandbox/index.js';
+import type { ModuleManifest, SwapResult } from '../types.js';
+import type { CapabilityBindingPlan } from './capability-bindings.js';
+import { MODULE_HISTORY_LIMIT, requestsModulePrivilege, type ApprovalPresenter, type InstallFailure, type InstallResult, type KernelNotice, type ModuleHistoryEntry, type ModuleStore, type StageCheck, type StageReport, type StageResult } from './index.js';
+import { checkPackageSize, packageBytes, packageDiff, packageHash, parseSandboxPackage } from './package.js';
 
 const MAX_DRAFTS = 32;
 
@@ -21,7 +21,7 @@ export function stageInput(input: unknown): { pkg: unknown } | { copyId: string 
     if (Object.hasOwn(input, 'copyId')) {
       const { copyId } = input as { copyId: unknown };
       if (hasPackage || typeof copyId !== 'string' || !copyId.trim()) {
-        throw new Error('预检只接受一个 pkg 或 copyId 参数');
+        throw new Error('Stage requires exactly one of pkg and copyId');
       }
       return { copyId };
     }
@@ -206,7 +206,7 @@ export function createModuleManager(options: {
     async stage(input: unknown) {
       try {
         const selection = stageInput(input);
-        if ('copyId' in selection) throw new Error('工作副本只对创建它的模块可见');
+        if ('copyId' in selection) throw new Error('Working copies are private to the creating module');
         return stagePackage(selection.pkg, 'user', true);
       } catch (error) {
         return stageFailure(error);

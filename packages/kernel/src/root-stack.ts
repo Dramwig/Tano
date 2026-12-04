@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ModuleScope } from './scope';
-import type { Disposer, ModuleManifest } from './types';
+import type { ModuleScope } from './scope.js';
+import type { Disposer, ModuleManifest } from './types.js';
 
 export type TakeoverRenderer = (bar: HTMLElement, manifest: ModuleManifest, exit: () => void) => Disposer | void;
 
@@ -100,7 +100,7 @@ export class RootStack {
         name.textContent = scope.manifest.id;
         const exit = doc.createElement('button');
         exit.type = 'button';
-        exit.textContent = '退出并返回工作台';
+        exit.textContent = 'Exit takeover';
         exit.addEventListener('click', () => this.exit?.());
         bar.append(name, exit);
       }

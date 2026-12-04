@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { StageResult } from '../modules/index';
-import { parseSandboxPackage } from '../modules/package';
-import type { SandboxedModulePackage } from '../sandbox/index';
-import type { ModuleManifest } from '../types';
+import type { StageResult } from '../modules/index.js';
+import { parseSandboxPackage } from '../modules/package.js';
+import type { SandboxedModulePackage } from '../sandbox/index.js';
+import type { ModuleManifest } from '../types.js';
 import {
   AGENT_HARNESS, AGENT_SUITE_CONTRACT, AGENT_SUITE_ID, MODULES_CAPABILITY, REQUIRED_AGENT_TOOLS,
   type AgentHarnessDescription, type AgentSelfTestReport,
-} from './contract';
+} from './contract.js';
 
 const toolName = /^kernel_[a-z][a-z0-9_]{0,55}$/;
 

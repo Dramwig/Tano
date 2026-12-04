@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { KERNEL_ABI_VERSION, type ModuleManifest } from './types';
-import { copyCapabilityConfig } from './modules/capability-config';
+import { KERNEL_ABI_VERSION, type ModuleManifest } from './types.js';
+import { copyCapabilityConfig } from './modules/capability-config.js';
 
 const moduleId = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
 const origins = new Set(['factory', 'user', 'workspace', 'community']);

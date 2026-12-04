@@ -135,7 +135,6 @@ test('null placeholder stays in place when entering and leaving editing', async 
   });
   const panel = page.locator('.frontmatter-panel');
   await expect(panel).toBeVisible();
-  await panel.evaluate(el => { el.open = true; });
   const row = panel.locator('[data-property-name="empty"]');
   const next = panel.locator('[data-property-name="after"]');
   const metrics = locator => locator.evaluate(el => {
@@ -144,6 +143,11 @@ test('null placeholder stays in place when entering and leaving editing', async 
   });
   for (const width of [1280, 500]) {
     await page.setViewportSize({ width, height: 900 });
+    await expect(row).toBeAttached();
+    if (!(await panel.locator('.frontmatter-chevron').evaluate(el => el.classList.contains('is-expanded')))) {
+      await panel.locator('summary').click();
+    }
+    await settleProperties(panel);
     const preview = row.locator('.frontmatter-property-value');
     await expect(preview).toBeVisible();
     await settleProperties(panel);

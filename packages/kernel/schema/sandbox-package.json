@@ -1,0 +1,152 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "SPDX-License-Identifier: Apache-2.0",
+  "$id": "urn:kernel:sandbox-package:1",
+  "type": "object",
+  "required": [
+    "manifest",
+    "worker"
+  ],
+  "properties": {
+    "manifest": {
+      "allOf": [
+        {
+          "$ref": "urn:kernel:manifest:1"
+        },
+        {
+          "properties": {
+            "origin": {
+              "enum": [
+                "factory",
+                "user"
+              ]
+            },
+            "domain": {
+              "const": "sandboxed"
+            },
+            "id": {
+              "maxLength": 120
+            },
+            "version": {
+              "maxLength": 80
+            },
+            "requires": {
+              "maxItems": 32,
+              "items": {
+                "properties": {
+                  "name": {
+                    "maxLength": 120
+                  }
+                }
+              }
+            },
+            "provides": {
+              "maxItems": 32,
+              "items": {
+                "maxLength": 120
+              }
+            },
+            "surfaces": {
+              "maxItems": 32,
+              "items": {
+                "maxLength": 120
+              }
+            }
+          }
+        }
+      ]
+    },
+    "worker": {
+      "type": "string"
+    },
+    "ui": {
+      "type": "object",
+      "required": [
+        "html",
+        "css",
+        "source"
+      ],
+      "properties": {
+        "html": {
+          "type": "string"
+        },
+        "css": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "manifest": {
+            "required": [
+              "surfaces"
+            ],
+            "properties": {
+              "surfaces": {
+                "contains": {
+                  "const": "root"
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "ui"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "ui"
+        ]
+      },
+      "then": {
+        "anyOf": [
+          {
+            "properties": {
+              "manifest": {
+                "required": [
+                  "surfaces"
+                ],
+                "properties": {
+                  "surfaces": {
+                    "contains": {
+                      "const": "root"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "manifest": {
+                "required": [
+                  "requires"
+                ],
+                "properties": {
+                  "requires": {
+                    "contains": {
+                      "required": [
+                        "config"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

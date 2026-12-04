@@ -64,7 +64,7 @@ export async function prepareRegistry(root = repository, npmCli = process.env.np
     Boolean(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim());
   const path = join(out, 'core-registry.json');
   await writeFile(path, JSON.stringify(manifest, null, 2) + '\n');
-  console.log(`Prepared five npm packages and one Rust crate: ${path}${manifest.dirty ? ' (development preview; not publishable)' : ''}`);
+  console.log(`Prepared six npm packages and one Rust crate: ${path}${manifest.dirty ? ' (development preview; not publishable)' : ''}`);
   return manifest;
 }
 

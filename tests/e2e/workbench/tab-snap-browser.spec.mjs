@@ -74,7 +74,7 @@ for (const count of [0, 2, 10]) test(`incoming auxiliary tab reserves track spac
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()).replace('const tabsEnabled = native && !mobile;', 'const tabsEnabled = true;') });
   });
-  await page.route('**/DesktopTabs.vue', async route => {
+  await page.route(url => url.pathname.endsWith('/DesktopTabs.vue') && !url.searchParams.has('type'), async route => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text())
       .replace('const windowContext = useWindowContext();', 'const windowContext = { ...useWindowContext(), native: { listen: async () => () => {} } };') });
@@ -167,7 +167,7 @@ for (const direction of ['auxiliary-to-main', 'main-to-auxiliary']) test(`active
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()).replace('const tabsEnabled = native && !mobile;', 'const tabsEnabled = true;') });
   });
-  await page.route('**/DesktopTabs.vue', async route => {
+  await page.route(url => url.pathname.endsWith('/DesktopTabs.vue') && !url.searchParams.has('type'), async route => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text())
       .replace('const windowContext = useWindowContext();', 'const windowContext = { ...useWindowContext(), native: { listen: async () => () => {} } };') });
@@ -619,7 +619,7 @@ test('native tab drag stays alive through snapping and hands an outside release 
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()).replace('const tabsEnabled = native && !mobile;', 'const tabsEnabled = true;') });
   });
-  await page.route('**/DesktopTabs.vue', async route => {
+  await page.route(url => url.pathname.endsWith('/DesktopTabs.vue') && !url.searchParams.has('type'), async route => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text())
       .replace('const windowContext = useWindowContext();', `const windowContext = { ...useWindowContext(), native: {

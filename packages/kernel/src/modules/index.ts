@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { SandboxedModulePackage } from '../sandbox/index';
-import type { ModuleManifest, SwapPhase } from '../types';
+import type { SandboxedModulePackage } from '../sandbox/index.js';
+import type { ModuleManifest, SwapPhase } from '../types.js';
 
 export const MODULE_HISTORY_LIMIT = 5;
 export const MODULES_CAPABILITY = 'kernel.modules';

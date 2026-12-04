@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0
+import { SANDBOX_LIMITS, type SandboxExecutor, type SandboxedModulePackage } from '../sandbox/index.js';
+
+export type ConformanceCase = 'lifecycle' | 'message-size' | 'message-rate' | 'navigation';
+export const conformanceCases: readonly ConformanceCase[] = ['lifecycle', 'message-size', 'message-rate', 'navigation'];
+
+/** Run each case in a connected, visible DOM container reserved for this test. */
+export async function checkExecutor(executor: SandboxExecutor, container: HTMLElement, scenario: ConformanceCase) {
+  const controller = new AbortController();
+  let failed!: (reason: unknown) => void;
+  const failure = new Promise<unknown>(resolve => { failed = resolve; });
+  const worker = {
+    lifecycle: "await kernel.provide('echo', { echo: value => kernel.capability('peer').echo(value) });",
+    'message-size': `postMessage({ type: 'log', level: 'info', message: 'a'.repeat(${SANDBOX_LIMITS.messageBytes}) });`,
+    'message-rate': `for (let i = 0; i <= ${SANDBOX_LIMITS.callsPerSecond}; i++) kernel.log('info', 'sample');`,
+    navigation: '',
+  }[scenario];
+  const pkg: SandboxedModulePackage = {
+    manifest: { id: 'conformance', version: '1', abi: 1, domain: 'sandboxed', origin: 'user', surfaces: ['root'] },
+    worker, ui: { html: '<p>View ready</p>', css: '', source: 'kernelView.onState(() => {});' },
+  };
+  const instance = executor.start(pkg, {
+    signal: controller.signal, uiHost: container,
+    async onCall(call) { return call.kind === 'capability' ? call.args[0] : null; },
+    onLog() {}, onFailure: failed,
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Executor conformance timed out: ${scenario}`)), SANDBOX_LIMITS.startupMs);
+  });
+  async function check() {
+    if (scenario === 'lifecycle' || scenario === 'navigation') {
+      await instance.ready;
+      const probe = await instance.probe();
+      if (!probe || probe.emptyRender || probe.rootRect.width <= 0) throw new Error('Missing view probe');
+      if (scenario === 'lifecycle') {
+        await instance.ping();
+        if (await instance.call('echo', 'echo', [42]) !== 42) throw new Error('RPC echo failed');
+        instance.terminate();
+        const closed = await instance.ping().then(() => false, () => true);
+        if (!closed || container.querySelector('iframe')) throw new Error('Termination did not retire the instance');
+        return;
+      }
+      const frame = container.querySelector('iframe');
+      if (!frame) throw new Error('Missing view frame');
+      frame.srcdoc = '<p>Navigation fixture</p>';
+    }
+    const reason = String(await failure);
+    const expected = { 'message-size': /size|limit|large/i, 'message-rate': /rate/i, navigation: /./ }[scenario];
+    if (scenario === 'navigation' && container.querySelector('iframe')) throw new Error('Unapproved navigation retained a live frame');
+    if (!expected.test(reason)) throw new Error(`Unexpected failure for ${scenario}: ${reason}`);
+  }
+  try { await Promise.race([check(), deadline]); }
+  finally { clearTimeout(timer); controller.abort(); instance.terminate(); }
+}
