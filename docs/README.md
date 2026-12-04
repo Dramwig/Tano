@@ -32,6 +32,7 @@ Tano is a File-Native Workspace: real files remain the source of truth while peo
 | [Tano Assistant (ZH)](ai/assistant.md) | BYOK connections, references, review, and external proposals |
 | [Assistant evaluation (ZH)](ai/assistant-evaluation.md) | Real-model acceptance and scoring rubric |
 | [AI / LLM collaboration plan (ZH)](ai/ai-collaboration.md) | Current implementation, boundaries, and roadmap |
+| [Assistant conversation view protocol (ZH)](ai/assistant-conversation.md) | Host-owned conversations, candidate probes, sandbox events and intents |
 | [Chat and assistant boundary (ZH)](ai/chat-and-assistant.md) | Boundary between cloud chat and local agents |
 | [Agent Core contribution guide (ZH)](ai/agent-core-contribution.md) | Sanitized diagnostics and open-source Core issue/PR workflow |
 

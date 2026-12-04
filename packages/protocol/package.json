@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./agent-identities": "./src/domain/agent-identities.ts",
     "./agent-inbox": "./src/domain/agent-inbox.ts",
+    "./assistant-conversation": "./src/conversation/index.ts",
     "./assistant-completion": "./src/domain/assistant/assistant-completion.ts",
     "./assistant-engine": "./src/domain/assistant/assistant-engine.ts",
     "./assistant-execution": "./src/domain/assistant/assistant-execution.ts",
