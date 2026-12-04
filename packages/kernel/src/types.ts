@@ -19,13 +19,19 @@ export interface CapabilityRequirement {
   readonly config?: CapabilityConfig;
 }
 
+export interface CapabilityHandleFactory<T> {
+  forCaller(caller: CapabilityCaller): T;
+}
+
 export interface CapabilityBinding {
+  probe?(moduleId: string, config: CapabilityConfig, caller: CapabilityCaller): Promise<StageReport | void>;
   validate(config: CapabilityConfig, manifest: ModuleManifest): StageReport | void;
   describe(config: CapabilityConfig, manifest: ModuleManifest): readonly string[];
   bind(moduleId: string, config: CapabilityConfig, context: CapabilityCaller): Disposer;
 }
 
 export interface CapabilityCaller {
+  readonly phase: 'candidate' | 'active';
   readonly manifest: ModuleManifest;
   readonly signal: AbortSignal;
 }
@@ -58,7 +64,7 @@ export interface ModuleContext {
   readonly signal: AbortSignal;
   capability<T>(name: string): T;
   optionalCapability<T>(name: string): T | undefined;
-  provide<T>(name: string, impl: T, effects?: CapabilityEffects): void;
+  provide<T>(name: string, impl: CapabilityHandleFactory<T> | T, effects?: CapabilityEffects): void;
   mount(slot: string, render: (host: HTMLElement) => Disposer | void): void;
   onDispose(fn: Disposer): void;
   log(level: LogLevel, message: string, data?: unknown): void;
@@ -89,7 +95,7 @@ export interface KernelInspection {
   moduleHistory: ModuleHistoryEntry[];
 }
 
-export type SwapPhase = 'stage' | 'activate' | 'migrate' | 'observe' | 'self-test' | 'commit';
+export type SwapPhase = 'stage' | 'activate' | 'migrate' | 'observe' | 'probe' | 'self-test' | 'commit';
 export type SwapResult =
   | { ok: true; migrated: boolean; pending?: 'turn-end' }
-  | { ok: false; phase: SwapPhase; error: string };
+  | { ok: false; phase: SwapPhase; error: string; report?: StageReport };

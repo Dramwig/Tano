@@ -3,7 +3,7 @@ import type { ModuleScope } from './scope.js';
 import { planCapabilityBindings, type BindingProvider, type CapabilityBindingPlan } from './modules/capability-bindings.js';
 import { createStorageCapability, STORAGE_CAPABILITY, type StorageDriver } from './storage.js';
 import { isSandboxMethod } from './sandbox/index.js';
-import type { CapabilityBinding, CapabilityEffects, Disposer, ModuleManifest } from './types.js';
+import type { CapabilityBinding, CapabilityCaller, CapabilityEffects, Disposer, ModuleManifest } from './types.js';
 import { MODULES_CAPABILITY } from './modules/index.js';
 
 const STAGED = Object.freeze({ ok: false, reason: 'staged' } as const);
@@ -11,6 +11,8 @@ const STAGED = Object.freeze({ ok: false, reason: 'staged' } as const);
 interface Provider {
   scope?: ModuleScope;
   value: unknown;
+  createHandle?: (caller: CapabilityCaller) => unknown;
+  writes?: readonly string[];
   reads?: ReadonlySet<string>;
   binding?: CapabilityBinding;
   contextual?: ReadonlySet<string>;
@@ -61,7 +63,7 @@ export class CapabilityTable {
     return available.flatMap(({ name, provider }) => {
       const value = provider.value;
       const keys = value && typeof value === 'object' ? Object.keys(value) : [];
-      const methods = keys.filter(method => isSandboxMethod(method) && methodOf(value, method));
+      const methods = provider.createHandle ? [...new Set([...(provider.reads ?? []), ...(provider.writes ?? [])])] : keys.filter(method => isSandboxMethod(method) && methodOf(value, method));
       if (!methods.length && !provider.binding && !provider.documentation) return [];
       return [{
         name,
@@ -78,8 +80,8 @@ export class CapabilityTable {
     return planCapabilityBindings(manifest, name => this.#resolve(name));
   }
 
-  applyBindings(scope: ModuleScope, plan: CapabilityBindingPlan) {
-    plan.apply(scope, (capability, provider, withdraw) => {
+  applyBindings(scope: ModuleScope, plan: CapabilityBindingPlan, caller: CapabilityCaller) {
+    plan.apply(caller, (capability, provider, withdraw) => {
       const binding = {
         moduleId: scope.manifest.id, capability, provider,
         revoke: (): ReturnType<Disposer> => {
@@ -102,6 +104,16 @@ export class CapabilityTable {
     let replacing = previous;
     let published = false;
 
+    const caller: CapabilityCaller = Object.freeze({
+      manifest: scope.manifest, signal: scope.signal,
+      get phase() { return staged && !published ? 'candidate' as const : 'active' as const; },
+    });
+    const handles = new WeakMap<Provider, unknown>();
+    const implementation = (provider: Provider) => {
+      if (!provider.createHandle) return provider.value;
+      if (!handles.has(provider)) handles.set(provider, provider.createHandle(caller));
+      return handles.get(provider);
+    };
     const resolve = (name: string) => {
       if (scoped?.name === name) return scoped;
       const provider = this.#resolve(name);
@@ -124,21 +136,22 @@ export class CapabilityTable {
     const call = (name: string, method: string, args: readonly unknown[]) => {
       if (!isSandboxMethod(method) || !Array.isArray(args)) throw new Error('Invalid capability call');
       const provider = requireProvider(name);
-      const invoke = methodOf(provider.value, method);
+      const value = implementation(provider);
+      const invoke = methodOf(value, method);
       if (!invoke) throw new Error(`Unknown method "${method}" for capability "${name}"`);
       if (staged && !published && !provider.reads?.has(method)) {
         if (name === scoped?.name) scoped.onStagedWrite?.(method, args);
         return STAGED;
       }
-      const callArgs = provider.contextual?.has(method) ? [{ manifest: scope.manifest, signal: scope.signal }, ...args] : args;
-      return Reflect.apply(invoke, provider.value, callArgs);
+      const callArgs = provider.contextual?.has(method) ? [caller, ...args] : args;
+      return Reflect.apply(invoke, value, callArgs);
     };
     const handle = (name: string, provider: Provider) => {
-      const { value } = provider;
+      const value = implementation(provider);
       if (!staged || !value || (typeof value !== 'object' && typeof value !== 'function')) return value;
       if (typeof value === 'function') {
         return (...args: unknown[]) => {
-          const current = requireProvider(name).value;
+          const current = implementation(requireProvider(name));
           if (typeof current !== 'function') throw new Error(`Invalid callable capability "${name}"`);
           return published ? Reflect.apply(current, undefined, args) : STAGED;
         };
@@ -160,6 +173,7 @@ export class CapabilityTable {
     };
 
     return {
+      caller,
       capability<T>(name: string): T {
         return handle(name, requireProvider(name)) as T;
       },
@@ -178,7 +192,10 @@ export class CapabilityTable {
         assertAvailable(name);
         const reads = effects?.reads ? new Set(effects.reads) : undefined;
         for (const method of effects?.writes ?? []) reads?.delete(method);
-        const provider = {
+        const factory = scope.manifest.domain === 'trusted' && methodOf(value, 'forCaller');
+        const provider: Provider = {
+          createHandle: factory ? caller => Reflect.apply(factory, value, [caller]) : undefined,
+          writes: effects?.writes,
           scope, value, reads, binding: effects?.binding,
           contextual: effects?.contextual && new Set(effects.contextual),
           documentation: effects?.documentation,

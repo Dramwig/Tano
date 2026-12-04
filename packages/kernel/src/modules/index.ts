@@ -34,7 +34,8 @@ export interface ModuleVersion {
 export interface ModuleStore {
   ids(): readonly string[];
   history(id: string): readonly ModuleVersion[];
-  save(id: string, versions: readonly ModuleVersion[], selected?: 'history' | 'factory'): void;
+  save(id: string, versions: readonly ModuleVersion[], selected?: 'history' | 'factory' | 'disabled'): void;
+  isDisabled?(id: string): boolean;
   selectsFactory?(id: string): boolean;
 }
 
@@ -54,7 +55,7 @@ export type ApprovalPresenter = (request: ModuleApproval, signal?: AbortSignal) 
 export type StageResult =
   | { ok: true; draftId: string; report: StageReport; bytes: number; hash: string }
   | { ok: false; phase: 'stage'; error: string; report: StageReport };
-export type InstallFailure = { ok: false; phase: SwapPhase | 'approval' | 'history'; error: string };
+export type InstallFailure = { ok: false; phase: SwapPhase | 'approval' | 'history'; error: string; report?: StageReport };
 export type InstallResult =
   | { ok: true; id: string; version: string; hash: string; migrated: boolean; pending?: 'turn-end' }
   | InstallFailure;

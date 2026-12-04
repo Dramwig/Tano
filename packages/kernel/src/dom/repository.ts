@@ -4,6 +4,7 @@ import { MODULE_HISTORY_LIMIT, parseSandboxPackage, type BootGuardStore, type Mo
 const MODULES_KEY = 'tano.kernel.modules.v1';
 const BOOT_KEY = 'tano.kernel.boot.v1';
 const FACTORY_DEFAULTS = '$factoryDefaults';
+const DISABLED = '$disabledSeeds';
 const moduleId = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
 
 export function createKernelRepository(storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): { moduleStore: ModuleStore; bootGuard: BootGuardStore } {
@@ -19,8 +20,8 @@ export function createKernelRepository(storage: Pick<Storage, 'getItem' | 'setIt
     }
     return saved;
   };
-  function factoryDefaults(modules: Record<string, unknown>): string[] {
-    const ids = modules[FACTORY_DEFAULTS] ?? [];
+  function savedIds(modules: Record<string, unknown>, key: string): string[] {
+    const ids = modules[key] ?? [];
     if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !moduleId.test(id))) {
       throw new Error('Invalid selected module versions');
     }
@@ -45,14 +46,18 @@ export function createKernelRepository(storage: Pick<Storage, 'getItem' | 'setIt
           return { pkg: parsed, hash, bytes, approvedAt, ...(privileged === true && { privileged }) };
         });
       },
-      selectsFactory: id => factoryDefaults(readModules()).includes(id),
+      selectsFactory: id => savedIds(readModules(), FACTORY_DEFAULTS).includes(id),
+      isDisabled: id => savedIds(readModules(), DISABLED).includes(id),
       save(id, versions, selected) {
         const modules = readModules();
-        const factory = new Set(factoryDefaults(modules));
+        const factory = new Set(savedIds(modules, FACTORY_DEFAULTS));
+        const disabled = new Set(savedIds(modules, DISABLED));
+        if (selected === 'disabled') disabled.add(id);
+        else if (selected) disabled.delete(id);
         if (selected === 'factory') factory.add(id);
         if (selected === 'history') factory.delete(id);
         storage.setItem(MODULES_KEY, JSON.stringify({
-          ...modules, [id]: versions.slice(0, MODULE_HISTORY_LIMIT), [FACTORY_DEFAULTS]: [...factory],
+          ...modules, [id]: versions.slice(0, MODULE_HISTORY_LIMIT), [FACTORY_DEFAULTS]: [...factory], [DISABLED]: [...disabled],
         }));
       },
     },

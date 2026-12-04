@@ -85,6 +85,27 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+it('enables optional factory seeds with approval and preserves user history on disable', async () => {
+  vi.useFakeTimers();
+  const user = modulePackage('test.optional', '2', false);
+  const seed = { ...user, manifest: { ...user.manifest, version: '1', origin: 'factory' as const } };
+  const { kernel, approve, started, save } = await fixture({ factorySeeds: [seed] });
+  await kernel.restoreAfterBoot();
+  expect(started).not.toHaveBeenCalled();
+  const enabling = kernel.enableFactorySeed('test.optional');
+  await vi.waitFor(() => expect(started).toHaveBeenCalledOnce());
+  await vi.advanceTimersByTimeAsync(DEFAULT_OBSERVE_MS);
+  expect(await enabling).toMatchObject({ ok: true, version: '1' });
+  expect(approve).toHaveBeenCalledBefore(started);
+  expect(await install(kernel, user)).toMatchObject({ ok: true, version: '2' });
+  const reverting = kernel.rollback('test.optional');
+  await vi.waitFor(() => expect(started).toHaveBeenCalledTimes(3));
+  await vi.advanceTimersByTimeAsync(DEFAULT_OBSERVE_MS);
+  expect(await reverting).toMatchObject({ ok: true, version: '1' });
+  await kernel.disableFactorySeed('test.optional');
+  expect(save).toHaveBeenLastCalledWith('test.optional', [expect.objectContaining({ pkg: user })], 'disabled');
+});
+
 it('loads a user package through the executor only after approval and supervises its scope', async () => {
   vi.useFakeTimers();
   const { kernel, started, approve, instances, setPending } = await fixture();

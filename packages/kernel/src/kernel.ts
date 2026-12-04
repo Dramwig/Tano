@@ -11,7 +11,7 @@ import { createModuleManager, stageFailure, stageInput } from './modules/manager
 import { parseSandboxPackage } from './modules/package.js';
 import { createWorkingCopies } from './modules/working-copies.js';
 import { boundToolResult, summarizeInspection, summarizeStage } from './modules/tool-results.js';
-import { MODULES_CAPABILITY, requestsModulePrivilege, type ApprovalPresenter, type InstallResult, type KernelNotice, type ModuleStore, type StageCheck } from './modules/index.js';
+import { MODULES_CAPABILITY, requestsModulePrivilege, type ApprovalPresenter, type InstallResult, type KernelNotice, type ModuleStore, type StageCheck, type StageReport } from './modules/index.js';
 import { renderRecovery, type RecoveryCopy } from './recovery.js';
 import { RootStack, type TakeoverRenderer } from './root-stack.js';
 import { activateSandbox } from './sandbox/activation.js';
@@ -46,6 +46,7 @@ export interface KernelOptions {
   renderTakeover?: TakeoverRenderer;
   onTakeover?: (manifest: ModuleManifest | undefined) => void;
   onNotice?: (notice: KernelNotice) => void;
+  factorySeeds?: readonly SandboxedModulePackage[];
   factoryAgentSuite?: SandboxedModulePackage;
   onRestoreFactoryAgent?: () => void;
 }
@@ -100,6 +101,11 @@ export function createKernel(options: KernelOptions = {}) {
   let recovery: Promise<void> | undefined;
   let activeTurn: ReturnType<typeof createAgentTurn> | undefined;
   let restoring = false;
+  const seeds = new Map<string, SandboxedModulePackage>();
+  for (const input of [...options.factorySeeds ?? [], ...options.factoryAgentSuite ? [options.factoryAgentSuite] : []]) {
+    const seed = parseSandboxPackage(input, 'factory');
+    seeds.set(seed.manifest.id, seed);
+  }
   const manager = createModuleManager({
     store: options.moduleStore, bootGuard: options.bootGuard, approve: options.approve,
     stageCheck: options.stageCheck, onNotice: options.onNotice,
@@ -109,18 +115,22 @@ export function createKernel(options: KernelOptions = {}) {
       return id !== AGENT_SUITE_ID && current?.scope.signal.aborted ? undefined : current?.hash;
     },
     readSource,
-    factorySource: id => id === AGENT_SUITE_ID ? options.factoryAgentSuite : undefined,
+    factorySource: id => seeds.get(id),
     beforeAuthorize: id => id === AGENT_SUITE_ID
       ? activeTurn?.discard('A new agent suite installation was requested') : undefined,
     validateUserPackage: ({ manifest }) => {
       validateSuiteManifest(manifest);
       if (manifest.id === 'tano.workbench' ||
-        (manifest.id !== AGENT_SUITE_ID && modules.get(manifest.id)?.scope.manifest.origin === 'factory')) {
+        (!canReplaceFactory(manifest.id) && modules.get(manifest.id)?.scope.manifest.origin === 'factory')) {
         throw new Error(`Factory module ${manifest.id} cannot be replaced`);
       }
     },
     apply: applySandbox,
   });
+
+  function canReplaceFactory(id: string) {
+    return id === AGENT_SUITE_ID || (seeds.has(id) && modules.get(id)?.scope.manifest.domain === 'sandboxed');
+  }
 
   function recordError(record: ModuleRecord, message: string) {
     record.lastError = message;
@@ -149,7 +159,7 @@ export function createKernel(options: KernelOptions = {}) {
     if (manifest.domain !== 'sandboxed' || !requestsModulePrivilege(manifest)) return undefined;
     // Sandboxed scopes are created by the manager only after approval or
     // validation of an already approved record.
-    const { forStage, ...workingCopies } = createWorkingCopies(readSource, signal);
+    const { forStage, ...workingCopies } = createWorkingCopies(id => readSource(id) ?? seeds.get(id) ?? null, signal);
     function requestSignal() {
       const turnSignal = manifest.id === AGENT_SUITE_ID ? activeTurn?.signal : undefined;
       return AbortSignal.any([signal, AbortSignal.timeout(SANDBOX_LIMITS.approvalMs), ...(turnSignal ? [turnSignal] : [])]);
@@ -269,7 +279,7 @@ export function createKernel(options: KernelOptions = {}) {
       context.signal.throwIfAborted();
       access.checkRequirements();
       access.checkProviders();
-      capabilities.applyBindings(record.scope, bindings);
+      capabilities.applyBindings(record.scope, bindings, access.caller);
       markActive(record);
       access.publish();
     } catch (error) {
@@ -318,7 +328,7 @@ export function createKernel(options: KernelOptions = {}) {
       bindings.assertAvailable();
       validateSuiteManifest(pkg.manifest);
       const current = modules.get(id);
-      if (candidates.has(id) || (id !== AGENT_SUITE_ID && current?.scope.manifest.origin === 'factory') ||
+      if (candidates.has(id) || (!canReplaceFactory(id) && current?.scope.manifest.origin === 'factory') ||
         (current?.state === 'registered' && !current.scope.signal.aborted)) {
         throw new Error(`Module ${id} cannot be replaced`);
       }
@@ -367,6 +377,7 @@ export function createKernel(options: KernelOptions = {}) {
     let sandbox: ReturnType<typeof activateSandbox> | undefined;
     let bootGuardSet = false;
     let migrated = false;
+    let probeReport: StageReport | undefined;
 
     function clearBootGuard() {
       if (!bootGuardSet) return;
@@ -388,7 +399,7 @@ export function createKernel(options: KernelOptions = {}) {
       try { clearBootGuard(); }
       catch (guardError) { recordError(candidate, errorMessage(guardError)); }
       release();
-      return { ok: false, phase, error: message };
+      return { ok: false, phase, error: message, ...(probeReport?.errors.length && { report: probeReport }) };
     }
 
     async function commit(): Promise<SwapResult> {
@@ -400,7 +411,7 @@ export function createKernel(options: KernelOptions = {}) {
         access.checkRequirements();
         access.checkProviders();
         view.checkAvailable();
-        capabilities.applyBindings(candidate.scope, bindings);
+        capabilities.applyBindings(candidate.scope, bindings, access.caller);
         clearBootGuard();
         save?.();
         view.commit();
@@ -445,6 +456,11 @@ export function createKernel(options: KernelOptions = {}) {
       context.signal.throwIfAborted();
       view.checkDeclaredMounts();
       if (candidate.lastError !== undefined) throw new Error(candidate.lastError);
+
+      phase = 'probe';
+      probeReport = await bindings.probe(access.caller);
+      if (probeReport.errors.length) throw new Error(probeReport.errors[0].message);
+      context.signal.throwIfAborted();
 
       if (id === AGENT_SUITE_ID && 'worker' in next) {
         phase = 'self-test';
@@ -521,7 +537,7 @@ export function createKernel(options: KernelOptions = {}) {
 
   async function loadFactoryAgent(select: boolean): Promise<InstallResult> {
     try {
-      const factory = options.factoryAgentSuite;
+      const factory = seeds.get(AGENT_SUITE_ID);
       if (!factory || factory.manifest.id !== AGENT_SUITE_ID) throw new Error('The factory agent source is unavailable');
       const { pkg, hash, report, bindings } = await manager.prepare(factory, 'factory');
       if (report.errors.length) throw new Error(report.errors[0].message);
@@ -550,7 +566,7 @@ export function createKernel(options: KernelOptions = {}) {
   async function restoreAfterBoot(factoryOnly = false) {
     restoring = true;
     try {
-      await manager.restoreAfterBoot(factoryOnly, options.factoryAgentSuite && (async () => {
+      await manager.restoreAfterBoot(factoryOnly, seeds.get(AGENT_SUITE_ID) && (async () => {
         const result = await loadFactoryAgent(false);
         if (!result.ok) options.onNotice?.({ kind: 'sandbox-failure', id: AGENT_SUITE_ID, message: result.error });
       }));
@@ -614,6 +630,11 @@ export function createKernel(options: KernelOptions = {}) {
   }
 
   return { attachRoot: (host: HTMLElement) => surfaces.root.attach(host), load, swap, unload, inspect, inspectSummary, enterRecovery,
+    enableFactorySeed: manager.enableFactorySeed,
+    async disableFactorySeed(id: string) {
+      if (id === AGENT_SUITE_ID || !seeds.has(id)) throw new Error('Unknown optional factory seed');
+      await manager.disableFactorySeed(id, () => unload(id));
+    },
     stage: manager.stage, install: manager.install, rollback: manager.rollback, restoreAfterBoot, exitTakeover,
     harness, rollbackAgentSuite, restoreFactoryAgent: () => loadFactoryAgent(true) };
 }

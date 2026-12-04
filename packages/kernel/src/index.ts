@@ -16,6 +16,7 @@ export { MODULE_HISTORY_LIMIT, MODULES_CAPABILITY, type ApprovalPresenter, type 
 export { parseSandboxPackage, packageBytes } from './modules/package.js';
 export type {
   CapabilityBinding,
+  CapabilityHandleFactory,
   CapabilityCaller,
   CapabilityConfig,
   CapabilityEffects,
