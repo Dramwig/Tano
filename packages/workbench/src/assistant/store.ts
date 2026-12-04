@@ -412,6 +412,14 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     if (!target) throw new Error('请先配置支持语音转录的 API 模型连接');
     return transport.transcribe(target.id, request, signal);
   }
+  const stopping = ref(false);
+  function startRequest() {
+    const abort = new AbortController();
+    controller = abort;
+    stopping.value = false;
+    abort.signal.addEventListener('abort', () => { if (controller === abort) stopping.value = true; }, { once: true });
+    return abort;
+  }
   let controller: AbortController | undefined;
   let generation = 0;
   let persistTask = Promise.resolve();
@@ -608,7 +616,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     if (!connection.value) { error.value = assistantConnectionRequiredMessage; return; }
     if (!isAssistantModelId(modelId.value)) { error.value = '请为当前对话选择模型'; return; }
     busy.value = true; error.value = ''; progress.value = '正在压缩上下文…';
-    const abort = new AbortController(); controller = abort;
+    const abort = startRequest();
     try {
       await compactSessionWithLlm({
         session: session.value,
@@ -622,7 +630,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       if (!abort.signal.aborted) error.value = String(reason);
     } finally {
       if (controller === abort) controller = undefined;
-      busy.value = false; progress.value = '';
+      busy.value = false; stopping.value = false; progress.value = '';
     }
   }
   async function forkSession(fromMessageId: string) {
@@ -774,7 +782,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     busy.value = true; error.value = ''; progress.value = assistantCopy(requestLocale).progress.reading;
     const startedAt = performance.now();
     let firstContentMs: number | undefined;
-    const abort = new AbortController(); controller = abort;
+    const abort = startRequest();
     let reply: AssistantMessage | undefined;
     let completedNormally = false;
     const workflowPolicy = !inline && !background
@@ -1121,7 +1129,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       }
       let nextDraft: AssistantQueuedMessage | undefined;
       if (epoch === generation) {
-        busy.value = false; progress.value = ''; controller = undefined;
+        busy.value = false; stopping.value = false; progress.value = ''; controller = undefined;
         if (queueEnabled && session.value?.id === target.id && !applying.value && !loading.value) {
           if (steerPending) {
             nextDraft = steerPending;
@@ -1235,7 +1243,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     steerPending = undefined; queuedMessages.value = []; workflowMode.value = null; dismissBtw();
     stop(); abortModels(); const epoch = ++generation;
     if (displayMode.value === 'fullscreen') setDisplayMode('sidebar');
-    busy.value = false; prompt.value = ''; files.value = []; attachments.value = []; pluginContextKeys.value = []; selection.value = null; session.value = null; sessions.value = [];
+    busy.value = false; stopping.value = false; prompt.value = ''; files.value = []; attachments.value = []; pluginContextKeys.value = []; selection.value = null; session.value = null; sessions.value = [];
     replyTarget.value = null;
     connectionId.value = ''; modelId.value = ''; models.value = []; modelsError.value = ''; modelsLoading.value = false;
     if (!key || !transport) return;
@@ -1304,7 +1312,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     stop();
     abortModels();
   });
-  return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, setCodingMode, toggleCodingMode, autoReferenceActiveFile, setAutoReferenceActiveFile, eagerUiTree, setEagerUiTree, workflowMode, setWorkflowMode, approvePlanAndExecute, synthesizeGrillToPlan, continueGoal, btw, askBtw, stopBtw, dismissBtw, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
+  return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, setCodingMode, toggleCodingMode, autoReferenceActiveFile, setAutoReferenceActiveFile, eagerUiTree, setEagerUiTree, workflowMode, setWorkflowMode, approvePlanAndExecute, synthesizeGrillToPlan, continueGoal, btw, askBtw, stopBtw, dismissBtw, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, stopping, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
     files, pluginContextKeys, togglePluginContext, availableSkills, refreshSkills, compactCurrentSession, forkSession, rollbackCodeRun, attachmentsEnabled, attachments, addClipboardAttachments, attachWorkspaceFile, removeAttachment, selection, prompt, hasDraft, setBuiltInPrompt, queuedMessages, enqueue, removeQueued, clearQueue, editQueued, steerQueued, steerDraft, resumeQueue, canTranscribeApi, transcribeAudio, error, progress, pendingUserInput, startDocumentDraft, submitUserInput, reasoningEffort, selectReasoningEffort, replyTarget, open, stop, settle, send, newSession, selectSession, deleteSession, review, verify,
     undo, reject, publishSuggestions, saveConnection, removeConnection, reloadConnections, checkConnection, readConnectionKey, queryQuota, saveQuota, rollbackAgentSuite, setManaged: (check: (id: string) => boolean) => { managed = check; } };
 }

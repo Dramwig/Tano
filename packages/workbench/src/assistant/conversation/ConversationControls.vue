@@ -1,6 +1,7 @@
 <!-- // SPDX-License-Identifier: Apache-2.0 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { t } from '../../i18n/i18n';
 import { resolveAssistantExtension, useWorkbenchRuntime } from '../../runtime';
 import ChangeDiff from '../components/proposals/ChangeDiff.vue';
 import AssistantChangeList from '../components/proposals/AssistantChangeList.vue';
@@ -39,15 +40,15 @@ watch(() => !!pending.value || restoring.value || !!error.value, async opened =>
 onBeforeUnmount(cancel);
 </script>
 <template>
-  <select aria-label="对话界面" :value="chrome.selected.value ? 'agent' : 'factory'" :disabled="waiting" @change="choose">
-    <option value="factory">出厂界面</option>
-    <option value="agent">{{ chrome.version.value ? 'agent.chat ' + chrome.version.value : '启用可改写的对话界面' }}</option>
+  <select :aria-label="t('对话界面')" :value="chrome.selected.value ? 'agent' : 'factory'" :disabled="waiting" @change="choose">
+    <option value="factory">{{ t('出厂界面') }}</option>
+    <option value="agent">{{ chrome.version.value ? 'agent.chat ' + chrome.version.value : t('启用可改写的对话界面') }}</option>
   </select>
-  <button v-if="chrome.version.value" type="button" class="icon-button" aria-label="恢复出厂对话界面" title="恢复出厂对话界面" @click="restoring = true">↶</button>
+  <button v-if="chrome.version.value" type="button" class="icon-button" :aria-label="t('恢复出厂对话界面')" :title="t('恢复出厂对话界面')" @click="restoring = true">↶</button>
   <Teleport to="body">
     <dialog ref="dialog" class="conversation-dialog" aria-labelledby="conversation-dialog-title" @cancel.prevent="cancel">
       <template v-if="pending">
-        <h2 id="conversation-dialog-title">{{ pending.action === 'details' ? '提案详情' : pending.action === 'apply' ? '确认采纳提案' : '确认撤销提案' }}</h2>
+        <h2 id="conversation-dialog-title">{{ pending.action === 'details' ? t('提案详情') : pending.action === 'apply' ? t('确认采纳提案') : t('确认撤销提案') }}</h2>
         <strong>{{ pending.proposal.path }}</strong><p>{{ pending.proposal.reason }}</p>
         <template v-if="pending.action === 'details'">
           <component :is="card.component" v-if="card" :proposal="pending.proposal" :busy="assistant.busy || assistant.applying"
@@ -56,14 +57,14 @@ onBeforeUnmount(cancel);
             @review="assistant.review" @reject="assistant.reject" @undo="assistant.undo" @verify="assistant.verify" />
         </template>
         <ChangeDiff v-else :before="pending.action === 'undo' ? after : before" :after="pending.action === 'undo' ? before : after" />
-        <footer><button autofocus @click="cancel">{{ pending.action === 'details' ? '关闭' : '拒绝' }}</button>
-          <button v-if="pending.action !== 'details'" @click="pending.finish(true)">确认</button></footer>
+        <footer><button autofocus @click="cancel">{{ pending.action === 'details' ? t('关闭') : t('拒绝') }}</button>
+          <button v-if="pending.action !== 'details'" @click="pending.finish(true)">{{ t('确认') }}</button></footer>
       </template>
       <template v-else-if="restoring">
-        <h2 id="conversation-dialog-title">恢复出厂对话界面</h2><p>卸载当前对话视图，保留会话与模块版本历史。</p>
-        <footer><button autofocus @click="cancel">取消</button><button @click="restore">确认恢复</button></footer>
+        <h2 id="conversation-dialog-title">{{ t('恢复出厂对话界面') }}</h2><p>{{ t('卸载当前对话视图，保留会话与模块版本历史。') }}</p>
+        <footer><button autofocus @click="cancel">{{ t('取消') }}</button><button @click="restore">{{ t('确认恢复') }}</button></footer>
       </template>
-      <template v-else><h2 id="conversation-dialog-title">对话界面</h2><p>{{ error }}</p><button @click="cancel">关闭</button></template>
+      <template v-else><h2 id="conversation-dialog-title">{{ t('对话界面') }}</h2><p>{{ error }}</p><button @click="cancel">{{ t('关闭') }}</button></template>
     </dialog>
   </Teleport>
 </template>

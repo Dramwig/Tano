@@ -110,6 +110,8 @@ export interface AssistantProposal {
   error?: string;
   /** Once published, per-edit review belongs to the portable document records. */
   suggestionGroupId?: string;
+  /** Host receipt for a completed reversal, persisted with the session. */
+  undone?: boolean;
   /** Present only when kind === 'plugin' (write/external plugin tool awaiting confirmation). */
   pluginAction?: AssistantProposalPluginAction;
   /** Present only when kind === 'extension' (host extension action awaiting confirmation). */
@@ -448,6 +450,7 @@ export function parseAssistantSession(value: unknown): AssistantSession {
             !text(proposal.preview.after, 512_000) || !text(proposal.preview.path, 220) ||
             (proposal.preview.destination !== undefined && (!['rename', 'move'].includes(proposal.kind) || !text(proposal.preview.destination, 220))) ||
             (proposal.preview.diskHash !== null && !text(proposal.preview.diskHash, 128)))) ||
+          (proposal.undone !== undefined && typeof proposal.undone !== 'boolean') ||
           (proposal.applied && (!text(proposal.applied.before, 512_000) ||
             !text(proposal.applied.after, 512_000) || !text(proposal.applied.hash, 128) ||
             !text(proposal.applied.fileId, 80) ||

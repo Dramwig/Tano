@@ -4551,5 +4551,14 @@
   "附带动作参数签名": "Signaturen der Aktionsparameter einbeziehen",
   "{0} B · 约 {1} tokens": "{0} B · etwa {1} Tokens",
   "{0} 行": "{0} Zeilen",
-  "复制全部": "Alles kopieren"
+  "复制全部": "Alles kopieren",
+  "对话界面": "Unterhaltungsansicht",
+  "出厂界面": "Werksansicht",
+  "启用可改写的对话界面": "Bearbeitbare Unterhaltungsansicht aktivieren",
+  "恢复出厂对话界面": "Werksansicht wiederherstellen",
+  "提案详情": "Vorschlagsdetails",
+  "确认采纳提案": "Anwendung des Vorschlags bestätigen",
+  "确认撤销提案": "Rücknahme des Vorschlags bestätigen",
+  "卸载当前对话视图，保留会话与模块版本历史。": "Aktuelle Ansicht entfernen und Unterhaltungen sowie den Modulversionsverlauf behalten.",
+  "确认恢复": "Wiederherstellung bestätigen"
 }

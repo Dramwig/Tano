@@ -18,4 +18,8 @@ it('accepts and rejects the same wire fixtures with the guards and published sch
   }
   expect(isViewState({ anchor: 'm' })).toBe(true);
   expect(isViewState('汉'.repeat(1400))).toBe(false);
+  expect(isViewState({ date: new Date() })).toBe(false);
+  expect(isViewState(new Map())).toBe(false);
+  expect(isViewState('a'.repeat(4094))).toBe(true);
+  expect(isViewState('a'.repeat(4095))).toBe(false);
 });

@@ -115,7 +115,14 @@ export function demoKernelFrame(request: AssistantRequest, question: string, eng
       if (previous !== 'kernel_read_module_file') return call('kernel_read_module_file', { ref: copyId, path, limit: edits ? 1 : 50 });
       const anchor = '  return article;';
       const from = edits ? anchor : '"version": "1.0.0"';
-      const to = edits ? '  if (message.role === "assistant") article.append(button("复制", () => navigator.clipboard.writeText(article.innerText)));\\n' + anchor : '"version": "1.0.1"';
+      const to = edits ? [
+        '  if (message.role === "assistant") article.append(button("复制", () => {',
+        '    const field = document.createElement("textarea");',
+        '    field.value = message.parts.filter(p => p.kind === "text").map(p => p.text).join("\\n");',
+        '    article.append(field); field.select();',
+        '    try { if (!document.execCommand("copy")) throw new Error("复制失败"); } finally { field.remove(); }',
+        '  }));', anchor,
+      ].join('\n') : '"version": "1.0.1"';
       return call('kernel_edit_module_file', { copyId, path, oldText: from, newText: to, baseHash: result.baseHash });
     }
     if (previous === 'kernel_stage') return call('kernel_install', { draftId: result.draftId });

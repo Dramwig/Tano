@@ -9,8 +9,8 @@ const id = 'agent.chat';
 const bindingName = 'assistant.conversation';
 const sessionName = 'assistant.session';
 const required = ['setDraft', 'send', 'applyProposal', 'answerQuestion'];
-const reads = ['snapshot', 'searchMentions', 'readPart', 'loadEarlier'];
-const writes = ['setDraft', 'send', 'stop', 'newSession', 'setViewState', 'openReference',
+const reads = ['snapshot', 'readDraft', 'searchMentions', 'readPart', 'loadEarlier'];
+const writes = ['setDraft', 'writeDraftChunk', 'finishDraft', 'send', 'stop', 'newSession', 'setViewState', 'openReference',
   'applyProposal', 'rejectProposal', 'undoProposal', 'openProposal', 'answerQuestion'];
 
 export type ClientConversation = ReturnType<typeof createClientConversation>;

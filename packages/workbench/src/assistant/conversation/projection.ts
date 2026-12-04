@@ -5,13 +5,13 @@ import { assistantToolLabel } from '../results';
 
 const encoder = new TextEncoder();
 export const wireBytes = (value: unknown) => encoder.encode(JSON.stringify(value)).length;
-export function proposalPart(p: AssistantProposal, custom: boolean, canWrite: boolean, undone: boolean): ConversationPart {
+export function proposalPart(p: AssistantProposal, custom: boolean, canWrite: boolean, canUndo: boolean): ConversationPart {
   const before = p.preview?.before ?? p.applied?.before ?? p.base;
   const after = p.preview?.after ?? p.applied?.after ?? p.content;
   return { kind: 'proposal', id: p.id, category: p.kind, title: p.path.slice(0, 1024),
-    summary: p.reason.slice(0, 1024), custom, status: undone ? 'undone' : p.status === 'applied' || p.status === 'rejected' ? p.status : 'pending',
+    summary: p.reason.slice(0, 1024), custom, status: p.undone ? 'undone' : p.status === 'applied' || p.status === 'rejected' ? p.status : 'pending',
     changes: custom ? [] : [{ path: p.path.slice(0, 1024), before: before.slice(0, 600), after: after.slice(0, 600), truncated: before.length > 600 || after.length > 600 }],
-    canApply: canWrite && p.status === 'ready' && !p.suggestionGroupId, canUndo: canWrite && !undone && !!p.applied };
+    canApply: canWrite && p.status === 'ready' && !p.suggestionGroupId, canUndo: canWrite && canUndo };
 }
 export function projectMessage(m: AssistantMessage, render: (s: string) => string, proposal: (p: AssistantProposal) => ConversationPart): ConversationMessage {
   const parts: ConversationPart[] = [];

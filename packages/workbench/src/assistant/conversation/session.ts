@@ -2,9 +2,9 @@
 import type { CapabilityCaller } from '@tano/kernel';
 import type { Pinia } from 'pinia';
 import { watch } from 'vue';
-import { parseAssistantAnswers, type AssistantProposal } from '@tano/protocol';
+import { isDataTableFilePath, parseAssistantAnswers, type AssistantProposal } from '@tano/protocol';
 import { CONVERSATION_WINDOW, isViewState, type ConversationMention, type ConversationIntents,
-  type ConversationSnapshot, type ConversationPatch } from '@tano/protocol/assistant-conversation';
+  type ConversationMessage, type ConversationSnapshot, type ConversationPatch } from '@tano/protocol/assistant-conversation';
 import { t, uiLocale } from '../../i18n/i18n';
 import { useWorkbenchRuntime, resolveAssistantExtension } from '../../runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -25,7 +25,11 @@ export function createConversationSession(pinia: Pinia, chrome: ConversationChro
   const workspace = useWorkspaceStore(pinia);
   const runtime = useWorkbenchRuntime(pinia);
   const rate = { send: [] as number[], answer: [] as number[] };
-  const undone = new WeakSet<AssistantProposal>();
+  function canUndo(p: AssistantProposal) {
+    if (p.undone || !p.applied || p.status !== 'applied') return false;
+    if (p.kind === 'plugin' || p.kind === 'extension') return !!resolveAssistantExtension(runtime)?.canUndoProposal?.(p);
+    return p.kind === 'edit' || (p.kind === 'create' && !isDataTableFilePath(p.path));
+  }
   let revision = 0;
   let renderer: Awaited<ReturnType<typeof import('@tano/editor/headless').createHeadlessMarkdown>> | undefined;
   const rendered = new Map<string, string>();
@@ -56,12 +60,41 @@ export function createConversationSession(pinia: Pinia, chrome: ConversationChro
     let bytes = 0;
     for (let i = end - 1; i >= Math.max(0, end - CONVERSATION_WINDOW); i--) {
       const m = projectMessage(source[i], render, p => proposalPart(p, !!resolveAssistantExtension(runtime)?.proposalCard?.(p),
-        !workspace.workspace?.readOnly && !store.busy && !store.applying, undone.has(p)));
+        !workspace.workspace?.readOnly && !store.busy && !store.applying, canUndo(p)));
       bytes += wireBytes(m) + 1;
       if (bytes > budget) break;
       projected.unshift(m);
     }
     return projected;
+  }
+  let draftKey = '';
+  let previousDraft = '';
+  let draftSession = '';
+  function projectDraft(sessionId: string, selected: ConversationMention[]) {
+    if (previousDraft !== store.prompt || draftSession !== sessionId) {
+      previousDraft = store.prompt;
+      draftSession = sessionId;
+      draftKey = crypto.randomUUID();
+    }
+    const text = store.prompt;
+    return text.length <= 2048 ? { text, mentions: selected } :
+      { text: text.slice(0, 2048), mentions: selected, continuation: draftKey };
+  }
+  function statusMessage(): ConversationMessage | undefined {
+    const parts: ConversationMessage['parts'] = [];
+    function notice(level: 'info' | 'error', text?: string) {
+      if (text) parts.push({ kind: 'notice', level, text: text.slice(0, 1024) });
+    }
+    notice('error', store.error);
+    if (store.modelsError !== store.error) notice('error', store.modelsError);
+    const check = store.connectionCheckResults[store.connectionId];
+    if (check?.checkedAt) notice(check.failed ? 'error' : 'info', check.message);
+    for (const item of store.connectionQuotaResults[store.connectionId]?.result.items.slice(0, 4) ?? []) {
+      const amounts = [item.remaining !== undefined && '剩余 ' + item.remaining,
+        item.used !== undefined && '已用 ' + item.used, item.total !== undefined && '总计 ' + item.total].filter(Boolean);
+      if (amounts.length) notice('info', item.label + ' · ' + amounts.join(' / ') + ' ' + item.unit);
+    }
+    if (parts.length) return { id: 'host-notices/' + (current()?.id ?? ''), role: 'assistant', parts };
   }
   function snapshot(): ConversationSnapshot {
     const s = current();
@@ -70,14 +103,17 @@ export function createConversationSession(pinia: Pinia, chrome: ConversationChro
       ...(resolveAssistantExtension(runtime)?.starters?.({ demo: store.demo }) ?? []).filter(x => !x.requiresActiveDocument || workspace.active)];
     const result: ConversationSnapshot = { protocol: 1, revision, locale: uiLocale.value, readOnly: !!workspace.workspace?.readOnly,
       session: { id: s?.id ?? '', title: s?.title.slice(0, 1024) ?? '' },
-      run: { state: store.busy ? 'running' : 'idle', queued: store.queuedMessages.length, canStop: store.busy },
-      draft: { text: store.prompt.slice(0, 8192), mentions: mentions().filter(x => attached.has(x.id)).slice(0, 32) },
+      run: { state: store.stopping ? 'stopping' : store.busy ? 'running' : 'idle', queued: store.queuedMessages.length, canStop: store.busy && !store.stopping },
+      draft: projectDraft(s?.id ?? '', mentions().filter(x => attached.has(x.id)).slice(0, 32)),
       messages: [], hasEarlier: false, starters: starters.slice(0, 16).map(x => ({ id: x.id, title: x.label, prompt: x.prompt.slice(0, 1024) })),
       viewState: chrome.states.get(s?.id ?? '') ?? null };
     while (wireBytes(result) > 32000 && result.starters.length) result.starters.pop();
     while (wireBytes(result) > 32000 && result.draft.mentions.length) result.draft.mentions.pop();
-    result.messages = messages(s?.messages.length ?? 0, EVENT_BYTES - wireBytes(result));
+    const status = statusMessage();
+    result.messages = messages(s?.messages.length ?? 0, EVENT_BYTES - wireBytes(result) - (status ? wireBytes(status) + 1 : 0));
+    if (status && result.messages.length === CONVERSATION_WINDOW) result.messages.shift();
     result.hasEarlier = result.messages.length < (s?.messages.length ?? 0);
+    if (status) result.messages.push(status);
     return result;
   }
   function subscribe(caller: CapabilityCaller, emit: (name: string, value: unknown) => void) {
@@ -107,20 +143,23 @@ export function createConversationSession(pinia: Pinia, chrome: ConversationChro
       last = next;
     }
     const stop = watch(() => [current()?.id, current()?.title, current()?.messages.slice(-CONVERSATION_WINDOW), store.prompt, store.files,
-      store.pluginContextKeys, store.busy, store.queuedMessages.length, store.applying, workspace.workspace?.readOnly, uiLocale.value],
+      store.error, store.modelsError, store.connectionCheckResults[store.connectionId], store.connectionQuotaResults[store.connectionId],
+      store.pluginContextKeys, workspace.workspace?.files.map(file => [file.id, file.name, file.path]),
+      workspace.pluginContextProviders.map(p => [p.key, p.provider.label]), store.busy, store.stopping, store.queuedMessages.length, store.applying, workspace.workspace?.readOnly, uiLocale.value],
       () => { timer ??= setTimeout(publish, 100); }, { deep: true, immediate: true });
     return () => { stop(); clearTimeout(timer); };
   }
   function forCaller(caller: CapabilityCaller) {
     if (caller.manifest.id !== 'agent.chat' || !caller.manifest.requires?.some(r => r.name === 'assistant.conversation' && r.config !== undefined))
       throw new Error('仅已绑定的对话界面可访问会话');
+    let transfer: { key: string; text: string; session: string; base: string } | undefined;
     const candidate = () => caller.phase === 'candidate';
     const sample = sampleConversation();
     const live = () => { caller.signal.throwIfAborted(); if (candidate() || !chrome.selected.value || !workspace.workspace) throw new Error('对话界面未启用'); };
     const lookup = (id: string) => current()?.messages.flatMap(m => m.proposals ?? []).find(p => p.id === id && p.workspaceId === workspace.workspace?.id);
     function draft(text: string, ids: string[]) {
       live();
-      if (typeof text !== 'string' || text.length > 8192 || !Array.isArray(ids) || ids.length > 32) throw new Error('草稿格式无效');
+      if (typeof text !== 'string' || !Array.isArray(ids) || ids.length > 32) throw new Error('草稿格式无效');
       const targets = new Map(mentions().map(m => [m.id, m]));
       const selected = [...new Set(ids)].map(id => { const m = targets.get(id); if (!m) throw new Error('引用已失效'); return m; });
       store.prompt = text;
@@ -142,7 +181,7 @@ export function createConversationSession(pinia: Pinia, chrome: ConversationChro
       if (!session || !p) return denied('unknown_proposal');
       if (action === 'details') { await chrome.inspect(action, p, caller.signal); return { ok: true }; }
       const ready = () => !workspace.workspace?.readOnly && !store.busy && !store.applying && !p.suggestionGroupId &&
-        (action === 'apply' ? p.status === 'ready' : p.status === 'applied' && !!p.applied && !undone.has(p));
+        (action === 'apply' ? p.status === 'ready' : canUndo(p));
       if (!ready()) return denied('unavailable');
       if (action === 'apply' && !p.preview) await store.review(p);
       if (current() !== session || lookup(id) !== p || !ready() || (action === 'apply' && !p.preview)) return denied('changed');
@@ -151,11 +190,35 @@ export function createConversationSession(pinia: Pinia, chrome: ConversationChro
       live();
       if (current() !== session || lookup(id) !== p || !ready() || reviewed !== JSON.stringify(p)) return denied('changed');
       if (action === 'apply') await store.review(p, true);
-      else { await store.undo(p); if (!store.error) undone.add(p); }
-      return { ok: action === 'apply' ? p.status === 'applied' : undone.has(p) };
+      else await store.undo(p);
+      return { ok: action === 'apply' ? p.status === 'applied' : p.undone === true };
     }
     const api: ConversationIntents & { snapshot(): ConversationSnapshot } = {
       snapshot: () => candidate() ? sample : snapshot(),
+      readDraft(key, offset) {
+        if (candidate() || key !== draftKey || previousDraft !== store.prompt || draftSession !== (current()?.id ?? '') ||
+            !Number.isSafeInteger(offset) || offset < 0 || offset > store.prompt.length) throw new Error('草稿已变化');
+        const text = store.prompt.slice(offset, offset + 2048);
+        return { text, next: offset + text.length < store.prompt.length ? offset + text.length : null };
+      },
+      writeDraftChunk(key, offset, text) {
+        live();
+        if (typeof key !== 'string' || !key.length || key.length > 128 || typeof text !== 'string' || text.length > 2048) return denied('invalid_chunk');
+        if (offset === 0) transfer = { key, text: '', session: current()?.id ?? '', base: store.prompt };
+        if (!transfer || transfer.key !== key || transfer.text.length !== offset || offset + text.length > 512000) return denied('invalid_chunk');
+        transfer.text += text;
+        return { ok: true };
+      },
+      finishDraft(key, method, ids) {
+        live();
+        const copy = transfer;
+        if (!copy || copy.key !== key) return denied('unknown_transfer');
+        transfer = undefined;
+        if ((current()?.id ?? '') !== copy.session || store.prompt !== copy.base) return denied('draft_changed');
+        if (method === 'setDraft') return draft(copy.text, ids);
+        if (method === 'send') return api.send(copy.text, ids);
+        return denied('invalid_method');
+      },
       searchMentions(query) {
         if (candidate()) return [];
         if (typeof query !== 'string') return [];
@@ -194,7 +257,7 @@ export function createConversationSession(pinia: Pinia, chrome: ConversationChro
       },
       async openReference(id) {
         live();
-        const file = workspace.workspace?.files.find(f => f.id === id && f.kind === 'file');
+        const file = workspace.workspace?.files.find(f => f.id === id && f.kind === 'file' && isAssistantFile(f.path));
         if (!file) return denied('unknown_reference');
         await workspace.openFile(file);
         return { ok: true };

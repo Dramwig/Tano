@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 const session = kernel.capability('assistant.session');
-const methods = new Set(['snapshot', 'send', 'stop', 'setDraft', 'searchMentions', 'openReference',
+const methods = new Set(['snapshot', 'readDraft', 'writeDraftChunk', 'finishDraft', 'send', 'stop', 'setDraft', 'searchMentions', 'openReference',
   'applyProposal', 'rejectProposal', 'undoProposal', 'openProposal', 'answerQuestion',
   'loadEarlier', 'readPart', 'setViewState', 'newSession']);
 let sequence = 0;

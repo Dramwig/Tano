@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { AGENT_SUITE_ID, createKernel, type RecoveryCopy } from '@tano/kernel';
 import type { WorkspaceAdapter } from '@tano/protocol';
+import { t } from '@tano/workbench/i18n';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { Pinia } from 'pinia';
 import type { WorkbenchKernelBridge } from '@tano/workbench/runtime';
@@ -34,8 +35,8 @@ export function createClientKernel(native: boolean, recoveryCopy: Partial<Recove
     approve: createApprovalPresenter(),
     stageCheck: pkg => checkSandboxModule(pkg, pkg.manifest.origin === 'factory' ? 'factory' : 'user'),
     renderTakeover: createTakeoverBar(native ? getCurrentWindow() : undefined, restoreAgent),
-    recoveryActions: [{ label: '恢复出厂对话界面', async run() {
-      if (!window.confirm('恢复出厂对话界面并保留已安装版本的历史？')) return;
+    recoveryActions: [{ label: t('恢复出厂对话界面'), async run() {
+      if (!window.confirm(t('卸载当前对话视图，保留会话与模块版本历史。'))) return;
       try { await kernel.disableFactorySeed('agent.chat'); window.location.reload(); }
       catch (error) { chrome.onNotice({ kind: 'sandbox-failure', id: 'agent.chat', message: String(error) }); }
     } }],

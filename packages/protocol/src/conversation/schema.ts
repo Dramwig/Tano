@@ -36,7 +36,10 @@ export function union<const T extends readonly Field<unknown>[]>(...options: T) 
 export type Json = null | number | boolean | string | Json[] | { [key: string]: Json };
 export function isViewState(value: unknown): value is Json {
   try {
-    const encoded = JSON.stringify(value, (_, v) => {
+    const encoded = JSON.stringify(value, function (key, v) {
+      const original = this[key];
+      if (original && typeof original === 'object' && !Array.isArray(original) &&
+          ![Object.prototype, null].includes(Object.getPrototypeOf(original))) throw new Error('Non-JSON object');
       if (['function', 'symbol', 'undefined', 'bigint'].includes(typeof v) ||
           (typeof v === 'number' && !Number.isFinite(v))) throw new Error('Non-JSON value');
       return v;

@@ -9,11 +9,12 @@ const pending = new Map();
 const chunks = new Map();
 let request = 0;
 let snapshot;
+const windowIds = new Set();
 let mentions = [];
 let search = 0;
 let dirty = 0;
 let saveTimer;
-const expanded = new Set();
+const folded = new Set();
 
 function invoke(method, ...args) {
   const id = ++request;
@@ -39,7 +40,7 @@ function button(label, action) {
 }
 function saveView() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => invoke('setViewState', { top: scroll.scrollTop, expanded: [...expanded].slice(-32) }).catch(() => {}), 90);
+  saveTimer = setTimeout(() => invoke('setViewState', { top: scroll.scrollTop, folded: [...folded].slice(-32) }).catch(() => {}), 90);
 }
 function renderPart(part, message, index) {
   if (part.kind === 'text') {
@@ -58,9 +59,9 @@ function renderPart(part, message, index) {
   }
   if (part.kind === 'tool') {
     const detail = el('details');
-    detail.open = expanded.has(part.id);
+    detail.open = !folded.has(part.id);
     detail.append(el('summary', part.label + ' · ' + part.status), el('p', part.summary));
-    detail.ontoggle = () => { if (detail.open) expanded.add(part.id); else expanded.delete(part.id); saveView(); };
+    detail.ontoggle = () => { if (detail.open) folded.delete(part.id); else folded.add(part.id); saveView(); };
     return detail;
   }
   if (part.kind === 'proposal') {
@@ -112,12 +113,32 @@ function updateMessage(message, prepend = false) {
   else log.append(article);
   rows.set(message.id, { article, value });
 }
+let shownDraft;
+async function showDraft(value) {
+  if (dirty || shownDraft === value) return;
+  shownDraft = value;
+  mentions = value.mentions;
+  let text = value.text;
+  if (value.continuation) {
+    draft.readOnly = true;
+    try {
+      let offset = text.length;
+      while (offset !== null) {
+        const part = await invoke('readDraft', value.continuation, offset);
+        if (shownDraft !== value || dirty) return;
+        text += part.text;
+        offset = part.next;
+      }
+    } finally { if (shownDraft === value) draft.readOnly = false; }
+  } else draft.readOnly = false;
+  draft.value = text;
+}
 function controls() {
   node('earlier').hidden = !snapshot.hasEarlier;
   node('stop').hidden = !snapshot.run.canStop;
   node('send').textContent = snapshot.run.state === 'idle' ? '发送' : '排队发送';
   status.textContent = snapshot.run.queued ? '已排队 ' + snapshot.run.queued : '';
-  if (!dirty) { draft.value = snapshot.draft.text; mentions = snapshot.draft.mentions; }
+  showDraft(snapshot.draft).catch(notice);
   node('references').replaceChildren(...mentions.map(m => button(m.title, () => invoke('openReference', m.id))));
   node('starters').replaceChildren(...(rows.size ? [] : snapshot.starters.map(s => button(s.title, () => { draft.value = s.prompt; draft.focus(); return syncDraft(); }))));
 }
@@ -127,19 +148,25 @@ function apply(type, value) {
   if (type === 'snapshot') {
     const changed = !snapshot || snapshot.session.id !== value.session.id;
     if (changed) {
-      log.replaceChildren(); rows.clear(); expanded.clear(); dirty = 0;
-      for (const id of value.viewState?.expanded || []) expanded.add(id);
+      log.replaceChildren(); rows.clear(); folded.clear(); dirty = 0;
+      for (const id of Array.isArray(value.viewState?.folded) ? value.viewState.folded : []) folded.add(id);
       restoreTop = value.viewState?.top;
     }
+    if (!changed && value.revision < snapshot.revision) return;
+    const next = new Set(value.messages.map(message => message.id));
+    for (const id of windowIds) {
+      if (!next.has(id)) { rows.get(id)?.article.remove(); rows.delete(id); }
+    }
+    windowIds.clear();
     snapshot = value;
-    for (const message of value.messages) updateMessage(message);
+    for (const message of value.messages) { windowIds.add(message.id); updateMessage(message); }
   } else {
     if (!snapshot || value.sessionId !== snapshot.session.id || value.revision <= snapshot.revision) return;
     if (value.revision !== snapshot.revision + 1) { invoke('snapshot').then(s => apply('snapshot', s)).catch(notice); return; }
     snapshot.revision = value.revision;
     for (const op of value.operations) {
-      if (op.op === 'upsert') updateMessage(op.message);
-      if (op.op === 'remove') { rows.get(op.id)?.article.remove(); rows.delete(op.id); }
+      if (op.op === 'upsert') { windowIds.add(op.message.id); updateMessage(op.message); }
+      if (op.op === 'remove') { windowIds.delete(op.id); rows.get(op.id)?.article.remove(); rows.delete(op.id); }
       if (op.op === 'draft' || op.op === 'run') snapshot[op.op] = op[op.op];
     }
   }
@@ -156,10 +183,28 @@ function receive(packet) {
   } else if (packet.type === 'result') pending.get(packet.payload.request)?.(packet.payload);
   else if (packet.type === 'snapshot' || packet.type === 'patch') apply(packet.type, packet.payload);
 }
-function syncDraft() {
-  const current = ++dirty;
-  return invoke('setDraft', draft.value, mentions.map(m => m.id)).finally(() => { if (dirty === current) dirty = 0; });
+let draftWrites = Promise.resolve();
+let editSequence = 0;
+function writeDraft(method) {
+  const text = draft.value;
+  const ids = mentions.map(m => m.id);
+  const sequence = ++editSequence;
+  dirty = sequence;
+  const sessionId = snapshot.session.id;
+  async function write() {
+    if (sessionId !== snapshot.session.id || (method === 'setDraft' && sequence !== editSequence)) return;
+    if (text.length <= 2048) return invoke(method, text, ids);
+    const key = String(sequence);
+    for (let offset = 0; offset < text.length; offset += 2048) {
+      await invoke('writeDraftChunk', key, offset, text.slice(offset, offset + 2048));
+    }
+    return invoke('finishDraft', key, method, ids);
+  }
+  const result = draftWrites.then(write).finally(() => { if (dirty === sequence) dirty = 0; });
+  draftWrites = result.catch(() => {});
+  return result;
 }
+function syncDraft() { return writeDraft('setDraft'); }
 draft.oninput = async () => {
   const version = ++search;
   syncDraft().catch(notice);
@@ -177,11 +222,16 @@ draft.oninput = async () => {
     }));
   } catch (e) { notice(e); }
 };
-draft.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); node('composer').requestSubmit(); } };
-node('composer').onsubmit = async e => {
-  e.preventDefault(); if (!draft.value.trim()) return;
-  try { await invoke('send', draft.value, mentions.map(m => m.id)); } catch (err) { notice(err); }
+function sendMessage() {
+  if (!draft.readOnly && draft.value.trim()) writeDraft('send').catch(notice);
+}
+draft.onkeydown = event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    sendMessage();
+  }
 };
+node('send').onclick = sendMessage;
 node('stop').onclick = () => invoke('stop').catch(notice);
 node('earlier').onclick = async () => {
   try {

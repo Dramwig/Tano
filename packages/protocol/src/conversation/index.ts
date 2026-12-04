@@ -9,7 +9,8 @@ const label = string(1024);
 const content = string(8192);
 const protocol = enumeration(CONVERSATION_VIEW_PROTOCOL);
 const mention = object({ id, title: label, path: label, type: enumeration('file', 'plugin') });
-const draft = object({ text: content, mentions: list(mention, 32) });
+const draftFields = { text: content, mentions: list(mention, 32) };
+const draft = union(object(draftFields), object({ ...draftFields, continuation: id }));
 const run = object({ state: enumeration('idle', 'running', 'stopping'), canStop: flag, queued: integer });
 const question = object({ id, title: label, options: list(label, 8), multiple: flag });
 const change = object({ path: label, before: content, after: content, truncated: flag });
@@ -45,6 +46,9 @@ export const isConversationSnapshot = snapshot.accepts;
 export const isConversationPatch = patch.accepts;
 
 export interface ConversationIntents {
+  readDraft(continuation: string, offset: number): { text: string; next: number | null };
+  writeDraftChunk(transfer: string, offset: number, text: string): unknown;
+  finishDraft(transfer: string, method: 'setDraft' | 'send', mentions: string[]): unknown;
   send(text: string, mentions: string[]): unknown;
   stop(): unknown;
   setDraft(text: string, mentions: string[]): unknown;
