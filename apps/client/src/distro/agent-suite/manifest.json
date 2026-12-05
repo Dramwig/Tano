@@ -1,6 +1,6 @@
 {
   "id": "agent.suite",
-  "version": "1.3.0",
+  "version": "1.4.1",
   "abi": 1,
   "origin": "factory",
   "domain": "sandboxed",

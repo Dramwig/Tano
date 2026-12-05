@@ -182,7 +182,7 @@ try {
     try { return { ...turn.version, tools: turn.description.tools.map(tool => tool.name) }; }
     finally { await turn.finish(true); }
   });
-  await expect.poll(async () => (factory = await active())?.version, { timeout: 15_000 }).toBe('1.3.0');
+  await expect.poll(async () => (factory = await active())?.version, { timeout: 15_000 }).toBe('1.4.1');
   factory.worker = await page.evaluate(async () => {
     const turn = window.suiteEvaluation.kernel.harness();
     try {

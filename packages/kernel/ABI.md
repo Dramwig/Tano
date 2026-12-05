@@ -26,7 +26,7 @@ A sandbox package contains the manifest, classic Worker body and optional `ui: {
 | `kernel.ui.post(state)` / `kernel.ui.onMessage(handler)` | Publishes view state and receives view events |
 | `kernel.log(level, message, data?)`, `kernel.reportFailure(error)`, `kernel.onDispose(fn)` | Diagnostics, failure notification and bounded cleanup |
 
-In view source, `kernelView.onState(handler)` delivers the latest state and subsequent updates. `kernelView.postMessage(payload)` returns a promise for host delivery. `kernelView.theme()` returns a frozen `{ mode, properties }` with CSS custom-property names including the leading `--`. `kernelView.onTheme(handler)` delivers the current theme and updates. Both subscriptions return an unsubscribe function. A distribution may supply its own extended view API in addition to these four methods.
+In view source, `kernelView.onState(handler)` delivers the latest state and subsequent updates. Until the Worker first calls `kernel.ui.post`, the latest state is `null`, so a view must render an empty or loading state for it. `kernelView.postMessage(payload)` returns a promise for host delivery. `kernelView.theme()` returns a frozen `{ mode, properties }` with CSS custom-property names including the leading `--`. `kernelView.onTheme(handler)` delivers the current theme and updates. Both subscriptions return an unsubscribe function. A distribution may supply its own extended view API in addition to these four methods.
 
 ## Self-hosting contract 1
 

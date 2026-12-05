@@ -139,7 +139,7 @@ export function demoKernelFrame(request, question, english) {
   });
   await page.goto(base);
   await expect(page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true })).toBeVisible();
-  await expect.poll(() => bridgeCall(page, 'active').catch(() => null)).toMatchObject({ version: '1.3.0' });
+  await expect.poll(() => bridgeCall(page, 'active').catch(() => null)).toMatchObject({ version: '1.4.1' });
   const versions = [];
   async function benchmark(version) {
     const active = await bridgeCall(page, 'active');
@@ -180,11 +180,11 @@ export function demoKernelFrame(request, question, english) {
   const confirmation = page.getByRole('dialog', { name: '恢复出厂 Agent' });
   await expect(confirmation.getByRole('button', { name: '取消', exact: true })).toBeFocused();
   await confirmation.getByRole('button', { name: '确认恢复', exact: true }).click();
-  await expect.poll(() => bridgeCall(page, 'active').catch(() => null)).toMatchObject({ version: '1.3.0' });
+  await expect.poll(() => bridgeCall(page, 'active').catch(() => null)).toMatchObject({ version: '1.4.1' });
   expect(await history()).toEqual(before);
   await page.getByRole('button', { name: '退出并返回工作台' }).click();
   await page.reload();
-  await expect.poll(() => bridgeCall(page, 'active').catch(() => null)).toMatchObject({ version: '1.3.0' });
+  await expect.poll(() => bridgeCall(page, 'active').catch(() => null)).toMatchObject({ version: '1.4.1' });
   expect(await history()).toEqual(before);
   await testInfo.attach('agent-suite-versions', { body: JSON.stringify(versions, null, 2), contentType: 'application/json' });
   console.log(JSON.stringify({ versions, v4Rejected: true, factoryRestored: true }));
@@ -192,7 +192,7 @@ export function demoKernelFrame(request, question, english) {
 
 test('carries module sources larger than one Worker message through the real harness', async ({ page }) => {
   await page.goto(base);
-  await expect.poll(() => bridgeCall(page, 'active').catch(() => null)).toMatchObject({ version: '1.3.0' });
+  await expect.poll(() => bridgeCall(page, 'active').catch(() => null)).toMatchObject({ version: '1.4.1' });
   await bridgeCall(page, 'begin');
   const pkg = benchmarkBoard('test.agent-suite-large-source', '1');
   pkg.worker += '\n' + '// Synthetic source for the bounded transport check.\n'.repeat(4720);
@@ -221,7 +221,7 @@ test('carries module sources larger than one Worker message through the real har
 
 test('repairs rejected preflight on the same working copy', async ({ page }) => {
   await page.goto(base);
-  await expect.poll(() => bridgeCall(page, 'active').catch(() => null)).toMatchObject({ version: '1.3.0' });
+  await expect.poll(() => bridgeCall(page, 'active').catch(() => null)).toMatchObject({ version: '1.4.1' });
   await bridgeCall(page, 'begin');
   const pkg = benchmarkBoard('test.agent-suite-preflight-repair', '1');
   const forbidden = 'export const invalidClassicScript = true;';
