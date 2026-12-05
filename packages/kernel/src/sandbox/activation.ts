@@ -11,6 +11,7 @@ export function activateSandbox(
   context: ModuleContext,
   callCapability: (name: string, method: string, args: readonly unknown[]) => unknown,
   onFailure: (error: unknown) => void,
+  interactive: Readonly<Record<string, readonly string[]>> = {},
 ) {
   let uiHost: HTMLElement | undefined;
   for (const slot of context.manifest.surfaces ?? []) {
@@ -36,6 +37,7 @@ export function activateSandbox(
   const sandbox = executor.start(pkg, {
     signal: scope.signal,
     uiHost,
+    interactive,
     async onCall(request) {
       scope.signal.throwIfAborted();
       if (request.kind === 'capability') return callCapability(request.name, request.method, request.args);

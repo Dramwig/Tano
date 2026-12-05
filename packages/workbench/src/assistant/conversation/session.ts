@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { CapabilityCaller } from '@tano/kernel';
+import { SANDBOX_LIMITS, type CapabilityCaller } from '@tano/kernel';
 import type { Pinia } from 'pinia';
 import { watch } from 'vue';
 import { isDataTableFilePath, parseAssistantAnswers, type AssistantProposal } from '@tano/protocol';
@@ -179,14 +179,18 @@ export function createConversationSession(pinia: Pinia, chrome: ConversationChro
       const session = current();
       const p = lookup(id);
       if (!session || !p) return denied('unknown_proposal');
-      if (action === 'details') { await chrome.inspect(action, p, caller.signal); return { ok: true }; }
+      if (action === 'details') { void chrome.inspect(action, p, caller.signal); return { ok: true }; }
       const ready = () => !workspace.workspace?.readOnly && !store.busy && !store.applying && !p.suggestionGroupId &&
         (action === 'apply' ? p.status === 'ready' : canUndo(p));
       if (!ready()) return denied('unavailable');
       if (action === 'apply' && !p.preview) await store.review(p);
       if (current() !== session || lookup(id) !== p || !ready() || (action === 'apply' && !p.preview)) return denied('changed');
       const reviewed = JSON.stringify(p);
-      if (caller.manifest.origin !== 'factory' && !await chrome.inspect(action, p, caller.signal)) return denied('declined');
+      if (caller.manifest.origin !== 'factory') {
+        const deadline = AbortSignal.timeout(SANDBOX_LIMITS.approvalMs);
+        const accepted = await chrome.inspect(action, p, AbortSignal.any([caller.signal, deadline]));
+        if (!accepted) return denied(deadline.aborted ? 'approval_timeout' : 'declined');
+      }
       live();
       if (current() !== session || lookup(id) !== p || !ready() || reviewed !== JSON.stringify(p)) return denied('changed');
       if (action === 'apply') await store.review(p, true);

@@ -430,6 +430,10 @@ test.describe('rewritable conversation', () => {
       return (await runtime.adapter.read(workspace.workspace.files.find(f => f.id === p.fileId).path)).content;
     });
     const before = await disk();
+    // A human can spend longer reviewing the diff than a Worker takes to boot.
+    await new Promise(resolve => setTimeout(resolve, 16000));
+    await expect(dialog).toBeVisible();
+    expect(await disk()).toBe(before);
     await dialog.getByRole('button', { name: '拒绝' }).click();
     expect(await disk()).toBe(before);
     await view(page).getByRole('button', { name: '采纳', exact: true }).click();

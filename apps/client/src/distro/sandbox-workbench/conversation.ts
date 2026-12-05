@@ -12,6 +12,8 @@ const required = ['setDraft', 'send', 'applyProposal', 'answerQuestion'];
 const reads = ['snapshot', 'readDraft', 'searchMentions', 'readPart', 'loadEarlier'];
 const writes = ['setDraft', 'writeDraftChunk', 'finishDraft', 'send', 'stop', 'newSession', 'setViewState', 'openReference',
   'applyProposal', 'rejectProposal', 'undoProposal', 'openProposal', 'answerQuestion'];
+// A user-origin view waits for the trusted confirmation before these intents run.
+const interactive = ['applyProposal', 'undoProposal'];
 
 export type ClientConversation = ReturnType<typeof createClientConversation>;
 export function createClientConversation(doc: Document, enable: () => Promise<void>, restore: () => Promise<void>) {
@@ -55,10 +57,10 @@ export function createClientConversation(doc: Document, enable: () => Promise<vo
     ctx.onDispose(registerConversationChrome(pinia, chrome));
     const session = createConversationSession(pinia, chrome);
     ctx.onDispose(session.destroy);
-    ctx.provide(sessionName, { forCaller: session.forCaller }, { reads, writes,
+    ctx.provide(sessionName, { forCaller: session.forCaller }, { reads, writes, interactive,
       documentation: { description: '对话协议 1。snapshot 返回会话，conversation.snapshot/patch 传递更新。候选只读样例，写入暂存。send 与 setDraft 接收文本和引用 ID 数组。' } });
     ctx.provide(bindingName, {}, { documentation: {
-      description: 'agent.chat 专用的对话正文。conversation.probe 要求依次调用 setDraft、send、applyProposal、answerQuestion。',
+      description: 'agent.chat 专用的对话正文。UI 运行在 scripts-only iframe，未委派异步 Clipboard API 写权限。复制助手正文应使用 text 部件的纯文本，由用户点击时通过浏览器的文本选区执行复制。conversation.probe 要求依次调用 setDraft、send、applyProposal、answerQuestion。',
       configSchema: { type: 'object', additionalProperties: false, properties: { title: { type: 'string', maxLength: 80 } } },
     }, binding: {
       validate(config, manifest) {

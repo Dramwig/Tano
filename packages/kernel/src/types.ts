@@ -42,6 +42,11 @@ export interface CapabilityEffects {
   readonly binding?: CapabilityBinding;
   /** These methods receive a trusted caller context before the declared RPC arguments. */
   readonly contextual?: readonly string[];
+  /**
+   * These methods may wait for a person's decision. Sandbox callers allow the approval
+   * deadline for them; every other capability call uses the startup deadline.
+   */
+  readonly interactive?: readonly string[];
   readonly documentation?: {
     description: string;
     configSchema?: CapabilityConfig;

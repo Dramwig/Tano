@@ -23,9 +23,11 @@ function request(call) {
   if (closing || pending.size >= limits.concurrent) return Promise.reject(new Error('Kernel request unavailable'));
   return new Promise((resolve, reject) => {
     const id = ++sequence;
-    const canRequestApproval = call.kind === 'capability' && call.name === 'kernel.modules' &&
-      (call.method === 'install' || call.method === 'rollback');
-    const timeout = canRequestApproval ? limits.approvalMs + limits.startupMs : limits.startupMs;
+    // Only methods the host declares as interactive may wait for a human decision.
+    // Lifecycle and heartbeat deadlines remain independent.
+    const waits = call.kind === 'capability' && typeof interactive === 'object' &&
+      Object.hasOwn(interactive, call.name) && interactive[call.name].includes(call.method);
+    const timeout = waits ? limits.approvalMs + limits.startupMs : limits.startupMs;
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error('Kernel request timed out'));

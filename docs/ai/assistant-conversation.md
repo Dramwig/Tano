@@ -30,6 +30,8 @@ Worker 通过 `kernel.capability("assistant.session").snapshot()` 取得初始�
 
 订阅 `conversation.snapshot` 和 `conversation.patch` 事件。快照用于初始化、切换会话和重新同步；补丁按 id 增加、替换或删除消息，也可以替换 run 或 draft。补丁带 sessionId 和递增 revision。版本跳跃时重新请求快照，忽略过期版本。流式变化合并至每秒最多十次。Worker 通道上限为 64 KiB；UI 通道上限为 16 KiB，出厂 Worker 将较大内容拆包，并在 UI 端重组。类型守卫与可序列化 JSON Schema 均从协议入口导出。
 
+UI 在仅允许脚本的不透明来源 iframe 中运行。异步 Clipboard API 写权限未委派。实现复制按钮时，可以在用户点击事件内选中助手的 text 部件纯文本，执行浏览器支持的文本复制操作。
+
 ## 意图
 
 | 调用 | 作用 |
@@ -43,7 +45,7 @@ Worker 通过 `kernel.capability("assistant.session").snapshot()` 取得初始�
 | `newSession()` | 经宿主开启新会话 |
 | `loadEarlier(beforeId)`、`readPart(messageId, partIndex, offset)` | 请求历史消息与长文本 |
 
-发送每分钟最多六次，回答每分钟最多二十次。达到上限返回 `{ok:false,reason:"rate_limited"}`。用户来源的采纳和撤销会在 iframe 外显示摘要与差异。用户拒绝时返回 `{ok:false,reason:"declined"}`。出厂来源通过既有提案审阅和条件写入流程执行。CloudExtension v1 的 `proposalCard` 继续使用 Vue 组件。
+发送每分钟最多六次，回答每分钟最多二十次。达到上限返回 `{ok:false,reason:"rate_limited"}`。用户来源的采纳和撤销会在 iframe 外显示摘要与差异。用户拒绝时返回 `{ok:false,reason:"declined"}`。宿主最多等待确认 120 秒，超时自动关闭并返回 approval_timeout。出厂来源通过既有提案审阅和条件写入流程执行。CloudExtension v1 的 `proposalCard` 继续使用 Vue 组件。
 
 ## 候选隔离与探针
 

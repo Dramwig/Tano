@@ -33,6 +33,8 @@ export interface SandboxProbe {
 export interface SandboxHost {
   readonly signal: AbortSignal;
   readonly uiHost?: HTMLElement;
+  /** Declared capability methods that may wait for a person's decision, by capability name. */
+  readonly interactive?: Readonly<Record<string, readonly string[]>>;
   onCall(call: SandboxCall): Promise<unknown>;
   onLog(level: LogLevel, message: string, data?: unknown): void;
   onFailure(error: unknown): void;

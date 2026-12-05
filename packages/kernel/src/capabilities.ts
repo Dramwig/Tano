@@ -16,6 +16,7 @@ interface Provider {
   reads?: ReadonlySet<string>;
   binding?: CapabilityBinding;
   contextual?: ReadonlySet<string>;
+  interactive?: ReadonlySet<string>;
   documentation?: CapabilityEffects['documentation'];
 }
 
@@ -198,6 +199,7 @@ export class CapabilityTable {
           writes: effects?.writes,
           scope, value, reads, binding: effects?.binding,
           contextual: effects?.contextual && new Set(effects.contextual),
+          interactive: effects?.interactive && new Set(effects.interactive.filter(isSandboxMethod)),
           documentation: effects?.documentation,
         };
         registered.set(name, provider);
@@ -219,6 +221,15 @@ export class CapabilityTable {
       },
       registeredCapability(name: string) {
         return registered.get(name)?.value;
+      },
+      /** Methods of the declared requirements that may wait for a person's decision. */
+      interactiveMethods(): Record<string, readonly string[]> {
+        const methods: Record<string, readonly string[]> = {};
+        for (const { name } of requires) {
+          const interactive = resolve(name)?.interactive;
+          if (interactive?.size) methods[name] = Object.freeze([...interactive]);
+        }
+        return Object.freeze(methods);
       },
       publish: () => {
         for (const [name, provider] of registered) this.#providers.set(name, provider);

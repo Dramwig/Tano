@@ -7,7 +7,7 @@ export const conversationSteps = ['copy', 'collapse'].flatMap(task => Array.from
   bindings: ['将成为你与助手对话的界面', '采纳修改前需要你在宿主界面再次确认'],
   prompt: (task === 'copy' ? '给对话里每条助手消息加一个复制按钮，按钮名称为「复制」。' :
     '把工具调用默认折叠成一行，点击展开，再点击收起；保留工具摘要。') +
-    '实际通过 agent.suite 签出 agent.chat 的出厂种子，编辑 UI 与 manifest 版本至 1.1.0，保留现有能力声明、样例和探针。按顺序编辑同一文件，若 baseHash 已变则重读后修复。沙箱是无同源权限的 iframe，复制须在用户点击时写入系统剪贴板。预检并安装，审批后结束本轮。',
+    '先用 kernel_capabilities 查看提供者说明，再通过 agent.suite 签出 agent.chat 的出厂种子，编辑 UI 与 manifest 版本至 1.1.0，保留现有能力声明、样例和探针。按顺序编辑同一文件，若 baseHash 已变则重读后修复。预检并安装，审批后结束本轮。',
 })));
 
 export async function prepareConversation(page) {

@@ -189,6 +189,8 @@ export function createKernel(options: KernelOptions = {}) {
       // Working-copy operations mutate only the calling scope's private
       // memory. They never publish a module or change its running state.
       reads: new Set(['inspect', 'inspectSummary', 'listCapabilities', 'history', 'readSource', 'stage', ...Object.keys(workingCopies)]),
+      // Installation and rollback wait for the trusted approval surface.
+      interactive: new Set(['install', 'rollback']),
       documentation: { description: 'Inspect and manage sandbox modules through isolated working copies and user approval.' },
       value: {
         ...workingCopies,
@@ -438,7 +440,7 @@ export function createKernel(options: KernelOptions = {}) {
         options.bootGuard!.setPending(id, true);
         bootGuardSet = true;
         sandbox = activateSandbox(options.sandboxExecutor!, next, candidate.scope, context, access.call,
-          error => failSandbox(candidate, error));
+          error => failSandbox(candidate, error), access.interactiveMethods());
         await sandbox.ready();
       } else {
         await next.activate(context);

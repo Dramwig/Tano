@@ -2552,7 +2552,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-menu-divider { height: 1px; margin: 4px 4px; background: color-mix(in srgb, var(--line) 70%, transparent); }
 .assistant-history-group h3 { margin: 0; padding: 4px 7px 3px; color: var(--muted); font-size: 11px; font-weight: 500; }
 .assistant-menu-scroll { flex: 0 1 auto; max-height: 258px; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.assistant-model-menu .assistant-menu-scroll { --scrollbar-size: 6px; margin-right: -6px; padding-right: 6px; overflow-x: hidden; }
+.assistant-model-menu .assistant-menu-scroll { --scrollbar-size: 6px; margin-right: -4px; padding-right: 4px; overflow-x: hidden; }
 .assistant-model-menu .assistant-menu-scroll::-webkit-scrollbar-thumb { border-right-width: 0; }
 /* 列表项一律单行省略，从不需要横向滚动；与模型、@ 联想菜单保持一致，避免偶发的横向滚动条。 */
 .assistant-add-menu .assistant-menu-scroll { overflow-x: hidden; }

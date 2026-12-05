@@ -456,7 +456,11 @@ export declare const viewClientSource: string;
 
 // sandbox-glue/worker-prelude.d.ts
 import type { ModuleManifest } from '../types.js';
-export declare function createKernelWorkerPrelude(manifest: ModuleManifest): string;
+/**
+ * Assemble the classic Worker prelude. `interactive` lists, by capability name, the
+ * declared methods that may wait for a person's decision (`SandboxHost.interactive`).
+ */
+export declare function createKernelWorkerPrelude(manifest: ModuleManifest, interactive?: Readonly<Record<string, readonly string[]>>): string;
 
 // sandbox/index.d.ts
 import type { LogLevel, ModuleManifest } from '../types.js';
@@ -505,6 +509,8 @@ export interface SandboxProbe {
 export interface SandboxHost {
     readonly signal: AbortSignal;
     readonly uiHost?: HTMLElement;
+    /** Declared capability methods that may wait for a person's decision, by capability name. */
+    readonly interactive?: Readonly<Record<string, readonly string[]>>;
     onCall(call: SandboxCall): Promise<unknown>;
     onLog(level: LogLevel, message: string, data?: unknown): void;
     onFailure(error: unknown): void;
@@ -602,6 +608,11 @@ export interface CapabilityEffects {
     readonly binding?: CapabilityBinding;
     /** These methods receive a trusted caller context before the declared RPC arguments. */
     readonly contextual?: readonly string[];
+    /**
+     * These methods may wait for a person's decision. Sandbox callers allow the approval
+     * deadline for them; every other capability call uses the startup deadline.
+     */
+    readonly interactive?: readonly string[];
     readonly documentation?: {
         description: string;
         configSchema?: CapabilityConfig;

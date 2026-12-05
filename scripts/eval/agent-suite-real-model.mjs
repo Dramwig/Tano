@@ -207,6 +207,9 @@ try {
       return Math.min(time, 5000);
     }
     async function command(query, label) {
+      // Keyboard events stay in the browsing context that owns focus.
+      // Invoke the workbench shortcut from its native window's host chrome.
+      await page.getByRole('button', { name: '同页', exact: true }).first().focus({ timeout: remaining() });
       await page.keyboard.press('ControlOrMeta+Shift+P');
       const palette = page.getByRole('dialog', { name: '命令中心', exact: true });
       await palette.getByRole('combobox', { name: '搜索命令' }).fill(query, { timeout: remaining() });
