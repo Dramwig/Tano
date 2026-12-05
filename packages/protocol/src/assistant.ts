@@ -110,6 +110,8 @@ export interface AssistantProposal {
   error?: string;
   /** Once published, per-edit review belongs to the portable document records. */
   suggestionGroupId?: string;
+  /** Host receipt for a completed reversal, persisted with the session. */
+  undone?: boolean;
   /** Present only when kind === 'plugin' (write/external plugin tool awaiting confirmation). */
   pluginAction?: AssistantProposalPluginAction;
   /** Present only when kind === 'extension' (host extension action awaiting confirmation). */
@@ -135,6 +137,7 @@ export type AssistantTerminationReason = 'completed' | 'cancelled' | 'interrupte
 export interface AssistantQuestion {
   id: string;
   question: string;
+  multiple?: boolean;
   options?: string[];
 }
 export interface AssistantQuestionAnswer {
@@ -156,14 +159,15 @@ export function parseAssistantQuestions(value: unknown): AssistantQuestion[] {
   const ids = new Set<string>();
   return value.map(item => {
     if (!item || typeof item !== 'object' || Array.isArray(item) ||
-        Object.keys(item).some(key => !['id', 'question', 'options'].includes(key)) ||
+        Object.keys(item).some(key => !['id', 'question', 'options', 'multiple'].includes(key)) ||
+        (item.multiple !== undefined && typeof item.multiple !== 'boolean') ||
         typeof item.id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(item.id) || ids.has(item.id) ||
         typeof item.question !== 'string' || !item.question.trim() || item.question.length > 1000 ||
         (item.options !== undefined && (!Array.isArray(item.options) || item.options.length > 8 ||
           item.options.some((option: unknown) => typeof option !== 'string' || !option.trim() || option.length > 200) ||
           new Set(item.options).size !== item.options.length))) throw new Error('询问用户的问题格式无效');
     ids.add(item.id);
-    return { id: item.id, question: item.question, ...(item.options?.length ? { options: [...item.options] } : {}) };
+    return { id: item.id, question: item.question, ...(item.multiple && { multiple: true }), ...(item.options?.length ? { options: [...item.options] } : {}) };
   });
 }
 export function parseAssistantAnswers(value: unknown, questions: readonly AssistantQuestion[]): AssistantQuestionAnswer[] {
@@ -446,6 +450,7 @@ export function parseAssistantSession(value: unknown): AssistantSession {
             !text(proposal.preview.after, 512_000) || !text(proposal.preview.path, 220) ||
             (proposal.preview.destination !== undefined && (!['rename', 'move'].includes(proposal.kind) || !text(proposal.preview.destination, 220))) ||
             (proposal.preview.diskHash !== null && !text(proposal.preview.diskHash, 128)))) ||
+          (proposal.undone !== undefined && typeof proposal.undone !== 'boolean') ||
           (proposal.applied && (!text(proposal.applied.before, 512_000) ||
             !text(proposal.applied.after, 512_000) || !text(proposal.applied.hash, 128) ||
             !text(proposal.applied.fileId, 80) ||

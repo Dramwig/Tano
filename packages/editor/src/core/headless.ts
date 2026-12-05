@@ -12,6 +12,8 @@ import {
   editorViewCtx,
 } from '@milkdown/kit/core';
 import type { EditorView } from '@milkdown/kit/prose/view';
+import DOMPurify from 'dompurify';
+import { DOMSerializer } from '@milkdown/kit/prose/model';
 import type { Node } from '@milkdown/kit/prose/model';
 import {
   schema as commonmarkSchema,
@@ -99,6 +101,18 @@ export async function createHeadlessMarkdown(policy: WorkspaceCapabilities = def
     }
   });
   return {
+    renderSafeHtml(markdown: string): string {
+      const doc = ctx.get(parserCtx)(markdown);
+      if (!doc) return '';
+      const inertDocument = document.implementation.createHTMLDocument('');
+      const container = inertDocument.createElement('div');
+      container.append(DOMSerializer.fromSchema(doc.type.schema).serializeFragment(doc.content, { document: inertDocument }));
+      return DOMPurify.sanitize(container.innerHTML, {
+        ALLOWED_TAGS: ['p', 'br', 'hr', 'strong', 'em', 's', 'blockquote', 'ol', 'ul', 'li', 'pre', 'code',
+          'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'sub', 'sup'],
+        ALLOWED_ATTR: [], ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false,
+      });
+    },
     mentionAnchors(markdown: string, baseHash: string) {
       const { body } = splitFrontmatter(markdown);
       const doc = ctx.get(parserCtx)(body);

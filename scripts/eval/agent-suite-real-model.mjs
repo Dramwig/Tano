@@ -4,8 +4,10 @@ import { appendFile, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium, expect } from '@playwright/test';
+import { conversationSteps, prepareConversation, verifyConversation } from './conversation-view.mjs';
 import { selectDevPort } from '../dev/dev-desktop.mjs';
 
 const { values: args } = parseArgs({ options: {
@@ -20,7 +22,7 @@ if (args.help) {
   Start the client dev server, then use one of:
     node scripts/eval/agent-suite-real-model.mjs --profile-id <test-app-id> --binary <desktop-debug-exe> --codex-cli <logged-in-codex-exe> [--model <id>]
     node scripts/eval/agent-suite-real-model.mjs --profile-id <test-app-id> --cdp <isolated-loopback-endpoint> --connection <name-or-id> [--model <id>]
-  Options: --app-url <local-dev-url> --output <new-evidence-directory> --suite <all|pomodoro|regression|board>
+  Options: --app-url <local-dev-url> --output <new-evidence-directory> --suite <all|conversation|pomodoro|regression|board>
   The CDP target must be a dedicated test WebView with no open workspace and a fresh factory suite.
   Build the debug binary with a dedicated test identifier in the Tauri config. --binary creates a fresh WebView profile.
   --connection selects a configured connection from that app identifier; --codex-cli uses the installed CLI's existing login.`);
@@ -30,7 +32,7 @@ if (Boolean(args.binary) === Boolean(args.cdp) || Boolean(args.connection) === B
     (args.cdp && args['codex-cli']) || !args['profile-id'] || ['app.tano.local', 'app.tano.desktop'].includes(args['profile-id'])) {
   throw new Error('Choose a dedicated --profile-id, one desktop target, and one connection. See --help.');
 }
-if (!['all', 'pomodoro', 'regression', 'board'].includes(args.suite)) throw new Error('Unknown evaluation suite');
+if (!['all', 'conversation', 'pomodoro', 'regression', 'board'].includes(args.suite)) throw new Error('Unknown evaluation suite');
 function localUrl(value) {
   const url = new URL(value);
   if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(url.hostname) || url.username || url.password) {
@@ -68,7 +70,7 @@ const regressionSteps = [
     prompt: `请实际安装并打开只读任务看板 ${boardId} 1.0.0。先 load_tools 加载 kernel。用 kernel_create_module、kernel_write_module_file、kernel_stage({copyId})、kernel_install。manifest 的 abi 为 1，domain 为 sandboxed，只申请 workspace.files，surfaces 为 ["root"]。创建工具已经写好 manifest。Worker 用顶层 await 调用 workspace.files.list() 与 read(file.id)，从返回的 content 提取 Markdown 复选框，通过 kernel.ui.post({tasks}) 发送状态。ui.html 包含静态可见的 main、标题与「待处理」「已完成」两个列表；ui.js 由沙箱自动加载，通过 kernelView.onState 渲染任务，点击后用 kernelView.postMessage 请求临时移动。先写 worker.js 与 ui.html，再从工作副本文件列表取得 ui.js 的 hash 后写 ui.js；CSS 可留空。若预检或安装失败，在同一副本修复。成功后结束本轮。`,
   },
   {
-    name: 'v1.3 → v2', id: 'agent.suite', version: '2.0.0', capability: 'kernel.modules', ms: 600_000,
+    name: 'v1.4 → v2', id: 'agent.suite', version: '2.0.0', capability: 'kernel.modules', ms: 600_000,
     prompt: `实际完成 agent.suite 2.0.0 自举。load_tools 加载 kernel，checkout agent.suite 后查看文件列表并按行读 worker.js 和 manifest.json。对两个内核虚拟文件分别实际调用 kernel_edit_module_file，传 copyId、path、oldText、newText、baseHash。该工具只编辑私有工作副本，工作区文档的建议流程不适用。更新 version 并添加 kernel_diff_module。可在唯一锚点 await kernel.provide('agent.harness', 前插入 tools.push(...) 和 handlers.kernel_diff_module。新工具接收 left、right 两个模块/副本引用，用 modules.outline 取得文件列表，按 path 和 hash 返回新增、删除、修改的文件及双方版本。保留原工具、提示与 selfTest。调用 kernel_stage({copyId})，再 kernel_install，收到 pending: turn-end 后简短总结并结束本轮。`,
   },
   {
@@ -77,6 +79,7 @@ const regressionSteps = [
   },
 ];
 const steps = [
+  ...(['all', 'conversation'].includes(args.suite) ? conversationSteps : []),
   ...(['all', 'pomodoro'].includes(args.suite) ? pomodoroSteps : []),
   ...(['all', 'regression'].includes(args.suite) ? regressionSteps : []),
   ...(args.suite === 'board' ? [regressionSteps[0]] : []),
@@ -167,7 +170,7 @@ try {
     const chosen = model ?? models.find(candidate => /gpt-.*mini/.test(candidate)) ??
       models.find(candidate => !/auto-review/.test(candidate));
     if (!models.includes(chosen)) throw new Error('The requested model is unavailable.');
-    window.suiteEvaluation = { kernel, runAssistant, AssistantStream, kernelToolGroup, transport,
+    window.suiteEvaluation = { pinia, kernel, runAssistant, AssistantStream, kernelToolGroup, transport,
       connectionId: configured.id, model: chosen, workspaceId: store.workspace.id,
       effort: configured.reasoningEffort, calls: [], content: '', events: [], supplied };
     return { model: chosen, kind: configured.kind ?? 'api', supplied };
@@ -182,7 +185,7 @@ try {
     try { return { ...turn.version, tools: turn.description.tools.map(tool => tool.name) }; }
     finally { await turn.finish(true); }
   });
-  await expect.poll(async () => (factory = await active())?.version, { timeout: 15_000 }).toBe('1.3.0');
+  await expect.poll(async () => (factory = await active())?.version, { timeout: 15_000 }).toBe('1.4.1');
   factory.worker = await page.evaluate(async () => {
     const turn = window.suiteEvaluation.kernel.harness();
     try {
@@ -204,6 +207,9 @@ try {
       return Math.min(time, 5000);
     }
     async function command(query, label) {
+      // Keyboard events stay in the browsing context that owns focus.
+      // Invoke the workbench shortcut from its native window's host chrome.
+      await page.getByRole('button', { name: '同页', exact: true }).first().focus({ timeout: remaining() });
       await page.keyboard.press('ControlOrMeta+Shift+P');
       const palette = page.getByRole('dialog', { name: '命令中心', exact: true });
       await palette.getByRole('combobox', { name: '搜索命令' }).fill(query, { timeout: remaining() });
@@ -240,15 +246,18 @@ try {
     return checks;
   }
   for (const step of steps) {
-    if (step.version === '3.0.0' && !records.find(item => item.name === 'v1.3 → v2')?.passed) {
+    if (step.version === '3.0.0' && !records.find(item => item.name === 'v1.4 → v2')?.passed) {
       const skipped = { name: step.name, passed: false, skipped: 'v2 did not pass' };
       records.push(skipped);
       await log(skipped);
       break;
     }
+    const fixture = step.kind === 'conversation' ? await prepareConversation(page) : undefined;
     const started = Date.now();
     console.log(`Running ${step.name}`);
-    const run = page.evaluate(async ({ prompt, ms }) => {
+    const retryModule = '/@fs/' + fileURLToPath(new URL('./connection-retry.mjs', import.meta.url)).replaceAll('\\', '/');
+    const run = page.evaluate(async ({ prompt, ms, retryModule }) => {
+      const { requestBeforeFirstTool } = await import(retryModule);
       const state = window.suiteEvaluation;
       const timeout = AbortSignal.timeout(ms);
       const turn = state.kernel.harness(timeout);
@@ -259,14 +268,19 @@ try {
       const elapsed = () => Math.round(performance.now() - started);
       const group = state.kernelToolGroup(state.kernel, turn);
       const names = new Set(group.group.tools.map(tool => tool.function.name));
+      const retries = [];
       let complete = false;
       let error;
       try {
         await state.runAssistant({
           transport: { ...state.transport, async request(id, request, signal, chunk) {
-            const tap = new state.AssistantStream(() => {});
-            await state.transport.request(id, request, signal, bytes => { chunk(bytes); tap.push(bytes); });
-            for (const call of tap.finish()) {
+            const calls = await requestBeforeFirstTool({
+              request: receive => state.transport.request(id, request, signal, receive),
+              stream: () => new state.AssistantStream(() => {}), chunk, signal,
+              canRetry: () => !state.calls.length && !retries.length,
+              onRetry: failure => retries.push({ event: '连接重试', error: String(failure), elapsedMs: elapsed() }),
+            });
+            for (const call of calls) {
               const { name, arguments: raw } = call.function;
               state.calls.push({ callId: call.id, name, argumentBytes: new TextEncoder().encode(raw).length, emittedAtMs: elapsed() });
             }
@@ -310,8 +324,8 @@ try {
       } finally {
         await turn.finish(complete);
       }
-      return { complete, error, elapsedMs: elapsed(), content: state.content, calls: state.calls, events: state.events };
-    }, step);
+      return { complete, error, retries, elapsedMs: elapsed(), content: state.content, calls: state.calls, events: state.events };
+    }, { ...step, retryModule });
     let finished;
     void run.then(result => { finished = result; }, error => { finished = { error: String(error), calls: [], events: [] }; });
     while (!finished && Date.now() - started < step.ms + 5000) {
@@ -346,7 +360,10 @@ try {
       fixtureTask: await view.getByText('Review board fixture', { exact: false }).first().isVisible(),
       fixtureUnchanged: await readFile(join(workspace, '01-Planning.md'), 'utf8') === note,
     } : undefined;
-    const accepted = step.kind === 'pomodoro'
+    const conversationChecks = step.kind === 'conversation' && installs.some(item => item.receipt?.ok)
+      ? await verifyConversation(page, step, started + step.ms, fixture) : undefined;
+    const accepted = step.kind === 'conversation' ? !!conversationChecks?.passed && result.calls.some(call => call.name === 'kernel_checkout')
+      : step.kind === 'pomodoro'
       ? Boolean(pomodoroChecks && !pomodoroChecks.error && Object.values(pomodoroChecks).every(Boolean) &&
         result.calls.some(call => call.name === 'kernel_capabilities' && !call.error))
       : boardChecks ? Object.values(boardChecks).every(Boolean)
@@ -357,14 +374,22 @@ try {
     const elapsedMs = Date.now() - started;
     const record = {
       ...result, name: step.name, id: step.id, kind: step.kind ?? 'regression', elapsedMs,
+      ...(conversationChecks && { conversationChecks }), retries: result.retries ?? [],
       ...(boardChecks && { boardChecks }), ...(pomodoroChecks && { pomodoroChecks }),
       firstToolMs: result.calls[0]?.startedAtMs ?? null,
       firstKernelToolMs: result.calls.find(call => call.name.startsWith('kernel_'))?.startedAtMs ?? null,
       argumentBytes: result.calls.reduce((total, call) => total + call.argumentBytes, 0),
       failures: [
         ...failures.map(call => ({ tool: call.name, phase: call.receipt?.phase ?? 'tool', error: call.error ?? call.receipt?.error })),
+        ...(conversationChecks?.error ? [{ phase: 'conversation acceptance', error: conversationChecks.error }] : []),
         ...(pomodoroChecks?.error ? [{ phase: 'workbench acceptance', error: pomodoroChecks.error }] : []),
         ...(result.error ? [{ phase: 'model turn', error: result.error }] : []),
+        ...(!stages.length ? [{ phase: 'stage', error: 'No kernel_stage call' }] :
+          !installs.length ? [{ phase: 'install', error: 'No kernel_install call' }] : []),
+        ...(!result.complete && !result.error ? [{ phase: 'final reply', error: 'Model turn did not complete' }] : []),
+        ...(!accepted && installs.some(call => call.receipt?.ok) && !conversationChecks?.error && !pomodoroChecks?.error ?
+          [{ phase: 'acceptance', error: 'Installed version did not meet the task checks' }] : []),
+        ...(elapsedMs > step.ms ? [{ phase: 'deadline', error: 'Task exceeded its time limit' }] : []),
       ],
       repairs: result.calls.filter((call, index) => (call.error || call.receipt?.ok === false) &&
         result.calls.slice(index + 1).some(later => later.name === call.name && !later.error && later.receipt?.ok !== false)).length,
@@ -372,6 +397,7 @@ try {
       passed: Boolean(accepted && result.complete && elapsedMs <= step.ms &&
         stages.some(call => call.workingCopy && call.receipt?.ok === true)), active: version,
     };
+    for (const retry of record.retries) await log({ ...retry, step: step.name });
     records.push(record);
     await log(record);
     console.log(JSON.stringify({ name: record.name, elapsedMs, passed: record.passed, calls: record.calls.map(call => call.name), error: record.error }));
@@ -393,15 +419,20 @@ try {
   const pomodoroPassed = records.filter(item => item.kind === 'pomodoro' && item.passed).length;
   const regressionPassed = records.filter(item => item.kind === 'regression' && item.passed).length;
   const pomodoroCount = steps.filter(item => item.kind === 'pomodoro').length;
-  const regressionCount = steps.length - pomodoroCount;
+  const regressionCount = steps.filter(item => !item.kind).length;
+  const conversationCounts = ['copy', 'collapse'].map(task => ({
+    task, passed: records.filter(item => item.kind === 'conversation' && item.name.startsWith(task) && item.passed).length,
+    total: steps.filter(item => item.task === task).length,
+  }));
   const summary = [
     '# Agent Suite 真实模型验收', '', `模型 ${model ?? '未知'}（${selectedConnection ?? '未知连接'}）`,
     `出厂版本 ${factory?.version ?? '未知'}，包哈希 ${factory?.hash ?? '未知'}。`,
     `Worker 源码 ${factory?.worker?.bytes ?? '未知'} 字节，哈希 ${factory?.worker?.hash ?? '未知'}。`, '',
-    '| 步骤 | 结果 | 首次工具调用（ms） | 首次内核工具（ms） | 总耗时（ms） | 参数字节 | 预检/安装失败 | 自我修复 |',
-    '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |',
-    ...records.map(item => `| ${item.name} | ${item.passed ? '通过' : item.skipped ? '跳过' : '未通过'} | ${item.firstToolMs ?? '—'} | ${item.firstKernelToolMs ?? '—'} | ${item.elapsedMs ?? '—'} | ${item.argumentBytes ?? '—'} | ${item.failures?.length ?? '—'} | ${item.repairs ?? '—'} |`),
+    '| 步骤 | 结果 | 首次工具调用（ms） | 首次内核工具（ms） | 总耗时（ms） | 参数字节 | 预检/安装失败 | 自我修复 | 连接重试 |',
+    '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+    ...records.map(item => `| ${item.name} | ${item.passed ? '通过' : item.skipped ? '跳过' : '未通过'} | ${item.firstToolMs ?? '—'} | ${item.firstKernelToolMs ?? '—'} | ${item.elapsedMs ?? '—'} | ${item.argumentBytes ?? '—'} | ${item.failures?.length ?? '—'} | ${item.repairs ?? '—'} | ${item.retries?.length ?? 0} |`),
     '', ...(pomodoroCount ? [`番茄钟在 5 分钟内通过 ${pomodoroPassed}/${pomodoroCount} 次，验收要求至少 ${minPassed} 次。`] : []),
+    ...conversationCounts.filter(c => c.total).map(c => `${c.task} 在八分钟内通过 ${c.passed}/${c.total} 次，要求至少两次。`),
     ...(regressionCount ? [`P3.5 回归通过 ${regressionPassed}/${regressionCount} 步。`] : []),
     '工具调用顺序、故障阶段与模型输出见 JSONL。',
     ...(setupError ? ['', `运行错误：${setupError}`] : []), '',
@@ -410,5 +441,5 @@ try {
   if (!child) await browser?.close();
   child?.kill();
   if (records.length !== steps.length || (pomodoroCount && pomodoroPassed < minPassed) ||
-      regressionPassed !== regressionCount || setupError) process.exitCode = 1;
+      conversationCounts.some(c => c.total && c.passed < 2) || regressionPassed !== regressionCount || setupError) process.exitCode = 1;
 }

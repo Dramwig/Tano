@@ -36,7 +36,7 @@ const statuses = { ready: '', get applying() { return t('正在应用'); }, appl
 const labels = { get create() { return t('新增'); }, get edit() { return t('修改'); }, get delete() { return t('删除'); }, get rename() { return t('重命名'); }, get move() { return t('移动'); }, get object() { return t('对象'); }, get relation() { return t('关系'); }, get plugin() { return t('插件操作'); }, get extension() { return t('扩展操作'); } };
 const isFile = (proposal: AssistantProposal) => !['object', 'relation', 'plugin', 'extension'].includes(proposal.kind);
 const canUndo = (proposal: AssistantProposal) => {
-  if (proposal.status !== 'applied') return false;
+  if (proposal.status !== 'applied' || proposal.undone) return false;
   if (isPluginOrExtension(proposal)) return !!assistantExtension.value?.canUndoProposal?.(proposal);
   return proposal.kind === 'edit' || (proposal.kind === 'create' && !isDataTableFilePath(proposal.path));
 };

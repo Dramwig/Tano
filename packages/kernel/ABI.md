@@ -26,7 +26,7 @@ A sandbox package contains the manifest, classic Worker body and optional `ui: {
 | `kernel.ui.post(state)` / `kernel.ui.onMessage(handler)` | Publishes view state and receives view events |
 | `kernel.log(level, message, data?)`, `kernel.reportFailure(error)`, `kernel.onDispose(fn)` | Diagnostics, failure notification and bounded cleanup |
 
-In view source, `kernelView.onState(handler)` delivers the latest state and subsequent updates. `kernelView.postMessage(payload)` returns a promise for host delivery. `kernelView.theme()` returns a frozen `{ mode, properties }` with CSS custom-property names including the leading `--`. `kernelView.onTheme(handler)` delivers the current theme and updates. Both subscriptions return an unsubscribe function. A distribution may supply its own extended view API in addition to these four methods.
+In view source, `kernelView.onState(handler)` delivers the latest state and subsequent updates. Until the Worker first calls `kernel.ui.post`, the latest state is `null`, so a view must render an empty or loading state for it. `kernelView.postMessage(payload)` returns a promise for host delivery. `kernelView.theme()` returns a frozen `{ mode, properties }` with CSS custom-property names including the leading `--`. `kernelView.onTheme(handler)` delivers the current theme and updates. Both subscriptions return an unsubscribe function. A distribution may supply its own extended view API in addition to these four methods.
 
 ## Self-hosting contract 1
 
@@ -48,10 +48,18 @@ A candidate must call `readSource('agent.suite')` in its `selfTest()`, stage an 
 
 The kernel, approval surface, recovery shell, factory seed and history storage form the trusted base. A trusted factory module executes in the host realm and must register cleanup. User modules run in a Worker in an opaque frame. Their views run in a separate opaque iframe with restrictive CSP. The host owns navigation, capability permissions and visible approval. The reference adapter gates message size, rate, concurrency and deadlines. A blocked Worker loses its heartbeat and the candidate is discarded. Browser isolation provides no hard process memory or CPU quota. A native supervisor can additionally restart an unresponsive WebView.
 
-Use `createKernelWorkerPrelude(pkg.manifest)` for the complete classic Worker ABI prelude. The host side of its packet protocol uses `createPackagePackets(SANDBOX_LIMITS, privileged)`, enabling package transfer only for declared module-management clients. The required harness tool names are also exported as `REQUIRED_AGENT_TOOLS`.
+Use `createKernelWorkerPrelude(pkg.manifest, host.interactive)` for the complete classic Worker ABI prelude. The host side of its packet protocol uses `createPackagePackets(SANDBOX_LIMITS, privileged)`, enabling package transfer only for declared module-management clients. The required harness tool names are also exported as `REQUIRED_AGENT_TOOLS`.
 
 To implement `SandboxExecutor.start(pkg, host)`, return a `SandboxInstance` with a readiness promise, RPC methods, heartbeat, view probe and immediate termination. Route declared capability requests through `host.onCall`. Forward logging and fatal errors, retire pending requests and close all realms on teardown. A UI probe must measure an actual render in a connected host. Keep proposal approval outside the candidate. Run every `conformanceCases` entry through `checkExecutor(executor, element, scenario)` in a browser. Test full boot, history and rollback in the host as well.
 
 ## Unreleased host API changes
+
+Trusted capability providers can supply `{ forCaller(caller) }` to allocate a handle per consuming scope. `caller.manifest.origin` identifies the source and `caller.phase` changes from `candidate` to `active` at publication. Candidate writes are staged. Configured bindings can implement `probe(id, config, caller)` after observation. A failed or timed-out probe returns phase `probe` with a stage report and preserves the active version.
+
+A capability provider can list methods that wait for a person's decision in `effects.interactive`. The kernel passes those of the module's declared requirements to `SandboxHost.interactive`, and `createKernelWorkerPrelude(manifest, interactive)` gives only those Worker calls the approval deadline. Every other capability call keeps the startup deadline. Custom executors that omit the map keep the startup deadline for all calls. `kernel.modules` declares `install` and `rollback`.
+
+A host may contribute labeled actions to the DOM recovery shell through `recoveryActions`. A view executor may return `textPreview` from its rendered view probe.
+
+Hosts may register optional sandbox packages in `factorySeeds`. Checkout falls back to the supplied source. Enabling a seed uses module approval. Disabling a seed preserves its history. Repositories that persist optional seeds implement the disabled selection. `factoryAgentSuite` keeps its existing bootstrap behavior.
 
 The first standalone release adds the DOM, sandbox-glue, testing and schema entry points. The dialog class also identifies the shadow host. Its dialog is available to host styles through `::part(dialog)`. The observation timer is an internal implementation detail. Default diagnostics and recovery copy are English. Existing ABI 1 packages and the contract 1 harness format remain supported. Hosts can supply localized copy and window controls.

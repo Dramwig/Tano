@@ -56,9 +56,14 @@ test('property text keeps its geometry throughout press and editor replacement',
   });
   const panel = page.locator('.frontmatter-panel');
   await expect(panel).toBeVisible();
-  await panel.evaluate(el => { el.open = true; });
-  await settleProperties(panel);
+  // Wait for the new document's properties, then open the panel as a user would.
+  // Setting details.open during the file switch could be undone by the remount.
   const row = panel.locator('[data-property-name="updated_at"]');
+  await row.waitFor({ state: 'attached' });
+  await panel.locator('summary').click();
+  await expect(panel).toHaveAttribute('open', '');
+  await expect(row).toBeVisible();
+  await settleProperties(panel);
   async function press(button, editor, heldFrames) {
     const before = await button.boundingBox();
     await page.mouse.move(before.x + 12, before.y + 11);

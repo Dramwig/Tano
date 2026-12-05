@@ -182,7 +182,16 @@ export function createModuleManager(options: {
       if (busy.has(id)) continue;
       busy.add(id);
       try {
-        if (options.store.selectsFactory?.(id)) continue;
+        if (options.store.isDisabled?.(id)) continue;
+        if (options.store.selectsFactory?.(id)) {
+          const seed = options.factorySource?.(id);
+          if (!seed || options.currentHash(id)) continue;
+          const { pkg, hash, report, bindings } = await prepare(seed, 'factory');
+          if (report.errors.length) throw new Error(report.errors[0].message);
+          const result = await options.apply(pkg, hash, () => {}, bindings);
+          if (!result.ok) throw new Error(result.error);
+          continue;
+        }
         const stored = options.store.history(id)[0];
         if (!stored || stored.pkg.manifest.surfaces?.includes('root')) continue;
         const prepared = await prepare(stored.pkg);
@@ -211,6 +220,21 @@ export function createModuleManager(options: {
       } catch (error) {
         return stageFailure(error);
       }
+    },
+    async enableFactorySeed(id: string): Promise<InstallResult> {
+      try {
+        const seed = options.factorySource?.(id);
+        if (!seed) return failed('stage', 'Unknown factory seed');
+        return await authorize(await prepare(seed, 'factory'), false);
+      } catch (error) { return failed('stage', error); }
+    },
+    async disableFactorySeed(id: string, unload: () => Promise<void>) {
+      if (busy.has(id)) throw new Error('Seed has a pending operation');
+      busy.add(id);
+      try {
+        await unload();
+        options.store?.save(id, options.store.history(id), 'disabled');
+      } finally { busy.delete(id); }
     },
     stageProbe: (pkg: SandboxedModulePackage) => stagePackage(pkg, pkg.manifest.origin === 'factory' ? 'factory' : 'user', false),
     prepare, selectFactory, install, rollback, history, historyFor, restoreAfterBoot,

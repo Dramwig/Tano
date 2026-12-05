@@ -82,7 +82,8 @@ function boardPackage(english: boolean, broken: boolean) {
 
 export function demoKernelFrame(request: AssistantRequest, question: string, english: boolean): unknown | undefined {
   const timer = /番茄钟|pomodoro/i.test(question);
-  if (!timer && !/任务看板|task[ -]board|kanban/i.test(question)) return undefined;
+  const chat = /对话.*复制按钮|copy button.*(chat|assistant)/i.test(question);
+  if (!chat && !timer && !/任务看板|task[ -]board|kanban/i.test(question)) return undefined;
   const tools = new Set(request.tools?.map(tool => tool.function.name));
   const last = request.messages.at(-1);
   if (!last) return undefined;
@@ -102,6 +103,31 @@ export function demoKernelFrame(request: AssistantRequest, question: string, eng
   if (last.role === 'user' && !tools.has('kernel_stage') && tools.has('load_tools') &&
     request.messages.some(message => message.role === 'system' && /(?:^|\n)- kernel:/.test(message.content ?? ''))) {
     return call('load_tools', { groups: ['kernel'] });
+  }
+  if (chat) {
+    const result = receipts.at(-1)?.result;
+    if (result?.ok === false) return reply('改写失败：' + (result.error ?? result.reason), 'View edit failed: ' + result.error);
+    const copyId = receipts.find(r => r.invocation?.name === 'kernel_checkout')?.result.copyId;
+    if (!copyId) return tools.has('kernel_checkout') ? call('kernel_checkout', { id: 'agent.chat' }) : undefined;
+    const edits = receipts.filter(r => r.invocation?.name === 'kernel_edit_module_file').length;
+    if (edits < 2) {
+      const path = edits === 0 ? 'manifest.json' : 'ui.js';
+      if (previous !== 'kernel_read_module_file') return call('kernel_read_module_file', { ref: copyId, path, limit: edits ? 1 : 50 });
+      const anchor = '  return article;';
+      const from = edits ? anchor : '"version": "1.0.0"';
+      const to = edits ? [
+        '  if (message.role === "assistant") article.append(button("复制", () => {',
+        '    const field = document.createElement("textarea");',
+        '    field.value = message.parts.filter(p => p.kind === "text").map(p => p.text).join("\\n");',
+        '    article.append(field); field.select();',
+        '    try { if (!document.execCommand("copy")) throw new Error("复制失败"); } finally { field.remove(); }',
+        '  }));', anchor,
+      ].join('\n') : '"version": "1.0.1"';
+      return call('kernel_edit_module_file', { copyId, path, oldText: from, newText: to, baseHash: result.baseHash });
+    }
+    if (previous === 'kernel_stage') return call('kernel_install', { draftId: result.draftId });
+    if (previous === 'kernel_install') return reply('已为助手消息添加复制按钮。', 'Added a copy button to assistant messages.');
+    return call('kernel_stage', { copyId });
   }
   if (timer && (last.role === 'user' || previous === 'load_tools')) {
     if (tools.has('kernel_capabilities')) return call('kernel_capabilities', {});

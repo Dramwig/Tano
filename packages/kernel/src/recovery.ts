@@ -25,6 +25,7 @@ export function renderRecovery(
   copyOverride?: Partial<RecoveryCopy>,
   restart?: () => void,
   restoreAgent?: () => void,
+  actions: readonly { label: string; run(): void }[] = [],
 ): void {
   const copy = { ...defaultCopy, ...copyOverride };
   const details = errors.length ? [reason, '', copy.recentErrors, ...errors].join('\n') : reason;
@@ -55,6 +56,7 @@ export function renderRecovery(
     status.setAttribute('role', 'status');
     addButton(copy.restart, restart ?? (() => doc.defaultView?.location.reload()));
     if (restoreAgent) addButton(copy.restoreAgent, restoreAgent);
+    for (const action of actions) addButton(action.label, action.run);
     addButton(copy.copyErrors, async () => {
       try {
         const clipboard = doc.defaultView?.navigator.clipboard;

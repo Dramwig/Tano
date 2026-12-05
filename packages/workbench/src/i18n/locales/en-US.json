@@ -4551,5 +4551,14 @@
   "附带动作参数签名": "Include action parameter signatures",
   "{0} B · 约 {1} tokens": "{0} B · approximately {1} tokens",
   "{0} 行": "{0} lines",
-  "复制全部": "Copy all"
+  "复制全部": "Copy all",
+  "对话界面": "Conversation view",
+  "出厂界面": "Factory view",
+  "启用可改写的对话界面": "Enable editable conversation view",
+  "恢复出厂对话界面": "Restore factory conversation view",
+  "提案详情": "Proposal details",
+  "确认采纳提案": "Confirm proposal application",
+  "确认撤销提案": "Confirm proposal undo",
+  "卸载当前对话视图，保留会话与模块版本历史。": "Remove the current view and keep conversations and module version history.",
+  "确认恢复": "Confirm restore"
 }

@@ -34,7 +34,7 @@ export function createSandboxExecutor(options: {
     start(pkg, host) {
       const privileged = pkg.manifest.requires?.some(requirement => requirement.name === MODULES_CAPABILITY) ?? false;
       const packets = createPackagePackets(SANDBOX_LIMITS, privileged);
-      const prelude = createKernelWorkerPrelude(pkg.manifest);
+      const prelude = createKernelWorkerPrelude(pkg.manifest, host.interactive);
       let worker: WorkerFrame | undefined;
       let ui: ViewFrame | undefined;
       let closed = false;

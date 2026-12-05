@@ -76,7 +76,8 @@ import Workbench from '@tano/workbench';
 import Editor from '@tano/editor';
 import { mergeMarkdown } from '@tano/markdown';
 import * as protocol from '@tano/protocol';
-console.log(Editor, protocol, mergeMarkdown('a', 'a', 'b'));
+import { factoryAgentChat } from '@tano/workbench/agent-chat';
+console.log(Editor, protocol, factoryAgentChat.manifest.version, mergeMarkdown('a', 'a', 'b'));
 createApp(Workbench).use(createPinia()).mount('#app');\n`);
   // Match the actual cloud consumer: absolute public asset URLs belong to its host.
   await writeFile(join(project, 'vite.config.mjs'), "import { defineConfig } from 'vite'; import vue from '@vitejs/plugin-vue'; export default defineConfig({ plugins: [vue({ template: { transformAssetUrls: { includeAbsolute: false } } })], build: { outDir: 'dist' } });\n");

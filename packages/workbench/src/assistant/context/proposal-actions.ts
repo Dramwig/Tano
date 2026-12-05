@@ -326,7 +326,9 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
   }
 
   async function undo(proposal: AssistantProposal) {
-    if (!proposal.applied || applying.value || busy.value) return;
+    if (!proposal.applied || proposal.undone || applying.value || busy.value) return;
+    const target = session.value;
+    if (!target) return;
     if (proposal.kind === 'extension' || proposal.kind === 'plugin') {
       const undoExt = resolveAssistantExtension(runtime)?.undoProposal;
       if (!undoExt) return;
@@ -334,6 +336,8 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
       error.value = '';
       try {
         await undoExt(proposal);
+        proposal.undone = true;
+        await persist(target);
       } catch (reason) {
         error.value = String(reason);
       } finally {
@@ -353,7 +357,11 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
     reply.proposals!.push(reversed);
     const current = reply.proposals!.at(-1)!;
     current.execution = 'direct';
-    await executeChange(current, session.value!, scope(), new AbortController().signal);
+    const result = await executeChange(current, target, scope(), new AbortController().signal);
+    if (result.written) {
+      proposal.undone = true;
+      await persist(target);
+    }
   }
 
   return {

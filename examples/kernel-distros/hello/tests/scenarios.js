@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { ready } from './boot.js';
-import { buttonModule, focusModule } from './samples.js';
+import { ready } from '../boot.js';
+import { buttonModule, focusModule } from '../samples.js';
 import { checkExecutor, conformanceCases } from '@tano/kernel/testing';
 import { createKernelRepository, createSandboxExecutor } from '@tano/kernel/dom';
 

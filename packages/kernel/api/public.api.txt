@@ -219,7 +219,7 @@ export { SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type BootGuardStore, type SandboxedM
 export type { TakeoverRenderer } from './root-stack.js';
 export { MODULE_HISTORY_LIMIT, MODULES_CAPABILITY, type ApprovalPresenter, type InstallResult, type KernelNotice, type ModuleApproval, type ModuleStore, type ModuleVersion, type StageCheck, type StageIssue, type StageReport, type StageResult } from './modules/index.js';
 export { parseSandboxPackage, packageBytes } from './modules/package.js';
-export type { CapabilityBinding, CapabilityCaller, CapabilityConfig, CapabilityEffects, CapabilityRequirement, Disposer, ExecutionDomain, KernelInspection, KernelModule, LogLevel, ModuleContext, ModuleManifest, ModuleOrigin, ModuleState, SwapPhase, SwapResult, } from './types.js';
+export type { CapabilityBinding, CapabilityHandleFactory, CapabilityCaller, CapabilityConfig, CapabilityEffects, CapabilityRequirement, Disposer, ExecutionDomain, KernelInspection, KernelModule, LogLevel, ModuleContext, ModuleManifest, ModuleOrigin, ModuleState, SwapPhase, SwapResult, } from './types.js';
 
 // kernel.d.ts
 import { type AgentHarnessSession } from './agent-suite/contract.js';
@@ -248,7 +248,12 @@ export interface KernelOptions {
     renderTakeover?: TakeoverRenderer;
     onTakeover?: (manifest: ModuleManifest | undefined) => void;
     onNotice?: (notice: KernelNotice) => void;
+    factorySeeds?: readonly SandboxedModulePackage[];
     factoryAgentSuite?: SandboxedModulePackage;
+    recoveryActions?: readonly {
+        label: string;
+        run(): void;
+    }[];
     onRestoreFactoryAgent?: () => void;
 }
 type LoadableModule = KernelModule | SandboxedModulePackage;
@@ -262,6 +267,8 @@ export declare function createKernel(options?: KernelOptions): {
     inspect: () => KernelInspection;
     inspectSummary: (id?: string) => unknown;
     enterRecovery: (reason: unknown, signal?: AbortSignal) => Promise<void>;
+    enableFactorySeed: (id: string) => Promise<InstallResult>;
+    disableFactorySeed(id: string): Promise<void>;
     stage: (input: unknown) => Promise<import("./modules/index.js").StageResult>;
     install: (draftId: string, signal?: AbortSignal) => Promise<InstallResult>;
     rollback: (id: string, signal?: AbortSignal) => Promise<InstallResult>;
@@ -314,7 +321,8 @@ export interface ModuleVersion {
 export interface ModuleStore {
     ids(): readonly string[];
     history(id: string): readonly ModuleVersion[];
-    save(id: string, versions: readonly ModuleVersion[], selected?: 'history' | 'factory'): void;
+    save(id: string, versions: readonly ModuleVersion[], selected?: 'history' | 'factory' | 'disabled'): void;
+    isDisabled?(id: string): boolean;
     selectsFactory?(id: string): boolean;
 }
 export interface ModuleApproval {
@@ -345,6 +353,7 @@ export type InstallFailure = {
     ok: false;
     phase: SwapPhase | 'approval' | 'history';
     error: string;
+    report?: StageReport;
 };
 export type InstallResult = {
     ok: true;
@@ -386,7 +395,10 @@ export interface RecoveryCopy {
     copyErrors: string;
     copyFailed: string;
 }
-export declare function renderRecovery(host: HTMLElement, reason: string, errors: readonly string[], copyOverride?: Partial<RecoveryCopy>, restart?: () => void, restoreAgent?: () => void): void;
+export declare function renderRecovery(host: HTMLElement, reason: string, errors: readonly string[], copyOverride?: Partial<RecoveryCopy>, restart?: () => void, restoreAgent?: () => void, actions?: readonly {
+    label: string;
+    run(): void;
+}[]): void;
 
 // root-stack.d.ts
 import type { ModuleScope } from './scope.js';
@@ -444,7 +456,11 @@ export declare const viewClientSource: string;
 
 // sandbox-glue/worker-prelude.d.ts
 import type { ModuleManifest } from '../types.js';
-export declare function createKernelWorkerPrelude(manifest: ModuleManifest): string;
+/**
+ * Assemble the classic Worker prelude. `interactive` lists, by capability name, the
+ * declared methods that may wait for a person's decision (`SandboxHost.interactive`).
+ */
+export declare function createKernelWorkerPrelude(manifest: ModuleManifest, interactive?: Readonly<Record<string, readonly string[]>>): string;
 
 // sandbox/index.d.ts
 import type { LogLevel, ModuleManifest } from '../types.js';
@@ -483,6 +499,7 @@ export type SandboxCall = {
     methods: readonly string[];
 };
 export interface SandboxProbe {
+    textPreview?: string;
     emptyRender: boolean;
     rootRect: {
         width: number;
@@ -492,6 +509,8 @@ export interface SandboxProbe {
 export interface SandboxHost {
     readonly signal: AbortSignal;
     readonly uiHost?: HTMLElement;
+    /** Declared capability methods that may wait for a person's decision, by capability name. */
+    readonly interactive?: Readonly<Record<string, readonly string[]>>;
     onCall(call: SandboxCall): Promise<unknown>;
     onLog(level: LogLevel, message: string, data?: unknown): void;
     onFailure(error: unknown): void;
@@ -569,12 +588,17 @@ export interface CapabilityRequirement {
     readonly optional?: boolean;
     readonly config?: CapabilityConfig;
 }
+export interface CapabilityHandleFactory<T> {
+    forCaller(caller: CapabilityCaller): T;
+}
 export interface CapabilityBinding {
+    probe?(moduleId: string, config: CapabilityConfig, caller: CapabilityCaller): Promise<StageReport | void>;
     validate(config: CapabilityConfig, manifest: ModuleManifest): StageReport | void;
     describe(config: CapabilityConfig, manifest: ModuleManifest): readonly string[];
     bind(moduleId: string, config: CapabilityConfig, context: CapabilityCaller): Disposer;
 }
 export interface CapabilityCaller {
+    readonly phase: 'candidate' | 'active';
     readonly manifest: ModuleManifest;
     readonly signal: AbortSignal;
 }
@@ -584,6 +608,11 @@ export interface CapabilityEffects {
     readonly binding?: CapabilityBinding;
     /** These methods receive a trusted caller context before the declared RPC arguments. */
     readonly contextual?: readonly string[];
+    /**
+     * These methods may wait for a person's decision. Sandbox callers allow the approval
+     * deadline for them; every other capability call uses the startup deadline.
+     */
+    readonly interactive?: readonly string[];
     readonly documentation?: {
         description: string;
         configSchema?: CapabilityConfig;
@@ -604,7 +633,7 @@ export interface ModuleContext {
     readonly signal: AbortSignal;
     capability<T>(name: string): T;
     optionalCapability<T>(name: string): T | undefined;
-    provide<T>(name: string, impl: T, effects?: CapabilityEffects): void;
+    provide<T>(name: string, impl: CapabilityHandleFactory<T> | T, effects?: CapabilityEffects): void;
     mount(slot: string, render: (host: HTMLElement) => Disposer | void): void;
     onDispose(fn: Disposer): void;
     log(level: LogLevel, message: string, data?: unknown): void;
@@ -637,7 +666,7 @@ export interface KernelInspection {
     }>;
     moduleHistory: ModuleHistoryEntry[];
 }
-export type SwapPhase = 'stage' | 'activate' | 'migrate' | 'observe' | 'self-test' | 'commit';
+export type SwapPhase = 'stage' | 'activate' | 'migrate' | 'observe' | 'probe' | 'self-test' | 'commit';
 export type SwapResult = {
     ok: true;
     migrated: boolean;
@@ -646,4 +675,5 @@ export type SwapResult = {
     ok: false;
     phase: SwapPhase;
     error: string;
+    report?: StageReport;
 };

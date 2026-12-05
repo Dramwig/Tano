@@ -81,6 +81,7 @@ export async function start(signal?: AbortSignal) {
     const registry = useWorkbenchContributions(pinia);
     const contributionContext = { pinia, store: useWorkspaceStore(pinia), native, mobile };
     const modules = createFactoryModuleLoader(kernel, registry, contributionContext, {
+      conversation: sandbox?.conversation,
       onError(id, error) { console.error('Failed to load factory contribution module', id, error); },
     });
     let mountWorkbench: (() => void) | undefined;
