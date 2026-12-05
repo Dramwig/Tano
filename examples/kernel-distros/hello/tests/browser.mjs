@@ -52,7 +52,7 @@ test('browser installation, recovery, self-hosting and executor conformance', { 
         loaded = (await rpc('Runtime.evaluate', { expression: `location.search === '?case=${step}' && document.readyState === 'complete'` })).result.value;
       }
       assert.ok(loaded);
-      const result = await rpc('Runtime.evaluate', { expression: `import('./scenarios.js').then(m => m.${step}())`, awaitPromise: true });
+      const result = await rpc('Runtime.evaluate', { expression: `import('./tests/scenarios.js').then(m => m.${step}())`, awaitPromise: true });
       if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
     }
   } finally {

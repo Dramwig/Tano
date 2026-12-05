@@ -11,7 +11,7 @@ export async function serve(port = 0, tests = false) {
       const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
       const file = resolve(base, '.' + (pathname === '/' ? '/index.html' : pathname));
       if (!file.startsWith(base + sep)) throw new Error('Outside example');
-      const bytes = tests && pathname === '/scenarios.js'
+      const bytes = tests && pathname === '/tests/scenarios.js'
         ? await readFile(new URL('./tests/scenarios.js', import.meta.url)) : await readFile(file);
       res.setHeader('Content-Type', file.endsWith('.html') ? 'text/html' : 'text/javascript');
       res.end(bytes);
