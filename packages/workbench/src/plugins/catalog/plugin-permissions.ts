@@ -1,5 +1,27 @@
-import type { PluginPermission } from '@tano/protocol';
+import type { PluginManifest, PluginPermission } from '@tano/protocol';
 import { t } from '../../i18n/i18n';
+
+export const HIGH_RISK_PLUGIN_PERMISSIONS: ReadonlySet<PluginPermission> = new Set<PluginPermission>([
+  'native',
+  'network',
+  'connections',
+  'documents.trash',
+  'ai.invoke',
+]);
+
+export function highRiskPluginPermissions(manifest: PluginManifest): PluginPermission[] {
+  if (manifest.manifestVersion !== 2) return [];
+  return manifest.permissions.filter((permission) => HIGH_RISK_PLUGIN_PERMISSIONS.has(permission));
+}
+
+export function hasHighRiskPluginCapabilities(manifest: PluginManifest): boolean {
+  if (manifest.manifestVersion !== 2) return false;
+  return (
+    highRiskPluginPermissions(manifest).length > 0 ||
+    manifest.nativeCommands.length > 0 ||
+    manifest.networkOrigins.length > 0
+  );
+}
 
 export const pluginPermissionLabels: Record<PluginPermission, string> = {
   get 'attachments.read'() {

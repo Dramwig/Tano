@@ -8,7 +8,8 @@ import PluginViewNode from './PluginViewNode.vue';
 import PluginCustomView from './PluginCustomView.vue';
 
 const props = defineProps<{ view: PluginWorkbenchView; workspaceId: string; runtime?: PluginRuntimeState;
-  execute: (interaction: PluginInteraction) => Promise<void>; compact?: boolean }>();
+  execute: (interaction: PluginInteraction) => Promise<void>; compact?: boolean; canAuthorize?: boolean }>();
+const emit = defineEmits<{ authorize: []; openDetails: [] }>();
 const tree = computed(() => props.runtime?.views.find(view => view.id === props.view.id)?.tree);
 const custom = computed(() => props.runtime?.views.find(view => view.id === props.view.id)?.custom);
 const values = ref<Record<string, string>>({});
@@ -54,6 +55,13 @@ async function action(action: string) {
     <PluginCustomView v-if="custom && runtime?.status === 'running'" :bundle="custom.bundle" :state="custom.state" :workspace-id="workspaceId" :plugin-id="view.pluginId" :instance-id="runtime.instanceId" :view-id="view.id" :fill="view.layout === 'fill'" :execute="execute" />
     <PluginViewNode v-else-if="tree" :node="tree" :values="values" :disabled="pending || runtime?.status !== 'running'"
       @input="(key, value) => values[key] = value" @action="action" />
+    <div v-else-if="runtime?.status === 'blocked' && canAuthorize" class="blocked-actions">
+      <p class="empty">{{ t('确认此插件权限后即可在当前设备运行。') }}</p>
+      <div class="blocked-buttons">
+        <button type="button" class="surface-btn primary" @click="emit('authorize')">{{ t('信任并授权运行') }}</button>
+        <button type="button" class="surface-btn secondary" @click="emit('openDetails')">{{ t('查看详情') }}</button>
+      </div>
+    </div>
     <p v-else class="empty">{{ runtime?.status === 'blocked' ? t('请在插件中心检查设备授权与运行环境。') : t('插件尚未提供此视图内容。') }}</p>
   </section>
 </template>
@@ -67,6 +75,11 @@ async function action(action: string) {
 header { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 h2 { font-size: 18px; margin: 0 0 4px; }
 header span, .empty { color: var(--muted); font-size: 12px; }
+.blocked-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.blocked-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.surface-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; }
+.surface-btn.primary { background: var(--accent, var(--text)); color: var(--accent-contrast, var(--paper)); border: 1px solid transparent; }
+.surface-btn.secondary { background: var(--paper); color: var(--text-secondary); border: 1px solid var(--line); }
 p { overflow-wrap: anywhere; }
 [role="alert"] { color: var(--danger, #b33); }
 </style>

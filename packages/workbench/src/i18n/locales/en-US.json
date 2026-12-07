@@ -4560,5 +4560,13 @@
   "确认采纳提案": "Confirm proposal application",
   "确认撤销提案": "Confirm proposal undo",
   "卸载当前对话视图，保留会话与模块版本历史。": "Remove the current view and keep conversations and module version history.",
-  "确认恢复": "Confirm restore"
+  "确认恢复": "Confirm restore",
+  "信任并授权运行": "Trust & Authorize",
+  "待信任授权": "Needs trust approval",
+  "暂不运行": "Not now",
+  "此插件声明了高风险能力，请确认来源可信后再授权运行。": "This plugin declares high-risk capabilities. Verify that you trust its source before authorizing it to run.",
+  "此插件来自外部导入或工作区同步，需经此设备确认后才会运行代码。": "This plugin was imported externally or synced from a workspace and requires approval on this device before running code.",
+  "确认信任并授权插件": "Trust and authorize plugin",
+  "确认此插件权限后即可在当前设备运行。": "Review and approve this plugin's permissions to run it on this device.",
+  "高风险": "High risk"
 }

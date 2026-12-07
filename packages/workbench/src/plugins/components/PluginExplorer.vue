@@ -20,6 +20,7 @@ import { bundledPluginCatalog } from '../catalog/plugin-catalog';
 import { retiredSystemPlugin } from '../workspace-plugins';
 import { matchesPlugin, usePluginActions } from '../use-plugin-actions';
 import PluginIcon from './PluginIcon.vue';
+import PluginTrustDialog from './PluginTrustDialog.vue';
 import { workbenchPrefsKey } from '../../shell/workbench-context';
 import { useWindowContext } from '../../windows/context';
 const { window } = useWindowContext();
@@ -55,7 +56,12 @@ const query = ref(''),
   importing = ref(false);
 const installedOpen = ref(true),
   recommendedOpen = ref(!store.installedPlugins.length);
-const { error, status, pending, busy, change, installFromCatalog } = usePluginActions();
+const { error, status, pending, pendingTrustId, busy, change, authorizeById, installFromCatalog } = usePluginActions();
+const pendingTrustInstallation = computed(() =>
+  pendingTrustId.value
+    ? store.installedPlugins.find((item) => item.manifest.id === pendingTrustId.value)
+    : undefined,
+);
 const installed = computed(() =>
   store.installedPlugins.filter((item) => matchesPlugin(item.manifest, query.value)),
 );
@@ -235,6 +241,19 @@ function openImport() {
           error = failure;
         }
       "
+    />
+    <PluginTrustDialog
+      v-if="pendingTrustInstallation && !pendingTrustInstallation.authorized"
+      :manifest="pendingTrustInstallation.manifest"
+      :scope="pendingTrustInstallation.scope"
+      :can-authorize-all-workspaces="
+        pendingTrustInstallation.scope === 'user' &&
+        !pendingTrustInstallation.globallyAuthorized &&
+        store.canManagePlugins
+      "
+      :busy="busy"
+      @close="pendingTrustId = ''"
+      @confirm="(options) => authorizeById(pendingTrustInstallation!.manifest.id, true, options)"
     />
   </div>
 </template>

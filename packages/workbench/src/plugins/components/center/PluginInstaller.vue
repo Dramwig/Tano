@@ -21,6 +21,7 @@ import type { PluginManifest, WorkspacePersonalPluginPolicy } from '@tano/protoc
 import { useWorkbenchRuntime } from '../../../runtime';
 import { workbenchPrefsKey } from '../../../shell/workbench-context';
 import PluginRuntimePanel from '../PluginRuntimePanel.vue';
+import PluginTrustDialog from '../PluginTrustDialog.vue';
 import PluginCatalogBrowser from './PluginCatalogBrowser.vue';
 import PluginConnections from '../PluginConnections.vue';
 import PluginAutomations from '../PluginAutomations.vue';
@@ -52,7 +53,15 @@ const slots = useSlots();
 const workbench = inject(workbenchPrefsKey, null);
 const runtime = useWorkbenchRuntime();
 const store = useWorkspaceStore();
-const { error, status, pending, busy, change, installFromCatalog } = usePluginActions(undefined, () => props.catalog);
+const { error, status, pending, pendingTrustId, busy, change, authorizeById, installFromCatalog } = usePluginActions(
+  undefined,
+  () => props.catalog,
+);
+const pendingTrustInstallation = computed(() =>
+  pendingTrustId.value
+    ? store.installedPlugins.find((item) => item.manifest.id === pendingTrustId.value)
+    : undefined,
+);
 const emit = defineEmits<{
   createObject: [type: string];
   feedback: [status: string, error: string];
@@ -577,6 +586,19 @@ watch(
         @close="importing = false"
         @installed="chooseView('installed')"
         @feedback="(message, failure) => { status = message; error = failure; }"
+      />
+      <PluginTrustDialog
+        v-if="pendingTrustInstallation && !pendingTrustInstallation.authorized"
+        :manifest="pendingTrustInstallation.manifest"
+        :scope="pendingTrustInstallation.scope"
+        :can-authorize-all-workspaces="
+          pendingTrustInstallation.scope === 'user' &&
+          !pendingTrustInstallation.globallyAuthorized &&
+          store.canManagePlugins
+        "
+        :busy="busy"
+        @close="pendingTrustId = ''"
+        @confirm="(options) => authorizeById(pendingTrustInstallation!.manifest.id, true, options)"
       />
     </div>
   </div>

@@ -88,3 +88,43 @@ it('hides workspace settings and uninstall for system plugins', async () => {
  expect(labels).toContain('功能'); expect(labels).toContain('权限'); expect(labels).not.toContain('设置');
  expect(button('卸载插件')).toBeUndefined();
 });
+
+it('auto-authorizes low-risk bundled code plugins and prompts trust dialog for high-risk ones', async () => {
+ const lowRiskPkg = {
+  packageVersion: 1 as const,
+  manifest: {
+   manifestVersion: 2 as const, apiVersion: 1 as const, id: 'safe-board', name: '安全白板', version: '1.0.0',
+   description: '本地白板', objectTypes: [], relationTypes: [],
+   permissions: ['documents.read' as const, 'documents.write' as const, 'ui' as const],
+   networkOrigins: [], nativeCommands: [], commands: [], views: [{ id: 'board', label: '白板', location: 'tab' as const }],
+  },
+  source: 'await tano.views.render("board", { type: "text", text: "ok" });',
+ };
+ const highRiskPkg = {
+  packageVersion: 1 as const,
+  manifest: {
+   manifestVersion: 2 as const, apiVersion: 1 as const, id: 'net-sync', name: '网络同步', version: '1.0.0',
+   description: '外部同步', objectTypes: [], relationTypes: [],
+   permissions: ['network' as const, 'ui' as const],
+   networkOrigins: ['https://api.example.com'], nativeCommands: [], commands: [], views: [{ id: 'main', label: '同步', location: 'tab' as const }],
+  },
+  source: 'await tano.views.render("main", { type: "text", text: "net" });',
+ };
+ catalogOverride.value = [
+  { manifest: lowRiskPkg.manifest, category: { id: 'tools', label: '其他工具' }, package: lowRiskPkg },
+  { manifest: highRiskPkg.manifest, category: { id: 'tools', label: '其他工具' }, package: highRiskPkg },
+ ];
+ await nextTick();
+ button('安装安全白板').click();
+ await vi.waitFor(() => expect(store.installedPlugins.find(item => item.manifest.id === 'safe-board')?.authorized).toBe(true));
+ expect(document.body.textContent).not.toContain('确认信任并授权插件');
+
+ button('安装网络同步').click();
+ await vi.waitFor(() => expect(store.installedPlugins.some(item => item.manifest.id === 'net-sync')).toBe(true));
+ expect(store.installedPlugins.find(item => item.manifest.id === 'net-sync')?.authorized).toBe(false);
+ await vi.waitFor(() => expect(document.body.textContent).toContain('确认信任并授权插件'));
+ expect(document.body.textContent).toContain('高风险');
+ expect(document.body.textContent).toContain('https://api.example.com');
+ button('信任并授权运行').click();
+ await vi.waitFor(() => expect(store.installedPlugins.find(item => item.manifest.id === 'net-sync')?.authorized).toBe(true));
+});

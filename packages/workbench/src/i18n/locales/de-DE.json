@@ -4560,5 +4560,13 @@
   "确认采纳提案": "Anwendung des Vorschlags bestätigen",
   "确认撤销提案": "Rücknahme des Vorschlags bestätigen",
   "卸载当前对话视图，保留会话与模块版本历史。": "Aktuelle Ansicht entfernen und Unterhaltungen sowie den Modulversionsverlauf behalten.",
-  "确认恢复": "Wiederherstellung bestätigen"
+  "确认恢复": "Wiederherstellung bestätigen",
+  "信任并授权运行": "Vertrauen & autorisieren",
+  "待信任授权": "Vertrauensfreigabe ausstehend",
+  "暂不运行": "Jetzt nicht",
+  "此插件声明了高风险能力，请确认来源可信后再授权运行。": "Dieses Plugin fordert risikoreiche Berechtigungen an. Prüfe die Vertrauenswürdigkeit der Quelle, bevor du die Ausführung autorisierst.",
+  "此插件来自外部导入或工作区同步，需经此设备确认后才会运行代码。": "Dieses Plugin wurde extern importiert oder über einen Arbeitsbereich synchronisiert und benötigt auf diesem Gerät eine Freigabe, bevor Code ausgeführt wird.",
+  "确认信任并授权插件": "Plugin vertrauen und autorisieren",
+  "确认此插件权限后即可在当前设备运行。": "Prüfe und bestätige die Berechtigungen dieses Plugins, um es auf diesem Gerät auszuführen.",
+  "高风险": "Hohes Risiko"
 }

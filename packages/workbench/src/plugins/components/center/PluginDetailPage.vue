@@ -14,6 +14,7 @@ import { usePluginActions } from '../../use-plugin-actions';
 import PluginIcon from '../PluginIcon.vue';
 import PluginMaintenance from './PluginMaintenance.vue';
 import PluginSettingsForm from '../PluginSettingsForm.vue';
+import PluginTrustDialog from '../PluginTrustDialog.vue';
 const props = defineProps<{ pluginId: string; developerMode?: boolean }>();
 const workbench = inject(workbenchPrefsKey, null);
 const isDeveloperMode = computed(() => props.developerMode ?? Boolean(workbench?.developerMode));
@@ -27,6 +28,7 @@ const {
   error,
   status,
   busy,
+  pendingTrustId,
   selectedInstallation,
   policyMode,
   settingsText,
@@ -38,6 +40,29 @@ const {
   saveUserSettings,
   installFromCatalog,
 } = usePluginActions(detail);
+const trustDialogOpen = ref(false);
+const needsDeviceAuthorization = computed(
+  () =>
+    Boolean(
+      selectedInstallation.value &&
+        !selectedInstallation.value.system &&
+        detail.value?.manifestVersion === 2 &&
+        !selectedInstallation.value.authorized &&
+        selectedInstallation.value.rule?.integrity,
+    ),
+);
+watch(pendingTrustId, (id) => {
+  if (id && id === detail.value?.id) trustDialogOpen.value = true;
+});
+async function confirmTrust(options?: { allWorkspaces?: boolean }) {
+  await authorize(true, options);
+  trustDialogOpen.value = false;
+  pendingTrustId.value = '';
+}
+function closeTrustDialog() {
+  trustDialogOpen.value = false;
+  if (pendingTrustId.value === detail.value?.id) pendingTrustId.value = '';
+}
 const userScopeBlocked = computed(() => (detail.value ? userScopeUnsupportedReason(detail.value) : undefined));
 const compatibility = computed(() =>
   detail.value ? checkPluginCompatibility(detail.value, store.pluginHostEnvironment) : { compatible: true },
@@ -116,9 +141,19 @@ const modeLabels: Record<PluginMode, string> = {
             <span v-if="selectedInstallation" class="pd-state" :class="{ enabled: selectedInstallation.enabled }"
               ><i aria-hidden="true" />{{ selectedInstallation.enabled ? t('已启用') : t('已停用') }}</span
             >
+            <span v-if="needsDeviceAuthorization" class="pd-state pd-state-warn"
+              ><i aria-hidden="true" />{{ t('待信任授权') }}</span
+            >
           </div>
           <div class="detail-footer pd-actions">
             <template v-if="selectedInstallation"
+              ><button
+                v-if="needsDeviceAuthorization"
+                class="pc-button pc-primary"
+                :disabled="busy"
+                @click="trustDialogOpen = true"
+              >
+                <ShieldCheck :size="15" aria-hidden="true" />{{ t('信任并授权运行') }}</button
               ><button
                 class="pc-button pc-secondary"
                 :disabled="
@@ -475,6 +510,19 @@ const modeLabels: Record<PluginMode, string> = {
         </aside>
       </div>
     </div>
+    <PluginTrustDialog
+      v-if="trustDialogOpen && needsDeviceAuthorization && detail && selectedInstallation"
+      :manifest="detail"
+      :scope="selectedInstallation.scope"
+      :can-authorize-all-workspaces="
+        selectedInstallation.scope === 'user' &&
+        !selectedInstallation.globallyAuthorized &&
+        store.canManagePlugins
+      "
+      :busy="busy"
+      @close="closeTrustDialog"
+      @confirm="confirmTrust"
+    />
   </article>
 </template>
 <style scoped>
@@ -550,6 +598,12 @@ const modeLabels: Record<PluginMode, string> = {
 }
 .pd-state.enabled i {
   background: var(--brand-green);
+}
+.pd-state.pd-state-warn {
+  color: var(--warn, #9a620f);
+}
+.pd-state.pd-state-warn i {
+  background: var(--warn, #c47f17);
 }
 .pd-actions {
   display: flex;
