@@ -35,7 +35,8 @@
     "./agent-task-context": "./src/domain/agent-task-context.ts",
     "./content-references": "./src/domain/content-references.ts",
     "./workspace-objects": "./src/domain/workspace-objects.ts",
-    "./styles.css": "./src/styles/index.css"
+    "./styles.css": "./src/styles/index.css",
+    "./codemirror.css": "./src/styles/codemirror.css"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",

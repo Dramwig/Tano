@@ -1,0 +1,7 @@
+/* CodeMirror overrides (source mode + code files).
+   CodeMirror injects its base theme as an unlayered <style> at the start of
+   <head>. Unlayered rules beat every @layer rule regardless of specificity, so
+   this sheet must be imported WITHOUT a layer; at equal specificity it then
+   wins over the base theme by source order. Do not move it into styles.css. */
+@import './source-editor.css';
+@import './code-editor.css';
