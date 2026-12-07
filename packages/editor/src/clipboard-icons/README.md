@@ -6,5 +6,5 @@ respectively, while matching the menu's 24-unit SVG grid, 1.6-unit strokes,
 rounded line caps and joins, and `currentColor` treatment. No solid badge or
 brand color is used. Icons are decorative because the buttons have visible labels.
 
-These local SVG drawings use the repository's MIT license. Brand marks remain
+These local SVG drawings use the repository's Apache-2.0 license. Brand marks remain
 the property of their respective owners.

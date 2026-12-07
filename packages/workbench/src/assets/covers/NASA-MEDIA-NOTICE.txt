@@ -9,7 +9,7 @@ https://www.nasa.gov/nasa-brand-center/images-and-media/
 https://www.jpl.nasa.gov/jpl-image-use-policy/
 
 These images are used as an attributed image collection under the NASA media
-guidelines. They are not relicensed under Tano's MIT license or the CC0 text
+guidelines. They are not relicensed under Tano's Apache-2.0 license or the CC0 text
 bundled for the museum images. Preserve each image's complete credit when reusing
 it. NASA/JPL and the credited contributors do not endorse Tano or its users.
 NASA branding, third-party copyrighted material, and identifiable persons have

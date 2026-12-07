@@ -17,6 +17,6 @@ Ten unmodified SVGs from [Simple Icons 15.0.0](https://github.com/simple-icons/s
 
 Sources and brand colors are recorded in the upstream [metadata](https://github.com/simple-icons/simple-icons/blob/15.0.0/data/simple-icons.json). Tano displays the original paths with CSS colors. The SVG files themselves are unchanged.
 
-`workflowy.svg` and `monday.svg` are original Tano list and board pictograms, licensed under the repository's MIT license. They are used to identify those import options and are not official brand logos.
+`workflowy.svg` and `monday.svg` are original Tano list and board pictograms, licensed under the repository's Apache-2.0 license. They are used to identify those import options and are not official brand logos.
 
-Brand names and logos remain the property of their respective owners. CC0 does not grant trademark rights; these marks identify import sources and do not imply endorsement or affiliation. Tano code remains MIT.
+Brand names and logos remain the property of their respective owners. CC0 does not grant trademark rights; these marks identify import sources and do not imply endorsement or affiliation. Tano code remains Apache-2.0.

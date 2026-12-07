@@ -46,7 +46,7 @@ npm run plugin -- verify examples/plugins/vscode-icons/vscode-icons-1.0.0.tano-p
 
 Copyright The vscode-icons Contributors。原作者 Roberto Huertas 与 vscode-icons 贡献者。
 
-- 上游源码与 Tano 适配代码：MIT，见 [LICENSE](LICENSE) 及仓库许可。
+- 上游源码：MIT，见 [LICENSE](LICENSE)；Tano 适配代码：Apache-2.0，见仓库许可。
 - 上游图标及本适配中的 PNG 转换作品：**CC BY-SA 4.0**，见 [许可全文](CC-BY-SA-4.0.txt)。
 - 品牌图标保留各自版权许可及商标权，遵循上游声明；不表示官方关联或背书。
 
