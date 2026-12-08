@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync, mkdt
 import { tmpdir } from 'node:os';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { corePackages } from '../core/core-distribution.mjs';
 import { checkVersions } from './version.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -29,6 +30,22 @@ export function validateEvidence(evidence, identity, installerHash, unsignedPrev
     if (evidence.installerSha256 !== installerHash) throw new Error('Acceptance must match the exact signed installer');
     for (const check of [unsignedPreview ? 'windowsInstall' : 'cleanWindowsInstall', 'launch', 'localWorkspace', 'mcp', 'productCoexistence', 'uninstallPreservesWorkspace', 'noAutomaticUpdater'])
       if (evidence.acceptance?.[check] !== true) throw new Error(`Missing installer acceptance: ${check}`);
+  }
+}
+export function validatePublishedCoreRegistry(registry, identity) {
+  const expectedNames = corePackages.map(name => `@tano/${name}`).sort();
+  const actualNames = Array.isArray(registry?.packages)
+    ? registry.packages.map(item => item?.name).sort()
+    : [];
+  if (
+    registry?.version !== identity.version ||
+    registry?.sourceCommit !== identity.sourceCommit ||
+    registry?.dirty !== false ||
+    actualNames.length !== expectedNames.length ||
+    actualNames.some((name, index) => name !== expectedNames[index]) ||
+    registry?.native?.version !== identity.version
+  ) {
+    throw new Error('Published Core package set does not match this Local source');
   }
 }
 function source() {
@@ -108,8 +125,7 @@ function publish(directory, evidenceFile, unsignedPreview = false) {
   const release = JSON.parse(gh(['release', 'view', identity.tag, '--json', 'assets,isDraft,isPrerelease,targetCommitish']));
   if (release.isDraft || release.isPrerelease || !release.assets.some(asset => asset.name === 'core-registry.json')) throw new Error('Publish the stable six-package Core release first');
   const registry = JSON.parse(gh(['release', 'download', identity.tag, '--pattern', 'core-registry.json', '--output', '-']));
-  if (registry.version !== identity.version || registry.sourceCommit !== identity.sourceCommit || registry.dirty !== false || registry.packages?.length !== 5 || registry.native?.version !== identity.version)
-    throw new Error('Published Core package set does not match this Local source');
+  validatePublishedCoreRegistry(registry, identity);
   const staging = mkdtempSync(join(tmpdir(), 'tano-local-verify-'));
   try {
     for (const name of names) if (release.assets.some(asset => asset.name === name)) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { releaseIdentity, validateEvidence, sha256 } from './local-release.mjs';
+import { corePackages } from '../core/core-distribution.mjs';
+import { releaseIdentity, validateEvidence, validatePublishedCoreRegistry, sha256 } from './local-release.mjs';
 const identity = releaseIdentity('1.2.3', 'a'.repeat(40));
 const evidence = { sourceCommit: identity.sourceCommit, commands: ['npm run check', 'npm run test:native', 'npm run mcp:smoke'].map(command => ({ command, exitCode: 0 })) };
 describe('Local release boundaries', () => {
@@ -32,5 +33,17 @@ describe('Local release boundaries', () => {
     expect(() => validateEvidence(accepted, identity, digest, true)).not.toThrow();
     expect(() => validateEvidence(accepted, identity, digest)).toThrow('cleanWindowsInstall');
     expect(() => validateEvidence({ ...accepted, acceptance: { ...acceptance, windowsInstall: false } }, identity, digest, true)).toThrow('windowsInstall');
+  });
+  it('validates the full six-package Core registry manifest before publishing Local assets', () => {
+    const valid = {
+      version: identity.version,
+      sourceCommit: identity.sourceCommit,
+      dirty: false,
+      packages: corePackages.map(name => ({ name: `@tano/${name}` })),
+      native: { version: identity.version },
+    };
+    expect(() => validatePublishedCoreRegistry(valid, identity)).not.toThrow();
+    expect(() => validatePublishedCoreRegistry({ ...valid, packages: valid.packages.slice(0, 5) }, identity)).toThrow('Published Core package set');
+    expect(() => validatePublishedCoreRegistry({ ...valid, dirty: true }, identity)).toThrow('Published Core package set');
   });
 });
