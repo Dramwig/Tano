@@ -823,8 +823,9 @@ test(`tab release hands off smoothly (${theme}, ${layout}, ${active ? 'active' :
     await route.fulfill({ response, body: (await response.text()).replace('const tabsEnabled = native && !mobile;', 'const tabsEnabled = true;') });
   });
   await page.goto('http://127.0.0.1:43845');
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   const tab = destination === 'end' ? page.locator('.desktop-tab').first() : page.locator('.desktop-tab').last();
-  await expect(tab).toBeVisible();
+  await expect(tab).toBeVisible({ timeout: 15_000 });
   await page.locator('.desktop-tab-add').first().click();
   if (destination === 'end') await page.locator('.desktop-tab-add').first().click();
   await expect.poll(() => page.locator('.desktop-tab-strip').first().evaluate(node => node.getAnimations({ subtree: true }).length)).toBe(0);
