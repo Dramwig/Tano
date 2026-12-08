@@ -4,7 +4,8 @@ import { isElement, isHTMLElement, ownerWindow } from '@tano/editor/dom-realm';
 import { MOTION_DURATION, reducedMotion } from '@tano/editor/motion';
 import type { WorkspacePane } from '@tano/protocol';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { CalendarDays, FilePlus2, GitFork, Plus, Puzzle } from 'lucide-vue-next';
+import { ArrowLeft, ArrowRight, CalendarDays, FilePlus2, GitFork, Plus, Puzzle } from 'lucide-vue-next';
+import ButtonVisibilityGroup from './toolbar/ButtonVisibilityGroup.vue';
 import { isNoopPaneDrop, layoutGeometry, mapLayout, newPane, panePreviewRects } from '../layout/pane-layout';
 import type { LayoutRect } from '../layout/pane-layout';
 import { appearanceText } from '../../documents/document-appearance';
@@ -15,7 +16,7 @@ import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { useWindowContext } from '../../windows/context';
 
-const props = withDefaults(defineProps<{ compact?: boolean; tabsEnabled?: boolean; loading?: boolean }>(), {
+const props = withDefaults(defineProps<{ compact?: boolean; tabsEnabled?: boolean; loading?: boolean; covered?: boolean }>(), {
   tabsEnabled: true,
 });
 const store = useWorkspaceStore();
@@ -123,6 +124,10 @@ const previewTabIcon = computed(() => {
   if (!tab) return '';
   return tab.dataTable ? tab.dataTable.icon ?? '' : appearanceText(tab.document?.content ?? '', 'icon');
 });
+const previewNavigationItems = computed(() => [
+  { id: 'back', label: t('后退') },
+  { id: 'forward', label: t('前进') },
+]);
 function previewAdjustedPane(pane: WorkspacePane): WorkspacePane {
   const drop = activePaneDrop.value;
   const tabId = drop ? store.paneDropTabId : undefined;
@@ -207,6 +212,8 @@ function focusPaneFromEvent(event: Event, paneId: string) {
 type Divider = ReturnType<typeof layoutGeometry>['dividers'][number];
 let resizing: { divider: Divider; pointer: number; target: HTMLElement; bounds: DOMRect } | undefined;
 const isResizing = ref(false);
+const resizingDividerId = ref<string | null>(null);
+const resizingAxis = ref<'horizontal' | 'vertical' | null>(null);
 const layoutAnimating = ref(false);
 const enteringPaneIds = ref<Set<string>>(new Set());
 let hasMounted = false;
@@ -278,6 +285,8 @@ function startResize(event: PointerEvent, divider: Divider) {
   clearLayoutMotion();
   resizing = { divider, pointer: event.pointerId, target, bounds: host.value.getBoundingClientRect() };
   isResizing.value = true;
+  resizingDividerId.value = divider.id;
+  resizingAxis.value = divider.axis;
   target.setPointerCapture(event.pointerId);
   event.preventDefault();
 }
@@ -295,6 +304,8 @@ function endResize() {
   const current = resizing;
   resizing = undefined;
   isResizing.value = false;
+  resizingDividerId.value = null;
+  resizingAxis.value = null;
   if (current?.target.hasPointerCapture(current.pointer)) current.target.releasePointerCapture(current.pointer);
 }
 function resizeKey(event: KeyboardEvent, divider: Divider) {
@@ -333,7 +344,41 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
         inert
       >
         <div class="workspace-tabbar workspace-tabbar-preview">
-          <nav class="desktop-tab-strip desktop-tab-strip-inset" :style="{ '--desktop-tab-count': 1 }">
+          <slot v-if="preview.preview.left === 0" name="preview-tabbar-start" :rect="preview.preview" />
+          <ButtonVisibilityGroup
+            v-if="preview.preview.left === 0"
+            v-slot="{ isVisible }"
+            :items="previewNavigationItems"
+            preference-key="tano.preference.documentHiddenTools"
+            group-class="topbar-navigation desktop-tab-navigation"
+            :label="t('标签页导航')"
+            :menu-label="t('导航按钮显示设置')"
+            :active="false"
+          >
+            <button
+              v-if="isVisible('back')"
+              type="button"
+              class="icon-button"
+              tabindex="-1"
+              :disabled="!store.canNavigateHistory?.(-1)"
+            >
+              <ArrowLeft :size="16" :stroke-width="1.6" />
+            </button>
+            <button
+              v-if="isVisible('forward')"
+              type="button"
+              class="icon-button"
+              tabindex="-1"
+              :disabled="!store.canNavigateHistory?.(1)"
+            >
+              <ArrowRight :size="16" :stroke-width="1.6" />
+            </button>
+          </ButtonVisibilityGroup>
+          <nav
+            class="desktop-tab-strip"
+            :class="{ 'desktop-tab-strip-inset': preview.preview.left !== 0 }"
+            :style="{ '--desktop-tab-count': 1 }"
+          >
             <div class="desktop-tab-list">
               <div class="desktop-tab desktop-tab-active">
                 <span class="desktop-tab-corners" aria-hidden="true">
@@ -363,14 +408,14 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
       </div>
     </div>
     <div class="workspace-body">
-      <div ref="host" class="workspace-panes" :class="{ 'workspace-panes-multiple': !singlePane && (visible.length > 1 || !!preview), 'workspace-panes-resizing': isResizing }">
+      <div ref="host" class="workspace-panes" :class="{ 'workspace-panes-multiple': !singlePane && (visible.length > 1 || !!preview), 'workspace-panes-resizing': isResizing, 'workspace-panes-resizing-horizontal': resizingAxis === 'horizontal', 'workspace-panes-resizing-vertical': resizingAxis === 'vertical', 'workspace-panes-covered': covered }">
         <!-- Hit regions keep their committed bounds while the visible pane makes
              room for the preview or collapses an emptied drag source, so a stationary
              edge drag cannot oscillate. -->
         <div v-for="{ pane, rect } in hitVisible" :key="`hit:${pane.id}`" class="pane-dock-region"
           :data-dock-pane-id="pane.id" :style="rectStyle(rect)" aria-hidden="true" />
         <section
-          v-for="{ pane, rect, hidden, previewCollapsed, topTabbar } in displayed" :key="pane.id" v-show="!hidden" class="workspace-pane" :inert="hidden"
+          v-for="{ pane, rect, hidden, previewCollapsed, topTabbar } in displayed" :key="pane.id" v-show="!hidden" class="workspace-pane" :inert="(hidden || covered) || undefined"
           :aria-hidden="previewCollapsed || undefined"
           :class="{
             'workspace-pane-active': !hidden && !previewCollapsed && pane.id === visibleActivePaneId,
@@ -446,7 +491,7 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
         </div>
         <template v-if="!singlePane">
           <div v-for="divider in geometry.dividers" :key="divider.id" class="pane-divider"
-            :class="`pane-divider-${divider.axis}`" :style="rectStyle(divider.rect)"
+            :class="[`pane-divider-${divider.axis}`, { 'pane-divider-resizing': resizingDividerId === divider.id }]" :style="rectStyle(divider.rect)"
             role="separator" tabindex="0" :aria-label="divider.axis === 'horizontal' ? t('调整左右分屏大小') : t('调整上下分屏大小')"
             :aria-orientation="divider.axis === 'horizontal' ? 'vertical' : 'horizontal'"
             :aria-valuenow="Math.round(divider.ratio * 100)" :aria-valuemin="10" :aria-valuemax="90"
@@ -454,6 +499,7 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
             @pointercancel="endResize" @lostpointercapture="endResize" @keydown="resizeKey($event, divider)"
             @dblclick="store.resizeSplit(divider.id, .5)" />
         </template>
+        <slot name="overlay" />
       </div>
       <slot name="sidebar" />
     </div>
@@ -472,26 +518,168 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
 .workspace-pane-preview-collapsed { opacity: 0; pointer-events: none; z-index: -1; }
 .workspace-body { display: flex; flex: 1; min-width: 0; min-height: 0; }
 .workspace-panes { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+.workspace-panes-covered > .workspace-pane,
+.workspace-panes-covered > .pane-divider { visibility: hidden; pointer-events: none; }
 .workspace-pane { --workspace-pane-tabbar-height: var(--workbench-tabbar-height); --inspector-top: calc(var(--workspace-pane-tabbar-height) + var(--topbar-height) + 44px + 16px); position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .workspace-pane-external-tabs { --workspace-pane-tabbar-height: 0px; }
 /* A real element with a real rounded corner, rather than a corner patch painted over the page. */
 .workspace-pane-surface { position: absolute; z-index: -1; inset: 0; border-top-left-radius: var(--workspace-pane-surface-radius, 0px); background: var(--workbench-front); pointer-events: none; }
 .workspace-panes-multiple .workspace-pane { container-type: size; }
-.pane-divider { position: absolute; z-index: 12; touch-action: none; }
-.pane-divider-horizontal { width: 7px !important; transform: translateX(-50%); cursor: col-resize; }
-.pane-divider-vertical { height: 7px !important; transform: translateY(-50%); cursor: row-resize; }
+.pane-divider {
+  --pane-divider-line: var(--line);
+  --resize-rail: color-mix(in srgb, var(--text) 14%, transparent);
+  --resize-rail-active: color-mix(in srgb, var(--text) 26%, transparent);
+  --resize-pill: color-mix(in srgb, var(--text) 24%, transparent);
+  --resize-pill-active: color-mix(in srgb, var(--text) 42%, transparent);
+  --resize-pill-ring: color-mix(in srgb, var(--paper) 65%, transparent);
+  position: absolute;
+  z-index: 12;
+  touch-action: none;
+}
+.pane-divider:focus { outline: none; }
 /* Draw each internal boundary once, without adding to pane box dimensions or
    doubling the sidebar's existing border when a preview becomes visible. */
-.pane-divider::before { content: ''; position: absolute; background: var(--line); pointer-events: none; }
-.pane-divider-horizontal::before { top: 0; bottom: 0; left: 3px; width: 1px; }
-.pane-divider-vertical::before { left: 0; right: 0; top: 3px; height: 1px; }
-/* Match the sidebar's thin highlight while preserving the wider drag target. */
-.pane-divider::after { content: ''; position: absolute; background: transparent; pointer-events: none; transition: background 120ms ease; }
-.pane-divider-horizontal::after { top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; }
-.pane-divider-vertical::after { left: 0; right: 0; top: calc(50% - 1px); height: 2px; }
-.pane-divider:hover::after, .pane-divider:focus-visible::after, .pane-divider:active::after { background: var(--text-secondary); }
-.pane-divider:focus-visible { outline: none; }
+.pane-divider-horizontal {
+  width: 11px !important;
+  transform: translateX(-50%);
+  cursor: col-resize;
+  background: linear-gradient(var(--pane-divider-line), var(--pane-divider-line)) center / 1px 100% no-repeat;
+}
+.pane-divider-vertical {
+  height: 11px !important;
+  transform: translateY(-50%);
+  cursor: row-resize;
+  background: linear-gradient(var(--pane-divider-line), var(--pane-divider-line)) center / 100% 1px no-repeat;
+}
+/* Match both sidebars' fading rail + centered grab pill while preserving the wider drag target. */
+.pane-divider::before {
+  content: '';
+  position: absolute;
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-quick) var(--ease-standard),
+    transform var(--motion-base) var(--ease-spring-smooth),
+    width var(--motion-quick) var(--ease-standard),
+    height var(--motion-quick) var(--ease-standard);
+}
+.pane-divider-horizontal::before {
+  top: 10px;
+  bottom: 10px;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%) scaleY(0.96);
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    var(--resize-rail) 28px,
+    var(--resize-rail) calc(100% - 28px),
+    transparent 100%
+  );
+}
+.pane-divider-vertical::before {
+  left: 10px;
+  right: 10px;
+  top: 50%;
+  height: 1px;
+  transform: translateY(-50%) scaleX(0.96);
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    var(--resize-rail) 28px,
+    var(--resize-rail) calc(100% - 28px),
+    transparent 100%
+  );
+}
+.pane-divider::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 999px;
+  background: var(--resize-pill);
+  box-shadow: 0 0 0 1px var(--resize-pill-ring);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-quick) var(--ease-standard),
+    transform var(--motion-base) var(--ease-spring-smooth),
+    width var(--motion-quick) var(--ease-standard),
+    height var(--motion-base) var(--ease-spring-smooth),
+    background-color var(--motion-quick) var(--ease-standard);
+}
+.pane-divider-horizontal::after {
+  width: 3px;
+  height: 32px;
+  transform: translate(-50%, -50%) scaleY(0.55);
+}
+.pane-divider-vertical::after {
+  width: 32px;
+  height: 3px;
+  transform: translate(-50%, -50%) scaleX(0.55);
+}
+.pane-divider-horizontal:hover::before,
+.pane-divider-horizontal:focus-visible::before,
+.pane-divider-horizontal.pane-divider-resizing::before {
+  opacity: 1;
+  transform: translateX(-50%) scaleY(1);
+}
+.pane-divider-vertical:hover::before,
+.pane-divider-vertical:focus-visible::before,
+.pane-divider-vertical.pane-divider-resizing::before {
+  opacity: 1;
+  transform: translateY(-50%) scaleX(1);
+}
+.pane-divider-horizontal:focus-visible::before,
+.pane-divider-horizontal.pane-divider-resizing::before {
+  --resize-rail: var(--resize-rail-active);
+  width: 2px;
+}
+.pane-divider-vertical:focus-visible::before,
+.pane-divider-vertical.pane-divider-resizing::before {
+  --resize-rail: var(--resize-rail-active);
+  height: 2px;
+}
+.pane-divider-horizontal:hover::after {
+  opacity: 1;
+  transform: translate(-50%, -50%) scaleY(1);
+}
+.pane-divider-vertical:hover::after {
+  opacity: 1;
+  transform: translate(-50%, -50%) scaleX(1);
+}
+.pane-divider-horizontal:focus-visible::after,
+.pane-divider-horizontal.pane-divider-resizing::after {
+  width: 4px;
+  height: 44px;
+  background: var(--resize-pill-active);
+  opacity: 1;
+  transform: translate(-50%, -50%) scaleY(1);
+}
+.pane-divider-vertical:focus-visible::after,
+.pane-divider-vertical.pane-divider-resizing::after {
+  width: 44px;
+  height: 4px;
+  background: var(--resize-pill-active);
+  opacity: 1;
+  transform: translate(-50%, -50%) scaleX(1);
+}
+@media (forced-colors: active) {
+  .pane-divider:hover::before,
+  .pane-divider:focus-visible::before,
+  .pane-divider.pane-divider-resizing::before,
+  .pane-divider:hover::after,
+  .pane-divider:focus-visible::after,
+  .pane-divider.pane-divider-resizing::after {
+    background: Highlight;
+  }
+}
 .workspace-panes-resizing { user-select: none; }
+.workspace-panes-resizing-horizontal,
+.workspace-panes-resizing-horizontal * { cursor: col-resize !important; }
+.workspace-panes-resizing-vertical,
+.workspace-panes-resizing-vertical * { cursor: row-resize !important; }
 .workspace-panes-resizing :deep(.document-layout) { pointer-events: none; }
 .pane-dock-region { position: absolute; pointer-events: none; }
 .pane-dock-preview {

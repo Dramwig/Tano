@@ -183,7 +183,7 @@ async function toggleMaximize() {
   /* Match the action center with 14px half-width + 2px inset after the divider. */
   padding-inline-start: 2px;
 }
-.desktop-window:has(.app-shell:not(.sidebar-hidden)) .workspace-native-tabs .workspace-pane-tabbar:first-child .desktop-tab-navigation:has(.icon-button) {
+.desktop-window:has(.app-shell:not(.sidebar-hidden)) .workspace-native-tabs .workspace-pane-tabbar:is(:first-child, .workspace-pane-tabbar-at-start, .workspace-pane-tabbar-preview-left) .desktop-tab-navigation:has(.icon-button) {
   padding-inline-start: 2px;
 }
 .desktop-window-tab-slot:has(.desktop-tab-strip) {

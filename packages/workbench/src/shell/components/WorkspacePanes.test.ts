@@ -354,8 +354,10 @@ it('animates split layout changes smoothly, skips during pointer resize, and res
     await nextTick();
     expect(layoutEl.classList.contains('workspace-layout-resizing')).toBe(true);
     expect(layoutEl.classList.contains('workspace-layout-animating')).toBe(false);
+    expect(divider.classList.contains('pane-divider-resizing')).toBe(true);
     divider.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 }));
     await nextTick();
+    expect(divider.classList.contains('pane-divider-resizing')).toBe(false);
 
     // Reduced interface motion suppresses split layout animations.
     document.documentElement.dataset.motion = 'reduced';
@@ -419,8 +421,18 @@ it('previews post-release pages on both sides and splits the top tabbar during d
   expect(sourceTabbar.style.width).toBe('50%');
   expect(previewTabbar.style.left).toBe('50%');
   expect(previewTabbar.querySelector('.desktop-tab.desktop-tab-active .desktop-tab-corners')).not.toBeNull();
+  expect(previewTabbar.querySelector('.desktop-tab-navigation')).toBeNull();
+  expect(previewTabbar.querySelector('.desktop-tab-strip')?.classList.contains('desktop-tab-strip-inset')).toBe(true);
   expect(previewTabbar.textContent).toContain('draft');
   expect(root.querySelector('.pane-dock-preview-scrim')).toBeNull();
+
+  // Dragging to the left edge places the preview at top-left, including back/forward navigation.
+  fixture.store.paneDrop = { paneId: layout.id, side: 'left' };
+  await nextTick();
+  const leftPreviewTabbar = root.querySelector<HTMLElement>('.workspace-pane-tabbar-preview')!;
+  expect(leftPreviewTabbar.style.left).toBe('0%');
+  expect(leftPreviewTabbar.querySelectorAll('.desktop-tab-navigation .icon-button')).toHaveLength(2);
+  expect(leftPreviewTabbar.querySelector('.desktop-tab-strip')?.classList.contains('desktop-tab-strip-inset')).toBe(false);
 
   // Cancelling preview restores the single pane and removes the preview tabbar.
   fixture.store.paneDrop = undefined;
@@ -527,4 +539,47 @@ it('collapses a sole-tab source pane during drag preview onto another pane, whil
   fixture.store.paneDropTabId = '';
   await nextTick();
   expect(rightEl().querySelector('.pane-body')?.textContent).toBe('gamma.md');
+});
+
+it('renders a single top-level overlay across split panes and keeps editors mounted while covered', async () => {
+  const layout = newPane(['a', 'b']);
+  fixture.store = reactive({
+    layout: dockLayout(layout, 'b', { paneId: layout.id, side: 'right' }),
+    get panes() { return layoutPanes(this.layout); },
+    activePaneId: layout.id,
+    covered: false,
+    documents: [{ id: 'a' }, { id: 'b' }],
+    tabs: [{ id: 'a', path: 'a.md' }, { id: 'b', path: 'b.md' }],
+    focusPane: vi.fn(),
+  });
+  const mounted = vi.fn();
+  const editor = defineComponent({ setup() { mounted(); return () => h('textarea', { value: 'draft' }); } });
+  root = document.createElement('div');
+  document.body.append(root);
+  app = createApp({
+    render: () => h(WorkspacePanes, { covered: fixture.store.covered }, {
+      default: () => h(editor),
+      overlay: () => h('button', { class: 'assistant-launcher', type: 'button' }, 'assistant'),
+    }),
+  });
+  app.mount(root);
+  await nextTick();
+
+  const panes = [...root.querySelectorAll<HTMLElement>('.workspace-pane')];
+  expect(panes).toHaveLength(2);
+  expect(root.querySelectorAll('.assistant-launcher')).toHaveLength(1);
+  expect(root.querySelector('.assistant-launcher')!.closest('.workspace-pane')).toBeNull();
+  expect(root.querySelector('.assistant-launcher')!.parentElement).toBe(root.querySelector('.workspace-panes'));
+
+  fixture.store.covered = true;
+  await nextTick();
+  expect(root.querySelector('.workspace-panes')!.classList.contains('workspace-panes-covered')).toBe(true);
+  expect(panes.every(pane => pane.hasAttribute('inert'))).toBe(true);
+  expect(mounted).toHaveBeenCalledTimes(2);
+
+  fixture.store.covered = false;
+  await nextTick();
+  expect(root.querySelector('.workspace-panes')!.classList.contains('workspace-panes-covered')).toBe(false);
+  expect(panes.every(pane => !pane.hasAttribute('inert'))).toBe(true);
+  expect(mounted).toHaveBeenCalledTimes(2);
 });

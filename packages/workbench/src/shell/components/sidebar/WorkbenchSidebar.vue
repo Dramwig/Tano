@@ -289,9 +289,9 @@ function setBrandButton(el: unknown) {
     >
       <span
         class="workspace-root-name"
-        :title="draggedEntry ? undefined : workspace?.name"
+        :title="workspace?.name"
         @contextmenu.prevent="openDirectoryContextMenu('', $event)"
-        >{{ draggedEntry ? t('放到工作区根目录') : (workspace?.name ?? '') }}</span
+        >{{ workspace?.name ?? '' }}</span
       >
       <ButtonVisibilityGroup
         v-slot="{ isVisible }"

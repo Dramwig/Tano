@@ -113,8 +113,10 @@ function beginRootTreeMotion(mode: 'fold' | 'slot' = 'fold') {
 const beginTreeMotion = parentTreeMotion ?? beginRootTreeMotion;
 if (!parentTreeMotion) provide(treeMotionKey, beginRootTreeMotion);
 watch(() => rows.value.map(row => row.file.id).join('\n'), (next, previous) => {
-  if (!previous) return;
-  const slotChange = !!props.draggedId || previous.includes(DROP_PLACEHOLDER_PREFIX) || next.includes(DROP_PLACEHOLDER_PREFIX);
+  const old = previous ?? '';
+  const slotChange = !!props.draggedId || old.includes(DROP_PLACEHOLDER_PREFIX) || next.includes(DROP_PLACEHOLDER_PREFIX);
+  // An empty list is the initial load, unless a drag slot is opening in an empty folder.
+  if (!old && !slotChange) return;
   beginTreeMotion(slotChange ? 'slot' : 'fold');
 }, { flush: 'pre' });
 const { windowRows, focused, reveal, focus } = useFileTreeViewport(treeElement, virtual, rows,
