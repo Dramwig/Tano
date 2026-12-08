@@ -389,6 +389,7 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
   // Editor & UI preferences
   const defaultSource = ref(readPreference('defaultSource', false));
   const revealMarkdown = ref(readPreference('revealMarkdown', true));
+  const autoSave = ref(readPreference('autoSave', true));
   const toolbarMode = ref(parseToolbarMode(readTextPreference('toolbarMode')));
   const shortcuts = ref(readShortcutBindings());
   watch(shortcuts, saveShortcutBindings, { deep: true });
@@ -418,6 +419,20 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
     if (!editing.active && !editing.activeBusy) onDefaultSourceChange(value, previous);
   });
   watch(revealMarkdown, (value) => savePreference('revealMarkdown', value));
+  watch(
+    autoSave,
+    (value) => {
+      savePreference('autoSave', value);
+      store.setAutoSave(value);
+    },
+    { immediate: true },
+  );
+  function syncAutoSavePreference(event: StorageEvent) {
+    if (event.key === 'tano.preference.autoSave' || event.key === null)
+      autoSave.value = readPreference('autoSave', true);
+  }
+  onMounted(() => window.addEventListener('storage', syncAutoSavePreference));
+  onBeforeUnmount(() => window.removeEventListener('storage', syncAutoSavePreference));
 
   const visualFontChoice = ref<VisualFontChoice>(
     parseVisualFontChoice(readTextPreference('visualFontChoice')),
@@ -635,6 +650,7 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
     theme,
     defaultSource,
     revealMarkdown,
+    autoSave,
     toolbarMode,
     shortcuts,
     shortcutHint,

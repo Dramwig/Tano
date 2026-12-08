@@ -73,6 +73,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const fatal = ref('');
   const recent = ref<RecentWorkspace[]>([]);
   const sessionError = ref('');
+  const autoSave = ref(true);
 
   let chain: Promise<unknown> = Promise.resolve();
   let disposed = false;
@@ -142,6 +143,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     refresh: async () => {
       workspace.value = await adapter.refresh();
     },
+    autoSave: () => autoSave.value,
   });
 
   const workspaceLifecycle = new WorkspaceLifecycle(
@@ -379,6 +381,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     fileOps,
     helpEdits,
     journal: session.journal,
+    autoSave,
     hooks,
     isDisposed: () => disposed,
     layoutPending,
@@ -436,6 +439,16 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       !!assistantBridge.suggestionPersistence.value?.pending() ||
       documents.value.some((d) => (dirty(d) || layoutPending(d)) && !d.conflict),
   );
+
+  function setAutoSave(enabled: boolean) {
+    autoSave.value = enabled;
+    if (!enabled) {
+      docIO.clearSaveTimer();
+      dataTables.clearTimer();
+    } else if (pending.value) {
+      void docIO.flush();
+    }
+  }
 
   function dispose() {
     disposed = true;
@@ -564,6 +577,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     isWeb,
     pending,
     dirty,
+    autoSave,
+    setAutoSave,
     initialize: lifecycle.initialize,
     refreshWorkspaces: lifecycle.refreshWorkspaces,
     openWorkspace: lifecycle.openWorkspace,

@@ -26,6 +26,7 @@ export function createDataTableController(options: {
   workspace: () => Workspace | null;
   serial: <T>(operation: () => Promise<T>) => Promise<T>;
   refresh: () => Promise<void>;
+  autoSave?: () => boolean;
 }) {
   const records = ref<DataTableState[]>([]),
     errors = ref<string[]>([]);
@@ -34,13 +35,17 @@ export function createDataTableController(options: {
     timer: ReturnType<typeof setTimeout> | undefined;
   const dirty = (state: DataTableState) =>
     JSON.stringify(state.draft) !== JSON.stringify(state.table);
-  function reset() {
+  function clearTimer() {
     clearTimeout(timer);
+    timer = undefined;
+  }
+  function reset() {
+    clearTimer();
     records.value = [];
     errors.value = [];
     scope = '';
   }
-  onScopeDispose(() => clearTimeout(timer));
+  onScopeDispose(clearTimer);
   const assertWrite = (workspaceId: string, id?: string) => {
     const workspace = options.workspace();
     if (!workspace || workspace.id !== workspaceId) throw new Error('工作区已切换');
@@ -129,10 +134,12 @@ export function createDataTableController(options: {
       state.redo = [];
     }
     state.draft = validated;
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      void options.serial(persistAll);
-    }, 350);
+    clearTimer();
+    if (options.autoSave?.() !== false) {
+      timer = setTimeout(() => {
+        void options.serial(persistAll);
+      }, 350);
+    }
   }
   async function persistAll() {
     clearTimeout(timer);
@@ -174,7 +181,10 @@ export function createDataTableController(options: {
         state.saving = false;
       }
     }
-    if (records.value.some((state) => dirty(state) && !state.error))
+    if (
+      options.autoSave?.() !== false &&
+      records.value.some((state) => dirty(state) && !state.error)
+    )
       timer = setTimeout(() => {
         void options.serial(persistAll);
       }, 350);
@@ -300,6 +310,7 @@ export function createDataTableController(options: {
     errors,
     reload,
     reset,
+    clearTimer,
     edit,
     persistAll,
     create,

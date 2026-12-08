@@ -95,6 +95,7 @@ const editorPreferences = ref<EditorPreferences>({ ...defaultEditorPreferences }
 let capabilityUpdates: CapabilityPatch[];
 let capabilities = ref(structuredClone(defaultCapabilities));
 let revealMarkdown = ref(true);
+let autoSave = ref(true);
 const appearance = ref<AppearanceSnapshot>();
 const appearanceSelections: AppearanceSelection[] = [];
 let theme = ref<'light' | 'dark' | 'system'>('system');
@@ -149,6 +150,7 @@ beforeEach(() => {
   capabilityUpdates = [];
   capabilities = ref(structuredClone(defaultCapabilities));
   revealMarkdown = ref(true);
+  autoSave = ref(true);
   editorPreferences.value = { ...defaultEditorPreferences };
   theme = ref('system');
   appearance.value = undefined; appearanceSelections.length = 0;
@@ -213,6 +215,7 @@ beforeEach(() => {
         splitFontSettings: splitFontSettings.value,
         customFontName: customFontName.value,
         revealMarkdown: revealMarkdown.value,
+        autoSave: autoSave.value,
         toolbarMode: toolbarMode.value,
         showPageTitle: showPageTitle.value,
         showDocumentProperties: showDocumentProperties.value,
@@ -225,6 +228,7 @@ beforeEach(() => {
         version: '1.2.3',
         initialPage: initialSettingsPage.value,
         'onUpdate:revealMarkdown': (value: boolean) => revealUpdates.push(value),
+        'onUpdate:autoSave': (value: boolean) => { autoSave.value = value; },
         'onUpdate:toolbarMode': (value: ToolbarMode) => { toolbarMode.value = value; },
         'onUpdate:theme': (value: 'light' | 'dark' | 'system') => { theme.value = value; },
         'onUpdate:visualFontChoice': (value: VisualFontChoice) => { visualFontChoice.value = value; },
@@ -390,6 +394,24 @@ it('keeps the searchable usage hint switch in appearance settings and preserves 
   expect(readHelpPreferences()).toEqual({ ...saved, enabled: false });
   toggle.click(); await nextTick();
   expect(readHelpPreferences()).toEqual({ ...saved, enabled: true });
+});
+
+it('toggles auto-save from editing settings and finds it via search', async () => {
+  const input = root.querySelector<HTMLInputElement>('[aria-label="搜索设置"]')!;
+  input.value = '自动保存';
+  input.dispatchEvent(new Event('input'));
+  await nextTick();
+  expect(root.querySelector('#settings-title')?.textContent).toBe('编辑器');
+  const toggle = root.querySelector<HTMLButtonElement>('[aria-label="自动保存"]')!;
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  toggle.click();
+  await nextTick();
+  expect(autoSave.value).toBe(false);
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  toggle.click();
+  await nextTick();
+  expect(autoSave.value).toBe(true);
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
 });
 
 it('reflects opt-out from a help bubble and preferences changed in another window', async () => {

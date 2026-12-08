@@ -75,6 +75,7 @@ const emit = defineEmits<{
   'update:customFontName': [value: string];
   'update:splitFontSettings': [value: SplitFontSettings];
   'update:revealMarkdown': [value: boolean];
+  'update:autoSave': [value: boolean];
   'update:toolbarMode': [value: ToolbarMode];
   'update:shortcuts': [value: ShortcutBindings];
   'update:showPageTitle': [value: boolean];
@@ -164,7 +165,7 @@ const pages = [
     get label() { return t('编辑器'); },
     get group() { return t('个人偏好'); },
     icon: PencilLine,
-    get terms() { return uiSearchText('编辑设置') + ' ' + uiSearchText('编辑器 Markdown 源码 默认编辑模式 光标 语法 展开 编辑 Reveal 数学 公式 KaTeX Mermaid 标题 列表 折叠 复制 剪贴板 AI 符号 包裹 自动配对 斜体 粗体 删除线 高亮 代码 上标 下标 下划线 注释 自动补全 中文输入优化'); },
+    get terms() { return uiSearchText('编辑设置') + ' ' + uiSearchText('编辑器 自动保存 手动保存 Ctrl+S Markdown 源码 默认编辑模式 光标 语法 展开 编辑 Reveal 数学 公式 KaTeX Mermaid 标题 列表 折叠 复制 剪贴板 AI 符号 包裹 自动配对 斜体 粗体 删除线 高亮 代码 上标 下标 下划线 注释 自动补全 中文输入优化'); },
   },
   {
     id: 'shortcuts',
@@ -317,6 +318,7 @@ provide(settingsPanelContextKey, {
   emitUpdateCustomFontName: (value) => emit('update:customFontName', value),
   emitUpdateSplitFontSettings: (value) => emit('update:splitFontSettings', value),
   emitUpdateRevealMarkdown: (value) => emit('update:revealMarkdown', value),
+  emitUpdateAutoSave: (value) => emit('update:autoSave', value),
   emitUpdateToolbarMode: (value) => emit('update:toolbarMode', value),
   emitUpdateShortcuts: (value) => emit('update:shortcuts', value),
   emitUpdateShowPageTitle: (value) => emit('update:showPageTitle', value),

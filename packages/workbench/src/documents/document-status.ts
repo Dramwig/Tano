@@ -16,6 +16,7 @@ export function documentStatusItems(input: {
   locked?: boolean;
   preview?: boolean;
   sync?: DocumentSyncStatus;
+  autoSave?: boolean;
   storage: 'demo' | 'web' | 'local';
 }): DocumentStatusItem[] {
   const items: DocumentStatusItem[] = [];
@@ -34,8 +35,11 @@ export function documentStatusItems(input: {
       if (input.sync.kind === 'saved' && dirty) add('updated', t('有更新'), t('文章有修改，正在等待保存。'));
       else add(input.sync.kind, labels[input.sync.kind], input.sync.detail);
     } else if (doc?.saving) add('saving', t('保存中'), t('正在保存当前文章。'));
-    else if (dirty) add('updated', t('有更新'), t('文章有修改，正在等待保存。'));
-    else if (doc) add('saved', t('已保存'), input.storage === 'demo' ? t('修改已保存在当前浏览器。')
+    else if (dirty) {
+      if (input.autoSave === false)
+        add('updated', t('未保存'), t('已关闭自动保存，请使用快捷键或“立即保存”写入文件。'));
+      else add('updated', t('有更新'), t('文章有修改，正在等待保存。'));
+    } else if (doc) add('saved', t('已保存'), input.storage === 'demo' ? t('修改已保存在当前浏览器。')
       : input.storage === 'web' ? t('修改已保存到云端。') : t('修改已保存到本机文件。'));
   }
   return items.sort((a, b) => priority.indexOf(a.kind) - priority.indexOf(b.kind));

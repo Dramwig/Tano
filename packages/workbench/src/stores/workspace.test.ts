@@ -1702,6 +1702,29 @@ describe('workspace panes', () => {
     expect(store.panes).toHaveLength(1);
     expect(store.activeId).toBe('note-id');
   });
+
+  it('skips automatic writes when auto-save is disabled until an explicit flush or re-enable', async () => {
+    const write = vi.spyOn(backend, 'write');
+    store.setAutoSave(false);
+    expect(store.autoSave).toBe(false);
+    store.edit('Manual save draft');
+    await new Promise((resolve) => setTimeout(resolve, 750));
+    expect(write).not.toHaveBeenCalled();
+    expect(store.pending).toBe(true);
+    expect(backend.files.get('note.md')?.content).toBe('A\nB\nC\n');
+
+    await store.flush();
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(backend.files.get('note.md')?.content).toBe('Manual save draft');
+    expect(store.pending).toBe(false);
+
+    store.edit('Flushed when re-enabled');
+    expect(store.pending).toBe(true);
+    store.setAutoSave(true);
+    await vi.waitFor(() =>
+      expect(backend.files.get('note.md')?.content).toBe('Flushed when re-enabled'),
+    );
+  });
 });
 
 it('opens folder tabs by identity, preserves drafts, and restores a folder session', async () => {

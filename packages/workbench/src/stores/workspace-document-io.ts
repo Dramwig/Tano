@@ -67,6 +67,7 @@ export interface WorkspaceDocumentIODeps {
   fileOps: ReturnType<typeof createWorkspaceFileOps>;
   helpEdits: ReturnType<typeof createHelpEditQueue>;
   journal: SessionJournal;
+  autoSave: Ref<boolean>;
   hooks: WorkspaceLifecycleHooks;
   isDisposed: () => boolean;
   layoutPending: (doc: OpenDocument) => boolean;
@@ -96,6 +97,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     fileOps,
     helpEdits,
     journal,
+    autoSave,
     hooks,
     isDisposed,
     layoutPending,
@@ -671,9 +673,11 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     doc.content = content;
     if (!doc.creating) doc.error = undefined;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      void flush();
-    }, 600);
+    if (autoSave.value || options.origin === 'remote') {
+      saveTimer = setTimeout(() => {
+        void flush();
+      }, 600);
+    }
     if (options.origin !== 'remote')
       helpEdits.record(id, before, content, referenceTargets.value);
   }
@@ -688,9 +692,11 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     const before = doc.content;
     doc.content = content;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      void flush();
-    }, 600);
+    if (autoSave.value || options.origin === 'remote') {
+      saveTimer = setTimeout(() => {
+        void flush();
+      }, 600);
+    }
     if (options.origin === 'local')
       helpEdits.record(id, before, content, referenceTargets.value);
   }
@@ -704,9 +710,11 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     };
     doc.tableLayout.error = undefined;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      void flush();
-    }, 300);
+    if (autoSave.value) {
+      saveTimer = setTimeout(() => {
+        void flush();
+      }, 300);
+    }
   }
 
   async function flush(): Promise<boolean> {

@@ -1142,6 +1142,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       customFontName: prefs.customFontName,
       splitFontSettings: prefs.splitFontSettings,
       revealMarkdown: prefs.revealMarkdown,
+      autoSave: prefs.autoSave,
       toolbarMode: prefs.toolbarMode,
       showPageTitle: prefs.showPageTitle,
       showDocumentProperties: prefs.showDocumentProperties,

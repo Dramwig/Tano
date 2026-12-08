@@ -507,6 +507,7 @@ export function useDocumentActions(deps: DocumentActionsDeps) {
         !!workspace.value?.readOnly ||
         !!workspace.value?.files.find((file) => file.id === doc.id)?.readOnly,
       sync,
+      autoSave: store.autoSave,
       storage: store.isDemo ? 'demo' : store.isWeb ? 'web' : 'local',
     });
   }

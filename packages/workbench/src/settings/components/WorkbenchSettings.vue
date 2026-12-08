@@ -18,7 +18,7 @@ const modals = inject(workbenchModalsKey);
 if (!shell || !prefs || !documents || !modals) throw new Error('Workbench context is required');
 const windowContext = useWindowContext();
 const { workspace, store, extensions, updates, active, appVersion, documentationBaseUrl, assistant } = toRefs(shell);
-const { shortcuts, tabsEnabled, editorPreferences, showPageTitle, showDocumentProperties, defaultSource, theme, appearance, appearanceController, visualFontChoice, customFontName, splitFontSettings, revealMarkdown, toolbarMode, showDocumentDiscussion, visualFontSize, sourceFontSize } = toRefs(prefs);
+const { shortcuts, tabsEnabled, editorPreferences, showPageTitle, showDocumentProperties, defaultSource, theme, appearance, appearanceController, visualFontChoice, customFontName, splitFontSettings, revealMarkdown, autoSave, toolbarMode, showDocumentDiscussion, visualFontSize, sourceFontSize } = toRefs(prefs);
 const { showOutline, outlineOnLeft } = toRefs(documents);
 const { openingSettingsWindow, openSettingsTab, openSettingsInNewWindow, settingsPage, workspaceExporting, workspaceExportError, workspaceDeletionError, deleteWorkspace, exportWorkspace, settingsAction, settingsContext } = toRefs(modals);
 function closeSettings() {
@@ -67,6 +67,7 @@ function closeSettings() {
       :custom-font-name="customFontName"
       :split-font-settings="splitFontSettings"
       :reveal-markdown="revealMarkdown"
+      :auto-save="autoSave"
       :toolbar-mode="toolbarMode"
       :shortcuts="shortcuts"
       :show-page-title="showPageTitle"
@@ -94,6 +95,7 @@ function closeSettings() {
       @update:custom-font-name="customFontName = $event"
       @update:split-font-settings="splitFontSettings = $event"
       @update:reveal-markdown="revealMarkdown = $event"
+      @update:auto-save="autoSave = $event"
       @update:toolbar-mode="toolbarMode = $event"
       @update:shortcuts="shortcuts = $event"
       @update:show-page-title="showPageTitle = $event"

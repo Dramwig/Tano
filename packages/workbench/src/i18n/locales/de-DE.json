@@ -4571,5 +4571,8 @@
   "高风险": "Hohes Risiko",
   "{0} 已安装并自动授权运行": "{0} installiert und automatisch zur Ausführung autorisiert",
   "{0} 已安装为全局插件并自动授权运行": "{0} global installiert und automatisch zur Ausführung autorisiert",
-  "{0} 已安装，请确认信任后运行": "{0} installiert; zum Ausführen Vertrauen bestätigen"
+  "{0} 已安装，请确认信任后运行": "{0} installiert; zum Ausführen Vertrauen bestätigen",
+  "自动保存": "Automatisch speichern",
+  "编辑后自动将修改写入文件；关闭后需按 Ctrl+S / Cmd+S 或执行“立即保存”，未保存草稿仍受恢复保护。": "Änderungen beim Bearbeiten automatisch in Dateien schreiben. Wenn deaktiviert, mit Strg+S / Cmd+S oder „Jetzt speichern“ sichern; ungespeicherte Entwürfe bleiben durch die Wiederherstellung geschützt.",
+  "已关闭自动保存，请使用快捷键或“立即保存”写入文件。": "Automatisches Speichern ist deaktiviert. Verwenden Sie das Tastenkürzel oder „Jetzt speichern“, um Änderungen zu schreiben."
 }
