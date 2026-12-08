@@ -214,6 +214,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     { flush: 'sync' },
   );
   const paneDrop = ref<PaneDrop>();
+  const paneDropTabId = ref('');
   // Presentation only: keep the real tab/session until its new window is ready.
   const detachingTabId = ref('');
   let changingLayout = false;
@@ -655,6 +656,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     panes,
     activePaneId,
     paneDrop,
+    paneDropTabId,
     detachingTabId,
     focusPane,
     dockTab,

@@ -99,7 +99,10 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     return a?.paneId === b?.paneId && a?.side === b?.side && a?.index === b?.index;
   }
   function clearSourcePaneDrop() {
-    if (sourcePaneDrop && store.paneDrop === sourcePaneDrop) store.paneDrop = undefined;
+    if (sourcePaneDrop && store.paneDrop === sourcePaneDrop) {
+      store.paneDrop = undefined;
+      store.paneDropTabId = '';
+    }
     sourcePaneDrop = undefined;
   }
   function updatePaneDrop(x: number, y: number, id: string, drag?: TabDragGeometry) {
@@ -114,11 +117,17 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
       clearSourcePaneDrop();
       return;
     }
-    if (sourcePaneDrop && store.paneDrop === sourcePaneDrop && samePaneDrop(sourcePaneDrop, next)) {
+    if (
+      sourcePaneDrop &&
+      store.paneDrop === sourcePaneDrop &&
+      samePaneDrop(sourcePaneDrop, next) &&
+      store.paneDropTabId === id
+    ) {
       return;
     }
     clearSourcePaneDrop();
     store.paneDrop = next;
+    store.paneDropTabId = id;
     sourcePaneDrop = store.paneDrop;
   }
 
@@ -598,7 +607,10 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     incomingSlot.value = { ...incomingHover, width: meta.width, index: index ?? undefined, drop };
-    if (drop) store.paneDrop = drop;
+    if (drop) {
+      store.paneDrop = drop;
+      store.paneDropTabId = meta.tabId;
+    }
   }
 
   function clearIncomingSlot() {
@@ -607,6 +619,7 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     // Every pane has a listener; only the owner may remove the shared preview.
     if (incomingSlot.value?.drop && store.paneDrop === incomingSlot.value.drop) {
       store.paneDrop = undefined;
+      store.paneDropTabId = '';
     }
     incomingSlot.value = undefined;
     incomingHover = undefined;

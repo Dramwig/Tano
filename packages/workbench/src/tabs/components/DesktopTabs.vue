@@ -95,11 +95,25 @@ const documentIcons = computed(() =>
     ]),
   ),
 );
-const selectedId = computed(() =>
-  props.paneId
-    ? store.panes.find((pane) => pane.id === props.paneId)?.activeId ?? ''
-    : store.activeId,
-);
+const selectedId = computed(() => {
+  if (!props.paneId) return store.activeId;
+  const pane = store.panes.find((item) => item.id === props.paneId);
+  if (!pane) return '';
+  const drop = store.paneDrop;
+  const dropTabId = store.paneDropTabId;
+  if (
+    drop &&
+    drop.side !== 'center' &&
+    dropTabId &&
+    pane.activeId === dropTabId &&
+    pane.tabs.length > 1 &&
+    pane.tabs.includes(dropTabId)
+  ) {
+    const remaining = pane.tabs.filter((id) => id !== dropTabId);
+    return remaining.at(-1) ?? pane.activeId;
+  }
+  return pane.activeId;
+});
 
 const title = (path: string) => basename(path).replace(/\.(md|markdown)$/i, '');
 const tabLabel = (tab: DocumentTab) =>

@@ -2,9 +2,12 @@
 import { t } from '../../i18n/i18n';
 import { isElement, isHTMLElement, ownerWindow } from '@tano/editor/dom-realm';
 import { MOTION_DURATION, reducedMotion } from '@tano/editor/motion';
+import type { WorkspacePane } from '@tano/protocol';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { FileText, Plus } from 'lucide-vue-next';
 import { layoutGeometry, mapLayout, newPane, panePreviewRects } from '../layout/pane-layout';
 import type { LayoutRect } from '../layout/pane-layout';
+import { documentTabLabel } from '../../tabs/tab-label';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { useWindowContext } from '../../windows/context';
 
@@ -62,6 +65,48 @@ const preview = computed(() => {
   const target = visible.value.find(({ pane }) => pane.id === drop.paneId);
   return target ? panePreviewRects(target.rect, drop.side) : undefined;
 });
+const PREVIEW_PANE_ID = '__tano_split_preview__';
+const previewTab = computed(() => {
+  const tabId = preview.value ? store.paneDropTabId : undefined;
+  return tabId ? store.tabs?.find((tab) => tab.id === tabId) : undefined;
+});
+const previewPane = computed<WorkspacePane | undefined>(() =>
+  previewTab.value
+    ? {
+        kind: 'pane',
+        id: PREVIEW_PANE_ID,
+        tabs: [previewTab.value.id],
+        activeId: previewTab.value.id,
+      }
+    : undefined,
+);
+const previewLiveContent = computed(() => {
+  const tab = previewTab.value;
+  return !!tab && !tab.pluginView && !tab.id.startsWith('assistant');
+});
+const previewTabLabel = computed(() =>
+  previewTab.value ? documentTabLabel(previewTab.value) : '',
+);
+function previewAdjustedPane(pane: WorkspacePane): WorkspacePane {
+  const tabId = previewTab.value?.id;
+  if (!preview.value || !tabId || !pane.tabs.includes(tabId) || pane.tabs.length <= 1) {
+    return pane;
+  }
+  const remaining = pane.tabs.filter((id) => id !== tabId);
+  const nextActive = remaining.includes(pane.activeId) ? pane.activeId : remaining.at(-1) ?? '';
+  return { ...pane, tabs: remaining, activeId: nextActive };
+}
+function tabbarDisplayRect(item: { pane: WorkspacePane; rect: LayoutRect }) {
+  if (
+    preview.value &&
+    previewTab.value &&
+    item.pane.id === store.paneDrop?.paneId &&
+    preview.value.content.top === 0
+  ) {
+    return preview.value.content;
+  }
+  return item.rect;
+}
 // Top tab strips use the full workspace width; the sidebar only narrows content.
 const tabbarPanes = computed(() => [
   ...visible.value.map(item => ({
@@ -73,10 +118,15 @@ const tabbarPanes = computed(() => [
     !visible.value.some(({ pane }) => pane.id === item.pane.id) && (!props.loading || item.pane.tabs.length))
     .map(item => ({ ...item, hidden: true })) : []),
 ]);
-const displayed = computed(() => tabbarPanes.value.map(item => ({
-  ...item, topTabbar: item.rect.top === 0,
-  rect: preview.value && item.pane.id === store.paneDrop?.paneId ? preview.value.content : item.rect,
-})));
+const displayed = computed(() => tabbarPanes.value.map(item => {
+  const effectivePane = item.hidden ? item.pane : previewAdjustedPane(item.pane);
+  return {
+    ...item,
+    pane: effectivePane,
+    topTabbar: item.rect.top === 0,
+    rect: preview.value && item.pane.id === store.paneDrop?.paneId ? preview.value.content : item.rect,
+  };
+}));
 const visibleActivePaneId = computed(() => visible.value.some(({ pane }) => pane.id === windowActivePaneId.value)
   ? windowActivePaneId.value : visible.value[0]?.pane.id);
 const rectStyle = (rect: LayoutRect) => ({ left: `${rect.left * 100}%`, top: `${rect.top * 100}%`, width: `${rect.width * 100}%`, height: `${rect.height * 100}%` });
@@ -212,12 +262,31 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
 <template>
   <div class="workspace-layout" :class="{ 'workspace-layout-animating': layoutAnimating, 'workspace-layout-resizing': isResizing }">
     <div v-if="!singlePane && showTabs && $slots.tabs" class="workspace-pane-tabbars">
-      <div v-for="{ pane, rect, hidden } in tabbarPanes.filter(item => item.rect.top === 0)" :key="pane.id"
-        v-show="!hidden" class="workspace-pane-tabbar" :inert="hidden"
-        :class="{ 'workspace-pane-top-right': rect.left + rect.width >= 1 - 1e-6 }"
-        :style="tabbarStyle(rect)"
-        @pointerdown.capture="focusPaneFromPointer($event, pane.id)" @focusin="focusPaneFromEvent($event, pane.id)">
-        <slot name="tabs" :pane="pane" :rect="rect" />
+      <div v-for="item in tabbarPanes.filter(entry => entry.rect.top === 0)" :key="item.pane.id"
+        v-show="!item.hidden" class="workspace-pane-tabbar" :inert="item.hidden"
+        :class="{ 'workspace-pane-top-right': tabbarDisplayRect(item).left + tabbarDisplayRect(item).width >= 1 - 1e-6 }"
+        :style="tabbarStyle(tabbarDisplayRect(item))"
+        @pointerdown.capture="focusPaneFromPointer($event, item.pane.id)" @focusin="focusPaneFromEvent($event, item.pane.id)">
+        <slot name="tabs" :pane="item.pane" :rect="tabbarDisplayRect(item)" />
+      </div>
+      <div
+        v-if="preview && previewTab && preview.preview.top === 0"
+        class="workspace-pane-tabbar workspace-pane-tabbar-preview"
+        :class="{
+          'workspace-pane-top-right': preview.preview.left + preview.preview.width >= 1 - 1e-6,
+          'workspace-pane-tabbar-preview-left': preview.preview.left === 0,
+        }"
+        :style="tabbarStyle(preview.preview)"
+        aria-hidden="true"
+        inert
+      >
+        <div class="workspace-tabbar workspace-tabbar-preview">
+          <div class="preview-tab-pill">
+            <FileText :size="14" :stroke-width="1.6" />
+            <span>{{ previewTabLabel }}</span>
+          </div>
+          <span class="preview-tab-add"><Plus :size="14" :stroke-width="1.75" /></span>
+        </div>
       </div>
     </div>
     <div class="workspace-body">
@@ -238,9 +307,36 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
           <slot :pane="pane" :rect="rect" :document="documentForTab(pane.activeId)"
             :tab="store.tabs.find(tab => tab.id === pane.activeId)" />
         </section>
-        <div v-if="preview && store.paneDrop" class="pane-dock-preview" :class="`pane-dock-${store.paneDrop.side}`"
-          :style="rectStyle(preview.preview)" aria-hidden="true">
-          <span>{{ ({ center: t('合并到标签组'), left: t('向左分屏'), right: t('向右分屏'), top: t('向上分屏'), bottom: t('向下分屏') })[store.paneDrop.side] }}</span>
+        <div
+          v-if="preview && store.paneDrop"
+          class="pane-dock-preview"
+          :class="[`pane-dock-${store.paneDrop.side}`, { 'pane-dock-preview-has-live': previewPane && previewLiveContent }]"
+          :style="rectStyle(preview.preview)"
+          aria-hidden="true"
+          inert
+        >
+          <template v-if="previewPane && previewLiveContent">
+            <div class="workspace-pane-surface" aria-hidden="true" />
+            <div v-if="!singlePane && showTabs && preview.preview.top > 0" class="workspace-tabbar workspace-tabbar-preview workspace-tabbar-preview-inline">
+              <div class="preview-tab-pill">
+                <FileText :size="14" :stroke-width="1.6" />
+                <span>{{ previewTabLabel }}</span>
+              </div>
+              <span class="preview-tab-add"><Plus :size="14" :stroke-width="1.75" /></span>
+            </div>
+            <div class="pane-dock-preview-live">
+              <slot
+                :pane="previewPane"
+                :rect="preview.preview"
+                :document="documentForTab(previewPane.activeId)"
+                :tab="previewTab"
+              />
+            </div>
+            <div class="pane-dock-preview-scrim">
+              <span>{{ ({ center: t('合并到标签组'), left: t('向左分屏'), right: t('向右分屏'), top: t('向上分屏'), bottom: t('向下分屏') })[store.paneDrop.side] }}</span>
+            </div>
+          </template>
+          <span v-else>{{ ({ center: t('合并到标签组'), left: t('向左分屏'), right: t('向右分屏'), top: t('向上分屏'), bottom: t('向下分屏') })[store.paneDrop.side] }}</span>
         </div>
         <template v-if="!singlePane">
           <div v-for="divider in geometry.dividers" :key="divider.id" class="pane-divider"
@@ -296,6 +392,7 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
   background: color-mix(in srgb, var(--green) 20%, var(--paper));
   display: grid;
   place-items: center;
+  overflow: hidden;
   animation: workspace-pane-preview-enter var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1));
   transition:
     left var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1)),
@@ -303,7 +400,108 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
     width var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1)),
     height var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1));
 }
-.pane-dock-preview span { padding: 6px 10px; border-radius: 6px; background: var(--paper); color: var(--green); font-size: 12px; }
+.pane-dock-preview-has-live {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: stretch;
+  border-radius: 0;
+  background: var(--workbench-front, var(--paper));
+  container-type: size;
+  --workspace-pane-tabbar-height: var(--workbench-tabbar-height);
+}
+.pane-dock-preview-has-live::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border: 2px solid color-mix(in srgb, var(--green) 32%, transparent);
+  pointer-events: none;
+}
+.pane-dock-preview-live {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0.92;
+  pointer-events: none;
+}
+.pane-dock-preview-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--paper) 12%, transparent);
+  pointer-events: none;
+}
+.pane-dock-preview-scrim span,
+.pane-dock-preview > span {
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 10%);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+.workspace-pane-tabbar-preview {
+  pointer-events: none;
+  border-left: 1px solid var(--line);
+  background: var(--workbench-back);
+}
+.workspace-pane-tabbar-preview-left {
+  border-left: 0;
+  border-right: 1px solid var(--line);
+}
+.workspace-tabbar-preview {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 100%;
+  padding: 4px 8px 0;
+  overflow: hidden;
+}
+.workspace-tabbar-preview-inline {
+  flex: 0 0 var(--workbench-tabbar-height);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--workbench-back);
+}
+.preview-tab-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 200px;
+  height: calc(100% - 2px);
+  padding: 0 12px;
+  border-radius: 8px 8px 0 0;
+  background: var(--workbench-front, var(--paper));
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: 0 -1px 0 var(--line), 1px 0 0 var(--line), -1px 0 0 var(--line);
+}
+.preview-tab-pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.preview-tab-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-bottom: 3px;
+  color: var(--muted);
+  opacity: 0.7;
+}
 .workspace-layout-animating:not(.workspace-layout-resizing) .workspace-pane,
 .workspace-layout-animating:not(.workspace-layout-resizing) .pane-divider {
   transition:

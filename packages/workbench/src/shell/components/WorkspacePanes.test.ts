@@ -367,3 +367,59 @@ it('animates split layout changes smoothly, skips during pointer resize, and res
     Object.defineProperty(window, 'matchMedia', { configurable: true, value: originalMatchMedia });
   }
 });
+
+it('previews post-release pages on both sides and splits the top tabbar during drag-to-split', async () => {
+  const layout = newPane(['a', 'b']);
+  layout.activeId = 'b';
+  fixture.store = reactive({
+    layout,
+    get panes() { return layoutPanes(this.layout); },
+    activePaneId: layout.id,
+    paneDrop: undefined as any,
+    paneDropTabId: '',
+    documents: [{ id: 'a', path: 'plan.md' }, { id: 'b', path: 'draft.md' }],
+    tabs: [
+      { id: 'a', path: 'plan.md', blank: false, document: { id: 'a', path: 'plan.md' } },
+      { id: 'b', path: 'draft.md', blank: false, document: { id: 'b', path: 'draft.md' } },
+    ],
+    focusPane: vi.fn(),
+  });
+  root = document.createElement('div');
+  document.body.append(root);
+  app = createApp({
+    render: () =>
+      h(WorkspacePanes, {}, {
+        tabs: ({ pane }: any) => h('div', { class: 'workspace-tabbar', 'data-tab-pane-id': pane.id }),
+        default: ({ pane, document: doc }: any) =>
+          h('div', { class: 'pane-body', 'data-pane-body': pane.id }, doc?.path ?? pane.activeId),
+      }),
+  });
+  app.mount(root);
+  await nextTick();
+
+  expect(root.querySelector('.pane-body')?.textContent).toBe('draft.md');
+  expect(root.querySelector('.workspace-pane-tabbar-preview')).toBeNull();
+
+  // Drag active tab 'b' to the right edge to preview splitting right.
+  fixture.store.paneDrop = { paneId: layout.id, side: 'right' };
+  fixture.store.paneDropTabId = 'b';
+  await nextTick();
+
+  // Left pane shows post-release remaining page 'a', right preview shows dragged page 'b'.
+  expect(root.querySelector(`[data-pane-id="${layout.id}"] .pane-body`)?.textContent).toBe('plan.md');
+  expect(root.querySelector('.pane-dock-preview .pane-body')?.textContent).toBe('draft.md');
+
+  // Top tabbar splits into 50% left tabbar + 50% right preview tabbar with dragged tab title.
+  const sourceTabbar = root.querySelector<HTMLElement>('.workspace-pane-tabbars > .workspace-pane-tabbar:not(.workspace-pane-tabbar-preview)')!;
+  const previewTabbar = root.querySelector<HTMLElement>('.workspace-pane-tabbar-preview')!;
+  expect(sourceTabbar.style.width).toBe('50%');
+  expect(previewTabbar.style.left).toBe('50%');
+  expect(previewTabbar.textContent).toContain('draft');
+
+  // Cancelling preview restores the single pane and removes the preview tabbar.
+  fixture.store.paneDrop = undefined;
+  fixture.store.paneDropTabId = '';
+  await nextTick();
+  expect(root.querySelector(`[data-pane-id="${layout.id}"] .pane-body`)?.textContent).toBe('draft.md');
+  expect(root.querySelector('.workspace-pane-tabbar-preview')).toBeNull();
+});
