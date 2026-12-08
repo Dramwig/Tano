@@ -46,7 +46,8 @@ describe('assistant streaming and proposals', () => {
     await runAssistant({ transport, connectionId: 'test', model: 'test', tools: true, workspaceId: 'workspace', runId: 'run', sources: [], history: [],
       prompt: '询问我', signal: new AbortController().signal, delta: () => {}, progress: () => {}, proposal: () => {}, askUser, toolResult });
     expect(askUser).not.toHaveBeenCalled();
-    expect(toolResult).toHaveBeenCalledWith(expect.objectContaining({ name: 'ask_user', status: 'failed' }));
+    // The second argument is the display-only preview of what the tool returned.
+    expect(toolResult).toHaveBeenCalledWith(expect.objectContaining({ name: 'ask_user', status: 'failed' }), expect.stringContaining('"written": false'));
   });
   it('initializes a completely empty source while rejecting ambiguous empty replacements elsewhere', () => {
     const tool = call('propose_edit', { sourceId: 'S1', oldText: '', newText: '## 草稿\n\n正文\n', reason: '初始化' });

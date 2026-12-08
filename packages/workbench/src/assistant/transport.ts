@@ -22,8 +22,13 @@ export function nativeAssistantTransport(): AssistantTransport {
   }
   return {
     supportsMediaAttachments: (connection, kind) => {
-      if (connection.platformProvider || connection.kind === 'claude-cli') return false;
-      if (connection.kind === 'codex-cli') return kind === 'image';
+      if (connection.platformProvider) return false;
+      if (connection.kind === 'codex-cli' || connection.kind === 'claude-cli') {
+        const localNative = Boolean(connection.cliNativeCapabilities)
+          && (!connection.executionTarget || connection.executionTarget.mode === 'local');
+        if (connection.kind === 'codex-cli') return kind === 'image' || localNative;
+        return localNative;
+      }
       return kind !== 'file' || connection.protocol === 'responses';
     },
     inbox: {

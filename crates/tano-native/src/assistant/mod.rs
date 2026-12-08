@@ -864,9 +864,15 @@ fn request_messages(config: &Connection, request: &Value) -> Result<Vec<Value>, 
                 .filter(|mime| is_attachment_mime(mime))
                 .ok_or("模型附件类型不受支持")?;
             let image = is_attachment_image(mime);
-            if config.kind == crate::assistant_cli::Kind::ClaudeCli
-                || (config.kind == crate::assistant_cli::Kind::CodexCli && !image)
-                || (!responses && is_responses_only_attachment(mime))
+            let cli_staged_attachment = config.kind != crate::assistant_cli::Kind::Api
+                && config.cli_native_capabilities
+                && config.execution_target.is_local()
+                && !(config.kind == crate::assistant_cli::Kind::CodexCli && image);
+            if (config.kind == crate::assistant_cli::Kind::ClaudeCli && !cli_staged_attachment)
+                || (config.kind == crate::assistant_cli::Kind::CodexCli
+                    && !image
+                    && !cli_staged_attachment)
+                || (!responses && !cli_staged_attachment && is_responses_only_attachment(mime))
             {
                 return Err("当前模型连接无法接收此附件".into());
             }
@@ -2179,6 +2185,25 @@ mod tests {
         let mut invalid = request;
         invalid["messages"][0]["attachments"][0]["data"] = json!("https://example.org/image.png");
         assert!(request_body(&config, invalid).is_err());
+
+        let xls_request = json!({"model":"gpt-5.4","messages":[{"role":"user","content":"Read this",
+            "attachments":[{"name":"05-Excel旧版-双工作表和分页.xls","mime":"application/vnd.ms-excel","data":"0M8R4Q=="}]}]});
+        let mut codex: Connection = serde_json::from_value(json!({
+            "id":"1735eb4e-b089-42e4-b1e2-1d92d4992064", "name":"codex", "kind":"codex-cli",
+            "endpoint":"", "tools":true, "maxOutputTokens":4096
+        }))
+        .unwrap();
+        assert!(request_body(&codex, xls_request.clone()).is_err());
+        codex.cli_native_capabilities = true;
+        let staged = request_body(&codex, xls_request.clone()).unwrap();
+        assert_eq!(
+            staged["messages"][0]["content"][1]["file"]["filename"],
+            "05-Excel旧版-双工作表和分页.xls"
+        );
+        codex.execution_target = ExecutionTarget::RemoteHost {
+            host_id: "remote-1".into(),
+        };
+        assert!(request_body(&codex, xls_request).is_err());
     }
 
     #[test]
