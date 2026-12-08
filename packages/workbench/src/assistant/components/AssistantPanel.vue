@@ -1492,7 +1492,7 @@ function selectDisplayMode(mode: AssistantDisplayMode) {
 }
 // In a standalone window the heading doubles as the native title bar.
 function windowChromeTarget(event: MouseEvent) {
-  return props.windowed && event.button === 0 && !(event.target as Element).closest('button, input, a, .assistant-popover');
+  return props.windowed && event.button === 0 && !(event.target as Element).closest('button, input, select, textarea, a, .assistant-popover');
 }
 function dragWindow(event: MouseEvent) {
   if (windowChromeTarget(event) && event.detail === 1) void windowContext.native?.startDragging();
@@ -1502,7 +1502,7 @@ function toggleWindowMaximize(event: MouseEvent) {
 }
 function startFloatingGesture(event: PointerEvent) {
   if (props.compact || assistant.displayMode !== 'floating' || event.button !== 0 || !panel.value ||
-    (event.target as Element).closest('button, input, .assistant-popover')) return;
+    (event.target as Element).closest('button, input, select, textarea, a, .assistant-popover')) return;
   cancelModeAnimation();
   const { left, top, width, height } = panel.value.getBoundingClientRect();
   const target = event.currentTarget as HTMLElement;
