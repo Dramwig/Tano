@@ -82,6 +82,14 @@ export function createOverlayLayout(doc: Document) {
       if (!event.relatedTarget && (event.clientX <= 0 || event.clientY <= 0 ||
           event.clientX >= win.innerWidth || event.clientY >= win.innerHeight)) reset();
     }, options);
+    doc.addEventListener('tano:park-sandbox-overlays', event => {
+      const container = event.target instanceof Element ? event.target : null;
+      const shell = doc.querySelector<HTMLElement>('#app .app-shell');
+      if (!shell) return;
+      for (const overlay of positions.keys()) {
+        if (!container || container.contains(overlay.element)) move(shell, overlay.element);
+      }
+    }, { signal: listeners.signal });
     win.addEventListener('blur', reset, { signal: listeners.signal });
   }
   // Atomic DOM moves preserve the nested browsing context. Park the iframe before

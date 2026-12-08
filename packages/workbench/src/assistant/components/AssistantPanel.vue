@@ -1814,6 +1814,11 @@ watch(() => assistant.opened, open => {
   if (open) void nextTick(() => composerEditor.value?.focus({ preventScroll: true }));
   else { cancelModeAnimation(); closePopover(); endFloatingGesture(); }
 });
+watch(() => [assistant.displayMode, props.fullscreenTarget], () => {
+  // Park any live sandbox overlays atomically before Vue's Teleport uses insertBefore
+  // to move this panel between floating, sidebar, and fullscreen hosts.
+  panel.value?.dispatchEvent(new CustomEvent('tano:park-sandbox-overlays', { bubbles: true }));
+}, { flush: 'pre' });
 watch(() => assistant.displayMode, async (mode, previous, onCleanup) => {
   if (mode === 'window' || previous === 'window') return;
   const element = panel.value;
