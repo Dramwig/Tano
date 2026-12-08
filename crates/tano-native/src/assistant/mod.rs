@@ -973,39 +973,10 @@ fn request_body(config: &Connection, request: Value) -> Result<Value, String> {
     if let Some(tools) = request.get("tools") {
         let tools = tools.as_array().ok_or("模型工具无效")?;
         if !config.tools
-            || tools.len() > 26
+            || tools.len() > 96
             || tools.iter().any(|tool| {
-                !matches!(
-                    tool.pointer("/function/name").and_then(Value::as_str),
-                    Some(
-                        "propose_edit"
-                            | "ask_user"
-                            | "propose_create"
-                            | "propose_delete"
-                            | "propose_rename"
-                            | "propose_move"
-                            | "search_documents"
-                            | "read_document"
-                            | "read_workspace_objects"
-                            | "read_reference_context"
-                            | "propose_event"
-                            | "propose_relation"
-                            | "propose_task_update"
-                            | "propose_assignment"
-                            | "propose_relation_change"
-                            | "query_tasks"
-                            | "edit_document"
-                            | "create_document"
-                            | "delete_document"
-                            | "rename_document"
-                            | "move_document"
-                            | "create_event"
-                            | "create_relation"
-                            | "update_task"
-                            | "update_assignment"
-                            | "change_relation"
-                    )
-                )
+                let name = tool.pointer("/function/name").and_then(Value::as_str);
+                !name.is_some_and(is_authorized_tool_name)
             })
         {
             return Err("模型工具未授权".into());
@@ -1023,6 +994,104 @@ fn request_body(config: &Connection, request: Value) -> Result<Value, String> {
         });
     }
     Ok(body)
+}
+
+fn is_authorized_tool_name(name: &str) -> bool {
+    is_kernel_tool_name(name)
+        || is_namespaced_tool_name(name)
+        || matches!(
+            name,
+            "propose_edit"
+                | "ask_user"
+                | "propose_create"
+                | "propose_delete"
+                | "propose_rename"
+                | "propose_move"
+                | "search_documents"
+                | "read_document"
+                | "read_workspace_objects"
+                | "read_reference_context"
+                | "propose_event"
+                | "propose_relation"
+                | "propose_task_update"
+                | "propose_assignment"
+                | "propose_relation_change"
+                | "query_tasks"
+                | "edit_document"
+                | "create_document"
+                | "delete_document"
+                | "rename_document"
+                | "move_document"
+                | "create_event"
+                | "create_relation"
+                | "update_task"
+                | "update_assignment"
+                | "change_relation"
+                | "find"
+                | "grep"
+                | "read"
+                | "edit"
+                | "write"
+                | "shell"
+                | "read_skill"
+                | "load_tools"
+                | "goal_complete"
+                | "web_fetch"
+                | "memory_recall"
+                | "memory_store"
+                | "memory_trace"
+                | "memory_forget"
+                | "inspect_plugins"
+                | "inspect_plugin_logs"
+                | "open_plugin_view"
+                | "ui_inspect"
+                | "ui_query"
+                | "ui_act"
+                | "ui_visual_state"
+                | "ui_capture"
+                | "inspect_workbench_overlay"
+                | "propose_workbench_overlay"
+                | "forge_inspect_drafts"
+                | "forge_upsert_draft"
+                | "forge_trial_draft"
+        )
+}
+
+fn is_kernel_tool_name(name: &str) -> bool {
+    let Some(suffix) = name.strip_prefix("kernel_") else {
+        return false;
+    };
+    // The client dispatches only schemas declared by the conversation's approved harness.
+    suffix.len() <= 56
+        && suffix
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_lowercase)
+        && suffix
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+}
+
+fn is_namespaced_tool_name(name: &str) -> bool {
+    if name.len() > 64 {
+        return false;
+    }
+    let Some(rest) = name
+        .strip_prefix("plugin__")
+        .or_else(|| name.strip_prefix("mcp__"))
+    else {
+        return false;
+    };
+    let Some((owner, tool)) = rest.split_once("__") else {
+        return false;
+    };
+    let valid_segment = |segment: &str| {
+        !segment.is_empty()
+            && segment
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+    };
+    valid_segment(owner) && valid_segment(tool)
 }
 
 #[cfg(test)]
@@ -1787,6 +1856,140 @@ mod tests {
                 &body["tools"][0]["function"]["name"]
             };
             assert_eq!(name, "read_reference_context");
+        }
+    }
+    #[test]
+    fn only_accepts_bounded_names_in_the_kernel_namespace() {
+        for name in ["kernel_", "kernel_1", "kernel_TOOL", "kernel_a.b", "shell"] {
+            assert!(!is_kernel_tool_name(name));
+        }
+        assert!(is_kernel_tool_name("kernel_diff_module"));
+        assert!(!is_kernel_tool_name(&format!("kernel_{}", "a".repeat(57))));
+    }
+
+    #[test]
+    fn kernel_tools_follow_the_connection_tool_permission() {
+        let names = [
+            "find",
+            "grep",
+            "read",
+            "edit",
+            "write",
+            "read_skill",
+            "load_tools",
+            "kernel_inspect",
+            "kernel_read_module_source",
+            "kernel_stage",
+            "kernel_install",
+            "kernel_rollback",
+            "kernel_exit_takeover",
+            "kernel_diff_module",
+        ];
+        let tools: Vec<_> = names
+            .iter()
+            .map(|name| json!({"type": "function", "function": {"name": name, "parameters": {"type": "object"}}}))
+            .collect();
+        let request = json!({
+            "model": "test",
+            "messages": [{"role": "user", "content": "Open a board"}],
+            "tools": tools
+        });
+        let mut connection: Connection = serde_json::from_value(json!({
+            "id": "kernel-smoke", "name": "Kernel", "endpoint": "http://127.0.0.1:43847/v1",
+            "tools": false, "maxOutputTokens": 2048
+        }))
+        .unwrap();
+        assert!(request_body(&connection, request.clone()).is_err());
+
+        connection.tools = true;
+        for protocol in [Protocol::ChatCompletions, Protocol::Responses] {
+            connection.protocol = protocol;
+            let body = request_body(&connection, request.clone()).unwrap();
+            for (index, name) in names.iter().enumerate() {
+                let tool = &body["tools"][index];
+                let wire_name = match protocol {
+                    Protocol::ChatCompletions => &tool["function"]["name"],
+                    Protocol::Responses => &tool["name"],
+                };
+                assert_eq!(wire_name, *name);
+            }
+        }
+
+        let mut unknown = request;
+        unknown["tools"][0]["function"]["name"] = json!("unrecognized_tool");
+        assert!(request_body(&connection, unknown.clone()).is_err());
+        unknown["tools"][0]["function"]["name"] = json!("kernel_invalid-name");
+        assert!(request_body(&connection, unknown).is_err());
+    }
+
+    #[test]
+    fn desktop_coding_deferred_and_namespaced_tools_are_authorized() {
+        let names = [
+            "find",
+            "grep",
+            "read",
+            "edit",
+            "write",
+            "shell",
+            "load_tools",
+            "read_skill",
+            "goal_complete",
+            "web_fetch",
+            "memory_recall",
+            "memory_store",
+            "memory_trace",
+            "memory_forget",
+            "inspect_plugins",
+            "inspect_plugin_logs",
+            "open_plugin_view",
+            "ui_inspect",
+            "ui_query",
+            "ui_act",
+            "ui_visual_state",
+            "ui_capture",
+            "inspect_workbench_overlay",
+            "propose_workbench_overlay",
+            "forge_inspect_drafts",
+            "forge_upsert_draft",
+            "forge_trial_draft",
+            "plugin__github__list_issues",
+            "mcp__filesystem__read_file",
+        ];
+        let tools: Vec<_> = names
+            .iter()
+            .map(|name| json!({"type": "function", "function": {"name": name, "parameters": {"type": "object"}}}))
+            .collect();
+        let request = json!({
+            "model": "test",
+            "messages": [{"role": "user", "content": "Check workspace"}],
+            "tools": tools
+        });
+        let mut connection: Connection = serde_json::from_value(json!({
+            "id": "desktop-tools", "name": "Desktop", "endpoint": "http://127.0.0.1:43847/v1",
+            "tools": false, "maxOutputTokens": 2048
+        }))
+        .unwrap();
+        assert!(request_body(&connection, request.clone()).is_err());
+
+        connection.tools = true;
+        let body = request_body(&connection, request.clone()).unwrap();
+        assert_eq!(body["tools"].as_array().unwrap().len(), names.len());
+
+        for bad in [
+            "plugin__",
+            "plugin__github",
+            "plugin____tool",
+            "plugin__github__",
+            "plugin__github__bad.name",
+            "mcp__server__bad name",
+            &format!("plugin__a__{}", "x".repeat(60)),
+        ] {
+            let mut invalid = request.clone();
+            invalid["tools"][0]["function"]["name"] = json!(bad);
+            assert!(
+                request_body(&connection, invalid).is_err(),
+                "expected {bad} to be rejected"
+            );
         }
     }
     #[test]

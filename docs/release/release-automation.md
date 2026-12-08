@@ -6,13 +6,13 @@ be dispatched manually. Ordinary Git work has no mandatory test gate; publishing
 a new version requires local validation of the final release candidate.
 Development follows the [branching policy](../development/branching.md).
 
-The MIT repository owns Core versions and `core-vX.Y.Z` tags. Official Product
+The Apache-2.0 repository owns Core versions and `core-vX.Y.Z` tags. Official Product
 versions, deployment and installer publication belong to the private repository.
 A public Product `vA.B.C` tag points to its pinned Core commit; the private tag
 with the same name points to the Product commit.
 
 Only a release that changes shipped Core contents needs a new Core version and
-all six registry packages (five on npm, one on crates.io). Product-only changes
+all seven registry packages (six on npm, one on crates.io). Product-only changes
 reuse the pinned Core, and adopting a previously published Core requires only a
 consumer sync. See the [publication decision table](core-distribution.md#when-publication-is-required).
 Neither a production deployment nor an ordinary commit automatically publishes
@@ -44,10 +44,10 @@ This requirement applies to release work, not ordinary non-release Git operation
    validation blocks publication; ordinary commits and pushes remain allowed.
 3. Manually run **Tag reviewed release** on main. It validates the release plan
    and creates an immutable tag; it neither runs tests nor waits for retired CI.
-4. Prepare and smoke-test the six registry artifacts locally, then run
+4. Prepare and smoke-test the seven registry artifacts locally, then run
    **Publish reviewed Core packages** manually with the tag and exact local
    evidence, or publish locally with `npm run core:publish -- --apply --evidence
-   <json>`. Follow [Core distribution](core-distribution.md). Five npm packages
+   <json>`. Follow [Core distribution](core-distribution.md). Six npm packages
    use `@tano.page`; the Rust crate uses crates.io. Publish the small discovery
    manifest with the Core GitHub Release.
 5. In the consumer, run `npm run core:sync -- --registry <manifest-file-or-url>`

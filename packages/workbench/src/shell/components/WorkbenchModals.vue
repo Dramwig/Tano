@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkbenchContributions } from '../contributions/registry';
 import { computed, inject, onBeforeUnmount, onMounted, ref, toRefs, watch } from 'vue';
 import { splitNotice } from '../error-text';
 import { AlertTriangle, ArrowRight, FileText, LoaderCircle, X } from 'lucide-vue-next';
@@ -10,11 +11,6 @@ import {
   DocumentHistoryPanel,
   ImportPanel,
   MobileRecycle,
-  ObjectDetailModal,
-  PlanArchiveDialog,
-  PlanConnectionsDialog,
-  PlanDetailPanel,
-  SelectionTodoDialog,
   SshAuthPromptModal,
   SshConnectModal,
 } from '../workbench-async-components';
@@ -27,7 +23,9 @@ import CommandPalette from './CommandPalette.vue';
 import NewTabPicker from '../../tabs/components/NewTabPicker.vue';
 import PluginUiDialog from '../../plugins/components/PluginUiDialog.vue';
 import WorkbenchSettings from '../../settings/components/WorkbenchSettings.vue';
+import { vUiNode } from '../../ui-tree/vue';
 
+const contributions = useWorkbenchContributions();
 const shell = inject(workbenchShellKey);
 const modals = inject(workbenchModalsKey);
 if (!shell || !modals) throw new Error('Workbench context is required');
@@ -63,6 +61,8 @@ onBeforeUnmount(() => {
 
 const {
   activeWindow,
+  modalWindow,
+  auxiliaryWindows,
   workspace,
   store,
   attachments,
@@ -125,11 +125,47 @@ const notices = computed(() => {
     list.push({ id: 'session', ...splitNotice(session, t('恢复记录未更新')), dismiss: () => { dismissedSession.value = session; } });
   return list;
 });
+
+const hasOpenModal = computed(() =>
+  Boolean(
+    settingsPanel.value ||
+    commandPaletteOpened.value ||
+    modal.value ||
+    (importPanel.value && workspace.value) ||
+    (mobile && recyclePanel.value && workspace.value) ||
+    (agentPanel.value && workspace.value) ||
+    selectedDiff.value ||
+    (historyPanel.value && active.value && workspace.value) ||
+    (objectDetail.value && workspace.value) ||
+    planArchiveOpen.value ||
+    planSync.dialogKind ||
+    planDetail.value ||
+    selectionTodo.value ||
+    (ssh.available && (ssh.connectModalOpen || ssh.activeChallenge)) ||
+    store.value.activePluginDialog,
+  ),
+);
+
+// Keep open modals pinned to the window where they opened so focusing an
+// auxiliary window never teleports the backdrop or triggers its outside-click close.
+watch(
+  [activeWindow, hasOpenModal, () => [...auxiliaryWindows.value.entries.keys()]],
+  ([current, open]) => {
+    const pinned = modalWindow.value;
+    const pinnedClosed =
+      pinned.id !== 'main' &&
+      (pinned.window.closed || !pinned.overlays.isConnected);
+    if ((!open || pinnedClosed) && !current.window.closed && current.overlays.isConnected) {
+      modalWindow.value = current;
+    }
+  },
+  { immediate: true, flush: 'sync' },
+);
 </script>
 
 <template>
-  <Teleport :to="activeWindow.overlays">
-    <WindowScope :key="activeWindow.id" :context="activeWindow">
+  <Teleport :to="modalWindow.overlays">
+    <WindowScope :key="modalWindow.id" :context="modalWindow">
       <ImportPanel
         v-if="importPanel && workspace"
         :key="workspace.id"
@@ -174,8 +210,9 @@ const notices = computed(() => {
           selectedDiff = $event;
         "
       />
-      <ObjectDetailModal
-        v-if="objectDetail && workspace"
+      <component
+        :is="contributions.get('regions', 'object-detail')?.component"
+        v-if="objectDetail && workspace && contributions.get('regions', 'object-detail')"
         :key="`${workspace.id}:${objectDetail.record?.object.id ?? `new:${objectDetail.initialType ?? ''}`}`"
         :record="objectDetail.record"
         :initial-type="objectDetail.initialType"
@@ -183,27 +220,31 @@ const notices = computed(() => {
         @open-reference="openObjectReference"
         @saved="objectDetail = { record: $event }"
       />
-      <PlanArchiveDialog
-        v-if="planArchiveOpen"
+      <component
+        :is="contributions.get('regions', 'plan-archive')?.component"
+        v-if="planArchiveOpen && contributions.get('regions', 'plan-archive')"
         :scope="calendarScope"
         @close="planArchiveOpen = false"
         @select-event="showPlanEvent"
       />
-      <PlanConnectionsDialog
-        v-if="planSync.dialogKind"
+      <component
+        :is="contributions.get('regions', 'plan-connections')?.component"
+        v-if="planSync.dialogKind && contributions.get('regions', 'plan-connections')"
         :initial-kind="planSync.dialogKind"
         @close="planSync.closeDialog()"
       />
-      <PlanDetailPanel
-        v-if="planDetail"
+      <component
+        :is="contributions.get('regions', 'plan-detail')?.component"
+        v-if="planDetail && contributions.get('regions', 'plan-detail')"
         :key="`${planDetail.source?.scope}:${planDetail.source?.id}:${planDetail.object.id}`"
         :record="planDetail"
         @close="planDetail = undefined"
         @open-reference="openPlanReference"
         @open-record="planDetail = $event"
       />
-      <SelectionTodoDialog
-        v-if="selectionTodo"
+      <component
+        :is="contributions.get('regions', 'selection-todo')?.component"
+        v-if="selectionTodo && contributions.get('regions', 'selection-todo')"
         :session="selectionTodo"
         @close="selectionTodo = undefined"
         @open-task="
@@ -226,24 +267,10 @@ const notices = computed(() => {
       <SshConnectModal v-if="ssh.available && ssh.connectModalOpen" />
       <SshAuthPromptModal v-if="ssh.available && ssh.activeChallenge" />
       <WorkbenchSettings v-if="settingsPanel" />
-      <div v-if="store.fileMutationPending" class="file-mutation-status" role="status">
-        {{ t('正在同步更改…') }}
-      </div>
-      <div v-if="notices.length" class="notice-stack">
-        <div v-for="item in notices" :key="item.id" class="error-toast" role="alert">
-          <span class="error-toast-icon"><AlertTriangle :size="14" /></span>
-          <div class="error-toast-text">
-            <strong>{{ item.title }}</strong>
-            <span v-if="item.detail">{{ item.detail }}</span>
-          </div>
-          <button class="error-toast-close" type="button" :aria-label="t('关闭通知')" @click="item.dismiss()">
-            <X :size="14" />
-          </button>
-        </div>
-      </div>
 
       <NewTabPicker
         v-if="modal === 'newTab'"
+        :data-tables="!!contributions.get('fileHandlers', 'data-tables')"
         @close="modal = ''"
         @new-document="createNewDocument"
         @new-table="createNewEntry('table')"
@@ -256,6 +283,25 @@ const notices = computed(() => {
         @mousedown.self="!modalBusy && !updateLock && (modal = '')"
       >
         <section
+          v-ui-node="{
+            id: `modal:${modal}`,
+            parent: 'modals',
+            kind: 'modal',
+            label: modalTitle || String(modal),
+            ariaFallback: { maxControls: 25 },
+            actions: [
+              {
+                name: 'close',
+                description: t('关闭弹窗「{0}」', [modalTitle || String(modal)]),
+                risk: 'reversible',
+                run: () => {
+                  const id = String(modal);
+                  modal = '';
+                  return { message: t('已关闭弹窗 {0}', [id]) };
+                },
+              },
+            ],
+          }"
           :class="modal === 'search' ? 'search-modal' : 'modal'"
           :data-surface-role="modal === 'search' ? undefined : 'dialog'"
           role="dialog"
@@ -396,6 +442,7 @@ const notices = computed(() => {
                 type="submit"
                 class="primary-button"
                 :class="{ destructive: modal === 'delete' }"
+                :data-autp-risk="modal === 'delete' ? 'destructive' : undefined"
                 :disabled="modalBusy || (modal === 'delete' && !modalDeleteEntries.length)"
               >
                 <LoaderCircle v-if="modalBusy" class="spinning" :size="16" />{{
@@ -417,5 +464,22 @@ const notices = computed(() => {
         @dismiss-toast="store.dismissPluginToast"
       />
     </WindowScope>
+  </Teleport>
+  <Teleport :to="activeWindow.overlays">
+    <div v-if="store.fileMutationPending" class="file-mutation-status" role="status">
+      {{ t('正在同步更改…') }}
+    </div>
+    <div v-if="notices.length" class="notice-stack">
+      <div v-for="item in notices" :key="item.id" class="error-toast" role="alert">
+        <span class="error-toast-icon"><AlertTriangle :size="14" /></span>
+        <div class="error-toast-text">
+          <strong>{{ item.title }}</strong>
+          <span v-if="item.detail">{{ item.detail }}</span>
+        </div>
+        <button class="error-toast-close" type="button" :aria-label="t('关闭通知')" @click="item.dismiss()">
+          <X :size="14" />
+        </button>
+      </div>
+    </div>
   </Teleport>
 </template>

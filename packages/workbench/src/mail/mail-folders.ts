@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { MailAccount, MailFolder } from './types';
 
 export const PRIMARY_SPECIAL_USES = [

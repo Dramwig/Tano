@@ -1,0 +1,14 @@
+{
+  "name": "hello-kernel-distro",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/lifecycle.mjs tests/browser.mjs",
+    "start": "node serve.mjs"
+  },
+  "dependencies": {
+    "@tano/kernel": "npm:@tano.page/kernel@0.18.0"
+  }
+}

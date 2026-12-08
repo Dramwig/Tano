@@ -5,6 +5,18 @@ import { build } from 'esbuild';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const name = process.argv[2] ?? '@tano.page/mcp';
+if (name === '@tano.page/kernel') {
+  const { prepareKernelPackage } = await import('./kernel/build.mjs');
+  const { distributionConfig, publishPackage } = await import('./core-distribution.mjs');
+  const { execFileSync } = await import('node:child_process');
+  const output = await prepareKernelPackage();
+  const pkg = JSON.parse(await readFile(join(output, 'package.json'), 'utf8'));
+  const config = distributionConfig(JSON.parse(await readFile(join(root, 'core-distribution.json'), 'utf8')));
+  const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  await writeFile(join(output, 'package.json'), JSON.stringify(publishPackage(pkg, config, sha), null, 2) + '\n');
+  console.log(output);
+  process.exit(0);
+}
 if (!['tano.page', '@tano.page/mcp'].includes(name))
   throw new Error('Unsupported publication name');
 const source = JSON.parse(await readFile(join(root, 'apps/mcp/package.json'), 'utf8'));
@@ -28,7 +40,7 @@ const manifest = {
   description:
     'Tano local Markdown workspace MCP server with conditional writes and activity records.',
   author: 'Zixi Wang',
-  license: 'MIT',
+  license: 'Apache-2.0',
   type: 'commonjs',
   bin: { tano: 'bin/tano.cjs', 'tano-mcp': 'bin/tano.cjs' },
   files: ['bin/', 'dist/', 'README.md', 'LICENSE', 'THIRD_PARTY_NOTICES.txt'],
@@ -89,7 +101,7 @@ read; stale writes are rejected. Activity is stored in application data, while
 Markdown remains ordinary workspace files. Commands, file deletion, and network
 collaboration are not provided by this package.
 
-Copyright (c) 2026 Zixi Wang. Released under the MIT License.
+Copyright 2026 九野通衢（深圳）科技有限公司. Released under the Apache License, Version 2.0.
 Third-party dependencies retain their own licenses.
 `,
 );

@@ -15,9 +15,9 @@ Tano — Humans and agents, on the same page.
 
 ## Licensing
 
-- The local open-source product and public shared core use the standard MIT License (SPDX: `MIT`). This license choice is settled.
-- This repository contains the MIT local product and shared core. Hosted services and deployment code are outside its scope.
-- Keep license files, package metadata, and bundled notices aligned with MIT while preserving third-party license obligations. Existing published artifacts retain their accompanying licenses.
+- The local open-source product and public shared core use the standard Apache License 2.0 (SPDX: `Apache-2.0`), copyright 九野通衢（深圳）科技有限公司. This license choice is settled.
+- This repository contains the Apache-2.0 local product and shared core. Hosted services and deployment code are outside its scope.
+- Keep license files, `NOTICE`, package metadata, and bundled notices aligned with Apache-2.0 while preserving third-party license obligations. Existing published artifacts retain their accompanying licenses.
 - Follow `docs/policy/license.md` for the repository scope and licensing guidance.
 
 ## Development
@@ -29,7 +29,7 @@ Tano — Humans and agents, on the same page.
 - Ordinary Git commits, pushes and merges do not require tests, builds or dependency installation; do not run them or synchronize Core solely for a Git request. During development, choose targeted local checks based on the change or explicit user instructions. Before publishing a new version, complete the full local checks and applicable platform acceptance on the final release revision, and record the commands, results and tested SHA in release evidence. GitHub Actions is manual-only for packaging, release and synchronization; never add commit/PR-triggered CI or run test suites there. See [docs/development/local-validation.md](docs/development/local-validation.md).
 
 - `npm install`, `npm run dev` for the browser demo; `npm run desktop` for the real desktop filesystem.
-- Deliver shared Core as five `@tano.page` npm packages and the `tano-native` crate, with one version and source commit; publish the complete set for a new Core release. Product-only updates reuse the pinned Core; adopting an already published Core does not republish it. Follow [docs/release/core-distribution.md](docs/release/core-distribution.md). Keep local source development available and never commit exported `.tgz` files.
+- Deliver shared Core as six `@tano.page` npm packages and the `tano-native` crate, with one version and source commit; publish the complete set for a new Core release. Product-only updates reuse the pinned Core; adopting an already published Core does not republish it. Follow [docs/release/core-distribution.md](docs/release/core-distribution.md). Keep local source development available and never commit exported `.tgz` files.
 - `npm run check` for TypeScript, merge/store tests, and production build.
 - `npm run docs:check` to verify relative Markdown documentation links independently.
 - `npm run structure:check` to enforce directory file-count ratchets and `docs/` root hygiene (included in `npm run check`; pass `-- --report` to list large files).

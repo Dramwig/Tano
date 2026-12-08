@@ -8,15 +8,21 @@ async function open(page, content) {
   await expect(page).toHaveURL(origin + '/');
   await expect(page).toHaveTitle(/Tano|同页/);
   await expect(page.locator('vite-error-overlay')).toHaveCount(0);
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async content => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('arrow-down-regression.md', false, content);
   }, content);
   const prose = page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true });
   await expect(prose).toBeVisible();
   await prose.focus();
-  await page.keyboard.press('Control+End');
+  if (content === '---') {
+    await page.getByRole('button', { name: /选中第 1 个分隔线块/ }).dispatchEvent('click');
+    await page.keyboard.press('Escape');
+    await expect(prose.locator(':scope > .ProseMirror-selectednode')).toBeVisible();
+  } else {
+    await page.keyboard.press('Control+End');
+  }
   return prose;
 }
 
@@ -51,7 +57,12 @@ test('wrapped lines move normally before appending; Shift+Down and slash navigat
   page.on('pageerror', error => errors.push(String(error)));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   const prose = await open(page, '自动换行内容。'.repeat(80));
-  await page.keyboard.press('Control+Home');
+  await expect.poll(async () => (await prose.locator(':scope > p').boundingBox())?.height).toBeGreaterThan(40);
+  await prose.evaluate(element => {
+    let component = element.closest('.milkdown-host').__vueParentComponent;
+    while (!component.exposed?.restoreModeSelection) component = component.parent;
+    component.exposed.restoreModeSelection({ anchor: 0, head: 0 });
+  });
   const before = await page.evaluate(() => window.getSelection().anchorOffset);
   await page.keyboard.press('ArrowDown');
   await expect(prose.locator(':scope > p')).toHaveCount(1);

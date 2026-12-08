@@ -19,6 +19,7 @@ import { dockLayout, layoutPanes, reconcileLayout, type PaneDrop } from '../shel
 import { bundledPluginCatalog } from '../plugins/catalog/plugin-catalog';
 import { isPluginPreviewTab, type PluginWorkbenchView } from '../plugins/workbench';
 import type { WorkbenchViewTab } from '../runtime';
+import { useWorkbenchContributions } from '../shell/contributions/registry';
 import { useTabNavigation } from '../tabs/tab-navigation';
 import {
   closeWindowLayout,
@@ -70,6 +71,11 @@ export interface WorkspaceTabsLayoutDeps {
 }
 
 export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
+  const contributions = useWorkbenchContributions();
+
+  function isUnavailableTab(tabId: string) {
+    return !!(contributions.unavailableTabOwner({ tabId }) || contributions.unavailableFileOwner({ tabId }));
+  }
   const {
     workspace,
     fileRegistry,
@@ -95,6 +101,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
   } = deps;
 
   const views = shallowRef<ReadonlyMap<string, WorkbenchViewTab>>(new Map());
+  const withdrawnViews = shallowRef<ReadonlyMap<string, WorkbenchViewTab>>(new Map());
   const isDirectoryTab = (id: string) => id.startsWith('directory:');
   function directoryForTab(id: string) {
     if (!isDirectoryTab(id)) return undefined;
@@ -135,6 +142,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
   const isUtilityTab = (id: string) =>
     isBuiltinTab(id) ||
     views.value.has(id) ||
+    withdrawnViews.value.has(id) ||
     pluginViews.value.some((view) => view.key === id && view.location === 'tab');
 
   let activationRevision = 0;
@@ -147,6 +155,11 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
   );
 
   const tabTarget = (id: string) => tabAliases.value.get(id) ?? id;
+  function tabDetachBlockedMessage(id: string) {
+    const target = tabTarget(id);
+    const view = views.value.get(target) ?? withdrawnViews.value.get(target);
+    return view?.detachable === false ? view.detachBlockedMessage ?? t('此标签页不支持拆分窗口。') : undefined;
+  }
   function newTabAlias(target: string) {
     const id = isTableTab(target)
       ? `${target}:${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`
@@ -161,16 +174,20 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     tabAliases.value = next;
   }
 
-  function registerViews(definitions: readonly WorkbenchViewTab[]) {
+  function registerViews(definitions: readonly WorkbenchViewTab[], { preserveOpen = false } = {}) {
     const next = new Map<string, WorkbenchViewTab>();
     for (const { id, label, icon, scope, detachable, detachBlockedMessage } of definitions) {
       if (!/^view:[a-z][a-z0-9-]*$/.test(id) || isBuiltinTab(id) || next.has(id) || !label.trim())
         throw new Error(t('无效或重复的扩展视图：{0}', [id]));
       next.set(id, { id, label, icon, scope, detachable, detachBlockedMessage });
     }
-    // Register before session restoration. Refuse to strand an already open view.
-    if (tabIds.value.some((id) => views.value.has(id) && !next.has(id)))
-      throw new Error('请先关闭扩展标签页，再移除视图');
+    const withdrawn = new Map<string, WorkbenchViewTab>();
+    for (const id of tabIds.value) {
+      const previous = views.value.get(id) ?? withdrawnViews.value.get(id);
+      if (previous && !next.has(id)) withdrawn.set(id, previous);
+    }
+    if (!preserveOpen && withdrawn.size) throw new Error('请先关闭扩展标签页，再移除视图');
+    withdrawnViews.value = withdrawn;
     views.value = next;
   }
 
@@ -287,6 +304,10 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     const source = Object.entries(windowLayouts.value).find(([, state]) =>
       layoutPanes(state.layout).some((pane) => pane.tabs.includes(id)),
     )?.[0];
+    if (owner && owner !== 'main' && owner !== source && tabDetachBlockedMessage(id)) {
+      paneDrop.value = undefined;
+      return;
+    }
     if (owner && (owner !== 'main' || source !== 'main')) {
       applyWindowLayouts(moveWindowTab(windowLayouts.value, id, owner, drop), id);
       paneDrop.value = undefined;
@@ -339,10 +360,12 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
   }
 
   function moveTabToWindow(id: string, targetId: string, drop: PaneDrop) {
+    if (targetId !== 'main' && tabDetachBlockedMessage(id)) return;
     applyWindowLayouts(moveWindowTab(windowLayouts.value, id, targetId, drop), id);
   }
 
   function moveTabToAuxiliaryWindow(id: string, windowId: string) {
+    if (tabDetachBlockedMessage(id)) return;
     applyWindowLayouts(moveTabToNewWindow(windowLayouts.value, id, windowId), id);
   }
 
@@ -471,9 +494,10 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
         graph: id === GRAPH_TAB_ID,
         plugins: id === PLUGINS_TAB_ID,
         calendar: id === CALENDAR_TAB_ID,
-        view: views.value.get(id),
+        view: views.value.get(id) ?? withdrawnViews.value.get(id),
         pluginView: pluginViews.value.find((view) => view.key === id && view.location === 'tab'),
         document,
+        file: tableFile ?? attachment ?? fileRegistry.value?.get(targetId),
         attachmentPreview,
         attachment,
         ...(isTableTab(targetId)
@@ -601,7 +625,10 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
   function openViewTab(id: string) {
     if (!views.value.has(id)) throw new Error(t('扩展视图未注册：{0}', [id]));
     if (!workspace.value && views.value.get(id)?.scope !== 'account') return;
-    if (!tabIds.value.includes(id)) tabIds.value.push(id);
+    if (!tabIds.value.includes(id)) {
+      if (tabDetachBlockedMessage(id)) focusPane(windowLayouts.value.main.activePaneId);
+      tabIds.value.push(id);
+    }
     activeId.value = id;
     ensureTabNavigation(id);
     touchNavigation();
@@ -613,6 +640,8 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     attachmentForTab,
     isNavigationPage,
     isUtilityTab,
+    isUnavailableTab,
+    tabDetachBlockedMessage,
     registerViews,
     tabIds,
     tabAliases,

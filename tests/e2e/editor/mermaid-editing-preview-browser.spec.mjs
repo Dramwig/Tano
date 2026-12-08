@@ -10,9 +10,9 @@ test('previews Mermaid source while typing and persists the independent setting'
     if (window.top === window) localStorage.setItem('tano.preference.locale', 'zh-CN');
   });
   await page.goto(origin);
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async content => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('Mermaid 编辑预览.md', false, content);
   }, markdown);
   const prose = page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true });
@@ -23,12 +23,11 @@ test('previews Mermaid source while typing and persists the independent setting'
   await expect(preview.locator('svg')).toBeVisible();
   await expect(preview).toHaveCSS('background-color', 'rgb(21, 21, 21)');
   const checkBounds = async () => {
-    const bounds = await preview.boundingBox();
-    const size = page.viewportSize();
-    expect(bounds.x).toBeGreaterThanOrEqual(0);
-    expect(bounds.y).toBeGreaterThanOrEqual(0);
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(size.width);
-    expect(bounds.y + bounds.height).toBeLessThanOrEqual(size.height);
+    // The source-reveal animation temporarily changes the containing block.
+    await expect.poll(() => preview.evaluate(element => {
+      const bounds = element.getBoundingClientRect();
+      return Math.max(-bounds.left, -bounds.top, bounds.right - innerWidth, bounds.bottom - innerHeight);
+    })).toBeLessThanOrEqual(0);
   };
   await checkBounds();
   await page.screenshot({ path: testInfo.outputPath('mermaid-editing-preview.png') });

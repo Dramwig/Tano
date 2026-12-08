@@ -4,7 +4,7 @@ version = "0.18.0"
 description = "Tano — Humans and agents, on the same page."
 authors = ["Tano"]
 edition = "2021"
-license = "MIT"
+license = "Apache-2.0"
 
 [lib]
 name = "tano_lib"

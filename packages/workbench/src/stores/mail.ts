@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { computed, reactive, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { isFeatureEnabled } from '../features';

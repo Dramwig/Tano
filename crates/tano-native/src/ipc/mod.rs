@@ -16,6 +16,11 @@ type InvokeHandler = fn(tauri::ipc::Invoke<tauri::Wry>) -> bool;
 
 #[cfg(desktop)]
 fn desktop_handler(command: &str) -> Option<InvokeHandler> {
+    if command == "main_webview_heartbeat" {
+        return Some(tauri::generate_handler![
+            crate::window::watchdog::main_webview_heartbeat
+        ]);
+    }
     if command == "workspace_git_query" {
         return Some(tauri::generate_handler![workspace_git::workspace_git_query]);
     }

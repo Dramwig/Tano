@@ -650,6 +650,19 @@ describe('workspace file reconciliation', () => {
     await store.close(extensionView.id);
     expect(store.tabs).toEqual([]);
   });
+  it('keeps a non-detachable view in the main window while allowing pane splits', () => {
+    const explanation = '暂不能移动到辅助窗口';
+    store.registerViews([{ ...extensionView, detachable: false, detachBlockedMessage: explanation }]);
+    store.moveTabToAuxiliaryWindow('note-id', 'existing');
+    store.openViewTab(extensionView.id);
+    expect(store.tabDetachBlockedMessage(extensionView.id)).toBe(explanation);
+    store.moveTabToAuxiliaryWindow(extensionView.id, 'new-window');
+    store.moveTabToWindow(extensionView.id, 'existing', { paneId: store.windowLayouts.existing.activePaneId, side: 'center' });
+    expect(store.windowLayouts['new-window']).toBeUndefined();
+    expect(store.panes.find(pane => pane.id === store.windowLayouts.existing.activePaneId)?.tabs).toEqual(['note-id']);
+    store.moveTabToWindow(extensionView.id, 'main', { paneId: store.windowLayouts.main.activePaneId, side: 'right' });
+    expect(store.panes.find(pane => pane.id === store.windowLayouts.main.activePaneId)?.tabs).toContain(extensionView.id);
+  });
   it('carries account views across workspaces but not workspace content or assistant tabs', async () => {
     const account = { ...extensionView, id: 'view:account', scope: 'account' as const };
     store.registerViews([extensionView, account]);

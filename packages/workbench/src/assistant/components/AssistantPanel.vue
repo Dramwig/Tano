@@ -15,7 +15,7 @@ import { assistantCopy } from '../language';
 import { computed, defineAsyncComponent, defineComponent, getCurrentInstance, h, inject, provide, render as renderVNode, shallowRef, type Component, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { agentInboxKey, type useAgentInboxController } from '../agents/agent-controller';
 import { ArrowDown, ArrowLeft, ArrowUp, AtSign, Brain, Code, Eraser, ExternalLink, File as FileIcon, Flame, FoldVertical, GraduationCap, Info, ListChecks, MessageSquarePlus, Server, Sheet, Target, Wand, Bot, Check, ChevronDown, ChevronRight, ChevronsRight, CircleAlert, Copy, Cpu, createLucideIcon, FilePlus2, FileText, GitBranch, History, LoaderCircle, MessageCircle, MessageCirclePlus, Mic, Minus, MoreHorizontal, Pencil, Plug, Plus, RefreshCw, Reply, Quote, Search, Settings2, Sparkles, Square, SquareSlash, Terminal, Trash2, Undo2, X } from 'lucide-vue-next';
-import { confirmEntryReferenceDrop, droppedEntryReferences, entryReferenceDragType, referenceMarkdown } from '@tano/protocol';
+import { confirmEntryReferenceDrop, droppedEntryReferences, editableDocumentKind, entryReferenceDragType, fileHandlers, isDataTableFilePath, referenceMarkdown } from '@tano/protocol';
 import type { AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSkillSummary, AssistantSource, ReferenceIdentity } from '@tano/protocol';
 import {
   applySkillSelection,
@@ -52,7 +52,8 @@ import {
 import { followContentHeight } from '../composer/height-tween';
 import { ComposerEditor, type ComposerEditorSegment } from '../composer/composer-editor';
 import { fileIconRegistry, fileIconRegistryKey } from '../../file-icons/registry';
-import { composerContextKind, mergeWelcomeStarters, welcomeHeading, welcomeStarters, type WelcomeStarter } from '../composer/welcome-starters';
+import { isTableTab, tableFileId } from '../../data-tables/data-tables';
+import { composerContextKind, mergeWelcomeStarters, welcomeHeading, welcomeStarters, type ActiveFileKind, type WelcomeStarter } from '../composer/welcome-starters';
 import { insertTranscriptAtCaret, useVoiceInput } from '../composer/voice-input';
 import {
   appendInlineReferences,
@@ -74,8 +75,11 @@ import AssistantModelIcon from './settings/AssistantModelIcon.vue';
 import AssistantGenerationHint from './AssistantGenerationHint.vue';
 import AssistantButterfly from './AssistantButterfly.vue';
 import AssistantMessageBody from './AssistantMessageBody.vue';
+import AgentSuiteNotices from '../../kernel/AgentSuiteNotices.vue';
 import AssistantQueueTray from './AssistantQueueTray.vue';
 import AssistantImageLightbox from './AssistantImageLightbox.vue';
+import ConversationControls from '../conversation/ConversationControls.vue';
+import { useConversationChrome } from '../conversation/host';
 import { AssistantMarkdownEditor as MarkdownEditor } from '../../shell/workbench-async-components';
 import { shortcutAriaLabel, shortcutKeys } from '../../shell/navigation/shortcuts';
 import type { ShortcutBinding } from '../../shell/navigation/shortcuts';
@@ -103,6 +107,7 @@ const activeAgentTasks = computed(() => agentInbox?.tasks.value.filter(task => [
 // Leave the inbox view if the last robot disappears (e.g. workspace switch).
 watch(hasAgentInbox, has => { if (!has && section.value === 'inbox') section.value = 'conversation'; });
 const query = ref('');
+const conversationChrome = useConversationChrome();
 const messages = ref<HTMLElement>();
 const welcomeButterfly = ref<InstanceType<typeof AssistantButterfly>>();
 const notice = ref('');
@@ -195,11 +200,35 @@ const historyGroups = computed(() => {
   }
   return groups.filter(group => group.sessions.length);
 });
+const activeFileKind = computed<ActiveFileKind | undefined>(() => {
+  if (assistant.files.length === 1) {
+    const fileId = assistant.files[0]!;
+    const entry = workspace.workspace?.files.find(item => item.id === fileId);
+    if (entry && isDataTableFilePath(entry.path)) return 'table';
+    const openDoc = workspace.documents.find(item => item.id === fileId);
+    if (openDoc?.format === 'code' || (entry && editableDocumentKind(entry.path) === 'code')) return 'code';
+    return 'document';
+  }
+  if (isTableTab(workspace.activeId)) return 'table';
+  if (workspace.active) return workspace.active.format === 'code' ? 'code' : 'document';
+  if (workspace.activeId.startsWith('attachment:')) {
+    const attachment = workspace.tabs.find(tab => tab.id === workspace.activeId)?.attachment;
+    if (attachment) {
+      const preview = fileHandlers.resolve(attachment.path).preview;
+      if (preview === 'image') return 'image';
+      if (preview === 'pdf') return 'pdf';
+      return 'file';
+    }
+  }
+  return undefined;
+});
 const composerContext = computed(() => composerContextKind({
   hasSelection: !!assistant.selection,
   fileCount: assistant.files.length,
   attachmentCount: assistant.attachments.length,
   hasActiveDocument: !!workspace.active,
+  activeFileKind: activeFileKind.value,
+  attachmentKinds: assistant.attachments.map(item => item.kind),
 }));
 type WelcomeItem =
   | { kind: 'builtin'; id: string; label: string; icon: Component; starter: WelcomeStarter }
@@ -1003,7 +1032,7 @@ async function copy(message: AssistantMessage) {
 }
 function hasCodeEdits(message: AssistantMessage) {
   return assistant.canUseCodingMode && !!message.toolResults?.some(
-    item => item.status === 'succeeded' && ['edit', 'write', 'code_edit', 'code_write'].includes(item.name),
+    item => item.status === 'succeeded' && ['edit', 'write'].includes(item.name),
   );
 }
 async function forkFrom(message: AssistantMessage) {
@@ -1463,7 +1492,7 @@ function selectDisplayMode(mode: AssistantDisplayMode) {
 }
 // In a standalone window the heading doubles as the native title bar.
 function windowChromeTarget(event: MouseEvent) {
-  return props.windowed && event.button === 0 && !(event.target as Element).closest('button, input, a, .assistant-popover');
+  return props.windowed && event.button === 0 && !(event.target as Element).closest('button, input, select, textarea, a, .assistant-popover');
 }
 function dragWindow(event: MouseEvent) {
   if (windowChromeTarget(event) && event.detail === 1) void windowContext.native?.startDragging();
@@ -1473,7 +1502,7 @@ function toggleWindowMaximize(event: MouseEvent) {
 }
 function startFloatingGesture(event: PointerEvent) {
   if (props.compact || assistant.displayMode !== 'floating' || event.button !== 0 || !panel.value ||
-    (event.target as Element).closest('button, input, .assistant-popover')) return;
+    (event.target as Element).closest('button, input, select, textarea, a, .assistant-popover')) return;
   cancelModeAnimation();
   const { left, top, width, height } = panel.value.getBoundingClientRect();
   const target = event.currentTarget as HTMLElement;
@@ -1592,10 +1621,17 @@ function startNewSession() {
 function preparePrompt(starter: WelcomeStarter) {
   closePopover();
   const prompt = starter.prompt;
-  const fileId = workspace.active?.id;
-  if (starter.attachActiveDocument && !assistant.files.length && fileId) {
-    if (assistant.files.length >= 20) { notice.value = t('一次最多选择 20 篇文档，请先移除一篇参考文档'); return; }
-    assistant.files.push(fileId);
+  if (starter.attachActiveDocument && !assistant.files.length && !assistant.attachments.length) {
+    const fileId = isTableTab(workspace.activeId)
+      ? tableFileId(workspace.activeId)
+      : workspace.active?.id;
+    if (fileId) {
+      if (assistant.files.length >= 20) { notice.value = t('一次最多选择 20 篇文档，请先移除一篇参考文档'); return; }
+      assistant.files.push(fileId);
+    } else if (workspace.activeId.startsWith('attachment:')) {
+      const attachment = workspace.tabs.find(tab => tab.id === workspace.activeId)?.attachment;
+      if (attachment) void assistant.attachWorkspaceFile(attachment);
+    }
   }
   assistant.setBuiltInPrompt(prompt);
   void nextTick(() => composerEditor.value?.focus());
@@ -1705,10 +1741,14 @@ function viewportResized() {
 function resized() {
   if (floatingRect.value) {
     const rect = floatingRect.value;
-    const width = Math.min(rect.width, window.innerWidth - 16), height = Math.min(rect.height, window.innerHeight - 16);
+    // On touch browsers, an overflowing dragged panel can inflate innerWidth
+    // beyond the layout viewport and prevent the compact layout from kicking in.
+    const { clientWidth, clientHeight } = (panel.value?.ownerDocument ?? document).documentElement;
+    const width = Math.min(rect.width, clientWidth - 16);
+    const height = Math.min(rect.height, clientHeight - 16);
     floatingRect.value = { width, height,
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
-      top: Math.max(8, Math.min(rect.top, window.innerHeight - height - 8)) };
+      left: Math.max(8, Math.min(rect.left, clientWidth - width - 8)),
+      top: Math.max(8, Math.min(rect.top, clientHeight - height - 8)) };
   }
   updateScroll(); updateMenuPosition(); updateSuggestionPosition();
 }
@@ -1774,6 +1814,11 @@ watch(() => assistant.opened, open => {
   if (open) void nextTick(() => composerEditor.value?.focus({ preventScroll: true }));
   else { cancelModeAnimation(); closePopover(); endFloatingGesture(); }
 });
+watch(() => [assistant.displayMode, props.fullscreenTarget], () => {
+  // Park any live sandbox overlays atomically before Vue's Teleport uses insertBefore
+  // to move this panel between floating, sidebar, and fullscreen hosts.
+  panel.value?.dispatchEvent(new CustomEvent('tano:park-sandbox-overlays', { bubbles: true }));
+}, { flush: 'pre' });
 watch(() => assistant.displayMode, async (mode, previous, onCleanup) => {
   if (mode === 'window' || previous === 'window') return;
   const element = panel.value;
@@ -1824,6 +1869,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
       <h2 v-else class="assistant-title-heading">
         <button class="assistant-title" :data-tooltip="title" :aria-label="t('打开助手会话记录')" :aria-expanded="popover === 'history'" aria-controls="assistant-history-options" data-assistant-popover @click="togglePopover('history', $event)"><span>{{ title }}</span><ChevronDown :size="16" /></button>
       </h2>
+      <ConversationControls v-if="conversationChrome && !windowed" :chrome="conversationChrome" />
       <template v-if="section === 'conversation'">
         <button v-if="assistant.pendingUserInput" class="icon-button" :data-tooltip="t('停止询问')" :aria-label="t('停止助手生成')" @click="assistant.stop()"><Square :size="16" /></button>
         <button v-else class="icon-button" :data-tooltip="t('新建会话')" :aria-label="t('新建助手会话')" :disabled="assistant.busy || assistant.applying" @mousedown.prevent @click="startNewSession"><MessageCirclePlus :size="18" /></button>
@@ -1864,7 +1910,8 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
       <template v-else>{{ assistant.error }}</template>
     </p>
 
-    <AgentInboxPanel v-if="section === 'inbox'" />
+    <component :is="conversationChrome.anchor" v-if="conversationChrome?.selected.value && !windowed && section === 'conversation'" />
+    <AgentInboxPanel v-else-if="section === 'inbox'" />
 
     <div v-else-if="section === 'history'" class="assistant-history">
       <div v-if="!assistant.demo" class="assistant-proposal-actions"><span>{{ t('外部 MCP 提案') }}</span><button class="icon-button" :aria-label="t('刷新外部 MCP 提案')" :data-tooltip="t('刷新提案')" :disabled="assistant.busy || assistant.applying" @click="assistant.loadExternal()"><RefreshCw :size="15" /></button></div>
@@ -1927,6 +1974,8 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
             <template #input="{ input }"><AssistantQuestionCard v-if="input.id !== assistant.pendingUserInput?.request.id" :request="input" /></template>
             <template #text="{ content, id }"><div class="assistant-answer"><MarkdownEditor :model-value="answerMarkdown({ ...message, content })" :document-id="`assistant-${message.id}-${id}`" :reference-targets="assistant.session?.workspaceId === workspace.workspace?.id ? workspace.referenceTargets : []" readonly :reveal-markdown="false" open-links-on-tap :resolve-image="() => null" @open-link="sourceLink(message, $event)" @open-reference="openAnswerReference" @ready="answerReady" @error="notice = $event" /></div></template>
           </AssistantMessageBody>
+          <AgentSuiteNotices v-if="message.agentSuiteEvents?.length" :events="message.agentSuiteEvents"
+            :disabled="controlsLocked" @rollback="assistant.rollbackAgentSuite(message.id, $event)" />
           <!-- Failed, cancelled and interrupted runs explain themselves in AssistantRunSummary. -->
           <p v-if="message.error && !['failed', 'cancelled', 'interrupted'].includes(message.state ?? '')" class="assistant-message-error"><CircleAlert :size="14" aria-hidden="true" /><span>{{ message.error }}</span></p>
           <details v-if="!message.activity && message.toolResults?.some(result => result.status === 'failed')" class="assistant-tool-errors">
@@ -2508,7 +2557,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-menu-divider { height: 1px; margin: 4px 4px; background: color-mix(in srgb, var(--line) 70%, transparent); }
 .assistant-history-group h3 { margin: 0; padding: 4px 7px 3px; color: var(--muted); font-size: 11px; font-weight: 500; }
 .assistant-menu-scroll { flex: 0 1 auto; max-height: 258px; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.assistant-model-menu .assistant-menu-scroll { --scrollbar-size: 6px; margin-right: -6px; padding-right: 6px; overflow-x: hidden; }
+.assistant-model-menu .assistant-menu-scroll { --scrollbar-size: 6px; margin-right: -4px; padding-right: 4px; overflow-x: hidden; }
 .assistant-model-menu .assistant-menu-scroll::-webkit-scrollbar-thumb { border-right-width: 0; }
 /* 列表项一律单行省略，从不需要横向滚动；与模型、@ 联想菜单保持一致，避免偶发的横向滚动条。 */
 .assistant-add-menu .assistant-menu-scroll { overflow-x: hidden; }
@@ -2637,7 +2686,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 @media (prefers-reduced-motion: reduce) { .assistant-composer-area .assistant-popover { animation: none; transition: none; } }
 .assistant-composer-area-question { display: flex; flex-direction: column; flex-shrink: 1; min-height: 0; max-height: min(60%, 460px); }
 /* --assistant-composer-bleed：输入区向左探出、再用等量内边距抵回，文字位置不变，行首引用的悬停底色不会被裁掉。 */
-.assistant-composer { --assistant-composer-padding-inline: 16px; --assistant-composer-bleed: 6px; --assistant-composer-muted: color-mix(in srgb, var(--text-secondary) 80%, var(--paper)); --assistant-composer-placeholder: color-mix(in srgb, var(--muted) 85%, var(--paper)); --assistant-composer-line: color-mix(in srgb, var(--line) 70%, var(--paper)); position: relative; padding: 13px var(--assistant-composer-padding-inline) 9px; border: 1px solid var(--assistant-composer-line); border-radius: calc(var(--radius-card, 10px) + 12px); background: var(--paper); box-shadow: 0 2px 6px -2px rgb(0 0 0 / 6%); transition: border-color var(--motion-base) var(--ease-standard), box-shadow var(--motion-base) var(--ease-standard); }
+.assistant-composer { --assistant-composer-padding-inline: 16px; --assistant-composer-bleed: 6px; --assistant-composer-muted: color-mix(in srgb, var(--text-secondary) 80%, var(--paper)); --assistant-composer-placeholder: color-mix(in srgb, var(--muted) 85%, var(--paper)); --assistant-composer-line: color-mix(in srgb, var(--line) 70%, var(--paper)); position: relative; margin: 0; padding: 13px var(--assistant-composer-padding-inline) 9px; border: 1px solid var(--assistant-composer-line); border-radius: calc(var(--radius-card, 10px) + 12px); background: var(--paper); box-shadow: 0 2px 6px -2px rgb(0 0 0 / 6%); transition: border-color var(--motion-base) var(--ease-standard), box-shadow var(--motion-base) var(--ease-standard); }
 .assistant-composer:focus-within { border-color: color-mix(in srgb, var(--line) 100%, var(--paper)); box-shadow: 0 4px 14px -6px rgb(0 0 0 / 10%); }
 .assistant-composer.is-drop-target { border-color: var(--syntax-blue); background: color-mix(in srgb, var(--syntax-blue) 4%, var(--paper)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--syntax-blue) 16%, transparent); }
 :global(:root[data-theme='dark'] .assistant-composer) { --assistant-composer-placeholder: var(--assistant-composer-muted); }

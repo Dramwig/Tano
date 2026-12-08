@@ -11,10 +11,10 @@ for (const mode of ['selection', 'fixed']) for (const locale of ['zh-CN', 'en-US
       localStorage.setItem('tano.preference.toolbarMode', mode);
     }, { mode, locale });
     await page.goto(process.env.TANO_PREVIEW_URL ?? 'http://127.0.0.1:43845');
-    await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+    await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
     const content = '# 海边两日游\n\n沿着海岸步行到灯塔。\n';
     await page.evaluate(async content => {
-      await document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').create('toolbar-preview.md', false, content);
+      await document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').create('toolbar-preview.md', false, content);
     }, content);
     const prose = page.locator('.ProseMirror').first();
     await expect(prose).toContainText('沿着海岸步行到灯塔。');

@@ -959,8 +959,18 @@ test('continuous glass bends wallpaper stripes at the exposed top and keeps wind
   const settings = page.locator('.settings-tabbed');
   await settings.getByRole('combobox', { name: '布局风格', exact: true }).selectOption('builtin:tano');
   await settings.getByRole('combobox', { name: '材质', exact: true }).selectOption('builtin:liquid');
-  await settings.getByRole('button', { name: '调试条纹', exact: true }).click();
+  const stripes = settings.getByRole('button', { name: '调试条纹', exact: true });
+  await stripes.click();
+  await expect(stripes).toHaveAttribute('aria-pressed', 'true');
   await expect(settings.locator('.glass-wallpaper')).toHaveAttribute('aria-busy', 'false');
+  const root = page.locator('html');
+  await expect(root).toHaveAttribute('data-glass-wallpaper', '');
+  await root.evaluate(async element => {
+    const wallpaper = element.style.getPropertyValue('--glass-wallpaper');
+    const image = new Image();
+    image.src = wallpaper.slice(5, -2);
+    await image.decode();
+  });
   const pane = page.locator('.workspace-pane-surface:visible');
   await expect(pane).toHaveAttribute('data-liquid-joined-card', '');
   const box = await pane.boundingBox();
@@ -977,12 +987,29 @@ test('continuous glass bends wallpaper stripes at the exposed top and keeps wind
     return pixels.subarray(0, stride).reduce((sum, value, i) =>
       sum + Math.abs(value - pixels[(clip.height - 1) * stride + i]), 0) / stride;
   };
-  const glass = await page.screenshot({ path: testInfo.outputPath('continuous-top-stripes.png') });
   const id = await pane.getAttribute('data-liquid-glass');
-  await page.locator(`#tano-liquid-${id} feDisplacementMap`).evaluateAll(nodes =>
-    nodes.forEach(node => node.setAttribute('scale', '0')));
-  const flat = await page.screenshot();
-  expect(await rowVariation(glass) - await rowVariation(flat)).toBeGreaterThan(2);
+  const filterId = 'tano-liquid-' + id;
+  const lens = page.locator(`.liquid-lens[style*="url(#${filterId})"]`);
+  await expect(lens).toHaveCount(1);
+  const glass = await page.screenshot({ path: testInfo.outputPath('continuous-top-stripes.png') });
+  const glassVariation = await rowVariation(glass);
+  await lens.evaluate((element, id) => {
+    // Chromium can retain the old backdrop when a referenced SVG filter
+    // changes in place. Compare against a separately referenced flat copy.
+    const filter = document.getElementById(id);
+    const flat = filter.cloneNode(true);
+    flat.id += '-test-flat';
+    flat.querySelectorAll('feDisplacementMap').forEach(node => node.setAttribute('scale', '0'));
+    filter.after(flat);
+    const desk = element.querySelector(`rect[filter="url(#${id})"]`);
+    if (desk) desk.setAttribute('filter', `url(#${flat.id})`);
+    else element.style.setProperty('--liquid-filter', `url(#${flat.id})`);
+  }, filterId);
+  let flat;
+  await expect.poll(async () => {
+    flat = await page.screenshot();
+    return glassVariation - await rowVariation(flat);
+  }).toBeGreaterThan(2);
   const right = Math.round(box.x + box.width), bottom = Math.round(box.y + box.height);
   for (const region of [
     { left: right - 8, top: Math.round(box.y + 130), width: 8, height: 460 },

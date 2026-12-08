@@ -12,20 +12,30 @@ for (const locale of ['zh-CN', 'en-US', 'zh-TW', 'ja-JP', 'es-ES', 'de-DE']) tes
   const original = await editor.innerText();
   await page.locator('.assistant-launcher').first().click();
   const panel = page.locator('.assistant-panel');
+  const composer = panel.locator('.assistant-composer-input[contenteditable="true"]');
+  const prompt = () => composer.evaluate(element => {
+    const copy = element.cloneNode(true);
+    copy.querySelectorAll('.assistant-inline-reference').forEach(reference => reference.remove());
+    return copy.textContent.replaceAll('\u200b', '').trim();
+  });
   await expect(panel.locator('.assistant-starter')).toHaveCount(4);
   const translate = panel.getByRole('button', { name: copy.starters.translate, exact: true });
   await translate.click();
   const translationPrompt = uiText(locale, '请结合这篇笔记的内容与对话上下文，将其翻译为合适的目标语言，并保留原有的 Markdown 格式。');
-  await expect(panel.locator('textarea')).toHaveValue(translationPrompt);
-  await expect(panel.locator('textarea')).toBeFocused();
+  await expect.poll(prompt).toBe(translationPrompt);
+  await expect(composer).toBeFocused();
   await expect(translate).not.toHaveAttribute('aria-haspopup');
   await expect(translate.locator('svg')).toHaveCount(1);
   await expect(panel.locator('.assistant-popover')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath(`translation-starter-${locale}.png`) });
   await translate.click();
-  await expect(panel.locator('textarea')).toHaveValue(translationPrompt);
+  await expect.poll(prompt).toBe(translationPrompt);
+  await expect(composer.locator('.assistant-inline-reference')).toHaveCount(1);
   await panel.getByRole('button', { name: copy.starters.summary, exact: true }).click();
-  await expect(panel.locator('textarea')).toHaveValue(uiText(locale, '请总结这篇笔记，提炼核心观点与重点。'));
+  await expect.poll(prompt).toBe(uiText(locale, '请总结这篇笔记，提炼核心观点与重点。'));
+  await panel.getByRole('button', { name: uiText(locale, '添加内容'), exact: true }).click();
+  await panel.getByRole('button', { name: uiText(locale, '引用当前笔记'), exact: true }).click();
+  await expect(composer.locator('.assistant-inline-reference')).toHaveCount(1);
   await panel.getByRole('button', { name: locale === 'en-US' ? 'Select assistant model' : uiText(locale, '选择助手模型'), exact: true }).click();
   await panel.locator('.assistant-model-option').filter({ hasText: '简洁模拟' }).click();
   await panel.locator('.assistant-send').click();
@@ -54,7 +64,7 @@ test('switches desktop pages live, preserves document content and remembers the 
   await page.getByRole('button', { name: /^切换上下文：/ }).click();
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en-US');
-  await expect(page.locator('#settings-title')).toHaveText('Appearance');
+  await expect(page.locator('#settings-title')).toHaveText('Interface');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
   await page.screenshot({ path: testInfo.outputPath('english-appearance.png') });
   for (const name of ['Editor', 'Keyboard shortcuts', 'Assistant', 'General settings', 'Markdown & formatting', 'About Tano']) {
@@ -73,7 +83,7 @@ test('switches desktop pages live, preserves document content and remembers the 
   await page.setViewportSize({ width: 900, height: 700 });
   expect(await page.locator('.settings-dialog').evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-CN');
-  await expect(page.locator('#settings-title')).toHaveText('外观');
+  await expect(page.locator('#settings-title')).toHaveText('界面外观');
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
 });
 

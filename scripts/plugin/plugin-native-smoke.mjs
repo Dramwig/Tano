@@ -77,18 +77,18 @@ try {
   const context = browser.contexts()[0];
   page = context.pages()[0];
   if (!page) page = await context.waitForEvent('page', { timeout: 10000 });
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.has('workspace'));
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.has('workspace'));
   const errors = []; page.on('pageerror', error => { errors.push(String(error)); console.log('WebView page error:', String(error)); });
   page.on('console', message => { if (message.type() === 'error') console.log('WebView console:', message.text()); });
   const open = path => expect.poll(() => page.evaluate(async path => {
-    const store = document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace');
     if (!store || store.busy) return false;
     const normalize = value => value.replaceAll('\\', '/').replace(/^\/\/\?\//, '').toLowerCase();
     if (normalize(store.workspace?.path ?? '') !== normalize(path)) await store.openWorkspace(path);
     return normalize(store.workspace?.path ?? '') === normalize(path);
   }, path), { timeout: 30_000 }).toBe(true);
   await open(workspace);
-  const identity = await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').workspace?.id);
+  const identity = await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').workspace?.id);
   if (!identity) throw new Error('The native workspace did not open.');
   const insights = await buildPlugin(join(root, 'examples/plugins/task-insights'));
   await acceptTaskInsights(page, expect, insights.canonical, join(artifacts, 'plugin-react-native.png'));
@@ -112,7 +112,7 @@ try {
   await expect(view.getByRole('heading', { name: 'Git 变更', exact: true })).toHaveCSS('font-size', '24px');
   await expect.poll(() => page.evaluate(workspaceId => window.__TAURI_INTERNALS__.invoke('load_session', { workspaceId }).then(session => session?.tabs ?? []), identity))
     .toContain('plugin:native-query-fixture:changes');
-  expect(await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').sessionError)).toBe('');
+  expect(await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').sessionError)).toBe('');
   await view.getByRole('button', { name: '查看 note.md 工作区差异', exact: true }).click();
   await expect(view.locator('pre')).toContainText('+native git smoke extra', { timeout: 15000 });
   await page.screenshot({ path: join(artifacts, 'plugin-native-webview.png') });
@@ -136,7 +136,7 @@ try {
     await selectInstalledPlugins(page);
     // Tab views no longer render a duplicate preview in the plugin center.
     // Wait for activation, then use the summary's keyboard action across layout changes.
-    await expect.poll(() => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(plugin => plugin.id === 'github-importer')?.status), { timeout: 30000 }).toBe('running');
+    await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(plugin => plugin.id === 'github-importer')?.status), { timeout: 30000 }).toBe('running');
     await connection.locator('summary').scrollIntoViewIfNeeded();
     if (!await connection.evaluate(node => node.open)) await connection.locator('summary').press('Enter');
     await expect(connection).toHaveAttribute('open', '');
@@ -159,9 +159,9 @@ try {
     await page.reload();
     // Desktop reload returns to the recent-workspaces screen. Reopen the same
     // directory, then verify credentials survive without re-entering the secret.
-    await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.has('workspace'));
+    await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.has('workspace'));
     await open(workspace);
-    await page.waitForFunction(id => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace?.id === id, identity);
+    await page.waitForFunction(id => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace?.id === id, identity);
     await openPluginCenter(page);
     await expandConnections();
     await connection.getByLabel('连接插件', { exact: true }).selectOption('github-importer');
@@ -229,7 +229,7 @@ try {
   await expect.poll(() => listenerClosed(new URL(switchedFlow.authorizationUrl).searchParams.get('redirect_uri'))).toBe(true);
   const switchedStatus = await page.evaluate(({ workspaceId, flowId }) => window.__TAURI_INTERNALS__.invoke('plugin_connections_oauth_status', { workspaceId, flowId, requestId: crypto.randomUUID() }), { workspaceId: identity, flowId: switchedFlow.id });
   expect(['failed', 'cancelled']).toContain(switchedStatus.status);
-  expect(await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').workspace?.id)).not.toBe(identity);
+  expect(await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').workspace?.id)).not.toBe(identity);
   const denied = await page.evaluate(async ({ workspaceId, integrity }) => {
     try { await window.__TAURI_INTERNALS__.invoke('plugin_native_request', { request: { requestId: crypto.randomUUID(), workspaceId, pluginId: 'native-query-fixture', integrity, command: 'git.status', args: {} } }); return ''; }
     catch (error) { return String(error); }
@@ -244,7 +244,7 @@ try {
   if (page && !page.isClosed()) {
     await page.screenshot({ path: join(artifacts, 'plugin-native-webview-failed.png') }).catch(() => {});
     const diagnostic = await page.evaluate(() => {
-      const store = document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace');
+      const store = document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace');
       return { text: document.body.innerText.slice(-5000), plugins: store?.pluginRuntime };
     }).catch(error => ({ error: String(error) }));
     await writeFile(join(directory, 'diagnostic.json'), JSON.stringify(diagnostic, null, 2));
@@ -273,6 +273,6 @@ function selectInstalledPlugins(page) {
 async function closePluginDetails(page) {
  const detail = page.locator('.plugin-detail-page');
  if (await detail.count()) {
-  await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginsTab());
+  await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginsTab());
  } else await page.getByRole('button', { name: '关闭插件窗口', exact: true }).click();
 }

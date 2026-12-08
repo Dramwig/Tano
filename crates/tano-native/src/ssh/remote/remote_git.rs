@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Read-only Git status/diff/log execution over an active SSH remote workspace.
 //! Disables hooks, fsmonitor, external diff/textconv, credential helpers, and SSH
 //! transport so inspecting an untrusted remote repository cannot execute repo code.

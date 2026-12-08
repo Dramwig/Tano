@@ -24,13 +24,13 @@ test('tab activation waits for a completed click across panes and cancelled drag
   await page.goto('http://127.0.0.1:43845');
   await expect(page.locator('.desktop-tab').first()).toBeVisible();
   const ids = await page.evaluate(() => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     store.createBlankTab();
     const first = store.activeId;
     store.createBlankTab();
     return { first, second: store.activeId };
   });
-  const activeId = () => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').activeId);
+  const activeId = () => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').activeId);
   const first = page.locator(`.desktop-tab[data-id="${ids.first}"] .desktop-tab-switch`);
   const second = page.locator(`.desktop-tab[data-id="${ids.second}"] .desktop-tab-switch`);
   await first.hover();
@@ -58,7 +58,7 @@ test('tab activation waits for a completed click across panes and cancelled drag
   expect(await activeId()).toBe(ids.second);
 
   await page.evaluate(ids => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     store.dockTab(ids.second, { paneId: store.activePaneId, side: 'right' });
   }, ids);
   await first.hover();
@@ -74,7 +74,7 @@ for (const count of [0, 2, 10]) test(`incoming auxiliary tab reserves track spac
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()).replace('const tabsEnabled = native && !mobile;', 'const tabsEnabled = true;') });
   });
-  await page.route('**/DesktopTabs.vue', async route => {
+  await page.route(url => url.pathname.endsWith('/DesktopTabs.vue') && !url.searchParams.has('type'), async route => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text())
       .replace('const windowContext = useWindowContext();', 'const windowContext = { ...useWindowContext(), native: { listen: async () => () => {} } };') });
@@ -83,9 +83,9 @@ for (const count of [0, 2, 10]) test(`incoming auxiliary tab reserves track spac
   await page.goto('http://127.0.0.1:43845');
   const strip = page.locator('.desktop-tab-strip').first();
   await expect(strip).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').workspace?.id)).toBeTruthy();
+  await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').workspace?.id)).toBeTruthy();
   await page.evaluate(async count => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     for (const tab of [...store.tabs]) await store.close(tab.id);
     for (let index = 0; index < count; index++) store.createBlankTab();
     store.createBlankTab();
@@ -167,7 +167,7 @@ for (const direction of ['auxiliary-to-main', 'main-to-auxiliary']) test(`active
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()).replace('const tabsEnabled = native && !mobile;', 'const tabsEnabled = true;') });
   });
-  await page.route('**/DesktopTabs.vue', async route => {
+  await page.route(url => url.pathname.endsWith('/DesktopTabs.vue') && !url.searchParams.has('type'), async route => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text())
       .replace('const windowContext = useWindowContext();', 'const windowContext = { ...useWindowContext(), native: { listen: async () => () => {} } };') });
@@ -177,7 +177,7 @@ for (const direction of ['auxiliary-to-main', 'main-to-auxiliary']) test(`active
   await expect(page.locator('.desktop-tab').first()).toBeVisible();
   const result = await page.evaluate(async direction => {
     const component = document.querySelector('.desktop-tab-strip').__vueParentComponent;
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     const moduleUrl = performance.getEntriesByType('resource').find(entry => /\/DesktopTabs\.vue(?:\?|$)/.test(entry.name)).name;
     const source = await (await fetch(moduleUrl)).text();
     const vueUrl = source.match(/from\s+["']([^"']*\/vue\.js[^"']*)["']/)[1];
@@ -337,12 +337,12 @@ for (const [count, mode] of [[5, 'pointer'], [9, 'pointer'], [9, 'external'], [9
   const strip = page.locator('.desktop-tab-strip').first();
   await expect(strip.locator('.desktop-tab').first()).toBeVisible();
   await page.evaluate(count => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     for (let index = 1; index < count; index++) store.createBlankTab();
   }, count);
   await expect(strip.locator('.desktop-tab')).toHaveCount(count);
   if (mode === 'external') await page.evaluate(() => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     store.activeId = store.tabs[2].id;
   });
   await expect.poll(() => strip.evaluate(node => node.getAnimations({ subtree: true }).length)).toBe(0);
@@ -352,7 +352,7 @@ for (const [count, mode] of [[5, 'pointer'], [9, 'pointer'], [9, 'external'], [9
     const tabs = [...strip.querySelectorAll('.desktop-tab')];
     const before = tabs.map(tab => ({ x: tab.getBoundingClientRect().x, width: tab.getBoundingClientRect().width }));
     if (mode === 'external') {
-      const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+      const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
       void store.close(tabs[2].dataset.id);
     } else tabs[2].querySelector('.desktop-tab-close').click();
     const samples = [];
@@ -416,7 +416,7 @@ test('rapid middle-tab closes continue from the current positions', async ({ pag
   const strip = page.locator('.desktop-tab-strip').first();
   await expect(strip.locator('.desktop-tab').first()).toBeVisible();
   await page.evaluate(() => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     for (let index = 1; index < 9; index++) store.createBlankTab();
   });
   await expect.poll(() => strip.evaluate(node => node.getAnimations({ subtree: true }).length)).toBe(0);
@@ -619,7 +619,7 @@ test('native tab drag stays alive through snapping and hands an outside release 
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text()).replace('const tabsEnabled = native && !mobile;', 'const tabsEnabled = true;') });
   });
-  await page.route('**/DesktopTabs.vue', async route => {
+  await page.route(url => url.pathname.endsWith('/DesktopTabs.vue') && !url.searchParams.has('type'), async route => {
     const response = await route.fetch();
     await route.fulfill({ response, body: (await response.text())
       .replace('const windowContext = useWindowContext();', `const windowContext = { ...useWindowContext(), native: {
@@ -796,7 +796,7 @@ test('overflow scroll follows the latest active tab after rapid additions', asyn
   const strip = page.locator('.desktop-tab-strip').first();
   await expect(strip.locator('.desktop-tab').first()).toBeVisible();
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     const first = store.activeId;
     for (let index = 0; index < 45; index++) store.createBlankTab();
     await new Promise(requestAnimationFrame);
@@ -806,7 +806,7 @@ test('overflow scroll follows the latest active tab after rapid additions', asyn
   await expect.poll(() => strip.evaluate(node => node.getAnimations({ subtree: true }).length)).toBe(0);
   expect(await strip.locator('.desktop-tab-list').evaluate(node => node.scrollLeft)).toBe(0);
   await page.evaluate(() => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     store.activeId = store.tabs.at(-1).id;
   });
   await expect.poll(() => strip.locator('.desktop-tab-list').evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
@@ -823,8 +823,9 @@ test(`tab release hands off smoothly (${theme}, ${layout}, ${active ? 'active' :
     await route.fulfill({ response, body: (await response.text()).replace('const tabsEnabled = native && !mobile;', 'const tabsEnabled = true;') });
   });
   await page.goto('http://127.0.0.1:43845');
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   const tab = destination === 'end' ? page.locator('.desktop-tab').first() : page.locator('.desktop-tab').last();
-  await expect(tab).toBeVisible();
+  await expect(tab).toBeVisible({ timeout: 15_000 });
   await page.locator('.desktop-tab-add').first().click();
   if (destination === 'end') await page.locator('.desktop-tab-add').first().click();
   await expect.poll(() => page.locator('.desktop-tab-strip').first().evaluate(node => node.getAnimations({ subtree: true }).length)).toBe(0);

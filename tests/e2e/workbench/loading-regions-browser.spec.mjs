@@ -35,16 +35,16 @@ test(`workspace recovery retains chrome and content origin (desktop tabs: ${desk
     const body = (await response.text()).replace('const tabsEnabled = native && !mobile;', 'const tabsEnabled = true;');
     await route.fulfill({ response, body });
   });
-  await page.route('**/src/start.ts', async route => {
+  await page.route(/\/src\/start\.ts(?:\?|$)/, async route => {
     const response = await route.fetch();
     let body = await response.text();
     body = body.replace(/createMarkdownDemo\(markdownDemoLocaleFromPath\(window.location.pathname\) \?\? ["']zh-cn["']\)/, 'createMarkdownDemo("zh-cn", { "test.md": "正文测试" })');
-    body = body.replace('const app =', `const originalOpen = storage.adapter.open.bind(storage.adapter);
+    body = body.replace('const runtime =', `const originalOpen = storage.adapter.open.bind(storage.adapter);
       storage.adapter.open = async (...args) => {
         await new Promise(resolve => { window.releaseWorkspace = resolve; });
         return originalOpen(...args);
       };
-      const app =`);
+      const runtime =`);
     await route.fulfill({ response, body });
   });
   let releaseEditor;

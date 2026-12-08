@@ -10,6 +10,9 @@ import type { SettingsPageId } from './settings/settings-window';
 import type { PluginRuntimeServices } from './plugins/host';
 import type { ImportAccountHost } from './account-import/types';
 import type { DocumentSyncStatus } from './documents/document-status';
+import type { WorkbenchKernelBridge } from './kernel/bridge';
+
+export type { WorkbenchKernelBridge } from './kernel/bridge';
 
 export interface WorkbenchActions {
   closeMenus(): void;
@@ -183,6 +186,8 @@ export const DEFAULT_DOCUMENT_COVER_BASE_URL = 'https://assets.tano.page/covers'
 
 export interface WorkbenchRuntime {
   adapter: WorkspaceAdapter;
+  kernel?: WorkbenchKernelBridge;
+  contributionLoading?: 'kernel';
   /** Absolute, localized documentation root supplied by the product host. */
   documentationBaseUrl?: string;
   /** Optional HTTPS/relative base URL hosting curated document cover WebP files. */
@@ -215,7 +220,68 @@ export interface CloudExtension {
 }
 
 const runtimes = new WeakMap<Pinia, WorkbenchRuntime>();
+const uiTreeHosts = new WeakMap<Pinia, import('./ui-tree/registry').UiTreeHostLike>();
+const uiTreeCaptureHandlers = new WeakMap<Pinia, import('./ui-tree/registry').UiTreeCaptureHandler>();
+const uiTreeVisualStateProviders = new WeakMap<
+  Pinia,
+  import('./ui-tree/registry').UiTreeVisualStateProvider
+>();
 let customCoverBaseUrlCount = 0;
+
+export function registerWorkbenchUiTreeHost(
+  pinia: Pinia,
+  host: import('./ui-tree/registry').UiTreeHostLike,
+): () => void {
+  uiTreeHosts.set(pinia, host);
+  const existingCapture = uiTreeCaptureHandlers.get(pinia);
+  if (existingCapture) {
+    host.setCaptureHandler(existingCapture);
+  }
+  const existingVisualState = uiTreeVisualStateProviders.get(pinia);
+  if (existingVisualState) {
+    host.setVisualStateProvider?.(existingVisualState);
+  }
+  return () => {
+    if (uiTreeHosts.get(pinia) === host) {
+      uiTreeHosts.delete(pinia);
+    }
+  };
+}
+
+export function registerWorkbenchUiTreeCaptureHandler(
+  pinia: Pinia,
+  handler: import('./ui-tree/registry').UiTreeCaptureHandler,
+): () => void {
+  uiTreeCaptureHandlers.set(pinia, handler);
+  uiTreeHosts.get(pinia)?.setCaptureHandler(handler);
+  return () => {
+    if (uiTreeCaptureHandlers.get(pinia) === handler) {
+      uiTreeCaptureHandlers.delete(pinia);
+      uiTreeHosts.get(pinia)?.setCaptureHandler(undefined);
+    }
+  };
+}
+
+export function registerWorkbenchUiTreeVisualStateProvider(
+  pinia: Pinia,
+  provider: import('./ui-tree/registry').UiTreeVisualStateProvider,
+): () => void {
+  uiTreeVisualStateProviders.set(pinia, provider);
+  uiTreeHosts.get(pinia)?.setVisualStateProvider?.(provider);
+  return () => {
+    if (uiTreeVisualStateProviders.get(pinia) === provider) {
+      uiTreeVisualStateProviders.delete(pinia);
+      uiTreeHosts.get(pinia)?.setVisualStateProvider?.(undefined);
+    }
+  };
+}
+
+export function resolveWorkbenchUiTreeHost(
+  explicitPinia?: Pinia,
+): import('./ui-tree/registry').UiTreeHostLike | undefined {
+  const pinia = explicitPinia ?? getActivePinia();
+  return pinia ? uiTreeHosts.get(pinia) : undefined;
+}
 export function configureWorkbench(pinia: Pinia, runtime: WorkbenchRuntime) {
   if (runtimes.has(pinia)) throw new Error('工作台实例已配置；切换存储请创建新实例');
   runtimes.set(pinia, runtime);

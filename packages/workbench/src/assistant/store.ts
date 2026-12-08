@@ -1,13 +1,16 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
 import {
+  fileHandlers,
   isAssistantModelId,
   parseAssistantSession,
   parseAssistantAnswers,
+  relativeWorkspaceReference,
 } from '@tano/protocol';
-import type { AssistantQuestion, AssistantQuestionAnswer, AssistantUserInput } from '@tano/protocol';
+import type { AssistantQuestion, AssistantQuestionAnswer, AssistantUserInput, FileEntry } from '@tano/protocol';
 import type { AssistantActivity, AssistantConnection, AssistantQuotaResult, AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSession, AssistantSkillSummary, AssistantSource, AssistantTranscriptionRequest } from '@tano/protocol';
 import { useWorkspaceStore } from '../stores/workspace';
+import { nativeAttachments } from '../files/attachments';
 import { recordHelpCompleted } from '../help/help-checklist';
 import { useWorkbenchRuntime } from '../runtime';
 import { demoAssistantTransport, nativeAssistantTransport } from './transport';
@@ -28,7 +31,7 @@ import { createAssistantConnectionActions } from './context/connection-actions';
 import { loadCodingProjectRules, type ManagedDocumentBridge } from './agents/coding-harness';
 import { loadExternalMcpBridge } from './agents/mcp-client';
 import { buildAssistantPluginBridge } from './agents/plugin-bridge-builder';
-import { executeReadOnlySubagent } from './agents/subagent';
+import type { AssistantAgentSuiteEvent } from '@tano/protocol';
 import { buildAssistantSkillRegistry, listAvailableSkills } from './skills';
 import { buildForkedSession, compactSessionWithLlm, rollbackCodeCheckpoint } from './context/compaction';
 import { memoryRegistry } from './context/memory';
@@ -66,6 +69,8 @@ export const assistantConnectionRequiredMessage = '请先配置模型连接';
 
 const displayModePreferenceKey = 'tano.preference.assistantDisplayMode';
 const codingModePreferenceKey = 'tano.preference.assistantCodingMode';
+const autoReferenceActiveFilePreferenceKey = 'tano.preference.assistantAutoReferenceActiveFile';
+const eagerUiTreePreferenceKey = 'tano.preference.assistantEagerUiTree';
 function preferredDisplayMode(): 'sidebar' | 'floating' {
   try { return localStorage.getItem(displayModePreferenceKey) === 'sidebar' ? 'sidebar' : 'floating'; }
   catch { return 'floating'; }
@@ -73,6 +78,14 @@ function preferredDisplayMode(): 'sidebar' | 'floating' {
 function preferredCodingMode(): boolean {
   try { return localStorage.getItem(codingModePreferenceKey) !== '0'; }
   catch { return true; }
+}
+function preferredAutoReferenceActiveFile(): boolean {
+  try { return localStorage.getItem(autoReferenceActiveFilePreferenceKey) !== '0'; }
+  catch { return true; }
+}
+function preferredEagerUiTree(): boolean {
+  try { return localStorage.getItem(eagerUiTreePreferenceKey) === '1'; }
+  catch { return false; }
 }
 
 export const useAssistantStore = defineStore('assistant', () => createAssistantState());
@@ -186,11 +199,34 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       if (btwController === abort) btwController = undefined;
     }
   }
-  function toggleCodingMode() {
-    if (!canUseCodingMode.value || busy.value || loading.value || applying.value) return;
-    codingMode.value = !codingMode.value;
+  function setCodingMode(enabled: boolean) {
+    if (inline || background || busy.value || loading.value || applying.value) return;
+    codingMode.value = enabled;
     try {
-      localStorage.setItem(codingModePreferenceKey, codingMode.value ? '1' : '0');
+      localStorage.setItem(codingModePreferenceKey, enabled ? '1' : '0');
+    } catch {
+      /* Storage may be unavailable. */
+    }
+  }
+  function toggleCodingMode() {
+    if (!canUseCodingMode.value) return;
+    setCodingMode(!codingMode.value);
+  }
+  const autoReferenceActiveFile = ref(preferredAutoReferenceActiveFile());
+  function setAutoReferenceActiveFile(enabled: boolean) {
+    autoReferenceActiveFile.value = enabled;
+    try {
+      localStorage.setItem(autoReferenceActiveFilePreferenceKey, enabled ? '1' : '0');
+    } catch {
+      /* Storage may be unavailable. */
+    }
+  }
+  const eagerUiTree = ref<boolean>(inline || background ? false : preferredEagerUiTree());
+  function setEagerUiTree(enabled: boolean) {
+    if (inline || background) return;
+    eagerUiTree.value = enabled;
+    try {
+      localStorage.setItem(eagerUiTreePreferenceKey, enabled ? '1' : '0');
     } catch {
       /* Storage may be unavailable. */
     }
@@ -312,6 +348,44 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
   function removeAttachment(id: string) {
     if (!loading.value && !applying.value && (queueEnabled || !busy.value)) attachments.value = attachments.value.filter(item => item.id !== id);
   }
+  async function attachWorkspaceFile(file: Pick<FileEntry, 'path' | 'name'>): Promise<boolean> {
+    const currentWorkspace = workspace.workspace;
+    if (!attachmentsEnabled || !currentWorkspace || busy.value || loading.value || applying.value) return false;
+    const fingerprint = `workspace:${currentWorkspace.id}:${file.path}`;
+    if (attachments.value.some(item => item.fingerprint === fingerprint)) return false;
+    const attachmentService = runtime.attachments
+      ?? (runtime.native && runtime.adapter.mode === 'desktop' ? nativeAttachments : undefined);
+    let bytes: Uint8Array | undefined;
+    try {
+      if (attachmentService?.readAttachment) {
+        bytes = await attachmentService.readAttachment(currentWorkspace.id, file.path);
+      } else if (attachmentService?.imageUrl) {
+        const url = attachmentService.imageUrl(currentWorkspace, '', relativeWorkspaceReference('', file.path));
+        if (!url) return false;
+        const response = await fetch(url);
+        if (!response.ok) return false;
+        bytes = new Uint8Array(await response.arrayBuffer());
+      } else {
+        return false;
+      }
+    } catch {
+      return false;
+    }
+    if (
+      !opened.value ||
+      busy.value ||
+      loading.value ||
+      applying.value ||
+      workspace.workspace?.id !== currentWorkspace.id ||
+      attachments.value.some(item => item.fingerprint === fingerprint)
+    ) {
+      return false;
+    }
+    const mime = fileHandlers.resolve(file.path).mimeType;
+    const attachmentFile = new File([bytes.slice().buffer], file.name, { type: mime });
+    const added = addClipboardAttachments([attachmentFile], [fingerprint]);
+    return added.items.length > 0;
+  }
   let builtInPrompt: string | undefined;
   // 引用以 `@…` 串写进正文（追加在末尾）时，内置提示词仍算内置来源。
   const keepsBuiltInPrompt = (value: string) => builtInPrompt !== undefined && value.startsWith(builtInPrompt)
@@ -337,6 +411,14 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     const target = pickTranscriptionConnection();
     if (!target) throw new Error('请先配置支持语音转录的 API 模型连接');
     return transport.transcribe(target.id, request, signal);
+  }
+  const stopping = ref(false);
+  function startRequest() {
+    const abort = new AbortController();
+    controller = abort;
+    stopping.value = false;
+    abort.signal.addEventListener('abort', () => { if (controller === abort) stopping.value = true; }, { once: true });
+    return abort;
   }
   let controller: AbortController | undefined;
   let generation = 0;
@@ -534,7 +616,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     if (!connection.value) { error.value = assistantConnectionRequiredMessage; return; }
     if (!isAssistantModelId(modelId.value)) { error.value = '请为当前对话选择模型'; return; }
     busy.value = true; error.value = ''; progress.value = '正在压缩上下文…';
-    const abort = new AbortController(); controller = abort;
+    const abort = startRequest();
     try {
       await compactSessionWithLlm({
         session: session.value,
@@ -548,7 +630,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       if (!abort.signal.aborted) error.value = String(reason);
     } finally {
       if (controller === abort) controller = undefined;
-      busy.value = false; progress.value = '';
+      busy.value = false; stopping.value = false; progress.value = '';
     }
   }
   async function forkSession(fromMessageId: string) {
@@ -700,9 +782,19 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     busy.value = true; error.value = ''; progress.value = assistantCopy(requestLocale).progress.reading;
     const startedAt = performance.now();
     let firstContentMs: number | undefined;
-    const abort = new AbortController(); controller = abort;
+    const abort = startRequest();
     let reply: AssistantMessage | undefined;
     let completedNormally = false;
+    const workflowPolicy = !inline && !background
+      ? resolveWorkflowRuntimePolicy(workflowMode.value, question)
+      : null;
+    const kernelTurn = !inline && !background && isFeatureEnabled('agentKernel') &&
+      !workflowPolicy?.readOnlySandbox && !workspace.workspace?.readOnly
+      ? runtime.kernel?.harness?.(abort.signal)
+      : undefined;
+    const unsubscribe = kernelTurn?.onSwitched(event => {
+      if (reply) addAgentSuiteEvent(reply, event);
+    });
     try {
       const inputs = pasted.length ? await readAssistantAttachments(pasted,
         kind => transport.supportsMediaAttachments?.(config, kind) ?? false, abort.signal) : undefined;
@@ -769,9 +861,6 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       await persist(target);
       if (clearLiveDraft && epoch === generation) { attachments.value = []; pluginContextKeys.value = []; }
       const codingActive = canUseCodingMode.value && codingMode.value;
-      const workflowPolicy = !inline && !background
-        ? resolveWorkflowRuntimePolicy(workflowMode.value, question)
-        : null;
       if (workflowPolicy && epoch === generation) {
         workflowMode.value = workflowPolicy.activeMode;
       }
@@ -897,35 +986,21 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
         background: !!background,
         unifiedFiles: useUnifiedFiles,
         codingMode: codingActive,
+        eagerUiTree: !inline && !background && eagerUiTree.value,
         managedDocs,
         mentionedPluginIds: matchedProviders.map(entry => entry.pluginId),
         externalMcp,
-        ...(!inline && !background
-          ? {
-              subagentRunner: (task: string, scopePath: string | undefined, signal: AbortSignal) =>
-                executeReadOnlySubagent({
-                  task,
-                  scopePath,
-                  transport: executionTransport,
-                  connectionId: config.id,
-                  model,
-                  workspaceId: expected.id,
-                  runId: reply!.id,
-                  nativeCodeEnabled: nativeDesktop && codingActive,
-                  managedDocs,
-                  skills: skillsRegistry,
-                  signal,
-                }),
-            }
-          : {}),
         supportsImageAttachments: connection.value
           ? (transport.supportsMediaAttachments?.(connection.value, 'image') ?? true)
           : true,
         readOnlySandbox: workflowPolicy?.readOnlySandbox,
         eagerMemoryTools: workflowPolicy?.eagerMemoryTools,
-        eagerDiagnosticsTools: workflowPolicy?.eagerDiagnosticsTools,
+        kernelHarness: kernelTurn,
       });
-      const baseRounds = codingActive ? 20 : undefined;
+      // Module edits can require separate checkout, reads, edits, staging,
+      // approval, and a final reply in the same pinned Agent turn.
+      const moduleEditing = kernelTurn?.description.tools.some(tool => tool.name === 'kernel_checkout');
+      const baseRounds = codingActive || moduleEditing ? 20 : undefined;
       const effectiveMaxRounds = workflowPolicy?.maxRounds
         ? Math.max(baseRounds ?? 0, workflowPolicy.maxRounds)
         : baseRounds;
@@ -1042,6 +1117,9 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
         reply.error = cancelled ? '已停止，已完成的修改保留在变更清单中，未完成的操作不会继续执行' : String(reason);
       } else if (epoch === generation) error.value = String(reason);
     } finally {
+      try { await kernelTurn?.finish(completedNormally && epoch === generation && !abort.signal.aborted); }
+      catch (reason) { if (epoch === generation) error.value = String(reason); }
+      finally { unsubscribe?.(); }
       if (reply && epoch === generation) {
         for (const item of reply.activity ?? []) if (item.kind === 'tool' && item.status === 'running') item.status = 'interrupted';
         reply.timing = { totalMs: Math.round(performance.now() - startedAt),
@@ -1051,7 +1129,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       }
       let nextDraft: AssistantQueuedMessage | undefined;
       if (epoch === generation) {
-        busy.value = false; progress.value = ''; controller = undefined;
+        busy.value = false; stopping.value = false; progress.value = ''; controller = undefined;
         if (queueEnabled && session.value?.id === target.id && !applying.value && !loading.value) {
           if (steerPending) {
             nextDraft = steerPending;
@@ -1066,6 +1144,33 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       if (nextDraft) void executeDraft(nextDraft, false);
     }
   }
+
+  function addAgentSuiteEvent(message: AssistantMessage, event: AssistantAgentSuiteEvent) {
+    const bounded = event.kind === 'discarded' ? { ...event, reason: event.reason.slice(0, 1000) }
+      : event.kind === 'first-call-failed' ? { ...event, error: event.error.slice(0, 1000) } : event;
+    message.agentSuiteEvents = [...(message.agentSuiteEvents ?? []).slice(-15), bounded];
+  }
+
+  async function rollbackAgentSuite(messageId: string, hash: string) {
+    const target = session.value;
+    const message = target?.messages.find(item => item.id === messageId);
+    const rollback = runtime.kernel?.rollbackAgentSuite;
+    if (busy.value || applying.value || !target || !message || !rollback || !isFeatureEnabled('agentKernel')) return;
+    applying.value = true;
+    const epoch = generation;
+    try {
+      const outcome = await rollback(hash);
+      if (!outcome.ok) throw new Error(outcome.error);
+      addAgentSuiteEvent(message, { kind: 'switched', version: outcome.version, hash: outcome.hash });
+      target.updatedAt = Date.now();
+      if (epoch === generation) await persist(target);
+    } catch (reason) {
+      if (epoch === generation) error.value = String(reason);
+    } finally {
+      if (epoch === generation) applying.value = false;
+    }
+  }
+
   async function send() {
     if (!transport || applying.value || loading.value || !hasDraft.value) return;
     if (busy.value) {
@@ -1138,7 +1243,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     steerPending = undefined; queuedMessages.value = []; workflowMode.value = null; dismissBtw();
     stop(); abortModels(); const epoch = ++generation;
     if (displayMode.value === 'fullscreen') setDisplayMode('sidebar');
-    busy.value = false; prompt.value = ''; files.value = []; attachments.value = []; pluginContextKeys.value = []; selection.value = null; session.value = null; sessions.value = [];
+    busy.value = false; stopping.value = false; prompt.value = ''; files.value = []; attachments.value = []; pluginContextKeys.value = []; selection.value = null; session.value = null; sessions.value = [];
     replyTarget.value = null;
     connectionId.value = ''; modelId.value = ''; models.value = []; modelsError.value = ''; modelsLoading.value = false;
     if (!key || !transport) return;
@@ -1207,7 +1312,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     stop();
     abortModels();
   });
-  return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, toggleCodingMode, workflowMode, setWorkflowMode, approvePlanAndExecute, synthesizeGrillToPlan, continueGoal, btw, askBtw, stopBtw, dismissBtw, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
-    files, pluginContextKeys, togglePluginContext, availableSkills, refreshSkills, compactCurrentSession, forkSession, rollbackCodeRun, attachmentsEnabled, attachments, addClipboardAttachments, removeAttachment, selection, prompt, hasDraft, setBuiltInPrompt, queuedMessages, enqueue, removeQueued, clearQueue, editQueued, steerQueued, steerDraft, resumeQueue, canTranscribeApi, transcribeAudio, error, progress, pendingUserInput, startDocumentDraft, submitUserInput, reasoningEffort, selectReasoningEffort, replyTarget, open, stop, settle, send, newSession, selectSession, deleteSession, review, verify,
-    undo, reject, publishSuggestions, saveConnection, removeConnection, reloadConnections, checkConnection, readConnectionKey, queryQuota, saveQuota, setManaged: (check: (id: string) => boolean) => { managed = check; } };
+  return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, setCodingMode, toggleCodingMode, autoReferenceActiveFile, setAutoReferenceActiveFile, eagerUiTree, setEagerUiTree, workflowMode, setWorkflowMode, approvePlanAndExecute, synthesizeGrillToPlan, continueGoal, btw, askBtw, stopBtw, dismissBtw, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, stopping, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
+    files, pluginContextKeys, togglePluginContext, availableSkills, refreshSkills, compactCurrentSession, forkSession, rollbackCodeRun, attachmentsEnabled, attachments, addClipboardAttachments, attachWorkspaceFile, removeAttachment, selection, prompt, hasDraft, setBuiltInPrompt, queuedMessages, enqueue, removeQueued, clearQueue, editQueued, steerQueued, steerDraft, resumeQueue, canTranscribeApi, transcribeAudio, error, progress, pendingUserInput, startDocumentDraft, submitUserInput, reasoningEffort, selectReasoningEffort, replyTarget, open, stop, settle, send, newSession, selectSession, deleteSession, review, verify,
+    undo, reject, publishSuggestions, saveConnection, removeConnection, reloadConnections, checkConnection, readConnectionKey, queryQuota, saveQuota, rollbackAgentSuite, setManaged: (check: (id: string) => boolean) => { managed = check; } };
 }

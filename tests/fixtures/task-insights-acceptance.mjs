@@ -23,7 +23,7 @@ export async function openPluginImport(page) {
 /** Reused unchanged by the browser demo and the production WebView2/native adapter. */
 export async function acceptTaskInsights(page, expect, canonical, screenshotPath) {
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     for (let i = 0; i < 111; i++) await store.createObject({ type: 'event', name: `统计验收 ${String(i).padStart(3, '0')}`, description: '', archived: i >= 108,
       properties: { checkable: true, completed: i % 3 === 2, kanbanLane: i % 3 === 1 ? 'doing' : 'todo' } });
     await store.createObject({ type: 'event', name: '统计验收 普通事件', description: '', archived: false, properties: { checkable: false } });
@@ -37,9 +37,9 @@ export async function acceptTaskInsights(page, expect, canonical, screenshotPath
   await page.locator('.plugin-detail-page').getByRole('button', { name: '权限', exact: true }).click();
   await page.getByRole('button', { name: '授权此版本运行', exact: true }).click();
   await closePluginDetails(page);
-  await expect.poll(() => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(row => row.id === 'task-insights')?.status), { timeout: 30000 }).toBe('running');
+  await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(row => row.id === 'task-insights')?.status), { timeout: 30000 }).toBe('running');
   await selectWorkspaceSidebarTab(page, '插件');
-  await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView('task-insights', 'dashboard'));
+  await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView('task-insights', 'dashboard'));
   const surface = page.getByRole('region', { name: '任务统计 · 任务统计', exact: true });
   const ui = surface.frameLocator('iframe[title="插件界面隔离容器"]').frameLocator('iframe[title="插件自定义界面"]');
   await expect(ui.getByRole('heading', { name: '任务统计', exact: true })).toHaveCSS('font-size', '28px');
@@ -63,7 +63,7 @@ export async function acceptTaskInsights(page, expect, canonical, screenshotPath
   await page.keyboard.press('Enter');
   await expect(ui.getByRole('button', { name: /^已完成\s*36$/ })).toHaveAttribute('aria-pressed', 'true');
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     const record = store.objects.find(row => row.object.name === '统计验收 000');
     await store.updateObject(record, { ...record.object, properties: { ...record.object.properties, completed: true } }, store.workspace.id);
     await store.createObject({ type: 'event', name: '统计验收 新任务', description: '', archived: false, properties: { checkable: true, completed: false } });
@@ -77,9 +77,9 @@ export async function acceptTaskInsights(page, expect, canonical, screenshotPath
   await ui.locator('main').evaluate(node => node.ownerDocument.defaultView.scrollTo(0, 0));
   await page.screenshot({ path: screenshotPath, fullPage: true });
   const previousFrame = await (await ui.locator('main').elementHandle()).ownerFrame();
-  await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').close('plugin:task-insights:dashboard'));
+  await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').close('plugin:task-insights:dashboard'));
   await expect.poll(() => previousFrame.isDetached()).toBe(true);
-  await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView('task-insights', 'dashboard'));
+  await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView('task-insights', 'dashboard'));
   await expect(ui.getByRole('status')).toHaveText('已统计 112 项任务，匹配 112 项');
   await expect(ui.getByRole('textbox', { name: '搜索任务', exact: true })).toHaveValue('统计验收');
   await expect(ui.getByRole('checkbox', { name: '包含归档任务' })).toBeChecked();
@@ -87,7 +87,7 @@ export async function acceptTaskInsights(page, expect, canonical, screenshotPath
   await ui.getByRole('button', { name: '应用筛选', exact: true }).click();
   await expect(ui.getByText('没有符合条件的任务。', { exact: true })).toBeVisible();
   await expect(ui.getByRole('img')).toHaveAttribute('aria-label', '任务状态分布：待办 0 项，进行中 0 项，已完成 0 项');
-  const runtime = await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(row => row.id === 'task-insights'));
+  const runtime = await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(row => row.id === 'task-insights'));
   expect(runtime.status).toBe('running');
   expect(runtime.logs.filter(row => row.level === 'error')).toEqual([]);
   await openPluginCenter(page);
@@ -96,12 +96,12 @@ export async function acceptTaskInsights(page, expect, canonical, screenshotPath
   await page.getByRole('button', { name: '停用插件', exact: true }).click();
   await closePluginDetails(page);
   await expect(page.getByRole('tab', { name: /任务统计/ })).toHaveCount(0);
-  expect(await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.some(row => row.id === 'task-insights' && row.status === 'running'))).toBe(false);
+  expect(await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.some(row => row.id === 'task-insights' && row.status === 'running'))).toBe(false);
 }
 
 async function closePluginDetails(page) {
  const detail = page.locator('.plugin-detail-page');
  if (await detail.count()) {
-  await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginsTab());
+  await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginsTab());
  } else await page.getByRole('button', { name: '关闭插件窗口', exact: true }).click();
 }

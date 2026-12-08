@@ -1,0 +1,37 @@
+<script setup lang="ts">
+import { inject } from 'vue';
+import { fileHandlers, relativeWorkspaceReference, type WorkspacePane } from '@tano/protocol';
+import { workbenchDocumentsKey, workbenchShellKey } from '../../shell/workbench-context';
+import type { DocumentTab } from '../../stores/workspace-types';
+import AttachmentPreview from '../components/AttachmentPreview.vue';
+
+defineOptions({ inheritAttrs: false });
+defineProps<{ pane: WorkspacePane; tab?: DocumentTab; isAuxiliaryWindow: boolean }>();
+const shell = inject(workbenchShellKey);
+const documents = inject(workbenchDocumentsKey);
+if (!shell || !documents) throw new Error('Workbench context is required');
+</script>
+
+<template>
+  <AttachmentPreview
+    v-if="shell.workspace"
+    status-managed
+    @status="documents.receiveAttachmentStatus(pane.id, $event)"
+    @edit-source="(file) => { shell.store.focusPane(pane.id); void shell.store.openFile(file, { rawSource: true }); }"
+    :read-only="!!shell.workspace.readOnly || shell.updateLock || shell.busy"
+    :controls-target="isAuxiliaryWindow ? undefined : '#attachment-controls-' + pane.id"
+    :file="tab?.attachment"
+    :workspace-id="shell.workspace.id"
+    :url="
+      shell.attachments &&
+      tab?.attachment &&
+      fileHandlers.resolve(tab.attachment.path).preview !== 'office'
+        ? shell.attachments.imageUrl(
+            shell.workspace,
+            '',
+            relativeWorkspaceReference('', tab.attachment.path),
+          )
+        : null
+    "
+  />
+</template>

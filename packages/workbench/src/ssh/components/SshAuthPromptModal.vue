@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { computed, ref, watch } from 'vue';
 import { AlertTriangle, KeyRound, ShieldAlert, ShieldCheck, X } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';

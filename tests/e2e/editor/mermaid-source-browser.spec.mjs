@@ -18,6 +18,7 @@ const diagram = [
 const markdown = `## 跟一个完整例子\n\n正文：读取 README，告诉我项目怎么启动。\n\n\`\`\`mermaid\n${diagram}\n\`\`\`\n\n关键点：工具结果进入历史。\n\n后续正文。\n`;
 
 test('leaving Mermaid source restores the complete diagram in one frame', async ({ page }, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => {
@@ -32,9 +33,9 @@ test('leaving Mermaid source restores the complete diagram in one frame', async 
     }).observe(document, { childList: true, subtree: true });
   });
   await page.goto(process.env.TANO_MERMAID_TEST_URL || 'http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async content => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('Mermaid 切换验证.md', false, content);
   }, markdown);
   const prose = page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true });
@@ -76,7 +77,7 @@ test('leaving Mermaid source restores the complete diagram in one frame', async 
     expect(Math.max(...frames.map(frame => frame.afterTop)) - Math.min(...frames.map(frame => frame.afterTop))).toBeLessThan(1);
   }
   expect(await page.evaluate(() => window.visibleMermaidMeasurements)).toEqual([]);
-  expect(await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toBe(markdown);
+  expect(await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toBe(markdown);
   await page.screenshot({ path: testInfo.outputPath('mermaid-restored.png') });
   expect(errors).toEqual([]);
 });

@@ -182,35 +182,37 @@ onBeforeUnmount(() => {
 <template>
   <Teleport :to="document.body" :disabled="embedded">
     <div v-surface-motion="'InlineAssistantInput:0'" ref="shell" class="inline-assistant" :class="{ 'inline-assistant-error': state === 'error', 'inline-assistant-embedded': embedded }" :style="style" role="status">
-      <form v-if="state === 'input'" class="inline-assistant-input" @submit.prevent="submit" @keydown.esc="voice.state.value !== 'idle' && voice.cancel()">
-        <AssistantButterfly :size="22" motion="none" />
-        <VoiceInputBar
-          v-if="voice.state.value !== 'idle'"
-          compact
-          :state="voice.state.value"
-          :mode="voice.mode.value"
-          :elapsed-ms="voice.elapsedMs.value"
-          :levels="voice.levels.value"
-          :interim-text="voice.interimText.value"
-          @confirm="voice.confirm()"
-          @cancel="voice.cancel()"
-        />
-        <template v-else>
-          <input ref="input" :value="value" maxlength="20000" :aria-label="t('输入助手任务')" :placeholder="placeholder" @input="voiceError = ''; emit('update:value', ($event.target as HTMLInputElement).value)" @keydown.esc.prevent="emit('close')" />
-          <button
-            v-if="!embedded && voice.supported.value"
-            type="button"
-            class="icon-button inline-assistant-voice"
-            :aria-label="t('语音输入')"
-            :data-tooltip="t('语音输入')"
-            @click="startVoice"
-          >
-            <Mic :size="15" />
-          </button>
-          <button type="submit" class="inline-assistant-send" :disabled="!value.trim()" :aria-label="t('发送给助手')" :data-tooltip="t('发送')"><ChevronRight :size="17" /></button>
-        </template>
-      </form>
-      <p v-if="state === 'input' && voiceError" class="inline-assistant-voice-error" role="alert">{{ voiceError }}</p>
+      <div v-if="state === 'input'" class="inline-assistant-input-group">
+        <form class="inline-assistant-input" @submit.prevent="submit" @keydown.esc="voice.state.value !== 'idle' && voice.cancel()">
+          <AssistantButterfly :size="22" motion="none" />
+          <VoiceInputBar
+            v-if="voice.state.value !== 'idle'"
+            compact
+            :state="voice.state.value"
+            :mode="voice.mode.value"
+            :elapsed-ms="voice.elapsedMs.value"
+            :levels="voice.levels.value"
+            :interim-text="voice.interimText.value"
+            @confirm="voice.confirm()"
+            @cancel="voice.cancel()"
+          />
+          <template v-else>
+            <input ref="input" :value="value" maxlength="20000" :aria-label="t('输入助手任务')" :placeholder="placeholder" @input="voiceError = ''; emit('update:value', ($event.target as HTMLInputElement).value)" @keydown.esc.prevent="emit('close')" />
+            <button
+              v-if="!embedded && voice.supported.value"
+              type="button"
+              class="icon-button inline-assistant-voice"
+              :aria-label="t('语音输入')"
+              :data-tooltip="t('语音输入')"
+              @click="startVoice"
+            >
+              <Mic :size="15" />
+            </button>
+            <button type="submit" class="inline-assistant-send" :disabled="!value.trim()" :aria-label="t('发送给助手')" :data-tooltip="t('发送')"><ChevronRight :size="17" /></button>
+          </template>
+        </form>
+        <p v-if="voiceError" class="inline-assistant-voice-error" role="alert">{{ voiceError }}</p>
+      </div>
       <div v-else-if="busy" class="inline-assistant-state">
         <AssistantButterfly :size="22" motion="fly" />
         <span class="inline-assistant-thinking" :title="progressText">
@@ -276,6 +278,12 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 .inline-assistant.inline-assistant-embedded { position: relative; width: 100%; }
+.inline-assistant-input-group {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
 .inline-assistant-input, .inline-assistant-state {
   display: flex;
   align-items: center;
@@ -295,7 +303,7 @@ onBeforeUnmount(() => {
 .inline-assistant-send:disabled { opacity: .35; cursor: default; }
 .inline-assistant-voice { width: 26px; height: 26px; border-radius: 6px; color: var(--muted); flex-shrink: 0; }
 .inline-assistant-voice:hover { background: var(--surface); color: var(--text); }
-.inline-assistant-voice-error { margin: 0 12px 8px; font-size: 11.5px; color: var(--danger); }
+.inline-assistant-voice-error { margin: 0 0 8px; font-size: 11.5px; line-height: 1.4; color: var(--danger); }
 .inline-assistant-stop { margin-left: auto; border-radius: 7px; background: var(--surface); color: var(--text); }
 .inline-assistant-thinking { display: inline-flex; align-items: baseline; min-width: 0; color: var(--text-secondary, var(--muted)); }
 .inline-assistant-thinking-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

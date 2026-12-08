@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Cross-platform OS SSH Agent authentication helper.
 //! Supports Windows OpenSSH Authentication Agent named pipe (`\\.\pipe\openssh-ssh-agent`),
 //! Pageant on Windows, and `SSH_AUTH_SOCK` Unix domain sockets on macOS/Linux.

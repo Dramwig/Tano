@@ -13,10 +13,10 @@ for (const [kind, block, target, backward] of [
   test(`dragging text in a selected ${kind} replaces the block selection`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('http://127.0.0.1:43845');
-    await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+    await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
     const markdown = `${block}\n\nOutside.\n`;
     await page.evaluate(async markdown => {
-      const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+      const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
       await store.create('block-selection.md', false, markdown);
     }, markdown);
     const paragraph = page.locator(target).filter({ hasText: text }).first();
@@ -46,7 +46,7 @@ for (const [kind, block, target, backward] of [
     await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(selected);
     await expect(page.locator('.ProseMirror-selectednode')).toHaveCount(0);
     await expect(page.locator('.block-context-menu')).toHaveCount(0);
-    const content = () => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
+    const content = () => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
     expect(await content()).toBe(markdown);
     await page.keyboard.type('replacement');
     await expect.poll(content).toContain(text.replace(selected, 'replacement'));
@@ -60,9 +60,9 @@ const movedMarkdown = 'Before.\n\nAfter.\n\nFirst selected.\n\n> Quoted body.\n\
 async function openGroupDocument(page, markdown = groupMarkdown) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async markdown => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('block-group.md', false, markdown);
   }, markdown);
   const prose = page.locator('.ProseMirror');
@@ -71,7 +71,7 @@ async function openGroupDocument(page, markdown = groupMarkdown) {
 }
 
 async function groupContent(page) {
-  return page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
+  return page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
 }
 
 async function hoverGroupHandle(page, index) {
@@ -147,7 +147,7 @@ test('Ctrl can deselect a leaf block without selecting it again as the caret fal
   await openGroupDocument(page);
   const markdown = '***\n\nOutside.\n';
   await page.evaluate(async markdown => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('block-atom.md', false, markdown);
   }, markdown);
   await expect(page.locator('.ProseMirror > hr')).toBeVisible();

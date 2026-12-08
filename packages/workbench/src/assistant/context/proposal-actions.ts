@@ -11,6 +11,12 @@ import { resolveAssistantExtension, type useWorkbenchRuntime } from '../../runti
 import { useSuggestionStore } from '../../stores/suggestions';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import { applyCodingShellProposal, CODING_EXTENSION_NAMESPACE, CODING_SHELL_ACTION } from '../agents/coding-harness';
+import {
+  applyUiTreeProposal,
+  UI_TREE_ACT_ACTION,
+  UI_TREE_EXTENSION_NAMESPACE,
+} from '../../ui-tree';
+import { resolveWorkbenchUiTreeHost } from '../../runtime';
 import type { AssistantExecutionResult } from '../execution';
 import { assistantCopy, formatAssistantText } from '../language';
 
@@ -137,6 +143,19 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
           submitting = true;
           const shellApplied = await applyCodingShellProposal(proposal, extAction.payload);
           proposal.applied = shellApplied;
+          proposal.status = 'applied';
+          proposal.error = undefined;
+          await persist(target);
+          return;
+        }
+        if (extAction.namespace === UI_TREE_EXTENSION_NAMESPACE && extAction.action === UI_TREE_ACT_ACTION) {
+          const uiTreeHost = resolveWorkbenchUiTreeHost();
+          if (!uiTreeHost) throw new Error('当前工作台未启用语义化 UI 树宿主');
+          proposal.status = 'applying';
+          await persist(target);
+          submitting = true;
+          const uiApplied = await applyUiTreeProposal(uiTreeHost, proposal);
+          proposal.applied = uiApplied;
           proposal.status = 'applied';
           proposal.error = undefined;
           await persist(target);
@@ -307,7 +326,9 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
   }
 
   async function undo(proposal: AssistantProposal) {
-    if (!proposal.applied || applying.value || busy.value) return;
+    if (!proposal.applied || proposal.undone || applying.value || busy.value) return;
+    const target = session.value;
+    if (!target) return;
     if (proposal.kind === 'extension' || proposal.kind === 'plugin') {
       const undoExt = resolveAssistantExtension(runtime)?.undoProposal;
       if (!undoExt) return;
@@ -315,6 +336,8 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
       error.value = '';
       try {
         await undoExt(proposal);
+        proposal.undone = true;
+        await persist(target);
       } catch (reason) {
         error.value = String(reason);
       } finally {
@@ -334,7 +357,11 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
     reply.proposals!.push(reversed);
     const current = reply.proposals!.at(-1)!;
     current.execution = 'direct';
-    await executeChange(current, session.value!, scope(), new AbortController().signal);
+    const result = await executeChange(current, target, scope(), new AbortController().signal);
+    if (result.written) {
+      proposal.undone = true;
+      await persist(target);
+    }
   }
 
   return {

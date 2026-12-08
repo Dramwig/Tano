@@ -1,0 +1,679 @@
+// SPDX-License-Identifier: Apache-2.0
+
+{
+  ".": "./src/index.ts",
+  "./sandbox-glue": "./src/sandbox-glue/index.ts",
+  "./schema/manifest.json": "./schema/manifest.json",
+  "./schema/sandbox-package.json": "./schema/sandbox-package.json",
+  "./dom": "./src/dom/index.ts",
+  "./testing": "./src/testing/index.ts"
+}
+
+// agent-suite/contract.d.ts
+import type { InstallResult, StageResult } from '../modules/index.js';
+export { MODULES_CAPABILITY } from '../modules/index.js';
+export declare const AGENT_SUITE_ID = "agent.suite";
+export declare const AGENT_HARNESS = "agent.harness";
+export declare const AGENT_SUITE_CONTRACT: 1;
+export declare const REQUIRED_AGENT_TOOLS: readonly ["kernel_inspect", "kernel_read_module_source", "kernel_stage", "kernel_install"];
+export interface AgentToolSchema {
+    name: string;
+    description: string;
+    parameters: {
+        type: 'object';
+        [key: string]: unknown;
+    };
+}
+export interface AgentHarnessDescription {
+    contract: typeof AGENT_SUITE_CONTRACT;
+    version: string;
+    promptHints: string[];
+    tools: AgentToolSchema[];
+}
+export interface AgentSelfTestReport {
+    readSource: {
+        id: string;
+        version: string;
+    };
+    stage: StageResult;
+    install: {
+        ok: false;
+        reason: 'staged';
+    };
+}
+export interface AgentSuiteVersion {
+    version: string;
+    hash: string;
+}
+export type AgentSuiteEvent = (AgentSuiteVersion & {
+    kind: 'switched';
+}) | (AgentSuiteVersion & {
+    kind: 'discarded';
+    reason: string;
+}) | (AgentSuiteVersion & {
+    kind: 'first-call-failed';
+    error: string;
+});
+export interface AgentHarnessSession {
+    readonly description: AgentHarnessDescription;
+    readonly version: AgentSuiteVersion;
+    execute(name: string, args: unknown): Promise<unknown>;
+    onSwitched(listener: (event: AgentSuiteEvent) => void): () => void;
+    finish(completed: boolean): Promise<void>;
+    rollback(): Promise<InstallResult>;
+}
+
+// dom/approval.d.ts
+import type { ApprovalPresenter, ModuleApproval } from '../index.js';
+declare const defaultCopy: {
+    rollback: string;
+    install: string;
+    identity: (request: ModuleApproval) => string;
+    takeover: string;
+    optional: (name: string) => string;
+    capabilities: (capabilityNames: string[]) => string;
+    bindings: string;
+    privileged: string;
+    size: (request: ModuleApproval) => string;
+    digest: (request: ModuleApproval) => string;
+    warning: (warning: ModuleApproval["report"]["warnings"][number]) => string;
+    diff: string;
+    reject: string;
+    approve: string;
+};
+export type ApprovalCopy = typeof defaultCopy;
+export declare function createApprovalPresenter(options?: {
+    document?: Document;
+    copy?: Partial<ApprovalCopy>;
+    dialogClass?: string;
+    notice?: (request: ModuleApproval) => string | undefined;
+}): ApprovalPresenter;
+export {};
+
+// dom/frame-json.d.ts
+export type FrameJson = null | boolean | number | string | FrameJson[] | {
+    [key: string]: FrameJson;
+};
+export declare function isRecord(value: unknown): value is Record<string, unknown>;
+export declare function parseFrameJson(value: unknown, limit?: number): FrameJson;
+
+// dom/index.d.ts
+export { createSandboxExecutor } from './sandbox-executor.js';
+export { workerFrame, type WorkerFrame } from './worker-frame.js';
+export { viewFrame, type ViewFrame, type FrameOptions, type ViewProbeResult } from './view-frame.js';
+export { createKernelRepository } from './repository.js';
+export { createApprovalPresenter, type ApprovalCopy } from './approval.js';
+export { createTakeoverBar, type WindowControls } from './window-bar.js';
+
+// dom/package-packets.d.mts
+// SPDX-License-Identifier: Apache-2.0
+export function createPackagePackets(limits: { messageBytes: number; sourceBytes: number }, privileged: boolean): {
+  encode(value: unknown, packageTransfer?: boolean): unknown[];
+  decode(packet: unknown): { value: unknown; transferred: boolean } | undefined;
+  maxBytes: number;
+};
+
+// dom/repository.d.ts
+import { type BootGuardStore, type ModuleStore } from '../index.js';
+export declare function createKernelRepository(storage?: Pick<Storage, 'getItem' | 'setItem'>): {
+    moduleStore: ModuleStore;
+    bootGuard: BootGuardStore;
+};
+
+// dom/sandbox-executor.d.ts
+import { type SandboxExecutor } from '../index.js';
+import { viewFrame } from './view-frame.js';
+export declare function createSandboxExecutor(options?: {
+    createView?: typeof viewFrame;
+    workerTitle?: string;
+    workerDecodeError?: string;
+}): SandboxExecutor;
+
+// dom/view-frame.d.ts
+import type { SandboxedModulePackage } from '../sandbox/index.js';
+import { type FrameJson } from './frame-json.js';
+export interface ViewProbeResult {
+    domNodeCount: number;
+    textPreview: string;
+    rootRect: {
+        width: number;
+        height: number;
+    };
+    scrollSize: {
+        width: number;
+        height: number;
+    };
+    emptyRender: boolean;
+    horizontalOverflow: boolean;
+}
+export interface ViewFrame {
+    update(state: FrameJson): void;
+    probe?(timeoutMs?: number): Promise<ViewProbeResult>;
+    dispose(): void;
+}
+export interface FrameOptions {
+    scriptsOnly?: boolean;
+    clientSource?: string;
+    theme?: () => object;
+    themeChangedEvent?: string;
+    copy?: Partial<typeof frameCopy>;
+}
+declare const frameCopy: {
+    title: string;
+    innerTitle: string;
+    navigation: string;
+    closed: string;
+    timeout: string;
+    decode: string;
+    rate: string;
+    concurrency: string;
+    initialization: string;
+    probe: string;
+};
+export declare function viewFrame(container: HTMLElement, bundle: NonNullable<SandboxedModulePackage['ui']>, state: FrameJson, receive: (message: FrameJson) => Promise<void>, failed: (error: string) => void, diagnostic?: (level: string, message: string) => void, options?: FrameOptions): ViewFrame;
+export {};
+
+// dom/window-bar.d.ts
+import type { TakeoverRenderer } from '../index.js';
+export interface WindowControls {
+    isMaximized(): Promise<boolean>;
+    startDragging(): Promise<void>;
+    toggleMaximize(): Promise<void>;
+    minimize(): Promise<void>;
+    close(): Promise<void>;
+}
+declare const defaultCopy: {
+    bar: string;
+    exit: string;
+    restore: string;
+    drag: string;
+    minimize: string;
+    maximize: string;
+    close: string;
+    unmaximize: string;
+};
+export declare function createTakeoverBar(options?: {
+    native?: WindowControls;
+    restoreAgent?: () => void;
+    copy?: Partial<typeof defaultCopy>;
+    barClass?: string;
+}): TakeoverRenderer;
+export {};
+
+// dom/worker-frame.d.ts
+export interface WorkerFrame {
+    send(message: unknown): void;
+    dispose(): void;
+    gracefulDispose?(timeoutMs?: number): void;
+}
+export declare function workerFrame(source: string, receive: (message: unknown) => void, failed: (error: string) => void, prelude: string, title?: string, decodeError?: string): WorkerFrame;
+
+// index.d.ts
+export { createKernel, type KernelOptions } from './kernel.js';
+export { AGENT_SUITE_CONTRACT, AGENT_SUITE_ID, REQUIRED_AGENT_TOOLS, AGENT_HARNESS, type AgentHarnessDescription, type AgentHarnessSession, type AgentSuiteEvent, type AgentSuiteVersion, type AgentToolSchema, } from './agent-suite/contract.js';
+export type { RecoveryCopy } from './recovery.js';
+export { STORAGE_CAPABILITY, type StorageCapability, type StorageDriver } from './storage.js';
+export { KERNEL_ABI_VERSION } from './types.js';
+export { MAX_CAPABILITY_CONFIG_BYTES } from './modules/capability-config.js';
+export { SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type BootGuardStore, type SandboxedModulePackage, type SandboxCall, type SandboxExecutor, type SandboxHost, type SandboxInstance, type SandboxProbe } from './sandbox/index.js';
+export type { TakeoverRenderer } from './root-stack.js';
+export { MODULE_HISTORY_LIMIT, MODULES_CAPABILITY, type ApprovalPresenter, type InstallResult, type KernelNotice, type ModuleApproval, type ModuleStore, type ModuleVersion, type StageCheck, type StageIssue, type StageReport, type StageResult } from './modules/index.js';
+export { parseSandboxPackage, packageBytes } from './modules/package.js';
+export type { CapabilityBinding, CapabilityHandleFactory, CapabilityCaller, CapabilityConfig, CapabilityEffects, CapabilityRequirement, Disposer, ExecutionDomain, KernelInspection, KernelModule, LogLevel, ModuleContext, ModuleManifest, ModuleOrigin, ModuleState, SwapPhase, SwapResult, } from './types.js';
+
+// kernel.d.ts
+import { type AgentHarnessSession } from './agent-suite/contract.js';
+import { type ApprovalPresenter, type InstallResult, type KernelNotice, type ModuleStore, type StageCheck } from './modules/index.js';
+import { type RecoveryCopy } from './recovery.js';
+import { type TakeoverRenderer } from './root-stack.js';
+import { type BootGuardStore, type SandboxedModulePackage, type SandboxExecutor } from './sandbox/index.js';
+import type { StorageDriver } from './storage.js';
+import type { KernelInspection, KernelModule, LogLevel, ModuleManifest, SwapResult } from './types.js';
+export declare const DEFAULT_OBSERVE_MS = 1000;
+export interface KernelOptions {
+    storage?: StorageDriver;
+    recoveryCopy?: Partial<RecoveryCopy>;
+    restart?: () => void;
+    onLog?: (entry: {
+        moduleId: string;
+        level: LogLevel;
+        message: string;
+        data?: unknown;
+    }) => void;
+    sandboxExecutor?: SandboxExecutor;
+    bootGuard?: BootGuardStore;
+    moduleStore?: ModuleStore;
+    approve?: ApprovalPresenter;
+    stageCheck?: StageCheck;
+    renderTakeover?: TakeoverRenderer;
+    onTakeover?: (manifest: ModuleManifest | undefined) => void;
+    onNotice?: (notice: KernelNotice) => void;
+    factorySeeds?: readonly SandboxedModulePackage[];
+    factoryAgentSuite?: SandboxedModulePackage;
+    recoveryActions?: readonly {
+        label: string;
+        run(): void;
+    }[];
+    onRestoreFactoryAgent?: () => void;
+}
+type LoadableModule = KernelModule | SandboxedModulePackage;
+export declare function createKernel(options?: KernelOptions): {
+    attachRoot: (host: HTMLElement) => void;
+    load: (module: LoadableModule) => Promise<void>;
+    swap: (id: string, next: KernelModule, { observeMs }?: {
+        observeMs?: number | undefined;
+    }) => Promise<SwapResult>;
+    unload: (id: string) => Promise<void>;
+    inspect: () => KernelInspection;
+    inspectSummary: (id?: string) => unknown;
+    enterRecovery: (reason: unknown, signal?: AbortSignal) => Promise<void>;
+    enableFactorySeed: (id: string) => Promise<InstallResult>;
+    disableFactorySeed(id: string): Promise<void>;
+    stage: (input: unknown) => Promise<import("./modules/index.js").StageResult>;
+    install: (draftId: string, signal?: AbortSignal) => Promise<InstallResult>;
+    rollback: (id: string, signal?: AbortSignal) => Promise<InstallResult>;
+    restoreAfterBoot: (factoryOnly?: boolean) => Promise<void>;
+    exitTakeover: () => Promise<{
+        readonly ok: true;
+        readonly exited: false;
+        readonly id?: undefined;
+    } | {
+        readonly ok: true;
+        readonly exited: true;
+        readonly id: string;
+    }>;
+    harness: (signal?: AbortSignal) => AgentHarnessSession | undefined;
+    rollbackAgentSuite: (expectedHash: string) => Promise<InstallResult>;
+    restoreFactoryAgent: () => Promise<InstallResult>;
+};
+export {};
+
+// modules/capability-config.d.ts
+import type { CapabilityConfig } from '../types.js';
+export declare const MAX_CAPABILITY_CONFIG_BYTES: number;
+/** Copy JSON data before it crosses from a draft into a durable manifest. */
+export declare function copyCapabilityConfig(input: unknown): CapabilityConfig;
+
+// modules/index.d.ts
+import type { SandboxedModulePackage } from '../sandbox/index.js';
+import type { ModuleManifest, SwapPhase } from '../types.js';
+export declare const MODULE_HISTORY_LIMIT = 5;
+export declare const MODULES_CAPABILITY = "kernel.modules";
+export declare function requestsModulePrivilege(manifest: ModuleManifest): boolean;
+export interface StageIssue {
+    code: string;
+    location: string;
+    message: string;
+}
+export interface StageReport {
+    errors: readonly StageIssue[];
+    warnings: readonly StageIssue[];
+}
+export type StageCheck = (pkg: SandboxedModulePackage) => StageReport | Promise<StageReport>;
+export interface ModuleVersion {
+    readonly pkg: SandboxedModulePackage;
+    readonly hash: string;
+    readonly bytes: number;
+    readonly approvedAt: number;
+    readonly privileged?: true;
+}
+/** Durable history is replaced in one write after approval and healthy observation. */
+export interface ModuleStore {
+    ids(): readonly string[];
+    history(id: string): readonly ModuleVersion[];
+    save(id: string, versions: readonly ModuleVersion[], selected?: 'history' | 'factory' | 'disabled'): void;
+    isDisabled?(id: string): boolean;
+    selectsFactory?(id: string): boolean;
+}
+export interface ModuleApproval {
+    operation: 'install' | 'replace' | 'rollback';
+    manifest: ModuleManifest;
+    takesRoot: boolean;
+    privileged?: true;
+    bytes: number;
+    hash: string;
+    diff: string;
+    report: StageReport;
+    bindings: readonly string[];
+}
+export type ApprovalPresenter = (request: ModuleApproval, signal?: AbortSignal) => Promise<boolean>;
+export type StageResult = {
+    ok: true;
+    draftId: string;
+    report: StageReport;
+    bytes: number;
+    hash: string;
+} | {
+    ok: false;
+    phase: 'stage';
+    error: string;
+    report: StageReport;
+};
+export type InstallFailure = {
+    ok: false;
+    phase: SwapPhase | 'approval' | 'history';
+    error: string;
+    report?: StageReport;
+};
+export type InstallResult = {
+    ok: true;
+    id: string;
+    version: string;
+    hash: string;
+    migrated: boolean;
+    pending?: 'turn-end';
+} | InstallFailure;
+export interface ModuleHistoryEntry {
+    id: string;
+    versions: Array<{
+        version: string;
+        hash: string;
+        bytes: number;
+        approvedAt: number;
+    }>;
+}
+export interface KernelNotice {
+    kind: 'boot-skip' | 'sandbox-failure' | 'factory-agent-restored';
+    id: string;
+    message: string;
+}
+
+// modules/package.d.ts
+import { type SandboxedModulePackage } from '../sandbox/index.js';
+export declare function parseSandboxPackage(input: unknown, origin?: 'user' | 'factory'): SandboxedModulePackage;
+export declare function packageBytes(pkg: SandboxedModulePackage): Uint8Array<ArrayBuffer>;
+export declare function packageHash(bytes: Uint8Array<ArrayBuffer>): Promise<string>;
+export declare function checkPackageSize(bytes: number): void;
+export declare function packageDiff(previous: SandboxedModulePackage | undefined, next: SandboxedModulePackage): string;
+
+// recovery.d.ts
+export interface RecoveryCopy {
+    title: string;
+    recentErrors: string;
+    restart: string;
+    restoreAgent: string;
+    copyErrors: string;
+    copyFailed: string;
+}
+export declare function renderRecovery(host: HTMLElement, reason: string, errors: readonly string[], copyOverride?: Partial<RecoveryCopy>, restart?: () => void, restoreAgent?: () => void, actions?: readonly {
+    label: string;
+    run(): void;
+}[]): void;
+
+// root-stack.d.ts
+import type { ModuleScope } from './scope.js';
+import type { Disposer, ModuleManifest } from './types.js';
+export type TakeoverRenderer = (bar: HTMLElement, manifest: ModuleManifest, exit: () => void) => Disposer | void;
+interface Visibility {
+    value: string;
+    priority: string;
+    inert: boolean;
+    ariaHidden: string | null;
+}
+export interface RootMount {
+    scope: ModuleScope;
+    element: HTMLElement;
+    content: HTMLElement;
+    takeover: boolean;
+    hidden?: Visibility;
+    barCleanup?: Disposer;
+}
+export declare class RootStack {
+    #private;
+    private readonly exit?;
+    private readonly renderBar?;
+    private readonly onTakeover?;
+    constructor(exit?: (() => void) | undefined, renderBar?: TakeoverRenderer | undefined, onTakeover?: ((manifest: ModuleManifest | undefined) => void) | undefined);
+    attach(host: HTMLElement): void;
+    get host(): HTMLElement;
+    get top(): RootMount | undefined;
+    includes(scope: ModuleScope): boolean;
+    inspect(): string[];
+    create(scope: ModuleScope, staged: boolean, takeover: boolean): RootMount;
+    publish(next: RootMount | undefined, previous?: ModuleScope): void;
+    remove(mount: RootMount): void;
+}
+export {};
+
+// sandbox-glue/bootstrap.d.ts
+/** The outer frame is trusted glue only. Plugin code has no DOM, storage, cookies or IPC. */
+export declare const sandboxBootstrap = "addEventListener('message', function initialize(event) {\n  if (event.source !== parent || event.data?.type !== 'tano-plugin-init' || !event.ports[0]) return;\n  removeEventListener('message', initialize);\n  const port = event.ports[0];\n  const url = URL.createObjectURL(new Blob([event.data.source], { type: 'text/javascript' }));\n  const worker = new Worker(url);\n  URL.revokeObjectURL(url);\n  port.onmessage = event => worker.postMessage(event.data);\n  worker.onmessage = event => port.postMessage(event.data);\n  worker.onerror = event => { event.preventDefault(); port.postMessage({ type: 'failed', error: event.message || 'Worker script failed' }); };\n  addEventListener('pagehide', () => { worker.terminate(); port.close(); });\n});";
+
+// sandbox-glue/index.d.ts
+export { sandboxBootstrap } from './bootstrap.js';
+export { kernelWorkerSource, uiSandboxBootstrap, uiSandboxHash, uiInnerBootstrap, uiInnerHash, viewClientSource } from './sources.js';
+export { createKernelWorkerPrelude } from './worker-prelude.js';
+export { createPackagePackets } from '../dom/package-packets.mjs';
+
+// sandbox-glue/sources.d.ts
+export declare const kernelWorkerSource: string;
+export declare const packetsSource: string;
+export declare const uiSandboxBootstrap: string;
+export declare const uiSandboxHash = "sha256-wtE8Dds/kP88bVOgeS39++BL74UubvyPojYKMQHNPsQ=";
+export declare const uiInnerBootstrap: string;
+export declare const uiInnerHash = "sha256-P5ZdN4WrfG4W8bRc6EVq4b3kO6ADXLEDtdOYQg0IEzE=";
+export declare const viewClientSource: string;
+
+// sandbox-glue/worker-prelude.d.ts
+import type { ModuleManifest } from '../types.js';
+/**
+ * Assemble the classic Worker prelude. `interactive` lists, by capability name, the
+ * declared methods that may wait for a person's decision (`SandboxHost.interactive`).
+ */
+export declare function createKernelWorkerPrelude(manifest: ModuleManifest, interactive?: Readonly<Record<string, readonly string[]>>): string;
+
+// sandbox/index.d.ts
+import type { LogLevel, ModuleManifest } from '../types.js';
+export declare const SANDBOX_LIMITS: Readonly<{
+    sourceBytes: number;
+    messageBytes: number;
+    uiMessageBytes: number;
+    concurrent: 16;
+    callsPerSecond: 100;
+    startupMs: 15000;
+    approvalMs: 120000;
+    probeMs: 2000;
+}>;
+export declare const SANDBOX_HEARTBEAT: Readonly<{
+    intervalMs: 350;
+    timeoutMs: 500;
+    misses: 3;
+}>;
+export interface SandboxedModulePackage {
+    readonly manifest: ModuleManifest;
+    readonly worker: string;
+    readonly ui?: Readonly<{
+        html: string;
+        css: string;
+        source: string;
+    }>;
+}
+export type SandboxCall = {
+    kind: 'capability';
+    name: string;
+    method: string;
+    args: readonly unknown[];
+} | {
+    kind: 'provide';
+    name: string;
+    methods: readonly string[];
+};
+export interface SandboxProbe {
+    textPreview?: string;
+    emptyRender: boolean;
+    rootRect: {
+        width: number;
+        height: number;
+    };
+}
+export interface SandboxHost {
+    readonly signal: AbortSignal;
+    readonly uiHost?: HTMLElement;
+    /** Declared capability methods that may wait for a person's decision, by capability name. */
+    readonly interactive?: Readonly<Record<string, readonly string[]>>;
+    onCall(call: SandboxCall): Promise<unknown>;
+    onLog(level: LogLevel, message: string, data?: unknown): void;
+    onFailure(error: unknown): void;
+}
+export interface SandboxInstance {
+    readonly ready: Promise<void>;
+    call(name: string, method: string, args: readonly unknown[]): Promise<unknown>;
+    ping(): Promise<void>;
+    probe(): Promise<SandboxProbe | undefined>;
+    emitEvent?(name: string, payload: unknown): void;
+    terminate(): void;
+    /** Executors can offer a bounded graceful shutdown for healthy modules. */
+    dispose?(): void | Promise<void>;
+}
+export interface SandboxExecutor {
+    start(pkg: SandboxedModulePackage, host: SandboxHost): SandboxInstance;
+}
+export interface BootGuardStore {
+    read(): readonly string[];
+    setPending(id: string, pending: boolean): void;
+}
+export declare function isSandboxMethod(name: unknown): name is string;
+
+// scope.d.ts
+import type { Disposer, ModuleManifest } from './types.js';
+export declare function errorMessage(error: unknown): string;
+export declare class ModuleScope {
+    #private;
+    readonly manifest: ModuleManifest;
+    private readonly onCleanupError;
+    constructor(manifest: ModuleManifest, onCleanupError: (error: unknown) => void);
+    get signal(): AbortSignal;
+    addCleanup(fn: Disposer): void;
+    dispose(reason?: unknown): Promise<void>;
+}
+
+// storage.d.ts
+export declare const STORAGE_CAPABILITY = "kernel.storage";
+export interface StorageDriver {
+    read(id: string): Promise<{
+        content: string;
+        hash: string;
+    }>;
+    writeIfMatch(id: string, content: string, baseHash: string): Promise<{
+        ok: true;
+        hash: string;
+    } | {
+        ok: false;
+        reason: 'conflict' | 'missing';
+        currentHash?: string;
+    }>;
+}
+export type StorageCapability = Readonly<StorageDriver>;
+export declare function createStorageCapability(driver: StorageDriver): StorageCapability;
+
+// testing/index.d.ts
+import { type SandboxExecutor } from '../sandbox/index.js';
+export type ConformanceCase = 'lifecycle' | 'message-size' | 'message-rate' | 'navigation';
+export declare const conformanceCases: readonly ConformanceCase[];
+/** Run each case in a connected, visible DOM container reserved for this test. */
+export declare function checkExecutor(executor: SandboxExecutor, container: HTMLElement, scenario: ConformanceCase): Promise<void>;
+
+// types.d.ts
+import type { ModuleHistoryEntry, StageReport } from './modules/index.js';
+export declare const KERNEL_ABI_VERSION: 1;
+export type ModuleOrigin = 'factory' | 'user' | 'workspace' | 'community';
+export type ExecutionDomain = 'trusted' | 'sandboxed';
+export type Disposer = () => void | Promise<void>;
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+export type CapabilityConfig = null | boolean | number | string | readonly CapabilityConfig[] | {
+    readonly [key: string]: CapabilityConfig;
+};
+export interface CapabilityRequirement {
+    readonly name: string;
+    readonly optional?: boolean;
+    readonly config?: CapabilityConfig;
+}
+export interface CapabilityHandleFactory<T> {
+    forCaller(caller: CapabilityCaller): T;
+}
+export interface CapabilityBinding {
+    probe?(moduleId: string, config: CapabilityConfig, caller: CapabilityCaller): Promise<StageReport | void>;
+    validate(config: CapabilityConfig, manifest: ModuleManifest): StageReport | void;
+    describe(config: CapabilityConfig, manifest: ModuleManifest): readonly string[];
+    bind(moduleId: string, config: CapabilityConfig, context: CapabilityCaller): Disposer;
+}
+export interface CapabilityCaller {
+    readonly phase: 'candidate' | 'active';
+    readonly manifest: ModuleManifest;
+    readonly signal: AbortSignal;
+}
+export interface CapabilityEffects {
+    readonly reads?: readonly string[];
+    readonly writes?: readonly string[];
+    readonly binding?: CapabilityBinding;
+    /** These methods receive a trusted caller context before the declared RPC arguments. */
+    readonly contextual?: readonly string[];
+    /**
+     * These methods may wait for a person's decision. Sandbox callers allow the approval
+     * deadline for them; every other capability call uses the startup deadline.
+     */
+    readonly interactive?: readonly string[];
+    readonly documentation?: {
+        description: string;
+        configSchema?: CapabilityConfig;
+    };
+}
+export interface ModuleManifest {
+    readonly id: string;
+    readonly version: string;
+    readonly abi: typeof KERNEL_ABI_VERSION;
+    readonly origin: ModuleOrigin;
+    readonly domain: ExecutionDomain;
+    readonly requires?: readonly CapabilityRequirement[];
+    readonly provides?: readonly string[];
+    readonly surfaces?: readonly string[];
+}
+export interface ModuleContext {
+    readonly manifest: ModuleManifest;
+    readonly signal: AbortSignal;
+    capability<T>(name: string): T;
+    optionalCapability<T>(name: string): T | undefined;
+    provide<T>(name: string, impl: CapabilityHandleFactory<T> | T, effects?: CapabilityEffects): void;
+    mount(slot: string, render: (host: HTMLElement) => Disposer | void): void;
+    onDispose(fn: Disposer): void;
+    log(level: LogLevel, message: string, data?: unknown): void;
+    reportFailure(error: unknown): void;
+}
+export interface KernelModule {
+    manifest: ModuleManifest;
+    activate(ctx: ModuleContext): void | Promise<void>;
+    snapshotState?(): unknown;
+    migrate?(previous: unknown, previousVersion: string): void;
+}
+export type ModuleState = 'registered' | 'active' | 'failed' | 'disposed';
+export interface KernelInspection {
+    modules: Array<{
+        manifest: ModuleManifest;
+        state: ModuleState;
+        activatedAt?: number;
+        lastError?: string;
+    }>;
+    capabilities: Record<string, string>;
+    bindings: Array<{
+        moduleId: string;
+        capability: string;
+    }>;
+    surfaces: Record<string, string>;
+    rootStack: string[];
+    recentErrors: Array<{
+        moduleId: string;
+        message: string;
+    }>;
+    moduleHistory: ModuleHistoryEntry[];
+}
+export type SwapPhase = 'stage' | 'activate' | 'migrate' | 'observe' | 'probe' | 'self-test' | 'commit';
+export type SwapResult = {
+    ok: true;
+    migrated: boolean;
+    pending?: 'turn-end';
+} | {
+    ok: false;
+    phase: SwapPhase;
+    error: string;
+    report?: StageReport;
+};

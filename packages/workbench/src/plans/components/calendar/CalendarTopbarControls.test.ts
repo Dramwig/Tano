@@ -32,7 +32,7 @@ describe('CalendarTopbarControls plan view switcher motion', () => {
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
       writable: true,
-      value: vi.fn(() => ({ matches: false })),
+      value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
     });
     Object.defineProperty(HTMLElement.prototype, 'animate', {
       configurable: true,
@@ -175,6 +175,58 @@ describe('CalendarTopbarControls plan view switcher motion', () => {
     expect(vi.mocked(animate)).not.toHaveBeenCalled();
     expect(indicator.style.transform).toBe('translateX(2px)');
     expect(indicator.style.width).toBe('86px');
+
+    app.unmount();
+  });
+
+  it('keeps the calendar mode menu open on pointerdown when a leading section shares calendarModeOpen', async () => {
+    const calendarModeOpen = ref(false);
+    const selected: CalendarViewMode[] = [];
+    const options: { mode: CalendarViewMode; label: string }[] = [
+      { mode: 'day', label: '日' },
+      { mode: 'week', label: '周' },
+      { mode: 'month', label: '月' },
+    ];
+    const sharedProps = () => ({
+      isVisible: () => true,
+      planView: 'calendar' as const,
+      calendarPeriod: '2026年12月',
+      calendarMode: 'week' as const,
+      calendarModeLabel: '周',
+      calendarModeOptions: options,
+      calendarModeOpen: calendarModeOpen.value,
+      'onUpdate:calendarModeOpen': (open: boolean) => {
+        calendarModeOpen.value = open;
+      },
+      onSelectMode: (mode: CalendarViewMode) => {
+        selected.push(mode);
+        calendarModeOpen.value = false;
+      },
+    });
+    const app = createApp(() =>
+      h('div', [
+        h(CalendarTopbarControls, { ...sharedProps(), section: 'leading' }),
+        h(CalendarTopbarControls, { ...sharedProps(), section: 'trailing' }),
+      ]),
+    );
+    app.mount(root);
+    await nextTick();
+
+    calendarModeOpen.value = true;
+    await nextTick();
+
+    const monthItem = [...root.querySelectorAll<HTMLButtonElement>('.calendar-view-menu [role="menuitemradio"]')]
+      .find(button => button.textContent?.includes('月'))!;
+    expect(monthItem).toBeTruthy();
+
+    monthItem.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true }));
+    await nextTick();
+    expect(calendarModeOpen.value).toBe(true);
+
+    monthItem.click();
+    await nextTick();
+    expect(selected).toEqual(['month']);
+    expect(calendarModeOpen.value).toBe(false);
 
     app.unmount();
   });

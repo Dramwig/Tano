@@ -482,6 +482,42 @@ describe('assistant session coordination', () => {
     expect(() => store.setDisplayMode('sidebar')).not.toThrow();
     expect(useInlineAssistantStore().displayMode).toBe('floating');
   });
+  it('persists the auto-reference active file preference across sessions', async () => {
+    let store = await ready();
+    expect(store.autoReferenceActiveFile).toBe(true);
+    store.setAutoReferenceActiveFile(false);
+    expect(store.autoReferenceActiveFile).toBe(false);
+    expect(localStorage.getItem('tano.preference.assistantAutoReferenceActiveFile')).toBe('0');
+    disposePinia(pinia);
+    pinia = createPinia(); setActivePinia(pinia);
+    configureWorkbench(pinia, { adapter: { mode: 'web' } as WorkspaceAdapter, native: false, mobile: false, assistant: transport });
+    store = await ready();
+    expect(store.autoReferenceActiveFile).toBe(false);
+    store.setAutoReferenceActiveFile(true);
+    expect(localStorage.getItem('tano.preference.assistantAutoReferenceActiveFile')).toBe('1');
+  });
+  it('attaches a workspace image file once when opened and deduplicates repeated calls', async () => {
+    const readAttachment = vi.fn(async () => Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    disposePinia(pinia);
+    pinia = createPinia(); setActivePinia(pinia);
+    configureWorkbench(pinia, {
+      adapter: { mode: 'web' } as WorkspaceAdapter,
+      native: false,
+      mobile: false,
+      assistant: transport,
+      attachments: { readAttachment, imageUrl: () => null, importAttachment: vi.fn(), exportAttachment: vi.fn() },
+    });
+    const store = await ready();
+    store.open();
+    const attached = await store.attachWorkspaceFile({ path: 'assets/test-image.png', name: 'test-image.png' });
+    expect(attached).toBe(true);
+    expect(readAttachment).toHaveBeenCalledWith('workspace', 'assets/test-image.png');
+    expect(store.attachments).toHaveLength(1);
+    expect(store.attachments[0]).toMatchObject({ name: 'test-image.png', kind: 'image', mime: 'image/png' });
+    const duplicate = await store.attachWorkspaceFile({ path: 'assets/test-image.png', name: 'test-image.png' });
+    expect(duplicate).toBe(false);
+    expect(store.attachments).toHaveLength(1);
+  });
   it('changes display modes during a run without changing the conversation, draft or access', async () => {
     const store = await ready(); store.open();
     const current = store.session;

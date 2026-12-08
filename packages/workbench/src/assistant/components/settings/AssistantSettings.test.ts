@@ -12,8 +12,10 @@ const connection: AssistantConnection = {
   protocol: 'responses', autoAdapt: true, tools: true, maxOutputTokens: 4096, hasKey: true,
 };
 function makeAssistant() {
-  return reactive({
+  const state = reactive({
     available: true, canConfigure: true, demo: false, busy: false, loading: false,
+    autoReferenceActiveFile: true,
+    setAutoReferenceActiveFile: vi.fn((enabled: boolean) => { state.autoReferenceActiveFile = enabled; }),
     connections: [{ ...connection }],
     connectionCheckResults: {}, connectionQuotaResults: {},
     reloadConnections: vi.fn(async () => {}),
@@ -23,6 +25,7 @@ function makeAssistant() {
     checkConnection: vi.fn(async (_id: string, _signal: AbortSignal) => 2),
     queryQuota: vi.fn(async (_id: string) => ({ checkedAt: Date.now(), items: [{ label: '额度', remaining: 75, unit: '%' }] })),
   });
+  return state;
 }
 let assistant: ReturnType<typeof makeAssistant>;
 let app: App;
@@ -633,4 +636,18 @@ it('shows and saves the CLI native capabilities toggle only on CLI connections',
     expect.objectContaining({ name: 'Codex 原生', kind: 'codex-cli', cliNativeCapabilities: true }),
     undefined,
   );
+});
+
+it('toggles the default active-file reference preference switch', async () => {
+  const toggle = root.querySelector<HTMLButtonElement>('[role="switch"][aria-label="默认引用当前页面文件"]')!;
+  expect(toggle).not.toBeNull();
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  toggle.click();
+  await nextTick();
+  expect(assistant.setAutoReferenceActiveFile).toHaveBeenCalledWith(false);
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  toggle.click();
+  await nextTick();
+  expect(assistant.setAutoReferenceActiveFile).toHaveBeenCalledWith(true);
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
 });

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Two-tier RemoteTransport abstraction.
 //! Phase 1 implements `SshSftpTransport` (zero-install SFTP + lightweight exec).
 //! Phase 2 can drop in `HelperTransport` (persistent `tano-remote-helper` over stdio JSON-RPC)

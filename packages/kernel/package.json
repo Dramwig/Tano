@@ -1,0 +1,16 @@
+{
+  "name": "@tano/kernel",
+  "version": "0.18.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sandbox-glue": "./src/sandbox-glue/index.ts",
+    "./schema/manifest.json": "./schema/manifest.json",
+    "./schema/sandbox-package.json": "./schema/sandbox-package.json",
+    "./dom": "./src/dom/index.ts",
+    "./testing": "./src/testing/index.ts"
+  },
+  "license": "Apache-2.0",
+  "description": "Capability-based module runtime with sandboxed views, approval, rollback and self-hosting."
+}

@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./agent-identities": "./src/domain/agent-identities.ts",
     "./agent-inbox": "./src/domain/agent-inbox.ts",
+    "./assistant-conversation": "./src/conversation/index.ts",
     "./assistant-completion": "./src/domain/assistant/assistant-completion.ts",
     "./assistant-engine": "./src/domain/assistant/assistant-engine.ts",
     "./assistant-execution": "./src/domain/assistant/assistant-execution.ts",
@@ -21,17 +22,19 @@
     "./markdown-file-metadata": "./src/files/markdown-file-metadata.ts",
     "./plugin-data": "./src/domain/plugin-data.ts",
     "./plugin-sdk": "./src/domain/plugin-sdk.ts",
+    "./ui-tree": "./src/domain/ui-tree/index.ts",
     "./untrusted-data": "./src/domain/untrusted-data.ts",
     "./workspace-comments": "./src/domain/workspace-comments.ts",
     "./manifest.schema.json": "./manifest.schema.json"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "files": [
     "src",
     "manifest.schema.json",
     "LICENSE"
   ],
   "dependencies": {
+    "@autp/protocol": "0.1.0-alpha.2",
     "yaml": "^2.9.1"
   }
 }

@@ -112,3 +112,16 @@ it('resolves release assets and mirrors stylesheet ordering and attribute change
     aux.close();
   }
 });
+
+it('switches a doctype-less about:blank popup into Standards Mode', () => {
+  const { popup, opener } = fakePopup();
+  popup.document.doctype?.remove();
+  expect(popup.document.doctype).toBeNull();
+  const aux = openAuxWindow({ name: 'assistant', kind: 'assistant', title: 'Tano 助手', width: 480, height: 680 }, opener);
+  try {
+    expect(aux.document.doctype?.name).toBe('html');
+    expect(aux.document.compatMode).toBe('CSS1Compat');
+  } finally {
+    aux.close();
+  }
+});

@@ -1,6 +1,6 @@
 # 页面风格集
 
-MIT License。纯声明式布局插件，无脚本、配色或图标依赖。
+Apache-2.0 License。纯声明式布局插件，无脚本、配色或图标依赖。
 
 ```sh
 npm run plugin -- pack examples/plugins/theme-layouts

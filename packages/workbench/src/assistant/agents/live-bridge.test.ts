@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AssistantProposal } from '@tano/protocol';
 import { dispatchLiveBridgeRequest, updateTrackedLiveProposalStatus } from './live-bridge';
+import { WorkbenchUiTreeHost } from '../../ui-tree';
 
 function createDeps(overrides?: { readOnly?: boolean; safeMode?: boolean }) {
   const sampleProposal: AssistantProposal = {
@@ -19,22 +20,37 @@ function createDeps(overrides?: { readOnly?: boolean; safeMode?: boolean }) {
   const assistantExtension = {
     listTools: () => [
       { type: 'function' as const, function: { name: 'propose_workbench_overlay', description: '', parameters: {} } },
-      { type: 'function' as const, function: { name: 'capture_workbench_snapshot', description: '', parameters: {} } },
     ],
     executeTool: vi.fn(async (name: string) => {
       if (name === 'propose_workbench_overlay') {
         return { kind: 'proposal' as const, proposal: { ...sampleProposal } };
       }
-      if (name === 'capture_workbench_snapshot') {
-        return {
-          kind: 'result' as const,
-          data: { granularity: 'workspace', imageAttached: true },
-          attachments: [{ name: 'tano-workspace.png', mime: 'image/png', data: 'AAAA' }],
-        };
-      }
       return undefined;
     }),
   };
+
+  const uiTreeHost = new WorkbenchUiTreeHost({
+    hostName: 'Tano Live Test',
+    buildRoot: () => ({
+      root: {
+        id: 'workbench',
+        kind: 'app',
+        label: 'Tano',
+      },
+    }),
+    executeAction: () => {},
+  });
+  uiTreeHost.setCaptureHandler(async () => ({
+    mime: 'image/png',
+    base64: 'AAAA',
+    width: 800,
+    height: 600,
+    redacted: true,
+  }));
+  uiTreeHost.setVisualStateProvider(async () => ({
+    available: true,
+    themeMode: 'light',
+  }));
 
   const runtime = {
     native: true,
@@ -52,7 +68,7 @@ function createDeps(overrides?: { readOnly?: boolean; safeMode?: boolean }) {
     openPluginView: vi.fn(),
   } as unknown as Parameters<typeof dispatchLiveBridgeRequest>[1]['workspace'];
 
-  return { runtime, workspace, assistantExtension };
+  return { runtime, workspace, assistantExtension, uiTreeHost };
 }
 
 describe('Workbench Unified Capability Bus (dispatchLiveBridgeRequest)', () => {
@@ -65,7 +81,7 @@ describe('Workbench Unified Capability Bus (dispatchLiveBridgeRequest)', () => {
       deps,
     );
     expect(status.ok).toBe(true);
-    expect((status.data as { extensionTools: string[] }).extensionTools).toContain('capture_workbench_snapshot');
+    expect((status.data as { extensionTools: string[] }).extensionTools).toContain('propose_workbench_overlay');
 
     // 2. workspace mismatch rejected
     const mismatch = await dispatchLiveBridgeRequest(
@@ -100,13 +116,102 @@ describe('Workbench Unified Capability Bus (dispatchLiveBridgeRequest)', () => {
     expect(tracked.ok).toBe(true);
     expect((tracked.data as { written: boolean }).written).toBe(true);
 
-    // 5. visual.capture relays image attachment
+    // 5. visual.capture & ui.visual_state relay via unified uiTreeHost
+    const vis = await dispatchLiveBridgeRequest(
+      { requestId: 'r5b', method: 'ui.visual_state', params: {}, workspaceId: 'ws-live', clientName: 'codex', access: 'read' },
+      deps,
+    );
+    expect(vis.ok).toBe(true);
+    expect((vis.data as { ok: boolean; data: { themeMode: string } }).data.themeMode).toBe('light');
+
     const cap = await dispatchLiveBridgeRequest(
-      { requestId: 'r6', method: 'visual.capture', params: { target: { granularity: 'workspace' } }, workspaceId: 'ws-live', clientName: 'codex', access: 'read' },
+      { requestId: 'r6', method: 'visual.capture', params: {}, workspaceId: 'ws-live', clientName: 'codex', access: 'read' },
       deps,
     );
     expect(cap.ok).toBe(true);
     expect(cap.attachments).toHaveLength(1);
     expect(cap.attachments?.[0]?.mime).toBe('image/png');
+  });
+
+  it('dispatches AUTP ui.capabilities, ui.inspect, ui.query, and ui.act with risk enforcement', async () => {
+    const toggleSpy = vi.fn();
+    let sidebarOpen = true;
+    const uiTreeHost = new WorkbenchUiTreeHost({
+      hostName: 'Tano Test',
+      buildRoot: () => ({
+        focusedNodeId: 'tab:doc:1',
+        root: {
+          id: 'workbench',
+          kind: 'app',
+          state: { sidebar: sidebarOpen ? 'open' : 'collapsed' },
+          actions: [{ name: 'toggle_sidebar', description: '切换侧边栏', risk: 'reversible' }],
+          children: [
+            {
+              id: 'tab:doc:1',
+              kind: 'document_tab',
+              label: '草稿.md',
+              state: { dirty: true },
+              actions: [{ name: 'close', description: '关闭草稿标签', risk: 'confirm' }],
+            },
+          ],
+        },
+      }),
+      executeAction: (nodeId, action) => {
+        if (nodeId === 'workbench' && action === 'toggle_sidebar') {
+          sidebarOpen = !sidebarOpen;
+          toggleSpy();
+        }
+      },
+    });
+
+    const deps = {
+      runtime: { native: true, mobile: false, adapter: { mode: 'desktop' } } as never,
+      workspace: {
+        workspace: { id: 'ws-ui', path: '/tmp/ws-ui', readOnly: false, files: [] },
+        active: null,
+        installedPlugins: [],
+        pluginRuntime: [],
+      } as never,
+      uiTreeHost,
+    };
+
+    const caps = await dispatchLiveBridgeRequest(
+      { requestId: 'u1', method: 'ui.capabilities', params: {}, workspaceId: 'ws-ui', clientName: 'codex', access: 'read' },
+      deps,
+    );
+    expect(caps.ok).toBe(true);
+    expect((caps.data as { protocol: string; protocolVersion: string }).protocol).toBe('autp');
+
+    const inspected = await dispatchLiveBridgeRequest(
+      { requestId: 'u2', method: 'ui.inspect', params: { format: 'compact' }, workspaceId: 'ws-ui', clientName: 'codex', access: 'read' },
+      deps,
+    );
+    expect(inspected.ok).toBe(true);
+    expect((inspected.data as { compact: string }).compact).toContain('document_tab#tab:doc:1 "草稿.md"');
+
+    // read access denies reversible ui.act
+    const denied = await dispatchLiveBridgeRequest(
+      { requestId: 'u3', method: 'ui.act', params: { nodeId: 'workbench', action: 'toggle_sidebar' }, workspaceId: 'ws-ui', clientName: 'codex', access: 'read' },
+      deps,
+    );
+    expect(denied.ok).toBe(false);
+    expect(denied.code).toBe('access_denied');
+
+    // review access executes reversible ui.act
+    const executed = await dispatchLiveBridgeRequest(
+      { requestId: 'u4', method: 'ui.act', params: { nodeId: 'workbench', action: 'toggle_sidebar' }, workspaceId: 'ws-ui', clientName: 'codex', access: 'review' },
+      deps,
+    );
+    expect(executed.ok).toBe(true);
+    expect(toggleSpy).toHaveBeenCalledTimes(1);
+
+    // confirm action stages review proposal instead of executing silently
+    const staged = await dispatchLiveBridgeRequest(
+      { requestId: 'u5', method: 'ui.act', params: { nodeId: 'tab:doc:1', action: 'close', reason: '关闭草稿' }, workspaceId: 'ws-ui', clientName: 'claude-code', access: 'review' },
+      deps,
+    );
+    expect(staged.ok).toBe(true);
+    expect((staged.data as { status: string; proposalId: string }).status).toBe('awaiting_review');
+    expect((staged.data as { proposalId: string }).proposalId).toBeTruthy();
   });
 });

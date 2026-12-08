@@ -5,7 +5,12 @@
   "type": "module",
   "exports": {
     ".": "./src/App.vue",
+    "./assistant-conversation": "./src/assistant/conversation/index.ts",
     "./runtime": "./src/runtime.ts",
+    "./distro": "./src/shell/contributions/index.ts",
+    "./features": "./src/features.ts",
+    "./kernel/factory-tools": "./src/kernel/tool-definitions.ts",
+    "./ui-tree": "./src/ui-tree/index.ts",
     "./plugin-sdk": "./src/plugins/plugin-sdk.ts",
     "./plugins/data": "./src/plugins/runtime/plugin-data.ts",
     "./plugins/catalog": "./src/plugins/catalog/catalog.ts",
@@ -102,6 +107,7 @@
     "./workspace-welcome.ts": "./src/workspace/workspace-welcome.ts"
   },
   "dependencies": {
+    "@autp/dom": "0.1.0-alpha.2",
     "@fontsource-variable/inter": "^5.3.0",
     "@tano/editor": "0.18.0",
     "@tano/markdown": "0.18.0",
@@ -129,14 +135,15 @@
     "turndown-plugin-gfm": "^1.0.2",
     "unified": "^11.0.5",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "@tano/kernel": "0.18.0"
   },
   "devDependencies": {
     "@types/d3-force": "^3.0.10",
     "@types/papaparse": "^5.3.16",
     "@types/turndown": "^5.0.6"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "files": [
     "src",
     "LICENSE"

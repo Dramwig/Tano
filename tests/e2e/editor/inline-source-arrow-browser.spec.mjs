@@ -14,9 +14,9 @@ for (const [key, content, selector, initial, expanded, prefix] of [
     await page.goto('http://127.0.0.1:43845');
     await expect(page).toHaveURL('http://127.0.0.1:43845/');
     await expect(page).toHaveTitle(/Tano|同页/);
-    await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+    await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
     await page.evaluate(async content => {
-      const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+      const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
       await store.create('inline-arrow.md', false, content);
     }, content);
     const prose = page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true });
@@ -45,7 +45,7 @@ for (const [key, content, selector, initial, expanded, prefix] of [
       range.setEnd(selection.anchorNode, selection.anchorOffset);
       return range.toString();
     })).toBe(prefix);
-    expect(await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toBe(content);
+    expect(await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content)).toBe(content);
     await expect(page.locator('vite-error-overlay')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath('underline-revealed.png') });
     // One more arrow enters one field; the sibling no longer touches the caret.

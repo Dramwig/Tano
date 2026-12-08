@@ -48,7 +48,7 @@ export function assistantSystemMessages(options: {
   skillsCatalog?: readonly { name: string; description: string; source: string }[];
 }): AssistantWireMessage[] {
   const names = new Set(options.tools.map(tool => tool.function.name));
-  const hasShell = names.has('shell') || names.has('shell_exec');
+  const hasShell = names.has('shell');
   const common = [
     commonRulesBase[0]!,
     hasShell ? shellBoundaryRule : strictBoundaryRule,
@@ -62,10 +62,10 @@ export function assistantSystemMessages(options: {
     const hasUnifiedFiles = names.has('read') && names.has('edit');
     if (hasUnifiedFiles) {
       common.push('当前提供统一文件原语（find / grep / read / edit / write）与按需工具加载（load_tools）。Markdown 文档、.table.json 数据表与源码/配置文件均可通过同一套文件工具读写，宿主内部自动路由。');
-    } else {
-      common.push(names.has('edit_document')
-        ? '当前提供统一文档操作工具（默认直接执行，需审阅建议时传 mode="review"）。'
-        : '当前宿主未提供直接执行能力，只能调用 propose_* 提出具体操作建议，等待用户采纳。');
+    } else if (names.has('edit_document')) {
+      common.push('当前提供统一文档操作工具（默认直接执行，需审阅建议时传 mode="review"）。');
+    } else if (names.has('propose_edit') || names.has('propose_create')) {
+      common.push('工作区文档变更通过 propose_* 生成审阅建议，等待用户采纳。');
     }
     if (names.has('edit_document') || names.has('propose_edit') || hasUnifiedFiles) {
       common.push(editDocumentRules, tableRules);

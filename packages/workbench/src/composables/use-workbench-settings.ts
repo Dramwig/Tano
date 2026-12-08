@@ -9,7 +9,6 @@ import { SETTINGS_TAB_ID } from '../settings/settings-tab';
 import type { SettingsPageId } from '../settings/settings-window';
 import type { useUpdatesStore } from '../stores/updates';
 import type { useWorkspaceStore } from '../stores/workspace';
-import type { WindowContext } from '../windows/context';
 import type { useAuxiliaryWindows } from '../windows/manager';
 import { native } from '../workspace/adapter';
 import type { useWorkbenchModals } from './use-workbench-modals';
@@ -22,7 +21,6 @@ export interface WorkbenchSettingsDeps {
   workspaceAdapter: WorkspaceAdapter;
   extensions: WorkbenchExtensions;
   auxiliaryWindows: ReturnType<typeof useAuxiliaryWindows>;
-  activeWindow: Ref<WindowContext>;
   navigationContext: Ref<'home' | 'workspace'>;
   compactPanes: Ref<boolean>;
   sidebar: Ref<boolean>;
@@ -44,7 +42,6 @@ export function useWorkbenchSettings(deps: WorkbenchSettingsDeps) {
     workspaceAdapter,
     extensions,
     auxiliaryWindows,
-    activeWindow,
     navigationContext,
     compactPanes,
     sidebar,
@@ -79,9 +76,7 @@ export function useWorkbenchSettings(deps: WorkbenchSettingsDeps) {
     openingSettingsWindow.value = true;
     settingsPanel.value = false;
     try {
-      activeWindow.value = (
-        await auxiliaryWindows.open('settings', 'settings', t('设置') + ' — Tano / 同页')
-      ).context;
+      await auxiliaryWindows.open('settings', 'settings', t('设置') + ' — Tano / 同页');
     } catch (error) {
       settingsPanel.value = true;
       store.report(error);

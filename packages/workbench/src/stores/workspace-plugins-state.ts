@@ -48,6 +48,7 @@ import {
   pluginWorkbenchViews,
   type PluginInteraction,
 } from '../plugins/workbench';
+import { useWorkbenchContributions } from '../shell/contributions/registry';
 import { resolveOverlayExtension, type WorkbenchOverlaySnapshot, type WorkbenchRuntime } from '../runtime';
 import type { ObjectRecord } from '../objects/workspace-objects';
 import { WorkspacePluginRuntime } from '../plugins/workspace-plugin-runtime';
@@ -112,6 +113,8 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
     touchNavigation,
   } = deps;
 
+  const contributions = useWorkbenchContributions();
+  const pluginsEnabled = computed(() => !contributions.isGroupUnavailable('plugins'));
   const pluginAttachmentReader = new PluginAttachmentReader();
   let pluginEditorBridge: PluginEditorBridge | undefined;
   let pluginAiRunner: PluginAiRunner | undefined;
@@ -239,16 +242,16 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
   const { policy: pluginHost, executor: pluginExecutor, developer: pluginDeveloper } = pluginServices;
   onScopeDispose(() => pluginServices.dispose());
 
-  const pluginViews = computed(() => pluginWorkbenchViews(installedPlugins.value));
+  const pluginViews = computed(() => pluginsEnabled.value ? pluginWorkbenchViews(installedPlugins.value) : []);
   const pluginCommands = computed(() => pluginWorkbenchCommands(pluginRuntime.value));
   const pluginFileHandlers = computed(() =>
-    pluginWorkbenchFileHandlers(installedPlugins.value, pluginRuntime.value),
+    pluginsEnabled.value ? pluginWorkbenchFileHandlers(installedPlugins.value, pluginRuntime.value) : [],
   );
   const pluginSlashCommands = computed(() =>
-    pluginWorkbenchSlashCommands(installedPlugins.value, pluginRuntime.value),
+    pluginsEnabled.value ? pluginWorkbenchSlashCommands(installedPlugins.value, pluginRuntime.value) : [],
   );
   const pluginCodeBlockRenderers = computed(() =>
-    pluginWorkbenchCodeBlockRenderers(installedPlugins.value, pluginRuntime.value),
+    pluginsEnabled.value ? pluginWorkbenchCodeBlockRenderers(installedPlugins.value, pluginRuntime.value) : [],
   );
   const pluginDecorationsFor = (fileId: string) =>
     pluginWorkbenchDecorations(pluginRuntime.value, fileId);
@@ -265,6 +268,25 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
       })),
   );
   const pluginError = ref('');
+  function syncPluginExecutor(current: Workspace) {
+    if (pluginsEnabled.value) pluginExecutor.sync(current, installedPlugins.value, overlaySnapshot.value.safeMode);
+  }
+
+  watch(pluginsEnabled, enabled => {
+    if (enabled) {
+      if (workspace.value && installedPluginWorkspace.value === workspace.value.id) {
+        syncPluginExecutor(workspace.value);
+      }
+      return;
+    }
+    pluginExecutor.dispose();
+    pluginDeveloper.stop();
+    activePluginSidebar.value = '';
+    activeDocumentPluginSidebar.value = '';
+    pluginSettingsRequest.value = undefined;
+    cancelActivePluginDialog(t('该模块已停用'));
+    clearPluginToasts();
+  }, { flush: 'sync' });
 
   watch(
     () => workspace.value?.id,
@@ -379,7 +401,7 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
     () => (workspace.value ? ([workspace.value.id, overlaySnapshot.value.safeMode] as const) : null),
     (current, previous) => {
       if (current && previous && current[0] === previous[0] && current[1] !== previous[1] && workspace.value) {
-        pluginExecutor.sync(workspace.value, installedPlugins.value, current[1]);
+        syncPluginExecutor(workspace.value);
       }
     },
   );
@@ -405,7 +427,7 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
       installedPlugins.value = installed;
       installedPluginWorkspace.value = current.id;
       personalCodePluginPolicy.value = pluginHost.personalCodePluginPolicy();
-      pluginExecutor.sync(current, installedPlugins.value, overlaySnapshot.value.safeMode);
+      syncPluginExecutor(current);
       pluginError.value = '';
     } catch (error) {
       pluginExecutor.dispose();
@@ -483,7 +505,24 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
     });
   }
 
+  function queryPluginUiTree(pluginId: string, viewId: string) {
+    if (!workspace.value) return Promise.resolve([]);
+    return pluginExecutor.queryPluginUiTree(pluginId, viewId);
+  }
+
+  function executePluginUiTreeAction(
+    pluginId: string,
+    viewId: string,
+    nodeId: string,
+    action: string,
+    args: Record<string, unknown>,
+  ) {
+    if (!workspace.value) return Promise.reject(new Error('请先打开工作区'));
+    return pluginExecutor.executePluginUiTreeAction(pluginId, viewId, nodeId, action, args);
+  }
+
   function interactWithPlugin(interaction: PluginInteraction) {
+    if (!pluginsEnabled.value) return Promise.reject(new Error(t('该模块已停用')));
     if (workspace.value?.id !== interaction.workspaceId)
       return Promise.reject(new Error('工作区已切换，请重新打开插件界面'));
     return pluginExecutor.invoke(
@@ -637,6 +676,8 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
     interactWithPlugin,
     invokePluginAssistantTool,
     queryPluginAssistantContext,
+    queryPluginUiTree,
+    executePluginUiTreeAction,
     setPluginAiRunner: (runner?: PluginAiRunner) => {
       pluginAiRunner = runner;
     },

@@ -15,9 +15,9 @@ async function settleProperties(panel) {
 
 test('document properties collapse once without a second native disclosure transition', async ({ page }) => {
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('collapse-properties.md', false, '---\nowner: Tester\nscore: 100\n---\n\n# Properties\n');
   });
   const panel = page.locator('.frontmatter-panel');
@@ -49,16 +49,21 @@ test('document properties collapse once without a second native disclosure trans
 
 test('property text keeps its geometry throughout press and editor replacement', async ({ page }) => {
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('press-layout.md', false, '---\nupdated_at: 2026-09-26T09:00:00+08:00\n---\n\n# Press feedback\n');
   });
   const panel = page.locator('.frontmatter-panel');
   await expect(panel).toBeVisible();
-  await panel.evaluate(el => { el.open = true; });
-  await settleProperties(panel);
+  // Wait for the new document's properties, then open the panel as a user would.
+  // Setting details.open during the file switch could be undone by the remount.
   const row = panel.locator('[data-property-name="updated_at"]');
+  await row.waitFor({ state: 'attached' });
+  await panel.locator('summary').click();
+  await expect(panel).toHaveAttribute('open', '');
+  await expect(row).toBeVisible();
+  await settleProperties(panel);
   async function press(button, editor, heldFrames) {
     const before = await button.boundingBox();
     await page.mouse.move(before.x + 12, before.y + 11);
@@ -128,14 +133,13 @@ test('property text keeps its geometry throughout press and editor replacement',
 
 test('null placeholder stays in place when entering and leaving editing', async ({ page }) => {
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('null-layout.md', false, '---\nempty: null\nafter: next row\n---\n\n# Null property\n');
   });
   const panel = page.locator('.frontmatter-panel');
   await expect(panel).toBeVisible();
-  await panel.evaluate(el => { el.open = true; });
   const row = panel.locator('[data-property-name="empty"]');
   const next = panel.locator('[data-property-name="after"]');
   const metrics = locator => locator.evaluate(el => {
@@ -144,6 +148,11 @@ test('null placeholder stays in place when entering and leaving editing', async 
   });
   for (const width of [1280, 500]) {
     await page.setViewportSize({ width, height: 900 });
+    await expect(row).toBeAttached();
+    if (!(await panel.locator('.frontmatter-chevron').evaluate(el => el.classList.contains('is-expanded')))) {
+      await panel.locator('summary').click();
+    }
+    await settleProperties(panel);
     const preview = row.locator('.frontmatter-property-value');
     await expect(preview).toBeVisible();
     await settleProperties(panel);
@@ -156,7 +165,7 @@ test('null placeholder stays in place when entering and leaving editing', async 
     await expect(placeholder).toHaveText(label);
     await settleProperties(panel);
     expect(await metrics(placeholder)).toEqual(before);
-    expect(await textInk(page, placeholder)).toEqual(ink);
+    await expect.poll(() => textInk(page, placeholder)).toEqual(ink);
     expect(await metrics(next)).toEqual(following);
     await row.locator('.frontmatter-name-input').press('Tab');
     await expect(placeholder).toHaveCount(0);
@@ -184,14 +193,15 @@ async function textInk(page, locator) {
 test('multiline property editors and validation stay inside their row', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('json-layout.md', false, '---\ndescription: |\n  First line of a multiline string.\n  Second line keeps its line break.\nnested:\n  owner: Tester\n  score: 100\nitems:\n  - name: Document\n    done: true\n  - name: Attachment\n    done: false\nenabled: true\ndisabled: false\nafter: next row\n---\n\n# JSON properties\n');
   });
   const panel = page.locator('.frontmatter-panel');
-  await expect(panel).toBeVisible();
-  await panel.evaluate(el => { el.open = true; });
+  await panel.locator('summary').click();
+  await expect(panel).toHaveAttribute('open', '');
+  await settleProperties(panel);
   const assertContained = async () => {
     await expect.poll(() => panel.evaluate(el => {
       const row = el.querySelector('.is-editing');

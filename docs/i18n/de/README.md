@@ -11,4 +11,4 @@ Tano ist ein File-Native Workspace, in dem echte Dateien die Quelle der Inhalte 
 | [Arbeiten mit Agenten](agent-workflow.md) | Lokales MCP und bedingte Schreibvorgänge |
 | [Sicherung und Wiederherstellung](backup-recovery.md) | Sicherungsumfang und Wiederherstellung |
 | [Builds und Releases](releases.md) | Desktop-Pakete und signierte Updates |
-| [Lizenz und Umfang](license.md) | MIT und Hinweise zu Drittanbietern |
+| [Lizenz und Umfang](license.md) | Apache-2.0 und Hinweise zu Drittanbietern |

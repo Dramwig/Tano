@@ -45,7 +45,7 @@ function fixture(sections) {
 async function frames() { await page.evaluate(async () => { for(let i=0;i<3;i++) await new Promise(requestAnimationFrame); }); }
 async function measureOpen(path, marker) {
   return page.evaluate(async ({path,marker}) => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     const tasks = [];
     const observer = new PerformanceObserver(list => tasks.push(...list.getEntries().map(e => ({start:e.startTime,duration:e.duration}))));
     observer.observe({type:'longtask'});
@@ -95,9 +95,9 @@ async function scroll(label, diagnostic = false) {
 }
 try {
   await page.goto(origin);
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await page.evaluate(async () => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('baseline.md', false, '# 对照文档\n\n短文档。\n');
   });
   await page.waitForSelector('.ProseMirror'); await frames();
@@ -107,7 +107,7 @@ try {
     const content = fixture(sections), path = `long-${sections}.md`, marker = `第 ${sections} 节`;
     await writeFile(`${root}/${path}`,content);
     await page.evaluate(async ({path,content})=>{
-      const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+      const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
       await store.create(path,false,content);
     },{path,content});
     await page.waitForFunction(marker=>document.querySelector('.ProseMirror')?.textContent.includes(marker),marker,{timeout:60000});
@@ -116,7 +116,7 @@ try {
     for(let round=0;round<3;round++) {
       await measureOpen('baseline.md','短文档。');
       await page.evaluate(async path=>{
-        const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+        const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
         const doc = store.documents.find(d=>d.path===path); if(doc) await store.close(doc.id);
       },path);
       opens.push(await measureOpen(path,marker));

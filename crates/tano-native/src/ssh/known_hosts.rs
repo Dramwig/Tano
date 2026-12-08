@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Strict SSH host key verification (TOFU + MITM hard-block).
 //! Checks user's `~/.ssh/known_hosts` (read-only) and `app_data_dir/ssh-known-hosts` (managed).
 

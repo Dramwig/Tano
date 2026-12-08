@@ -1,16 +1,16 @@
 # Core package distribution
 
-Tano Core is distributed as five npm packages and one Rust crate. Public import
-names remain `@tano/protocol`, `@tano/markdown`, `@tano/editor`, `@tano/workbench`
+Tano Core is distributed as six npm packages and one Rust crate. Public import
+names include `@tano/kernel`, `@tano/protocol`, `@tano/markdown`, `@tano/editor`, `@tano/workbench`
 and `@tano/mcp`. Registry packages use the owned `@tano.page` scope; npm aliases
 preserve the import names. `tano-native` is published to crates.io.
 
-All six packages identify the same stable Core version and clean source commit.
+All seven packages identify the same stable Core version and clean source commit.
 The current packages distribute TypeScript/Vue sources for the consumer's
 Vue/Vite/esbuild toolchain. Install TypeScript in the consumer's build toolchain
 so Vue can resolve imported component prop types. The MCP package contains its
-standalone CJS executable.
-This does not change the public/private repository boundary or MIT licensing.
+standalone CJS executable. The kernel ships compiled ESM, TypeScript declarations and source maps.
+This does not change the public/private repository boundary or Apache-2.0 licensing.
 
 ## When publication is required
 
@@ -20,12 +20,11 @@ not automatically require another Core publication:
 | Change being delivered | Core action |
 | --- | --- |
 | Only the private cloud overlay, website, API or deployment configuration changes | Keep the existing Core version, source pin and package locks; release Product as needed |
-| Shipped shared Core code, dependencies or distribution contents change | Create a new Core version and publish all five npm packages plus the Rust crate at that same version, even if only one package changed |
+| Shipped shared Core code, dependencies or distribution contents change | Create a new Core version and publish all six npm packages plus the Rust crate at that same version, even if only one package changed |
 | Product adopts an already published Core version | Sync its existing registry manifest and update consumer locks; do not publish those versions again |
 | Retry the same approved release or deploy an unchanged artifact | Reuse the immutable Core packages; identical publication retries may skip existing artifacts |
 
-The six packages currently form one versioned release set. They are not six npm
-packages: five use npm and `tano-native` uses crates.io. Do not mix Core versions
+The release set contains six npm packages and the `tano-native` crate. Do not mix Core versions
 or publish directly from the private Product repository. Ordinary Git commits,
 documentation edits and development builds do not trigger publication.
 
@@ -46,9 +45,9 @@ npm run core:publish -- --dry-run
 ```
 
 The preparation command creates `artifacts/core-registry/core-registry.json`,
-five `.tgz` archives and one `.crate`. Preparation may preview dirty development
+six `.tgz` archives and one `.crate`. Preparation may preview dirty development
 sources, but publication rejects them. The smoke command serves these exact
-archives from a temporary local registry, installs the five packages with their
+archives from a temporary local registry, installs the six packages with their
 real npm aliases, builds a Vue workbench and exercises the shipped MCP executable.
 
 Follow [release automation](release-automation.md) for changelog review, release
@@ -99,7 +98,7 @@ the computer retained the credentials. See the
 For local publication without repeated browser prompts, the rules as of
 2026-10-28 allow a granular access token with these settings:
 
-- Limit package/scope access to the five published `@tano.page` Core packages.
+- Limit package/scope access to the six published `@tano.page` Core packages.
 - Select read and write permission that allows direct publication, rather than
   stage-only permission, and enable **Bypass 2FA** when creating the token.
 - Choose an appropriate expiry; write tokens have a maximum lifetime of 90 days.
@@ -143,7 +142,7 @@ completion or failure. Dry runs do not need this credential.
 An absent, expired, or invalid credential stops the publication before any crate
 or npm package is uploaded. The publisher does not fall back to a login session
 and repeated browser prompts. `core:auth:status -- --check` verifies identity and
-reads back the registry's token metadata to check the exact five-package write
+reads back the registry's token metadata to check the exact six-package write
 scope, bypass 2FA and server-side expiry, without uploading anything. Account
 access changes or package policies that disallow tokens can still prevent a
 publication. No extra version is published to test authentication.
@@ -183,7 +182,7 @@ existing version with different contents stops publication. A partial publicatio
 can be resumed with the same source and artifacts. Changed content needs a new
 Core version. Never retarget tags or overwrite registry versions.
 
-After all six packages are available, attach `core-registry.json` to the Core
+After all seven packages are available, attach `core-registry.json` to the Core
 GitHub Release using `node scripts/core/publish-core-manifest.mjs core-vX.Y.Z`.
 Create that Release from the existing immutable tag first if necessary. The
 manifest upload refuses to overwrite an asset with different contents. Registry
@@ -209,7 +208,7 @@ local acceptance; the workflow refuses a smoke receipt for different bytes.
 npm run core:sync -- --registry https://github.com/Dramwig/Tano/releases/download/core-vX.Y.Z/core-registry.json
 ```
 
-The consumer verifies all six downloaded artifacts before changing pins, installs
+The consumer verifies all seven downloaded artifacts before changing pins, installs
 exact npm aliases, changes Cargo to the exact registry crate and verifies both
 locks. It then stops tracking old tarballs/native snapshots while preserving local
 files, and runs the cloud checks. A configuration backup is kept under the cloud
@@ -224,3 +223,14 @@ they must not replace registry pins in a published consumer.
 
 Stopping tracking prevents future archive growth. It does not remove existing
 Git history, and this migration does not rewrite that history.
+
+### First publication of the kernel
+
+The existing package-specific token grants write access only to its named packages.
+It cannot create `@tano.page/kernel`. At the first coordinated release, an authorized
+scope maintainer must publish the **prepared registry archive for that release**
+with interactive npm authentication and 2FA. Verify its version, integrity and
+`tanoCore.sourceCommit` against the release manifest. Then run the credential setup
+for all six existing package names and resume the normal publisher, which checks
+and skips the matching version. A placeholder at the final version would prevent
+the verified archive from being published. See the credential setup above.

@@ -15,6 +15,8 @@ Tano is a File-Native Workspace: real files remain the source of truth while peo
 | [Cloud Extension API](architecture/cloud-extension.md) | Optional overlay contract and repository boundary |
 | [Workspace Contract v1 (ZH)](architecture/workspace-contract.md) | File, Object, View, stable IDs, provenance, and conflicts |
 | [Product strategy (ZH)](architecture/product-strategy.md) | File-Native Workspace positioning and delivery order |
+| [ADR 0001: Agent-native kernel (ZH)](architecture/agent-native-kernel.md) | Kernel/distro split, self-hosting, execution domains, roadmap |
+| [Standalone kernel](../packages/kernel/README.md) · [Public ABI](../packages/kernel/ABI.md) | Module and harness compatibility, host adapters and executor conformance |
 | [Git and version history (ZH)](architecture/git.md) | Local Git inspection and cloud history boundary |
 | [Workspace sync and Git backend (ZH)](architecture/git-sync.md) | Workspace sync architecture with Git backend |
 | [Reliable Sync / Cloud (ZH)](architecture/reliable-sync.md) | Reliable sync contract and boundaries |
@@ -30,6 +32,7 @@ Tano is a File-Native Workspace: real files remain the source of truth while peo
 | [Tano Assistant (ZH)](ai/assistant.md) | BYOK connections, references, review, and external proposals |
 | [Assistant evaluation (ZH)](ai/assistant-evaluation.md) | Real-model acceptance and scoring rubric |
 | [AI / LLM collaboration plan (ZH)](ai/ai-collaboration.md) | Current implementation, boundaries, and roadmap |
+| [Assistant conversation view protocol (ZH)](ai/assistant-conversation.md) | Host-owned conversations, candidate probes, sandbox events and intents |
 | [Chat and assistant boundary (ZH)](ai/chat-and-assistant.md) | Boundary between cloud chat and local agents |
 | [Agent Core contribution guide (ZH)](ai/agent-core-contribution.md) | Sanitized diagnostics and open-source Core issue/PR workflow |
 
@@ -86,7 +89,7 @@ Tano is a File-Native Workspace: real files remain the source of truth while peo
 
 | Document | Topic |
 | --- | --- |
-| [License and scope](policy/license.md) | MIT license and repository scope |
+| [License and scope](policy/license.md) | Apache-2.0 license and repository scope |
 | [Code signing policy](policy/code-signing-policy.md) ([中文](policy/code-signing-policy.zh.md)) | Local signing scope, roles, and status |
 | [Tano Local privacy policy](policy/local-privacy.md) ([中文](policy/local-privacy.zh.md)) | Local data, requests, and optional connections |
 | [SignPath application materials](policy/signpath-application.md) | Historical SignPath submission materials and checklist |

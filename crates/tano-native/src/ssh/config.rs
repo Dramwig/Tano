@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! OpenSSH `~/.ssh/config` parser and Tano-managed SSH host/settings registry.
 //! `~/.ssh/config` is strictly read-only; Tano stores user-saved hosts and settings
 //! in `app_data_dir/ssh-hosts.json` and `app_data_dir/ssh-settings.json`.

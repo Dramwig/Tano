@@ -110,6 +110,8 @@ export interface AssistantProposal {
   error?: string;
   /** Once published, per-edit review belongs to the portable document records. */
   suggestionGroupId?: string;
+  /** Host receipt for a completed reversal, persisted with the session. */
+  undone?: boolean;
   /** Present only when kind === 'plugin' (write/external plugin tool awaiting confirmation). */
   pluginAction?: AssistantProposalPluginAction;
   /** Present only when kind === 'extension' (host extension action awaiting confirmation). */
@@ -135,6 +137,7 @@ export type AssistantTerminationReason = 'completed' | 'cancelled' | 'interrupte
 export interface AssistantQuestion {
   id: string;
   question: string;
+  multiple?: boolean;
   options?: string[];
 }
 export interface AssistantQuestionAnswer {
@@ -156,14 +159,15 @@ export function parseAssistantQuestions(value: unknown): AssistantQuestion[] {
   const ids = new Set<string>();
   return value.map(item => {
     if (!item || typeof item !== 'object' || Array.isArray(item) ||
-        Object.keys(item).some(key => !['id', 'question', 'options'].includes(key)) ||
+        Object.keys(item).some(key => !['id', 'question', 'options', 'multiple'].includes(key)) ||
+        (item.multiple !== undefined && typeof item.multiple !== 'boolean') ||
         typeof item.id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(item.id) || ids.has(item.id) ||
         typeof item.question !== 'string' || !item.question.trim() || item.question.length > 1000 ||
         (item.options !== undefined && (!Array.isArray(item.options) || item.options.length > 8 ||
           item.options.some((option: unknown) => typeof option !== 'string' || !option.trim() || option.length > 200) ||
           new Set(item.options).size !== item.options.length))) throw new Error('询问用户的问题格式无效');
     ids.add(item.id);
-    return { id: item.id, question: item.question, ...(item.options?.length ? { options: [...item.options] } : {}) };
+    return { id: item.id, question: item.question, ...(item.multiple && { multiple: true }), ...(item.options?.length ? { options: [...item.options] } : {}) };
   });
 }
 export function parseAssistantAnswers(value: unknown, questions: readonly AssistantQuestion[]): AssistantQuestionAnswer[] {
@@ -190,6 +194,12 @@ export interface AssistantMediaAttachment {
   data: string;
 }
 
+export type AssistantAgentSuiteEvent = { version: string; hash: string } & (
+  | { kind: 'switched' }
+  | { kind: 'discarded'; reason: string }
+  | { kind: 'first-call-failed'; error: string }
+);
+
 export interface AssistantMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -203,6 +213,7 @@ export interface AssistantMessage {
   proposals?: AssistantProposal[];
   toolResults?: AssistantToolResult[];
   activity?: AssistantActivity[];
+  agentSuiteEvents?: AssistantAgentSuiteEvent[];
   userInputs?: AssistantUserInput[];
   usage?: { input: number; output: number };
   state?: 'running' | 'waiting' | 'completed' | 'cancelled' | 'failed' | 'interrupted';
@@ -338,6 +349,14 @@ export function parseAssistantSession(value: unknown): AssistantSession {
         (message.rules && (!Array.isArray(message.rules) || message.rules.length > 2 || message.rules.some(path => !text(path, 220)))))
       throw new Error('助手消息格式无效，原记录已保留');
     ids.add(message.id);
+    if (message.agentSuiteEvents !== undefined &&
+      (message.role !== 'assistant' || !Array.isArray(message.agentSuiteEvents) || message.agentSuiteEvents.length > 16 ||
+        message.agentSuiteEvents.some(event => !event || !text(event.version, 80) || !event.version.trim() ||
+          typeof event.hash !== 'string' || !/^[0-9a-f]{64}$/.test(event.hash) ||
+          (event.kind === 'discarded' ? !text(event.reason, 1000)
+            : event.kind === 'first-call-failed' ? !text(event.error, 1000) : event.kind !== 'switched')))) {
+      throw new Error('Agent 工具链切换记录格式无效');
+    }
     if (message.userInputs !== undefined) {
       if (message.role !== 'assistant' || !Array.isArray(message.userInputs) || message.userInputs.length > 8)
         throw new Error('助手提问记录格式无效');
@@ -431,6 +450,7 @@ export function parseAssistantSession(value: unknown): AssistantSession {
             !text(proposal.preview.after, 512_000) || !text(proposal.preview.path, 220) ||
             (proposal.preview.destination !== undefined && (!['rename', 'move'].includes(proposal.kind) || !text(proposal.preview.destination, 220))) ||
             (proposal.preview.diskHash !== null && !text(proposal.preview.diskHash, 128)))) ||
+          (proposal.undone !== undefined && typeof proposal.undone !== 'boolean') ||
           (proposal.applied && (!text(proposal.applied.before, 512_000) ||
             !text(proposal.applied.after, 512_000) || !text(proposal.applied.hash, 128) ||
             !text(proposal.applied.fileId, 80) ||

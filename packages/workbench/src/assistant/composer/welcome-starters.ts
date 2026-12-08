@@ -2,8 +2,10 @@ import type { Component } from 'vue';
 import {
   AlignLeft,
   CircleCheck,
+  Code2,
   Combine,
   FilePen,
+  FileText,
   GitCompareArrows,
   Languages,
   Layers,
@@ -15,6 +17,8 @@ import {
   ScanText,
   Search,
   SearchCheck,
+  Sheet,
+  Sparkles,
   Eye,
 } from 'lucide-vue-next';
 import type { AssistantCopy } from '@tano/protocol/assistant-language';
@@ -23,20 +27,48 @@ import type { AssistantCopy } from '@tano/protocol/assistant-language';
  * What the composer currently carries. The welcome screen adapts its heading
  * and starters to it so each state advertises the actions that fit.
  */
-export type ComposerContextKind = 'selection' | 'document' | 'documents' | 'attachments' | 'workspace';
+export type ComposerContextKind =
+  | 'selection'
+  | 'document'
+  | 'code'
+  | 'table'
+  | 'image'
+  | 'pdf'
+  | 'documents'
+  | 'attachments'
+  | 'workspace';
+
+export type ActiveFileKind = 'document' | 'code' | 'table' | 'image' | 'pdf' | 'file';
 
 export interface ComposerContextState {
   hasSelection: boolean;
   fileCount: number;
   attachmentCount: number;
   hasActiveDocument: boolean;
+  activeFileKind?: ActiveFileKind;
+  attachmentKinds?: readonly ('image' | 'pdf' | 'file')[];
 }
 
 export function composerContextKind(state: ComposerContextState): ComposerContextKind {
   if (state.hasSelection) return 'selection';
   if (state.fileCount >= 2) return 'documents';
-  if (state.attachmentCount > 0 && state.fileCount === 0) return 'attachments';
-  if (state.fileCount === 1 || state.hasActiveDocument) return 'document';
+  if (state.attachmentCount > 0 && state.fileCount === 0) {
+    if (state.attachmentKinds?.length) {
+      if (state.attachmentKinds.every(kind => kind === 'image')) return 'image';
+      if (state.attachmentKinds.every(kind => kind === 'pdf')) return 'pdf';
+    }
+    return 'attachments';
+  }
+  if (state.fileCount === 1 || state.hasActiveDocument || state.activeFileKind) {
+    switch (state.activeFileKind) {
+      case 'table': return 'table';
+      case 'code': return 'code';
+      case 'image': return 'image';
+      case 'pdf': return 'pdf';
+      case 'file': return 'attachments';
+      default: return 'document';
+    }
+  }
   return 'workspace';
 }
 
@@ -80,15 +112,59 @@ export function welcomeStarters(
         { id: 'documents-tasks', label: t('汇总待办事项'), icon: ListChecks,
           prompt: t('请汇总所有参考文档中的待办事项，列出行动、负责人和截止时间；未明确的信息请标为待确认。') },
       ];
+    case 'image':
+      return [
+        { id: 'image-describe', label: t('描述图片内容'), icon: Eye, attachActiveDocument: true,
+          prompt: t('请详细描述图片中的主要内容、画面细节与关键信息。') },
+        { id: 'image-ocr', label: t('识别图中文字'), icon: ScanText, attachActiveDocument: true,
+          prompt: t('请识别并提取图片中的所有文字，按原有排版整理为 Markdown。') },
+        { id: 'image-analyze', label: t('解读图表与信息'), icon: Lightbulb, attachActiveDocument: true,
+          prompt: t('请解读图片中的图表、界面或信息结构，提炼核心结论。') },
+        { id: 'image-note', label: t('整理成一篇笔记'), icon: Combine, attachActiveDocument: true,
+          prompt: t('请根据图片内容整理成一篇结构清晰的 Markdown 笔记，包含标题、章节和核心要点。') },
+      ];
+    case 'pdf':
+      return [
+        { id: 'pdf-summary', label: t('总结核心要点'), icon: AlignLeft, attachActiveDocument: true,
+          prompt: t('请总结这份 PDF 文档的核心观点、结构与关键结论。') },
+        { id: 'pdf-extract', label: t('提取关键信息'), icon: ScanText, attachActiveDocument: true,
+          prompt: t('请提取这份 PDF 中的关键数据、术语、日期与重要条目。') },
+        { id: 'pdf-note', label: t('整理成一篇笔记'), icon: Combine, attachActiveDocument: true,
+          prompt: t('请将这份 PDF 的内容整理成一篇结构清晰的 Markdown 笔记，包含标题、章节和核心要点。') },
+        { id: 'pdf-translate', label: t('翻译主要内容'), icon: Languages, attachActiveDocument: true,
+          prompt: t('请结合对话上下文，将这份 PDF 的主要内容翻译为合适的目标语言，并保留原有结构。') },
+      ];
+    case 'table':
+      return [
+        { id: 'table-summary', label: t('总结数据趋势'), icon: Sheet, attachActiveDocument: true,
+          prompt: t('请分析这张数据表的整体情况、关键指标与主要趋势，给出简明总结。') },
+        { id: 'table-check', label: t('检查异常与缺失'), icon: SearchCheck, attachActiveDocument: true,
+          prompt: t('请检查这张数据表中的异常值、重复记录、缺失项或格式不一致之处，并逐条列出。') },
+        { id: 'table-report', label: t('整理成分析报告'), icon: Combine, attachActiveDocument: true,
+          prompt: t('请根据这张数据表整理一份结构化的 Markdown 分析报告，包含摘要、关键发现和建议。') },
+        { id: 'table-views', label: t('筛选与分组建议'), icon: ListChecks, attachActiveDocument: true,
+          prompt: t('请根据这张数据表的字段结构，建议最有价值的筛选、分组与统计视角。') },
+      ];
+    case 'code':
+      return [
+        { id: 'code-explain', label: t('解释代码逻辑'), icon: Code2, attachActiveDocument: true,
+          prompt: t('请解释这份代码文件的整体结构、核心逻辑和关键函数的作用。') },
+        { id: 'code-review', label: t('排查潜在问题'), icon: SearchCheck, attachActiveDocument: true,
+          prompt: t('请审查这份代码，指出潜在的缺陷、边界情况、性能或安全隐患，并给出改进建议。') },
+        { id: 'code-refactor', label: t('优化与重构建议'), icon: Sparkles, attachActiveDocument: true,
+          prompt: t('请给出这份代码的可读性优化与重构建议，说明改动理由。') },
+        { id: 'code-docs', label: t('补充注释与说明'), icon: FileText, attachActiveDocument: true,
+          prompt: t('请为这份代码的核心接口与复杂逻辑补充清晰的注释和使用说明。') },
+      ];
     case 'attachments':
       return [
-        { id: 'attachments-describe', label: t('描述附件内容'), icon: Eye,
+        { id: 'attachments-describe', label: t('描述附件内容'), icon: Eye, attachActiveDocument: true,
           prompt: t('请描述这些附件的内容，并指出其中最关键的细节。') },
-        { id: 'attachments-extract', label: t('提取其中的文字'), icon: ScanText,
+        { id: 'attachments-extract', label: t('提取其中的文字'), icon: ScanText, attachActiveDocument: true,
           prompt: t('请提取附件中的文字，并按原有结构整理为 Markdown。') },
-        { id: 'attachments-note', label: t('整理成一篇笔记'), icon: Combine,
+        { id: 'attachments-note', label: t('整理成一篇笔记'), icon: Combine, attachActiveDocument: true,
           prompt: t('请将附件内容整理成一篇结构清晰的 Markdown 笔记，包含标题、章节和核心要点。') },
-        { id: 'attachments-summary', label: t('总结附件要点'), icon: AlignLeft,
+        { id: 'attachments-summary', label: t('总结附件要点'), icon: AlignLeft, attachActiveDocument: true,
           prompt: t('请用简短的项目符号列表总结附件内容的核心要点。') },
       ];
     case 'workspace':
@@ -116,6 +192,10 @@ export function welcomeHeading(kind: ComposerContextKind, t: Translate): string 
   switch (kind) {
     case 'selection': return t('想对这段文字做什么？');
     case 'documents': return t('想对这些文档做什么？');
+    case 'image': return t('想怎么处理这张图片？');
+    case 'pdf': return t('想怎么处理这份 PDF？');
+    case 'table': return t('想怎么分析这张数据表？');
+    case 'code': return t('想对这段代码做什么？');
     case 'attachments': return t('想怎么处理这些附件？');
     default: return t('今天想从哪里开始？');
   }

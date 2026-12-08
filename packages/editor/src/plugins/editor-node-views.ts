@@ -38,7 +38,7 @@ export interface EditorNodeViewsOptions {
   renderMermaid: ReturnType<typeof createMermaidRenderer>;
   codeBlockRenderers?: () => readonly ExternalCodeBlockRenderer[];
   getLocalSource: () => LocalSourceState | undefined;
-  activateReferenceSource: (view: EditorView, pos: number) => void;
+  activateReferenceSource: (view: EditorView, pos: number, event?: MouseEvent) => void;
   onOpenReference: (identity: ReferenceIdentity) => void;
   onOpenLink: (url: string, newTab?: boolean) => void;
   onEditSource: () => void;

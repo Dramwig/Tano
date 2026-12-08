@@ -13,7 +13,7 @@ Tano 是一个以真实文件为内容源、让人与 Agent 在同一页工作�
 | [Agent 工作流](agent-workflow.md) | 本地 MCP 与条件写入 |
 | [备份与恢复](backup-recovery.md) | 备份内容与恢复机制 |
 | [构建与发布](releases.md) | 桌面安装包与签名更新 |
-| [许可与范围](license.md) | MIT 许可与第三方说明 |
+| [许可与范围](license.md) | Apache-2.0 许可与第三方说明 |
 
 ## 架构与存储（`architecture/`）
 

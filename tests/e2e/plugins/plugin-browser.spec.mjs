@@ -36,9 +36,9 @@ for (const template of ['vue', 'react']) test(`runs a newly generated ${template
     await createPlugin(target, template);
     const { canonical } = await buildPlugin(target);
     await page.goto(origin);
-    await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+    await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
     await page.evaluate(async () => {
-      const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+      const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
       await store.create('000-template-first.md', false, '# Template original\n');
     });
     await openPluginCenter(page);
@@ -50,31 +50,31 @@ for (const template of ['vue', 'react']) test(`runs a newly generated ${template
     await page.locator('.plugin-detail-page').getByRole('button', { name: '权限', exact: true }).click();
   await page.getByRole('button', { name: '授权此版本运行', exact: true }).click();
     await closePluginDetails(page);
-    await expect.poll(() => page.evaluate(id => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(row => row.id === id)?.status, id)).toBe('running');
-    await page.evaluate(id => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView(id, 'main'), id);
+    await expect.poll(() => page.evaluate(id => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(row => row.id === id)?.status, id)).toBe('running');
+    await page.evaluate(id => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView(id, 'main'), id);
     const surface = page.getByRole('region', { name: '我的插件 · 文档列表', exact: true });
     const ui = surface.frameLocator('iframe[title="插件界面隔离容器"]').frameLocator('iframe[title="插件自定义界面"]');
     await expect(ui.getByRole('heading', { name: '工作区文档', exact: true })).toBeVisible();
     await expect(ui.getByRole('button', { name: '000-template-first.md', exact: true })).toBeVisible();
     await ui.getByRole('button', { name: '刷新', exact: true }).click();
     await expect(ui.getByRole('alert')).toHaveCount(0);
-    const instance = await page.evaluate(id => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(row => row.id === id).instanceId, id);
+    const instance = await page.evaluate(id => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(row => row.id === id).instanceId, id);
     await page.evaluate(async () => {
-      const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+      const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
       await store.create('000-template-second.md', false, '# Template event\n');
     });
     await expect.poll(() => page.evaluate(id => {
-      const runtime = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(row => row.id === id);
+      const runtime = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(row => row.id === id);
       return runtime?.views.find(view => view.id === 'main')?.custom?.state?.files?.some(file => file.path === '000-template-second.md');
     }, id)).toBe(true);
-    await page.evaluate(id => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView(id, 'main'), id);
+    await page.evaluate(id => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView(id, 'main'), id);
     await expect(ui.getByRole('button', { name: '000-template-second.md', exact: true })).toBeVisible();
     await ui.getByText('开源许可', { exact: true }).click();
     await expect(ui.locator('pre')).toContainText('Permission is hereby granted');
     await page.screenshot({ path: resolve(artifacts, `plugin-starter-${template}.png`), fullPage: true });
     await ui.getByRole('button', { name: '000-template-first.md', exact: true }).click();
-    await expect.poll(() => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active?.path)).toBe('000-template-first.md');
-    const runtime = await page.evaluate(id => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(row => row.id === id), id);
+    await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active?.path)).toBe('000-template-first.md');
+    const runtime = await page.evaluate(id => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(row => row.id === id), id);
     expect(runtime.instanceId).toBe(instance);
     expect(runtime.logs.filter(row => row.level === 'error')).toEqual([]);
     expect(errors).toEqual([]);
@@ -90,7 +90,7 @@ test('runs a packaged React chart through pagination, pointer and keyboard filte
   const errors = []; page.on('pageerror', error => errors.push(String(error)));
   const { canonical } = await buildPlugin(resolve('examples/plugins/task-insights'));
   await page.goto(origin);
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await acceptTaskInsights(page, expect, canonical, 'artifacts/plugin-react-browser.png');
   expect(errors).toEqual([]);
 });
@@ -316,7 +316,11 @@ test('discovers reviewed releases, installs exact bytes without implicit trust, 
     await page.goto(origin);
     await page.evaluate(async url => { const fixture = await import(url); window.catalogFixture = await fixture.mountCatalog('https://catalog.example.com/index.json'); }, `/@fs/${resolve('tests/fixtures/plugin-catalog-browser.ts').replaceAll('\\', '/')}`);
     const center = page.locator('#catalog-fixture');
-    await center.getByRole('button', { name: '社区目录', exact: true }).click();
+    const openCommunity = async () => {
+      await center.getByRole('button', { name: '插件', exact: true }).click();
+      await center.getByRole('combobox', { name: '插件来源' }).selectOption('community');
+    };
+    await openCommunity();
     await center.getByRole('button', { name: '查看社区插件 社区示例' }).click();
     await expect(center.getByText('示例发布者', { exact: true })).toBeVisible();
     await center.getByRole('combobox', { name: '目录插件版本' }).selectOption(releases[0].integrity);
@@ -330,7 +334,7 @@ test('discovers reviewed releases, installs exact bytes without implicit trust, 
   await page.getByRole('button', { name: '授权此版本运行', exact: true }).click();
     await closePluginDetails(page);
     await expect(center.getByText('社区代码 1.0.0 正在运行', { exact: true })).toBeVisible();
-    await center.getByRole('button', { name: '社区目录', exact: true }).click();
+    await openCommunity();
     await center.getByRole('button', { name: '查看社区插件 社区示例' }).click();
     await expect(center.getByText('新增权限：保存插件本机状态')).toBeVisible();
     await page.screenshot({ path: 'artifacts/plugin-catalog-preview.png' });
@@ -410,7 +414,7 @@ test('watches source edits through developer mode, keeps the last build on compi
     await writeFile(resolve(directory, 'main.ts'), 'export default function BROKEN {');
     await expect(maintenance.getByText(/源码构建失败或尚未就绪/)).toBeVisible();
     await closePluginDetails(page);
-    await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView('development-test', 'main'));
+    await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView('development-test', 'main'));
     await expect(page.getByText('开发构建第一版', { exact: true })).toBeVisible();
     await writeFile(resolve(directory, 'main.ts'), source('开发构建第二版'));
     await expect(page.getByText('开发构建第二版', { exact: true })).toBeVisible({ timeout: 15000 });
@@ -423,7 +427,7 @@ test('watches source edits through developer mode, keeps the last build on compi
     await expect(maintenance.getByText(/插件身份或权限声明已变化/)).toBeVisible({ timeout: 10000 });
     await expect(maintenance.getByRole('button', { name: '停止自动重载' })).toHaveCount(0);
     await closePluginDetails(page);
-    await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView('development-test', 'main'));
+    await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').openPluginView('development-test', 'main'));
     await expect(page.getByText('开发构建第二版', { exact: true })).toBeVisible();
   } finally {
     await watcher?.close();
@@ -799,6 +803,6 @@ test('uses plugin pages without desktop tabs, sidebar, settings, menus, palette 
 async function closePluginDetails(page) {
  const detail = page.locator('.plugin-detail-page');
  if (await detail.count()) {
-  await page.evaluate(() => (window.connectionsFixture?.store ?? window.automationsFixture?.store ?? window.catalogFixture?.store ?? document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace')).openPluginsTab());
+  await page.evaluate(() => (window.connectionsFixture?.store ?? window.automationsFixture?.store ?? window.catalogFixture?.store ?? document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace')).openPluginsTab());
  } else await page.getByRole('button', { name: '关闭插件窗口', exact: true }).click();
 }

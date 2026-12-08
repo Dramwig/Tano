@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Real loopback SSH + SFTP integration test suite.
 //! Runs an in-process `russh::server` + `russh_sftp::server` bound to `127.0.0.1:0`
 //! backed by a local `TempDir`, verifying the real SSH/SFTP wire protocol offline.

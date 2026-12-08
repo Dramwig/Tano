@@ -129,6 +129,15 @@ export interface PluginAssistantContextResult {
   content: string;
   metadata?: PluginJson;
 }
+/** Declarative AUTP v0.1 subtree provider allowing v2 plugins to expose semantic nodes and actions. */
+export interface PluginUiTreeProvider {
+  provideChildren(): import('./ui-tree').UiTreeNode[] | Promise<import('./ui-tree').UiTreeNode[]>;
+  executeAction?(
+    nodeId: string,
+    action: string,
+    args: Record<string, unknown>,
+  ): { message?: string } | void | Promise<{ message?: string } | void>;
+}
 export interface PluginHostInfo {
   coreVersion: string;
   apiVersion: string;
@@ -257,6 +266,8 @@ export interface TanoPluginApi {
     open(id: string): Promise<void>;
     onAction(id: string, handler: (event: { action: string; values: Record<string, string> }) => void | Promise<void>): () => void;
     onMessage(id: string, handler: (message: PluginJson) => void | Promise<void>): () => void;
+    /** Optional AUTP v0.1 hook: mount semantic UI tree nodes & actions under this plugin view. */
+    registerUiTreeProvider?(id: string, provider: PluginUiTreeProvider): () => void;
   };
   /** Host-managed lightweight UI primitives and status bar items; no iframe frontend required. */
   ui: {

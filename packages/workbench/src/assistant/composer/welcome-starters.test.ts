@@ -11,8 +11,16 @@ describe('composerContextKind', () => {
   it('distinguishes one note, several notes, attachments and an empty workspace', () => {
     expect(composerContextKind({ ...base, fileCount: 1 })).toBe('document');
     expect(composerContextKind({ ...base, hasActiveDocument: true })).toBe('document');
+    expect(composerContextKind({ ...base, fileCount: 1, activeFileKind: 'code' })).toBe('code');
+    expect(composerContextKind({ ...base, fileCount: 1, activeFileKind: 'table' })).toBe('table');
+    expect(composerContextKind({ ...base, activeFileKind: 'image' })).toBe('image');
+    expect(composerContextKind({ ...base, activeFileKind: 'pdf' })).toBe('pdf');
+    expect(composerContextKind({ ...base, activeFileKind: 'file' })).toBe('attachments');
     expect(composerContextKind({ ...base, fileCount: 2 })).toBe('documents');
     expect(composerContextKind({ ...base, attachmentCount: 2 })).toBe('attachments');
+    expect(composerContextKind({ ...base, attachmentCount: 1, attachmentKinds: ['image'] })).toBe('image');
+    expect(composerContextKind({ ...base, attachmentCount: 1, attachmentKinds: ['pdf'] })).toBe('pdf');
+    expect(composerContextKind({ ...base, attachmentCount: 2, attachmentKinds: ['image', 'pdf'] })).toBe('attachments');
     expect(composerContextKind({ ...base, attachmentCount: 1, fileCount: 1 })).toBe('document');
     expect(composerContextKind(base)).toBe('workspace');
   });
@@ -34,7 +42,7 @@ describe('welcomeStarters', () => {
   });
 
   it('offers distinct, non-empty actions for every state', () => {
-    for (const kind of ['selection', 'document', 'documents', 'attachments', 'workspace'] as const) {
+    for (const kind of ['selection', 'document', 'code', 'table', 'image', 'pdf', 'documents', 'attachments', 'workspace'] as const) {
       const starters = welcomeStarters(kind, copy, t);
       expect(starters).toHaveLength(4);
       expect(new Set(starters.map(item => item.id)).size).toBe(starters.length);

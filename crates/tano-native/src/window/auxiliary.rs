@@ -5,11 +5,22 @@ use tauri::{
 
 const AUXILIARY_PREFIX: &str = "aux-";
 
+pub(crate) fn close_shared_windows(app: &tauri::AppHandle) {
+    for (label, window) in app.webview_windows() {
+        if label.starts_with(AUXILIARY_PREFIX) {
+            if let Err(error) = window.destroy() {
+                eprintln!("Unable to destroy auxiliary window {label} on main navigation: {error}");
+            }
+        }
+    }
+}
+
 #[derive(Debug, PartialEq)]
 enum Kind {
     Tab,
     Settings,
     Assistant,
+    Devtools,
 }
 
 fn request(opener: &str, url: &str) -> Option<(String, Kind)> {
@@ -30,6 +41,7 @@ fn request(opener: &str, url: &str) -> Option<(String, Kind)> {
         "tab" => Kind::Tab,
         "settings" => Kind::Settings,
         "assistant" => Kind::Assistant,
+        "devtools" => Kind::Devtools,
         _ => return None,
     };
     Some((format!("{AUXILIARY_PREFIX}{id}"), kind))
@@ -39,6 +51,7 @@ pub fn create_main(
     app: &tauri::AppHandle,
     config: &tauri::utils::config::WindowConfig,
 ) -> tauri::Result<tauri::WebviewWindow> {
+    super::watchdog::remember_main_config(app, config);
     let handle = app.clone();
     WebviewWindowBuilder::from_config(app, config)?
         .on_page_load(|main, payload| {
@@ -47,13 +60,7 @@ pub fn create_main(
             }
             // These popups render from the old main document's Vue tree. On
             // reload, window.close() can leave the native WebView2 host alive.
-            for (label, window) in main.webview_windows() {
-                if label.starts_with(AUXILIARY_PREFIX) {
-                    if let Err(error) = window.destroy() {
-                        eprintln!("Unable to destroy auxiliary window {label} on main navigation: {error}");
-                    }
-                }
-            }
+            close_shared_windows(main.app_handle());
         })
         .on_new_window(move |url, features| {
             let Some((label, kind)) = request("main", url.as_str()) else {
@@ -71,6 +78,7 @@ pub fn create_main(
                 .on_new_window(|_, _| NewWindowResponse::Deny);
             builder = match kind {
                 Kind::Tab => builder.min_inner_size(800.0, 580.0),
+                Kind::Devtools => builder.min_inner_size(680.0, 480.0),
                 Kind::Assistant => {
                     let builder = builder.min_inner_size(360.0, 440.0);
                     // macOS keeps the system traffic lights, overlaid on the
@@ -121,6 +129,13 @@ mod tests {
         assert_eq!(
             request("main", "about:blank#tano-aux=assistant&kind=assistant"),
             Some(("aux-assistant".into(), Kind::Assistant))
+        );
+        assert_eq!(
+            request(
+                "main",
+                "about:blank#tano-aux=ui-tree-devtools&kind=devtools"
+            ),
+            Some(("aux-ui-tree-devtools".into(), Kind::Devtools))
         );
         for url in [
             "about:blank",

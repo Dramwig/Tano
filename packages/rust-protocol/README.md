@@ -28,5 +28,5 @@ must validate relative paths, enforce workspace boundaries, reject unsafe
 symlinks, and compare the base hash before writing. The library performs no
 filesystem or network operations.
 
-Copyright (c) 2026 Zixi Wang. Licensed under MIT; see LICENSE. Third-party
+Copyright 2026 九野通衢（深圳）科技有限公司. Licensed under Apache-2.0; see LICENSE. Third-party
 dependencies retain their own licenses.

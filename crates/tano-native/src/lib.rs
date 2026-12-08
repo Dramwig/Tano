@@ -217,6 +217,8 @@ pub fn configure_with_commands(
     #[cfg(desktop)]
     let builder = builder.manage(assistant::AssistantState::default());
     #[cfg(desktop)]
+    let builder = builder.plugin(window::watchdog::plugin());
+    #[cfg(desktop)]
     let builder = builder.manage(plugin_native::PluginNativeState::default());
     #[cfg(desktop)]
     let builder = builder.manage(plugin_oauth::PluginOAuthState::default());

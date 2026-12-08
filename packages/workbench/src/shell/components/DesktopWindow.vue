@@ -2,12 +2,11 @@
 import { t } from '../../i18n/i18n';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import type { Component } from 'vue';
-import { Minus, X } from 'lucide-vue-next';
 import { useWindowContext } from '../../windows/context';
 import { useWindowControlsLayer } from '../window-controls-layer';
 
 /** nativeControls: the OS draws the window buttons (macOS traffic lights). */
-const props = defineProps<{ view?: Component; nativeControls?: boolean }>();
+const props = defineProps<{ view?: Component; nativeControls?: boolean; title?: string }>();
 
 const appWindow = useWindowContext().native!;
 const maximized = ref(false);
@@ -54,12 +53,15 @@ async function toggleMaximize() {
         @dblclick="toggleMaximize"
       >
         <img src="../../assets/tano-logo.svg" alt="" draggable="false" />
+        <span v-if="props.title" class="desktop-window-title-text">{{ props.title }}</span>
       </div>
     </header>
     <Teleport v-if="controlsTarget && !props.nativeControls" :to="controlsTarget">
       <div ref="controls" popover="manual" class="desktop-window-actions" :aria-label="t('窗口控制')" @click.stop @pointerdown.stop @keydown.stop>
         <button type="button" :aria-label="t('最小化')" :data-tooltip="t('最小化')" @click="appWindow.minimize()">
-          <Minus :size="15" :stroke-width="1.6" />
+          <svg class="desktop-window-icon desktop-window-minimize-icon" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+            <rect y="4" width="10" height="1" rx="0.5" fill="currentColor" />
+          </svg>
         </button>
         <button
           type="button"
@@ -67,10 +69,32 @@ async function toggleMaximize() {
           :data-tooltip="maximized ? t('还原窗口') : t('最大化')"
           @click="toggleMaximize"
         >
-          <span
-            :class="maximized ? 'desktop-window-restore-icon' : 'desktop-window-maximize-icon'"
+          <svg
+            v-if="maximized"
+            class="desktop-window-icon desktop-window-restore-icon"
+            width="10"
+            height="10"
+            viewBox="0 0 10 10"
             aria-hidden="true"
-          />
+          >
+            <path
+              fill="currentColor"
+              d="M2.09 1A1.5 1.5 0 0 1 3.5 0H7a3 3 0 0 1 3 3v3.5A1.5 1.5 0 0 1 9 7.91V3a2 2 0 0 0-2-2H2.09ZM1.5 2h5A1.5 1.5 0 0 1 8 3.5v5A1.5 1.5 0 0 1 6.5 10h-5A1.5 1.5 0 0 1 0 8.5v-5A1.5 1.5 0 0 1 1.5 2Zm0 1a.5.5 0 0 0-.5.5v5a.5.5 0 0 0 .5.5h5a.5.5 0 0 0 .5-.5v-5a.5.5 0 0 0-.5-.5h-5Z"
+            />
+          </svg>
+          <svg
+            v-else
+            class="desktop-window-icon desktop-window-maximize-icon"
+            width="10"
+            height="10"
+            viewBox="0 0 10 10"
+            aria-hidden="true"
+          >
+            <path
+              fill="currentColor"
+              d="M1.5 0h7A1.5 1.5 0 0 1 10 1.5v7A1.5 1.5 0 0 1 8.5 10h-7A1.5 1.5 0 0 1 0 8.5v-7A1.5 1.5 0 0 1 1.5 0Zm0 1a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5h-7Z"
+            />
+          </svg>
         </button>
         <button
           class="desktop-window-close"
@@ -79,7 +103,12 @@ async function toggleMaximize() {
           :data-tooltip="t('关闭窗口')"
           @click="appWindow.close()"
         >
-          <X :size="16" :stroke-width="1.5" />
+          <svg class="desktop-window-icon desktop-window-close-icon" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M.853.147A.5.5 0 0 0 .147.853L4.293 5 .147 9.147a.5.5 0 0 0 .706.706L5 5.707l4.147 4.146a.5.5 0 0 0 .706-.706L5.707 5 9.853.853a.5.5 0 0 0-.706-.706L5 4.293.853.147Z"
+            />
+          </svg>
         </button>
       </div>
     </Teleport>
@@ -191,6 +220,13 @@ async function toggleMaximize() {
   font-size: 12px;
   cursor: grab;
 }
+.desktop-window-title-text {
+  font-weight: 600;
+  color: var(--ink, currentColor);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .desktop-window-drag:active {
   cursor: grabbing;
 }
@@ -265,27 +301,11 @@ async function toggleMaximize() {
   background: #d92d20;
   color: #fff;
 }
-.desktop-window-maximize-icon,
-.desktop-window-restore-icon {
+.desktop-window-icon {
   display: block;
   width: 10px;
   height: 10px;
-  border: 1px solid currentColor;
-}
-.desktop-window-restore-icon {
-  position: relative;
-  width: 9px;
-  height: 9px;
-}
-.desktop-window-restore-icon::before {
-  content: '';
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 8px;
-  height: 8px;
-  border-top: 1px solid currentColor;
-  border-right: 1px solid currentColor;
+  flex-shrink: 0;
 }
 .desktop-window-content {
   flex: 1;

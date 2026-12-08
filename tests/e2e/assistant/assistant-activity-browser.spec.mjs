@@ -6,11 +6,11 @@ test('lays out the reasoning choices and keeps them selectable', async ({ page }
   await page.locator('.ProseMirror').first().waitFor();
   await page.locator('.assistant-launcher').first().click();
   await page.waitForFunction(() => {
-    const assistant = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
+    const assistant = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
     return assistant.connection && !assistant.loading;
   });
   await page.evaluate(() => {
-    const assistant = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
+    const assistant = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
     assistant.connection.kind = 'codex-cli';
     assistant.reasoningEffort = 'medium';
   });
@@ -34,11 +34,11 @@ test('opens model connection settings from the model picker', async ({ page }) =
   await page.locator('.ProseMirror').first().waitFor();
   await page.locator('.assistant-launcher').first().click();
   await page.waitForFunction(() => {
-    const assistant = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
+    const assistant = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
     return assistant.connection && !assistant.loading && !assistant.modelsLoading;
   });
   await page.evaluate(() => {
-    const assistant = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
+    const assistant = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
     assistant.demo = false;
     assistant.models = ['gpt-5', ...Array.from({ length: 24 }, (_, index) => `gpt-5-${index}-${'long-model-id-'.repeat(10)}`)];
   });
@@ -63,11 +63,12 @@ test('opens model connection settings from the model picker', async ({ page }) =
   await expect(modelList).toHaveCSS('overflow-x', 'hidden');
   expect(await modelList.evaluate(list => list.scrollHeight > list.clientHeight)).toBe(true);
   expect(await modelList.evaluate(list => getComputedStyle(list, '::-webkit-scrollbar').width)).toBe('6px');
-  const scrollbarRightInset = await modelList.evaluate(list => {
+  await expect.poll(() => modelList.evaluate(list => {
     const menu = list.closest('#assistant-model-options');
-    return menu.getBoundingClientRect().right - list.getBoundingClientRect().right - parseFloat(getComputedStyle(menu).borderRightWidth);
-  });
-  expect(Math.abs(scrollbarRightInset)).toBeLessThan(1);
+    const inset = menu.getBoundingClientRect().right - list.getBoundingClientRect().right
+      - parseFloat(getComputedStyle(menu).borderRightWidth);
+    return Math.abs(inset);
+  })).toBeLessThan(1);
   const model = picker.getByRole('button', { name: '使用模型 gpt-5', exact: true });
   await expect(model.locator('.assistant-model-icon')).toHaveCSS('width', '12px');
   const centerOffset = await model.evaluate(row => {
@@ -98,11 +99,11 @@ test('opens model connection settings from the missing connection alert', async 
   await page.locator('.ProseMirror').first().waitFor();
   await page.locator('.assistant-launcher').first().click();
   await page.waitForFunction(() => {
-    const assistant = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
+    const assistant = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
     return assistant.session && !assistant.loading;
   });
   await page.evaluate(() => {
-    const assistant = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
+    const assistant = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
     assistant.demo = false;
     assistant.connections = [];
   });
@@ -123,7 +124,7 @@ for (const locale of ['zh-CN', 'en-US']) test(`keeps waiting work open and repor
   await page.locator('.ProseMirror').first().waitFor();
   await page.locator('.assistant-launcher').first().click();
   await page.evaluate(() => {
-    const assistant = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
+    const assistant = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
     const content = 'The first edit was saved. Waiting for your answer.';
     assistant.session.messages = [{ id: 'partial-run', role: 'assistant', createdAt: 1, state: 'waiting', content,
       activity: [{ kind: 'text', start: 0, end: content.length, phase: 'working' },
@@ -139,7 +140,7 @@ for (const locale of ['zh-CN', 'en-US']) test(`keeps waiting work open and repor
   await expect(process.locator('summary')).toContainText(locale === 'en-US' ? 'Waiting for your answer' : '等待你的回答');
   await expect(panel.locator('.assistant-run-summary')).toHaveCount(0);
   await page.evaluate(() => {
-    const assistant = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
+    const assistant = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('assistant');
     const reply = assistant.session.messages[0];
     reply.state = 'failed'; reply.termination = { reason: 'round_limit' };
   });

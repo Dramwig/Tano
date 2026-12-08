@@ -7,9 +7,9 @@ let app: ReturnType<typeof createApp> | undefined;
 let root: HTMLElement;
 afterEach(() => { app?.unmount(); root?.remove(); vi.restoreAllMocks(); });
 
-function mount(message: string, initialState: 'response' | 'loading' = 'response', rects = [new DOMRect(100, 100, 200, 20)]) {
+function mount(message: string, initialState: 'input' | 'response' | 'loading' = 'response', rects = [new DOMRect(100, 100, 200, 20)]) {
   root = document.createElement('div'); document.body.append(root);
-  const state = ref<'response' | 'loading'>(initialState);
+  const state = ref<'input' | 'response' | 'loading'>(initialState);
   const close = vi.fn(), stop = vi.fn(), conversation = vi.fn();
   const anchor = { element: root, getRects: () => rects, dispose: vi.fn() };
   app = createApp(() => h(InlineAssistantInput, { anchor, state: state.value, message, value: '',
@@ -75,4 +75,20 @@ it('fades only content beyond the scroll edges and keeps the first and last line
   expect(scrollTo(360)).toEqual(['1', '0']);
   contentHeight = 240;
   expect(scrollTo(0)).toEqual(['0', '0']);
+});
+
+it('renders only the input composer in input state without leaking the completion branch', async () => {
+  const { state } = mount('', 'input');
+  await nextTick();
+  expect(document.querySelector('.inline-assistant-input')).not.toBeNull();
+  expect(document.querySelector('.inline-assistant-state')).toBeNull();
+  expect(document.querySelector('.inline-assistant-complete')).toBeNull();
+  expect(document.querySelector('.inline-assistant-message')).toBeNull();
+  expect(document.querySelector('.inline-assistant-response')).toBeNull();
+
+  state.value = 'loading';
+  await nextTick();
+  expect(document.querySelector('.inline-assistant-input')).toBeNull();
+  expect(document.querySelector('.inline-assistant-thinking')).not.toBeNull();
+  expect(document.querySelector('.inline-assistant-complete')).toBeNull();
 });

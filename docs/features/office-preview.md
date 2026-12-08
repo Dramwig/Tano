@@ -203,4 +203,4 @@ Spreadsheet parsing uses [SheetJS CE](https://docs.sheetjs.com/), pinned to the
 official 0.20.3 tarball with lockfile integrity. Compound binary files use
 [js-cfb](https://github.com/SheetJS/js-cfb); XML parts use
 [xmldom](https://github.com/xmldom/xmldom). Their Apache-2.0/MIT licenses and
-notices are included in the product notices and do not change Tano's MIT license.
+notices are included in the product notices and do not change Tano's Apache-2.0 license.

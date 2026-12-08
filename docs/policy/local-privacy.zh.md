@@ -4,7 +4,7 @@
 
 ## 范围与本地数据
 
-本说明适用于 Zixi Wang（Dramwig）维护的公开 MIT 桌面产品 [Tano Local](https://github.com/Dramwig/Tano)，描述当前公开源码。具体版本可能尚未包含所有功能，请以随包源码标签和声明为准。独立的云端账号及在线服务适用[云服务隐私政策](https://tano.page/zh-cn/privacy/)。
+本说明适用于 Zixi Wang（Dramwig）维护的公开 Apache-2.0 桌面产品 [Tano Local](https://github.com/Dramwig/Tano)，描述当前公开源码。具体版本可能尚未包含所有功能，请以随包源码标签和声明为准。独立的云端账号及在线服务适用[云服务隐私政策](https://tano.page/zh-cn/privacy/)。
 
 本地文件使用无需账号。Markdown、附件和 `.tano/` 元数据保存在所选工作区；索引、恢复草稿、助手历史、设置等设备状态保存在应用数据中，即使没有云服务也可能包含私人内容。原生凭据按对应功能使用操作系统凭据存储或进程内存，不作为可移植工作区数据。参见[应用数据](../development/local-development.md)、[账号导入](../features/account-import.md)、[助手](../ai/assistant.md)及[计划同步](../features/planning-sync.md)。
 

@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import {
   createFeatureGate,
   defineFeatures,
@@ -12,11 +12,13 @@ export { createFeatureGate, defineFeatures, resolveFeatureChannel };
 export type { FeatureChannel, FeatureDefinition };
 
 export const features = defineFeatures({
+  agentKernel: { status: 'dev', note: 'Boot the factory workbench and run approved sandbox modules (ADR 0001).' },
   assistantClipboardAttachments: { status: 'dev', note: 'Paste local files and images into the assistant composer.' },
   codeFileEditing: { status: 'dev', note: 'In-place CodeMirror editing with three-way merge for plain-text and source code files.' },
   desktopMailClient: { status: 'dev', note: 'Desktop native IMAP/SMTP mail client with calendar and document integration.' },
   markdownSpacingAutocomplete: { status: 'dev', note: 'Insert real Markdown spaces at mixed-script boundaries while editing.' },
   sshRemoteWorkspace: { status: 'dev', note: 'Connect to remote SSH servers to browse, preview, and edit workspaces.' },
+  workbenchUiTree: { status: 'dev', note: 'Agent UI Tree Protocol (AUTP) semantic workbench tree for built-in assistant and external harness agents.' },
 });
 // Optional env keeps the pure API usable in Node as well as Vite consumers.
 export const featureChannel = resolveFeatureChannel(import.meta.env ?? {});

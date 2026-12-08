@@ -8,6 +8,7 @@ import { codePreviewTokens } from '@tano/editor/code-preview';
 import { isFeatureEnabled } from '../../features';
 import { csvPreview, verifyPreviewBytes } from '../file-preview';
 import PdfPreview from './PdfPreview.vue';
+import ImagePreview from './image/ImagePreview.vue';
 import { nativeAttachments } from '../attachments';
 import { useWorkbenchRuntime } from '../../runtime';
 import type { AttachmentStatusUpdate } from '../attachment-status';
@@ -116,7 +117,7 @@ watch([() => props.workspaceId, () => props.file?.id, () => props.file?.path, li
 </script>
 
 <template>
-  <main class="attachment-preview" :class="{ 'attachment-reader': type === 'pdf' || type === 'office' }" :aria-label="t('附件预览')">
+  <main class="attachment-preview" :class="{ 'attachment-reader': type === 'pdf' || type === 'office' || type === 'image' }" :aria-label="t('附件预览')">
     <p v-if="!file" role="status">{{ t('文件已移动或删除。') }}</p>
     <PreviewSkeleton v-else-if="loading" :path="file.path" :controls="!controlsTarget" />
     <p v-else-if="error" role="status">{{ error }}</p>
@@ -147,10 +148,15 @@ watch([() => props.workspaceId, () => props.file?.id, () => props.file?.path, li
       </div>
       <pre>{{ text }}</pre>
     </template>
-    <div v-else-if="type === 'image' && mediaUrl && !failed" class="attachment-media" :aria-busy="mediaLoading">
-      <PreviewSkeleton v-if="mediaLoading" :path="file.path" />
-      <img v-show="!mediaLoading" :key="mediaUrl" :src="mediaUrl" :alt="basename(file.path)" @load="mediaLoading = false" @error="failed = true; mediaLoading = false" />
-    </div>
+    <ImagePreview
+      v-else-if="type === 'image' && mediaUrl && !failed"
+      :src="mediaUrl"
+      :alt="basename(file.path)"
+      :path="file.path"
+      :loading="mediaLoading"
+      @load="mediaLoading = false"
+      @error="failed = true; mediaLoading = false"
+    />
     <div v-else-if="(type === 'video' || type === 'audio') && url && !failed" class="attachment-media" :aria-busy="mediaLoading">
       <PreviewSkeleton v-if="mediaLoading" :path="file.path" />
       <component :is="type" v-show="!mediaLoading" :key="url" :src="url" controls preload="metadata" @loadedmetadata="mediaLoading = false" @error="failed = true; mediaLoading = false" />

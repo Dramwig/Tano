@@ -19,7 +19,7 @@ import { layoutPanes } from '../shell/layout/pane-layout';
 
 export interface AuxiliaryEntry {
   id: string;
-  kind: 'tab' | 'settings' | 'assistant';
+  kind: 'tab' | 'settings' | 'assistant' | 'devtools';
   aux: AuxWindow;
   context: WindowContext;
   disposeListener?: () => void;
@@ -66,9 +66,16 @@ export function useAuxiliaryWindows(store: ReturnType<typeof useWorkspaceStore>,
   }
 
   async function create(id: string, kind: AuxiliaryEntry['kind'], title: string, position?: { x: number; y: number }, prepareContent?: (entry: AuxiliaryEntry) => void) {
-    const width = kind === 'settings' ? SETTINGS_WIDTH : kind === 'assistant' ? ASSISTANT_WIDTH : 1100;
-    const height = kind === 'settings' ? SETTINGS_HEIGHT : kind === 'assistant' ? ASSISTANT_HEIGHT : 760;
-    const aux = openAuxWindow({ name: id, kind, title, width, height, left: position?.x, top: position?.y });
+    const width = kind === 'settings' ? SETTINGS_WIDTH : kind === 'assistant' ? ASSISTANT_WIDTH : kind === 'devtools' ? 960 : 1100;
+    const height = kind === 'settings' ? SETTINGS_HEIGHT : kind === 'assistant' ? ASSISTANT_HEIGHT : kind === 'devtools' ? 680 : 760;
+    let aux: AuxWindow;
+    try {
+      aux = openAuxWindow({ name: id, kind, title, width, height, left: position?.x, top: position?.y });
+    } catch (error) {
+      // Backwards-compatibility fallback: older tano-native hosts only allow tab/settings/assistant.
+      if (kind !== 'devtools') throw error;
+      aux = openAuxWindow({ name: id, kind: 'tab', title, width, height, left: position?.x, top: position?.y });
+    }
     const context = await createWindowContext(id, `aux-${id}`, aux.window).catch(error => { aux.close(); throw error; });
     const entry: AuxiliaryEntry = markRaw({ id, kind, aux, context, destroyed: false });
     entries.set(id, entry);

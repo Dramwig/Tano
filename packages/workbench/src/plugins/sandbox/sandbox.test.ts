@@ -8,7 +8,7 @@ it('keeps the fixed bootstrap authorized by the desktop and frame CSP', () => {
   const hash = `sha256-${createHash('sha256').update(sandboxBootstrap).digest('base64')}`;
   const desktop = JSON.parse(readFileSync(new URL('../../../../../apps/client/src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
   expect(desktop.app.security.csp).toContain(`'${hash}'`);
-  const sandbox = readFileSync(new URL('./sandbox.ts', import.meta.url), 'utf8');
+  const sandbox = readFileSync(new URL('../../../../kernel/src/dom/worker-frame.ts', import.meta.url), 'utf8');
   expect(sandbox).toContain(`'${hash}'`);
 });
 

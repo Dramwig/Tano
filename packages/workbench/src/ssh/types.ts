@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { RemoteConnectionPhase, RemoteServerCapabilities } from '@tano/protocol';
 
 export type SshHostSource = 'saved' | 'ssh-config';

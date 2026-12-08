@@ -21,7 +21,7 @@ async function license(directory) {
   for (const name of ['NOTICE', 'THIRD_PARTY_NOTICES.txt']) { try { result += '\n' + await readFile(resolve(directory, name), 'utf8'); } catch {} }
   return result;
 }
-const notices = ['Word Preview for Tano — MIT\n'];
+const notices = ['Word Preview for Tano — Apache-2.0\n'];
 // Resolve licenses from actual bundle inputs, including nested dependency versions.
 const inventory = await build({ entryPoints: [resolve(source, 'ui/document.ts')], absWorkingDir: root,
   outfile: 'inventory.js', bundle: true, platform: 'browser', format: 'iife', write: false, metafile: true,

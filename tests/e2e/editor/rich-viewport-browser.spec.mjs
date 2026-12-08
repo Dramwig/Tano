@@ -3,12 +3,12 @@ import { test, expect } from '@playwright/test';
 async function openDocument(page) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('http://127.0.0.1:43845');
-  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
+  await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   const text = Array.from({ length: 1000 }, (_, i) =>
     `Paragraph-${i} ${'正文包含 **加粗** 和 ==高亮==。'.repeat(8)}\n\n` +
     (i % 20 === 0 ? `| ${'Name'.padEnd(`Cell-${i}`.length)} | Value |\n| ${'-'.repeat(`Cell-${i}`.length)} | ----- |\n| Cell-${i} | 123   |\n\n` : '')).join('').trimEnd() + '\n';
   await page.evaluate(async text => {
-    const store = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
     await store.create('virtual-body.md', false, text);
   }, text);
   await expect(page.locator('.ProseMirror')).toBeVisible();
@@ -23,7 +23,7 @@ async function editorAction(page, action, args) {
   }, { action, args });
 }
 
-const content = page => page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
+const content = page => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content);
 
 test('virtual body mounts distant search targets and tables while retaining full text and undo', async ({ page }) => {
   const errors = [];
@@ -66,7 +66,7 @@ test('cross-screen selection copies all selected text and offscreen updates appe
   await editorAction(page, 'restoreModeSelection', [{ anchor: 20, head: 20 }]);
   const changed = text.replace('Paragraph-500', 'REMOTE-500').replace('Paragraph-999', 'REMOTE-999');
   await page.evaluate(value => {
-    document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content = value;
+    document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').active.content = value;
   }, changed);
   await editorAction(page, 'search', ['REMOTE-500', 0, true]);
   await expect(page.locator('.ProseMirror p').filter({ hasText: 'REMOTE-500' })).toBeVisible();

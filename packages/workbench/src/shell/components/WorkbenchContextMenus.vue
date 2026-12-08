@@ -37,9 +37,11 @@ import {
   workbenchShellKey,
   workbenchTreeMenusKey,
 } from '../workbench-context';
+import { useWorkbenchContributions } from '../contributions/registry';
 import PageDisplayOptions from './toolbar/PageDisplayOptions.vue';
 import PluginMenu from '../../plugins/components/PluginMenu.vue';
 
+const contributions = useWorkbenchContributions();
 const shell = inject(workbenchShellKey);
 const prefs = inject(workbenchPrefsKey);
 const documents = inject(workbenchDocumentsKey);
@@ -185,6 +187,7 @@ const {
             <FolderPlus :size="15" />{{ t('在此新建文件夹') }}
           </button>
           <button
+            v-if="contributions.get('fileHandlers', 'data-tables')"
             role="menuitem"
             :disabled="fileMutationDisabled(fileContextMenu.file)"
             @click="fileContextAction('table')"
@@ -441,6 +444,7 @@ const {
         <FolderPlus :size="15" />{{ t('新建文件夹') }}
       </button>
       <button
+        v-if="contributions.get('fileHandlers', 'data-tables')"
         role="menuitem"
         :disabled="!workspace || workspace.readOnly || busy"
         @click="directoryContextAction('table')"

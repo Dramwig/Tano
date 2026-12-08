@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import type { MailAddress } from './types';
 
 /** First visible character of a sender, upper-cased for Latin names. */

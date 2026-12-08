@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -91,7 +91,7 @@ async function status(check) {
       const listing = JSON.parse(execFileSync(process.execPath, [cli, 'token', 'list', '--json', '--registry', npmRegistry],
         { cwd: auth.cwd, env: auth.env, encoding: 'utf8', stdio: 'pipe', windowsHide: true }));
       const verified = verifyRegistryToken(listing.find(item => item.name === result.name), result.name);
-      console.log(`Registry identity: ${identity}. Five package write permissions and bypass 2FA verified; expires ${verified.expires}. No package was uploaded.`);
+      console.log(`Registry identity: ${identity}. ${publishPackages.length} package write permissions and bypass 2FA verified; expires ${verified.expires}. No package was uploaded.`);
     } catch { throw new Error('Registry authentication failed. Renew the dedicated token or check the network.'); }
     finally { await auth.dispose(); }
   }

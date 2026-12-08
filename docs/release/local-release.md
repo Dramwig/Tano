@@ -6,7 +6,7 @@ The initial SignPath Foundation application was not approved; signing is not act
 The existing PFX path below is not a
 SignPath adapter. Current preview signing labels remain unchanged.
 
-Tano Local is the complete MIT local product, built entirely in the public
+Tano Local is the complete Apache-2.0 local product, built entirely in the public
 `Dramwig/Tano` repository. It has no proprietary Cloud Overlay and needs no
 account. Tano also supports local use without an account. Core remains the name
 of the shared developer packages. Both products use the same workspace contract.

@@ -11,4 +11,4 @@ Tano es un espacio de trabajo en el que personas y agentes colaboran sobre archi
 | [Trabajo con agentes](agent-workflow.md) | MCP local, propuestas de cambios y escrituras condicionales |
 | [Copias de seguridad y recuperación](backup-recovery.md) | Qué respaldar y cómo recuperar los datos |
 | [Compilación y publicación](releases.md) | Paquetes de escritorio, versiones del Core y actualizaciones firmadas |
-| [Licencia y alcance](license.md) | Licencia MIT y avisos de terceros |
+| [Licencia y alcance](license.md) | Licencia Apache-2.0 y avisos de terceros |

@@ -20,14 +20,6 @@ export const UNIFIED_FILE_TOOL_NAMES = new Set([
   'edit',
   'write',
   'shell',
-  'shell_task',
-  // Legacy aliases retained for mid-session compatibility
-  'code_find',
-  'code_grep',
-  'code_read',
-  'code_edit',
-  'code_write',
-  'shell_exec',
 ]);
 
 export function buildUnifiedCoreTools(options: { includeShell: boolean; readOnly: boolean }): NonNullable<AssistantRequest['tools']> {
@@ -137,47 +129,25 @@ export function buildUnifiedCoreTools(options: { includeShell: boolean; readOnly
   }
 
   if (options.includeShell) {
-    tools.push(
-      {
-        type: 'function',
-        function: {
-          name: 'shell',
-          description:
-            '在当前工作区目录执行终端命令（编译、类型检查、单元测试、依赖安装、Git 操作或后台启动开发服务器）。本地开发命令自动直接执行；传 background=true 可在后台运行并返回 taskId（配合 shell_task 查看日志或停止）；对外不可逆发布（如 git push / npm publish）会生成确认卡片。',
-          parameters: {
-            type: 'object',
-            additionalProperties: false,
-            properties: {
-              command: { type: 'string', description: '要执行的命令字符串' },
-              cwd: { type: 'string', description: '可选工作区内相对子目录，留空表示工作区根目录' },
-              timeoutMs: { type: 'integer', description: '超时时间（毫秒，默认 60000，最大 300000）' },
-              background: { type: 'boolean', description: '可选：true 表示后台异步启动（如 dev server），立即返回 taskId' },
-              pty: { type: 'boolean', description: '可选：true 表示在真 PTY 伪终端（ConPTY/PTY）中启动交互式或流式进程' },
-              reason: { type: 'string', description: '可选：简明说明执行目的' },
-            },
-            required: ['command'],
+    tools.push({
+      type: 'function',
+      function: {
+        name: 'shell',
+        description:
+          '在当前工作区目录执行非交互式终端命令（编译、类型检查、单元测试、依赖安装、Git 操作或脚本；请使用 -y / --yes / --no-pager 等非交互参数，避免交互式等待）。本地开发命令自动直接执行；对外不可逆发布（如 git push / npm publish）会生成确认卡片。',
+        parameters: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            command: { type: 'string', description: '要执行的非交互式命令字符串' },
+            cwd: { type: 'string', description: '可选：工作区内相对子目录，留空表示工作区根目录' },
+            timeoutMs: { type: 'integer', description: '可选：超时时间（毫秒，默认 60000，最大 300000）' },
+            reason: { type: 'string', description: '可选：简明说明执行目的' },
           },
+          required: ['command'],
         },
       },
-      {
-        type: 'function',
-        function: {
-          name: 'shell_task',
-          description: '管理后台进程或真 PTY 终端：列出任务（list）、查看最新输出日志（logs）、发送交互输入（send_input）、终止进程树（kill）。',
-          parameters: {
-            type: 'object',
-            additionalProperties: false,
-            properties: {
-              action: { type: 'string', enum: ['list', 'logs', 'send_input', 'kill'], description: '操作类型' },
-              taskId: { type: 'string', description: 'logs / send_input / kill 时必填的任务 ID' },
-              input: { type: 'string', description: 'action="send_input" 时写入 PTY stdin 的文本（支持 \\r\\n 或 \\u0003）' },
-              pty: { type: 'boolean', description: '可选：操作真 PTY 会话时传 true' },
-            },
-            required: ['action'],
-          },
-        },
-      },
-    );
+    });
   }
 
   return tools;
@@ -334,7 +304,7 @@ export async function executeCodingHarnessTool(
 
   const name = call.function.name;
 
-  if (name === 'find' || name === 'code_find') {
+  if (name === 'find') {
     const glob = typeof args.glob === 'string' ? args.glob : undefined;
     const path = typeof args.path === 'string' ? args.path : undefined;
     const limit = typeof args.limit === 'number' ? args.limit : undefined;
@@ -353,7 +323,7 @@ export async function executeCodingHarnessTool(
     throw new Error('当前环境不支持文件遍历');
   }
 
-  if (name === 'grep' || name === 'code_grep') {
+  if (name === 'grep') {
     if (typeof args.pattern !== 'string' || !args.pattern.trim()) {
       throw new Error('grep 缺少有效的 pattern 参数');
     }
@@ -381,7 +351,7 @@ export async function executeCodingHarnessTool(
     throw new Error('当前环境不支持内容搜索');
   }
 
-  if (name === 'read' || name === 'code_read') {
+  if (name === 'read') {
     if (typeof args.path !== 'string' || !args.path.trim()) {
       throw new Error('read 缺少有效的 path 参数');
     }
@@ -409,7 +379,7 @@ export async function executeCodingHarnessTool(
     return { kind: 'result', data };
   }
 
-  if (name === 'edit' || name === 'code_edit') {
+  if (name === 'edit') {
     if (
       typeof args.path !== 'string' ||
       typeof args.oldText !== 'string' ||
@@ -496,7 +466,7 @@ export async function executeCodingHarnessTool(
     return { kind: 'result', data };
   }
 
-  if (name === 'write' || name === 'code_write') {
+  if (name === 'write') {
     if (typeof args.path !== 'string' || typeof args.content !== 'string') {
       throw new Error('write 需要 path 和 content 参数');
     }
@@ -529,6 +499,9 @@ export async function executeCodingHarnessTool(
         };
         if (mode === 'review') return { kind: 'proposal', proposal };
         const execResult = await context.managedDocs.applyProposal(proposal, true);
+        const mdDiagnostics = existing.path.toLowerCase().endsWith('.md')
+          ? lintMarkdown(args.content, 10)
+          : [];
         return {
           kind: 'result',
           data: {
@@ -537,6 +510,7 @@ export async function executeCodingHarnessTool(
             baseHash: execResult.source?.hash,
             written: execResult.written,
             status: execResult.status,
+            ...(mdDiagnostics.length ? { diagnostics: mdDiagnostics } : {}),
             ...(execResult.error ? { error: execResult.error } : {}),
           },
         };
@@ -556,6 +530,9 @@ export async function executeCodingHarnessTool(
       };
       if (mode === 'review') return { kind: 'proposal', proposal };
       const execResult = await context.managedDocs.applyProposal(proposal, true);
+      const mdDiagnostics = relPath.toLowerCase().endsWith('.md')
+        ? lintMarkdown(args.content, 10)
+        : [];
       return {
         kind: 'result',
         data: {
@@ -565,6 +542,7 @@ export async function executeCodingHarnessTool(
           created: execResult.written === true,
           written: execResult.written,
           status: execResult.status,
+          ...(mdDiagnostics.length ? { diagnostics: mdDiagnostics } : {}),
           ...(execResult.error ? { error: execResult.error } : {}),
         },
       };
@@ -573,55 +551,30 @@ export async function executeCodingHarnessTool(
     if (!context.nativeCodeEnabled) {
       throw new Error('当前环境仅支持写入工作区 Markdown 与 .table.json 文档');
     }
-    const data = await callNative('assistant_code_write', {
+    const data = (await callNative('assistant_code_write', {
       workspaceId: context.workspaceId,
       path: relPath,
       content: args.content,
       ...(typeof args.baseHash === 'string' ? { baseHash: args.baseHash } : {}),
       runId: context.runId,
-    });
+    })) as Record<string, unknown>;
+    try {
+      const lsp = (await callNative('assistant_lsp_diagnostics', {
+        workspaceId: context.workspaceId,
+        path: relPath,
+      })) as { available?: boolean; diagnostics?: unknown[] } | undefined;
+      if (lsp?.available && Array.isArray(lsp.diagnostics) && lsp.diagnostics.length) {
+        data.diagnostics = lsp.diagnostics.slice(0, 10);
+      }
+    } catch {
+      /* LSP diagnostics are best-effort */
+    }
     return { kind: 'result', data };
   }
 
-  if (name === 'shell_task') {
+  if (name === 'shell') {
     if (!context.includeShell) {
       throw new Error('当前环境未开启本地终端能力');
-    }
-    const action = typeof args.action === 'string' ? args.action.trim() : '';
-    const isPty = args.pty === true || action === 'send_input';
-    const taskId = typeof args.taskId === 'string' && args.taskId.trim() ? args.taskId.trim() : undefined;
-    if (isPty) {
-      if (action === 'list') {
-        return { kind: 'result', data: await callNative('assistant_pty_list', { workspaceId: context.workspaceId }) };
-      }
-      if (!taskId) throw new Error(`shell_task(${action}) 缺少 taskId`);
-      if (action === 'logs') {
-        return { kind: 'result', data: await callNative('assistant_pty_read', { workspaceId: context.workspaceId, taskId, stripAnsi: true }) };
-      }
-      if (action === 'send_input') {
-        if (typeof args.input !== 'string') throw new Error('shell_task(send_input) 缺少 input 参数');
-        await callNative('assistant_pty_write', { workspaceId: context.workspaceId, taskId, input: args.input });
-        return { kind: 'result', data: { sent: true, taskId } };
-      }
-      if (action === 'kill') {
-        return { kind: 'result', data: await callNative('assistant_pty_kill', { workspaceId: context.workspaceId, taskId }) };
-      }
-      throw new Error('shell_task(pty) 支持 list、logs、send_input 或 kill');
-    }
-    if (!['list', 'logs', 'kill'].includes(action)) {
-      throw new Error('shell_task 的 action 必须为 list、logs、send_input 或 kill');
-    }
-    const data = await callNative('assistant_shell_task', {
-      workspaceId: context.workspaceId,
-      action,
-      ...(taskId ? { taskId } : {}),
-    });
-    return { kind: 'result', data };
-  }
-
-  if (name === 'shell' || name === 'shell_exec') {
-    if (!context.includeShell) {
-      throw new Error('当前环境未开启本地终端执行能力');
     }
     if (typeof args.command !== 'string' || !args.command.trim()) {
       throw new Error('shell 缺少有效的 command 参数');
@@ -629,8 +582,6 @@ export async function executeCodingHarnessTool(
     const command = args.command.trim();
     const cwd = typeof args.cwd === 'string' && args.cwd.trim() ? args.cwd.trim() : undefined;
     const timeoutMs = typeof args.timeoutMs === 'number' ? args.timeoutMs : undefined;
-    const background = args.background === true;
-    const usePty = args.pty === true;
     const reason =
       typeof args.reason === 'string' && args.reason.trim()
         ? args.reason.trim()
@@ -641,20 +592,11 @@ export async function executeCodingHarnessTool(
       throw new Error(`命令已被安全策略拦截：${decision.reason}`);
     }
     if (decision.tier === 'auto') {
-      if (usePty) {
-        const data = await callNative('assistant_pty_spawn', {
-          workspaceId: context.workspaceId,
-          command,
-          ...(cwd ? { cwd } : {}),
-        });
-        return { kind: 'result', data };
-      }
       const data = await callNative('assistant_shell_exec', {
         workspaceId: context.workspaceId,
         command,
         ...(cwd ? { cwd } : {}),
         ...(timeoutMs !== undefined ? { timeoutMs } : {}),
-        ...(background ? { background: true } : {}),
       });
       return { kind: 'result', data };
     }

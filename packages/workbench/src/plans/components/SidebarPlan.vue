@@ -42,6 +42,7 @@ import type { WorkspaceObject } from '@tano/protocol';
 import PlanEventContextMenu from './PlanEventContextMenu.vue';
 import PlanSourceRow from './PlanSourceRow.vue';
 import PlanCollapse from './PlanCollapse.vue';
+import SidebarMonthPicker from './SidebarMonthPicker.vue';
 
 const props = withDefaults(
   defineProps<{ date: Date; viewportRange?: CalendarDateRange; active?: boolean; workspaceOnly?: boolean }>(),
@@ -487,6 +488,11 @@ function goToToday() {
   chooseDay(today);
   void resetScroll(today);
 }
+function chooseMonth(year: number, monthIndex: number) {
+  const target = new Date(year, monthIndex, 1);
+  chooseDay(target);
+  void resetScroll(target);
+}
 async function onDayKeydown(event: KeyboardEvent, date: Date) {
   const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
   if (offset === undefined) return;
@@ -603,9 +609,10 @@ onBeforeUnmount(() => {
   <div ref="listRoot" class="sidebar-calendar" role="region" :aria-label="t('计划侧栏')">
     <LoadingSkeleton v-if="store.workspaceLoading?.objects && plans.view === 'workspace'" variant="tree" :rows="6" />
     <div v-show="!store.workspaceLoading?.objects || plans.view !== 'workspace'" class="component-loading-content">
+    <section class="sidebar-calendar-mini" :aria-label="t('迷你日历')">
     <div class="sidebar-calendar-heading">
       <div class="sidebar-calendar-month">
-        <span :title="monthTitle"><template v-if="uiLocale !== 'zh-CN'">{{ month.toLocaleDateString(uiLocale, { month: 'short', year: 'numeric' }) }}</template><template v-else><span class="sidebar-calendar-year">{{ month.getFullYear() }} {{ t('年') }} </span>{{ month.getMonth() + 1 }} {{ t('月') }}</template></span>
+        <SidebarMonthPicker :month="month" :month-title="monthTitle" @select="chooseMonth" />
         <button type="button" class="sidebar-calendar-today" :aria-label="t('回到今天')" @click="goToToday">{{ t('今天') }}</button>
       </div>
     </div>
@@ -666,6 +673,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
+    </section>
     <CalendarQuickCreateDialog
       :draft="draft"
       :saving="saving"
@@ -879,7 +887,7 @@ onBeforeUnmount(() => {
             :aria-controls="personalGroupId"
             @click="personalGroupExpanded = !personalGroupExpanded"
           >
-            <UserRound :size="11" aria-hidden="true" />{{ isWorkspaceOnly ? t('个人与云端 · 叠加参考') : t('个人与云端') }}
+            <UserRound :size="11" aria-hidden="true" />{{ t('个人与云端') }}
             <ChevronDown class="plan-source-group-chevron" :size="11" aria-hidden="true" />
           </button>
           <PlanCollapse :id="personalGroupId" :open="personalGroupExpanded" @settled="syncLayout">
@@ -975,12 +983,18 @@ onBeforeUnmount(() => {
   color: var(--text);
   background: var(--hover);
 }
+.sidebar-calendar-mini:is(:hover, :focus-within) :deep(.sidebar-calendar-month-chevron) {
+  opacity: 1;
+}
 .sidebar-calendar-agenda .plan-add {
-  opacity: 0.55;
+  opacity: 0;
   transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
 }
 .sidebar-calendar-agenda:is(:hover, :focus-within) .plan-add {
   opacity: 1;
+}
+.sidebar-calendar-agenda:is(:hover, :focus-within) .plan-add:disabled {
+  opacity: 0.5;
 }
 .plan-section-heading {
   display: flex;
@@ -1019,8 +1033,13 @@ onBeforeUnmount(() => {
 }
 .plan-completed-toggle:hover { background: var(--hover); color: var(--text); }
 .plan-completed-toggle:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
-.plan-completed-toggle > svg { opacity: 0.7; transform: rotate(-90deg); transition: transform 180ms var(--ease-standard, ease); }
+.plan-completed-toggle > svg { opacity: 0; transform: rotate(-90deg); transition: transform 180ms var(--ease-standard, ease), opacity 140ms ease; }
 .plan-completed-toggle[aria-expanded='true'] > svg { transform: rotate(0); }
+.sidebar-calendar-agenda:is(:hover, :focus-within) .plan-completed-toggle > svg { opacity: 0.7; }
+@media (hover: none) {
+  .sidebar-calendar-agenda .plan-add { opacity: 0.7; }
+  .plan-completed-toggle > svg { opacity: 0.7; }
+}
 .plan-error {
   color: var(--danger, #b54141);
   font-size: 12px;
@@ -1034,7 +1053,6 @@ onBeforeUnmount(() => {
   outline-offset: 2px;
 }
 .plan-add:disabled {
-  opacity: 0.5;
   cursor: not-allowed;
 }
 .sidebar-calendar-today {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { computed, onMounted, ref, type Ref } from 'vue';
 import { FileCode2, Monitor, MoreHorizontal, Plus, PlugZap, Server, Trash2 } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';

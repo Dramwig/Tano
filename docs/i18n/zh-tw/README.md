@@ -11,4 +11,4 @@ Tano 是以實際檔案為內容來源的工作區，讓人與 Agent 在同一�
 | [Agent 工作流程](agent-workflow.md) | 本機 MCP、變更提案與條件式寫入 |
 | [備份與復原](backup-recovery.md) | 備份範圍與復原方式 |
 | [建置與發行](releases.md) | 桌面安裝套件、Core 發行與簽署更新 |
-| [授權與範圍](license.md) | MIT 授權與第三方聲明 |
+| [授權與範圍](license.md) | Apache-2.0 授權與第三方聲明 |

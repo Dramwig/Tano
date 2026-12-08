@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 import { computed, ref, watch } from 'vue';
 import {
   ArrowUp,

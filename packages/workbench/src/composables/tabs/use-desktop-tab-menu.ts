@@ -12,7 +12,8 @@ export type DesktopTabContextAction =
   | 'close-others'
   | 'close-right'
   | 'close-all'
-  | 'open-devtools';
+  | 'open-devtools'
+  | 'open-ui-tree';
 
 export interface DesktopTabMenuOptions {
   paneId: () => string | undefined;
@@ -26,6 +27,7 @@ export interface DesktopTabMenuOptions {
   closeTab: (id: string) => void;
   onNewTab: () => void;
   onDetachTab: (id: string) => void;
+  onOpenUiTree?: () => void;
 }
 
 export function useDesktopTabMenu(options: DesktopTabMenuOptions) {
@@ -41,6 +43,7 @@ export function useDesktopTabMenu(options: DesktopTabMenuOptions) {
     closeTab,
     onNewTab,
     onDetachTab,
+    onOpenUiTree,
   } = options;
   const { window, document } = windowContext;
 
@@ -161,6 +164,10 @@ export function useDesktopTabMenu(options: DesktopTabMenuOptions) {
           store.report,
         );
       }
+      return;
+    }
+    if (action === 'open-ui-tree') {
+      onOpenUiTree?.();
       return;
     }
     activatePane();

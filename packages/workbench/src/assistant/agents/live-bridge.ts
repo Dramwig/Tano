@@ -11,7 +11,16 @@ import {
   type UnlistenFn,
 } from '../../platform/native-bridge';
 import { pluginAssistantWireName, wrapUntrustedPluginData } from '../../plugins/runtime/assistant-bridge';
-import { resolveAssistantExtension, resolveOverlayExtension, useWorkbenchRuntime } from '../../runtime';
+import {
+  resolveAssistantExtension,
+  resolveOverlayExtension,
+  resolveWorkbenchUiTreeHost,
+  useWorkbenchRuntime,
+} from '../../runtime';
+import {
+  createUiTreeConfirmationProposal,
+  type UiTreeHostLike,
+} from '../../ui-tree';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { buildAssistantPluginBridge } from './plugin-bridge-builder';
 
@@ -87,8 +96,6 @@ const DIRECT_TOOL_METHOD_MAP: Record<string, { tool: string; requiresReview?: bo
   'forge.inspect': { tool: 'forge_inspect_drafts' },
   'forge.upsert': { tool: 'forge_upsert_draft', requiresReview: true },
   'forge.trial': { tool: 'forge_trial_draft' },
-  'visual.inspect': { tool: 'inspect_workbench_visual_state' },
-  'visual.capture': { tool: 'capture_workbench_snapshot' },
 };
 
 /**
@@ -100,10 +107,12 @@ export async function dispatchLiveBridgeRequest(
   deps: {
     runtime: ReturnType<typeof useWorkbenchRuntime>;
     workspace: ReturnType<typeof useWorkspaceStore>;
+    uiTreeHost?: UiTreeHostLike;
     signal?: AbortSignal;
   },
 ): Promise<LiveBridgeResponsePayload> {
   const { runtime, workspace } = deps;
+  const uiTreeHost = deps.uiTreeHost ?? resolveWorkbenchUiTreeHost();
   const signal = deps.signal ?? new AbortController().signal;
   const params = pluginRecord(request.params) ? request.params : {};
   const overlay = resolveOverlayExtension(runtime);
@@ -130,6 +139,7 @@ export async function dispatchLiveBridgeRequest(
           safeMode: Boolean(overlay?.snapshot.safeMode),
           activeDocumentId: workspace.active?.id ?? null,
           activeDocumentPath: workspace.active?.path ?? null,
+          uiTreeProtocol: uiTreeHost ? uiTreeHost.capabilities().protocolVersion : null,
           extensionTools: extTools,
         },
       };
@@ -168,6 +178,167 @@ export async function dispatchLiveBridgeRequest(
           ...(entry.proposal.applied ? { applied: entry.proposal.applied } : {}),
           ...(entry.proposal.error ? { error: entry.proposal.error } : {}),
         },
+      };
+    }
+
+    if (request.method === 'ui.capabilities') {
+      if (!uiTreeHost) {
+        return { ok: false, code: 'host_unavailable', error: '当前工作台未启用语义化 UI 树（AUTP）' };
+      }
+      return { ok: true, data: uiTreeHost.capabilities() };
+    }
+
+    if (request.method === 'ui.inspect') {
+      if (!uiTreeHost) {
+        return { ok: false, code: 'host_unavailable', error: '当前工作台未启用语义化 UI 树（AUTP）' };
+      }
+      const data = await uiTreeHost.inspect({
+        ...(typeof params.nodeId === 'string' && params.nodeId.trim() ? { nodeId: params.nodeId.trim() } : {}),
+        ...(typeof params.depth === 'number' ? { depth: params.depth } : {}),
+        ...(params.format === 'json' || params.format === 'compact' ? { format: params.format } : {}),
+        ...(typeof params.includeActionSchemas === 'boolean'
+          ? { includeActionSchemas: params.includeActionSchemas }
+          : {}),
+        ...(typeof params.maxBytes === 'number' ? { maxBytes: params.maxBytes } : {}),
+      });
+      return { ok: true, data };
+    }
+
+    if (request.method === 'ui.query') {
+      if (!uiTreeHost) {
+        return { ok: false, code: 'host_unavailable', error: '当前工作台未启用语义化 UI 树（AUTP）' };
+      }
+      const data = await uiTreeHost.query({
+        ...(typeof params.kind === 'string' && params.kind.trim() ? { kind: params.kind.trim() } : {}),
+        ...(typeof params.labelContains === 'string' && params.labelContains.trim()
+          ? { labelContains: params.labelContains.trim() }
+          : {}),
+        ...(typeof params.hasAction === 'string' && params.hasAction.trim()
+          ? { hasAction: params.hasAction.trim() }
+          : {}),
+        ...(typeof params.limit === 'number' ? { limit: params.limit } : {}),
+      });
+      return { ok: true, data };
+    }
+
+    if (request.method === 'ui.act') {
+      if (!uiTreeHost) {
+        return { ok: false, code: 'host_unavailable', error: '当前工作台未启用语义化 UI 树（AUTP）' };
+      }
+      const nodeId = typeof params.nodeId === 'string' ? params.nodeId.trim() : '';
+      const action = typeof params.action === 'string' ? params.action.trim() : '';
+      if (!nodeId || !action) {
+        return { ok: false, code: 'invalid_args', error: 'ui.act 需要提供有效的 nodeId 与 action' };
+      }
+      const actAccess = request.access === 'write' ? 'write' : request.access === 'review' ? 'review' : 'read';
+      const actRequest = {
+        nodeId,
+        action,
+        ...(pluginRecord(params.args) ? { args: params.args } : {}),
+        ...(typeof params.expectedRevision === 'number' ? { expectedRevision: params.expectedRevision } : {}),
+        ...(typeof params.reason === 'string' && params.reason.trim() ? { reason: params.reason.trim() } : {}),
+      };
+      const outcome = await uiTreeHost.act(actRequest, {
+        access: actAccess,
+        allowConfirmed: false,
+      });
+      if (outcome.status === 'confirmation_required') {
+        const proposal = createUiTreeConfirmationProposal({
+          workspaceId: workspace.workspace.id,
+          runId: `live:${request.requestId}`,
+          request: actRequest,
+          response: outcome,
+        });
+        recordLiveProposal(proposal, request.clientName);
+        return {
+          ok: true,
+          data: {
+            ...outcome,
+            proposalId: proposal.id,
+            status: 'awaiting_review',
+            note: '该高风险界面操作已进入 Tano 审阅队列，等待用户确认；可通过 tano_live_proposal_status 查询审阅结果。',
+          },
+        };
+      }
+      if (!outcome.ok) {
+        return {
+          ok: false,
+          code: outcome.code ?? 'denied',
+          error: outcome.message || '工作台界面操作被拒绝',
+          data: outcome,
+        };
+      }
+      return { ok: true, data: outcome };
+    }
+
+    if (request.method === 'ui.visual_state' || request.method === 'visual.inspect') {
+      if (!uiTreeHost?.visualState) {
+        return { ok: false, code: 'host_unavailable', error: '当前工作台未启用语义化 UI 树视觉状态能力（ui_visual_state）' };
+      }
+      const outcome = await uiTreeHost.visualState({
+        ...(typeof params.nodeId === 'string' && params.nodeId.trim() ? { nodeId: params.nodeId.trim() } : {}),
+        ...(typeof params.expectedRevision === 'number' ? { expectedRevision: params.expectedRevision } : {}),
+      });
+      if (!outcome.ok) {
+        return {
+          ok: false,
+          code: outcome.code ?? 'provider_error',
+          error: outcome.message || '工作台视觉状态查询失败',
+          data: outcome,
+        };
+      }
+      return { ok: true, data: outcome };
+    }
+
+    if (request.method === 'ui.capture' || request.method === 'visual.capture') {
+      if (!uiTreeHost) {
+        return { ok: false, code: 'host_unavailable', error: '当前工作台未启用语义化 UI 树（AUTP）' };
+      }
+      const nodeId =
+        typeof params.nodeId === 'string' && params.nodeId.trim()
+          ? params.nodeId.trim()
+          : request.method === 'visual.capture'
+            ? 'workbench'
+            : '';
+      if (!nodeId) {
+        return { ok: false, code: 'invalid_args', error: 'ui.capture 需要提供有效的 nodeId' };
+      }
+      const outcome = await uiTreeHost.capture({
+        nodeId,
+        ...(typeof params.expectedRevision === 'number' ? { expectedRevision: params.expectedRevision } : {}),
+        ...(typeof params.padding === 'number' ? { padding: params.padding } : {}),
+        ...(typeof params.maxDimension === 'number' ? { maxDimension: params.maxDimension } : {}),
+      });
+      if (!outcome.ok || !outcome.base64 || !outcome.mime) {
+        return {
+          ok: false,
+          code: outcome.code ?? 'capture_unavailable',
+          error: outcome.message || '节点视觉快照截取失败',
+          data: outcome,
+        };
+      }
+      const safeName = (outcome.nodeId ?? nodeId).replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 60);
+      const ext = outcome.mime === 'image/jpeg' ? 'jpg' : 'png';
+      return {
+        ok: true,
+        data: {
+          protocol: outcome.protocol,
+          protocolVersion: outcome.protocolVersion,
+          ok: true,
+          revision: outcome.revision,
+          nodeId: outcome.nodeId,
+          kind: outcome.kind,
+          width: outcome.width,
+          height: outcome.height,
+          redacted: outcome.redacted,
+        },
+        attachments: [
+          {
+            name: `autp-${safeName}.${ext}`,
+            mime: outcome.mime,
+            data: outcome.base64,
+          },
+        ],
       };
     }
 

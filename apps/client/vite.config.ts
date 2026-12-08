@@ -5,7 +5,24 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
 export default defineConfig({
-  optimizeDeps: { exclude: ['@tano/workbench'] },
+  optimizeDeps: {
+    exclude: ['@tano/workbench'],
+    // The dependency scanner does not crawl the excluded workbench (or the editor it
+    // imports), so packages first loaded on demand were discovered only when used.
+    // Vite then re-optimized and reloaded the whole page, losing in-memory state
+    // such as the print preview's scroll position. Pre-bundle them at startup.
+    include: [
+      'html-to-image',
+      'jspdf',
+      'js-md5',
+      'mammoth/mammoth.browser',
+      'mermaid',
+      'papaparse',
+      'pdfjs-dist',
+      'turndown',
+      'turndown-plugin-gfm',
+    ],
+  },
   resolve: {
     // The browser export creates a DOM element at module load. Markdown also
     // runs in a Worker, so use the package's DOM-free entity lookup in both.

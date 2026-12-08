@@ -4,7 +4,7 @@
 
 Mit `npm run desktop:build` ein Desktop-Paket erstellen. Ein Build aus dem Quellcode benötigt weder Benutzerkonto noch Signaturschlüssel und hat standardmäßig keinen Update-Endpunkt. Unter Windows liegt der NSIS-Installer unter `apps/client/src-tauri/target/release/bundle/nsis/`.
 
-Aus dem öffentlichen Repository lässt sich das lokale MIT-Produkt bauen. Der offizielle Installer mit Online-Funktionen wird im privaten Repository `Tano-cloud` über die [Cloud Extension API](../../architecture/cloud-extension.md) gebaut und als Release-Asset unter `Dramwig/Tano` veröffentlicht. Die von GitHub automatisch erzeugten Quellarchive enthalten nur den öffentlichen Core, nicht das private Cloud Overlay im offiziellen Binärpaket.
+Aus dem öffentlichen Repository lässt sich das lokale Apache-2.0-Produkt bauen. Der offizielle Installer mit Online-Funktionen wird im privaten Repository `Tano-cloud` über die [Cloud Extension API](../../architecture/cloud-extension.md) gebaut und als Release-Asset unter `Dramwig/Tano` veröffentlicht. Die von GitHub automatisch erzeugten Quellarchive enthalten nur den öffentlichen Core, nicht das private Cloud Overlay im offiziellen Binärpaket.
 
 `npm run version:set -- 0.2.0` aktualisiert gemeinsam die npm-Workspaces des öffentlichen Core, interne Abhängigkeiten, npm/Cargo-Lockdateien, die Tauri-Konfiguration und Rust-Crate-Versionen. `npm run version:check` prüft ihre Übereinstimmung und ist Teil von `npm run check`. Die offizielle Product-Version wird unabhängig im privaten `Tano-cloud` verwaltet. Separat veröffentlichte Python/Rust-Protokollpakete behalten ebenfalls eigene Versionen.
 

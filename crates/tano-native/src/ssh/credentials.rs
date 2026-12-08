@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! OS keyring secret storage for SSH passwords and key passphrases.
 //! Follows the same atomic chunked manifest pattern as `mail/accounts.rs`
 //! under the dedicated `Tano.Ssh` keyring service namespace.

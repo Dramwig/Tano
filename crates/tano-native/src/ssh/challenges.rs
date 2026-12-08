@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Interactive SSH host-key verification and authentication prompt bridge.
 //! Decouples `SshSftpTransport` from Tauri UI events so tests can drive prompts
 //! deterministically without a WebView.

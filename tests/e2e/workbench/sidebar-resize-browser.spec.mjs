@@ -8,6 +8,7 @@ async function open(page) {
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await page.addInitScript(() => {
+    if (window.top !== window) return;
     if (!localStorage.getItem('tano.preference.sidebarWidth'))
       localStorage.setItem('tano.preference.sidebarWidth', '300');
   });
@@ -33,7 +34,9 @@ async function expectWidth(page, width) {
 }
 
 test('the resize edge stays above the editor toolbar and can be dragged there', async ({ page }, testInfo) => {
-  await page.addInitScript(() => localStorage.setItem('tano.preference.toolbarMode', 'fixed'));
+  await page.addInitScript(() => {
+    if (window.top === window) localStorage.setItem('tano.preference.toolbarMode', 'fixed');
+  });
   const errors = await open(page);
   const handle = page.getByRole('separator', { name: '调整侧栏宽度' });
   const bounds = await handle.boundingBox();

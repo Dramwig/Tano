@@ -1,0 +1,9 @@
+{
+  "id": "agent.suite",
+  "version": "1.4.1",
+  "abi": 1,
+  "origin": "factory",
+  "domain": "sandboxed",
+  "requires": [{ "name": "kernel.modules" }],
+  "provides": ["agent.harness"]
+}

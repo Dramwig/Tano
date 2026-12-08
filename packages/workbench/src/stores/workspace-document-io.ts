@@ -538,7 +538,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     id: string,
     options?: { newTab?: boolean; historyIndex?: number; target?: string; current?: () => boolean },
   ) {
-    if (!workspace.value) return false;
+    if (!workspace.value || tabsLayout.isUnavailableTab(id)) return false;
     if (options?.newTab) {
       tabsLayout.activateTab(id);
       tabsLayout.ensureTabNavigation(id, options.target);
@@ -626,6 +626,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     historyIndex?: number;
     section?: MarketplaceSection;
   }) {
+    if (tabsLayout.isUnavailableTab(PLUGINS_TAB_ID)) return;
     if (options?.section) {
       marketplaceNavigation.value = { section: options.section, seq: ++marketplaceNavigationSeq };
     }

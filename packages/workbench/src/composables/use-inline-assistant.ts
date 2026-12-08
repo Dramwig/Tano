@@ -428,10 +428,14 @@ export function useInlineAssistant(deps: InlineAssistantDeps) {
     const { window: activeWin } = activeWindow.value;
     const forcePanel = options.forcePanel;
     const tableId = isTableTab(fileId) ? tableFileId(fileId) : undefined;
+    const doc = store.documentForTab(fileId);
+    const attachmentFile = fileId.startsWith('attachment:')
+      ? store.tabs.find((tab) => tab.id === fileId)?.attachment
+      : undefined;
     // forcePanel chooses the surface, not the context: the launcher still uses
     // the current selection before the panel takes focus.
     const selected: AssistantEditorSelection | null =
-      (tableId
+      (!doc || tableId
         ? null
         : paneSource(fileId)
           ? paneSourceEditors.get(paneId)?.assistantSelection()
@@ -457,10 +461,15 @@ export function useInlineAssistant(deps: InlineAssistantDeps) {
       return;
     }
     store.focusPane(paneId);
-    assistant.open(
-      tableId ?? (store.documentForTab(fileId) ? store.documentForTab(fileId)?.id : undefined),
-      options.capturedSelection ?? taskSelection,
-    );
+    const effectiveSelection = options.capturedSelection ?? taskSelection;
+    const targetFileId =
+      effectiveSelection || assistant.autoReferenceActiveFile
+        ? (tableId ?? doc?.id)
+        : undefined;
+    assistant.open(targetFileId, effectiveSelection);
+    if (attachmentFile && assistant.autoReferenceActiveFile && !assistant.busy) {
+      void assistant.attachWorkspaceFile(attachmentFile);
+    }
     if (activeWin.innerWidth < 1100) sidebar.value = false;
   }
 

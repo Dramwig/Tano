@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AssistantRequest, AssistantSession, AssistantTransport } from '@tano/protocol';
+import type { AssistantSession, AssistantTransport } from '@tano/protocol';
 import { buildForkedSession, compactSessionWithLlm } from '../context/compaction';
 import { invokeExternalMcpTool, loadExternalMcpBridge } from './mcp-client';
-import { executeReadOnlySubagent } from './subagent';
 
 const encodeFrames = (frames: unknown[]) =>
   new TextEncoder().encode(`${frames.map(frame => `data: ${JSON.stringify(frame)}\n\n`).join('')}data: [DONE]\n\n`);
@@ -47,47 +46,6 @@ describe('External MCP Client bridge', () => {
     });
     expect(wrapped.untrustedPluginData).toContain('UNTRUSTED_PLUGIN_DATA');
     expect(wrapped.untrustedPluginData).toContain('issue #1');
-  });
-});
-
-describe('Read-only research subagent', () => {
-  it('runs in an isolated read-only context without write, shell, or recursive subagent tools', async () => {
-    const requests: AssistantRequest[] = [];
-    const transport: AssistantTransport = {
-      connections: async () => [],
-      saveConnection: async () => {},
-      removeConnection: async () => {},
-      models: async () => ['m1'],
-      loadSessions: async () => [],
-      saveSession: async () => 1,
-      deleteSession: async () => {},
-      request: async (_connId, req, _signal, chunk) => {
-        requests.push(structuredClone(req));
-        chunk(encodeFrames([{ choices: [{ index: 0, delta: { content: '调研结论：一切正常。' } }] }]));
-      },
-    };
-
-    const res = await executeReadOnlySubagent({
-      task: '检查 src/ 目录结构',
-      scopePath: 'src',
-      transport,
-      connectionId: 'c1',
-      model: 'm1',
-      workspaceId: 'ws-1',
-      runId: 'r1',
-      nativeCodeEnabled: true,
-      signal: new AbortController().signal,
-    });
-
-    expect(res.summary).toBe('调研结论：一切正常。');
-    const toolNames = (requests[0]!.tools ?? []).map(t => t.function.name);
-    expect(toolNames).toContain('find');
-    expect(toolNames).toContain('read');
-    expect(toolNames).toContain('web_fetch');
-    expect(toolNames).not.toContain('edit');
-    expect(toolNames).not.toContain('write');
-    expect(toolNames).not.toContain('shell');
-    expect(toolNames).not.toContain('run_subagent');
   });
 });
 

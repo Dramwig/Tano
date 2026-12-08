@@ -14,11 +14,13 @@
   },
   "dependencies": {
     "@tano/editor": "0.18.0",
+    "@tano/kernel": "0.18.0",
     "@tano/markdown": "0.18.0",
     "@tano/protocol": "0.18.0",
     "@tano/workbench": "0.18.0",
     "@tauri-apps/api": "^2.8.0",
     "@tauri-apps/plugin-dialog": "^2.4.0",
+    "lucide-vue-next": "^0.468.0",
     "pinia": "^3.0.3"
   },
   "devDependencies": {
@@ -27,7 +29,7 @@
     "vite": "^7.1.7",
     "vue-tsc": "^3.1.0"
   },
-  "license": "MIT",
+  "license": "Apache-2.0",
   "peerDependencies": {
     "vue": "^3.5.22"
   }

@@ -6,11 +6,11 @@ async function prepare(page, source = false) {
   await page.addInitScript(() => localStorage.setItem('tano.preference.locale', 'zh-CN'));
   await page.goto(origin);
   await page.waitForFunction(() => {
-    const stores = document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia?._s;
+    const stores = document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s;
     return stores?.get('workspace')?.workspace && stores.get('assistant')?.connections.length && !stores.get('assistant').loading;
   });
   await page.evaluate(async () => {
-    const stores = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s;
+    const stores = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s;
     await stores.get('workspace').create('助手快捷键.md', false, 'Alpha bravo charlie\n');
   });
   await expect(page.locator('.ProseMirror p').first()).toHaveText('Alpha bravo charlie');
@@ -35,7 +35,7 @@ test('first floating assistant load never reserves sidebar space', async ({ page
   try {
     await prepare(page);
     await page.evaluate(() => {
-      document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s.get('assistant').setDisplayMode('floating');
+      document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('assistant').setDisplayMode('floating');
     });
     const editor = page.locator('.editor-scroll').first();
     const before = await editor.boundingBox();
@@ -58,7 +58,7 @@ for (const mode of ['floating', 'sidebar', 'fullscreen']) {
     await launcher.hover();
     await expect(launcher.getByRole('tooltip')).toContainText('Ctrl + Shift + A');
     await page.evaluate(mode => {
-      const stores = document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s;
+      const stores = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s;
       stores.get('assistant').setDisplayMode(mode);
       let component = document.querySelector('.milkdown-host').__vueParentComponent;
       while (!component.exposed?.restoreModeSelection) component = component.parent;

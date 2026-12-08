@@ -3,15 +3,6 @@
 .suggestion-mode-badge button:hover { background: var(--suggestion-bg); opacity: 1; }
 .suggestion-mode-badge button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .suggestion-mode-badge button:disabled { opacity: .4; }
-/* Keep the table launcher anchored to its pane while the grid scrolls. */
-.data-table-assistant-page {
-  position: relative;
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  flex-direction: column;
-}
 
 @media print {
   [data-tano-comment] { display: none !important; }

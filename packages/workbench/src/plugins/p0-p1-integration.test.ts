@@ -88,7 +88,7 @@ describe('P0-1: L1/Tier 2 Overlay shell mapping', () => {
 
     const baseViews = [
       { id: 'repository', label: '文件' },
-      { id: 'events', label: '事件与任务' },
+      { id: 'events', label: '计划' },
       { id: 'assistant', label: '助手' },
       { id: 'plugin-views', label: '插件' },
     ];

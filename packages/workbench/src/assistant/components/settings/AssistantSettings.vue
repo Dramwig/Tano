@@ -564,6 +564,71 @@ onBeforeUnmount(() => {
         <p v-if="!editing && notice" class="settings-notice" role="status">{{ notice }}</p>
       </section>
     </template>
+    <section
+      v-if="assistant.available"
+      class="settings-section"
+      aria-labelledby="assistant-behavior-title"
+    >
+      <h3 id="assistant-behavior-title">{{ t('对话行为') }}</h3>
+      <div class="settings-card" data-surface-role="section">
+        <div class="settings-row" data-settings-key="assistant-auto-reference-file">
+          <div>
+            <strong>{{ t('默认引用当前页面文件') }}</strong>
+            <p>{{ t('打开助手时自动将当前打开的文档或数据表加入参考上下文；关闭后仍可手动 @ 引用或选中文本提问。') }}</p>
+          </div>
+          <button
+            type="button"
+            class="settings-switch"
+            :class="{ on: assistant.autoReferenceActiveFile }"
+            role="switch"
+            :aria-checked="assistant.autoReferenceActiveFile"
+            :aria-label="t('默认引用当前页面文件')"
+            @click="assistant.setAutoReferenceActiveFile(!assistant.autoReferenceActiveFile)"
+          >
+            <span />
+          </button>
+        </div>
+        <div v-if="native && !mobile" class="settings-row" data-settings-key="assistant-coding-mode">
+          <div>
+            <strong>{{ t('默认常驻代码与终端能力') }}</strong>
+            <p>{{ t('开启后，桌面端助手默认启用本机工作区源码编辑与终端命令（shell）能力；关闭后仅保留文档与对象工具。') }}</p>
+          </div>
+          <button
+            type="button"
+            class="settings-switch"
+            :class="{ on: assistant.codingMode }"
+            role="switch"
+            :aria-checked="assistant.codingMode"
+            :aria-label="t('默认常驻代码与终端能力')"
+            :disabled="assistant.busy || assistant.loading"
+            @click="assistant.setCodingMode(!assistant.codingMode)"
+          >
+            <span />
+          </button>
+        </div>
+        <div
+          v-if="native && !mobile && isFeatureEnabled('workbenchUiTree')"
+          class="settings-row"
+          data-settings-key="assistant-eager-ui-tree"
+        >
+          <div>
+            <strong>{{ t('默认常驻桌面感知与操控（AUTP）') }}</strong>
+            <p>{{ t('开启后，语义化工作台树工具（ui_inspect / ui_query / ui_act）默认常驻会话，助手可直接感知并操控窗口、分屏、标签页与视图；关闭时仍可按需加载以节省首轮 Token。') }}</p>
+          </div>
+          <button
+            type="button"
+            class="settings-switch"
+            :class="{ on: assistant.eagerUiTree }"
+            role="switch"
+            :aria-checked="assistant.eagerUiTree"
+            :aria-label="t('默认常驻桌面感知与操控（AUTP）')"
+            @click="assistant.setEagerUiTree(!assistant.eagerUiTree)"
+          >
+            <span />
+          </button>
+        </div>
+      </div>
+    </section>
     <AssistantUsage v-if="assistant.available" :sessions="assistant.sessions ?? []" :connections="assistant.connections" :active-session="assistant.session" :loading="assistant.loading" :demo="assistant.demo" />
   </div>
 

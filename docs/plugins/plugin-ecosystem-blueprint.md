@@ -255,12 +255,12 @@ flowchart LR
 
 ## 7. 实施进度与 Open-Core 边界落地（路线 A）
 
-- **MIT `Tano`（公开底座与开发者生态）**：
+- **Apache-2.0 `Tano`（公开底座与开发者生态）**：
   - [x] **Phase 0–2 & Phase 4 通用插件底座**：`fileHandlers`、`layout: 'fill'`、User/Workspace 双层作用域、`engines`/`platforms`/`hostInfo()`、结构化错误码、`settingsSchema`、`activationEvents`、`deactivate()`、外部化图标资产；宿主 UI 交互与状态栏、文档槽位、编辑器选区/斜杠命令/代码块渲染器/装饰器、`frontmatter`、`pathScopes`、`personalCodePlugins`、`attachments.write`、`documents.move/trash`；`assistantTools` / `assistantContextProviders` / `tano.ai` 双向协议；`packageVersion: 2` 确定性 ZIP 容器、`tano.assets.list/read`、CLI `--format zip`、跨插件 `services` RPC、`homeTab`/`newTab` 视图声明、官方 [manifest.schema.json](../../packages/protocol/manifest.schema.json)。
   - [x] **通用 Cloud Extension 注入钩子**：`WorkbenchExtensions` 仅暴露中立的 `regions['plugin-forge']`、`overlay`（只读壳层快照 + Safe Mode）与 `assistant`（外部扩展工具/提示词/提案执行）接口，不包含任何私有商业化实现。
 - **私有 `Tano-cloud`（核心商业化与 AI 可塑软件产品层）**：
   - [x] **L1 / Tier 2 工作台可塑层 + L2 Plugin Forge + 统一静态体检**：完整迁入 `Tano-cloud/packages/cloud-contracts/src/malleable` 与 `packages/cloud-ui/src/malleable`（通过 Cloud Extension API 注入），并与服务端 `plugin-prereview.ts` 统一复用同一份 `auditPluginPackage()`（原 P1-5 已同步收口）。
-  - [x] **Tier 3 桌面本机特权执行器**：Rust 命令（`local_privilege_exec_cli` / `local_privilege_read_file` / `local_privilege_mcp_http`）仅注册在私有桌面客户端 `Tano-cloud/apps/client/src-tauri`，不进入纯 MIT 本地版。
+  - [x] **Tier 3 桌面本机特权执行器**：Rust 命令（`local_privilege_exec_cli` / `local_privilege_read_file` / `local_privilege_mcp_http`）仅注册在私有桌面客户端 `Tano-cloud/apps/client/src-tauri`，不进入纯 Apache-2.0 本地版。
   - [ ] **Tano 助手插件编排与自动造软件引擎**：在私有 `Tano-cloud` 内基于 `WorkbenchExtensions.assistant` 与 `useMalleableStore` 持续演进。
 
 

@@ -337,9 +337,9 @@ export const FOLD_EXIT_DELAY = 130;
 /** Viewport-y of a moving edge at the start and end of the move. */
 export type Edge = { from: number; to: number };
 const foldPolygon = (bottom: number) => `polygon(-50% -9999px, 150% -9999px, 150% ${bottom}px, -50% ${bottom}px)`;
-export function foldClip(element: HTMLElement, top: number, edge: Edge, delay = 0) {
+export function foldClip(element: HTMLElement, top: number, edge: Edge, delay = 0, kind: SpringKind = 'snappy') {
   return element.animate([{ clipPath: foldPolygon(edge.from - top) }, { clipPath: foldPolygon(edge.to - top) }],
-    { duration: MOTION_DURATION.snappy, easing: spring('snappy'), delay, fill: 'both' });
+    { duration: MOTION_DURATION[kind], easing: spring(kind), delay, fill: 'both' });
 }
 
 export function riseIn(element: HTMLElement, delay = 0, distance = 6) {
@@ -614,7 +614,7 @@ export function captureList(root: HTMLElement | null | undefined, selector: stri
     const flipKind: SpringKind = slotMode ? 'smooth' : 'snappy';
     let below: string | undefined;
     const enterEdge = new Map<string, Edge>();
-    if (allowFold) for (let index = rows.length - 1; index >= 0; index--) {
+    if (allowFold || slotMode) for (let index = rows.length - 1; index >= 0; index--) {
       const { id } = rows[index];
       if (before.has(id)) below = id;
       else { const edge = edgeOf(below, 'top'); if (edge) enterEdge.set(id, edge); }
@@ -631,7 +631,15 @@ export function captureList(root: HTMLElement | null | undefined, selector: stri
       }
       if (options.enter === false || entering >= (options.maxEnter ?? 24)) continue;
       if (slotMode) {
+        // Open the slot with its neighbours: rows are transparent, so a slot shown at
+        // full height would sit under the rows still sliding down and read as a pop.
+        // Clip it to the top edge of the first surviving row below (same spring as
+        // their FLIP); with nothing below, unfold it from its own top.
         entering++;
+        const clip = foldClip(element, rect.top, enterEdge.get(id) ?? { from: rect.top, to: rect.bottom }, 0, flipKind);
+        flips.set(element, clip);
+        clip.onfinish = () => clip.cancel();
+        clip.oncancel = () => { if (flips.get(element) === clip) flips.delete(element); };
         element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOTION_DURATION.exit, easing: spring('smooth'), fill: 'backwards' });
         continue;
       }

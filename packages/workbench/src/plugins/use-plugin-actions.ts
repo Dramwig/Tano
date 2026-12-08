@@ -9,6 +9,7 @@ import {
 } from '@tano/protocol';
 import type { PluginChange } from './workspace-plugins';
 import { bundledPluginCatalog, type PluginCatalogEntry } from './catalog/plugin-catalog';
+import { hasHighRiskPluginCapabilities } from './catalog/plugin-permissions';
 export function matchesPlugin(plugin: PluginManifest, query: string) {
   return `${plugin.name} ${plugin.id} ${plugin.description ?? ''} ${plugin.objectTypes.map((type) => `${type.label} ${type.type}`).join(' ')} ${plugin.relationTypes.map((type) => type.label).join(' ')}`
     .toLocaleLowerCase()
@@ -24,7 +25,8 @@ export function usePluginActions(
   );
   const error = ref(''),
     status = ref(''),
-    pending = ref('');
+    pending = ref(''),
+    pendingTrustId = ref('');
   const busy = computed(() => !!pending.value);
   const policyMode = ref<PluginMode>('recommended'),
     settingsText = ref('{}'),
@@ -45,16 +47,53 @@ export function usePluginActions(
     () => {
       error.value = '';
       status.value = '';
+      pendingTrustId.value = '';
     },
   );
+  async function finalizeCatalogAuthorization(
+    manifest: PluginManifest,
+    scope: 'workspace' | 'user',
+    workspace: string,
+  ) {
+    if (store.workspace?.id !== workspace || error.value) return;
+    const installed = store.installedPlugins.find((item) => item.manifest.id === manifest.id);
+    if (
+      installed &&
+      installed.manifest.manifestVersion === 2 &&
+      !installed.system &&
+      !installed.authorized &&
+      installed.rule?.integrity
+    ) {
+      if (!hasHighRiskPluginCapabilities(installed.manifest)) {
+        await store.authorizePlugin(
+          installed.manifest.id,
+          installed.rule.integrity,
+          workspace,
+          scope === 'user' ? { allWorkspaces: true } : undefined,
+        );
+        if (store.workspace?.id === workspace) {
+          status.value =
+            scope === 'user'
+              ? t('{0} 已安装为全局插件并自动授权运行', [manifest.name])
+              : t('{0} 已安装并自动授权运行', [manifest.name]);
+        }
+      } else {
+        pendingTrustId.value = installed.manifest.id;
+        if (store.workspace?.id === workspace) {
+          status.value = t('{0} 已安装，请确认信任后运行', [manifest.name]);
+        }
+      }
+    }
+  }
   async function installFromCatalog(manifest: PluginManifest, scope: 'workspace' | 'user' = 'workspace') {
     if (busy.value || !store.workspace || (scope === 'workspace' && !store.canManagePlugins)) return;
     const entry = catalog().find((item) => item.manifest.id === manifest.id);
+    const workspace = store.workspace.id;
     if (!entry?.loadPackage) {
       await change({ install: manifest, ...(entry?.package ? { package: entry.package } : {}), scope });
+      await finalizeCatalogAuthorization(manifest, scope, workspace);
       return;
     }
-    const workspace = store.workspace.id;
     pending.value = manifest.id;
     error.value = '';
     status.value = '';
@@ -63,6 +102,7 @@ export function usePluginActions(
       if (store.workspace?.id !== workspace) return;
       pending.value = '';
       await change({ install: manifest, package: pkg, scope });
+      await finalizeCatalogAuthorization(manifest, scope, workspace);
     } catch (cause) {
       if (store.workspace?.id === workspace) error.value = String(cause);
     } finally {
@@ -112,13 +152,19 @@ export function usePluginActions(
   }
   async function authorize(allowed: boolean, options?: { allWorkspaces?: boolean }) {
     if (!detail.value || !store.workspace) return;
+    await authorizeById(detail.value.id, allowed, options);
+  }
+  async function authorizeById(id: string, allowed: boolean, options?: { allWorkspaces?: boolean }) {
+    if (!store.workspace) return;
+    const target = store.installedPlugins.find((item) => item.manifest.id === id);
     try {
       await store.authorizePlugin(
-        detail.value.id,
-        allowed ? selectedInstallation.value?.rule?.integrity : undefined,
+        id,
+        allowed ? target?.rule?.integrity : undefined,
         store.workspace.id,
         options,
       );
+      if (pendingTrustId.value === id) pendingTrustId.value = '';
     } catch (cause) {
       error.value = String(cause);
     }
@@ -166,6 +212,7 @@ export function usePluginActions(
     error,
     status,
     pending,
+    pendingTrustId,
     busy,
     policyMode,
     settingsText,
@@ -174,6 +221,7 @@ export function usePluginActions(
     selectedInstallation,
     change,
     authorize,
+    authorizeById,
     savePolicy,
     saveUserSettings,
     installFromCatalog,

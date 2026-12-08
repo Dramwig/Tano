@@ -1,13 +1,14 @@
 import {
   computed,
   nextTick,
+  onScopeDispose,
   provide,
   ref,
   shallowReactive,
   shallowRef,
   watch,
 } from 'vue';
-import { storeToRefs } from 'pinia';
+import { getActivePinia, storeToRefs } from 'pinia';
 import { version as appVersion } from '../../package.json';
 import {
   editableDocumentKind,
@@ -25,6 +26,7 @@ import { native } from '../workspace/adapter';
 import { agentInboxKey, useAgentInboxController } from '../assistant/agents/agent-controller';
 import { butterflyScope } from '../assistant/butterfly/butterfly';
 import { butterflyPerchDirective, provideButterflyController } from '../assistant/butterfly/butterfly-vue';
+import { ASSISTANT_TAB_ID } from '../assistant/context/navigation';
 import { useAssistantStore, useInlineAssistantStore } from '../assistant/store';
 import type { AttachmentStatusUpdate } from '../files/attachment-status';
 import { nativeAttachments } from '../files/attachments';
@@ -42,7 +44,6 @@ import { useWorkbenchPreferences } from '../composables/use-workbench-preference
 import { useWorkbenchSettings } from '../composables/use-workbench-settings';
 import { useWorkbenchShortcuts } from '../composables/use-workbench-shortcuts';
 import { useWorkbenchViews } from '../composables/use-workbench-views';
-import { isTableTab } from '../data-tables/data-tables';
 import { appearanceText } from '../documents/document-appearance';
 import { useDocumentFavicon } from '../documents/document-favicon';
 import { t } from '../i18n/i18n';
@@ -62,7 +63,11 @@ import { useWorkspaceStore } from '../stores/workspace';
 import type { ObjectRecord } from '../objects/workspace-objects';
 import { useWindowContext } from '../windows/context';
 import { useAuxiliaryWindows } from '../windows/manager';
+import { bindWorkbenchUiTree } from '../ui-tree';
 import { useViewport } from './layout/viewport';
+import { registerWorkbenchExtensionContributions } from './contributions/extension-adapter';
+import { registerFactoryContributions } from './contributions/factory';
+import { useWorkbenchContributions } from './contributions/registry';
 import { retainWorkbenchSession } from './workbench-session';
 
 export interface WorkbenchProps {
@@ -74,7 +79,14 @@ export interface WorkbenchProps {
 export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => void) {
   const mainWindow = useWindowContext();
   const activeWindow = shallowRef(mainWindow);
+  const modalWindow = shallowRef(mainWindow);
   const store = useWorkspaceStore();
+  const pinia = getActivePinia()!;
+  const contributions = useWorkbenchContributions(pinia);
+  const runtime = useWorkbenchRuntime();
+  if (runtime.contributionLoading !== 'kernel') {
+    registerFactoryContributions(contributions, { pinia, store, native: runtime.native, mobile: runtime.mobile });
+  }
   const auxiliaryWindows = useAuxiliaryWindows(
     store,
     async () => {
@@ -82,7 +94,9 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       return store.flush();
     },
     (context) => {
-      activeWindow.value = context;
+      if (auxiliaryWindows.entries.get(context.id)?.kind === 'tab') {
+        activeWindow.value = context;
+      }
     },
   );
   const startupPending = ref(true);
@@ -127,7 +141,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
         const label = assistant.session?.messages.length ? assistant.session.title : t('Tano 助手');
         openingAssistantWindow = true;
         try {
-          const entry = await auxiliaryWindows.open(
+          await auxiliaryWindows.open(
             ASSISTANT_WINDOW_ID,
             'assistant',
             label + ' — Tano / 同页',
@@ -136,7 +150,6 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
             void auxiliaryWindows.close(ASSISTANT_WINDOW_ID);
             return;
           }
-          activeWindow.value = entry.context;
         } catch (error) {
           if (assistant.displayMode === 'window') {
             assistant.setDisplayMode(prevMode && prevMode !== 'window' ? prevMode : 'floating');
@@ -183,14 +196,17 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       store.activeId,
       assistant.available,
       assistant.opened,
-      store.documents.length,
+      assistant.displayMode,
+      assistant.fullscreenTabId,
     ],
     () => {
       butterfly.setContext(
         paneButterflyScope(store.activePaneId, store.activeId),
-        assistant.available &&
+        !!store.workspace &&
+          assistant.available &&
           !assistant.opened &&
-          (isTableTab(store.activeId) || !!store.documentForTab(store.activeId)),
+          store.activeId !== ASSISTANT_TAB_ID &&
+          !assistant.isFullscreenTab(store.activeId),
       );
     },
     { immediate: true },
@@ -210,7 +226,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
   );
 
   const plans = usePlanStore();
-  usePlanSyncStore();
+  const planSync = usePlanSyncStore();
   const tabsEnabled = native && !mobile;
   const { width: viewportWidth, touch: touchLayout, compact: compactPanes } = useViewport(mobile);
   const isAuxiliaryWindow = false;
@@ -219,8 +235,16 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     useWorkbenchRuntime().attachments ?? (localNative ? nativeAttachments : undefined);
   const workspaceAdapter = useWorkbenchRuntime().adapter;
   const documentationBaseUrl = useWorkbenchRuntime().documentationBaseUrl;
-  const extensions = useWorkbenchRuntime().extensions?.() ?? createLocalExtensions();
+  const extensions = registerWorkbenchExtensionContributions(contributions, () => runtime.extensions?.() ?? createLocalExtensions());
   const editing = extensions.editing;
+  onScopeDispose(contributions.setFileHandlerFlush(async handlers => {
+    const affected = store.tabs.some(tab => handlers.some(handler => handler.matches({
+      tabId: tab.id, tab, file: tab.file, document: tab.document,
+    })));
+    if (!affected) return;
+    if (await editing.flush() === false) return false;
+    return store.flush();
+  }));
 
   const { workspace, active, activeId, activities, fatal, busy } = storeToRefs(store);
   const filesPending = computed(
@@ -692,7 +716,6 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     workspaceAdapter,
     extensions,
     auxiliaryWindows,
-    activeWindow,
     navigationContext,
     compactPanes,
     sidebar,
@@ -746,8 +769,16 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     workspaceMenu.value = false;
   }
 
+  function openUiTreeInspector() {
+    if (!native || mobile || !isFeatureEnabled('workbenchUiTree')) return;
+    void auxiliaryWindows
+      .open('ui-tree-devtools', 'devtools', 'AUTP UI Tree Inspector — Tano / 同页')
+      .catch(store.report);
+  }
+
   // Commands, shortcuts, window listeners & auxiliary window event bindings
   const { workbenchCommands } = useWorkbenchShortcuts({
+    openUiTreeInspector,
     store,
     assistant,
     updates,
@@ -756,6 +787,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     auxiliaryWindows,
     mainWindow,
     activeWindow,
+    modalWindow,
     isAuxiliaryWindow,
     compactPanes,
     sidebar,
@@ -936,6 +968,166 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     outlineCtrl.outlineContextMenuElement.value = (el as HTMLElement | null) ?? undefined;
   };
 
+  bindWorkbenchUiTree({
+    appVersion,
+    supportsVisualFallback: native && !mobile,
+    theme: prefs.theme,
+    sidebar,
+    toggleSidebar: () => {
+      sidebar.value = !sidebar.value;
+      workspaceMenu.value = false;
+    },
+    navigationContext,
+    selectContext,
+    sidebarView,
+    workspaceView,
+    selectWorkspaceView: (view) => selectWorkspaceView(view as Parameters<typeof selectWorkspaceView>[0]),
+    selectModule: (moduleId) => selectModule(moduleId as Parameters<typeof selectModule>[0]),
+    openSettings: (page) => settingsCtrl.openSettings(page as Parameters<typeof settingsCtrl.openSettings>[0]),
+    openCalendar: calendar.openCalendar,
+    openMarketplace,
+    openSearch: () => modals.showModal('search'),
+    openGraph: () => store.openGraphTab(),
+    openMail: views.openMail,
+    toggleWorkspaceMenu,
+    createNewDocument: modals.createNewDocument,
+    createNewFolder: () => modals.createNewEntry('folder'),
+    mailEnabled: () => views.mailEnabled.value,
+    assistantAvailable: () => !!contributions.get('sidebarItems', 'assistant')?.available,
+    showGraph: () => contributions.entries('headerItems').some(item => item.id === 'graph' && item.available !== false),
+    showPlan: () => contributions.entries('sidebarItems').some(item => item.id === 'events' && item.available !== false),
+    showPlugins: () => contributions.entries('sidebarItems').some(item => item.id === 'plugin-views' && item.available !== false),
+    getExtensionSidebarViews: () =>
+      extensionViews
+        .filter((v) => v.sidebar && store.workspaceSettings.showCollaborationViews)
+        .map((v) => ({ id: v.id, label: v.label })),
+    getHomePage: () => {
+      if (navigationContext.value !== 'home' || !views.homeContent.value) return null;
+      const content = views.homeContent.value;
+      if (content === 'calendar') return { id: 'calendar', label: t('计划与日历'), kind: 'calendar' };
+      if (content === 'view:mail') return { id: 'mail', label: t('邮箱'), kind: 'mail' };
+      const ext = views.homeExtension.value;
+      if (ext) return { id: ext.id, label: ext.label, kind: 'extension' };
+      return null;
+    },
+    calendarMode: calendar.calendarMode,
+    selectCalendarMode: (mode) =>
+      calendar.selectCalendarMode(mode as Parameters<typeof calendar.selectCalendarMode>[0]),
+    getAssistantPanel: () => ({
+      available: !!contributions.get('regions', 'assistant-panel') && assistant.available,
+      opened: !!contributions.get('regions', 'assistant-panel') && assistant.opened,
+      displayMode: assistant.displayMode,
+      busy: assistant.busy,
+      sessionTitle: assistant.session?.title,
+    }),
+    setAssistantPanel: (action, displayMode) => {
+      if (action === 'close') {
+        assistant.opened = false;
+        return;
+      }
+      if (action === 'new_session') {
+        assistant.opened = true;
+        assistant.newSession();
+        return;
+      }
+      if (displayMode && ['floating', 'sidebar', 'fullscreen', 'window'].includes(displayMode)) {
+        assistant.setDisplayMode(displayMode as Parameters<typeof assistant.setDisplayMode>[0]);
+      }
+      assistant.opened = true;
+    },
+    getAuxiliaryWindows: () =>
+      [...auxiliaryWindows.entries.values()]
+        .filter((entry) => entry.kind !== 'devtools')
+        .map((entry) => {
+          const layoutEntry = entry.kind === 'tab' ? store.windowLayouts[entry.id] : undefined;
+          return {
+            id: entry.id,
+            kind: entry.kind as 'tab' | 'settings' | 'assistant',
+            title: entry.aux.document.title || entry.id,
+            ...(layoutEntry
+              ? { layout: layoutEntry.layout, activePaneId: layoutEntry.activePaneId }
+              : {}),
+          };
+        }),
+    closeAuxiliaryWindow: async (windowId) => {
+      await auxiliaryWindows.close(windowId);
+    },
+    getStatusBar: () => ({
+      safeMode: store.overlaySnapshot?.safeMode,
+      items: (store.pluginStatusBarItems ?? []).map((item) => ({
+        id: item.id,
+        pluginId: item.pluginId,
+        text: item.text,
+        tooltip: item.tooltip,
+      })),
+      pinnedCommands: (store.overlaySnapshot?.pinnedCommands ?? []).map((cmd) => ({
+        id: cmd.id,
+        label: cmd.label,
+        command: cmd.command,
+      })),
+    }),
+    exitSafeMode: () => store.setSafeMode(false),
+    runPinnedCommand: async (commandId) => {
+      const cmd = workbenchCommands.value.find((item) => item.id === commandId && item.available !== false);
+      if (cmd) await cmd.run();
+    },
+    workbenchCommands,
+    paneSource: docs.paneSource,
+    setPaneSource: docs.setPaneSource,
+    jumpToHeading: outlineCtrl.jumpToHeading,
+    getModals: () => {
+      const list: { id: string; label: string }[] = [];
+      if (modals.modal.value) list.push({ id: String(modals.modal.value), label: modals.modalTitle.value || String(modals.modal.value) });
+      if (settingsPanel.value) list.push({ id: 'settings', label: t('设置') });
+      if (commandPaletteOpened.value) list.push({ id: 'command-palette', label: t('命令面板') });
+      if (importPanel.value) list.push({ id: 'import', label: t('导入文档') });
+      if (recyclePanel.value) list.push({ id: 'recycle', label: t('回收站') });
+      if (agentPanel.value) list.push({ id: 'agent', label: t('Agent 面板') });
+      if (selectedDiff.value) list.push({ id: 'diff', label: selectedDiff.value.title || t('差异对比') });
+      if (historyPanel.value) list.push({ id: 'history', label: t('文档历史') });
+      if (objectDetail.value) list.push({ id: 'object-detail', label: objectDetail.value.record?.object.name || t('对象详情') });
+      if (planArchiveOpen.value) list.push({ id: 'plan-archive', label: t('计划归档') });
+      if (planSync.dialogKind) list.push({ id: 'plan-connections', label: t('日历与计划同步') });
+      if (planDetail.value) list.push({ id: 'plan-detail', label: planDetail.value.object.name || t('计划详情') });
+      if (inlineAssist.selectionTodo.value) list.push({ id: 'selection-todo', label: t('划词待办') });
+      if (docs.referenceGraphOpened.value) list.push({ id: 'reference-graph', label: t('引用关系浮层') });
+      if (store.activePluginDialog) {
+        const dialogTitle = 'title' in store.activePluginDialog.options && typeof store.activePluginDialog.options.title === 'string'
+          ? store.activePluginDialog.options.title
+          : store.activePluginDialog.pluginName;
+        list.push({ id: 'plugin-dialog', label: dialogTitle || t('插件对话框') });
+      }
+      if (workspaceMenu.value) list.push({ id: 'workspace-menu', label: t('工作区菜单') });
+      return list;
+    },
+    closeModal: (modalId) => {
+      if (modalId === 'settings') settingsPanel.value = false;
+      else if (modalId === 'command-palette') commandPaletteOpened.value = false;
+      else if (modalId === 'import') importPanel.value = false;
+      else if (modalId === 'recycle') recyclePanel.value = false;
+      else if (modalId === 'agent') agentPanel.value = false;
+      else if (modalId === 'diff') selectedDiff.value = undefined;
+      else if (modalId === 'history') historyPanel.value = false;
+      else if (modalId === 'object-detail') objectDetail.value = undefined;
+      else if (modalId === 'plan-archive') planArchiveOpen.value = false;
+      else if (modalId === 'plan-connections') planSync.closeDialog();
+      else if (modalId === 'plan-detail') planDetail.value = undefined;
+      else if (modalId === 'selection-todo') inlineAssist.selectionTodo.value = undefined;
+      else if (modalId === 'reference-graph') docs.referenceGraphOpened.value = false;
+      else if (modalId === 'plugin-dialog') {
+        if (store.activePluginDialog) {
+          store.resolvePluginDialog(
+            store.activePluginDialog.id,
+            store.activePluginDialog.kind === 'confirm' ? false : null,
+          );
+        }
+      }
+      else if (modalId === 'workspace-menu') workspaceMenu.value = false;
+      else if (modals.modal.value && String(modals.modal.value) === modalId) modals.modal.value = '';
+    },
+    store,
+  });
+
   return {
     prefs: {
       tabsEnabled,
@@ -986,6 +1178,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       busy,
       auxiliaryWindows,
       activeWindow,
+      modalWindow,
       detachedTitle: modals.detachedTitle,
       compactPanes,
       touchLayout,
@@ -1022,7 +1215,6 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       sidebarNavigationItems: views.sidebarNavigationItems,
       repositoryActionItems: views.repositoryActionItems,
       documentToolItems: views.documentToolItems,
-      calendarToolItems: views.calendarToolItems,
       topbarVisibilityItems: views.topbarVisibilityItems,
       closeButtonVisibilityMenus,
       workspaceMenu,
@@ -1032,6 +1224,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       openBreadcrumbDirectory,
       openReference,
       openSettings: settingsCtrl.openSettings,
+      openUiTreeInspector,
       openImport,
       openMarketplace,
       openTemplateLibrary,

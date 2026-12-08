@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 //! Active SSH remote workspace session lifecycle, watcher bridge, and reconnect handling.
 
 use super::{

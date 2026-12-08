@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { applyAppearance, applyTheme, resolvedTheme } from '../appearance/theme';
 import type { TanoPluginViewApi } from './plugin-sdk';
 import { createPluginUiSandbox } from './sandbox/ui-sandbox';
+import { viewClientSource } from '@tano/kernel/sandbox-glue';
 import clientSource from './sandbox/ui-client.js?raw';
 
 afterEach(() => { applyAppearance(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
@@ -59,12 +60,14 @@ it('installs immutable v2 shape snapshots in the real UI client without changing
     { id: 'sample:crisp', label: '直角', tokens: { 'radius-card': '0px' } }, 'light');
   const initial = resolvedTheme();
   const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
-  const start = new AsyncFunction('initialTheme', 'document', 'parent', 'console', 'addEventListener', 'removeEventListener', `${clientSource}\nreturn tanoView;`);
-  const loading: Promise<TanoPluginViewApi> = start(initial, doc, parent, {}, events.addEventListener.bind(events), events.removeEventListener.bind(events));
+  const start = new AsyncFunction('initialTheme', 'document', 'parent', 'console', 'addEventListener', 'removeEventListener', `${viewClientSource}\n${clientSource}\nreturn { product: tanoView, portable: kernelView };`);
+  const loading: Promise<{ product: TanoPluginViewApi; portable: { theme(): { mode: string; properties: Record<string, string> } } }> = start(initial, doc, parent, {}, events.addEventListener.bind(events), events.removeEventListener.bind(events));
   expect(parent.postMessage).toHaveBeenCalledWith({ type: 'tano-view-connect' }, '*');
   events.dispatchEvent(Object.assign(new Event('message'), { source: parent,
     data: { type: 'tano-view-channel', html: '<p>插件</p>', css: '', state: { count: 7 } }, ports: [port] }));
-  const api = await loading;
+  const { product: api, portable } = await loading;
+  expect(Object.keys(portable.theme()).sort()).toEqual(['mode', 'properties']);
+  expect(portable.theme().properties['--radius-card']).toBe('0px');
   expect(api.theme()).toEqual(initial);
   for (const object of [api.theme(), api.theme().tokens, api.theme().layout, api.theme().shape, api.theme().shape.tokens]) expect(Object.isFrozen(object)).toBe(true);
   Reflect.set(initial.shape.tokens, 'radius-card', '24px'); // The client owns a copy of the sender's tokens.
@@ -77,6 +80,8 @@ it('installs immutable v2 shape snapshots in the real UI client without changing
   applyAppearance(undefined, undefined, { id: 'sample:rounded', label: '圆润', tokens: { 'radius-card': '18px' } }, 'dark');
   port.onmessage!({ data: { type: 'theme', theme: resolvedTheme() } });
   expect(api.theme()).toMatchObject({ version: 2, mode: 'dark', shape: { id: 'sample:rounded' } });
+  expect(portable.theme().mode).toBe('dark');
+  expect(portable.theme().properties['--radius-card']).toBe('18px');
   expect(doc.documentElement.dataset.shapeTheme).toBe('sample:rounded');
   expect(doc.documentElement.style.getPropertyValue('--radius-card')).toBe('18px');
   expect(state).toHaveBeenCalledOnce(); expect(theme).toHaveBeenCalledOnce();

@@ -284,7 +284,7 @@ fn path(app_data: &Path, workspace_id: &str) -> Result<PathBuf, String> {
     Ok(directory.join(format!("{workspace_id}.json")))
 }
 fn plugin_tab(id: &str) -> bool {
-    let Some((plugin, view)) = id.strip_prefix("plugin:").and_then(|id| id.split_once(':')) else {
+    let Some(rest) = id.strip_prefix("plugin:") else {
         return false;
     };
     let key = |value: &str, max: usize, dots: bool| {
@@ -298,19 +298,45 @@ fn plugin_tab(id: &str) -> bool {
                     || (dots && byte == b'.')
             })
     };
-    key(plugin, 40, false) && key(view, 80, true)
+    match rest.split_once(':') {
+        Some((plugin, view)) => key(plugin, 40, false) && key(view, 80, true),
+        None => key(rest, 40, false),
+    }
+}
+fn sandbox_tab(id: &str) -> bool {
+    if id.len() > 160 {
+        return false;
+    }
+    let Some(rest) = id.strip_prefix("view:sandbox-") else {
+        return false;
+    };
+    let Some((module, view)) = rest.split_once("-v-") else {
+        return false;
+    };
+    let valid_part = |value: &str| {
+        !value.is_empty()
+            && value.as_bytes()[0].is_ascii_lowercase()
+            && value
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+    };
+    valid_part(module) && valid_part(view)
+}
+fn tab_id_max_len(id: &str) -> usize {
+    if sandbox_tab(id) {
+        160
+    } else if plugin_tab(id) {
+        128
+    } else {
+        100
+    }
 }
 fn validate(session: &WorkspaceSession) -> Result<(), String> {
     if session.version != 1
         || session.documents.len() > 200
         || session.data_tables.len() > 200
         || session.tabs.len() > 200
-        || session.active_id.len()
-            > if plugin_tab(&session.active_id) {
-                128
-            } else {
-                100
-            }
+        || session.active_id.len() > tab_id_max_len(&session.active_id)
     {
         return Err("会话格式不支持或标签数量超过 200".into());
     }
@@ -366,7 +392,7 @@ fn validate(session: &WorkspaceSession) -> Result<(), String> {
     }
     if session.tabs.iter().any(|id| {
         id.is_empty()
-            || id.len() > if plugin_tab(id) { 128 } else { 100 }
+            || id.len() > tab_id_max_len(id)
             || !tab_ids.insert(id)
             || (!id.starts_with("blank:")
                 && id != "view:graph"
@@ -383,6 +409,7 @@ fn validate(session: &WorkspaceSession) -> Result<(), String> {
                             .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
                 })
                 && !plugin_tab(id)
+                && !sandbox_tab(id)
                 // Folder tabs refer to stable file IDs; only the workspace root
                 // uses a special key. Never accept arbitrary directory paths.
                 && !id.strip_prefix("directory:").is_some_and(|file_id| {
@@ -932,7 +959,9 @@ mod tests {
             "view:plugins".into(),
             "view:calendar".into(),
             "view:mail".into(),
+            "plugin:excalidraw".into(),
             "plugin:git-inspector:changes".into(),
+            "view:sandbox-pomodoro-v-timer".into(),
             long.clone(),
         ]);
         saved.active_id = long.clone();
@@ -945,13 +974,20 @@ mod tests {
             "unsaved human edit"
         );
         for invalid in [
+            "plugin:",
+            "plugin:Excalidraw",
             "plugin:git:../secret",
             "plugin:git:",
             "plugin:git:extra:part",
             "plugin:Git:changes",
             "plugin:git:1bad",
+            "view:sandbox-",
+            "view:sandbox-pomodoro",
+            "view:sandbox-pomodoro-v-",
+            "view:sandbox-Pomodoro-v-timer",
+            "view:sandbox-pomodoro-v-../bad",
         ] {
-            assert!(!plugin_tab(invalid));
+            assert!(!plugin_tab(invalid) && !sandbox_tab(invalid));
             saved.tabs.push(invalid.into());
             assert!(validate(&saved).is_err());
             saved.tabs.pop();
