@@ -9,6 +9,6 @@
     "start": "node serve.mjs"
   },
   "dependencies": {
-    "@tano/kernel": "npm:@tano.page/kernel@0.18.0"
+    "@tano/kernel": "npm:@tano.page/kernel@0.19.0"
   }
 }

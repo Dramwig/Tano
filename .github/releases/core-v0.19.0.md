@@ -1,0 +1,100 @@
+# Tano Core 0.19.0
+
+## Release scope and acceptance
+
+- Coordinated release date: 2026-12-08. This phase prepares Core registry artifacts; publication is pending.
+- The desktop release scope is Windows only. macOS, Linux, Android and iOS are not accepted for this release.
+- `agentKernel` remains `dev` and is disabled in stable builds.
+- Maintainer-confirmed hardware acceptance on development commit `f7ef0e29be6a013bc3cf39ce9678ee80eea77f57`: checklist 2.1 stable-path acceptance, at least ten minutes minimized plus real sleep/wake without watchdog false positives, automatic recovery from a hang in 10.7 seconds, and checklist 2.2 developer-channel `agent.chat` and P2 root takeover.
+- This preparation changes version metadata and release notes only after integration. Final automated validation and artifact receipts are recorded outside the checkout under `D:\tano-release-evidence-0.19.0\` against the final release commit. Hardware results are reused from the unchanged code, dependencies and build configuration; version identifiers change to 0.19.0.
+- Website release notes were reviewed locally and committed in Tano-cloud as `16216cd3f9d2e1cda8114fde9bdab0db5e1f4b61`, retaining pending-publication wording.
+
+- chore(repo): integrate Core 0.19.0 development (e5ffa69)
+- fix(kernel): park sandbox conversation overlay before AssistantPanel teleports between display modes (f7ef0e2)
+- fix(assistant): allow select controls in floating assistant header without triggering panel drag (5a59cee)
+- fix(assistant): wrap inline input and voice error so v-else completion branch does not leak (28b611f)
+- fix(plugins): reflect auto-authorization and trust prompt in install status banner (ee2d31b)
+- fix(client): add bounded rAF fallback in startupPaint and wait for workspace in tab-snap e2e (57205f5)
+- feat(plugins): auto-authorize low-risk bundled plugins and add trust confirmation dialog (6ef0902)
+- fix(native): accept plugin detail and sandbox view tab IDs in session validation (aeae6a6)
+- fix(native): authorize desktop coding, deferred, and namespaced assistant tools (2bcf698)
+- fix(workbench): read and toggle source mode per addressed tab in ui-tree (c97761b)
+- fix(editor): clip slot-mode list entries against surviving rows during FLIP (f13911c)
+- fix(editor): export unlayered codemirror stylesheet above base theme (13c3554)
+- docs(policy): update remaining asset and third-party notices to Apache-2.0 (90c0ffd)
+- fix(client): pre-bundle on-demand dependencies to avoid dev reloads (18e396d)
+- chore(kernel): merge codex/agent-kernel-p6 into dev (fa6566b)
+- fix(kernel): keep sandbox alive for proposals and scope approval deadline to interactive capabilities (401e70b)
+- chore(eval): add the conversation view step and connection retry (80c6a6f)
+- test(e2e): cover conversation view self-hosting, probes and authority (47769b6)
+- fix(assistant): package conversation seed and polish sandbox overlays and drafts (4c99087)
+- feat(client): ship agent.suite 1.4.1 with conversation and repair guidance (1128ed0)
+- feat(client): ship the factory agent.chat seed (079595b)
+- feat(assistant): provide conversation session binding and host-rendered chrome (43e43e7)
+- feat(protocol): add and document the assistant conversation view protocol (610abe6)
+- feat(kernel): add per-caller capability handles, binding probes and factory sandbox seeds (4c751b4)
+- chore(kernel): merge codex/agent-kernel-p5 into dev (ead1779)
+- test(e2e): align workbench and editor browser fixtures (5b7c2b7)
+- feat(kernel): expose assembled Worker prelude and portable dialog styling hook (3e6ff14)
+- build(kernel): publish the kernel as the sixth Core package with ABI docs (8f4eedc)
+- feat(examples): add a non-Tano kernel distro with self-hosting (cf6c291)
+- feat(kernel): add reference DOM host adapters and adopt them in client (d99930c)
+- feat(kernel): move sandbox glue, add kernelView contract and host-supplied copy (512b782)
+- chore(license): align agent kernel P4 sources with Apache-2.0 (0dc8343)
+- chore(kernel): merge codex/agent-kernel-p4 into dev (1722b41)
+- chore(license): relicense the local product and shared Core under Apache-2.0 (4e49c93)
+- chore(eval): add sandbox view step and isolated task board rerun (31785e0)
+- feat(client): ship agent.suite 1.2 with capability discovery (94c2110)
+- feat(client): let sandbox modules contribute views, commands and non-detachable rules (babd76b)
+- feat(kernel): add declarative capability bindings (4250cb1)
+- test(e2e): cover factory module unload and restore static workbench browser tests (532e898)
+- feat(client): load factory contribution groups as kernel modules (90ae10d)
+- refactor(workbench): register workspace modules and shell controls through contributions (2862b9d)
+- refactor(workbench): register core document, folder and data views through contributions (2b034b7)
+- feat(workbench): add workbench contribution registry and localized lifecycle notices (22d7515)
+- chore(kernel): merge codex/agent-kernel-p3-5 into dev (506b43d)
+- chore(eval): add a reproducible real-model agent suite evaluation (f232669)
+- test(kernel): cover working-copy self-hosting and tool result bounds (836493f)
+- feat(client): ship agent.suite 1.1 with working-copy tools (ee82691)
+- feat(kernel): add module working copies with exact edits and staging (358b1d2)
+- chore(kernel): merge codex/agent-kernel-p3 into dev (a37a24b)
+- test(e2e): cover agent suite self-hosting v1 to v3 (9fb9956)
+- feat(native): forward tools from approved kernel harnesses (2b27f35)
+- feat(client): add localized factory agent restore entry (196e1d2)
+- feat(client): ship factory agent.suite module and source kernel tools from active suite (bc7a648)
+- feat(kernel): add privileged kernel.modules capability and agent suite self-hosting contract (4704df6)
+- feat(watchdog): supervise main webview with native heartbeat watchdog and client reporting (7e2829a)
+- chore(kernel): merge codex/agent-kernel-p2 into dev (79f540e)
+- test(e2e): cover sandboxed takeover, watchdog and rollback (3f957ee)
+- feat(assistant): expose and exercise kernel tools behind agentKernel (052c830)
+- feat(client): run sandboxed kernel modules with approval dialog and takeover bar (103af95)
+- feat(kernel): add sandbox executor, module store, takeover stack and approval interfaces (795b058)
+- chore(kernel): merge codex/agent-kernel-p1 into dev (7f5242e)
+- test(client): follow the Vue mount point in browser and native fixtures (b380bd3)
+- feat(client): boot workbench as factory module behind agentKernel flag (32ea724)
+- feat(kernel): add zero-dependency agent-native kernel package (8d303ab)
+- docs(architecture): add ADR 0001 agent-native kernel (37facd4)
+- refactor(assistant): streamline shell tool and remove legacy aliases and subagent (3bcfe7d)
+- feat(ui-tree): unify visual state inspection into AUTP workbench_ui (9689146)
+- refactor(ui-tree): consume upstream @autp/protocol and @autp/dom 0.1.0-alpha.2 (09735cc)
+- chore(workbench): merge bench/autp-action-first-portal into dev (66b1349)
+- feat(workbench): implement Agent UI Tree Protocol v0.1 and DOM compiler (7fd7ce6)
+- fix(workbench): preserve command palette and search bar shape styling (f8268e9)
+- feat(workbench): add interactive image attachment preview (e6678fb)
+- fix(editor): place caret at clicked coordinates when revealing inline reference (ca0fc57)
+- fix(protocol): preserve hasMore on partially expanded UI nodes (c6e2507)
+- feat(workbench): add action-first AUTP and DOM portal discovery (17ae6cb)
+- fix(workbench): refine calendar month picker and desktop window controls (655c236)
+- feat(workbench): show assistant launcher on all panes and adapt file starters (0da7d55)
+- chore(release): sync Core 0.18.0 into development (a6fa887)
+- fix(assistant): show grab cursor on the detached window header (95ac9cf)
+
+## 仍为未完成状态的功能（未随本版本开启）
+
+- agentKernel: Boot the factory workbench and run approved sandbox modules (ADR 0001).
+- assistantClipboardAttachments: Paste local files and images into the assistant composer.
+- codeFileEditing: In-place CodeMirror editing with three-way merge for plain-text and source code files.
+- desktopMailClient: Desktop native IMAP/SMTP mail client with calendar and document integration.
+- markdownSpacingAutocomplete: Insert real Markdown spaces at mixed-script boundaries while editing.
+- sshRemoteWorkspace: Connect to remote SSH servers to browse, preview, and edit workspaces.
+- workbenchUiTree: Agent UI Tree Protocol (AUTP) semantic workbench tree for built-in assistant and external harness agents.
