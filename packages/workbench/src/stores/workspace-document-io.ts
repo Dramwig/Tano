@@ -46,6 +46,7 @@ import type { createWorkspaceFileOps } from './workspace-file-ops';
 import type { createWorkspacePluginsState } from './workspace-plugins-state';
 import type { createWorkspaceTabsLayout } from './workspace-tabs-layout';
 import type { WorkspaceLifecycleHooks } from './workspace-types';
+import type { Activity } from './workspace-types';
 
 export interface WorkspaceDocumentIODeps {
   adapter: WorkspaceAdapter;
@@ -73,6 +74,13 @@ export interface WorkspaceDocumentIODeps {
   layoutPending: (doc: OpenDocument) => boolean;
   serial: <T>(task: () => Promise<T>) => Promise<T>;
   saveInternal: (doc: OpenDocument) => Promise<void>;
+  invalidate: (id: string) => void;
+  activity: (
+    label: string,
+    detail: string,
+    kind: Activity['kind'],
+    change?: Activity['change'],
+  ) => void;
   report: (error: unknown) => void;
 }
 
@@ -103,6 +111,8 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     layoutPending,
     serial,
     saveInternal,
+    invalidate,
+    activity,
     report,
   } = deps;
 
@@ -811,6 +821,50 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     }).catch(report);
   }
 
+  async function applyConflictResolution(doc: OpenDocument, mergedContent: string): Promise<boolean> {
+    try {
+      const saved = await serial(async () => {
+        if (!doc.conflict) return false;
+        const expectedHash = doc.conflict.disk.hash;
+        const previousDisk = doc.conflict.disk.content;
+        doc.saving = true;
+        try {
+          const result = await adapter.write(doc.path, mergedContent, expectedHash);
+          if (result.status === 'saved') {
+            invalidate(doc.id);
+            doc.base = result.snapshot;
+            doc.content = result.snapshot.content;
+            doc.conflict = undefined;
+            doc.missing = false;
+            doc.error = undefined;
+            activity('冲突已合并保存', doc.path, 'save', {
+              before: previousDisk,
+              after: result.snapshot.content,
+            });
+            return true;
+          }
+          if (result.status === 'conflict') {
+            doc.conflict = { ...doc.conflict, disk: result.snapshot };
+            report('磁盘文件在合并期间再次发生变化，已更新外部版本，请重新确认合并结果。');
+            return false;
+          }
+          doc.missing = true;
+          doc.conflict = undefined;
+          doc.content = mergedContent;
+          doc.error = '文件已在外部删除，请另存副本';
+          return false;
+        } finally {
+          doc.saving = false;
+        }
+      });
+      await journal.flush();
+      return saved;
+    } catch (error) {
+      report(error);
+      return false;
+    }
+  }
+
   function clearSaveTimer() {
     clearTimeout(saveTimer);
   }
@@ -849,6 +903,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     flushDocuments,
     close,
     resolveConflict,
+    applyConflictResolution,
     clearSaveTimer,
   };
 }

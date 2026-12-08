@@ -387,6 +387,10 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     layoutPending,
     serial,
     saveInternal,
+    invalidate: (id) => {
+      knowledge.referenceDocumentCache.delete(id);
+    },
+    activity,
     report,
   });
 
@@ -689,6 +693,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     placeTab: tabsLayout.placeTab,
     close: docIO.close,
     resolveConflict: docIO.resolveConflict,
+    applyConflictResolution: docIO.applyConflictResolution,
     reveal: lifecycle.reveal,
     dispose,
     report,

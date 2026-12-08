@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useWorkbenchContributions } from '../../shell/contributions/registry';
-import { computed, inject, ref, toRefs } from 'vue';
+import { computed, inject, ref, toRefs, watch } from 'vue';
 import { AlertTriangle, ArrowUpRight, Eye, ListTodo, WrapText } from 'lucide-vue-next';
 import { defaultSelectionContext } from '@tano/editor/selection-context';
 import { safeRemoteImage, type WorkspacePane } from '@tano/protocol';
@@ -29,6 +29,7 @@ import PageSearch from '../../shell/components/PageSearch.vue';
 import PluginDocumentSlot from '../../plugins/components/views/PluginDocumentSlot.vue';
 import DocumentScrollbar from './DocumentScrollbar.vue';
 import DocumentStarter from './DocumentStarter.vue';
+import DocumentConflictMerge from './review/DocumentConflictMerge.vue';
 import DocumentSuggestions from './review/DocumentSuggestions.vue';
 import DocumentTitle from './DocumentTitle.vue';
 import MarkdownRevealToggle from './menus/MarkdownRevealToggle.vue';
@@ -42,6 +43,24 @@ const props = defineProps<{
 
 const isCodeDocument = computed(() => props.active.format === 'code');
 const codeWordWrap = ref(false);
+const inlineConflictMerge = ref(true);
+const applyingConflict = ref(false);
+watch(
+  () => props.active.id,
+  () => {
+    inlineConflictMerge.value = true;
+    applyingConflict.value = false;
+  },
+);
+async function applyConflictMerge(mergedContent: string) {
+  if (applyingConflict.value) return;
+  applyingConflict.value = true;
+  try {
+    await store.value.applyConflictResolution(props.active, mergedContent);
+  } finally {
+    applyingConflict.value = false;
+  }
+}
 const codeLanguageTag = computed(() => {
   const name = props.active.path.split('/').at(-1) ?? '';
   const dot = name.lastIndexOf('.');
@@ -276,6 +295,9 @@ const {
             ><button @click="store.resolveConflict(active, false)">
               {{ t('载入磁盘版本') }}
             </button>
+            <button @click="inlineConflictMerge = !inlineConflictMerge">
+              {{ inlineConflictMerge ? t('查看只读原稿') : t('内联解决冲突') }}
+            </button>
             <button
               @click="
                 selectedDiff = {
@@ -337,7 +359,16 @@ const {
           "
           @contextmenu="openPageContextMenu"
         >
-          <template v-if="isCodeDocument">
+          <DocumentConflictMerge
+            v-if="active.conflict && inlineConflictMerge"
+            :base="active.base.content"
+            :ours="active.content"
+            :theirs="active.conflict.disk.content"
+            :copy-path="active.conflict.copyPath"
+            :saving="applyingConflict"
+            @apply="applyConflictMerge"
+          />
+          <template v-else-if="isCodeDocument">
             <div class="code-editor-bar">
               <span class="code-editor-lang">{{ codeLanguageTag }}</span>
               <span class="code-editor-meta">{{ codeLineCount }} {{ t('行') }}</span>

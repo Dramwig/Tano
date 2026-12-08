@@ -1725,6 +1725,30 @@ describe('workspace panes', () => {
       expect(backend.files.get('note.md')?.content).toBe('Flushed when re-enabled'),
     );
   });
+
+  it('applies inline conflict resolution with conditional hash check and detects concurrent disk edits', async () => {
+    store.edit('A-ours\nB\nC\n');
+    backend.files.set('note.md', { id: 'note-id', content: 'A-theirs\nB\nC\n' });
+    await store.flush();
+    expect(store.active?.conflict?.disk.content).toBe('A-theirs\nB\nC\n');
+    const copyPath = store.active!.conflict!.copyPath;
+    expect(backend.files.has(copyPath)).toBe(true);
+
+    // Concurrent external change before apply must be detected without silent overwrite.
+    backend.files.set('note.md', { id: 'note-id', content: 'A-theirs-v3\nB\nC\n' });
+    const firstAttempt = await store.applyConflictResolution(store.active!, 'A-ours\nA-theirs\nB\nC\n');
+    expect(firstAttempt).toBe(false);
+    expect(store.active?.conflict?.disk.content).toBe('A-theirs-v3\nB\nC\n');
+    expect(backend.files.get('note.md')?.content).toBe('A-theirs-v3\nB\nC\n');
+
+    // Re-applying against the updated disk snapshot succeeds and preserves the backup copy.
+    const secondAttempt = await store.applyConflictResolution(store.active!, 'A-ours\nA-theirs-v3\nB\nC\n');
+    expect(secondAttempt).toBe(true);
+    expect(store.active?.conflict).toBeUndefined();
+    expect(store.active?.content).toBe('A-ours\nA-theirs-v3\nB\nC\n');
+    expect(backend.files.get('note.md')?.content).toBe('A-ours\nA-theirs-v3\nB\nC\n');
+    expect(backend.files.has(copyPath)).toBe(true);
+  });
 });
 
 it('opens folder tabs by identity, preserves drafts, and restores a folder session', async () => {
