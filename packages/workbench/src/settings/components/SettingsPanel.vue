@@ -208,7 +208,7 @@ const pages = [
     get label() { return t('关于同页'); },
     get group() { return t('帮助'); },
     icon: CircleHelp,
-    get terms() { return uiSearchText('版本 更新 检查更新 Tano 存储 Markdown Agent'); },
+    get terms() { return `${uiSearchText('版本 更新 检查更新 Tano 存储 Markdown Agent')} compatibility 兼容 兼容性`; },
   },
 ] as const;
 
@@ -476,7 +476,7 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
     <section
       ref="settingsDialog"
       v-ui-node="settingsUiNode"
-      class="settings-dialog workbench-modal-surface"
+      class="settings-dialog workbench-modal-surface tano-form"
       :class="{ 'settings-tabbed-dialog': tabbed }"
       :data-surface-role="!windowed && !tabbed ? 'dialog' : undefined"
       tabindex="-1"
@@ -672,6 +672,7 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
         />
         <SettingsAboutPage v-else>
           <template #update-panel><slot name="update-panel" /></template>
+          <template #about-extra><slot name="about-extra" /></template>
         </SettingsAboutPage>
       </main>
     </section>

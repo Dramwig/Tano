@@ -1,17 +1,28 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref } from 'vue';
-import { ArrowUpRight, BookOpen, Check, Copy, Github, Globe, MessageCircle, Monitor, ScrollText } from 'lucide-vue-next';
+import { ArrowUpRight, BookOpen, Check, Copy, Github, Globe, MessageCircle, ScrollText } from 'lucide-vue-next';
 import { openExternalUrl } from '../../files/attachments';
 import { helpDocumentationUrl } from '../../help/help-content';
 import { t, uiLocale } from '../../i18n/i18n';
 import { useWindowContext } from '../../windows/context';
 import UpdatePanel from '../../shell/components/sidebar/UpdatePanel.vue';
+import { advisoryNeedsAttention } from '../../updates/update-view';
 import { settingsPanelContextKey } from './settings-context';
 
 const { window } = useWindowContext();
 const ctx = inject(settingsPanelContextKey);
 if (!ctx) throw new Error('Settings panel context is required');
 const { props, showDeveloperMode, developerModeDescription } = ctx;
+
+/** Only the desktop shell ships a native updater; web and mobile show server verdicts only. */
+const hasUpdater = computed(() => props.native && !props.mobile);
+const showUpdates = computed(() => hasUpdater.value || advisoryNeedsAttention(props.updateAdvisory?.current));
+const editionLabel = computed(() =>
+  props.mode === 'demo' ? t('浏览器演示版')
+    : props.mode === 'web' ? t('网页版')
+      : props.mobile ? t('移动版')
+        : props.native ? t('桌面版') : t('本地版'),
+);
 
 const aboutUrls = computed(() => ({
   website: 'https://tano.page/',
@@ -62,16 +73,17 @@ onBeforeUnmount(() => clearTimeout(versionCopiedTimer));
   <div class="settings-content settings-about">
     <h2 id="settings-title">{{ t('关于同页') }}</h2>
     <p class="settings-lead">{{ t('了解同页与版本信息。') }}</p>
-    <div class="settings-card settings-brand-card" data-surface-role="section" data-settings-key="about-updates">
-      <div class="settings-about-brand">
-        <img src="../../assets/tano-logo.svg" alt="" />
-        <div class="settings-about-identity">
-          <!-- i18n-ignore: The Chinese brand suffix is shown only in the Chinese UI. -->
-          <h3>Tano <span v-if="uiLocale === 'zh-CN'">/ 同页</span></h3>
-          <p class="settings-about-slogan">{{ t('人与 Agent，在同一页工作。') }}</p>
-        </div>
-        <div class="settings-brand-actions">
-          <span class="settings-version-pill">{{ props.version }}</span>
+
+    <header class="settings-about-brand" :data-settings-key="showUpdates ? undefined : 'about-updates'">
+      <img src="../../assets/tano-logo.svg" alt="" />
+      <div class="settings-about-identity">
+        <!-- i18n-ignore: The Chinese brand suffix is shown only in the Chinese UI. -->
+        <h3>Tano <span v-if="uiLocale === 'zh-CN'">/ 同页</span></h3>
+        <p class="settings-about-slogan">{{ t('人与 Agent，在同一页工作。') }}</p>
+        <p class="settings-about-meta">
+          <span>{{ t('版本') }} <span class="settings-version-pill">{{ props.version }}</span></span>
+          <span aria-hidden="true">·</span>
+          <span>{{ editionLabel }}</span>
           <button
             type="button"
             class="settings-about-copy"
@@ -80,33 +92,29 @@ onBeforeUnmount(() => clearTimeout(versionCopiedTimer));
             :data-tooltip="versionCopied ? t('已复制版本信息') : t('复制版本信息，反馈问题时附上')"
             @click="copyVersionInfo"
           >
-            <Check v-if="versionCopied" :size="13" />
-            <Copy v-else :size="13" />
+            <Check v-if="versionCopied" :size="12" />
+            <Copy v-else :size="12" />
           </button>
-        </div>
+        </p>
       </div>
-      <span class="settings-visually-hidden" role="status" aria-live="polite">{{ versionCopied ? t('已复制版本信息') : '' }}</span>
-      <div v-if="props.native && !props.mobile" class="settings-about-update">
-        <slot name="update-panel"><UpdatePanel /></slot>
+    </header>
+    <span class="settings-visually-hidden" role="status" aria-live="polite">{{ versionCopied ? t('已复制版本信息') : '' }}</span>
+
+    <section
+      v-if="showUpdates"
+      class="settings-section settings-about-updates"
+      aria-labelledby="settings-about-updates"
+      data-settings-key="about-updates"
+    >
+      <h3 id="settings-about-updates">{{ t('版本与更新') }}</h3>
+      <div class="settings-about-update">
+        <slot name="update-panel">
+          <UpdatePanel :version="props.version" :updater="hasUpdater" :advisory="props.updateAdvisory" />
+        </slot>
       </div>
-      <div v-if="showDeveloperMode" class="settings-row" data-settings-key="about-developer-mode">
-        <div>
-          <strong>{{ t('开发者模式') }}</strong>
-          <p>{{ t(developerModeDescription) }}</p>
-        </div>
-        <button
-          type="button"
-          class="settings-switch"
-          :class="{ on: props.developerMode }"
-          role="switch"
-          :aria-label="t('开发者模式')"
-          :aria-checked="props.developerMode === true"
-          @click="ctx.emitUpdateDeveloperMode(!props.developerMode)"
-        >
-          <span />
-        </button>
-      </div>
-    </div>
+    </section>
+
+    <slot name="about-extra" />
 
     <section class="settings-section" aria-labelledby="settings-about-resources" data-settings-key="about-links">
       <h3 id="settings-about-resources">{{ t('资源与支持') }}</h3>
@@ -134,24 +142,46 @@ onBeforeUnmount(() => clearTimeout(versionCopiedTimer));
 
     <section class="settings-section" aria-labelledby="settings-work-mode">
       <h3 id="settings-work-mode">{{ t('工作方式') }}</h3>
-      <div class="settings-about-feature settings-card" data-surface-role="section">
-        <Monitor :size="21" />
+      <div class="settings-about-feature">
+        <strong>{{
+          props.mode === 'demo'
+            ? t('你正在体验浏览器演示版')
+            : props.mode === 'web'
+              ? t('这是你的在线 Markdown 工作台')
+              : t('这是你的本地 Markdown 工作台')
+        }}</strong>
+        <p>{{
+          props.mode === 'demo'
+            ? t('演示修改保存在当前浏览器，不会写入电脑上的工作文件夹。启动桌面版，即可打开真实文件夹并监听外部修改。')
+            : props.mode === 'web'
+              ? t('文档由当前存储适配器保存。可用能力由产品入口提供。')
+              : t('文档保存为工作文件夹中的普通 .md 文件。Agent 和其他编辑器的修改会自动载入；冲突时保留双方内容。')
+        }}</p>
+      </div>
+    </section>
+
+    <section
+      v-if="showDeveloperMode"
+      class="settings-section"
+      aria-labelledby="settings-about-developer"
+    >
+      <h3 id="settings-about-developer">{{ t('开发者') }}</h3>
+      <div class="settings-row" data-settings-key="about-developer-mode">
         <div>
-          <strong>{{
-            props.mode === 'demo'
-              ? t('你正在体验浏览器演示版')
-              : props.mode === 'web'
-                ? t('这是你的在线 Markdown 工作台')
-                : t('这是你的本地 Markdown 工作台')
-          }}</strong>
-          <p>{{
-            props.mode === 'demo'
-              ? t('演示修改保存在当前浏览器，不会写入电脑上的工作文件夹。启动桌面版，即可打开真实文件夹并监听外部修改。')
-              : props.mode === 'web'
-                ? t('文档由当前存储适配器保存。可用能力由产品入口提供。')
-                : t('文档保存为工作文件夹中的普通 .md 文件。Agent 和其他编辑器的修改会自动载入；冲突时保留双方内容。')
-          }}</p>
+          <strong>{{ t('开发者模式') }}</strong>
+          <p>{{ t(developerModeDescription) }}</p>
         </div>
+        <button
+          type="button"
+          class="settings-switch"
+          :class="{ on: props.developerMode }"
+          role="switch"
+          :aria-label="t('开发者模式')"
+          :aria-checked="props.developerMode === true"
+          @click="ctx.emitUpdateDeveloperMode(!props.developerMode)"
+        >
+          <span />
+        </button>
       </div>
     </section>
 

@@ -858,7 +858,7 @@ it('opens directly on the complete about page with the current locale slogan', a
   expect(root.textContent).not.toContain('Humans and agents, on the same page.');
   expect(root.textContent).toContain('这是你的本地 Markdown 工作台');
   expect(root.querySelector('.shortcut-settings')).toBeNull();
-  expect(root.textContent).not.toContain('版本与更新');
+  expect(root.querySelector('#settings-about-updates')?.textContent).toBe('版本与更新');
   expect(root.textContent).not.toContain('备份恢复与 Agent 工作流');
   expect(root.querySelector('.settings-about-update .update-panel-stub')).not.toBeNull();
   setUiLocale('en-US');
@@ -1108,4 +1108,53 @@ it('exposes autocomplete switches and separate Chinese syntax defaults', async (
  expect(editorPreferences.value.autoSpacing).toBe(false);
  expect(root.querySelector('[data-settings-key="editing-chinese-input-quoteMarker"] [role="switch"]')?.getAttribute('aria-checked')).toBe('true');
  expect(root.querySelector('section[aria-label="中文输入优化"]')?.textContent).toContain('全局映射');
+});
+
+it('forwards the about-extra slot into the about page and matches compatibility searches', async () => {
+  const search = root.querySelector<HTMLInputElement>('[aria-label="搜索设置"]')!;
+  search.value = '兼容';
+  search.dispatchEvent(new Event('input'));
+  await nextTick();
+  expect(root.querySelector('#settings-title')?.textContent).toBe('关于同页');
+
+  const slotHost = document.createElement('div');
+  document.body.append(slotHost);
+  const slotApp = createApp(
+    defineComponent(() => () =>
+      h(
+        SettingsPanel,
+        {
+          workspace: null,
+          mode: 'local',
+          native: true,
+          mobile: false,
+          defaultSource: false,
+          theme: 'system',
+          visualFontChoice: 'system',
+          customFontName: '',
+          revealMarkdown: true,
+          showPageTitle: true,
+          showDocumentProperties: true,
+          showDocumentDiscussion: true,
+          showOutline: true,
+          visualFontSize: 16,
+          sourceFontSize: 14,
+          historyEnabled: false,
+          version: '1.2.3',
+          initialPage: 'about',
+        },
+        {
+          'about-extra': () => h('section', { class: 'settings-section about-extra-stub' }, '扩展兼容区'),
+        },
+      ),
+    ),
+  );
+  try {
+    slotApp.mount(slotHost);
+    await nextTick();
+    expect(slotHost.querySelector('.settings-about .about-extra-stub')?.textContent).toBe('扩展兼容区');
+  } finally {
+    slotApp.unmount();
+    slotHost.remove();
+  }
 });

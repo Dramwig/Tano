@@ -162,7 +162,7 @@ export function buildSettingSearchEntries(options: {
     settingSearchEntry('workspace', 'workspace-export', '工作区内容', '将已保存的 Markdown、附件和工作区设置导出为 ZIP，保留文件夹结构。', 'export ZIP backup'),
     settingSearchEntry('workspace', 'workspace-id', '工作区 ID', '', 'workspace id identifier'),
     settingSearchEntry('workspace', 'workspace-delete', '删除当前工作区', '移除当前设备上的工作区注册。', 'workspace delete remove'),
-    settingSearchEntry('about', 'about-updates', '版本与更新', '检查并安装同页更新。', 'version update'),
+    settingSearchEntry('about', 'about-updates', '版本与更新', '检查并安装同页更新。', 'version update compatibility 兼容 兼容性'),
     ...(showDeveloperMode
       ? [settingSearchEntry('about', 'about-developer-mode', '开发者模式', developerModeDescription, 'devtools debug inspect 调试')]
       : []),

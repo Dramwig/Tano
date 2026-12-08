@@ -162,6 +162,7 @@ export interface WorkbenchExtensions {
   documentStatus?(id: string): DocumentSyncStatus | undefined;
   /**
    * workspace-menu-layout can wrap built-in workspace actions through its default slot.
+   * about-extra renders additional product sections inside the About settings page.
    * plugin-customize receives WorkbenchActions in the plugin center's user-facing customization tab.
    * plugin-forge receives WorkbenchActions + { canPublish, developerMode } inside the Developer Area.
    * plugin-publishing receives WorkbenchActions inside the Developer Area's submissions view.
@@ -176,6 +177,11 @@ export interface WorkbenchExtensions {
   objectDetails?: Component;
   commentAuthor?: () => CommentAuthor;
   settingsPages?: SettingsPage[];
+  /**
+   * Optional server compatibility verdict. The About page merges it with the
+   * native updater into a single "Version & updates" status.
+   */
+  updateAdvisory?: import('./updates/update-view').UpdateAdvisorySource;
   historyView?: Component;
   readonly historyEnabled?: boolean;
   refresh(): Promise<unknown>;

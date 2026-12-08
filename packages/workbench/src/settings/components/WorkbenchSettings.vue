@@ -82,6 +82,7 @@ function closeSettings() {
       :capabilities="store.capabilities"
       :version="updates.state.status?.currentVersion ?? appVersion"
       :documentation-base-url="documentationBaseUrl"
+      :update-advisory="extensions.updateAdvisory"
       :initial-page="settingsPage"
       :editor-preferences="editorPreferences"
       :capability-error="store.capabilityError"
@@ -111,6 +112,9 @@ function closeSettings() {
     >
       <template #workspace-members-export>
         <component v-if="extensions.regions['workspace-members-export']" :is="extensions.regions['workspace-members-export']" :workspace="workspace" :mode="store.isDemo ? 'demo' : store.isWeb ? 'web' : 'local'" />
+      </template>
+      <template #about-extra>
+        <component v-if="extensions.regions['about-extra']" :is="extensions.regions['about-extra']" />
       </template>
     </SettingsPanel>
 

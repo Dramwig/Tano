@@ -19,6 +19,8 @@ export interface UpdateCandidate {
 export interface UpdateProgress {
   downloaded: number;
   total?: number;
+  /** 0..1 completion when the channel reports progress without byte counts (Microsoft Store). */
+  ratio?: number;
 }
 export type UpdatePhase =
   'idle' | 'checking' | 'available' | 'current' | 'downloading' | 'ready' | 'installing';

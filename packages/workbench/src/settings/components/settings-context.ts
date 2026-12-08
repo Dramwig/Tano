@@ -64,6 +64,8 @@ export interface SettingsPanelProps {
   historyEnabled: boolean;
   version: string;
   documentationBaseUrl?: string;
+  /** Host-supplied server compatibility verdict merged into the About page update status. */
+  updateAdvisory?: import('../../updates/update-view').UpdateAdvisorySource;
   initialPage?: string;
   rememberPage?: boolean;
   capabilities?: WorkspaceCapabilities;
