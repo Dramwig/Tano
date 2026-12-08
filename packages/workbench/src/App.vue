@@ -264,6 +264,7 @@ const brandButton = ref<HTMLElement | null>(null);
             :placeholder="inlineAssistant.blankBlock ? t('描述你想生成的内容…') : undefined"
             :can-transcribe-api="inlineRunner.canTranscribeApi"
             :transcribe-audio="inlineRunner.transcribeAudio"
+            :voice-shortcut="shortcuts.voiceInput"
             @submit="submitInlineAssistant"
             @stop="inlineRunner.stop()"
             @conversation="continueInlineConversation"

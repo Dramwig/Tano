@@ -24,6 +24,7 @@ export const shortcutDefinitions = [
   { id: 'toggleSource', get label() { return t('切换源码模式'); }, get group() { return t('工作台'); }, default: 'Mod+Shift+E' },
   { id: 'toggleMarkdownReveal', get label() { return t('光标展开源码'); }, get group() { return t('工作台'); }, default: 'Mod+Shift+M', get scope() { return t('可视化编辑器中'); } },
   { id: 'toggleAssistant', get label() { return t('打开或关闭同页助手'); }, get group() { return t('工作台'); }, default: 'Mod+Shift+A' },
+  { id: 'voiceInput', get label() { return t('语音输入'); }, get group() { return t('工作台'); }, default: 'Mod+Shift+D', get scope() { return t('助手或聊天输入中'); } },
   { id: 'pageSearch', get label() { return t('页内搜索'); }, get group() { return t('页内搜索'); }, default: 'Mod+F' },
   { id: 'pageReplace', get label() { return t('查找与替换'); }, get group() { return t('页内搜索'); }, default: 'Mod+H' },
   { id: 'nextMatch', get label() { return t('下一个匹配'); }, get group() { return t('页内搜索'); }, default: 'Enter', get scope() { return t('搜索输入框中'); } },
@@ -150,7 +151,7 @@ export function parseShortcutBindings(value: unknown): ShortcutBindings {
     }
   }
   // Do not let a newly introduced default erase a pre-existing custom binding.
-  for (const introduced of ['commandPalette', 'print', 'toggleSource', 'toggleMarkdownReveal', 'toggleAssistant'] as const) {
+  for (const introduced of ['commandPalette', 'print', 'toggleSource', 'toggleMarkdownReveal', 'toggleAssistant', 'voiceInput'] as const) {
     if (!Object.hasOwn(input, introduced) && shortcutDefinitions.some(({ id }) =>
       id !== introduced && Object.hasOwn(input, id) && shortcutKeys(bindings[id]).some(key => shortcutKeys(bindings[introduced]).includes(key)))) bindings[introduced] = null;
   }
@@ -176,7 +177,10 @@ export function readShortcutBindings(): ShortcutBindings {
 }
 
 export function saveShortcutBindings(bindings: ShortcutBindings) {
-  try { window.localStorage.setItem(shortcutPreferenceKey, JSON.stringify(bindings)); }
+  try {
+    window.localStorage.setItem(shortcutPreferenceKey, JSON.stringify(bindings));
+    window.dispatchEvent(new CustomEvent('tano:shortcuts-changed'));
+  }
   catch { /* Preferences remain usable for this session if device storage is unavailable. */ }
 }
 

@@ -1,5 +1,11 @@
-import { computed, onBeforeUnmount, ref, type ComputedRef, type Ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, type ComputedRef, type Ref } from 'vue';
+import { isElement } from '@tano/editor/dom-realm';
 import type { AssistantTranscriptionRequest } from '@tano/protocol';
+import {
+  shortcutBindingFromEvent,
+  shortcutKeys,
+  type ShortcutBinding,
+} from '../../shell/navigation/shortcuts';
 
 export type VoiceInputState = 'idle' | 'recording' | 'transcribing';
 export type VoiceInputMode = 'api' | 'speech';
@@ -521,4 +527,91 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
     cancel,
     dispose,
   };
+}
+
+const VOICE_SHORTCUT_TARGET_BLOCKER_SELECTOR =
+  '.shortcut-settings, .settings-dialog, .command-palette, .modal, .search-modal, .modal-backdrop, dialog[open], [aria-modal="true"]';
+const VOICE_SHORTCUT_MODAL_SELECTOR =
+  '.settings-backdrop, .command-palette, .modal, .search-modal, .modal-backdrop, dialog[open], [aria-modal="true"]';
+
+export interface UseVoiceInputShortcutsOptions {
+  targetWindow?: Window;
+  targetDocument?: Document;
+  voice: Pick<VoiceInputController, 'state' | 'supported' | 'confirm'>;
+  binding: () => ShortcutBinding;
+  canStart: (event: KeyboardEvent) => boolean;
+  onStart: () => void;
+  onCancel: () => void;
+}
+
+export function useVoiceInputShortcuts(options: UseVoiceInputShortcutsOptions) {
+  function isPlainKey(event: KeyboardEvent, key: string): boolean {
+    return event.key === key && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
+  }
+
+  function handleKeydown(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
+
+    const keys = shortcutKeys(options.binding());
+    const pressed = shortcutBindingFromEvent(event);
+    const isVoiceShortcut = !!pressed && keys.includes(pressed);
+    const currentState = options.voice.state.value;
+
+    if (currentState === 'recording') {
+      if (isPlainKey(event, 'Escape')) {
+        event.preventDefault();
+        event.stopPropagation();
+        options.onCancel();
+        return;
+      }
+      if (isVoiceShortcut) {
+        event.preventDefault();
+        event.stopPropagation();
+        void options.voice.confirm();
+        return;
+      }
+      if (isPlainKey(event, 'Enter')) {
+        if (isElement(event.target) && event.target.closest('.voice-input-cancel, .chat-voice-cancel')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        void options.voice.confirm();
+        return;
+      }
+      return;
+    }
+
+    if (currentState === 'transcribing') {
+      if (isPlainKey(event, 'Escape')) {
+        event.preventDefault();
+        event.stopPropagation();
+        options.onCancel();
+        return;
+      }
+      if (isVoiceShortcut) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+
+    if (!isVoiceShortcut || !options.voice.supported.value) return;
+    const doc = options.targetDocument ?? options.targetWindow?.document ?? (typeof document !== 'undefined' ? document : undefined);
+    if (isElement(event.target) && event.target.closest(VOICE_SHORTCUT_TARGET_BLOCKER_SELECTOR)) return;
+    if (doc?.querySelector(VOICE_SHORTCUT_MODAL_SELECTOR)) return;
+    if (!options.canStart(event)) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    options.onStart();
+  }
+
+  onMounted(() => {
+    const win = options.targetWindow ?? (typeof window !== 'undefined' ? window : undefined);
+    win?.addEventListener('keydown', handleKeydown, true);
+  });
+
+  onBeforeUnmount(() => {
+    const win = options.targetWindow ?? (typeof window !== 'undefined' ? window : undefined);
+    win?.removeEventListener('keydown', handleKeydown, true);
+  });
 }

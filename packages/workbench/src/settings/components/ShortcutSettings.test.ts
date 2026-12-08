@@ -52,6 +52,7 @@ it.each([
   ['toggleSource', '切换源码模式', 'Ctrl+Shift+E'],
   ['toggleMarkdownReveal', '光标展开源码', 'Ctrl+Shift+M'],
   ['toggleAssistant', '打开或关闭同页助手', 'Ctrl+Shift+A'],
+  ['voiceInput', '语音输入', 'Ctrl+Shift+D'],
 ] as const)('edits, clears, and restores the %s shortcut', async (id, label, keys) => {
   const bindings = mountSettings();
   expect(button(`设置${label}快捷键`).textContent).toBe(keys);

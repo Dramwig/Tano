@@ -4,7 +4,7 @@ const { window, document } = useWindowContext();
 const requestAnimationFrame = (callback: FrameRequestCallback) => window.requestAnimationFrame(callback);
 const cancelAnimationFrame = (id: number) => window.cancelAnimationFrame(id);
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
-import { isNode } from '@tano/editor/dom-realm';
+import { isElement, isNode } from '@tano/editor/dom-realm';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { t, uiLocale } from '../../i18n/i18n';
 import { Check, ChevronDown, ChevronRight, ChevronUp, MessageCircle, Mic, MoreHorizontal, Square, ThumbsDown, ThumbsUp, Undo2, X } from 'lucide-vue-next';
@@ -12,7 +12,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import MarkdownEditor from '@tano/editor';
 import AssistantButterfly from './AssistantButterfly.vue';
 import VoiceInputBar from './VoiceInputBar.vue';
-import { insertTranscriptAtCaret, useVoiceInput, type VoiceTranscribeFn } from '../composer/voice-input';
+import { insertTranscriptAtCaret, useVoiceInput, useVoiceInputShortcuts, type VoiceTranscribeFn } from '../composer/voice-input';
+import { defaultShortcutBindings, shortcutAriaLabel, shortcutKeys, type ShortcutBinding } from '../../shell/navigation/shortcuts';
 
 export interface InlineAssistantAnchor {
   element: HTMLElement;
@@ -30,6 +31,7 @@ const props = withDefaults(defineProps<{
   placeholder?: string;
   canTranscribeApi?: boolean;
   transcribeAudio?: VoiceTranscribeFn;
+  voiceShortcut?: ShortcutBinding;
   /** Render the real composer inside an inert visual example without focus/portals. */
   embedded?: boolean;
 }>(), { error: '', get placeholder() { return t('告诉助手如何处理所选内容…'); } });
@@ -79,6 +81,9 @@ const voice = useVoiceInput({
     voiceError.value = message;
   },
 });
+const activeVoiceShortcut = computed<ShortcutBinding>(() =>
+  props.voiceShortcut !== undefined ? props.voiceShortcut : defaultShortcutBindings.voiceInput,
+);
 function startVoice() {
   const el = input.value;
   voiceCaret = {
@@ -88,6 +93,32 @@ function startVoice() {
   voiceError.value = '';
   void voice.start();
 }
+function cancelVoice() {
+  const caret = voiceCaret;
+  voice.cancel();
+  voiceCaret = undefined;
+  void nextTick(() => {
+    const el = input.value;
+    if (!el) return;
+    el.focus();
+    if (caret) el.setSelectionRange(caret.start, caret.end);
+  });
+}
+useVoiceInputShortcuts({
+  targetWindow: window,
+  targetDocument: document,
+  voice,
+  binding: () => activeVoiceShortcut.value,
+  canStart: event => {
+    if (props.embedded || props.state !== 'input') return false;
+    const target = isElement(event.target) ? event.target : null;
+    const active = isElement(document.activeElement) ? document.activeElement : null;
+    if (target?.closest('.assistant-panel, .chat-compose') || active?.closest('.assistant-panel, .chat-compose')) return false;
+    return true;
+  },
+  onStart: startVoice,
+  onCancel: cancelVoice,
+});
 const progressText = computed(() => props.progress?.trim() || t('正在准备'));
 const resultText = computed(() => props.state === 'error' ? props.error : props.message || t('我已完成更新。'));
 const canExpand = computed(() => !!resultText.value.trim());
@@ -183,7 +214,7 @@ onBeforeUnmount(() => {
   <Teleport :to="document.body" :disabled="embedded">
     <div v-surface-motion="'InlineAssistantInput:0'" ref="shell" class="inline-assistant" :class="{ 'inline-assistant-error': state === 'error', 'inline-assistant-embedded': embedded }" :style="style" role="status">
       <div v-if="state === 'input'" class="inline-assistant-input-group">
-        <form class="inline-assistant-input" @submit.prevent="submit" @keydown.esc="voice.state.value !== 'idle' && voice.cancel()">
+        <form class="inline-assistant-input" @submit.prevent="submit" @keydown.esc="voice.state.value !== 'idle' && cancelVoice()">
           <AssistantButterfly :size="22" motion="none" />
           <VoiceInputBar
             v-if="voice.state.value !== 'idle'"
@@ -193,8 +224,9 @@ onBeforeUnmount(() => {
             :elapsed-ms="voice.elapsedMs.value"
             :levels="voice.levels.value"
             :interim-text="voice.interimText.value"
+            :voice-shortcut="activeVoiceShortcut"
             @confirm="voice.confirm()"
-            @cancel="voice.cancel()"
+            @cancel="cancelVoice()"
           />
           <template v-else>
             <input ref="input" :value="value" maxlength="20000" :aria-label="t('输入助手任务')" :placeholder="placeholder" @input="voiceError = ''; emit('update:value', ($event.target as HTMLInputElement).value)" @keydown.esc.prevent="emit('close')" />
@@ -203,7 +235,9 @@ onBeforeUnmount(() => {
               type="button"
               class="icon-button inline-assistant-voice"
               :aria-label="t('语音输入')"
+              :aria-keyshortcuts="shortcutAriaLabel(activeVoiceShortcut) || undefined"
               :data-tooltip="t('语音输入')"
+              :data-tooltip-shortcut="shortcutKeys(activeVoiceShortcut)[0]"
               @click="startVoice"
             >
               <Mic :size="15" />

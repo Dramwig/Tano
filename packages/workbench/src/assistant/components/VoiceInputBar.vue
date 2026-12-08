@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { Check, LoaderCircle, X } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
+import { shortcutAriaLabel, shortcutKeys, type ShortcutBinding } from '../../shell/navigation/shortcuts';
 import { formatRecordingDuration, type VoiceInputMode, type VoiceInputState } from '../composer/voice-input';
 
 const props = withDefaults(defineProps<{
@@ -11,6 +12,7 @@ const props = withDefaults(defineProps<{
   levels: readonly number[];
   interimText?: string;
   compact?: boolean;
+  voiceShortcut?: ShortcutBinding;
 }>(), {
   interimText: '',
   compact: false,
@@ -22,6 +24,10 @@ defineEmits<{
 }>();
 
 const durationLabel = computed(() => formatRecordingDuration(props.elapsedMs));
+const confirmShortcuts = computed(() => {
+  const first = shortcutKeys(props.voiceShortcut)[0];
+  return first ? [first, 'Enter'] : ['Enter'];
+});
 </script>
 
 <template>
@@ -35,7 +41,9 @@ const durationLabel = computed(() => formatRecordingDuration(props.elapsedMs));
       type="button"
       class="icon-button voice-input-btn voice-input-cancel"
       :aria-label="t('取消语音输入')"
-      :data-tooltip="t('取消 (Esc)')"
+      aria-keyshortcuts="Escape"
+      :data-tooltip="t('取消')"
+      data-tooltip-shortcut="Escape"
       @click="$emit('cancel')"
     >
       <X :size="compact ? 14 : 16" />
@@ -67,7 +75,9 @@ const durationLabel = computed(() => formatRecordingDuration(props.elapsedMs));
       type="button"
       class="primary-button voice-input-btn voice-input-confirm"
       :aria-label="t('完成语音输入')"
+      :aria-keyshortcuts="shortcutAriaLabel(confirmShortcuts) || undefined"
       :data-tooltip="t('完成并转文字')"
+      :data-tooltip-shortcut="confirmShortcuts.join(',')"
       @click="$emit('confirm')"
     >
       <Check :size="compact ? 14 : 16" :stroke-width="2.25" />

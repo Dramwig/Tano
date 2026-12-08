@@ -92,3 +92,57 @@ it('renders only the input composer in input state without leaking the completio
   expect(document.querySelector('.inline-assistant-thinking')).not.toBeNull();
   expect(document.querySelector('.inline-assistant-complete')).toBeNull();
 });
+
+it('exposes the voice input shortcut on the mic button and supports keyboard start, confirm, and cancel', async () => {
+  let recognition!: { onresult: ((event: any) => void) | null; onend: (() => void) | null };
+  class FakeSpeechRecognition {
+    continuous = false;
+    interimResults = false;
+    lang = '';
+    onresult: ((event: any) => void) | null = null;
+    onerror: ((event: any) => void) | null = null;
+    onend: (() => void) | null = null;
+    constructor() { recognition = this; }
+    start() {}
+    stop() { this.onend?.(); }
+    abort() { this.onend?.(); }
+  }
+  vi.stubGlobal('SpeechRecognition', FakeSpeechRecognition);
+
+  root = document.createElement('div');
+  document.body.append(root);
+  const value = ref('');
+  const anchor = { element: root, getRects: () => [new DOMRect(100, 100, 200, 20)], dispose: vi.fn() };
+  app = createApp(() => h(InlineAssistantInput, {
+    anchor,
+    state: 'input',
+    value: value.value,
+    'onUpdate:value': (next: string) => { value.value = next; },
+  }));
+  app.mount(root);
+  await nextTick();
+
+  const mic = document.querySelector<HTMLButtonElement>('.inline-assistant-voice')!;
+  expect(mic.dataset.tooltipShortcut).toBe('Mod+Shift+D');
+  expect(mic.getAttribute('aria-keyshortcuts')).toBe('Control+Shift+D');
+
+  // Press Ctrl+Shift+D to start voice input, then Escape to cancel and restore focus.
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true, shiftKey: true, cancelable: true, bubbles: true }));
+  await nextTick();
+  expect(document.querySelector('.voice-input-bar')).not.toBeNull();
+
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true }));
+  await nextTick();
+  await nextTick();
+  expect(document.querySelector('.voice-input-bar')).toBeNull();
+  expect(document.activeElement).toBe(document.querySelector('.inline-assistant-input input'));
+
+  // Press Ctrl+Shift+D to start again, receive speech, and press Ctrl+Shift+D again to confirm.
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true, shiftKey: true, cancelable: true, bubbles: true }));
+  await nextTick();
+  recognition.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: '总结这段内容' } }] });
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true, shiftKey: true, cancelable: true, bubbles: true }));
+  await nextTick();
+  expect(value.value).toBe('总结这段内容');
+  vi.unstubAllGlobals();
+});

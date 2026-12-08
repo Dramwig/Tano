@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApp, defineComponent } from 'vue';
+import { computed, createApp, defineComponent, ref } from 'vue';
 import type { AssistantTranscriptionRequest } from '@tano/protocol';
 import {
   audioFileExtension,
@@ -8,8 +8,11 @@ import {
   formatRecordingDuration,
   insertTranscriptAtCaret,
   useVoiceInput,
+  useVoiceInputShortcuts,
   type VoiceInputController,
+  type VoiceInputState,
 } from './voice-input';
+import type { ShortcutBinding } from '../../shell/navigation/shortcuts';
 
 describe('voice input utilities', () => {
   it('inserts transcripts at caret with smart ASCII spacing and maxLength bounds', () => {
@@ -135,5 +138,119 @@ describe('useVoiceInput controller', () => {
     expect(controller.state.value).toBe('idle');
     expect(onTranscript).toHaveBeenCalledWith('帮我润色这段话');
     unmount();
+  });
+});
+
+describe('useVoiceInputShortcuts', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+    vi.restoreAllMocks();
+  });
+
+  function mountShortcuts(options?: { binding?: ShortcutBinding; supported?: boolean; canStart?: () => boolean }) {
+    const state = ref<VoiceInputState>('idle');
+    const binding = ref<ShortcutBinding>(options?.binding !== undefined ? options.binding : 'Mod+Shift+D');
+    const supported = computed(() => options?.supported ?? true);
+    const onStart = vi.fn(() => { state.value = 'recording'; });
+    const confirm = vi.fn(async () => { state.value = 'idle'; });
+    const onCancel = vi.fn(() => { state.value = 'idle'; });
+
+    const app = createApp(defineComponent({
+      setup() {
+        useVoiceInputShortcuts({
+          voice: { state, supported, confirm },
+          binding: () => binding.value,
+          canStart: () => options?.canStart?.() ?? true,
+          onStart,
+          onCancel,
+        });
+        return () => null;
+      },
+    }));
+    const root = document.createElement('div');
+    document.body.append(root);
+    app.mount(root);
+    return {
+      state,
+      binding,
+      onStart,
+      confirm,
+      onCancel,
+      unmount: () => {
+        app.unmount();
+        root.remove();
+      },
+    };
+  }
+
+  it('starts on shortcut, finishes on toggle shortcut or Enter, and cancels on Escape', () => {
+    const harness = mountShortcuts();
+
+    const startEvent = new KeyboardEvent('keydown', { key: 'd', ctrlKey: true, shiftKey: true, cancelable: true, bubbles: true });
+    window.dispatchEvent(startEvent);
+    expect(startEvent.defaultPrevented).toBe(true);
+    expect(harness.onStart).toHaveBeenCalledTimes(1);
+    expect(harness.state.value).toBe('recording');
+
+    // Toggle shortcut again confirms recording.
+    const toggleConfirmEvent = new KeyboardEvent('keydown', { key: 'D', ctrlKey: true, shiftKey: true, cancelable: true, bubbles: true });
+    window.dispatchEvent(toggleConfirmEvent);
+    expect(toggleConfirmEvent.defaultPrevented).toBe(true);
+    expect(harness.confirm).toHaveBeenCalledTimes(1);
+    expect(harness.state.value).toBe('idle');
+
+    // Start again, then confirm with Enter.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', metaKey: true, shiftKey: true, cancelable: true, bubbles: true }));
+    expect(harness.state.value).toBe('recording');
+    const enterEvent = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, bubbles: true });
+    window.dispatchEvent(enterEvent);
+    expect(enterEvent.defaultPrevented).toBe(true);
+    expect(harness.confirm).toHaveBeenCalledTimes(2);
+
+    // Start again, then cancel with Escape (even while transcribing).
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true, shiftKey: true, cancelable: true, bubbles: true }));
+    harness.state.value = 'transcribing';
+    const escEvent = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
+    window.dispatchEvent(escEvent);
+    expect(escEvent.defaultPrevented).toBe(true);
+    expect(harness.onCancel).toHaveBeenCalledTimes(1);
+
+    harness.unmount();
+  });
+
+  it('does not hijack Enter on cancel button, ignores shortcut recording UI, and honors cleared bindings', () => {
+    const harness = mountShortcuts({ binding: 'Alt+V' });
+
+    // Inside ShortcutSettings, Alt+V must not trigger voice input.
+    const settingsBox = document.createElement('div');
+    settingsBox.className = 'shortcut-settings';
+    const recordBtn = document.createElement('button');
+    settingsBox.append(recordBtn);
+    document.body.append(settingsBox);
+    const settingsEvent = new KeyboardEvent('keydown', { key: 'v', altKey: true, cancelable: true, bubbles: true });
+    recordBtn.dispatchEvent(settingsEvent);
+    expect(harness.onStart).not.toHaveBeenCalled();
+    settingsBox.remove();
+
+    // Outside settings, Alt+V starts recording.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', altKey: true, cancelable: true, bubbles: true }));
+    expect(harness.onStart).toHaveBeenCalledTimes(1);
+
+    // Pressing Enter while focused on cancel button lets the button cancel instead of confirming.
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'voice-input-cancel';
+    document.body.append(cancelBtn);
+    const cancelEnter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true, bubbles: true });
+    cancelBtn.dispatchEvent(cancelEnter);
+    expect(harness.confirm).not.toHaveBeenCalled();
+    cancelBtn.remove();
+
+    // Cleared binding does not start recording.
+    harness.state.value = 'idle';
+    harness.binding.value = null;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', altKey: true, cancelable: true, bubbles: true }));
+    expect(harness.onStart).toHaveBeenCalledTimes(1);
+
+    harness.unmount();
   });
 });
