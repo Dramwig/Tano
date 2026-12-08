@@ -486,18 +486,31 @@ it('collapses a sole-tab source pane during drag preview onto another pane, whil
   const leftTabbar = root.querySelector<HTMLElement>('.workspace-pane-tabbars > .workspace-pane-tabbar:not(.workspace-pane-tabbar-preview-collapsed)')!;
   expect(leftTabbar.style.right).toBe('0px');
 
-  // 2. Dragging the sole tab 'c' to left pane's right edge shows a 50/50 split (not 25%/25%/50%).
+  // 2. Dragging the sole tab 'c' onto the shared divider (left pane's right edge) is a no-op:
+  // right pane stays visible with no preview flash and no entering animation on restore.
   fixture.store.paneDrop = { paneId: leftPane.id, side: 'right' };
   await nextTick();
 
+  expect(rightEl().classList.contains('workspace-pane-preview-collapsed')).toBe(false);
+  expect(rightEl().classList.contains('workspace-pane-entering')).toBe(false);
+  expect(root.querySelector('.pane-dock-preview')).toBeNull();
+  expect(leftEl().style.width).toBe('50%');
+  expect(rightEl().style.width).toBe('50%');
+  expect(root.querySelectorAll('.pane-divider')).toHaveLength(1);
+
+  // 3. Dragging the sole tab 'c' to left pane's left edge swaps sides cleanly (50/50, not 25/25/50).
+  fixture.store.paneDrop = { paneId: leftPane.id, side: 'left' };
+  await nextTick();
+
+  expect(leftEl().style.left).toBe('50%');
   expect(leftEl().style.width).toBe('50%');
   const preview = root.querySelector<HTMLElement>('.pane-dock-preview')!;
-  expect(preview.style.left).toBe('50%');
+  expect(preview.style.left).toBe('0%');
   expect(preview.style.width).toBe('50%');
   expect(rightEl().classList.contains('workspace-pane-preview-collapsed')).toBe(true);
   expect(root.querySelectorAll('.pane-divider')).toHaveLength(0);
 
-  // 3. When the right pane has another tab ('d'), dragging 'c' onto left pane keeps the right pane open showing 'd'.
+  // 4. When the right pane has another tab ('d'), dragging 'c' onto left pane keeps the right pane open showing 'd'.
   rightPane.tabs = ['d', 'c'];
   rightPane.activeId = 'c';
   fixture.store.paneDrop = { paneId: leftPane.id, side: 'center', index: 2 };

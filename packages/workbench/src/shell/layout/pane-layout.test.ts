@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dockLayout, dockSideAt, layoutGeometry, layoutPanes, newPane, panePreviewRects, reconcileLayout, restoreLayout } from './pane-layout';
+import { dockLayout, dockSideAt, isNoopPaneDrop, layoutGeometry, layoutPanes, newPane, panePreviewRects, reconcileLayout, restoreLayout } from './pane-layout';
 import type { WorkspaceLayout } from '@tano/protocol';
 
 describe('nested workspace layout', () => {
@@ -86,5 +86,23 @@ describe('nested workspace layout', () => {
     expect(dockSideAt(300, 10, 1800, 400)).toBeUndefined();
     expect(dockSideAt(20, 30, 1800, 400)).toBe('left');
     expect(dockSideAt(-1, 200, 600, 400)).toBeUndefined();
+  });
+
+  it('treats dropping a sole-tab pane onto its existing shared split edge as a no-op', () => {
+    const base = newPane(['a', 'b']);
+    const horizontal = dockLayout(base, 'b', { paneId: base.id, side: 'right' });
+    const [left, right] = layoutPanes(horizontal);
+    expect(isNoopPaneDrop(horizontal, 'b', { paneId: left.id, side: 'right' })).toBe(true);
+    expect(isNoopPaneDrop(horizontal, 'a', { paneId: right.id, side: 'left' })).toBe(true);
+    expect(isNoopPaneDrop(horizontal, 'b', { paneId: left.id, side: 'left' })).toBe(false);
+    expect(isNoopPaneDrop(horizontal, 'b', { paneId: left.id, side: 'bottom' })).toBe(false);
+    expect(isNoopPaneDrop(horizontal, 'b', { paneId: left.id, side: 'center' })).toBe(false);
+    expect(dockLayout(horizontal, 'b', { paneId: left.id, side: 'right' })).toBe(horizontal);
+
+    const vertical = dockLayout(base, 'b', { paneId: base.id, side: 'bottom' });
+    const [top, bottom] = layoutPanes(vertical);
+    expect(isNoopPaneDrop(vertical, 'b', { paneId: top.id, side: 'bottom' })).toBe(true);
+    expect(isNoopPaneDrop(vertical, 'a', { paneId: bottom.id, side: 'top' })).toBe(true);
+    expect(isNoopPaneDrop(vertical, 'b', { paneId: top.id, side: 'right' })).toBe(false);
   });
 });

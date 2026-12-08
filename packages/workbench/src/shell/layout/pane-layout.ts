@@ -65,10 +65,42 @@ export function reconcileLayout(root: WorkspaceLayout, tabs: string[], previous:
   }) ?? { ...target, tabs: [], activeId: '' };
 }
 
+function isDirectSiblingOnSide(
+  node: WorkspaceLayout,
+  targetId: string,
+  sourceId: string,
+  side: Exclude<DockSide, 'center'>,
+): boolean {
+  if (node.kind === 'pane') return false;
+  const axis = side === 'left' || side === 'right' ? 'horizontal' : 'vertical';
+  if (node.axis === axis && node.first.kind === 'pane' && node.second.kind === 'pane') {
+    const before = side === 'left' || side === 'top';
+    if (
+      before
+        ? node.first.id === sourceId && node.second.id === targetId
+        : node.first.id === targetId && node.second.id === sourceId
+    ) {
+      return true;
+    }
+  }
+  return (
+    isDirectSiblingOnSide(node.first, targetId, sourceId, side) ||
+    isDirectSiblingOnSide(node.second, targetId, sourceId, side)
+  );
+}
+
+/** True when splitting a sole-tab pane onto this edge would keep it in the exact same split position. */
+export function isNoopPaneDrop(root: WorkspaceLayout, tabId: string, drop: PaneDrop): boolean {
+  if (drop.side === 'center') return false;
+  const source = layoutPanes(root).find(pane => pane.tabs.includes(tabId));
+  if (!source || source.tabs.length !== 1) return false;
+  return source.id === drop.paneId || isDirectSiblingOnSide(root, drop.paneId, source.id, drop.side);
+}
+
 export function dockLayout(root: WorkspaceLayout, tabId: string, drop: PaneDrop): WorkspaceLayout {
   const panes = layoutPanes(root);
   const source = panes.find(pane => pane.tabs.includes(tabId)), target = panes.find(pane => pane.id === drop.paneId);
-  if (!source || !target || (source === target && source.tabs.length === 1 && drop.side !== 'center')) return root;
+  if (!source || !target || isNoopPaneDrop(root, tabId, drop)) return root;
   const moved = newPane([tabId]);
   return mapLayout(root, pane => {
     const ids = pane.tabs.filter(id => id !== tabId);

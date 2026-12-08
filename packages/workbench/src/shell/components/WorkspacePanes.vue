@@ -5,7 +5,7 @@ import { MOTION_DURATION, reducedMotion } from '@tano/editor/motion';
 import type { WorkspacePane } from '@tano/protocol';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { CalendarDays, FilePlus2, GitFork, Plus, Puzzle } from 'lucide-vue-next';
-import { layoutGeometry, mapLayout, newPane, panePreviewRects } from '../layout/pane-layout';
+import { isNoopPaneDrop, layoutGeometry, mapLayout, newPane, panePreviewRects } from '../layout/pane-layout';
 import type { LayoutRect } from '../layout/pane-layout';
 import { appearanceText } from '../../documents/document-appearance';
 import { documentTabLabel } from '../../tabs/tab-label';
@@ -56,9 +56,15 @@ const detachLayout = computed(() => {
     pane.tabs.length === 1 && pane.tabs[0] === store.detachingTabId ? null : pane) ?? windowLayout.value;
 });
 const detachGeometry = computed(() => layoutGeometry(detachLayout.value));
-const previewCollapsedPaneId = computed(() => {
-  if (singlePane.value) return '';
+const activePaneDrop = computed(() => {
   const drop = store.paneDrop;
+  if (singlePane.value || !drop) return undefined;
+  const tabId = store.paneDropTabId;
+  if (tabId && isNoopPaneDrop(detachLayout.value, tabId, drop)) return undefined;
+  return drop;
+});
+const previewCollapsedPaneId = computed(() => {
+  const drop = activePaneDrop.value;
   const tabId = store.paneDropTabId;
   if (!drop || !tabId || detachGeometry.value.panes.length <= 1) return '';
   const source = detachGeometry.value.panes.find(({ pane }) => pane.tabs.includes(tabId))?.pane;
@@ -85,7 +91,7 @@ const visible = computed(() => props.loading
     .map(item => ({ ...item, rect: { left: 0, top: 0, width: 1, height: 1 } }))
   : geometry.value.panes);
 const preview = computed(() => {
-  const drop = store.paneDrop;
+  const drop = activePaneDrop.value;
   if (singlePane.value || !drop || drop.side === 'center') return;
   const target = visible.value.find(({ pane }) => pane.id === drop.paneId);
   return target ? panePreviewRects(target.rect, drop.side) : undefined;
@@ -118,7 +124,7 @@ const previewTabIcon = computed(() => {
   return tab.dataTable ? tab.dataTable.icon ?? '' : appearanceText(tab.document?.content ?? '', 'icon');
 });
 function previewAdjustedPane(pane: WorkspacePane): WorkspacePane {
-  const drop = store.paneDrop;
+  const drop = activePaneDrop.value;
   const tabId = drop ? store.paneDropTabId : undefined;
   if (
     !drop ||
@@ -138,7 +144,7 @@ function tabbarDisplayRect(item: { pane: WorkspacePane; rect: LayoutRect; previe
     !item.previewCollapsed &&
     preview.value &&
     previewTab.value &&
-    item.pane.id === store.paneDrop?.paneId &&
+    item.pane.id === activePaneDrop.value?.paneId &&
     preview.value.content.top === 0
   ) {
     return preview.value.content;
@@ -167,7 +173,7 @@ const displayed = computed(() => tabbarPanes.value.map(item => {
     ...item,
     pane: effectivePane,
     topTabbar: item.rect.top === 0,
-    rect: !item.previewCollapsed && preview.value && item.pane.id === store.paneDrop?.paneId ? preview.value.content : item.rect,
+    rect: !item.previewCollapsed && preview.value && item.pane.id === activePaneDrop.value?.paneId ? preview.value.content : item.rect,
   };
 }));
 const visibleActivePaneId = computed(() => visible.value.some(({ pane }) => pane.id === windowActivePaneId.value)
@@ -238,20 +244,18 @@ const layoutMotionSignature = computed(() => {
 watch(
   layoutMotionSignature,
   (nextSig, prevSig) => {
-    const currentVisibleIds = new Set(
-      displayed.value.filter((item) => !item.hidden && !item.previewCollapsed).map((item) => item.pane.id),
-    );
+    const currentCommittedIds = new Set(committed.value.panes.map((item) => item.pane.id));
     if (!hasMounted || !prevSig || !nextSig || nextSig === prevSig) {
-      knownPaneIds = currentVisibleIds;
+      knownPaneIds = currentCommittedIds;
       return;
     }
     if (isResizing.value || reducedMotion()) {
       clearLayoutMotion();
-      knownPaneIds = currentVisibleIds;
+      knownPaneIds = currentCommittedIds;
       return;
     }
-    const added = [...currentVisibleIds].filter((id) => !knownPaneIds.has(id));
-    knownPaneIds = currentVisibleIds;
+    const added = [...currentCommittedIds].filter((id) => !knownPaneIds.has(id));
+    knownPaneIds = currentCommittedIds;
     layoutAnimating.value = true;
     clearTimeout(layoutMotionTimer);
     layoutMotionTimer = setTimeout(() => {
@@ -385,10 +389,10 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
             :tab="store.tabs.find(tab => tab.id === pane.activeId)" :preview="false" />
         </section>
         <div
-          v-if="preview && store.paneDrop"
+          v-if="preview && activePaneDrop"
           class="pane-dock-preview"
           :class="[
-            `pane-dock-${store.paneDrop.side}`,
+            `pane-dock-${activePaneDrop.side}`,
             {
               'pane-dock-preview-has-live': previewPane && previewLiveContent,
               'workspace-pane-external-tabs': !singlePane && showTabs && preview.preview.top === 0 && !!$slots.tabs,
@@ -438,7 +442,7 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
               />
             </div>
           </template>
-          <span v-else>{{ ({ center: t('合并到标签组'), left: t('向左分屏'), right: t('向右分屏'), top: t('向上分屏'), bottom: t('向下分屏') })[store.paneDrop.side] }}</span>
+          <span v-else>{{ ({ center: t('合并到标签组'), left: t('向左分屏'), right: t('向右分屏'), top: t('向上分屏'), bottom: t('向下分屏') })[activePaneDrop.side] }}</span>
         </div>
         <template v-if="!singlePane">
           <div v-for="divider in geometry.dividers" :key="divider.id" class="pane-divider"

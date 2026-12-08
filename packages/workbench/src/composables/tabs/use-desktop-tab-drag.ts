@@ -22,7 +22,7 @@ import { tabLayoutRect } from '../../tabs/tab-layout';
 import { TAB_DRAG_IMAGE_INSET, encodeTabDragImage, tabDragImage } from '../../tabs/tab-drag-image';
 import { resolveTabRelease, type TabRelease } from '../../tabs/tab-release';
 import { useTabReleaseMotion } from '../../tabs/use-tab-release-motion';
-import type { PaneDrop } from '../../shell/layout/pane-layout';
+import { isNoopPaneDrop, type PaneDrop } from '../../shell/layout/pane-layout';
 import { nativeOs } from '../../platform/platform';
 import type { DocumentTab, useWorkspaceStore } from '../../stores/workspace';
 import type { useWindowContext } from '../../windows/context';
@@ -109,10 +109,13 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     if (!props.paneId) return;
     const drop = paneDropAt(x, y, drag);
     const source = store.panes.find((pane) => pane.tabs.includes(id));
-    const next =
-      drop && !(drop.side !== 'center' && source?.id === drop.paneId && source.tabs.length === 1)
-        ? drop
-        : undefined;
+    const layout = store.windowLayouts?.[windowContext.id]?.layout ?? store.layout;
+    const noop =
+      !!drop &&
+      (layout
+        ? isNoopPaneDrop(layout, id, drop)
+        : drop.side !== 'center' && source?.id === drop.paneId && source.tabs.length === 1);
+    const next = drop && !noop ? drop : undefined;
     if (!next) {
       clearSourcePaneDrop();
       return;
