@@ -76,6 +76,7 @@ const emit = defineEmits<{
   'update:splitFontSettings': [value: SplitFontSettings];
   'update:revealMarkdown': [value: boolean];
   'update:autoSave': [value: boolean];
+  'update:minimizeToTray': [value: boolean];
   'update:toolbarMode': [value: ToolbarMode];
   'update:shortcuts': [value: ShortcutBindings];
   'update:showPageTitle': [value: boolean];
@@ -151,7 +152,7 @@ const pages = [
     get label() { return t('界面外观'); },
     get group() { return t('个人偏好'); },
     icon: Palette,
-    get terms() { return uiSearchText('界面外观') + ' ' + uiSearchText('外观设置') + ' ' + uiSearchText('外观 主题 白天 黑夜 深色 浅色 跟随系统 界面字体 语言 材质 布局 图标 形态 密度 界面动效 减少界面动态效果 减少动态效果 页面入场动画 帮助 上手 引导 气泡 偶尔显示使用提示'); },
+    get terms() { return uiSearchText('界面外观') + ' ' + uiSearchText('外观设置') + ' ' + uiSearchText('外观 主题 白天 黑夜 深色 浅色 跟随系统 界面字体 语言 材质 布局 图标 形态 密度 界面动效 减少界面动态效果 减少动态效果 页面入场动画 帮助 上手 引导 气泡 偶尔显示使用提示 系统托盘 最小化到托盘 关闭窗口'); },
   },
   {
     id: 'document-appearance',
@@ -219,6 +220,7 @@ const settingSearchEntries = computed<SettingSearchEntry[]>(() =>
     splitFontsEnabled: splitFonts.value.enabled,
     showDeveloperMode: showDeveloperMode.value,
     developerModeDescription: developerModeDescription.value,
+    showMinimizeToTray: props.native && !props.mobile,
   }),
 );
 const availableExtraPages = computed(() =>
@@ -319,6 +321,7 @@ provide(settingsPanelContextKey, {
   emitUpdateSplitFontSettings: (value) => emit('update:splitFontSettings', value),
   emitUpdateRevealMarkdown: (value) => emit('update:revealMarkdown', value),
   emitUpdateAutoSave: (value) => emit('update:autoSave', value),
+  emitUpdateMinimizeToTray: (value) => emit('update:minimizeToTray', value),
   emitUpdateToolbarMode: (value) => emit('update:toolbarMode', value),
   emitUpdateShortcuts: (value) => emit('update:shortcuts', value),
   emitUpdateShowPageTitle: (value) => emit('update:showPageTitle', value),

@@ -40,6 +40,7 @@ export function buildSettingSearchEntries(options: {
   splitFontsEnabled: boolean;
   showDeveloperMode: boolean;
   developerModeDescription: string;
+  showMinimizeToTray?: boolean;
 }): SettingSearchEntry[] {
   const {
     displayModeDescription,
@@ -48,6 +49,7 @@ export function buildSettingSearchEntries(options: {
     splitFontsEnabled,
     showDeveloperMode,
     developerModeDescription,
+    showMinimizeToTray = false,
   } = options;
   const spacingAutocompleteAvailable = isFeatureEnabled('markdownSpacingAutocomplete');
   return [
@@ -101,6 +103,17 @@ export function buildSettingSearchEntries(options: {
     settingSearchEntry('document-appearance', 'appearance-source-reveal-motion', 'Markdown 源码展开收起动画', '光标进入或离开链接、行内代码、公式和引用时，源码平滑展开，离开后平滑收起。', 'markdown source reveal link code math reference wiki animation motion 源码 展开 收起 链接 公式 引用 动画 动效'),
     settingSearchEntry('appearance', 'appearance-calendar-pan', '拖拽空白处平移视图', '在日、周等时间轴视图中，用鼠标拖拽空白处上下左右移动视图。不平移时，拖拽空白处会直接框选时间范围。仅保存在当前设备。', 'calendar pan drag alt mouse scroll timeline 日历 拖拽 平移 视图 鼠标 Alt 框选'),
     settingSearchEntry('appearance', 'appearance-help', '偶尔显示使用提示', '在你停下来时，在帮助按钮上方显示简短的用法提示。关闭后仍可手动查看帮助。', 'help tips hints'),
+    ...(showMinimizeToTray
+      ? [
+          settingSearchEntry(
+            'appearance',
+            'appearance-minimize-to-tray',
+            '关闭窗口时最小化到系统托盘',
+            '点击主窗口关闭按钮时隐藏到系统托盘而非退出，可点击托盘图标恢复或右键退出。',
+            'tray minimize close window background 托盘 最小化 关闭 隐藏 后台',
+          ),
+        ]
+      : []),
     settingSearchEntry('editing', 'editing-default-mode', '默认编辑模式', '选择打开文档时使用的视图。', 'editor visual Markdown source'),
     settingSearchEntry('editing', 'editing-auto-save', '自动保存', '编辑后自动将修改写入文件；关闭后需按 Ctrl+S / Cmd+S 或执行“立即保存”，未保存草稿仍受恢复保护。', 'auto save manual save Ctrl+S Cmd+S 自动保存 手动保存 写入'),
     settingSearchEntry('editing', 'editing-reveal-markdown', '光标进入时展开 Markdown 源码', '类似 Typora、Obsidian 的实时预览：光标进入时显示 Markdown 语法，离开后恢复排版。', 'live preview source syntax'),

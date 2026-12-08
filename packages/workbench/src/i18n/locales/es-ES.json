@@ -4574,5 +4574,9 @@
   "{0} 已安装，请确认信任后运行": "{0} instalado; confirma tu confianza para ejecutarlo",
   "自动保存": "Guardado automático",
   "编辑后自动将修改写入文件；关闭后需按 Ctrl+S / Cmd+S 或执行“立即保存”，未保存草稿仍受恢复保护。": "Guarda los cambios en los archivos automáticamente al editar. Si está desactivado, pulsa Ctrl+S / Cmd+S o ejecuta «Guardar ahora»; los borradores sin guardar siguen protegidos por la recuperación.",
-  "已关闭自动保存，请使用快捷键或“立即保存”写入文件。": "El guardado automático está desactivado. Usa el atajo de teclado o «Guardar ahora» para escribir los cambios en el archivo."
+  "已关闭自动保存，请使用快捷键或“立即保存”写入文件。": "El guardado automático está desactivado. Usa el atajo de teclado o «Guardar ahora» para escribir los cambios en el archivo.",
+  "关闭窗口时最小化到系统托盘": "Minimizar a la bandeja del sistema al cerrar",
+  "点击主窗口关闭按钮时隐藏到系统托盘而非退出，可点击托盘图标恢复或右键退出。": "Oculta la ventana principal en la bandeja del sistema al cerrarla en lugar de salir. Haz clic en el icono para restaurar o clic derecho para salir.",
+  "显示主窗口": "Mostrar ventana principal",
+  "退出同页": "Salir de Tano"
 }

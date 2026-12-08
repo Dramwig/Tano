@@ -51,6 +51,7 @@ export interface SettingsPanelProps {
   splitFontSettings?: SplitFontSettings;
   revealMarkdown: boolean;
   autoSave?: boolean;
+  minimizeToTray?: boolean;
   toolbarMode?: ToolbarMode;
   shortcuts?: ShortcutBindings;
   showPageTitle: boolean;
@@ -93,6 +94,7 @@ export interface SettingsPanelContext {
   emitUpdateSplitFontSettings: (value: SplitFontSettings) => void;
   emitUpdateRevealMarkdown: (value: boolean) => void;
   emitUpdateAutoSave: (value: boolean) => void;
+  emitUpdateMinimizeToTray: (value: boolean) => void;
   emitUpdateToolbarMode: (value: ToolbarMode) => void;
   emitUpdateShortcuts: (value: ShortcutBindings) => void;
   emitUpdateShowPageTitle: (value: boolean) => void;

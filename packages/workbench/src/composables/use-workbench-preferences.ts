@@ -18,6 +18,8 @@ import {
 } from '../appearance/editor-font';
 import { featureChannel } from '../features';
 import { fileIconRegistryKey, FileIconRegistry } from '../file-icons/registry';
+import { t, uiLocale } from '../i18n/i18n';
+import { nativeInvoke } from '../platform/native-bridge';
 import {
   GlassWallpaperController,
   indexedDbWallpaperStore,
@@ -390,6 +392,7 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
   const defaultSource = ref(readPreference('defaultSource', false));
   const revealMarkdown = ref(readPreference('revealMarkdown', true));
   const autoSave = ref(readPreference('autoSave', true));
+  const minimizeToTray = ref(readPreference('minimizeToTray', false));
   const toolbarMode = ref(parseToolbarMode(readTextPreference('toolbarMode')));
   const shortcuts = ref(readShortcutBindings());
   watch(shortcuts, saveShortcutBindings, { deep: true });
@@ -433,6 +436,28 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
   }
   onMounted(() => window.addEventListener('storage', syncAutoSavePreference));
   onBeforeUnmount(() => window.removeEventListener('storage', syncAutoSavePreference));
+
+  const runtime = useWorkbenchRuntime();
+  watch(
+    [minimizeToTray, uiLocale],
+    ([enabled]) => {
+      savePreference('minimizeToTray', enabled);
+      if (runtime.native && !runtime.mobile) {
+        void nativeInvoke('window_set_minimize_to_tray', {
+          enabled,
+          showLabel: t('显示主窗口'),
+          quitLabel: t('退出同页'),
+        }).catch(() => {});
+      }
+    },
+    { immediate: true },
+  );
+  function syncMinimizeToTrayPreference(event: StorageEvent) {
+    if (event.key === 'tano.preference.minimizeToTray' || event.key === null)
+      minimizeToTray.value = readPreference('minimizeToTray', false);
+  }
+  onMounted(() => window.addEventListener('storage', syncMinimizeToTrayPreference));
+  onBeforeUnmount(() => window.removeEventListener('storage', syncMinimizeToTrayPreference));
 
   const visualFontChoice = ref<VisualFontChoice>(
     parseVisualFontChoice(readTextPreference('visualFontChoice')),
@@ -651,6 +676,7 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
     defaultSource,
     revealMarkdown,
     autoSave,
+    minimizeToTray,
     toolbarMode,
     shortcuts,
     shortcutHint,

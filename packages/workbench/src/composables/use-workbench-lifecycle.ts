@@ -7,7 +7,7 @@ import { tableFileId } from '../data-tables/data-tables';
 import { t } from '../i18n/i18n';
 import { LocalReminderScheduler } from '../plans/local-reminders';
 import { expandRecurringPlans } from '../plans/recurrence';
-import { nativeListen as listen } from '../platform/native-bridge';
+import { nativeInvoke, nativeListen as listen } from '../platform/native-bridge';
 import { mobile } from '../platform/platform';
 import type { WorkbenchExtensions } from '../runtime';
 import { preloadAssistantPanel, preloadSettingsPanel } from '../shell/workbench-async-components';
@@ -43,6 +43,7 @@ export interface WorkbenchLifecycleDeps {
   auxiliaryWindows: ReturnType<typeof useAuxiliaryWindows>;
   workbenchSession: ReturnType<typeof retainWorkbenchSession>;
   localNative: boolean;
+  minimizeToTray: Ref<boolean>;
   startupPending: Ref<boolean>;
   compactPanes: Ref<boolean>;
   sidebar: Ref<boolean>;
@@ -82,6 +83,7 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
     auxiliaryWindows,
     workbenchSession,
     localNative,
+    minimizeToTray,
     startupPending,
     compactPanes,
     sidebar,
@@ -111,6 +113,7 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
   let reminderTimer: ReturnType<typeof setInterval> | undefined;
   let cancelSettingsPreload: (() => void) | undefined;
   let unlistenClose: (() => void) | undefined;
+  let unlistenTrayQuit: (() => void) | undefined;
   let unlistenWatchError: (() => void) | undefined;
 
   const reminderScheduler = new LocalReminderScheduler({
@@ -232,9 +235,8 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
           store.enableWorkspacePolling();
           store.report(t('文件监听遇到错误：{0}。目录仍会定期自动检查。', [event.payload]));
         });
-      if (!mobile)
-        unlistenClose = await mainWindow.native!.onCloseRequested(async (event) => {
-          event.preventDefault();
+      if (!mobile) {
+        const shutdownMainWindow = async (restoreOnFailure = false) => {
           if (updates.state.phase === 'installing') return;
           try {
             await editing.flush();
@@ -244,16 +246,47 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
               await agentInbox.settle();
               if (!(await auxiliaryWindows.closeAll())) {
                 agentInbox.resume();
+                if (restoreOnFailure) {
+                  await mainWindow.native!.show().catch(() => {});
+                  await mainWindow.native!.setFocus().catch(() => {});
+                }
                 return;
               }
               await editing.suspendAll();
               await mainWindow.native!.destroy();
-            } else store.report(t('还有未保存的内容，窗口已保留。请先保存或另存副本。'));
+            } else {
+              if (restoreOnFailure) {
+                await mainWindow.native!.show().catch(() => {});
+                await mainWindow.native!.setFocus().catch(() => {});
+              }
+              store.report(t('还有未保存的内容，窗口已保留。请先保存或另存副本。'));
+            }
           } catch (error) {
             agentInbox.resume();
+            if (restoreOnFailure) {
+              await mainWindow.native!.show().catch(() => {});
+              await mainWindow.native!.setFocus().catch(() => {});
+            }
             store.report(error);
           }
+        };
+        unlistenTrayQuit = await listen('tano:tray-quit', () => {
+          void shutdownMainWindow(true);
         });
+        unlistenClose = await mainWindow.native!.onCloseRequested(async (event) => {
+          event.preventDefault();
+          if (updates.state.phase === 'installing') return;
+          if (minimizeToTray.value) {
+            try {
+              await nativeInvoke('window_hide_to_tray');
+            } catch {
+              await mainWindow.native!.hide().catch(() => {});
+            }
+            return;
+          }
+          await shutdownMainWindow(false);
+        });
+      }
     }
   });
 
@@ -265,6 +298,7 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
     workbenchSession.release();
     window.removeEventListener('popstate', history.handlePagePopState);
     unlistenClose?.();
+    unlistenTrayQuit?.();
     unlistenWatchError?.();
   });
 }

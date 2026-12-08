@@ -116,6 +116,11 @@ fn show(window: &tauri::WebviewWindow) {
     // A second request during cold startup must not reveal an unpainted WebView.
     // startup_ready will reveal it once the frontend has mounted.
     if !window.is_visible().unwrap_or(false) {
+        if window.label() == "main"
+            && tano_native::window_tray::is_hidden_to_tray(window.app_handle())
+        {
+            tano_native::window_tray::restore_main(window.app_handle());
+        }
         return;
     }
     let _ = window.unminimize();

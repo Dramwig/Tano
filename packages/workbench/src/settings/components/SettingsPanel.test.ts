@@ -96,6 +96,7 @@ let capabilityUpdates: CapabilityPatch[];
 let capabilities = ref(structuredClone(defaultCapabilities));
 let revealMarkdown = ref(true);
 let autoSave = ref(true);
+let minimizeToTray = ref(false);
 const appearance = ref<AppearanceSnapshot>();
 const appearanceSelections: AppearanceSelection[] = [];
 let theme = ref<'light' | 'dark' | 'system'>('system');
@@ -151,6 +152,7 @@ beforeEach(() => {
   capabilities = ref(structuredClone(defaultCapabilities));
   revealMarkdown = ref(true);
   autoSave = ref(true);
+  minimizeToTray = ref(false);
   editorPreferences.value = { ...defaultEditorPreferences };
   theme = ref('system');
   appearance.value = undefined; appearanceSelections.length = 0;
@@ -216,6 +218,7 @@ beforeEach(() => {
         customFontName: customFontName.value,
         revealMarkdown: revealMarkdown.value,
         autoSave: autoSave.value,
+        minimizeToTray: minimizeToTray.value,
         toolbarMode: toolbarMode.value,
         showPageTitle: showPageTitle.value,
         showDocumentProperties: showDocumentProperties.value,
@@ -229,6 +232,7 @@ beforeEach(() => {
         initialPage: initialSettingsPage.value,
         'onUpdate:revealMarkdown': (value: boolean) => revealUpdates.push(value),
         'onUpdate:autoSave': (value: boolean) => { autoSave.value = value; },
+        'onUpdate:minimizeToTray': (value: boolean) => { minimizeToTray.value = value; },
         'onUpdate:toolbarMode': (value: ToolbarMode) => { toolbarMode.value = value; },
         'onUpdate:theme': (value: 'light' | 'dark' | 'system') => { theme.value = value; },
         'onUpdate:visualFontChoice': (value: VisualFontChoice) => { visualFontChoice.value = value; },
@@ -412,6 +416,25 @@ it('toggles auto-save from editing settings and finds it via search', async () =
   await nextTick();
   expect(autoSave.value).toBe(true);
   expect(toggle.getAttribute('aria-checked')).toBe('true');
+});
+
+it('shows minimize-to-tray only on desktop and emits toggle updates', async () => {
+  await openPage('界面外观');
+  const toggle = root.querySelector<HTMLButtonElement>('[aria-label="关闭窗口时最小化到系统托盘"]')!;
+  expect(toggle).not.toBeNull();
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  toggle.click();
+  await nextTick();
+  expect(minimizeToTray.value).toBe(true);
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+
+  nativeHost.value = false;
+  await nextTick();
+  expect(root.querySelector('[aria-label="关闭窗口时最小化到系统托盘"]')).toBeNull();
+  nativeHost.value = true;
+  mobileHost.value = true;
+  await nextTick();
+  expect(root.querySelector('[aria-label="关闭窗口时最小化到系统托盘"]')).toBeNull();
 });
 
 it('reflects opt-out from a help bubble and preferences changed in another window', async () => {

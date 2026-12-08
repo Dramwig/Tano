@@ -128,6 +128,23 @@ const { preferences: helpPreferences, setEnabled: setHelpEnabled } = useHelpPref
             <span />
           </button>
         </div>
+        <div v-if="props.native && !props.mobile" class="settings-row" data-settings-key="appearance-minimize-to-tray">
+          <div>
+            <strong>{{ t('关闭窗口时最小化到系统托盘') }}</strong>
+            <p>{{ t('点击主窗口关闭按钮时隐藏到系统托盘而非退出，可点击托盘图标恢复或右键退出。') }}</p>
+          </div>
+          <button
+            type="button"
+            class="settings-switch"
+            :class="{ on: props.minimizeToTray === true }"
+            role="switch"
+            :aria-checked="props.minimizeToTray === true"
+            :aria-label="t('关闭窗口时最小化到系统托盘')"
+            @click="ctx.emitUpdateMinimizeToTray(props.minimizeToTray !== true)"
+          >
+            <span />
+          </button>
+        </div>
       </div>
     </section>
 
