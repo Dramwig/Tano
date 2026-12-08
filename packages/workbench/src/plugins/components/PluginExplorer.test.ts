@@ -83,11 +83,14 @@ it('toggles device activation and respects required and disabled policies', asyn
   expect(button('停用插件').disabled).toBe(true);
  }
 });
-it('installs a recommendation, then removes it without deleting content', async () => {
+it('automatically authorizes a low-risk recommendation, then removes it without deleting content', async () => {
  [...root.querySelectorAll<HTMLButtonElement>('button')].find(item => item.classList.contains('group') && item.textContent?.includes('推荐'))!.click(); await nextTick();
  button('安装').click();
  await vi.waitFor(() => expect(store.installedPlugins.some(item => !item.system)).toBe(true));
- expect(root.textContent).toContain('已安装并启用');
+ expect(root.textContent).toContain('已安装并自动授权运行');
+ const installed = store.installedPlugins.find(item => !item.system)!;
+ expect(installed.enabled).toBe(true);
+ expect(installed.authorized).toBe(true);
  button('卸载插件').click();
  await vi.waitFor(() => expect(store.installedPlugins.every(item => item.system)).toBe(true));
 });
