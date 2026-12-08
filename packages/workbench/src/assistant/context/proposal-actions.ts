@@ -36,13 +36,29 @@ export interface AssistantProposalActionDeps {
   error: Ref<string>;
   progress: Ref<string>;
   session: Ref<AssistantSession | null>;
+  sessions?: Ref<AssistantSession[]>;
+  setApplying?: (sessionId: string | null | undefined, value: boolean) => void;
+  setProgress?: (sessionId: string | null | undefined, value: string) => void;
+  setError?: (sessionId: string | null | undefined, value: string) => void;
   scope: () => AssistantScopeSnapshot;
   persist: (target?: AssistantSession | null) => Promise<void>;
   isManaged: (fileId: string) => boolean;
 }
 
 export function createAssistantProposalActions(deps: AssistantProposalActionDeps) {
-  const { workspace, runtime, transport, guard, busy, applying, error, progress, session, scope, persist, isManaged } = deps;
+  const { workspace, runtime, transport, guard, busy, applying, error, progress, session, sessions, scope, persist, isManaged } = deps;
+  const markApplying = (sessionId: string | null | undefined, value: boolean) => {
+    if (deps.setApplying) deps.setApplying(sessionId, value);
+    else applying.value = value;
+  };
+  const markProgress = (sessionId: string | null | undefined, value: string) => {
+    if (deps.setProgress) deps.setProgress(sessionId, value);
+    else progress.value = value;
+  };
+  const markError = (sessionId: string | null | undefined, value: string) => {
+    if (deps.setError) deps.setError(sessionId, value);
+    else error.value = value;
+  };
 
   async function executeChange(
     proposal: AssistantProposal,
@@ -51,7 +67,7 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
     signal: AbortSignal,
   ): Promise<AssistantExecutionResult> {
     let submitted = false;
-    applying.value = true;
+    markApplying(target.id, true);
     const assertCurrent = () => {
       signal.throwIfAborted();
       if (workspace.workspace?.id !== expected.id || workspace.workspace.path !== expected.path || workspace.assistantEpoch !== expected.epoch)
@@ -61,10 +77,13 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
     try {
       await guard?.();
       assertCurrent();
-      if (target.messages.some(message => message.proposals?.some(item => item.id !== proposal.id &&
-          ['unknown', 'applying'].includes(item.status) && (item.path === proposal.path || (!!proposal.fileId && item.fileId === proposal.fileId)))))
+      const checkedSessions = sessions?.value.some(item => item.id === target.id)
+        ? sessions.value
+        : [target, ...(sessions?.value ?? [])];
+      if (checkedSessions.some(candidate => candidate.messages.some(message => message.proposals?.some(item => item.id !== proposal.id &&
+          ['unknown', 'applying'].includes(item.status) && (item.path === proposal.path || (!!proposal.fileId && item.fileId === proposal.fileId))))))
         throw new Error('此目标有结果待核对的操作，请先核对，不自动重试');
-      progress.value = formatAssistantText(assistantCopy(uiLocale.value).progress.executing, [proposal.path]);
+      markProgress(target.id, formatAssistantText(assistantCopy(uiLocale.value).progress.executing, [proposal.path]));
       const preview = await workspace.reviewAssistantProposal(expected, proposal, undefined, true, signal);
       if (preview.status === 'saved') {
         proposal.applied = preview.applied; proposal.status = 'applied';
@@ -98,7 +117,7 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
         proposal.error = String(reason);
       }
       try { await persist(target); } catch { /* Preserve the in-memory outcome; never retry the write. */ }
-    } finally { applying.value = false; }
+    } finally { markApplying(target.id, false); }
     const written = proposal.status === 'applied' ? true : proposal.status === 'unknown' ? null : false;
     const result: AssistantExecutionResult = { status: proposal.status, written, ...(proposal.error ? { error: proposal.error } : {}) };
     if (written && proposal.applied) {
@@ -123,8 +142,9 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
     if (proposal.status === 'applied' || proposal.status === 'rejected') return;
     if (proposal.status === 'unknown' || proposal.status === 'applying') { error.value = '请先核对待确认的写入结果'; return; }
     if (proposal.fileId && isManaged(proposal.fileId)) { error.value = '此文档正由协作会话管理，暂时只能进行问答'; return; }
-    applying.value = true; error.value = '';
     const target = session.value;
+    const targetId = target?.id;
+    markApplying(targetId, true); markError(targetId, '');
     const originalStatus = proposal.status;
     let submitting = false;
     try {
@@ -259,30 +279,32 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
         proposal.status = submitting ? 'unknown' : originalStatus;
         proposal.error = String(reason);
       }
-      error.value = proposal.error;
+      markError(targetId, proposal.error);
       try { await persist(target); } catch { /* Keep the in-memory result visible. */ }
-    } finally { applying.value = false; }
+    } finally { markApplying(targetId, false); }
   }
 
   async function publishSuggestions(proposal: AssistantProposal) {
     if (busy.value || applying.value || proposal.kind !== 'edit' || !['ready', 'conflicted'].includes(proposal.status)) return;
     if (isDataTableFilePath(proposal.path)) { error.value = '数据表修改请在助手中查看差异并应用'; return; }
     if (proposal.fileId && isManaged(proposal.fileId)) { error.value = '此文档正由协作会话管理，暂不支持建议模式'; return; }
-    applying.value = true;
     const target = session.value;
+    const targetId = target?.id;
+    markApplying(targetId, true);
     try {
       await useSuggestionStore().publish(proposal);
       proposal.suggestionGroupId = proposal.id;
       await persist(target);
-      error.value = '';
-    } catch (reason) { error.value = String(reason); }
-    finally { applying.value = false; }
+      markError(targetId, '');
+    } catch (reason) { markError(targetId, String(reason)); }
+    finally { markApplying(targetId, false); }
   }
 
   async function verify(proposal: AssistantProposal) {
     if (applying.value || busy.value || !proposal.preview) return;
-    applying.value = true; error.value = '';
     const target = session.value;
+    const targetId = target?.id;
+    markApplying(targetId, true); markError(targetId, '');
     try {
       const expected = scope();
       if (expected.id !== proposal.workspaceId) throw new Error('工作区已切换');
@@ -313,8 +335,8 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
       } else throw new Error('磁盘内容与写入前后均不同，请打开文档人工核对；不自动重试');
       await persist(target);
       if (target?.external && proposal.id === target.id) await transport?.recordExternalResult?.(target);
-    } catch (reason) { error.value = String(reason); }
-    finally { applying.value = false; }
+    } catch (reason) { markError(targetId, String(reason)); }
+    finally { markApplying(targetId, false); }
   }
 
   async function reject(proposal: AssistantProposal) {
@@ -322,7 +344,7 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
     proposal.status = 'rejected';
     const target = session.value;
     try { await persist(target); if (target?.external && proposal.id === target.id) await transport?.recordExternalResult?.(target); }
-    catch (reason) { error.value = String(reason); }
+    catch (reason) { markError(target?.id, String(reason)); }
   }
 
   async function undo(proposal: AssistantProposal) {
@@ -332,16 +354,16 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
     if (proposal.kind === 'extension' || proposal.kind === 'plugin') {
       const undoExt = resolveAssistantExtension(runtime)?.undoProposal;
       if (!undoExt) return;
-      applying.value = true;
-      error.value = '';
+      markApplying(target.id, true);
+      markError(target.id, '');
       try {
         await undoExt(proposal);
         proposal.undone = true;
         await persist(target);
       } catch (reason) {
-        error.value = String(reason);
+        markError(target.id, String(reason));
       } finally {
-        applying.value = false;
+        markApplying(target.id, false);
       }
       return;
     }

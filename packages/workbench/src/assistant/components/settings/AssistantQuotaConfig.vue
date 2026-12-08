@@ -102,6 +102,7 @@ onMounted(async () => { await nextTick(); toggle.value?.focus({ preventScroll: t
   </form>
 </template>
 <style scoped>
+@layer components {
 .quota-panel { flex-basis: 100%; min-width: 0; display: grid; gap: 16px; padding: 16px 0 20px; }
 .quota-panel header, .quota-enable, .quota-subheading, .quota-advanced summary, .quota-panel footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .quota-panel h2, .quota-panel h5, .quota-panel p { margin: 0; }
@@ -118,11 +119,11 @@ onMounted(async () => { await nextTick(); toggle.value?.focus({ preventScroll: t
 .quota-templates button[aria-pressed='true'] { background: var(--green); border-color: var(--green); color: var(--on-accent, white); }
 .quota-subheading { margin-bottom: 14px; }.quota-subheading span, .quota-panel small, .quota-help { color: var(--muted); font-size: 12px; line-height: 1.6; }
 .quota-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.quota-grid label { display: block; font-size: 12px; min-width: 0; }.quota-grid input { display: block; width: 100%; margin-top: 7px; height: 34px; border: 1px solid var(--line); border-radius: 6px; background: var(--hover); color: var(--text); padding: 6px 10px; font: inherit; }
+.quota-grid label { display: block; font-size: 12px; min-width: 0; }.quota-grid input { display: block; width: 100%; margin-top: 7px; }
 .quota-timing { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 18px; margin-bottom: 8px; }
 .quota-clear { display: flex; align-items: center; gap: 6px; margin: 12px 0 6px; font-size: 12px; color: var(--muted); }
 .quota-advanced summary { cursor: pointer; font-size: 13px; list-style: none; }.quota-advanced summary span { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }.quota-advanced[open] summary { margin-bottom: 14px; }
-.quota-advanced textarea { box-sizing: border-box; width: 100%; resize: vertical; margin-top: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--hover); color: var(--text); font: 12px/1.7 Consolas, monospace; tab-size: 2; }
+.quota-advanced textarea { box-sizing: border-box; width: 100%; margin-top: 12px; font-family: var(--font-mono); tab-size: 2; }
 .quota-panel footer { justify-content: flex-end; }.quota-error { color: var(--danger); font-size: 12px; }
 .quota-panel footer button {
   background: var(--paper);
@@ -133,4 +134,5 @@ onMounted(async () => { await nextTick(); toggle.value?.focus({ preventScroll: t
   background: var(--hover);
 }
 @media (max-width: 600px) { .quota-grid { grid-template-columns: 1fr; }.quota-card { padding: 14px; }.quota-subheading { align-items: flex-start; flex-direction: column; gap: 4px; } }
+}
 </style>

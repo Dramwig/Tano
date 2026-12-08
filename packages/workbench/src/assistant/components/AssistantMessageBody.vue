@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Check, ChevronRight, CircleAlert, LoaderCircle, Square } from 'lucide-vue-next';
+import { ChevronRight, LoaderCircle } from 'lucide-vue-next';
 import type { AssistantMessage } from '@tano/protocol';
 import { uiLocale } from '../../i18n/i18n';
 import { assistantCopy, formatAssistantText } from '../language';
-import { assistantDisplayParts, assistantToolLabel } from '../results';
+import { assistantDisplayParts } from '../results';
 import AssistantRunSummary from './AssistantRunSummary.vue';
+import AssistantToolStep from './activity/AssistantToolStep.vue';
 
 const props = defineProps<{ message: AssistantMessage }>();
 const parts = computed(() => assistantDisplayParts(props.message));
@@ -29,16 +30,7 @@ const waitingCopy = computed(() => assistantCopy(uiLocale.value).run.waiting);
       <div v-for="part in parts.process" :key="part.key" class="assistant-process-item">
         <slot v-if="part.kind === 'text'" name="text" :content="part.content" :id="part.key" />
         <slot v-else-if="part.kind === 'input'" name="input" :input="part.input" />
-        <div v-else class="assistant-tool-step" :data-status="part.tool.status" role="status">
-          <div class="assistant-tool-step-heading">
-            <LoaderCircle v-if="part.tool.status === 'running'" class="assistant-process-spinner" :size="13" />
-            <Check v-else-if="part.tool.status === 'succeeded'" :size="13" />
-            <CircleAlert v-else-if="part.tool.status === 'failed'" :size="13" />
-            <Square v-else :size="12" />
-            <span>{{ assistantToolLabel(part.tool.name) }}</span><small>{{ copy[part.tool.status] }}</small>
-          </div>
-          <p v-if="part.result?.error" class="assistant-tool-step-error">{{ part.result.error }}</p>
-        </div>
+        <AssistantToolStep v-else :tool="part.tool" :result="part.result" />
       </div>
     </div>
   </details>
@@ -61,17 +53,12 @@ const waitingCopy = computed(() => assistantCopy(uiLocale.value).run.waiting);
 .assistant-process-count, .assistant-process-failures { font-variant-numeric: tabular-nums; }
 .assistant-process-count { opacity: 0.85; }
 .assistant-process-count::before, .assistant-process-failures::before { content: '·'; margin-right: 6px; color: var(--muted); opacity: 0.7; }
-.assistant-process-failures, .assistant-tool-step[data-status="failed"] { color: var(--danger, #b44235); }
-.assistant-process-items { margin: 6px 0 4px 6px; padding: 2px 0 2px 16px; border-left: 1px solid color-mix(in srgb, var(--line) 70%, transparent); animation: assistant-process-in var(--motion-base) var(--ease-standard) both; }
+.assistant-process-failures { color: var(--danger, #b44235); }
+.assistant-process-items { margin: 6px 0 4px 6px; padding: 3px 0 3px 16px; border-left: 1px solid color-mix(in srgb, var(--line) 70%, transparent); animation: assistant-process-in var(--motion-base) var(--ease-standard) both; }
 @keyframes assistant-process-in { from { opacity: 0; transform: translateY(-3px); } }
 .assistant-process-item + .assistant-process-item { margin-top: 10px; }
-.assistant-tool-step-heading { display: flex; align-items: center; gap: 8px; min-width: 0; line-height: 18px; }
-.assistant-tool-step-heading > span { min-width: 0; overflow: hidden; color: var(--text-secondary); text-overflow: ellipsis; white-space: nowrap; }
-.assistant-tool-step-heading > svg { flex-shrink: 0; }
-.assistant-tool-step[data-status="succeeded"] .assistant-tool-step-heading > svg { color: var(--muted); }
-.assistant-tool-step[data-status="failed"] .assistant-tool-step-heading > span { color: inherit; }
-.assistant-tool-step-heading small { margin-left: auto; flex-shrink: 0; font-size: 11px; }
-.assistant-tool-step-error { margin: 4px 0 0 21px; overflow-wrap: anywhere; }
+/* Consecutive tool calls read as one tight list; prose and questions keep their breathing room. */
+.assistant-process-item:has(> .assistant-tool-step) + .assistant-process-item:has(> .assistant-tool-step) { margin-top: 6px; }
 .assistant-process-spinner { animation: assistant-process-spin 1.4s linear infinite; flex-shrink: 0; }
 @keyframes assistant-process-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .assistant-process-spinner, .assistant-process-items { animation: none; } .assistant-process-chevron { transition: none; } }

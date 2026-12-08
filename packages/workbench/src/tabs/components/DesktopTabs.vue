@@ -30,6 +30,7 @@ import { useWindowContext } from '../../windows/context';
 import type { DetachedDropPoint } from '../../windows/position';
 import { isFeatureEnabled } from '../../features';
 import { workbenchPrefsKey, workbenchShellKey } from '../../shell/workbench-context';
+import { ASSISTANT_TAB_ID } from '../../assistant/context/navigation';
 import { useDesktopTabLayout } from '../../composables/tabs/use-desktop-tab-layout';
 import { useDesktopTabDrag } from '../../composables/tabs/use-desktop-tab-drag';
 import { useDesktopTabMenu } from '../../composables/tabs/use-desktop-tab-menu';
@@ -125,6 +126,17 @@ const tabLabel = (tab: DocumentTab) =>
 
 function activatePane() {
   if (props.paneId) store.focusPane(props.paneId);
+}
+
+function selectTab(id: string) {
+  store.activeId = id;
+  if (
+    workbenchShell?.assistant.opened &&
+    workbenchShell.assistant.displayMode === 'fullscreen' &&
+    id !== ASSISTANT_TAB_ID
+  ) {
+    workbenchShell.assistant.exitFullscreen();
+  }
 }
 
 function closeTab(id: string) {
@@ -363,7 +375,7 @@ async function onTabKeydown(event: KeyboardEvent) {
           :draggable="nativeTabDrag"
           @pointerdown="startDrag($event, doc.id)"
           @dragstart.stop="startNativeDrag($event, doc.id)"
-          @click="store.activeId = doc.id"
+          @click="selectTab(doc.id)"
         >
           <Bot v-if="assistantTab?.id === doc.id" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
           <ResourceIcon v-else-if="doc.directory" :path="doc.path" kind="directory" class="desktop-tab-icon" :size="15" />

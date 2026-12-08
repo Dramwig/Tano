@@ -62,6 +62,7 @@ watch(() => entries.value.map(entry => {
             windowed
             :can-open-window="workbench.native && !mobile"
             :toggle-shortcut="prefs.shortcuts.toggleAssistant"
+            :voice-shortcut="prefs.shortcuts.voiceInput"
             @open-reference="workbench.openReference"
             @reveal-selection="documents.revealAssistantSelection"
             @open-settings="openAssistantSettings"

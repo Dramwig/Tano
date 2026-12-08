@@ -48,7 +48,9 @@ for (const locale of ['zh-CN', 'en-US']) test(`keeps the inline selection for a 
   await panel.locator('.assistant-send').click();
   await expect(panel.locator('.assistant-message-assistant')).toHaveCount(2);
   await expect(panel.locator('.assistant-stop')).toHaveCount(0);
-  const changes = panel.locator('.assistant-file-change').last();
+  const changeList = panel.locator('.assistant-change-list').last();
+  await changeList.locator('.change-list-toggle').click();
+  const changes = changeList.locator('.assistant-file-change').last();
   await changes.locator('summary').click();
   await changes.getByRole('button', { name: locale === 'en-US' ? 'View diff' : '查看差异', exact: true }).click();
   await changes.getByRole('button', { name: locale === 'en-US' ? 'Apply changes' : '应用修改', exact: true }).click();

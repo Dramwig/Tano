@@ -4,7 +4,6 @@ import {
   onScopeDispose,
   provide,
   ref,
-  shallowReactive,
   shallowRef,
   watch,
 } from 'vue';
@@ -192,32 +191,30 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
   watch(
     () => [
       store.workspace?.id,
+      store.workspaceLoading.files,
       store.activePaneId,
       store.activeId,
       assistant.available,
       assistant.opened,
-      assistant.displayMode,
-      assistant.fullscreenTabId,
     ],
     () => {
       butterfly.setContext(
         paneButterflyScope(store.activePaneId, store.activeId),
         !!store.workspace &&
+          !store.workspaceLoading.files &&
           assistant.available &&
           !assistant.opened &&
-          store.activeId !== ASSISTANT_TAB_ID &&
-          !assistant.isFullscreenTab(store.activeId),
+          store.activeId !== ASSISTANT_TAB_ID,
       );
     },
     { immediate: true },
   );
-  const assistantHosts = shallowReactive(new Map<string, HTMLElement>());
-  function setAssistantHost(paneId: string, value: unknown) {
-    if (value) assistantHosts.set(paneId, value as HTMLElement);
-    else assistantHosts.delete(paneId);
+  const assistantHost = shallowRef<HTMLElement>();
+  function setAssistantHost(value: unknown) {
+    assistantHost.value = (value as HTMLElement | null) ?? undefined;
   }
   const assistantTab = computed(() =>
-    assistant.opened && assistant.displayMode === 'fullscreen'
+    assistant.opened && assistant.displayMode === 'fullscreen' && assistant.fullscreenTabId
       ? {
           id: assistant.fullscreenTabId,
           title: assistant.session?.messages.length ? assistant.session.title : t('Tano 助手'),
@@ -624,6 +621,9 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     if (compactPanes.value) sidebar.value = false;
   }
   async function openEntry(file: FileEntry, newTab = false) {
+    if (assistant.opened && assistant.displayMode === 'fullscreen') {
+      assistant.exitFullscreen();
+    }
     newTab = newTab && tabsEnabled;
     if (file.kind === 'directory') {
       await openBreadcrumbDirectory(file.path, newTab);
@@ -1246,7 +1246,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
       paneButterflyScope,
       assistant,
       assistantPanelMounted,
-      assistantHosts,
+      assistantHost,
       assistantTab,
       setAssistantHost,
       inlineRunner,

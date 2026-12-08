@@ -529,7 +529,7 @@ const {
               >
                 <DocumentStarter
                   :assistant="assistantAvailable"
-                  :assistant-busy="assistant.busy || assistant.applying || assistant.loading"
+                  :assistant-busy="assistant.loading"
                   @draft="startDocumentDraft(pane.id, active.id)"
                   @initialize="quickInitialize(pane.id, active.id, $event)"
                   @template="chooseInitialTemplate(pane.id, active.id)"

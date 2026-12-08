@@ -18,6 +18,8 @@ export interface AssistantConnectionActionDeps {
   loading: Ref<boolean>;
   busy: Ref<boolean>;
   applying: Ref<boolean>;
+  anyBusy?: Ref<boolean>;
+  anyApplying?: Ref<boolean>;
   connections: Ref<AssistantConnection[]>;
   connectionId: Ref<string>;
   connection: ComputedRef<AssistantConnection | undefined>;
@@ -41,6 +43,8 @@ export function createAssistantConnectionActions(deps: AssistantConnectionAction
     loading,
     busy,
     applying,
+    anyBusy,
+    anyApplying,
     connections,
     connectionId,
     connection,
@@ -144,11 +148,12 @@ export function createAssistantConnectionActions(deps: AssistantConnectionAction
     // Connection settings are personal and can be edited from the standalone
     // settings window, where no workspace conversation is loaded.
     if (!session.value && workspace.workspace) newSession();
-    if (session.value) {
-      session.value.connectionId = id; delete session.value.model;
-      if (connection.value?.kind === 'codex-cli') session.value.reasoningEffort = reasoningEffort.value;
-      else delete session.value.reasoningEffort;
-      await persist();
+    const target = session.value;
+    if (target) {
+      target.connectionId = id; delete target.model;
+      if (connection.value?.kind === 'codex-cli') target.reasoningEffort = reasoningEffort.value;
+      else delete target.reasoningEffort;
+      await persist(target);
     }
   }
 
@@ -158,8 +163,9 @@ export function createAssistantConnectionActions(deps: AssistantConnectionAction
     if (!connection.value) throw new Error('请先选择模型连接');
     if (!isAssistantModelId(selected)) throw new Error('模型 ID 无效');
     if (!session.value) newSession();
-    modelId.value = selected; session.value!.model = selected; session.value!.connectionId = connectionId.value;
-    await persist();
+    const target = session.value!;
+    modelId.value = selected; target.model = selected; target.connectionId = connectionId.value;
+    await persist(target);
   }
 
   function restoreModelSelection(target: AssistantSession | null) {
@@ -174,14 +180,15 @@ export function createAssistantConnectionActions(deps: AssistantConnectionAction
     if (connection.value?.kind !== 'codex-cli') throw new Error('当前连接不支持选择推理强度');
     if (!isAssistantReasoningSelection(value)) throw new Error('推理强度无效');
     if (!session.value) newSession();
+    const target = session.value!;
     reasoningEffort.value = value;
-    session.value!.reasoningEffort = value;
-    session.value!.connectionId = connectionId.value;
-    await persist();
+    target.reasoningEffort = value;
+    target.connectionId = connectionId.value;
+    await persist(target);
   }
 
   async function saveConnection(config: Omit<AssistantConnection, 'hasKey'>, key?: string) {
-    if (!transport || busy.value || applying.value || loading.value) throw new Error('请先等待当前任务完成');
+    if (!transport || (anyBusy ?? busy).value || (anyApplying ?? applying).value || loading.value) throw new Error('请先等待当前任务完成');
     const previous = connections.value.find(item => item.id === config.id);
     if (!canConfigure || config.platformProvider || previous?.platformProvider) throw new Error('此模型连接由平台管理员配置');
     await transport.saveConnection(config, key);
@@ -203,13 +210,13 @@ export function createAssistantConnectionActions(deps: AssistantConnectionAction
   }
 
   async function importCcSwitch(ids: string[], path?: string) {
-    if (!canImportCcSwitch || busy.value || applying.value || loading.value) throw new Error('请先等待当前任务完成');
+    if (!canImportCcSwitch || (anyBusy ?? busy).value || (anyApplying ?? applying).value || loading.value) throw new Error('请先等待当前任务完成');
     await transport!.importCcSwitch!(ids, path);
     await reloadConnections();
   }
 
   async function removeConnection(id: string) {
-    if (!transport || busy.value || applying.value || loading.value) throw new Error('请先等待当前任务完成');
+    if (!transport || (anyBusy ?? busy).value || (anyApplying ?? applying).value || loading.value) throw new Error('请先等待当前任务完成');
     if (!canConfigure || connections.value.find(item => item.id === id)?.platformProvider) throw new Error('此模型连接由平台管理员配置');
     await transport.removeConnection(id);
     await reloadConnections();

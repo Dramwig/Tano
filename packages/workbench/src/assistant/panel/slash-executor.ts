@@ -4,9 +4,10 @@ import type { useWorkbenchRuntime } from '../../runtime';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import { loadExternalMcpBridge } from '../agents/mcp-client';
 import type { ComposerTextControl } from '../composer/composer-editor';
+import type { AssistantDraftSnapshot } from '../composer/message-queue';
 import type { SlashCommandDefinition } from '../composer/slash-commands';
 import { memoryRegistry } from '../context/memory';
-import type { useAssistantStore } from '../store';
+import type { QueuedSlashCommandResult, useAssistantStore } from '../store';
 
 export interface SlashExecutorContext {
   assistant: ReturnType<typeof useAssistantStore>;
@@ -25,58 +26,87 @@ export async function runAssistantSlashCommand(
   ctx: SlashExecutorContext,
   command: SlashCommandDefinition,
   args = '',
-): Promise<void> {
+  options?: { fromQueue?: boolean; queuedDraft?: AssistantDraftSnapshot },
+): Promise<Exclude<QueuedSlashCommandResult, 'not-handled'>> {
   const { assistant, workspace, runtime, panel, textarea, notice, skillDismissedAt } = ctx;
+  const fromQueue = !!options?.fromQueue;
+  const trimmedArgs = args.trim();
   notice.value = '';
 
   switch (command.id) {
     case 'btw': {
-      const question = args.trim();
+      const question = trimmedArgs;
       if (!question) {
-        assistant.prompt = '/btw ';
+        if (!fromQueue) assistant.prompt = '/btw ';
         notice.value = t('请在 /btw 后输入想顺便问的问题');
-        ctx.focusComposerEnd();
-        return;
+        if (!fromQueue) ctx.focusComposerEnd();
+        return 'pause';
       }
-      assistant.prompt = '';
+      if (!fromQueue) assistant.prompt = '';
       void assistant.askBtw(question);
-      return;
+      return 'continue';
     }
     case 'plan':
     case 'goal':
     case 'grill-me':
     case 'learn': {
-      assistant.prompt = args ? `/${command.name} ${args}` : `/${command.name}`;
+      assistant.prompt = trimmedArgs ? `/${command.name} ${trimmedArgs}` : `/${command.name}`;
       await assistant.send();
-      return;
+      return 'continue';
     }
     case 'compact': {
-      assistant.prompt = '';
+      if (!fromQueue) assistant.prompt = '';
       if (!assistant.session?.messages.length) {
         notice.value = t('当前会话暂无可压缩的消息');
-        return;
+        return 'continue';
       }
-      await assistant.compactCurrentSession();
-      if (!assistant.error) notice.value = t('已压缩当前会话上下文');
-      return;
+      const completed = await assistant.compactCurrentSession(trimmedArgs || undefined);
+      if (completed && !assistant.error) {
+        notice.value = t('已压缩当前会话上下文');
+        return 'continue';
+      }
+      return 'pause';
     }
     case 'new': {
-      assistant.newSession();
+      if (trimmedArgs) {
+        assistant.newSession({ preserveQueue: fromQueue, preserveDraft: true });
+        notice.value = t('已新建会话');
+        if (fromQueue && options?.queuedDraft) {
+          return { sendDraft: { ...options.queuedDraft, prompt: trimmedArgs } };
+        }
+        assistant.prompt = trimmedArgs;
+        await assistant.send();
+        return 'continue';
+      }
+      assistant.newSession(fromQueue ? { preserveQueue: true, preserveDraft: true } : undefined);
       notice.value = t('已新建会话');
-      void nextTick(() => textarea.value?.focus({ preventScroll: true }));
-      return;
+      if (!fromQueue) void nextTick(() => textarea.value?.focus({ preventScroll: true }));
+      return 'continue';
     }
     case 'fork': {
-      assistant.prompt = '';
       const lastMessage = assistant.session?.messages.at(-1);
       if (!lastMessage) {
+        if (!fromQueue && !trimmedArgs) assistant.prompt = '';
         notice.value = t('当前会话暂无消息，无法分叉');
-        return;
+        return trimmedArgs ? 'pause' : 'continue';
       }
-      await assistant.forkSession(lastMessage.id);
-      if (!assistant.error) notice.value = t('已从当前最新消息分叉新会话');
-      void nextTick(() => textarea.value?.focus({ preventScroll: true }));
-      return;
+      if (!fromQueue && !trimmedArgs) assistant.prompt = '';
+      await assistant.forkSession(
+        lastMessage.id,
+        fromQueue || trimmedArgs ? { preserveQueue: fromQueue, preserveDraft: true } : undefined,
+      );
+      if (assistant.error) return 'pause';
+      notice.value = t('已从当前最新消息分叉新会话');
+      if (trimmedArgs) {
+        if (fromQueue && options?.queuedDraft) {
+          return { sendDraft: { ...options.queuedDraft, prompt: trimmedArgs } };
+        }
+        assistant.prompt = trimmedArgs;
+        await assistant.send();
+        return 'continue';
+      }
+      if (!fromQueue) void nextTick(() => textarea.value?.focus({ preventScroll: true }));
+      return 'continue';
     }
     case 'clear': {
       assistant.prompt = '';
@@ -87,20 +117,20 @@ export async function runAssistantSlashCommand(
         assistant.removeAttachment(item.id);
       }
       notice.value = t('已清空草稿与已选上下文');
-      void nextTick(() => textarea.value?.focus({ preventScroll: true }));
-      return;
+      if (!fromQueue) void nextTick(() => textarea.value?.focus({ preventScroll: true }));
+      return 'continue';
     }
     case 'model': {
-      assistant.prompt = '';
+      if (!fromQueue) assistant.prompt = '';
       panel.value?.querySelector<HTMLButtonElement>(`[aria-label="${t('选择助手模型')}"]`)?.click();
-      return;
+      return 'pause';
     }
     case 'skills': {
       await assistant.refreshSkills();
       if (!assistant.availableSkills.length) {
-        assistant.prompt = '';
+        if (!fromQueue) assistant.prompt = '';
         notice.value = t('当前未发现 Agent Skill（可在 .tano/skills/ 或 .agents/skills/ 添加 SKILL.md）');
-        return;
+        return 'continue';
       }
       assistant.prompt = '$';
       skillDismissedAt.value = null;
@@ -109,14 +139,14 @@ export async function runAssistantSlashCommand(
         textarea.value?.setSelectionRange(1, 1);
         ctx.refreshAllComposerTriggers();
       });
-      return;
+      return 'pause';
     }
     case 'memory': {
-      assistant.prompt = '';
+      if (!fromQueue) assistant.prompt = '';
       const wsId = workspace.workspace?.id;
       if (!wsId) {
         notice.value = t('请先打开工作区');
-        return;
+        return 'continue';
       }
       try {
         const provider = memoryRegistry.active();
@@ -145,16 +175,16 @@ export async function runAssistantSlashCommand(
       } catch (reason) {
         notice.value = t('读取长期记忆失败：{0}', [String(reason)]);
       }
-      void nextTick(() => textarea.value?.focus({ preventScroll: true }));
-      return;
+      if (!fromQueue) void nextTick(() => textarea.value?.focus({ preventScroll: true }));
+      return 'continue';
     }
     case 'mcp': {
-      assistant.prompt = '';
+      if (!fromQueue) assistant.prompt = '';
       const wsId = workspace.workspace?.id;
       const nativeDesktop = runtime.native && !runtime.mobile && runtime.adapter.mode === 'desktop';
       if (!nativeDesktop || !wsId) {
         notice.value = t('外部 MCP 服务仅在桌面端工作区可用');
-        return;
+        return 'continue';
       }
       try {
         const bridge = await loadExternalMcpBridge({ workspaceId: wsId, nativeDesktop });
@@ -169,21 +199,32 @@ export async function runAssistantSlashCommand(
       } catch (reason) {
         notice.value = t('检查 MCP 服务失败：{0}', [String(reason)]);
       }
-      void nextTick(() => textarea.value?.focus({ preventScroll: true }));
-      return;
+      if (!fromQueue) void nextTick(() => textarea.value?.focus({ preventScroll: true }));
+      return 'continue';
     }
     case 'coding': {
-      assistant.prompt = '';
       if (!assistant.canUseCodingMode) {
+        if (!fromQueue && !trimmedArgs) assistant.prompt = '';
         notice.value = t('当前环境不支持代码与终端模式');
-        return;
+        return trimmedArgs ? 'pause' : 'continue';
       }
+      if (trimmedArgs) {
+        if (!assistant.codingMode) assistant.setCodingMode(true);
+        notice.value = t('已开启桌面代码编辑与终端模式');
+        if (fromQueue && options?.queuedDraft) {
+          return { sendDraft: { ...options.queuedDraft, prompt: trimmedArgs } };
+        }
+        assistant.prompt = trimmedArgs;
+        await assistant.send();
+        return 'continue';
+      }
+      if (!fromQueue) assistant.prompt = '';
       assistant.toggleCodingMode();
       notice.value = assistant.codingMode
         ? t('已开启桌面代码编辑与终端模式')
         : t('已切换为纯文档助手模式');
-      void nextTick(() => textarea.value?.focus({ preventScroll: true }));
-      return;
+      if (!fromQueue) void nextTick(() => textarea.value?.focus({ preventScroll: true }));
+      return 'continue';
     }
   }
 }

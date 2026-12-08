@@ -90,6 +90,21 @@ export function takeLastQueuedMessage(
   return { item, queue: next };
 }
 
+export function reorderQueuedMessage(
+  queue: readonly AssistantQueuedMessage[],
+  id: string,
+  toIndex: number,
+): AssistantQueuedMessage[] {
+  const fromIndex = queue.findIndex(entry => entry.id === id);
+  if (fromIndex < 0 || queue.length < 2) return [...queue];
+  const clamped = Math.max(0, Math.min(queue.length - 1, Math.trunc(toIndex)));
+  if (fromIndex === clamped) return [...queue];
+  const next = [...queue];
+  const [item] = next.splice(fromIndex, 1);
+  next.splice(clamped, 0, item!);
+  return next;
+}
+
 export function queuedMessagePreview(item: AssistantQueuedMessage): string {
   const normalized = item.prompt.replace(/\s+/g, ' ').trim();
   if (normalized) return normalized;

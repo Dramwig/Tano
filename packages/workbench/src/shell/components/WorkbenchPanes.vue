@@ -81,6 +81,9 @@ const { showModal } = toRefs(modals);
 
 const compactPanes = computed(() => !isAuxiliaryWindow && mainCompactPanes.value);
 const assistantEnabled = computed(() => !!contributions.get('regions', 'assistant-panel'));
+const assistantFullscreen = computed(
+  () => assistantEnabled.value && !isAuxiliaryWindow && assistant.value.opened && assistant.value.displayMode === 'fullscreen',
+);
 const extensionViewIds = computed(() => extensionViews.value.map((view) => view.id));
 const documentSidebarViews = computed(() =>
   store.value.pluginViews.filter((view) => view.location === 'documentSidebar'),
@@ -130,6 +133,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
     :loading="filesPending"
     :compact="compactPanes"
     :tabs-enabled="tabsEnabled"
+    :covered="assistantFullscreen"
     :class="{ 'workspace-native-tabs': tabsEnabled && !compactPanes }"
   >
     <template #tabs="{ pane, rect }">
@@ -180,23 +184,46 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
         />
       </div>
     </template>
+    <template #preview-tabbar-start="{ rect }">
+      <button
+        v-if="
+          native &&
+          !mobile &&
+          !isAuxiliaryWindow &&
+          !sidebar &&
+          rect.top === 0 &&
+          rect.left === 0
+        "
+        class="desktop-sidebar-toggle icon-button"
+        type="button"
+        tabindex="-1"
+        aria-hidden="true"
+      >
+        <PanelLeftOpen :size="16" :stroke-width="1.6" />
+      </button>
+    </template>
     <template #sidebar>
       <component
         :is="contributions.get('regions', 'assistant-panel')?.component"
-        v-if="assistantEnabled"
+        v-if="assistantEnabled && !isAuxiliaryWindow"
         :compact-panes="compactPanes"
       />
     </template>
-    <template #default="{ pane, document: active, tab, preview }">
+    <template #overlay>
       <div
-        :id="`assistant-fullscreen-${pane.id}`"
-        :ref="(el) => setAssistantHost(pane.id, el)"
-        v-if="assistantEnabled"
-        v-show="assistant.isFullscreenTab(pane.activeId)"
+        v-if="assistantEnabled && !isAuxiliaryWindow"
+        id="assistant-fullscreen-host"
+        :ref="setAssistantHost"
+        v-show="assistantFullscreen"
         class="assistant-fullscreen-host workspace-card"
       />
+      <component
+        :is="contributions.get('regions', 'assistant-launcher')?.component"
+        v-if="assistantEnabled && !isAuxiliaryWindow"
+      />
+    </template>
+    <template #default="{ pane, document: active, tab }">
       <div
-        v-show="!assistantEnabled || !assistant.isFullscreenTab(pane.activeId)"
         class="workspace-page-content"
         :class="{ 'workspace-card': tabsEnabled && !compactPanes }"
       >
@@ -286,12 +313,6 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
               (activeDocumentSidebarView ||
                 (active.format !== 'code' && showOutline && (!touchLayout || touchOutlineOpen)))
             "
-          />
-          <component
-            :is="contributions.get('regions', 'assistant-launcher')?.component"
-            v-if="assistantEnabled && !preview"
-            :pane="pane"
-            :active="active"
           />
         </div>
       </div>

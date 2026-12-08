@@ -27,12 +27,28 @@ it('groups file operations within one turn, expands differences lazily, and rout
   root = document.createElement('div'); document.body.append(root);
   app = createApp(() => h(AssistantChangeList, { proposals, busy: false, onReview: review, onReject: reject })); app.mount(root);
   expect(root.querySelectorAll('.assistant-change-list')).toHaveLength(1);
-  expect(root.querySelectorAll('.assistant-file-change')).toHaveLength(3);
+  const toggle = root.querySelector<HTMLButtonElement>('.change-list-toggle')!;
+  expect(toggle.hasAttribute('data-no-press')).toBe(true);
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  expect(root.querySelectorAll('.assistant-file-change')).toHaveLength(0);
   expect(root.textContent).toContain('3 个文件 · 4 项操作');
+  expect(root.querySelector('.change-diff-add')?.textContent).toBe('+2');
+  expect(root.querySelector('.change-diff-remove')?.textContent).toBe('−2');
+  expect(root.querySelector('.change-diff')).toBeNull();
+  toggle.click();
+  await nextTick();
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(root.querySelectorAll('.assistant-file-change')).toHaveLength(3);
   expect(root.querySelector('.change-diff')).toBeNull();
   root.querySelector<HTMLElement>('summary')!.click();
   await vi.waitFor(() => expect(root.querySelectorAll('.assistant-proposal')).toHaveLength(2));
-  expect(root.querySelector('.change-diff')!.textContent).toContain('new');
+  const diffBox = root.querySelector('.change-diff')!;
+  expect(diffBox.textContent).toContain('new');
+  expect(diffBox.querySelector('.diff-summary')).toBeNull();
+  expect(diffBox.querySelectorAll('.diff-line.removed .diff-number')).toHaveLength(1);
+  expect(diffBox.querySelector('.diff-line.removed .diff-number')?.textContent).toBe('');
+  expect(diffBox.querySelectorAll('.diff-line.added .diff-number')).toHaveLength(1);
+  expect(diffBox.querySelector('.diff-line.added .diff-number')?.textContent).toBe('1');
   expect(root.querySelector('.proposal-path')!.textContent).toContain('note.md → renamed.md');
   const preview = [...root.querySelectorAll('button')].filter(button => button.textContent?.includes('查看差异'));
   preview[1].click(); expect(review).toHaveBeenLastCalledWith(proposals[1]);
@@ -267,4 +283,77 @@ it('renders and undoes first-class kind="extension" proposals via stateless runt
   expect(root.querySelector('.first-class-ext-card')?.textContent).toBe('EXT:tano.overlay:apply_overlay');
   root.querySelector<HTMLButtonElement>('.change-undo-action')!.click();
   expect(undo).toHaveBeenCalledWith(proposals[0]);
+});
+
+it('collapses applied file changes by default with line stats and expands on toggle or defaultOpen', async () => {
+  const proposals = reactive<AssistantProposal[]>([
+    {
+      id: 'applied-1',
+      runId: 'run',
+      workspaceId: 'workspace',
+      kind: 'edit',
+      fileId: 'doc-4',
+      path: '新建文档 4.md',
+      base: 'a\nb\nc\nd',
+      content: 'a1\nb1\nc1\nd1',
+      status: 'applied',
+      reason: '更新正文',
+      applied: { before: 'a\nb\nc\nd', after: 'a1\nb1\nc1\nd1', hash: 'h1', fileId: 'doc-4' },
+    },
+  ]);
+  const undo = vi.fn();
+  root = document.createElement('div');
+  document.body.append(root);
+  app = createApp(() => h(AssistantChangeList, { proposals, busy: false, onUndo: undo }));
+  app.mount(root);
+  await nextTick();
+
+  const toggle = root.querySelector<HTMLButtonElement>('.change-list-toggle')!;
+  expect(toggle.hasAttribute('data-no-press')).toBe(true);
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  expect(root.querySelectorAll('.assistant-file-change')).toHaveLength(0);
+  expect(root.textContent).toContain('1 个文件 · 1 项操作');
+  expect(root.querySelector('.change-diff-add')?.textContent).toBe('+4');
+  expect(root.querySelector('.change-diff-remove')?.textContent).toBe('−4');
+
+  toggle.click();
+  await nextTick();
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(root.querySelectorAll('.assistant-file-change')).toHaveLength(1);
+  const fileSummary = root.querySelector('.assistant-file-change summary')!;
+  expect(fileSummary.querySelector('.change-kind')).toBeNull();
+  expect(fileSummary.querySelector('.change-file-diff .change-diff-add')?.textContent).toBe('+4');
+  expect(fileSummary.querySelector('.change-file-diff .change-diff-remove')?.textContent).toBe('−4');
+  root.querySelector<HTMLButtonElement>('.change-undo-action')!.click();
+  expect(undo).toHaveBeenCalledWith(proposals[0]);
+
+  toggle.click();
+  await nextTick();
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  expect(root.querySelectorAll('.assistant-file-change')).toHaveLength(0);
+
+  // Rename-only file changes have no line diff and retain their text kind badge.
+  proposals.push({
+    id: 'rename-1',
+    runId: 'run',
+    workspaceId: 'workspace',
+    kind: 'rename',
+    fileId: 'doc-5',
+    path: '旧名称.md',
+    destination: '新名称.md',
+    base: 'same',
+    content: 'same',
+    status: 'applied',
+    reason: '重命名文档',
+  });
+  app.unmount();
+  app = createApp(() => h(AssistantChangeList, { proposals, busy: false, defaultOpen: true }));
+  app.mount(root);
+  await nextTick();
+  expect(root.querySelector<HTMLButtonElement>('.change-list-toggle')!.getAttribute('aria-expanded')).toBe('true');
+  const rows = root.querySelectorAll('.assistant-file-change summary');
+  expect(rows).toHaveLength(2);
+  expect(rows[0]!.querySelector('.change-file-diff')?.textContent).toContain('+4');
+  expect(rows[1]!.querySelector('.change-file-diff')).toBeNull();
+  expect(rows[1]!.querySelector('.change-kind')?.textContent).toBe('重命名');
 });

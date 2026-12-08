@@ -633,7 +633,7 @@ onBeforeUnmount(() => {
   </div>
 
   <Teleport :to="document.body">
-    <dialog v-surface-motion="'AssistantSettings:0'" v-if="quotaConnection" ref="quotaDialog" class="assistant-connection-dialog assistant-config-dialog assistant-quota-dialog" data-surface-role="dialog" :aria-label="t('额度查询配置')" @cancel.prevent="closeQuotaEditor" @keydown.stop>
+    <dialog v-surface-motion="'AssistantSettings:0'" v-if="quotaConnection" ref="quotaDialog" class="assistant-connection-dialog assistant-config-dialog assistant-quota-dialog tano-form" data-surface-role="dialog" :aria-label="t('额度查询配置')" @cancel.prevent="closeQuotaEditor" @keydown.stop>
       <AssistantQuotaConfig :key="quotaConnection.id" :connection="quotaConnection" @close="closeQuotaEditor" @busy="quotaSaving = $event" @saved="emit('changed')" />
     </dialog>
     <dialog v-surface-motion="'AssistantSettings:1'" v-if="pendingDeletion" ref="deletionDialog" class="assistant-connection-dialog assistant-delete-dialog" data-surface-role="dialog" role="alertdialog" aria-modal="true" aria-labelledby="assistant-delete-title" aria-describedby="assistant-delete-description" @cancel.prevent="closeDeletion" @keydown.stop>
@@ -658,7 +658,7 @@ onBeforeUnmount(() => {
       <div v-if="!menuConnection.platformProvider" class="menu-divider" role="separator" />
       <button v-if="!menuConnection.platformProvider" type="button" role="menuitem" :disabled="saving || assistant.busy || assistant.loading" @click="configureQuota(menuConnection)"><Settings2 :size="15" />{{ t('配置额度查询') }}</button>
     </div>
-    <dialog v-surface-motion="'AssistantSettings:3'" v-if="draft" ref="editor" class="assistant-connection-dialog assistant-config-dialog" data-surface-role="dialog" aria-labelledby="assistant-connection-editor-title" @cancel.prevent="closeEditor" @keydown.stop>
+    <dialog v-surface-motion="'AssistantSettings:3'" v-if="draft" ref="editor" class="assistant-connection-dialog assistant-config-dialog tano-form" data-surface-role="dialog" aria-labelledby="assistant-connection-editor-title" @cancel.prevent="closeEditor" @keydown.stop>
       <form class="assistant-connection-form" :aria-busy="saving" @submit.prevent="saveConnection">
         <header class="assistant-form-heading">
           <h2 id="assistant-connection-editor-title">{{ assistant.connections.some(connection => connection.id === draft?.id) ? t('编辑连接') : t('新建连接') }}</h2>
@@ -697,7 +697,7 @@ onBeforeUnmount(() => {
               <div class="assistant-secret-field">
                 <label for="assistant-api-key">{{ t('API 密钥') }}</label>
                 <div class="assistant-secret-input">
-                  <input id="assistant-api-key" :value="secret || revealedSecret" @input="editSecret" :type="secretVisible ? 'text' : 'password'" maxlength="2000" autocomplete="new-password" autocapitalize="off" :spellcheck="false" :placeholder="hasSavedSecret && !secretEditing ? '••••••••••••••••••••••••••••••••' : ''" :title="hasSavedSecret && !secret ? t('已保存；留空保留当前密钥') : undefined" @focus="secretEditing = true" @blur="secretEditing = false" />
+                  <input id="assistant-api-key" data-placeholder-tone="strong" :value="secret || revealedSecret" @input="editSecret" :type="secretVisible ? 'text' : 'password'" maxlength="2000" autocomplete="new-password" autocapitalize="off" :spellcheck="false" :placeholder="hasSavedSecret && !secretEditing ? '••••••••••••••••••••••••••••••••' : ''" :title="hasSavedSecret && !secret ? t('已保存；留空保留当前密钥') : undefined" @focus="secretEditing = true" @blur="secretEditing = false" />
                   <button type="button" class="assistant-secret-toggle" :aria-label="secretToggleLabel" :aria-pressed="secretVisible" aria-controls="assistant-api-key" :disabled="secretLoading || (!secret && !hasSavedSecret)" :aria-busy="secretLoading" :data-tooltip="!secret && !hasSavedSecret ? t('输入密钥后可查看') : secretToggleLabel" @click="toggleSecret">
                     <EyeOff v-if="secretVisible" :size="16" /><Eye v-else :size="16" />
                   </button>
@@ -911,7 +911,7 @@ onBeforeUnmount(() => {
 .assistant-quota-dialog { width: min(720px, calc(100vw - 32px)); }
 .assistant-quota-dialog :deep(.quota-panel) { display: flex; flex-direction: column; max-height: calc(100dvh - 34px); padding: 0; gap: 0; }
 .assistant-quota-dialog :deep(.quota-panel > header) { flex: none; padding: 18px 24px; border-bottom: 1px solid var(--line); }
-.assistant-quota-dialog :deep(.quota-panel > .quota-scroll) { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: contain; padding: 20px 24px; }
+.assistant-quota-dialog :deep(.quota-panel > .quota-scroll) { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px; }
 .assistant-quota-dialog :deep(.quota-panel > footer) { flex: none; padding: 16px 24px; border-top: 1px solid var(--line); }
 .assistant-quota-dialog :deep(.quota-panel > p) { flex: none; padding: 0 24px 12px; }
 .assistant-delete-dialog {
@@ -973,13 +973,6 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 34px;
-  padding: 7px 10px;
-  border: 1px solid var(--control-border);
-  border-radius: 7px;
-  background: var(--paper);
-  color: var(--text);
-  font: inherit;
 }
 .assistant-settings-checkbox {
   display: flex !important;
@@ -996,11 +989,6 @@ onBeforeUnmount(() => {
 }
 .assistant-secret-input input:not([type='checkbox']) {
   padding-right: 40px;
-}
-.assistant-secret-input input::placeholder {
-  color: var(--text);
-  opacity: 1;
-  letter-spacing: 1px;
 }
 .assistant-secret-input input::-ms-reveal {
   display: none;

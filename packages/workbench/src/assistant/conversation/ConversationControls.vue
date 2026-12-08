@@ -53,7 +53,7 @@ onBeforeUnmount(cancel);
         <template v-if="pending.action === 'details'">
           <component :is="card.component" v-if="card" :proposal="pending.proposal" :busy="assistant.busy || assistant.applying"
             @review="assistant.review" @reject="assistant.reject" @undo="assistant.undo" />
-          <AssistantChangeList v-else :proposals="[pending.proposal]" :busy="assistant.busy || assistant.applying"
+          <AssistantChangeList v-else default-open :proposals="[pending.proposal]" :busy="assistant.busy || assistant.applying"
             @review="assistant.review" @reject="assistant.reject" @undo="assistant.undo" @verify="assistant.verify" />
         </template>
         <ChangeDiff v-else :before="pending.action === 'undo' ? after : before" :after="pending.action === 'undo' ? before : after" />

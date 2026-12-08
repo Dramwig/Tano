@@ -3,7 +3,7 @@ import { beforeAll, afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, ref } from 'vue';
 import type { Ref } from 'vue';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
-import { configureWorkbench } from '../../runtime';
+import { configureWorkbench, type WorkbenchRuntime } from '../../runtime';
 import { DemoAdapter } from '../../workspace/adapter';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { useAssistantStore } from '../store';
@@ -55,13 +55,17 @@ it('opens task evidence from an assistant report and disables references in a di
   expect(root.querySelector<HTMLButtonElement>('.tano-reference button')!.disabled).toBe(true);
 });
 
-async function mountEmptyConversation(fullscreenTarget?: string | Ref<HTMLElement | undefined>, assistantTransport?: AssistantTransport) {
+async function mountEmptyConversation(
+  fullscreenTarget?: string | Ref<HTMLElement | undefined>,
+  assistantTransport?: AssistantTransport,
+  attachments?: WorkbenchRuntime['attachments'],
+) {
   localStorage.clear();
   vi.stubGlobal('navigator', Object.create(navigator, {
     platform: { value: navigator.platform },
     locks: { value: { request: async (_name: string, action: () => unknown) => action() } },
   }));
-  pinia = configureWorkbench(createPinia(), { adapter: new DemoAdapter(), assistant: assistantTransport, native: false, mobile: false });
+  pinia = configureWorkbench(createPinia(), { adapter: new DemoAdapter(), assistant: assistantTransport, attachments, native: false, mobile: false });
   setActivePinia(pinia);
   const workspace = useWorkspaceStore(); await workspace.openWorkspace();
   const file = workspace.workspace!.files.find(file => file.kind === 'file' && file.path.endsWith('.md'))!;
@@ -146,6 +150,26 @@ it('keeps failure counts visible after folding and does not export intermediate 
   expect(root.querySelector('.assistant-tool-step-error')?.textContent).toBe('文档已移除');
 });
 
+it('shows tool status as a glyph and reveals the call input and output on click', async () => {
+  const { assistant } = await mountEmptyConversation();
+  assistant.session!.messages = [{ id: 'tool-detail', role: 'assistant', createdAt: 1, state: 'running',
+    content: '', toolResults: [{ name: 'shell', status: 'succeeded' }], activity: [
+      { kind: 'tool', name: 'shell', status: 'succeeded', resultIndex: 0, input: '{\n  "command": "npm test"\n}', output: '{\n  "stdout": "5 passed"\n}' },
+      { kind: 'tool', name: 'read', status: 'running', input: '{\n  "path": "notes/会议.md"\n}' },
+    ] }];
+  await nextTick();
+  const steps = [...root.querySelectorAll<HTMLElement>('.assistant-tool-step')];
+  expect(steps.map(step => step.dataset.status)).toEqual(['succeeded', 'running']);
+  expect(steps[1]!.querySelector('.assistant-tool-step-target')?.textContent).toBe('notes/会议.md');
+  expect(steps[1]!.querySelector('.assistant-tool-step-spinner')).not.toBeNull();
+  const row = steps[0]!.querySelector<HTMLButtonElement>('.assistant-tool-step-row')!;
+  expect(row.getAttribute('aria-expanded')).toBe('false');
+  row.click(); await nextTick();
+  expect(row.getAttribute('aria-expanded')).toBe('true');
+  expect(steps[0]!.querySelector('.assistant-tool-step-input')?.textContent).toBe('npm test');
+  expect(steps[0]!.querySelector('.assistant-tool-step-output')?.textContent).toBe('5 passed');
+});
+
 it.each(['zh-CN', 'en-US'] as const)('keeps waiting work open and shows real partial results after interruption (%s)', async locale => {
   const { assistant } = await mountEmptyConversation();
   setUiLocale(locale);
@@ -166,7 +190,11 @@ it.each(['zh-CN', 'en-US'] as const)('keeps waiting work open and shows real par
   expect(process.open).toBe(false);
   const summary = root.querySelector('.assistant-run-summary')!;
   expect(summary.textContent).toContain(locale === 'en-US' ? 'Request round limit reached' : '已达到请求轮数上限');
-  expect([...summary.querySelectorAll('li')].map(item => item.textContent)).toEqual(['applied.md', 'ready.md', 'unknown.md']);
+  expect(summary.querySelectorAll('li')).toHaveLength(0);
+  const changeList = root.querySelector('.assistant-change-list')!;
+  changeList.querySelector<HTMLButtonElement>('.change-list-toggle')!.click();
+  await nextTick();
+  expect([...changeList.querySelectorAll('.change-file-name')].map(item => item.textContent)).toEqual(['applied.md', 'ready.md', 'unknown.md']);
   expect(root.querySelector('.assistant-message-assistant > .assistant-answer')).toBeNull();
   expect(root.querySelector<HTMLButtonElement>('[aria-label="Copy assistant answer"], [aria-label="复制助手回答"]')!.disabled).toBe(true);
 });
@@ -215,6 +243,9 @@ it('hides the notice for absent proposals while preserving failed receipts and a
   await nextTick();
   expect(root.querySelector('.assistant-result-notice')).toBeNull();
   expect(root.querySelector('.assistant-change-list')?.textContent).toContain('1 个文件 · 1 项操作');
+  expect(root.querySelector('.assistant-file-change')).toBeNull();
+  root.querySelector<HTMLElement>('.change-list-toggle')!.click();
+  await nextTick();
   root.querySelector<HTMLElement>('.assistant-file-change summary')!.click();
   await vi.waitFor(() => expect(root.querySelector('.assistant-proposal')).not.toBeNull());
   expect(root.querySelector('.assistant-proposal')?.textContent).toContain('新增 · test.md');
@@ -382,7 +413,7 @@ it('moves the same conversation between sidebar, floating and the current tab wi
   expect(document.querySelector('[aria-label="调整浮动助手大小"]')).toBeNull();
   await choose('全屏');
   expect(host.querySelector('.assistant-panel-fullscreen')).toBe(originalPanel);
-  expect(assistant.fullscreenTabId).toBe(workspace.activeId);
+  expect(assistant.fullscreenTabId).toBe('');
   document.querySelector<HTMLButtonElement>('[aria-label="助手更多选项"]')!.click(); await nextTick();
   expect(document.activeElement!.textContent).toBe('侧栏');
   document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
@@ -569,15 +600,17 @@ it('searches all discovered models, preserves a custom selection and accepts man
 it('uses an inline reference picker to attach a document', async () => {
   const { workspace, assistant } = await mountEmptyConversation();
   root.querySelector<HTMLButtonElement>('[aria-label="添加内容"]')!.click(); await nextTick();
-  root.querySelector<HTMLButtonElement>('#assistant-add-options > button')!.click(); await nextTick();
-  const search = root.querySelector<HTMLInputElement>('[aria-label="搜索参考文档"]')!;
-  search.value = workspace.active!.path; search.dispatchEvent(new Event('input')); await nextTick();
-  expect(root.querySelectorAll('.assistant-source-option')).toHaveLength(1);
-  root.querySelector<HTMLButtonElement>('.assistant-source-option')!.click(); await nextTick();
+  root.querySelector<HTMLButtonElement>('#assistant-add-options > button')!.click(); await nextTick(); await nextTick();
+  expect(root.querySelector('#assistant-add-options')).toBeNull();
+  expect(assistant.prompt).toBe('@');
+  expect(root.querySelector('#assistant-mention-options')).not.toBeNull();
+  const activeOption = [...root.querySelectorAll<HTMLButtonElement>('#assistant-mention-options .assistant-mention-option')]
+    .find(el => el.title === workspace.active!.path)!;
+  activeOption.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  await nextTick();
   expect(assistant.files).toEqual([workspace.active!.id]);
   expect(root.querySelector('.assistant-transcript')).not.toBeNull();
-  root.querySelector<HTMLButtonElement>('[aria-label="完成参考文档选择"]')!.click(); await nextTick();
-  expect(root.querySelector('#assistant-add-options')).toBeNull();
+  expect(root.querySelector('#assistant-mention-options')).toBeNull();
   // 引用写进正文：不再挂在输入框上方，而是以「图标 + 名称」内联在文字里。
   expect(root.querySelector('.assistant-context')).toBeNull();
   expect(assistant.prompt).toBe(`\u2002@${workspace.active!.path}\u2002`);
@@ -609,7 +642,8 @@ it('pastes multiple files and image clipboard items inline without replacing the
   expect(pasteIntoAssistant([], [{ kind: 'file', getAsFile: () => screenshot }]).defaultPrevented).toBe(true);
   await vi.waitFor(() => expect(assistant.attachments.map(file => file.name)).toEqual(['notes.md', 'scores.csv', 'image.png']));
   await nextTick();
-  expect(root.querySelector('.assistant-context')).toBeNull();
+  expect([...root.querySelectorAll('.assistant-attachment-chip span')].map(el => el.textContent)).toEqual(['notes.md', 'scores.csv', '图片 1']);
+  expect(root.querySelector('.assistant-attachment-chip img.assistant-context-thumb')).not.toBeNull();
   expect(assistant.prompt).toBe('对照这些内容\u2002@notes.md\u2002\u2002@scores.csv\u2002\u2002@image.png\u2002');
   expect([...composerInput().querySelectorAll('.assistant-inline-reference-name')].map(el => el.textContent)).toEqual(['notes.md', 'scores.csv', '图片 1']);
   expect(composerInput().querySelector('img.assistant-inline-reference-thumb')).not.toBeNull();
@@ -690,7 +724,9 @@ it('detects clipboard text without relying on extensions and sends binary attach
   expect(saved.content).toBe('@Makefile\u2002\u2002@local-desktop.bat\u2002\u2002@script.ps1\u2002\u2002@guide.docx\u2002\u2002@image.png\u2002\u2002@image.png');
   expect(assistant.attachments).toEqual([]);
   const userBubble = root.querySelector('.assistant-message-user')!;
-  expect(userBubble.querySelector('.assistant-attachments')).toBeNull();
+  expect([...userBubble.querySelectorAll('.assistant-attachments .assistant-sent-file span')].map(el => el.textContent))
+    .toEqual(['Makefile', 'local-desktop.bat', 'script.ps1', 'guide.docx', '图片 1']);
+  expect(userBubble.querySelector('.assistant-attachments .assistant-sent-file img.assistant-sent-file-thumb')).not.toBeNull();
   expect([...userBubble.querySelectorAll('.assistant-message-text .assistant-inline-reference-name')].map(el => el.textContent))
     .toEqual(['Makefile', 'local-desktop.bat', 'script.ps1', 'guide.docx', '图片 1', '图片 1']);
   const sentImgRef = userBubble.querySelectorAll<HTMLElement>('.assistant-message-text .assistant-inline-reference')[4]!;
@@ -712,7 +748,7 @@ it.each([
   expect(pasteIntoAssistant([new File([Uint8Array.of(0, 0xff)], name, { type })]).defaultPrevented).toBe(true);
   await vi.waitFor(() => expect(assistant.attachments).toHaveLength(1));
   await nextTick();
-  expect(root.querySelector('.assistant-context')).toBeNull();
+  expect(root.querySelector('.assistant-attachment-chip span')?.textContent).toBe(label);
   expect(composerInput().querySelector('.assistant-inline-reference-name')?.textContent).toBe(label);
   await assistant.send();
   expect(assistant.error).toContain(`当前模型连接无法接收此附件：${name}`);
@@ -753,6 +789,120 @@ it('adds dragged sources once and rejects cross-workspace references', async () 
   drop('foreign'); expect(assistant.files).toEqual([]);
   drop(workspace.workspace!.id); drop(workspace.workspace!.id);
   expect(assistant.files).toEqual(targets.map(target => target.id));
+});
+
+it('renders dragged workspace non-markdown files as @path inline references and attaches only images, PDFs, and Office docs', async () => {
+  const readAttachment = vi.fn(async (_wsId: string, path: string) => {
+    if (path.endsWith('.png')) return Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);
+    if (path.endsWith('.pdf')) return new TextEncoder().encode('%PDF-1.4');
+    return Uint8Array.from([0x50, 0x4b, 3, 4, 0]);
+  });
+  const demo = demoAssistantTransport();
+  const transport: AssistantTransport = { ...demo, request: vi.fn(demo.request), supportsMediaAttachments: () => true };
+  const { workspace, assistant } = await mountEmptyConversation(undefined, transport, {
+    readAttachment,
+    imageUrl: () => null,
+    importAttachment: vi.fn(),
+    exportAttachment: vi.fn(),
+  });
+  await assistant.selectModel('demo');
+  workspace.workspace!.files.push(
+    { id: 'a00001', path: 'assets/diagram.png', name: 'diagram.png', kind: 'file', size: 8, modified: 0 },
+    { id: 'a00002', path: 'docs/spec.pdf', name: 'spec.pdf', kind: 'file', size: 8, modified: 0 },
+    { id: 'a00003', path: 'src/app.ts', name: 'app.ts', kind: 'file', size: 8, modified: 0 },
+    { id: 'a00004', path: 'media/demo.mp4', name: 'demo.mp4', kind: 'file', size: 8, modified: 0 },
+  );
+  await nextTick();
+  const dropIds = (ids: string[]) => {
+    const event = new Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'dataTransfer', {
+      value: {
+        types: ['application/x-tano-entry-references'],
+        getData: () => JSON.stringify({ workspace: workspace.workspace!.id, ids }),
+      },
+    });
+    root.querySelector('.assistant-panel')!.dispatchEvent(event);
+  };
+  dropIds(['a00001', 'a00002', 'a00003', 'a00004']);
+  await vi.waitFor(() => expect(assistant.attachments.map(item => item.workspacePath)).toEqual(['assets/diagram.png', 'docs/spec.pdf']));
+  await nextTick();
+  // 全部工作区文件统一渲染为 @相对路径 内联芯片，不再出现 [[object://asset/...]]。
+  expect(assistant.prompt).not.toContain('object://');
+  expect(assistant.prompt).toBe('\u2002@assets/diagram.png\u2002\u2002@docs/spec.pdf\u2002\u2002@src/app.ts\u2002\u2002@media/demo.mp4\u2002');
+  expect([...composerInput().querySelectorAll('.assistant-inline-reference-name')].map(el => el.textContent))
+    .toEqual(['assets/diagram.png', 'docs/spec.pdf', 'src/app.ts', 'media/demo.mp4']);
+  // 工作区图片保留内联缩略图与附件行缩略图；代码与视频不挂进附件行，也不弹旧提示。
+  expect(composerInput().querySelectorAll('img.assistant-inline-reference-thumb')).toHaveLength(1);
+  expect([...root.querySelectorAll('.assistant-attachment-chip span')].map(el => el.textContent))
+    .toEqual(['assets/diagram.png', 'docs/spec.pdf']);
+  expect(root.querySelectorAll('.assistant-attachment-chip img.assistant-context-thumb')).toHaveLength(1);
+  expect(root.querySelector('.assistant-notice')).toBeNull();
+  // 从附件行点移除按钮会同步删掉正文内联引用，按 Ctrl+Z 撤销会一起恢复。
+  root.querySelector<HTMLButtonElement>('[aria-label="移除附件：docs/spec.pdf"]')!.click();
+  await nextTick();
+  expect(assistant.attachments.map(item => item.workspacePath)).toEqual(['assets/diagram.png']);
+  expect(assistant.prompt).not.toContain('@docs/spec.pdf');
+  keyInComposer('z', { ctrlKey: true });
+  await nextTick();
+  expect(assistant.attachments.map(item => item.workspacePath)).toEqual(['assets/diagram.png', 'docs/spec.pdf']);
+  expect(assistant.prompt).toContain('@docs/spec.pdf');
+  // 发送后气泡顶部附件行与气泡内联芯片都按相对路径展示。
+  root.querySelector<HTMLButtonElement>('.assistant-send')!.click();
+  await vi.waitFor(() => expect(assistant.session?.messages.at(-1)?.state).toBe('completed'));
+  await nextTick();
+  const userBubble = root.querySelector('.assistant-message-user')!;
+  expect([...userBubble.querySelectorAll('.assistant-attachments .assistant-sent-file span')].map(el => el.textContent))
+    .toEqual(['assets/diagram.png', 'docs/spec.pdf']);
+  expect(userBubble.querySelectorAll('.assistant-attachments img.assistant-sent-file-thumb')).toHaveLength(1);
+  expect([...userBubble.querySelectorAll('.assistant-message-text .assistant-inline-reference-name')].map(el => el.textContent))
+    .toEqual(['assets/diagram.png', 'docs/spec.pdf', 'src/app.ts', 'media/demo.mp4']);
+});
+
+it('attaches workspace images/PDFs when selected via @ autocomplete and degrades gracefully on read error', async () => {
+  const readAttachment = vi.fn(async (_wsId: string, path: string) => {
+    if (path.endsWith('broken.pdf')) throw new Error('disk error');
+    return Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  });
+  const { workspace, assistant } = await mountEmptyConversation(undefined, undefined, {
+    readAttachment,
+    imageUrl: () => null,
+    importAttachment: vi.fn(),
+    exportAttachment: vi.fn(),
+  });
+  workspace.workspace!.files.push(
+    { id: 'a00005', path: 'images/cover.png', name: 'cover.png', kind: 'file', size: 8, modified: 0 },
+    { id: 'a00006', path: 'docs/broken.pdf', name: 'broken.pdf', kind: 'file', size: 8, modified: 0 },
+    { id: 'a00007', path: 'src/util.ts', name: 'util.ts', kind: 'file', size: 8, modified: 0 },
+  );
+  await nextTick();
+  composerInput().focus();
+  typeInComposer('@cover');
+  await nextTick();
+  const coverOption = [...root.querySelectorAll<HTMLButtonElement>('#assistant-mention-options .assistant-mention-option')]
+    .find(option => option.title === 'images/cover.png')!;
+  coverOption.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(assistant.attachments.map(item => item.workspacePath)).toEqual(['images/cover.png']));
+  await nextTick();
+  expect(composerInput().querySelector('img.assistant-inline-reference-thumb')).not.toBeNull();
+  expect(root.querySelector('.assistant-attachment-chip span')?.textContent).toBe('images/cover.png');
+  // @ 选中无法读取的 PDF 时，仍保留 @相对路径 芯片并在底部提示。
+  typeInComposer('@broken');
+  await nextTick();
+  const brokenOption = [...root.querySelectorAll<HTMLButtonElement>('#assistant-mention-options .assistant-mention-option')]
+    .find(option => option.title === 'docs/broken.pdf')!;
+  brokenOption.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(root.querySelector('.assistant-notice')?.textContent).toContain('docs/broken.pdf'));
+  expect(assistant.prompt).toContain('@docs/broken.pdf');
+  expect(assistant.attachments.map(item => item.workspacePath)).toEqual(['images/cover.png']);
+  // @ 选中代码文件只插入 @相对路径，不挂附件。
+  typeInComposer('@util');
+  await nextTick();
+  const codeOption = [...root.querySelectorAll<HTMLButtonElement>('#assistant-mention-options .assistant-mention-option')]
+    .find(option => option.title === 'src/util.ts')!;
+  codeOption.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  await nextTick();
+  expect(assistant.prompt).toContain('@src/util.ts');
+  expect(assistant.attachments.map(item => item.workspacePath)).toEqual(['images/cover.png']);
 });
 
 it('inserts dragged desktop files and images inline into the composer', async () => {
@@ -885,13 +1035,17 @@ it('supports @ workspace file mentions, / slash commands, and $ skill triggers i
   expect(assistant.prompt).toContain(`\u2002@${activeFile.path}\u2002`);
   expect(assistant.files).toContain(activeFile.id);
 
-  // 2. "/" triggers slash command menu and executes /clear without sending to model
+  // 2. "/" triggers slash command menu, fills /clear into the composer, and executes it on submit without sending to model
   assistant.prompt = '/cl';
   await nextTick();
   typeInComposer('e');
   await nextTick();
   expect(root.querySelector('#assistant-slash-options')).not.toBeNull();
   expect(root.querySelector('#assistant-slash-options')!.textContent).toContain('clear');
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await nextTick();
+  expect(assistant.prompt).toBe('/clear ');
+  expect(root.querySelector('#assistant-slash-options')).toBeNull();
   box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   await nextTick();
   expect(assistant.prompt).toBe('');
@@ -934,15 +1088,46 @@ it('supports Codex-style message queueing, editing via ArrowUp, pausing on stop,
   box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   await vi.waitFor(() => expect(gates).toHaveLength(1));
   expect(assistant.busy).toBe(true);
+  expect(root.querySelector('.assistant-stop')).not.toBeNull();
+  expect(root.querySelector('.assistant-send')).toBeNull();
 
-  // Typing while busy shows queue submit button and Enter enqueues the follow-up
+  // Typing while busy replaces the stop button with a single circular queue submit button and Enter enqueues the follow-up
   assistant.prompt = '第二条排队';
   await nextTick();
-  expect(root.querySelector('.assistant-queue-submit')).not.toBeNull();
+  const queueSubmit = root.querySelector('.assistant-queue-submit');
+  expect(queueSubmit).not.toBeNull();
+  expect(queueSubmit?.classList.contains('primary-button')).toBe(false);
+  expect(root.querySelector('.assistant-stop')).toBeNull();
   box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   await nextTick();
   expect(assistant.prompt).toBe('');
+  expect(root.querySelector('.assistant-stop')).not.toBeNull();
+  expect(root.querySelector('.assistant-queue-submit')).toBeNull();
   expect(root.querySelector('.assistant-queue-tray')?.textContent).toContain('第二条排队');
+  expect(root.querySelector('.assistant-queue-tray')?.textContent).not.toContain('清空');
+
+  // Queue tray can be collapsed and expanded via icon-only button without clearing queued messages
+  const toggleBtn = root.querySelector<HTMLButtonElement>('.assistant-queue-toggle')!;
+  const queueBody = root.querySelector<HTMLElement>('.assistant-queue-body')!;
+  expect(toggleBtn.textContent?.trim()).toBe('');
+  expect(toggleBtn.getAttribute('aria-label')).toBe('收起');
+  expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
+  expect(queueBody.classList.contains('is-collapsed')).toBe(false);
+  expect(queueBody.getAttribute('aria-hidden')).toBe('false');
+  toggleBtn.click();
+  await nextTick();
+  expect(queueBody.classList.contains('is-collapsed')).toBe(true);
+  expect(queueBody.getAttribute('aria-hidden')).toBe('true');
+  expect(toggleBtn.textContent?.trim()).toBe('');
+  expect(toggleBtn.getAttribute('aria-label')).toBe('展开');
+  expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+  expect(assistant.queuedMessages).toHaveLength(1);
+  toggleBtn.click();
+  await nextTick();
+  expect(queueBody.classList.contains('is-collapsed')).toBe(false);
+  expect(queueBody.getAttribute('aria-hidden')).toBe('false');
+  expect(toggleBtn.getAttribute('aria-label')).toBe('收起');
+  expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
 
   // Pressing ArrowUp on empty composer pulls the last queued message back for editing
   box.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
@@ -966,6 +1151,90 @@ it('supports Codex-style message queueing, editing via ArrowUp, pausing on stop,
   expect(root.querySelector('.assistant-queue-paused')).not.toBeNull();
   expect(root.querySelector('.assistant-queue-resume')).not.toBeNull();
   expect(assistant.queuedMessages.map(item => item.prompt)).toEqual(['第二条排队']);
+});
+
+it('hides queue item index numbers and supports dragging the handle to reorder queued messages', async () => {
+  const gates: Array<() => void> = [];
+  const customTransport: AssistantTransport = {
+    ...demoAssistantTransport(),
+    request: vi.fn(async (_id, _request, signal, chunk) => {
+      await new Promise<void>((resolve, reject) => {
+        gates.push(resolve);
+        signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
+      });
+      chunk(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'ok' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+    }),
+  };
+  const { assistant } = await mountEmptyConversation(undefined, customTransport);
+  await assistant.selectModel(assistant.models[0] ?? 'demo');
+
+  assistant.prompt = '运行中消息';
+  void assistant.send();
+  await vi.waitFor(() => expect(gates).toHaveLength(1));
+
+  for (const text of ['排队 A', '排队 B', '排队 C']) {
+    assistant.prompt = text;
+    expect(assistant.enqueue()).toBe(true);
+  }
+  await nextTick();
+
+  // No ordinal index badges are rendered inside queue items
+  expect(root.querySelector('.assistant-queue-index')).toBeNull();
+  const rows = () => [...root.querySelectorAll<HTMLLIElement>('.assistant-queue-item')];
+  expect(rows()).toHaveLength(3);
+  expect(rows().map(row => row.querySelector('.assistant-queue-text')?.textContent)).toEqual(['排队 A', '排队 B', '排队 C']);
+
+  const mockRowRects = () => {
+    const list = root.querySelector<HTMLElement>('.assistant-queue-list')!;
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue({
+      top: 100, bottom: 200, left: 0, right: 320, width: 320, height: 100, x: 0, y: 100, toJSON: () => ({}),
+    });
+    rows().forEach((row, index) => {
+      const top = 104 + index * 30;
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue({
+        top, bottom: top + 28, left: 6, right: 314, width: 308, height: 28, x: 6, y: top, toJSON: () => ({}),
+      });
+    });
+  };
+  mockRowRects();
+
+  // Drag first item ("排队 A") below the last item ("排队 C") via its hover drag handle
+  const firstHandle = rows()[0]!.querySelector<HTMLButtonElement>('.assistant-queue-drag')!;
+  expect(firstHandle.getAttribute('aria-label')).toBe('拖动调整顺序');
+  expect(firstHandle.classList.contains('icon-button')).toBe(false);
+  firstHandle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientY: 118 }));
+  window.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientY: 190 }));
+  await nextTick();
+  expect(rows()[0]!.classList.contains('is-dragging')).toBe(true);
+  expect(rows()[0]!.style.transform).toBe('translate3d(0, 60px, 0)');
+  expect(rows()[1]!.style.transform).toBe('translate3d(0, -30px, 0)');
+  expect(rows()[2]!.style.transform).toBe('translate3d(0, -30px, 0)');
+
+  window.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, cancelable: true, clientY: 190 }));
+  await nextTick();
+  expect(assistant.queuedMessages.map(item => item.prompt)).toEqual(['排队 B', '排队 C', '排队 A']);
+  expect(rows().every(row => row.style.transform === '')).toBe(true);
+
+  // Pressing Escape cancels an in-progress drag without changing order
+  mockRowRects();
+  const thirdHandle = rows()[2]!.querySelector<HTMLButtonElement>('.assistant-queue-drag')!;
+  thirdHandle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientY: 178 }));
+  window.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientY: 106 }));
+  await nextTick();
+  expect(rows()[0]!.style.transform).toBe('translate3d(0, 30px, 0)');
+  expect(rows()[1]!.style.transform).toBe('translate3d(0, 30px, 0)');
+  expect(rows()[2]!.style.transform).toBe('translate3d(0, -60px, 0)');
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  window.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, cancelable: true, clientY: 106 }));
+  await nextTick();
+  expect(assistant.queuedMessages.map(item => item.prompt)).toEqual(['排队 B', '排队 C', '排队 A']);
+  expect(rows().every(row => row.style.transform === '')).toBe(true);
+
+  // Keyboard ArrowUp on the drag handle also moves the item up
+  rows()[2]!.querySelector<HTMLButtonElement>('.assistant-queue-drag')!
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+  await nextTick();
+  expect(assistant.queuedMessages.map(item => item.prompt)).toEqual(['排队 B', '排队 A', '排队 C']);
 });
 
 it('keeps composer focus without placeholder swap when clicking new session', async () => {
@@ -1093,6 +1362,282 @@ it('pastes plain text into the composer and keeps a typed reference as one undo 
   keyInComposer('z', { ctrlKey: true });
   await nextTick();
   expect(assistant.prompt).toBe('看');
+});
+
+it('shows a draggable resize handle only in desktop sidebar mode and resizes the assistant sidebar', async () => {
+  const { assistant } = await mountEmptyConversation();
+  const panel = root.querySelector<HTMLElement>('.assistant-panel-sidebar')!;
+  const handle = panel.querySelector<HTMLElement>('.assistant-sidebar-resize-handle')!;
+  expect(handle).not.toBeNull();
+  expect(handle.getAttribute('role')).toBe('separator');
+  expect(handle.getAttribute('aria-label')).toBe('调整助手侧栏宽度');
+
+  root.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 800);
+  panel.getBoundingClientRect = () => new DOMRect(880, 0, 400, 800);
+
+  const down = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 880, button: 0 });
+  Object.defineProperty(down, 'pointerId', { value: 7 });
+  handle.dispatchEvent(down);
+  await nextTick();
+  expect(panel.classList.contains('assistant-panel-resizing')).toBe(true);
+
+  const move = new MouseEvent('pointermove', { bubbles: true, cancelable: true, clientX: 780 });
+  Object.defineProperty(move, 'pointerId', { value: 7 });
+  window.dispatchEvent(move);
+  await nextTick();
+  expect(panel.style.getPropertyValue('--assistant-sidebar-width')).toBe('500px');
+
+  const up = new MouseEvent('pointerup', { bubbles: true, cancelable: true, clientX: 780 });
+  Object.defineProperty(up, 'pointerId', { value: 7 });
+  window.dispatchEvent(up);
+  await nextTick();
+  expect(panel.classList.contains('assistant-panel-resizing')).toBe(false);
+  expect(localStorage.getItem('tano.preference.assistantSidebarWidth')).toBe('500');
+
+  // Floating and fullscreen modes do not render the sidebar resize handle or apply the sidebar width.
+  assistant.setDisplayMode('floating');
+  await nextTick();
+  expect(document.querySelector('.assistant-sidebar-resize-handle')).toBeNull();
+  expect(panel.style.getPropertyValue('--assistant-sidebar-width')).toBe('');
+
+  assistant.setDisplayMode('sidebar');
+  await nextTick();
+  expect(panel.querySelector('.assistant-sidebar-resize-handle')).not.toBeNull();
+  expect(panel.style.getPropertyValue('--assistant-sidebar-width')).toBe('500px');
+});
+
+it('exposes all slash commands while busy, runs /btw immediately, and queues other commands for execution after the turn', async () => {
+  const gates: Array<() => void> = [];
+  const seenPrompts: string[] = [];
+  const customTransport: AssistantTransport = {
+    ...demoAssistantTransport(),
+    request: vi.fn(async (_id, request, signal, chunk) => {
+      const lastUser = [...request.messages].reverse().find(m => m.role === 'user');
+      seenPrompts.push(typeof lastUser?.content === 'string' ? lastUser.content.split('\n\n')[0]! : '');
+      await new Promise<void>((resolve, reject) => {
+        gates.push(resolve);
+        signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')), { once: true });
+      });
+      chunk(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'ok' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+    }),
+  };
+  const { assistant } = await mountEmptyConversation(undefined, customTransport);
+  await assistant.selectModel(assistant.models[0] ?? 'demo');
+
+  const box = composerInput();
+  assistant.prompt = '主任务';
+  await nextTick();
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(gates).toHaveLength(1));
+  expect(assistant.busy).toBe(true);
+
+  // 1. "+" -> "命令" inserts "/" and directly opens the slash command panel with all commands while busy (not just btw)
+  root.querySelector<HTMLButtonElement>('button[aria-label="添加内容"]')!.click();
+  await nextTick();
+  const cmdMenuTrigger = [...document.querySelectorAll<HTMLButtonElement>('#assistant-add-options .assistant-menu-item')]
+    .find(el => el.textContent?.includes('命令'))!;
+  cmdMenuTrigger.click();
+  await nextTick();
+  await nextTick();
+  expect(document.querySelector('#assistant-add-options')).toBeNull();
+  expect(assistant.prompt).toBe('/');
+  const slashMenuFromAdd = document.querySelector('#assistant-slash-options')!;
+  expect(slashMenuFromAdd).not.toBeNull();
+  expect(slashMenuFromAdd.closest('.assistant-composer')).not.toBeNull();
+  expect(slashMenuFromAdd.textContent).toContain('btw');
+  expect(slashMenuFromAdd.textContent).toContain('plan');
+  expect(slashMenuFromAdd.textContent).toContain('compact');
+  expect(slashMenuFromAdd.textContent).toContain('new');
+
+  // Selecting a no-arg command like /new from the slash panel fills it into the composer without immediately sending; Enter queues it
+  const newCmdBtn = [...slashMenuFromAdd.querySelectorAll<HTMLButtonElement>('.assistant-mention-option')]
+    .find(el => el.querySelector('strong')?.textContent?.trim() === 'new')!;
+  const initialSessionId = assistant.session!.id;
+  newCmdBtn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+  await nextTick();
+  expect(assistant.session!.id).toBe(initialSessionId);
+  expect(assistant.prompt).toBe('/new ');
+  expect(assistant.queuedMessages).toHaveLength(0);
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await nextTick();
+  expect(assistant.queuedMessages.map(item => item.prompt.trim())).toEqual(['/new']);
+
+  // 2. Typing "/" while busy also opens the same slash panel anchored to the composer
+  typeInComposer('/');
+  await nextTick();
+  const slashMenu = document.querySelector('#assistant-slash-options')!;
+  expect(slashMenu).not.toBeNull();
+  expect(slashMenu.closest('.assistant-composer')).not.toBeNull();
+  expect(slashMenu.textContent).toContain('btw');
+  expect(slashMenu.textContent).toContain('plan');
+  expect(slashMenu.textContent).toContain('compact');
+
+  // 3. Submitting /btw while busy executes immediately without entering the send queue
+  typeInComposer('btw 什么是 CRDT');
+  await nextTick();
+  expect(document.querySelector('#assistant-slash-options')).toBeNull();
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(gates).toHaveLength(2));
+  expect(assistant.btw?.question).toBe('什么是 CRDT');
+  expect(assistant.queuedMessages.map(item => item.prompt.trim())).toEqual(['/new']);
+  gates[1]!();
+  await vi.waitFor(() => expect(assistant.btw?.state).toBe('completed'));
+
+  // 4. Submitting a workflow command like /plan while busy enters the send queue
+  typeInComposer('/plan 梳理下一步');
+  await nextTick();
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await nextTick();
+  expect(assistant.queuedMessages.map(item => item.prompt.trim())).toEqual(['/new', '/plan 梳理下一步']);
+
+  // 5. Finishing the active turn runs queued /new (creates new session) then drains /plan into the new session
+  gates[0]!();
+  await vi.waitFor(() => expect(gates).toHaveLength(3));
+  expect(assistant.session!.id).not.toBe(initialSessionId);
+  expect(seenPrompts).toContain('/plan 梳理下一步');
+  expect(seenPrompts).not.toContain('/new');
+  gates[2]!();
+  await vi.waitFor(() => expect(assistant.busy).toBe(false));
+  expect(assistant.queuedMessages).toHaveLength(0);
+});
+
+it('supports inline /btw, /compact, /new, /fork, and /memory in the inline slash menu and execution', async () => {
+  const seenPrompts: string[] = [];
+  const customTransport: AssistantTransport = {
+    ...demoAssistantTransport(),
+    request: vi.fn(async (_id, request, _signal, chunk) => {
+      const lastUser = [...request.messages].reverse().find(m => m.role === 'user');
+      seenPrompts.push(typeof lastUser?.content === 'string' ? lastUser.content.split('\n\n')[0]! : '');
+      chunk(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'ok' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+    }),
+  };
+  const { assistant } = await mountEmptyConversation(undefined, customTransport);
+  await assistant.selectModel(assistant.models[0] ?? 'demo');
+
+  const box = composerInput();
+  // Inline "/" after text lists all inline-capable commands (not just the 4 workflow commands)
+  typeInComposer('帮我写周报 /');
+  await nextTick();
+  const inlineMenu = document.querySelector('#assistant-slash-options')!;
+  expect(inlineMenu).not.toBeNull();
+  for (const name of ['btw', 'plan', 'goal', 'grill-me', 'learn', 'compact', 'new', 'fork', 'memory']) {
+    expect(inlineMenu.textContent).toContain(name);
+  }
+  expect(inlineMenu.textContent).not.toContain('clear');
+  expect(inlineMenu.textContent).not.toContain('model');
+
+  // Submitting "帮我写周报 /new" creates a new session and sends "帮我写周报" into it
+  const initialSessionId = assistant.session!.id;
+  typeInComposer('new ');
+  await nextTick();
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(seenPrompts).toEqual(['帮我写周报']));
+  await vi.waitFor(() => expect(assistant.busy).toBe(false));
+  expect(assistant.session!.id).not.toBe(initialSessionId);
+
+  // Typing "CRDT 是什么 /btw": first Enter completes the slash suggestion, second Enter invokes /btw
+  typeInComposer('CRDT 是什么 /btw');
+  await nextTick();
+  expect(document.querySelector('#assistant-slash-options')).not.toBeNull();
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await nextTick();
+  expect(assistant.prompt).toBe('CRDT 是什么 /btw ');
+  expect(document.querySelector('#assistant-slash-options')).toBeNull();
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(assistant.btw?.question).toBe('CRDT 是什么'));
+  await vi.waitFor(() => expect(assistant.btw?.state).toBe('completed'));
+});
+
+it('keeps the new-session button in the header and relies on the composer stop button while a question is pending', async () => {
+  const { assistant } = await mountEmptyConversation();
+  const stopSpy = vi.spyOn(assistant, 'stop').mockImplementation(() => {
+    assistant.pendingUserInput = null;
+    assistant.busy = false;
+  });
+
+  assistant.busy = true;
+  assistant.pendingUserInput = {
+    request: {
+      id: 'q-req-1',
+      status: 'pending',
+      contentOffset: 0,
+      questions: [{ id: 'q1', question: '请选择输出格式', options: ['Markdown', '纯文本'] }],
+    },
+    step: 0,
+    values: [''],
+    submitting: false,
+  };
+  await nextTick();
+  await vi.waitFor(() => expect(root.querySelector('.assistant-question-card')).not.toBeNull());
+
+  const heading = root.querySelector('.assistant-heading')!;
+  const newSessionButton = heading.querySelector<HTMLButtonElement>('button[aria-label="新建助手会话"]');
+  expect(newSessionButton).not.toBeNull();
+  expect(newSessionButton!.disabled).toBe(false);
+  expect(heading.querySelector('button[aria-label="停止助手生成"]')).toBeNull();
+  expect(root.querySelector('.assistant-question-card button[aria-label="停止助手生成"]')).toBeNull();
+
+  const composerStopButton = root.querySelector<HTMLButtonElement>('.assistant-composer button[aria-label="停止助手生成"]');
+  expect(composerStopButton).not.toBeNull();
+  expect(composerStopButton!.getAttribute('data-tooltip')).toBe('停止询问');
+
+  // Clicking new session while a question is pending switches to an idle session without stopping the background one
+  const firstSessionId = assistant.session!.id;
+  if (!assistant.sessions.some(item => item.id === firstSessionId)) {
+    assistant.sessions.unshift(assistant.session!);
+  }
+  newSessionButton!.click();
+  await nextTick();
+  expect(assistant.session!.id).not.toBe(firstSessionId);
+  expect(assistant.busy).toBe(false);
+  expect(assistant.pendingUserInput).toBeNull();
+  expect(assistant.isSessionBusy(firstSessionId)).toBe(true);
+  expect(heading.querySelector('.assistant-title-running-dot')).not.toBeNull();
+
+  // Switching back restores the pending question card and composer stop still aborts it
+  assistant.selectSession(firstSessionId);
+  await nextTick();
+  await vi.waitFor(() => expect(root.querySelector('.assistant-question-card')).not.toBeNull());
+  root.querySelector<HTMLButtonElement>('.assistant-composer button[aria-label="停止助手生成"]')!.click();
+  await nextTick();
+  expect(stopSpy).toHaveBeenCalledTimes(1);
+});
+
+it('docks the question card above the composer and allows hard-sending existing composer draft', async () => {
+  const { assistant } = await mountEmptyConversation();
+  const steerSpy = vi.spyOn(assistant, 'steerDraft').mockResolvedValue();
+  const enqueueSpy = vi.spyOn(assistant, 'enqueue');
+
+  assistant.prompt = '直接帮我按方案 B 重写';
+  assistant.busy = true;
+  assistant.pendingUserInput = {
+    request: {
+      id: 'q-req-2',
+      status: 'pending',
+      contentOffset: 0,
+      questions: [{ id: 'q1', question: '请选择输出格式', options: ['Markdown', '纯文本'] }],
+    },
+    step: 0,
+    values: [''],
+    submitting: false,
+  };
+  await nextTick();
+  await vi.waitFor(() => expect(root.querySelector('.assistant-question-card')).not.toBeNull());
+
+  const card = root.querySelector('.assistant-question-card')!;
+  const composer = root.querySelector<HTMLFormElement>('.assistant-composer')!;
+  expect(composer).not.toBeNull();
+  expect(card.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  const sendButton = composer.querySelector<HTMLButtonElement>('.assistant-send')!;
+  expect(sendButton).not.toBeNull();
+  expect(sendButton.classList.contains('assistant-queue-submit')).toBe(false);
+  expect(sendButton.getAttribute('data-tooltip')).toBe('立即发送');
+
+  composer.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await nextTick();
+  expect(steerSpy).toHaveBeenCalledTimes(1);
+  expect(enqueueSpy).not.toHaveBeenCalled();
 });
 
 beforeAll(async () => {

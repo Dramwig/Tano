@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Plus, MessageSquare, Search } from 'lucide-vue-next';
+import { LoaderCircle, MessageSquare, Plus, Search } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
 import { useAssistantStore } from '../store';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -13,7 +13,7 @@ function open(id?: string, create = false) {
   openAssistantPage(workspace, assistant, id, create);
   if (assistant.opened) emit('open');
 }
-const locked = computed(() => assistant.loading || assistant.busy || assistant.applying);
+const locked = computed(() => assistant.loading);
 const sessions = computed(() => {
   const items = [...assistant.sessions];
   if (assistant.session && !items.some(item => item.id === assistant.session?.id)) items.push(assistant.session);
@@ -31,8 +31,9 @@ const sessions = computed(() => {
     </label>
     <p v-if="assistant.loading" role="status">{{ t('正在读取会话…') }}</p>
     <div class="tree-scroll assistant-navigation-list">
-      <button v-for="item in sessions" :key="item.id" class="assistant-navigation-session" :aria-pressed="assistant.session?.id === item.id" :disabled="locked && assistant.session?.id !== item.id" @click="open(item.id)">
-        <MessageSquare :size="15" /><span>{{ item.title }}</span>
+      <button v-for="item in sessions" :key="item.id" class="assistant-navigation-session" :aria-pressed="assistant.session?.id === item.id" :disabled="locked" @click="open(item.id)">
+        <LoaderCircle v-if="assistant.isSessionBusy(item.id) || assistant.isSessionApplying(item.id)" :size="14" class="spinning assistant-navigation-running" />
+        <MessageSquare v-else :size="15" /><span>{{ item.title }}</span>
       </button>
       <p v-if="!assistant.loading && !sessions.length" class="assistant-navigation-empty"><MessageSquare :size="20" />{{ t('暂无会话') }}</p>
     </div>
@@ -60,6 +61,7 @@ const sessions = computed(() => {
 .assistant-navigation-session { position: relative; display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px; border-radius: 8px; text-align: left; color: var(--text-secondary); font-size: 13px; cursor: pointer; transition: background .12s, color .12s; }
 .assistant-navigation-session span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assistant-navigation-session svg { flex-shrink: 0; color: var(--muted); }
+.assistant-navigation-session svg.assistant-navigation-running { color: var(--green, var(--text-secondary)); }
 .assistant-navigation-session:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .assistant-navigation-session[aria-pressed=true] { background: var(--hover); color: var(--text); font-weight: 500; }
 .assistant-navigation-session[aria-pressed=true] svg { color: var(--text); }

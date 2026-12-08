@@ -66,6 +66,7 @@ export function listAssistantSlashCommands(
       description: translate('不打断主任务、不写入主上下文，快速插问一个临时问题'),
       acceptsArgs: true,
       requiresModel: true,
+      allowInline: true,
       allowWhileBusy: true,
     },
     {
@@ -113,6 +114,7 @@ export function listAssistantSlashCommands(
       name: 'compact',
       label: translate('压缩上下文'),
       description: translate('用模型摘要压缩较早对话，释放上下文窗口'),
+      allowInline: true,
     },
     {
       id: 'new',
@@ -120,12 +122,14 @@ export function listAssistantSlashCommands(
       aliases: ['reset'],
       label: translate('新建会话'),
       description: translate('开启一条全新的助手会话'),
+      allowInline: true,
     },
     {
       id: 'fork',
       name: 'fork',
       label: translate('分叉会话'),
       description: translate('从当前最新消息分叉一条新会话，保留上下文探索分支'),
+      allowInline: true,
     },
     {
       id: 'clear',
@@ -157,6 +161,7 @@ export function listAssistantSlashCommands(
       description: translate('查看当前记忆提供方，或带关键词检索长期记忆'),
       argHint: translate('[关键词]'),
       acceptsArgs: true,
+      allowInline: true,
     },
     {
       id: 'mcp',
@@ -177,6 +182,7 @@ export function listAssistantSlashCommands(
       description: flags.codingMode
         ? translate('当前已开启桌面代码编辑与终端能力，执行以切换为纯文档模式')
         : translate('当前为纯文档模式，执行以开启代码读写与终端能力'),
+      allowInline: true,
     });
   }
 
@@ -244,21 +250,72 @@ export function applySlashCommandFill(
   return { text: nextText, caret: before.length + token.length + suffix.length };
 }
 
-/** Parse a submitted prompt like `/compact` or `/memory 偏好` into a known slash command. */
+const inlineSlashTokenPattern =
+  /(^|[^a-zA-Z0-9._~:/\\-])\/([a-zA-Z0-9_-]+)(?![a-zA-Z0-9_/-]|\.[a-zA-Z0-9])/g;
+const workflowSlashCommandIds = new Set<SlashCommandId>(['plan', 'goal', 'grill-me', 'learn']);
+
+function stripInlineSlashToken(text: string, tokenStart: number, tokenEnd: number): string {
+  let before = text.slice(0, tokenStart);
+  let after = text.slice(tokenEnd);
+  if (/[ \t]+$/.test(before) && /^[ \t]+/.test(after)) {
+    before = before.replace(/[ \t]+$/, '');
+    after = ` ${after.replace(/^[ \t]+/, '')}`;
+  } else if (/[ \t]+$/.test(before) && (!after || after.startsWith('\n'))) {
+    before = before.replace(/[ \t]+$/, '');
+  } else if (/^[ \t]+/.test(after) && (!before || before.endsWith('\n'))) {
+    after = after.replace(/^[ \t]+/, '');
+  }
+  return `${before}${after}`.trim();
+}
+
+export function slashCommandRequiresModel(parsed: ParsedSlashCommand): boolean {
+  if (parsed.command.requiresModel) return true;
+  if (parsed.command.id === 'compact') return true;
+  if (
+    parsed.args &&
+    (parsed.command.id === 'new' || parsed.command.id === 'fork' || parsed.command.id === 'coding')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Parse a submitted prompt into a known slash command.
+ * Supports leading `/cmd [args]` for all commands, plus inline `... /cmd ...` for inline-enabled action commands
+ * (`btw`, `compact`, `new`, `fork`, `memory`, `coding`), ignoring URLs and file paths.
+ * Inline workflow modifiers (`plan`, `goal`, `grill-me`, `learn`) stay in the prompt for `resolveWorkflowRuntimePolicy`.
+ */
 export function parseSlashCommandInvocation(
   text: string,
   commands: readonly SlashCommandDefinition[],
 ): ParsedSlashCommand | null {
   const trimmed = text.trim();
-  const match = trimmed.match(/^\/([a-zA-Z0-9_-]+)(?:\s+([\s\S]*))?$/);
-  if (!match) return null;
-  const rawName = (match[1] ?? '').toLocaleLowerCase();
-  const args = (match[2] ?? '').trim();
-  const command = commands.find(
-    item =>
-      item.name.toLocaleLowerCase() === rawName ||
-      item.aliases?.some(alias => alias.toLocaleLowerCase() === rawName),
-  );
-  if (!command) return null;
-  return { command, args };
+  const findCommand = (rawName: string) =>
+    commands.find(
+      item =>
+        item.name.toLocaleLowerCase() === rawName ||
+        item.aliases?.some(alias => alias.toLocaleLowerCase() === rawName),
+    );
+
+  const leading = trimmed.match(/^\/([a-zA-Z0-9_-]+)(?:\s+([\s\S]*))?$/);
+  if (leading) {
+    const rawName = (leading[1] ?? '').toLocaleLowerCase();
+    const args = (leading[2] ?? '').trim();
+    const command = findCommand(rawName);
+    if (command) return { command, args };
+  }
+
+  for (const match of trimmed.matchAll(inlineSlashTokenPattern)) {
+    const rawName = (match[2] ?? '').toLocaleLowerCase();
+    const command = findCommand(rawName);
+    if (!command || !command.allowInline || workflowSlashCommandIds.has(command.id)) continue;
+    const prefixLength = (match[1] ?? '').length;
+    const tokenStart = (match.index ?? 0) + prefixLength;
+    const tokenEnd = (match.index ?? 0) + match[0].length;
+    const args = stripInlineSlashToken(trimmed, tokenStart, tokenEnd);
+    return { command, args };
+  }
+
+  return null;
 }

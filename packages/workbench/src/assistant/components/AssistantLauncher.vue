@@ -51,7 +51,7 @@ function greet(event: PointerEvent) {
 <style scoped>
 .assistant-launcher {
   position: absolute;
-  z-index: 8;
+  z-index: 14;
   right: 24px;
   bottom: max(20px, env(safe-area-inset-bottom, 0px));
   display: grid;
