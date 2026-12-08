@@ -4568,5 +4568,8 @@
   "此插件来自外部导入或工作区同步，需经此设备确认后才会运行代码。": "Dieses Plugin wurde extern importiert oder über einen Arbeitsbereich synchronisiert und benötigt auf diesem Gerät eine Freigabe, bevor Code ausgeführt wird.",
   "确认信任并授权插件": "Plugin vertrauen und autorisieren",
   "确认此插件权限后即可在当前设备运行。": "Prüfe und bestätige die Berechtigungen dieses Plugins, um es auf diesem Gerät auszuführen.",
-  "高风险": "Hohes Risiko"
+  "高风险": "Hohes Risiko",
+  "{0} 已安装并自动授权运行": "{0} installiert und automatisch zur Ausführung autorisiert",
+  "{0} 已安装为全局插件并自动授权运行": "{0} global installiert und automatisch zur Ausführung autorisiert",
+  "{0} 已安装，请确认信任后运行": "{0} installiert; zum Ausführen Vertrauen bestätigen"
 }

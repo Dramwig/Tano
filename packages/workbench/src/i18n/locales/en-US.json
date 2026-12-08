@@ -4568,5 +4568,8 @@
   "此插件来自外部导入或工作区同步，需经此设备确认后才会运行代码。": "This plugin was imported externally or synced from a workspace and requires approval on this device before running code.",
   "确认信任并授权插件": "Trust and authorize plugin",
   "确认此插件权限后即可在当前设备运行。": "Review and approve this plugin's permissions to run it on this device.",
-  "高风险": "High risk"
+  "高风险": "High risk",
+  "{0} 已安装并自动授权运行": "{0} installed and automatically authorized to run",
+  "{0} 已安装为全局插件并自动授权运行": "{0} installed globally and automatically authorized to run",
+  "{0} 已安装，请确认信任后运行": "{0} installed; confirm trust to run"
 }

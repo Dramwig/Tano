@@ -4568,5 +4568,8 @@
   "此插件来自外部导入或工作区同步，需经此设备确认后才会运行代码。": "Este complemento procede de una importación externa o de una sincronización de espacio de trabajo y requiere confirmación en este dispositivo antes de ejecutar código.",
   "确认信任并授权插件": "Confiar y autorizar complemento",
   "确认此插件权限后即可在当前设备运行。": "Revisa y aprueba los permisos de este complemento para ejecutarlo en este dispositivo.",
-  "高风险": "Alto riesgo"
+  "高风险": "Alto riesgo",
+  "{0} 已安装并自动授权运行": "{0} instalado y autorizado automáticamente para ejecutarse",
+  "{0} 已安装为全局插件并自动授权运行": "{0} instalado globalmente y autorizado automáticamente para ejecutarse",
+  "{0} 已安装，请确认信任后运行": "{0} instalado; confirma tu confianza para ejecutarlo"
 }

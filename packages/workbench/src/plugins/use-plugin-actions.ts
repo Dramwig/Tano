@@ -71,8 +71,17 @@ export function usePluginActions(
           workspace,
           scope === 'user' ? { allWorkspaces: true } : undefined,
         );
+        if (store.workspace?.id === workspace) {
+          status.value =
+            scope === 'user'
+              ? t('{0} 已安装为全局插件并自动授权运行', [manifest.name])
+              : t('{0} 已安装并自动授权运行', [manifest.name]);
+        }
       } else {
         pendingTrustId.value = installed.manifest.id;
+        if (store.workspace?.id === workspace) {
+          status.value = t('{0} 已安装，请确认信任后运行', [manifest.name]);
+        }
       }
     }
   }
