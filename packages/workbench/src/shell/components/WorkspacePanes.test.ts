@@ -327,3 +327,43 @@ it('keeps the original narrow edge active while its visible pane is squeezed awa
     delete (document as Partial<Document>).elementFromPoint;
   }
 });
+
+it('animates split layout changes smoothly, skips during pointer resize, and respects reduced motion', async () => {
+  const originalMatchMedia = window.matchMedia;
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+  });
+  try {
+    const { id } = await mountPanes('right', true);
+    const layoutEl = root.querySelector<HTMLElement>('.workspace-layout')!;
+    expect(layoutEl.classList.contains('workspace-layout-animating')).toBe(false);
+
+    // Splitting adds a new pane with entering class and activates layout transition.
+    fixture.store.layout = dockLayout(fixture.store.layout, 'b', { paneId: id, side: 'bottom' });
+    await nextTick();
+    expect(layoutEl.classList.contains('workspace-layout-animating')).toBe(true);
+    const panes = [...root.querySelectorAll<HTMLElement>('.workspace-pane')];
+    expect(panes.some((pane) => pane.classList.contains('workspace-pane-entering'))).toBe(true);
+
+    // Starting a pointer resize cancels transitions immediately for 1:1 tracking.
+    const divider = root.querySelector<HTMLElement>('.pane-divider')!;
+    divider.setPointerCapture = vi.fn();
+    divider.hasPointerCapture = vi.fn(() => false);
+    divider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }));
+    await nextTick();
+    expect(layoutEl.classList.contains('workspace-layout-resizing')).toBe(true);
+    expect(layoutEl.classList.contains('workspace-layout-animating')).toBe(false);
+    divider.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 }));
+    await nextTick();
+
+    // Reduced interface motion suppresses split layout animations.
+    document.documentElement.dataset.motion = 'reduced';
+    fixture.store.paneDrop = { paneId: id, side: 'left' };
+    await nextTick();
+    expect(layoutEl.classList.contains('workspace-layout-animating')).toBe(false);
+  } finally {
+    delete document.documentElement.dataset.motion;
+    Object.defineProperty(window, 'matchMedia', { configurable: true, value: originalMatchMedia });
+  }
+});

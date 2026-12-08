@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { t } from '../../i18n/i18n';
 import { isElement, isHTMLElement, ownerWindow } from '@tano/editor/dom-realm';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { MOTION_DURATION, reducedMotion } from '@tano/editor/motion';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { layoutGeometry, mapLayout, newPane, panePreviewRects } from '../layout/pane-layout';
 import type { LayoutRect } from '../layout/pane-layout';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -31,10 +32,14 @@ const host = ref<HTMLElement>();
 const contentWidth = ref<number>();
 let resizeObserver: ResizeObserver | undefined;
 onMounted(() => {
+  hasMounted = true;
   if (!host.value) return;
   const Observer = ownerWindow(host.value).ResizeObserver;
   if (!Observer) return;
-  resizeObserver = new Observer(([entry]) => { contentWidth.value = entry.contentRect.width; });
+  resizeObserver = new Observer(([entry]) => {
+    clearLayoutMotion();
+    contentWidth.value = entry.contentRect.width;
+  });
   resizeObserver.observe(host.value);
 });
 const committed = computed(() => layoutGeometry(windowLayout.value));
@@ -103,9 +108,77 @@ function focusPaneFromEvent(event: Event, paneId: string) {
 type Divider = ReturnType<typeof layoutGeometry>['dividers'][number];
 let resizing: { divider: Divider; pointer: number; target: HTMLElement; bounds: DOMRect } | undefined;
 const isResizing = ref(false);
+const layoutAnimating = ref(false);
+const enteringPaneIds = ref<Set<string>>(new Set());
+let hasMounted = false;
+let knownPaneIds = new Set<string>();
+let layoutMotionTimer: ReturnType<typeof setTimeout> | undefined;
+let enterMotionTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearLayoutMotion() {
+  clearTimeout(layoutMotionTimer);
+  clearTimeout(enterMotionTimer);
+  layoutMotionTimer = undefined;
+  enterMotionTimer = undefined;
+  layoutAnimating.value = false;
+  if (enteringPaneIds.value.size) enteringPaneIds.value = new Set();
+}
+
+const layoutMotionSignature = computed(() => {
+  if (props.loading || singlePane.value) return '';
+  const paneSig = displayed.value
+    .filter((item) => !item.hidden)
+    .map(
+      ({ pane, rect }) =>
+        `${pane.id}:${rect.left.toFixed(4)},${rect.top.toFixed(4)},${rect.width.toFixed(4)},${rect.height.toFixed(4)}`,
+    )
+    .join('|');
+  const divSig = geometry.value.dividers
+    .map(
+      (divider) =>
+        `${divider.id}:${divider.rect.left.toFixed(4)},${divider.rect.top.toFixed(4)},${divider.ratio.toFixed(4)}`,
+    )
+    .join('|');
+  return `${paneSig}#${divSig}`;
+});
+
+watch(
+  layoutMotionSignature,
+  (nextSig, prevSig) => {
+    const currentVisibleIds = new Set(
+      displayed.value.filter((item) => !item.hidden).map((item) => item.pane.id),
+    );
+    if (!hasMounted || !prevSig || !nextSig || nextSig === prevSig) {
+      knownPaneIds = currentVisibleIds;
+      return;
+    }
+    if (isResizing.value || reducedMotion()) {
+      clearLayoutMotion();
+      knownPaneIds = currentVisibleIds;
+      return;
+    }
+    const added = [...currentVisibleIds].filter((id) => !knownPaneIds.has(id));
+    knownPaneIds = currentVisibleIds;
+    layoutAnimating.value = true;
+    clearTimeout(layoutMotionTimer);
+    layoutMotionTimer = setTimeout(() => {
+      layoutAnimating.value = false;
+    }, MOTION_DURATION.smooth + 40);
+    if (added.length) {
+      enteringPaneIds.value = new Set(added);
+      clearTimeout(enterMotionTimer);
+      enterMotionTimer = setTimeout(() => {
+        enteringPaneIds.value = new Set();
+      }, MOTION_DURATION.smooth);
+    }
+  },
+  { flush: 'sync', immediate: true },
+);
+
 function startResize(event: PointerEvent, divider: Divider) {
   if (event.button !== 0 || !host.value) return;
   const target = event.currentTarget as HTMLElement;
+  clearLayoutMotion();
   resizing = { divider, pointer: event.pointerId, target, bounds: host.value.getBoundingClientRect() };
   isResizing.value = true;
   target.setPointerCapture(event.pointerId);
@@ -133,11 +206,11 @@ function resizeKey(event: KeyboardEvent, divider: Divider) {
   event.preventDefault();
   store.resizeSplit(divider.id, event.key === 'Home' ? .5 : divider.ratio + (event.key === keys[0] ? -.05 : .05));
 }
-onBeforeUnmount(() => { endResize(); resizeObserver?.disconnect(); });
+onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.disconnect(); });
 </script>
 
 <template>
-  <div class="workspace-layout">
+  <div class="workspace-layout" :class="{ 'workspace-layout-animating': layoutAnimating, 'workspace-layout-resizing': isResizing }">
     <div v-if="!singlePane && showTabs && $slots.tabs" class="workspace-pane-tabbars">
       <div v-for="{ pane, rect, hidden } in tabbarPanes.filter(item => item.rect.top === 0)" :key="pane.id"
         v-show="!hidden" class="workspace-pane-tabbar" :inert="hidden"
@@ -155,7 +228,7 @@ onBeforeUnmount(() => { endResize(); resizeObserver?.disconnect(); });
           :data-dock-pane-id="pane.id" :style="rectStyle(rect)" aria-hidden="true" />
         <section
           v-for="{ pane, rect, hidden, topTabbar } in displayed" :key="pane.id" v-show="!hidden" class="workspace-pane" :inert="hidden"
-          :class="{ 'workspace-pane-active': !hidden && pane.id === visibleActivePaneId, 'workspace-pane-top': rect.top === 0, 'workspace-pane-external-tabs': !singlePane && showTabs && topTabbar && !!$slots.tabs }"
+          :class="{ 'workspace-pane-active': !hidden && pane.id === visibleActivePaneId, 'workspace-pane-top': rect.top === 0, 'workspace-pane-external-tabs': !singlePane && showTabs && topTabbar && !!$slots.tabs, 'workspace-pane-entering': enteringPaneIds.has(pane.id) }"
           :data-pane-id="pane.id" :style="rectStyle(rect)" :aria-label="showTabs ? t('文档标签组') : t('文档内容')"
           @pointerdown.capture="focusPaneFromPointer($event, pane.id)" @focusin="focusPaneFromEvent($event, pane.id)"
         >
@@ -215,8 +288,64 @@ onBeforeUnmount(() => { endResize(); resizeObserver?.disconnect(); });
 .workspace-panes-resizing { user-select: none; }
 .workspace-panes-resizing :deep(.document-layout) { pointer-events: none; }
 .pane-dock-region { position: absolute; pointer-events: none; }
-.pane-dock-preview { position: absolute; z-index: 20; pointer-events: none; border-radius: 7px; background: color-mix(in srgb, var(--green) 20%, var(--paper)); display: grid; place-items: center; }
+.pane-dock-preview {
+  position: absolute;
+  z-index: 20;
+  pointer-events: none;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--green) 20%, var(--paper));
+  display: grid;
+  place-items: center;
+  animation: workspace-pane-preview-enter var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1));
+  transition:
+    left var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1)),
+    top var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1)),
+    width var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1)),
+    height var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1));
+}
 .pane-dock-preview span { padding: 6px 10px; border-radius: 6px; background: var(--paper); color: var(--green); font-size: 12px; }
+.workspace-layout-animating:not(.workspace-layout-resizing) .workspace-pane,
+.workspace-layout-animating:not(.workspace-layout-resizing) .pane-divider {
+  transition:
+    left var(--motion-spring, 320ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1)),
+    top var(--motion-spring, 320ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1)),
+    width var(--motion-spring, 320ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1)),
+    height var(--motion-spring, 320ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.workspace-layout-animating:not(.workspace-layout-resizing) .workspace-pane-tabbar {
+  transition:
+    left var(--motion-spring, 320ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1)),
+    width var(--motion-spring, 320ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.workspace-pane-entering {
+  animation: workspace-pane-enter var(--motion-base, 220ms) var(--ease-spring-smooth, cubic-bezier(0.22, 1, 0.36, 1));
+}
+@keyframes workspace-pane-enter {
+  from { opacity: 0.01; scale: 0.985; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes workspace-pane-preview-enter {
+  from { opacity: 0; scale: 0.97; }
+  to { opacity: 1; scale: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-layout-animating .workspace-pane,
+  .workspace-layout-animating .pane-divider,
+  .workspace-layout-animating .workspace-pane-tabbar,
+  .pane-dock-preview {
+    transition: none;
+    animation: none;
+  }
+  .workspace-pane-entering { animation: none; }
+}
+:global(:root[data-motion='reduced']) .workspace-layout-animating .workspace-pane,
+:global(:root[data-motion='reduced']) .workspace-layout-animating .pane-divider,
+:global(:root[data-motion='reduced']) .workspace-layout-animating .workspace-pane-tabbar,
+:global(:root[data-motion='reduced']) .pane-dock-preview {
+  transition: none;
+  animation: none;
+}
+:global(:root[data-motion='reduced']) .workspace-pane-entering { animation: none; }
 .workspace-panes-multiple :deep(.editor-scroll) {
   --document-inset-start: clamp(18px, 5cqw, 60px);
   --document-inset-end: clamp(18px, 5cqw, 60px);
