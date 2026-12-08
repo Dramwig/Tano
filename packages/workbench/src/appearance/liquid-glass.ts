@@ -68,7 +68,12 @@ const kinds: SurfaceKind[] = [
   // check below also skips hidden panes, so a settings tab and an editor get one lens each.
   { selector: '.workspace-pane-surface, .main-column.workspace-card:not(:has(.workspace-pane))', when: root => root.dataset.layout !== 'islands' },
   { selector: '.document-main', when: root => root.dataset.layout === 'document' },
-  { selector: '.settings-backdrop:not(.settings-tabbed) .settings-main', when: () => true },
+  // Only the native settings window: in the modal the dialog frosts the workbench itself, and its own
+  // backdrop-filter makes it the backdrop root, so a lens on the page would only sample the dialog's tint
+  // and darken the page (axis-material-glass.css, --tano-surface-split).
+  { selector: '.settings-backdrop.settings-windowed .settings-main', when: () => true },
+  // The modal dialog is itself the pane of glass over the workbench: a sharp refracting rim around a frosted core.
+  { selector: '.settings-backdrop:not(.settings-tabbed, .settings-windowed) > .settings-dialog', when: () => true },
   { selector: '.selection-toolbar .selection-format-toolbar', when: () => true },
 ];
 const svgNamespace = 'http://www.w3.org/2000/svg';
@@ -226,7 +231,7 @@ export class LiquidGlassController {
     // Scrolling paper, settings dialogs and the sliding drawer must sample their own
     // backdrop and follow their container's clipping and movement.
     const capsule = element.classList.contains('selection-format-toolbar');
-    const local = capsule || element.matches('.document-main, .settings-main, .compact-layout .sidebar-surface');
+    const local = capsule || element.matches('.document-main, .settings-main, .settings-dialog, .compact-layout .sidebar-surface');
     let surface = this.surfaces.get(element);
     if (surface?.refract && local !== element.hasAttribute('data-liquid-local')) {
       this.untrack(element);
@@ -260,7 +265,9 @@ export class LiquidGlassController {
       const key = [w, h, surface.look.radius].join('|');
       if (key !== surface.shapeKey) {
         surface.shapeKey = key;
-        this.applyFilter(surface, element, w, h, Math.min(surface.look.radius, w, h));
+        // A floating dialog lies over busy workbench content, so only its rim stays clear.
+        const frost = element.classList.contains('settings-dialog') ? { blur: 14, edge: Math.round(Math.min(w, h) * 0.035) + 12 } : undefined; // glassMap's bevel
+        this.applyFilter(surface, element, w, h, Math.min(surface.look.radius, w, h), undefined, undefined, frost);
       }
       return;
     }
@@ -398,9 +405,9 @@ export class LiquidGlassController {
   }
 
   private applyFilter(surface: Surface, target: HTMLElement, width: number, height: number, radius: number, contour?: string,
-    seam?: { right: number; bottom: number; bezel: number }) {
+    seam?: { right: number; bottom: number; bezel: number }, frost?: { blur: number; edge: number }) {
     const map = glassMap(width, height, radius, contour);
-    const seamKey = seam ? [seam.right, seam.bottom, seam.bezel].join('|') : '';
+    const seamKey = (seam ? [seam.right, seam.bottom, seam.bezel].join('|') : '') + (frost ? `|frost:${frost.blur}:${frost.edge}` : '');
     const pad = target.hasAttribute('data-static-desk') ? glassSamplePadding : 0;
     const filterWidth = width + 2 * pad, filterHeight = height + 2 * pad;
     if (surface.filter?.getAttribute('width') === String(filterWidth) && surface.filter.getAttribute('height') === String(filterHeight)
@@ -438,6 +445,17 @@ export class LiquidGlassController {
       filter.append(make('feGaussianBlur', { ...size, stdDeviation: String(pad / 6), result: 'lensMask' }));
       filter.append(make('feComposite', { in: 'refracted', in2: 'lensMask', operator: 'in' }));
       filter.append(make('feComposite', { in2: 'SourceGraphic', operator: 'over' }));
+    }
+    if (frost) {
+      // Frost the core and feather it into the refracting rim, so the bevel bends sharp content
+      // (refraction of an already blurred image is invisible) while text behind the middle is unreadable.
+      const inset = Math.min(frost.edge, width / 4, height / 4);
+      filter.append(make('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: String(frost.blur), edgeMode: 'duplicate', result: 'frosted' }));
+      filter.append(make('feFlood', { x: String(inset), y: String(inset), width: String(Math.max(0, width - 2 * inset)),
+        height: String(Math.max(0, height - 2 * inset)), 'flood-color': 'white', result: 'core' }));
+      filter.append(make('feGaussianBlur', { ...size, in: 'core', stdDeviation: String(inset / 3), result: 'coreMask' }));
+      filter.append(make('feComposite', { in: 'frosted', in2: 'coreMask', operator: 'in', result: 'frostedCore' }));
+      filter.append(make('feComposite', { in: 'frostedCore', in2: 'refracted', operator: 'over' }));
     }
     this.container().append(filter);
     surface.filter = filter;

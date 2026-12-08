@@ -424,6 +424,11 @@ button:hover {
 .sidebar-resizing * {
   cursor: col-resize !important;
 }
+:root.assistant-sidebar-resizing,
+:root.assistant-sidebar-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
 .sidebar-enter-active,
 .sidebar-leave-active {
   overflow: hidden;
@@ -1042,10 +1047,13 @@ button:hover {
   display: contents;
 }
 .assistant-fullscreen-host {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
   display: flex;
-  flex: 1;
   min-width: 0;
   min-height: 0;
+  background: var(--workbench-front, var(--paper));
 }
 .main-column {
   --topbar-height: var(--workbench-topbar-height);

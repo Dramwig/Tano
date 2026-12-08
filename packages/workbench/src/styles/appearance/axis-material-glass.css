@@ -256,7 +256,7 @@
   :root[data-material='builtin:liquid'] .desktop-tab[data-liquid-joined-tab] .desktop-tab-corners { display: none; }
 
   /* Refracting lens paints the frame below the workbench content. */
-  :root[data-material='builtin:liquid'][data-liquid-refraction] [data-liquid-glass] {
+  :root[data-material='builtin:liquid'][data-liquid-refraction] [data-liquid-glass]:not(.settings-dialog) {
     --glass-specular: 0 0 0 0 transparent;
   }
   :root[data-material='builtin:liquid'][data-liquid-refraction] :is(.sidebar-surface, .workspace-card, .document-main, .workspace-pane-surface)[data-liquid-glass] {
@@ -340,23 +340,51 @@
     background: var(--workbench-front);
   }
 
-  /* Viewport-sized wallpaper clip on animated modal settings dialog. */
-  :root:is([data-material='builtin:frost'], [data-material='builtin:liquid'])[data-glass-wallpaper] .settings-backdrop:not(.settings-tabbed, .settings-windowed) > .settings-dialog {
-    isolation: isolate;
-    background: none;
+  /* The modal settings dialog floats over the workbench as a pane of glass: the workbench (not a fresh copy
+     of the wallpaper) shows through its frosted back panel, while the rest of the window keeps the usual
+     light veil. Anything with opacity < 1 or its own backdrop-filter becomes the backdrop root of its
+     children, so the backdrop element itself stays plain: its veil moves to ::before and surface-motion.ts
+     fades that veil and the dialog separately (--tano-surface-split). A native settings window has nothing
+     behind it and keeps painting the desk (rules above). */
+  :root:is([data-material='builtin:frost'], [data-material='builtin:liquid']) {
+    --glass-modal-filter: blur(28px) saturate(160%);
+    --glass-dialog-back: var(--glass-fill);
   }
-  :root:is([data-material='builtin:frost'], [data-material='builtin:liquid'])[data-glass-wallpaper] .settings-backdrop:not(.settings-tabbed, .settings-windowed) > .settings-dialog::before {
+  :root:is([data-material='builtin:frost'], [data-material='builtin:liquid']) .settings-backdrop:not(.settings-tabbed, .settings-windowed) {
+    --tano-surface-split: 1;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  :root:is([data-material='builtin:frost'], [data-material='builtin:liquid']) .settings-backdrop:not(.settings-tabbed, .settings-windowed)::before {
     content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 100vw;
-    height: 100dvh;
-    translate: -50% -50%;
+    position: fixed;
+    inset: 0;
     z-index: -1;
     pointer-events: none;
-    background: var(--workbench-back-paint);
-    background-attachment: scroll;
+    background: var(--backdrop);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+  }
+  :root:is([data-material='builtin:frost'], [data-material='builtin:liquid']) .settings-backdrop:not(.settings-tabbed, .settings-windowed) > .settings-dialog.workbench-modal-surface {
+    background: var(--glass-dialog-back);
+    -webkit-backdrop-filter: var(--glass-modal-filter);
+    backdrop-filter: var(--glass-modal-filter);
+  }
+  /* Liquid: liquid-glass.ts gives the dialog its own filter, a clear refracting rim around a frosted core
+     (the blur lives inside that filter). Its edge is the refraction itself: no stroke, outline or inset bevel
+     shadow (the opaque modal border and the dark frame read as a picture frame around the glass), only the
+     directional highlights and the drop shadow, like the island sheets. */
+  :root[data-material='builtin:liquid'] {
+    --glass-dialog-back: color-mix(in srgb, var(--paper) min(var(--liquid-panel-strength) + 6%, 100%), transparent);
+  }
+  :root[data-material='builtin:liquid'] .settings-backdrop:not(.settings-tabbed, .settings-windowed) > .settings-dialog.workbench-modal-surface {
+    border-color: transparent;
+    box-shadow: var(--glass-specular), var(--glass-drop);
+  }
+  :root[data-material='builtin:liquid'] .settings-backdrop:not(.settings-tabbed, .settings-windowed) > .settings-dialog.workbench-modal-surface[data-liquid-local] {
+    -webkit-backdrop-filter: var(--liquid-filter) saturate(170%) brightness(1.04);
+    backdrop-filter: var(--liquid-filter) saturate(170%) brightness(1.04);
   }
 
   /* Respect "reduce transparency", and stay readable where backdrop blur is unavailable. */

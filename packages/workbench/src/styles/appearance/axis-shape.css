@@ -9,9 +9,9 @@
   .settings-font-controls button, .pc-button, .primary-button,
   .modal input, .modal button,
   /* The floating assistant is a dialog-role surface with its own pill and circle controls;
-     the command palette search input is an inline transparent header field. */
+     the command palette and composite search wrappers contain inline transparent inputs. */
   [data-surface-role='dialog']:not(.assistant-panel) :is(select, button),
-  [data-surface-role='dialog']:not(.assistant-panel, .command-palette) input,
+  [data-surface-role='dialog']:not(.assistant-panel, .command-palette) input:not(.settings-search input, .plugin-ui-search input),
   .tano-editor-panel button
 ):not([role='switch']) {
   /* Switches are pills in every shape; the dialog-wide button sweep must not square them off. */
@@ -19,8 +19,11 @@
 }
 
 :root[data-shape-theme] :is(
-  .settings-row select, .settings-row input, .modal input, [data-surface-role='dialog']:not(.assistant-panel, .command-palette) :is(input, select)
-) {
+  .settings-row select, .settings-row input, .modal input,
+  [data-surface-role='dialog']:not(.assistant-panel, .command-palette) select,
+  [data-surface-role='dialog']:not(.assistant-panel, .command-palette) input:not(.settings-search input, .plugin-ui-search input)
+):not(.tano-field *, [type='checkbox'], [type='radio']) {
+  /* Inputs inside a composite .tano-field are bare; the wrapper owns the padding. */
   padding-block: var(--space-control-y);
   padding-left: var(--space-control-x);
 }

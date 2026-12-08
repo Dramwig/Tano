@@ -81,7 +81,12 @@
   background: var(--surface);
 }
 :root[data-theme='dark'] .assistant-question-card {
+  --assistant-question-bg: var(--surface);
+  --assistant-question-line: var(--line-strong);
   background: var(--surface);
+}
+:root[data-theme='dark'] .assistant-question-card:focus-within {
+  border-color: var(--control-border);
 }
 :root[data-theme='dark'] .comment-composer textarea::placeholder,
 :root[data-theme='dark'] .assistant-generation-hint,
@@ -92,12 +97,12 @@
 :root[data-theme='dark'] .tano-block-handle {
   color: var(--muted);
 }
-:root[data-theme='dark'] .assistant-send:disabled {
+:root[data-theme='dark'] :is(.assistant-send, .assistant-question-send):disabled {
   background: var(--hover);
   color: var(--control-border);
 }
 :root[data-theme='dark'] .assistant-context { border-color: var(--line-strong); }
-:root[data-theme='dark'] :is(.assistant-compose-model, .assistant-compose-tool, .assistant-compose-reasoning):is(:hover, [aria-expanded='true']) {
+:root[data-theme='dark'] :is(.assistant-compose-model, .assistant-compose-tool, .assistant-compose-reasoning, .assistant-question-prev, .assistant-question-skip):is(:hover, [aria-expanded='true']):not(:disabled) {
   background: var(--hover);
 }
 

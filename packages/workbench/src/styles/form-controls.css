@@ -1,0 +1,248 @@
+/* Form control skin (loaded in @layer surface-roles, after surface-roles.css).
+   One look for text fields, selects, number fields and textareas inside any `.tano-form`
+   scope (the settings panel and its configuration dialogs): same height, border, fill,
+   hover, focus, invalid and disabled states, and a styled option list where the engine
+   supports customizable <select>.
+
+   Selectors are wrapped in :where() so source order alone decides between rest/hover/focus;
+   components only set layout (width, flex, margins) and must not restyle borders or fills.
+   A composite field (input + icon/unit) puts `.tano-field` on the wrapper; the wrapper takes
+   the skin and the inner input is bare. Checkboxes, radios and ranges keep native rendering. */
+
+:root {
+  --field-height: 34px;
+  --field-font-size: 13px;
+  --field-bg: var(--surface);
+  --field-bg-focus: var(--paper);
+  --field-border: var(--surface-control-border);
+  --field-border-hover: color-mix(in srgb, var(--text) 22%, var(--surface-control-border));
+  --field-border-focus: var(--surface-focus-border);
+  --field-ring: 0 0 0 3px color-mix(in srgb, var(--green) 11%, transparent);
+  --field-ring-invalid: 0 0 0 3px color-mix(in srgb, var(--danger) 14%, transparent);
+  /* Placeholders sit clearly below entered text (--text) so an empty field never reads as filled. */
+  --field-placeholder: color-mix(in srgb, var(--muted) 58%, transparent);
+  --field-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23676d77' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
+}
+/* 16px text avoids iOS focus zoom (mirrors mobile.css, which this layer outranks). */
+:root.touch-layout {
+  --field-font-size: max(16px, 1em);
+}
+:root[data-theme='dark'] {
+  --field-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23b8c0c9' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E");
+}
+
+/* ---- Rest ---------------------------------------------------------------- */
+:where(.tano-form) :where(
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='hidden'], [type='button'], [type='submit'], [type='reset'], [type='image']),
+  select,
+  textarea
+):where(:not(.tano-field *, .settings-search *, .plugin-ui-search *, [data-control='bare'])),
+:where(.tano-form) :where(.tano-field) {
+  box-sizing: border-box;
+  min-height: var(--field-height);
+  padding: var(--space-control-y, 6px) var(--space-control-x, 10px);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  background-color: var(--field-bg);
+  box-shadow: var(--surface-control-shadow);
+  /* Family comes from the base reset (font: inherit), so a component may opt into mono. */
+  font-size: var(--field-font-size);
+  line-height: 20px;
+  outline: none;
+  transition:
+    border-color var(--motion-base) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard),
+    background-color var(--motion-base) var(--ease-standard);
+}
+
+:where(.tano-form) :where(textarea):where(:not(.tano-field *, [data-control='bare'])) {
+  padding-block: 8px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+:where(.tano-form) :where(select):where(:not(.tano-field *, [data-control='bare'])) {
+  appearance: none;
+  padding-right: 30px;
+  background-image: var(--field-chevron);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Number fields: no native spinner; arrow keys still step the value. */
+:where(.tano-form) :where(input[type='number']) {
+  appearance: textfield;
+  font-variant-numeric: tabular-nums;
+}
+:where(.tano-form) :where(input[type='number'])::-webkit-inner-spin-button,
+:where(.tano-form) :where(input[type='number'])::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+:where(.tano-form) :where(input, textarea)::placeholder {
+  color: var(--field-placeholder);
+  opacity: 1;
+}
+/* Masked "already saved" placeholders (e.g. •••• for a stored key) read as content. */
+:where(.tano-form) :where([data-placeholder-tone='strong'])::placeholder {
+  color: var(--text);
+  letter-spacing: 1px;
+}
+
+/* ---- Composite field: wrapper is the control, inner input is bare --------- */
+:where(.tano-form) :where(.tano-field) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-block: 0;
+  color: var(--muted);
+  cursor: text;
+}
+:where(.tano-form) :where(.tano-field) :where(input, select, textarea) {
+  flex: 1;
+  min-width: 0;
+  min-height: calc(var(--field-height) - 2px);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--text);
+  background: transparent;
+  box-shadow: none;
+  font-size: inherit;
+  outline: none;
+  animation: none;
+}
+:where(.tano-form) :where(.tano-field-affix) {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ---- Hover ----------------------------------------------------------------- */
+:where(.tano-form) :where(input, select, textarea):where(:not(.tano-field *, .settings-search *, .plugin-ui-search *, [data-control='bare'])):where(:hover:not(:disabled, :focus)),
+:where(.tano-form) :where(.tano-field):where(:hover:not(:focus-within, :has(:disabled))) {
+  border-color: var(--field-border-hover);
+}
+
+/* ---- Focus: one ring for every field (replaces the global offset outline) --- */
+:where(.tano-form) :where(input, select, textarea):where(:not(.tano-field *, .settings-search *, .plugin-ui-search *, [data-control='bare'])):where(:focus),
+:where(.tano-form) :where(.tano-field):where(:focus-within) {
+  border-color: var(--field-border-focus);
+  background-color: var(--field-bg-focus);
+  box-shadow: var(--field-ring);
+  outline: none;
+}
+
+/* ---- Invalid (only after the user has interacted) ------------------------- */
+:where(.tano-form) :where(input, select, textarea):where(:not(.tano-field *, [data-control='bare'])):where(:user-invalid),
+:where(.tano-form) :where(.tano-field):where(:has(:user-invalid)) {
+  border-color: var(--danger);
+}
+:where(.tano-form) :where(input, select, textarea):where(:not(.tano-field *, [data-control='bare'])):where(:user-invalid:focus),
+:where(.tano-form) :where(.tano-field):where(:has(:user-invalid:focus)) {
+  box-shadow: var(--field-ring-invalid);
+}
+
+/* ---- Disabled / read-only -------------------------------------------------- */
+:where(.tano-form) :where(input, select, textarea):where(:not(.tano-field *, .settings-search *, .plugin-ui-search *, [data-control='bare'])):where(:disabled),
+:where(.tano-form) :where(.tano-field):where(:has(:disabled)) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+:where(.tano-form) :where(.tano-field) :where(:disabled) {
+  cursor: not-allowed;
+}
+
+/* ---- Option list -------------------------------------------------------------
+   Chromium (WebView2) renders a styled picker; WebKit keeps the native menu but the
+   closed select above already matches the other fields. */
+@supports (appearance: base-select) {
+  :where(.tano-form) :where(select):where(:not(.tano-field *, [data-control='bare'])),
+  :where(.tano-form) :where(select):where(:not(.tano-field *, [data-control='bare']))::picker(select) {
+    appearance: base-select;
+  }
+  :where(.tano-form) :where(select):where(:not(.tano-field *, [data-control='bare'])) {
+    display: inline-flex;
+    align-items: center;
+    overflow: hidden;
+  }
+  :where(.tano-form) :where(select)::picker-icon {
+    display: none;
+  }
+  :where(.tano-form) :where(select):where(:open) {
+    border-color: var(--field-border-focus);
+    background-color: var(--field-bg-focus);
+    box-shadow: var(--field-ring);
+  }
+  :where(.tano-form) :where(select)::picker(select) {
+    box-sizing: border-box;
+    /* Open below the field like a menu; flip above only when it does not fit.
+       (The UA default `most-block-size` opens upward whenever there is more room above.) */
+    position-area: block-end span-inline-end;
+    position-try-order: normal;
+    position-try-fallbacks: flip-block;
+    min-width: anchor-size(width);
+    max-height: min(320px, 60dvh);
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid var(--surface-popover-border);
+    border-radius: calc(var(--radius-control) + 2px);
+    color: var(--text);
+    background: var(--surface-raised);
+    box-shadow: var(--surface-popover-shadow);
+    font-size: var(--field-font-size);
+    opacity: 1;
+    translate: 0 0;
+    transition:
+      opacity var(--motion-quick) var(--ease-standard),
+      translate var(--motion-base) var(--ease-spring-smooth),
+      overlay var(--motion-quick) allow-discrete,
+      display var(--motion-quick) allow-discrete;
+  }
+  @starting-style {
+    :where(.tano-form) :where(select):where(:open)::picker(select) {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+  :where(.tano-form) :where(select) :where(option) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 30px;
+    padding: 5px 8px 5px 10px;
+    border-radius: max(3px, calc(var(--radius-control) - 2px));
+    color: var(--text);
+    background: transparent;
+    line-height: 20px;
+    white-space: nowrap;
+    outline: none;
+    cursor: pointer;
+    transition: background-color var(--motion-quick) var(--ease-standard);
+  }
+  :where(.tano-form) :where(select) :where(option):where(:hover, :focus-visible) {
+    background: var(--hover);
+  }
+  :where(.tano-form) :where(select) :where(option):where(:checked) {
+    font-weight: 500;
+  }
+  :where(.tano-form) :where(select) :where(option):where(:disabled) {
+    color: var(--muted);
+    cursor: default;
+  }
+  :where(.tano-form) :where(select) :where(option)::checkmark {
+    order: 1;
+    width: 14px;
+    height: 14px;
+    margin-inline-start: auto;
+    content: '';
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 7.4 2.6 2.6L11 4.6'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+}

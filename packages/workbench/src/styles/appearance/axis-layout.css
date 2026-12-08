@@ -86,7 +86,7 @@
     margin-left: calc(var(--island-gap) / 2);
   }
   /* The desk gap already separates split cards: no divider hairline and no tab-strip corner patch. */
-  :root[data-layout='islands'] .pane-divider::before { display: none; }
+  :root[data-layout='islands'] .pane-divider { --pane-divider-line: transparent; }
   /* Islands draw their own front panels (the cards), so the generic page surface is not used. */
   :root[data-layout='islands'] .workspace-pane-surface { display: none; }
   :root[data-layout='islands'] .workspace-pane-tabbar + .workspace-pane-tabbar::before { display: none; }
@@ -169,6 +169,11 @@
     border: var(--surface-sheet-border);
     border-radius: var(--radius-card);
     box-shadow: var(--surface-sheet-shadow);
+  }
+  /* The page card scrolls itself: keep the scrollbar out of its rounded corners, where the thumb's cap would
+     cross the card's corner edge and read as a stray dot at the top. */
+  :root[data-layout='islands'] .settings-backdrop:not(.settings-tabbed) .settings-main::-webkit-scrollbar-track {
+    margin-block: var(--radius-card);
   }
   /* The window actions float over the page card, so they keep its inset. */
   :root[data-layout='islands'] .settings-backdrop:not(.settings-tabbed) .settings-close {

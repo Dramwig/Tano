@@ -178,10 +178,15 @@ function run(surface: Surface, opening: boolean, done: () => void = () => {}) {
   }));
   const easing = opening ? spring(surface.modal ? 'snappy' : 'smooth') : EASE_EXIT;
   const options: KeyframeAnimationOptions = { duration, easing, fill: 'both' };
-  const animation = surface.root.animate(frames, options);
+  // Opacity below 1 makes the backdrop the backdrop root of everything inside it, so a frosted dialog
+  // would show no blur until the fade ends. Backdrops that opt in (--tano-surface-split: 1) paint their
+  // veil on ::before; that veil and the dialog fade separately while the backdrop itself stays opaque.
+  const split = surface.modal && surface.target !== surface.root &&
+    ownerWindow(surface.root).getComputedStyle(surface.root).getPropertyValue('--tano-surface-split').trim() === '1';
+  const animation = surface.root.animate(frames, split ? { ...options, pseudoElement: '::before' } : options);
   const inner = surface.modal ? surface.target.animate([
-    { translate: `0 ${from.y}px`, scale: String(from.scale) },
-    { translate: `0 ${to.y}px`, scale: String(to.scale) },
+    { translate: `0 ${from.y}px`, scale: String(from.scale), ...(split ? { opacity: from.opacity } : {}) },
+    { translate: `0 ${to.y}px`, scale: String(to.scale), ...(split ? { opacity: to.opacity } : {}) },
   ], options) : undefined;
   surface.flight = { from, to, animation, inner, done, opening };
   active.add(surface);
