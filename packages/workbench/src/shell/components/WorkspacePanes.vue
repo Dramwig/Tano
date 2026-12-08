@@ -373,7 +373,6 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
     padding-block: 0 3px;
   }
 }
-.workspace-panes-multiple :deep(.breadcrumb) { gap: 5px; }
 .workspace-panes-multiple :deep(.document-dropdown) { max-height: calc(100cqh - 100px); overflow-y: auto; overscroll-behavior: contain; }
 .workspace-panes-multiple :deep(.calendar-topbar-controls) { min-width: 0; flex-wrap: wrap; }
 .workspace-panes-multiple :deep(.topbar:has(.calendar-topbar-controls)) { height: auto; min-height: var(--topbar-height); flex-wrap: wrap; padding-block: 6px; }
