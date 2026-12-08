@@ -1375,3 +1375,64 @@ it('constrains plugin detail icons to the tab icon size', async () => {
   expect(icon.style.width).toBe('15px');
   expect(icon.style.height).toBe('15px');
 });
+
+it('releases frozen tab widths automatically when a tab moves into a split pane without requiring pointerleave', async () => {
+  app.unmount();
+  fixture.store.panes = [{ id: 'left', tabs: ['a', 'b', 'c'], activeId: 'b' }];
+  app = createApp(DesktopTabs, { paneId: 'left', detachable: true });
+  app.mount(root.querySelector('.desktop-window-tab-slot')!);
+  await nextTick();
+  const list = root.querySelector<HTMLElement>('.desktop-tab-list')!;
+  const strip = root.querySelector<HTMLElement>('.desktop-tab-strip')!;
+  pointer(list, 'pointerenter', 40);
+
+  // Move tab 'c' into a newly split right pane while store.tabs still contains it.
+  fixture.store.panes = [
+    { id: 'left', tabs: ['a', 'b'], activeId: 'b' },
+    { id: 'right', tabs: ['c'], activeId: 'c' },
+  ];
+  await vi.waitFor(() => {
+    expect(list.classList.contains('desktop-tab-list-frozen')).toBe(false);
+    expect(strip.style.width).toBe('');
+    for (const tab of list.querySelectorAll<HTMLElement>('.desktop-tab')) {
+      expect(tab.style.flex).toBe('');
+    }
+  });
+});
+
+it('releases frozen tab widths immediately when the pane tabbar container resizes', async () => {
+  let resizeCallback: ResizeObserverCallback | undefined;
+  const originalResizeObserver = window.ResizeObserver;
+  window.ResizeObserver = class {
+    constructor(cb: ResizeObserverCallback) {
+      resizeCallback = cb;
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+  try {
+    app.unmount();
+    app = createApp(DesktopTabs, { detachable: true });
+    app.mount(root.querySelector('.desktop-window-tab-slot')!);
+    await nextTick();
+    const list = root.querySelector<HTMLElement>('.desktop-tab-list')!;
+    const strip = root.querySelector<HTMLElement>('.desktop-tab-strip')!;
+    const host = strip.parentElement!;
+    resizeCallback?.([{ contentRect: { width: 1000 } } as ResizeObserverEntry], {} as ResizeObserver);
+
+    pointer(list, 'pointerenter', 20);
+    fixture.store.tabs.splice(2, 1);
+    await nextTick();
+    expect(list.classList.contains('desktop-tab-list-frozen')).toBe(true);
+
+    // Pane shrinks on split: frozen pixel widths must clear immediately.
+    resizeCallback?.([{ contentRect: { width: 500 } } as ResizeObserverEntry], {} as ResizeObserver);
+    await nextTick();
+    expect(host).not.toBeNull();
+    expect(list.classList.contains('desktop-tab-list-frozen')).toBe(false);
+    expect(strip.style.width).toBe('');
+  } finally {
+    window.ResizeObserver = originalResizeObserver;
+  }
+});

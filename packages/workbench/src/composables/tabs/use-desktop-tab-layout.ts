@@ -1,5 +1,6 @@
 import { nextTick, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue';
 import { animate } from 'motion/mini';
+import { ownerWindow } from '@tano/editor/dom-realm';
 import { springEasing } from '@tano/editor/motion';
 import { tabLayoutRect } from '../../tabs/tab-layout';
 import { settlingTab } from '../../tabs/tab-settle';
@@ -97,7 +98,11 @@ export function useDesktopTabLayout(options: DesktopTabLayoutOptions) {
     movingTabs.set(element, { animation, restore });
   }
 
-  async function animateTabLayout(ids: string[], mode: TabLayoutMotion) {
+  async function animateTabLayout(
+    ids: string[],
+    mode: TabLayoutMotion,
+    options: { holdOnClose?: boolean } = {},
+  ) {
     const opening = mode === 'open';
     const list = tabList.value;
     if (!list) return;
@@ -218,13 +223,16 @@ export function useDesktopTabLayout(options: DesktopTabLayoutOptions) {
       movingTabs.delete(element);
     }
     if (revision === tabMoveRevision) {
-      if (mode === 'close' && !pointerInsideTabList.value) {
+      if (mode === 'close' && options.holdOnClose && !pointerInsideTabList.value) {
         // Expand from the measured frozen widths through the same pixel motion
         // used on open. Clearing them here would jump while transitions are off.
         await animateTabLayout(paneTabIds.value, 'open');
         return;
       }
-      if (opening) {
+      const keepFrozen =
+        (mode === 'close' && !!options.holdOnClose && pointerInsideTabList.value) ||
+        (mode === 'reflow' && !!dragBinding?.collapsedId.value);
+      if (opening || !keepFrozen) {
         releaseTabWidths();
         await nextTick();
         // Apply the responsive basis while CSS size transitions are still off.
@@ -235,8 +243,12 @@ export function useDesktopTabLayout(options: DesktopTabLayoutOptions) {
     }
   }
 
-  function startTabLayout(ids: string[], mode: TabLayoutMotion) {
-    const movement = animateTabLayout(ids, mode);
+  function startTabLayout(
+    ids: string[],
+    mode: TabLayoutMotion,
+    options: { holdOnClose?: boolean } = {},
+  ) {
+    const movement = animateTabLayout(ids, mode, options);
     tabLayoutMotion = movement;
     void movement.then(() => {
       if (tabLayoutMotion === movement) tabLayoutMotion = undefined;
@@ -338,6 +350,7 @@ export function useDesktopTabLayout(options: DesktopTabLayoutOptions) {
           startTabLayout(
             ids.filter((id) => id !== collapsed),
             mode,
+            { holdOnClose: closed },
           );
         }
       },
@@ -393,7 +406,38 @@ export function useDesktopTabLayout(options: DesktopTabLayoutOptions) {
     });
   });
 
+  let hostResizeObserver: ResizeObserver | undefined;
+  let observedHostWidth: number | undefined;
+  watch(
+    tabList,
+    (list) => {
+      hostResizeObserver?.disconnect();
+      hostResizeObserver = undefined;
+      observedHostWidth = undefined;
+      const host = list?.parentElement?.parentElement;
+      const Observer = host ? ownerWindow(host).ResizeObserver : undefined;
+      if (!host || !Observer) return;
+      const observer = new Observer(([entry]) => {
+        const width = entry.contentRect.width;
+        if (observedHostWidth === undefined) {
+          observedHostWidth = width;
+          return;
+        }
+        if (Math.abs(width - observedHostWidth) < 1) return;
+        observedHostWidth = width;
+        if (frozenStripWidth.value !== undefined || tabLayoutAnimating.value) {
+          cancelTabMoves();
+          releaseTabWidths();
+        }
+      });
+      observer.observe(host);
+      hostResizeObserver = observer;
+    },
+    { immediate: true },
+  );
+
   onBeforeUnmount(() => {
+    hostResizeObserver?.disconnect();
     stopSlotAnimations();
     cancelTabMoves();
   });
