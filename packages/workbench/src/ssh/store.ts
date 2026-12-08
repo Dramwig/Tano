@@ -43,7 +43,6 @@ export const useSshStore = defineStore('ssh', () => {
   );
   const connectModalOpen = ref(false);
   const preselectedHostId = ref<string | null>(null);
-  const startWithNewHost = ref(false);
   const savedHosts = ref<SshHostProfile[]>([]);
   /** Every host parsed from ~/.ssh/config; only `importedConfigIds` are shown as servers. */
   const configHosts = ref<SshHostProfile[]>([]);
@@ -244,10 +243,9 @@ export const useSshStore = defineStore('ssh', () => {
     return settings.value;
   }
 
-  function openConnectModal(hostId?: string | null, options: { newHost?: boolean } = {}) {
+  function openConnectModal(hostId?: string | null) {
     if (!available.value) return;
     preselectedHostId.value = hostId ?? null;
-    startWithNewHost.value = !hostId && !!options.newHost;
     connectModalOpen.value = true;
     void initListeners();
     void loadHosts();
@@ -256,14 +254,12 @@ export const useSshStore = defineStore('ssh', () => {
   function closeConnectModal() {
     connectModalOpen.value = false;
     preselectedHostId.value = null;
-    startWithNewHost.value = false;
   }
 
   return {
     available,
     connectModalOpen,
     preselectedHostId,
-    startWithNewHost,
     savedHosts,
     configHosts,
     importedConfigIds,

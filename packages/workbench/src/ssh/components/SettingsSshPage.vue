@@ -1,15 +1,18 @@
 <script setup lang="ts">
 // SPDX-License-Identifier: Apache-2.0
 import { computed, onMounted, ref, type Ref } from 'vue';
-import { FileCode2, Monitor, MoreHorizontal, Plus, PlugZap, Server, Trash2 } from 'lucide-vue-next';
+import { FileCode2, Monitor, MoreHorizontal, Pencil, Plus, PlugZap, Server, Trash2 } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
 import { useSshStore } from '../store';
 import type { RemoteTrashMode, SshHostProfile, SshSettings } from '../types';
 import SshConfigImportModal from './SshConfigImportModal.vue';
+import SshHostFormModal from './SshHostFormModal.vue';
 
 const ssh = useSshStore();
 const error = ref('');
 const importOpen = ref(false);
+const hostFormOpen = ref(false);
+const editingHost = ref<SshHostProfile | null>(null);
 
 function reportError(reason: unknown) {
   error.value = reason instanceof Error ? reason.message : String(reason);
@@ -17,12 +20,18 @@ function reportError(reason: unknown) {
 
 function openManualAdd() {
   importOpen.value = false;
-  ssh.openConnectModal(null, { newHost: true });
+  editingHost.value = null;
+  hostFormOpen.value = true;
 }
 
-function addServer() {
-  if (ssh.importableConfigHosts.length) importOpen.value = true;
-  else openManualAdd();
+function openEditHost(host: SshHostProfile) {
+  if (host.source === 'ssh-config') return;
+  editingHost.value = host;
+  hostFormOpen.value = true;
+}
+
+function openConfigImport() {
+  importOpen.value = true;
 }
 
 async function removeServer(host: SshHostProfile) {
@@ -140,9 +149,26 @@ onMounted(() => {
     <section class="settings-section" :aria-label="t('SSH 服务器')">
       <div class="settings-section-heading ssh-heading">
         <h3>{{ t('SSH 服务器') }}</h3>
-        <button v-if="ssh.allHosts.length" type="button" class="secondary-button ssh-inline-btn" @click="addServer">
-          <Plus :size="14" /> {{ t('添加') }}
-        </button>
+        <div v-if="ssh.allHosts.length" class="ssh-heading-actions">
+          <button
+            type="button"
+            class="settings-button ssh-action-btn"
+            data-surface-role="control"
+            aria-haspopup="dialog"
+            @click="openConfigImport"
+          >
+            <FileCode2 :size="14" /> {{ t('从本地 .ssh 添加') }}
+          </button>
+          <button
+            type="button"
+            class="settings-button ssh-action-btn"
+            data-surface-role="control"
+            aria-haspopup="dialog"
+            @click="openManualAdd"
+          >
+            <Plus :size="14" /> {{ t('新建') }}
+          </button>
+        </div>
       </div>
 
       <div v-if="ssh.allHosts.length" class="ssh-list-card">
@@ -163,15 +189,30 @@ onMounted(() => {
           </div>
           <div class="ssh-host-actions">
             <button
+              v-if="host.source !== 'ssh-config'"
               type="button"
-              class="icon-button ssh-item-remove"
+              class="icon-button ssh-item-action"
+              :title="t('编辑')"
+              :aria-label="t('编辑')"
+              @click="openEditHost(host)"
+            >
+              <Pencil :size="14" />
+            </button>
+            <button
+              type="button"
+              class="icon-button ssh-item-action"
               :title="host.source === 'ssh-config' ? t('从列表移除') : t('删除服务器')"
               :aria-label="host.source === 'ssh-config' ? t('从列表移除') : t('删除服务器')"
               @click="removeServer(host)"
             >
               <Trash2 :size="14" />
             </button>
-            <button type="button" class="secondary-button ssh-inline-btn" @click="ssh.openConnectModal(host.id)">
+            <button
+              type="button"
+              class="settings-button ssh-action-btn"
+              data-surface-role="control"
+              @click="ssh.openConnectModal(host.id)"
+            >
               <PlugZap :size="13" /> {{ t('连接') }}
             </button>
           </div>
@@ -185,12 +226,29 @@ onMounted(() => {
           <Server :size="20" />
         </div>
         <p>{{ t('通过 SSH 连接到远程设备') }}</p>
-        <button type="button" class="primary-button ssh-inline-btn" @click="addServer">
-          <Plus :size="14" /> {{ t('添加 SSH 连接') }}
-        </button>
+        <div class="ssh-empty-actions">
+          <button
+            type="button"
+            class="settings-button ssh-action-btn"
+            data-surface-role="control"
+            aria-haspopup="dialog"
+            @click="openConfigImport"
+          >
+            <FileCode2 :size="14" /> {{ t('从本地 .ssh 添加') }}
+          </button>
+          <button
+            type="button"
+            class="primary-button ssh-empty-primary"
+            aria-haspopup="dialog"
+            @click="openManualAdd"
+          >
+            <Plus :size="14" /> {{ t('新建') }}
+          </button>
+        </div>
       </div>
 
       <SshConfigImportModal :open="importOpen" @close="importOpen = false" @manual="openManualAdd" />
+      <SshHostFormModal :open="hostFormOpen" :host="editingHost" @close="hostFormOpen = false" />
     </section>
 
     <section class="settings-section" :aria-label="t('连接与文件行为')">
@@ -211,7 +269,7 @@ onMounted(() => {
             <strong>{{ pref.title }}</strong>
             <p>{{ pref.hint }}</p>
           </div>
-          <label class="ssh-number-field">
+          <label class="ssh-number-field tano-field">
             <input
               v-model.number="pref.model.value"
               type="number"
@@ -220,7 +278,7 @@ onMounted(() => {
               :aria-label="pref.title"
               @change="savePreferences"
             />
-            <span>{{ t('秒') }}</span>
+            <span class="tano-field-affix">{{ t('秒') }}</span>
           </label>
         </div>
       </div>
@@ -237,10 +295,38 @@ onMounted(() => {
 .ssh-heading {
   justify-content: space-between;
 }
-.ssh-inline-btn {
-  display: inline-flex;
+.ssh-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.ssh-action-btn {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
   gap: 5px;
+  font-weight: 500;
+  line-height: 1;
+}
+.ssh-action-btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+.ssh-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.ssh-empty-primary {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1;
 }
 .ssh-list-card {
   border: 1px solid var(--line);
@@ -315,16 +401,16 @@ onMounted(() => {
   gap: 6px;
   flex: none;
 }
-.ssh-item-remove {
+.ssh-item-action {
   flex: none;
   opacity: 0;
   transition: opacity 0.12s;
 }
-.ssh-list-item:hover .ssh-item-remove,
-.ssh-item-remove:focus-visible {
+.ssh-list-item:hover .ssh-item-action,
+.ssh-item-action:focus-visible {
   opacity: 0.75;
 }
-.ssh-item-remove:hover {
+.ssh-item-action:hover {
   opacity: 1;
 }
 .ssh-empty-card {
@@ -352,35 +438,7 @@ onMounted(() => {
   width: 188px;
 }
 .ssh-number-field {
-  display: inline-flex;
-  align-items: center;
   flex: none;
   width: 108px;
-  min-height: 34px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--paper);
-  box-shadow: 0 1px 2px #18212b08;
-  overflow: hidden;
-  cursor: text;
-}
-.ssh-number-field:focus-within {
-  border-color: var(--control-border, var(--text));
-}
-.ssh-number-field input {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 4px 6px 11px;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.ssh-number-field span {
-  padding: 0 10px 0 4px;
-  color: var(--muted);
-  font-size: 12px;
 }
 </style>

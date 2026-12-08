@@ -187,7 +187,7 @@ describe('SshConnectModal', () => {
     expect(root!.querySelector('.ssh-notice')?.textContent).toContain('/home/ubuntu');
   });
 
-  it('saves and tests a newly filled host form via the form test button', async () => {
+  it('saves and tests a newly filled host form via the standalone host form modal', async () => {
     mountModal();
     await flushAsync();
 
@@ -195,7 +195,7 @@ describe('SshConnectModal', () => {
     addBtn.click();
     await nextTick();
 
-    const inputs = [...root!.querySelectorAll<HTMLInputElement>('.ssh-form-grid input')];
+    const inputs = [...document.querySelectorAll<HTMLInputElement>('.ssh-form-grid input')];
     // [0]=name, [1]=host, [2]=port, [3]=username
     inputs[0]!.value = 'GPU Dev';
     inputs[0]!.dispatchEvent(new Event('input'));
@@ -205,7 +205,7 @@ describe('SshConnectModal', () => {
     inputs[3]!.dispatchEvent(new Event('input'));
     await nextTick();
 
-    const formTestBtn = [...root!.querySelectorAll<HTMLButtonElement>('.ssh-form-actions button')].find(
+    const formTestBtn = [...document.querySelectorAll<HTMLButtonElement>('.ssh-form-actions button')].find(
       (b) => b.textContent?.includes('测试连接'),
     );
     expect(formTestBtn).toBeTruthy();
@@ -215,8 +215,27 @@ describe('SshConnectModal', () => {
 
     expect(saveHostMock).toHaveBeenCalledOnce();
     expect(testHostMock).toHaveBeenCalledWith('gpu-1');
-    expect(root!.querySelector('.ssh-notice')?.textContent).toContain('Python3');
-    expect(root!.querySelector('.ssh-notice')?.textContent).toContain('Git');
+    expect(document.querySelector('.ssh-host-form-modal .ssh-notice')?.textContent).toContain('Python3');
+    expect(document.querySelector('.ssh-host-form-modal .ssh-notice')?.textContent).toContain('Git');
+  });
+
+  it('shows a single-pane folder browser when a specific host is preselected', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const ssh = useSshStore();
+    ssh.preselectedHostId = 'gpu-1';
+    ssh.connectModalOpen = true;
+    root = document.createElement('div');
+    document.body.append(root);
+    app = createApp(() => h(SshConnectModal));
+    app.use(pinia);
+    app.mount(root);
+    await flushAsync();
+
+    expect(root.querySelector('.ssh-quick-bar')).toBeNull();
+    expect(root.querySelector('.ssh-host-sidebar')).toBeNull();
+    expect(connectMock).toHaveBeenCalledWith('gpu-1');
+    expect(root.querySelectorAll('.remote-dir-item')).toHaveLength(2);
   });
 
   it('connects to a host, browses directories, and opens the remote folder as an ssh:// workspace', async () => {

@@ -281,12 +281,6 @@ watch(includeHidden, () => {
   flex: 1;
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 12.5px;
-  padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text);
 }
 .remote-go-btn {
   padding: 4px 10px;
@@ -347,11 +341,7 @@ watch(includeHidden, () => {
 }
 .remote-mkdir-bar input {
   flex: 1;
-  padding: 5px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text);
+  min-width: 0;
 }
 .remote-dir-list {
   flex: 1;
