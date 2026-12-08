@@ -50,13 +50,34 @@ onMounted(() => {
   resizeObserver.observe(host.value);
 });
 const committed = computed(() => layoutGeometry(windowLayout.value));
-const geometry = computed(() => {
-  if (singlePane.value || !store.detachingTabId) return committed.value;
-  const remaining = mapLayout(windowLayout.value, pane =>
-    pane.tabs.length === 1 && pane.tabs[0] === store.detachingTabId ? null : pane);
-  // The last pane of a window stays visible until the transfer is acknowledged.
-  return remaining ? layoutGeometry(remaining) : committed.value;
+const detachLayout = computed(() => {
+  if (singlePane.value || !store.detachingTabId) return windowLayout.value;
+  return mapLayout(windowLayout.value, pane =>
+    pane.tabs.length === 1 && pane.tabs[0] === store.detachingTabId ? null : pane) ?? windowLayout.value;
 });
+const detachGeometry = computed(() => layoutGeometry(detachLayout.value));
+const previewCollapsedPaneId = computed(() => {
+  if (singlePane.value) return '';
+  const drop = store.paneDrop;
+  const tabId = store.paneDropTabId;
+  if (!drop || !tabId || detachGeometry.value.panes.length <= 1) return '';
+  const source = detachGeometry.value.panes.find(({ pane }) => pane.tabs.includes(tabId))?.pane;
+  if (!source || source.id === drop.paneId || source.tabs.length !== 1) return '';
+  return source.id;
+});
+const geometry = computed(() => {
+  if (singlePane.value || !previewCollapsedPaneId.value) return detachGeometry.value;
+  const remaining = mapLayout(detachLayout.value, pane =>
+    pane.id === previewCollapsedPaneId.value ? null : pane);
+  // The last pane of a window stays visible until the transfer is acknowledged.
+  return remaining ? layoutGeometry(remaining) : detachGeometry.value;
+});
+const hitVisible = computed(() => props.loading
+  ? [{ pane: loadingPane, rect: { left: 0, top: 0, width: 1, height: 1 } }]
+  : singlePane.value
+  ? detachGeometry.value.panes.filter(({ pane }) => pane.id === windowActivePaneId.value)
+    .map(item => ({ ...item, rect: { left: 0, top: 0, width: 1, height: 1 } }))
+  : detachGeometry.value.panes);
 const visible = computed(() => props.loading
   ? [{ pane: loadingPane, rect: { left: 0, top: 0, width: 1, height: 1 } }]
   : singlePane.value
@@ -97,16 +118,24 @@ const previewTabIcon = computed(() => {
   return tab.dataTable ? tab.dataTable.icon ?? '' : appearanceText(tab.document?.content ?? '', 'icon');
 });
 function previewAdjustedPane(pane: WorkspacePane): WorkspacePane {
-  const tabId = previewTab.value?.id;
-  if (!preview.value || !tabId || !pane.tabs.includes(tabId) || pane.tabs.length <= 1) {
+  const drop = store.paneDrop;
+  const tabId = drop ? store.paneDropTabId : undefined;
+  if (
+    !drop ||
+    !tabId ||
+    (drop.side === 'center' && drop.paneId === pane.id) ||
+    !pane.tabs.includes(tabId) ||
+    pane.tabs.length <= 1
+  ) {
     return pane;
   }
   const remaining = pane.tabs.filter((id) => id !== tabId);
   const nextActive = remaining.includes(pane.activeId) ? pane.activeId : remaining.at(-1) ?? '';
   return { ...pane, tabs: remaining, activeId: nextActive };
 }
-function tabbarDisplayRect(item: { pane: WorkspacePane; rect: LayoutRect }) {
+function tabbarDisplayRect(item: { pane: WorkspacePane; rect: LayoutRect; previewCollapsed?: boolean }) {
   if (
+    !item.previewCollapsed &&
     preview.value &&
     previewTab.value &&
     item.pane.id === store.paneDrop?.paneId &&
@@ -119,21 +148,26 @@ function tabbarDisplayRect(item: { pane: WorkspacePane; rect: LayoutRect }) {
 // Top tab strips use the full workspace width; the sidebar only narrows content.
 const tabbarPanes = computed(() => [
   ...visible.value.map(item => ({
-    ...item, hidden: false,
+    ...item, hidden: false, previewCollapsed: false,
   })),
-  // Keep departing editors mounted to flush drafts and restore on failure.
-  // No hidden-pane geometry participates in hit tests or visible dividers.
+  // Keep departing editors mounted to flush drafts and restore on failure, and keep
+  // a preview-collapsed sole-tab drag source mounted without display:none so WebView2's
+  // native drag lifecycle stays intact. No hidden or collapsed geometry participates in
+  // hit tests or visible dividers.
   ...(!singlePane.value || props.loading ? committed.value.panes.filter(item =>
     !visible.value.some(({ pane }) => pane.id === item.pane.id) && (!props.loading || item.pane.tabs.length))
-    .map(item => ({ ...item, hidden: true })) : []),
+    .map(item => {
+      const previewCollapsed = item.pane.id === previewCollapsedPaneId.value;
+      return { ...item, hidden: !previewCollapsed, previewCollapsed };
+    }) : []),
 ]);
 const displayed = computed(() => tabbarPanes.value.map(item => {
-  const effectivePane = item.hidden ? item.pane : previewAdjustedPane(item.pane);
+  const effectivePane = item.hidden || item.previewCollapsed ? item.pane : previewAdjustedPane(item.pane);
   return {
     ...item,
     pane: effectivePane,
     topTabbar: item.rect.top === 0,
-    rect: preview.value && item.pane.id === store.paneDrop?.paneId ? preview.value.content : item.rect,
+    rect: !item.previewCollapsed && preview.value && item.pane.id === store.paneDrop?.paneId ? preview.value.content : item.rect,
   };
 }));
 const visibleActivePaneId = computed(() => visible.value.some(({ pane }) => pane.id === windowActivePaneId.value)
@@ -186,7 +220,7 @@ function clearLayoutMotion() {
 const layoutMotionSignature = computed(() => {
   if (props.loading || singlePane.value) return '';
   const paneSig = displayed.value
-    .filter((item) => !item.hidden)
+    .filter((item) => !item.hidden && !item.previewCollapsed)
     .map(
       ({ pane, rect }) =>
         `${pane.id}:${rect.left.toFixed(4)},${rect.top.toFixed(4)},${rect.width.toFixed(4)},${rect.height.toFixed(4)}`,
@@ -205,7 +239,7 @@ watch(
   layoutMotionSignature,
   (nextSig, prevSig) => {
     const currentVisibleIds = new Set(
-      displayed.value.filter((item) => !item.hidden).map((item) => item.pane.id),
+      displayed.value.filter((item) => !item.hidden && !item.previewCollapsed).map((item) => item.pane.id),
     );
     if (!hasMounted || !prevSig || !nextSig || nextSig === prevSig) {
       knownPaneIds = currentVisibleIds;
@@ -273,7 +307,12 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
     <div v-if="!singlePane && showTabs && $slots.tabs" class="workspace-pane-tabbars">
       <div v-for="item in tabbarPanes.filter(entry => entry.rect.top === 0)" :key="item.pane.id"
         v-show="!item.hidden" class="workspace-pane-tabbar" :inert="item.hidden"
-        :class="{ 'workspace-pane-top-right': tabbarDisplayRect(item).left + tabbarDisplayRect(item).width >= 1 - 1e-6 }"
+        :aria-hidden="item.previewCollapsed || undefined"
+        :class="{
+          'workspace-pane-top-right': !item.previewCollapsed && tabbarDisplayRect(item).left + tabbarDisplayRect(item).width >= 1 - 1e-6,
+          'workspace-pane-tabbar-at-start': !item.previewCollapsed && tabbarDisplayRect(item).left <= 1e-6,
+          'workspace-pane-tabbar-preview-collapsed': item.previewCollapsed,
+        }"
         :style="tabbarStyle(tabbarDisplayRect(item))"
         @pointerdown.capture="focusPaneFromPointer($event, item.pane.id)" @focusin="focusPaneFromEvent($event, item.pane.id)">
         <slot name="tabs" :pane="item.pane" :rect="tabbarDisplayRect(item)" />
@@ -322,12 +361,20 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
     <div class="workspace-body">
       <div ref="host" class="workspace-panes" :class="{ 'workspace-panes-multiple': !singlePane && (visible.length > 1 || !!preview), 'workspace-panes-resizing': isResizing }">
         <!-- Hit regions keep their committed bounds while the visible pane makes
-             room for the preview, so a stationary edge drag cannot oscillate. -->
-        <div v-for="{ pane, rect } in visible" :key="`hit:${pane.id}`" class="pane-dock-region"
+             room for the preview or collapses an emptied drag source, so a stationary
+             edge drag cannot oscillate. -->
+        <div v-for="{ pane, rect } in hitVisible" :key="`hit:${pane.id}`" class="pane-dock-region"
           :data-dock-pane-id="pane.id" :style="rectStyle(rect)" aria-hidden="true" />
         <section
-          v-for="{ pane, rect, hidden, topTabbar } in displayed" :key="pane.id" v-show="!hidden" class="workspace-pane" :inert="hidden"
-          :class="{ 'workspace-pane-active': !hidden && pane.id === visibleActivePaneId, 'workspace-pane-top': rect.top === 0, 'workspace-pane-external-tabs': !singlePane && showTabs && topTabbar && !!$slots.tabs, 'workspace-pane-entering': enteringPaneIds.has(pane.id) }"
+          v-for="{ pane, rect, hidden, previewCollapsed, topTabbar } in displayed" :key="pane.id" v-show="!hidden" class="workspace-pane" :inert="hidden"
+          :aria-hidden="previewCollapsed || undefined"
+          :class="{
+            'workspace-pane-active': !hidden && !previewCollapsed && pane.id === visibleActivePaneId,
+            'workspace-pane-top': rect.top === 0,
+            'workspace-pane-external-tabs': !singlePane && showTabs && topTabbar && !!$slots.tabs,
+            'workspace-pane-entering': enteringPaneIds.has(pane.id),
+            'workspace-pane-preview-collapsed': previewCollapsed,
+          }"
           :data-pane-id="pane.id" :style="rectStyle(rect)" :aria-label="showTabs ? t('文档标签组') : t('文档内容')"
           @pointerdown.capture="focusPaneFromPointer($event, pane.id)" @focusin="focusPaneFromEvent($event, pane.id)"
         >
@@ -415,6 +462,10 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
 .workspace-pane-tabbars { position: relative; flex: 0 0 var(--workbench-tabbar-height); background: var(--workbench-back); }
 .workspace-pane-tabbar { position: absolute; top: 0; height: 100%; min-width: 0; }
 .workspace-pane-tabbar + .workspace-pane-tabbar::before { content: ''; position: absolute; z-index: 1; top: 0; bottom: 0; left: 0; border-left: 1px solid var(--line); pointer-events: none; }
+.workspace-pane-tabbar.workspace-pane-tabbar-at-start::before,
+.workspace-pane-tabbar.workspace-pane-tabbar-preview-collapsed::before { display: none; }
+.workspace-pane-tabbar-preview-collapsed,
+.workspace-pane-preview-collapsed { opacity: 0; pointer-events: none; z-index: -1; }
 .workspace-body { display: flex; flex: 1; min-width: 0; min-height: 0; }
 .workspace-panes { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .workspace-pane { --workspace-pane-tabbar-height: var(--workbench-tabbar-height); --inspector-top: calc(var(--workspace-pane-tabbar-height) + var(--topbar-height) + 44px + 16px); position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }

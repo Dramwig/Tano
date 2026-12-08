@@ -103,7 +103,7 @@ const selectedId = computed(() => {
   const dropTabId = store.paneDropTabId;
   if (
     drop &&
-    drop.side !== 'center' &&
+    (drop.side !== 'center' || drop.paneId !== pane.id) &&
     dropTabId &&
     pane.activeId === dropTabId &&
     pane.tabs.length > 1 &&

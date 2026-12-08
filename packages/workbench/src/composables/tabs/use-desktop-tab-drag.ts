@@ -407,7 +407,7 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
    */
   function overStrip(x: number, y: number) {
     const list = tabList.value;
-    if (!list) return false;
+    if (!list || list.closest('.workspace-pane-tabbar-preview-collapsed')) return false;
     const rows = list.getBoundingClientRect();
     const belowTolerance = rows.bottom > rows.top ? NEAR_TAB_STRIP_BELOW : 0;
     if (y < rows.top || y > rows.bottom + belowTolerance) return false;

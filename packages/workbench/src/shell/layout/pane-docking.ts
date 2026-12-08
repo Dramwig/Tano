@@ -11,7 +11,7 @@ function stripNearPoint(
 ): HTMLElement | undefined {
   if (hit && !hit.closest('.workspace-layout, .desktop-window-titlebar')) return undefined;
   for (const candidate of document.querySelectorAll<HTMLElement>('[data-tab-pane-id]')) {
-    if (candidate.closest('[inert]')) continue;
+    if (candidate.closest('[inert], .workspace-pane-tabbar-preview-collapsed')) continue;
     const rect = candidate.getBoundingClientRect();
     if (
       rect.right > rect.left &&
