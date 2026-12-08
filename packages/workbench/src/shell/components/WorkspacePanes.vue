@@ -4,10 +4,14 @@ import { isElement, isHTMLElement, ownerWindow } from '@tano/editor/dom-realm';
 import { MOTION_DURATION, reducedMotion } from '@tano/editor/motion';
 import type { WorkspacePane } from '@tano/protocol';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { FileText, Plus } from 'lucide-vue-next';
+import { CalendarDays, FilePlus2, GitFork, Plus, Puzzle } from 'lucide-vue-next';
 import { layoutGeometry, mapLayout, newPane, panePreviewRects } from '../layout/pane-layout';
 import type { LayoutRect } from '../layout/pane-layout';
+import { appearanceText } from '../../documents/document-appearance';
 import { documentTabLabel } from '../../tabs/tab-label';
+import PluginIcon from '../../plugins/components/PluginIcon.vue';
+import ResourceIcon from '../../files/components/ResourceIcon.vue';
+import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { useWindowContext } from '../../windows/context';
 
@@ -87,6 +91,11 @@ const previewLiveContent = computed(() => {
 const previewTabLabel = computed(() =>
   previewTab.value ? documentTabLabel(previewTab.value) : '',
 );
+const previewTabIcon = computed(() => {
+  const tab = previewTab.value;
+  if (!tab) return '';
+  return tab.dataTable ? tab.dataTable.icon ?? '' : appearanceText(tab.document?.content ?? '', 'icon');
+});
 function previewAdjustedPane(pane: WorkspacePane): WorkspacePane {
   const tabId = previewTab.value?.id;
   if (!preview.value || !tabId || !pane.tabs.includes(tabId) || pane.tabs.length <= 1) {
@@ -281,11 +290,32 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
         inert
       >
         <div class="workspace-tabbar workspace-tabbar-preview">
-          <div class="preview-tab-pill">
-            <FileText :size="14" :stroke-width="1.6" />
-            <span>{{ previewTabLabel }}</span>
-          </div>
-          <span class="preview-tab-add"><Plus :size="14" :stroke-width="1.75" /></span>
+          <nav class="desktop-tab-strip desktop-tab-strip-inset" :style="{ '--desktop-tab-count': 1 }">
+            <div class="desktop-tab-list">
+              <div class="desktop-tab desktop-tab-active">
+                <span class="desktop-tab-corners" aria-hidden="true">
+                  <span class="desktop-tab-corner-outline-left" />
+                  <span class="desktop-tab-corner-outline-right" />
+                </span>
+                <div class="desktop-tab-switch">
+                  <ResourceIcon v-if="previewTab.directory" :path="previewTab.path" kind="directory" class="desktop-tab-icon" :size="15" />
+                  <GitFork v-else-if="previewTab.graph" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
+                  <Puzzle v-else-if="previewTab.plugins" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
+                  <CalendarDays v-else-if="previewTab.calendar" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
+                  <PluginIcon v-else-if="previewTab.pluginDetail" :id="previewTab.pluginDetail.id" :size="15" class="desktop-tab-icon" />
+                  <Puzzle v-else-if="previewTab.pluginView" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
+                  <component :is="previewTab.view.icon" v-else-if="previewTab.view" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
+                  <span v-else-if="!previewTab.blank && previewTabIcon" class="desktop-tab-icon desktop-tab-document-icon" aria-hidden="true">
+                    <WorkspaceIcon :icon="previewTabIcon" :size="15" />
+                  </span>
+                  <FilePlus2 v-else-if="previewTab.blank" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
+                  <ResourceIcon v-else :path="previewTab.path" class="desktop-tab-icon" :size="15" />
+                  <span class="desktop-tab-label">{{ previewTabLabel }}</span>
+                </div>
+              </div>
+            </div>
+            <span class="desktop-tab-add" aria-hidden="true"><Plus :size="15" :stroke-width="1.75" /></span>
+          </nav>
         </div>
       </div>
     </div>
@@ -305,24 +335,51 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
           <div class="workspace-pane-surface" aria-hidden="true" />
           <slot v-if="!singlePane && showTabs && !topTabbar" name="tabs" :pane="pane" :rect="rect" />
           <slot :pane="pane" :rect="rect" :document="documentForTab(pane.activeId)"
-            :tab="store.tabs.find(tab => tab.id === pane.activeId)" />
+            :tab="store.tabs.find(tab => tab.id === pane.activeId)" :preview="false" />
         </section>
         <div
           v-if="preview && store.paneDrop"
           class="pane-dock-preview"
-          :class="[`pane-dock-${store.paneDrop.side}`, { 'pane-dock-preview-has-live': previewPane && previewLiveContent }]"
+          :class="[
+            `pane-dock-${store.paneDrop.side}`,
+            {
+              'pane-dock-preview-has-live': previewPane && previewLiveContent,
+              'workspace-pane-external-tabs': !singlePane && showTabs && preview.preview.top === 0 && !!$slots.tabs,
+            },
+          ]"
           :style="rectStyle(preview.preview)"
           aria-hidden="true"
           inert
         >
-          <template v-if="previewPane && previewLiveContent">
+          <template v-if="previewPane && previewLiveContent && previewTab">
             <div class="workspace-pane-surface" aria-hidden="true" />
             <div v-if="!singlePane && showTabs && preview.preview.top > 0" class="workspace-tabbar workspace-tabbar-preview workspace-tabbar-preview-inline">
-              <div class="preview-tab-pill">
-                <FileText :size="14" :stroke-width="1.6" />
-                <span>{{ previewTabLabel }}</span>
-              </div>
-              <span class="preview-tab-add"><Plus :size="14" :stroke-width="1.75" /></span>
+              <nav class="desktop-tab-strip desktop-tab-strip-inset" :style="{ '--desktop-tab-count': 1 }">
+                <div class="desktop-tab-list">
+                  <div class="desktop-tab desktop-tab-active">
+                    <span class="desktop-tab-corners" aria-hidden="true">
+                      <span class="desktop-tab-corner-outline-left" />
+                      <span class="desktop-tab-corner-outline-right" />
+                    </span>
+                    <div class="desktop-tab-switch">
+                      <ResourceIcon v-if="previewTab.directory" :path="previewTab.path" kind="directory" class="desktop-tab-icon" :size="15" />
+                      <GitFork v-else-if="previewTab.graph" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
+                      <Puzzle v-else-if="previewTab.plugins" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
+                      <CalendarDays v-else-if="previewTab.calendar" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
+                      <PluginIcon v-else-if="previewTab.pluginDetail" :id="previewTab.pluginDetail.id" :size="15" class="desktop-tab-icon" />
+                      <Puzzle v-else-if="previewTab.pluginView" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
+                      <component :is="previewTab.view.icon" v-else-if="previewTab.view" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
+                      <span v-else-if="!previewTab.blank && previewTabIcon" class="desktop-tab-icon desktop-tab-document-icon" aria-hidden="true">
+                        <WorkspaceIcon :icon="previewTabIcon" :size="15" />
+                      </span>
+                      <FilePlus2 v-else-if="previewTab.blank" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
+                      <ResourceIcon v-else :path="previewTab.path" class="desktop-tab-icon" :size="15" />
+                      <span class="desktop-tab-label">{{ previewTabLabel }}</span>
+                    </div>
+                  </div>
+                </div>
+                <span class="desktop-tab-add" aria-hidden="true"><Plus :size="15" :stroke-width="1.75" /></span>
+              </nav>
             </div>
             <div class="pane-dock-preview-live">
               <slot
@@ -330,10 +387,8 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
                 :rect="preview.preview"
                 :document="documentForTab(previewPane.activeId)"
                 :tab="previewTab"
+                :preview="true"
               />
-            </div>
-            <div class="pane-dock-preview-scrim">
-              <span>{{ ({ center: t('合并到标签组'), left: t('向左分屏'), right: t('向右分屏'), top: t('向上分屏'), bottom: t('向下分屏') })[store.paneDrop.side] }}</span>
             </div>
           </template>
           <span v-else>{{ ({ center: t('合并到标签组'), left: t('向左分屏'), right: t('向右分屏'), top: t('向上分屏'), bottom: t('向下分屏') })[store.paneDrop.side] }}</span>
@@ -410,14 +465,13 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
   container-type: size;
   --workspace-pane-tabbar-height: var(--workbench-tabbar-height);
 }
-.pane-dock-preview-has-live::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  border: 2px solid color-mix(in srgb, var(--green) 32%, transparent);
-  pointer-events: none;
+.pane-dock-preview-has-live:has(> .workspace-tabbar) > .workspace-pane-surface {
+  top: var(--workspace-pane-tabbar-height);
 }
+.pane-dock-preview-has-live.pane-dock-right { border-left: 1px solid var(--line); }
+.pane-dock-preview-has-live.pane-dock-left { border-right: 1px solid var(--line); }
+.pane-dock-preview-has-live.pane-dock-bottom { border-top: 1px solid var(--line); }
+.pane-dock-preview-has-live.pane-dock-top { border-bottom: 1px solid var(--line); }
 .pane-dock-preview-live {
   position: relative;
   display: flex;
@@ -426,81 +480,40 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  opacity: 0.92;
+  opacity: 0.94;
   pointer-events: none;
 }
-.pane-dock-preview-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  display: grid;
-  place-items: center;
-  background: color-mix(in srgb, var(--paper) 12%, transparent);
-  pointer-events: none;
-}
-.pane-dock-preview-scrim span,
 .pane-dock-preview > span {
-  padding: 6px 12px;
-  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--paper) 92%, transparent);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 10%);
-  color: var(--text);
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--green);
   font-size: 12px;
-  font-weight: 500;
 }
 .workspace-pane-tabbar-preview {
   pointer-events: none;
-  border-left: 1px solid var(--line);
   background: var(--workbench-back);
 }
-.workspace-pane-tabbar-preview-left {
-  border-left: 0;
-  border-right: 1px solid var(--line);
+.workspace-pane-tabbar-preview::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-left: 1px solid var(--line);
+  pointer-events: none;
+}
+.workspace-pane-tabbar.workspace-pane-tabbar-preview-left::before {
+  left: auto;
+  right: 0;
 }
 .workspace-tabbar-preview {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
   height: 100%;
-  padding: 4px 8px 0;
-  overflow: hidden;
+  background: var(--workbench-back);
 }
 .workspace-tabbar-preview-inline {
   flex: 0 0 var(--workbench-tabbar-height);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  background: var(--workbench-back);
-}
-.preview-tab-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 200px;
-  height: calc(100% - 2px);
-  padding: 0 12px;
-  border-radius: 8px 8px 0 0;
-  background: var(--workbench-front, var(--paper));
-  color: var(--text);
-  font-size: 12.5px;
-  font-weight: 500;
-  box-shadow: 0 -1px 0 var(--line), 1px 0 0 var(--line), -1px 0 0 var(--line);
-}
-.preview-tab-pill span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.preview-tab-add {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  margin-bottom: 3px;
-  color: var(--muted);
-  opacity: 0.7;
 }
 .workspace-layout-animating:not(.workspace-layout-resizing) .workspace-pane,
 .workspace-layout-animating:not(.workspace-layout-resizing) .pane-divider {
@@ -555,17 +568,21 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
 .workspace-panes-multiple :deep(.editor-toolbar) { height: auto; min-height: 44px; flex-wrap: wrap; padding: 6px 10px; white-space: nowrap; }
 .workspace-panes-multiple :deep(.editor-toolbar > *) { flex-shrink: 0; }
 .workspace-panes-multiple :deep(.blank-tab-actions) { white-space: normal; }
-.workspace-panes .workspace-pane :deep(.topbar) { padding-inline: 8px; gap: 6px; }
+.workspace-panes .workspace-pane :deep(.topbar),
+.workspace-panes .pane-dock-preview-has-live :deep(.topbar) { padding-inline: 8px; gap: 6px; }
 /* Navigation keeps its normal height and alignment in every docking mode.
    Its bottom gutter already separates the rows; do not add a second one. */
 @media (pointer: fine) and (min-width: 701px) {
-  .workspace-pane {
+  .workspace-pane,
+  .pane-dock-preview-has-live {
     --topbar-height: 36px;
   }
-  .workspace-pane:has(.switchable-toolbar) {
+  .workspace-pane:has(.switchable-toolbar),
+  .pane-dock-preview-has-live:has(.switchable-toolbar) {
     --inspector-top: calc(var(--workspace-pane-tabbar-height) + var(--topbar-height) + 33px + 16px);
   }
-  .workspace-pane :deep(.editor-toolbar.switchable-toolbar) {
+  .workspace-pane :deep(.editor-toolbar.switchable-toolbar),
+  .pane-dock-preview-has-live :deep(.editor-toolbar.switchable-toolbar) {
     height: auto;
     min-height: 33px;
     padding-block: 0 3px;

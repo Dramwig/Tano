@@ -187,7 +187,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
         :compact-panes="compactPanes"
       />
     </template>
-    <template #default="{ pane, document: active, tab }">
+    <template #default="{ pane, document: active, tab, preview }">
       <div
         :id="`assistant-fullscreen-${pane.id}`"
         :ref="(el) => setAssistantHost(pane.id, el)"
@@ -289,7 +289,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
           />
           <component
             :is="contributions.get('regions', 'assistant-launcher')?.component"
-            v-if="assistantEnabled"
+            v-if="assistantEnabled && !preview"
             :pane="pane"
             :active="active"
           />

@@ -390,8 +390,8 @@ it('previews post-release pages on both sides and splits the top tabbar during d
     render: () =>
       h(WorkspacePanes, {}, {
         tabs: ({ pane }: any) => h('div', { class: 'workspace-tabbar', 'data-tab-pane-id': pane.id }),
-        default: ({ pane, document: doc }: any) =>
-          h('div', { class: 'pane-body', 'data-pane-body': pane.id }, doc?.path ?? pane.activeId),
+        default: ({ pane, document: doc, preview }: any) =>
+          h('div', { class: 'pane-body', 'data-pane-body': pane.id, 'data-preview': String(!!preview) }, doc?.path ?? pane.activeId),
       }),
   });
   app.mount(root);
@@ -406,15 +406,21 @@ it('previews post-release pages on both sides and splits the top tabbar during d
   await nextTick();
 
   // Left pane shows post-release remaining page 'a', right preview shows dragged page 'b'.
-  expect(root.querySelector(`[data-pane-id="${layout.id}"] .pane-body`)?.textContent).toBe('plan.md');
-  expect(root.querySelector('.pane-dock-preview .pane-body')?.textContent).toBe('draft.md');
+  const leftBody = root.querySelector<HTMLElement>(`[data-pane-id="${layout.id}"] .pane-body`)!;
+  const previewBody = root.querySelector<HTMLElement>('.pane-dock-preview .pane-body')!;
+  expect(leftBody.textContent).toBe('plan.md');
+  expect(leftBody.dataset.preview).toBe('false');
+  expect(previewBody.textContent).toBe('draft.md');
+  expect(previewBody.dataset.preview).toBe('true');
 
-  // Top tabbar splits into 50% left tabbar + 50% right preview tabbar with dragged tab title.
+  // Top tabbar splits into 50% left tabbar + 50% right preview tabbar with real desktop-tab chrome.
   const sourceTabbar = root.querySelector<HTMLElement>('.workspace-pane-tabbars > .workspace-pane-tabbar:not(.workspace-pane-tabbar-preview)')!;
   const previewTabbar = root.querySelector<HTMLElement>('.workspace-pane-tabbar-preview')!;
   expect(sourceTabbar.style.width).toBe('50%');
   expect(previewTabbar.style.left).toBe('50%');
+  expect(previewTabbar.querySelector('.desktop-tab.desktop-tab-active .desktop-tab-corners')).not.toBeNull();
   expect(previewTabbar.textContent).toContain('draft');
+  expect(root.querySelector('.pane-dock-preview-scrim')).toBeNull();
 
   // Cancelling preview restores the single pane and removes the preview tabbar.
   fixture.store.paneDrop = undefined;
