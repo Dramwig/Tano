@@ -1,3 +1,7 @@
+import {
+  WORKSPACE_MODULE_POLICY_PATH,
+  parseWorkspaceModulePath,
+} from '../modules/workspace-module-policy';
 import { validatePath } from '../paths';
 import { workspacePluginPath } from '../plugins/extensions';
 
@@ -15,6 +19,8 @@ export const workspaceViewDirectory = '.tano/views';
 export const isWorkspaceViewPath = (path: string) =>
   /^\.tano\/views\/[a-zA-Z0-9_-]{1,64}\.tano\.json$/.test(path);
 export const isTemplatePath = (path: string) => /^\.tano\/templates\/[0-9a-f]{6}\.md$/.test(path);
+export const isWorkspaceModuleDataPath = (path: string) =>
+  path === WORKSPACE_MODULE_POLICY_PATH || parseWorkspaceModulePath(path) !== null;
 
 export function commentDataPath(kind: 'annotation' | 'discussion', fileId: string) {
   if (!/^[0-9a-f]{6}$/.test(fileId)) throw new Error('文档身份无效');
@@ -36,6 +42,7 @@ export function isWorkspaceDataPath(path: string) {
     path === assistantRulesPath ||
     isTemplatePath(path) ||
     isWorkspaceViewPath(path) ||
+    isWorkspaceModuleDataPath(path) ||
     (path.startsWith('.tano/conflicts/') && path.endsWith('.json')) ||
     (path.startsWith(`${objectDirectory}/`) && path.endsWith('.tano.json')) ||
     /^\.tano\/(?:annotations|discussions|document-layout|suggestions|tables|files)\/[0-9a-f]{6}\.tano\.json$/.test(path)

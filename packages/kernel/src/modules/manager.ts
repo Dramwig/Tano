@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { errorMessage } from '../scope.js';
 import type { BootGuardStore, SandboxedModulePackage } from '../sandbox/index.js';
-import type { ModuleManifest, SwapResult } from '../types.js';
+import type { ModuleManifest, ModuleOrigin, SwapResult } from '../types.js';
 import type { CapabilityBindingPlan } from './capability-bindings.js';
 import { MODULE_HISTORY_LIMIT, requestsModulePrivilege, type ApprovalPresenter, type InstallFailure, type InstallResult, type KernelNotice, type ModuleHistoryEntry, type ModuleStore, type StageCheck, type StageReport, type StageResult } from './index.js';
 import { checkPackageSize, packageBytes, packageDiff, packageHash, parseSandboxPackage } from './package.js';
@@ -50,9 +50,14 @@ export function createModuleManager(options: {
   const failed = (phase: InstallFailure['phase'], error: unknown): InstallFailure =>
     ({ ok: false, phase, error: errorMessage(error) });
 
-  async function prepare(input: unknown, origin: 'user' | 'factory' = 'user') {
+  const SANDBOX_ORIGINS: readonly ModuleOrigin[] = ['user', 'workspace', 'community'];
+
+  async function prepare(
+    input: unknown,
+    origin: ModuleOrigin | readonly ModuleOrigin[] = SANDBOX_ORIGINS,
+  ) {
     const pkg = parseSandboxPackage(input, origin);
-    if (origin === 'user') options.validateUserPackage?.(pkg);
+    if (pkg.manifest.origin !== 'factory') options.validateUserPackage?.(pkg);
     const encoded = packageBytes(pkg);
     checkPackageSize(encoded.length);
     const bindings = options.planBindings(pkg.manifest);
@@ -64,7 +69,11 @@ export function createModuleManager(options: {
     return { pkg, hash: await packageHash(encoded), bytes: encoded.length, report, bindings };
   }
 
-  async function stagePackage(input: unknown, origin: 'user' | 'factory', retain: boolean): Promise<StageResult> {
+  async function stagePackage(
+    input: unknown,
+    origin: ModuleOrigin | readonly ModuleOrigin[],
+    retain: boolean,
+  ): Promise<StageResult> {
     try {
       const draft = await prepare(input, origin);
       const { report, bytes, hash } = draft;
@@ -117,6 +126,10 @@ export function createModuleManager(options: {
           selectFactory(id);
           return;
         }
+        // Workspace-scoped modules live in `.tano/modules/` and are authorized per
+        // `(workspaceId, moduleId, contentHash)` in device-local trust storage, never
+        // persisted in the global cross-workspace module history store.
+        if (pkg.manifest.origin === 'workspace') return;
         const latest = options.store!.history(id).filter(entry => entry.hash !== hash);
         options.store!.save(id, [version, ...latest].slice(0, MODULE_HISTORY_LIMIT), 'history');
       }, bindings, signal);
@@ -193,7 +206,7 @@ export function createModuleManager(options: {
           continue;
         }
         const stored = options.store.history(id)[0];
-        if (!stored || stored.pkg.manifest.surfaces?.includes('root')) continue;
+        if (!stored || stored.pkg.manifest.origin === 'workspace' || stored.pkg.manifest.surfaces?.includes('root')) continue;
         const prepared = await prepare(stored.pkg);
         if (prepared.hash !== stored.hash || prepared.pkg.manifest.id !== id || prepared.report.errors.length) {
           throw new Error('Stored module did not pass integrity or stage checks');
@@ -216,7 +229,7 @@ export function createModuleManager(options: {
       try {
         const selection = stageInput(input);
         if ('copyId' in selection) throw new Error('Working copies are private to the creating module');
-        return stagePackage(selection.pkg, 'user', true);
+        return stagePackage(selection.pkg, SANDBOX_ORIGINS, true);
       } catch (error) {
         return stageFailure(error);
       }

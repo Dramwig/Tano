@@ -13,6 +13,59 @@ pub fn resolve(root: &Path, relative: &str, must_exist: bool) -> Result<PathBuf,
     resolve_path(root, relative, must_exist, false).map_err(String::from)
 }
 
+fn is_valid_workspace_module_id(id: &str) -> bool {
+    if id.is_empty() || id.len() > 80 {
+        return false;
+    }
+    id.split('.').all(|segment| {
+        let mut bytes = segment.bytes();
+        let Some(first) = bytes.next() else {
+            return false;
+        };
+        first.is_ascii_lowercase()
+            && bytes.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    })
+}
+
+fn is_sha256_hex(digest: &str) -> bool {
+    digest.len() == 64
+        && digest
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn is_workspace_module_data_path(relative: &str) -> bool {
+    let Some(rest) = relative.strip_prefix("modules/") else {
+        return false;
+    };
+    if rest == "policy.tano.json" {
+        return true;
+    }
+    let parts: Vec<&str> = rest.split('/').collect();
+    match parts.as_slice() {
+        [module_id, "package.json"] => is_valid_workspace_module_id(module_id),
+        [module_id, "assets", digest] => {
+            is_valid_workspace_module_id(module_id) && is_sha256_hex(digest)
+        }
+        _ => false,
+    }
+}
+
+fn is_workspace_module_data_directory(path: &str) -> bool {
+    if path == "modules" {
+        return true;
+    }
+    let Some(rest) = path.strip_prefix("modules/") else {
+        return false;
+    };
+    let parts: Vec<&str> = rest.split('/').collect();
+    match parts.as_slice() {
+        [module_id] => is_valid_workspace_module_id(module_id),
+        [module_id, "assets"] => is_valid_workspace_module_id(module_id),
+        _ => false,
+    }
+}
+
 // Keep native classification aligned with the shared vectors. The published
 // protocol dependency recognizes a smaller set of portable data paths.
 pub fn is_workspace_data_path(path: &str) -> bool {
@@ -27,7 +80,8 @@ pub fn is_workspace_data_path(path: &str) -> bool {
             | "plugins.tano.json"
             | "relations.tano-relations.json"
             | "rules/assistant.md"
-    ) || (relative.starts_with("objects/") && relative.ends_with(".tano.json"))
+    ) || is_workspace_module_data_path(relative)
+        || (relative.starts_with("objects/") && relative.ends_with(".tano.json"))
         || (relative.starts_with("conflicts/") && relative.ends_with(".json"))
         || relative.strip_prefix("templates/").is_some_and(|name| {
             name.strip_suffix(".md")
@@ -79,7 +133,8 @@ pub fn is_workspace_data_directory(relative: &str) -> bool {
             | "templates"
             | "views"
             | "files"
-    ) || path.starts_with("objects/")
+    ) || is_workspace_module_data_directory(path)
+        || path.starts_with("objects/")
         || path.starts_with("conflicts/")
 }
 

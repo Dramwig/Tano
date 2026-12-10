@@ -945,6 +945,40 @@ fn plugin_rules_are_portable_and_conflict_checked() {
     ));
     assert_eq!(read(&path).unwrap().content, "external rules");
 }
+
+#[test]
+fn workspace_modules_are_portable_and_conflict_checked() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(temp.path()).unwrap();
+    let policy_rel = ".tano/modules/policy.tano.json";
+    let pkg_rel = ".tano/modules/team.kpi/package.json";
+    let asset_rel = format!(".tano/modules/team.kpi/assets/{}", "a".repeat(64));
+    assert!(is_workspace_data_path(policy_rel));
+    assert!(is_workspace_data_path(pkg_rel));
+    assert!(is_workspace_data_path(&asset_rel));
+    assert!(is_workspace_data_directory(".tano/modules"));
+    assert!(is_workspace_data_directory(".tano/modules/team.kpi"));
+    assert!(is_workspace_data_directory(".tano/modules/team.kpi/assets"));
+    assert!(!is_workspace_data_path(".tano/modules/team.kpi/main.js"));
+    assert!(!is_workspace_data_path(
+        ".tano/modules/../evil/package.json"
+    ));
+    assert!(!is_workspace_data_path(
+        ".tano/modules/team.kpi/assets/not-a-hash"
+    ));
+    let path = ensure_file_parent(&root, pkg_rel).unwrap();
+    create(&path, "{\"manifest\":{\"id\":\"team.kpi\"}}").unwrap();
+    let base = read(&path).unwrap();
+    fs::write(
+        &path,
+        "{\"manifest\":{\"id\":\"team.kpi\",\"version\":\"2.0.0\"}}",
+    )
+    .unwrap();
+    assert!(matches!(
+        write(&path, "local edit", &base.hash).unwrap(),
+        WriteResult::Conflict { .. }
+    ));
+}
 #[test]
 fn workspace_objects_use_conflict_checked_writes() {
     let temp = tempfile::tempdir().unwrap();

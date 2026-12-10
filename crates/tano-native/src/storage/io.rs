@@ -29,9 +29,27 @@ pub fn remove_empty_folder(root: &Path, workspace_id: &str, relative: &str) -> R
     fs::remove_dir(target).map_err(|e| format!("文件夹不为空或无法移除：{e}"))
 }
 
+fn is_workspace_module_package_file(path: &Path) -> bool {
+    if path.file_name().and_then(|name| name.to_str()) != Some("package.json") {
+        return false;
+    }
+    let Some(module_dir) = path.parent() else {
+        return false;
+    };
+    let Some(modules_dir) = module_dir.parent() else {
+        return false;
+    };
+    let Some(tano_dir) = modules_dir.parent() else {
+        return false;
+    };
+    modules_dir.file_name().and_then(|name| name.to_str()) == Some("modules")
+        && tano_dir.file_name().and_then(|name| name.to_str()) == Some(".tano")
+}
+
 pub fn read(path: &Path) -> Result<Snapshot, String> {
     if !is_markdown(path)
         && !is_data_table(path)
+        && !is_workspace_module_package_file(path)
         && path.file_name().is_none_or(|name| {
             name != "capabilities.json"
                 && !name.to_string_lossy().ends_with(".tano.json")
@@ -88,6 +106,7 @@ pub fn create_atomic(path: &Path, content: &[u8]) -> Result<(), String> {
 pub fn create(path: &Path, content: &str) -> Result<(), String> {
     if !is_markdown(path)
         && !is_data_table(path)
+        && !is_workspace_module_package_file(path)
         && path.file_name().is_none_or(|name| {
             name != "capabilities.json"
                 && !name.to_string_lossy().ends_with(".tano.json")
