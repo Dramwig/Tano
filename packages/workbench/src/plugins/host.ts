@@ -27,6 +27,7 @@ import type {
 import {
   KERNEL_ABI_VERSION,
   createKernel,
+  type ApprovalPresenter,
   type BootGuardStore,
   type ModuleManifest,
   type ModuleStore,
@@ -53,7 +54,7 @@ import {
   createUnifiedPluginBootGuard,
 } from './runtime/kernel-plugin-bridge';
 import type { PluginConnectionProvider, PluginAutomationProvider } from '@tano/protocol';
-import { tanoPluginDispatchCapability } from './kernel/capability-map';
+import { TANO_WORKSPACE_WRITE_CAPABILITIES, tanoPluginDispatchCapability } from './kernel/capability-map';
 import {
   createTanoSdkRuntimeCapabilities,
   type PluginKernelSessionView,
@@ -89,6 +90,8 @@ export interface PluginRuntimeServices {
   native?: Record<string, (args: unknown, context: PluginNativeContext) => Promise<unknown>>;
   /** Optional host settings service bridge for scope-aware tano.settings.* RPCs. */
   settings?: PluginSettingsRuntimeBridge;
+  /** Optional unified kernel approval presenter (defaults to `createApprovalPresenter`). */
+  approve?: ApprovalPresenter;
   /** Host runtime mode ('local' | 'web' | 'demo') used for workspace settings permission checks. */
   hostMode?: 'demo' | 'web' | 'local';
 }
@@ -184,15 +187,29 @@ export class PluginExecutionHost {
         this.failSession(session, message);
       }
     };
+    const isReadOnlyPersonalModule = (moduleId: string) => {
+      const session = this.sessions.get(moduleId);
+      return session?.scope === 'user' && session?.personalCodePolicy === 'read-only';
+    };
     this.sandboxController =
       typeof executorOrLegacyFactory === 'function'
         ? createManagedPluginSandboxController(
-            adaptLegacySandboxFactoryToKernelExecutor(executorOrLegacyFactory, { onPluginReadySync }),
-            { wrapWithTanoShim: false, onPluginFailureSync },
+            adaptLegacySandboxFactoryToKernelExecutor(executorOrLegacyFactory, {
+              onPluginReadySync,
+              isReadOnlyPersonalModule,
+            }),
+            { wrapWithTanoShim: false, onPluginFailureSync, isReadOnlyPersonalModule },
           )
         : isSandboxExecutor(executorOrLegacyFactory)
-          ? createManagedPluginSandboxController(executorOrLegacyFactory, { onPluginFailureSync })
-          : createDefaultPluginKernelExecutor({ onPluginReadySync, onPluginFailureSync });
+          ? createManagedPluginSandboxController(executorOrLegacyFactory, {
+              onPluginFailureSync,
+              isReadOnlyPersonalModule,
+            })
+          : createDefaultPluginKernelExecutor({
+              onPluginReadySync,
+              onPluginFailureSync,
+              isReadOnlyPersonalModule,
+            });
 
     const kernelBootGuard: BootGuardStore = {
       read: () => this.bootGuard.read(),
@@ -474,9 +491,16 @@ export class PluginExecutionHost {
             ));
         if (session.controller.signal.aborted) return;
 
+        // Enforce `personalCodePolicy: 'read-only'` at kernel capability binding time:
+        // personal-scope modules in read-only workspaces never receive workspace write capabilities.
+        const deniedCapabilities =
+          installation.scope === 'user' && installation.personalCodePolicy === 'read-only'
+            ? TANO_WORKSPACE_WRITE_CAPABILITIES
+            : undefined;
         const converted = await convertPluginToKernelSandboxPackage(pkg, {
           origin: installation.scope === 'workspace' ? 'workspace' : 'user',
           pathScopes: session.pathScopes,
+          deniedCapabilities,
         });
         if (session.controller.signal.aborted) return;
 

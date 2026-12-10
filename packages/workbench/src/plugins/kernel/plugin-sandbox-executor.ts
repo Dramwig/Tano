@@ -16,7 +16,11 @@ import {
   pluginRecord,
   type PluginUiBundle,
 } from '@tano/protocol';
-import { resolvePluginRpcCapability, tanoPluginDispatchCapability } from './capability-map';
+import {
+  TANO_WORKSPACE_WRITE_CAPABILITIES,
+  resolvePluginRpcCapability,
+  tanoPluginDispatchCapability,
+} from './capability-map';
 import { createTanoWorkerCompatSource } from './tano-worker-shim';
 
 /** Minimal legacy sandbox handle shape accepted by test-only mock factory adapters. */
@@ -47,18 +51,33 @@ const utf8Decoder = new TextDecoder();
  * Translates `@tano/kernel`'s neutral capability-denial errors into localized `PluginError`
  * instances so existing Plugin V2 code and tests receive `PERMISSION_DENIED` and stable messages.
  */
-export function translateKernelCapabilityError(error: unknown): PluginError {
+export function translateKernelCapabilityError(
+  error: unknown,
+  context?: { readOnlyPersonalPolicy?: boolean },
+): PluginError {
   if (error instanceof PluginError) return error;
   const raw = error instanceof Error ? error.message : String(error);
   const undeclared = raw.match(/did not declare required capability "([^"]+)"/);
   if (undeclared) {
     const capability = undeclared[1]!;
+    if (
+      context?.readOnlyPersonalPolicy &&
+      TANO_WORKSPACE_WRITE_CAPABILITIES.has(capability as never)
+    ) {
+      return new PluginError('READ_ONLY', '此工作区管理员策略仅允许个人代码插件只读访问');
+    }
     const permission = kernelCapabilityToPluginPermission(capability);
     return new PluginError('PERMISSION_DENIED', `插件没有 ${permission ?? capability} 权限`);
   }
   const missing = raw.match(/Missing capability "([^"]+)"/);
   if (missing) {
     const capability = missing[1]!;
+    if (
+      context?.readOnlyPersonalPolicy &&
+      TANO_WORKSPACE_WRITE_CAPABILITIES.has(capability as never)
+    ) {
+      return new PluginError('READ_ONLY', '此工作区管理员策略仅允许个人代码插件只读访问');
+    }
     const permission = kernelCapabilityToPluginPermission(capability);
     return new PluginError('PERMISSION_DENIED', `插件没有 ${permission ?? capability} 权限`);
   }
@@ -123,6 +142,7 @@ export function createManagedPluginSandboxController(
   options?: {
     wrapWithTanoShim?: boolean;
     onPluginFailureSync?: (moduleId: string, message: string) => void;
+    isReadOnlyPersonalModule?: (moduleId: string) => boolean;
   },
 ): ManagedPluginSandboxController {
   const realExecutor =
@@ -166,7 +186,9 @@ export function createManagedPluginSandboxController(
             const result = await host.onCall(call);
             return toSafeJson(result);
           } catch (error) {
-            throw translateKernelCapabilityError(error);
+            throw translateKernelCapabilityError(error, {
+              readOnlyPersonalPolicy: options?.isReadOnlyPersonalModule?.(moduleId),
+            });
           }
         },
         onFailure(error: unknown) {
@@ -231,7 +253,10 @@ export function createManagedPluginSandboxController(
  */
 export function adaptLegacySandboxFactoryToKernelExecutor(
   factory: LegacyMockPluginSandboxFactory,
-  options?: { onPluginReadySync?: (moduleId: string) => void },
+  options?: {
+    onPluginReadySync?: (moduleId: string) => void;
+    isReadOnlyPersonalModule?: (moduleId: string) => boolean;
+  },
 ): SandboxExecutor {
   return {
     start(pkg, host) {
@@ -399,7 +424,9 @@ export function adaptLegacySandboxFactoryToKernelExecutor(
           })
           .catch((error) => {
             if (!closed && !host.signal.aborted) {
-              const translated = translateKernelCapabilityError(error);
+              const translated = translateKernelCapabilityError(error, {
+                readOnlyPersonalPolicy: options?.isReadOnlyPersonalModule?.(moduleId),
+              });
               host.onLog('error', `${message.method}: ${translated.message}`);
               sandbox?.send({
                 type: 'result',
@@ -493,8 +520,10 @@ export function adaptLegacySandboxFactoryToKernelExecutor(
 export function createDefaultPluginKernelExecutor(options?: {
   onPluginReadySync?: (moduleId: string) => void;
   onPluginFailureSync?: (moduleId: string, message: string) => void;
+  isReadOnlyPersonalModule?: (moduleId: string) => boolean;
 }): ManagedPluginSandboxController {
   return createManagedPluginSandboxController(undefined, {
     onPluginFailureSync: options?.onPluginFailureSync,
+    isReadOnlyPersonalModule: options?.isReadOnlyPersonalModule,
   });
 }

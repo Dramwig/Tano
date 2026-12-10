@@ -43,7 +43,6 @@ import { parseViewHeader } from '../runtime/view-header';
 import type { PluginAccess, PluginRuntimeServices, PluginRuntimeState } from '../host';
 import {
   TANO_RUNTIME_CAPABILITY,
-  TANO_WORKSPACE_WRITE_CAPABILITIES,
   capabilityMethodEffects,
   routesForCapability,
   type PluginRpcCapabilityName,
@@ -89,14 +88,14 @@ export interface PluginRpcCapabilitiesHost {
   ): Promise<unknown>;
 }
 
-function readCallerPathScopes(caller: CapabilityCaller, capability: string, fallback?: string[]): string[] | undefined {
+function readCallerPathScopes(caller: CapabilityCaller, capability: string): string[] | undefined {
   const req = caller.manifest.requires?.find((item) => item.name === capability);
   const cfg = req?.config;
   if (pluginRecord(cfg) && Array.isArray(cfg.pathScopes)) {
     const scopes = cfg.pathScopes.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0);
     if (scopes.length) return scopes;
   }
-  return fallback?.length ? fallback : undefined;
+  return undefined;
 }
 
 function readCallerStringListConfig(
@@ -147,14 +146,9 @@ export function createTanoSdkRuntimeCapabilities(host: PluginRpcCapabilitiesHost
     const storage = host.getStorage();
     const access = host.getAccess();
 
-    // Enforce workspace personalCodePolicy read-only restriction for personal-scope modules.
-    if (
-      session.scope === 'user' &&
-      session.personalCodePolicy === 'read-only' &&
-      TANO_WORKSPACE_WRITE_CAPABILITIES.has(capability as never)
-    ) {
-      throw new PluginError('READ_ONLY', '此工作区管理员策略仅允许个人代码插件只读访问');
-    }
+    // Note: personalCodePolicy === 'read-only' is enforced at kernel binding time (write capabilities
+    // are never bound to personal-scope modules in read-only workspaces), so no call-time write table
+    // lookup is needed here.
 
     // ---- Base unprivileged runtime methods (`tano.runtime`) ----
     if (rpcMethod === 'context') {
@@ -623,7 +617,7 @@ export function createTanoSdkRuntimeCapabilities(host: PluginRpcCapabilitiesHost
     ) {
       effectiveParams = { ...effectiveParams, queryScope: session.state.instanceId };
     }
-    const pathScopes = readCallerPathScopes(caller, capability, session.pathScopes);
+    const pathScopes = readCallerPathScopes(caller, capability);
     if (
       pathScopes?.length &&
       (effectiveMethod.startsWith('documents.') ||

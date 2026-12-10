@@ -112,6 +112,50 @@ export class WorkspacePluginRuntime {
       await this.host.refresh();
     });
   }
+  /**
+   * Evaluates and presents plugin approval through the unified `@tano/kernel` approval UI
+   * (`requestKernelPluginApproval` -> `kernel-host/kernel/approval.ts`), skipping re-approval
+   * for non-widening upgrades while prompting for new installs, widened capabilities, or
+   * collaborator-updated workspace plugins.
+   */
+  requestKernelApproval = async (
+    id: string,
+    expectedWorkspace: string,
+    options?: {
+      allowNonWideningCarryover?: boolean;
+      allWorkspaces?: boolean;
+      signal?: AbortSignal;
+    },
+  ): Promise<{ approved: boolean; prompted: boolean }> => {
+    return this.host.serial(async () => {
+      this.assertWorkspace(expectedWorkspace);
+      const installed = this.host.installed().find((item) => item.manifest.id === id);
+      if (!installed || installed.manifest.manifestVersion !== 2 || !installed.rule?.integrity) {
+        throw new Error('未找到可审批的代码插件');
+      }
+      const scope = installed.scope === 'user' ? 'user' : 'workspace';
+      const pkg = await new PluginPackageCache().resolve(
+        expectedWorkspace,
+        installed.rule,
+        options?.signal ?? AbortSignal.timeout(15000),
+        scope === 'workspace' ? this.host.services?.repository : undefined,
+      );
+      this.assertWorkspace(expectedWorkspace);
+      const outcome = await this.policy.getTrustManager().ensureApprovedWithKernelUi({
+        scope,
+        workspaceId: expectedWorkspace,
+        pkg,
+        contentHash: installed.rule.integrity,
+        pathScopes: installed.pathScopes ?? installed.rule.pathScopes,
+        allowNonWideningCarryover: options?.allowNonWideningCarryover ?? scope === 'user',
+        allWorkspaces: options?.allWorkspaces,
+        presenter: this.host.services?.approve,
+        signal: options?.signal,
+      });
+      await this.host.refresh();
+      return { approved: outcome.approved, prompted: outcome.prompted };
+    });
+  }
   cachePluginPackage = async (content: string, binaryAssets?: Record<string, Uint8Array>) => {
     const pkg = parsePluginPackage(content);
     const integrity = await new PluginPackageCache().put(pkg, binaryAssets);

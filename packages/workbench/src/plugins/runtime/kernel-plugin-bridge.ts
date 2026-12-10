@@ -46,9 +46,17 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
  * automatically externalized into content-addressed `assets` descriptors with thin bootstrap stubs,
  * fulfilling ADR 0002 D7 without weakening kernel byte budgets.
  */
+export interface ConvertPluginToKernelBridgeOptions extends ConvertPluginToKernelOptions {
+  /**
+   * Capabilities withheld at kernel binding time (for example, workspace write capabilities
+   * denied to personal-scope modules under `personalCodePolicy: 'read-only'`).
+   */
+  deniedCapabilities?: ReadonlySet<string>;
+}
+
 export async function convertPluginToKernelSandboxPackage(
   legacyPkg: PluginPackage,
-  options?: ConvertPluginToKernelOptions,
+  options?: ConvertPluginToKernelBridgeOptions,
 ): Promise<UnifiedConvertedPluginPackage> {
   const origin = options?.origin ?? 'user';
   const converted = convertPluginPackageToKernelPackage(legacyPkg, { ...options, origin });
@@ -58,9 +66,10 @@ export async function convertPluginToKernelSandboxPackage(
   // For executable Plugin V2 packages, include the base `tano.runtime` capability and per-module
   // host dispatch capability, and mark cross-plugin `tano.service.*` links optional so lazy
   // provider plugins can be woken on demand via `services.call`.
-  const normalizedRequires: CapabilityRequirement[] = (converted.manifest.requires as CapabilityRequirement[]).map(
-    (req) => (req.name.startsWith('tano.service.') && !req.optional ? { ...req, optional: true } : req),
-  );
+  const denied = options?.deniedCapabilities;
+  const normalizedRequires: CapabilityRequirement[] = (converted.manifest.requires as CapabilityRequirement[])
+    .filter((req) => !denied?.has(req.name))
+    .map((req) => (req.name.startsWith('tano.service.') && !req.optional ? { ...req, optional: true } : req));
   const normalizedProvides = [...converted.manifest.provides];
   if (legacyPkg.manifest.manifestVersion === 2) {
     if (!normalizedRequires.some((req) => req.name === TANO_RUNTIME_CAPABILITY)) {

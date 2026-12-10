@@ -22,11 +22,14 @@ import {
   readUserPlugins,
   resolveUserPlugins,
   setUserPluginEnabled,
-  setUserPluginGlobalAuthorization,
   setUserPluginSettings,
   uninstallUserPlugin,
   type PluginInstallScope,
 } from './user-plugins';
+import {
+  createPluginKernelTrustManager,
+  type PluginKernelTrustManager,
+} from './kernel/authorization-migration';
 
 export type { PluginInstallScope } from './user-plugins';
 export const retiredSystemPlugin = (id: string) => id === 'git-inspector';
@@ -59,6 +62,8 @@ export interface InstalledObjectPlugin {
   enabled: boolean;
   rule?: WorkspacePluginRule;
   authorized?: boolean;
+  /** Kernel capabilities approved for this exact `(scope, moduleId, contentHash)`. */
+  approvedCapabilities?: readonly string[];
 }
 const keyFor = (workspace: string) => `tano.object-plugins.v1.${encodeURIComponent(workspace)}`;
 export type PluginChange =
@@ -82,6 +87,7 @@ export class WorkspacePluginHost {
   private owned = new Set<string>();
   private applied = '';
   private storage: Pick<Storage, 'getItem' | 'setItem'>;
+  private readonly trustManager: PluginKernelTrustManager;
   private shared: PluginPolicySnapshot | null = null;
   private workspaceId = '';
   constructor(
@@ -101,6 +107,10 @@ export class WorkspacePluginHost {
               memory.set(key, value);
             },
           });
+    this.trustManager = createPluginKernelTrustManager(this.storage, this.principal);
+  }
+  getTrustManager(): PluginKernelTrustManager {
+    return this.trustManager;
   }
   private read(workspace: string): InstalledObjectPlugin[] {
     const raw = this.storage.getItem(keyFor(workspace));
@@ -214,20 +224,44 @@ export class WorkspacePluginHost {
     const rule = this.shared?.policy.plugins.find(row => row.manifest.id === id);
     if (rule) {
       if (integrity && rule.integrity !== integrity) throw new Error('插件版本已变化，请重新查看权限');
-      if (expectedAuthorization !== undefined && this.preferences(workspace)[id]?.integrity !== expectedAuthorization)
+      const currentGrantHash = this.trustManager.latestApprovedGrant('workspace', workspace, id)?.contentHash ?? '';
+      if (expectedAuthorization !== undefined && currentGrantHash !== expectedAuthorization)
         throw new Error('原版本授权已撤销或变化，开发会话已停止');
-      this.setPreference(workspace, id, { integrity: integrity ?? '' });
+      if (!integrity) {
+        this.trustManager.revoke('workspace', workspace, id);
+      } else if (rule.manifest.manifestVersion === 2) {
+        this.trustManager.recordApproval({
+          scope: 'workspace',
+          workspaceId: workspace,
+          manifest: rule.manifest,
+          contentHash: integrity,
+        });
+      }
       return;
     }
     const userRecord = readUserPlugins(this.storage, this.principal).find(row => row.id === id);
     if (!userRecord || (integrity && userRecord.integrity !== integrity))
       throw new Error('插件版本已变化，请重新查看权限');
-    if (expectedAuthorization !== undefined && this.preferences(workspace)[id]?.integrity !== expectedAuthorization)
+    const currentGrantHash =
+      this.trustManager.latestApprovedGrant('user', workspace, id, { allowGlobalUserGrant: false })?.contentHash ?? '';
+    if (expectedAuthorization !== undefined && currentGrantHash !== expectedAuthorization)
       throw new Error('原版本授权已撤销或变化，开发会话已停止');
-    this.setPreference(workspace, id, { integrity: integrity ?? '' });
-    if (!integrity) setUserPluginGlobalAuthorization(id, undefined, this.storage, this.principal);
-    else if (options?.allWorkspaces) setUserPluginGlobalAuthorization(id, integrity, this.storage, this.principal);
+    if (!integrity) {
+      this.trustManager.revoke('user', workspace, id);
+      return;
+    }
+    const cachedManifest = this.lastResolvedUserManifests.get(id);
+    if (cachedManifest?.manifestVersion === 2) {
+      this.trustManager.recordApproval({
+        scope: 'user',
+        workspaceId: workspace,
+        manifest: cachedManifest,
+        contentHash: integrity,
+        allWorkspaces: Boolean(options?.allWorkspaces),
+      });
+    }
   }
+  private lastResolvedUserManifests = new Map<string, PluginManifest>();
   personalCodePluginPolicy(): WorkspacePersonalPluginPolicy {
     return this.shared?.policy.personalCodePlugins ?? 'allow';
   }
@@ -238,6 +272,24 @@ export class WorkspacePluginHost {
     const personalPolicy = shared.policy.personalCodePlugins ?? 'allow';
     const preferences = this.preferences(workspace.id);
     const cache = new PluginPackageCache(this.storage);
+    const resolvedUserPlugins = await resolveUserPlugins(this.storage, this.principal);
+    this.lastResolvedUserManifests = new Map(
+      resolvedUserPlugins.map(({ record, pkg }) => [record.id, pkg.manifest]),
+    );
+
+    // One-time idempotent migration from legacy authorization storage into unified kernel trust
+    // (`WorkspaceModuleTrustStore` + user kernel grants). Legacy keys remain read-only.
+    this.trustManager.migrateLegacyForWorkspace({
+      workspaceId: workspace.id,
+      policy: shared.snapshot ? shared.policy : null,
+      userPlugins: resolvedUserPlugins.map(({ record, pkg }) => ({
+        id: record.id,
+        integrity: record.integrity,
+        authorizedIntegrity: record.authorizedIntegrity,
+        manifest: pkg.manifest,
+      })),
+    });
+
     const plugins: InstalledObjectPlugin[] = shared.snapshot
       ? await Promise.all(
           shared.policy.plugins
@@ -248,13 +300,20 @@ export class WorkspacePluginHost {
                 const pkg = await cache.resolve(workspace.id, rule, AbortSignal.timeout(15000), repository).catch(() => null);
                 if (pkg) manifest = hydratePluginPackageAssets(rule.manifest, pkg);
               }
+              const trust =
+                rule.manifest.manifestVersion === 1
+                  ? { approved: true as const }
+                  : rule.integrity
+                    ? this.trustManager.isApproved('workspace', workspace.id, rule.manifest, rule.integrity)
+                    : { approved: false as const };
               return {
                 manifest,
                 scope: 'workspace' as const,
                 rule,
                 ...(rule.pathScopes?.length ? { pathScopes: [...rule.pathScopes] } : {}),
                 enabled: rule.mode === 'required' || (rule.mode !== 'disabled' && (preferences[rule.manifest.id]?.enabled ?? rule.mode === 'recommended')),
-                authorized: rule.manifest.manifestVersion === 1 || preferences[rule.manifest.id]?.integrity === rule.integrity,
+                authorized: trust.approved,
+                ...(trust.approvedCapabilities ? { approvedCapabilities: trust.approvedCapabilities } : {}),
               };
             }),
         )
@@ -263,7 +322,7 @@ export class WorkspacePluginHost {
           .map(item => ({ ...item, scope: 'workspace' as const }));
     const workspaceById = new Map(plugins.map(item => [item.manifest.id, item]));
     const canUseGlobalAuth = canManageWorkspacePlugins(adapter, workspace) && personalPolicy === 'allow';
-    for (const { record, pkg } of await resolveUserPlugins(this.storage, this.principal)) {
+    for (const { record, pkg } of resolvedUserPlugins) {
       if (retiredSystemPlugin(record.id) || this.systemIds.includes(record.id)) continue;
       const shadowed = workspaceById.get(record.id);
       if (shadowed) {
@@ -273,16 +332,27 @@ export class WorkspacePluginHost {
       }
       const hydratedManifest = hydratePluginPackageAssets(pkg.manifest, pkg);
       const isCode = pkg.manifest.manifestVersion === 2;
-      const globallyAuthorized = isCode && record.authorizedIntegrity === record.integrity;
-      const authorized =
-        !isCode ||
-        (personalPolicy !== 'block' &&
-          (preferences[record.id]?.integrity === record.integrity || (canUseGlobalAuth && globallyAuthorized)));
+      const globalGrant = isCode
+        ? this.trustManager
+            .listUserGrants()
+            .find((grant) => grant.workspaceId === '*' && grant.moduleId === record.id && grant.contentHash === record.integrity)
+        : undefined;
+      const globallyAuthorized = Boolean(globalGrant);
+      const trust =
+        pkg.manifest.manifestVersion !== 2
+          ? { approved: true as const }
+          : personalPolicy === 'block'
+            ? { approved: false as const }
+            : this.trustManager.isApproved('user', workspace.id, pkg.manifest, record.integrity, {
+                allowGlobalUserGrant: canUseGlobalAuth,
+                allowNonWideningCarryover: false,
+              });
       plugins.push({
         manifest: hydratedManifest,
         scope: 'user',
         enabled: record.enabled,
-        authorized,
+        authorized: trust.approved,
+        ...(trust.approvedCapabilities ? { approvedCapabilities: trust.approvedCapabilities } : {}),
         globallyAuthorized,
         ...(isCode ? { personalCodePolicy: personalPolicy } : {}),
         ...(record.pathScopes?.length ? { pathScopes: [...record.pathScopes] } : {}),

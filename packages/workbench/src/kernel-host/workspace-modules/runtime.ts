@@ -334,6 +334,19 @@ export function createWorkspaceModuleRuntime(
       }
     }
 
+    // 1.5 Read-only compatibility adapter for legacy `.tano/plugins.tano.json` executable rules (ADR 0002 D7):
+    // Keep their current contentHash in `discoveredHashes` so Workspace Trust stays shared with
+    // `WorkspacePluginHost` without being pruned, and immediately flag collaborator hash updates.
+    for (const rule of policy?.modules ?? []) {
+      if (rule.sourceKind !== 'legacy-plugin' || !rule.executable || !rule.contentHash) continue;
+      if (discoveredHashes.has(rule.id)) continue;
+      discoveredHashes.set(rule.id, rule.contentHash);
+      const previousApprovedHash = trustStore.latestApprovedHash(workspace.id, rule.id);
+      if (previousApprovedHash !== undefined && previousApprovedHash !== rule.contentHash) {
+        hashInvalidatedIds.push(rule.id);
+      }
+    }
+
     // 2. Immediately prune stale trust records whose contentHash no longer matches the workspace files.
     trustStore.pruneStale(workspace.id, discoveredHashes);
 
