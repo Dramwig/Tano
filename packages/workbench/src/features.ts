@@ -12,13 +12,13 @@ export { createFeatureGate, defineFeatures, resolveFeatureChannel };
 export type { FeatureChannel, FeatureDefinition };
 
 export const features = defineFeatures({
-  agentKernel: { status: 'dev', note: 'Boot the factory workbench and run approved sandbox modules (ADR 0001).' },
-  assistantClipboardAttachments: { status: 'dev', note: 'Paste local files and images into the assistant composer.' },
-  codeFileEditing: { status: 'dev', note: 'In-place CodeMirror editing with three-way merge for plain-text and source code files.' },
-  desktopMailClient: { status: 'dev', note: 'Desktop native IMAP/SMTP mail client with calendar and document integration.' },
-  markdownSpacingAutocomplete: { status: 'dev', note: 'Insert real Markdown spaces at mixed-script boundaries while editing.' },
-  sshRemoteWorkspace: { status: 'dev', note: 'Connect to remote SSH servers to browse, preview, and edit workspaces.' },
-  workbenchUiTree: { status: 'dev', note: 'Agent UI Tree Protocol (AUTP) semantic workbench tree for built-in assistant and external harness agents.' },
+  agentKernel: { status: 'stable', note: 'Boot the factory workbench and run approved sandbox modules (ADR 0001).' },
+  assistantClipboardAttachments: { status: 'stable', note: 'Paste local files and images into the assistant composer.' },
+  codeFileEditing: { status: 'stable', note: 'In-place CodeMirror editing with three-way merge for plain-text and source code files.' },
+  desktopMailClient: { status: 'stable', note: 'Desktop native IMAP/SMTP mail client with calendar and document integration.' },
+  markdownSpacingAutocomplete: { status: 'stable', note: 'Insert real Markdown spaces at mixed-script boundaries while editing.' },
+  sshRemoteWorkspace: { status: 'stable', note: 'Connect to remote SSH servers to browse, preview, and edit workspaces.' },
+  workbenchUiTree: { status: 'stable', note: 'Agent UI Tree Protocol (AUTP) semantic workbench tree for built-in assistant and external harness agents.' },
   settingsRegistry: { status: 'dev', note: 'Declarative settings registry and reorganized settings panel information architecture.' },
 });
 // Optional env keeps the pure API usable in Node as well as Vite consumers.
