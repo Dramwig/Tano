@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
+import { useLegacySettingsPanel } from './legacy-settings-fixture.mjs';
 
 async function prepare(page) {
   await page.addInitScript(() => {
@@ -243,7 +244,8 @@ test('the glass settings modal keeps the same wallpaper framing when its zoom fi
     window.workbench.openSettings('appearance');
   });
   const backdrop = page.locator('.settings-backdrop');
-  await expect.poll(() => backdrop.evaluate(el => Number(getComputedStyle(el).opacity))).toBeLessThan(1);
+  await expect(backdrop).toHaveCSS('opacity', '1');
+  await expect.poll(() => backdrop.evaluate(el => Number(getComputedStyle(el, '::before').opacity))).toBeLessThan(1);
   expect(await dialog.evaluate(el => Number(getComputedStyle(el).scale))).toBeLessThan(1);
   await backdrop.evaluate(el => {
     for (const animation of el.getAnimations({ subtree: true })) {
@@ -259,7 +261,12 @@ test('the glass settings modal keeps the same wallpaper framing when its zoom fi
   const clip = { x: Math.round(box.x + 24), y: Math.round(box.y + box.height / 2), width: 160, height: 150 };
   const capture = async () => sharp(await page.screenshot({ clip })).removeAlpha().raw().toBuffer();
   const animated = await capture();
-  await backdrop.evaluate(el => el.getAnimations()[0].finish());
+  await backdrop.evaluate(el => {
+    const veil = el.getAnimations({ subtree: true })
+      .find(animation => animation.effect.target === el && animation.effect.pseudoElement === '::before');
+    if (!veil) throw new Error('Missing animated settings backdrop veil');
+    veil.finish();
+  });
   await expect(dialog).toHaveCSS('scale', 'none');
   const settled = await capture();
   const changed = settled.reduce((count, channel, index) => count + Number(Math.abs(channel - animated[index]) > 4), 0);
@@ -1050,6 +1057,7 @@ test('continuous liquid glass extends only the pane edges that reach the window'
 });
 
 test('settings edits update the actual main and auxiliary editors immediately', async ({ page }) => {
+  await useLegacySettingsPanel(page);
   await prepare(page);
   const child = await openDocumentWindow(page, 'settings-target', 'Auxiliary document\n');
   const childActions = child.locator('.desktop-window-actions');
