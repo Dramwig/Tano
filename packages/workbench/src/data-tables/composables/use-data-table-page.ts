@@ -22,12 +22,12 @@ import {
   newDataView,
   setActiveTableViewId,
   tableItemId,
-} from '../../data-tables/data-tables';
+} from '../data-tables';
 import { nativeAttachments, openExternalUrl } from '../../files/attachments';
 import { useWorkbenchRuntime } from '../../runtime';
-import { startColumnPointerReorder, startRowPointerReorder } from '../../data-tables/data-table-drag-preview';
+import { startColumnPointerReorder, startRowPointerReorder } from '../data-table-drag-preview';
 import { appearanceText } from '../../documents/document-appearance';
-import { addDataField, createAndSelectDataOption } from '../../data-tables/data-table-properties';
+import { addDataField, createAndSelectDataOption } from '../data-table-properties';
 import { useWindowContext } from '../../windows/context';
 import { useUiNode } from '../../ui-tree/vue';
 import { useDataTableIo } from './use-data-table-io';

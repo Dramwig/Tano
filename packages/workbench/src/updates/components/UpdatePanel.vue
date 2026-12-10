@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { t } from '../../../i18n/i18n';
+import { t } from '../../i18n/i18n';
 import { computed, ref } from 'vue';
 import { ArrowUpRight, CircleArrowUp, CircleCheck, Download, ExternalLink, Info, LoaderCircle, RefreshCw, RotateCw, ShieldAlert, TriangleAlert } from 'lucide-vue-next';
-import { useUpdatesStore } from '../../../stores/updates';
-import type { SettingsSnapshot } from '../../../settings/settings-window';
-import { openExternalUrl } from '../../../files/attachments';
-import { resolveUpdateView, type UpdateAction, type UpdateAdvisorySource } from '../../../updates/update-view';
+import type { SettingsSnapshot } from '../../settings/settings-window';
+import { openExternalUrl } from '../../files/attachments';
+import { useUpdatesStore } from '../store';
+import { resolveUpdateView, type UpdateAction, type UpdateAdvisorySource } from '../update-view';
 
 const props = withDefaults(defineProps<{
   /** Current app version; falls back to the native updater status. */

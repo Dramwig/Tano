@@ -15,8 +15,9 @@ import {
   type CommentAnchor,
   type FileEntry,
 } from '@tano/protocol';
+import { resolveWikiLink } from '@tano/editor/content-references';
 import { native } from '../workspace/adapter';
-import { assistantSourceRange } from '../assistant/context/source-selection';
+import { assistantSourceRange } from '../documents/source-selection';
 import {
   openExternalUrl,
   resourceMarkdown,
@@ -31,7 +32,6 @@ import { isBlankPageTarget } from '../shell/navigation/page-context-menu';
 import { layoutPanes } from '../shell/layout/pane-layout';
 import type { WorkbenchExtensions } from '../runtime';
 import type { OpenDocument, useWorkspaceStore } from '../stores/workspace';
-import { resolveWikiLink } from '../objects/wiki-links';
 import type { WindowContext } from '../windows/context';
 import type { DocumentComments, MarkdownEditor, SourceEditor } from '../shell/workbench-async-components';
 import type PageSearch from '../shell/components/PageSearch.vue';

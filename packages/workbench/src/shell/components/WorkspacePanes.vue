@@ -10,16 +10,20 @@ import { isNoopPaneDrop, layoutGeometry, mapLayout, newPane, panePreviewRects } 
 import type { LayoutRect } from '../layout/pane-layout';
 import { appearanceText } from '../../documents/document-appearance';
 import { documentTabLabel } from '../../tabs/tab-label';
-import PluginIcon from '../../plugins/components/PluginIcon.vue';
+import { getActivePinia } from 'pinia';
+import { useWorkbenchContributions } from '../contributions/registry';
 import ResourceIcon from '../../files/components/ResourceIcon.vue';
 import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import { useWorkspaceStore } from '../../stores/workspace';
+import { ASSISTANT_TAB_ID } from '../../stores/workspace-assistant-port';
 import { useWindowContext } from '../../windows/context';
 
 const props = withDefaults(defineProps<{ compact?: boolean; tabsEnabled?: boolean; loading?: boolean; covered?: boolean }>(), {
   tabsEnabled: true,
 });
 const store = useWorkspaceStore();
+const contributions = getActivePinia() ? useWorkbenchContributions() : undefined;
+const pluginIconComponent = computed(() => contributions?.service('plugins')?.iconComponent ?? Puzzle);
 const windowContext = useWindowContext();
 const loadingPane = newPane();
 const windowState = computed(() => store.windowLayouts?.[windowContext.id]);
@@ -114,7 +118,7 @@ const previewPane = computed<WorkspacePane | undefined>(() =>
 );
 const previewLiveContent = computed(() => {
   const tab = previewTab.value;
-  return !!tab && !tab.pluginView && !tab.id.startsWith('assistant');
+  return !!tab && !tab.pluginView && tab.id !== ASSISTANT_TAB_ID && !tab.id.startsWith('assistant');
 });
 const previewTabLabel = computed(() =>
   previewTab.value ? documentTabLabel(previewTab.value) : '',
@@ -390,7 +394,7 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
                   <GitFork v-else-if="previewTab.graph" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
                   <Puzzle v-else-if="previewTab.plugins" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
                   <CalendarDays v-else-if="previewTab.calendar" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-                  <PluginIcon v-else-if="previewTab.pluginDetail" :id="previewTab.pluginDetail.id" :size="15" class="desktop-tab-icon" />
+                  <component :is="pluginIconComponent" v-else-if="previewTab.pluginDetail" :id="previewTab.pluginDetail.id" :size="15" class="desktop-tab-icon" />
                   <Puzzle v-else-if="previewTab.pluginView" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
                   <component :is="previewTab.view.icon" v-else-if="previewTab.view" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
                   <span v-else-if="!previewTab.blank && previewTabIcon" class="desktop-tab-icon desktop-tab-document-icon" aria-hidden="true">
@@ -462,7 +466,7 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
                       <GitFork v-else-if="previewTab.graph" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
                       <Puzzle v-else-if="previewTab.plugins" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
                       <CalendarDays v-else-if="previewTab.calendar" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-                      <PluginIcon v-else-if="previewTab.pluginDetail" :id="previewTab.pluginDetail.id" :size="15" class="desktop-tab-icon" />
+                      <component :is="pluginIconComponent" v-else-if="previewTab.pluginDetail" :id="previewTab.pluginDetail.id" :size="15" class="desktop-tab-icon" />
                       <Puzzle v-else-if="previewTab.pluginView" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
                       <component :is="previewTab.view.icon" v-else-if="previewTab.view" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
                       <span v-else-if="!previewTab.blank && previewTabIcon" class="desktop-tab-icon desktop-tab-document-icon" aria-hidden="true">

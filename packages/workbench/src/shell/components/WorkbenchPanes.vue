@@ -6,7 +6,6 @@ import { mobile } from '../../platform/platform';
 import { useWorkbenchContributions } from '../contributions/registry';
 import ContributedFileView from '../contributions/ContributedFileView.vue';
 import ContributedPaneViews from '../contributions/ContributedPaneViews.vue';
-import { isEmptyPaneFallback } from '../layout/pane-registry';
 import { useWindowContext } from '../../windows/context';
 import {
   workbenchDocumentsKey,
@@ -16,14 +15,12 @@ import {
   workbenchTreeMenusKey,
 } from '../workbench-context';
 import DesktopTabs from '../../tabs/components/DesktopTabs.vue';
-import DocumentInspector from '../../documents/components/DocumentInspector.vue';
 import DocumentLoading from '../../documents/components/DocumentLoading.vue';
 import EmptyEditor from '../../documents/components/EmptyEditor.vue';
 import PaneTopbar from './toolbar/PaneTopbar.vue';
-import PluginSurface from '../../plugins/components/views/PluginSurface.vue';
-import { resolveOverlayTabView } from '../../plugins/runtime/overlay-mapping';
+import { resolveOverlayTabView } from '../navigation/overlay-mapping';
 import WorkspacePanes from './WorkspacePanes.vue';
-import type { DocumentTab } from '../../stores/workspace-types';
+import type { DocumentTab, OpenDocument } from '../../stores/workspace-types';
 
 const windowContext = useWindowContext();
 const isAuxiliaryWindow = windowContext.id !== 'main';
@@ -58,9 +55,7 @@ const {
   detachTab,
   assistant,
   assistantTab,
-  extensionViews,
   setAssistantHost,
-  mailEnabled,
   touchLayout,
   updateLock,
   busy,
@@ -81,10 +76,6 @@ const { showModal } = toRefs(modals);
 
 const compactPanes = computed(() => !isAuxiliaryWindow && mainCompactPanes.value);
 const assistantEnabled = computed(() => !!contributions.get('regions', 'assistant-panel'));
-const assistantFullscreen = computed(
-  () => assistantEnabled.value && !isAuxiliaryWindow && assistant.value.opened && assistant.value.displayMode === 'fullscreen',
-);
-const extensionViewIds = computed(() => extensionViews.value.map((view) => view.id));
 const documentSidebarViews = computed(() =>
   store.value.pluginViews.filter((view) => view.location === 'documentSidebar'),
 );
@@ -113,16 +104,12 @@ function showAuxiliaryTopbar(tabId: string, tab?: DocumentTab) {
   return view?.auxiliaryTopbar && (view.auxiliaryTopbarMatches?.(context) ?? true);
 }
 
-function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
-  if (unavailablePane(activeId, tab) || contributions.resolveTabView({ tabId: activeId, tab })) return false;
-  return isEmptyPaneFallback({
-    activeId,
-    hasWorkspace: !!workspace.value,
-    startupPending: startupPending.value,
-    mailEnabled: mailEnabled.value,
-    extensionViewIds: extensionViewIds.value,
-    tab,
-  });
+function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: OpenDocument) {
+  if (!workspace.value && !startupPending.value) return false;
+  const context = { tabId: activeId, tab, document: active ?? tab?.document, file: tab?.file };
+  return !unavailablePane(activeId, tab)
+    && !contributions.resolveTabView(context)
+    && !contributions.resolveFileHandler(context);
 }
 
 </script>
@@ -133,7 +120,6 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
     :loading="filesPending"
     :compact="compactPanes"
     :tabs-enabled="tabsEnabled"
-    :covered="assistantFullscreen"
     :class="{ 'workspace-native-tabs': tabsEnabled && !compactPanes }"
   >
     <template #tabs="{ pane, rect }">
@@ -205,25 +191,26 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
     <template #sidebar>
       <component
         :is="contributions.get('regions', 'assistant-panel')?.component"
-        v-if="assistantEnabled && !isAuxiliaryWindow"
+        v-if="assistantEnabled"
         :compact-panes="compactPanes"
       />
     </template>
     <template #overlay>
-      <div
-        v-if="assistantEnabled && !isAuxiliaryWindow"
-        id="assistant-fullscreen-host"
-        :ref="setAssistantHost"
-        v-show="assistantFullscreen"
-        class="assistant-fullscreen-host workspace-card"
-      />
       <component
         :is="contributions.get('regions', 'assistant-launcher')?.component"
         v-if="assistantEnabled && !isAuxiliaryWindow"
       />
     </template>
-    <template #default="{ pane, document: active, tab }">
+    <template #default="{ pane, document: active, tab, preview }">
       <div
+        v-if="assistantEnabled && !preview"
+        :id="`assistant-fullscreen-${pane.id}`"
+        :ref="(el) => setAssistantHost(pane.id, el)"
+        v-show="assistant.isFullscreenTab(pane.activeId)"
+        class="assistant-fullscreen-host workspace-card"
+      />
+      <div
+        v-show="!assistantEnabled || preview || !assistant.isFullscreenTab(pane.activeId)"
         class="workspace-page-content"
         :class="{ 'workspace-card': tabsEnabled && !compactPanes }"
       >
@@ -264,7 +251,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
               />
             </template>
             <main
-              v-if="showEmptyPaneFallback(pane.activeId, tab)"
+              v-if="showEmptyPaneFallback(pane.activeId, tab, active)"
               class="workspace-no-tabs"
               :class="{ 'workspace-no-tabs-loading': sessionPending }"
             >
@@ -278,10 +265,11 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
                 }"
               />
               <div
-                v-else-if="workspace && activeOverlayTabView(pane.activeId)"
+                v-else-if="workspace && activeOverlayTabView(pane.activeId) && contributions.get('regions', 'plugin-surface')"
                 class="plugin-overlay-tab-host"
               >
-                <PluginSurface
+                <component
+                  :is="contributions.get('regions', 'plugin-surface')?.component"
                   :key="`${workspace.id}:${activeOverlayTabView(pane.activeId)!.key}`"
                   :view="activeOverlayTabView(pane.activeId)!"
                   :workspace-id="workspace.id"
@@ -303,9 +291,11 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab) {
             </main>
           </ContributedFileView>
 
-          <DocumentInspector
+          <component
+            :is="contributions.get('regions', 'document-inspector')?.component"
             v-if="
               active &&
+              contributions.get('regions', 'document-inspector') &&
               !unavailablePane(pane.activeId, tab) &&
               !(assistantEnabled && assistant.opened && assistant.displayMode === 'sidebar') &&
               !isAuxiliaryWindow &&

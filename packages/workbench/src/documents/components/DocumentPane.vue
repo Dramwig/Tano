@@ -12,11 +12,11 @@ import { createEditorPluginAdapters } from '../../plugins/runtime/editor-plugin-
 import {
   CalloutIconPicker,
   CodeEditor,
-  DocumentComments,
   EditorTools,
   MarkdownEditor,
   SourceEditor,
-} from '../../shell/workbench-async-components';
+} from '../editor/async-components';
+import { DocumentComments } from '../../shell/workbench-async-components';
 import {
   workbenchDocumentsKey,
   workbenchModalsKey,

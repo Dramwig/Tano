@@ -6,16 +6,20 @@ import { isKeyboardEvent } from '@tano/editor/dom-realm';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { t } from '../../../i18n/i18n';
 import LoadingSkeleton from '../LoadingSkeleton.vue';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type Component } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type Component, type ObjectDirective } from 'vue';
+import { getActivePinia } from 'pinia';
 import { Check, ChevronRight } from 'lucide-vue-next';
 import WorkspaceIcon from '../../../workspace/components/WorkspaceIcon.vue';
 import ResourceIcon from '../../../files/components/ResourceIcon.vue';
 import { indexFolderHomes, type FolderHomeFileName } from '../../../files/folder-home';
 import { basename, isMarkdown, isDataTableFilePath, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano/protocol';
-import { butterflyPerchDirective, useButterflyController, type ButterflyPerch } from '../../../assistant/butterfly/butterfly-vue';
+import { useWorkbenchContributions } from '../../contributions/registry';
+import type { WorkbenchButterflyPerch } from '../../contributions/types';
 import DocumentFileIcon from '../../../documents/components/DocumentFileIcon.vue';
 
-const vButterflyPerch = butterflyPerchDirective(useButterflyController());
+const NOOP_PERCH_DIRECTIVE: ObjectDirective<HTMLElement, WorkbenchButterflyPerch | undefined> = {};
+const contributions = getActivePinia() ? useWorkbenchContributions() : undefined;
+const vButterflyPerch = contributions?.service('assistant')?.createPerchDirective() ?? NOOP_PERCH_DIRECTIVE;
 
 const props = defineProps<{
   loading?: boolean;
@@ -33,7 +37,7 @@ const props = defineProps<{
   pages?: { id: string; label: string; icon?: Component; current?: boolean; disabled?: boolean }[];
   demoLabel?: string | null;
   readOnly?: boolean;
-  perch?: ButterflyPerch;
+  perch?: WorkbenchButterflyPerch;
 }>();
 const emit = defineEmits<{ open: [file: FileEntry]; openDirectory: [path: string]; navigate: [id: string] }>();
 const menuId = useId();

@@ -1,10 +1,10 @@
 import type { Ref } from 'vue';
 import type { EditorSelectionContext } from '@tano/editor/selection-context';
 import type { FileEntry } from '@tano/protocol';
-import type { useAssistantStore } from '../assistant/store';
+import type { WorkbenchAssistantHandle } from '../shell/contributions/types';
 import type { DocumentExportFormat } from '../documents/io/document-export';
 import type FileTree from '../files/components/FileTree.vue';
-import type { SelectionTodoSession } from '../plans/selection-todo';
+import type { WorkbenchSelectionTodoSession as SelectionTodoSession } from '../shell/contributions/types';
 import type { WorkbenchExtensions } from '../runtime';
 import type { SettingsPageId } from '../settings/settings-window';
 import type PageSearch from '../shell/components/PageSearch.vue';
@@ -13,7 +13,6 @@ import { useSurfaceDismissal } from '../shell/navigation/use-surface-dismissal';
 import { useWorkbenchCommands } from '../shell/navigation/use-workbench-commands';
 import { useWorkbenchKeybindings } from '../shell/navigation/use-workbench-keybindings';
 import type { MarkdownEditor } from '../shell/workbench-async-components';
-import type { useUpdatesStore } from '../stores/updates';
 import type { useWorkspaceStore } from '../stores/workspace';
 import type { WindowContext } from '../windows/context';
 import type { useAuxiliaryWindows } from '../windows/manager';
@@ -23,8 +22,7 @@ export { runWorkbenchCommandOrPlugin } from '../shell/navigation/use-workbench-c
 
 export interface WorkbenchShortcutsDeps {
   store: ReturnType<typeof useWorkspaceStore>;
-  assistant: ReturnType<typeof useAssistantStore>;
-  updates: ReturnType<typeof useUpdatesStore>;
+  assistant: WorkbenchAssistantHandle;
   extensions: WorkbenchExtensions;
   editing: WorkbenchExtensions['editing'];
   auxiliaryWindows: ReturnType<typeof useAuxiliaryWindows>;

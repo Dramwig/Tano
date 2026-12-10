@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { webcrypto } from 'node:crypto';
 import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench } from '../runtime';
+import { createDataTableController } from '../data-tables/data-table-controller';
 import { useWorkspaceStore } from './workspace';
 import { parseDataTable } from '@tano/protocol';
 
@@ -29,6 +30,7 @@ beforeEach(async () => {
   adapter = new DemoAdapter({ files: { '项目/说明.md': '# 说明' } });
   setActivePinia(configureWorkbench(createPinia(), { adapter, native: false, mobile: false }));
   store = useWorkspaceStore();
+  store.attachDataTables(createDataTableController);
   await store.initialize();
 });
 afterEach(() => store.dispose());

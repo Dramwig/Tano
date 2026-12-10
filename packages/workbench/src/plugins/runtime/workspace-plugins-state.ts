@@ -1,43 +1,35 @@
-import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue';
-import type { WorkspaceCapabilities } from '@tano/editor/runtime';
+import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import {
-  FileRegistry,
   isMarkdown,
   isWorkspaceInternalPath,
   parsePluginConnectionInput,
-  type FileEntry,
-  type FileSnapshot,
   type PluginConnectionInput,
   type PluginHostEnvironment,
   type PluginOAuthInput,
-  type ReferenceTarget,
-  type RelationTypeDefinition,
   type Workspace,
-  type WorkspaceAdapter,
   type WorkspacePersonalPluginPolicy,
-  type WorkspaceRelation,
 } from '@tano/protocol';
-import workbenchPackage from '../../package.json';
-import type { useDocumentIndex } from '../documents/document-index';
-import type { OpenDocument } from '../documents/document-session';
-import { t } from '../i18n/i18n';
-import { PluginAttachmentReader } from '../plugins/runtime/attachment-reader';
-import { listActivePluginContextProviders } from '../plugins/runtime/assistant-bridge';
-import { PluginQueryPager, pluginChanges } from '../plugins/runtime/data';
-import type { PluginDevelopmentState } from '../plugins/catalog/development';
-import type { PluginRuntimeState } from '../plugins/host';
-import { canManageWorkspacePlugins } from '../plugins/catalog/policy';
+import workbenchPackage from '../../../package.json';
+import { t } from '../../i18n/i18n';
+import { PluginAttachmentReader } from './attachment-reader';
+import { listActivePluginContextProviders } from './assistant-bridge';
+import { PluginQueryPager, pluginChanges } from './data';
+import type { PluginDevelopmentState } from '../catalog/development';
+import { bundledPluginCatalog } from '../catalog/plugin-catalog';
+import type { PluginRuntimeState } from '../host';
+import { canManageWorkspacePlugins } from '../catalog/policy';
 import {
   dispatchPluginRpcCall,
   type PluginAiRunner,
   type PluginEditorBridge,
-} from '../plugins/sandbox/plugin-rpc-router';
+} from '../sandbox/plugin-rpc-router';
 import {
   createPluginUiDialogs,
   type PluginUiDialogRequest,
   type PluginUiToastItem,
-} from '../plugins/runtime/plugin-ui-dialogs';
+} from './plugin-ui-dialogs';
 import {
+  isPluginPreviewTab,
   pluginViewKey,
   pluginWorkbenchCodeBlockRenderers,
   pluginWorkbenchCommands,
@@ -46,45 +38,18 @@ import {
   pluginWorkbenchSlashCommands,
   pluginWorkbenchStatusBarItems,
   pluginWorkbenchViews,
+  resolvePluginFileHandler,
   type PluginInteraction,
-} from '../plugins/workbench';
-import { useWorkbenchContributions } from '../shell/contributions/registry';
-import { resolveOverlayExtension, type WorkbenchOverlaySnapshot, type WorkbenchRuntime } from '../runtime';
-import type { ObjectRecord } from '../objects/workspace-objects';
-import { WorkspacePluginRuntime } from '../plugins/workspace-plugin-runtime';
-import { PLUGINS_TAB_ID, type InstalledObjectPlugin } from '../plugins/workspace-plugins';
+} from '../workbench';
+import { useWorkbenchContributions } from '../../shell/contributions/registry';
+import { resolveOverlayExtension, type WorkbenchOverlaySnapshot } from '../../runtime';
+import type { WorkspacePluginsStateDeps, WorkspacePluginsStatePort } from '../../stores/workspace-plugins-port';
+import { WorkspacePluginRuntime } from '../workspace-plugin-runtime';
+import { PLUGINS_TAB_ID } from '../workspace-plugins';
 
-export type { PluginUiDialogRequest, PluginUiToastItem, PluginEditorBridge };
+export type { PluginUiDialogRequest, PluginUiToastItem, PluginEditorBridge, WorkspacePluginsStateDeps };
 
-export interface WorkspacePluginsStateDeps {
-  adapter: WorkspaceAdapter;
-  runtime: WorkbenchRuntime;
-  workspace: Ref<Workspace | null>;
-  fileRegistry: Ref<FileRegistry | null>;
-  documents: Ref<OpenDocument[]>;
-  documentIndex: ReturnType<typeof useDocumentIndex>;
-  capabilities: Ref<WorkspaceCapabilities>;
-  objects: Ref<ObjectRecord[]>;
-  relations: Ref<WorkspaceRelation[]>;
-  relationError: Ref<string>;
-  getRelationBase: () => FileSnapshot | null;
-  relationDefinitions: Ref<RelationTypeDefinition[]>;
-  referenceTargets: Ref<ReferenceTarget[]>;
-  tabIds: Ref<string[]>;
-  activeId: Ref<string>;
-  installedPlugins: Ref<InstalledObjectPlugin[]>;
-  activePluginSidebar: Ref<string>;
-  serial: <T>(task: () => Promise<T>) => Promise<T>;
-  writable: () => void;
-  scheduleRefresh: () => void;
-  refreshObjects: () => Promise<void>;
-  openInternal: (file: FileEntry, replaceId?: string, current?: () => boolean) => Promise<void>;
-  saveInternal: (doc: OpenDocument) => Promise<void>;
-  ensureTabNavigation: (tabId: string, targetId?: string) => void;
-  touchNavigation: () => void;
-}
-
-export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
+export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): WorkspacePluginsStatePort {
   const {
     adapter,
     runtime,
@@ -119,7 +84,7 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
   let pluginEditorBridge: PluginEditorBridge | undefined;
   let pluginAiRunner: PluginAiRunner | undefined;
   const pluginRuntime = shallowRef<PluginRuntimeState[]>([]);
-  watch(
+  const stopAttachmentWatch = watch(
     [
       () => workspace.value?.id,
       () => pluginRuntime.value.map((plugin) => `${plugin.instanceId}:${plugin.status}`).join(','),
@@ -139,9 +104,12 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
       scheduleRefresh();
   };
   if (typeof window !== 'undefined') window.addEventListener('storage', pluginStorageChanged);
-  onScopeDispose(() => {
-    if (typeof window !== 'undefined') window.removeEventListener('storage', pluginStorageChanged);
-  });
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      stopAttachmentWatch();
+      if (typeof window !== 'undefined') window.removeEventListener('storage', pluginStorageChanged);
+    });
+  }
 
   const installedPluginWorkspace = ref('');
   const personalCodePluginPolicy = ref<WorkspacePersonalPluginPolicy>('allow');
@@ -240,7 +208,9 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
     },
   });
   const { policy: pluginHost, executor: pluginExecutor, developer: pluginDeveloper } = pluginServices;
-  onScopeDispose(() => pluginServices.dispose());
+  onScopeDispose(() => {
+    pluginServices.dispose();
+  });
 
   const pluginViews = computed(() => pluginsEnabled.value ? pluginWorkbenchViews(installedPlugins.value) : []);
   const pluginCommands = computed(() => pluginWorkbenchCommands(pluginRuntime.value));
@@ -629,6 +599,7 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
   }
 
   function disposePlugins() {
+    stopAttachmentWatch();
     cancelActivePluginDialog('工作区已关闭');
     clearPluginToasts();
     pluginAttachmentReader.clear();
@@ -650,10 +621,6 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
     pluginHomeTabView,
     pluginNewTabView,
     pluginDevelopment,
-    pluginServices,
-    pluginHost,
-    pluginExecutor,
-    pluginDeveloper,
     pluginViews,
     pluginCommands,
     pluginFileHandlers,
@@ -696,6 +663,29 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps) {
     ) => {
       pluginEditorBridge =
         typeof bridge === 'function' ? { applyEdit: bridge } : bridge;
+    },
+    authorizePlugin: pluginServices.authorizePlugin,
+    restartPlugin: pluginServices.restartPlugin,
+    rollbackPlugin: pluginServices.rollbackPlugin,
+    startPluginDevelopment: (id: string, url: string) => pluginDeveloper.start(id, url),
+    stopPluginDevelopment: () => pluginDeveloper.stop(),
+    pluginStorageUsage: (workspaceId: string, id: string) => pluginExecutor.storageUsage(workspaceId, id),
+    loadPluginCatalog: pluginServices.loadPluginCatalog,
+    installCatalogRelease: pluginServices.installCatalogRelease,
+    cachePluginPackage: pluginServices.cachePluginPackage,
+    changePlugin: pluginServices.changePlugin,
+    invokeFileHandlerCommand: (pluginId: string, command: string, payload: unknown) =>
+      pluginExecutor.invoke(pluginId, 'command', command, payload),
+    resolveFileHandler: (path: string, mode) =>
+      resolvePluginFileHandler(path, mode, pluginFileHandlers.value),
+    isPreviewTab: (tabId: string) => isPluginPreviewTab(tabId, installedPlugins.value),
+    findCatalogManifest: (tabId: string) =>
+      bundledPluginCatalog.find((item) => `plugin:${item.manifest.id}` === tabId)?.manifest,
+    catalogDetailTabIds: () => bundledPluginCatalog.map((item) => `plugin:${item.manifest.id}`),
+    disposeExecutor: () => pluginExecutor.dispose(),
+    disposeHostAndExecutor: () => {
+      pluginHost.dispose();
+      pluginExecutor.dispose();
     },
     disposePlugins,
   };

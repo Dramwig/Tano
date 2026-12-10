@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { t } from '../../../i18n/i18n';
-import type { SettingsSnapshot } from '../../../settings/settings-window';
+import { t } from '../../i18n/i18n';
+import type { SettingsSnapshot } from '../../settings/settings-window';
 
 const props = defineProps<{ enabled: boolean; state: SettingsSnapshot['updates'] }>();
 const emit = defineEmits<{ download: []; install: [] }>();

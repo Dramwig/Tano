@@ -1,20 +1,35 @@
 // SPDX-License-Identifier: Apache-2.0
+import { provide } from 'vue';
 import { Bot } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
 import type { FactoryContributionDefinition } from '../../shell/contributions/types';
-import { InlineAssistantInput } from '../../shell/workbench-async-components';
+import { agentInboxKey, useAgentInboxController } from '../agents/agent-controller';
+import { butterflyScope } from '../butterfly/butterfly';
+import {
+  butterflyPerchDirective,
+  provideButterflyController,
+  useButterflyController,
+} from '../butterfly/butterfly-vue';
 import AssistantButterflyLayer from '../components/AssistantButterflyLayer.vue';
-import { ASSISTANT_TAB_ID } from '../context/navigation';
-import { useAssistantStore } from '../store';
+import { ASSISTANT_TAB_ID, openAssistantPage } from '../context/navigation';
+import { createWorkspaceAssistantBridge } from '../context/workspace-bridge';
+import { useAssistantStore, useInlineAssistantStore } from '../store';
+import {
+  AgentPanel,
+  AssistantPanel,
+  InlineAssistantInput,
+  preloadAssistantPanel,
+} from './async-components';
 import AssistantPagePane from './AssistantPagePane.vue';
 import AssistantPaneLauncher from './AssistantPaneLauncher.vue';
 import AssistantPanelHost from './AssistantPanelHost.vue';
 import AssistantSidebar from './AssistantSidebar.vue';
+import { useInlineAssistant, type InlineAssistantDeps } from './use-inline-assistant';
 
 export const assistantContribution: FactoryContributionDefinition = {
   id: 'assistant',
   create: ({ pinia }) => {
-    const assistant = useAssistantStore(pinia);
+    const getAssistant = () => useAssistantStore(pinia);
     return {
       tabViews: [{
         id: ASSISTANT_TAB_ID,
@@ -25,15 +40,43 @@ export const assistantContribution: FactoryContributionDefinition = {
         id: 'assistant',
         sidebar: AssistantSidebar,
         workspaceIcon: Bot,
-        get available() { return assistant.available; },
+        get available() { return getAssistant().available; },
         get label() { return t('助手'); },
       }],
       regions: [
         { id: 'assistant-panel', component: AssistantPanelHost },
+        { id: 'assistant-window', component: AssistantPanel },
         { id: 'assistant-launcher', component: AssistantPaneLauncher },
         { id: 'assistant-inline', component: InlineAssistantInput },
         { id: 'assistant-butterfly', component: AssistantButterflyLayer },
+        { id: 'agent-panel', component: AgentPanel },
       ],
+      services: [{
+        id: 'assistant',
+        get assistant() { return getAssistant(); },
+        setupShellControllers(store) {
+          const assistant = getAssistant();
+          const inlineRunner = useInlineAssistantStore(pinia);
+          const agentInbox = useAgentInboxController();
+          provide(agentInboxKey, agentInbox);
+          const butterfly = provideButterflyController();
+          const vButterflyPerch = butterflyPerchDirective(butterfly);
+          const paneButterflyScope = (paneId: string, fileId: string) =>
+            butterflyScope(store.workspace?.id ?? '', paneId, fileId);
+          return {
+            assistant,
+            inlineRunner,
+            agentInbox,
+            butterfly,
+            vButterflyPerch,
+            paneButterflyScope,
+          };
+        },
+        createInlineController: (deps) => useInlineAssistant(deps as unknown as InlineAssistantDeps),
+        createPerchDirective: () => butterflyPerchDirective(useButterflyController()),
+        openPage: (store, id, create) => openAssistantPage(store, getAssistant(), id, create),
+        preloadPanel: preloadAssistantPanel,
+      }],
       commands: [{
         id: 'workbench.assistant',
         placement: 'editor',
@@ -42,10 +85,23 @@ export const assistantContribution: FactoryContributionDefinition = {
           category: t('视图'),
           label: t('打开或关闭同页助手'),
           shortcut: shortcuts.value.toggleAssistant,
-          available: !!store.workspace && assistant.available,
+          available: !!store.workspace && getAssistant().available,
           run: toggleAssistant,
         }),
       }],
+    };
+  },
+  activate: ({ pinia, store }) => {
+    const detachBridge = store.attachAssistantBridge((deps) =>
+      createWorkspaceAssistantBridge(deps),
+    );
+    return () => {
+      detachBridge();
+      const assistant = useAssistantStore(pinia);
+      assistant.stop();
+      assistant.opened = false;
+      const inlineRunner = useInlineAssistantStore(pinia);
+      inlineRunner.stop();
     };
   },
 };

@@ -1,5 +1,6 @@
 {
   "该模块已停用": "Este módulo está desactivado",
+  "助手模块未启用": "El módulo del asistente está desactivado",
   "重新启用": "Volver a activar",
   "Agent 工具链已切换到 {0}（SHA-256 {1}）": "La cadena de herramientas del agente cambió a {0} (SHA-256 {1})",
   "Agent 工具链 {0} 的切换已取消。{1}": "Se canceló el cambio a la cadena de herramientas del agente {0}. {1}",

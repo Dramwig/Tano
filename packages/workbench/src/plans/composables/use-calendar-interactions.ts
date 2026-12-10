@@ -3,7 +3,7 @@ import { isPlanCompletionLocked, withPlanCompleted, type WorkspaceObject } from 
 import { t, uiLocale } from '../../i18n/i18n';
 import type { ObjectRecord } from '../../objects/workspace-objects';
 import type { usePlanStore } from '../../stores/plans';
-import { usePlanSyncStore } from '../../stores/plan-sync';
+import { usePlanSyncStore } from '../../plan-sync/store';
 import {
   hasEventTime,
   isCheckableEvent,

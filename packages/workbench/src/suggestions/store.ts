@@ -4,7 +4,7 @@ import type { AssistantPreview, AssistantProposal, DocumentSuggestion } from '@t
 import { suggestionReviewThread } from '@tano/protocol';
 import { applyCommentChange } from '../workspace/workspace-comments';
 import type { CommentChange } from '../workspace/workspace-comments';
-import { useWorkspaceStore } from './workspace';
+import { useWorkspaceStore } from '../stores/workspace';
 import { recordHelpCompleted } from '../help/help-checklist';
 import { projectSuggestions, proposalSuggestions, suggestEdit } from '../documents/document-suggestions';
 import { mergeSuggestions } from '../workspace/workspace-suggestions';
@@ -185,6 +185,18 @@ export const useSuggestionStore = defineStore('document-suggestions', () => {
     } finally { session.reviewing = false; }
   }
   function unsaved(fileId: string) { const session = get(fileId); return !!session && dirty(session); }
-  workspace.setSuggestionPersistence({ flush, pending: () => pending.value });
-  return { get, load, unsaved, edit, projection, toggle, reject, accept, changeReply, publish, persist, preserveLocalCopy, pending, flush };
+  function bindPersistence() {
+    workspace.setSuggestionPersistence({ flush, pending: () => pending.value });
+  }
+  async function dispose() {
+    try {
+      await flush();
+    } finally {
+      workspace.setSuggestionPersistence(undefined);
+      sessions.clear();
+      writes.clear();
+    }
+  }
+  bindPersistence();
+  return { get, load, unsaved, edit, projection, toggle, reject, accept, changeReply, publish, persist, preserveLocalCopy, pending, flush, bindPersistence, dispose };
 });

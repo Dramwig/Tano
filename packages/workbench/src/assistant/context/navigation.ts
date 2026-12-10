@@ -1,7 +1,8 @@
 import type { useAssistantStore } from '../store';
 import type { useWorkspaceStore } from '../../stores/workspace';
+import { ASSISTANT_TAB_ID } from '../../stores/workspace-assistant-port';
 
-export const ASSISTANT_TAB_ID = 'view:assistant';
+export { ASSISTANT_TAB_ID };
 
 /** Both document and navigation entrances reuse the same workspace session. */
 export function openAssistantPage(workspace: ReturnType<typeof useWorkspaceStore>, assistant: ReturnType<typeof useAssistantStore>, id?: string, create = false) {

@@ -1,4 +1,5 @@
-import { computed, onScopeDispose, ref, type Ref } from 'vue';
+import { computed, onScopeDispose, ref, shallowRef, type Ref } from 'vue';
+import { contentReferences, referenceContext } from '@tano/editor/content-references';
 import type { WorkspaceCapabilities } from '@tano/editor/runtime';
 import {
   assetTargets,
@@ -24,7 +25,6 @@ import {
   type WorkspaceObject,
   type WorkspaceRelation,
 } from '@tano/protocol';
-import { contentReferences, referenceContext } from '../objects/content-references';
 import type { useDocumentIndex } from '../documents/document-index';
 import type { OpenDocument } from '../documents/document-session';
 import {
@@ -35,12 +35,66 @@ import {
 } from '../files/file-metadata';
 import { recordHelpCompleted, recordHelpPlanEdit } from '../help/help-checklist';
 import { t } from '../i18n/i18n';
-import { previewTaskRepeat, repeatRelations, type RepeatPreview } from '../plans/task-repeat';
-import { loadObjects, saveObject, type ObjectRecord } from '../objects/workspace-objects';
-import type { InstalledObjectPlugin } from '../plugins/workspace-plugins';
-import { loadRelations, saveRelationChange, type RelationChange } from '../objects/workspace-relations';
+import type { InstalledObjectPlugin } from './workspace-plugins-port';
 import { loadTemplates, saveTemplate, type DocumentTemplate } from '../workspace/demo/workspace-templates';
-import type { Activity } from './workspace-types';
+import type { Activity, ObjectRecord } from './workspace-types';
+
+export type WorkspaceRelationChange =
+  | { add: WorkspaceRelation }
+  | { remove: WorkspaceRelation }
+  | {
+      replace: {
+        type: string;
+        target: ReferenceIdentity;
+        previous: WorkspaceRelation[];
+        next: WorkspaceRelation[];
+      };
+    };
+
+export interface WorkspaceObjectsRuntime {
+  loadObjects: (
+    adapter: Pick<WorkspaceAdapter, 'read' | 'readBatch'>,
+    workspace: Workspace,
+    options?: {
+      beforeValidate?: () => Promise<void>;
+      previous?: readonly ObjectRecord[];
+      concurrency?: number;
+    },
+  ) => Promise<{ records: ObjectRecord[]; errors: string[] }>;
+  saveObject: (
+    adapter: Pick<WorkspaceAdapter, 'read' | 'readBatch' | 'write' | 'create' | 'refresh' | 'reserveObjectId'>,
+    record: ObjectRecord,
+    draft: WorkspaceObject,
+  ) => Promise<ObjectRecord>;
+  loadRelations: (
+    adapter: WorkspaceAdapter,
+    workspace: Workspace,
+  ) => Promise<{ file: { relations: WorkspaceRelation[] }; snapshot: FileSnapshot | null }>;
+  saveRelationChange: (
+    adapter: WorkspaceAdapter,
+    base: FileSnapshot | null,
+    change: WorkspaceRelationChange,
+  ) => Promise<{ file: { relations: WorkspaceRelation[] }; snapshot: FileSnapshot }>;
+}
+
+export interface WorkspaceRepeatPreview {
+  sourceId: string;
+  sourceHash: string;
+  seriesId: string;
+  seriesHash: string;
+  relationBase: string;
+  object: WorkspaceObject;
+  relations: WorkspaceRelation[];
+}
+
+export interface WorkspaceTaskRepeatRuntime {
+  previewTaskRepeat: (
+    record: ObjectRecord,
+    relations: WorkspaceRelation[],
+    series?: ObjectRecord,
+  ) => Promise<WorkspaceRepeatPreview | null>;
+  repeatRelations: (object: WorkspaceObject, relations: WorkspaceRelation[]) => WorkspaceRelation[];
+}
 
 export interface WorkspaceKnowledgeDeps {
   adapter: WorkspaceAdapter;
@@ -88,6 +142,42 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
   const relations = ref<WorkspaceRelation[]>([]);
   const relationError = ref('');
   let relationBase: FileSnapshot | null = null;
+  const objectsRuntime = shallowRef<WorkspaceObjectsRuntime>();
+  const taskRepeatRuntime = shallowRef<WorkspaceTaskRepeatRuntime>();
+
+  function requireObjectsRuntime(): WorkspaceObjectsRuntime {
+    const runtime = objectsRuntime.value;
+    if (!runtime) throw new Error('对象与关系模块未启用');
+    return runtime;
+  }
+
+  function requireTaskRepeatRuntime(): WorkspaceTaskRepeatRuntime {
+    const runtime = taskRepeatRuntime.value;
+    if (!runtime) throw new Error('计划重复任务模块未启用');
+    return runtime;
+  }
+
+  function attachObjectsRuntime(runtime: WorkspaceObjectsRuntime): () => void {
+    objectsRuntime.value = runtime;
+    if (workspace.value) {
+      void refreshObjects();
+    }
+    return () => {
+      if (objectsRuntime.value === runtime) {
+        objectsRuntime.value = undefined;
+        resetKnowledge(true);
+      }
+    };
+  }
+
+  function attachTaskRepeatRuntime(runtime: WorkspaceTaskRepeatRuntime): () => void {
+    taskRepeatRuntime.value = runtime;
+    return () => {
+      if (taskRepeatRuntime.value === runtime) {
+        taskRepeatRuntime.value = undefined;
+      }
+    };
+  }
 
   const relationDefinitions = computed(() => [
     ...coreRelationTypes,
@@ -183,25 +273,34 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
     if (!current) return;
     referenceDocumentCache.clear();
     const pluginsReady = loadWorkspacePart('plugins', () => refreshPlugins(current));
+    const runtime = objectsRuntime.value;
+    if (!runtime) {
+      resetKnowledge(true);
+      await pluginsReady;
+      return;
+    }
     await Promise.all([
       pluginsReady,
       loadWorkspacePart('objects', async () => {
         // Read ahead in batch/parallel, then validate custom object properties
         // only after plugin schemas are registered. Reuse unchanged records by contentHash.
-        const loaded = await loadObjects(adapter, current, {
+        const loaded = await runtime.loadObjects(adapter, current, {
           beforeValidate: () => pluginsReady,
           previous: objects.value,
         });
+        if (objectsRuntime.value !== runtime) return;
         objects.value = loaded.records;
         objectErrors.value = loaded.errors;
       }),
       loadWorkspacePart('relations', async () => {
         try {
-          const loadedRelations = await loadRelations(adapter, current);
+          const loadedRelations = await runtime.loadRelations(adapter, current);
+          if (objectsRuntime.value !== runtime) return;
           relationBase = loadedRelations.snapshot;
           relations.value = loadedRelations.file.relations;
           relationError.value = '';
         } catch (error) {
+          if (objectsRuntime.value !== runtime) return;
           relations.value = [];
           relationBase = null;
           relationError.value = `无法读取关系：${String(error)}。原文件已保留，请修复后重试。`;
@@ -246,8 +345,9 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
     });
 
   // Relations CRUD
-  async function editRelation(change: RelationChange, expectedWorkspace: string) {
+  async function editRelation(change: WorkspaceRelationChange, expectedWorkspace: string) {
     return serial(async () => {
+      const runtime = requireObjectsRuntime();
       if (workspace.value?.id !== expectedWorkspace)
         throw new Error('工作区已切换，关系未写入其他工作区');
       writable();
@@ -265,7 +365,7 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
           )
             throw new Error('关系端点不存在、已归档或插件未启用');
       }
-      const saved = await saveRelationChange(adapter, relationBase, change);
+      const saved = await runtime.saveRelationChange(adapter, relationBase, change);
       relationBase = saved.snapshot;
       relations.value = saved.file.relations;
       workspace.value = await adapter.refresh();
@@ -332,6 +432,7 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
   ) {
     const workspaceId = workspace.value?.id;
     return serial(async () => {
+      requireObjectsRuntime();
       if (!workspaceId || workspace.value?.id !== workspaceId) throw new Error(t('工作区已切换'));
       writable();
       if (!capabilities.value.features.objectReferences)
@@ -360,12 +461,13 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
     expectedWorkspace: string,
   ) {
     return serial(async () => {
+      const runtime = requireObjectsRuntime();
       if (workspace.value?.id !== expectedWorkspace)
         throw new Error('工作区已切换，草稿未写入其他工作区');
       writable();
       if (!capabilities.value.features.objectReferences)
         throw new Error('「工作区对象与引用」已关闭');
-      const saved = await saveObject(adapter, record, draft);
+      const saved = await runtime.saveObject(adapter, record, draft);
       workspace.value = await adapter.refresh();
       await refreshObjects();
       activity('对象已更新', `${saved.object.name} · ${saved.object.type}`, 'save');
@@ -376,6 +478,7 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
 
   async function deleteObject(record: ObjectRecord, expectedWorkspace: string) {
     return serial(async () => {
+      requireObjectsRuntime();
       if (workspace.value?.id !== expectedWorkspace) throw new Error(t('工作区已切换'));
       writable();
       if (!capabilities.value.features.objectReferences)
@@ -434,6 +537,7 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
 
   async function repeatPreview(record: ObjectRecord, expectedWorkspace: string) {
     return serial(async () => {
+      const repeat = requireTaskRepeatRuntime();
       if (workspace.value?.id !== expectedWorkspace) throw new Error(t('工作区已切换'));
       writable();
       workspace.value = await adapter.refresh();
@@ -445,12 +549,14 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
         (item) => item.object.id === (current.object.properties.repeatSourceId ?? current.object.id),
       );
       if (!series) throw new Error('重复任务来源已不可用');
-      return previewTaskRepeat(current, relations.value, series);
+      return repeat.previewTaskRepeat(current, relations.value, series);
     });
   }
 
-  async function createRepeat(preview: RepeatPreview, expectedWorkspace: string) {
+  async function createRepeat(preview: WorkspaceRepeatPreview, expectedWorkspace: string) {
     return serial(async () => {
+      const runtime = requireObjectsRuntime();
+      const repeat = requireTaskRepeatRuntime();
       if (workspace.value?.id !== expectedWorkspace) throw new Error(t('工作区已切换'));
       writable();
       workspace.value = await adapter.refresh();
@@ -461,13 +567,13 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
       if (
         !source ||
         source.snapshot.hash !== preview.sourceHash ||
-        JSON.stringify(repeatRelations(source.object, relations.value)) !== preview.relationBase
+        JSON.stringify(repeat.repeatRelations(source.object, relations.value)) !== preview.relationBase
       )
         throw new Error('任务或关联已变化，请重新预览');
       const series = objects.value.find((item) => item.object.id === preview.seriesId);
       if (!series || series.snapshot.hash !== preview.seriesHash)
         throw new Error('重复规则已变化，请重新预览');
-      const recomputed = await previewTaskRepeat(source, relations.value, series);
+      const recomputed = await repeat.previewTaskRepeat(source, relations.value, series);
       if (JSON.stringify(recomputed) !== JSON.stringify(preview))
         throw new Error('重复任务预览已失效');
       const content = JSON.stringify(preview.object, null, 2) + '\n';
@@ -507,7 +613,7 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
             )
           )
             throw new Error('下一次任务负责人已变化，请检查已有任务');
-          const result = await saveRelationChange(adapter, relationBase, { add: row });
+          const result = await runtime.saveRelationChange(adapter, relationBase, { add: row });
           relationBase = result.snapshot;
           relations.value = result.file.relations;
         }
@@ -622,5 +728,7 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
     createRepeat,
     getReferenceContext,
     resetKnowledge,
+    attachObjectsRuntime,
+    attachTaskRepeatRuntime,
   };
 }

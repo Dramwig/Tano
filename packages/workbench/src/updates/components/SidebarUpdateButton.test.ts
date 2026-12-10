@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import type { App } from 'vue';
-import type { SettingsSnapshot } from '../../../settings/settings-window';
+import type { SettingsSnapshot } from '../../settings/settings-window';
 import SidebarUpdateButton from './SidebarUpdateButton.vue';
 
 let app: App;

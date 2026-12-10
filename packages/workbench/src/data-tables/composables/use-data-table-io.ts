@@ -7,7 +7,7 @@ import {
   exportDataCsv,
   parseDelimited,
   tableItemId,
-} from '../../data-tables/data-tables';
+} from '../data-tables';
 
 export interface DataTableIoOptions {
   document: Document;

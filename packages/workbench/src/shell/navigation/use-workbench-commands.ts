@@ -2,13 +2,11 @@ import { computed, type Ref } from 'vue';
 import { getActivePinia } from 'pinia';
 import type { EditorSelectionContext } from '@tano/editor/selection-context';
 import type { FileEntry } from '@tano/protocol';
-import type { useAssistantStore } from '../../assistant/store';
 import type { DocumentExportFormat } from '../../documents/io/document-export';
 import { useWorkbenchContributions } from '../contributions/registry';
-import type { CommandSource } from '../contributions/types';
+import type { CommandSource, WorkbenchAssistantHandle } from '../contributions/types';
 import type { WorkbenchExtensions } from '../../runtime';
 import type { SettingsPageId } from '../../settings/settings-window';
-import type { useUpdatesStore } from '../../stores/updates';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import type { WorkbenchCommand } from './command-palette';
 import type { ShortcutBindings } from './shortcuts';
@@ -16,8 +14,7 @@ import type { MarkdownEditor } from '../workbench-async-components';
 
 export interface WorkbenchCommandsDeps {
   store: ReturnType<typeof useWorkspaceStore>;
-  assistant: ReturnType<typeof useAssistantStore>;
-  updates: ReturnType<typeof useUpdatesStore>;
+  assistant: WorkbenchAssistantHandle;
   extensions: WorkbenchExtensions;
   editing: WorkbenchExtensions['editing'];
   isAuxiliaryWindow: boolean;

@@ -12,13 +12,13 @@ describe('SSH remote workspace feature gating and lifecycle guards', () => {
     setActivePinia(createPinia());
   });
 
-  it('registers sshRemoteWorkspace and codeFileEditing as dev features (disabled in stable)', () => {
+  it('registers sshRemoteWorkspace and codeFileEditing as stable features (enabled in dev and stable)', () => {
     const devGate = createFeatureGate(features, 'dev');
     const stableGate = createFeatureGate(features, 'stable');
     expect(devGate.isEnabled('sshRemoteWorkspace')).toBe(true);
     expect(devGate.isEnabled('codeFileEditing')).toBe(true);
-    expect(stableGate.isEnabled('sshRemoteWorkspace')).toBe(false);
-    expect(stableGate.isEnabled('codeFileEditing')).toBe(false);
+    expect(stableGate.isEnabled('sshRemoteWorkspace')).toBe(true);
+    expect(stableGate.isEnabled('codeFileEditing')).toBe(true);
   });
 
   it('exposes SshStore challenge queue management cleanly', async () => {

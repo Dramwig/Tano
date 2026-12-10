@@ -10,7 +10,7 @@ import type { ObjectRecord } from '../objects/workspace-objects';
 import { localDayKey } from '@tano/protocol/assistant-tasks';
 import { uiLocale } from '../i18n/i18n';
 
-export const CALENDAR_TAB_ID = 'view:calendar';
+export { CALENDAR_TAB_ID } from '../stores/workspace-types';
 export type PlanViewKind = 'calendar' | 'tasks';
 export type CalendarViewMode = 'day' | 'four-days' | 'week' | 'month' | 'year' | 'agenda';
 export type TaskGroupBy = 'schedule' | 'status';

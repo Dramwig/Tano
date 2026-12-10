@@ -5,6 +5,7 @@ import type { App } from 'vue';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { DemoAdapter } from '../../workspace/adapter';
 import { configureWorkbench } from '../../runtime';
+import { createWorkspaceObjectsRuntime } from '../../objects/runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { usePlanStore } from '../../stores/plans';
 import { planKey } from '../personal-plans';
@@ -44,6 +45,7 @@ beforeEach(async () => {
   configureWorkbench(pinia, { adapter, native: false, mobile: false });
   setActivePinia(pinia);
   store = useWorkspaceStore();
+  store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
   await store.openWorkspace();
   plans = usePlanStore();
   await plans.refreshPersonal();

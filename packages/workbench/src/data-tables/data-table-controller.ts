@@ -1,4 +1,4 @@
-import { onScopeDispose, ref } from 'vue';
+import { getCurrentScope, onScopeDispose, ref } from 'vue';
 import {
   dataTablePath,
   dataTableName,
@@ -45,7 +45,7 @@ export function createDataTableController(options: {
     errors.value = [];
     scope = '';
   }
-  onScopeDispose(clearTimer);
+  if (getCurrentScope()) onScopeDispose(clearTimer);
   const assertWrite = (workspaceId: string, id?: string) => {
     const workspace = options.workspace();
     if (!workspace || workspace.id !== workspaceId) throw new Error('工作区已切换');

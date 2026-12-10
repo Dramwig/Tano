@@ -16,9 +16,8 @@ import {
 } from '@tano/protocol';
 import { isFeatureEnabled } from '../features';
 import type { WorkspaceSettings } from '../workspace/workspace-settings';
-import type { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
-import type { createDataTableController } from '../data-tables/data-table-controller';
-import { isTableTab, tableTabId } from '../data-tables/data-tables';
+import type { WorkspaceAssistantHost } from './workspace-assistant-port';
+import { isTableTab, tableTabId, type WorkspaceDataTableHost } from './workspace-data-table-port';
 import { GRAPH_TAB_ID } from '../documents/document-graph';
 import type { useDocumentIndex } from '../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
@@ -27,14 +26,12 @@ import type { optimisticFiles } from '../files/optimistic-files';
 import { recordHelpCompleted } from '../help/help-checklist';
 import type { createHelpEditQueue } from '../help/help-edit-queue';
 import {
-  resolvePluginFileHandler,
-  type PluginWorkbenchFileHandler,
-} from '../plugins/workbench';
-import {
   PLUGINS_TAB_ID,
   type MarketplaceBreadcrumbPage,
   type MarketplaceSection,
-} from '../plugins/workspace-plugins';
+  type PluginWorkbenchFileHandler,
+  type WorkspacePluginsHost,
+} from './workspace-plugins-port';
 import type { SessionJournal } from '../shell/session-journal';
 import {
   DocumentLayoutConflict,
@@ -43,7 +40,6 @@ import {
   saveDocumentLayout,
 } from '../workspace/workspace-document-layout';
 import type { createWorkspaceFileOps } from './workspace-file-ops';
-import type { createWorkspacePluginsState } from './workspace-plugins-state';
 import type { createWorkspaceTabsLayout } from './workspace-tabs-layout';
 import type { WorkspaceLifecycleHooks } from './workspace-types';
 import type { Activity } from './workspace-types';
@@ -55,16 +51,16 @@ export interface WorkspaceDocumentIODeps {
   fileMutations: ReturnType<typeof optimisticFiles>;
   documents: Ref<OpenDocument[]>;
   documentIndex: ReturnType<typeof useDocumentIndex>;
-  dataTables: ReturnType<typeof createDataTableController>;
+  dataTables: WorkspaceDataTableHost;
   workspaceSettings: Ref<WorkspaceSettings>;
   referenceTargets: Ref<ReferenceTarget[]>;
   tabIds: Ref<string[]>;
   activeId: Ref<string>;
   busy: Ref<boolean>;
   openingDocuments: Ref<Record<string, { request: number; tabId: string }>>;
-  plugins: ReturnType<typeof createWorkspacePluginsState>;
+  plugins: WorkspacePluginsHost;
   tabsLayout: ReturnType<typeof createWorkspaceTabsLayout>;
-  assistantBridge: ReturnType<typeof createWorkspaceAssistantBridge>;
+  assistantBridge: WorkspaceAssistantHost;
   fileOps: ReturnType<typeof createWorkspaceFileOps>;
   helpEdits: ReturnType<typeof createHelpEditQueue>;
   journal: SessionJournal;
@@ -323,7 +319,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
 
   function fileEditorHandler(file: FileEntry) {
     if (file.kind !== 'file' || !workspace.value || !isMarkdown(file.path)) return undefined;
-    return resolvePluginFileHandler(file.path, 'editor', plugins.pluginFileHandlers.value);
+    return plugins.resolveFileHandler(file.path, 'editor');
   }
 
   function filePreviewHandler(file: FileEntry) {
@@ -334,14 +330,14 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
       isDataTableFilePath(file.path)
     )
       return undefined;
-    return resolvePluginFileHandler(file.path, 'preview', plugins.pluginFileHandlers.value);
+    return plugins.resolveFileHandler(file.path, 'preview');
   }
 
   async function openFileWithEditorHandler(file: FileEntry, handler: PluginWorkbenchFileHandler) {
     const currentWorkspace = workspace.value;
     if (!currentWorkspace) return false;
     try {
-      await plugins.pluginExecutor.invoke(handler.pluginId, 'command', handler.command, {
+      await plugins.invokeFileHandlerCommand(handler.pluginId, handler.command, {
         workspaceId: currentWorkspace.id,
         fileId: file.id,
       });
@@ -482,7 +478,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
       return;
     const previewActivation = tabsLayout.getActivationRevision();
     try {
-      await plugins.pluginExecutor.invoke(handler.pluginId, 'command', handler.command, {
+      await plugins.invokeFileHandlerCommand(handler.pluginId, handler.command, {
         workspaceId,
         fileId: file.id,
         viewAlreadyOpen: true,

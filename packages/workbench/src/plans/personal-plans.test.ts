@@ -7,6 +7,7 @@ import type { ObjectStorage } from '../objects/workspace-objects';
 import { configureWorkbench } from '../runtime';
 import { DemoAdapter } from '../workspace/adapter';
 import { usePlanStore } from '../stores/plans';
+import { createWorkspaceObjectsRuntime } from '../objects/runtime';
 import { useWorkspaceStore } from '../stores/workspace';
 
 const value = (name = '个人计划') => ({
@@ -47,7 +48,9 @@ function stores(personalPlans?: ObjectStorage) {
     personalPlans,
   });
   setActivePinia(pinia);
-  return { plans: usePlanStore(), workspace: useWorkspaceStore() };
+  const workspace = useWorkspaceStore();
+  workspace.attachObjectsRuntime(createWorkspaceObjectsRuntime());
+  return { plans: usePlanStore(), workspace };
 }
 it('keeps personal data outside workspace files, after workspace close and after restarting the workbench', async () => {
   const first = stores();

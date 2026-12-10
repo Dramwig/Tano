@@ -7,7 +7,7 @@ import type { WorkbenchExtensions } from '../runtime';
 import { readSettingsPage } from '../settings/settings-preference';
 import { SETTINGS_TAB_ID } from '../settings/settings-tab';
 import type { SettingsPageId } from '../settings/settings-window';
-import type { useUpdatesStore } from '../stores/updates';
+import type { WorkbenchUpdatesService } from '../shell/contributions/types';
 import type { useWorkspaceStore } from '../stores/workspace';
 import type { useAuxiliaryWindows } from '../windows/manager';
 import { native } from '../workspace/adapter';
@@ -17,7 +17,7 @@ import type { useWorkbenchPreferences } from './use-workbench-preferences';
 
 export interface WorkbenchSettingsDeps {
   store: ReturnType<typeof useWorkspaceStore>;
-  updates: ReturnType<typeof useUpdatesStore>;
+  updates: WorkbenchUpdatesService;
   workspaceAdapter: WorkspaceAdapter;
   extensions: WorkbenchExtensions;
   auxiliaryWindows: ReturnType<typeof useAuxiliaryWindows>;

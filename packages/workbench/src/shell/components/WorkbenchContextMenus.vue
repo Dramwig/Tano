@@ -39,7 +39,6 @@ import {
 } from '../workbench-context';
 import { useWorkbenchContributions } from '../contributions/registry';
 import PageDisplayOptions from './toolbar/PageDisplayOptions.vue';
-import PluginMenu from '../../plugins/components/PluginMenu.vue';
 
 const contributions = useWorkbenchContributions();
 const shell = inject(workbenchShellKey);
@@ -386,8 +385,9 @@ const {
             <FileSliders :size="15" />{{ t('文件属性') }}
           </button>
         </template>
-        <PluginMenu
-          v-if="fileContextMenu.file.kind === 'file'"
+        <component
+          :is="contributions.get('regions', 'plugin-menu')?.component"
+          v-if="fileContextMenu.file.kind === 'file' && contributions.get('regions', 'plugin-menu')"
           location="file"
           :file-id="fileContextMenu.file.id"
           @selected="closeFileContextMenu()"

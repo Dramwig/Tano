@@ -1,15 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Pinia } from 'pinia';
-import type { FileEntry } from '@tano/protocol';
-import type { Component, Ref } from 'vue';
+import type {
+  AssistantSource,
+  AssistantTranscriptionRequest,
+  CommentKind,
+  CommentThread,
+  FileEntry,
+  ReferenceTarget,
+} from '@tano/protocol';
+import type { Component, ObjectDirective, Ref, ShallowRef } from 'vue';
 import type { SettingsPage, WorkbenchView, WorkbenchViewTab } from '../../runtime';
-import type { DocumentTab, OpenDocument } from '../../stores/workspace-types';
+import type { SettingsSnapshot } from '../../settings/settings-window';
+import type { DocumentTab, ObjectRecord, OpenDocument } from '../../stores/workspace-types';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import type { UiTreeSubtreeProvider } from '../../ui-tree/registry';
 import type { WorkbenchUiTreeBindingDeps } from '../../ui-tree/workbench-binding';
 import type { WorkbenchContributionRegistry } from './registry';
 import type { WorkbenchCommandsDeps } from '../navigation/use-workbench-commands';
 import type { WorkbenchCommand } from '../navigation/command-palette';
+import type { ShortcutBindings } from '../navigation/shortcuts';
 
 export interface PaneContentContext {
   tabId: string;
@@ -76,6 +85,235 @@ export interface TopbarItem {
   matches?(context: PaneContentContext): boolean;
 }
 
+export interface WorkbenchUpdatesService {
+  id: 'updates';
+  readonly state: SettingsSnapshot['updates'];
+  check(): Promise<void>;
+  download(): Promise<void>;
+  install(): Promise<void>;
+}
+
+export interface WorkbenchSuggestionSessionSummary {
+  readonly mode: boolean;
+  readonly loading: boolean;
+  readonly reviewing: boolean;
+}
+
+export interface WorkbenchSuggestionsService {
+  id: 'suggestions';
+  get(fileId: string): WorkbenchSuggestionSessionSummary | undefined;
+  toggle(fileId: string): Promise<void>;
+}
+
+export type WorkbenchPlanScope = 'workspace' | 'personal' | 'all';
+
+export type WorkbenchPlanDocumentSource = Pick<AssistantSource, 'selection' | 'workspaceId' | 'fileId'>;
+
+export type WorkbenchPlanViewKind = 'calendar' | 'tasks';
+export type WorkbenchCalendarViewMode = 'day' | 'four-days' | 'week' | 'month' | 'year' | 'agenda';
+export interface WorkbenchCalendarDateRange {
+  start: string;
+  end: string;
+}
+export interface WorkbenchSelectionTodoSession {
+  readonly text: string;
+  readonly source: unknown;
+  readonly workspaceName: string;
+  readonly name: string;
+  readonly created: ObjectRecord | undefined;
+  save(name: string, append?: boolean, options?: Record<string, unknown>): Promise<void>;
+}
+
+export interface WorkbenchPlansService {
+  id: 'plans';
+  view: WorkbenchPlanScope;
+  readonly personal: readonly ObjectRecord[];
+  readonly aggregatedExternalRecords: readonly ObjectRecord[];
+  readonly personalWritable: boolean;
+  readonly workspaceWritable: boolean;
+  recordsFor(scope: WorkbenchPlanScope): ObjectRecord[];
+  findEventByKey(key: string): ObjectRecord | undefined;
+  extractDocumentSource(record?: ObjectRecord): WorkbenchPlanDocumentSource | undefined;
+  formatCalendarPeriodTitle(date: Date, mode: WorkbenchCalendarViewMode): string;
+  shiftCalendarDate(date: Date, mode: WorkbenchCalendarViewMode, offset: number): Date;
+  createSelectionTodoSession?(
+    text: string,
+    source: ReferenceTarget,
+    port: {
+      create: (draft: unknown) => Promise<ObjectRecord>;
+      insert: (record: ObjectRecord, append: boolean) => Promise<void>;
+    },
+    context?: {
+      workspaceName: string;
+      source: { workspaceId: string; fileId: string; selection: { text: string; from?: number; to?: number } };
+    },
+  ): WorkbenchSelectionTodoSession;
+  readonly syncDialogOpen: boolean;
+  closeSyncDialog(): void;
+}
+
+export interface WorkbenchPluginsService {
+  id: 'plugins';
+  readonly iconComponent: Component;
+  getViewHeaderTitle(runtime: unknown, view: { pluginId: string; id: string }): string | undefined;
+  getPreviewStatus(runtime: unknown, view: { pluginId: string; id: string }): { kind: 'preview'; label: string; detail: string }[];
+  matchShortcutCommand(
+    event: KeyboardEvent,
+    commands: readonly unknown[],
+    shortcuts: ShortcutBindings,
+  ): { pluginId: string; instanceId: string; id: string; label: string } | undefined;
+}
+
+export interface WorkbenchButterflyPerch {
+  id: string;
+  scope: string;
+  label: string;
+  kind?: 'home' | 'component' | 'text';
+  rects?: () => readonly { left: number; top: number; right: number; bottom: number }[];
+  placement?: {
+    edge?: 'top' | 'bottom' | 'left' | 'right' | 'center';
+    align?: number;
+    gap?: number;
+    angle?: number;
+  };
+  available?: () => boolean;
+  temporary?: boolean;
+  onDispose?: () => void;
+}
+
+export interface WorkbenchButterflyHandle {
+  readonly state: {
+    readonly enabled: boolean;
+    readonly phase: string;
+    readonly scope: string;
+  };
+  setContext(scope: string, enabled: boolean): void;
+  registerTarget(
+    target: WorkbenchButterflyPerch & { element: () => Element | null | undefined },
+  ): { update(target: WorkbenchButterflyPerch & { element: () => Element | null | undefined }): void; dispose(): void };
+  flyTo(id: string): Promise<unknown>;
+  dispose(): void;
+}
+
+export interface WorkbenchAssistantHandle {
+  readonly available: boolean;
+  readonly loading: boolean;
+  readonly busy: boolean;
+  readonly applying: boolean;
+  readonly anyBusy: boolean;
+  readonly anyApplying: boolean;
+  readonly canConfigure: boolean;
+  readonly demo: boolean;
+  opened: boolean;
+  readonly displayMode: 'sidebar' | 'floating' | 'fullscreen' | 'window';
+  readonly fullscreenTabId: string | undefined;
+  readonly fullscreenPaneId: string | undefined;
+  isFullscreenTab(id: string): boolean;
+  readonly session: { id: string; title: string; messages: readonly unknown[] } | null | undefined;
+  setDisplayMode(mode: 'sidebar' | 'floating' | 'fullscreen' | 'window'): void;
+  exitFullscreen(): void;
+  newSession(): void;
+  settle(): Promise<void>;
+  stop(): void;
+  setManaged(fn: (id: string) => boolean): void;
+  reloadConnections(): Promise<void>;
+}
+
+export interface WorkbenchInlineRunnerHandle {
+  readonly busy: boolean;
+  readonly applying: boolean;
+  readonly progress: string;
+  readonly canTranscribeApi: boolean;
+  transcribeAudio(request: AssistantTranscriptionRequest, signal: AbortSignal): Promise<string>;
+  settle(): Promise<void>;
+  stop(): void;
+  setManaged(fn: (id: string) => boolean): void;
+}
+
+export interface WorkbenchAgentInboxHandle {
+  readonly error: Ref<string>;
+  settle(): Promise<void>;
+  resume(): void;
+}
+
+export interface WorkbenchAssistantShellControllers {
+  assistant: WorkbenchAssistantHandle;
+  inlineRunner: WorkbenchInlineRunnerHandle;
+  agentInbox: WorkbenchAgentInboxHandle;
+  butterfly: WorkbenchButterflyHandle;
+  vButterflyPerch: ObjectDirective<HTMLElement, WorkbenchButterflyPerch | undefined>;
+  paneButterflyScope: (paneId: string, fileId: string) => string;
+}
+
+export interface WorkbenchInlineAssistantAnchor {
+  element: HTMLElement;
+  getRects: () => DOMRect[];
+  dispose: () => void;
+}
+
+export interface WorkbenchInlineAssistantTarget {
+  paneId: string;
+  fileId: string;
+  text: string;
+  sourceSelection: { text: string; from?: number; to?: number };
+  anchor: WorkbenchInlineAssistantAnchor;
+  blankBlock?: boolean;
+  sessionId?: string;
+}
+
+export interface WorkbenchInlineAssistantController {
+  inlineAssistant: ShallowRef<WorkbenchInlineAssistantTarget | undefined>;
+  inlineAssistantPrompt: Ref<string>;
+  inlineAssistantState: Ref<'input' | 'loading' | 'completed' | 'response' | 'error'>;
+  inlineAssistantError: Ref<string>;
+  inlineAssistantMessage: Ref<string>;
+  assistantTaskActive(): boolean;
+  closeInlineAssistant(): void;
+  openInlineAssistant(
+    paneId: string,
+    fileId: string,
+    text: string,
+    sourceSelection?: { text: string; from?: number; to?: number },
+    options?: { anchor?: WorkbenchInlineAssistantAnchor; blankBlock?: boolean },
+  ): void;
+  submitInlineAssistant(): Promise<void>;
+  openBlankBlockAssistant(paneId: string, fileId: string): void;
+  undoInlineAssistant(): Promise<void>;
+  continueInlineConversation(): void;
+  selectionTodo: ShallowRef<WorkbenchSelectionTodoSession | undefined>;
+  showSourceTodo: (paneId: string, doc: OpenDocument) => boolean;
+  beginSelectionTodo(paneId: string, fileId: string): void;
+  openAssistant(
+    paneId?: string,
+    fileId?: string,
+    options?: { forcePanel?: boolean; capturedSelection?: WorkbenchInlineAssistantTarget['sourceSelection'] },
+  ): void;
+  toggleAssistant(): void;
+  startDocumentDraft(paneId: string, fileId: string): void;
+  discussWithAssistant(
+    paneId: string,
+    fileId: string,
+    request: { kind: CommentKind; thread: CommentThread; quote?: string },
+  ): void;
+}
+
+export interface WorkbenchAssistantService {
+  readonly id: 'assistant';
+  readonly assistant: WorkbenchAssistantHandle;
+  setupShellControllers(store: ReturnType<typeof useWorkspaceStore>): WorkbenchAssistantShellControllers;
+  createInlineController(deps: Record<string, unknown>): WorkbenchInlineAssistantController;
+  createPerchDirective(): ObjectDirective<HTMLElement, WorkbenchButterflyPerch | undefined>;
+  openPage(store: ReturnType<typeof useWorkspaceStore>, id?: string, create?: boolean): void;
+  preloadPanel(): Promise<void>;
+}
+
+export type WorkbenchServiceContribution =
+  | WorkbenchUpdatesService
+  | WorkbenchSuggestionsService
+  | WorkbenchPlansService
+  | WorkbenchPluginsService
+  | WorkbenchAssistantService;
+
 export interface WorkbenchContributions {
   tabViews: TabViewContribution;
   fileHandlers: FileHandlerContribution;
@@ -86,13 +324,15 @@ export interface WorkbenchContributions {
   commands: CommandContribution;
   commandSources: CommandSource;
   settingsPages: SettingsPage;
-  regions: { id: string; component: Component };
+  regions: { id: string; component: Component; isModalOpen?(): boolean };
+  services: WorkbenchServiceContribution;
   uiTreeProviders: { id: string; create(deps: WorkbenchUiTreeBindingDeps): UiTreeSubtreeProvider };
 }
 
 export interface WorkbenchContributionGroup {
   id: string;
   keepUnavailable?: boolean;
+  onDispose?: () => void | Promise<void>;
   contributions: { [K in keyof WorkbenchContributions]?: readonly WorkbenchContributions[K][] };
 }
 
@@ -106,4 +346,5 @@ export interface FactoryContributionContext {
 export interface FactoryContributionDefinition {
   id: string;
   create(context: FactoryContributionContext): WorkbenchContributionGroup['contributions'] | undefined;
+  activate?(context: FactoryContributionContext): void | (() => void | Promise<void>);
 }

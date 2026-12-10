@@ -1,27 +1,21 @@
 <script setup lang="ts">
 import { useWorkbenchContributions } from '../contributions/registry';
-import { computed, inject, onBeforeUnmount, onMounted, ref, toRefs, watch } from 'vue';
+import { computed, inject, ref, toRefs, watch } from 'vue';
 import { splitNotice } from '../error-text';
 import { AlertTriangle, ArrowRight, FileText, LoaderCircle, X } from 'lucide-vue-next';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import WindowScope from '../../windows/WindowScope.vue';
 import {
-  AgentPanel,
   DiffDialog,
   DocumentHistoryPanel,
   ImportPanel,
   MobileRecycle,
-  SshAuthPromptModal,
-  SshConnectModal,
 } from '../workbench-async-components';
 import { t } from '../../i18n/i18n';
 import { mobile } from '../../platform/platform';
-import { useSshStore } from '../../ssh/store';
-import { usePlanSyncStore } from '../../stores/plan-sync';
 import { workbenchModalsKey, workbenchShellKey } from '../workbench-context';
 import CommandPalette from './CommandPalette.vue';
 import NewTabPicker from '../../tabs/components/NewTabPicker.vue';
-import PluginUiDialog from '../../plugins/components/PluginUiDialog.vue';
 import WorkbenchSettings from '../../settings/components/WorkbenchSettings.vue';
 import { vUiNode } from '../../ui-tree/vue';
 
@@ -29,35 +23,6 @@ const contributions = useWorkbenchContributions();
 const shell = inject(workbenchShellKey);
 const modals = inject(workbenchModalsKey);
 if (!shell || !modals) throw new Error('Workbench context is required');
-const ssh = useSshStore();
-const planSync = usePlanSyncStore();
-
-function onOpenSshConnectEvent(event: Event) {
-  const detail = (event as CustomEvent<{ hostId?: string } | undefined>).detail;
-  ssh.openConnectModal(detail?.hostId ?? null);
-}
-
-function consumePendingSshConnect() {
-  if (!ssh.available || shell?.store.isWeb) return;
-  let pending = false;
-  try {
-    pending = sessionStorage.getItem('tano.pendingSshConnect') === '1';
-    if (pending) sessionStorage.removeItem('tano.pendingSshConnect');
-  } catch {
-    return;
-  }
-  if (pending) ssh.openConnectModal();
-}
-
-onMounted(() => {
-  void ssh.initListeners();
-  window.addEventListener('tano:open-ssh-connect', onOpenSshConnectEvent);
-  consumePendingSshConnect();
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener('tano:open-ssh-connect', onOpenSshConnectEvent);
-});
 
 const {
   activeWindow,
@@ -138,11 +103,9 @@ const hasOpenModal = computed(() =>
     (historyPanel.value && active.value && workspace.value) ||
     (objectDetail.value && workspace.value) ||
     planArchiveOpen.value ||
-    planSync.dialogKind ||
     planDetail.value ||
     selectionTodo.value ||
-    (ssh.available && (ssh.connectModalOpen || ssh.activeChallenge)) ||
-    store.value.activePluginDialog,
+    contributions.entries('regions').some(region => region.isModalOpen?.()),
   ),
 );
 
@@ -184,8 +147,9 @@ watch(
         :workspace-id="workspace.id"
         @close="recyclePanel = false"
       />
-      <AgentPanel
-        v-if="agentPanel && workspace"
+      <component
+        :is="contributions.get('regions', 'agent-panel')?.component"
+        v-if="agentPanel && workspace && contributions.get('regions', 'agent-panel')"
         :workspace-id="workspace.id"
         @close="agentPanel = false"
       />
@@ -229,9 +193,7 @@ watch(
       />
       <component
         :is="contributions.get('regions', 'plan-connections')?.component"
-        v-if="planSync.dialogKind && contributions.get('regions', 'plan-connections')"
-        :initial-kind="planSync.dialogKind"
-        @close="planSync.closeDialog()"
+        v-if="contributions.get('regions', 'plan-connections')"
       />
       <component
         :is="contributions.get('regions', 'plan-detail')?.component"
@@ -264,8 +226,10 @@ watch(
         :commands="workbenchCommands"
         @close="commandPaletteOpened = false"
       />
-      <SshConnectModal v-if="ssh.available && ssh.connectModalOpen" />
-      <SshAuthPromptModal v-if="ssh.available && ssh.activeChallenge" />
+      <component
+        :is="contributions.get('regions', 'ssh-modals')?.component"
+        v-if="contributions.get('regions', 'ssh-modals')"
+      />
       <WorkbenchSettings v-if="settingsPanel" />
 
       <NewTabPicker
@@ -457,7 +421,9 @@ watch(
           </form>
         </section>
       </div>
-      <PluginUiDialog
+      <component
+        :is="contributions.get('regions', 'plugin-ui-dialog')?.component"
+        v-if="contributions.get('regions', 'plugin-ui-dialog')"
         :dialog="store.activePluginDialog"
         :toasts="store.pluginToasts"
         @resolve="store.resolvePluginDialog"

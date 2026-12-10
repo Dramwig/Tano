@@ -14,7 +14,7 @@ import {
 } from '@tano/protocol';
 import { openWorkspaceEntry, workspaceEntryPath, type AttachmentService } from '../files/attachments';
 import type FileTree from '../files/components/FileTree.vue';
-import { tableFileId } from '../data-tables/data-tables';
+import { tableFileId } from '../shell/navigation/view-tabs';
 import { appearanceText } from '../documents/document-appearance';
 import { fileDragImage, settleFileDragCard } from '../files/file-drag-image';
 import { applyFileMovePreview, planFileMovePreview, type FileMovePreview } from '../files/file-move';

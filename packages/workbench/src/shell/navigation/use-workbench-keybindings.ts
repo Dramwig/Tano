@@ -3,9 +3,8 @@ import { onBeforeUnmount, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { isElement } from '@tano/editor/dom-realm';
 import type { FileEntry } from '@tano/protocol';
-import type { useAssistantStore } from '../../assistant/store';
+import type { WorkbenchAssistantHandle } from '../contributions/types';
 import type FileTree from '../../files/components/FileTree.vue';
-import { pluginShortcutCommand } from '../../plugins/workbench';
 import type { WorkbenchExtensions } from '../../runtime';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import type { WindowContext } from '../../windows/context';
@@ -16,7 +15,7 @@ import type { MarkdownEditor } from '../workbench-async-components';
 
 export interface WorkbenchKeybindingsDeps {
   store: ReturnType<typeof useWorkspaceStore>;
-  assistant: ReturnType<typeof useAssistantStore>;
+  assistant: WorkbenchAssistantHandle;
   editing: WorkbenchExtensions['editing'];
   activeWindow: Ref<WindowContext>;
   modalWindow?: Ref<WindowContext>;
@@ -188,7 +187,9 @@ export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
         commandPaletteOpened.value = true;
       };
     if (!action && workspace.value) {
-      const command = pluginShortcutCommand(event, store.pluginCommands, shortcuts.value);
+      const command = contributions
+        .service('plugins')
+        ?.matchShortcutCommand(event, store.pluginCommands, shortcuts.value);
       if (command)
         action = () => {
           void store

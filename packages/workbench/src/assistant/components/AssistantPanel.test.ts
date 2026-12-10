@@ -5,10 +5,13 @@ import type { Ref } from 'vue';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { configureWorkbench, type WorkbenchRuntime } from '../../runtime';
 import { DemoAdapter } from '../../workspace/adapter';
+import { createWorkspaceObjectsRuntime } from '../../objects/runtime';
+import { createWorkspacePluginsState } from '../../plugins/runtime/workspace-plugins-state';
+import { createWorkspaceAssistantBridge } from '../context/workspace-bridge';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { useAssistantStore } from '../store';
 import AssistantPanel from './AssistantPanel.vue';
-import { preloadAssistantMarkdownEditor } from '../../shell/workbench-async-components';
+import { preloadAssistantMarkdownEditor } from '../distro/async-components';
 import { setUiLocale, preloadUiLocale } from '../../i18n/i18n';
 import { assistantTaskPrompts } from '../language';
 import { demoAssistantTransport } from '../transport';
@@ -37,7 +40,7 @@ afterEach(() => { setUiLocale('zh-CN'); app?.unmount(); root?.remove(); useWorks
 it('opens task evidence from an assistant report and disables references in a different workspace', async () => {
   localStorage.clear();
   pinia = configureWorkbench(createPinia(), { adapter: new DemoAdapter(), native: false, mobile: false });
-  setActivePinia(pinia); const workspace = useWorkspaceStore(); await workspace.openWorkspace();
+  setActivePinia(pinia); const workspace = useWorkspaceStore(); workspace.attachObjectsRuntime(createWorkspaceObjectsRuntime()); await workspace.openWorkspace();
   const task = await workspace.createObject({ type: 'event', name: '验收', description: '', archived: false, properties: { checkable: true, completed: true } });
   const assistant = useAssistantStore(); assistant.setDisplayMode('sidebar');
   await vi.waitFor(() => expect(assistant.loading).toBe(false));
@@ -67,7 +70,10 @@ async function mountEmptyConversation(
   }));
   pinia = configureWorkbench(createPinia(), { adapter: new DemoAdapter(), assistant: assistantTransport, attachments, native: false, mobile: false });
   setActivePinia(pinia);
-  const workspace = useWorkspaceStore(); await workspace.openWorkspace();
+  const workspace = useWorkspaceStore();
+  workspace.attachPluginsRuntime(createWorkspacePluginsState);
+  workspace.attachAssistantBridge(createWorkspaceAssistantBridge);
+  await workspace.openWorkspace();
   const file = workspace.workspace!.files.find(file => file.kind === 'file' && file.path.endsWith('.md'))!;
   await workspace.openFileInNewTab(file);
   const assistant = useAssistantStore(); assistant.setDisplayMode('sidebar');

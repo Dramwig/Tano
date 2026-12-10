@@ -1,16 +1,15 @@
 import type { Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import type { FileEntry } from '@tano/protocol';
-import type { useAssistantStore } from '../../assistant/store';
+import type { WorkbenchAssistantHandle } from '../contributions/types';
 import { mobile } from '../../platform/platform';
-import type { SelectionTodoSession } from '../../plans/selection-todo';
 import type { WorkbenchExtensions } from '../../runtime';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import { handleMobileVisibility } from '../mobile-lifecycle';
 
 export interface SurfaceDismissalDeps {
   store: ReturnType<typeof useWorkspaceStore>;
-  assistant: ReturnType<typeof useAssistantStore>;
+  assistant: WorkbenchAssistantHandle;
   extensions: WorkbenchExtensions;
   editing: WorkbenchExtensions['editing'];
   compactPanes: Ref<boolean>;
@@ -30,7 +29,7 @@ export interface SurfaceDismissalDeps {
   touchOutlineOpen: Ref<boolean>;
   calendarModeOpen: Ref<boolean>;
   selectedDiff: Ref<unknown>;
-  selectionTodo: Ref<SelectionTodoSession | undefined>;
+  selectionTodo: Ref<unknown>;
   modal: Ref<'' | 'newTab' | 'search' | 'delete' | 'saveAs'>;
   modalBusy: Ref<boolean>;
   fileContextMenu: Ref<{ file: FileEntry; x: number; y: number } | null>;

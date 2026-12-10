@@ -17,6 +17,8 @@ import {
 import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench, createLocalExtensions } from '../runtime';
 import { useWorkspaceStore } from '../stores/workspace';
+import { createWorkspacePluginsState } from './runtime/workspace-plugins-state';
+import { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
 import { useWorkbenchContributions } from '../shell/contributions/registry';
 import { useAssistantStore } from '../assistant/store';
 import { pluginAssistantWireName } from './runtime/assistant-bridge';
@@ -326,6 +328,8 @@ describe('Combined Phase 0-4 Plugin Ecosystem End-to-End Integration', () => {
     );
 
     const workspace = useWorkspaceStore();
+    workspace.attachPluginsRuntime(createWorkspacePluginsState);
+    workspace.attachAssistantBridge(createWorkspaceAssistantBridge);
     const assistant = useAssistantStore();
 
     try {

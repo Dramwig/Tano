@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getActivePinia, type Pinia } from 'pinia';
 import { readonly, shallowRef } from 'vue';
-import type { FileHandlerContribution, PaneContentContext, WorkbenchContributionGroup, WorkbenchContributions } from './types';
+import type {
+  FileHandlerContribution,
+  PaneContentContext,
+  WorkbenchContributionGroup,
+  WorkbenchContributions,
+  WorkbenchServiceContribution,
+} from './types';
 
 type ContributionPoint = keyof WorkbenchContributions;
 type PaneMatcher = Pick<FileHandlerContribution, 'matches'>;
@@ -12,6 +18,14 @@ interface UnavailableGroup {
 }
 type FlushFileHandlers = (handlers: readonly FileHandlerContribution[]) => Promise<unknown>;
 type RegisteredGroup = WorkbenchContributionGroup & { previous?: RegisteredGroup };
+
+function contributionItemId(item: unknown): string | undefined {
+  if (!item || typeof item !== 'object') return undefined;
+  const record = item as { id?: unknown; key?: unknown };
+  if (typeof record.id === 'string' && record.id) return record.id;
+  if (typeof record.key === 'string' && record.key) return record.key;
+  return undefined;
+}
 
 export function createWorkbenchContributionRegistry() {
   const groups = shallowRef<readonly RegisteredGroup[]>([]);
@@ -42,7 +56,13 @@ export function createWorkbenchContributionRegistry() {
       (context: PaneContentContext) => context.tabId === tabId || !!matches?.(context),
     );
     const files = (contributions.fileHandlers ?? []).map(({ matches }) => ({ matches }));
-    unavailableGroups.value = [...unavailableGroups.value.filter(item => item.id !== id), { id, tabs, files }];
+    const existing = unavailableGroups.value.find(item => item.id === id);
+    const merged: UnavailableGroup = {
+      id,
+      tabs: [...(existing?.tabs ?? []), ...tabs],
+      files: [...(existing?.files ?? []), ...files],
+    };
+    unavailableGroups.value = [...unavailableGroups.value.filter(item => item.id !== id), merged];
   }
 
   function isGroupUnavailable(id: string) {
@@ -62,7 +82,13 @@ export function createWorkbenchContributionRegistry() {
   }
 
   function get<K extends ContributionPoint>(point: K, id: string) {
-    return entries(point).find(item => item.id === id);
+    return entries(point).find(item => contributionItemId(item) === id);
+  }
+
+  function service<Id extends WorkbenchServiceContribution['id']>(
+    id: Id,
+  ): Extract<WorkbenchServiceContribution, { id: Id }> | undefined {
+    return get('services', id) as Extract<WorkbenchServiceContribution, { id: Id }> | undefined;
   }
 
   function register(group: WorkbenchContributionGroup, replace = false): () => Promise<void> {
@@ -74,16 +100,22 @@ export function createWorkbenchContributionRegistry() {
     }
 
     const contributions: WorkbenchContributionGroup['contributions'] = {};
-    const points: Partial<Record<ContributionPoint, readonly { id: string }[]>> = contributions;
+    const points: Partial<Record<ContributionPoint, readonly unknown[]>> = contributions;
     for (const point of Object.keys(group.contributions) as ContributionPoint[]) {
       const additions = group.contributions[point];
       if (!additions?.length) continue;
-      const ids = new Set(groups.value.filter(existing => existing !== previous)
-        .flatMap<{ id: string }>(existing => existing.contributions[point] ?? []).map(item => item.id));
+      const ids = new Set(
+        groups.value
+          .filter(existing => existing !== previous)
+          .flatMap<unknown>(existing => existing.contributions[point] ?? [])
+          .map(item => contributionItemId(item))
+          .filter((id): id is string => !!id),
+      );
       for (const item of additions) {
-        if (!item.id || ids.has(item.id))
-          throw new Error('无效或重复的工作台贡献：' + point + '/' + item.id);
-        ids.add(item.id);
+        const id = contributionItemId(item);
+        if (!id || ids.has(id))
+          throw new Error('无效或重复的工作台贡献：' + point + '/' + String(id));
+        ids.add(id);
       }
       points[point] = [...additions];
     }
@@ -94,6 +126,12 @@ export function createWorkbenchContributionRegistry() {
       : [...groups.value, registered].sort((left, right) => order(left.id) - order(right.id));
     unavailableGroups.value = unavailableGroups.value.filter(item => item.id !== group.id);
     let withdrawing: Promise<void> | undefined;
+    let disposed = false;
+    const disposeGroup = () => {
+      if (disposed || !group.onDispose) return Promise.resolve();
+      disposed = true;
+      return Promise.resolve().then(() => group.onDispose?.());
+    };
     return function withdraw() {
       const head = groups.value.find(existing => existing.id === registered.id);
       if (head !== registered) {
@@ -102,7 +140,7 @@ export function createWorkbenchContributionRegistry() {
         let current = head;
         while (current?.previous && current.previous !== registered) current = current.previous;
         if (current?.previous === registered) current.previous = registered.previous;
-        return Promise.resolve();
+        return disposeGroup();
       }
       if (!withdrawing) {
         const handlers = contributions.fileHandlers;
@@ -111,16 +149,95 @@ export function createWorkbenchContributionRegistry() {
           groups.value = groups.value.flatMap(existing =>
             existing !== registered ? [existing] : registered.previous ? [registered.previous] : [],
           );
+          return disposeGroup();
         };
         if (!handlers?.length || !flushFileHandlers) {
-          remove();
-          return Promise.resolve();
+          return remove();
         }
         const flush = flushFileHandlers;
         withdrawing = Promise.resolve().then(async () => {
           if (await flush(handlers) === false) throw new Error('请先处理未保存的修改');
-          remove();
+          await remove();
         }).finally(() => { withdrawing = undefined; });
+      }
+      return withdrawing;
+    };
+  }
+
+  function registerPoint<K extends ContributionPoint>(
+    groupId: string,
+    point: K,
+    items: readonly WorkbenchContributions[K][],
+    options?: { keepUnavailable?: boolean },
+  ): () => Promise<void> {
+    if (!items.length) return async () => {};
+    const existing = groups.value.find(entry => entry.id === groupId);
+    if (existing?.contributions[point]?.length) {
+      throw new Error(`工作台贡献点已注册：${groupId}/${point}`);
+    }
+    const existingIds = new Set(
+      groups.value
+        .flatMap<unknown>(entry => entry.contributions[point] ?? [])
+        .map(item => contributionItemId(item))
+        .filter((id): id is string => !!id),
+    );
+    for (const item of items) {
+      const id = contributionItemId(item);
+      if (!id || existingIds.has(id)) {
+        throw new Error(`无效或重复的工作台贡献：${point}/${String(id)}`);
+      }
+      existingIds.add(id);
+    }
+
+    const addition = [...items];
+    const nextGroup: RegisteredGroup = existing
+      ? {
+          ...existing,
+          contributions: { ...existing.contributions, [point]: addition },
+        }
+      : {
+          id: groupId,
+          contributions: { [point]: addition },
+        };
+    groups.value = existing
+      ? groups.value.map(entry => (entry === existing ? nextGroup : entry))
+      : [...groups.value, nextGroup].sort((left, right) => order(left.id) - order(right.id));
+    unavailableGroups.value = unavailableGroups.value.filter(item => item.id !== groupId);
+
+    let withdrawn = false;
+    let withdrawing: Promise<void> | undefined;
+    return function withdrawPoint() {
+      if (withdrawn) return Promise.resolve();
+      if (!withdrawing) {
+        const remove = () => {
+          withdrawn = true;
+          if (options?.keepUnavailable && (point === 'tabViews' || point === 'fileHandlers')) {
+            rememberUnavailable({ id: groupId, contributions: { [point]: addition } });
+          }
+          groups.value = groups.value.flatMap(entry => {
+            if (entry.id !== groupId) return [entry];
+            if (entry.contributions[point] !== addition) return [entry];
+            const remaining: WorkbenchContributionGroup['contributions'] = { ...entry.contributions };
+            delete remaining[point];
+            return Object.keys(remaining).length > 0 ? [{ ...entry, contributions: remaining }] : [];
+          });
+        };
+        if (point === 'fileHandlers' && flushFileHandlers) {
+          const flush = flushFileHandlers;
+          withdrawing = Promise.resolve()
+            .then(async () => {
+              if ((await flush(addition as readonly FileHandlerContribution[])) === false) {
+                throw new Error('请先处理未保存的修改');
+              }
+              remove();
+            })
+            .finally(() => {
+              withdrawing = undefined;
+            });
+        } else {
+          remove();
+          return Promise.resolve();
+        }
       }
       return withdrawing;
     };
@@ -150,7 +267,7 @@ export function createWorkbenchContributionRegistry() {
   }
 
   return {
-    entries, get, register, resolveTabView, resolveFileHandler, setFileHandlerFlush, setGroupOrder,
+    entries, get, service, register, registerPoint, resolveTabView, resolveFileHandler, setFileHandlerFlush, setGroupOrder,
     unavailableTabOwner, unavailableFileOwner, rememberUnavailable, isGroupUnavailable,
     enableGroup: readonly(enableGroup), setEnableGroup,
   };

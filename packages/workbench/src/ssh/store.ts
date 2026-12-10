@@ -89,10 +89,12 @@ export const useSshStore = defineStore('ssh', () => {
 
   let unlisteners: SshUnlisten[] = [];
   let listenersStarted = false;
+  let listenerEpoch = 0;
 
   async function initListeners() {
     if (listenersStarted || !available.value) return;
     listenersStarted = true;
+    const epoch = ++listenerEpoch;
     try {
       const [u1, u2, u3] = await Promise.all([
         sshClient.onHostKeyPrompt((event) => {
@@ -105,13 +107,20 @@ export const useSshStore = defineStore('ssh', () => {
           statuses.value = { ...statuses.value, [event.hostId]: event };
         }),
       ]);
+      if (epoch !== listenerEpoch) {
+        u1();
+        u2();
+        u3();
+        return;
+      }
       unlisteners = [u1, u2, u3];
     } catch {
-      listenersStarted = false;
+      if (epoch === listenerEpoch) listenersStarted = false;
     }
   }
 
   function disposeListeners() {
+    listenerEpoch += 1;
     for (const stop of unlisteners) stop();
     unlisteners = [];
     listenersStarted = false;

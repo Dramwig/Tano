@@ -4,6 +4,7 @@ import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import type { WorkbenchViewTab } from '../../runtime';
 import type { FactoryContributionDefinition } from '../../shell/contributions/types';
+import { useMailStore } from '../store';
 import { MAIL_TAB_ID } from '../types';
 import MailNavigation from './MailNavigation.vue';
 import MailPane from './MailPane.vue';
@@ -29,6 +30,13 @@ export const mailContribution: FactoryContributionDefinition = {
         component: MailNavigation,
         sidebar: MailSidebar,
       }],
+    };
+  },
+  activate: ({ pinia }) => {
+    const mail = useMailStore(pinia);
+    void mail.init();
+    return () => {
+      mail.dispose();
     };
   },
 };

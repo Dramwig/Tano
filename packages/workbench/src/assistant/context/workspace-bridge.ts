@@ -1,4 +1,4 @@
-import { shallowRef, ref, type Ref } from 'vue';
+import { shallowRef, ref } from 'vue';
 import {
   FileRegistry,
   isDataTableFilePath,
@@ -41,56 +41,24 @@ import {
 } from '../structures';
 import { parseTaskQuery, possibleDuplicateTasks, queryTasks, type TaskQuery } from '../tasks';
 import { contentReferences } from '../../objects/content-references';
-import type { createDataTableController } from '../../data-tables/data-table-controller';
+import type { WorkspaceDataTableHost } from '../../stores/workspace-data-table-port';
 import { tableTabId } from '../../data-tables/data-tables';
 import type { useDocumentIndex } from '../../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../../documents/document-session';
 import { locateSuggestion } from '../../documents/document-suggestions';
 import { mergeObject, type ObjectRecord } from '../../objects/workspace-objects';
 import { loadSuggestions, saveSuggestions, type SuggestionState } from '../../workspace/workspace-suggestions';
-import type { Activity } from '../../stores/workspace';
+import type {
+  AssistantScope,
+  WorkspaceAssistantBridgeDeps,
+  WorkspaceAssistantBridgePort,
+} from '../../stores/workspace-assistant-port';
 
-export type AssistantScope = Pick<Workspace, 'id' | 'path'> & { epoch?: number };
+export type { AssistantScope, WorkspaceAssistantBridgeDeps };
 
-export interface WorkspaceAssistantBridgeDeps {
-  adapter: WorkspaceAdapter;
-  workspace: Ref<Workspace | null>;
-  fileRegistry: Ref<FileRegistry | null>;
-  documents: Ref<OpenDocument[]>;
-  documentIndex: ReturnType<typeof useDocumentIndex>;
-  dataTables: ReturnType<typeof createDataTableController>;
-  capabilities: Ref<WorkspaceCapabilities>;
-  objects: Ref<ObjectRecord[]>;
-  objectErrors: Ref<string[]>;
-  relations: Ref<WorkspaceRelation[]>;
-  relationError: Ref<string>;
-  getRelationBase: () => FileSnapshot | null;
-  relationDefinitions: Ref<RelationTypeDefinition[]>;
-  referenceTargets: Ref<ReferenceTarget[]>;
-  tabIds: Ref<string[]>;
-  tabAliases: Ref<Map<string, string>>;
-  activeId: Ref<string>;
-  tabTarget: (id: string) => string;
-  removeTabAlias: (id: string) => void;
-  removeTabNavigation: (id: string) => void;
-  layoutPending: (doc: OpenDocument) => boolean;
-  serial: <T>(task: () => Promise<T>) => Promise<T>;
-  writable: () => void;
-  refreshObjects: () => Promise<void>;
-  getReferenceContext: (
-    identity: ReferenceIdentity,
-    draft?: string,
-    expected?: Pick<Workspace, 'id' | 'path'>,
-  ) => Promise<unknown>;
-  activity: (
-    label: string,
-    detail: string,
-    kind: Activity['kind'],
-    change?: Activity['change'],
-  ) => void;
-}
-
-export function createWorkspaceAssistantBridge(deps: WorkspaceAssistantBridgeDeps) {
+export function createWorkspaceAssistantBridge(
+  deps: WorkspaceAssistantBridgeDeps,
+): WorkspaceAssistantBridgePort {
   const {
     adapter,
     workspace,
@@ -120,8 +88,9 @@ export function createWorkspaceAssistantBridge(deps: WorkspaceAssistantBridgeDep
     activity,
   } = deps;
 
-  const assistantEpoch = ref(0);
-  const suggestionPersistence = shallowRef<{ flush: () => Promise<void>; pending: () => boolean }>();
+  const assistantEpoch = deps.assistantEpoch ?? ref(0);
+  const suggestionPersistence =
+    deps.suggestionPersistence ?? shallowRef<{ flush: () => Promise<void>; pending: () => boolean }>();
   const assistantApplied = new Map<
     string,
     { signature: string; before: string; after: string; hash: string; fileId: string }
@@ -919,7 +888,7 @@ export function createWorkspaceAssistantBridge(deps: WorkspaceAssistantBridgeDep
     });
   }
 
-  function setSuggestionPersistence(hooks: { flush: () => Promise<void>; pending: () => boolean }) {
+  function setSuggestionPersistence(hooks?: { flush: () => Promise<void>; pending: () => boolean }) {
     suggestionPersistence.value = hooks;
   }
 

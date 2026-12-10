@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { inject } from 'vue';
+import { computed, inject } from 'vue';
+import { layoutPanes } from '../../shell/layout/pane-layout';
 import { workbenchDocumentsKey, workbenchPrefsKey, workbenchShellKey } from '../../shell/workbench-context';
-import { AssistantPanel } from '../../shell/workbench-async-components';
+import { AssistantPanel } from './async-components';
 import { mobile } from '../../platform/platform';
 import { useWindowContext } from '../../windows/context';
 import { ASSISTANT_TAB_ID } from '../context/navigation';
@@ -13,21 +14,25 @@ const documents = inject(workbenchDocumentsKey);
 if (!shell || !prefs || !documents) throw new Error('Workbench context is required');
 
 const windowContext = useWindowContext();
+const ownsFullscreen = computed(() => {
+  const layout = shell.store.windowLayouts[windowContext.id]?.layout;
+  return !!layout && layoutPanes(layout).some(pane => pane.id === shell.assistant.fullscreenPaneId);
+});
 </script>
 
 <template>
   <AssistantPanel
     v-if="
-      windowContext.id === 'main' &&
       shell.assistant.available &&
       shell.assistantPanelMounted &&
-      shell.assistant.displayMode !== 'window'
+      shell.assistant.displayMode !== 'window' &&
+      (shell.assistant.displayMode === 'fullscreen' ? ownsFullscreen : windowContext.id === 'main')
     "
     :compact="compactPanes"
     :can-open-window="shell.native && !mobile"
     :toggle-shortcut="prefs.shortcuts.toggleAssistant"
     :voice-shortcut="prefs.shortcuts.voiceInput"
-    :fullscreen-target="shell.assistantHost"
+    :fullscreen-target="shell.assistantHosts.get(shell.assistant.fullscreenPaneId ?? '')"
     :navigation-visible="shell.store.activeId === ASSISTANT_TAB_ID"
     @show-navigation="shell.sidebar = true"
     @open-reference="shell.openReference"

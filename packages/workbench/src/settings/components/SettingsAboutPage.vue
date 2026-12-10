@@ -5,7 +5,7 @@ import { openExternalUrl } from '../../files/attachments';
 import { helpDocumentationUrl } from '../../help/help-content';
 import { t, uiLocale } from '../../i18n/i18n';
 import { useWindowContext } from '../../windows/context';
-import UpdatePanel from '../../shell/components/sidebar/UpdatePanel.vue';
+import UpdatePanel from '../../updates/components/UpdatePanel.vue';
 import { advisoryNeedsAttention } from '../../updates/update-view';
 import { settingsPanelContextKey } from './settings-context';
 

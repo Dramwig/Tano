@@ -82,7 +82,7 @@ import AssistantQueueTray from './AssistantQueueTray.vue';
 import AssistantImageLightbox from './AssistantImageLightbox.vue';
 import ConversationControls from '../conversation/ConversationControls.vue';
 import { useConversationChrome } from '../conversation/host';
-import { AssistantMarkdownEditor as MarkdownEditor } from '../../shell/workbench-async-components';
+import { AssistantMarkdownEditor as MarkdownEditor } from '../distro/async-components';
 import { defaultShortcutBindings, shortcutAriaLabel, shortcutKeys } from '../../shell/navigation/shortcuts';
 import type { ShortcutBinding } from '../../shell/navigation/shortcuts';
 import { ASSISTANT_SIDEBAR_MIN_WIDTH, useAssistantSidebarResize } from '../panel/use-sidebar-resize';

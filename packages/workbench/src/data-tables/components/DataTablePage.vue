@@ -25,7 +25,7 @@ import { t } from '../../i18n/i18n';
 import { aggregateData, dataValueText } from '../data-tables';
 import { dataFieldIcons } from '../data-table-properties';
 import type { CommentAuthor } from '../../workspace/workspace-comments';
-import { useDataTablePage } from '../../composables/data-tables/use-data-table-page';
+import { useDataTablePage } from '../composables/use-data-table-page';
 import PreviewSkeleton from '../../files/components/PreviewSkeleton.vue';
 import DataTableCell from './DataTableCell.vue';
 import DataFieldMenu from './DataFieldMenu.vue';

@@ -1,19 +1,17 @@
 import { computed, ref, type Ref } from 'vue';
-import {
-  CALENDAR_TAB_ID,
-  calendarPeriodTitle,
-  shiftCalendarDate,
-  type CalendarDateRange,
-  type CalendarViewMode,
-  type PlanViewKind,
-} from '../plans/calendar';
 import { t } from '../i18n/i18n';
-import type { usePlanStore } from '../stores/plans';
+import { CALENDAR_TAB_ID } from '../shell/navigation/view-tabs';
+import type {
+  WorkbenchCalendarDateRange as CalendarDateRange,
+  WorkbenchCalendarViewMode as CalendarViewMode,
+  WorkbenchPlanViewKind as PlanViewKind,
+  WorkbenchPlansService,
+} from '../shell/contributions/types';
 import type { useWorkspaceStore } from '../stores/workspace';
 
 export interface WorkbenchCalendarDeps {
   store: ReturnType<typeof useWorkspaceStore>;
-  plans: ReturnType<typeof usePlanStore>;
+  plans: WorkbenchPlansService;
   navigationContext: Ref<'home' | 'workspace'>;
   navigationModule: Ref<string>;
   sidebarView: Ref<string>;
@@ -107,11 +105,11 @@ export function useWorkbenchCalendar(deps: WorkbenchCalendarDeps) {
     () => calendarModeOptions.find((option) => option.mode === calendarMode.value)?.label ?? t('周'),
   );
   const calendarPeriod = computed(() =>
-    calendarPeriodTitle(calendarDate.value, calendarMode.value),
+    plans.formatCalendarPeriodTitle(calendarDate.value, calendarMode.value),
   );
 
   function moveCalendarPeriod(offset: number) {
-    calendarDate.value = shiftCalendarDate(calendarDate.value, calendarMode.value, offset);
+    calendarDate.value = plans.shiftCalendarDate(calendarDate.value, calendarMode.value, offset);
   }
 
   function selectPlanView(view: PlanViewKind) {

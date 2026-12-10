@@ -1,67 +1,142 @@
 // SPDX-License-Identifier: Apache-2.0
+import { defineAsyncComponent } from 'vue';
 import { CalendarDays } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
+import { usePlanSyncStore } from '../../plan-sync/store';
 import type { FactoryContributionDefinition, PaneContentContext } from '../../shell/contributions/types';
-import { PlanArchiveDialog, PlanConnectionsDialog, PlanDetailPanel, SelectionTodoDialog } from '../../shell/workbench-async-components';
-import { CALENDAR_TAB_ID } from '../calendar';
+import { CALENDAR_TAB_ID, calendarPeriodTitle, shiftCalendarDate } from '../calendar';
+import { LocalReminderScheduler } from '../local-reminders';
+import { expandRecurringPlans } from '../recurrence';
+import { planKey } from '../personal-plans';
+import { planDocumentSource, selectionTodoSession } from '../selection-todo';
+import { usePlanStore } from '../state/store';
+import { previewTaskRepeat, repeatRelations } from '../task-repeat';
 import CalendarPane from './CalendarPane.vue';
 import CalendarToolbar from './CalendarToolbar.vue';
+import PlanConnectionsHost from './PlanConnectionsHost.vue';
 import PlanNavigation from './PlanNavigation.vue';
 import PlanSidebar from './PlanSidebar.vue';
+
+const PlanArchiveDialog = defineAsyncComponent(
+  () => import('../components/PlanArchiveDialog.vue'),
+);
+const PlanDetailPanel = defineAsyncComponent(
+  () => import('../components/PlanDetailPanel.vue'),
+);
+const SelectionTodoDialog = defineAsyncComponent(
+  () => import('../components/SelectionTodoDialog.vue'),
+);
 
 const calendarTab = ({ tabId }: PaneContentContext) => tabId === CALENDAR_TAB_ID;
 
 export const plansContribution: FactoryContributionDefinition = {
   id: 'plans',
-  create: ({ store }) => ({
-    tabViews: [{
-      id: CALENDAR_TAB_ID, component: CalendarPane, auxiliaryTopbar: true, home: true,
-      topbar: { hideBreadcrumb: true },
-    }],
-    topbarItems: [
-      { id: 'calendar-leading', section: 'leading', component: CalendarToolbar, matches: calendarTab },
-      { id: 'calendar-trailing', section: 'trailing', component: CalendarToolbar, matches: calendarTab },
-      { id: 'calendar-period', get label() { return t('日历日期'); }, matches: calendarTab },
-      { id: 'calendar-mode', get label() { return t('日历视图'); }, matches: calendarTab },
-      { id: 'calendar-events', get label() { return t('已归档事项'); }, matches: calendarTab },
-    ],
-    sidebarItems: [{
-      id: 'plan',
-      get label() { return t('计划'); },
-      component: PlanNavigation,
-      sidebar: PlanSidebar,
-      sidebarMatches: view => view === 'plan' || view === 'events',
-      retainSidebar: true,
-    }, {
-      id: 'events',
-      get label() { return t('计划'); },
-      workspaceIcon: CalendarDays,
-      get available() { return store.workspaceSettings.showPlan; },
-    }],
-    regions: [
-      { id: 'plan-archive', component: PlanArchiveDialog },
-      { id: 'plan-connections', component: PlanConnectionsDialog },
-      { id: 'plan-detail', component: PlanDetailPanel },
-      { id: 'selection-todo', component: SelectionTodoDialog },
-    ],
-    commands: [{
-      id: 'workbench.plan',
-      resolve: ({ isAuxiliaryWindow, sidebar, selectModule }) => ({
+  create: ({ pinia, store }) => {
+    const plans = () => usePlanStore(pinia);
+    const planSync = () => usePlanSyncStore(pinia);
+    return {
+      tabViews: [{
+        id: CALENDAR_TAB_ID, component: CalendarPane, auxiliaryTopbar: true, home: true,
+        topbar: { hideBreadcrumb: true },
+      }],
+      topbarItems: [
+        { id: 'calendar-leading', section: 'leading', component: CalendarToolbar, matches: calendarTab },
+        { id: 'calendar-trailing', section: 'trailing', component: CalendarToolbar, matches: calendarTab },
+        { id: 'calendar-period', get label() { return t('日历日期'); }, matches: calendarTab },
+        { id: 'calendar-mode', get label() { return t('日历视图'); }, matches: calendarTab },
+        { id: 'calendar-events', get label() { return t('已归档事项'); }, matches: calendarTab },
+      ],
+      sidebarItems: [{
+        id: 'plan',
+        get label() { return t('计划'); },
+        component: PlanNavigation,
+        sidebar: PlanSidebar,
+        sidebarMatches: view => view === 'plan' || view === 'events',
+        retainSidebar: true,
+      }, {
+        id: 'events',
+        get label() { return t('计划'); },
+        workspaceIcon: CalendarDays,
+        get available() { return store.workspaceSettings.showPlan; },
+      }],
+      regions: [
+        { id: 'plan-archive', component: PlanArchiveDialog },
+        {
+          id: 'plan-connections',
+          component: PlanConnectionsHost,
+          isModalOpen: () => Boolean(planSync().dialogKind),
+        },
+        { id: 'plan-detail', component: PlanDetailPanel },
+        { id: 'selection-todo', component: SelectionTodoDialog },
+      ],
+      services: [{
+        id: 'plans',
+        get view() { return plans().view; },
+        set view(next) { plans().view = next; },
+        get personal() { return plans().personal; },
+        get aggregatedExternalRecords() { return plans().aggregatedExternalRecords; },
+        get personalWritable() { return plans().personalWritable; },
+        get workspaceWritable() { return plans().workspaceWritable; },
+        recordsFor: (scope) => plans().recordsFor(scope),
+        findEventByKey: (key) =>
+          plans().personal.find((item) => planKey(item) === key)
+          ?? plans().aggregatedExternalRecords.find((item) => planKey(item) === key || item.object.id === key),
+        extractDocumentSource: (record) => planDocumentSource(record?.object.properties.documentSource),
+        formatCalendarPeriodTitle: (date, mode) => calendarPeriodTitle(date, mode),
+        shiftCalendarDate: (date, mode, offset) => shiftCalendarDate(date, mode, offset),
+        createSelectionTodoSession: (text, source, port, context) =>
+          selectionTodoSession(text, source, port as Parameters<typeof selectionTodoSession>[2], context),
+        get syncDialogOpen() { return Boolean(planSync().dialogKind); },
+        closeSyncDialog: () => planSync().closeDialog(),
+      }],
+      commands: [{
         id: 'workbench.plan',
-        category: t('工作区'),
-        label: t('打开计划'),
-        available: !isAuxiliaryWindow && store.workspaceSettings.showPlan,
-        run: () => { sidebar.value = true; selectModule('plan'); },
-      }),
-    }, {
-      id: 'workbench.calendar',
-      resolve: ({ openCalendar }) => ({
+        resolve: ({ isAuxiliaryWindow, sidebar, selectModule }) => ({
+          id: 'workbench.plan',
+          category: t('工作区'),
+          label: t('打开计划'),
+          available: !isAuxiliaryWindow && store.workspaceSettings.showPlan,
+          run: () => { sidebar.value = true; selectModule('plan'); },
+        }),
+      }, {
         id: 'workbench.calendar',
-        category: t('工作区'),
-        label: t('打开日历'),
-        available: store.workspaceSettings.showPlan,
-        run: () => openCalendar(),
-      }),
-    }],
-  }),
+        resolve: ({ openCalendar }) => ({
+          id: 'workbench.calendar',
+          category: t('工作区'),
+          label: t('打开日历'),
+          available: store.workspaceSettings.showPlan,
+          run: () => openCalendar(),
+        }),
+      }],
+    };
+  },
+  activate: ({ pinia, store }) => {
+    const plans = usePlanStore(pinia);
+    const planSync = usePlanSyncStore(pinia);
+    plans.startBackground();
+    planSync.startBackground();
+    const reminderScheduler = new LocalReminderScheduler({
+      onRemind: (item) => {
+        store.report(t('日程提醒：{0}', [item.record.object.name]));
+      },
+    });
+    const reminderTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const now = new Date();
+      const windowStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      const windowEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
+      const records = expandRecurringPlans(plans.recordsFor('all'), windowStart, windowEnd);
+      reminderScheduler.check(records, now.getTime());
+    }, 60_000);
+    const detachRepeat = store.attachTaskRepeatRuntime({
+      previewTaskRepeat,
+      repeatRelations,
+    });
+    return () => {
+      clearInterval(reminderTimer);
+      detachRepeat();
+      planSync.dispose();
+      plans.dispose();
+    };
+  },
 };

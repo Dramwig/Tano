@@ -1,13 +1,13 @@
-import { computed, onScopeDispose, ref } from 'vue';
+import { computed, getCurrentScope, onScopeDispose, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { nativeInvoke as invoke } from '../platform/native-bridge';
 import { isPlanObject } from '@tano/protocol';
 import type { WorkspaceObject } from '@tano/protocol';
 import { useWorkbenchRuntime } from '../runtime';
-import { useWorkspaceStore } from './workspace';
-import { usePlanStore } from './plans';
+import { useWorkspaceStore } from '../stores/workspace';
+import { usePlanStore } from '../plans/state/store';
 import { isCheckableEvent } from '../plans/calendar';
-import type { ObjectRecord } from '../objects/workspace-objects';
+import type { ObjectRecord } from '../stores/workspace-types';
 import { loadObjects } from '../objects/workspace-objects';
 import {
   connectionColorCss,
@@ -15,7 +15,7 @@ import {
   itemProperties,
   localValue,
   sourceIdOfRecord,
-} from '../plan-sync/types';
+} from './types';
 import { sha256 } from '../workspace/adapter';
 import type {
   Account,
@@ -26,10 +26,10 @@ import type {
   RemoteItem,
   SyncKind,
   SyncState,
-} from '../plan-sync/types';
-import { remoteAdapter, readMissingTodoist } from '../plan-sync/providers';
-import { synchronize } from '../plan-sync/engine';
-import { projectDescription } from '../plan-sync/descriptions';
+} from './types';
+import { remoteAdapter, readMissingTodoist } from './providers';
+import { synchronize } from './engine';
+import { projectDescription } from './descriptions';
 
 const HIDDEN_SOURCES_KEY = 'tano.plan.hiddenSources';
 const WORKSPACE_OVERLAY_SOURCES_KEY = 'tano.plan.workspaceOverlaySources';
@@ -342,13 +342,28 @@ export const usePlanSyncStore = defineStore('plan-sync', () => {
       await save();
     });
   }
-  const timer = setInterval(() => {
-    if (!available || busy.value || !loaded.value || loadError.value || document.visibilityState !== 'visible') return;
-    const candidate = connections.value.find(c => c.enabled && !c.conflicts.length && !c.pending?.uncertain && (c.scope === 'personal' || c.workspaceId === workspace.workspace?.id) && Date.now() - Date.parse(c.lastAttempt || c.lastSync || '1970-01-01') > 300000);
-    if (candidate) void sync(candidate.id).catch(() => {});
-  }, 60000);
-  onScopeDispose(() => clearInterval(timer));
-  void refresh().catch(() => {});
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let backgroundStarted = false;
+  function startBackground() {
+    if (backgroundStarted) return;
+    backgroundStarted = true;
+    timer = setInterval(() => {
+      if (!available || busy.value || !loaded.value || loadError.value || document.visibilityState !== 'visible') return;
+      const candidate = connections.value.find(c => c.enabled && !c.conflicts.length && !c.pending?.uncertain && (c.scope === 'personal' || c.workspaceId === workspace.workspace?.id) && Date.now() - Date.parse(c.lastAttempt || c.lastSync || '1970-01-01') > 300000);
+      if (candidate) void sync(candidate.id).catch(() => {});
+    }, 60000);
+    void refresh().catch(() => {});
+  }
+  function dispose() {
+    if (timer) {
+      clearInterval(timer);
+      timer = undefined;
+    }
+    backgroundStarted = false;
+    closeDialog();
+  }
+  if (getCurrentScope()) onScopeDispose(dispose);
+  startBackground();
   return {
     available,
     accounts,
@@ -380,5 +395,7 @@ export const usePlanSyncStore = defineStore('plan-sync', () => {
     removeAccount,
     importItems,
     keepRemote,
+    startBackground,
+    dispose,
   };
 });

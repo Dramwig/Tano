@@ -35,6 +35,28 @@ describe('assistant session coordination', () => {
       capabilities: { features: { objectReferences: true } },
       activePaneId: 'pane', activeId: 'abc123', tabs: [{ id: 'abc123' }, { id: 'other' }],
       panes: [{ id: 'pane', tabs: ['abc123', 'other'], activeId: 'abc123' }], createBlankTab: vi.fn(),
+      openViewTab: vi.fn((id: string) => {
+        if (!fixture.workspace.tabs.some((tab: { id: string }) => tab.id === id)) {
+          fixture.workspace.tabs.push({ id });
+          fixture.workspace.panes[0]?.tabs.push(id);
+        }
+        fixture.workspace.activeId = id;
+        const pane = fixture.workspace.panes.find((item: { tabs: string[] }) => item.tabs.includes(id));
+        if (pane) {
+          pane.activeId = id;
+          fixture.workspace.activePaneId = pane.id;
+        }
+      }),
+      close: vi.fn((id: string) => {
+        fixture.workspace.tabs = fixture.workspace.tabs.filter((tab: { id: string }) => tab.id !== id);
+        for (const pane of fixture.workspace.panes) {
+          pane.tabs = pane.tabs.filter((tabId: string) => tabId !== id);
+          if (pane.activeId === id) pane.activeId = pane.tabs[0] ?? '';
+        }
+        if (fixture.workspace.activeId === id) {
+          fixture.workspace.activeId = fixture.workspace.tabs[0]?.id ?? '';
+        }
+      }),
       assistantRules: vi.fn(async () => []), assistantSnapshot: vi.fn(), search: vi.fn(),
       reviewAssistantProposal: vi.fn(async () => ({ status: 'saved', applied: { before: 'old', after: 'new', hash: 'new', fileId: 'abc123' } })) });
     transport = {
@@ -527,22 +549,34 @@ describe('assistant session coordination', () => {
     expect(store.displayMode).toBe('floating');
     store.setDisplayMode('fullscreen');
     expect(store.displayMode).toBe('fullscreen');
-    // Top-level fullscreen does not hijack a document tab.
-    expect(store.fullscreenTabId).toBe('');
+    // Fullscreen opens the dedicated assistant tab instead of covering or hijacking a document tab.
+    expect(fixture.workspace.openViewTab).toHaveBeenCalledWith(ASSISTANT_TAB_ID);
+    expect(fixture.workspace.activeId).toBe(ASSISTANT_TAB_ID);
+    expect(store.fullscreenTabId).toBe(ASSISTANT_TAB_ID);
+    expect(store.isFullscreenTab(ASSISTANT_TAB_ID)).toBe(true);
     expect(store.isFullscreenTab('abc123')).toBe(false);
     expect(store.isFullscreenTab('other')).toBe(false);
-    // Switching tabs keeps the assistant open by returning to the preferred in-window layout.
+    // Switching to another tab leaves the assistant tab in the tab bar without popping the panel over the document.
     fixture.workspace.activeId = 'other';
+    fixture.workspace.panes[0].activeId = 'other';
     await vi.waitFor(() => expect(store.displayMode).toBe('floating'));
-    expect(store.opened).toBe(true);
-    // Floating and sidebar modes persist across tab switches.
+    expect(store.opened).toBe(false);
+    expect(fixture.workspace.tabs.some((tab: { id: string }) => tab.id === ASSISTANT_TAB_ID)).toBe(true);
+    // Floating and sidebar modes persist across tab switches once reopened.
+    store.open();
     fixture.workspace.activeId = 'abc123';
+    fixture.workspace.panes[0].activeId = 'abc123';
     await nextTick();
     expect(store.displayMode).toBe('floating');
     expect(store.opened).toBe(true);
+    // Leaving fullscreen back to window/sidebar closes the assistant tab and returns to the previous document.
+    store.setDisplayMode('fullscreen');
+    expect(fixture.workspace.activeId).toBe(ASSISTANT_TAB_ID);
     store.setDisplayMode('window');
     expect(store.displayMode).toBe('window');
     expect(store.fullscreenTabId).toBe('');
+    expect(fixture.workspace.activeId).toBe('abc123');
+    expect(fixture.workspace.tabs.some((tab: { id: string }) => tab.id === ASSISTANT_TAB_ID)).toBe(false);
     expect(localStorage.getItem('tano.preference.assistantDisplayMode')).toBe('floating');
     store.setDisplayMode('sidebar');
     expect(store.fullscreenTabId).toBe('');
@@ -552,19 +586,29 @@ describe('assistant session coordination', () => {
     expect(store.busy).toBe(true);
     expect(transport.request).not.toHaveBeenCalled();
   });
-  it('returns to the preferred in-window mode when the dedicated assistant tab closes or workspace changes', async () => {
+  it('keeps fullscreen visible across split panes and resets when the assistant tab closes or workspace changes', async () => {
     const store = await ready(); store.open();
     store.setDisplayMode('sidebar');
-    fixture.workspace.activeId = ASSISTANT_TAB_ID;
-    fixture.workspace.tabs = [{ id: ASSISTANT_TAB_ID }, { id: 'other' }];
-    fixture.workspace.panes = [{ id: 'pane', tabs: [ASSISTANT_TAB_ID, 'other'], activeId: ASSISTANT_TAB_ID }];
     store.setDisplayMode('fullscreen');
     expect(store.fullscreenTabId).toBe(ASSISTANT_TAB_ID);
     expect(store.fullscreenPaneId).toBe('pane');
     expect(store.isFullscreenTab(ASSISTANT_TAB_ID)).toBe(true);
-    fixture.workspace.tabs = [{ id: 'other' }];
-    await vi.waitFor(() => expect(store.displayMode).toBe('sidebar'));
+    // Focusing another split pane keeps the assistant tab visible in its own pane.
+    fixture.workspace.panes.push({ id: 'pane-2', tabs: ['other'], activeId: 'other' });
+    fixture.workspace.activePaneId = 'pane-2';
+    fixture.workspace.activeId = 'other';
+    await nextTick();
+    expect(store.displayMode).toBe('fullscreen');
     expect(store.opened).toBe(true);
+    expect(store.fullscreenTabId).toBe(ASSISTANT_TAB_ID);
+    // Closing the assistant tab hides the assistant and restores the preferred in-window mode.
+    fixture.workspace.tabs = [{ id: 'other' }];
+    fixture.workspace.panes = [{ id: 'pane-2', tabs: ['other'], activeId: 'other' }];
+    await vi.waitFor(() => expect(store.displayMode).toBe('sidebar'));
+    expect(store.opened).toBe(false);
+    expect(store.fullscreenTabId).toBe('');
+    // Workspace epoch change resets fullscreen to the preferred in-window mode.
+    store.open();
     store.setDisplayMode('fullscreen');
     fixture.workspace.assistantEpoch++;
     await vi.waitFor(() => expect(store.loading).toBe(false));
@@ -572,14 +616,33 @@ describe('assistant session coordination', () => {
     expect(store.fullscreenTabId).toBe('');
     expect(store.opened).toBe(true);
   });
-  it('enters top-level fullscreen without creating a blank tab when there is no current tab', async () => {
+  it('opens the dedicated assistant tab without creating a blank tab when there is no current tab', async () => {
     const store = await ready(); store.open();
-    fixture.workspace.activeId = ''; fixture.workspace.tabs = [];
+    fixture.workspace.activeId = '';
+    fixture.workspace.tabs = [];
+    fixture.workspace.panes = [{ id: 'pane', tabs: [], activeId: '' }];
     store.setDisplayMode('fullscreen');
     expect(fixture.workspace.createBlankTab).not.toHaveBeenCalled();
+    expect(fixture.workspace.openViewTab).toHaveBeenCalledWith(ASSISTANT_TAB_ID);
     expect(store.displayMode).toBe('fullscreen');
-    expect(store.fullscreenTabId).toBe('');
+    expect(store.fullscreenTabId).toBe(ASSISTANT_TAB_ID);
     expect(store.opened).toBe(true);
+  });
+  it('closes the assistant tab and restores the previous document when collapsing fullscreen assistant', async () => {
+    const store = await ready();
+    fixture.workspace.activeId = 'other';
+    fixture.workspace.panes[0].activeId = 'other';
+    store.open();
+    store.setDisplayMode('fullscreen');
+    expect(fixture.workspace.activeId).toBe(ASSISTANT_TAB_ID);
+    store.opened = false;
+    expect(fixture.workspace.close).toHaveBeenCalledWith(ASSISTANT_TAB_ID);
+    expect(fixture.workspace.activeId).toBe('other');
+    expect(store.fullscreenTabId).toBe('');
+    // Reopening restores the fullscreen assistant tab.
+    store.open();
+    expect(fixture.workspace.activeId).toBe(ASSISTANT_TAB_ID);
+    expect(store.fullscreenTabId).toBe(ASSISTANT_TAB_ID);
   });
   it('restores interrupted generation and unknown writes without restarting execution', async () => {
     const restored = session();

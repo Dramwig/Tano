@@ -17,7 +17,7 @@ import { suggestionReviewThread } from '@tano/protocol';
 import CommentConversation from './CommentConversation.vue';
 import ReviewCard from './ReviewCard.vue';
 import type { CommentMessageEdit, CommentMessageRemoval } from '../../../workspace/workspace-comments';
-import { useSuggestionStore } from '../../../stores/suggestions';
+import { useSuggestionStore } from '../../../suggestions/store';
 import { subscribeBackgroundRefresh } from '../../../shell/background-refresh';
 import type { OpenDocument } from '../../../stores/workspace';
 import { preserveSuggestedSource } from '../../document-suggestions';

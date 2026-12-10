@@ -16,6 +16,8 @@ import {
 import { DemoAdapter } from '../../workspace/adapter';
 import { configureWorkbench } from '../../runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
+import { createWorkspacePluginsState } from './workspace-plugins-state';
+import { createWorkspaceAssistantBridge } from '../../assistant/context/workspace-bridge';
 import { useAssistantStore } from '../../assistant/store';
 import {
   canPluginToolExecute,
@@ -316,6 +318,8 @@ describe('Phase 2 end-to-end Assistant <-> Plugin bidirectional protocol & tano.
     const adapter = new DemoAdapter({ files: { 'note.md': '# 项目周报\n' } });
     setActivePinia(configureWorkbench(createPinia(), { adapter, assistant: transport, native: false, mobile: false }));
     const workspace = useWorkspaceStore();
+    workspace.attachPluginsRuntime(createWorkspacePluginsState);
+    workspace.attachAssistantBridge(createWorkspaceAssistantBridge);
     const assistant = useAssistantStore();
 
     const createdCards: Record<string, unknown>[] = [];

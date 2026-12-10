@@ -30,7 +30,7 @@ import { planKey, sourcePlanKey } from '../personal-plans';
 import { isVirtualOccurrence } from '../recurrence';
 import PlanEventList from './PlanEventList.vue';
 import { createPlanListMotion } from './plan-list-motion';
-import { usePlanSyncStore } from '../../stores/plan-sync';
+import { usePlanSyncStore } from '../../plan-sync/store';
 import { connectionColorCss, defaultConnectionColor } from '../../plan-sync/types';
 import type { SyncKind } from '../../plan-sync/types';
 import CalendarQuickCreateDialog from './calendar/CalendarQuickCreateDialog.vue';

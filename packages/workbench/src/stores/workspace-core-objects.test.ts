@@ -5,6 +5,7 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { registerObjectType, relationPath, resolveReference } from '@tano/protocol';
 import { DemoAdapter } from '../workspace/adapter';
 const fixture = vi.hoisted(() => ({ adapter: null as unknown }));
+import { createWorkspaceObjectsRuntime } from '../objects/runtime';
 import { useWorkspaceStore } from './workspace';
 let pinia: ReturnType<typeof createPinia>;
 beforeEach(() => {
@@ -13,6 +14,7 @@ beforeEach(() => {
   pinia = createPinia();
   configureWorkbench(pinia, {adapter: fixture.adapter as DemoAdapter, native: false, mobile: false});
   setActivePinia(pinia);
+  useWorkspaceStore().attachObjectsRuntime(createWorkspaceObjectsRuntime());
 });
 afterEach(() => disposePinia(pinia));
 it('opens and refreshes without moving root platform records', async () => {

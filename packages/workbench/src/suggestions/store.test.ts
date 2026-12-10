@@ -4,8 +4,9 @@ import { createHash } from 'node:crypto';
 import type { FileSnapshot, Workspace, WorkspaceAdapter, WriteResult } from '@tano/protocol';
 import { parseSuggestionFile, suggestionDataPath } from '@tano/protocol';
 import { configureWorkbench } from '../runtime';
-import { useWorkspaceStore } from './workspace';
-import { useSuggestionStore } from './suggestions';
+import { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
+import { useWorkspaceStore } from '../stores/workspace';
+import { useSuggestionStore } from './store';
 
 class MemoryAdapter implements WorkspaceAdapter {
   readonly mode = 'demo' as const;
@@ -52,6 +53,7 @@ const sidecar = suggestionDataPath(fileId);
 async function boot() {
   setActivePinia(configureWorkbench(createPinia(), { adapter, native: false, mobile: false }));
   workspace = useWorkspaceStore();
+  workspace.attachAssistantBridge(createWorkspaceAssistantBridge);
   await workspace.initialize();
   await workspace.openFileInNewTab(workspace.workspace!.files.find(file => file.id === fileId)!);
   suggestions = useSuggestionStore();

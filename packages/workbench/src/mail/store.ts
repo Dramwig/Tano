@@ -3,8 +3,8 @@ import { computed, reactive, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { isFeatureEnabled } from '../features';
 import { useWorkbenchRuntime } from '../runtime';
-import { mailBridge } from '../mail/mail-bridge';
-import { shouldAutoSyncFolder } from '../mail/mail-folders';
+import { mailBridge } from './mail-bridge';
+import { shouldAutoSyncFolder } from './mail-folders';
 import {
   LOCAL_DRAFTS_ID,
   UNIFIED_INBOX_ID,
@@ -21,7 +21,7 @@ import {
   type MailOAuthInput,
   type MailPreset,
   type MailSendRequest,
-} from '../mail/types';
+} from './types';
 
 const POLL_INTERVAL_MS = 5 * 60 * 1000;
 const INITIAL_STALE_SECS = 120;
@@ -61,6 +61,7 @@ export const useMailStore = defineStore('mail', () => {
   const composeSeed = ref<MailComposeSeed | null>(null);
 
   let initPromise: Promise<void> | null = null;
+  let lifecycleEpoch = 0;
   let pollTimer: ReturnType<typeof setInterval> | undefined;
   let startupSyncTimer: ReturnType<typeof setTimeout> | undefined;
   let visibilityBound = false;
@@ -187,6 +188,7 @@ export const useMailStore = defineStore('mail', () => {
     if (initialized.value) return;
     if (initPromise) return initPromise;
 
+    const epoch = ++lifecycleEpoch;
     initPromise = (async () => {
       loading.value = true;
       error.value = '';
@@ -198,6 +200,7 @@ export const useMailStore = defineStore('mail', () => {
           mailBridge.draftsList(),
           mailBridge.cacheStats(),
         ]);
+        if (epoch !== lifecycleEpoch) return;
         presets.value = presetList;
         accounts.value = accountList;
         folders.value = folderList;
@@ -213,17 +216,37 @@ export const useMailStore = defineStore('mail', () => {
             await selectFolder(firstInbox.id);
           }
         }
+        if (epoch !== lifecycleEpoch) return;
         startPolling();
         scheduleStartupSilentSync();
       } catch (err) {
-        error.value = err instanceof Error ? err.message : String(err);
+        if (epoch === lifecycleEpoch) {
+          error.value = err instanceof Error ? err.message : String(err);
+        }
       } finally {
-        loading.value = false;
-        initPromise = null;
+        if (epoch === lifecycleEpoch) {
+          loading.value = false;
+          initPromise = null;
+        }
       }
     })();
 
     return initPromise;
+  }
+
+  function dispose() {
+    lifecycleEpoch += 1;
+    stopPolling();
+    initPromise = null;
+    initialized.value = false;
+    loading.value = false;
+    loadingMessage.value = false;
+    error.value = '';
+    syncingAccountIds.clear();
+    syncingFolderIds.clear();
+    autoSyncedFolders.clear();
+    accountDialogOpen.value = false;
+    composerOpen.value = false;
   }
 
   async function refreshAccounts() {
@@ -805,6 +828,7 @@ export const useMailStore = defineStore('mail', () => {
     composerOpen,
     composeSeed,
     init,
+    dispose,
     startPolling,
     stopPolling,
     refreshAccounts,

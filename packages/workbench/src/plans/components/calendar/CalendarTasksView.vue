@@ -13,7 +13,7 @@ import {
   type TaskGroupId,
 } from '../../calendar';
 import { planKey, planSourceLabel, sourcePlanKey } from '../../personal-plans';
-import { usePlanSyncStore } from '../../../stores/plan-sync';
+import { usePlanSyncStore } from '../../../plan-sync/store';
 import { readPlanDate, type PlanDateValue } from '../../plan-date';
 import type { CalendarInteractions } from '../../composables/use-calendar-interactions';
 

@@ -10,8 +10,7 @@ import {
   type Workspace,
   type WorkspaceAdapter,
 } from '@tano/protocol';
-import type { createDataTableController } from '../data-tables/data-table-controller';
-import { isTableTab, tableFileId, tableTabId } from '../data-tables/data-tables';
+import { isTableTab, tableFileId, tableTabId, type WorkspaceDataTableHost } from './workspace-data-table-port';
 import type { PreparedImport } from '../documents/io/document-import';
 import type { useDocumentIndex } from '../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
@@ -36,7 +35,7 @@ export interface WorkspaceFileOpsDeps {
   fileMutations: ReturnType<typeof optimisticFiles>;
   documents: Ref<OpenDocument[]>;
   documentIndex: ReturnType<typeof useDocumentIndex>;
-  dataTables: ReturnType<typeof createDataTableController>;
+  dataTables: WorkspaceDataTableHost;
   workspaceSettings: Ref<WorkspaceSettings>;
   tabIds: Ref<string[]>;
   tabAliases: Ref<Map<string, string>>;

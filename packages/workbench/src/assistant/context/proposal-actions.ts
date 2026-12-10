@@ -8,7 +8,7 @@ import {
 import { uiLocale } from '../../i18n/i18n';
 import { canPluginToolExecute } from '../../plugins/runtime/assistant-bridge';
 import { resolveAssistantExtension, type useWorkbenchRuntime } from '../../runtime';
-import { useSuggestionStore } from '../../stores/suggestions';
+import { useSuggestionStore } from '../../suggestions/store';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import { applyCodingShellProposal, CODING_EXTENSION_NAMESPACE, CODING_SHELL_ACTION } from '../agents/coding-harness';
 import {
@@ -16,6 +16,12 @@ import {
   UI_TREE_ACT_ACTION,
   UI_TREE_EXTENSION_NAMESPACE,
 } from '../../ui-tree';
+import {
+  applySettingsProposal,
+  resolveWorkbenchSettingsService,
+  SETTINGS_EXTENSION_NAMESPACE,
+  SETTINGS_SET_ACTION,
+} from '../../settings/registry';
 import { resolveWorkbenchUiTreeHost } from '../../runtime';
 import type { AssistantExecutionResult } from '../execution';
 import { assistantCopy, formatAssistantText } from '../language';
@@ -176,6 +182,19 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
           submitting = true;
           const uiApplied = await applyUiTreeProposal(uiTreeHost, proposal);
           proposal.applied = uiApplied;
+          proposal.status = 'applied';
+          proposal.error = undefined;
+          await persist(target);
+          return;
+        }
+        if (extAction.namespace === SETTINGS_EXTENSION_NAMESPACE && extAction.action === SETTINGS_SET_ACTION) {
+          const settingsSvc = resolveWorkbenchSettingsService();
+          if (!settingsSvc) throw new Error('当前工作台未启用声明式设置服务');
+          proposal.status = 'applying';
+          await persist(target);
+          submitting = true;
+          const settingsApplied = await applySettingsProposal(settingsSvc, extAction.payload);
+          proposal.applied = settingsApplied;
           proposal.status = 'applied';
           proposal.error = undefined;
           await persist(target);

@@ -5,6 +5,7 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { registerObjectType } from '@tano/protocol';
 import { DemoAdapter } from '../../workspace/adapter';
 import { configureWorkbench } from '../../runtime';
+import { createWorkspaceObjectsRuntime } from '../runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
 import ObjectDetailModal from './ObjectDetailModal.vue';
 
@@ -20,7 +21,9 @@ beforeEach(async () => {
   setActivePinia(pinia);
   root = document.createElement('div');
   document.body.append(root);
-  await useWorkspaceStore().openWorkspace();
+  const store = useWorkspaceStore();
+  store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
+  await store.openWorkspace();
 });
 
 afterEach(() => {

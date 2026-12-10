@@ -2,7 +2,7 @@ import { ref, watch, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { isMarkdown } from '@tano/protocol';
 import { native } from '../workspace/adapter';
-import { isTableTab, tableFileId } from '../data-tables/data-tables';
+import { isTableTab, tableFileId } from '../shell/navigation/view-tabs';
 import { t } from '../i18n/i18n';
 import type { useWorkspaceStore } from '../stores/workspace';
 import { pageRoutePath, parsePageRoute } from '../shell/navigation/web-navigation';

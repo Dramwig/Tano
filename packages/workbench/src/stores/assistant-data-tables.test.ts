@@ -7,7 +7,9 @@ import type { AssistantProposal, AssistantTransport } from '@tano/protocol';
 import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench, useWorkbenchRuntime } from '../runtime';
 import { proposalFromTool } from '../assistant/engine';
+import { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
 import { useAssistantStore } from '../assistant/store';
+import { createDataTableController } from '../data-tables/data-table-controller';
 import { useWorkspaceStore } from './workspace';
 
 let adapter: DemoAdapter;
@@ -31,6 +33,8 @@ beforeEach(async () => {
   pinia = configureWorkbench(createPinia(), { adapter, native: false, mobile: false });
   setActivePinia(pinia);
   store = useWorkspaceStore();
+  store.attachDataTables(createDataTableController);
+  store.attachAssistantBridge(createWorkspaceAssistantBridge);
   await store.initialize();
   fileId = await store.createDataTable('parts', '项目');
   store.editDataTable(fileId, table => table.rows.push({ id: 'r1', values: { name: '候选A', price: 100 } }));

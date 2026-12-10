@@ -12,6 +12,9 @@ import type {
 } from '@tano/protocol';
 
 const fixture = vi.hoisted(() => ({ adapter: null as WorkspaceAdapter | null }));
+import { createWorkspaceObjectsRuntime } from '../objects/runtime';
+import { createWorkspacePluginsState } from '../plugins/runtime/workspace-plugins-state';
+import { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
 import { useWorkspaceStore } from './workspace';
 import { GRAPH_TAB_ID } from '../documents/document-graph';
 import { PLUGINS_TAB_ID } from '../plugins/workspace-plugins';
@@ -134,6 +137,9 @@ beforeEach(async () => {
   fixture.adapter = backend;
   setActivePinia(configureWorkbench(createPinia(), {adapter: fixture.adapter!, native: false, mobile: false}));
   store = useWorkspaceStore();
+  store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
+  store.attachPluginsRuntime(createWorkspacePluginsState);
+  store.attachAssistantBridge(createWorkspaceAssistantBridge);
   await store.initialize();
 });
 afterEach(() => store.dispose());
@@ -1771,6 +1777,9 @@ it('opens folder tabs by identity, preserves drafts, and restores a folder sessi
   await store.dispose();
   setActivePinia(configureWorkbench(createPinia(), { adapter: backend, native: false, mobile: false }));
   store = useWorkspaceStore();
+  store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
+  store.attachPluginsRuntime(createWorkspacePluginsState);
+  store.attachAssistantBridge(createWorkspaceAssistantBridge);
   await store.initialize();
   expect(store.activeId).toBe(id);
   expect(store.tabs.find(tab => tab.id === id)?.directory?.path).toBe('项目');

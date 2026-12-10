@@ -6,15 +6,12 @@ import {
   ArrowRight,
   List,
   LockKeyhole,
-  MessageSquareDiff,
   PanelLeftOpen,
   Puzzle,
-  X,
 } from 'lucide-vue-next';
 import type { WorkspacePane } from '@tano/protocol';
 import { t } from '../../../i18n/i18n';
 import { mobile } from '../../../platform/platform';
-import { pluginPreviewStatus, pluginViewHeader } from '../../../plugins/runtime/view-header';
 import type { DocumentTab, OpenDocument } from '../../../stores/workspace-types';
 import { shortcutAriaLabel, shortcutKeys } from '../../navigation/shortcuts';
 import {
@@ -28,10 +25,6 @@ import ButtonVisibilityGroup from './ButtonVisibilityGroup.vue';
 import WorkspaceBreadcrumb from '../sidebar/WorkspaceBreadcrumb.vue';
 import DocumentStatus from '../../../documents/components/DocumentStatus.vue';
 import DocumentActionMenu from '../../../documents/components/menus/DocumentActionMenu.vue';
-import MarkdownRevealToggle from '../../../documents/components/menus/MarkdownRevealToggle.vue';
-import SourceCodeIcon from '../../../documents/components/menus/SourceCodeIcon.vue';
-import PluginViewHeader from '../../../plugins/components/views/PluginViewHeader.vue';
-import SshStatusBadge from '../../../ssh/components/SshStatusBadge.vue';
 
 const props = defineProps<{
   pane: WorkspacePane;
@@ -55,10 +48,6 @@ const {
   store,
   extensions,
   extensionActions,
-  extensionViews,
-  settingsTabView,
-  mailEnabled,
-  mailTabView,
   workspaceStatusLabel,
   openEntry,
   openBreadcrumbDirectory,
@@ -69,21 +58,14 @@ const {
   paneButterflyScope,
   touchLayout,
   attachments,
-  documentToolItems,
 } = toRefs(shell);
-const { tabsEnabled, shortcuts, revealMarkdown } = toRefs(prefs);
+const { tabsEnabled, shortcuts } = toRefs(prefs);
 const {
   paneDocumentStatus,
   attachmentStatus,
   currentAttachmentStatus,
   showOutline,
   touchOutlineOpen,
-  documentSuggestions,
-  editing,
-  suggestionModeBusy,
-  toggleSuggestionMode,
-  paneSource,
-  setPaneSource,
 } = toRefs(documents);
 const { treeDocumentIcons, loadTreeDocumentIcon } = toRefs(treeMenus);
 const contributions = useWorkbenchContributions();
@@ -93,7 +75,8 @@ const paneContext = computed(() => ({
   document: props.active,
   file: props.tab?.file,
 }));
-const topbar = computed(() => contributions.resolveTabView(paneContext.value)?.topbar);
+const activeTabView = computed(() => contributions.resolveTabView(paneContext.value));
+const topbar = computed(() => activeTabView.value?.topbar);
 const renderedItems = computed(() => contributions.entries('topbarItems').filter(item =>
   item.component && (item.matches?.(paneContext.value) ?? true),
 ));
@@ -183,8 +166,8 @@ const renderedItems = computed(() => contributions.entries('topbarItems').filter
       <template #status>
         <DocumentStatus
           v-if="tab?.pluginView && isVisible('document-status')"
-          :document-key="`${workspace?.id}:${tab.pluginView.pluginId}:${tab.pluginView.id}:${pluginViewHeader(store.pluginRuntime, tab.pluginView)?.title}`"
-          :items="pluginPreviewStatus(store.pluginRuntime, tab.pluginView)"
+          :document-key="`${workspace?.id}:${tab.pluginView.pluginId}:${tab.pluginView.id}:${contributions.service('plugins')?.getViewHeaderTitle(store.pluginRuntime, tab.pluginView)}`"
+          :items="contributions.service('plugins')?.getPreviewStatus(store.pluginRuntime, tab.pluginView) ?? []"
         />
         <DocumentStatus
           v-if="active && isVisible('document-status')"
@@ -217,17 +200,12 @@ const renderedItems = computed(() => contributions.entries('topbarItems').filter
       <template v-if="tab?.pluginView">
         <Puzzle :size="14" /><span
           class="breadcrumb-current"
-          :title="pluginViewHeader(store.pluginRuntime, tab.pluginView)?.title"
-          >{{ pluginViewHeader(store.pluginRuntime, tab.pluginView)?.title || tab.pluginView.label }}</span
+          :title="contributions.service('plugins')?.getViewHeaderTitle(store.pluginRuntime, tab.pluginView)"
+          >{{ contributions.service('plugins')?.getViewHeaderTitle(store.pluginRuntime, tab.pluginView) || tab.pluginView.label }}</span
         >
       </template>
-      <template
-        v-for="view in [...extensionViews, settingsTabView, ...(mailEnabled ? [mailTabView] : [])].filter(
-          (view) => view.id === pane.activeId,
-        )"
-        :key="view.id"
-      >
-        <component :is="view.icon" :size="14" /><span class="breadcrumb-current">{{ view.label }}</span>
+      <template v-if="activeTabView?.tab && !tab?.pluginDetail && !tab?.pluginView">
+        <component :is="activeTabView.tab.icon" :size="14" /><span class="breadcrumb-current">{{ activeTabView.tab.label }}</span>
       </template>
     </WorkspaceBreadcrumb>
     <DocumentStatus
@@ -257,15 +235,16 @@ const renderedItems = computed(() => contributions.entries('topbarItems').filter
       :is-visible="isVisible"
     />
     <div class="topbar-right" :data-surface-role="topbar?.surfaceRole">
-      <PluginViewHeader
-        v-if="tab?.pluginView && workspace"
+      <component
+        :is="contributions.get('regions', 'plugin-view-header')?.component"
+        v-if="tab?.pluginView && workspace && contributions.get('regions', 'plugin-view-header')"
         :view="tab.pluginView"
         :workspace-id="workspace.id"
         :runtime="store.pluginRuntime.find((item) => item.id === tab?.pluginView?.pluginId)"
         :execute="store.interactWithPlugin"
       />
       <button
-        v-if="active && active.format !== 'code' && touchLayout && showOutline"
+        v-if="active && active.format !== 'code' && touchLayout && showOutline && contributions.get('regions', 'document-inspector')"
         type="button"
         class="icon-button"
         :aria-label="t('文档大纲')"
@@ -294,7 +273,6 @@ const renderedItems = computed(() => contributions.entries('topbarItems').filter
         "
         :actions="extensionActions"
       />
-      <SshStatusBadge v-if="workspace?.remote?.kind === 'ssh'" />
       <span
         v-if="
           workspaceStatusLabel &&
@@ -313,62 +291,18 @@ const renderedItems = computed(() => contributions.entries('topbarItems').filter
         :key="item.id"
         :is="item.component"
         :pane="pane"
+        :active="active"
         :section="item.section"
         :is-visible="isVisible"
       />
-      <div
-        v-if="active && active.format !== 'code' && documentSuggestions.get(active.id)?.mode && !editing.isManaging(active.id)"
-        class="suggestion-mode-badge"
-        role="status"
-        :aria-label="t('建议模式已开启')"
-      >
-        <MessageSquareDiff :size="14" /><span>{{ t('建议模式') }}</span>
-        <button
-          type="button"
-          :aria-label="t('退出建议模式')"
-          :data-tooltip="t('退出建议模式')"
-          :disabled="suggestionModeBusy || documentSuggestions.get(active.id)?.reviewing"
-          @click="toggleSuggestionMode(active.id)"
-        >
-          <X :size="14" />
-        </button>
-      </div>
       <template v-if="active">
-        <div
-          v-if="active.format !== 'code' && documentToolItems.some((item) => isVisible(item.id))"
-          class="document-tool-buttons"
-        >
-          <MarkdownRevealToggle
-            v-if="isVisible('markdown-reveal')"
-            v-model="revealMarkdown"
-            :source="paneSource(pane.activeId)"
-            :shortcut="shortcuts.toggleMarkdownReveal"
-          />
-          <button
-            v-if="isVisible('source-mode')"
-            type="button"
-            class="icon-button source-mode-button"
-            :class="{ active: paneSource(pane.activeId) }"
-            :disabled="
-              editing.isManaging(pane.activeId) ||
-              (pane.id === store.activePaneId && editing.activeBusy)
-            "
-            :aria-label="paneSource(pane.activeId) ? t('返回编辑') : t('切换源码模式')"
-            :aria-pressed="paneSource(pane.activeId)"
-            :aria-keyshortcuts="shortcutAriaLabel(shortcuts.toggleSource) || undefined"
-            :data-tooltip-shortcut="shortcutKeys(shortcuts.toggleSource)[0]"
-            :data-tooltip="
-              editing.isManaging(pane.activeId)
-                ? t('当前编辑扩展不支持切换源码模式')
-                : paneSource(pane.activeId)
-                  ? t('返回编辑')
-                  : t('切换源码模式')
-            "
-            @click="setPaneSource(pane.activeId, !paneSource(pane.activeId))"
-          >
-            <SourceCodeIcon :size="17" :off="!paneSource(pane.activeId)" />
-          </button>
-        </div>
+        <component
+          :is="contributions.get('regions', 'editor-tools')?.component"
+          v-if="contributions.get('regions', 'editor-tools')"
+          :pane="pane"
+          :active="active"
+          :is-visible="isVisible"
+        />
         <DocumentActionMenu
           :pane-id="pane.id"
           :pane-active-id="pane.activeId"

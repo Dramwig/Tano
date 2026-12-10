@@ -15,6 +15,7 @@ import { configureWorkbench } from '../runtime';
 import { WorkspacePluginHost } from './workspace-plugins';
 import { PluginExecutionHost, type PluginRuntimeState } from './host';
 import { useWorkspaceStore } from '../stores/workspace';
+import { createWorkspacePluginsState } from './runtime/workspace-plugins-state';
 import { installUserPlugin } from './user-plugins';
 
 const TEST_PLUGIN_SOURCE = 'export function activate() { /* phase-1-4-scoped */ }';
@@ -170,6 +171,7 @@ describe('Phase 1.4 end-to-end pathScopes, move/trash/attachments.write, and per
       }),
     );
     const store = useWorkspaceStore();
+    store.attachPluginsRuntime(createWorkspacePluginsState);
     try {
       await store.initialize();
 

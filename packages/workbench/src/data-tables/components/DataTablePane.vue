@@ -2,9 +2,14 @@
 import { inject } from 'vue';
 import type { WorkspacePane } from '@tano/protocol';
 import { t } from '../../i18n/i18n';
+import { loadingComponent } from '../../shell/loading-component';
 import { workbenchShellKey } from '../../shell/workbench-context';
-import { DataTablePage } from '../../shell/workbench-async-components';
 import { tableFileId } from '../data-tables';
+
+const DataTablePage = loadingComponent(
+  () => import('./DataTablePage.vue'),
+  'spreadsheet',
+);
 
 defineOptions({ inheritAttrs: false });
 defineProps<{ pane: WorkspacePane; isAuxiliaryWindow: boolean }>();

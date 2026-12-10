@@ -2,6 +2,9 @@
 import { t } from '../../i18n/i18n';
 import type { FactoryContributionDefinition } from '../../shell/contributions/types';
 import { createDocumentOutlineProvider } from '../../ui-tree/providers/document-provider';
+import DocumentInspector from '../components/DocumentInspector.vue';
+import { createMarkdownEditorCommands } from './commands';
+import MarkdownEditorTopbarTools from './MarkdownEditorTopbarTools.vue';
 import MarkdownPane from './MarkdownPane.vue';
 
 export const markdownEditorContribution: FactoryContributionDefinition = {
@@ -12,10 +15,15 @@ export const markdownEditorContribution: FactoryContributionDefinition = {
       component: MarkdownPane,
       matches: ({ document }) => !!document,
     }],
+    regions: [
+      { id: 'document-inspector', component: DocumentInspector },
+      { id: 'editor-tools', component: MarkdownEditorTopbarTools },
+    ],
     documentToolItems: [
       { id: 'markdown-reveal', get label() { return t('光标展开源码'); } },
       { id: 'source-mode', get label() { return t('源码模式'); } },
     ],
+    commandSources: [{ id: 'editor.markdown', setup: createMarkdownEditorCommands }],
     uiTreeProviders: [{
       id: 'document-outline',
       create: deps => createDocumentOutlineProvider({

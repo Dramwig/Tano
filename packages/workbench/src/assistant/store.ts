@@ -270,21 +270,83 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
   const displayMode = ref<AssistantDisplayMode>(inline ? 'floating' : preferredDisplayMode());
   const fullscreenTabId = ref('');
   const fullscreenPaneId = computed(() => workspace.panes.find(pane => pane.tabs.includes(fullscreenTabId.value))?.id);
+  let lastNonAssistantTabId =
+    workspace.activeId && workspace.activeId !== ASSISTANT_TAB_ID ? workspace.activeId : '';
+  watch(
+    () => workspace.activeId,
+    (id) => {
+      if (id && id !== ASSISTANT_TAB_ID) lastNonAssistantTabId = id;
+    },
+    { flush: 'sync' },
+  );
+  function isTabVisibleInAnyPane(id: string) {
+    if (!id || !workspace.tabs.some(tab => tab.id === id)) return false;
+    if (workspace.activeId === id) return true;
+    return workspace.panes.some(pane => pane.id !== workspace.activePaneId && pane.activeId === id);
+  }
+  function openAssistantTab() {
+    if (!workspace.workspace || typeof workspace.openViewTab !== 'function') return;
+    if (workspace.activeId === ASSISTANT_TAB_ID && workspace.tabs.some(tab => tab.id === ASSISTANT_TAB_ID)) return;
+    try { workspace.openViewTab(ASSISTANT_TAB_ID); } catch { /* View tab may be unregistered in isolated tests. */ }
+  }
+  function leaveAssistantTab() {
+    const preferred =
+      lastNonAssistantTabId &&
+      lastNonAssistantTabId !== ASSISTANT_TAB_ID &&
+      workspace.tabs.some(tab => tab.id === lastNonAssistantTabId)
+        ? lastNonAssistantTabId
+        : '';
+    if (typeof workspace.close === 'function' && workspace.tabs.some(tab => tab.id === ASSISTANT_TAB_ID)) {
+      void workspace.close(ASSISTANT_TAB_ID);
+      if (preferred && workspace.tabs.some(tab => tab.id === preferred)) {
+        workspace.activeId = preferred;
+      }
+    } else if (preferred && workspace.activeId === ASSISTANT_TAB_ID) {
+      workspace.activeId = preferred;
+    }
+  }
   function isFullscreenTab(id: string) {
     return opened.value && displayMode.value === 'fullscreen' && !!fullscreenTabId.value && fullscreenTabId.value === id;
   }
   function setDisplayMode(mode: AssistantDisplayMode) {
-    // Fullscreen is a top-level workspace view; only bind fullscreenTabId when opened via the dedicated assistant tab.
-    fullscreenTabId.value = mode === 'fullscreen' && workspace.activeId === ASSISTANT_TAB_ID ? ASSISTANT_TAB_ID : '';
+    const wasFullscreen = displayMode.value === 'fullscreen';
+    const wasAssistantTabActive =
+      fullscreenTabId.value === ASSISTANT_TAB_ID && isTabVisibleInAnyPane(ASSISTANT_TAB_ID);
+    if (mode === 'fullscreen') {
+      // Fullscreen opens or activates the dedicated assistant tab instead of covering the active document.
+      if (opened.value) openAssistantTab();
+      fullscreenTabId.value = workspace.activeId === ASSISTANT_TAB_ID ? ASSISTANT_TAB_ID : '';
+    } else {
+      fullscreenTabId.value = '';
+    }
     displayMode.value = mode;
     // Fullscreen and detached window are transient layouts; remember the reusable in-window layout.
     if (!inline && mode !== 'fullscreen' && mode !== 'window') {
       try { localStorage.setItem(displayModePreferenceKey, mode); } catch { /* Storage may be unavailable. */ }
     }
+    if (wasFullscreen && mode !== 'fullscreen' && wasAssistantTabActive) {
+      leaveAssistantTab();
+    }
   }
   function exitFullscreen() {
     if (displayMode.value === 'fullscreen') setDisplayMode(preferredDisplayMode());
   }
+  watch(
+    opened,
+    (isOpen, wasOpen) => {
+      if (isOpen && displayMode.value === 'fullscreen' && !fullscreenTabId.value) {
+        openAssistantTab();
+        fullscreenTabId.value = workspace.activeId === ASSISTANT_TAB_ID ? ASSISTANT_TAB_ID : '';
+        return;
+      }
+      if (wasOpen && !isOpen && displayMode.value === 'fullscreen' && fullscreenTabId.value === ASSISTANT_TAB_ID) {
+        const activeInPane = isTabVisibleInAnyPane(ASSISTANT_TAB_ID);
+        fullscreenTabId.value = '';
+        if (activeInPane) leaveAssistantTab();
+      }
+    },
+    { flush: 'sync' },
+  );
   const connections = ref<AssistantConnection[]>([]);
   const connectionCheckResults = ref<Record<string, AssistantConnectionCheck>>({});
   const connectionQuotaResults = ref<Record<string, { fingerprint: string; result: AssistantQuotaResult }>>({});
@@ -628,8 +690,8 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
   }
   function open(fileId?: string, selected?: { text: string; from?: number; to?: number }) {
     if (!available) return;
-    if (displayMode.value === 'fullscreen') setDisplayMode('fullscreen');
     opened.value = true;
+    if (displayMode.value === 'fullscreen') setDisplayMode('fullscreen');
     recordHelpCompleted('assistant');
     if (fileId && !busy.value) {
       if (!files.value.includes(fileId)) files.value.push(fileId);
@@ -1557,19 +1619,23 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     } catch (reason) { if (epoch === generation) error.value = String(reason); }
     finally { if (epoch === generation) loading.value = false; }
   }, { immediate: true });
-  watch(() => workspace.tabs.map(tab => tab.id), ids => {
-    if (fullscreenTabId.value && !ids.includes(fullscreenTabId.value)) exitFullscreen();
-  });
   watch(
-    () => [workspace.activePaneId, workspace.activeId] as const,
-    ([paneId, tabId], [prevPaneId, prevTabId]) => {
+    () => [
+      workspace.tabs.map(tab => tab.id).join(','),
+      workspace.activePaneId,
+      workspace.activeId,
+      workspace.panes.map(pane => `${pane.id}:${pane.activeId}`).join(','),
+    ] as const,
+    () => {
       if (
         opened.value &&
         displayMode.value === 'fullscreen' &&
-        (paneId !== prevPaneId || tabId !== prevTabId) &&
-        tabId !== ASSISTANT_TAB_ID
+        fullscreenTabId.value &&
+        !isTabVisibleInAnyPane(fullscreenTabId.value)
       ) {
-        exitFullscreen();
+        fullscreenTabId.value = '';
+        opened.value = false;
+        displayMode.value = preferredDisplayMode();
       }
     },
   );

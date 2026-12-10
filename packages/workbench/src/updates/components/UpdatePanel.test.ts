@@ -2,12 +2,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import type { App } from 'vue';
-import type { UpdateCandidate, UpdatePhase } from '../../../updates/controller';
-import type { UpdateAdvisory } from '../../../updates/update-view';
+import type { UpdateCandidate, UpdatePhase } from '../controller';
+import type { UpdateAdvisory } from '../update-view';
 import UpdatePanel from './UpdatePanel.vue';
 
 const openExternalUrl = vi.hoisted(() => vi.fn(async (_url: string) => {}));
-vi.mock('../../../files/attachments', () => ({ openExternalUrl }));
+vi.mock('../../files/attachments', () => ({ openExternalUrl }));
 const mocks = vi.hoisted(() => ({ check: vi.fn(), download: vi.fn(), install: vi.fn() }));
 const state = reactive({
   status: { configured: false, currentVersion: '1.2.3', reason: '未配置更新服务' } as Record<string, unknown> | undefined,
@@ -17,7 +17,7 @@ const state = reactive({
   error: '',
   busy: false,
 });
-vi.mock('../../../stores/updates', () => ({ useUpdatesStore: () => ({ state, ...mocks }) }));
+vi.mock('../store', () => ({ useUpdatesStore: () => ({ state, ...mocks }) }));
 const advisory = reactive({ current: undefined as UpdateAdvisory | undefined, check: vi.fn() });
 
 let app: App;

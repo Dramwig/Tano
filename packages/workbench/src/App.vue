@@ -4,7 +4,6 @@ import { PanelLeftOpen } from 'lucide-vue-next';
 import FileMetadataPanel from './files/components/FileMetadataPanel.vue';
 import { t } from './i18n/i18n';
 import { mobile } from './platform/platform';
-import PluginStatusBar from './plugins/components/views/PluginStatusBar.vue';
 import AppMenu from './shell/components/AppMenu.vue';
 import AppTooltip from './shell/components/AppTooltip.vue';
 import WorkbenchContextMenus from './shell/components/WorkbenchContextMenus.vue';
@@ -239,8 +238,9 @@ const brandButton = ref<HTMLElement | null>(null);
         />
       </template>
       <div v-else class="editor-empty"><div class="editor-empty-mark" aria-hidden="true" /></div>
-      <PluginStatusBar
-        v-if="workspace && !isAuxiliaryWindow && contributions.get('sidebarItems', 'plugin-views')"
+      <component
+        :is="contributions.get('regions', 'plugin-status-bar')?.component"
+        v-if="workspace && !isAuxiliaryWindow && contributions.get('regions', 'plugin-status-bar')"
         :items="store.pluginStatusBarItems"
         :workspace-id="workspace.id"
         :active-document-id="store.active?.id"

@@ -4,6 +4,8 @@ import { createPinia, setActivePinia } from 'pinia';
 import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench } from '../runtime';
 import { useWorkspaceStore } from '../stores/workspace';
+import { createWorkspaceObjectsRuntime } from '../objects/runtime';
+import { createWorkspacePluginsState } from './runtime/workspace-plugins-state';
 import { documentOverviewPlugin } from './example';
 import type { PluginPackage, PluginPermission } from '@tano/protocol';
 import { nextTick } from 'vue';
@@ -25,7 +27,10 @@ beforeEach(async () => {
   }
   adapter = new Adapter({ files: { 'note.md': 'A\nB\nC\n', '.tano/rules/assistant.md': 'private rules' } });
   setActivePinia(configureWorkbench(createPinia(), { adapter, native: false, mobile: false }));
-  store = useWorkspaceStore(); await store.initialize();
+  store = useWorkspaceStore();
+  store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
+  store.attachPluginsRuntime(createWorkspacePluginsState);
+  await store.initialize();
   const pkg: PluginPackage = { ...documentOverviewPlugin, manifest: { ...documentOverviewPlugin.manifest,
     permissions: ['documents.read', 'documents.write', 'objects.read', 'objects.write'] as PluginPermission[],
     views: [...documentOverviewPlugin.manifest.views, { id: 'board', label: '看板', location: 'tab' },
