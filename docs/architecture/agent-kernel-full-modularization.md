@@ -1,0 +1,118 @@
+# ADR 0002：全插件化目标形态（内核之外皆模块）
+
+> SPDX-License-Identifier: Apache-2.0
+
+| 项 | 内容 |
+| --- | --- |
+| 状态 | 进行中（2026-12-10；M1–M6a、M5、外壳含 `composables/` 全隔离及客户端单一内核启动路径已完成；M6b 插件宿主 RPC/审批完全合流与 M7 `agentKernel` 开关周期移除待收口） |
+| 范围 | 公共 Core（`Tano`）；`Tano-cloud` 作为消费方与协作适配方遵循本契约 |
+| 关系 | 延伸 [ADR 0001：Agent-Native 软件内核](agent-native-kernel.md)，细化并取代其与全插件化目标冲突的过渡表述 |
+
+## 背景
+
+ADR 0001 已落地零依赖微内核 `packages/kernel`、沙箱域执行器、自举工具链 `agent.suite`、`agent.chat` 沙箱种子以及工作台贡献注册表。但截至 M1 完成时，出厂发行版仍存在结构性耦合：
+
+1. 外壳 `tano.workbench`（`shell/use-workbench.ts`、`App.vue`、`stores/workspace.ts`、`shell/workbench-async-components.ts`）仍直接 `import` 助手、计划、邮箱、数据表、对象、插件、SSH、修订建议与更新等业务的 store 和组件。
+2. 出厂模块列表写死在 `shell/contributions/factory.ts`，10 个出厂模块主要只注册了界面入口，业务状态与定时任务仍寄生在外壳生命周期中。
+3. Plugin V2 与内核模块仍是两套 manifest、两套审批与两套工作区目录（`.tano/plugins/` vs `.tano/modules/`），且内核 ABI 1 尚未覆盖多视图、大体积二进制资产与团队策略。
+
+本 ADR 定义“内核之外一切都是模块”的目标架构与不可破坏边界，作为 M3–M7 实施的唯一权威依据。
+
+---
+
+## 决策
+
+### D1 · 外壳（Workspace Core）的最小职责
+
+为避免破坏 AGENTS.md 中不可妥协的数据与冲突不变量，外壳 `tano.workbench` 收缩为**不可卸载的 Workspace Core**，且**仅**保留以下与具体业务格式无关的能力：
+
+| 类别 | 归属外壳（Workspace Core） | 明确移出外壳 |
+| --- | --- | --- |
+| 窗口与布局 | 桌面窗口框架、标签页、分屏、辅助窗口调度、命令面板、设置容器、通用弹窗与右键菜单容器、恢复入口 | 各业务专属标签页、专属弹窗、专属设置页内容 |
+| 文件与文档事实中枢 | 文件树（`FileTree`）、`FileRegistry`、打开文档缓冲（`OpenDocument`）、**串行条件写入队列（`serial`）**、三方合并与 `.tano/conflicts/` 冲突保留、标签会话恢复 | Markdown/CodeMirror 渲染器与格式工具、数据表控制器、附件预览器、文件夹主页 |
+| 内核桥接与自省 | 贡献注册表（按能力点发放最小注册句柄）、AUTP 语义树基础绑定（`ui-tree` 基础基础设施，与 `i18n`/tooltip 同层） | `UiTreeInspectorWindow` 检查器窗口、具体业务的 AUTP provider |
+
+**关键原则**：工作区文件树、文档缓冲区与条件写入队列留在 Workspace Core，`tano.editor.markdown` 仅封装 Markdown/CodeMirror 编辑器视图、大纲与格式工具。卸载编辑器模块时，未保存草稿由 Workspace Core 负责 `flush()` 与冲突保留，不破坏三方合并与多窗口协作编辑不变量。
+
+### D2 · 全部业务模块清单与归属
+
+除 `tano.workbench`（Workspace Core）外，全部产品功能按垂直业务目录归属独立模块：
+
+| 模块 ID | 垂直目录 | 拥有的状态与后台任务 | 卸载后降级行为 |
+| --- | --- | --- | --- |
+| `tano.graph` | `objects/graph/` | 关系图谱布局与视图状态 | 隐藏图谱入口与命令，文档与引用不受影响 |
+| `tano.mail` | `mail/` | 邮件账号/文件夹/正文状态、轮询定时器、可见性同步监听 | 立即停止轮询定时器与事件监听，隐藏邮箱标签与侧栏 |
+| `tano.updates` | `updates/` | 版本更新检测、提示状态与下载进度 | 隐藏更新面板与检查命令 |
+| `tano.suggestions` | `documents/suggestions/` | 修订建议队列与审阅态 | 编辑器回退纯编辑模式 |
+| `tano.ui-tree-inspector` | `ui-tree/inspector/` | AUTP 开发者检查器窗口（基础语义树留外壳） | 隐藏开发者检查器入口 |
+| `tano.ssh` | `ssh/` | SSH 连接池、凭据挑战队列、状态徽章与连接弹窗 | 隐藏 SSH 入口；`ssh://` 工作区不可新开 |
+| `tano.data-tables` | `data-tables/` | `.table.json` 控制器、视图筛选/排序/看板状态 | `.table.json` 回退只读 JSON 附件预览 |
+| `tano.plans` | `plans/` | `usePlanStore`、`usePlanSyncStore`、日历视图与同步定时器 | 停止外部日历同步，隐藏计划侧栏与日历标签 |
+| `tano.objects` | `objects/` | 对象记录与关系索引、对象详情弹窗 | Markdown 正文保持纯文本可读，对象卡片降级只读提示 |
+| `tano.plugins` | `plugins/` | 插件宿主状态、运行中插件、插件市场与状态栏 | 停止全部第三方插件运行，隐藏插件状态栏与管理页 |
+| `tano.assistant` | `assistant/` | `useAssistantStore`、`useInlineAssistantStore`、`workspace-bridge`、Agent 收件箱、蝴蝶动效 | 停止活跃推理与收件箱监听，隐藏助手面板与内联入口 |
+| `tano.editor.markdown` | `documents/editor/` | Milkdown/CodeMirror 视图、大纲与排版工具 | 文档仍可经 Workspace Core 读写，回退纯文本/只读视图 |
+
+### D3 · 业务状态归属与 Pinia 作用域策略
+
+1. **单一 Pinia 实例 + 模块自有生命周期**：受信模块继续共用工作台的单一 Pinia 实例（避免跨模块响应式失效、devtools 割裂与 SSR/测试复杂度），但每个业务模块的 store 必须定义在自己的垂直目录中（不再平铺在 `stores/` 根下）。
+2. **激活创建、卸载销毁**：每个持有定时任务、事件监听、网络订阅或重状态的业务模块必须提供幂等的 `dispose()`，并在其模块激活作用域的 `ctx.onDispose(...)` 中登记。模块卸载时同步停止后台任务并重置/清理实例状态；重新加载时从持久化源重建。
+3. **能力化访问**：外壳和其他模块不得直接 `import` 业务模块的 store 或内部组件；跨模块访问只能通过内核登记的命名能力（携带 `reads` / `writes` 分类）完成。
+
+### D4 · 受信模块间的依赖与降级
+
+1. **显式声明**：受信模块与沙箱模块共用同一套 `manifest.requires` / `manifest.provides` 声明机制。核心强依赖使用必填 `requires`，跨业务协作（如邮件转日程依赖 `plans.events`、助手调用数据表依赖 `data-tables.query`）一律使用 `optional: true`。
+2. **拓扑排序与懒解析**：发行版加载器按 `provides`/`requires` 依赖拓扑启动出厂模块；可选能力缺席时模块必须正常激活并隐藏对应联动入口（例如卸载 `tano.plans` 后，邮件界面的“转为待办/日程”按钮自动隐藏而非报错）。
+3. **禁止外壳反向依赖**：在 `scripts/check/check-boundaries.mjs` 中新增外壳隔离校验规则——`shell/`、`App.vue` 与 `stores/workspace*.ts` 不得 `import` 业务模块目录。M3 迁移期间使用**只减不增的白名单棘轮**，迁移结束时白名单清零。
+
+### D5 · 发行版 Manifest 格式与性能预算
+
+1. **声明式发行版清单**：M4 引入独立的发行版 manifest（如 `distro.manifest.json` / `DistroManifest` 类型），声明发行版 ID、版本与有序模块条目（`id`、`version`、`loader`、`origin`、`domain`、`platforms`、`featureFlag?`、`optional?`）。该格式作为宿主/发行版契约纳入 `@tano/workbench/kernel-host`（不进入零依赖微内核 ABI 1，保持内核只认识单个模块加载原语）。
+2. **能力按点句柄化**：`tano.workbench` 不再向所有出厂模块分发整张 `WorkbenchContributionRegistry` 对象，而是按贡献点提供最小注册句柄（例如 `workbench.tabViews` 仅暴露 `registerTabView`，`workbench.commands` 仅暴露 `registerCommand`），并在模块作用域销毁时自动撤回。
+3. **冷启动性能门禁**：动态导入与拓扑启动不得劣化首屏体验；M4 退出条件硬性要求桌面端与浏览器端冷启动中位数回退 **≤ 10%**（出厂核心路径支持并行预取 chunk）。
+
+### D6 · Core 对外导出与 `Tano-cloud` 兼容策略
+
+1. **保留 `CloudExtension v1`**：`CLOUD_EXTENSION_API_VERSION = 1` 与 `configureWorkbenchWithCloudExtension` 继续通过 `extension-adapter.ts` 映射到贡献注册表；`Tano-cloud` 协作（Yjs `editing`）、云端聊天、收件箱与 Malleable Overlay 均不受破坏。
+2. **Core Store 导出渐进弃用**：目前 `Tano-cloud` 直接引用了 `@tano/workbench/assistant/store`、`@tano/workbench/stores/plans`、`@tano/workbench/stores/updates` 等路径。M3 迁移对应模块时：
+   - 先通过内核能力或工作台运行时桥接暴露受控接口（例如助手连接重载、计划只读查询、更新提示合并）；
+   - 保留原有 `@tano/workbench` 导出路径作为薄兼容代理并标注 `@deprecated`，至少维持一个完整 Core 次版本周期，待 `Tano-cloud` 完成消费方迁移后再于后续版本移除。
+3. **既有数据与扩展兼容**：已安装的用户模块、已保存的 Plugin V2 插件、以及既有工作区 `.tano/` 数据在升级后必须保持可读可用。
+
+### D7 · Plugin V2 并入模块 ABI 与统一工作区策略
+
+为避免先落 `.tano/modules/` 再合并 `.tano/plugins/` 造成两套目录与两套信任模型，**M6a 必须在 M5 之前完成统一模型设计**：
+
+1. **ABI 扩展（面向 M6a）**：在不破坏 ABI 1 既有用户模块的前提下，通过向后兼容的增量扩展（或 ABI 2 草案）补齐 Plugin V2 的四项能力落差：
+   - **单模块多视图**：支持 `views?: Record<string, SandboxViewBundle>`（单视图模块继续兼容 `ui` 字段）。
+   - **大体积二进制资产外置**：支持内容寻址的独立二进制资产清单（`assets`），避免 Excalidraw（约 3.7 MB）等富插件受限于文本源码包 `SANDBOX_LIMITS.sourceBytes`。
+   - **声明式元信息绑定**：将 `objectTypes`、`relationTypes`、`codeBlockRenderers`、`fileIconThemes` 映射为标准声明式 `requires` 能力绑定，在 staging 期统一校验并向用户展示审批摘要。
+   - **原生、云端与路径作用域能力**：将 `nativeCommands`、`connections`、`automations`、`pathScopes` 抽象为内核能力句柄与能力配置（`config`），统一经过审批界面、审计与撤销机制。
+2. **单一工作区可执行资产目录与信任模型**：
+   - 新标准统一使用 `.tano/modules/` 与 `(workspaceId, moduleId, contentHash)` 绑定信任（本机应用数据目录存储，默认不执行，协作者更新哈希自动失效，强制沙箱域）；
+   - 同时复用并吸收现有 `WorkspacePluginPolicy` 的团队治理能力（工作区规则覆盖个人模块、`personalCodePolicy`、`pathScopes` 目录白名单）；
+   - 既有工作区中的 `.tano/plugins/` 规则与安装包在 M6b 中通过只读兼容适配器平滑映射加载，不再新造第二套工作区审批流程。
+
+---
+
+## 阶段落地顺序（与实施清单对齐）
+
+```text
+M1（已完成：去除内核硬编码与文档一致）
+  │
+M0（0.20.0 跨平台与 iOS 2.5.2 发布门禁，可与 M2 并行）
+  │
+M2（本 ADR 0002 定案）
+  ▼
+M3（外壳隔离边界棘轮 + 业务状态下沉，含 Tano-cloud 消费方同步收敛）
+  ▼
+M4（发行版 manifest + 能力按点句柄化 + 冷启动 ≤10% 门禁）
+  ▼
+M6a（模块 ABI 四项扩展 + 统一工作区策略模型）
+  ▼
+M5（基于统一模型落地 .tano/modules/ 运行时与工作区信任）
+  ▼
+M6b（Plugin V2 自动转换 + 内置插件与社区工坊合流）
+  ▼
+M7（0.20.0 稳定发布满一个版本周期后移除 agentKernel 开关与静态启动分支）
+```

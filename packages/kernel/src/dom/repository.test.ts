@@ -16,3 +16,19 @@ it('loads an ABI 1 repository and interrupted boot written before the DOM adapte
   bootGuard.setPending('legacy', false);
   expect(values.get('tano.kernel.boot.v1')).toBe('[]');
 });
+
+it('supports host-supplied neutral storage keys without breaking ABI 1 defaults', () => {
+  const pkg = { manifest: { id: 'note.app', version: '1', origin: 'user' as const, domain: 'sandboxed' as const, abi: 1 as const }, worker: '' };
+  const version = { pkg, approvedAt: 456, bytes: 128, hash: 'a'.repeat(64) };
+  const values = new Map<string, string>();
+  const { moduleStore, bootGuard } = createKernelRepository(
+    { getItem: k => values.get(k) ?? null, setItem: (k, v) => { values.set(k, v); } },
+    { modulesKey: 'custom.modules.v1', bootKey: 'custom.boot.v1' },
+  );
+  moduleStore.save('note.app', [version], 'history');
+  bootGuard.setPending('note.app', true);
+  expect(values.has('tano.kernel.modules.v1')).toBe(false);
+  expect(values.has('tano.kernel.boot.v1')).toBe(false);
+  expect(moduleStore.history('note.app')).toEqual([version]);
+  expect(bootGuard.read()).toEqual(['note.app']);
+});

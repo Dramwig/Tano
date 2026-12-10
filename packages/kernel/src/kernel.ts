@@ -48,6 +48,8 @@ export interface KernelOptions {
   onNotice?: (notice: KernelNotice) => void;
   factorySeeds?: readonly SandboxedModulePackage[];
   factoryAgentSuite?: SandboxedModulePackage;
+  /** Additional module IDs that user packages may never replace, even before those modules finish loading. */
+  protectedModuleIds?: readonly string[];
   recoveryActions?: readonly { label: string; run(): void }[];
   onRestoreFactoryAgent?: () => void;
 }
@@ -102,6 +104,7 @@ export function createKernel(options: KernelOptions = {}) {
   let recovery: Promise<void> | undefined;
   let activeTurn: ReturnType<typeof createAgentTurn> | undefined;
   let restoring = false;
+  const protectedIds = new Set(options.protectedModuleIds ?? []);
   const seeds = new Map<string, SandboxedModulePackage>();
   for (const input of [...options.factorySeeds ?? [], ...options.factoryAgentSuite ? [options.factoryAgentSuite] : []]) {
     const seed = parseSandboxPackage(input, 'factory');
@@ -121,7 +124,7 @@ export function createKernel(options: KernelOptions = {}) {
       ? activeTurn?.discard('A new agent suite installation was requested') : undefined,
     validateUserPackage: ({ manifest }) => {
       validateSuiteManifest(manifest);
-      if (manifest.id === 'tano.workbench' ||
+      if (protectedIds.has(manifest.id) ||
         (!canReplaceFactory(manifest.id) && modules.get(manifest.id)?.scope.manifest.origin === 'factory')) {
         throw new Error(`Factory module ${manifest.id} cannot be replaced`);
       }

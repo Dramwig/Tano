@@ -18,18 +18,7 @@ if (!npmCli?.endsWith('.js')) throw new Error('Run through npm run core:export -
 const files = [];
 async function pack(folder) {
   const args = [npmCli, 'pack', '--json', '--ignore-scripts', '--pack-destination', output];
-  const run = cwd => JSON.parse(execFileSync(process.execPath, args, { cwd, encoding: 'utf8' }))[0];
-  if (folder !== join(root, 'packages/workbench')) return run(folder);
-  // Keep the editable distribution seed in apps/client and ship the same bytes to Core consumers.
-  const stage = await mkdtemp(join(tmpdir(), 'tano-workbench-package-'));
-  try {
-    const pkg = JSON.parse(await readFile(join(folder, 'package.json'), 'utf8'));
-    for (const path of [...pkg.files, '.npmignore']) await cp(join(folder, path), join(stage, path), { recursive: true });
-    await cp(join(root, 'apps/client/src/distro/agent-chat'), join(stage, 'src/agent-chat'), { recursive: true });
-    pkg.exports['./agent-chat'] = './src/agent-chat/index.ts';
-    await writeFile(join(stage, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
-    return run(stage);
-  } finally { await rm(stage, { recursive: true, force: true }); }
+  return JSON.parse(execFileSync(process.execPath, args, { cwd: folder, encoding: 'utf8' }))[0];
 }
 for (const folder of packages) {
   const packed = await pack(folder);

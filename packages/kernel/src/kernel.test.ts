@@ -317,3 +317,21 @@ it('requires a host driver before awarding storage and reserves the capability n
     provides: [STORAGE_CAPABILITY],
   }))).rejects.toThrow('reserved for the kernel');
 });
+
+it('protects loaded factory modules and host-declared protectedModuleIds without hardcoding product IDs', async () => {
+  const pkg = (id: string) => ({
+    manifest: { id, version: '2', abi: KERNEL_ABI_VERSION, origin: 'user' as const, domain: 'sandboxed' as const },
+    worker: '',
+  });
+  const kernel = createKernel({ protectedModuleIds: ['host.shell'] });
+
+  // Protected host module ID is rejected even before it is loaded.
+  await expect(kernel.stage(pkg('host.shell'))).resolves.toMatchObject({ ok: false, phase: 'stage' });
+
+  // Any loaded trusted factory module cannot be replaced by a user package.
+  await kernel.load(moduleWith('distro.core'));
+  await expect(kernel.stage(pkg('distro.core'))).resolves.toMatchObject({ ok: false, phase: 'stage' });
+
+  // Without host protection or a loaded factory module, no product-specific ID is hard-coded.
+  await expect(kernel.stage(pkg('tano.workbench'))).resolves.toMatchObject({ ok: true });
+});

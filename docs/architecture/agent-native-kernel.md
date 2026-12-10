@@ -6,8 +6,8 @@
 | --- | --- |
 | 状态 | 已接受（2026-12-03） |
 | 范围 | 公共 Core（本仓库）；Tano-cloud 只作为消费方 |
-| 取代 | 无。本文与 [插件生态蓝图](../plugins/plugin-ecosystem-blueprint.md) 的分层信任原则一致，并在其上增加内核层 |
-| 功能开关 | `agentKernel`（`dev`），见 [功能开关](../development/feature-gating.md) |
+| 取代 | 无。本文与 [插件生态蓝图](../plugins/plugin-ecosystem-blueprint.md) 的分层信任原则一致，并在其上增加内核层；后续全插件化细化见 [ADR 0002](agent-kernel-full-modularization.md) |
+| 功能开关 | `agentKernel`（`stable`，计划在下个稳定版本移除开关），见 [功能开关](../development/feature-gating.md) |
 
 ## 背景
 
@@ -129,7 +129,7 @@ Plugin V2 运行时即沙箱域执行器，Plugin manifest 将演进为模块 ma
 ### D6 · 模块存放与信任
 
 1. 用户级模块存放在应用数据目录，跟随用户而非工作区。
-2. 工作区级模块存放在 `.tano/modules/`，仅在用户对该工作区授予信任后加载，且一律进入沙箱域。由于这是 `.tano/` 下的新持久格式，按功能开关规则，在 `agentKernel` 转为 `stable` 前不得写入；届时同步修订 [Workspace Contract](workspace-contract.md)。
+2. 工作区级模块存放在 `.tano/modules/`，仅在用户对该工作区授予信任后加载，且一律进入沙箱域。`agentKernel` 转为 `stable` 后，该格式与 Workspace Trust 约束已写入 [Workspace Contract](workspace-contract.md)。
 3. 快照与回滚历史存放在应用数据目录，对 Agent 只读。
 
 ### D7 · 热切换协议
@@ -205,9 +205,11 @@ Plugin V2 运行时即沙箱域执行器，Plugin manifest 将演进为模块 ma
 
 P2 中，工作台通过结构化的内核桥接口调用内核。客户端连接桥接口和私有工作区包 `@tano/kernel`，Core 保持原有导出包清单。
 
-## 开放问题
+### D10 · 过渡态收口决策（2026-12-09）
 
-1. 沙箱域模块接管 `root` 时，如何与宿主快捷键、窗口拖拽区和辅助窗口协作。
-2. 行为不动点所用评测集的范围与稳定性，与 [助手评测](../ai/assistant-evaluation.md) 的关系。
-3. 工作区信任的授予粒度（单个工作区、单个模块哈希）与在云端协作工作区中的语义。
-4. 受信域提升在多设备之间是否同步。
+以下四项原开放问题现正式定案：
+
+1. **沙箱域接管 `root` 时的宿主协作**：接管期间由内核可信窗口栏独占托管退出接管、恢复出厂 Agent 与桌面窗口控制/拖拽区；全局系统级快捷键优先归属可信宿主。辅助窗口在接管期间保持只读独立，暂停触发新辅助窗口并保留已有编辑草稿，退出接管后恢复工作台焦点。
+2. **行为不动点评测集边界**：自举回归门禁统一以确定性脚本评测集与 `tests/e2e/workbench` 自举探针作为日常验证基准，真实模型评测（对齐 [助手评测](../ai/assistant-evaluation.md)）作为正式发布前的抽检与验收依据，避免模型波动阻塞常规开发。
+3. **工作区信任粒度与云端协作语义**：工作区信任按 `(workspaceId, moduleId, contentHash)` 三元组绑定，仅保存在本机应用数据目录；在云端协作工作区中，任何协作者同步的新版本或哈希变更都会使旧授权立即失效，须经本机用户重新审批后才可加载。
+4. **受信域提升的跨设备策略**：受信域提升授权**不跨设备同步**，仅绑定桌面本机的内容哈希授权；移动端始终仅开放沙箱域。
