@@ -59,9 +59,7 @@ export interface InlineAssistantDeps {
   paneSourceSelections: Record<string, boolean>;
   paneSource: (id: string) => boolean;
   paneReadonly: (doc: OpenDocument) => boolean;
-  source: Ref<boolean>;
-  editor: Ref<InstanceType<typeof MarkdownEditor> | undefined>;
-  sourceEditor: Ref<InstanceType<typeof SourceEditor> | undefined>;
+  restoreActiveEditorFocus: (canFocus: () => boolean) => void;
   paneButterflyScope: (paneId: string, fileId: string) => string;
 }
 
@@ -79,9 +77,7 @@ export function useInlineAssistant(deps: InlineAssistantDeps) {
     paneSourceSelections,
     paneSource,
     paneReadonly,
-    source,
-    editor,
-    sourceEditor,
+    restoreActiveEditorFocus,
     paneButterflyScope,
   } = deps;
   const contributions = useWorkbenchContributions();
@@ -498,9 +494,7 @@ export function useInlineAssistant(deps: InlineAssistantDeps) {
     if (!workspace.value || !assistant?.available) return;
     if (assistant.opened) {
       assistant.opened = false;
-      void nextTick(() => {
-        if (!assistant.opened) (source.value ? sourceEditor.value : editor.value)?.focus();
-      });
+      restoreActiveEditorFocus(() => !assistant.opened);
     } else openAssistant(store.activePaneId, store.activeId, { forcePanel: true });
   }
 

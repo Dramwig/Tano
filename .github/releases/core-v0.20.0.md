@@ -1,0 +1,48 @@
+# Tano Core 0.20.0
+
+Windows 为本次桌面验收平台。macOS、Linux、Android 和 iOS 本版不随行。Tano Local 官方安装包暂不发行，Cloud 桌面端暂未接入原生主窗口看门狗。
+
+- chore(release): integrate Core 0.20.0 candidate (2ea0070)
+- feat(workbench): promote seven Core 0.20.0 features to stable (74d96ce)
+- chore(i18n): localize voice and breadcrumb actions (c7ef28d)
+- feat(workbench): refine scrolling and breadcrumb navigation (413d659)
+- feat(settings): apply appearance preferences across workspaces (e87bf04)
+- feat(assistant): refine composer and voice input interactions (0dffc36)
+- refactor(workbench): slim PluginExecutionHost and bind assistant write gating in kernel (67b1bb1)
+- fix(workbench): map legacy plugin:<id>:<view> settings page keys in registry shell (d856ce8)
+- feat(protocol,workbench): implement declarative settings registry and reorganized settings panel (7464842)
+- feat(kernel,workbench): unify plugin push events, declarative contributions, and overlay views (M6b Step C) (f9daba0)
+- feat(workbench): unify plugin approval, migrate legacy grants, and bind policies in kernel (M6b Step B) (9405a92)
+- feat(kernel,workbench): route Plugin V2 execution and RPCs through @tano/kernel (M6b Step A) (8232f42)
+- refactor(client,e2e,docs): converge desktop startup to single kernel path and update docs (02e508c)
+- feat(protocol,workbench): add Plugin V2 to ABI 1 adapter, boot guard, and bundled plugin bridge (b1f98ad)
+- feat(workbench): relocate kernel-host into Core and load factory modules via DistroManifest (b2eec94)
+- feat(kernel,native,workbench): add .tano/modules/ portable runtime and device-local Workspace Trust (b1024c5)
+- feat(kernel,protocol,workbench): extend ABI 1 for multi-view/assets, workspace policy, and tano.* capabilities (6ce3b19)
+- refactor(workbench): extract business module state and enforce zero-ratchet shell isolation (4d63706)
+- refactor(kernel,docs): remove hardcoded host defaults and record ADR 0002 (3b03c02)
+- chore(i18n): update workbench locales for assistant, SSH, update, and shortcut strings (2d2ded6)
+- feat(assistant): add per-session slots, resizable sidebar, and panel UX upgrades (2b74660)
+- feat(workbench): add configurable voice input shortcut and keyboard controls (bddc9fc)
+- feat(assistant): support native CLI staged attachments, Office reading, and tool step details (ed884c6)
+- feat(workbench): add top-level pane overlay slot and polish drag previews (45a7862)
+- feat(workbench): unify version status and update advisories in About settings (ecd6a04)
+- feat(workbench): extract SSH host form modal and streamline SSH dialogs (b3955f2)
+- feat(workbench): refine modal liquid-glass frost and shared form controls (2a2544d)
+- feat(client): refresh app icons and borderless green favicon (8b01546)
+- fix(workbench): ignore no-op adjacent sole-tab split drops on shared dividers (ae4416e)
+- feat(workbench): collapse sole-tab source pane during cross-pane drag preview (b6a34dd)
+- fix(workbench): match real split-pane chrome in live split preview (0c0ec86)
+- feat(workbench): show live post-release pages and split tabbar in split preview (7c417ad)
+- fix(workbench): remove stale split-pane breadcrumb gap override (4dd2867)
+- fix(tabs): release frozen tab widths on pane split and tabbar resize (b1c40d4)
+- feat(workbench): add in-page three-way document conflict merge view (a68f6e6)
+- feat(workbench): add smooth spring transitions to split panes (114f03d)
+- feat(desktop): add optional minimize-to-tray on window close (850d872)
+- feat(workbench): add optional auto-save setting with manual Ctrl+S save (e770911)
+- fix(release): validate six-package Core registry manifest in Local publisher (809ad29)
+- chore(repo): synchronize Core 0.19.0 release into development (cb04e16)
+
+## 仍为未完成状态的功能（未随本版本开启）
+
+- settingsRegistry: Declarative settings registry and reorganized settings panel information architecture.

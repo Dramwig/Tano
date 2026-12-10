@@ -28,9 +28,7 @@ export interface InlineAssistantDeps {
   paneSourceSelections: Record<string, boolean>;
   paneSource: (id: string) => boolean;
   paneReadonly: (doc: OpenDocument) => boolean;
-  source: Ref<boolean>;
-  editor: Ref<InstanceType<typeof MarkdownEditor> | undefined>;
-  sourceEditor: Ref<InstanceType<typeof SourceEditor> | undefined>;
+  restoreActiveEditorFocus: (canFocus: () => boolean) => void;
   paneButterflyScope: (paneId: string, fileId: string) => string;
 }
 

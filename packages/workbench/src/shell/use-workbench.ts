@@ -281,9 +281,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     paneSourceSelections: docs.paneSourceSelections,
     paneSource: docs.paneSource,
     paneReadonly: docs.paneReadonly,
-    source: docs.source,
-    editor: docs.editor,
-    sourceEditor: docs.sourceEditor,
+    restoreActiveEditorFocus: docs.restoreActiveEditorFocus,
     paneButterflyScope,
   });
 
