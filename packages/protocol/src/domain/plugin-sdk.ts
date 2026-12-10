@@ -32,6 +32,7 @@ import type {
   PluginServiceDependency,
   PluginSettingField,
   PluginSettingFieldType,
+  PluginSettingsSectionDefinition,
   PluginSlashCommandDefinition,
   PluginStatusBarAlign,
   PluginStatusBarItem,
@@ -95,6 +96,7 @@ export type {
   PluginFileHandlerDefinition,
   PluginSettingFieldType,
   PluginSettingField,
+  PluginSettingsSectionDefinition,
   PluginActivationEvent,
   PluginPlatform,
   PluginEngines,
@@ -200,6 +202,12 @@ export interface TanoPluginApi {
     write(request: PluginAttachmentWriteRequest): Promise<{ path: string; name: string; image: boolean; url: string }>;
   };
   context(): Promise<{ workspaceId: string; pluginId: string; settings: Record<string, unknown> }>;
+  /** Declarative settings read/write and live change notifications for keys declared in settingsSchema. */
+  settings: {
+    get<T = Record<string, unknown>>(key?: string): Promise<T>;
+    set(key: string, value: unknown): Promise<void>;
+    onDidChange(handler: (event: { keys: string[] }) => void | Promise<void>): () => void;
+  };
   /** Host runtime version, platform mode, and supported capabilities for graceful feature detection. */
   hostInfo(): Promise<PluginHostInfo>;
   /** Register a graceful cleanup handler invoked before the host terminates this plugin instance. */

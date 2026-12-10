@@ -1,7 +1,7 @@
 import { getActivePinia } from 'pinia';
 import type { Pinia } from 'pinia';
 import type { Component } from 'vue';
-import type { WorkspaceAdapter, AssistantTransport, WorkspaceObject, Workspace, FileEntry } from '@tano/protocol';
+import type { WorkspaceAdapter, AssistantTransport, WorkspaceObject, Workspace, FileEntry, SettingsGroupId } from '@tano/protocol';
 import type { EditorExtension } from '@tano/editor/extension';
 import type { ObjectStorage } from './objects/workspace-objects';
 import type { CommentAuthor } from './workspace/workspace-comments';
@@ -42,6 +42,7 @@ export interface SettingsPageContext {
 /** Components receive SettingsPageContext props, including in a separate settings window. */
 export interface SettingsPage {
   id: string; label: string; group: string; terms: string; component: Component;
+  groupId?: SettingsGroupId;
   icon?: Component;
   isVisible?: (context: SettingsPageContext) => boolean;
 }
@@ -177,6 +178,8 @@ export interface WorkbenchExtensions {
   objectDetails?: Component;
   commentAuthor?: () => CommentAuthor;
   settingsPages?: SettingsPage[];
+  settingSections?: import('./settings/registry').SettingsSectionDefinition[];
+  settings?: import('./settings/registry').TrustedSettingDefinition[];
   /**
    * Optional server compatibility verdict. The About page merges it with the
    * native updater into a single "Version & updates" status.

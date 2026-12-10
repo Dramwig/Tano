@@ -19,6 +19,7 @@ export const features = defineFeatures({
   markdownSpacingAutocomplete: { status: 'dev', note: 'Insert real Markdown spaces at mixed-script boundaries while editing.' },
   sshRemoteWorkspace: { status: 'dev', note: 'Connect to remote SSH servers to browse, preview, and edit workspaces.' },
   workbenchUiTree: { status: 'dev', note: 'Agent UI Tree Protocol (AUTP) semantic workbench tree for built-in assistant and external harness agents.' },
+  settingsRegistry: { status: 'dev', note: 'Declarative settings registry and reorganized settings panel information architecture.' },
 });
 // Optional env keeps the pure API usable in Node as well as Vite consumers.
 export const featureChannel = resolveFeatureChannel(import.meta.env ?? {});

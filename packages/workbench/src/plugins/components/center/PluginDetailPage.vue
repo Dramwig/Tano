@@ -3,6 +3,7 @@ import './plugin-center.css';
 import { computed, inject, ref, watch } from 'vue';
 import { Download, FileInput, Info, LoaderCircle, PanelsTopLeft, ShieldCheck, SquareTerminal, TriangleAlert } from 'lucide-vue-next';
 import { checkPluginCompatibility, type PluginMode } from '@tano/protocol';
+import { isFeatureEnabled } from '../../../features';
 import { t } from '../../../i18n/i18n';
 import { vEnterStagger } from '../../../shell/layout/enter-stagger';
 import { workbenchPrefsKey } from '../../../shell/workbench-context';
@@ -18,6 +19,14 @@ import PluginTrustDialog from '../PluginTrustDialog.vue';
 const props = defineProps<{ pluginId: string; developerMode?: boolean }>();
 const workbench = inject(workbenchPrefsKey, null);
 const isDeveloperMode = computed(() => props.developerMode ?? Boolean(workbench?.developerMode));
+const useRegistrySettings = computed(() => isFeatureEnabled('settingsRegistry'));
+function openPluginSettingsInPanel() {
+  if (!detail.value) return;
+  store.pluginSettingsRequest = {
+    key: `plugin.${detail.value.id}`,
+    sequence: (store.pluginSettingsRequest?.sequence ?? 0) + 1,
+  };
+}
 const store = useWorkspaceStore();
 const detail = computed(
   () =>
@@ -386,7 +395,13 @@ const modeLabels: Record<PluginMode, string> = {
             <section v-if="selectedInstallation?.scope === 'user'" class="pd-section plugin-policy">
               <h2>{{ t('全局插件设置') }}</h2>
               <p class="pd-hint">{{ t('此插件为全局安装，跨工作区生效；设置保存在当前设备的应用数据中，不写入工作区文件。') }}</p>
-              <PluginSettingsForm v-if="settingsSchema?.length" v-model="settingsText" :schema="settingsSchema" :disabled="busy" :developer-mode="isDeveloperMode" />
+              <div v-if="useRegistrySettings && settingsSchema?.length" class="pd-settings-redirect">
+                <p class="pd-hint">{{ t('此插件的设置项已统一收纳到「设置 › 功能模块」中，可在设置中搜索并管理。') }}</p>
+                <button type="button" class="pc-button" @click="openPluginSettingsInPanel">
+                  {{ t('在设置中打开') }}
+                </button>
+              </div>
+              <PluginSettingsForm v-else-if="settingsSchema?.length" v-model="settingsText" :schema="settingsSchema" :disabled="busy" :developer-mode="isDeveloperMode" />
               <label v-else
                 >{{ t('个人设置')
                 }}<textarea
@@ -433,7 +448,13 @@ const modeLabels: Record<PluginMode, string> = {
                   <option value="disabled">{{ t('禁止') }}</option>
                 </select></label
               >
-              <PluginSettingsForm v-if="settingsSchema?.length" v-model="settingsText" :schema="settingsSchema" :disabled="busy" :developer-mode="isDeveloperMode" />
+              <div v-if="useRegistrySettings && settingsSchema?.length" class="pd-settings-redirect">
+                <p class="pd-hint">{{ t('此插件的设置项已统一收纳到「设置 › 功能模块」中，可在设置中搜索并管理。') }}</p>
+                <button type="button" class="pc-button" @click="openPluginSettingsInPanel">
+                  {{ t('在设置中打开') }}
+                </button>
+              </div>
+              <PluginSettingsForm v-else-if="settingsSchema?.length" v-model="settingsText" :schema="settingsSchema" :disabled="busy" :developer-mode="isDeveloperMode" />
               <label v-else
                 >{{ t('共享设置')
                 }}<textarea

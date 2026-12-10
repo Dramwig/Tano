@@ -1,18 +1,52 @@
 <script setup lang="ts">
 import ShortcutHint from '@tano/editor/shortcut-hint';
 import { t } from '../../i18n/i18n';
-import { computed, nextTick, ref } from 'vue';
-import { Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-vue-next';
+import { computed, nextTick, ref, watch } from 'vue';
+import { Pencil, Plus, RotateCcw, Search, Trash2, X } from 'lucide-vue-next';
 import { defaultShortcutBindings, shortcutBindingError, shortcutBindingFromEvent, shortcutDefinitions, shortcutLabel, shortcutKeys, withShortcutKeys } from '../../shell/navigation/shortcuts';
 import type { ShortcutBindings, ShortcutId } from '../../shell/navigation/shortcuts';
-const props = defineProps<{ bindings: ShortcutBindings }>();
+const props = defineProps<{ bindings: ShortcutBindings; initialFilter?: string }>();
 const emit = defineEmits<{ change: [bindings: ShortcutBindings] }>();
 const root = ref<HTMLElement>();
+const filterInput = ref<HTMLInputElement>();
+const filterText = ref(props.initialFilter ?? '');
+watch(
+  () => props.initialFilter,
+  (next) => {
+    if (next !== undefined) filterText.value = next;
+  },
+);
+function focusFilter(event: MouseEvent) {
+  if ((event.target as HTMLElement | null)?.closest('button')) return;
+  filterInput.value?.focus();
+}
+function onFilterEscape(event: KeyboardEvent) {
+  if (!filterText.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  filterText.value = '';
+}
 const recording = ref<{ id: ShortcutId; index: number } | null>(null);
 const error = ref('');
 const errorLocation = ref<{ id: ShortcutId; index: number } | null>(null);
 function rowError(id: ShortcutId, index: number) { return !!error.value && errorLocation.value?.id === id && errorLocation.value.index === index; }
-const groups = computed(() => [...new Set(shortcutDefinitions.map(item => item.group))].map(label => ({ label, items: shortcutDefinitions.filter(item => item.group === label) })));
+const groups = computed(() => {
+  const query = filterText.value.trim().toLocaleLowerCase();
+  const matching = query
+    ? shortcutDefinitions.filter((item) => {
+        const keyText = keys(item.id)
+          .map((key) => shortcutLabel(key).replaceAll(' + ', '+'))
+          .join(' ');
+        return `${item.label} ${item.group} ${'scope' in item ? item.scope : ''} ${item.id} ${keyText}`
+          .toLocaleLowerCase()
+          .includes(query);
+      })
+    : shortcutDefinitions;
+  return [...new Set(matching.map((item) => item.group))].map((label) => ({
+    label,
+    items: matching.filter((item) => item.group === label),
+  }));
+});
 function keys(id: ShortcutId) { return shortcutKeys(props.bindings[id]); }
 function rows(id: ShortcutId) { const values: (string | null)[] = [...keys(id)]; if (!values.length || recording.value?.id === id && recording.value.index === values.length) values.push(null); return values; }
 function editing(id: ShortcutId, index: number) { return recording.value?.id === id && recording.value.index === index; }
@@ -51,6 +85,21 @@ function resetAll() { cancel(); emit('change', { ...defaultShortcutBindings }); 
       <p>{{ t('点击组合键或铅笔图标修改，按 Esc 取消。修改立即生效并保存在当前设备。') }}</p>
       <button type="button" class="shortcut-reset-all" @click="resetAll"><RotateCcw :size="13" />{{ t('恢复全部默认') }}</button>
     </div>
+    <div v-if="filterText || initialFilter !== undefined" class="settings-shortcut-filter tano-field" @click="focusFilter">
+      <Search :size="14" />
+      <input
+        ref="filterInput"
+        v-model="filterText"
+        type="search"
+        :placeholder="t('筛选快捷键…')"
+        :aria-label="t('筛选快捷键')"
+        @keydown.esc="onFilterEscape"
+      />
+      <button v-if="filterText" type="button" class="settings-text-button" @click="filterText = ''">
+        {{ t('清除') }}
+      </button>
+    </div>
+    <p v-if="!groups.length" class="settings-search-empty">{{ t('没有找到匹配的快捷键') }}</p>
     <section v-for="group in groups" :key="group.label" class="settings-section" :aria-label="group.label + t('快捷键')">
       <h3>{{ group.label }}</h3>
       <p v-if="group.items.every(item => 'readOnly' in item)" class="shortcut-builtin-note">{{ t('以下为系统和编辑器内置按键，按使用场景显示，不在此处修改。') }}</p>
@@ -84,6 +133,10 @@ function resetAll() { cancel(); emit('change', { ...defaultShortcutBindings }); 
 </template>
 <style>
 .shortcut-settings-actions { display: flex; align-items: flex-start; gap: 20px; margin-bottom: 24px; }
+.settings-shortcut-filter { display: flex; width: 100%; gap: 8px; margin-bottom: 20px; }
+.settings-shortcut-filter > svg { flex-shrink: 0; }
+.settings-shortcut-filter input::-webkit-search-cancel-button { display: none; }
+.settings-shortcut-filter .settings-text-button { flex-shrink: 0; }
 .shortcut-settings-actions p { flex: 1; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.8; }
 .shortcut-reset-all { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; min-height: 28px; padding: 4px 0; color: var(--muted); background: transparent; font-size: 12px; }
 .shortcut-reset-all:hover { color: var(--text); }

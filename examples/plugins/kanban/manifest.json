@@ -11,5 +11,28 @@
   "networkOrigins": [],
   "nativeCommands": [],
   "commands": [{ "id": "open", "label": "打开任务看板", "menus": ["workspace"] }],
-  "views": [{ "id": "board", "label": "任务看板", "location": "sidebar" }]
+  "views": [{ "id": "board", "label": "任务看板", "location": "sidebar" }],
+  "settingsSections": [{ "id": "display", "label": "显示偏好" }],
+  "settingsSchema": [
+    {
+      "key": "default-lane",
+      "label": "新建任务默认列",
+      "type": "select",
+      "default": "todo",
+      "scope": "workspace",
+      "section": "display",
+      "options": [
+        { "value": "todo", "label": "待办" },
+        { "value": "doing", "label": "进行中" }
+      ]
+    },
+    {
+      "key": "compact-cards",
+      "label": "紧凑卡片密度",
+      "type": "boolean",
+      "default": false,
+      "scope": "device",
+      "section": "display"
+    }
+  ]
 }

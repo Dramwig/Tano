@@ -6,10 +6,12 @@ import DocumentInspector from '../components/DocumentInspector.vue';
 import { createMarkdownEditorCommands } from './commands';
 import MarkdownEditorTopbarTools from './MarkdownEditorTopbarTools.vue';
 import MarkdownPane from './MarkdownPane.vue';
+import { createMarkdownSettingsContributions } from './settings';
 
 export const markdownEditorContribution: FactoryContributionDefinition = {
   id: 'editor.markdown',
-  create: () => ({
+  create: ({ store }) => ({
+    ...createMarkdownSettingsContributions(store),
     fileHandlers: [{
       id: 'editor.markdown',
       component: MarkdownPane,

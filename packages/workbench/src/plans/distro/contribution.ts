@@ -16,6 +16,7 @@ import CalendarToolbar from './CalendarToolbar.vue';
 import PlanConnectionsHost from './PlanConnectionsHost.vue';
 import PlanNavigation from './PlanNavigation.vue';
 import PlanSidebar from './PlanSidebar.vue';
+import { createPlanSettingsContributions } from './settings';
 
 const PlanArchiveDialog = defineAsyncComponent(
   () => import('../components/PlanArchiveDialog.vue'),
@@ -34,7 +35,9 @@ export const plansContribution: FactoryContributionDefinition = {
   create: ({ pinia, store }) => {
     const plans = () => usePlanStore(pinia);
     const planSync = () => usePlanSyncStore(pinia);
+    const planSettings = createPlanSettingsContributions();
     return {
+      ...planSettings,
       tabViews: [{
         id: CALENDAR_TAB_ID, component: CalendarPane, auxiliaryTopbar: true, home: true,
         topbar: { hideBreadcrumb: true },

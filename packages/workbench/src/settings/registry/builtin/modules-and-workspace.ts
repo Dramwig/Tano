@@ -1,0 +1,430 @@
+// SPDX-License-Identifier: Apache-2.0
+import {
+  FolderCog,
+  Info,
+  Keyboard,
+  Sparkles,
+  Terminal,
+} from 'lucide-vue-next';
+import { isFeatureEnabled } from '../../../features';
+import { shortcutDefinitions, shortcutPreferenceKey, type ShortcutBindings } from '../../../shell/navigation/shortcuts';
+import {
+  defaultWorkspaceSettings,
+  type WorkspaceSettingKey,
+  type WorkspaceSettings,
+  type WorkspaceSettingsPatch,
+} from '../../../workspace/workspace-settings';
+import type { SettingsSectionDefinition, TrustedSettingDefinition } from '../types';
+
+export interface ModulesAndWorkspaceBindings {
+  getShortcuts(): ShortcutBindings;
+  setShortcuts(bindings: ShortcutBindings): void;
+  isSshVisible(): boolean;
+  hasWorkspace(): boolean;
+  getWorkspaceId(): string | undefined;
+  isWebMode(): boolean;
+  getWorkspaceSettings(): WorkspaceSettings | undefined;
+  patchWorkspaceSetting(workspaceId: string, patch: WorkspaceSettingsPatch): void;
+  getWorkspacePages(): readonly { id: string; label: string }[];
+}
+
+export function createModulesAndWorkspaceSections(
+  bindings: ModulesAndWorkspaceBindings,
+): SettingsSectionDefinition[] {
+  return [
+    {
+      id: 'shortcuts',
+      group: 'shortcuts',
+      label: '快捷键',
+      icon: Keyboard,
+      order: 10,
+      legacyPage: 'shortcuts',
+    },
+    {
+      id: 'module.assistant',
+      group: 'modules',
+      label: '助手',
+      description: '配置 AI 模型连接、对话上下文与助手行为。',
+      icon: Sparkles,
+      order: 10,
+      owner: { kind: 'builtin', id: 'tano.assistant', name: '助手' },
+      legacyPage: 'assistant',
+    },
+    {
+      id: 'module.ssh',
+      group: 'modules',
+      label: 'SSH 远程',
+      description: '管理远程 SSH 主机、连接保活与文件操作行为。',
+      icon: Terminal,
+      order: 30,
+      owner: { kind: 'builtin', id: 'tano.ssh', name: 'SSH 远程' },
+      legacyPage: 'ssh',
+      isVisible: () => isFeatureEnabled('sshRemoteWorkspace') && bindings.isSshVisible(),
+    },
+    {
+      id: 'workspace.general',
+      group: 'workspace',
+      label: '基本设置',
+      icon: FolderCog,
+      order: 10,
+      legacyPage: 'workspace',
+      isVisible: () => bindings.hasWorkspace(),
+    },
+    {
+      id: 'about',
+      group: 'about',
+      label: '关于同页',
+      icon: Info,
+      order: 10,
+      legacyPage: 'about',
+    },
+  ];
+}
+
+export function createModulesAndWorkspaceSettings(
+  bindings: ModulesAndWorkspaceBindings,
+): TrustedSettingDefinition[] {
+  function emitWorkspacePatch<K extends WorkspaceSettingKey>(
+    key: K,
+    value: WorkspaceSettings[K],
+  ) {
+    const id = bindings.getWorkspaceId();
+    if (!id) return;
+    const previous = (bindings.getWorkspaceSettings() ?? defaultWorkspaceSettings)[key];
+    bindings.patchWorkspaceSetting(id, { key, value, previous } as WorkspaceSettingsPatch);
+  }
+
+  const settings: TrustedSettingDefinition[] = [
+    {
+      key: 'shortcuts.bindings',
+      type: 'custom',
+      scope: 'user',
+      section: 'shortcuts',
+      order: 1,
+      label: '快捷键绑定',
+      deprecated: true,
+      storage: { legacyKey: shortcutPreferenceKey },
+      backing: {
+        get: () => bindings.getShortcuts(),
+        set: (value) => bindings.setShortcuts(value as ShortcutBindings),
+      },
+    },
+    ...shortcutDefinitions.map<TrustedSettingDefinition>((item, idx) => ({
+      key: `shortcuts.${item.id}`,
+      type: 'custom',
+      scope: 'user',
+      section: 'shortcuts',
+      order: 10 + idx,
+      label: item.label,
+      description: 'scope' in item ? item.scope : undefined,
+      keywords: 'shortcut keybinding keyboard',
+      legacySearchId: `shortcut-${item.id}`,
+      legacyPage: 'shortcuts',
+    })),
+    {
+      key: 'assistant.connections',
+      type: 'custom',
+      scope: 'user',
+      section: 'module.assistant',
+      order: 10,
+      label: '模型连接',
+      description: '管理助手使用的 API 或 CLI 连接。',
+      keywords: 'assistant model connection API CLI',
+      legacySearchId: 'assistant-connections',
+      legacyPage: 'assistant',
+    },
+    {
+      key: 'assistant.autoReferenceActiveFile',
+      type: 'custom',
+      scope: 'device',
+      section: 'module.assistant',
+      order: 20,
+      label: '默认引用当前页面文件',
+      description: '打开助手时自动将当前打开的文档或数据表加入参考上下文；关闭后仍可手动 @ 引用或选中文本提问。',
+      keywords: 'assistant context reference active file document table',
+      storage: { legacyKey: 'tano.preference.assistantAutoReferenceActiveFile' },
+      legacySearchId: 'assistant-auto-reference-file',
+      legacyPage: 'assistant',
+    },
+    {
+      key: 'assistant.codingMode',
+      type: 'custom',
+      scope: 'device',
+      section: 'module.assistant',
+      order: 30,
+      label: '编程模式',
+      description: '允许助手在审批后执行工作区终端命令与代码任务。',
+      keywords: 'assistant coding shell terminal mode 编程 终端',
+      platforms: ['desktop'],
+      storage: { legacyKey: 'tano.preference.assistantCodingMode' },
+      legacySearchId: 'assistant-coding-mode',
+      legacyPage: 'assistant',
+    },
+    {
+      key: 'ssh.hosts',
+      type: 'custom',
+      scope: 'device',
+      section: 'module.ssh',
+      order: 10,
+      label: 'SSH 远程主机',
+      description: '管理已保存的远程主机与免密/密钥连接配置。',
+      keywords: 'ssh remote host sftp server 远程 主机 服务器',
+      platforms: ['desktop'],
+      legacySearchId: 'ssh-hosts',
+      legacyPage: 'ssh',
+      isVisible: () => isFeatureEnabled('sshRemoteWorkspace') && bindings.isSshVisible(),
+    },
+    {
+      key: 'ssh.trashMode',
+      type: 'custom',
+      scope: 'device',
+      section: 'module.ssh',
+      order: 20,
+      label: '远程删除方式',
+      description: '选择在 SSH 工作区删除文件时移入远程回收站或永久删除。',
+      keywords: 'ssh trash delete remote 回收站 删除',
+      platforms: ['desktop'],
+      legacySearchId: 'ssh-trash-mode',
+      legacyPage: 'ssh',
+      isVisible: () => isFeatureEnabled('sshRemoteWorkspace') && bindings.isSshVisible(),
+    },
+    {
+      key: 'workspace.name',
+      type: 'string',
+      scope: 'workspace',
+      section: 'workspace.general',
+      order: 10,
+      label: '工作区名称',
+      description: '最多 65 个字符，显示在侧栏和工作区菜单中。',
+      keywords: 'workspace name',
+      default: '',
+      legacySearchId: 'workspace-name',
+      legacyPage: 'workspace',
+      backing: {
+        get: () => bindings.getWorkspaceSettings()?.name ?? '',
+        set: (value) => emitWorkspacePatch('name', String(value)),
+      },
+    },
+    {
+      key: 'workspace.icon',
+      type: 'custom',
+      scope: 'workspace',
+      section: 'workspace.general',
+      order: 20,
+      label: '图标',
+      description: '选择内置图标、表情符号或上传图片，显示在侧栏和工作区菜单中。',
+      keywords: 'workspace icon emoji',
+      default: '',
+      legacySearchId: 'workspace-icon',
+      legacyPage: 'workspace',
+      backing: {
+        get: () => bindings.getWorkspaceSettings()?.icon ?? '',
+        set: (value) => emitWorkspacePatch('icon', String(value)),
+      },
+    },
+    {
+      key: 'workspace.homePageId',
+      type: 'select',
+      scope: 'workspace',
+      section: 'workspace.general',
+      order: 30,
+      label: '默认打开页面',
+      description: '首次打开时进入此页面；已有会话会恢复上次打开的标签页。',
+      keywords: 'home page default',
+      default: '',
+      options: [{ value: '', label: '未设置' }],
+      getOptions: () => [
+        { value: '', label: '未设置' },
+        ...bindings.getWorkspacePages().map((page) => ({ value: page.id, label: page.label })),
+      ],
+      legacySearchId: 'workspace-home-page',
+      legacyPage: 'workspace',
+      backing: {
+        get: () => bindings.getWorkspaceSettings()?.homePageId ?? '',
+        set: (value) => emitWorkspacePatch('homePageId', String(value)),
+      },
+    },
+    {
+      key: 'workspace.pageTitleSource',
+      type: 'select',
+      scope: 'workspace',
+      section: 'workspace.general',
+      order: 40,
+      label: '页面标题来源',
+      description: '适用于当前工作区的所有页面。仅“YAML title 优先”在字段为空或无效时使用文件名。',
+      keywords: 'title source filename YAML',
+      default: 'frontmatter-first',
+      options: [
+        { value: 'filename', label: '文件名' },
+        { value: 'frontmatter', label: 'YAML title' },
+        { value: 'frontmatter-first', label: 'YAML title 优先' },
+      ],
+      legacySearchId: 'workspace-title-source',
+      legacyPage: 'workspace',
+      backing: {
+        get: () => bindings.getWorkspaceSettings()?.pageTitleSource ?? 'frontmatter-first',
+        set: (value) =>
+          emitWorkspacePatch('pageTitleSource', value as WorkspaceSettings['pageTitleSource']),
+      },
+    },
+    {
+      key: 'workspace.folderHomeFileName',
+      type: 'select',
+      scope: 'workspace',
+      section: 'workspace.general',
+      order: 50,
+      label: '文件夹首页',
+      description: '点击文件夹名称打开直属首页，点击图标展开。首页文件在文件树中隐藏，不移动或修改文件。',
+      keywords: 'README _index index folder home',
+      default: 'README.md',
+      options: [
+        { value: 'README.md', label: 'README.md' },
+        { value: '_index.md', label: '_index.md' },
+        { value: 'index.md', label: 'index.md' },
+        { value: '', label: '不启用' },
+      ],
+      legacySearchId: 'workspace-folder-home',
+      legacyPage: 'workspace',
+      backing: {
+        get: () => bindings.getWorkspaceSettings()?.folderHomeFileName ?? 'README.md',
+        set: (value) =>
+          emitWorkspacePatch(
+            'folderHomeFileName',
+            value as WorkspaceSettings['folderHomeFileName'],
+          ),
+      },
+    },
+    {
+      key: 'workspace.showPlan',
+      type: 'boolean',
+      scope: 'workspace',
+      section: 'workspace.general',
+      order: 60,
+      label: '显示计划',
+      description: '在侧栏显示计划与日历入口。',
+      keywords: 'sidebar plan calendar',
+      default: true,
+      legacySearchId: 'workspace-show-plan',
+      legacyPage: 'workspace',
+      backing: {
+        get: () => bindings.getWorkspaceSettings()?.showPlan !== false,
+        set: (value) => emitWorkspacePatch('showPlan', Boolean(value)),
+      },
+    },
+    {
+      key: 'workspace.showGraph',
+      type: 'boolean',
+      scope: 'workspace',
+      section: 'workspace.general',
+      order: 70,
+      label: '显示关系图谱',
+      description: '在侧栏顶部显示关系图谱入口。',
+      keywords: 'sidebar graph',
+      default: true,
+      legacySearchId: 'workspace-show-graph',
+      legacyPage: 'workspace',
+      backing: {
+        get: () => bindings.getWorkspaceSettings()?.showGraph !== false,
+        set: (value) => emitWorkspacePatch('showGraph', Boolean(value)),
+      },
+    },
+    {
+      key: 'workspace.showPlugins',
+      type: 'boolean',
+      scope: 'workspace',
+      section: 'workspace.general',
+      order: 80,
+      label: '显示插件',
+      description: '在侧栏显示已安装插件与插件管理入口。',
+      keywords: 'sidebar plugins',
+      default: true,
+      legacySearchId: 'workspace-show-plugins',
+      legacyPage: 'workspace',
+      backing: {
+        get: () => bindings.getWorkspaceSettings()?.showPlugins !== false,
+        set: (value) => emitWorkspacePatch('showPlugins', Boolean(value)),
+      },
+    },
+    {
+      key: 'workspace.showCollaborationViews',
+      type: 'boolean',
+      scope: 'workspace',
+      section: 'workspace.general',
+      order: 90,
+      label: '显示协作应用',
+      description: '在侧栏显示聊天等协作入口，不影响账户收件箱。',
+      keywords: 'sidebar collaboration chat inbox',
+      default: true,
+      platforms: ['web'],
+      legacySearchId: 'workspace-show-collaboration-views',
+      legacyPage: 'workspace',
+      isVisible: () => bindings.isWebMode(),
+      backing: {
+        get: () => bindings.getWorkspaceSettings()?.showCollaborationViews !== false,
+        set: (value) => emitWorkspacePatch('showCollaborationViews', Boolean(value)),
+      },
+    },
+    {
+      key: 'workspace.export',
+      type: 'custom',
+      scope: 'workspace',
+      section: 'workspace.general',
+      order: 100,
+      label: '工作区内容',
+      description: '将已保存的 Markdown、附件和工作区设置导出为 ZIP，保留文件夹结构。',
+      keywords: 'export ZIP backup',
+      legacySearchId: 'workspace-export',
+      legacyPage: 'workspace',
+    },
+    {
+      key: 'workspace.id',
+      type: 'custom',
+      scope: 'workspace',
+      section: 'workspace.general',
+      order: 110,
+      label: '工作区 ID',
+      keywords: 'workspace id identifier',
+      legacySearchId: 'workspace-id',
+      legacyPage: 'workspace',
+    },
+    {
+      key: 'workspace.delete',
+      type: 'custom',
+      scope: 'workspace',
+      section: 'workspace.general',
+      order: 120,
+      label: '删除当前工作区',
+      description: '移除当前设备上的工作区注册。',
+      keywords: 'workspace delete remove',
+      legacySearchId: 'workspace-delete',
+      legacyPage: 'workspace',
+    },
+    {
+      key: 'about.updates',
+      type: 'custom',
+      scope: 'device',
+      section: 'about',
+      order: 10,
+      label: '版本与更新',
+      description: '检查并安装同页更新。',
+      keywords: 'version update compatibility 兼容 兼容性',
+      legacySearchId: 'about-updates',
+      legacyPage: 'about',
+    },
+    {
+      key: 'about.links',
+      type: 'custom',
+      scope: 'device',
+      section: 'about',
+      order: 20,
+      label: '资源与支持',
+      description: '打开官网、使用文档、发行说明、反馈问题，或访问 GitHub 仓库。',
+      keywords:
+        'website docs documentation help release notes changelog feedback issue GitHub repository repo source tano.page 官网 文档 帮助 更新日志 反馈 仓库 源码',
+      legacySearchId: 'about-links',
+      legacyPage: 'about',
+    },
+  ];
+
+  return settings;
+}

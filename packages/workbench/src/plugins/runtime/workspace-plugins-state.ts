@@ -45,6 +45,11 @@ import { useWorkbenchContributions } from '../../shell/contributions/registry';
 import { resolveOverlayExtension, type WorkbenchOverlaySnapshot } from '../../runtime';
 import type { WorkspacePluginsStateDeps, WorkspacePluginsStatePort } from '../../stores/workspace-plugins-port';
 import { WorkspacePluginRuntime } from '../workspace-plugin-runtime';
+import type { PluginChange } from '../workspace-plugins';
+import {
+  buildPluginSettingsContributions,
+  createPluginHostSettingsBridge,
+} from './plugin-settings-bridge';
 import { PLUGINS_TAB_ID } from '../workspace-plugins';
 
 export type { PluginUiDialogRequest, PluginUiToastItem, PluginEditorBridge, WorkspacePluginsStateDeps };
@@ -185,11 +190,42 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
       assertInstance,
     );
 
+  let changePluginRef: ((change: PluginChange) => Promise<void>) | undefined;
+  let notifyPluginSettingsChangedRef:
+    | ((
+        pluginId: string,
+        keys: string[],
+        nextSettings?: Record<string, unknown>,
+        options?: { source?: 'external' | 'plugin' },
+      ) => void)
+    | undefined;
+
+  const pluginSettingsBridgeDeps = {
+    getPrincipal: () => runtime.plugins?.principal ?? 'device',
+    getWorkspace: () => workspace.value,
+    getInstalledPlugins: () => installedPlugins.value,
+    canManagePlugins: () => canManagePlugins.value,
+    changePlugin: async (change: PluginChange) => {
+      if (changePluginRef) await changePluginRef(change);
+    },
+    notifySettingsChanged: (
+      pluginId: string,
+      keys: string[],
+      nextSettings?: Record<string, unknown>,
+      options?: { source?: 'external' | 'plugin' },
+    ) => {
+      notifyPluginSettingsChangedRef?.(pluginId, keys, nextSettings, options);
+    },
+  };
+  const pluginHostSettingsBridge = createPluginHostSettingsBridge(pluginSettingsBridgeDeps);
+
   const pluginServices = new WorkspacePluginRuntime({
     adapter,
     services: {
       ...runtime.plugins,
       host: pluginHostEnvironment,
+      hostMode: adapter.mode === 'demo' ? 'demo' : adapter.mode === 'web' ? 'web' : 'local',
+      settings: pluginHostSettingsBridge,
     },
     serial,
     refresh: refreshObjects,
@@ -208,7 +244,37 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     },
   });
   const { policy: pluginHost, executor: pluginExecutor, developer: pluginDeveloper } = pluginServices;
+  changePluginRef = async (change) => {
+    const current = workspace.value;
+    if (current) await pluginServices.changePlugin(change, current.id);
+  };
+  notifyPluginSettingsChangedRef = (pluginId, keys, nextSettings, options) => {
+    pluginExecutor.notifySettingsChanged(pluginId, keys, nextSettings, options);
+  };
+  let withdrawPluginSettings: (() => Promise<void>) | undefined;
+  function syncPluginSettingsContributions() {
+    void withdrawPluginSettings?.().catch(() => {});
+    withdrawPluginSettings = undefined;
+    if (!pluginsEnabled.value) return;
+    const { sections, settings } = buildPluginSettingsContributions(
+      pluginSettingsBridgeDeps,
+      installedPlugins.value,
+    );
+    if (!sections.length && !settings.length) return;
+    withdrawPluginSettings = contributions.register(
+      {
+        id: 'plugins.settings',
+        contributions: {
+          settingSections: sections,
+          settings,
+        },
+      },
+      true,
+    );
+  }
+  watch([pluginsEnabled, installedPlugins], syncPluginSettingsContributions, { immediate: true });
   onScopeDispose(() => {
+    void withdrawPluginSettings?.().catch(() => {});
     pluginServices.dispose();
   });
 

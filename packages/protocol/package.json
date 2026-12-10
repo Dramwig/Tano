@@ -24,6 +24,7 @@
     "./plugin-data": "./src/domain/plugin-data.ts",
     "./plugin-sdk": "./src/domain/plugin-sdk.ts",
     "./sdk-capabilities": "./src/modules/sdk-capabilities.ts",
+    "./settings": "./src/settings/index.ts",
     "./ui-tree": "./src/domain/ui-tree/index.ts",
     "./untrusted-data": "./src/domain/untrusted-data.ts",
     "./workspace-comments": "./src/domain/workspace-comments.ts",

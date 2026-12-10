@@ -67,7 +67,10 @@ npm run plugin -- verify ./artifacts/my-vue-plugin/my-vue-plugin-1.0.0.tano-plug
 
 除返回取消函数的回调注册方法外，下表方法都返回 Promise。宿主拒绝的错误携带稳定结构化错误码 `error.code`（`PERMISSION_DENIED`、`INVALID_ARGUMENT`、`NOT_FOUND`、`READ_ONLY`、`CONFLICT`、`STALE_BASELINE`、`CURSOR_EXPIRED`、`QUOTA_EXCEEDED`、`RATE_LIMITED`、`TIMEOUT`、`UNAVAILABLE`、`INSTANCE_STOPPED`、`INTERNAL_ERROR`）与 `error.retryable` 布尔标志，请用 `error.code` 分支处理，不依赖完整中文消息，不自动重试可能已生效的写操作。文件 ID 独立于路径；切换工作区、停用、版本变化或权限撤销会触发优雅卸载回调（`tano.lifecycle.onDeactivate` 或模块导出 `deactivate()`，最多等待 800 ms），随后销毁实例和取消待处理调用。每次操作重新核对当前用户权限。
 
-可执行清单支持 `settingsSchema`（`string` / `number` / `boolean` / `select` 字段数组，最多 30 项），宿主在插件详情「设置」页自动生成表单控件并在 `tano.context()` 中合并默认值；支持 `activationEvents`（`onStartup` / `onCommand:<id>` / `onView:<id>` / `onFile:<ext>`），省略时默认启动激活，声明按需事件时宿主保持待唤醒态并在首次触发命令、视图或文件打开器时懒加载实例。
+可执行清单支持 `settingsSchema`（`string` / `number` / `boolean` / `select` / `text` / `string-list`（最多 50 项）/ `color`（`#rrggbb`）字段数组，最多 30 项；不支持 `custom`）及可选 `settingsSections`（最多 15 项分组）。每个字段可声明可选 `scope`（`device` / `user` / `workspace`，省略时用户级插件默认 `user`、工作区级插件默认 `workspace`；**注意：用户级安装的插件暂不支持写入工作区规则，其声明的 `scope: "workspace"` 字段本期统一按 `user` 存储**）、`section`、`order`、`keywords`、`step`、`placeholder`、`enabledWhen`（只能引用本插件已声明的其他字段）。
+- **界面渲染（dev 门控）**：在 `dev` 通道启用 `settingsRegistry` 后，宿主在设置面板「功能模块」页中统一渲染声明式表单、提供全局搜索与作用域标示；在 `stable` 通道下仍于插件中心插件详情页渲染表单。
+- **向后兼容与版本要求**：旧版宿主的清单校验使用 `additionalProperties: false`，若插件在清单中使用了 `scope`、`section`、`order`、`keywords`、`step`、`placeholder`、`enabledWhen`、`settingsSections`、`views[].searchTerms` 或新增字段类型（`text` / `string-list` / `color`），**在旧版宿主上会安装失败**。使用这些新字段的插件应声明 `engines.tano` 的最低版本，并在运行时通过 `hostInfo().capabilities.includes('settings.sdk')` 检测 `tano.settings.*` 支持情况。未调用 `tano.settings.onDidChange` 的旧插件在设置修改后仍会沿用自动重启行为以重新读取 `tano.context().settings`；调用过 `onDidChange` 的插件将改为接收增量变更通知而不重启。
+- **安全约束**：设置值均以明文存储，`workspace` 作用域会随工作区文件同步/提交，**请勿在设置项中存放 API Key 或密钥**（需要凭据请使用凭据代理 `connections` 或设置视图独立存储）。支持 `activationEvents`（`onStartup` / `onCommand:<id>` / `onView:<id>` / `onFile:<ext>`），省略时默认启动激活，声明按需事件时宿主保持待唤醒态并在首次触发命令、视图或文件打开器时懒加载实例（修改设置不会唤醒待唤醒态插件）。
 
 `PluginJson` 只能为普通 JSON 值；不要传 Vue Proxy、函数、循环引用、DOM、Map、BigInt 或凭据。包上限 4 MiB、本机状态 256 KiB、共享设置 32 KiB；日志最多 100 条。启动超时 15 秒，前台交互超时 30 秒，超时实例停止。具体约束见 [宿主](../../packages/workbench/src/plugins/host.ts) 和 [格式协议](../../packages/protocol/src/plugins/extensions.ts)。
 
@@ -76,6 +79,9 @@ npm run plugin -- verify ./artifacts/my-vue-plugin/my-vue-plugin-1.0.0.tano-plug
 | 方法 | 参数与返回 | 约束 |
 | --- | --- | --- |
 | `context()` | `{ workspaceId, pluginId, settings }` | 返回当前实例的 JSON 副本（自动合并 `settingsSchema` 默认值） |
+| `settings.get(key?)` | 单值或全部有效值 | 返回已合并默认值的最新有效设置 |
+| `settings.set(key, value)` | `Promise<void>` | 写入本插件声明的设置项（按字段 `scope` 存储；无权限写工作区项时抛出 `code: "settings_forbidden"`；无需额外 permission） |
+| `settings.onDidChange(cb)` | 取消函数 | 在设置面板修改、跨窗口同步或工作区重载时推送 `{ keys }` |
 | `hostInfo()` | `{ coreVersion, apiVersion, platform, capabilities }` | 宿主核心版本、API 次版本、平台与能力清单 |
 | `lifecycle.onDeactivate(handler)` | 返回取消函数 | 实例优雅停用/卸载/切工作区前执行清理回调（800 ms 超时） |
 | `assets.list()` | `string[]` | 列出当前插件 v2 ZIP 包内 `assets/bin/*` 二进制资产相对路径（只读，无需额外权限） |
@@ -178,7 +184,7 @@ await tano.documents.edit(fileId, [{ from: document.content.length,
 | UI 的 `tanoView.postMessage(message)` | Promise<void> | 向自身 Worker 发消息，最多 16 KiB |
 | UI 的 `tanoView.onState(handler)` | 取消订阅函数 | 订阅 JSON 状态 |
 
-UI 没有文档、网络、本机存储或 Tauri API；Worker 读取后推送。React useEffect 返回 onState 的取消函数。视图 id 必须在清单中声明，位置支持 `panel` / `tab` / `sidebar` / `settings` / `documentSidebar`（当前文档右侧检查器标签） / `documentHeader`（文档正文顶部隔离条） / `documentFooter`（文档正文底部隔离条）；`location: "tab"` 的视图可额外声明 `layout: "fill"`（默认 `"contained"`）以启用全高无内边距填充并隐藏冗余表面标题。插件也可通过清单 `fileHandlers` 声明复合后缀 Markdown（`mode: "editor"`，需 `documents.read`）或非 Markdown 附件（`mode: "preview"`，需 `attachments.read`）的通用文件打开器；打开时宿主调用声明的 `command` 并传入 `{ workspaceId, fileId, viewAlreadyOpen? }`。宿主 DOM、编辑器 schema 和任意原生命令不属于此 SDK。
+UI 没有文档、网络、本机存储或 Tauri API；Worker 读取后推送。React useEffect 返回 onState 的取消函数。视图 id 必须在清单中声明，位置支持 `panel` / `tab` / `sidebar` / `settings`（渲染在该插件设置模块页的声明式表单下方，可附带 `searchTerms` ≤ 200 字符参与设置搜索） / `documentSidebar`（当前文档右侧检查器标签） / `documentHeader`（文档正文顶部隔离条） / `documentFooter`（文档正文底部隔离条）；`location: "tab"` 的视图可额外声明 `layout: "fill"`（默认 `"contained"`）以启用全高无内边距填充并隐藏冗余表面标题。插件也可通过清单 `fileHandlers` 声明复合后缀 Markdown（`mode: "editor"`，需 `documents.read`）或非 Markdown 附件（`mode: "preview"`，需 `attachments.read`）的通用文件打开器；打开时宿主调用声明的 `command` 并传入 `{ workspaceId, fileId, viewAlreadyOpen? }`。宿主 DOM、编辑器 schema 和任意原生命令不属于此 SDK。
 
 自定义标签页可调用 `views.setHeader(id, { title, status?, statusAfter?, previewInfo?, actions })`，由宿主在面包屑左侧显示标题、右侧显示操作。标题最多 200 字符，状态最多 80 字符，操作最多 10 项；`statusAfter` 是放置状态的操作 ID。每项为 `{ id, label, icon?, disabled?, accept?, group? }`，图标限 `open/previous/next/minus/plus/fit/info`。`group`（最多 40 字符）将低频操作按组收进右侧“…”弹层；未指定分组的操作保留在面包屑行。`previewInfo: { label, detail }` 在面包屑标题后显示预览状态图标，悬浮、聚焦或点击展开详情；标签最多 80 字符，详情最多 2000 字符，均为纯文本。页眉状态独立于 `renderCustom` 内容状态。点击操作通过 `onMessage` 收到 `{ type:'header-action', action:id }`。
 

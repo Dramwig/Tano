@@ -9,6 +9,7 @@ import UpdatePanel from '../../updates/components/UpdatePanel.vue';
 import { advisoryNeedsAttention } from '../../updates/update-view';
 import { settingsPanelContextKey } from './settings-context';
 
+const aboutProps = defineProps<{ hideDeveloperMode?: boolean }>();
 const { window } = useWindowContext();
 const ctx = inject(settingsPanelContextKey);
 if (!ctx) throw new Error('Settings panel context is required');
@@ -161,7 +162,7 @@ onBeforeUnmount(() => clearTimeout(versionCopiedTimer));
     </section>
 
     <section
-      v-if="showDeveloperMode"
+      v-if="showDeveloperMode && !aboutProps.hideDeveloperMode"
       class="settings-section"
       aria-labelledby="settings-about-developer"
     >

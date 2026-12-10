@@ -11,6 +11,7 @@ import type {
 import type { Component, ObjectDirective, Ref, ShallowRef } from 'vue';
 import type { SettingsPage, WorkbenchView, WorkbenchViewTab } from '../../runtime';
 import type { SettingsSnapshot } from '../../settings/settings-window';
+import type { SettingsSectionDefinition, TrustedSettingDefinition } from '../../settings/registry';
 import type { DocumentTab, ObjectRecord, OpenDocument } from '../../stores/workspace-types';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import type { UiTreeSubtreeProvider } from '../../ui-tree/registry';
@@ -324,6 +325,8 @@ export interface WorkbenchContributions {
   commands: CommandContribution;
   commandSources: CommandSource;
   settingsPages: SettingsPage;
+  settingSections: SettingsSectionDefinition;
+  settings: TrustedSettingDefinition;
   regions: { id: string; component: Component; isModalOpen?(): boolean };
   services: WorkbenchServiceContribution;
   uiTreeProviders: { id: string; create(deps: WorkbenchUiTreeBindingDeps): UiTreeSubtreeProvider };

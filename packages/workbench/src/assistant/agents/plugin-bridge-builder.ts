@@ -32,6 +32,12 @@ import {
   executeUiTreeAssistantTool,
   UI_TREE_TOOL_NAMES,
 } from '../../ui-tree';
+import {
+  buildSettingsAssistantTools,
+  executeSettingsAssistantTool,
+  resolveWorkbenchSettingsService,
+  SETTINGS_TOOL_NAMES,
+} from '../../settings/registry';
 import type { useWorkspaceStore } from '../../stores/workspace';
 
 const PLUGIN_OPS_TOOL_NAMES = new Set([
@@ -272,6 +278,17 @@ export function buildAssistantPluginBridge(options: {
       });
     }
   }
+  const settingsService =
+    !inline && !background && isFeatureEnabled('settingsRegistry')
+      ? resolveWorkbenchSettingsService()
+      : undefined;
+  if (settingsService) {
+    deferredToolGroups.push({
+      id: 'workbench_settings',
+      summary: '工作台设置：搜索当前生效的配置项，或在审批后修改工作台与模块设置',
+      tools: buildSettingsAssistantTools(),
+    });
+  }
   if (nativeDesktop) {
     deferredToolGroups.push({
       id: 'web',
@@ -378,6 +395,7 @@ export function buildAssistantPluginBridge(options: {
         isPluginTool: (name: string) =>
           (useUnifiedFiles && UNIFIED_FILE_TOOL_NAMES.has(name)) ||
           (!!uiTreeHost && UI_TREE_TOOL_NAMES.has(name)) ||
+          (!!settingsService && SETTINGS_TOOL_NAMES.has(name)) ||
           kernelToolNames.has(name) ||
           (nativeDesktop && name === 'web_fetch') ||
           (!inline && !background && ['memory_recall', 'memory_store', 'memory_trace', 'memory_forget'].includes(name)) ||
@@ -492,6 +510,13 @@ export function buildAssistantPluginBridge(options: {
               signal,
             });
             if (extResult) return extResult;
+          }
+          if (settingsService && SETTINGS_TOOL_NAMES.has(call.function.name)) {
+            return await executeSettingsAssistantTool(settingsService, call.function.name, args, {
+              workspaceId: expected.id,
+              runId,
+              readOnly: workspaceReadOnly,
+            });
           }
           if (call.function.name === 'inspect_plugins') {
             if (Object.keys(args).length) throw new Error('inspect_plugins 不接受参数');

@@ -147,7 +147,7 @@ Tano 的插件运行时采用 **Web-first** 设计（Worker + 双层 iframe 沙�
 3. **标准化契约细节**：
    - **前台结构化错误码**：统一 `TanoPluginError { code, message, retryable? }`，与服务端自动化对齐。
    - **按需激活与优雅卸载**：引入 `activationEvents` 和 2 秒超时 `deactivate()`。
-   - **配置表单化与多语言**：引入受限 JSON Schema `settingsSchema` 和 `nls` 多语言字典。
+   - **配置表单化与统一设置注册表**：`settingsSchema` 已扩展支持 `text` / `string-list` / `color`、`scope`（`device` / `user` / `workspace`）、`settingsSections`、`enabledWhen`、`views[].searchTerms` 与 `tano.settings.{get,set,onDidChange}`（明文存储，不用于存放密钥）；`nls` 多语言字典留待后续阶段。
    - **独立开放开发者生态**：拆分发布独立的 `@tano.page/plugin-sdk`（所有公共类型收敛至 `@tano/protocol`）与独立 CLI `tano-plugin` + 官方 `manifest.schema.json`。
 
 ---

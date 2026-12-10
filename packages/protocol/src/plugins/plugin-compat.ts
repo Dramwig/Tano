@@ -33,6 +33,7 @@ export const pluginErrorCodes = [
   'UNAVAILABLE',
   'INSTANCE_STOPPED',
   'INTERNAL_ERROR',
+  'settings_forbidden',
 ] as const;
 export type PluginErrorCode = typeof pluginErrorCodes[number];
 

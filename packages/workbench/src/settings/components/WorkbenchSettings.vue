@@ -25,6 +25,10 @@ function closeSettings() {
   if (windowContext.id === 'settings') void shell!.auxiliaryWindows.close('settings');
   else modals!.settingsPanel = false;
 }
+function openPluginDetailFromSettings(_pluginId: string) {
+  closeSettings();
+  store.value.openViewTab('view:plugins');
+}
 </script>
 <template>
     <SettingsPanel
@@ -109,6 +113,7 @@ function closeSettings() {
       @update:visual-font-size="visualFontSize = $event"
       @update:source-font-size="sourceFontSize = $event"
       @action="settingsAction"
+      @open-plugin-detail="openPluginDetailFromSettings"
     >
       <template #workspace-members-export>
         <component v-if="extensions.regions['workspace-members-export']" :is="extensions.regions['workspace-members-export']" :workspace="workspace" :mode="store.isDemo ? 'demo' : store.isWeb ? 'web' : 'local'" />

@@ -1,10 +1,16 @@
+import { isFeatureEnabled } from '../features';
+import { mapSettingsPageId } from './registry/navigation';
+
 export const settingsPagePreferenceKey = 'tano.preference.settingsPage';
 
-export function readSettingsPage(fallback = 'appearance'): string {
+export function readSettingsPage(fallback?: string): string {
+  const useRegistry = isFeatureEnabled('settingsRegistry');
+  const resolvedFallback = fallback ?? (useRegistry ? 'general' : 'appearance');
   try {
-    return window.localStorage.getItem(settingsPagePreferenceKey) || fallback;
+    const raw = window.localStorage.getItem(settingsPagePreferenceKey);
+    return raw ? mapSettingsPageId(raw, useRegistry) : resolvedFallback;
   } catch {
-    return fallback;
+    return resolvedFallback;
   }
 }
 

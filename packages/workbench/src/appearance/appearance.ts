@@ -66,7 +66,13 @@ export interface AppearanceBuiltins {
 }
 export interface AppearanceChoice { id: string; label: string }
 export type AppearanceSelection =
-  | { workspaceId: string; kind: AppearanceKind | 'preset' | 'remove-preset' | 'scope' | 'mode'; id: string }
+  | {
+      workspaceId: string;
+      kind: AppearanceKind | 'preset' | 'remove-preset' | 'scope' | 'mode';
+      id: string;
+      /** Optional explicit write target so editing personal preferences does not disable an active workspace override. */
+      target?: 'user' | 'workspace';
+    }
   | { workspaceId: string; kind: 'save-preset' };
 export interface AppearancePreview {
   mode: 'light' | 'dark';
@@ -97,6 +103,8 @@ export interface AppearanceSnapshot {
   canSavePreset?: boolean;
   recentPresetIds?: string[];
   selected: Record<AppearanceKind, string>;
+  /** Always reflects the user-layer selection even while a workspace override is active. */
+  userSelected?: Record<AppearanceKind, string>;
   active: Record<AppearanceKind, string>;
   color?: ColorThemeDefinition;
   layout?: LayoutThemeDefinition;
@@ -323,22 +331,49 @@ export class AppearanceController {
     }
     if (selection.kind === 'preset') {
       const preset = state.presets.find(item => item.id === selection.id);
-      if (preset && !preset.unavailable) this.saveSelection({ ...state.selected, ...preset.selected }, preset.id);
+      if (preset && !preset.unavailable) {
+        const base = selection.target === 'user' ? this.userPreferences().selected : state.selected;
+        this.saveSelection({ ...base, ...preset.selected }, preset.id, selection.target);
+      }
       return;
     }
     if (!appearanceKinds.includes(selection.kind) || !this.available(state, selection.kind, selection.id)) return;
-    this.saveSelection({ ...state.selected, [selection.kind]: selection.id });
+    const base = selection.target === 'user' ? this.userPreferences().selected : state.selected;
+    this.saveSelection({ ...base, [selection.kind]: selection.id }, undefined, selection.target);
   }
-  private saveSelection(selected: Record<AppearanceKind, string>, presetId?: string) {
+  private saveSelection(selected: Record<AppearanceKind, string>, presetId?: string, explicitTarget?: 'user' | 'workspace') {
     const state = this.state.value;
+    const writeToWorkspace =
+      explicitTarget === 'workspace'
+        ? Boolean(state.workspaceId)
+        : explicitTarget === 'user'
+          ? false
+          : state.scope === 'workspace';
+    if (explicitTarget === 'user' && state.scope === 'workspace') {
+      const currentUser = this.userPreferences();
+      const recentPresetIds = presetId
+        ? readPresetHistory([presetId, ...(currentUser.recentPresetIds ?? [])])
+        : currentUser.recentPresetIds;
+      const history = recentPresetIds?.length ? { recentPresetIds } : {};
+      this.write(this.userKey, { selected, mode: currentUser.mode, ...history });
+      this.activate({ ...state, userSelected: { ...selected } });
+      return;
+    }
     const recentPresetIds = presetId
       ? readPresetHistory([presetId, state.presetId, ...(state.recentPresetIds ?? [])]) : state.recentPresetIds;
     const history = recentPresetIds?.length ? { recentPresetIds } : {};
-    this.write(state.scope === 'workspace' ? this.workspaceKey(state.workspaceId) : this.userKey,
-      state.scope === 'workspace' ? { selected, enabled: true, ...history } : { selected, mode: this.userPreferences().mode, ...history });
-    this.activate({ ...state, selected, recentPresetIds, mode: this.userPreferences().mode });
+    this.write(writeToWorkspace ? this.workspaceKey(state.workspaceId) : this.userKey,
+      writeToWorkspace ? { selected, enabled: true, ...history } : { selected, mode: this.userPreferences().mode, ...history });
+    this.activate({
+      ...state,
+      scope: writeToWorkspace ? 'workspace' : state.scope,
+      selected,
+      recentPresetIds,
+      mode: this.userPreferences().mode,
+    });
   }
   private activate(next: AppearanceSnapshot) {
+    next.userSelected = { ...this.userPreferences().selected };
     next.color = this.colors.get(next.selected.color);
     next.layout = this.layouts.get(next.selected.layout);
     next.shape = this.shapes.get(next.selected.shape);

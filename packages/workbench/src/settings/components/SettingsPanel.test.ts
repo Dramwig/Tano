@@ -19,7 +19,16 @@ import { localePreferenceKey, readUiLocale } from '../../i18n/locale';
 import { settingsPagePreferenceKey } from '../settings-preference';
 import { preloadAllSettingsPages } from '../settings-pages';
 
-vi.mock('../../shell/components/sidebar/UpdatePanel.vue', () => ({
+vi.mock('../../features', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../features')>();
+  return {
+    ...actual,
+    isFeatureEnabled: (name: string) =>
+      name === 'settingsRegistry' ? false : actual.isFeatureEnabled(name as never),
+  };
+});
+
+vi.mock('../../updates/components/UpdatePanel.vue', () => ({
   default: { template: '<div class="update-panel-stub">应用更新</div>' },
 }));
 

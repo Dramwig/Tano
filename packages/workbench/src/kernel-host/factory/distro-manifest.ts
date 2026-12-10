@@ -31,6 +31,8 @@ export const FACTORY_CAPABILITY_NAMES = {
   commands: 'workbench.factory.commands',
   commandSources: 'workbench.factory.command-sources',
   settingsPages: 'workbench.factory.settings-pages',
+  settingSections: 'workbench.factory.setting-sections',
+  settings: 'workbench.factory.settings',
   regions: 'workbench.factory.regions',
   services: 'workbench.factory.services',
   uiTreeProviders: 'workbench.factory.ui-tree',
@@ -64,6 +66,8 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
         cap.documentToolItems,
         cap.commandSources,
         cap.uiTreeProviders,
+        cap.settingSections,
+        cap.settings,
       ],
     },
     {
@@ -77,6 +81,8 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
         cap.regions,
         cap.services,
         cap.commands,
+        cap.settingSections,
+        cap.settings,
       ],
     },
     {

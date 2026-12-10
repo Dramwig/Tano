@@ -151,7 +151,14 @@ const unsubscribe = tano.events.subscribe(event => {
   "views": [
     { "id": "board", "label": "项目看板", "location": "tab", "layout": "fill" },
     { "id": "summary", "label": "项目摘要", "location": "sidebar" },
-    { "id": "preferences", "label": "看板设置", "location": "settings" }
+    { "id": "preferences", "label": "看板设置", "location": "settings", "searchTerms": "kanban columns lane" }
+  ],
+  "settingsSections": [
+    { "id": "display", "label": "显示偏好" }
+  ],
+  "settingsSchema": [
+    { "key": "default-lane", "label": "新建任务默认列", "type": "select", "scope": "workspace", "section": "display", "default": "todo", "options": [{ "value": "todo", "label": "待办" }, { "value": "doing", "label": "进行中" }] },
+    { "key": "compact-cards", "label": "紧凑卡片密度", "type": "boolean", "scope": "device", "section": "display", "default": false }
   ],
   "fileHandlers": [
     { "extensions": [".canvas.md"], "mode": "editor", "view": "board", "command": "open-board" }
