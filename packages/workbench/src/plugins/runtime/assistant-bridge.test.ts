@@ -35,22 +35,33 @@ const sandboxBridge = vi.hoisted(() => ({
   onSend: undefined as ((message: Record<string, unknown>) => void) | undefined,
 }));
 
-vi.mock('../sandbox/sandbox', () => ({
-  createPluginSandbox: (source: string, receive: (message: unknown) => void) => {
-    if (source === TEST_AI_PLUGIN_SOURCE) {
-      sandboxBridge.receive = receive;
-      queueMicrotask(() => receive({ type: 'ready' }));
-      return {
-        send: (message: unknown) => {
-          sandboxBridge.send(message);
-          sandboxBridge.onSend?.(message as Record<string, unknown>);
-        },
-        dispose: vi.fn(),
-      };
-    }
-    return { send: vi.fn(), dispose: vi.fn() };
-  },
-}));
+vi.mock('../kernel/plugin-sandbox-executor', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../kernel/plugin-sandbox-executor')>();
+  return {
+    ...actual,
+    createDefaultPluginKernelExecutor: (options?: { onPluginReadySync?: (moduleId: string) => void }) =>
+      actual.createManagedPluginSandboxController(
+        actual.adaptLegacySandboxFactoryToKernelExecutor(
+          (source, receive) => {
+            if (source === TEST_AI_PLUGIN_SOURCE) {
+              sandboxBridge.receive = receive;
+              queueMicrotask(() => receive({ type: 'ready' }));
+              return {
+                send: (message: unknown) => {
+                  sandboxBridge.send(message);
+                  sandboxBridge.onSend?.(message as Record<string, unknown>);
+                },
+                dispose: vi.fn(),
+              };
+            }
+            return { send: vi.fn(), dispose: vi.fn() };
+          },
+          options,
+        ),
+        { wrapWithTanoShim: false },
+      ),
+  };
+});
 
 function makeAssistantPluginManifest(overrides: Partial<ExecutablePluginManifest> = {}): ExecutablePluginManifest {
   return parsePluginManifest({

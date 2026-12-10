@@ -27,7 +27,7 @@ function request(call) {
     // Lifecycle and heartbeat deadlines remain independent.
     const waits = call.kind === 'capability' && typeof interactive === 'object' &&
       Object.hasOwn(interactive, call.name) && interactive[call.name].includes(call.method);
-    const timeout = waits ? limits.approvalMs + limits.startupMs : limits.startupMs;
+    const timeout = waits ? limits.approvalMs + limits.startupMs : (limits.rpcMs ?? limits.startupMs);
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error('Kernel request timed out'));
@@ -110,8 +110,14 @@ addEventListener('message', async ({ data: packet }) => {
     if (!request) return;
     clearTimeout(request.timer);
     pending.delete(data.id);
-    if (typeof data.error === 'string') request.reject(new Error(data.error));
-    else request.resolve(data.result);
+    if (typeof data.error === 'string') {
+      const error = new Error(data.error);
+      if (typeof data.code === 'string') {
+        error.code = data.code;
+        error.retryable = Boolean(data.retryable);
+      }
+      request.reject(error);
+    } else request.resolve(data.result);
   } else if (data?.type === 'ping') {
     send({ type: 'pong', id: data.id });
   } else if (data?.type === 'invoke') {

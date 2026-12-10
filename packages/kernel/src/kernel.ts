@@ -48,6 +48,8 @@ export interface KernelOptions {
   onNotice?: (notice: KernelNotice) => void;
   factorySeeds?: readonly SandboxedModulePackage[];
   factoryAgentSuite?: SandboxedModulePackage;
+  /** Optional observation window (ms) for sandboxed module commits. Defaults to `DEFAULT_OBSERVE_MS` (1000 ms). */
+  sandboxObserveMs?: number;
   /** Additional module IDs that user packages may never replace, even before those modules finish loading. */
   protectedModuleIds?: readonly string[];
   recoveryActions?: readonly { label: string; run(): void }[];
@@ -344,8 +346,9 @@ export function createKernel(options: KernelOptions = {}) {
       }
       const turn = defer && id === AGENT_SUITE_ID ? activeTurn : undefined;
       const candidateSignal = turn ? AbortSignal.any(signal ? [signal, turn.signal] : [turn.signal]) : signal;
+      const observeMs = options.sandboxObserveMs ?? DEFAULT_OBSERVE_MS;
       return await activateCandidate(pkg, pkg.manifest, current, {
-        observeMs: DEFAULT_OBSERVE_MS, hash, save, signal: candidateSignal, turn, bindings,
+        observeMs, hash, save, signal: candidateSignal, turn, bindings,
       });
     } catch (error) {
       return { ok: false, phase: 'stage', error: errorMessage(error) };

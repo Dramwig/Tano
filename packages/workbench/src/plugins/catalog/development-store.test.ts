@@ -10,7 +10,17 @@ import { documentOverviewPlugin } from '../example';
 import { pluginIntegrity } from './packages';
 import { WorkspacePluginHost } from '../workspace-plugins';
 
-vi.mock('../sandbox/sandbox', () => ({ createPluginSandbox: () => ({ send: vi.fn(), dispose: vi.fn() }) }));
+vi.mock('../kernel/plugin-sandbox-executor', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../kernel/plugin-sandbox-executor')>();
+  return {
+    ...actual,
+    createDefaultPluginKernelExecutor: (options?: { onPluginReadySync?: (moduleId: string) => void }) =>
+      actual.createManagedPluginSandboxController(
+        actual.adaptLegacySandboxFactoryToKernelExecutor(() => ({ send: vi.fn(), dispose: vi.fn() }), options),
+        { wrapWithTanoShim: false },
+      ),
+  };
+});
 let store: ReturnType<typeof useWorkspaceStore> | undefined;
 afterEach(() => { store?.dispose(); store?.$dispose(); store = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

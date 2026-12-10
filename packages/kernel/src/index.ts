@@ -10,7 +10,7 @@ export { KERNEL_ABI_VERSION } from './types.js';
 export { MAX_CAPABILITY_CONFIG_BYTES } from './modules/capability-config.js';
 export {
   SANDBOX_HEARTBEAT, SANDBOX_LIMITS,
-  type BootGuardStore, type SandboxAssetEntry, type SandboxCall, type SandboxExecutor,
+  type BootGuardStore, type SandboxAssetEntry, type SandboxCall, type SandboxExecutor, type SandboxExecutorLimits,
   type SandboxHost, type SandboxInstance, type SandboxProbe, type SandboxUiBundle, type SandboxedModulePackage,
 } from './sandbox/index.js';
 export type { TakeoverRenderer } from './root-stack.js';

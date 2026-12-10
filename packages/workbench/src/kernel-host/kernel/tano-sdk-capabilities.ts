@@ -2,6 +2,7 @@
 import type {
   CapabilityBinding,
   CapabilityConfig,
+  CapabilityHandleFactory,
   Disposer,
   ModuleContext,
   ModuleManifest,
@@ -20,12 +21,25 @@ import {
   pluginText,
 } from '@tano/protocol';
 
+export const TANO_RUNTIME_BASE_CAPABILITY = 'tano.runtime' as const;
+
+export type TanoSdkMethodMap = Record<string, (...args: unknown[]) => unknown>;
+export type TanoSdkCapabilityImpl = TanoSdkMethodMap | CapabilityHandleFactory<TanoSdkMethodMap>;
+
+export interface TanoSdkRuntimeMethodEffects {
+  readonly reads?: readonly string[];
+  readonly writes?: readonly string[];
+  readonly interactive?: readonly string[];
+}
+
 export interface TanoSdkBindHandlers {
   onBind?(capability: string, moduleId: string, config: CapabilityConfig): Disposer | void;
-  runtimeMethods?: Partial<Record<string, Record<string, (...args: unknown[]) => unknown>>>;
+  runtimeMethods?: Partial<Record<string, TanoSdkCapabilityImpl>>;
+  runtimeEffects?: Partial<Record<string, TanoSdkRuntimeMethodEffects>>;
 }
 
 export const tanoSdkCapabilityNames: readonly string[] = [
+  TANO_RUNTIME_BASE_CAPABILITY,
   ...TANO_SDK_CAPABILITY_DESCRIPTORS.map((descriptor) => descriptor.capability),
   ...Object.values(TANO_DECLARATIVE_CAPABILITIES),
 ];
@@ -134,9 +148,22 @@ function makeBinding(
  * staging and described in Simplified Chinese during kernel approval.
  */
 export function provideTanoSdkCapabilities(ctx: ModuleContext, handlers?: TanoSdkBindHandlers): void {
+  // 0. Base unprivileged runtime capability shared by Plugin V2 / Tano sandboxed modules
+  const runtimeImpl = handlers?.runtimeMethods?.[TANO_RUNTIME_BASE_CAPABILITY] ?? {};
+  const runtimeEffects = handlers?.runtimeEffects?.[TANO_RUNTIME_BASE_CAPABILITY];
+  ctx.provide(TANO_RUNTIME_BASE_CAPABILITY, runtimeImpl, {
+    ...(runtimeEffects?.reads?.length ? { reads: runtimeEffects.reads } : {}),
+    ...(runtimeEffects?.writes?.length ? { writes: runtimeEffects.writes } : {}),
+    ...(runtimeEffects?.interactive?.length ? { interactive: runtimeEffects.interactive } : {}),
+    documentation: { description: '基础运行时上下文、设置读写、资产读取、命令/视图登记与宿主交互接口' },
+  });
+
   // 1. Runtime SDK capabilities (all 16 PluginPermission mappings + tano.automations)
   for (const descriptor of TANO_SDK_CAPABILITY_DESCRIPTORS) {
     const impl = handlers?.runtimeMethods?.[descriptor.capability] ?? {};
+    const customEffects = handlers?.runtimeEffects?.[descriptor.capability];
+    const isFactory = typeof (impl as CapabilityHandleFactory<TanoSdkMethodMap>).forCaller === 'function';
+    const staticKeys = isFactory ? [] : Object.keys(impl);
     let binding: CapabilityBinding | undefined;
 
     if (descriptor.supportsPathScopes) {
@@ -218,10 +245,17 @@ export function provideTanoSdkCapabilities(ctx: ModuleContext, handlers?: TanoSd
       );
     }
 
+    const reads = customEffects?.reads ?? (descriptor.effect === 'read' ? staticKeys : undefined);
+    const writes =
+      customEffects?.writes ??
+      (descriptor.effect === 'write' || descriptor.effect === 'external' ? staticKeys : undefined);
+    const interactive =
+      customEffects?.interactive ?? (descriptor.effect === 'interactive' ? staticKeys : undefined);
+
     ctx.provide(descriptor.capability, impl, {
-      ...(descriptor.effect === 'read' ? { reads: Object.keys(impl) } : {}),
-      ...(descriptor.effect === 'write' || descriptor.effect === 'external' ? { writes: Object.keys(impl) } : {}),
-      ...(descriptor.effect === 'interactive' ? { interactive: Object.keys(impl) } : {}),
+      ...(reads?.length ? { reads } : {}),
+      ...(writes?.length ? { writes } : {}),
+      ...(interactive?.length ? { interactive } : {}),
       ...(binding ? { binding } : {}),
       documentation: { description: `${descriptor.label}：${descriptor.description}` },
     });

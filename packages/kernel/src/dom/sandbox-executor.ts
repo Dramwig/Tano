@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { AGENT_HARNESS, MODULES_CAPABILITY, SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type LogLevel, type SandboxCall, type SandboxExecutor } from '../index.js';
+import { AGENT_HARNESS, MODULES_CAPABILITY, SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type LogLevel, type SandboxCall, type SandboxExecutor, type SandboxExecutorLimits } from '../index.js';
 import { parseFrameJson, isRecord } from './frame-json.js';
 import { workerFrame, type WorkerFrame } from './worker-frame.js';
 import { viewFrame, type ViewFrame } from './view-frame.js';
@@ -24,17 +24,33 @@ function messageError(error: unknown) {
   return (error instanceof Error ? error.message : String(error)).slice(0, 1000);
 }
 
+function structuredErrorFields(error: unknown): { code?: string; retryable?: boolean } {
+  if (!error || typeof error !== 'object') return {};
+  const record = error as { code?: unknown; retryable?: unknown };
+  if (typeof record.code !== 'string' || !record.code) return {};
+  return { code: record.code, retryable: Boolean(record.retryable) };
+}
+
 export function createSandboxExecutor(options: {
   createView?: typeof viewFrame;
   workerTitle?: string;
   workerDecodeError?: string;
+  limits?: SandboxExecutorLimits;
 } = {}): SandboxExecutor {
   const createView = options.createView ?? viewFrame;
+  const effectiveLimits = {
+    ...SANDBOX_LIMITS,
+    ...(options.limits?.messageBytes !== undefined && { messageBytes: options.limits.messageBytes }),
+    ...(options.limits?.concurrent !== undefined && { concurrent: options.limits.concurrent }),
+    ...(options.limits?.callsPerSecond !== undefined && { callsPerSecond: options.limits.callsPerSecond }),
+    ...(options.limits?.approvalMs !== undefined && { approvalMs: options.limits.approvalMs }),
+    ...(options.limits?.rpcMs !== undefined && { rpcMs: options.limits.rpcMs }),
+  };
   return {
     start(pkg, host) {
       const privileged = pkg.manifest.requires?.some(requirement => requirement.name === MODULES_CAPABILITY) ?? false;
-      const packets = createPackagePackets(SANDBOX_LIMITS, privileged);
-      const prelude = createKernelWorkerPrelude(pkg.manifest, host.interactive);
+      const packets = createPackagePackets(effectiveLimits, privileged);
+      const prelude = createKernelWorkerPrelude(pkg.manifest, host.interactive, options.limits);
       let worker: WorkerFrame | undefined;
       let ui: ViewFrame | undefined;
       let closed = false;
@@ -52,7 +68,7 @@ export function createSandboxExecutor(options: {
       void ready.catch(() => {});
       function send(message: Record<string, unknown>, transfer = false) {
         if (closed || host.signal.aborted || !worker) throw new Error('Kernel sandbox is closed');
-        const value = parseFrameJson(message, transfer ? packets.maxBytes : SANDBOX_LIMITS.messageBytes);
+        const value = parseFrameJson(message, transfer ? packets.maxBytes : effectiveLimits.messageBytes);
         for (const packet of packets.encode(value, transfer)) worker.send(packet);
       }
       function close(graceful: boolean) {
@@ -77,7 +93,7 @@ export function createSandboxExecutor(options: {
       function request(
         response: ResponseType, body: Record<string, unknown>, timeout: number, transfer = false,
       ) {
-        if (pending.size >= SANDBOX_LIMITS.concurrent) return Promise.reject(new Error('Too many kernel requests'));
+        if (pending.size >= effectiveLimits.concurrent) return Promise.reject(new Error('Too many kernel requests'));
         const id = crypto.randomUUID();
         return new Promise<unknown>((resolve, reject) => {
           const timer = setTimeout(() => {
@@ -98,7 +114,7 @@ export function createSandboxExecutor(options: {
           if (!closed && !host.signal.aborted) send({ type: 'result', id, result: result ?? null }, transfer);
         } catch (error) {
           if (!closed && !host.signal.aborted) {
-            try { send({ type: 'result', id, error: messageError(error) }); }
+            try { send({ type: 'result', id, error: messageError(error), ...structuredErrorFields(error) }); }
             catch (sendError) { fail(sendError); }
           }
         } finally {
@@ -110,8 +126,8 @@ export function createSandboxExecutor(options: {
         try {
           const now = Date.now();
           if (now - windowStart >= 1000) { windowStart = now; calls = 0; }
-          if (++calls > SANDBOX_LIMITS.callsPerSecond) throw new Error('Kernel sandbox message rate exceeded');
-          const packet = packets.decode(parseFrameJson(raw, SANDBOX_LIMITS.messageBytes));
+          if (++calls > effectiveLimits.callsPerSecond) throw new Error('Kernel sandbox message rate exceeded');
+          const packet = packets.decode(parseFrameJson(raw, effectiveLimits.messageBytes));
           if (!packet) return;
           const message = packet.transferred ? parseFrameJson(packet.value, packets.maxBytes) : packet.value;
           if (!isRecord(message)) throw new Error('Invalid sandbox message');
@@ -149,7 +165,7 @@ export function createSandboxExecutor(options: {
             case 'call': {
               const id = message.id;
               if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= lastCall) throw new Error('Invalid kernel request sequence');
-              if (inFlight >= SANDBOX_LIMITS.concurrent) throw new Error('Kernel sandbox concurrency exceeded');
+              if (inFlight >= effectiveLimits.concurrent) throw new Error('Kernel sandbox concurrency exceeded');
               lastCall = id;
               void runCall(id, message.request);
               break;
@@ -175,9 +191,9 @@ export function createSandboxExecutor(options: {
       }
       return {
         ready,
-        call(name, method, args) {
+        call(name, method, args, timeoutMs) {
           const harnessTool = name === AGENT_HARNESS && method === 'execute';
-          const timeout = harnessTool ? SANDBOX_LIMITS.approvalMs + SANDBOX_LIMITS.startupMs : SANDBOX_LIMITS.startupMs;
+          const timeout = timeoutMs ?? (harnessTool ? effectiveLimits.approvalMs + SANDBOX_LIMITS.startupMs : (options.limits?.rpcMs ?? SANDBOX_LIMITS.startupMs));
           return request('invoked', { type: 'invoke', name, method, args }, timeout, privileged && harnessTool);
         },
         async ping() { await request('pong', { type: 'ping' }, SANDBOX_HEARTBEAT.timeoutMs); },

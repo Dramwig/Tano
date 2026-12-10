@@ -21,6 +21,7 @@ import {
 } from '@tano/protocol';
 import { createApprovalPresenter } from '../../kernel-host/kernel/approval';
 import { pluginApplicationStorage } from '../catalog/packages';
+import { TANO_RUNTIME_CAPABILITY, tanoPluginDispatchCapability } from '../kernel/capability-map';
 
 export interface UnifiedConvertedPluginPackage {
   pkg: SandboxedModulePackage;
@@ -54,6 +55,28 @@ export async function convertPluginToKernelSandboxPackage(
   const externalizedAssets = new Map<string, Uint8Array>();
   const assets: SandboxAssetEntry[] = [...(converted.assets ?? [])];
 
+  // For executable Plugin V2 packages, include the base `tano.runtime` capability and per-module
+  // host dispatch capability, and mark cross-plugin `tano.service.*` links optional so lazy
+  // provider plugins can be woken on demand via `services.call`.
+  const normalizedRequires: CapabilityRequirement[] = (converted.manifest.requires as CapabilityRequirement[]).map(
+    (req) => (req.name.startsWith('tano.service.') && !req.optional ? { ...req, optional: true } : req),
+  );
+  const normalizedProvides = [...converted.manifest.provides];
+  if (legacyPkg.manifest.manifestVersion === 2) {
+    if (!normalizedRequires.some((req) => req.name === TANO_RUNTIME_CAPABILITY)) {
+      normalizedRequires.push({ name: TANO_RUNTIME_CAPABILITY });
+    }
+    const dispatchCap = tanoPluginDispatchCapability(converted.manifest.id);
+    if (!normalizedProvides.includes(dispatchCap)) {
+      normalizedProvides.push(dispatchCap);
+    }
+  }
+  const kernelManifest = {
+    ...converted.manifest,
+    requires: normalizedRequires,
+    provides: normalizedProvides,
+  };
+
   let worker = converted.worker;
   let views: Record<string, SandboxUiBundle> | undefined = converted.views
     ? { ...converted.views }
@@ -61,10 +84,7 @@ export async function convertPluginToKernelSandboxPackage(
 
   const currentSize = () =>
     packageBytes({
-      manifest: {
-        ...converted.manifest,
-        requires: converted.manifest.requires as CapabilityRequirement[],
-      },
+      manifest: kernelManifest,
       worker,
       ...(views ? { views } : {}),
       ...(assets.length ? { assets } : {}),
@@ -124,10 +144,7 @@ export async function convertPluginToKernelSandboxPackage(
   }
 
   const candidate = {
-    manifest: {
-      ...converted.manifest,
-      requires: converted.manifest.requires as CapabilityRequirement[],
-    },
+    manifest: kernelManifest,
     worker,
     ...(views ? { views } : {}),
     ...(assets.length ? { assets } : {}),
@@ -162,7 +179,10 @@ export async function buildKernelApprovalRequestForPlugin(
     origin: options?.origin ?? 'user',
     pathScopes: options?.pathScopes,
   });
-  const summary = summarizeUnifiedModuleManifest(pkg.manifest);
+  const summary = summarizeUnifiedModuleManifest({
+    ...pkg.manifest,
+    requires: (pkg.manifest.requires ?? []).filter((req) => req.name !== TANO_RUNTIME_CAPABILITY),
+  });
   return {
     operation: options?.operation ?? 'install',
     manifest: pkg.manifest,

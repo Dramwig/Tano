@@ -127,12 +127,13 @@ export declare function createKernelRepository(storage?: Pick<Storage, 'getItem'
 };
 
 // dom/sandbox-executor.d.ts
-import { type SandboxExecutor } from '../index.js';
+import { type SandboxExecutor, type SandboxExecutorLimits } from '../index.js';
 import { viewFrame } from './view-frame.js';
 export declare function createSandboxExecutor(options?: {
     createView?: typeof viewFrame;
     workerTitle?: string;
     workerDecodeError?: string;
+    limits?: SandboxExecutorLimits;
 }): SandboxExecutor;
 
 // dom/view-frame.d.ts
@@ -221,7 +222,7 @@ export type { RecoveryCopy } from './recovery.js';
 export { STORAGE_CAPABILITY, type StorageCapability, type StorageDriver } from './storage.js';
 export { KERNEL_ABI_VERSION } from './types.js';
 export { MAX_CAPABILITY_CONFIG_BYTES } from './modules/capability-config.js';
-export { SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type BootGuardStore, type SandboxAssetEntry, type SandboxCall, type SandboxExecutor, type SandboxHost, type SandboxInstance, type SandboxProbe, type SandboxUiBundle, type SandboxedModulePackage, } from './sandbox/index.js';
+export { SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type BootGuardStore, type SandboxAssetEntry, type SandboxCall, type SandboxExecutor, type SandboxExecutorLimits, type SandboxHost, type SandboxInstance, type SandboxProbe, type SandboxUiBundle, type SandboxedModulePackage, } from './sandbox/index.js';
 export type { TakeoverRenderer } from './root-stack.js';
 export { MODULE_HISTORY_LIMIT, MODULES_CAPABILITY, type ApprovalPresenter, type InstallResult, type KernelNotice, type ModuleApproval, type ModuleStore, type ModuleVersion, type StageCheck, type StageIssue, type StageReport, type StageResult } from './modules/index.js';
 export { parseSandboxPackage, packageBytes } from './modules/package.js';
@@ -256,6 +257,8 @@ export interface KernelOptions {
     onNotice?: (notice: KernelNotice) => void;
     factorySeeds?: readonly SandboxedModulePackage[];
     factoryAgentSuite?: SandboxedModulePackage;
+    /** Optional observation window (ms) for sandboxed module commits. Defaults to `DEFAULT_OBSERVE_MS` (1000 ms). */
+    sandboxObserveMs?: number;
     /** Additional module IDs that user packages may never replace, even before those modules finish loading. */
     protectedModuleIds?: readonly string[];
     recoveryActions?: readonly {
@@ -465,11 +468,12 @@ export declare const viewClientSource: string;
 
 // sandbox-glue/worker-prelude.d.ts
 import type { ModuleManifest } from '../types.js';
+import { type SandboxExecutorLimits } from '../sandbox/index.js';
 /**
  * Assemble the classic Worker prelude. `interactive` lists, by capability name, the
  * declared methods that may wait for a person's decision (`SandboxHost.interactive`).
  */
-export declare function createKernelWorkerPrelude(manifest: ModuleManifest, interactive?: Readonly<Record<string, readonly string[]>>): string;
+export declare function createKernelWorkerPrelude(manifest: ModuleManifest, interactive?: Readonly<Record<string, readonly string[]>>, limitsOverride?: SandboxExecutorLimits): string;
 
 // sandbox/index.d.ts
 import type { LogLevel, ModuleManifest } from '../types.js';
@@ -543,9 +547,16 @@ export interface SandboxHost {
     onLog(level: LogLevel, message: string, data?: unknown): void;
     onFailure(error: unknown): void;
 }
+export interface SandboxExecutorLimits {
+    readonly messageBytes?: number;
+    readonly concurrent?: number;
+    readonly callsPerSecond?: number;
+    readonly approvalMs?: number;
+    readonly rpcMs?: number;
+}
 export interface SandboxInstance {
     readonly ready: Promise<void>;
-    call(name: string, method: string, args: readonly unknown[]): Promise<unknown>;
+    call(name: string, method: string, args: readonly unknown[], timeoutMs?: number): Promise<unknown>;
     ping(): Promise<void>;
     probe(): Promise<SandboxProbe | undefined>;
     emitEvent?(name: string, payload: unknown): void;

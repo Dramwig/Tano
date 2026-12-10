@@ -11,10 +11,26 @@ import type { PluginPackage, PluginPermission } from '@tano/protocol';
 import { nextTick } from 'vue';
 
 const bridge = vi.hoisted(() => ({ receive: undefined as ((message: unknown) => void) | undefined, send: vi.fn() }));
-vi.mock('./sandbox/sandbox', () => ({ createPluginSandbox: (_source: string, receive: (message: unknown) => void) => {
-  if (_source === documentOverviewPlugin.source) bridge.receive = receive;
-  return { send: bridge.send, dispose: vi.fn() };
-} }));
+vi.mock('./kernel/plugin-sandbox-executor', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./kernel/plugin-sandbox-executor')>();
+  return {
+    ...actual,
+    createDefaultPluginKernelExecutor: (options?: {
+      onPluginReadySync?: (moduleId: string) => void;
+      onPluginFailureSync?: (moduleId: string, message: string) => void;
+    }) =>
+      actual.createManagedPluginSandboxController(
+        actual.adaptLegacySandboxFactoryToKernelExecutor(
+          (_source, receive) => {
+            if (_source === documentOverviewPlugin.source) bridge.receive = receive;
+            return { send: bridge.send, dispose: vi.fn() };
+          },
+          options,
+        ),
+        { wrapWithTanoShim: false, onPluginFailureSync: options?.onPluginFailureSync },
+      ),
+  };
+});
 
 let store: ReturnType<typeof useWorkspaceStore>;
 let adapter: DemoAdapter;

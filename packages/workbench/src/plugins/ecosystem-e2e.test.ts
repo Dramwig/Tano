@@ -32,56 +32,67 @@ const sandboxes = vi.hoisted(() => ({
   createdCards: [] as Record<string, unknown>[],
 }));
 
-vi.mock('./sandbox/sandbox', () => ({
-  createPluginSandbox: (source: string, receive: (message: unknown) => void) => {
-    const sent: unknown[] = [];
-    if (source === PROVIDER_SRC || source === CONSUMER_SRC) {
-      sandboxes.bySource.set(source, { receive, sent });
-      if (source === PROVIDER_SRC) sandboxes.providerActivations++;
-      queueMicrotask(() => receive({ type: 'ready' }));
-      return {
-        send: (msg: unknown) => {
-          sent.push(msg);
-          const m = msg as {
-            type?: string;
-            id?: number;
-            kind?: string;
-            name?: string;
-            payload?: Record<string, unknown>;
-          };
-          if (source === PROVIDER_SRC && m.type === 'invoke') {
-            if (m.kind === 'service' && m.name === 'format') {
-              const args = (m.payload?.args ?? {}) as { title?: string };
-              receive({
-                type: 'invoked',
-                id: m.id,
-                result: { formatted: `APA(${m.payload?.callerPluginId}): ${args.title}` },
-              });
-            } else if (m.kind === 'assistant-context' && m.name === 'board') {
-              receive({
-                type: 'invoked',
-                id: m.id,
-                result: { title: '看板实时摘要', content: '进行中 3 项，含 1 项高优。' },
-              });
-            } else if (m.kind === 'assistant-tool' && m.name === 'list_cards') {
-              receive({
-                type: 'invoked',
-                id: m.id,
-                result: { cards: [{ id: 'c-1', title: '合并验证' }] },
-              });
-            } else if (m.kind === 'assistant-tool' && m.name === 'create_card') {
-              const args = (m.payload?.args ?? {}) as Record<string, unknown>;
-              sandboxes.createdCards.push(args);
-              receive({ type: 'invoked', id: m.id, result: { id: 'c-2', ...args, ok: true } });
+vi.mock('./kernel/plugin-sandbox-executor', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./kernel/plugin-sandbox-executor')>();
+  return {
+    ...actual,
+    createDefaultPluginKernelExecutor: (options?: { onPluginReadySync?: (moduleId: string) => void }) =>
+      actual.createManagedPluginSandboxController(
+        actual.adaptLegacySandboxFactoryToKernelExecutor(
+          (source, receive) => {
+            const sent: unknown[] = [];
+            if (source === PROVIDER_SRC || source === CONSUMER_SRC) {
+              sandboxes.bySource.set(source, { receive, sent });
+              if (source === PROVIDER_SRC) sandboxes.providerActivations++;
+              queueMicrotask(() => receive({ type: 'ready' }));
+              return {
+                send: (msg: unknown) => {
+                  sent.push(msg);
+                  const m = msg as {
+                    type?: string;
+                    id?: number;
+                    kind?: string;
+                    name?: string;
+                    payload?: Record<string, unknown>;
+                  };
+                  if (source === PROVIDER_SRC && m.type === 'invoke') {
+                    if (m.kind === 'service' && m.name === 'format') {
+                      const args = (m.payload?.args ?? {}) as { title?: string };
+                      receive({
+                        type: 'invoked',
+                        id: m.id,
+                        result: { formatted: `APA(${m.payload?.callerPluginId}): ${args.title}` },
+                      });
+                    } else if (m.kind === 'assistant-context' && m.name === 'board') {
+                      receive({
+                        type: 'invoked',
+                        id: m.id,
+                        result: { title: '看板实时摘要', content: '进行中 3 项，含 1 项高优。' },
+                      });
+                    } else if (m.kind === 'assistant-tool' && m.name === 'list_cards') {
+                      receive({
+                        type: 'invoked',
+                        id: m.id,
+                        result: { cards: [{ id: 'c-1', title: '合并验证' }] },
+                      });
+                    } else if (m.kind === 'assistant-tool' && m.name === 'create_card') {
+                      const args = (m.payload?.args ?? {}) as Record<string, unknown>;
+                      sandboxes.createdCards.push(args);
+                      receive({ type: 'invoked', id: m.id, result: { id: 'c-2', ...args, ok: true } });
+                    }
+                  }
+                },
+                dispose: vi.fn(),
+              };
             }
-          }
-        },
-        dispose: vi.fn(),
-      };
-    }
-    return { send: vi.fn(), dispose: vi.fn() };
-  },
-}));
+            return { send: vi.fn(), dispose: vi.fn() };
+          },
+          options,
+        ),
+        { wrapWithTanoShim: false },
+      ),
+  };
+});
 
 function encodeSse(frames: unknown[]): Uint8Array[] {
   const encoder = new TextEncoder();

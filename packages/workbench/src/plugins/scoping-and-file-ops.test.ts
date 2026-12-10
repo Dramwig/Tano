@@ -23,16 +23,27 @@ const sandboxBridge = vi.hoisted(() => ({
   receive: undefined as ((message: unknown) => void) | undefined,
   send: vi.fn(),
 }));
-vi.mock('./sandbox/sandbox', () => ({
-  createPluginSandbox: (source: string, receive: (message: unknown) => void) => {
-    if (source === TEST_PLUGIN_SOURCE) {
-      sandboxBridge.receive = receive;
-      queueMicrotask(() => receive({ type: 'ready' }));
-      return { send: sandboxBridge.send, dispose: vi.fn() };
-    }
-    return { send: vi.fn(), dispose: vi.fn() };
-  },
-}));
+vi.mock('./kernel/plugin-sandbox-executor', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./kernel/plugin-sandbox-executor')>();
+  return {
+    ...actual,
+    createDefaultPluginKernelExecutor: (options?: { onPluginReadySync?: (moduleId: string) => void }) =>
+      actual.createManagedPluginSandboxController(
+        actual.adaptLegacySandboxFactoryToKernelExecutor(
+          (source, receive) => {
+            if (source === TEST_PLUGIN_SOURCE) {
+              sandboxBridge.receive = receive;
+              queueMicrotask(() => receive({ type: 'ready' }));
+              return { send: sandboxBridge.send, dispose: vi.fn() };
+            }
+            return { send: vi.fn(), dispose: vi.fn() };
+          },
+          options,
+        ),
+        { wrapWithTanoShim: false },
+      ),
+  };
+});
 
 function createMemoryStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   const data = new Map<string, string>();

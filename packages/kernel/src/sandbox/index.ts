@@ -61,9 +61,17 @@ export interface SandboxHost {
   onFailure(error: unknown): void;
 }
 
+export interface SandboxExecutorLimits {
+  readonly messageBytes?: number;
+  readonly concurrent?: number;
+  readonly callsPerSecond?: number;
+  readonly approvalMs?: number;
+  readonly rpcMs?: number;
+}
+
 export interface SandboxInstance {
   readonly ready: Promise<void>;
-  call(name: string, method: string, args: readonly unknown[]): Promise<unknown>;
+  call(name: string, method: string, args: readonly unknown[], timeoutMs?: number): Promise<unknown>;
   ping(): Promise<void>;
   probe(): Promise<SandboxProbe | undefined>;
   emitEvent?(name: string, payload: unknown): void;
