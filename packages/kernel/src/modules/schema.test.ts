@@ -9,11 +9,24 @@ const schema = (name: string) => JSON.parse(readFileSync(new URL(`../../schema/$
 const validate = new Ajv({ strict: false }).addSchema(schema('manifest')).compile(schema('sandbox-package'));
 const manifest = { id: 'sample', version: '1', abi: 1, domain: 'sandboxed', origin: 'user' };
 const ui = { html: '', css: '', source: '' };
+const digest = 'a'.repeat(64);
 for (const [label, expected, pkg] of [
   ['headless', true, { manifest, worker: '' }],
   ['root view', true, { manifest: { ...manifest, surfaces: ['root'] }, worker: '', ui }],
   ['bound view', true, { manifest: { ...manifest, requires: [{ name: 'buttons', config: {} }] }, worker: '', ui }],
+  ['multi-view with configured capability', true, {
+    manifest: { ...manifest, requires: [{ name: 'tano.workbench.views', config: { views: ['canvas', 'inspector'] } }] },
+    worker: '',
+    views: { canvas: ui, inspector: ui },
+  }],
+  ['external binary assets', true, {
+    manifest,
+    worker: '',
+    assets: [{ path: 'fonts/excalidraw.woff2', digest, bytes: 2048, mimeType: 'font/woff2' }],
+  }],
   ['unbound view', false, { manifest, worker: '', ui }],
+  ['unbound multi-view', false, { manifest, worker: '', views: { canvas: ui } }],
+  ['bad asset digest', false, { manifest, worker: '', assets: [{ path: 'icon.png', digest: 'short', bytes: 10 }] }],
   ['missing view', false, { manifest: { ...manifest, surfaces: ['root'] }, worker: '' }],
   ['wrong ABI', false, { manifest: { ...manifest, abi: 2 }, worker: '' }],
   ['missing worker', false, { manifest }],

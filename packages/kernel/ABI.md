@@ -63,3 +63,14 @@ A host may contribute labeled actions to the DOM recovery shell through `recover
 Hosts may register optional sandbox packages in `factorySeeds`. Checkout falls back to the supplied source. Enabling a seed uses module approval. Disabling a seed preserves its history. Repositories that persist optional seeds implement the disabled selection. `factoryAgentSuite` keeps its existing bootstrap behavior.
 
 The first standalone release adds the DOM, sandbox-glue, testing and schema entry points. The dialog class also identifies the shadow host. Its dialog is available to host styles through `::part(dialog)`. The observation timer is an internal implementation detail. Default diagnostics and recovery copy are English. Existing ABI 1 packages and the contract 1 harness format remain supported. Hosts can supply localized copy and window controls.
+
+Hosts may declare `protectedModuleIds` in `KernelOptions` so user packages cannot claim reserved host module IDs even before those factory modules finish loading (loaded non-seed `origin: 'factory'` modules are always protected by default). `createKernelRepository(storage, options?)` accepts optional `modulesKey` and `bootKey` overrides while defaulting to the ABI 1 keys (`tano.kernel.modules.v1` and `tano.kernel.boot.v1`).
+
+Sandbox packages may additionally declare named multi-view bundles (`views: Record<string, SandboxUiBundle>`, up to `SANDBOX_LIMITS.maxViews`) and external content-addressed binary assets (`assets: SandboxAssetEntry[]`, up to `SANDBOX_LIMITS.maxAssets`, `maxAssetBytes`, and `maxTotalAssetBytes`), while preserving full compatibility with single-`ui` ABI 1 packages. `parseSandboxPackage(input, origin?)` and `kernel.stage(input)` accept `'user'`, `'workspace'`, and `'community'` sandboxed origins while keeping `'factory'` reserved for host-supplied seeds. Workspace-origin packages (`origin: 'workspace'`) are never persisted in the global cross-workspace `ModuleStore` history and are never auto-restored by `restoreAfterBoot()`; hosts authorize them per `(workspaceId, moduleId, contentHash)` in device-local application data.
+
+## ABI 2 candidates
+
+To preserve byte-level compatibility across ABI 1 hosts, CSP hashes and persisted browser storage, the following legacy product-prefixed wire names remain unchanged in ABI 1 and are queued for neutral naming in ABI 2:
+
+- Reference DOM repository default storage keys: `tano.kernel.modules.v1` and `tano.kernel.boot.v1` (already overridable via `KernelRepositoryOptions` in ABI 1).
+- Sandbox bootstrap postMessage types: `tano-plugin-init`, `tano-view-init`, `tano-view-code`, `tano-view-connect`, `tano-view-channel`.

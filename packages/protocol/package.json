@@ -22,9 +22,11 @@
     "./markdown-file-metadata": "./src/files/markdown-file-metadata.ts",
     "./plugin-data": "./src/domain/plugin-data.ts",
     "./plugin-sdk": "./src/domain/plugin-sdk.ts",
+    "./sdk-capabilities": "./src/modules/sdk-capabilities.ts",
     "./ui-tree": "./src/domain/ui-tree/index.ts",
     "./untrusted-data": "./src/domain/untrusted-data.ts",
     "./workspace-comments": "./src/domain/workspace-comments.ts",
+    "./workspace-modules": "./src/modules/workspace-module-policy.ts",
     "./manifest.schema.json": "./manifest.schema.json"
   },
   "license": "Apache-2.0",

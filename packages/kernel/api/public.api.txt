@@ -101,7 +101,7 @@ export declare function parseFrameJson(value: unknown, limit?: number): FrameJso
 export { createSandboxExecutor } from './sandbox-executor.js';
 export { workerFrame, type WorkerFrame } from './worker-frame.js';
 export { viewFrame, type ViewFrame, type FrameOptions, type ViewProbeResult } from './view-frame.js';
-export { createKernelRepository } from './repository.js';
+export { createKernelRepository, type KernelRepositoryOptions } from './repository.js';
 export { createApprovalPresenter, type ApprovalCopy } from './approval.js';
 export { createTakeoverBar, type WindowControls } from './window-bar.js';
 
@@ -115,7 +115,13 @@ export function createPackagePackets(limits: { messageBytes: number; sourceBytes
 
 // dom/repository.d.ts
 import { type BootGuardStore, type ModuleStore } from '../index.js';
-export declare function createKernelRepository(storage?: Pick<Storage, 'getItem' | 'setItem'>): {
+export interface KernelRepositoryOptions {
+    /** Override the storage key used for module history (defaults to ABI 1 key `tano.kernel.modules.v1`). */
+    modulesKey?: string;
+    /** Override the storage key used for pending boot guards (defaults to ABI 1 key `tano.kernel.boot.v1`). */
+    bootKey?: string;
+}
+export declare function createKernelRepository(storage?: Pick<Storage, 'getItem' | 'setItem'>, options?: KernelRepositoryOptions): {
     moduleStore: ModuleStore;
     bootGuard: BootGuardStore;
 };
@@ -215,7 +221,7 @@ export type { RecoveryCopy } from './recovery.js';
 export { STORAGE_CAPABILITY, type StorageCapability, type StorageDriver } from './storage.js';
 export { KERNEL_ABI_VERSION } from './types.js';
 export { MAX_CAPABILITY_CONFIG_BYTES } from './modules/capability-config.js';
-export { SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type BootGuardStore, type SandboxedModulePackage, type SandboxCall, type SandboxExecutor, type SandboxHost, type SandboxInstance, type SandboxProbe } from './sandbox/index.js';
+export { SANDBOX_HEARTBEAT, SANDBOX_LIMITS, type BootGuardStore, type SandboxAssetEntry, type SandboxCall, type SandboxExecutor, type SandboxHost, type SandboxInstance, type SandboxProbe, type SandboxUiBundle, type SandboxedModulePackage, } from './sandbox/index.js';
 export type { TakeoverRenderer } from './root-stack.js';
 export { MODULE_HISTORY_LIMIT, MODULES_CAPABILITY, type ApprovalPresenter, type InstallResult, type KernelNotice, type ModuleApproval, type ModuleStore, type ModuleVersion, type StageCheck, type StageIssue, type StageReport, type StageResult } from './modules/index.js';
 export { parseSandboxPackage, packageBytes } from './modules/package.js';
@@ -250,6 +256,8 @@ export interface KernelOptions {
     onNotice?: (notice: KernelNotice) => void;
     factorySeeds?: readonly SandboxedModulePackage[];
     factoryAgentSuite?: SandboxedModulePackage;
+    /** Additional module IDs that user packages may never replace, even before those modules finish loading. */
+    protectedModuleIds?: readonly string[];
     recoveryActions?: readonly {
         label: string;
         run(): void;
@@ -380,7 +388,8 @@ export interface KernelNotice {
 
 // modules/package.d.ts
 import { type SandboxedModulePackage } from '../sandbox/index.js';
-export declare function parseSandboxPackage(input: unknown, origin?: 'user' | 'factory'): SandboxedModulePackage;
+import type { ModuleOrigin } from '../types.js';
+export declare function parseSandboxPackage(input: unknown, origin?: ModuleOrigin | readonly ModuleOrigin[]): SandboxedModulePackage;
 export declare function packageBytes(pkg: SandboxedModulePackage): Uint8Array<ArrayBuffer>;
 export declare function packageHash(bytes: Uint8Array<ArrayBuffer>): Promise<string>;
 export declare function checkPackageSize(bytes: number): void;
@@ -473,20 +482,39 @@ export declare const SANDBOX_LIMITS: Readonly<{
     startupMs: 15000;
     approvalMs: 120000;
     probeMs: 2000;
+    maxViews: 16;
+    maxAssets: 256;
+    maxAssetBytes: number;
+    maxTotalAssetBytes: number;
 }>;
 export declare const SANDBOX_HEARTBEAT: Readonly<{
     intervalMs: 350;
     timeoutMs: 500;
     misses: 3;
 }>;
+export type SandboxUiBundle = Readonly<{
+    html: string;
+    css: string;
+    source: string;
+}>;
+export interface SandboxAssetEntry {
+    /** Normalized relative asset path inside the module package (no leading '/', '..', or '.tano/'). */
+    readonly path: string;
+    /** Lowercase SHA-256 hex digest of the raw binary asset bytes. */
+    readonly digest: string;
+    /** Exact byte size of the external binary asset. */
+    readonly bytes: number;
+    /** Optional IANA MIME type hint. */
+    readonly mimeType?: string;
+}
 export interface SandboxedModulePackage {
     readonly manifest: ModuleManifest;
     readonly worker: string;
-    readonly ui?: Readonly<{
-        html: string;
-        css: string;
-        source: string;
-    }>;
+    readonly ui?: SandboxUiBundle;
+    /** Named UI bundles for multi-view modules (compatible alongside single-view `ui`). */
+    readonly views?: Readonly<Record<string, SandboxUiBundle>>;
+    /** Content-addressed external binary asset manifest (stored outside `sourceBytes`). */
+    readonly assets?: readonly SandboxAssetEntry[];
 }
 export type SandboxCall = {
     kind: 'capability';
