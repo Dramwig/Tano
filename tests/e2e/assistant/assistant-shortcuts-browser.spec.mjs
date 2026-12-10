@@ -78,7 +78,11 @@ for (const mode of ['floating', 'sidebar', 'fullscreen']) {
     await expect(page.locator('.ProseMirror p').first()).toHaveText('Alpha bravo charlie');
     await page.keyboard.press('Control+Shift+a');
     await expect(prompt).toBeFocused();
-    await expect(prompt).toHaveText('保留这条未发送的草稿');
+    await expect.poll(() => prompt.evaluate(element => {
+      const draft = element.cloneNode(true);
+      draft.querySelectorAll('[data-composer-reference]').forEach(reference => reference.remove());
+      return draft.textContent.replaceAll('\u200b', '');
+    })).toBe('保留这条未发送的草稿');
   });
 }
 

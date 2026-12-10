@@ -246,6 +246,31 @@ export function useDocumentActions(deps: DocumentActionsDeps) {
   const editorScroll = computed(() => paneEditorScrolls.get(store.activePaneId));
   const sourceEditor = computed(() => paneSourceEditors.get(store.activePaneId));
 
+  let pendingEditorFocus: { paneId: string; fileId: string; canFocus: () => boolean } | undefined;
+  function restoreActiveEditorFocus(canFocus: () => boolean) {
+    const fileId = active.value?.id;
+    if (!fileId) return;
+    const paneId = store.activePaneId;
+    const windowContext = activeWindow.value;
+    const { document } = windowContext;
+    const previousFocus = document.activeElement;
+    const request = {
+      paneId,
+      fileId,
+      canFocus: () => canFocus() && activeWindow.value === windowContext &&
+        store.activePaneId === paneId && active.value?.id === fileId &&
+        (document.activeElement === document.body || document.activeElement === previousFocus),
+    };
+    pendingEditorFocus = request;
+    void nextTick(() => {
+      if (pendingEditorFocus !== request || !request.canFocus()) return;
+      const target = source.value ? sourceEditor.value : editor.value;
+      target?.focus();
+      // A fullscreen assistant may have unmounted the editor. Keep the request until @ready.
+      if (editorScroll.value?.contains(document.activeElement)) pendingEditorFocus = undefined;
+    });
+  }
+
   function setPaneEditor(id: string, value: unknown) {
     // Async component refs may briefly point at their loading placeholder.
     // Only publish the editor after its exposed API is available.
@@ -439,6 +464,11 @@ export function useDocumentActions(deps: DocumentActionsDeps) {
     await nextTick();
     paneSearchRevisions[paneId] = (paneSearchRevisions[paneId] ?? 0) + 1;
     const target = sourceMode ? paneSourceEditors.get(paneId) : paneEditors.get(paneId);
+    const focusRequest = pendingEditorFocus;
+    if (focusRequest?.paneId === paneId && focusRequest.fileId === fileId) {
+      pendingEditorFocus = undefined;
+      if (focusRequest.canFocus()) target?.focus();
+    }
     const scroll = paneScrolls.get(paneId);
     const transfer = pendingTransfers.get(fileId);
     if (transfer && target && scroll) {
@@ -1049,6 +1079,7 @@ export function useDocumentActions(deps: DocumentActionsDeps) {
     focusPaneComment,
     paneCommentGeometry,
     revealAssistantSelection,
+    restoreActiveEditorFocus,
     paneEditorReady,
     paneReadonly,
     paneDocumentStatus,
