@@ -21,17 +21,16 @@ async function exposeShell(page, root = '#app') {
 const editor = page => page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true })
   .and(page.locator('[contenteditable="true"]')).first();
 
-test('browser regression boots the requested workbench path', async ({ page }) => {
+test('browser regression boots the kernel workbench path', async ({ page }) => {
   await page.goto(base);
   await expect(editor(page)).toBeVisible();
   await exposeShell(page);
-  const isStatic = process.env.TANO_E2E_STATIC_WORKBENCH === '1';
   const mode = await page.evaluate(async runtimeModule => {
     const { useWorkbenchRuntime } = await import(runtimeModule);
     return useWorkbenchRuntime(window.factoryTestPinia).contributionLoading;
   }, runtimeModule);
-  expect(mode === 'kernel').toBe(!isStatic);
-  await expect.poll(() => page.evaluate(() => !!window.__TANO_FACTORY_MODULES__)).toBe(!isStatic);
+  expect(mode).toBe('kernel');
+  await expect.poll(() => page.evaluate(() => !!window.__TANO_FACTORY_MODULES__)).toBe(true);
 });
 
 async function inspectTree(page, nodeId) {

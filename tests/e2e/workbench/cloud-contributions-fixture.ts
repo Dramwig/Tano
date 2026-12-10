@@ -7,8 +7,7 @@ import { useWorkbenchContributions } from '@tano/workbench/distro';
 import { CLOUD_EXTENSION_API_VERSION, configureWorkbenchWithCloudExtension, createLocalExtensions } from '@tano/workbench/runtime';
 import { createMarkdownDemo } from '@tano/workbench/markdown-demo';
 import { useWorkspaceStore } from '@tano/workbench/stores/workspace';
-import { createTanoWorkbenchModule } from '../../../apps/client/src/distro/tano-workbench-module';
-import { createFactoryModuleLoader } from '../../../apps/client/src/distro/factory/modules';
+import { createFactoryModuleLoader, createTanoWorkbenchModule } from '@tano/workbench/kernel-host';
 import { BookOpen } from 'lucide-vue-next';
 
 export async function mountCloudContributions(root: HTMLElement, throughKernel: boolean) {

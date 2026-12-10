@@ -14,7 +14,7 @@ async function prepare(page) {
   await page.addInitScript(() => {
     if (window.top === window) localStorage.setItem('tano.preference.locale', 'zh-CN');
   });
-  await page.route('**/distro/kernel/client-kernel.ts*', async route => {
+  await page.route('**/kernel-host/kernel/client-kernel.ts*', async route => {
     const response = await route.fetch();
     const script = await response.text();
     const body = script.replace('const { inspect, inspectSummary,', 'window.p4SandboxKernel = kernel; const { inspect, inspectSummary,');

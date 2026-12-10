@@ -27,6 +27,7 @@ English | [中文](docs/i18n/readme/README_ZH.md) | [日本語](docs/i18n/readme
 - **A focused workbench:** Edit and search notes, organize objects and relations, and use the calendar in one desktop app.
 - **External-edit protection:** Saves compare against a base hash, merge independent changes, and preserve both versions when edits conflict.
 - **Local agent access:** The stdio MCP server lets agents list, read, create, and conditionally update documents. Stale writes are rejected.
+- **Modular Agent-Native kernel:** The workbench boots on a zero-dependency microkernel (`@tano/kernel`) using declarative distribution manifests (`DistroManifest`) and least-privilege capability handles. Portable workspace modules under `.tano/modules/` require explicit per-device `(workspaceId, moduleId, contentHash)` Workspace Trust and always run in a sandboxed domain.
 - **Backup and recovery:** Back up the workspace together with `.tano/`; recovery tools help restore identity and data when needed.
 
 This open-source Core works locally without an account. The browser demo uses browser storage and **does not read or write a folder on your computer**. Live network collaboration is not included in this source build.
