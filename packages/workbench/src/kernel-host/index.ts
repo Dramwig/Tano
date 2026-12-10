@@ -52,6 +52,13 @@ export {
   type WorkspaceModuleTrustStore,
   type WorkspaceModulesSnapshot,
 } from './workspace-modules';
+export {
+  buildKernelApprovalRequestForPlugin,
+  convertPluginToKernelSandboxPackage,
+  createUnifiedPluginBootGuard,
+  requestKernelPluginApproval,
+  type UnifiedConvertedPluginPackage,
+} from '../plugins/runtime/kernel-plugin-bridge';
 export { factoryAgentSuite } from './agent-suite';
 export { factoryAgentChat } from './agent-chat';
 export { createSandboxWorkbench, sandboxWorkbenchCapabilities } from './sandbox-workbench';

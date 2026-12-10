@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: Apache-2.0
+import {
+  SANDBOX_LIMITS,
+  packageBytes,
+  parseSandboxPackage,
+  type ApprovalPresenter,
+  type BootGuardStore,
+  type CapabilityRequirement,
+  type ModuleApproval,
+  type SandboxAssetEntry,
+  type SandboxUiBundle,
+  type SandboxedModulePackage,
+  type StageIssue,
+} from '@tano/kernel';
+import { createKernelRepository } from '@tano/kernel/dom';
+import {
+  convertPluginPackageToKernelPackage,
+  summarizeUnifiedModuleManifest,
+  type ConvertPluginToKernelOptions,
+  type PluginPackage,
+} from '@tano/protocol';
+import { createApprovalPresenter } from '../../kernel-host/kernel/approval';
+import { pluginApplicationStorage } from '../catalog/packages';
+
+export interface UnifiedConvertedPluginPackage {
+  pkg: SandboxedModulePackage;
+  externalizedAssets: ReadonlyMap<string, Uint8Array>;
+  bytes: number;
+  hash: string;
+}
+
+const encoder = new TextEncoder();
+
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const digest = await crypto.subtle.digest('SHA-256', copy.buffer);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Converts a Plugin V1/V2 package into a validated `@tano/kernel` ABI 1 `SandboxedModulePackage`.
+ * For heavy offline plugins (such as Excalidraw ~3.7 MB or Word/Presentation previews) whose
+ * inline UI or worker payloads exceed `SANDBOX_LIMITS.sourceBytes`, oversized bundles are
+ * automatically externalized into content-addressed `assets` descriptors with thin bootstrap stubs,
+ * fulfilling ADR 0002 D7 without weakening kernel byte budgets.
+ */
+export async function convertPluginToKernelSandboxPackage(
+  legacyPkg: PluginPackage,
+  options?: ConvertPluginToKernelOptions,
+): Promise<UnifiedConvertedPluginPackage> {
+  const origin = options?.origin ?? 'user';
+  const converted = convertPluginPackageToKernelPackage(legacyPkg, { ...options, origin });
+  const externalizedAssets = new Map<string, Uint8Array>();
+  const assets: SandboxAssetEntry[] = [...(converted.assets ?? [])];
+
+  let worker = converted.worker;
+  let views: Record<string, SandboxUiBundle> | undefined = converted.views
+    ? { ...converted.views }
+    : undefined;
+
+  const currentSize = () =>
+    packageBytes({
+      manifest: {
+        ...converted.manifest,
+        requires: converted.manifest.requires as CapabilityRequirement[],
+      },
+      worker,
+      ...(views ? { views } : {}),
+      ...(assets.length ? { assets } : {}),
+    }).length;
+
+  // Externalize oversized view sources/styles first if the inline package exceeds SANDBOX_LIMITS.sourceBytes.
+  if (currentSize() > SANDBOX_LIMITS.sourceBytes && views) {
+    for (const [viewId, bundle] of Object.entries(views)) {
+      const nextBundle: { html: string; css: string; source: string } = {
+        html: bundle.html,
+        css: bundle.css,
+        source: bundle.source,
+      };
+      const sourceBytes = encoder.encode(bundle.source);
+      if (sourceBytes.byteLength > 24 * 1024) {
+        const digest = await sha256Hex(sourceBytes);
+        const assetPath = `assets/views/${viewId}.js`;
+        externalizedAssets.set(assetPath, sourceBytes);
+        assets.push({
+          path: assetPath,
+          digest,
+          bytes: sourceBytes.byteLength,
+          mimeType: 'application/javascript',
+        });
+        nextBundle.source = `/* externalized-asset:${assetPath}#${digest} */\n`;
+      }
+      const cssBytes = encoder.encode(bundle.css);
+      if (cssBytes.byteLength > 24 * 1024) {
+        const digest = await sha256Hex(cssBytes);
+        const assetPath = `assets/views/${viewId}.css`;
+        externalizedAssets.set(assetPath, cssBytes);
+        assets.push({
+          path: assetPath,
+          digest,
+          bytes: cssBytes.byteLength,
+          mimeType: 'text/css',
+        });
+        nextBundle.css = `/* externalized-asset:${assetPath}#${digest} */`;
+      }
+      views[viewId] = nextBundle;
+    }
+  }
+
+  // Externalize oversized worker payload if still over the inline source budget.
+  if (currentSize() > SANDBOX_LIMITS.sourceBytes) {
+    const workerBytes = encoder.encode(worker);
+    const digest = await sha256Hex(workerBytes);
+    const assetPath = 'assets/worker.js';
+    externalizedAssets.set(assetPath, workerBytes);
+    assets.push({
+      path: assetPath,
+      digest,
+      bytes: workerBytes.byteLength,
+      mimeType: 'application/javascript',
+    });
+    worker = `/* externalized-asset:${assetPath}#${digest} */\n`;
+  }
+
+  const candidate = {
+    manifest: {
+      ...converted.manifest,
+      requires: converted.manifest.requires as CapabilityRequirement[],
+    },
+    worker,
+    ...(views ? { views } : {}),
+    ...(assets.length ? { assets } : {}),
+  };
+
+  const pkg = parseSandboxPackage(candidate, origin);
+  const encoded = packageBytes(pkg);
+  const hash = await sha256Hex(encoded);
+  return {
+    pkg,
+    externalizedAssets,
+    bytes: encoded.length,
+    hash,
+  };
+}
+
+/**
+ * Builds a standard `@tano/kernel` `ModuleApproval` request from a Plugin V1/V2 package so
+ * plugin installs, updates, and rollbacks share the exact same kernel approval UI.
+ */
+export async function buildKernelApprovalRequestForPlugin(
+  legacyPkg: PluginPackage,
+  options?: {
+    operation?: 'install' | 'replace' | 'rollback';
+    origin?: 'user' | 'workspace' | 'community';
+    pathScopes?: readonly string[];
+    diff?: string;
+    warnings?: readonly StageIssue[];
+  },
+): Promise<ModuleApproval> {
+  const { pkg, bytes, hash } = await convertPluginToKernelSandboxPackage(legacyPkg, {
+    origin: options?.origin ?? 'user',
+    pathScopes: options?.pathScopes,
+  });
+  const summary = summarizeUnifiedModuleManifest(pkg.manifest);
+  return {
+    operation: options?.operation ?? 'install',
+    manifest: pkg.manifest,
+    takesRoot: pkg.manifest.surfaces?.includes('root') ?? false,
+    bytes,
+    hash,
+    diff: options?.diff ?? '',
+    report: {
+      errors: [],
+      warnings: [...(options?.warnings ?? [])],
+    },
+    bindings: summary.capabilitySummaries,
+  };
+}
+
+/**
+ * Presents a Plugin V1/V2 approval request through the unified `@tano/kernel` approval presenter.
+ */
+export async function requestKernelPluginApproval(
+  legacyPkg: PluginPackage,
+  options?: {
+    operation?: 'install' | 'replace' | 'rollback';
+    origin?: 'user' | 'workspace' | 'community';
+    pathScopes?: readonly string[];
+    diff?: string;
+    warnings?: readonly StageIssue[];
+    presenter?: ApprovalPresenter;
+    signal?: AbortSignal;
+  },
+): Promise<boolean> {
+  const request = await buildKernelApprovalRequestForPlugin(legacyPkg, options);
+  const presenter = options?.presenter ?? createApprovalPresenter();
+  return presenter(request, options?.signal);
+}
+
+/**
+ * Shares `@tano/kernel/dom`'s boot guard (`tano.kernel.boot.v1`) so plugins and kernel modules
+ * use a single startup crash-protection ledger.
+ */
+export function createUnifiedPluginBootGuard(
+  storage: Pick<Storage, 'getItem' | 'setItem'> = pluginApplicationStorage(),
+): BootGuardStore {
+  return createKernelRepository(storage).bootGuard;
+}

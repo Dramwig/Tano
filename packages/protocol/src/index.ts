@@ -40,3 +40,4 @@ export * from './plugins/plugin-archive';
 export * from './files/remote-workspace';
 export * from './modules/workspace-module-policy';
 export * from './modules/sdk-capabilities';
+export * from './modules/plugin-package-adapter';

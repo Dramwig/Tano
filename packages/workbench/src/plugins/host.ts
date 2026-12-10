@@ -46,7 +46,12 @@ import { applyPluginTextEdits } from './runtime/data';
 import type { PluginEvent } from './plugin-sdk';
 import type { PluginCatalogProvider } from './catalog/catalog';
 import { resolveSystemPlugin } from './system';
+import type { BootGuardStore, ModuleManifest } from '@tano/kernel';
 import { parseViewHeader, type PluginViewHeader } from './runtime/view-header';
+import {
+  convertPluginToKernelSandboxPackage,
+  createUnifiedPluginBootGuard,
+} from './runtime/kernel-plugin-bridge';
 import { parsePluginConnectionRequest, pluginConnectionOrigin, type PluginConnectionProvider, type PluginAutomationProvider } from '@tano/protocol';
 
 export interface PluginRuntimeServices {
@@ -95,6 +100,8 @@ interface Session {
   scope?: 'system' | 'workspace' | 'user';
   personalCodePolicy?: WorkspacePersonalPluginPolicy;
   pathScopes?: string[];
+  /** Validated ABI 1 kernel module manifest produced by convertPluginToKernelSandboxPackage on load. */
+  kernelManifest?: ModuleManifest;
 }
 const writePermissions = new Set<PluginPermission>([
   'attachments.write',
@@ -128,9 +135,12 @@ export class PluginExecutionHost {
   private workspace = '';
   private sessions = new Map<string, Session>();
   private logs = new Map<string, NonNullable<PluginRuntimeState['logs']>>();
+  private readonly bootGuard: BootGuardStore;
   constructor(private access: PluginAccess, private changed: (states: PluginRuntimeState[]) => void,
     private services: PluginRuntimeServices = {}, private storage: Pick<Storage, 'getItem' | 'setItem'> = pluginApplicationStorage(),
-    private factory: PluginSandboxFactory = createPluginSandbox) {}
+    private factory: PluginSandboxFactory = createPluginSandbox) {
+    this.bootGuard = createUnifiedPluginBootGuard(this.storage);
+  }
   private publish() {
     this.changed(
       [...this.sessions.values()].map(session => ({
@@ -212,6 +222,7 @@ export class PluginExecutionHost {
     for (const waiter of waiters) if (error) waiter.reject(error); else waiter.resolve();
   }
   private stop(session: Session, graceful = true) {
+    this.bootGuard.setPending(this.bootGuardKey(session.manifest.id), false);
     const wasRunning = session.state.status === 'running';
     session.activeDialog = false;
     session.activeAiCall = false;
@@ -227,8 +238,19 @@ export class PluginExecutionHost {
   }
   dispose() { for (const session of this.sessions.values()) this.stop(session); this.sessions.clear(); this.logs.clear(); this.workspace = ''; this.publish(); }
   invalidate(id: string) { const session = this.sessions.get(id); if (session) this.stop(session); this.sessions.delete(id); this.publish(); }
+  private bootGuardKey(pluginId: string) {
+    return `plugin.${pluginId}`;
+  }
   private activateSession(session: Session, workspaceId: string, installation: InstalledObjectPlugin, rule: NonNullable<InstalledObjectPlugin['rule']>) {
     if (session.controller.signal.aborted || session.state.status === 'loading' || session.state.status === 'running') return;
+    const guardKey = this.bootGuardKey(session.manifest.id);
+    if (!installation.system && this.bootGuard.read().includes(guardKey)) {
+      this.bootGuard.setPending(guardKey, false);
+      session.state.status = 'blocked';
+      session.state.message = '上次启动意外中断，已由启动保护跳过本次加载';
+      this.log(session, 'warn', session.state.message);
+      return;
+    }
     session.state.status = 'loading'; session.state.message = '正在校验并加载';
     // Clear pre-populated idle commands so the running plugin explicitly registers its live handlers.
     session.state.commands = [];
@@ -236,6 +258,7 @@ export class PluginExecutionHost {
     session.state.assistantContextProviders = [];
     this.publish();
     const fail = (message: string) => {
+      this.bootGuard.setPending(guardKey, false);
       if (session.controller.signal.aborted) return;
       this.stop(session, false); session.state.status = 'error'; session.state.message = message.slice(0, 1000); this.log(session, 'error', message);
     };
@@ -247,10 +270,17 @@ export class PluginExecutionHost {
           session.controller.signal,
           installation.scope === 'user' ? undefined : this.services.repository,
         );
-    void packageSource.then(pkg => {
+    void packageSource.then(async pkg => {
       if (session.controller.signal.aborted) return;
+      const converted = await convertPluginToKernelSandboxPackage(pkg, {
+        origin: installation.scope === 'workspace' ? 'workspace' : 'user',
+        pathScopes: session.pathScopes,
+      });
+      if (session.controller.signal.aborted) return;
+      session.kernelManifest = converted.pkg.manifest;
       session.ui = pkg.ui;
       session.state.uiBundles = pkg.ui ? { ...pkg.ui } : undefined;
+      this.bootGuard.setPending(guardKey, true);
       session.sandbox = this.factory(pkg.source!, message => this.receive(session, workspaceId, rule.settings, message, fail), fail);
     }).catch(error => fail(String(error)));
   }
@@ -367,7 +397,7 @@ export class PluginExecutionHost {
     if (++session.calls > 200) { fail('插件消息超过资源限制，已停止运行'); return; }
     try { if (JSON.stringify(message).length > 600 * 1024) throw new Error(); }
     catch { fail('插件消息格式无效或超过大小限制，已停止运行'); return; }
-    if (message.type === 'ready') { clearTimeout(session.timer); session.state.status = 'running'; session.state.message = ''; this.settleWaiters(session); this.log(session, 'info', `已启动 ${session.manifest.version}`); return; }
+    if (message.type === 'ready') { this.bootGuard.setPending(this.bootGuardKey(session.manifest.id), false); clearTimeout(session.timer); session.state.status = 'running'; session.state.message = ''; this.settleWaiters(session); this.log(session, 'info', `已启动 ${session.manifest.version}`); return; }
     if (message.type === 'failed') { fail(String(message.error)); return; }
     if (message.type === 'log') { this.log(session, message.level === 'warn' ? 'warn' : message.level === 'info' ? 'info' : 'error', message.message ?? message.error); return; }
     if (message.type === 'invoked') {

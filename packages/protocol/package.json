@@ -20,6 +20,7 @@
     "./features": "./src/features.ts",
     "./frontmatter": "./src/files/frontmatter.ts",
     "./markdown-file-metadata": "./src/files/markdown-file-metadata.ts",
+    "./module-adapter": "./src/modules/plugin-package-adapter.ts",
     "./plugin-data": "./src/domain/plugin-data.ts",
     "./plugin-sdk": "./src/domain/plugin-sdk.ts",
     "./sdk-capabilities": "./src/modules/sdk-capabilities.ts",
