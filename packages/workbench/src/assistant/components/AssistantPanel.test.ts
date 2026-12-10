@@ -10,6 +10,7 @@ import { createWorkspacePluginsState } from '../../plugins/runtime/workspace-plu
 import { createWorkspaceAssistantBridge } from '../context/workspace-bridge';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { useAssistantStore } from '../store';
+import { ASSISTANT_TAB_ID } from '../context/navigation';
 import AssistantPanel from './AssistantPanel.vue';
 import { preloadAssistantMarkdownEditor } from '../distro/async-components';
 import { setUiLocale, preloadUiLocale } from '../../i18n/i18n';
@@ -438,6 +439,77 @@ it('moves the same conversation between sidebar, floating and the current tab wi
   expect(assistant.files).toEqual(files);
 });
 
+it('opens the dedicated assistant tab when switching to fullscreen from the mode menu and restores the document on return', async () => {
+  const { workspace, assistant } = await mountEmptyConversation('#assistant-test-fullscreen-tab');
+  workspace.registerViews([{ id: ASSISTANT_TAB_ID, label: '助手', icon: {} }]);
+  const host = document.createElement('div'); host.id = 'assistant-test-fullscreen-tab'; root.append(host);
+  const originalDocId = workspace.activeId;
+  expect(originalDocId).toBeTruthy();
+  expect(workspace.tabs.some(tab => tab.id === ASSISTANT_TAB_ID)).toBe(false);
+  document.querySelector<HTMLButtonElement>('[aria-label="助手更多选项"]')!.click(); await nextTick();
+  [...document.querySelectorAll<HTMLButtonElement>('#assistant-more-options [role="menuitemradio"]')]
+    .find(button => button.textContent === '全屏')!.click();
+  await nextTick(); await nextTick();
+  expect(workspace.activeId).toBe(ASSISTANT_TAB_ID);
+  expect(workspace.tabs.some(tab => tab.id === originalDocId)).toBe(true);
+  expect(workspace.tabs.some(tab => tab.id === ASSISTANT_TAB_ID)).toBe(true);
+  expect(assistant.fullscreenTabId).toBe(ASSISTANT_TAB_ID);
+  expect(assistant.isFullscreenTab(ASSISTANT_TAB_ID)).toBe(true);
+  expect(assistant.isFullscreenTab(originalDocId)).toBe(false);
+  expect(host.querySelector('.assistant-panel-fullscreen')).not.toBeNull();
+  // Switching back to sidebar closes the assistant tab and returns to the original document tab.
+  document.querySelector<HTMLButtonElement>('[aria-label="助手更多选项"]')!.click(); await nextTick();
+  [...document.querySelectorAll<HTMLButtonElement>('#assistant-more-options [role="menuitemradio"]')]
+    .find(button => button.textContent === '侧栏')!.click();
+  await nextTick(); await nextTick();
+  expect(assistant.displayMode).toBe('sidebar');
+  expect(assistant.opened).toBe(true);
+  expect(workspace.activeId).toBe(originalDocId);
+  expect(workspace.tabs.some(tab => tab.id === ASSISTANT_TAB_ID)).toBe(false);
+});
+
+it('hides the fullscreen assistant immediately without playing a sidebar leave animation when returning to the original tab', async () => {
+  localStorage.clear();
+  vi.stubGlobal('navigator', Object.create(navigator, {
+    platform: { value: navigator.platform },
+    locks: { value: { request: async (_name: string, action: () => unknown) => action() } },
+  }));
+  pinia = configureWorkbench(createPinia(), { adapter: new DemoAdapter(), native: false, mobile: false });
+  setActivePinia(pinia);
+  const workspace = useWorkspaceStore();
+  workspace.attachPluginsRuntime(createWorkspacePluginsState);
+  workspace.attachAssistantBridge(createWorkspaceAssistantBridge);
+  await workspace.openWorkspace();
+  workspace.registerViews([{ id: ASSISTANT_TAB_ID, label: '助手', icon: {} }]);
+  const file = workspace.workspace!.files.find(entry => entry.kind === 'file' && entry.path.endsWith('.md'))!;
+  await workspace.openFileInNewTab(file);
+  const originalDocId = workspace.activeId;
+  const assistant = useAssistantStore();
+  assistant.setDisplayMode('sidebar');
+  await vi.waitFor(() => expect(assistant.loading).toBe(false));
+  assistant.open();
+  const closed = vi.fn();
+  root = document.createElement('div'); document.body.append(root);
+  app = createApp(() => h(AssistantPanel, { fullscreenTarget: '#assistant-test-tab-return', onClosed: closed })).use(pinia);
+  app.mount(root);
+  const host = document.createElement('div'); host.id = 'assistant-test-tab-return'; root.append(host);
+  await nextTick();
+  const panel = root.querySelector<HTMLElement>('.assistant-panel')!;
+  assistant.setDisplayMode('fullscreen');
+  await nextTick(); await nextTick();
+  expect(workspace.activeId).toBe(ASSISTANT_TAB_ID);
+  expect(host.contains(panel)).toBe(true);
+  // Switch back to the original document tab: no sidebar leave transition should flash.
+  workspace.activeId = originalDocId;
+  await nextTick(); await nextTick();
+  expect(assistant.opened).toBe(false);
+  expect(assistant.displayMode).toBe('sidebar');
+  expect(panel.classList.contains('assistant-sidebar-leave-active')).toBe(false);
+  expect(panel.classList.contains('assistant-floating-leave-active')).toBe(false);
+  expect(panel.style.display).toBe('none');
+  expect(closed).toHaveBeenCalledTimes(1);
+});
+
 it('shows the separate window display mode only when supported and switches into window mode', async () => {
   const { assistant } = await mountEmptyConversation();
   document.querySelector<HTMLButtonElement>('[aria-label="助手更多选项"]')!.click(); await nextTick();
@@ -606,6 +678,9 @@ it('searches all discovered models, preserves a custom selection and accepts man
 it('uses an inline reference picker to attach a document', async () => {
   const { workspace, assistant } = await mountEmptyConversation();
   root.querySelector<HTMLButtonElement>('[aria-label="添加内容"]')!.click(); await nextTick();
+  const addMenuItems = [...root.querySelectorAll<HTMLButtonElement>('#assistant-add-options .assistant-menu-item')];
+  expect(addMenuItems.map(item => item.textContent)).not.toContain('引用当前笔记');
+  expect(root.querySelectorAll('#assistant-add-options .assistant-menu-divider')).toHaveLength(1);
   root.querySelector<HTMLButtonElement>('#assistant-add-options > button')!.click(); await nextTick(); await nextTick();
   expect(root.querySelector('#assistant-add-options')).toBeNull();
   expect(assistant.prompt).toBe('@');
@@ -1644,6 +1719,67 @@ it('docks the question card above the composer and allows hard-sending existing 
   await nextTick();
   expect(steerSpy).toHaveBeenCalledTimes(1);
   expect(enqueueSpy).not.toHaveBeenCalled();
+});
+
+it('keeps the composer text visible above the voice bar in the action row and streams live transcripts', async () => {
+  let recognition!: { onresult: ((event: any) => void) | null; onend: (() => void) | null };
+  class FakeSpeechRecognition {
+    continuous = false;
+    interimResults = false;
+    lang = '';
+    onresult: ((event: any) => void) | null = null;
+    onerror: ((event: any) => void) | null = null;
+    onend: (() => void) | null = null;
+    constructor() { recognition = this; }
+    start() {}
+    stop() { this.onend?.(); }
+    abort() { this.onend?.(); }
+  }
+  vi.stubGlobal('SpeechRecognition', FakeSpeechRecognition);
+
+  const { assistant } = await mountEmptyConversation();
+  assistant.prompt = '基于这篇文档：';
+  await nextTick();
+
+  const mic = root.querySelector<HTMLButtonElement>('.assistant-voice-trigger')!;
+  expect(mic).not.toBeNull();
+  mic.click();
+  await vi.waitFor(() => expect(root.querySelector('.assistant-compose-actions .voice-input-bar')).not.toBeNull());
+
+  // Composer text input stays visible above the action row; normal action buttons are replaced.
+  const input = root.querySelector<HTMLElement>('.assistant-composer-input')!;
+  const actions = root.querySelector<HTMLElement>('.assistant-compose-actions')!;
+  expect(input).not.toBeNull();
+  expect(input.getAttribute('contenteditable')).toBe('false');
+  expect(input.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(actions.querySelector('.assistant-send')).toBeNull();
+
+  // Live transcript streams directly into the composer text above.
+  recognition.onresult?.({ resultIndex: 0, results: [{ isFinal: false, 0: { transcript: '提炼三个重点' } }] });
+  await nextTick();
+  expect(assistant.prompt).toBe('基于这篇文档：提炼三个重点');
+
+  // Cancelling restores the original text cleanly and restores editability.
+  actions.querySelector<HTMLButtonElement>('.voice-input-cancel')!.click();
+  await nextTick();
+  expect(root.querySelector('.voice-input-bar')).toBeNull();
+  expect(assistant.prompt).toBe('基于这篇文档：');
+  expect(input.getAttribute('contenteditable')).toBe('true');
+
+  // Start again, stream live text, confirm without duplication, and verify one-step undo.
+  root.querySelector<HTMLButtonElement>('.assistant-voice-trigger')!.click();
+  await vi.waitFor(() => expect(root.querySelector('.assistant-compose-actions .voice-input-bar')).not.toBeNull());
+  recognition.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: '整理行动清单' } }] });
+  await nextTick();
+  expect(assistant.prompt).toBe('基于这篇文档：整理行动清单');
+
+  root.querySelector<HTMLButtonElement>('.voice-input-confirm')!.click();
+  await nextTick();
+  expect(root.querySelector('.voice-input-bar')).toBeNull();
+  expect(assistant.prompt).toBe('基于这篇文档：整理行动清单');
+  expect(input.getAttribute('contenteditable')).toBe('true');
+
+  vi.unstubAllGlobals();
 });
 
 beforeAll(async () => {

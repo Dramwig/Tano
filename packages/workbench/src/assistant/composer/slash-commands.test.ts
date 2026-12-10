@@ -3,12 +3,30 @@ import {
   applySlashCommandFill,
   detectSlashCommandTrigger,
   filterSlashCommands,
+  findSlashCommandTokens,
   listAssistantSlashCommands,
   parseSlashCommandInvocation,
   slashCommandRequiresModel,
 } from './slash-commands';
 
 describe('assistant / slash commands', () => {
+  it('finds finished command tokens for chip display', () => {
+    const commands = listAssistantSlashCommands();
+    const ids = (text: string, options?: { leading?: boolean }) =>
+      findSlashCommandTokens(text, commands, options).map(t => [text.slice(t.start, t.end), t.command.id]);
+    expect(ids('/goal /goal /compact /')).toEqual([['/goal', 'goal'], ['/goal', 'goal'], ['/compact', 'compact']]);
+    // 正在输入（后面还没有空白）的不算。
+    expect(ids('/goal')).toEqual([]);
+    expect(ids('看看 /plan 一下')).toEqual([['/plan', 'plan']]);
+    // 别名、行首限定命令、路径与 URL。
+    expect(ids('/deep 做完')).toEqual([['/deep', 'goal']]);
+    expect(ids('  /clear ')).toEqual([['/clear', 'clear']]);
+    expect(ids('先 /clear ')).toEqual([]);
+    expect(ids('/clear ', { leading: false })).toEqual([]);
+    expect(ids('看 src/goal 和 https://a.com/plan ')).toEqual([]);
+    expect(ids('/unknown ')).toEqual([]);
+  });
+
   it('detects leading and inline / command triggers while ignoring paths and URLs', () => {
     expect(detectSlashCommandTrigger('/', 1)).toEqual({ start: 0, end: 1, query: '' });
     expect(detectSlashCommandTrigger('/com', 4)).toEqual({ start: 0, end: 4, query: 'com' });

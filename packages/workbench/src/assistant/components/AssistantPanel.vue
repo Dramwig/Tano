@@ -12,7 +12,7 @@ import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
 import { t, uiLocale } from '../../i18n/i18n';
 import { vEnterStagger } from '../../shell/layout/enter-stagger';
 import { assistantCopy } from '../language';
-import { computed, defineAsyncComponent, defineComponent, getCurrentInstance, h, inject, provide, render as renderVNode, shallowRef, type Component, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, defineComponent, Fragment, getCurrentInstance, h, inject, provide, render as renderVNode, shallowRef, type Component, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { agentInboxKey, type useAgentInboxController } from '../agents/agent-controller';
 import { ArrowDown, ArrowLeft, ArrowUp, AtSign, Brain, Code, Eraser, ExternalLink, File as FileIcon, Flame, FoldVertical, GraduationCap, Info, ListChecks, MessageSquarePlus, Server, Sheet, Target, Wand, Bot, Check, ChevronDown, ChevronRight, ChevronsRight, CircleAlert, Copy, Cpu, createLucideIcon, FilePlus2, FileText, GitBranch, History, LoaderCircle, MessageCircle, MessageCirclePlus, Mic, Minus, MoreHorizontal, Pencil, Plug, Plus, RefreshCw, Reply, Quote, Search, Settings2, Sparkles, Square, SquareSlash, Terminal, Trash2, Undo2, X } from 'lucide-vue-next';
 import { confirmEntryReferenceDrop, droppedEntryReferences, editableDocumentKind, entryReferenceDragType, fileHandlers, isDataTableFilePath, referenceMarkdown } from '@tano/protocol';
@@ -45,6 +45,7 @@ import {
   applySlashCommandFill,
   detectSlashCommandTrigger,
   filterSlashCommands,
+  findSlashCommandTokens,
   listAssistantSlashCommands,
   parseSlashCommandInvocation,
   slashCommandRequiresModel,
@@ -171,6 +172,8 @@ const isComposing = ref(false);
 // 未聚焦时只给一句简短邀请；点进输入框后再提示 @ / $ 触发符，避免静止态信息过载。
 const textareaFocused = ref(false);
 const composerPlaceholder = computed(() => {
+  if (voice.state.value === 'recording') return t('正在聆听，请说话…');
+  if (voice.state.value === 'transcribing') return t('正在转录语音…');
   if (assistant.pendingUserInput) return t('或直接输入并按 Enter 立即发送…');
   if (assistant.busy) return t('助手正在回复… 输入下一条消息按 Enter 排队');
   return textareaFocused.value ? t('输入 @ 引用、/ 命令、$ 技能') : t('问问同页助手…');
@@ -462,10 +465,34 @@ const composerReferenceById = computed(() => new Map(composerReferenceTargets.va
 // 引用两侧各自带一个 EN SPACE 作为分隔字符，整段（含分隔字符）在输入框里是一个不可拆分的引用元素。
 function composerSegments(text: string): ComposerEditorSegment[] {
   const ranges = paddedInlineRanges(text, findInlineReferences(text, composerReferenceIndex.value));
-  return splitInlineReferences(text, ranges).map(segment => segment.kind === 'text'
+  const segments: ComposerEditorSegment[] = splitInlineReferences(text, ranges).map(segment => segment.kind === 'text'
     ? segment
     : { kind: 'reference' as const, text: segment.text, key: `${segment.target.kind}:${segment.target.id}` });
+  // 已识别的斜杠命令（后面跟了空白、位置合法）同样显示为不可拆分的命令标签；正在输入的那个保持普通文字。
+  const commands = slashCommands.value;
+  return segments.flatMap(segment => {
+    if (segment.kind !== 'text' || !segment.text.includes('/')) return [segment];
+    // 只有整段文本开头的那段才允许非内联命令（/clear、/model 等只认行首）。
+    const tokens = findSlashCommandTokens(segment.text, commands, { leading: segment === segments[0] });
+    if (!tokens.length) return [segment];
+    const parts: ComposerEditorSegment[] = [];
+    let cursor = 0;
+    for (const token of tokens) {
+      if (token.start > cursor) parts.push({ kind: 'text', text: segment.text.slice(cursor, token.start) });
+      parts.push({ kind: 'reference', text: segment.text.slice(token.start, token.end), key: `${SLASH_REFERENCE_PREFIX}${token.command.id}` });
+      cursor = token.end;
+    }
+    if (cursor < segment.text.length) parts.push({ kind: 'text', text: segment.text.slice(cursor) });
+    return parts;
+  });
 }
+const SLASH_REFERENCE_PREFIX = 'slash:';
+function slashCommandOfReference(key: string | undefined) {
+  if (!key?.startsWith(SLASH_REFERENCE_PREFIX)) return undefined;
+  const id = key.slice(SLASH_REFERENCE_PREFIX.length);
+  return slashCommands.value.find(command => command.id === id);
+}
+watch(slashCommands, () => composerEditor.value?.refresh());
 // 引用元素由编辑器自己创建（不经 Vue 模板），图标用 render() 挂进去；文件图标主题沿用当前注入的注册表。
 const composerIconRegistry = inject(fileIconRegistryKey, fileIconRegistry);
 const composerAppContext = getCurrentInstance()?.appContext ?? null;
@@ -496,6 +523,8 @@ function inlineReferenceDisplayName(text: string) {
 // 所以引用内容推迟到本次编辑结束后的微任务里挂载（仍在绘制之前，不会闪）。
 const pendingComposerReferences = new Map<HTMLElement, () => void>();
 function renderComposerReference(host: HTMLElement, segment: { text: string; key: string }) {
+  const command = slashCommandOfReference(segment.key);
+  if (command) return renderComposerSlashCommand(host, command);
   const target = composerReferenceById.value.get(segment.key);
   host.classList.add('assistant-inline-reference');
   host.dataset.kind = target?.kind ?? 'file';
@@ -504,6 +533,25 @@ function renderComposerReference(host: HTMLElement, segment: { text: string; key
   const name = target?.kind === 'attachment' ? target.label : inlineReferenceDisplayName(segment.text);
   const mount = () => {
     const vnode = h(ComposerReferenceContent, { path: target?.path, name, previewUrl: target?.previewUrl });
+    vnode.appContext = composerAppContext;
+    renderVNode(vnode, host);
+  };
+  pendingComposerReferences.set(host, mount);
+  queueMicrotask(() => {
+    if (pendingComposerReferences.get(host) !== mount) return;
+    pendingComposerReferences.delete(host);
+    mount();
+  });
+}
+// 斜杠命令标签：图标 + 命令名（不带斜杠），悬停显示命令说明；值里仍是原样的 `/name`。
+function renderComposerSlashCommand(host: HTMLElement, command: SlashCommandDefinition) {
+  host.classList.add('assistant-inline-reference', 'assistant-inline-command');
+  host.dataset.kind = 'command';
+  const mount = () => {
+    const vnode = h(Fragment, [
+      h(slashCommandIcons[command.id] ?? Terminal, { size: 13 }),
+      h('span', { class: 'assistant-inline-reference-name' }, command.name),
+    ]);
     vnode.appContext = composerAppContext;
     renderVNode(vnode, host);
   };
@@ -547,8 +595,8 @@ function onComposerChange(value: string) {
   if (assistant.prompt !== value) assistant.prompt = value;
   refreshAllComposerTriggers();
 }
-// 悬停引用：高亮整段并在上方显示完整路径（图片显示预览图，插件显示名称）。
-const composerReferenceHover = ref<{ element: HTMLElement; label: string; previewUrl?: string; dims?: string; x: number; y: number; visible: boolean } | null>(null);
+// 悬停引用：高亮整段并在上方显示完整路径（图片显示预览图，插件显示名称，斜杠命令显示说明）。
+const composerReferenceHover = ref<{ element: HTMLElement; label: string; previewUrl?: string; dims?: string; prose?: boolean; x: number; y: number; visible: boolean } | null>(null);
 let composerReferenceHoverTimer: ReturnType<typeof setTimeout> | undefined;
 const composerReferenceTip = ref<HTMLElement>();
 const messageImageHover = ref<{ url: string; label: string; dims?: string; x: number; y: number } | null>(null);
@@ -624,7 +672,11 @@ function hoverComposerReference(event: MouseEvent) {
   const element = isElement(event.target) ? event.target.closest<HTMLElement>('.assistant-inline-reference') : null;
   if (!form || !element || event.buttons || isComposing.value) return clearComposerReferenceHover();
   if (composerReferenceHover.value?.element === element) return;
-  const target = composerReferenceById.value.get(element.dataset.referenceKey ?? '');
+  const command = slashCommandOfReference(element.dataset.referenceKey);
+  const reference = command ? undefined : composerReferenceById.value.get(element.dataset.referenceKey ?? '');
+  const target = command
+    ? { label: command.description, previewUrl: undefined, dims: undefined }
+    : reference && { label: composerReferenceLabel(reference), previewUrl: reference.previewUrl, dims: reference.dims };
   if (!target) return clearComposerReferenceHover();
   // 换行折开的引用有多个矩形，取鼠标所在的那一段居中。
   const rects = [...element.getClientRects()];
@@ -634,9 +686,10 @@ function hoverComposerReference(event: MouseEvent) {
   element.classList.add('is-hovered');
   composerReferenceHover.value = {
     element,
-    label: composerReferenceLabel(target),
+    label: target.label,
     previewUrl: target.previewUrl,
     dims: target.dims,
+    prose: !!command,
     x: rect.left + rect.width / 2 - bounds.left,
     y: rect.top - bounds.top,
     visible: false,
@@ -1416,6 +1469,12 @@ function selectSkill(entry: AssistantSkillSummary) {
   });
 }
 function refreshAllComposerTriggers() {
+  if (voiceActive.value) {
+    slashTrigger.value = null;
+    mentionTrigger.value = null;
+    skillTrigger.value = null;
+    return;
+  }
   refreshSlashTrigger();
   refreshMentionTrigger();
   refreshSkillTrigger();
@@ -1429,21 +1488,67 @@ function focusComposerEnd() {
     refreshAllComposerTriggers();
   });
 }
-let voiceCaret: { start: number; end: number } | undefined;
+let voiceBase: { text: string; start: number; end: number; sessionId?: string } | undefined;
+let voicePreviewApplied = false;
+function applyVoicePreview(liveText: string) {
+  if (!voiceBase || voiceBase.sessionId !== assistant.session?.id) return;
+  const inserted = insertTranscriptAtCaret(
+    voiceBase.text,
+    liveText,
+    voiceBase.start,
+    voiceBase.end,
+    20_000,
+  );
+  voicePreviewApplied = true;
+  composerEditor.value?.setValue(inserted.text, { history: 'none', selection: [inserted.caret, inserted.caret] });
+  assistant.prompt = inserted.text;
+  void nextTick(() => {
+    const input = composerInput.value;
+    if (input) input.scrollTop = input.scrollHeight;
+  });
+}
+function restoreVoiceBase(focus = false) {
+  const base = voiceBase;
+  const hadPreview = voicePreviewApplied;
+  voiceBase = undefined;
+  voicePreviewApplied = false;
+  if (!base) return;
+  if (hadPreview && base.sessionId === assistant.session?.id) {
+    composerEditor.value?.setValue(base.text, { history: 'none', selection: [base.start, base.end] });
+    assistant.prompt = base.text;
+  }
+  if (focus) {
+    void nextTick(() => {
+      const editor = composerEditor.value;
+      if (!editor) return;
+      editor.focus({ preventScroll: true });
+      editor.setSelectionRange(base.start, base.end);
+    });
+  }
+}
 const voice = useVoiceInput({
   canUseApi: () => assistant.canTranscribeApi,
   transcribe: (request, signal) => assistant.transcribeAudio(request, signal),
   language: () => uiLocale.value,
+  onInterim: text => {
+    applyVoicePreview(text);
+  },
   onTranscript: text => {
+    const base = voiceBase;
+    const sameSession = base?.sessionId === assistant.session?.id;
+    const baseText = base && sameSession ? base.text : assistant.prompt;
+    const start = base && sameSession ? base.start : undefined;
+    const end = base && sameSession ? base.end : undefined;
+    voiceBase = undefined;
+    voicePreviewApplied = false;
     const inserted = insertTranscriptAtCaret(
-      assistant.prompt,
+      baseText,
       text,
-      voiceCaret?.start,
-      voiceCaret?.end,
+      start,
+      end,
       20_000,
     );
     commitComposerEdit(inserted.text, inserted.caret);
-    voiceCaret = undefined;
     notice.value = '';
     void nextTick(() => {
       const editor = composerEditor.value;
@@ -1457,26 +1562,36 @@ const voice = useVoiceInput({
     notice.value = message;
   },
 });
+const voiceActive = computed(() => voice.state.value !== 'idle');
+watch([voiceActive, composerInput], ([active, element]) => {
+  if (element) element.setAttribute('contenteditable', active ? 'false' : 'true');
+  if (active) {
+    slashTrigger.value = null;
+    mentionTrigger.value = null;
+    skillTrigger.value = null;
+  } else if (voiceBase) {
+    restoreVoiceBase(false);
+  }
+}, { flush: 'sync' });
 function startVoiceInput() {
   closePopover();
+  slashTrigger.value = null;
+  mentionTrigger.value = null;
+  skillTrigger.value = null;
   const editor = composerEditor.value;
-  voiceCaret = {
+  voiceBase = {
+    text: assistant.prompt,
     start: editor?.selectionStart ?? assistant.prompt.length,
     end: editor?.selectionEnd ?? assistant.prompt.length,
+    sessionId: assistant.session?.id,
   };
+  voicePreviewApplied = false;
   notice.value = '';
   void voice.start();
 }
 function cancelVoiceInput() {
-  const caret = voiceCaret;
   voice.cancel();
-  voiceCaret = undefined;
-  void nextTick(() => {
-    const editor = composerEditor.value;
-    if (!editor) return;
-    editor.focus({ preventScroll: true });
-    if (caret) editor.setSelectionRange(caret.start, caret.end);
-  });
+  restoreVoiceBase(true);
 }
 useVoiceInputShortcuts({
   targetWindow: window,
@@ -1846,11 +1961,6 @@ function pickPanelSkill(entry: AssistantSkillSummary) {
   closePopover();
   insertAtComposerCaret(entry.name);
 }
-function addCurrentNote() {
-  const id = workspace.active?.id;
-  if (id && !assistant.files.includes(id)) toggleSource(id);
-  closePopover(true);
-}
 function menuKey(event: KeyboardEvent) {
   if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) || !(isButtonElement(event.target))) return;
   const menu = event.target.closest('.assistant-popover');
@@ -1920,7 +2030,7 @@ function updateMenuPosition() {
   const composerBounds = composer.getBoundingClientRect();
   const triggerBounds = popoverTrigger.getBoundingClientRect();
   const menuWidth = menu.getBoundingClientRect().width;
-  const desiredLeft = ['model', 'reasoning'].includes(popover.value ?? '') ? triggerBounds.right - composerBounds.left - menuWidth : triggerBounds.left - composerBounds.left;
+  const desiredLeft = triggerBounds.left - composerBounds.left;
   menuPosition.value = {
     left: `${Math.max(0, Math.min(desiredLeft, composerBounds.width - menuWidth))}px`,
     bottom: `${composerBounds.bottom - triggerBounds.top + 8}px`,
@@ -2049,6 +2159,11 @@ watch(() => assistant.prompt, value => {
   void nextTick(resizeInput);
 });
 watch(() => assistant.session?.id, () => {
+  if (voiceActive.value) {
+    voiceBase = undefined;
+    voicePreviewApplied = false;
+    voice.cancel();
+  }
   clearKnownAttachments();
   composerEditor.value?.setValue(assistant.prompt, { history: 'reset' });
 });
@@ -2058,11 +2173,35 @@ watch(() => assistant.pendingUserInput?.request.id, (id, previous) => {
 });
 watch(() => [assistant.files.length, assistant.selection?.text], () => { void nextTick(updateMenuPosition); });
 watch(section, () => { closePopover(); void nextTick(() => { resizeInput(); scrollToLatest(); }); });
+const skipLeaveTransition = ref(false);
+const panelTransitionCss = computed(
+  () =>
+    !skipLeaveTransition.value &&
+    assistant.displayMode !== 'fullscreen' &&
+    assistant.displayMode !== 'window' &&
+    !props.windowed,
+);
+watch(
+  () => [assistant.opened, assistant.displayMode] as const,
+  ([open, mode], [prevOpen, prevMode]) => {
+    if (!open && prevOpen && (prevMode === 'fullscreen' || prevMode === 'window' || mode !== prevMode)) {
+      skipLeaveTransition.value = true;
+    } else if (open) {
+      skipLeaveTransition.value = false;
+    }
+  },
+  { flush: 'pre' },
+);
 watch(() => assistant.opened, open => {
   if (open) {
     pendingCloseEmit = false;
     void nextTick(() => composerEditor.value?.focus({ preventScroll: true }));
-  } else { cancelModeAnimation(); closePopover(); endFloatingGesture(); }
+  } else {
+    if (voiceActive.value) cancelVoiceInput();
+    cancelModeAnimation();
+    closePopover();
+    endFloatingGesture();
+  }
 });
 watch(() => [assistant.displayMode, props.fullscreenTarget], () => {
   // Park any live sandbox overlays atomically before Vue's Teleport uses insertBefore
@@ -2110,7 +2249,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 
 <template>
   <Teleport :to="teleportTarget" :disabled="assistant.displayMode === 'sidebar' || assistant.displayMode === 'window' || !!windowed">
-  <Transition :name="assistant.displayMode === 'floating' ? 'assistant-floating' : 'assistant-sidebar'" :css="assistant.displayMode !== 'fullscreen' && assistant.displayMode !== 'window' && !windowed" appear @after-leave="afterPanelLeave">
+  <Transition :name="assistant.displayMode === 'floating' ? 'assistant-floating' : 'assistant-sidebar'" :css="panelTransitionCss" appear @after-leave="afterPanelLeave">
   <aside @dragover="dragReferences" @dragleave="leaveReferences" @drop="dropReferences" ref="panel" v-show="assistant.opened && (assistant.displayMode !== 'fullscreen' || !!fullscreenTarget)" class="assistant-panel" :class="[`assistant-panel-${assistant.displayMode}`, { 'assistant-panel-compact': compact && !windowed, 'assistant-panel-resizing': resizingSidebar }]" :data-surface-role="assistant.displayMode === 'floating' ? 'dialog' : undefined" :style="{ '--assistant-menu-max-height': `${menuMaxHeight}px`, ...sidebarWidthStyle, ...floatingStyle }" :inert="!assistant.opened || undefined" :aria-hidden="!assistant.opened || undefined" :aria-label="t('Tano 助手')" @keydown.esc="imageLightbox ? closeImageLightbox() : closePopover(true)" @keydown="menuKey">
     <header class="assistant-heading" :class="{ 'assistant-heading-windowed': windowed, 'assistant-heading-macos': windowed && nativeOs === 'macos' }" @mousedown="dragWindow" @dblclick="toggleWindowMaximize" @pointerdown="startFloatingGesture" @pointermove="moveFloatingGesture" @pointerup="endFloatingGesture" @pointercancel="endFloatingGesture" @lostpointercapture="endFloatingGesture">
       <button v-if="compact && navigationVisible && assistant.displayMode === 'fullscreen'" class="icon-button" :aria-label="t('展开侧栏')" @click="emit('showNavigation')"><ArrowLeft :size="17" /></button>
@@ -2140,7 +2279,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
         <div class="assistant-menu-scroll panel-scrollbar">
           <section v-for="group in historyGroups" :key="group.label" class="assistant-history-group">
             <h3>{{ group.label }}</h3>
-            <button v-for="session in group.sessions" :key="session.id" class="assistant-menu-item assistant-session-option" :class="{ selected: assistant.session?.id === session.id }" :data-tooltip="session.title" :aria-pressed="assistant.session?.id === session.id" :disabled="assistant.loading" data-menu-item @click="selectHistory(session.id)"><LoaderCircle v-if="assistant.isSessionBusy(session.id) || assistant.isSessionApplying(session.id)" :size="15" class="spinning assistant-session-running-icon" /><MessageCircle v-else :size="17" /><span class="assistant-menu-label">{{ session.title }}</span><small :class="{ 'is-running': assistant.isSessionBusy(session.id) || assistant.isSessionApplying(session.id) }">{{ assistant.isSessionBusy(session.id) || assistant.isSessionApplying(session.id) ? t('进行中') : historyTime(session.updatedAt) }}</small></button>
+            <button v-for="session in group.sessions" :key="session.id" class="assistant-menu-item assistant-session-option" :class="{ selected: assistant.session?.id === session.id }" :data-tooltip="session.title" :aria-pressed="assistant.session?.id === session.id" :disabled="assistant.loading" data-menu-item data-no-selection-pop @click="selectHistory(session.id)"><LoaderCircle v-if="assistant.isSessionBusy(session.id) || assistant.isSessionApplying(session.id)" :size="15" class="spinning assistant-session-running-icon" /><MessageCircle v-else :size="17" /><span class="assistant-menu-label">{{ session.title }}</span><small :class="{ 'is-running': assistant.isSessionBusy(session.id) || assistant.isSessionApplying(session.id) }">{{ assistant.isSessionBusy(session.id) || assistant.isSessionApplying(session.id) ? t('进行中') : historyTime(session.updatedAt) }}</small></button>
           </section>
           <p v-if="!historyGroups.length" class="assistant-menu-empty">{{ historyQuery ? t('没有找到匹配的会话') : t('暂无会话记录') }}</p>
         </div>
@@ -2291,7 +2430,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
           </div>
           <template v-if="modelView === 'connections'">
             <div class="assistant-menu-scroll panel-scrollbar">
-              <button v-for="connection in assistant.connections" :key="connection.id" class="assistant-menu-item" :class="{ selected: assistant.connectionId === connection.id }" :aria-pressed="assistant.connectionId === connection.id" :disabled="controlsLocked" data-menu-item @click="changeConnection(connection.id)">
+              <button v-for="connection in assistant.connections" :key="connection.id" class="assistant-menu-item" :class="{ selected: assistant.connectionId === connection.id }" :aria-pressed="assistant.connectionId === connection.id" :disabled="controlsLocked" data-menu-item data-no-selection-pop @click="changeConnection(connection.id)">
                 <AssistantConnectionAvatar class="assistant-connection-avatar" :connection="connection" :size="18" />
                 <span class="assistant-menu-label">{{ connection.name }}</span>
                 <Check v-if="assistant.connectionId === connection.id" :size="16" class="assistant-menu-check" />
@@ -2320,7 +2459,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
               </div>
             </div>
             <div class="assistant-menu-scroll panel-scrollbar" :aria-label="t('模型列表')">
-              <button v-for="model in listedModels" :key="model" class="assistant-menu-item assistant-model-option" :class="{ selected: assistant.modelId === model }" :data-tooltip="model" :aria-label="t('使用模型 {0}', [model])" :aria-pressed="assistant.modelId === model" :disabled="controlsLocked" data-menu-item @click="changeModel(model)">
+              <button v-for="model in listedModels" :key="model" class="assistant-menu-item assistant-model-option" :class="{ selected: assistant.modelId === model }" :data-tooltip="model" :aria-label="t('使用模型 {0}', [model])" :aria-pressed="assistant.modelId === model" :disabled="controlsLocked" data-menu-item data-no-selection-pop @click="changeModel(model)">
                 <span class="assistant-model-icon-slot"><AssistantModelIcon :model="model" :size="12" /></span>
                 <span class="assistant-menu-label">{{ model === 'cli-default' ? t('CLI 默认模型') : model }}</span>
                 <span v-if="!assistant.models.includes(model)" class="assistant-menu-badge">{{ t('自定义') }}</span>
@@ -2345,8 +2484,6 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
             <button class="assistant-menu-item" data-menu-item :disabled="draftLocked" @click="triggerComposerPrefix('/')"><SquareSlash :size="18" /><span class="assistant-menu-label">{{ t('命令') }}</span></button>
             <button v-if="assistant.availableSkills.length" class="assistant-menu-item" data-menu-item :disabled="draftLocked" @click="openAddView('skills')"><Wand :size="18" /><span class="assistant-menu-label">{{ t('技能') }}</span><ChevronRight :size="15" /></button>
             <div class="assistant-menu-divider" />
-            <button class="assistant-menu-item" data-menu-item :disabled="draftLocked || !workspace.active" @click="addCurrentNote"><FileText :size="18" /><span class="assistant-menu-label">{{ t('引用当前笔记') }}</span><Check v-if="workspace.active && assistant.files.includes(workspace.active.id)" :size="16" class="assistant-menu-check" /></button>
-            <div class="assistant-menu-divider" />
             <button class="assistant-menu-item" :disabled="assistant.demo || assistant.canConfigure === false || controlsLocked" data-menu-item @click="closePopover(); emit('openSettings')"><Plug :size="18" /><span class="assistant-menu-label">{{ t('添加模型连接') }}</span><span v-if="assistant.demo" class="assistant-menu-badge">{{ t('桌面版') }}</span></button>
           </template>
           <template v-else>
@@ -2370,7 +2507,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
             <button v-for="choice in reasoningChoices" :key="choice.id" type="button" role="radio" :aria-label="choice.label"
               :aria-describedby="`assistant-reasoning-detail-${choice.id}`" :aria-checked="assistant.reasoningEffort === choice.id"
               class="assistant-menu-item assistant-reasoning-option" :class="{ selected: assistant.reasoningEffort === choice.id }"
-              :disabled="controlsLocked" data-menu-item @click="changeReasoning(choice.id)">
+              :disabled="controlsLocked" data-menu-item data-no-selection-pop @click="changeReasoning(choice.id)">
               <span class="assistant-reasoning-label">
                 <span>{{ choice.label }}</span>
                 <small :id="`assistant-reasoning-detail-${choice.id}`">{{ choice.detail }}</small>
@@ -2444,7 +2581,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
         @reorder="(id, toIndex) => assistant.reorderQueued(id, toIndex)"
         @resume="assistant.resumeQueue()"
       />
-      <form class="assistant-composer" :class="{ 'is-drop-target': dropTargetActive }" @submit.prevent="submitComposer" @keydown.esc="voice.state.value !== 'idle' && cancelVoiceInput()">
+      <form class="assistant-composer" :class="{ 'is-drop-target': dropTargetActive, 'is-voice-active': voiceActive }" @submit.prevent="submitComposer" @keydown.esc="voiceActive && cancelVoiceInput()">
         <div
           v-if="slashMenuOpen"
           v-surface-motion="'AssistantPanel:slash'"
@@ -2549,18 +2686,6 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
             <p v-if="!skillOptions.length" class="assistant-menu-empty">{{ assistant.availableSkills.length ? t('没有匹配的技能') : t('当前未发现 Agent Skill（可在 .tano/skills/ 或 .agents/skills/ 添加 SKILL.md）') }}</p>
           </div>
         </div>
-        <VoiceInputBar
-          v-if="voice.state.value !== 'idle'"
-          :state="voice.state.value"
-          :mode="voice.mode.value"
-          :elapsed-ms="voice.elapsedMs.value"
-          :levels="voice.levels.value"
-          :interim-text="voice.interimText.value"
-          :voice-shortcut="activeVoiceShortcut"
-          @confirm="voice.confirm()"
-          @cancel="cancelVoiceInput()"
-        />
-        <template v-else>
         <div
           v-if="assistant.workflowMode"
           class="assistant-workflow-bar"
@@ -2658,7 +2783,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
           <span v-if="!assistant.prompt && !isComposing" :key="composerPlaceholder" class="assistant-composer-placeholder" aria-hidden="true">{{ composerPlaceholder }}</span>
         </Transition>
         </div>
-        <div v-if="composerReferenceHover?.visible" ref="composerReferenceTip" class="assistant-inline-reference-tip" :class="{ 'is-image': !!composerReferenceHover.previewUrl }" role="tooltip"
+        <div v-if="composerReferenceHover?.visible" ref="composerReferenceTip" class="assistant-inline-reference-tip" :class="{ 'is-image': !!composerReferenceHover.previewUrl, 'is-prose': composerReferenceHover.prose }" role="tooltip"
           :style="{ left: `${composerReferenceHover.x}px`, top: `${composerReferenceHover.y}px` }">
           <template v-if="composerReferenceHover.previewUrl">
             <img class="assistant-inline-reference-preview" :src="composerReferenceHover.previewUrl" alt="" />
@@ -2666,7 +2791,19 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
           </template>
           <bdi v-else dir="ltr">{{ composerReferenceHover.label }}</bdi>
         </div>
-        <div class="assistant-compose-actions">
+        <div class="assistant-compose-actions" :class="{ 'is-voice-active': voiceActive }">
+          <VoiceInputBar
+            v-if="voiceActive"
+            :state="voice.state.value"
+            :mode="voice.mode.value"
+            :elapsed-ms="voice.elapsedMs.value"
+            :levels="voice.levels.value"
+            :interim-text="voice.interimText.value"
+            :voice-shortcut="activeVoiceShortcut"
+            @confirm="voice.confirm()"
+            @cancel="cancelVoiceInput()"
+          />
+          <template v-else>
           <button type="button" class="icon-button assistant-compose-tool" :data-tooltip="t('添加内容')" :aria-label="t('添加内容')" :disabled="draftLocked" :aria-expanded="popover === 'add'" aria-controls="assistant-add-options" data-assistant-popover @click="togglePopover('add', $event)"><Plus :size="15" :stroke-width="2" /></button>
           <button type="button" class="assistant-compose-model" :data-tooltip="`${assistant.connection?.name ?? t('模型连接')} · ${modelLabel}`" :aria-label="t('选择助手模型')" :aria-expanded="popover === 'model'" aria-controls="assistant-model-options" data-assistant-popover @click="togglePopover('model', $event)"><span>{{ modelLabel }}</span></button>
           <button v-if="assistant.connection?.kind === 'codex-cli'" type="button" class="assistant-compose-reasoning" :data-tooltip="t('推理强度：{0}', [reasoningLabel])" :aria-label="t('选择推理强度')" :disabled="controlsLocked" :aria-expanded="popover === 'reasoning'" aria-controls="assistant-reasoning-options" data-assistant-popover @click="togglePopover('reasoning', $event)"><span>{{ reasoningLabel }}</span></button>
@@ -2699,8 +2836,8 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
             :data-tooltip="assistant.pendingUserInput ? (pendingSlashInvocation?.command.allowWhileBusy ? t('顺便问一下（不打断主任务）') : t('立即发送')) : assistant.busy ? (pendingSlashInvocation?.command.allowWhileBusy ? t('顺便问一下（不打断主任务）') : t('加入队列 (Enter)')) : t('发送')"
             :disabled="assistant.busy ? ((pendingSubmitRequiresModel && (!assistant.connection || !assistant.modelId)) || draftLocked) : ((pendingSubmitRequiresModel && (!assistant.hasDraft || !assistant.connection || !assistant.modelId)) || assistant.loading || assistant.applying)"
           ><ArrowUp :size="17" :stroke-width="2.25" /></button>
+          </template>
         </div>
-        </template>
       </form>
       </div>
     </template>
@@ -2926,8 +3063,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-menu-divider { height: 1px; margin: 4px 4px; background: color-mix(in srgb, var(--line) 70%, transparent); }
 .assistant-history-group h3 { margin: 0; padding: 4px 7px 3px; color: var(--muted); font-size: 11px; font-weight: 500; }
 .assistant-menu-scroll { flex: 0 1 auto; max-height: 258px; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-.assistant-model-menu .assistant-menu-scroll { --scrollbar-size: 6px; margin-right: -4px; padding-right: 4px; overflow-x: hidden; }
-.assistant-model-menu .assistant-menu-scroll::-webkit-scrollbar-thumb { border-right-width: 0; }
+.assistant-model-menu .assistant-menu-scroll { margin-right: -4px; padding-right: 4px; overflow-x: hidden; }
 /* 列表项一律单行省略，从不需要横向滚动；与模型、@ 联想菜单保持一致，避免偶发的横向滚动条。 */
 .assistant-add-menu .assistant-menu-scroll { overflow-x: hidden; }
 .assistant-menu-empty { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 16px 7px; color: var(--muted); font-size: 12px; }
@@ -2982,14 +3118,10 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-sent-selection span, .assistant-sent-file span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assistant-sent-file-thumb { width: 14px; height: 14px; border-radius: 3px; object-fit: cover; flex-shrink: 0; border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); }
 .assistant-transcript { position: relative; flex: 1; min-height: 0; display: flex; }
-.assistant-messages { --scrollbar-size: 10px; --scrollbar-inset: 3px; flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain; padding: 12px 26px 18px;
+.assistant-messages { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: auto; overscroll-behavior: contain; padding: 12px 26px 18px;
   /* Content dissolves under the header and above the composer instead of being cut by a hard edge. */
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 10px), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 10px), transparent 100%); }
-/* The scrollbar stays out of the way until the conversation is hovered or scrolled with the keyboard. */
-.assistant-messages::-webkit-scrollbar-thumb { background-color: transparent; }
-.assistant-messages:is(:hover, :focus-within)::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--scrollbar-thumb) 75%, transparent); }
-.assistant-messages::-webkit-scrollbar-thumb:hover { background-color: var(--scrollbar-thumb-hover); }
 .assistant-empty { margin: auto; padding: 30px 12px; color: var(--muted); font-size: 13px; text-align: center; }
 .assistant-welcome { flex-shrink: 0; margin-top: auto; padding: 30px 0 0; }
 .assistant-welcome-mark { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; margin-bottom: 16px; border: 0; border-radius: 50%; background: transparent; box-shadow: none; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -3059,8 +3191,6 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-jump-latest:hover { color: var(--text); background: var(--paper); box-shadow: 0 1px 2px rgb(0 0 0 / 5%), 0 8px 20px -4px rgb(0 0 0 / 16%); }
 .assistant-composer-area { --assistant-dock-radius: calc(var(--radius-card, 10px) + 12px); position: relative; flex: 0 0 auto; min-width: 0; margin: 4px 18px 18px; }
 .assistant-composer-area .assistant-popover { transform-origin: bottom left; animation: assistant-popover-in var(--motion-base) var(--ease-spring-smooth, var(--ease-standard)) both; transition: translate var(--motion-quick) var(--ease-exit), scale var(--motion-quick) var(--ease-exit); }
-/* 需带上 .assistant-composer-area 前缀，否则优先级低于上一行的 bottom left，会被覆盖。 */
-.assistant-composer-area :is(.assistant-model-menu, .assistant-reasoning-menu) { transform-origin: bottom right; }
 .assistant-composer-area .assistant-mention-menu { transform-origin: bottom center; }
 .assistant-composer-area .assistant-popover[data-surface-leaving] { translate: 0 4px; scale: 0.98; }
 @keyframes assistant-popover-in { from { translate: 0 6px; scale: 0.97; } }
@@ -3071,6 +3201,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-composer { flex-shrink: 0; --assistant-composer-padding-inline: 16px; --assistant-composer-bleed: 6px; --assistant-composer-muted: color-mix(in srgb, var(--text-secondary) 80%, var(--paper)); --assistant-composer-placeholder: color-mix(in srgb, var(--muted) 85%, var(--paper)); --assistant-composer-line: color-mix(in srgb, var(--line) 70%, var(--paper)); position: relative; margin: 0; padding: 13px var(--assistant-composer-padding-inline) 9px; border: 1px solid var(--assistant-composer-line); border-radius: var(--assistant-dock-radius); background: var(--paper); box-shadow: 0 2px 6px -2px rgb(0 0 0 / 6%); transition: border-color var(--motion-base) var(--ease-standard), box-shadow var(--motion-base) var(--ease-standard); }
 .assistant-composer:focus-within { border-color: color-mix(in srgb, var(--line) 100%, var(--paper)); box-shadow: 0 4px 14px -6px rgb(0 0 0 / 10%); }
 .assistant-composer.is-drop-target { border-color: var(--syntax-blue); background: color-mix(in srgb, var(--syntax-blue) 4%, var(--paper)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--syntax-blue) 16%, transparent); }
+.assistant-composer.is-voice-active { border-color: color-mix(in srgb, var(--line) 100%, var(--paper)); box-shadow: 0 4px 14px -6px rgb(0 0 0 / 10%); }
 :global(:root[data-theme='dark'] .assistant-composer) { --assistant-composer-placeholder: var(--assistant-composer-muted); }
 .assistant-contexts-reveal > div { display: flow-root; }
 /* Clip only while tweening (set by the tween); the input extends into the inline padding. */
@@ -3105,7 +3236,9 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-composer-input :deep(.assistant-inline-reference),
 .assistant-message-text .assistant-inline-reference {
   margin-inline: 1px;
-  padding: 1px 3px;
+  /* 内联元素的背景高度取自字体上下伸部（Inter 上伸远大于下伸），对称内边距会让悬停底色比图标偏高约 1.3px；
+     上 0、下 0.18em 把底色中心压回基线上方 0.3em，与图标/缩略图中心重合（实测偏差 <0.1px）。 */
+  padding: 0 3px 0.18em;
   border-radius: 4px;
   color: var(--syntax-blue);
   cursor: default;
@@ -3113,17 +3246,24 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
   box-decoration-break: clone;
   transition: background-color var(--motion-quick) var(--ease-standard);
 }
-.assistant-composer-input :deep(.assistant-inline-reference.is-hovered) { background: color-mix(in srgb, var(--syntax-blue) 10%, var(--paper)); }
+/* 文件引用与斜杠命令共用同一种悬停反馈：淡灰底（不再用蓝色底）。 */
+.assistant-composer-input :deep(.assistant-inline-reference.is-hovered) { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .assistant-composer-input :deep(.assistant-inline-reference[data-has-preview='true']) { cursor: pointer; }
 .assistant-message-text .assistant-inline-reference.is-clickable { cursor: pointer; }
-.assistant-message-text .assistant-inline-reference.is-clickable:hover { background: color-mix(in srgb, var(--syntax-blue) 10%, var(--surface)); }
+.assistant-message-text .assistant-inline-reference.is-clickable:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .assistant-message-text .assistant-inline-reference.is-clickable:focus-visible { outline: 2px solid var(--focus-ring, var(--syntax-blue)); outline-offset: 1px; }
+/* 图标/缩略图的视觉中心落在基线上方 0.3em：介于小写字母 x 高中心与大写/中文字面中心之间（Inter 14px 实测 x 高 7、大写 10、中文字面中心约 4.5）。
+   vertical-align = 0.3em - 自身高度/2；13px 图标、16px 缩略图各自换算。 */
 .assistant-composer-input :deep(.assistant-inline-reference > svg),
-.assistant-message-text .assistant-inline-reference > svg { margin-inline-end: 4px; vertical-align: -1px; }
+.assistant-message-text .assistant-inline-reference > svg { margin-inline-end: 4px; vertical-align: calc(0.3em - 6.5px); }
 .assistant-composer-input :deep(.assistant-inline-reference-thumb),
-.assistant-message-text .assistant-inline-reference-thumb { display: inline-block; width: 16px; height: 16px; margin-inline-end: 4px; vertical-align: -2px; border-radius: 3px; object-fit: cover; border: 1px solid color-mix(in srgb, var(--text) 14%, transparent); }
+.assistant-message-text .assistant-inline-reference-thumb { display: inline-block; width: 16px; height: 16px; margin-inline-end: 4px; vertical-align: calc(0.3em - 8px); border-radius: 3px; object-fit: cover; }
 /* 路径过长时省略左侧、保留文件名：外层 rtl 让省略号落在左边，内层 bdi 保持路径按从左到右排列。 */
 .assistant-inline-reference-tip { position: absolute; z-index: 5; max-width: 100%; box-sizing: border-box; padding: 5px 10px; border: 1px solid var(--assistant-composer-line); border-radius: 8px; background: var(--paper); box-shadow: 0 4px 14px -6px rgb(0 0 0 / 16%); color: var(--text-secondary); font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; pointer-events: none; translate: -50% calc(-100% - 8px); animation: assistant-chip-in var(--motion-base) var(--ease-spring-smooth, var(--ease-standard)) both; }
+/* 斜杠命令：平时只是图标 + 正文色名称，与蓝色的文件引用区分开；悬停才出现淡灰底与说明浮层（说明是一句话，按从左到右排、可换行）。 */
+.assistant-composer-input :deep(.assistant-inline-command) { color: var(--text); }
+.assistant-composer-input :deep(.assistant-inline-command > svg) { color: var(--text-secondary); }
+.assistant-inline-reference-tip.is-prose { direction: ltr; white-space: normal; max-width: min(100%, 280px); width: max-content; }
 .assistant-inline-reference-tip.is-image { z-index: 60; padding: 6px; border-radius: 10px; direction: ltr; white-space: normal; overflow: visible; max-width: 244px; }
 .assistant-message-image-tip { z-index: 80; }
 .assistant-inline-reference-preview { display: block; max-width: 230px; max-height: 156px; border-radius: 6px; object-fit: contain; background: var(--surface); }
@@ -3152,13 +3292,13 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-btw-answer { font-size: 13px; }
 .assistant-btw-status { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--muted); }
 .assistant-compose-actions { display: flex; align-items: center; gap: 2px; min-height: 32px; margin: 10px -6px 0 -4px; }
+.assistant-compose-actions.is-voice-active { margin-left: -6px; }
 .assistant-compose-tool { flex: 0 0 26px; width: 26px; height: 26px; min-height: 26px; padding: 0; border-radius: 50%; color: var(--text-secondary); transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard); }
 .assistant-compose-tool svg { transition: transform var(--motion-base) var(--ease-spring-smooth, var(--ease-standard)); }
 .assistant-compose-tool[aria-expanded='true'] svg { transform: rotate(45deg); }
 .assistant-compose-tool:hover:not(:disabled), .assistant-compose-tool[aria-expanded='true'] { background: var(--surface); color: var(--text); }
 .assistant-mention-menu { z-index: 75; left: -1px; right: -1px; bottom: calc(100% + 6px); display: flex; flex-direction: column; overflow: hidden; max-height: min(320px, var(--assistant-menu-max-height)); padding: 4px; border-radius: 12px; }
-.assistant-mention-menu .assistant-menu-scroll { --scrollbar-size: 6px; max-height: none; margin-right: -4px; padding-right: 4px; overflow-x: hidden; }
-.assistant-mention-menu .assistant-menu-scroll::-webkit-scrollbar-thumb { border-right-width: 0; }
+.assistant-mention-menu .assistant-menu-scroll { max-height: none; margin-right: -4px; padding-right: 4px; overflow-x: hidden; }
 .assistant-mention-option { display: flex; align-items: center; gap: 8px; width: 100%; height: 26px; padding: 0 10px; border-radius: 6px; color: var(--muted); font-size: 12px; line-height: 26px; text-align: left; white-space: nowrap; transition: background-color var(--motion-quick) var(--ease-standard); }
 .assistant-mention-option.selected { background: var(--surface); }
 .assistant-mention-option > svg { flex-shrink: 0; width: 14px; height: 14px; color: var(--text-secondary); }
@@ -3166,13 +3306,14 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-mention-option > strong { flex-shrink: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-size: 12.5px; font-weight: 500; }
 .assistant-mention-option > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: color-mix(in srgb, var(--muted) 90%, var(--paper)); }
 .assistant-mention-option > .assistant-menu-check { margin-left: auto; }
-.assistant-compose-model { display: inline-flex; align-items: center; min-width: 0; max-width: 52%; height: 26px; margin-left: auto; padding: 0 8px; border-radius: 999px; color: var(--text-secondary); font-size: 12px; font-weight: 500; line-height: 1; transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard); }
+.assistant-compose-model { display: inline-flex; align-items: center; min-width: 0; max-width: 52%; height: 26px; padding: 0 8px; border-radius: 999px; color: var(--text-secondary); font-size: 12px; font-weight: 500; line-height: 1; transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard); }
 .assistant-compose-model span { min-width: 0; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assistant-compose-model:hover, .assistant-compose-model[aria-expanded='true'] { background: var(--surface); color: var(--text); }
-/* 右侧麦克风图标左缘是一段竖直弧线，视觉上比左侧 Latin 字母的圆弧收尾更"贴近"，这里右边多留 2px 做光学补偿。 */
-.assistant-compose-reasoning { display: inline-flex; align-items: center; flex-shrink: 0; height: 26px; margin-right: 2px; padding: 0 7px; border-radius: 999px; color: var(--muted); font-size: 12px; line-height: 1; white-space: nowrap; transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard); }
+.assistant-compose-reasoning { display: inline-flex; align-items: center; flex-shrink: 0; height: 26px; padding: 0 7px; border-radius: 999px; color: var(--muted); font-size: 12px; line-height: 1; white-space: nowrap; transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard); }
 .assistant-compose-reasoning:hover:not(:disabled), .assistant-compose-reasoning[aria-expanded='true'] { background: var(--surface); color: var(--text); }
-.assistant-send, .assistant-stop { display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; min-height: 32px; padding: 0; margin-left: 6px; border: 0; border-radius: 50%; transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard), transform var(--motion-quick) var(--ease-spring-smooth, var(--ease-standard)); }
+.assistant-voice-trigger { margin-left: auto; }
+.assistant-send, .assistant-stop { display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; min-height: 32px; padding: 0; margin-left: auto; border: 0; border-radius: 50%; transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard), transform var(--motion-quick) var(--ease-spring-smooth, var(--ease-standard)); }
+.assistant-voice-trigger + :is(.assistant-send, .assistant-stop) { margin-left: 6px; }
 .assistant-send:active:not(:disabled), .assistant-stop:active { transform: scale(0.9); }
 .assistant-stop { background: var(--text); color: var(--paper); }
 .assistant-stop:hover { background: var(--text-secondary); color: var(--paper); }
@@ -3225,7 +3366,7 @@ watch(() => [assistant.session?.messages.map(message => `${message.content.lengt
 .assistant-heading.assistant-heading-macos { padding: 0 10px 0 80px; }
 .assistant-heading-macos .assistant-more-menu { right: 6px; }
 .assistant-panel-fullscreen .assistant-messages { scrollbar-gutter: stable both-edges; }
-.assistant-panel-fullscreen .assistant-messages > * { width: 100%; max-width: 768px; margin-inline: auto; }
+.assistant-panel-fullscreen .assistant-messages > :not(.tano-scrollbars) { width: 100%; max-width: 768px; margin-inline: auto; }
 .assistant-panel-fullscreen .assistant-composer-area { width: calc(100% - 36px); max-width: 768px; margin: 4px auto 18px; }
 .assistant-panel-fullscreen .assistant-welcome { padding-bottom: 24px; }
 @media (max-width: 700px) { .assistant-panel-floating { right: 16px; bottom: 16px; } .assistant-panel-fullscreen .assistant-composer-area { width: calc(100% - 28px); margin-bottom: 14px; } }

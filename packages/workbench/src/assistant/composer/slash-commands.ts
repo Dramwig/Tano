@@ -268,6 +268,44 @@ function stripInlineSlashToken(text: string, tokenStart: number, tokenEnd: numbe
   return `${before}${after}`.trim();
 }
 
+export interface SlashCommandTokenRange {
+  start: number;
+  end: number;
+  command: SlashCommandDefinition;
+}
+
+/**
+ * Locate finished slash-command tokens for display (the composer shows them as chips).
+ * A token counts once it is followed by whitespace, so the one still being typed stays plain text
+ * and can be edited character by character. The first token of the prompt may name any command;
+ * later ones must be inline-enabled, matching what `parseSlashCommandInvocation` /
+ * `resolveWorkflowRuntimePolicy` will actually recognise. URLs and paths are ignored.
+ */
+export function findSlashCommandTokens(
+  text: string,
+  commands: readonly SlashCommandDefinition[],
+  /** `leading: false` when `text` is a later slice of the prompt, so no token can be the leading one. */
+  options: { leading?: boolean } = {},
+): SlashCommandTokenRange[] {
+  const byName = new Map<string, SlashCommandDefinition>();
+  for (const command of commands) {
+    for (const alias of command.aliases ?? []) byName.set(alias.toLocaleLowerCase(), command);
+  }
+  for (const command of commands) byName.set(command.name.toLocaleLowerCase(), command);
+  const leadingStart = options.leading === false ? -1 : text.length - text.trimStart().length;
+  const ranges: SlashCommandTokenRange[] = [];
+  for (const match of text.matchAll(inlineSlashTokenPattern)) {
+    const start = (match.index ?? 0) + (match[1] ?? '').length;
+    const end = (match.index ?? 0) + match[0].length;
+    if (!/\s/.test(text[end] ?? '')) continue;
+    const command = byName.get((match[2] ?? '').toLocaleLowerCase());
+    if (!command) continue;
+    if (start !== leadingStart && !command.allowInline) continue;
+    ranges.push({ start, end, command });
+  }
+  return ranges;
+}
+
 export function slashCommandRequiresModel(parsed: ParsedSlashCommand): boolean {
   if (parsed.command.requiresModel) return true;
   if (parsed.command.id === 'compact') return true;

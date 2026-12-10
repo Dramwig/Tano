@@ -5,6 +5,7 @@ import { t } from '../../i18n/i18n';
 import { useAssistantStore } from '../store';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { openAssistantPage } from '../context/navigation';
+import { vScrollFade } from '../../shell/layout/scroll-fade';
 const assistant = useAssistantStore();
 const workspace = useWorkspaceStore();
 const query = ref('');
@@ -30,7 +31,7 @@ const sessions = computed(() => {
       <input v-model="query" :aria-label="t('搜索助手会话')" :placeholder="t('搜索助手会话')" />
     </label>
     <p v-if="assistant.loading" role="status">{{ t('正在读取会话…') }}</p>
-    <div class="tree-scroll assistant-navigation-list">
+    <div v-scroll-fade class="tree-scroll assistant-navigation-list">
       <button v-for="item in sessions" :key="item.id" class="assistant-navigation-session" :aria-pressed="assistant.session?.id === item.id" :disabled="locked" @click="open(item.id)">
         <LoaderCircle v-if="assistant.isSessionBusy(item.id) || assistant.isSessionApplying(item.id)" :size="14" class="spinning assistant-navigation-running" />
         <MessageSquare v-else :size="15" /><span>{{ item.title }}</span>
@@ -41,7 +42,7 @@ const sessions = computed(() => {
 </template>
 
 <style scoped>
-.assistant-navigation { gap: 10px; padding: 10px 10px 12px; min-height: 0; }
+.assistant-navigation { gap: 10px; padding: 10px 10px 0; min-height: 0; }
 
 /* 新会话按钮：主操作，带边框的浅色卡片 */
 .assistant-navigation-new { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised, var(--surface)); color: var(--text); font-size: 13px; font-weight: 500; cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); transition: background .15s, border-color .15s, box-shadow .15s, transform .1s; }

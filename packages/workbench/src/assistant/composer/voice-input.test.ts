@@ -139,6 +139,114 @@ describe('useVoiceInput controller', () => {
     expect(onTranscript).toHaveBeenCalledWith('帮我润色这段话');
     unmount();
   });
+
+  it('streams periodic live API transcription while recording and commits final text on confirm', async () => {
+    vi.useFakeTimers();
+    const stopTrack = vi.fn();
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop: stopTrack }] })),
+      },
+    });
+    let recorder!: FakeMediaRecorder;
+    class FakeMediaRecorder {
+      static isTypeSupported = () => true;
+      mimeType = 'audio/webm';
+      ondataavailable: ((event: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      constructor() { recorder = this; }
+      start() {}
+      stop() {
+        this.ondataavailable?.({ data: new Blob([new Uint8Array([5, 6, 7, 8])], { type: 'audio/webm' }) });
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', FakeMediaRecorder);
+
+    const onInterim = vi.fn();
+    const onTranscript = vi.fn();
+    let callCount = 0;
+    const transcribe = vi.fn(async (_request: AssistantTranscriptionRequest, _signal: AbortSignal) => {
+      callCount += 1;
+      return callCount === 1 ? '帮我总结' : '帮我总结这篇文档';
+    });
+    const { controller, unmount } = mountController(() =>
+      useVoiceInput({
+        canUseApi: () => true,
+        transcribe,
+        language: () => 'zh-CN',
+        liveTranscribeIntervalMs: 500,
+        onInterim,
+        onTranscript,
+      }),
+    );
+
+    await controller.start();
+    recorder.ondataavailable?.({ data: new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'audio/webm' }) });
+    await vi.advanceTimersByTimeAsync(550);
+    expect(controller.interimText.value).toBe('帮我总结');
+    expect(onInterim).toHaveBeenCalledWith('帮我总结');
+
+    await controller.confirm();
+    await vi.waitFor(() => expect(controller.state.value).toBe('idle'));
+    expect(transcribe).toHaveBeenCalledTimes(2);
+    expect(onTranscript).toHaveBeenCalledWith('帮我总结这篇文档');
+    expect(controller.interimText.value).toBe('');
+    unmount();
+    vi.useRealTimers();
+  });
+
+  it('restarts Web Speech recognition if the browser stops spontaneously mid-recording', async () => {
+    let instance!: FakeSpeechRecognition;
+    const startSpy = vi.fn();
+    class FakeSpeechRecognition {
+      continuous = false;
+      interimResults = false;
+      lang = '';
+      onresult: ((event: any) => void) | null = null;
+      onerror: ((event: any) => void) | null = null;
+      onend: (() => void) | null = null;
+      constructor() { instance = this; }
+      start() { startSpy(); }
+      stop() { this.onend?.(); }
+      abort() { this.onend?.(); }
+    }
+    vi.stubGlobal('SpeechRecognition', FakeSpeechRecognition);
+
+    const onInterim = vi.fn();
+    const onTranscript = vi.fn();
+    const { controller, unmount } = mountController(() =>
+      useVoiceInput({
+        canUseApi: () => false,
+        language: () => 'zh-CN',
+        onInterim,
+        onTranscript,
+      }),
+    );
+
+    await controller.start();
+    expect(startSpy).toHaveBeenCalledTimes(1);
+    instance.onresult?.({
+      resultIndex: 0,
+      results: [{ isFinal: true, 0: { transcript: '第一句' } }],
+    });
+    expect(onInterim).toHaveBeenCalledWith('第一句');
+
+    // Spontaneous end before confirm should restart and preserve accumulated text.
+    instance.onend?.();
+    expect(controller.state.value).toBe('recording');
+    expect(startSpy).toHaveBeenCalledTimes(2);
+    instance.onresult?.({
+      resultIndex: 0,
+      results: [{ isFinal: true, 0: { transcript: '第二句' } }],
+    });
+    expect(controller.interimText.value).toBe('第一句第二句');
+
+    await controller.confirm();
+    expect(controller.state.value).toBe('idle');
+    expect(onTranscript).toHaveBeenCalledWith('第一句第二句');
+    unmount();
+  });
 });
 
 describe('useVoiceInputShortcuts', () => {

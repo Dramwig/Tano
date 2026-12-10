@@ -30,7 +30,6 @@ import { useWindowContext } from '../../windows/context';
 import type { DetachedDropPoint } from '../../windows/position';
 import { isFeatureEnabled } from '../../features';
 import { workbenchPrefsKey, workbenchShellKey } from '../../shell/workbench-context';
-import { ASSISTANT_TAB_ID } from '../../assistant/context/navigation';
 import { useDesktopTabLayout } from '../../composables/tabs/use-desktop-tab-layout';
 import { useDesktopTabDrag } from '../../composables/tabs/use-desktop-tab-drag';
 import { useDesktopTabMenu } from '../../composables/tabs/use-desktop-tab-menu';
@@ -130,13 +129,6 @@ function activatePane() {
 
 function selectTab(id: string) {
   store.activeId = id;
-  if (
-    workbenchShell?.assistant.opened &&
-    workbenchShell.assistant.displayMode === 'fullscreen' &&
-    id !== ASSISTANT_TAB_ID
-  ) {
-    workbenchShell.assistant.exitFullscreen();
-  }
 }
 
 function closeTab(id: string) {
