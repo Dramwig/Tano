@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-import { AGENT_SUITE_ID, createKernel, type RecoveryCopy } from '@tano/kernel';
+import { AGENT_SUITE_ID, createKernel, type ModuleApproval, type RecoveryCopy } from '@tano/kernel';
+import type { WindowControls } from '@tano/kernel/dom';
 import type { WorkspaceAdapter } from '@tano/protocol';
-import { t } from '@tano/workbench/i18n';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { t } from '../../i18n/i18n';
 import type { Pinia } from 'pinia';
-import type { WorkbenchKernelBridge } from '@tano/workbench/runtime';
-import { useWorkspaceStore } from '@tano/workbench/stores/workspace';
+import type { WorkbenchKernelBridge } from '../../runtime';
+import { useWorkspaceStore } from '../../stores/workspace';
 import { factoryAgentChat } from '../agent-chat';
 import { factoryAgentSuite } from '../agent-suite';
 import { createClientConversation } from '../sandbox-workbench/conversation';
@@ -17,7 +17,11 @@ import { createFactoryAgentRestore } from './restore-agent';
 import { clientSandboxExecutor } from './sandbox-executor';
 import { createKernelHostChrome, createTakeoverBar } from './window-bar';
 
-export function createClientKernel(native: boolean, recoveryCopy: Partial<RecoveryCopy>) {
+export function createClientKernel(
+  native: boolean,
+  recoveryCopy: Partial<RecoveryCopy>,
+  desktopWindow?: WindowControls,
+) {
   const restoreAgent = createFactoryAgentRestore(() => kernel.restoreFactoryAgent(), (message, succeeded) => {
     chrome.onNotice({ kind: succeeded ? 'factory-agent-restored' : 'sandbox-failure', id: AGENT_SUITE_ID, message });
   });
@@ -27,14 +31,20 @@ export function createClientKernel(native: boolean, recoveryCopy: Partial<Recove
     const result = await kernel.enableFactorySeed('agent.chat');
     if (!result.ok) throw new Error(result.error);
   }, () => kernel.disableFactorySeed('agent.chat'));
+  let workspaceApprovalGate: ((request: ModuleApproval) => boolean) | undefined;
+  const presentApproval = createApprovalPresenter();
   const kernel = createKernel({
     recoveryCopy,
+    protectedModuleIds: ['tano.workbench'],
     sandboxExecutor: conversation.wrapExecutor(workbenchContributions.wrapExecutor(clientSandboxExecutor)),
     factoryAgentSuite, factorySeeds: [factoryAgentChat],
     ...createKernelRepository(),
-    approve: createApprovalPresenter(),
-    stageCheck: pkg => checkSandboxModule(pkg, pkg.manifest.origin === 'factory' ? 'factory' : 'user'),
-    renderTakeover: createTakeoverBar(native ? getCurrentWindow() : undefined, restoreAgent),
+    approve: async (request, signal) => {
+      if (workspaceApprovalGate?.(request)) return true;
+      return presentApproval(request, signal);
+    },
+    stageCheck: pkg => checkSandboxModule(pkg, pkg.manifest.origin),
+    renderTakeover: createTakeoverBar(native ? desktopWindow : undefined, restoreAgent),
     recoveryActions: [{ label: t('恢复出厂对话界面'), async run() {
       if (!window.confirm(t('卸载当前对话视图，保留会话与模块版本历史。'))) return;
       try { await kernel.disableFactorySeed('agent.chat'); window.location.reload(); }
@@ -47,7 +57,10 @@ export function createClientKernel(native: boolean, recoveryCopy: Partial<Recove
   const { inspect, inspectSummary, stage, install, rollback, exitTakeover, harness, rollbackAgentSuite } = kernel;
   const bridge: WorkbenchKernelBridge = { inspect, inspectSummary, stage, install, rollback, exitTakeover, harness, rollbackAgentSuite };
   return {
-    kernel, bridge, workbenchContributions, conversation,
+    kernel, bridge, workbenchContributions, conversation, chrome,
+    setWorkspaceApprovalGate(gate: ((request: ModuleApproval) => boolean) | undefined) {
+      workspaceApprovalGate = gate;
+    },
     workspaceSource(pinia: Pinia, adapter: WorkspaceAdapter) {
       return {
         adapter,

@@ -2,7 +2,7 @@
 import type {
   CapabilityCaller, ModuleContext, SandboxExecutor, SandboxInstance,
 } from '@tano/kernel';
-import type { FactoryContributionContext, WorkbenchContributionRegistry } from '@tano/workbench/distro';
+import type { FactoryContributionContext, WorkbenchContributionRegistry } from '../../shell/contributions';
 import { defineComponent, h, watch } from 'vue';
 import {
   readCommands, readView, sandboxCommandsCapability, sandboxViewId, sandboxViewsCapability,

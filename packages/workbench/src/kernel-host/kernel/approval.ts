@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createApprovalPresenter as createPresenter, type ApprovalCopy } from '@tano/kernel/dom';
 
+const ORIGIN_LABELS: Record<string, string> = {
+  factory: '出厂',
+  user: '用户',
+  workspace: '工作区',
+  community: '社区',
+};
+
 const copy: ApprovalCopy = {
   rollback: '批准切回模块版本',
   install: '批准运行沙箱模块',
-  identity: request => `${request.manifest.id} · ${request.manifest.version} · 来源：${request.manifest.origin === 'factory' ? '出厂' : '用户'}`,
+  identity: request =>
+    `${request.manifest.id} · ${request.manifest.version} · 来源：${ORIGIN_LABELS[request.manifest.origin] ?? '用户'}`,
   takeover: '此模块将接管整个窗口。可从内核窗口栏退出并返回当前工作台。',
   optional: name => `${name}（可选）`,
   capabilities: capabilityNames => `申请能力：${capabilityNames.join('、') || '无'}`,
@@ -19,6 +27,14 @@ const copy: ApprovalCopy = {
 };
 export const createApprovalPresenter = (doc = document) => createPresenter({
   document: doc, copy,
-  notice: request => request.manifest.requires?.some(cap => cap.name === 'workspace.write')
-    ? '批准后，模块可在接管期间对当前工作区执行条件写入。' : undefined,
+  notice: request => {
+    const notes: string[] = [];
+    if (request.manifest.origin === 'workspace') {
+      notes.push('此模块来自当前工作区（.tano/modules/），仅在本机绑定当前工作区与内容摘要后以沙箱域运行；任意源码变动都会使授权自动失效。');
+    }
+    if (request.manifest.requires?.some(cap => cap.name === 'workspace.write')) {
+      notes.push('批准后，模块可在接管期间对当前工作区执行条件写入。');
+    }
+    return notes.length ? notes.join(' ') : undefined;
+  },
 });

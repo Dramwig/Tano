@@ -18,4 +18,4 @@ for (const key of ['@tano/kernel', '@tano/kernel/dom', '@tano/kernel/testing']) 
 const html = (await readFile(new URL('index.html', import.meta.url), 'utf8')).replace('<!-- importmap -->',
   '<script type="importmap">' + JSON.stringify({ imports }) + '</script>');
 await writeFile(new URL('index.html', out), html);
-for (const file of ['main.js', 'suite.js', 'samples.js', 'boot.js']) await cp(new URL(file, import.meta.url), new URL(file, out));
+for (const file of ['main.js', 'distro.manifest.js', 'suite.js', 'samples.js', 'boot.js']) await cp(new URL(file, import.meta.url), new URL(file, out));

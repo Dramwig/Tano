@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { parseSandboxPackage } from '@tano/kernel';
-import { buildKernelTools, kernelToolHints, kernelToolSummary } from '@tano/workbench/kernel/factory-tools';
+import { buildKernelTools, kernelToolHints, kernelToolSummary } from '../../kernel/tool-definitions';
 import manifest from './manifest.json';
 import worker from './worker.js?raw';
 

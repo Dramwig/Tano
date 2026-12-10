@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { KERNEL_ABI_VERSION, type Disposer, type KernelModule } from '@tano/kernel';
-import { factoryContributions, type FactoryContributionContext, type WorkbenchContributionRegistry } from '@tano/workbench/distro';
+import { TANO_DECLARATIVE_CAPABILITIES } from '@tano/protocol';
+import { shellContribution, type FactoryContributionContext, type WorkbenchContributionRegistry } from '../shell/contributions';
+import { bindKernelModuleSettings } from '../settings/registry';
 import { factoryCapabilityNames, provideFactoryContributionCapabilities } from './factory/modules';
 import type { Pinia } from 'pinia';
 import { createApp, type Component } from 'vue';
 import { version } from '../../package.json';
+import { provideTanoSdkCapabilities, tanoSdkCapabilityNames } from './kernel/tano-sdk-capabilities';
 import { provideWorkspaceCapabilities, workspaceCapabilityNames } from './kernel/workspace-capabilities';
 import { sandboxWorkbenchCapabilities, type createSandboxWorkbench } from './sandbox-workbench';
 
@@ -26,6 +29,7 @@ export function createTanoWorkbenchModule(deps: WorkbenchModuleDependencies): Ke
     ...(deps.workspaceSource ? workspaceCapabilityNames : []),
     ...(deps.contributions ? factoryCapabilityNames : []),
     ...(deps.sandboxWorkbench ? sandboxWorkbenchCapabilities : []),
+    ...(deps.sandboxWorkbench ? tanoSdkCapabilityNames : []),
   ];
   return {
     manifest: {
@@ -42,10 +46,32 @@ export function createTanoWorkbenchModule(deps: WorkbenchModuleDependencies): Ke
       if (deps.workspaceSource) provideWorkspaceCapabilities(ctx, deps.workspaceSource);
       if (deps.contributions) {
         const { registry, context } = deps.contributions;
-        const shell = factoryContributions.find(group => group.id === 'shell')!;
-        ctx.onDispose(registry.register({ id: shell.id, contributions: shell.create(context)! }));
+        ctx.onDispose(registry.register({ id: shellContribution.id, contributions: shellContribution.create(context)! }));
         provideFactoryContributionCapabilities(ctx, registry);
         deps.sandboxWorkbench?.provide(ctx, registry, context.store);
+      }
+      if (deps.sandboxWorkbench) {
+        const contributionRegistry = deps.contributions?.registry;
+        const workspaceStore = deps.contributions?.context.store;
+        provideTanoSdkCapabilities(
+          ctx,
+          contributionRegistry
+            ? {
+                onBind: (capability, moduleId, config) => {
+                  if (capability !== TANO_DECLARATIVE_CAPABILITIES.settingsSchema) return undefined;
+                  const handle = bindKernelModuleSettings(contributionRegistry, moduleId, config, {
+                    isWorkspaceWritable: () =>
+                      Boolean(
+                        workspaceStore?.workspace &&
+                          !workspaceStore.workspace.readOnly &&
+                          workspaceStore.workspace.canManageSettings !== false,
+                      ),
+                  });
+                  return handle?.dispose;
+                },
+              }
+            : undefined,
+        );
       }
       const app = deps.desktopFrame
         ? createApp(deps.desktopFrame, { view: deps.view })

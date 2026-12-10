@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
 import { createKernel, KERNEL_ABI_VERSION } from '@tano/kernel';
-import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '@tano/workbench/distro';
+import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '../../shell/contributions';
 import { createPinia } from 'pinia';
 import { expect, it, vi } from 'vitest';
 import { createFactoryModuleLoader, factoryCapabilityNames, provideFactoryContributionCapabilities } from './modules';
@@ -67,4 +67,36 @@ it('refuses to dispose a factory module when its active file handler fails to fl
   await loader.load('tano.editor.markdown');
   expect(registry.unavailableFileOwner(tab)).toBeUndefined();
   expect(registry.resolveFileHandler(tab)?.id).toBe('markdown');
+});
+
+it('runs factory module activate and dispose hooks across unload and reload', async () => {
+  const { kernel, registry, context, shell } = fixture();
+  await shell;
+  const activated = vi.fn();
+  const disposed = vi.fn();
+  const loader = createFactoryModuleLoader(kernel, registry, context, {
+    onError: vi.fn(),
+    definitions: [{
+      id: 'lifecycle',
+      create: () => ({ regions: [{ id: 'lifecycle-region', component: { render: () => null } }] }),
+      activate() {
+        activated();
+        return disposed;
+      },
+    }],
+  });
+  await loader.start();
+  expect(activated).toHaveBeenCalledTimes(1);
+  expect(disposed).not.toHaveBeenCalled();
+
+  await loader.unload('tano.lifecycle');
+  expect(disposed).toHaveBeenCalledTimes(1);
+  expect(registry.get('regions', 'lifecycle-region')).toBeUndefined();
+
+  await loader.load('tano.lifecycle');
+  expect(activated).toHaveBeenCalledTimes(2);
+  expect(registry.get('regions', 'lifecycle-region')).toBeDefined();
+
+  await kernel.unload('tano.lifecycle');
+  expect(disposed).toHaveBeenCalledTimes(2);
 });

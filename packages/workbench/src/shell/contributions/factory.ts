@@ -1,43 +1,61 @@
 // SPDX-License-Identifier: Apache-2.0
-import { assistantContribution } from '../../assistant/distro/contribution';
-import { dataTablesContribution } from '../../data-tables/contribution';
-import { markdownEditorContribution } from '../../documents/editor/contribution';
-import { folderHomeContribution } from '../../files/folder-home/contribution';
-import { attachmentsContribution } from '../../files/preview/contribution';
-import { mailContribution } from '../../mail/distro/contribution';
-import { objectsContribution } from '../../objects/distro/contribution';
-import { graphContribution } from '../../objects/graph/contribution';
-import { plansContribution } from '../../plans/distro/contribution';
-import { pluginsContribution } from '../../plugins/distro/contribution';
-import { shellContribution } from './shell-contribution';
+import { isFeatureEnabled } from '../../features';
+import {
+  resolveDistroModules,
+  resolveDistroPlatform,
+  tanoFactoryModuleLoaders,
+  tanoWorkbenchDistroManifest,
+  type DistroManifest,
+} from '../../kernel-host/factory/distro-manifest';
 import type { WorkbenchContributionRegistry } from './registry';
-import type { FactoryContributionContext, FactoryContributionDefinition } from './types';
+import { shellContribution } from './shell-contribution';
+import type { FactoryContributionContext } from './types';
 
-export const factoryContributions: readonly FactoryContributionDefinition[] = [
-  shellContribution,
-  markdownEditorContribution,
-  plansContribution,
-  mailContribution,
-  graphContribution,
-  assistantContribution,
-  pluginsContribution,
-  dataTablesContribution,
-  folderHomeContribution,
-  attachmentsContribution,
-  objectsContribution,
-];
+const bootstrapped = new WeakMap<WorkbenchContributionRegistry, Promise<void>>();
 
-const bootstrapped = new WeakSet<WorkbenchContributionRegistry>();
-
+/**
+ * Embedded/test fallback used only when `App.vue` is mounted outside a kernel host
+ * (e.g. cloud web/mobile entry points or bare component unit tests where
+ * `contributionLoading !== 'kernel'`). Desktop and browser client boots always load
+ * factory modules through `@tano/kernel` via `bootKernelWorkbench` / `bootCloudDesktopKernel`.
+ */
 export function registerFactoryContributions(
   registry: WorkbenchContributionRegistry,
   context: FactoryContributionContext,
-) {
-  if (bootstrapped.has(registry)) return;
-  registry.setGroupOrder(factoryContributions.map(({ id }) => id));
-  for (const group of factoryContributions) {
-    const contributions = group.create(context);
-    if (contributions) registry.register({ id: group.id, contributions });
+  manifest: DistroManifest = tanoWorkbenchDistroManifest,
+): Promise<void> {
+  const existing = bootstrapped.get(registry);
+  if (existing) return existing;
+
+  registry.setGroupOrder([
+    shellContribution.id,
+    ...manifest.modules.map((entry) => entry.groupId ?? entry.id.replace(/^tano\./, '')),
+  ]);
+  const shellItems = shellContribution.create(context);
+  if (shellItems) {
+    let cleanup: (() => void | Promise<void>) | void;
+    registry.register({ id: shellContribution.id, contributions: shellItems, onDispose: () => cleanup?.() });
+    cleanup = shellContribution.activate?.(context);
   }
-  bootstrapped.add(registry);
+
+  const platform = resolveDistroPlatform(context.native, context.mobile);
+  const resolved = resolveDistroModules(manifest, {
+    platform,
+    isFeatureEnabled: (feature) => isFeatureEnabled(feature as never),
+  });
+
+  const task = (async () => {
+    for (const entry of resolved) {
+      const load = tanoFactoryModuleLoaders[entry.id];
+      if (!load) continue;
+      const group = await load();
+      const contributions = group.create(context);
+      if (!contributions) continue;
+      let cleanup: (() => void | Promise<void>) | void;
+      registry.register({ id: group.id, contributions, onDispose: () => cleanup?.() });
+      cleanup = group.activate?.(context);
+    }
+  })();
+  bootstrapped.set(registry, task);
+  return task;
 }
