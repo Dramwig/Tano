@@ -74,12 +74,26 @@
   padding: 24px max(0px, calc(var(--settings-nav-pad-x) - var(--scrollbar-size, 12px))) 24px 0;
 }
 .settings-nav-group {
-  display: block;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
   margin: 8px 10px 6px;
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
+  white-space: nowrap;
+}
+.settings-nav-group-label {
+  flex: none;
+}
+.settings-nav-group-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+  opacity: 0.72;
 }
 .settings-nav-section + .settings-nav-section {
   margin-top: 20px;
@@ -916,6 +930,7 @@
     padding: 10px 0 0;
     scrollbar-gutter: auto;
     scrollbar-width: none;
+    --tano-scrollbar: none; /* strip: no overlay scrollbar */
   }
   .settings-nav-scroll::-webkit-scrollbar {
     display: none;
@@ -1277,27 +1292,6 @@
 }
 .settings-secondary-button:hover:not(:disabled) {
   background: var(--surface);
-}
-.settings-scope-segmented {
-  display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--surface);
-}
-.settings-scope-segmented button {
-  padding: 4px 10px;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  color: var(--text-secondary);
-  font-size: 12px;
-  cursor: pointer;
-}
-.settings-scope-segmented button.active {
-  background: var(--paper);
-  color: var(--text);
-  font-weight: 500;
 }
 .settings-module-header {
   margin-bottom: 16px;

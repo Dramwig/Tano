@@ -583,7 +583,7 @@ it('offers light, dark, and system display modes', async () => {
 it.each(['light', 'dark'] as const)('limits display mode options for a %s-only theme and restores the user preference for dual themes', async mode => {
   const selected = { color: 'sample:fixed', icons: 'builtin:tano', layout: 'builtin:tano', material: 'builtin:tano', shape: 'builtin:tano' };
   const palette = mode === 'light' ? { light: {} } : { dark: {} };
-  appearance.value = { workspaceId: 'one', scope: 'workspace', mode: 'system', colors: [], icons: [], layouts: [], materials: [], shapes: [], presets: [],
+  appearance.value = { workspaceId: 'one', mode: 'system', colors: [], icons: [], layouts: [], materials: [], shapes: [], presets: [],
     selected, active: selected, color: { id: 'sample:fixed', label: '单模式', ...palette }, errors: [] };
   await openPage('界面外观');
   const select = root.querySelector<HTMLSelectElement>('[aria-label="显示模式"]')!;
@@ -1048,13 +1048,12 @@ it('offers math recognition separately from output and respects math and write p
 
 it('emits a single complete-preset command and reflects matched or customized state', async () => {
   const selected = { color: 'builtin:tano', icons: 'builtin:tano', layout: 'builtin:tano', material: 'builtin:tano', shape: 'builtin:tano' };
-  appearance.value = { workspaceId: 'one', scope: 'user', mode: 'system', shapes: [], colors: [], icons: [], layouts: [], materials: [],
+  appearance.value = { workspaceId: 'one', mode: 'system', shapes: [], colors: [], icons: [], layouts: [], materials: [],
     presets: [{ id: 'builtin:tano', label: '同页默认', selected }], presetId: 'builtin:tano', selected, active: selected, errors: [] };
   await openPage('界面外观'); await nextTick();
   const card = root.querySelector<HTMLButtonElement>('[data-preset-id="builtin:tano"]')!;
   expect(card.getAttribute('aria-pressed')).toBe('true');
-  root.querySelector<HTMLButtonElement>('[aria-label="为此工作区单独设置"]')!.click();
-  expect(appearanceSelections.pop()).toEqual({ workspaceId: 'one', kind: 'scope', id: 'workspace' });
+  expect(root.querySelector('[aria-label="为此工作区单独设置"]')).toBeNull();
   card.click(); expect(appearanceSelections).toEqual([{ workspaceId: 'one', kind: 'preset', id: 'builtin:tano' }]);
   appearance.value = { ...appearance.value, presetId: undefined }; await nextTick();
   expect(root.querySelector('.theme-preset-quick-row [aria-pressed="true"]')?.textContent).toContain('当前搭配');
@@ -1075,7 +1074,7 @@ it('emits a single complete-preset command and reflects matched or customized st
 });
 it('selects colors and icons independently and explains unavailable selections', async () => {
   const active = { color: 'builtin:tano', icons: 'builtin:tano', layout: 'builtin:tano', material: 'builtin:tano', shape: 'builtin:tano' };
-  appearance.value = { workspaceId: 'one', scope: 'user', mode: 'system', shapes: [], colors: [{ id: 'paper:paper', label: '纸页' }], icons: [{ id: 'lines:lines', label: '线条' }], layouts: [...builtinAppearance.layouts], materials: [], presets: [],
+  appearance.value = { workspaceId: 'one', mode: 'system', shapes: [], colors: [{ id: 'paper:paper', label: '纸页' }], icons: [{ id: 'lines:lines', label: '线条' }], layouts: [...builtinAppearance.layouts], materials: [], presets: [],
     selected: { ...active, icons: 'missing' }, active, errors: [] };
   await openPage('界面外观'); await nextTick();
   const color = root.querySelector<HTMLSelectElement>('[aria-label="配色主题"]')!;

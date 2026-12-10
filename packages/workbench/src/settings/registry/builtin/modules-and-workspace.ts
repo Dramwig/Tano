@@ -141,7 +141,7 @@ export function createModulesAndWorkspaceSettings(
       order: 20,
       label: '默认引用当前页面文件',
       description: '打开助手时自动将当前打开的文档或数据表加入参考上下文；关闭后仍可手动 @ 引用或选中文本提问。',
-      keywords: 'assistant context reference active file document table',
+      keywords: 'assistant context reference active file document table note 当前笔记 引用当前笔记',
       storage: { legacyKey: 'tano.preference.assistantAutoReferenceActiveFile' },
       legacySearchId: 'assistant-auto-reference-file',
       legacyPage: 'assistant',

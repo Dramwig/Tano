@@ -152,7 +152,6 @@ export function createAppearanceSettings(
       key: `appearance.${kind}`,
       type: 'select',
       scope: 'user',
-      workspaceOverridable: true,
       section: 'appearance.theme',
       order: meta.order,
       label: meta.label,
@@ -165,10 +164,7 @@ export function createAppearanceSettings(
       legacyPage: 'appearance',
       isVisible: () => Boolean(bindings.getAppearance()),
       backing: {
-        get: () => {
-          const snap = bindings.getAppearance();
-          return snap?.userSelected?.[kind] ?? snap?.selected[kind] ?? builtinDefault;
-        },
+        get: () => bindings.getAppearance()?.selected[kind] ?? builtinDefault,
         set: (value) => {
           const snap = bindings.getAppearance();
           if (!snap) return;
@@ -176,47 +172,13 @@ export function createAppearanceSettings(
             workspaceId: snap.workspaceId,
             kind,
             id: String(value),
-            target: 'user',
           });
-        },
-        isOverridden: () => {
-          const snap = bindings.getAppearance();
-          return Boolean(snap?.workspaceId && snap.scope === 'workspace');
-        },
-        getOverride: () => bindings.getAppearance()?.selected[kind] ?? builtinDefault,
-        setOverride: (value) => {
-          const snap = bindings.getAppearance();
-          if (!snap?.workspaceId) return;
-          bindings.selectAppearance({
-            workspaceId: snap.workspaceId,
-            kind,
-            id: String(value),
-            target: 'workspace',
-          });
-        },
-        resetOverride: () => {
-          const snap = bindings.getAppearance();
-          if (!snap?.workspaceId) return;
-          bindings.selectAppearance({ workspaceId: snap.workspaceId, kind: 'scope', id: 'user' });
         },
       },
     };
   });
 
   return [
-    {
-      key: 'appearance.scope',
-      type: 'custom',
-      scope: 'user',
-      section: 'appearance.theme',
-      order: 5,
-      label: '为此工作区单独设置',
-      description: '用户默认与工作区覆盖',
-      keywords: 'scope user workspace 用户 默认 覆盖',
-      legacySearchId: 'appearance-scope',
-      legacyPage: 'appearance',
-      isVisible: () => Boolean(bindings.getAppearance()),
-    },
     {
       key: 'appearance.colorMode',
       type: 'select',
@@ -246,7 +208,6 @@ export function createAppearanceSettings(
       key: 'appearance.presets',
       type: 'custom',
       scope: 'user',
-      workspaceOverridable: true,
       section: 'appearance.theme',
       order: 20,
       label: '主题预设',

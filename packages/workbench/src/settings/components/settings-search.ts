@@ -35,7 +35,6 @@ export function buildSettingSearchEntriesFromRegistry(
 
   for (const def of registry.listDefinitions()) {
     if (def.deprecated) continue;
-    if (mode === 'registry' && def.key === 'appearance.scope') continue;
     if (def.platforms && !def.platforms.includes(platform)) continue;
     const section = registry.getSection(def.section);
     if (!section) continue;

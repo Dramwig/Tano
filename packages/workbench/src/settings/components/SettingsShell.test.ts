@@ -26,6 +26,13 @@ vi.mock('../../updates/components/UpdatePanel.vue', () => ({
   default: { template: '<div class="update-panel-stub">应用更新</div>' },
 }));
 
+vi.mock('../../assistant/components/settings/AssistantSettings.vue', () => ({
+  default: {
+    template:
+      '<div class="assistant-settings-stub"><div class="settings-row" data-settings-key="assistant-auto-reference-file">默认引用当前页面文件</div></div>',
+  },
+}));
+
 import SettingsPanel from './SettingsPanel.vue';
 import SettingsSectionForm from './SettingsSectionForm.vue';
 import { preloadAllSettingsPages } from '../settings-pages';
@@ -62,7 +69,6 @@ function mountPanel(overrides: Record<string, unknown> = {}) {
   const appearanceRef = ref<AppearanceSnapshot | undefined>(
     (overrides.appearance as AppearanceSnapshot | undefined) ?? {
       workspaceId: workspaceRef.value?.id ?? '',
-      scope: 'user',
       mode: 'system',
       colors: [{ id: 'paper:paper', label: '纸页' }],
       icons: [],
@@ -71,13 +77,6 @@ function mountPanel(overrides: Record<string, unknown> = {}) {
       shapes: [...(builtinAppearance.shapes ?? [])],
       presets: [...(builtinAppearance.presets ?? [])],
       selected: {
-        color: builtinDefault,
-        icons: builtinDefault,
-        layout: builtinDefault,
-        material: builtinDefault,
-        shape: builtinDefault,
-      },
-      userSelected: {
         color: builtinDefault,
         icons: builtinDefault,
         layout: builtinDefault,
@@ -140,27 +139,12 @@ function mountPanel(overrides: Record<string, unknown> = {}) {
           onAppearance: (sel: AppearanceSelection) => {
             appearanceSelections.push(sel);
             if (!appearanceRef.value) return;
-            if (sel.kind === 'scope') {
+            if (sel.kind !== 'preset' && sel.kind !== 'save-preset' && sel.kind !== 'remove-preset' && sel.kind !== 'mode') {
               appearanceRef.value = {
                 ...appearanceRef.value,
-                scope: sel.id === 'workspace' ? 'workspace' : 'user',
+                selected: { ...appearanceRef.value.selected, [sel.kind]: sel.id },
+                active: { ...appearanceRef.value.active, [sel.kind]: sel.id },
               };
-            } else if (sel.kind !== 'preset' && sel.kind !== 'save-preset' && 'id' in sel) {
-              if (sel.target === 'user' && appearanceRef.value.scope === 'workspace') {
-                appearanceRef.value = {
-                  ...appearanceRef.value,
-                  userSelected: {
-                    ...(appearanceRef.value.userSelected ?? appearanceRef.value.selected),
-                    [sel.kind]: sel.id,
-                  },
-                };
-              } else {
-                appearanceRef.value = {
-                  ...appearanceRef.value,
-                  selected: { ...appearanceRef.value.selected, [sel.kind]: sel.id },
-                  active: { ...appearanceRef.value.active, [sel.kind]: sel.id },
-                };
-              }
             }
           },
           'onOpen-plugin-detail': (pluginId: string) => {
@@ -276,7 +260,7 @@ describe('SettingsShell (P2 settingsRegistry)', () => {
     expect(el.querySelector('[data-settings-key="about-developer-mode"]')).toBeNull();
   });
 
-  it('renders section-level override indicator/reset and preserves workspace override when editing Personal appearance (S1 & S7)', async () => {
+  it('keeps appearance global without a workspace scope switcher and focuses dialog on mount (S7)', async () => {
     const workspace: SettingsPageContext['workspace'] = {
       id: 'ws-alpha',
       name: 'Alpha',
@@ -285,7 +269,7 @@ describe('SettingsShell (P2 settingsRegistry)', () => {
       canDelete: true,
       canManageSettings: true,
     };
-    const { root: el, appearanceSelections, appearanceRef } = mountPanel({
+    const { root: el, appearanceSelections } = mountPanel({
       workspace,
       initialPage: 'appearance',
     });
@@ -294,48 +278,24 @@ describe('SettingsShell (P2 settingsRegistry)', () => {
     // S7: dialog container receives focus on mount instead of nav button (avoiding focus ring on selected item)
     expect(document.activeElement).toBe(el.querySelector('.settings-dialog'));
 
-    const tabs = [...el.querySelectorAll<HTMLButtonElement>('.settings-scope-segmented button')];
-    expect(tabs.map((b) => b.textContent?.trim())).toEqual(['个人', '此工作区']);
-
-    // Switch to workspace override mode
-    tabs[1].click();
-    await nextTick();
-    expect(appearanceSelections.some((s) => s.kind === 'scope' && s.id === 'workspace')).toBe(true);
-
-    // S1: Override dot and reset button appear ONCE in the section header, NOT repeated on each row
+    // Appearance is strictly global/personal — no workspace scope switcher or override controls
+    expect(el.querySelector('.settings-scope-segmented')).toBeNull();
     const themeSection = el.querySelector<HTMLElement>('section[aria-label="主题与材质"]')!;
-    expect(themeSection.querySelectorAll('.settings-section-header .settings-override-dot')).toHaveLength(1);
-    expect(themeSection.querySelectorAll('.settings-section-header .settings-reset-override')).toHaveLength(1);
-    expect(themeSection.querySelectorAll('.settings-row .settings-override-dot')).toHaveLength(0);
+    expect(themeSection.querySelector('.settings-override-dot')).toBeNull();
+    expect(themeSection.querySelector('.settings-reset-override')).toBeNull();
+    expect(themeSection.querySelector('.settings-section-notice')).toBeNull();
 
-    // Switch back to Personal tab: does NOT disable workspace override, shows notice, writes target:'user'
-    appearanceSelections.length = 0;
-    tabs[0].click();
-    await nextTick();
-    expect(appearanceRef.value?.scope).toBe('workspace');
-    expect(themeSection.querySelector('.settings-section-notice')?.textContent).toContain(
-      '此工作区正在使用单独的外观，这里的修改不会在当前工作区生效',
-    );
     const colorSelect = themeSection.querySelector<HTMLSelectElement>(
       '[data-settings-key="appearance.color"] select',
     )!;
     colorSelect.value = 'paper:paper';
     colorSelect.dispatchEvent(new Event('change'));
     await nextTick();
-    expect(appearanceRef.value?.scope).toBe('workspace');
     expect(appearanceSelections).toContainEqual({
       workspaceId: 'ws-alpha',
       kind: 'color',
       id: 'paper:paper',
-      target: 'user',
     });
-
-    // Switch back to This Workspace and click section-level reset -> resets scope to 'user'
-    tabs[1].click();
-    await nextTick();
-    themeSection.querySelector<HTMLButtonElement>('.settings-section-header .settings-reset-override')!.click();
-    await nextTick();
-    expect(appearanceRef.value?.scope).toBe('user');
   });
 
   it('hides custom document font name unless custom font is chosen and shows CJK/English pickers when split fonts enabled (S4)', async () => {
@@ -471,6 +431,22 @@ describe('SettingsShell (P2 settingsRegistry)', () => {
 
     expect(el.querySelector('#settings-title')?.textContent?.trim()).toBe('外观');
     const target = el.querySelector('[data-settings-key="appearance.visualFontSize"]');
+    expect(target).not.toBeNull();
+    expect(target?.classList.contains('settings-search-target')).toBe(true);
+  });
+
+  it('finds the auto-reference active file setting when searching 当前笔记 and highlights its legacy row', async () => {
+    const { root: el } = mountPanel({ initialPage: 'general' });
+    await nextTick();
+
+    const searchInput = el.querySelector<HTMLInputElement>('.settings-search input')!;
+    searchInput.value = '当前笔记';
+    searchInput.dispatchEvent(new Event('input'));
+    await nextTick();
+    await nextTick();
+
+    expect(el.querySelector('#settings-title')?.textContent?.trim()).toBe('助手');
+    const target = el.querySelector('[data-settings-key="assistant-auto-reference-file"]');
     expect(target).not.toBeNull();
     expect(target?.classList.contains('settings-search-target')).toBe(true);
   });

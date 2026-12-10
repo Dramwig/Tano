@@ -64,7 +64,6 @@ const visibleDefinitions = computed(() => {
   void revision.value;
   return props.definitions.filter((def) => {
     if (def.deprecated) return false;
-    if (def.key === 'appearance.scope') return false;
     if (def.platforms && !def.platforms.includes(props.platform)) return false;
     if (def.isVisible && !def.isVisible(props.context)) return false;
     return true;

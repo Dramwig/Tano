@@ -68,10 +68,8 @@ export interface AppearanceChoice { id: string; label: string }
 export type AppearanceSelection =
   | {
       workspaceId: string;
-      kind: AppearanceKind | 'preset' | 'remove-preset' | 'scope' | 'mode';
+      kind: AppearanceKind | 'preset' | 'remove-preset' | 'mode';
       id: string;
-      /** Optional explicit write target so editing personal preferences does not disable an active workspace override. */
-      target?: 'user' | 'workspace';
     }
   | { workspaceId: string; kind: 'save-preset' };
 export interface AppearancePreview {
@@ -90,7 +88,6 @@ export interface AppearancePreset extends AppearanceChoice {
 }
 export interface AppearanceSnapshot {
   workspaceId: string;
-  scope: 'user' | 'workspace';
   mode: ThemePreference;
   colors: AppearanceChoice[];
   icons: AppearanceChoice[];
@@ -103,8 +100,6 @@ export interface AppearanceSnapshot {
   canSavePreset?: boolean;
   recentPresetIds?: string[];
   selected: Record<AppearanceKind, string>;
-  /** Always reflects the user-layer selection even while a workspace override is active. */
-  userSelected?: Record<AppearanceKind, string>;
   active: Record<AppearanceKind, string>;
   color?: ColorThemeDefinition;
   layout?: LayoutThemeDefinition;
@@ -112,9 +107,8 @@ export interface AppearanceSnapshot {
   errors: string[];
 }
 const defaults = (): Record<AppearanceKind, string> => ({ color: builtinDefault, icons: builtinDefault, layout: builtinDefault, material: builtinDefault, shape: builtinDefault });
-const initial = (): AppearanceSnapshot => ({ workspaceId: '', scope: 'user', mode: 'system', colors: [], icons: [], layouts: [], shapes: [], materials: [], presets: [], selected: defaults(), active: defaults(), errors: [] });
+const initial = (): AppearanceSnapshot => ({ workspaceId: '', mode: 'system', colors: [], icons: [], layouts: [], shapes: [], materials: [], presets: [], selected: defaults(), active: defaults(), errors: [] });
 interface Preferences { selected: Record<AppearanceKind, string>; mode: ThemePreference; recentPresetIds?: string[] }
-interface WorkspacePreferences { selected: Record<AppearanceKind, string>; enabled: boolean; recentPresetIds?: string[] }
 type AppearanceStorage = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'key' | 'length' | 'removeItem'>>;
 function readPresetHistory(value: unknown): string[] {
   return Array.isArray(value) ? [...new Set(value.filter((id): id is string => typeof id === 'string' && id.length > 0))].slice(0, 12) : [];
@@ -126,7 +120,7 @@ function readChoices(value: unknown): Record<AppearanceKind, string> | undefined
   return Object.fromEntries(appearanceKinds.map(kind => [kind, typeof input[kind] === 'string' ? input[kind] : builtinDefault])) as Record<AppearanceKind, string>;
 }
 
-/** Preferences are user defaults plus an explicit device-local workspace override. */
+/** Preferences are global per user on this device and apply across all workspaces. */
 export class AppearanceController {
   readonly state = shallowRef<AppearanceSnapshot>(initial());
   private disposers: (() => void)[] = [];
@@ -142,7 +136,6 @@ export class AppearanceController {
 
   private get userKey() { return `tano.appearance.v2.${encodeURIComponent(this.principal)}.user`; }
   private get customPresetPrefix() { return `${this.userKey}.preset.`; }
-  private workspaceKey(id: string) { return `tano.appearance.v2.${encodeURIComponent(this.principal)}.workspace.${encodeURIComponent(id)}`; }
   private read(key: string): any {
     if (this.memory.has(key)) return this.memory.get(key);
     try { return JSON.parse(this.storage?.getItem(key) ?? 'null'); } catch { return undefined; }
@@ -156,20 +149,12 @@ export class AppearanceController {
     const recentPresetIds = readPresetHistory(saved?.recentPresetIds);
     return { selected: selected ?? defaults(), mode: parseThemePreference(saved?.mode), recentPresetIds: recentPresetIds.length ? recentPresetIds : undefined };
   }
-  private preferences(workspaceId: string): Preferences & { scope: 'user' | 'workspace' } {
-    const user = this.userPreferences();
-    if (!workspaceId) return { ...user, scope: 'user' };
-    const key = this.workspaceKey(workspaceId), saved = this.read(key);
-    const selected = readChoices(saved?.selected);
-    if (saved?.enabled && selected) return { selected, mode: user.mode, scope: 'workspace', recentPresetIds: readPresetHistory(saved?.recentPresetIds) };
-    return { ...user, scope: 'user' };
-  }
   /** Called by the owning window on preference storage events from another window. */
   refreshPreferences(key: string | null) {
     const refreshPresets = key === null || key.startsWith(this.customPresetPrefix);
-    if (!refreshPresets && key !== this.userKey && key !== this.workspaceKey(this.state.value.workspaceId)) return;
+    if (!refreshPresets && key !== this.userKey) return;
     if (key === null) this.memory.clear(); else this.memory.delete(key);
-    const next = { ...this.state.value, ...this.preferences(this.state.value.workspaceId) };
+    const next = { ...this.state.value, ...this.userPreferences() };
     if (refreshPresets) this.loadCustomPresets(next);
     this.activate(next);
   }
@@ -183,7 +168,7 @@ export class AppearanceController {
     this.colors = new Map((this.builtins.colors ?? []).map(item => [item.id, item]));
     this.layouts = new Map(this.builtins.layouts.map(item => [item.id, item]));
     this.shapes = new Map(this.builtins.shapes.map(item => [item.id, item]));
-    const next: AppearanceSnapshot = { ...initial(), workspaceId, ...this.preferences(workspaceId), colors: (this.builtins.colors ?? []).map(({ id, label }) => ({ id, label })), layouts: [...this.builtins.layouts], shapes: [...this.builtins.shapes],
+    const next: AppearanceSnapshot = { ...initial(), workspaceId, ...this.userPreferences(), colors: (this.builtins.colors ?? []).map(({ id, label }) => ({ id, label })), layouts: [...this.builtins.layouts], shapes: [...this.builtins.shapes],
       materials: [...(this.builtins.materials ?? [])],
       presets: this.builtins.presets.map(preset => ({ ...preset, selected: { ...preset.selected }, ...this.colorPreview(preset.selected.color),
         ...this.layoutPreview(preset.selected) })) };
@@ -313,13 +298,6 @@ export class AppearanceController {
       this.removeCustomPreset(state, selection.id);
       return;
     }
-    if (selection.kind === 'scope') {
-      if (!state.workspaceId || !['user', 'workspace'].includes(selection.id)) return;
-      const value: WorkspacePreferences = { enabled: selection.id === 'workspace', selected: { ...state.selected },
-        ...(state.recentPresetIds?.length ? { recentPresetIds: state.recentPresetIds } : {}) };
-      this.write(this.workspaceKey(state.workspaceId), value);
-      this.activate({ ...state, ...this.preferences(state.workspaceId) }); return;
-    }
     if (selection.kind === 'mode') {
       if (fixedColorMode(state.color)) return;
       if (['light', 'dark', 'system'].includes(selection.id)) {
@@ -332,48 +310,28 @@ export class AppearanceController {
     if (selection.kind === 'preset') {
       const preset = state.presets.find(item => item.id === selection.id);
       if (preset && !preset.unavailable) {
-        const base = selection.target === 'user' ? this.userPreferences().selected : state.selected;
-        this.saveSelection({ ...base, ...preset.selected }, preset.id, selection.target);
+        this.saveSelection({ ...state.selected, ...preset.selected }, preset.id);
       }
       return;
     }
     if (!appearanceKinds.includes(selection.kind) || !this.available(state, selection.kind, selection.id)) return;
-    const base = selection.target === 'user' ? this.userPreferences().selected : state.selected;
-    this.saveSelection({ ...base, [selection.kind]: selection.id }, undefined, selection.target);
+    this.saveSelection({ ...state.selected, [selection.kind]: selection.id });
   }
-  private saveSelection(selected: Record<AppearanceKind, string>, presetId?: string, explicitTarget?: 'user' | 'workspace') {
+  private saveSelection(selected: Record<AppearanceKind, string>, presetId?: string) {
     const state = this.state.value;
-    const writeToWorkspace =
-      explicitTarget === 'workspace'
-        ? Boolean(state.workspaceId)
-        : explicitTarget === 'user'
-          ? false
-          : state.scope === 'workspace';
-    if (explicitTarget === 'user' && state.scope === 'workspace') {
-      const currentUser = this.userPreferences();
-      const recentPresetIds = presetId
-        ? readPresetHistory([presetId, ...(currentUser.recentPresetIds ?? [])])
-        : currentUser.recentPresetIds;
-      const history = recentPresetIds?.length ? { recentPresetIds } : {};
-      this.write(this.userKey, { selected, mode: currentUser.mode, ...history });
-      this.activate({ ...state, userSelected: { ...selected } });
-      return;
-    }
     const recentPresetIds = presetId
       ? readPresetHistory([presetId, state.presetId, ...(state.recentPresetIds ?? [])]) : state.recentPresetIds;
     const history = recentPresetIds?.length ? { recentPresetIds } : {};
-    this.write(writeToWorkspace ? this.workspaceKey(state.workspaceId) : this.userKey,
-      writeToWorkspace ? { selected, enabled: true, ...history } : { selected, mode: this.userPreferences().mode, ...history });
+    const mode = this.userPreferences().mode;
+    this.write(this.userKey, { selected, mode, ...history });
     this.activate({
       ...state,
-      scope: writeToWorkspace ? 'workspace' : state.scope,
       selected,
       recentPresetIds,
-      mode: this.userPreferences().mode,
+      mode,
     });
   }
   private activate(next: AppearanceSnapshot) {
-    next.userSelected = { ...this.userPreferences().selected };
     next.color = this.colors.get(next.selected.color);
     next.layout = this.layouts.get(next.selected.layout);
     next.shape = this.shapes.get(next.selected.shape);

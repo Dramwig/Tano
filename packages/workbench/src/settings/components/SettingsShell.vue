@@ -4,7 +4,6 @@ import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } fr
 import {
   ArrowRight,
   ExternalLink,
-  House,
   PanelTop,
   Puzzle,
   Search,
@@ -25,7 +24,6 @@ import { defaultShortcutBindings } from '../../shell/navigation/shortcuts';
 import { vUiNode, type UiNodeDirectiveValue } from '../../ui-tree/vue';
 import { useWindowContext } from '../../windows/context';
 import ModalBackdrop from '../../shell/components/ModalBackdrop.vue';
-import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import {
   AssistantSettings,
   SettingsAboutPage,
@@ -77,17 +75,6 @@ const search = ref('');
 const focusedSetting = ref('');
 const atTop = ref(true);
 const shortcutFilter = ref('');
-const appearanceScopeMode = ref<'user' | 'workspaceOverride'>(
-  props.panelProps.appearance?.scope === 'workspace' ? 'workspaceOverride' : 'user',
-);
-
-watch(
-  () => props.panelProps.appearance?.scope,
-  (scope) => {
-    if (scope === 'workspace') appearanceScopeMode.value = 'workspaceOverride';
-    else if (scope === 'user') appearanceScopeMode.value = 'user';
-  },
-);
 
 const platform = computed<SettingPlatform>(() =>
   props.panelProps.mobile ? 'mobile' : props.panelProps.native ? 'desktop' : 'web',
@@ -207,7 +194,7 @@ const visibleNavGroups = computed(() => {
       ...group,
       pages: group.pages.filter(
         (page) =>
-          `${group.label ?? ''} ${page.label} ${page.description ?? ''} ${page.keywords}`
+          `${group.label ?? ''} ${group.hint ?? ''} ${page.label} ${page.description ?? ''} ${page.keywords}`
             .toLocaleLowerCase()
             .includes(query) || settingMatchesByPage.value.has(page.id),
       ),
@@ -228,9 +215,16 @@ function escapeAttrValue(value: string): string {
 
 function focusSetting(id: string) {
   focusedSetting.value = id;
-  const target = mainContent.value?.querySelector<HTMLElement>(
-    `[data-settings-key="${escapeAttrValue(id)}"]`,
-  );
+  const legacyId = props.registry.getDefinition(id)?.legacySearchId;
+  const target =
+    mainContent.value?.querySelector<HTMLElement>(
+      `[data-settings-key="${escapeAttrValue(id)}"]`,
+    ) ??
+    (legacyId
+      ? mainContent.value?.querySelector<HTMLElement>(
+          `[data-settings-key="${escapeAttrValue(legacyId)}"]`,
+        )
+      : null);
   target?.classList.add('settings-search-target');
   target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   window.setTimeout(() => {
@@ -259,32 +253,8 @@ watch(activePageId, (next) => {
   atTop.value = true;
 });
 
-function selectAppearanceScope(next: 'user' | 'workspaceOverride') {
-  appearanceScopeMode.value = next;
-  if (next === 'workspaceOverride') {
-    const snap = props.panelProps.appearance;
-    if (snap?.workspaceId && snap.scope !== 'workspace') {
-      ctx!.emitAppearance({ workspaceId: snap.workspaceId, kind: 'scope', id: 'workspace' });
-    }
-  }
-}
-
-function resetAppearanceWorkspaceOverride() {
-  const snap = props.panelProps.appearance;
-  if (!snap?.workspaceId) return;
-  ctx!.emitAppearance({ workspaceId: snap.workspaceId, kind: 'scope', id: 'user' });
-  appearanceScopeMode.value = 'user';
-}
-
 function handlePresetSelect(selection: AppearanceSelection) {
-  if (selection.kind === 'save-preset') {
-    ctx!.emitAppearance(selection);
-    return;
-  }
-  ctx!.emitAppearance({
-    ...selection,
-    target: appearanceScopeMode.value === 'workspaceOverride' ? 'workspace' : 'user',
-  });
+  ctx!.emitAppearance(selection);
 }
 
 function openShortcutsForModule(moduleName: string) {
@@ -465,7 +435,14 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
               role="group"
               :aria-label="group.label ?? group.pages[0]?.label"
             >
-              <span v-if="group.label" class="settings-nav-group">{{ group.label }}</span>
+              <span
+                v-if="group.label"
+                class="settings-nav-group"
+                :title="group.hint ? `${group.label} · ${group.hint}` : undefined"
+              >
+                <span class="settings-nav-group-label">{{ group.label }}</span>
+                <span v-if="group.hint" class="settings-nav-group-hint">{{ group.hint }}</span>
+              </span>
               <div class="settings-nav-items">
                 <button
                   v-for="item in group.pages"
@@ -517,30 +494,6 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
             </div>
           </template>
           <p v-if="!visiblePageCount" class="settings-search-empty">{{ t('没有找到相关设置') }}</p>
-        </div>
-
-        <div class="settings-nav-foot">
-          <span class="settings-workspace-icon">
-            <WorkspaceIcon
-              v-if="panelProps.workspace"
-              :icon="panelProps.workspaceSettings?.icon"
-              :mode="panelProps.mode"
-              :size="17"
-            />
-            <House v-else :size="17" />
-          </span>
-          <div>
-            <span>{{ panelProps.workspace?.name ?? t('主页') }}</span>
-            <small>{{
-              !panelProps.workspace
-                ? t('本设备')
-                : panelProps.mode === 'demo'
-                  ? t('浏览器演示')
-                  : panelProps.mode === 'web'
-                    ? t('在线工作区')
-                    : t('本地工作区')
-            }}</small>
-          </div>
         </div>
       </aside>
 
@@ -725,31 +678,6 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
 
             <div v-else class="settings-title-line">
               <h2 id="settings-title">{{ activeNavPage.label }}</h2>
-              <div
-                v-if="activeNavPage.id === 'appearance' && panelProps.appearance?.workspaceId"
-                class="settings-scope-segmented"
-                role="tablist"
-                :aria-label="t('外观作用域')"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  :aria-selected="appearanceScopeMode === 'user'"
-                  :class="{ active: appearanceScopeMode === 'user' }"
-                  @click="selectAppearanceScope('user')"
-                >
-                  {{ t('个人') }}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  :aria-selected="appearanceScopeMode === 'workspaceOverride'"
-                  :class="{ active: appearanceScopeMode === 'workspaceOverride' }"
-                  @click="selectAppearanceScope('workspaceOverride')"
-                >
-                  {{ t('此工作区') }}
-                </button>
-              </div>
             </div>
 
             <p
@@ -768,23 +696,8 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
               :service="service"
               :context="pageContext"
               :platform="platform"
-              :scope-mode="activeNavPage.id === 'appearance' ? appearanceScopeMode : 'user'"
               :disabled="activeNavPage.group === 'workspace' && ctx.rulesDisabled.value"
               :hide-heading="activeNavPage.group === 'modules' && activeNavPage.sections.length === 1"
-              :section-override="section.id === 'appearance.theme'"
-              :section-overridden="
-                section.id === 'appearance.theme' &&
-                appearanceScopeMode === 'workspaceOverride' &&
-                panelProps.appearance?.scope === 'workspace'
-              "
-              :section-notice="
-                section.id === 'appearance.theme' &&
-                appearanceScopeMode === 'user' &&
-                panelProps.appearance?.scope === 'workspace'
-                  ? t('此工作区正在使用单独的外观，这里的修改不会在当前工作区生效')
-                  : undefined
-              "
-              @reset-section-override="resetAppearanceWorkspaceOverride"
             >
               <template #custom-appearance.presets>
                 <section

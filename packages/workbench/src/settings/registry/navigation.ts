@@ -100,6 +100,8 @@ export interface SettingsNavPage {
 export interface SettingsNavGroup {
   id: SettingsGroupId;
   label?: string;
+  /** Secondary, de-emphasised text shown after the label (e.g. the workspace name). */
+  hint?: string;
   dividerBefore?: boolean;
   pages: SettingsNavPage[];
 }
@@ -112,17 +114,14 @@ const SINGLE_PAGE_META: Partial<Record<SettingsGroupId, { label: string; icon: C
   about: { label: '关于同页', icon: Info },
 };
 
-export function settingsGroupLabel(
-  groupId: SettingsGroupId,
-  workspaceName?: string | null,
-): string | undefined {
+export function settingsGroupLabel(groupId: SettingsGroupId): string | undefined {
   switch (groupId) {
     case 'account':
       return t('账号');
     case 'modules':
       return t('功能模块');
     case 'workspace':
-      return workspaceName ? t('工作区 · {0}', [workspaceName]) : t('工作区');
+      return t('工作区');
     case 'general':
     case 'appearance':
     case 'editor':
@@ -229,7 +228,8 @@ export function buildSettingsNavGroups(
 
     result.push({
       id: groupId,
-      label: settingsGroupLabel(groupId, context.workspace?.name),
+      label: settingsGroupLabel(groupId),
+      hint: groupId === 'workspace' ? context.workspace?.name || undefined : undefined,
       dividerBefore:
         groupId === 'modules' || groupId === 'workspace' || groupId === 'about',
       pages,

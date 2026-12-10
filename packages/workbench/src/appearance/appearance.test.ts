@@ -31,28 +31,25 @@ it('keeps shape independent of colors and layout, with partial presets leaving i
   controller.select({ workspaceId: 'one', kind: 'shape', id: 'builtin:tano' });
   expect(getComputedStyle(document.documentElement).getPropertyValue('--radius-card').trim()).toBe(''); controller.dispose();
 });
-it('keeps mode user-wide while isolating workspace slots and accounts, including startup and reload', () => {
+it('applies appearance choices globally across workspaces while isolating accounts, including startup and reload', () => {
   const installed = [{ manifest, enabled: true }];
+  // Legacy workspace override keys in storage must be ignored so appearance is always global.
+  localStorage.setItem('tano.appearance.v2.alice.workspace.two', JSON.stringify({
+    enabled: true, selected: { color: 'builtin:tano', icons: 'builtin:tano', layout: 'builtin:tano', material: 'builtin:tano', shape: 'builtin:tano' },
+  }));
   const controller = new AppearanceController(new FileIconRegistry(), 'alice', localStorage);
   controller.sync('one', installed); controller.select({ workspaceId: 'one', kind: 'color', id: 'sample:ink' });
   controller.select({ workspaceId: 'one', kind: 'mode', id: 'dark' });
   controller.sync('two', installed);
-  expect(controller.state.value.scope).toBe('user'); expect(controller.state.value.active.color).toBe('sample:ink');
+  expect(controller.state.value.active.color).toBe('sample:ink');
   expect(resolvedTheme().mode).toBe('dark');
-  controller.select({ workspaceId: 'two', kind: 'scope', id: 'workspace' });
   controller.select({ workspaceId: 'two', kind: 'color', id: 'builtin:tano' });
   controller.select({ workspaceId: 'two', kind: 'mode', id: 'light' });
   expect(readThemePreference('alice')).toBe('light');
-  expect(JSON.parse(localStorage.getItem('tano.appearance.v2.alice.workspace.two')!)).toEqual({
-    enabled: true, selected: { color: 'builtin:tano', icons: 'builtin:tano', layout: 'builtin:tano', material: 'builtin:tano', shape: 'builtin:tano' },
-  });
-  controller.sync('one', installed); expect(controller.state.value.mode).toBe('light'); expect(controller.state.value.active.color).toBe('sample:ink');
-  controller.sync('two', installed); expect(controller.state.value.mode).toBe('light');
-  expect(controller.state.value.active.color).toBe('builtin:tano');
-  controller.select({ workspaceId: 'two', kind: 'scope', id: 'user' });
-  expect(controller.state.value.mode).toBe('light'); expect(controller.state.value.active.color).toBe('sample:ink'); controller.dispose();
+  controller.sync('one', installed); expect(controller.state.value.mode).toBe('light'); expect(controller.state.value.active.color).toBe('builtin:tano');
+  controller.dispose();
   const reload = new AppearanceController(new FileIconRegistry(), 'alice', localStorage); reload.sync('two', installed);
-  expect(reload.state.value.scope).toBe('user'); expect(reload.state.value.mode).toBe(readThemePreference('alice')); reload.dispose();
+  expect(reload.state.value.active.color).toBe('builtin:tano'); expect(reload.state.value.mode).toBe(readThemePreference('alice')); reload.dispose();
   const bob = new AppearanceController(new FileIconRegistry(), 'bob', localStorage); bob.sync('one', installed);
   expect(bob.state.value.active.color).toBe('builtin:tano'); expect(bob.state.value.mode).toBe('system'); bob.dispose();
 });
@@ -206,15 +203,16 @@ it('reads older saved choices without a material as flat', () => {
   expect(controller.state.value.presetId).toBe('builtin:islands');
   controller.dispose(); localStorage.clear();
 });
-it('refreshes inherited preferences from another window without discarding a local override', () => {
+it('refreshes global appearance preferences from another window', () => {
   const controller = new AppearanceController(new FileIconRegistry(), 'alice', localStorage); controller.sync('one', []);
   const selected = { ...controller.state.value.selected, shape: 'builtin:crisp' };
   localStorage.setItem('tano.appearance.v2.alice.user', JSON.stringify({ selected, mode: 'dark' }));
-  controller.refreshPreferences('tano.appearance.v2.alice.user'); expect(controller.state.value.active.shape).toBe('builtin:crisp');
-  controller.select({ workspaceId: 'one', kind: 'scope', id: 'workspace' });
-  controller.select({ workspaceId: 'one', kind: 'shape', id: 'builtin:handwritten' });
+  controller.refreshPreferences('tano.appearance.v2.alice.user');
+  expect(controller.state.value.active.shape).toBe('builtin:crisp');
+  expect(controller.state.value.mode).toBe('dark');
+  const updated = { ...selected, shape: 'builtin:handwritten' };
   for (const mode of ['light', 'system']) {
-    localStorage.setItem('tano.appearance.v2.alice.user', JSON.stringify({ selected, mode }));
+    localStorage.setItem('tano.appearance.v2.alice.user', JSON.stringify({ selected: updated, mode }));
     controller.refreshPreferences('tano.appearance.v2.alice.user');
     expect(controller.state.value.mode).toBe(mode);
     expect(controller.state.value.active.shape).toBe('builtin:handwritten');
@@ -229,7 +227,6 @@ it('saves a complete preset from a partial match and keeps other windows’ save
   const first = aliceWindow(), second = aliceWindow();
   first.sync('one', installed);
   second.sync('two', []);
-  first.select({ workspaceId: 'one', kind: 'scope', id: 'workspace' });
   first.select({ workspaceId: 'one', kind: 'preset', id: 'sample:writing' });
   first.select({ workspaceId: 'one', kind: 'material', id: 'builtin:frost' });
   expect(first.state.value.presetId).toBe('sample:writing');
@@ -248,7 +245,6 @@ it('saves a complete preset from a partial match and keeps other windows’ save
   const key = `tano.appearance.v2.alice.user.preset.${second.state.value.presetId}`;
   first.refreshPreferences(key);
   expect(first.state.value.presets.filter(preset => preset.customNumber)).toHaveLength(2);
-  expect(first.state.value.scope).toBe('workspace');
   expect(first.state.value.active).toEqual(selected);
 
   const reopened = aliceWindow();
@@ -269,7 +265,7 @@ it('saves a complete preset from a partial match and keeps other windows’ save
   expect(first.state.value.canSavePreset).toBe(true);
   for (const controller of [first, second, reopened]) controller.dispose();
 });
-it('applies single-mode themes without changing user preference through workspace overrides, reload and plugin fallback', () => {
+it('applies single-mode themes without changing user preference through reload and plugin fallback', () => {
   const custom = structuredClone(manifest);
   custom.appearance!.colors!.push({ id: 'day', label: '日光', light: { paper: '#fff9ed' } }, { id: 'night', label: '夜色', dark: { paper: '#17202a' } });
   custom.appearance!.presets = [{ id: 'day', label: '日光', color: 'day' }, { id: 'night', label: '夜色', color: 'night' }];
@@ -282,15 +278,13 @@ it('applies single-mode themes without changing user preference through workspac
   expect(controller.state.value.presets.find(p => p.id === 'builtin:tano')?.previews?.map(preview => preview.mode)).toEqual(['light', 'dark']);
   controller.select({ workspaceId: 'one', kind: 'mode', id: 'dark' });
   controller.select({ workspaceId: 'one', kind: 'color', id: 'sample:ink' });
-  const savedUser = localStorage.getItem('tano.appearance.v2.alice.user');
-  controller.select({ workspaceId: 'one', kind: 'scope', id: 'workspace' });
   controller.select({ workspaceId: 'one', kind: 'preset', id: 'sample:day' });
+  const savedAfterDay = localStorage.getItem('tano.appearance.v2.alice.user');
   expect(resolvedTheme().mode).toBe('light');
   expect(controller.state.value.mode).toBe('dark');
   controller.select({ workspaceId: 'one', kind: 'mode', id: 'light' }); // Reject stale/forged mode commands while fixed.
-  expect(localStorage.getItem('tano.appearance.v2.alice.user')).toBe(savedUser);
-  expect(JSON.parse(localStorage.getItem('tano.appearance.v2.alice.workspace.one')!)).not.toHaveProperty('mode');
-  controller.sync('two', installed); expect(resolvedTheme().mode).toBe('dark');
+  expect(localStorage.getItem('tano.appearance.v2.alice.user')).toBe(savedAfterDay);
+  controller.sync('two', []); expect(resolvedTheme().mode).toBe('dark');
   controller.sync('one', installed); expect(resolvedTheme().mode).toBe('light');
   controller.dispose();
   controller = new AppearanceController(new FileIconRegistry(), 'alice', localStorage);
@@ -304,7 +298,7 @@ it('applies single-mode themes without changing user preference through workspac
   expect(controller.state.value.presets.find(p => p.id === 'sample:night')?.previews).toEqual([
     { mode: 'dark', colors: { '--preview-paper': '#17202a' } },
   ]);
-  localStorage.setItem('tano.appearance.v2.alice.user', JSON.stringify({ ...JSON.parse(savedUser!), mode: 'light' }));
+  localStorage.setItem('tano.appearance.v2.alice.user', JSON.stringify({ ...JSON.parse(localStorage.getItem('tano.appearance.v2.alice.user')!), mode: 'light' }));
   controller.refreshPreferences('tano.appearance.v2.alice.user');
   expect(controller.state.value.mode).toBe('light'); expect(resolvedTheme().mode).toBe('dark');
   controller.select({ workspaceId: 'one', kind: 'color', id: 'sample:ink' });
@@ -352,7 +346,7 @@ it('persists choices across reload, restores disabled presets and never reapplie
   controller.select({ workspaceId: 'one', kind: 'preset', id: 'sample:writing' });
   expect(controller.state.value.active.layout).toBe('builtin:paper'); controller.dispose();
 });
-it('persists recent presets with one selection write and isolates account and workspace history', () => {
+it('persists recent presets with one selection write across workspaces and isolates accounts', () => {
   let controller = new AppearanceController(new FileIconRegistry(), 'alice', localStorage);
   controller.sync('one', []);
   controller.select({ workspaceId: 'one', kind: 'preset', id: 'builtin:paper' });
@@ -364,23 +358,11 @@ it('persists recent presets with one selection write and isolates account and wo
   expect(controller.state.value.recentPresetIds).toEqual(['builtin:islands', 'builtin:paper', 'builtin:tano']);
   controller.select({ workspaceId: 'one', kind: 'mode', id: 'dark' });
   expect(controller.state.value.recentPresetIds).toEqual(['builtin:islands', 'builtin:paper', 'builtin:tano']);
-  controller.select({ workspaceId: 'one', kind: 'scope', id: 'workspace' });
-  controller.select({ workspaceId: 'one', kind: 'preset', id: 'builtin:paper' });
-  expect(controller.state.value.recentPresetIds?.[0]).toBe('builtin:paper');
   controller.sync('two', []);
-  expect(controller.state.value.recentPresetIds?.[0]).toBe('builtin:islands');
-  controller.sync('one', []);
-  expect(controller.state.value.recentPresetIds?.[0]).toBe('builtin:paper');
-  controller.select({ workspaceId: 'one', kind: 'scope', id: 'user' });
   expect(controller.state.value.recentPresetIds?.[0]).toBe('builtin:islands');
   controller.dispose();
   controller = new AppearanceController(new FileIconRegistry(), 'bob', localStorage);
   controller.sync('one', []);
-  expect(controller.state.value.recentPresetIds).toBeUndefined();
-  controller.select({ workspaceId: 'one', kind: 'scope', id: 'workspace' });
-  controller.select({ workspaceId: 'one', kind: 'preset', id: 'builtin:islands' });
-  expect(controller.state.value.recentPresetIds?.[0]).toBe('builtin:islands');
-  controller.select({ workspaceId: 'one', kind: 'scope', id: 'user' });
   expect(controller.state.value.recentPresetIds).toBeUndefined();
   controller.dispose();
 });
@@ -421,13 +403,13 @@ it('keeps color and icons independent, restores fallback on disable/uninstall, a
   }
   controller.dispose(); expect(registry.resolve({ path: 'x.md' }).id).toBe('markdown');
 });
-it('isolates workspace/account choices, rejects stale settings commands, and persists reloads', () => {
+it('shares global choices across workspaces, isolates accounts, rejects stale settings commands, and persists reloads', () => {
   const registry = new FileIconRegistry(), controller = new AppearanceController(registry, 'alice', localStorage);
   const installed = [{ manifest, enabled: true }];
-  controller.sync('one', installed); controller.select({ workspaceId: 'one', kind: 'scope', id: 'workspace' }); controller.select({ workspaceId: 'one', kind: 'color', id: 'sample:ink' });
+  controller.sync('one', installed); controller.select({ workspaceId: 'one', kind: 'color', id: 'sample:ink' });
   controller.sync('two', installed);
   controller.select({ workspaceId: 'one', kind: 'icons', id: 'sample:ink' });
-  expect(controller.state.value.active).toEqual({ color: 'builtin:tano', icons: 'builtin:tano', layout: 'builtin:tano', material: 'builtin:tano', shape: 'builtin:tano' });
+  expect(controller.state.value.active).toEqual({ color: 'sample:ink', icons: 'builtin:tano', layout: 'builtin:tano', material: 'builtin:tano', shape: 'builtin:tano' });
   controller.sync('one', installed); expect(controller.state.value.active.color).toBe('sample:ink');
   controller.dispose();
   const reload = new AppearanceController(registry, 'alice', localStorage); reload.sync('one', installed);
