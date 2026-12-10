@@ -163,6 +163,7 @@ const { historyPage, historyPanel, removeDocument } = toRefs(modals);
         <MessageSquare :size="15" />{{ t('发起讨论') }}
       </button>
       <button
+        v-if="documentSuggestions.available"
         type="button"
         :disabled="
           suggestionModeBusy ||

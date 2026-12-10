@@ -1,20 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
 import { MODULE_HISTORY_LIMIT, parseSandboxPackage, type BootGuardStore, type ModuleStore, type ModuleVersion } from '../index.js';
 
-const MODULES_KEY = 'tano.kernel.modules.v1';
-const BOOT_KEY = 'tano.kernel.boot.v1';
+const DEFAULT_MODULES_KEY = 'tano.kernel.modules.v1';
+const DEFAULT_BOOT_KEY = 'tano.kernel.boot.v1';
 const FACTORY_DEFAULTS = '$factoryDefaults';
 const DISABLED = '$disabledSeeds';
 const moduleId = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
 
-export function createKernelRepository(storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage): { moduleStore: ModuleStore; bootGuard: BootGuardStore } {
+export interface KernelRepositoryOptions {
+  /** Override the storage key used for module history (defaults to ABI 1 key `tano.kernel.modules.v1`). */
+  modulesKey?: string;
+  /** Override the storage key used for pending boot guards (defaults to ABI 1 key `tano.kernel.boot.v1`). */
+  bootKey?: string;
+}
+
+export function createKernelRepository(
+  storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage,
+  options: KernelRepositoryOptions = {},
+): { moduleStore: ModuleStore; bootGuard: BootGuardStore } {
+  const modulesKey = options.modulesKey || DEFAULT_MODULES_KEY;
+  const bootKey = options.bootKey || DEFAULT_BOOT_KEY;
   const readModules = (): Record<string, unknown> => {
-    const saved: unknown = JSON.parse(storage.getItem(MODULES_KEY) ?? '{}');
+    const saved: unknown = JSON.parse(storage.getItem(modulesKey) ?? '{}');
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) throw new Error('Invalid module repository');
     return saved as Record<string, unknown>;
   };
   const readBoot = (): string[] => {
-    const saved: unknown = JSON.parse(storage.getItem(BOOT_KEY) ?? '[]');
+    const saved: unknown = JSON.parse(storage.getItem(bootKey) ?? '[]');
     if (!Array.isArray(saved) || saved.some(id => typeof id !== 'string' || !moduleId.test(id))) {
       throw new Error('Invalid boot guard');
     }
@@ -56,7 +68,7 @@ export function createKernelRepository(storage: Pick<Storage, 'getItem' | 'setIt
         else if (selected) disabled.delete(id);
         if (selected === 'factory') factory.add(id);
         if (selected === 'history') factory.delete(id);
-        storage.setItem(MODULES_KEY, JSON.stringify({
+        storage.setItem(modulesKey, JSON.stringify({
           ...modules, [id]: versions.slice(0, MODULE_HISTORY_LIMIT), [FACTORY_DEFAULTS]: [...factory], [DISABLED]: [...disabled],
         }));
       },
@@ -67,7 +79,7 @@ export function createKernelRepository(storage: Pick<Storage, 'getItem' | 'setIt
         const ids = new Set(readBoot());
         if (pending) ids.add(id);
         else ids.delete(id);
-        storage.setItem(BOOT_KEY, JSON.stringify([...ids]));
+        storage.setItem(bootKey, JSON.stringify([...ids]));
       },
     },
   };

@@ -47,6 +47,8 @@ export interface CapabilityEffects {
    * deadline for them; every other capability call uses the startup deadline.
    */
   readonly interactive?: readonly string[];
+  /** Named push events that this capability may deliver to authorized subscribers. */
+  readonly events?: readonly string[];
   readonly documentation?: {
     description: string;
     configSchema?: CapabilityConfig;
@@ -70,6 +72,8 @@ export interface ModuleContext {
   capability<T>(name: string): T;
   optionalCapability<T>(name: string): T | undefined;
   provide<T>(name: string, impl: CapabilityHandleFactory<T> | T, effects?: CapabilityEffects): void;
+  /** Emits a named event on a capability provided by this module to active authorized subscribers. */
+  emitCapabilityEvent(capability: string, event: string, payload: unknown): void;
   mount(slot: string, render: (host: HTMLElement) => Disposer | void): void;
   onDispose(fn: Disposer): void;
   log(level: LogLevel, message: string, data?: unknown): void;

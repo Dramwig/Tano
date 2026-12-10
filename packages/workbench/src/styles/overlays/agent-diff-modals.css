@@ -147,66 +147,82 @@
 }
 .change-diff {
   border: 1px solid var(--line);
-  border-radius: 7px;
-  margin-top: 12px;
+  border-radius: 8px;
+  margin-top: 10px;
   overflow: hidden;
+  background: var(--paper);
 }
 .diff-summary {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   font-size: 12px;
   background: var(--surface);
   color: var(--text-secondary);
+  border-bottom: 1px solid var(--line);
 }
 .diff-add {
-  color: var(--green);
+  color: var(--brand-green, var(--green));
 }
 .diff-remove {
   color: var(--danger);
 }
 .diff-lines {
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   max-height: 60vh;
-  font: 12px/1.75 var(--font-mono);
-  padding: 8px 0 0;
+  font: 12px/1.65 var(--font-mono);
+  padding: 6px 0;
   background: var(--paper);
 }
 .diff-line {
   display: flex;
-  min-width: max-content;
-  padding: 1px 12px 1px 0;
-}
-.diff-line.added {
-  background: var(--diff-add-bg);
-}
-.diff-line.removed {
-  background: var(--diff-remove-bg);
-}
-.diff-line.omitted {
-  background: var(--surface);
-  color: var(--text-secondary);
-  font-style: italic;
+  align-items: stretch;
+  min-width: 0;
 }
 .diff-number {
-  width: 38px;
+  min-width: 34px;
   flex-shrink: 0;
   text-align: right;
   color: var(--muted);
   user-select: none;
-  padding-right: 8px;
-  font-size: 12px;
+  padding: 1px 8px 1px 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
-.diff-sign {
-  width: 20px;
-  flex-shrink: 0;
-  text-align: center;
-}
-.diff-line code {
-  white-space: pre;
+.diff-code {
+  flex: 1;
+  min-width: 0;
+  padding: 1px 10px 1px 9px;
+  border-left: 3px solid transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font: inherit;
   color: var(--text);
+}
+.diff-code:empty::before {
+  content: ' ';
+}
+.diff-line.added .diff-code {
+  background: var(--diff-add-bg);
+  border-left-color: var(--brand-green, #1f7a52);
+}
+.diff-line.removed .diff-code {
+  background: var(--diff-remove-bg);
+  border-left-color: var(--danger);
+}
+.diff-line.omitted {
+  padding: 4px 10px;
+  margin: 2px 0;
+  justify-content: center;
+  background: var(--surface);
+  border-block: 1px solid var(--line);
+}
+.diff-omitted {
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 11px;
 }
 .change-diff > .panel-hint {
   padding: 10px 14px;

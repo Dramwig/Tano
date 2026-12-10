@@ -574,6 +574,7 @@ watch(
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
+  --tano-scrollbar: none; /* strip: no overlay scrollbar */
   padding: 6px 4px;
   border-top: 1px solid var(--line);
   border-left: 1px solid var(--line);

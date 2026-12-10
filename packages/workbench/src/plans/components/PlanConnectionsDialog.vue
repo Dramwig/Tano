@@ -8,7 +8,7 @@ import { t, uiLocale } from '../../i18n/i18n';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { AlertTriangle, CalendarDays, Check, ChevronLeft, ChevronRight, ListTodo, RefreshCw, Trash2, Unlink, X } from 'lucide-vue-next';
 import { nativeInvoke as invoke } from '../../platform/native-bridge';
-import { usePlanSyncStore } from '../../stores/plan-sync';
+import { usePlanSyncStore } from '../../plan-sync/store';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { usePlanStore } from '../../stores/plans';
 import { parseCalendar } from '../../plan-sync/ical';

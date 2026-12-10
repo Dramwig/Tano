@@ -355,16 +355,18 @@
   scrollbar-width: none;
 }
 .tano-prose .tableWrapper::-webkit-scrollbar { display: none; }
+/* Same overlay-scrollbar language as .tano-scrollbars (workbench scrollbars.css):
+   hidden at rest, a thin thumb while the table is hovered or scrolling, thicker
+   while the track is hovered or dragged. */
 .tano-table-scrollbar {
-  height: var(--scrollbar-size);
+  height: var(--scrollbar-hit, 12px);
   position: relative;
   margin-top: -16px;
   margin-bottom: 6px;
   touch-action: none;
-  cursor: pointer;
-  border-radius: 5px;
+  user-select: none;
   background: transparent;
-  transition: opacity 120ms ease;
+  transition: opacity 320ms var(--ease-exit, ease-in) 120ms;
 }
 @media (hover: hover) and (pointer: fine) {
   .tano-table-scrollbar {
@@ -373,30 +375,45 @@
   }
   .tano-table-viewport:hover .tano-table-scrollbar,
   .tano-table-scrollbar:focus-visible,
+  .tano-table-scrollbar.is-scrolling,
   .tano-table-scrollbar.is-dragging {
     opacity: 1;
     pointer-events: auto;
+    transition: opacity var(--motion-quick, 140ms) var(--ease-standard, ease-out);
   }
 }
 .tano-table-scrollbar[hidden] { display: none; }
 .tano-table-scroll-thumb {
   position: absolute;
-  top: var(--scrollbar-inset);
+  top: calc(var(--scrollbar-hit, 12px) - var(--scrollbar-edge, 2px) - var(--scrollbar-thumb-rest, 4px));
   left: 0;
-  height: calc(var(--scrollbar-size) - 2 * var(--scrollbar-inset));
+  height: var(--scrollbar-thumb-rest, 4px);
   background: var(--scrollbar-thumb, var(--control-border));
-  border-radius: var(--scrollbar-radius);
-  cursor: grab;
+  border-radius: 999px;
+  transition:
+    top var(--motion-quick, 140ms) var(--ease-standard, ease-out),
+    height var(--motion-quick, 140ms) var(--ease-standard, ease-out),
+    background-color var(--motion-quick, 140ms) var(--ease-standard, ease-out);
 }
-.tano-table-scroll-thumb:hover,
-.tano-table-scrollbar.is-dragging .tano-table-scroll-thumb { background: var(--scrollbar-thumb-hover, var(--muted)); }
-.tano-table-scrollbar.is-dragging .tano-table-scroll-thumb { cursor: grabbing; }
-.tano-table-scrollbar:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+.tano-table-scrollbar:is(:hover, .is-dragging, :focus-visible) .tano-table-scroll-thumb {
+  top: calc(var(--scrollbar-hit, 12px) - var(--scrollbar-edge, 2px) - var(--scrollbar-thumb-active, 8px));
+  height: var(--scrollbar-thumb-active, 8px);
+  background-color: var(--scrollbar-thumb-active-color, color-mix(in srgb, var(--scrollbar-thumb-hover, var(--muted)) 45%, var(--scrollbar-thumb, var(--control-border))));
+}
+.tano-table-scrollbar:focus-visible { outline: none; }
 .tano-table-viewport {
   position: relative;
   margin-bottom: 16px;
 }
 .tano-table-viewport > .tableWrapper > table { margin-bottom: 16px; }
+/* TableViewport writes these margins one or two frames after mount (after the
+   auto-width transaction). Start top-level tables on the same rail so that
+   first measurement does not shift the table right by the frame inset. */
+.tano-prose > .tano-table-viewport > .tableWrapper > table { margin-inline: var(--tano-block-frame-inset); }
+.tano-prose > .tano-table-viewport > .tano-table-scrollbar {
+  margin-left: var(--tano-block-frame-inset);
+  width: calc(100% - var(--tano-block-frame-inset) * 2);
+}
 
 /* A top-level framed block starts on the same rail as a paragraph or heading.
    The selector intentionally stops at direct children so nested panels,

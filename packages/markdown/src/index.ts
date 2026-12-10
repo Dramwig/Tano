@@ -1,4 +1,5 @@
 import { diffArrays } from 'diff';
+export * from './conflict-merge';
 export * from './diff';
 export * from './text-merge';
 

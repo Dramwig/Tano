@@ -18,7 +18,15 @@ import {
 import { PluginPackageCache } from './catalog/packages';
 import { PluginExecutionHost } from './host';
 import type { PluginWorkbenchView } from './workbench';
-import workerSource from './sandbox/worker.js?raw';
+import {
+  SANDBOX_LIMITS,
+  type SandboxCall,
+  type SandboxExecutor,
+  type SandboxHost,
+  type SandboxInstance,
+} from '@tano/kernel';
+import { createKernelWorkerPrelude, createPackagePackets } from '@tano/kernel/sandbox-glue';
+import { PLUGIN_SANDBOX_LIMITS } from './kernel/plugin-sandbox-executor';
 
 function createMemoryStorage() {
   const map = new Map<string, string>();
@@ -33,44 +41,138 @@ function createMemoryStorage() {
   };
 }
 
-function createInProcessSandbox(pluginSource: string, receive: (message: unknown) => void) {
-  let workerOnMessage: ((event: { data: unknown }) => void) | null = null;
-  let terminated = false;
-  const listeners = new Map<string, Set<(event: unknown) => void>>();
-  const workerEnv = {
-    postMessage: (data: unknown) => {
-      if (!terminated) queueMicrotask(() => receive(structuredClone(data)));
-    },
-    addEventListener: (type: string, handler: (event: unknown) => void) => {
-      if (!listeners.has(type)) listeners.set(type, new Set());
-      listeners.get(type)!.add(handler);
-    },
-    console: { log() {}, info() {}, warn() {}, error() {}, debug() {} },
-    setTimeout,
-    clearTimeout,
-  };
-  const runner = new Function(
-    'postMessage',
-    'addEventListener',
-    'console',
-    'setTimeout',
-    'clearTimeout',
-    `${workerSource}\nconst __start = async () => {\n${pluginSource}\npostMessage({ type: 'ready' });\n};\nvoid __start();\nreturn { onmessage };`,
-  );
-  const exports = runner(
-    workerEnv.postMessage,
-    workerEnv.addEventListener,
-    workerEnv.console,
-    workerEnv.setTimeout,
-    workerEnv.clearTimeout,
-  );
-  workerOnMessage = exports.onmessage;
+function createInProcessKernelExecutor(): SandboxExecutor {
   return {
-    send(data: unknown) {
-      if (!terminated) queueMicrotask(() => workerOnMessage?.({ data: structuredClone(data) }));
-    },
-    dispose() {
-      terminated = true;
+    start(pkg, host: SandboxHost): SandboxInstance {
+      const limits = { ...SANDBOX_LIMITS, ...PLUGIN_SANDBOX_LIMITS };
+      const packets = createPackagePackets(limits, false);
+      const prelude = createKernelWorkerPrelude(pkg.manifest, host.interactive, PLUGIN_SANDBOX_LIMITS);
+      let closed = false;
+      let resolveReady!: () => void;
+      let rejectReady!: (err: Error) => void;
+      const ready = new Promise<void>((res, rej) => {
+        resolveReady = res;
+        rejectReady = rej;
+      });
+      void ready.catch(() => {});
+      const pending = new Map<
+        string,
+        { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }
+      >();
+      const workerListeners = new Map<string, Set<(event: { data: unknown }) => void>>();
+      function postToWorker(msg: Record<string, unknown>) {
+        if (closed) return;
+        for (const packet of packets.encode(msg, false)) {
+          const cloned = structuredClone(packet);
+          queueMicrotask(() => {
+            if (closed) return;
+            for (const fn of workerListeners.get('message') ?? []) fn({ data: cloned });
+          });
+        }
+      }
+      const workerGlobal = {
+        postMessage(packet: unknown) {
+          if (closed) return;
+          const decoded = packets.decode(structuredClone(packet));
+          if (!decoded) return;
+          const msg = decoded.value as Record<string, unknown>;
+          if (msg.type === 'ready') resolveReady();
+          else if (msg.type === 'failed') {
+            const err = new Error(String(msg.error));
+            rejectReady(err);
+            host.onFailure(err);
+          } else if (msg.type === 'log') {
+            host.onLog(msg.level as 'info' | 'warn' | 'error', String(msg.message), msg.data);
+          } else if (msg.type === 'pong' || msg.type === 'invoked') {
+            const entry = pending.get(String(msg.id));
+            if (!entry) return;
+            clearTimeout(entry.timer);
+            pending.delete(String(msg.id));
+            if (typeof msg.error === 'string') entry.reject(new Error(msg.error));
+            else entry.resolve(msg.result);
+          } else if (msg.type === 'call') {
+            const id = Number(msg.id);
+            void host.onCall(msg.request as SandboxCall).then(
+              (result) => postToWorker({ type: 'result', id, result: result ?? null }),
+              (error) => postToWorker({ type: 'result', id, error: error instanceof Error ? error.message : String(error) }),
+            );
+          }
+        },
+        addEventListener(type: string, handler: (event: { data: unknown }) => void) {
+          const set = workerListeners.get(type) ?? new Set();
+          set.add(handler);
+          workerListeners.set(type, set);
+        },
+        console: { log() {}, info() {}, warn() {}, error() {}, debug() {} },
+        setTimeout,
+        clearTimeout,
+        TextEncoder,
+        TextDecoder,
+        Object,
+        Promise,
+        Map,
+        Set,
+        Proxy,
+        Array,
+        Error,
+        JSON,
+        Number,
+        String,
+        Boolean,
+        Math,
+        Date,
+        RegExp,
+      };
+      const globalProxy = new Proxy(workerGlobal, {
+        has: () => true,
+        get(target, prop) {
+          if (prop === 'globalThis' || prop === 'self') return globalProxy;
+          return Reflect.get(target, prop);
+        },
+        set: (target, prop, value) => Reflect.set(target, prop, value),
+        defineProperty: (target, prop, desc) => Reflect.defineProperty(target, prop, desc),
+      });
+      const runner = new Function(
+        'globalThis',
+        `with (globalThis) {\n${prelude}\n(async () => {\n${pkg.worker}\n})().then(() => postMessage({ type: 'ready' }), error => postMessage({ type: 'failed', error: String(error) }));\n}`,
+      );
+      queueMicrotask(() => {
+        if (!closed) runner(globalProxy);
+      });
+      function sendReq(body: Record<string, unknown>, timeoutMs = 15000): Promise<unknown> {
+        const id = crypto.randomUUID();
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            pending.delete(id);
+            reject(new Error('Sandbox request timed out'));
+          }, timeoutMs);
+          pending.set(id, { resolve, reject, timer });
+          postToWorker({ ...body, id });
+        });
+      }
+      return {
+        ready,
+        call: (name, method, args, timeoutMs) => sendReq({ type: 'invoke', name, method, args }, timeoutMs ?? 15000),
+        ping: async () => {
+          await sendReq({ type: 'ping' }, 2000);
+        },
+        probe: async () => undefined,
+        emitEvent: (name, payload) => postToWorker({ type: 'event', name, payload }),
+        emitCapabilityEvent: (capability, event, payload) =>
+          postToWorker({ type: 'capability-event', capability, event, payload }),
+        terminate() {
+          closed = true;
+          for (const entry of pending.values()) {
+            clearTimeout(entry.timer);
+            entry.reject(new Error('closed'));
+          }
+          pending.clear();
+        },
+        dispose() {
+          postToWorker({ type: 'deactivate' });
+          closed = true;
+        },
+      };
     },
   };
 }
@@ -195,7 +297,7 @@ describe('P0-2: v2 ZIP binary assets cache and Worker tano.assets API', () => {
       },
       { host: { coreVersion: '0.14.0', platform: 'web' } },
       storage,
-      (src, receive) => createInProcessSandbox(src, receive),
+      createInProcessKernelExecutor(),
     );
 
     host.sync(

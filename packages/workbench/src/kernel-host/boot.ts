@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: Apache-2.0
+import { createKernel, type Disposer } from '@tano/kernel';
+import type { DistroManifest } from './factory/distro-manifest-schema';
+import type { WindowControls } from '@tano/kernel/dom';
+import type { WorkspaceAdapter } from '@tano/protocol';
+import type { Pinia } from 'pinia';
+import { nextTick, watch, type Component } from 'vue';
+import type { WorkbenchKernelBridge } from '../runtime';
+import { useWorkbenchContributions } from '../shell/contributions';
+import { useWorkspaceStore } from '../stores/workspace';
+import { resolveDefaultDistroManifest } from './factory/distro-manifest';
+import { createFactoryModuleLoader } from './factory/modules';
+import { createClientKernel } from './kernel/client-kernel';
+import { tanoRecoveryCopy } from './recovery-copy';
+import { createTanoWorkbenchModule } from './tano-workbench-module';
+import {
+  createWorkspaceModuleRuntime,
+  type WorkspaceModuleRuntime,
+} from './workspace-modules';
+
+export interface BootKernelWorkbenchOptions {
+  root: HTMLElement;
+  view: Component;
+  desktopFrame?: Component;
+  native: boolean;
+  mobile: boolean;
+  locale: Parameters<typeof tanoRecoveryCopy>[0];
+  enableSandbox: boolean;
+  desktopWindow?: WindowControls;
+  adapter?: WorkspaceAdapter;
+  distroManifest?: DistroManifest;
+  watchdogRecovery?: boolean;
+  signal?: AbortSignal;
+  startTitleEffect(): Disposer;
+  configurePinia(options: { contributionLoading: 'kernel'; kernel?: WorkbenchKernelBridge }): Pinia;
+}
+
+export interface BootedKernelWorkbench {
+  recovered: boolean;
+  unload(): Promise<void>;
+  listModules(): Array<{ id: string; active: boolean }>;
+  loadModule(id: string): Promise<void>;
+  unloadModule(id: string): Promise<void>;
+  workspaceModules?: WorkspaceModuleRuntime;
+}
+
+/**
+ * Shared kernel bootstrap for Tano distros (both the public local client and private
+ * cloud desktop shells using CloudExtension v1).
+ */
+export async function bootKernelWorkbench(
+  options: BootKernelWorkbenchOptions,
+): Promise<BootedKernelWorkbench> {
+  const {
+    root, view, desktopFrame, native, mobile, locale, enableSandbox,
+    desktopWindow, adapter, distroManifest, watchdogRecovery = false, signal,
+    startTitleEffect, configurePinia,
+  } = options;
+  const manifest = distroManifest ?? resolveDefaultDistroManifest();
+  const recoveryCopy = tanoRecoveryCopy(locale);
+  const sandbox = enableSandbox ? createClientKernel(native, recoveryCopy, desktopWindow) : undefined;
+  signal?.throwIfAborted();
+
+  const kernel = sandbox?.kernel ?? createKernel({
+    recoveryCopy,
+    protectedModuleIds: [...manifest.shell],
+  });
+  const pinia = configurePinia({
+    contributionLoading: 'kernel',
+    ...(sandbox && { kernel: sandbox.bridge }),
+  });
+  const registry = useWorkbenchContributions(pinia);
+  const contributionContext = { pinia, store: useWorkspaceStore(pinia), native, mobile };
+  const modules = createFactoryModuleLoader(kernel, registry, contributionContext, {
+    manifest,
+    conversation: sandbox?.conversation,
+    onError(id, error) {
+      console.error('Failed to load factory contribution module', id, error);
+    },
+  });
+
+  const workspaceModules =
+    sandbox && adapter
+      ? createWorkspaceModuleRuntime({
+          kernel,
+          adapter,
+          onPendingApproval({ modules: pending, hashInvalidatedIds }) {
+            const names = pending.map((entry) => entry.moduleId).join('、');
+            const message = hashInvalidatedIds.length
+              ? `工作区模块已更新（${hashInvalidatedIds.join('、')}），旧授权已失效；待审批模块：${names}（默认未执行）。`
+              : `检测到待审批工作区模块：${names}（默认未执行，请在授予工作区信任后启用）。`;
+            sandbox.chrome.onNotice({
+              kind: 'sandbox-failure',
+              id: pending[0]?.moduleId ?? 'workspace.modules',
+              message,
+            });
+          },
+        })
+      : undefined;
+  sandbox?.setWorkspaceApprovalGate(workspaceModules?.shouldAutoApproveRequest);
+
+  let stopWorkspaceModulesWatch: (() => void) | undefined;
+
+  let mountWorkbench: (() => void) | undefined;
+  const clearEnable = registry.setEnableGroup(id => modules.load('tano.' + id));
+  kernel.attachRoot(root);
+  const workbench = createTanoWorkbenchModule({
+    view,
+    desktopFrame,
+    pinia,
+    startTitleEffect,
+    contributions: { registry, context: contributionContext },
+    sandboxWorkbench: sandbox?.workbenchContributions,
+    deferRender(mount) { mountWorkbench = mount; },
+    ...(sandbox && adapter ? { workspaceSource: sandbox.workspaceSource(pinia, adapter) } : {}),
+  });
+
+  let unloaded = false;
+  const unload = async () => {
+    if (unloaded) return;
+    unloaded = true;
+    stopWorkspaceModulesWatch?.();
+    stopWorkspaceModulesWatch = undefined;
+    sandbox?.setWorkspaceApprovalGate(undefined);
+    await workspaceModules?.dispose();
+    clearEnable();
+    await modules.stop();
+    await kernel.unload(workbench.manifest.id);
+  };
+  const abort = () => { void unload().catch(console.error); };
+  signal?.addEventListener('abort', abort, { once: true });
+
+  try {
+    try {
+      await kernel.load(workbench);
+      await modules.start(signal);
+      signal?.throwIfAborted();
+      if (!mountWorkbench) throw new Error('Workbench root surface did not initialize');
+      mountWorkbench();
+    } catch (error) {
+      signal?.throwIfAborted();
+      await kernel.enterRecovery(error, signal);
+      return {
+        recovered: true,
+        unload,
+        listModules: modules.list,
+        loadModule: modules.load,
+        unloadModule: modules.unload,
+      };
+    }
+    signal?.throwIfAborted();
+    await nextTick();
+    signal?.throwIfAborted();
+    sandbox?.restore(watchdogRecovery);
+    if (workspaceModules) {
+      const store = contributionContext.store;
+      stopWorkspaceModulesWatch = watch(
+        () => {
+          const ws = store.workspace;
+          if (!ws) return '';
+          const moduleFiles = ws.files
+            .filter((entry) => entry.kind === 'file' && (entry.path.startsWith('.tano/modules/') || entry.path === '.tano/plugins.tano.json'))
+            .map((entry) => `${entry.path}:${entry.contentHash ?? entry.modified ?? ''}`)
+            .sort()
+            .join('|');
+          return `${ws.id}::${moduleFiles}`;
+        },
+        () => {
+          void workspaceModules.syncWorkspace(store.workspace).catch(console.error);
+        },
+        { immediate: true },
+      );
+    }
+    return {
+      recovered: false,
+      unload,
+      listModules: modules.list,
+      loadModule: modules.load,
+      unloadModule: modules.unload,
+      ...(workspaceModules ? { workspaceModules } : {}),
+    };
+  } catch (error) {
+    await unload();
+    throw error;
+  } finally {
+    signal?.removeEventListener('abort', abort);
+  }
+}

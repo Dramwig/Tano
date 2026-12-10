@@ -18,14 +18,9 @@ dialog.assistant-config-dialog .config-section + .config-section { padding-top: 
 dialog.assistant-config-dialog.assistant-connection-dialog :is(.config-section h3, .quota-panel h5) { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-secondary); line-height: 1.5; }
 dialog.assistant-config-dialog .config-field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-width: 0; }
 dialog.assistant-config-dialog.assistant-connection-dialog :is(.assistant-connection-form label, .quota-grid label) { color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
-dialog.assistant-config-dialog.assistant-connection-dialog :is(input:not([type='checkbox']), select) {
-  box-sizing: border-box; width: 100%; min-width: 0; height: 38px; min-height: 38px; padding: 8px 11px;
-  border: 1px solid var(--control-border, var(--line)); border-radius: 8px; background: var(--paper); color: var(--text); font: inherit; font-size: 13px;
-  transition: border-color .15s, box-shadow .15s;
-}
+/* Field visuals (height, border, fill, hover/focus) come from the shared .tano-form skin. */
+dialog.assistant-config-dialog.assistant-connection-dialog :is(input:not([type='checkbox']), select) { box-sizing: border-box; width: 100%; min-width: 0; }
 dialog.assistant-config-dialog.assistant-connection-dialog .assistant-secret-input input { padding-right: 40px; }
-dialog.assistant-config-dialog.assistant-connection-dialog :is(input, select, textarea):focus-visible { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 12%, transparent); }
-dialog.assistant-config-dialog.assistant-connection-dialog input::placeholder { color: var(--muted); letter-spacing: normal; opacity: .75; }
 dialog.assistant-config-dialog input[type='checkbox'] { accent-color: var(--green); }
 dialog.assistant-config-dialog .config-field-hint { margin: -6px 0 0; font-size: 11px; line-height: 1.6; color: var(--muted); }
 dialog.assistant-config-dialog.assistant-connection-dialog .config-disclosure { border: 1px solid var(--line); border-radius: 10px; padding: 0; background: var(--paper); }
@@ -55,7 +50,7 @@ dialog.assistant-config-dialog.assistant-connection-dialog .quota-timing { margi
 dialog.assistant-config-dialog.assistant-connection-dialog .quota-advanced { padding: 0; border: 1px solid var(--line); border-radius: 10px; }
 dialog.assistant-config-dialog.assistant-connection-dialog .quota-advanced summary { margin: 0; }
 dialog.assistant-config-dialog.assistant-connection-dialog .quota-advanced > p { padding: 0 14px; }
-dialog.assistant-config-dialog.assistant-connection-dialog .quota-advanced textarea { margin: 12px 14px 14px; width: calc(100% - 28px); background: color-mix(in srgb, var(--hover) 50%, var(--paper)); }
+dialog.assistant-config-dialog.assistant-connection-dialog .quota-advanced textarea { margin: 12px 14px 14px; width: calc(100% - 28px); }
 dialog.assistant-config-dialog.assistant-connection-dialog :is(.assistant-form-actions, .quota-panel > footer) { padding: 16px 28px; gap: 8px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--hover) 30%, var(--paper)); }
 dialog.assistant-config-dialog.assistant-connection-dialog :is(.assistant-form-actions, .quota-panel > footer) button {
   display: inline-flex;

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Plus, MessageSquare, Search } from 'lucide-vue-next';
+import { LoaderCircle, MessageSquare, Plus, Search } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
 import { useAssistantStore } from '../store';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { openAssistantPage } from '../context/navigation';
+import { vScrollFade } from '../../shell/layout/scroll-fade';
 const assistant = useAssistantStore();
 const workspace = useWorkspaceStore();
 const query = ref('');
@@ -13,7 +14,7 @@ function open(id?: string, create = false) {
   openAssistantPage(workspace, assistant, id, create);
   if (assistant.opened) emit('open');
 }
-const locked = computed(() => assistant.loading || assistant.busy || assistant.applying);
+const locked = computed(() => assistant.loading);
 const sessions = computed(() => {
   const items = [...assistant.sessions];
   if (assistant.session && !items.some(item => item.id === assistant.session?.id)) items.push(assistant.session);
@@ -30,9 +31,10 @@ const sessions = computed(() => {
       <input v-model="query" :aria-label="t('搜索助手会话')" :placeholder="t('搜索助手会话')" />
     </label>
     <p v-if="assistant.loading" role="status">{{ t('正在读取会话…') }}</p>
-    <div class="tree-scroll assistant-navigation-list">
-      <button v-for="item in sessions" :key="item.id" class="assistant-navigation-session" :aria-pressed="assistant.session?.id === item.id" :disabled="locked && assistant.session?.id !== item.id" @click="open(item.id)">
-        <MessageSquare :size="15" /><span>{{ item.title }}</span>
+    <div v-scroll-fade class="tree-scroll assistant-navigation-list">
+      <button v-for="item in sessions" :key="item.id" class="assistant-navigation-session" :aria-pressed="assistant.session?.id === item.id" :disabled="locked" @click="open(item.id)">
+        <LoaderCircle v-if="assistant.isSessionBusy(item.id) || assistant.isSessionApplying(item.id)" :size="14" class="spinning assistant-navigation-running" />
+        <MessageSquare v-else :size="15" /><span>{{ item.title }}</span>
       </button>
       <p v-if="!assistant.loading && !sessions.length" class="assistant-navigation-empty"><MessageSquare :size="20" />{{ t('暂无会话') }}</p>
     </div>
@@ -40,7 +42,7 @@ const sessions = computed(() => {
 </template>
 
 <style scoped>
-.assistant-navigation { gap: 10px; padding: 10px 10px 12px; min-height: 0; }
+.assistant-navigation { gap: 10px; padding: 10px 10px 0; min-height: 0; }
 
 /* 新会话按钮：主操作，带边框的浅色卡片 */
 .assistant-navigation-new { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-raised, var(--surface)); color: var(--text); font-size: 13px; font-weight: 500; cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); transition: background .15s, border-color .15s, box-shadow .15s, transform .1s; }
@@ -60,6 +62,7 @@ const sessions = computed(() => {
 .assistant-navigation-session { position: relative; display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 10px; border-radius: 8px; text-align: left; color: var(--text-secondary); font-size: 13px; cursor: pointer; transition: background .12s, color .12s; }
 .assistant-navigation-session span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assistant-navigation-session svg { flex-shrink: 0; color: var(--muted); }
+.assistant-navigation-session svg.assistant-navigation-running { color: var(--green, var(--text-secondary)); }
 .assistant-navigation-session:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 .assistant-navigation-session[aria-pressed=true] { background: var(--hover); color: var(--text); font-weight: 500; }
 .assistant-navigation-session[aria-pressed=true] svg { color: var(--text); }

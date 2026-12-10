@@ -8,7 +8,7 @@ import { loadPluginPolicy, savePluginRule } from './catalog/policy';
 import { documentOverviewPlugin } from './example';
 import { PluginPackageCache } from './catalog/packages';
 import { PluginExecutionHost, type PluginRuntimeState } from './host';
-import type { PluginSandboxFactory } from './sandbox/sandbox';
+import type { LegacyMockPluginSandboxFactory as PluginSandboxFactory } from './kernel/plugin-sandbox-executor';
 
 beforeEach(() => localStorage.clear());
 const rule = (index = 0) => ({ manifest: bundledObjectPlugins[index]!, mode: 'recommended' as const, settings: {} });

@@ -43,7 +43,6 @@ export const useSshStore = defineStore('ssh', () => {
   );
   const connectModalOpen = ref(false);
   const preselectedHostId = ref<string | null>(null);
-  const startWithNewHost = ref(false);
   const savedHosts = ref<SshHostProfile[]>([]);
   /** Every host parsed from ~/.ssh/config; only `importedConfigIds` are shown as servers. */
   const configHosts = ref<SshHostProfile[]>([]);
@@ -90,10 +89,12 @@ export const useSshStore = defineStore('ssh', () => {
 
   let unlisteners: SshUnlisten[] = [];
   let listenersStarted = false;
+  let listenerEpoch = 0;
 
   async function initListeners() {
     if (listenersStarted || !available.value) return;
     listenersStarted = true;
+    const epoch = ++listenerEpoch;
     try {
       const [u1, u2, u3] = await Promise.all([
         sshClient.onHostKeyPrompt((event) => {
@@ -106,13 +107,20 @@ export const useSshStore = defineStore('ssh', () => {
           statuses.value = { ...statuses.value, [event.hostId]: event };
         }),
       ]);
+      if (epoch !== listenerEpoch) {
+        u1();
+        u2();
+        u3();
+        return;
+      }
       unlisteners = [u1, u2, u3];
     } catch {
-      listenersStarted = false;
+      if (epoch === listenerEpoch) listenersStarted = false;
     }
   }
 
   function disposeListeners() {
+    listenerEpoch += 1;
     for (const stop of unlisteners) stop();
     unlisteners = [];
     listenersStarted = false;
@@ -244,10 +252,9 @@ export const useSshStore = defineStore('ssh', () => {
     return settings.value;
   }
 
-  function openConnectModal(hostId?: string | null, options: { newHost?: boolean } = {}) {
+  function openConnectModal(hostId?: string | null) {
     if (!available.value) return;
     preselectedHostId.value = hostId ?? null;
-    startWithNewHost.value = !hostId && !!options.newHost;
     connectModalOpen.value = true;
     void initListeners();
     void loadHosts();
@@ -256,14 +263,12 @@ export const useSshStore = defineStore('ssh', () => {
   function closeConnectModal() {
     connectModalOpen.value = false;
     preselectedHostId.value = null;
-    startWithNewHost.value = false;
   }
 
   return {
     available,
     connectModalOpen,
     preselectedHostId,
-    startWithNewHost,
     savedHosts,
     configHosts,
     importedConfigIds,

@@ -6,6 +6,7 @@ import {
   enqueueQueuedMessage,
   queuedMessagePreview,
   removeQueuedMessage,
+  reorderQueuedMessage,
   takeLastQueuedMessage,
   type AssistantDraftSnapshot,
 } from './message-queue';
@@ -67,6 +68,20 @@ describe('assistant message queue helpers', () => {
     const last = takeLastQueuedMessage(removed.queue);
     expect(last.item?.id).toBe('q3');
     expect(last.queue.map(item => item.id)).toEqual(['q1']);
+  });
+
+  it('reorders queued messages cleanly and clamps out-of-range targets', () => {
+    const q = [
+      createQueuedMessage(draft('one'), 1, 'q1'),
+      createQueuedMessage(draft('two'), 2, 'q2'),
+      createQueuedMessage(draft('three'), 3, 'q3'),
+    ];
+    expect(reorderQueuedMessage(q, 'q1', 2).map(item => item.id)).toEqual(['q2', 'q3', 'q1']);
+    expect(reorderQueuedMessage(q, 'q3', 0).map(item => item.id)).toEqual(['q3', 'q1', 'q2']);
+    expect(reorderQueuedMessage(q, 'q1', 99).map(item => item.id)).toEqual(['q2', 'q3', 'q1']);
+    expect(reorderQueuedMessage(q, 'q3', -5).map(item => item.id)).toEqual(['q3', 'q1', 'q2']);
+    expect(reorderQueuedMessage(q, 'q2', 1).map(item => item.id)).toEqual(['q1', 'q2', 'q3']);
+    expect(reorderQueuedMessage(q, 'missing', 0).map(item => item.id)).toEqual(['q1', 'q2', 'q3']);
   });
 
   it('formats single-line previews for text and attachment-only queued messages', () => {

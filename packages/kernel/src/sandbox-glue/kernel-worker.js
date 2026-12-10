@@ -5,6 +5,8 @@ const provided = new Map();
 const disposed = [];
 const uiHandlers = new Set();
 const eventHandlers = new Set();
+const capabilityEventHandlers = new Set();
+const capabilitySubscriptions = new Map();
 const post = globalThis.postMessage.bind(globalThis);
 const encoder = new TextEncoder();
 const packets = createPackagePackets(limits, canTransferPackages);
@@ -27,7 +29,7 @@ function request(call) {
     // Lifecycle and heartbeat deadlines remain independent.
     const waits = call.kind === 'capability' && typeof interactive === 'object' &&
       Object.hasOwn(interactive, call.name) && interactive[call.name].includes(call.method);
-    const timeout = waits ? limits.approvalMs + limits.startupMs : limits.startupMs;
+    const timeout = waits ? limits.approvalMs + limits.startupMs : (limits.rpcMs ?? limits.startupMs);
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error('Kernel request timed out'));
@@ -81,6 +83,30 @@ Object.defineProperty(globalThis, 'kernel', {
         eventHandlers.add(entry);
         return () => eventHandlers.delete(entry);
       },
+      subscribe(capability, event, handler) {
+        if (typeof capability !== 'string' || !capability || typeof event !== 'string' || !event || typeof handler !== 'function' || closing) {
+          throw new Error('A capability name, event name, and handler are required');
+        }
+        if (capabilityEventHandlers.size >= limits.callsPerSecond) throw new Error('Too many event handlers');
+        const key = `${capability}\0${event}`;
+        const entry = { capability, event, handler };
+        capabilityEventHandlers.add(entry);
+        const count = (capabilitySubscriptions.get(key) ?? 0) + 1;
+        capabilitySubscriptions.set(key, count);
+        if (count === 1) {
+          void request({ kind: 'subscribe', name: capability, event }).catch(error => reportFailure(error));
+        }
+        return () => {
+          if (!capabilityEventHandlers.delete(entry)) return;
+          const next = (capabilitySubscriptions.get(key) ?? 1) - 1;
+          if (next <= 0) {
+            capabilitySubscriptions.delete(key);
+            if (!closing) void request({ kind: 'unsubscribe', name: capability, event }).catch(() => {});
+          } else {
+            capabilitySubscriptions.set(key, next);
+          }
+        };
+      },
     }),
     ui: Object.freeze({
       post(payload) {
@@ -110,8 +136,14 @@ addEventListener('message', async ({ data: packet }) => {
     if (!request) return;
     clearTimeout(request.timer);
     pending.delete(data.id);
-    if (typeof data.error === 'string') request.reject(new Error(data.error));
-    else request.resolve(data.result);
+    if (typeof data.error === 'string') {
+      const error = new Error(data.error);
+      if (typeof data.code === 'string') {
+        error.code = data.code;
+        error.retryable = Boolean(data.retryable);
+      }
+      request.reject(error);
+    } else request.resolve(data.result);
   } else if (data?.type === 'ping') {
     send({ type: 'pong', id: data.id });
   } else if (data?.type === 'invoke') {
@@ -129,6 +161,14 @@ addEventListener('message', async ({ data: packet }) => {
   } else if (data?.type === 'event' && !closing) {
     try {
       for (const entry of [...eventHandlers]) if (entry.name === data.name) await entry.handler(data.payload);
+    } catch (error) { reportFailure(error); }
+  } else if (data?.type === 'capability-event' && !closing) {
+    try {
+      for (const entry of [...capabilityEventHandlers]) {
+        if (entry.capability === data.capability && entry.event === data.event) {
+          await entry.handler(data.payload);
+        }
+      }
     } catch (error) { reportFailure(error); }
   } else if (data?.type === 'deactivate' && !closing) {
     closing = true;

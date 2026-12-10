@@ -50,6 +50,8 @@ export interface SettingsPanelProps {
   customFontName: string;
   splitFontSettings?: SplitFontSettings;
   revealMarkdown: boolean;
+  autoSave?: boolean;
+  minimizeToTray?: boolean;
   toolbarMode?: ToolbarMode;
   shortcuts?: ShortcutBindings;
   showPageTitle: boolean;
@@ -62,6 +64,8 @@ export interface SettingsPanelProps {
   historyEnabled: boolean;
   version: string;
   documentationBaseUrl?: string;
+  /** Host-supplied server compatibility verdict merged into the About page update status. */
+  updateAdvisory?: import('../../updates/update-view').UpdateAdvisorySource;
   initialPage?: string;
   rememberPage?: boolean;
   capabilities?: WorkspaceCapabilities;
@@ -91,6 +95,8 @@ export interface SettingsPanelContext {
   emitUpdateCustomFontName: (value: string) => void;
   emitUpdateSplitFontSettings: (value: SplitFontSettings) => void;
   emitUpdateRevealMarkdown: (value: boolean) => void;
+  emitUpdateAutoSave: (value: boolean) => void;
+  emitUpdateMinimizeToTray: (value: boolean) => void;
   emitUpdateToolbarMode: (value: ToolbarMode) => void;
   emitUpdateShortcuts: (value: ShortcutBindings) => void;
   emitUpdateShowPageTitle: (value: boolean) => void;

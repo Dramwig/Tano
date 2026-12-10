@@ -5,6 +5,8 @@ import { parseObject, parseRelations, relationPath } from '@tano/protocol';
 import type { AssistantToolCall } from '@tano/protocol';
 import { configureWorkbench } from '../runtime';
 import { DemoAdapter } from '../workspace/adapter';
+import { createWorkspaceObjectsRuntime } from '../objects/runtime';
+import { createWorkspaceAssistantBridge } from './context/workspace-bridge';
 import { useWorkspaceStore } from '../stores/workspace';
 
 let pinia: ReturnType<typeof createPinia>;
@@ -15,7 +17,7 @@ const scope = () => ({ id: store.workspace!.id, path: store.workspace!.path, epo
 beforeEach(async () => {
   localStorage.clear(); adapter = new DemoAdapter();
   pinia = configureWorkbench(createPinia(), { adapter, native: false, mobile: false });
-  setActivePinia(pinia); store = useWorkspaceStore(); await store.openWorkspace();
+  setActivePinia(pinia); store = useWorkspaceStore(); store.attachObjectsRuntime(createWorkspaceObjectsRuntime()); store.attachAssistantBridge(createWorkspaceAssistantBridge); await store.openWorkspace();
 });
 afterEach(() => { store.dispose(); disposePinia(pinia); vi.restoreAllMocks(); });
 async function task(name = '验收') {

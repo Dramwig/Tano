@@ -1,7 +1,7 @@
 import { getActivePinia } from 'pinia';
 import type { Pinia } from 'pinia';
 import type { Component } from 'vue';
-import type { WorkspaceAdapter, AssistantTransport, WorkspaceObject, Workspace, FileEntry } from '@tano/protocol';
+import type { WorkspaceAdapter, AssistantTransport, WorkspaceObject, Workspace, FileEntry, SettingsGroupId } from '@tano/protocol';
 import type { EditorExtension } from '@tano/editor/extension';
 import type { ObjectStorage } from './objects/workspace-objects';
 import type { CommentAuthor } from './workspace/workspace-comments';
@@ -42,6 +42,7 @@ export interface SettingsPageContext {
 /** Components receive SettingsPageContext props, including in a separate settings window. */
 export interface SettingsPage {
   id: string; label: string; group: string; terms: string; component: Component;
+  groupId?: SettingsGroupId;
   icon?: Component;
   isVisible?: (context: SettingsPageContext) => boolean;
 }
@@ -162,6 +163,7 @@ export interface WorkbenchExtensions {
   documentStatus?(id: string): DocumentSyncStatus | undefined;
   /**
    * workspace-menu-layout can wrap built-in workspace actions through its default slot.
+   * about-extra renders additional product sections inside the About settings page.
    * plugin-customize receives WorkbenchActions in the plugin center's user-facing customization tab.
    * plugin-forge receives WorkbenchActions + { canPublish, developerMode } inside the Developer Area.
    * plugin-publishing receives WorkbenchActions inside the Developer Area's submissions view.
@@ -176,6 +178,13 @@ export interface WorkbenchExtensions {
   objectDetails?: Component;
   commentAuthor?: () => CommentAuthor;
   settingsPages?: SettingsPage[];
+  settingSections?: import('./settings/registry').SettingsSectionDefinition[];
+  settings?: import('./settings/registry').TrustedSettingDefinition[];
+  /**
+   * Optional server compatibility verdict. The About page merges it with the
+   * native updater into a single "Version & updates" status.
+   */
+  updateAdvisory?: import('./updates/update-view').UpdateAdvisorySource;
   historyView?: Component;
   readonly historyEnabled?: boolean;
   refresh(): Promise<unknown>;

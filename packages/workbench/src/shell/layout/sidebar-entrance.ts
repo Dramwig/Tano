@@ -36,7 +36,7 @@ export const SIDEBAR_ENTRANCE_ITEMS = [
   '.sidebar-mail-folder-list > li',
   // 插件
   '.plugin-explorer > header',
-  '.plugin-explorer > .group',
+  '.plugin-explorer .group',
   '.plugin-explorer .row',
   // Plugin-provided sidebar views move as one block.
   '.plugin-surface',

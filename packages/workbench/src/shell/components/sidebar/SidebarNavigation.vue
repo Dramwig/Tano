@@ -3,7 +3,7 @@ import { t } from '../../../i18n/i18n';
 import {
   isOverlaySidebarNavHidden,
   overlaySidebarNavOrderStyle,
-} from '../../../plugins/runtime/overlay-mapping';
+} from '../../navigation/overlay-mapping';
 import ButtonVisibilityGroup from '../toolbar/ButtonVisibilityGroup.vue';
 
 const props = withDefaults(

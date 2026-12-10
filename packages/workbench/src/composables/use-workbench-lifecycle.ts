@@ -1,19 +1,21 @@
 import { nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
-import type { useAgentInboxController } from '../assistant/agents/agent-controller';
-import { ASSISTANT_TAB_ID, openAssistantPage } from '../assistant/context/navigation';
-import type { useAssistantStore, useInlineAssistantStore } from '../assistant/store';
-import { tableFileId } from '../data-tables/data-tables';
+import { ASSISTANT_TAB_ID } from '../stores/workspace-assistant-port';
+import { tableFileId } from '../shell/navigation/view-tabs';
 import { t } from '../i18n/i18n';
-import { LocalReminderScheduler } from '../plans/local-reminders';
-import { expandRecurringPlans } from '../plans/recurrence';
-import { nativeListen as listen } from '../platform/native-bridge';
+import { nativeInvoke, nativeListen as listen } from '../platform/native-bridge';
 import { mobile } from '../platform/platform';
 import type { WorkbenchExtensions } from '../runtime';
-import { preloadAssistantPanel, preloadSettingsPanel } from '../shell/workbench-async-components';
+import { preloadSettingsPanel } from '../shell/workbench-async-components';
 import type { retainWorkbenchSession } from '../shell/workbench-session';
-import type { usePlanStore } from '../stores/plans';
-import type { useUpdatesStore } from '../stores/updates';
+import { useWorkbenchContributions } from '../shell/contributions/registry';
+import type {
+  WorkbenchAgentInboxHandle,
+  WorkbenchAssistantHandle,
+  WorkbenchInlineRunnerHandle,
+  WorkbenchPlansService,
+  WorkbenchUpdatesService,
+} from '../shell/contributions/types';
 import type { useWorkspaceStore } from '../stores/workspace';
 import type { WindowContext } from '../windows/context';
 import type { useAuxiliaryWindows } from '../windows/manager';
@@ -34,15 +36,16 @@ export interface WorkbenchLifecycleDeps {
   emitReady: () => void;
   mainWindow: WindowContext;
   store: ReturnType<typeof useWorkspaceStore>;
-  assistant: ReturnType<typeof useAssistantStore>;
-  inlineRunner: ReturnType<typeof useInlineAssistantStore>;
-  agentInbox: ReturnType<typeof useAgentInboxController>;
-  plans: ReturnType<typeof usePlanStore>;
-  updates: ReturnType<typeof useUpdatesStore>;
+  assistant: WorkbenchAssistantHandle;
+  inlineRunner: WorkbenchInlineRunnerHandle;
+  agentInbox: WorkbenchAgentInboxHandle;
+  plans: WorkbenchPlansService;
+  updates: WorkbenchUpdatesService;
   editing: WorkbenchExtensions['editing'];
   auxiliaryWindows: ReturnType<typeof useAuxiliaryWindows>;
   workbenchSession: ReturnType<typeof retainWorkbenchSession>;
   localNative: boolean;
+  minimizeToTray: Ref<boolean>;
   startupPending: Ref<boolean>;
   compactPanes: Ref<boolean>;
   sidebar: Ref<boolean>;
@@ -50,7 +53,7 @@ export interface WorkbenchLifecycleDeps {
   navigationModule: Ref<string>;
   restoreNavigation: () => void;
   homeModule: Ref<string>;
-  getPersonalPlanScope: () => ReturnType<typeof usePlanStore>['view'];
+  getPersonalPlanScope: () => WorkbenchPlansService['view'];
   extensionViews: NonNullable<WorkbenchExtensions['views']>;
   agentPanel: Ref<boolean>;
   selectedDiff: Ref<unknown>;
@@ -82,6 +85,7 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
     auxiliaryWindows,
     workbenchSession,
     localNative,
+    minimizeToTray,
     startupPending,
     compactPanes,
     sidebar,
@@ -105,28 +109,14 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
     modals,
     history,
   } = deps;
+  const contributions = useWorkbenchContributions();
   const { activeId } = storeToRefs(store);
 
   let unmounted = false;
-  let reminderTimer: ReturnType<typeof setInterval> | undefined;
   let cancelSettingsPreload: (() => void) | undefined;
   let unlistenClose: (() => void) | undefined;
+  let unlistenTrayQuit: (() => void) | undefined;
   let unlistenWatchError: (() => void) | undefined;
-
-  const reminderScheduler = new LocalReminderScheduler({
-    onRemind: (item) => {
-      store.report(t('日程提醒：{0}', [item.record.object.name]));
-    },
-  });
-
-  function checkPlanReminders() {
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-    const now = new Date();
-    const windowStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-    const windowEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
-    const records = expandRecurringPlans(plans.recordsFor('all'), windowStart, windowEnd);
-    reminderScheduler.check(records, now.getTime());
-  }
 
   watch(
     () => store.workspace?.id,
@@ -161,7 +151,9 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
   watch(
     () => [store.activeId, assistant.loading, store.busy] as const,
     ([id, loading, switching]) => {
-      if (id === ASSISTANT_TAB_ID && !loading && !switching) openAssistantPage(store, assistant);
+      if (id === ASSISTANT_TAB_ID && !loading && !switching) {
+        contributions.service('assistant')?.openPage(store);
+      }
     },
   );
 
@@ -174,7 +166,6 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
   });
 
   onMounted(async () => {
-    reminderTimer = setInterval(checkPlanReminders, 60_000);
     if (history.webPageRouting) {
       history.initializePageHistory();
       window.addEventListener('popstate', history.handlePagePopState);
@@ -219,22 +210,18 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
       void preloadSettingsPanel().finally(() => {
         if (unmounted) return;
         cancelSettingsPreload = scheduleIdle(() => {
-          if (!unmounted) void preloadAssistantPanel();
+          if (!unmounted) void contributions.service('assistant')?.preloadPanel();
         }, 2000);
       });
     }, 2000);
-    if (native && !mobile) {
-      void updates.initialize();
-    }
     if (native) {
       if (localNative)
         unlistenWatchError = await listen<string>('workspace-watch-error', (event) => {
           store.enableWorkspacePolling();
           store.report(t('文件监听遇到错误：{0}。目录仍会定期自动检查。', [event.payload]));
         });
-      if (!mobile)
-        unlistenClose = await mainWindow.native!.onCloseRequested(async (event) => {
-          event.preventDefault();
+      if (!mobile) {
+        const shutdownMainWindow = async (restoreOnFailure = false) => {
           if (updates.state.phase === 'installing') return;
           try {
             await editing.flush();
@@ -244,27 +231,58 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
               await agentInbox.settle();
               if (!(await auxiliaryWindows.closeAll())) {
                 agentInbox.resume();
+                if (restoreOnFailure) {
+                  await mainWindow.native!.show().catch(() => {});
+                  await mainWindow.native!.setFocus().catch(() => {});
+                }
                 return;
               }
               await editing.suspendAll();
               await mainWindow.native!.destroy();
-            } else store.report(t('还有未保存的内容，窗口已保留。请先保存或另存副本。'));
+            } else {
+              if (restoreOnFailure) {
+                await mainWindow.native!.show().catch(() => {});
+                await mainWindow.native!.setFocus().catch(() => {});
+              }
+              store.report(t('还有未保存的内容，窗口已保留。请先保存或另存副本。'));
+            }
           } catch (error) {
             agentInbox.resume();
+            if (restoreOnFailure) {
+              await mainWindow.native!.show().catch(() => {});
+              await mainWindow.native!.setFocus().catch(() => {});
+            }
             store.report(error);
           }
+        };
+        unlistenTrayQuit = await listen('tano:tray-quit', () => {
+          void shutdownMainWindow(true);
         });
+        unlistenClose = await mainWindow.native!.onCloseRequested(async (event) => {
+          event.preventDefault();
+          if (updates.state.phase === 'installing') return;
+          if (minimizeToTray.value) {
+            try {
+              await nativeInvoke('window_hide_to_tray');
+            } catch {
+              await mainWindow.native!.hide().catch(() => {});
+            }
+            return;
+          }
+          await shutdownMainWindow(false);
+        });
+      }
     }
   });
 
   onBeforeUnmount(() => {
     unmounted = true;
-    clearInterval(reminderTimer);
     cancelSettingsPreload?.();
     document.documentElement.style.removeProperty('--sidebar-width');
     workbenchSession.release();
     window.removeEventListener('popstate', history.handlePagePopState);
     unlistenClose?.();
+    unlistenTrayQuit?.();
     unlistenWatchError?.();
   });
 }

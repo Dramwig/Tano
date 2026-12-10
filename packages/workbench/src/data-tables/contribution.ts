@@ -5,6 +5,7 @@ import { createDataTableUiProvider } from '../ui-tree/providers/table-provider';
 import type { FactoryContributionDefinition } from '../shell/contributions/types';
 import DataTablePane from './components/DataTablePane.vue';
 import DataTableToolbarHost from './components/DataTableToolbarHost.vue';
+import { createDataTableController } from './data-table-controller';
 import { getActiveTableViewId, isTableTab, setActiveTableViewId, tableFileId } from './data-tables';
 
 export const dataTablesContribution: FactoryContributionDefinition = {
@@ -55,4 +56,5 @@ export const dataTablesContribution: FactoryContributionDefinition = {
       }),
     }],
   }),
+  activate: ({ store }) => store.attachDataTables((ctx) => createDataTableController(ctx)),
 };

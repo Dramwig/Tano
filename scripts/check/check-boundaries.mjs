@@ -307,5 +307,104 @@ if (fs.existsSync(storesDir)) {
   }
 }
 
+// 4. Workbench shell-to-business isolation guard (ADR 0002 / M3 + M4).
+// Shell-owned files (App.vue, shell/**, composables/**, and stores/workspace*.ts with zero exemptions)
+// must not directly import any business domain directory or business store.
+// All 10 business domains (assistant, data-tables, mail, objects, plan-sync, plans, plugins, ssh, suggestions, updates)
+// have zero entries here and must never re-enter.
+const workbenchSrcDir = path.join(root, 'packages/workbench/src');
+const shellForbiddenBusinessDirs = new Set([
+  'assistant',
+  'data-tables',
+  'mail',
+  'objects',
+  'plan-sync',
+  'plans',
+  'plugins',
+  'ssh',
+  'suggestions',
+  'updates',
+]);
+const shellForbiddenBusinessStores = new Set([
+  'stores/mail',
+  'stores/plans',
+  'stores/plan-sync',
+  'stores/suggestions',
+  'stores/updates',
+]);
+const shellBusinessImportRatchet = new Map();
+
+if (fs.existsSync(workbenchSrcDir)) {
+  const shellFiles = [
+    path.join(workbenchSrcDir, 'App.vue'),
+    ...walk(path.join(workbenchSrcDir, 'shell')),
+    ...walk(path.join(workbenchSrcDir, 'composables')),
+    ...(fs.existsSync(storesDir)
+      ? fs
+          .readdirSync(storesDir, { withFileTypes: true })
+          .filter((entry) => entry.isFile() && entry.name.startsWith('workspace') && entry.name.endsWith('.ts'))
+          .map((entry) => path.join(storesDir, entry.name))
+      : []),
+  ].filter(
+    (f) => fs.existsSync(f) && /\.(ts|vue|mjs)$/.test(f) && !/\.(test|spec)(\.[^/\\]+)?\.(ts|vue|mjs)$/.test(f),
+  );
+
+  const seenRatchetEdges = new Set();
+  for (const f of shellFiles) {
+    const sourceRel = path.relative(workbenchSrcDir, f).replaceAll('\\', '/');
+    const allowedTargets = new Set(shellBusinessImportRatchet.get(sourceRel) ?? []);
+    const text = fs.readFileSync(f, 'utf8');
+    for (const { specifier } of collectModuleSpecifiers(f, text)) {
+      if (!specifier.startsWith('.')) continue;
+      const targetRel = path
+        .relative(workbenchSrcDir, path.resolve(path.dirname(f), specifier))
+        .replaceAll('\\', '/')
+        .replace(/\.(ts|vue|mjs)$/, '');
+      const topDir = targetRel.split('/')[0];
+      if (!shellForbiddenBusinessDirs.has(topDir) && !shellForbiddenBusinessStores.has(targetRel)) continue;
+      if (allowedTargets.has(targetRel)) {
+        seenRatchetEdges.add(`${sourceRel} -> ${targetRel}`);
+      } else {
+        failures.push(
+          `packages/workbench/src/${sourceRel}: disallowed shell-to-business import ${targetRel} (route through workbench contributions or kernel capability)`,
+        );
+      }
+    }
+  }
+
+  for (const [sourceRel, targets] of shellBusinessImportRatchet) {
+    for (const targetRel of targets) {
+      if (!seenRatchetEdges.has(`${sourceRel} -> ${targetRel}`)) {
+        failures.push(
+          `scripts/check/check-boundaries.mjs: stale shellBusinessImportRatchet entry (${sourceRel} -> ${targetRel}); remove it to tighten M3 isolation`,
+        );
+      }
+    }
+  }
+}
+
+// 5. Plugin sandbox unification guard (ADR 0002 / M6b Phase 2 — zero whitelist).
+// `packages/workbench/src/plugins/**` must never build its own Worker/SharedWorker/iframe
+// or directly import low-level `workerFrame` / `viewFrame` primitives; all execution and
+// view hosting must flow through `@tano/kernel` + `kernel-host`.
+const pluginsSrcDir = path.join(root, 'packages/workbench/src/plugins');
+if (fs.existsSync(pluginsSrcDir)) {
+  for (const f of walk(pluginsSrcDir)) {
+    if (/\.(test|spec)(\.[^/\\]+)?\.(ts|tsx|m?js|cjs|jsx|mts|cts|vue)$/.test(f)) continue;
+    if (!/\.(ts|vue|mjs|js)$/.test(f)) continue;
+    const relative = path.relative(root, f).replaceAll('\\', '/');
+    const text = fs.readFileSync(f, 'utf8');
+    if (/\bnew\s+(?:Shared)?Worker\s*\(/.test(text)) {
+      failures.push(`${relative}: self-built Worker is forbidden under plugins/ (use @tano/kernel SandboxExecutor)`);
+    }
+    if (/createElement\s*\(\s*['"]iframe['"]|<iframe\b/i.test(text)) {
+      failures.push(`${relative}: self-built iframe is forbidden under plugins/ (use kernel-host/kernel/view-host.ts)`);
+    }
+    if (/\b(?:workerFrame|viewFrame)\b/.test(text)) {
+      failures.push(`${relative}: direct workerFrame/viewFrame usage is forbidden under plugins/ (route through @tano/kernel and kernel-host)`);
+    }
+  }
+}
+
 if (failures.length) throw new Error([...new Set(failures)].join('\n'));
-console.log('Public, DAG, zero-dependency kernel, explicit-exports, phantom-dependency, store-acyclic, and protocol-barrel boundaries verified.');
+console.log('Public, DAG, zero-dependency kernel, explicit-exports, phantom-dependency, store-acyclic, shell-isolation, plugin-sandbox-unification, and protocol-barrel boundaries verified.');

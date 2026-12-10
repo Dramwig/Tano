@@ -514,10 +514,10 @@ for (const desktopCsp of [true, false]) for (const navigation of ['navigation', 
   });
   await page.goto(origin);
   await page.evaluate(async moduleUrl => {
-    const { createPluginUiSandbox, uiInnerBootstrap } = await import(`${moduleUrl}/sandbox/ui-sandbox.ts`);
+    const { createKernelViewFrame, uiInnerBootstrap } = await import(`${moduleUrl}/../kernel-host/kernel/view-host.ts`);
     const container = document.createElement('div'); container.style.cssText = 'position:fixed;inset:0;height:400px;z-index:99999;background:white'; document.body.append(container);
     window.uiMessages = []; window.uiFailure = ''; window.uiLogs = [];
-    window.uiSandbox = createPluginUiSandbox(container, { html: '<h1 id="state"></h1><button id="send">发送界面消息</button><button id="navigate">测试导航</button><button id="form">测试表单</button>',
+    window.uiSandbox = createKernelViewFrame(container, { html: '<h1 id="state"></h1><button id="send">发送界面消息</button><button id="navigate">测试导航</button><button id="form">测试表单</button>',
       css: 'h1{color:rgb(12, 34, 56)}body{font-family:sans-serif}', source: `
         console.warn('界面日志测试');
         tanoView.onState(state => document.querySelector('#state').textContent = state.label);

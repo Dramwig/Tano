@@ -131,7 +131,8 @@
         "id": { "$ref": "#/$defs/pluginKey" },
         "label": { "type": "string", "minLength": 1, "maxLength": 80 },
         "location": { "$ref": "#/$defs/viewLocation" },
-        "layout": { "$ref": "#/$defs/viewLayout" }
+        "layout": { "$ref": "#/$defs/viewLayout" },
+        "searchTerms": { "type": "string", "minLength": 1, "maxLength": 200 }
       }
     },
     "codeBlockRendererDefinition": {
@@ -212,6 +213,17 @@
         "optional": { "type": "boolean" }
       }
     },
+    "settingsSection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label"],
+      "properties": {
+        "id": { "$ref": "#/$defs/pluginKey" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "order": { "type": "number" }
+      }
+    },
     "settingField": {
       "type": "object",
       "additionalProperties": false,
@@ -220,8 +232,15 @@
         "key": { "$ref": "#/$defs/pluginKey" },
         "label": { "type": "string", "minLength": 1, "maxLength": 80 },
         "description": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "type": { "type": "string", "enum": ["string", "number", "boolean", "select"] },
-        "default": { "type": ["string", "number", "boolean"] },
+        "type": { "type": "string", "enum": ["string", "number", "boolean", "select", "text", "string-list", "color"] },
+        "default": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "number" },
+            { "type": "boolean" },
+            { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 500 } }
+          ]
+        },
         "options": {
           "type": "array",
           "minItems": 1,
@@ -238,7 +257,22 @@
         },
         "min": { "type": "number" },
         "max": { "type": "number" },
-        "required": { "type": "boolean" }
+        "step": { "type": "number", "exclusiveMinimum": 0 },
+        "placeholder": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "required": { "type": "boolean" },
+        "scope": { "type": "string", "enum": ["device", "user", "workspace"] },
+        "section": { "$ref": "#/$defs/pluginKey" },
+        "order": { "type": "number" },
+        "keywords": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "enabledWhen": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["key", "equals"],
+          "properties": {
+            "key": { "$ref": "#/$defs/pluginKey" },
+            "equals": {}
+          }
+        }
       }
     },
     "activationEvent": {
@@ -428,6 +462,12 @@
           "minItems": 1,
           "maxItems": 30,
           "items": { "$ref": "#/$defs/settingField" }
+        },
+        "settingsSections": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 15,
+          "items": { "$ref": "#/$defs/settingsSection" }
         },
         "activationEvents": {
           "type": "array",

@@ -57,6 +57,7 @@ export async function compactSessionWithLlm(options: {
   connectionId: string;
   model: string;
   signal: AbortSignal;
+  focus?: string;
 }): Promise<{ compactedCount: number; summary: string }> {
   const msgs = options.session.messages;
   const keepTail = 4; // Last 2 user+assistant exchanges
@@ -76,6 +77,11 @@ export async function compactSessionWithLlm(options: {
     summary += delta;
   });
 
+  const focus = options.focus?.trim();
+  const systemPrompt = focus
+    ? `你是对话上下文压缩助手。请将下方历史对话精炼为结构化工作记忆（包含：1. 核心目标；2. 已修改/涉及的关键文件路径与结论；3. 尚未完成的待办或约束），控制在 800 字以内，不要编造未发生的操作。\n\n用户指定的保留重点：${focus}`
+    : '你是对话上下文压缩助手。请将下方历史对话精炼为结构化工作记忆（包含：1. 核心目标；2. 已修改/涉及的关键文件路径与结论；3. 尚未完成的待办或约束），控制在 800 字以内，不要编造未发生的操作。';
+
   await options.transport.request(
     options.connectionId,
     {
@@ -83,8 +89,7 @@ export async function compactSessionWithLlm(options: {
       messages: [
         {
           role: 'system',
-          content:
-            '你是对话上下文压缩助手。请将下方历史对话精炼为结构化工作记忆（包含：1. 核心目标；2. 已修改/涉及的关键文件路径与结论；3. 尚未完成的待办或约束），控制在 800 字以内，不要编造未发生的操作。',
+          content: systemPrompt,
         },
         { role: 'user', content: transcript },
       ],

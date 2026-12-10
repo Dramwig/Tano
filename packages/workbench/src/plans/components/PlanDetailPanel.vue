@@ -13,7 +13,7 @@ import { isCheckableEvent, isEventCompleted } from '../calendar';
 import { readPlanDate, writePlanDate } from '../plan-date';
 import type { PlanDateValue } from '../plan-date';
 import { usePlanStore } from '../../stores/plans';
-import { usePlanSyncStore } from '../../stores/plan-sync';
+import { usePlanSyncStore } from '../../plan-sync/store';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { openExternalUrl } from '../../files/attachments';
 import { resolveWikiLink } from '../../objects/wiki-links';

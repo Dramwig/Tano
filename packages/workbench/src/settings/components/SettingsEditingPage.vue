@@ -167,6 +167,29 @@ const previewOptions = [
       </div>
     </section>
 
+    <section class="settings-section" :aria-label="t('保存')">
+      <h3>{{ t('保存') }}</h3>
+      <div class="settings-card" data-surface-role="section">
+        <div class="settings-row" data-settings-key="editing-auto-save">
+          <div>
+            <strong>{{ t('自动保存') }}</strong>
+            <p>{{ t('编辑后自动将修改写入文件；关闭后需按 Ctrl+S / Cmd+S 或执行“立即保存”，未保存草稿仍受恢复保护。') }}</p>
+          </div>
+          <button
+            type="button"
+            class="settings-switch"
+            :class="{ on: props.autoSave !== false }"
+            role="switch"
+            :aria-checked="props.autoSave !== false"
+            :aria-label="t('自动保存')"
+            @click="ctx.emitUpdateAutoSave(props.autoSave === false)"
+          >
+            <span />
+          </button>
+        </div>
+      </div>
+    </section>
+
     <section class="settings-section" :aria-label="t('编辑交互')">
       <h3>{{ t('编辑交互') }}</h3>
       <div class="settings-card" data-surface-role="section">

@@ -48,6 +48,10 @@ export interface KernelOptions {
   onNotice?: (notice: KernelNotice) => void;
   factorySeeds?: readonly SandboxedModulePackage[];
   factoryAgentSuite?: SandboxedModulePackage;
+  /** Optional observation window (ms) for sandboxed module commits. Defaults to `DEFAULT_OBSERVE_MS` (1000 ms). */
+  sandboxObserveMs?: number;
+  /** Additional module IDs that user packages may never replace, even before those modules finish loading. */
+  protectedModuleIds?: readonly string[];
   recoveryActions?: readonly { label: string; run(): void }[];
   onRestoreFactoryAgent?: () => void;
 }
@@ -102,6 +106,7 @@ export function createKernel(options: KernelOptions = {}) {
   let recovery: Promise<void> | undefined;
   let activeTurn: ReturnType<typeof createAgentTurn> | undefined;
   let restoring = false;
+  const protectedIds = new Set(options.protectedModuleIds ?? []);
   const seeds = new Map<string, SandboxedModulePackage>();
   for (const input of [...options.factorySeeds ?? [], ...options.factoryAgentSuite ? [options.factoryAgentSuite] : []]) {
     const seed = parseSandboxPackage(input, 'factory');
@@ -121,7 +126,7 @@ export function createKernel(options: KernelOptions = {}) {
       ? activeTurn?.discard('A new agent suite installation was requested') : undefined,
     validateUserPackage: ({ manifest }) => {
       validateSuiteManifest(manifest);
-      if (manifest.id === 'tano.workbench' ||
+      if (protectedIds.has(manifest.id) ||
         (!canReplaceFactory(manifest.id) && modules.get(manifest.id)?.scope.manifest.origin === 'factory')) {
         throw new Error(`Factory module ${manifest.id} cannot be replaced`);
       }
@@ -224,6 +229,7 @@ export function createKernel(options: KernelOptions = {}) {
       capability: access.capability,
       optionalCapability: access.optionalCapability,
       provide: access.provide,
+      emitCapabilityEvent: access.emitCapabilityEvent,
       mount: view.mount,
       onDispose(fn) {
         scope.signal.throwIfAborted();
@@ -341,8 +347,9 @@ export function createKernel(options: KernelOptions = {}) {
       }
       const turn = defer && id === AGENT_SUITE_ID ? activeTurn : undefined;
       const candidateSignal = turn ? AbortSignal.any(signal ? [signal, turn.signal] : [turn.signal]) : signal;
+      const observeMs = options.sandboxObserveMs ?? DEFAULT_OBSERVE_MS;
       return await activateCandidate(pkg, pkg.manifest, current, {
-        observeMs: DEFAULT_OBSERVE_MS, hash, save, signal: candidateSignal, turn, bindings,
+        observeMs, hash, save, signal: candidateSignal, turn, bindings,
       });
     } catch (error) {
       return { ok: false, phase: 'stage', error: errorMessage(error) };
@@ -440,7 +447,10 @@ export function createKernel(options: KernelOptions = {}) {
         options.bootGuard!.setPending(id, true);
         bootGuardSet = true;
         sandbox = activateSandbox(options.sandboxExecutor!, next, candidate.scope, context, access.call,
-          error => failSandbox(candidate, error), access.interactiveMethods());
+          error => failSandbox(candidate, error), access.interactiveMethods(), {
+            subscribe: access.subscribe,
+            unsubscribe: access.unsubscribe,
+          });
         await sandbox.ready();
       } else {
         await next.activate(context);

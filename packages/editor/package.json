@@ -30,6 +30,7 @@
     "./extension": "./src/core/extension.ts",
     "./search": "./src/core/search.ts",
     "./surface-motion": "./src/primitives/surface-motion.ts",
+    "./overlay-scrollbar": "./src/primitives/overlay-scrollbar.ts",
     "./motion": "./src/primitives/motion.ts",
     "./document-mentions": "./src/domain/document-mentions.ts",
     "./agent-task-context": "./src/domain/agent-task-context.ts",

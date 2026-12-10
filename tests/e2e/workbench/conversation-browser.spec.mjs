@@ -9,7 +9,7 @@ const view = page => overlay(page).locator('iframe').contentFrame().locator('ifr
 const approval = page => page.getByRole('dialog', { name: '批准运行沙箱模块' });
 
 async function open(page) {
-  await page.route('**/distro/kernel/client-kernel.ts*', async route => {
+  await page.route('**/kernel-host/kernel/client-kernel.ts*', async route => {
     const response = await route.fetch();
     const source = await response.text();
     const body = source.replace('const { inspect, inspectSummary,', 'window.p6Kernel = kernel; const { inspect, inspectSummary,');
@@ -33,11 +33,6 @@ async function enable(page) {
 
 test('factory conversation shares the live draft and restores the trusted panel', async ({ page }) => {
   await open(page);
-  if (process.env.TANO_E2E_STATIC_WORKBENCH === '1') {
-    await expect(select(page)).toHaveCount(0);
-    await expect(page.getByRole('textbox', { name: '给助手的任务' })).toBeVisible();
-    return;
-  }
   const factory = page.getByRole('textbox', { name: '给助手的任务' });
   await factory.fill('P6 shared draft');
   await enable(page);
@@ -53,9 +48,8 @@ test('factory conversation shares the live draft and restores the trusted panel'
 });
 
 test.describe('rewritable conversation', () => {
-  test.skip(process.env.TANO_E2E_STATIC_WORKBENCH === '1', 'Requires the sandbox executor');
   test.setTimeout(100000);
-  const factoryPath = '/@fs/' + fileURLToPath(new URL('../../../apps/client/src/distro/agent-chat/index.ts', import.meta.url)).replaceAll('\\', '/');
+  const factoryPath = '/@fs/' + fileURLToPath(new URL('../../../packages/workbench/src/kernel-host/agent-chat/index.ts', import.meta.url)).replaceAll('\\', '/');
   async function candidate(page, edit) {
     const pkg = await page.evaluate(async path => {
       const { factoryAgentChat } = await import(path);

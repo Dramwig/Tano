@@ -5,7 +5,7 @@ import { createNativePluginConnections, createNativePluginServices } from './nat
 import { parsePluginPackage } from '@tano/protocol';
 import { PluginPackageCache } from './catalog/packages';
 import { PluginExecutionHost, type PluginNativeContext } from './host';
-import type { PluginSandboxFactory } from './sandbox/sandbox';
+import type { LegacyMockPluginSandboxFactory as PluginSandboxFactory } from './kernel/plugin-sandbox-executor';
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 afterEach(() => { vi.resetAllMocks(); localStorage.clear(); });
 

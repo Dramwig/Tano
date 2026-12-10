@@ -2,9 +2,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { applyAppearance, applyTheme, resolvedTheme } from '../appearance/theme';
 import type { TanoPluginViewApi } from './plugin-sdk';
-import { createPluginUiSandbox } from './sandbox/ui-sandbox';
+import { createKernelViewFrame } from '../kernel-host/kernel/view-host';
 import { viewClientSource } from '@tano/kernel/sandbox-glue';
-import clientSource from './sandbox/ui-client.js?raw';
+import clientSource from '../kernel-host/kernel/tano-view-client.js?raw';
 
 afterEach(() => { applyAppearance(); vi.unstubAllGlobals(); document.body.replaceChildren(); });
 it('sends the initial theme before UI code, updates live without replacing business state, and releases listeners', () => {
@@ -17,7 +17,7 @@ it('sends the initial theme before UI code, updates live without replacing busin
   applyAppearance(colors, undefined, shape);
   const root = document.createElement('div'); document.body.append(root);
   const receive = vi.fn().mockResolvedValue(undefined), failed = vi.fn();
-  const sandbox = createPluginUiSandbox(root, { html: '', css: '', source: 'void 0' }, { count: 7 }, receive, failed);
+  const sandbox = createKernelViewFrame(root, { html: '', css: '', source: 'void 0' }, { count: 7 }, receive, failed);
   const frame = root.querySelector('iframe')!;
   const posted = vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation(() => {});
   frame.dispatchEvent(new Event('load'));

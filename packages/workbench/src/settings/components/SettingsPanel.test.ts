@@ -19,7 +19,16 @@ import { localePreferenceKey, readUiLocale } from '../../i18n/locale';
 import { settingsPagePreferenceKey } from '../settings-preference';
 import { preloadAllSettingsPages } from '../settings-pages';
 
-vi.mock('../../shell/components/sidebar/UpdatePanel.vue', () => ({
+vi.mock('../../features', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../features')>();
+  return {
+    ...actual,
+    isFeatureEnabled: (name: string) =>
+      name === 'settingsRegistry' ? false : actual.isFeatureEnabled(name as never),
+  };
+});
+
+vi.mock('../../updates/components/UpdatePanel.vue', () => ({
   default: { template: '<div class="update-panel-stub">应用更新</div>' },
 }));
 
@@ -95,6 +104,8 @@ const editorPreferences = ref<EditorPreferences>({ ...defaultEditorPreferences }
 let capabilityUpdates: CapabilityPatch[];
 let capabilities = ref(structuredClone(defaultCapabilities));
 let revealMarkdown = ref(true);
+let autoSave = ref(true);
+let minimizeToTray = ref(false);
 const appearance = ref<AppearanceSnapshot>();
 const appearanceSelections: AppearanceSelection[] = [];
 let theme = ref<'light' | 'dark' | 'system'>('system');
@@ -149,6 +160,8 @@ beforeEach(() => {
   capabilityUpdates = [];
   capabilities = ref(structuredClone(defaultCapabilities));
   revealMarkdown = ref(true);
+  autoSave = ref(true);
+  minimizeToTray = ref(false);
   editorPreferences.value = { ...defaultEditorPreferences };
   theme = ref('system');
   appearance.value = undefined; appearanceSelections.length = 0;
@@ -213,6 +226,8 @@ beforeEach(() => {
         splitFontSettings: splitFontSettings.value,
         customFontName: customFontName.value,
         revealMarkdown: revealMarkdown.value,
+        autoSave: autoSave.value,
+        minimizeToTray: minimizeToTray.value,
         toolbarMode: toolbarMode.value,
         showPageTitle: showPageTitle.value,
         showDocumentProperties: showDocumentProperties.value,
@@ -225,6 +240,8 @@ beforeEach(() => {
         version: '1.2.3',
         initialPage: initialSettingsPage.value,
         'onUpdate:revealMarkdown': (value: boolean) => revealUpdates.push(value),
+        'onUpdate:autoSave': (value: boolean) => { autoSave.value = value; },
+        'onUpdate:minimizeToTray': (value: boolean) => { minimizeToTray.value = value; },
         'onUpdate:toolbarMode': (value: ToolbarMode) => { toolbarMode.value = value; },
         'onUpdate:theme': (value: 'light' | 'dark' | 'system') => { theme.value = value; },
         'onUpdate:visualFontChoice': (value: VisualFontChoice) => { visualFontChoice.value = value; },
@@ -392,6 +409,43 @@ it('keeps the searchable usage hint switch in appearance settings and preserves 
   expect(readHelpPreferences()).toEqual({ ...saved, enabled: true });
 });
 
+it('toggles auto-save from editing settings and finds it via search', async () => {
+  const input = root.querySelector<HTMLInputElement>('[aria-label="搜索设置"]')!;
+  input.value = '自动保存';
+  input.dispatchEvent(new Event('input'));
+  await nextTick();
+  expect(root.querySelector('#settings-title')?.textContent).toBe('编辑器');
+  const toggle = root.querySelector<HTMLButtonElement>('[aria-label="自动保存"]')!;
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  toggle.click();
+  await nextTick();
+  expect(autoSave.value).toBe(false);
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  toggle.click();
+  await nextTick();
+  expect(autoSave.value).toBe(true);
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+});
+
+it('shows minimize-to-tray only on desktop and emits toggle updates', async () => {
+  await openPage('界面外观');
+  const toggle = root.querySelector<HTMLButtonElement>('[aria-label="关闭窗口时最小化到系统托盘"]')!;
+  expect(toggle).not.toBeNull();
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  toggle.click();
+  await nextTick();
+  expect(minimizeToTray.value).toBe(true);
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+
+  nativeHost.value = false;
+  await nextTick();
+  expect(root.querySelector('[aria-label="关闭窗口时最小化到系统托盘"]')).toBeNull();
+  nativeHost.value = true;
+  mobileHost.value = true;
+  await nextTick();
+  expect(root.querySelector('[aria-label="关闭窗口时最小化到系统托盘"]')).toBeNull();
+});
+
 it('reflects opt-out from a help bubble and preferences changed in another window', async () => {
   await openPage('界面外观');
   let preferences!: ReturnType<typeof useHelpPreferences>;
@@ -529,7 +583,7 @@ it('offers light, dark, and system display modes', async () => {
 it.each(['light', 'dark'] as const)('limits display mode options for a %s-only theme and restores the user preference for dual themes', async mode => {
   const selected = { color: 'sample:fixed', icons: 'builtin:tano', layout: 'builtin:tano', material: 'builtin:tano', shape: 'builtin:tano' };
   const palette = mode === 'light' ? { light: {} } : { dark: {} };
-  appearance.value = { workspaceId: 'one', scope: 'workspace', mode: 'system', colors: [], icons: [], layouts: [], materials: [], shapes: [], presets: [],
+  appearance.value = { workspaceId: 'one', mode: 'system', colors: [], icons: [], layouts: [], materials: [], shapes: [], presets: [],
     selected, active: selected, color: { id: 'sample:fixed', label: '单模式', ...palette }, errors: [] };
   await openPage('界面外观');
   const select = root.querySelector<HTMLSelectElement>('[aria-label="显示模式"]')!;
@@ -813,7 +867,7 @@ it('opens directly on the complete about page with the current locale slogan', a
   expect(root.textContent).not.toContain('Humans and agents, on the same page.');
   expect(root.textContent).toContain('这是你的本地 Markdown 工作台');
   expect(root.querySelector('.shortcut-settings')).toBeNull();
-  expect(root.textContent).not.toContain('版本与更新');
+  expect(root.querySelector('#settings-about-updates')?.textContent).toBe('版本与更新');
   expect(root.textContent).not.toContain('备份恢复与 Agent 工作流');
   expect(root.querySelector('.settings-about-update .update-panel-stub')).not.toBeNull();
   setUiLocale('en-US');
@@ -994,13 +1048,12 @@ it('offers math recognition separately from output and respects math and write p
 
 it('emits a single complete-preset command and reflects matched or customized state', async () => {
   const selected = { color: 'builtin:tano', icons: 'builtin:tano', layout: 'builtin:tano', material: 'builtin:tano', shape: 'builtin:tano' };
-  appearance.value = { workspaceId: 'one', scope: 'user', mode: 'system', shapes: [], colors: [], icons: [], layouts: [], materials: [],
+  appearance.value = { workspaceId: 'one', mode: 'system', shapes: [], colors: [], icons: [], layouts: [], materials: [],
     presets: [{ id: 'builtin:tano', label: '同页默认', selected }], presetId: 'builtin:tano', selected, active: selected, errors: [] };
   await openPage('界面外观'); await nextTick();
   const card = root.querySelector<HTMLButtonElement>('[data-preset-id="builtin:tano"]')!;
   expect(card.getAttribute('aria-pressed')).toBe('true');
-  root.querySelector<HTMLButtonElement>('[aria-label="为此工作区单独设置"]')!.click();
-  expect(appearanceSelections.pop()).toEqual({ workspaceId: 'one', kind: 'scope', id: 'workspace' });
+  expect(root.querySelector('[aria-label="为此工作区单独设置"]')).toBeNull();
   card.click(); expect(appearanceSelections).toEqual([{ workspaceId: 'one', kind: 'preset', id: 'builtin:tano' }]);
   appearance.value = { ...appearance.value, presetId: undefined }; await nextTick();
   expect(root.querySelector('.theme-preset-quick-row [aria-pressed="true"]')?.textContent).toContain('当前搭配');
@@ -1021,7 +1074,7 @@ it('emits a single complete-preset command and reflects matched or customized st
 });
 it('selects colors and icons independently and explains unavailable selections', async () => {
   const active = { color: 'builtin:tano', icons: 'builtin:tano', layout: 'builtin:tano', material: 'builtin:tano', shape: 'builtin:tano' };
-  appearance.value = { workspaceId: 'one', scope: 'user', mode: 'system', shapes: [], colors: [{ id: 'paper:paper', label: '纸页' }], icons: [{ id: 'lines:lines', label: '线条' }], layouts: [...builtinAppearance.layouts], materials: [], presets: [],
+  appearance.value = { workspaceId: 'one', mode: 'system', shapes: [], colors: [{ id: 'paper:paper', label: '纸页' }], icons: [{ id: 'lines:lines', label: '线条' }], layouts: [...builtinAppearance.layouts], materials: [], presets: [],
     selected: { ...active, icons: 'missing' }, active, errors: [] };
   await openPage('界面外观'); await nextTick();
   const color = root.querySelector<HTMLSelectElement>('[aria-label="配色主题"]')!;
@@ -1063,4 +1116,53 @@ it('exposes autocomplete switches and separate Chinese syntax defaults', async (
  expect(editorPreferences.value.autoSpacing).toBe(false);
  expect(root.querySelector('[data-settings-key="editing-chinese-input-quoteMarker"] [role="switch"]')?.getAttribute('aria-checked')).toBe('true');
  expect(root.querySelector('section[aria-label="中文输入优化"]')?.textContent).toContain('全局映射');
+});
+
+it('forwards the about-extra slot into the about page and matches compatibility searches', async () => {
+  const search = root.querySelector<HTMLInputElement>('[aria-label="搜索设置"]')!;
+  search.value = '兼容';
+  search.dispatchEvent(new Event('input'));
+  await nextTick();
+  expect(root.querySelector('#settings-title')?.textContent).toBe('关于同页');
+
+  const slotHost = document.createElement('div');
+  document.body.append(slotHost);
+  const slotApp = createApp(
+    defineComponent(() => () =>
+      h(
+        SettingsPanel,
+        {
+          workspace: null,
+          mode: 'local',
+          native: true,
+          mobile: false,
+          defaultSource: false,
+          theme: 'system',
+          visualFontChoice: 'system',
+          customFontName: '',
+          revealMarkdown: true,
+          showPageTitle: true,
+          showDocumentProperties: true,
+          showDocumentDiscussion: true,
+          showOutline: true,
+          visualFontSize: 16,
+          sourceFontSize: 14,
+          historyEnabled: false,
+          version: '1.2.3',
+          initialPage: 'about',
+        },
+        {
+          'about-extra': () => h('section', { class: 'settings-section about-extra-stub' }, '扩展兼容区'),
+        },
+      ),
+    ),
+  );
+  try {
+    slotApp.mount(slotHost);
+    await nextTick();
+    expect(slotHost.querySelector('.settings-about .about-extra-stub')?.textContent).toBe('扩展兼容区');
+  } finally {
+    slotApp.unmount();
+    slotHost.remove();
+  }
 });

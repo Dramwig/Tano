@@ -6,6 +6,7 @@ import type { PluginReleaseCatalog } from '@tano/protocol';
 import { DemoAdapter } from '../../../workspace/adapter';
 import { configureWorkbench } from '../../../runtime';
 import { useWorkspaceStore } from '../../../stores/workspace';
+import { createWorkspacePluginsState } from '../../runtime/workspace-plugins-state';
 import type { PluginCatalogProvider } from '../../catalog/catalog';
 import PluginCatalogBrowser from './PluginCatalogBrowser.vue';
 
@@ -21,7 +22,7 @@ async function mount(list?: PluginCatalogProvider['list']) {
   localStorage.clear();
   const pinia = configureWorkbench(createPinia(), { adapter: new DemoAdapter({ files: {} }), native: false, mobile: false,
     plugins: list ? { catalog: { source: 'https://example.com/index.json', list, download: vi.fn() } } : undefined });
-  setActivePinia(pinia); store = useWorkspaceStore(); await store.initialize();
+  setActivePinia(pinia); store = useWorkspaceStore(); store.attachPluginsRuntime(createWorkspacePluginsState); await store.initialize();
   root = document.createElement('div'); document.body.append(root);
   app = createApp(() => h(PluginCatalogBrowser)); app.use(pinia); app.mount(root);
 }

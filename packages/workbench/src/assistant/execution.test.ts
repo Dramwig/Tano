@@ -59,7 +59,7 @@ it('prevents automatic retries of an uncertain write while allowing unrelated fi
   await runAssistant({ ...test.options, execute });
   expect(execute).toHaveBeenCalledTimes(2);
   expect(test.proposals).toHaveLength(2);
-  expect(test.options.toolResult).toHaveBeenCalledWith(expect.objectContaining({ name: 'edit_document', status: 'failed', proposalId: test.proposals[0].id }));
+  expect(test.options.toolResult).toHaveBeenCalledWith(expect.objectContaining({ name: 'edit_document', status: 'failed', proposalId: test.proposals[0].id }), expect.stringContaining('receipt lost'));
   const results = test.requests[2].messages.filter(message => message.role === 'tool').map(message => JSON.parse(message.content!));
   expect(results).toContainEqual(expect.objectContaining({ error: expect.stringContaining('不得自动重试'), written: false }));
 });

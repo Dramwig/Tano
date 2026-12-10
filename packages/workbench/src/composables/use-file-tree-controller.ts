@@ -14,7 +14,7 @@ import {
 } from '@tano/protocol';
 import { openWorkspaceEntry, workspaceEntryPath, type AttachmentService } from '../files/attachments';
 import type FileTree from '../files/components/FileTree.vue';
-import { tableFileId } from '../data-tables/data-tables';
+import { tableFileId } from '../shell/navigation/view-tabs';
 import { appearanceText } from '../documents/document-appearance';
 import { fileDragImage, settleFileDragCard } from '../files/file-drag-image';
 import { applyFileMovePreview, planFileMovePreview, type FileMovePreview } from '../files/file-move';
@@ -28,9 +28,14 @@ import { isNativeRuntime } from '../platform/native-bridge';
 import { mobile, nativeOs } from '../platform/platform';
 import type { useWorkspaceStore } from '../stores/workspace';
 import { pageRouteUrl } from '../shell/navigation/web-navigation';
+import type {
+  BreadcrumbContextAction,
+  BreadcrumbContextTarget,
+} from '../shell/navigation/breadcrumb-context';
 import type { WindowContext } from '../windows/context';
 
 export type WorkspaceEntry = Pick<RecentWorkspace, 'id' | 'name' | 'path' | 'icon'>;
+export type { BreadcrumbContextAction, BreadcrumbContextTarget };
 
 export interface FileTreeControllerDeps {
   store: ReturnType<typeof useWorkspaceStore>;
@@ -41,14 +46,13 @@ export interface FileTreeControllerDeps {
   menu: Ref<boolean>;
   workspaceMenu: Ref<boolean>;
   updateLock: Ref<boolean>;
-  showDocumentProperties: Ref<boolean>;
-  setPaneSource: (id: string, value: boolean) => void;
   sessionBlocksFileMutation: (id: string) => boolean;
   withFileMutation: <T>(ids: string[], mutation: () => Promise<T>) => Promise<T>;
   fileMutationIds: (entries: FileEntry[]) => string[];
   closePageContextMenu: () => void;
   closeOutlineContextMenu: () => void;
   selectContext: (context: 'home' | 'workspace') => void;
+  revealFileTree?: () => void;
   openEntry: (file: FileEntry, newTab?: boolean) => Promise<void>;
   openImport: () => void;
   createNewEntry: (kind: 'document' | 'folder' | 'table', parent?: string) => Promise<void>;
@@ -66,14 +70,13 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
     menu,
     workspaceMenu,
     updateLock,
-    showDocumentProperties,
-    setPaneSource,
     sessionBlocksFileMutation,
     withFileMutation,
     fileMutationIds,
     closePageContextMenu,
     closeOutlineContextMenu,
     selectContext,
+    revealFileTree,
     openEntry,
     openImport,
     createNewEntry,
@@ -88,6 +91,8 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
   const fileContextMenu = ref<{ file: FileEntry; x: number; y: number } | null>(null);
   const fileMetadataTarget = ref<{ fileId: string; workspaceId: string } | null>(null);
   const directoryContextMenu = ref<{ parent: string; x: number; y: number } | null>(null);
+  const breadcrumbContextMenu = ref<{ target: BreadcrumbContextTarget; x: number; y: number } | null>(null);
+  let breadcrumbContextTrigger: HTMLElement | null = null;
 
   const selectedEntryIds = ref<Set<string>>(new Set());
   const selectionAnchorId = ref<string | null>(null);
@@ -188,6 +193,11 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
       ? folderHomes.value.get(fileContextMenu.value.file.path)
       : undefined,
   );
+  const breadcrumbContextFolderHome = computed(() =>
+    breadcrumbContextMenu.value?.target.kind === 'directory'
+      ? folderHomes.value.get(breadcrumbContextMenu.value.target.path)
+      : undefined,
+  );
 
   const treeDocumentIcons = computed(() =>
     Object.fromEntries([
@@ -234,6 +244,12 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
     directoryContextMenu.value = null;
   }
 
+  function closeBreadcrumbContextMenu(restoreFocus = false) {
+    breadcrumbContextMenu.value = null;
+    if (restoreFocus === true)
+      void nextTick(() => breadcrumbContextTrigger?.focus({ preventScroll: true }));
+  }
+
   function closeWorkspaceEntryContextMenu(restoreFocus = false) {
     workspaceEntryContextMenu.value = null;
     if (restoreFocus)
@@ -244,6 +260,8 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
     () => workspace.value?.id,
     () => {
       fileContextMenu.value = null;
+      directoryContextMenu.value = null;
+      breadcrumbContextMenu.value = null;
       selectedEntryIds.value = new Set();
       selectionAnchorId.value = null;
       pendingTreeOpenIds.clear();
@@ -290,6 +308,7 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
   function startTreeRename(file: FileEntry) {
     if (!workspace.value || fileMutationDisabled(file) || directoryHasManagedFile(file)) return;
     closeFileContextMenu();
+    revealFileTree?.();
     treeRename.value = { fileId: file.id, workspaceId: workspace.value.id };
   }
 
@@ -614,6 +633,7 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
     event.preventDefault();
     closeFileContextMenu();
     closeDirectoryContextMenu();
+    closeBreadcrumbContextMenu();
     closePageContextMenu();
     closeOutlineContextMenu();
     workspaceEntryContextTrigger = event.currentTarget as HTMLElement | null;
@@ -707,6 +727,8 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
   function openFileContextMenu(file: FileEntry, event: MouseEvent | KeyboardEvent) {
     const { window: activeWin, document } = activeWindow.value;
     closeDirectoryContextMenu();
+    closeBreadcrumbContextMenu();
+    closeWorkspaceEntryContextMenu();
     closeOutlineContextMenu();
     closePageContextMenu();
     if (!selectedEntryIds.value.has(file.id)) {
@@ -744,6 +766,8 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
     const { window: activeWin, document } = activeWindow.value;
     event.preventDefault();
     closeFileContextMenu();
+    closeBreadcrumbContextMenu();
+    closeWorkspaceEntryContextMenu();
     closeOutlineContextMenu();
     closePageContextMenu();
     const trigger = event.currentTarget as HTMLElement | null;
@@ -768,6 +792,150 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
       );
       contextMenu.focus({ preventScroll: true });
     });
+  }
+
+  function openBreadcrumbContextMenu(
+    target: BreadcrumbContextTarget,
+    event: MouseEvent | KeyboardEvent,
+  ) {
+    const { window: activeWin, document } = activeWindow.value;
+    closeFileContextMenu();
+    closeDirectoryContextMenu();
+    closeWorkspaceEntryContextMenu();
+    closeOutlineContextMenu();
+    closePageContextMenu();
+    const trigger =
+      (event.currentTarget as HTMLElement | null) ??
+      (event.target as HTMLElement | null)?.closest<HTMLElement>('button') ??
+      null;
+    breadcrumbContextTrigger = trigger;
+    const rect = trigger?.getBoundingClientRect();
+    const x = isMouseEvent(event) ? event.clientX : (rect?.left ?? 0);
+    const y = isMouseEvent(event) ? event.clientY : (rect?.bottom ?? 0);
+    menu.value = false;
+    workspaceMenu.value = false;
+    breadcrumbContextMenu.value = {
+      target,
+      x: Math.max(8, x),
+      y: Math.max(8, y),
+    };
+    void nextTick(() => {
+      const contextMenu = document.querySelector<HTMLElement>('.breadcrumb-context-menu');
+      if (!contextMenu || !breadcrumbContextMenu.value) return;
+      breadcrumbContextMenu.value.x = Math.max(
+        8,
+        Math.min(x, activeWin.innerWidth - contextMenu.offsetWidth - 8),
+      );
+      breadcrumbContextMenu.value.y = Math.max(
+        8,
+        Math.min(y, activeWin.innerHeight - contextMenu.offsetHeight - 8),
+      );
+      contextMenu.focus({ preventScroll: true });
+    });
+  }
+
+  async function breadcrumbContextAction(action: BreadcrumbContextAction) {
+    const { window: activeWin } = activeWindow.value;
+    const current = breadcrumbContextMenu.value;
+    if (!current) return;
+    const { target } = current;
+    const home = breadcrumbContextFolderHome.value;
+    closeBreadcrumbContextMenu();
+
+    if (action === 'open-directory') {
+      await store.openDirectory(target.kind === 'directory' ? target.path : '');
+      return;
+    }
+    if (action === 'open-home') {
+      if (home) await openEntry(home);
+      return;
+    }
+    if (action === 'open') {
+      if (target.kind === 'file') await openEntry(target.file);
+      return;
+    }
+    if (action === 'open-markdown-source') {
+      if (target.kind === 'file') await store.openFile(target.file, { rawSource: true });
+      return;
+    }
+    if (action === 'reveal-in-tree') {
+      revealFileTree?.();
+      const entry = target.kind === 'file' ? target.file : target.kind === 'directory' ? target.file : undefined;
+      if (entry && !isWorkspaceInternalPath(entry.path)) {
+        const rowId = folderRowId(entry.id);
+        selectedEntryIds.value = new Set([rowId]);
+        selectionAnchorId.value = rowId;
+        await nextTick();
+        await fileTree.value?.revealEntry(rowId);
+      }
+      return;
+    }
+    if (action === 'rename') {
+      const entry = target.kind === 'file' ? target.file : target.kind === 'directory' ? target.file : undefined;
+      if (!entry || fileMutationDisabled(entry) || directoryHasManagedFile(entry)) return;
+      startTreeRename(entry);
+      return;
+    }
+    if (action === 'copy') {
+      const relPath = target.kind === 'file' ? target.file.path : target.kind === 'directory' ? target.path : '';
+      if (!relPath) return;
+      try {
+        await navigator.clipboard.writeText(relPath);
+        breadcrumbContextTrigger?.focus({ preventScroll: true });
+      } catch (error) {
+        store.report(error);
+      }
+      return;
+    }
+    if (action === 'copy-link') {
+      if (
+        !store.isWeb ||
+        !workspace.value ||
+        target.kind !== 'file' ||
+        (!isMarkdown(target.file.path) && !isDataTableFilePath(target.file.path))
+      )
+        return;
+      try {
+        await navigator.clipboard.writeText(
+          pageRouteUrl(activeWin.location.href, workspace.value.id, target.file.id),
+        );
+        breadcrumbContextTrigger?.focus({ preventScroll: true });
+      } catch (error) {
+        store.report(error);
+      }
+      return;
+    }
+    if (action === 'copy-full-path') {
+      if (!workspace.value || !localNative || mobile) return;
+      try {
+        const path =
+          target.kind === 'workspace'
+            ? workspace.value.path
+            : await workspaceEntryPath(
+                workspace.value.id,
+                target.kind === 'file' ? target.file.path : target.path,
+              );
+        await navigator.clipboard.writeText(path);
+        breadcrumbContextTrigger?.focus({ preventScroll: true });
+      } catch (error) {
+        store.report(error);
+      }
+      return;
+    }
+    if (action === 'open-default' || action === 'reveal') {
+      if (!workspace.value || !localNative || mobile) return;
+      try {
+        if (target.kind === 'workspace') {
+          await store.reveal();
+        } else {
+          const entryPath = target.kind === 'file' ? target.file.path : target.path;
+          await openWorkspaceEntry(workspace.value.id, entryPath, action === 'reveal');
+        }
+      } catch (error) {
+        store.report(error);
+      }
+      return;
+    }
   }
 
   async function directoryContextAction(
@@ -907,12 +1075,8 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
       await store.openFile(file, { rawSource: true });
       return;
     }
-    if (action === 'metadata' && workspace.value) {
-      if (isMarkdown(file.path)) {
-        await store.openFile(file);
-        showDocumentProperties.value = true;
-        setPaneSource(file.id, false);
-      } else fileMetadataTarget.value = { fileId: file.id, workspaceId: workspace.value.id };
+    if (action === 'metadata' && workspace.value && !isMarkdown(file.path)) {
+      fileMetadataTarget.value = { fileId: file.id, workspaceId: workspace.value.id };
       return;
     }
     if (action === 'export' && workspace.value && attachments) {
@@ -1013,6 +1177,8 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
     fileContextMenu,
     fileMetadataTarget,
     directoryContextMenu,
+    breadcrumbContextMenu,
+    breadcrumbContextFolderHome,
     selectedEntryIds,
     selectionAnchorId,
     pendingTreeOpenIds,
@@ -1037,6 +1203,7 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
     treeRename,
     closeFileContextMenu,
     closeDirectoryContextMenu,
+    closeBreadcrumbContextMenu,
     closeWorkspaceEntryContextMenu,
     openWorkspaceEntryContextMenu,
     workspaceDropdownContextMenu,
@@ -1045,6 +1212,8 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
     selectFileTreeEntry,
     openFileContextMenu,
     openDirectoryContextMenu,
+    openBreadcrumbContextMenu,
+    breadcrumbContextAction,
     directoryContextAction,
     directoryContextRenameDisabled,
     directoryContextDuplicateDisabled,

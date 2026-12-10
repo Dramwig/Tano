@@ -1042,6 +1042,7 @@ watch(includeSchemas, () => {
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  --tano-scrollbar: none; /* strip: no overlay scrollbar */
 }
 .autp-tab {
   position: relative;
@@ -1231,6 +1232,7 @@ watch(includeSchemas, () => {
   padding: 0 4px;
   overflow-x: auto;
   scrollbar-width: none;
+  --tano-scrollbar: none; /* strip: no overlay scrollbar */
   border-top: 1px solid var(--autp-line);
   background: var(--autp-bar);
   font-size: 11px;

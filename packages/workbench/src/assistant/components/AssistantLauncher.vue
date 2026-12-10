@@ -7,7 +7,7 @@ import { shortcutAriaLabel, shortcutKeys, shortcutLabel } from '../../shell/navi
 import type { ShortcutBinding } from '../../shell/navigation/shortcuts';
 import { butterflyPerchDirective, useButterflyController } from '../butterfly/butterfly-vue';
 import type { ButterflyPerch } from '../butterfly/butterfly-vue';
-import { preloadAssistantPanel } from '../../shell/workbench-async-components';
+import { preloadAssistantPanel } from '../distro/async-components';
 
 const props = defineProps<{ busy?: boolean; scope?: string; contextLabel?: string; shortcut?: ShortcutBinding }>();
 const emit = defineEmits<{ open: [] }>();
@@ -51,7 +51,7 @@ function greet(event: PointerEvent) {
 <style scoped>
 .assistant-launcher {
   position: absolute;
-  z-index: 8;
+  z-index: 14;
   right: 24px;
   bottom: max(20px, env(safe-area-inset-bottom, 0px));
   display: grid;

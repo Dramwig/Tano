@@ -5,6 +5,7 @@ import type { App } from 'vue';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { DemoAdapter } from '../../workspace/adapter';
 import { configureWorkbench } from '../../runtime';
+import { createWorkspaceObjectsRuntime } from '../../objects/runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { calendarEvents } from '../calendar';
 import SidebarPlan from './SidebarPlan.vue';
@@ -38,6 +39,7 @@ beforeEach(async () => {
   configureWorkbench(pinia, { adapter: new DemoAdapter(), native: false, mobile: false });
   setActivePinia(pinia);
   store = useWorkspaceStore();
+  store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
   await store.openWorkspace();
   await usePlanStore().refreshPersonal();
   root = document.createElement('div');

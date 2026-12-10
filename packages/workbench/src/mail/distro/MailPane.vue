@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { MailWorkspaceView } from '../../shell/workbench-async-components';
+import { loadingComponent } from '../../shell/loading-component';
+
+const MailWorkspaceView = loadingComponent(
+  () => import('../components/MailWorkspaceView.vue'),
+  'document',
+);
 
 defineOptions({ inheritAttrs: false });
 </script>

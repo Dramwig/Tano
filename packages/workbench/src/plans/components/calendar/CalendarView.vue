@@ -354,6 +354,7 @@ onUnmounted(() => {
     <main
       ref="scroll"
       class="calendar-view"
+      :data-scrollbar="isTasksView ? undefined : timeline ? 'y' : mode === 'month' || mode === 'year' ? 'x' : undefined"
       :class="{
         'calendar-view-timeline': !isTasksView && timeline,
         'calendar-view-month': !isTasksView && mode === 'month',

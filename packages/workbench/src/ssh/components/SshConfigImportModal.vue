@@ -3,14 +3,18 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { Check, Monitor, Plus, RefreshCw, Search, X } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
+import ModalBackdrop from '../../shell/components/ModalBackdrop.vue';
+import { useWindowContext } from '../../windows/context';
 import { useSshStore } from '../store';
 
 const props = defineProps<{ open: boolean }>();
 const emit = defineEmits<{ close: []; manual: [] }>();
 
 const ssh = useSshStore();
+const { overlays, window: hostWindow } = useWindowContext();
 const selected = ref<Set<string>>(new Set());
 const query = ref('');
+const dialogEl = ref<HTMLElement | null>(null);
 const searchInput = ref<HTMLInputElement | null>(null);
 
 const filtered = computed(() => {
@@ -25,14 +29,23 @@ const allFilteredSelected = computed(
   () => filtered.value.length > 0 && filtered.value.every((host) => selected.value.has(host.id)),
 );
 
+function onWindowKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || event.isComposing) return;
+  event.preventDefault();
+  event.stopPropagation();
+  emit('close');
+}
+
 watch(
   () => props.open,
-  (open) => {
+  (open, _prev, onCleanup) => {
     if (!open) return;
     selected.value = new Set();
     query.value = '';
+    hostWindow.addEventListener('keydown', onWindowKeydown, true);
+    onCleanup(() => hostWindow.removeEventListener('keydown', onWindowKeydown, true));
     void ssh.loadHosts();
-    void nextTick(() => searchInput.value?.focus());
+    void nextTick(() => (searchInput.value ?? dialogEl.value)?.focus({ preventScroll: true }));
   },
   { immediate: true },
 );
@@ -62,20 +75,17 @@ function confirm() {
 </script>
 
 <template>
-  <div
-    v-if="open"
-    class="modal-backdrop ssh-import-backdrop"
-    data-surface-role="backdrop"
-    @mousedown.self="emit('close')"
-    @keydown.esc="emit('close')"
-  >
-    <section
-      class="modal ssh-import-modal"
-      data-surface-role="dialog"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="t('添加 SSH 连接')"
-    >
+  <Teleport v-if="open" :to="overlays">
+    <ModalBackdrop class="ssh-import-backdrop" @close="emit('close')">
+      <section
+        ref="dialogEl"
+        class="modal ssh-import-modal tano-form"
+        data-surface-role="dialog"
+        role="dialog"
+        aria-modal="true"
+        tabindex="-1"
+        :aria-label="t('添加 SSH 连接')"
+      >
       <header class="ssh-import-header">
         <div>
           <h2>{{ t('添加 SSH 连接') }}</h2>
@@ -88,7 +98,7 @@ function confirm() {
         </button>
       </header>
 
-      <div v-if="ssh.importableConfigHosts.length > 6" class="ssh-import-search">
+      <div v-if="ssh.importableConfigHosts.length > 6" class="ssh-import-search tano-field">
         <Search :size="14" />
         <input
           ref="searchInput"
@@ -155,8 +165,9 @@ function confirm() {
           {{ selected.size ? t('添加 {0} 台', [String(selected.size)]) : t('添加') }}
         </button>
       </footer>
-    </section>
-  </div>
+      </section>
+    </ModalBackdrop>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -165,11 +176,15 @@ function confirm() {
 }
 .ssh-import-modal {
   width: min(440px, 94vw);
+  max-height: min(620px, calc(100vh - 56px));
   padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 14px;
   border-radius: 14px;
+}
+.ssh-import-modal:focus {
+  outline: none;
 }
 .ssh-import-header {
   display: flex;
@@ -177,6 +192,9 @@ function confirm() {
   justify-content: space-between;
   gap: 12px;
   margin: 0;
+}
+.ssh-import-header .icon-button {
+  flex: none;
 }
 .ssh-import-header h2 {
   margin: 0;
@@ -190,28 +208,13 @@ function confirm() {
 }
 .ssh-import-search {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px;
-  height: 32px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--muted);
-}
-.ssh-import-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text);
-  font-size: 13px;
 }
 .ssh-import-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex: 1 1 auto;
+  min-height: 0;
   max-height: min(340px, 50vh);
   overflow-y: auto;
   margin: 0 -6px;
@@ -277,11 +280,15 @@ function confirm() {
   width: 18px;
   height: 18px;
   border-radius: 5px;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--control-border);
   color: transparent;
   transition: background-color 0.12s, border-color 0.12s;
 }
-.ssh-import-row.selected .ssh-import-check {
+.ssh-import-row:hover .ssh-import-check {
+  border-color: color-mix(in srgb, var(--control-border) 50%, var(--text));
+}
+.ssh-import-row.selected .ssh-import-check,
+.ssh-import-row.selected:hover .ssh-import-check {
   background: var(--text);
   border-color: var(--text);
   color: var(--paper);

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
+import type { Pinia } from 'pinia';
+import { computed, getCurrentInstance, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import {
   BookOpen,
   Bot,
@@ -24,6 +25,22 @@ import { glassMaterials, type AppearanceSelection } from '../../appearance/appea
 import { defaultSplitFontSettings, type SplitFontSettings, type VisualFontChoice } from '../../appearance/editor-font';
 import { glassWallpaper } from '../../appearance/glass-wallpaper';
 import { t, uiSearchText } from '../../i18n/i18n';
+import { createPlanSettingsContributions } from '../../plans/distro/settings';
+import { createMarkdownSettingsContributions } from '../../documents/editor/settings';
+import { useWorkbenchContributions } from '../../shell/contributions';
+import {
+  adaptLegacySettingsPage,
+  canManageWorkspaceSettings,
+  createSettingsRegistry,
+  createSettingsService,
+  resolveWorkbenchSettingsService,
+  settingsServiceKey,
+  type SettingsService,
+} from '../registry';
+import {
+  createBuiltinSettingsBundle,
+  createWorkbenchBuiltinBindings,
+} from '../registry/builtin';
 import { vEnterStagger } from '../../shell/layout/enter-stagger';
 import { readSettingsPage, rememberSettingsPage } from '../settings-preference';
 import {
@@ -53,7 +70,11 @@ import {
   type SettingsAction,
   type SettingsPanelProps,
 } from './settings-context';
-import { buildSettingSearchEntries, type SettingSearchEntry } from './settings-search';
+import {
+  buildSettingSearchEntriesFromRegistry,
+  type SettingSearchEntry,
+} from './settings-search';
+import SettingsShell from './SettingsShell.vue';
 import { vUiNode, type UiNodeDirectiveValue } from '../../ui-tree/vue';
 
 const { window, document } = useWindowContext();
@@ -75,6 +96,8 @@ const emit = defineEmits<{
   'update:customFontName': [value: string];
   'update:splitFontSettings': [value: SplitFontSettings];
   'update:revealMarkdown': [value: boolean];
+  'update:autoSave': [value: boolean];
+  'update:minimizeToTray': [value: boolean];
   'update:toolbarMode': [value: ToolbarMode];
   'update:shortcuts': [value: ShortcutBindings];
   'update:showPageTitle': [value: boolean];
@@ -92,7 +115,10 @@ const emit = defineEmits<{
   'workspace-settings-reload': [];
   'workspace-export': [workspaceId: string];
   'workspace-delete': [workspaceId: string];
+  'open-plugin-detail': [pluginId: string];
 }>();
+
+const useRegistryShell = computed(() => isFeatureEnabled('settingsRegistry'));
 
 const fixedDisplayMode = computed(() => fixedColorMode(props.appearance?.color));
 /** The background image only exists for the glass materials (frosted and liquid), so its row follows the active material. */
@@ -121,9 +147,7 @@ const splitFonts = computed(
 const display = computed(() => props.editorPreferences ?? defaultEditorPreferences);
 const rulesDisabled = computed(
   () =>
-    !props.workspace ||
-    props.workspace.readOnly ||
-    !(props.workspace.canManageSettings ?? props.mode !== 'web') ||
+    !canManageWorkspaceSettings({ mode: props.mode, workspace: props.workspace }) ||
     props.capabilitySaving ||
     !!props.capabilityError,
 );
@@ -150,7 +174,7 @@ const pages = [
     get label() { return t('界面外观'); },
     get group() { return t('个人偏好'); },
     icon: Palette,
-    get terms() { return uiSearchText('界面外观') + ' ' + uiSearchText('外观设置') + ' ' + uiSearchText('外观 主题 白天 黑夜 深色 浅色 跟随系统 界面字体 语言 材质 布局 图标 形态 密度 界面动效 减少界面动态效果 减少动态效果 页面入场动画 帮助 上手 引导 气泡 偶尔显示使用提示'); },
+    get terms() { return uiSearchText('界面外观') + ' ' + uiSearchText('外观设置') + ' ' + uiSearchText('外观 主题 白天 黑夜 深色 浅色 跟随系统 界面字体 语言 材质 布局 图标 形态 密度 界面动效 减少界面动态效果 减少动态效果 页面入场动画 帮助 上手 引导 气泡 偶尔显示使用提示 系统托盘 最小化到托盘 关闭窗口'); },
   },
   {
     id: 'document-appearance',
@@ -164,7 +188,7 @@ const pages = [
     get label() { return t('编辑器'); },
     get group() { return t('个人偏好'); },
     icon: PencilLine,
-    get terms() { return uiSearchText('编辑设置') + ' ' + uiSearchText('编辑器 Markdown 源码 默认编辑模式 光标 语法 展开 编辑 Reveal 数学 公式 KaTeX Mermaid 标题 列表 折叠 复制 剪贴板 AI 符号 包裹 自动配对 斜体 粗体 删除线 高亮 代码 上标 下标 下划线 注释 自动补全 中文输入优化'); },
+    get terms() { return uiSearchText('编辑设置') + ' ' + uiSearchText('编辑器 自动保存 手动保存 Ctrl+S Markdown 源码 默认编辑模式 光标 语法 展开 编辑 Reveal 数学 公式 KaTeX Mermaid 标题 列表 折叠 复制 剪贴板 AI 符号 包裹 自动配对 斜体 粗体 删除线 高亮 代码 上标 下标 下划线 注释 自动补全 中文输入优化'); },
   },
   {
     id: 'shortcuts',
@@ -206,20 +230,193 @@ const pages = [
     get label() { return t('关于同页'); },
     get group() { return t('帮助'); },
     icon: CircleHelp,
-    get terms() { return uiSearchText('版本 更新 检查更新 Tano 存储 Markdown Agent'); },
+    get terms() { return `${uiSearchText('版本 更新 检查更新 Tano 存储 Markdown Agent')} compatibility 兼容 兼容性`; },
   },
 ] as const;
 
-const settingSearchEntries = computed<SettingSearchEntry[]>(() =>
-  buildSettingSearchEntries({
-    displayModeDescription: displayModeDescription.value,
-    hasAppearance: !!props.appearance,
-    frostActive: frostActive.value,
-    splitFontsEnabled: splitFonts.value.enabled,
-    showDeveloperMode: showDeveloperMode.value,
-    developerModeDescription: developerModeDescription.value,
-  }),
+const currentPlatform = computed<'desktop' | 'web' | 'mobile'>(() =>
+  props.mobile ? 'mobile' : props.native ? 'desktop' : 'web',
 );
+
+const pageContext = computed(() => ({
+  mode: props.mode,
+  workspace: props.workspace,
+  activeFile: props.activeFile ?? null,
+}));
+
+const activePinia =
+  (getCurrentInstance()?.appContext.config.globalProperties.$pinia as Pinia | undefined) ?? null;
+const contributionRegistry = activePinia ? useWorkbenchContributions(activePinia) : undefined;
+const workbenchService: SettingsService | undefined =
+  inject(settingsServiceKey, null) ??
+  (activePinia ? resolveWorkbenchSettingsService(activePinia) : undefined);
+const ownsService = !workbenchService;
+
+const availablePluginPages = computed(() =>
+  props.workspace
+    ? (props.pluginPages ?? []).filter((item) => item.workspaceId === props.workspace!.id)
+    : [],
+);
+
+let disposeExternalContributions: (() => void) | undefined;
+let settingsService: SettingsService;
+
+if (workbenchService) {
+  settingsService = workbenchService;
+} else {
+  // Standalone fallback for isolated component mounts (e.g. unit tests without workbench root).
+  const fallbackRegistry = createSettingsRegistry();
+  const builtinBundle = createBuiltinSettingsBundle(
+    createWorkbenchBuiltinBindings({
+      get native() { return props.native; },
+      get mobile() { return props.mobile; },
+      get isWebMode() { return props.mode === 'web'; },
+      get workspaceId() { return props.workspace?.id; },
+      get workspaceSettings() { return props.workspaceSettings; },
+      get workspacePages() {
+        return (props.workspacePages ?? []).map((item) => ({ id: item.id, label: item.path }));
+      },
+      get minimizeToTray() { return props.minimizeToTray === true; },
+      set minimizeToTray(value) { emit('update:minimizeToTray', value); },
+      get developerMode() { return props.developerMode === true; },
+      set developerMode(value) { emit('update:developerMode', value); },
+      get theme() { return props.theme; },
+      set theme(value) { emit('update:theme', value); },
+      get appearance() { return props.appearance; },
+      selectAppearance: (selection) => emit('appearance', selection),
+      get visualFontChoice() { return props.visualFontChoice; },
+      set visualFontChoice(value) { emit('update:visualFontChoice', value); },
+      get customFontName() { return props.customFontName; },
+      set customFontName(value) { emit('update:customFontName', value); },
+      get splitFontSettings() { return props.splitFontSettings; },
+      set splitFontSettings(value) { if (value) emit('update:splitFontSettings', value); },
+      get visualFontSize() { return props.visualFontSize; },
+      set visualFontSize(value) { emit('update:visualFontSize', value); },
+      get sourceFontSize() { return props.sourceFontSize; },
+      set sourceFontSize(value) { emit('update:sourceFontSize', value); },
+      get editorPreferences() { return display.value; },
+      set editorPreferences(value) { emit('update:editorPreferences', value); },
+      get defaultSource() { return props.defaultSource; },
+      set defaultSource(value) { emit('update:defaultSource', value); },
+      get revealMarkdown() { return props.revealMarkdown; },
+      set revealMarkdown(value) { emit('update:revealMarkdown', value); },
+      get autoSave() { return props.autoSave; },
+      set autoSave(value) { emit('update:autoSave', value); },
+      get showPageTitle() { return props.showPageTitle; },
+      set showPageTitle(value) { emit('update:showPageTitle', value); },
+      get showDocumentProperties() { return props.showDocumentProperties; },
+      set showDocumentProperties(value) { emit('update:showDocumentProperties', value); },
+      get showDocumentDiscussion() { return props.showDocumentDiscussion; },
+      set showDocumentDiscussion(value) { emit('update:showDocumentDiscussion', value); },
+      get showOutline() { return props.showOutline; },
+      set showOutline(value) { emit('update:showOutline', value); },
+      get outlineOnLeft() { return props.outlineOnLeft; },
+      set outlineOnLeft(value) { emit('update:outlineOnLeft', value); },
+      get toolbarMode() { return props.toolbarMode ?? 'selection'; },
+      set toolbarMode(value) { emit('update:toolbarMode', value); },
+      get shortcuts() { return props.shortcuts ?? defaultShortcutBindings; },
+      set shortcuts(value) { emit('update:shortcuts', value); },
+      patchWorkspaceSetting: (workspaceId, patch) => emit('workspace-setting', workspaceId, patch),
+    }),
+  );
+  fallbackRegistry.registerBatch(builtinBundle, { replace: true });
+
+  // When running without Pinia / kernel factory contributions, include the module-owned declarations directly
+  // from their single source of truth so isolated panel tests still cover calendar & markdown search/render.
+  if (!contributionRegistry) {
+    const planContrib = createPlanSettingsContributions();
+    const markdownContrib = createMarkdownSettingsContributions({
+      get workspace() {
+        return props.workspace;
+      },
+      get capabilities() {
+        return rules.value;
+      },
+      updateCapabilities: (patch) => emit('capability', patch),
+    });
+    fallbackRegistry.registerBatch(
+      {
+        sections: [...planContrib.settingSections, ...markdownContrib.settingSections],
+        settings: [...planContrib.settings, ...markdownContrib.settings],
+      },
+      { replace: true },
+    );
+  }
+
+  function syncExternalContributions() {
+    disposeExternalContributions?.();
+    const externalSections = [
+      ...(contributionRegistry ? contributionRegistry.entries('settingSections') : []),
+      ...(props.extraPages ?? []).map((item) => adaptLegacySettingsPage(item)),
+    ];
+    const seenIds = new Set(externalSections.map((s) => s.id));
+    for (const pluginPage of availablePluginPages.value) {
+      const id = `plugin.${pluginPage.view.pluginId}`;
+      if (seenIds.has(id)) continue;
+      seenIds.add(id);
+      externalSections.push({
+        id,
+        group: 'modules',
+        label: pluginPage.view.pluginName,
+        owner: {
+          kind: 'plugin',
+          id: pluginPage.view.pluginId,
+          name: pluginPage.view.pluginName,
+        },
+        keywords: pluginPage.view.label,
+      });
+    }
+    const settings = contributionRegistry ? [...contributionRegistry.entries('settings')] : [];
+    if (!externalSections.length && !settings.length) {
+      disposeExternalContributions = undefined;
+      return;
+    }
+    disposeExternalContributions = fallbackRegistry.registerBatch(
+      { sections: externalSections, settings },
+      { replace: true },
+    );
+  }
+  watch(
+    [
+      () => props.extraPages,
+      availablePluginPages,
+      () => contributionRegistry?.entries('settingSections'),
+      () => contributionRegistry?.entries('settings'),
+    ],
+    syncExternalContributions,
+    { immediate: true },
+  );
+
+  settingsService = createSettingsService({
+    registry: fallbackRegistry,
+    targetWindow: window,
+    workspaceAccess: {
+      getWorkspace: () => props.workspace,
+      getMode: () => props.mode,
+    },
+  });
+}
+
+const settingsRegistry = settingsService.registry;
+provide(settingsServiceKey, settingsService);
+
+const settingSearchEntries = computed<SettingSearchEntry[]>(() => {
+  // Touch reactive inputs that affect dynamic isVisible / description predicates
+  void props.appearance;
+  void frostActive.value;
+  void splitFonts.value.enabled;
+  void showDeveloperMode.value;
+  void developerModeDescription.value;
+  void displayModeDescription.value;
+  void props.native;
+  void props.mobile;
+  void props.workspace;
+  return buildSettingSearchEntriesFromRegistry(settingsRegistry, {
+    context: pageContext.value,
+    platform: currentPlatform.value,
+    mode: 'legacy',
+  });
+});
 const availableExtraPages = computed(() =>
   (props.extraPages ?? []).filter(
     (item) =>
@@ -231,11 +428,6 @@ const availableExtraPages = computed(() =>
           activeFile: props.activeFile ?? null,
         })),
   ),
-);
-const availablePluginPages = computed(() =>
-  props.workspace
-    ? (props.pluginPages ?? []).filter((item) => item.workspaceId === props.workspace!.id)
-    : [],
 );
 const availablePages = computed(() => [
   ...pages.filter(
@@ -271,6 +463,7 @@ const settingMatchesByPage = computed(() => {
 watch(
   [availablePages, page],
   ([items]) => {
+    if (useRegistryShell.value) return;
     if (!items.some((item) => item.id === page.value)) page.value = 'appearance';
   },
   { immediate: true },
@@ -296,6 +489,12 @@ const scopeLabel = computed(() =>
     : t('个人偏好 · 当前设备'),
 );
 
+function setViaService(key: string, value: unknown, fallback?: () => void) {
+  void settingsService.set(key, value).catch(() => {
+    fallback?.();
+  });
+}
+
 provide(settingsPanelContextKey, {
   props,
   scopeLabel,
@@ -309,28 +508,96 @@ provide(settingsPanelContextKey, {
   showDeveloperMode,
   developerModeDescription,
   splitFonts,
-  emitUpdateDeveloperMode: (value) => emit('update:developerMode', value),
-  emitUpdateDefaultSource: (value) => emit('update:defaultSource', value),
-  emitUpdateTheme: (value) => emit('update:theme', value),
+  emitUpdateDeveloperMode: (value) =>
+    setViaService('general.developerMode', value, () => emit('update:developerMode', value)),
+  emitUpdateDefaultSource: (value) =>
+    setViaService('editor.defaultSource', value ? 'source' : 'visual', () =>
+      emit('update:defaultSource', value),
+    ),
+  emitUpdateTheme: (value) =>
+    setViaService('appearance.colorMode', value, () => emit('update:theme', value)),
   emitAppearance: (selection) => emit('appearance', selection),
-  emitUpdateVisualFontChoice: (value) => emit('update:visualFontChoice', value),
-  emitUpdateCustomFontName: (value) => emit('update:customFontName', value),
-  emitUpdateSplitFontSettings: (value) => emit('update:splitFontSettings', value),
-  emitUpdateRevealMarkdown: (value) => emit('update:revealMarkdown', value),
-  emitUpdateToolbarMode: (value) => emit('update:toolbarMode', value),
-  emitUpdateShortcuts: (value) => emit('update:shortcuts', value),
-  emitUpdateShowPageTitle: (value) => emit('update:showPageTitle', value),
-  emitUpdateShowDocumentProperties: (value) => emit('update:showDocumentProperties', value),
-  emitUpdateShowDocumentDiscussion: (value) => emit('update:showDocumentDiscussion', value),
-  emitUpdateShowOutline: (value) => emit('update:showOutline', value),
-  emitUpdateOutlineOnLeft: (value) => emit('update:outlineOnLeft', value),
-  emitUpdateVisualFontSize: (value) => emit('update:visualFontSize', value),
-  emitUpdateSourceFontSize: (value) => emit('update:sourceFontSize', value),
+  emitUpdateVisualFontChoice: (value) =>
+    setViaService('appearance.documentFont', value, () => emit('update:visualFontChoice', value)),
+  emitUpdateCustomFontName: (value) =>
+    setViaService('appearance.documentFontName', value, () => emit('update:customFontName', value)),
+  emitUpdateSplitFontSettings: (value) =>
+    setViaService('appearance.splitFonts', value, () => emit('update:splitFontSettings', value)),
+  emitUpdateRevealMarkdown: (value) =>
+    setViaService('editor.revealMarkdown', value, () => emit('update:revealMarkdown', value)),
+  emitUpdateAutoSave: (value) =>
+    setViaService('editor.autoSave', value, () => emit('update:autoSave', value)),
+  emitUpdateMinimizeToTray: (value) =>
+    setViaService('general.minimizeToTray', value, () => emit('update:minimizeToTray', value)),
+  emitUpdateToolbarMode: (value) =>
+    setViaService('editor.toolbarMode', value, () => emit('update:toolbarMode', value)),
+  emitUpdateShortcuts: (value) =>
+    setViaService('shortcuts.bindings', value, () => emit('update:shortcuts', value)),
+  emitUpdateShowPageTitle: (value) =>
+    setViaService('editor.showPageTitle', value, () => emit('update:showPageTitle', value)),
+  emitUpdateShowDocumentProperties: (value) =>
+    setViaService('editor.showDocumentProperties', value, () =>
+      emit('update:showDocumentProperties', value),
+    ),
+  emitUpdateShowDocumentDiscussion: (value) =>
+    setViaService('editor.showDocumentDiscussion', value, () =>
+      emit('update:showDocumentDiscussion', value),
+    ),
+  emitUpdateShowOutline: (value) =>
+    setViaService('editor.showOutline', value, () => emit('update:showOutline', value)),
+  emitUpdateOutlineOnLeft: (value) =>
+    setViaService('editor.outlineOnLeft', value, () => emit('update:outlineOnLeft', value)),
+  emitUpdateVisualFontSize: (value) =>
+    setViaService('appearance.visualFontSize', value, () => emit('update:visualFontSize', value)),
+  emitUpdateSourceFontSize: (value) =>
+    setViaService('appearance.sourceFontSize', value, () => emit('update:sourceFontSize', value)),
   emitAction: (value) => emit('action', value),
-  emitCapability: (value) => emit('capability', value),
-  emitUpdateEditorPreferences: (value) => emit('update:editorPreferences', value),
-  emitWorkspaceSetting: (workspaceId, patch) => emit('workspace-setting', workspaceId, patch),
-  emitWorkspaceSettingsReload: () => emit('workspace-settings-reload'),
+  emitCapability: (value) => {
+    if ('mathRecognition' in value) {
+      setViaService('markdown.mathRecognition', value.mathRecognition, () => emit('capability', value));
+      return;
+    }
+    if ('markdownDialect' in value) {
+      setViaService('markdown.dialect', value.markdownDialect, () => emit('capability', value));
+      return;
+    }
+    if ('mathSyntax' in value) {
+      setViaService('markdown.mathSyntax', value.mathSyntax, () => emit('capability', value));
+      return;
+    }
+    if ('bulletListMarker' in value) {
+      setViaService('markdown.bulletListMarker', value.bulletListMarker, () => emit('capability', value));
+      return;
+    }
+    if ('feature' in value) {
+      const key = `markdown.feature.${value.feature}`;
+      if (settingsRegistry.getDefinition(key)) {
+        setViaService(key, value.enabled, () => emit('capability', value));
+        return;
+      }
+    }
+    emit('capability', value);
+  },
+  emitUpdateEditorPreferences: (value) =>
+    setViaService('editor.preferences', value, () => emit('update:editorPreferences', value)),
+  emitWorkspaceSetting: (workspaceId, patch) => {
+    const key = `workspace.${patch.key}`;
+    if (workspaceId === props.workspace?.id && settingsRegistry.getDefinition(key)) {
+      setViaService(key, patch.value, () => emit('workspace-setting', workspaceId, patch));
+      return;
+    }
+    emit('workspace-setting', workspaceId, patch);
+  },
+  emitWorkspaceSettingsReload: () => {
+    emit('workspace-settings-reload');
+    settingsService.notifyExternalChange(
+      settingsRegistry
+        .listDefinitions()
+        .filter((d) => d.scope === 'workspace')
+        .map((d) => d.key),
+      'workspace-reload',
+    );
+  },
   emitWorkspaceExport: (workspaceId) => emit('workspace-export', workspaceId),
   emitWorkspaceDelete: (workspaceId) => emit('workspace-delete', workspaceId),
 });
@@ -361,6 +628,7 @@ watch(search, (value) => {
 watch(
   visiblePages,
   (items) => {
+    if (useRegistryShell.value) return;
     if (items.length && !items.some((item) => item.id === page.value)) page.value = items[0].id;
   },
   { immediate: true },
@@ -392,6 +660,10 @@ onMounted(() =>
   }),
 );
 onBeforeUnmount(() => {
+  if (ownsService) {
+    disposeExternalContributions?.();
+    settingsService.dispose();
+  }
   if (originalFocus?.isConnected) originalFocus.focus();
 });
 
@@ -460,7 +732,26 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
 </script>
 
 <template>
+  <SettingsShell
+    v-if="useRegistryShell"
+    :panel-props="props"
+    :registry="settingsRegistry"
+    :service="settingsService"
+    :page="page"
+    @update:page="page = $event"
+    @close="emit('close')"
+    @open-tab="emit('open-tab', $event)"
+    @open-window="emit('open-window', $event)"
+    @drag-window="emit('drag-window', $event)"
+    @assistant-changed="emit('assistant-changed')"
+    @open-plugin-detail="emit('open-plugin-detail', $event)"
+  >
+    <template #workspace-members-export><slot name="workspace-members-export" /></template>
+    <template #update-panel><slot name="update-panel" /></template>
+    <template #about-extra><slot name="about-extra" /></template>
+  </SettingsShell>
   <ModalBackdrop
+    v-else
     v-surface-motion="!windowed && !tabbed ? 'SettingsPanel:0' : false"
     :active="!windowed && !tabbed"
     class="modal-backdrop settings-backdrop"
@@ -471,7 +762,7 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
     <section
       ref="settingsDialog"
       v-ui-node="settingsUiNode"
-      class="settings-dialog workbench-modal-surface"
+      class="settings-dialog workbench-modal-surface tano-form"
       :class="{ 'settings-tabbed-dialog': tabbed }"
       :data-surface-role="!windowed && !tabbed ? 'dialog' : undefined"
       tabindex="-1"
@@ -667,6 +958,7 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
         />
         <SettingsAboutPage v-else>
           <template #update-panel><slot name="update-panel" /></template>
+          <template #about-extra><slot name="about-extra" /></template>
         </SettingsAboutPage>
       </main>
     </section>

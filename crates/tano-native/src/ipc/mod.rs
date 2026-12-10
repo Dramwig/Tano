@@ -47,12 +47,18 @@ fn desktop_handler(command: &str) -> Option<InvokeHandler> {
     }
     if matches!(
         command,
-        "open_devtools" | "window_list_descriptors" | "window_capture_snapshot"
+        "open_devtools"
+            | "window_list_descriptors"
+            | "window_capture_snapshot"
+            | "window_set_minimize_to_tray"
+            | "window_hide_to_tray"
     ) {
         return Some(tauri::generate_handler![
             window::open_devtools,
             crate::window::capture::window_list_descriptors,
             crate::window::capture::window_capture_snapshot,
+            crate::window::tray::window_set_minimize_to_tray,
+            crate::window::tray::window_hide_to_tray,
         ]);
     }
     if command.starts_with("live_bridge_") {

@@ -5,6 +5,7 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import type { AssistantProposal } from '@tano/protocol';
 import { DemoAdapter } from '../../../workspace/adapter';
 import { configureWorkbench } from '../../../runtime';
+import { createWorkspaceObjectsRuntime } from '../../../objects/runtime';
 import { useWorkspaceStore } from '../../../stores/workspace';
 import TaskProposalPreview from './TaskProposalPreview.vue';
 
@@ -12,7 +13,7 @@ let app: ReturnType<typeof createApp>, pinia: ReturnType<typeof createPinia>, ro
 afterEach(() => { app?.unmount(); root?.remove(); useWorkspaceStore(pinia).dispose(); disposePinia(pinia); });
 it('shows original and new task dates, opens the original and requires acknowledgement for possible duplicates', async () => {
   localStorage.clear(); pinia = configureWorkbench(createPinia(), { adapter: new DemoAdapter(), native: false, mobile: false }); setActivePinia(pinia);
-  const store = useWorkspaceStore(); await store.openWorkspace();
+  const store = useWorkspaceStore(); store.attachObjectsRuntime(createWorkspaceObjectsRuntime()); await store.openWorkspace();
   const original = await store.createObject({ type: 'event', name: '核对发布清单', description: '保留引用', archived: false, properties: { checkable: true, due: '2026-10-03', syncRemoteId: 'remote' } });
   const proposal = reactive<AssistantProposal>({ id: 'suggestion', runId: 'run', workspaceId: store.workspace!.id, kind: 'object', path: original.path,
     fileId: 'a00001', base: original.snapshot.content, content: JSON.stringify({ ...original.object, properties: { ...original.object.properties, due: '2026-10-09' } }), reason: '改期', status: 'ready' });

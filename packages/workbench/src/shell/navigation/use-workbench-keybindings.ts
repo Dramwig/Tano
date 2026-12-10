@@ -3,9 +3,8 @@ import { onBeforeUnmount, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { isElement } from '@tano/editor/dom-realm';
 import type { FileEntry } from '@tano/protocol';
-import type { useAssistantStore } from '../../assistant/store';
+import type { WorkbenchAssistantHandle } from '../contributions/types';
 import type FileTree from '../../files/components/FileTree.vue';
-import { pluginShortcutCommand } from '../../plugins/workbench';
 import type { WorkbenchExtensions } from '../../runtime';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import type { WindowContext } from '../../windows/context';
@@ -16,7 +15,7 @@ import type { MarkdownEditor } from '../workbench-async-components';
 
 export interface WorkbenchKeybindingsDeps {
   store: ReturnType<typeof useWorkspaceStore>;
-  assistant: ReturnType<typeof useAssistantStore>;
+  assistant: WorkbenchAssistantHandle;
   editing: WorkbenchExtensions['editing'];
   activeWindow: Ref<WindowContext>;
   modalWindow?: Ref<WindowContext>;
@@ -38,6 +37,7 @@ export interface WorkbenchKeybindingsDeps {
   modalBusy: Ref<boolean>;
   fileContextMenu: Ref<{ file: FileEntry; x: number; y: number } | null>;
   directoryContextMenu: Ref<{ parent: string; x: number; y: number } | null>;
+  breadcrumbContextMenu: Ref<unknown>;
   outlineContextMenu: Ref<unknown>;
   fileTree: Ref<InstanceType<typeof FileTree> | undefined>;
   selectedEntryIds: Ref<Set<string>>;
@@ -51,6 +51,7 @@ export interface WorkbenchKeybindingsDeps {
   toggleSidebar: () => void;
   closeFileContextMenu: (restoreFocus?: boolean) => void;
   closeDirectoryContextMenu: () => void;
+  closeBreadcrumbContextMenu: (restoreFocus?: boolean) => void;
   closeOutlineContextMenu: () => void;
   fileMutationDisabled: (file: FileEntry) => boolean;
   directoryHasManagedFile: (file: FileEntry) => boolean;
@@ -85,6 +86,7 @@ export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
     modalBusy,
     fileContextMenu,
     directoryContextMenu,
+    breadcrumbContextMenu,
     outlineContextMenu,
     fileTree,
     selectedEntryIds,
@@ -98,6 +100,7 @@ export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
     toggleSidebar,
     closeFileContextMenu,
     closeDirectoryContextMenu,
+    closeBreadcrumbContextMenu,
     closeOutlineContextMenu,
     fileMutationDisabled,
     directoryHasManagedFile,
@@ -188,7 +191,9 @@ export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
         commandPaletteOpened.value = true;
       };
     if (!action && workspace.value) {
-      const command = pluginShortcutCommand(event, store.pluginCommands, shortcuts.value);
+      const command = contributions
+        .service('plugins')
+        ?.matchShortcutCommand(event, store.pluginCommands, shortcuts.value);
       if (command)
         action = () => {
           void store
@@ -299,6 +304,11 @@ export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
     if (event.key === 'Escape' && directoryContextMenu.value) {
       event.preventDefault();
       closeDirectoryContextMenu();
+      return;
+    }
+    if (event.key === 'Escape' && breadcrumbContextMenu.value) {
+      event.preventDefault();
+      closeBreadcrumbContextMenu(true);
       return;
     }
     if (event.key === 'Escape' && outlineContextMenu.value) {

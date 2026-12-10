@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
-import { useMailStore } from '../../stores/mail';
+import { useMailStore } from '../store';
 import type {
   AppendSentPolicy,
   MailAccount,

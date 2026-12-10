@@ -129,7 +129,11 @@ export interface AssistantToolResult {
 /** Ordered display events. Text ranges refer to content; tool outcomes refer to real receipts. */
 export type AssistantActivity =
   | { kind: 'text'; start: number; end: number; phase: 'pending' | 'working' | 'answer' }
-  | { kind: 'tool'; name: string; status: 'running' | 'succeeded' | 'failed' | 'interrupted'; resultIndex?: number }
+  | {
+    kind: 'tool'; name: string; status: 'running' | 'succeeded' | 'failed' | 'interrupted'; resultIndex?: number;
+    /** Bounded, display-only previews of the call arguments and its result (never sent to the model). */
+    input?: string; output?: string;
+  }
   | { kind: 'input'; inputId: string };
 
 export type AssistantTerminationReason = 'completed' | 'cancelled' | 'interrupted' | 'round_limit' | 'no_progress' | 'output_limit' | 'incomplete' | 'empty_response' | 'error';
@@ -398,7 +402,8 @@ export function parseAssistantSession(value: unknown): AssistantSession {
           end = item.end;
           answered = answered || item.phase === 'answer';
         } else if (item.kind === 'tool') {
-          if (!text(item.name, 80) || !item.name || !['running', 'succeeded', 'failed', 'interrupted'].includes(item.status))
+          if (!text(item.name, 80) || !item.name || !['running', 'succeeded', 'failed', 'interrupted'].includes(item.status) ||
+              (item.input !== undefined && !text(item.input, 8_000)) || (item.output !== undefined && !text(item.output, 8_000)))
             throw new Error('助手执行过程工具格式无效');
           if (item.status === 'succeeded' || item.status === 'failed') {
             const result = message.toolResults?.[item.resultIndex!];

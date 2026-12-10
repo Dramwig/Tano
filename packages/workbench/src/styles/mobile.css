@@ -17,6 +17,7 @@
 .touch-layout .sidebar-navigation { overflow-x: auto; flex-shrink: 0; }
 .touch-layout .tree-row { -webkit-touch-callout: none; }
 .touch-layout .sidebar-resize-handle { width: 12px; right: -6px; }
+.touch-layout .assistant-sidebar-resize-handle { width: 13px; left: -7px; }
 .touch-layout .topbar { padding-inline: 8px; gap: 4px; }
 .touch-layout .topbar-right,
 .touch-layout .document-tool-buttons { gap: 0; }
@@ -91,7 +92,8 @@
   background: #0f0f0f40;
 }
 .compact-layout .app-shell:not(.sidebar-hidden) .main-column { margin-left: 0; min-width: 0; width: 100%; }
-.compact-layout .sidebar-resize-handle { display: none; }
+.compact-layout .sidebar-resize-handle,
+.compact-layout .assistant-sidebar-resize-handle { display: none; }
 .compact-layout .breadcrumb-workspace { display: none; }
 .compact-layout .assistant-panel:not(.assistant-panel-fullscreen) {
   position: absolute;

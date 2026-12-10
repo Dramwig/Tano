@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { installInteractionMotion } from '@tano/editor/motion';
+import { installOverlayScrollbars } from '@tano/editor/overlay-scrollbar';
 import {
   defaultEditorPreferences,
   normalizeChineseInput,
@@ -18,6 +19,8 @@ import {
 } from '../appearance/editor-font';
 import { featureChannel } from '../features';
 import { fileIconRegistryKey, FileIconRegistry } from '../file-icons/registry';
+import { t, uiLocale } from '../i18n/i18n';
+import { nativeInvoke } from '../platform/native-bridge';
 import {
   GlassWallpaperController,
   indexedDbWallpaperStore,
@@ -373,10 +376,12 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
   // Delegated press/hover springs for every button in the workbench and its
   // teleported surfaces (dialogs, menus, settings).
   let disposeInteractionMotion: (() => void) | undefined;
+  let disposeOverlayScrollbars: (() => void) | undefined;
   onMounted(() => {
     disposeInteractionMotion = installInteractionMotion();
+    disposeOverlayScrollbars = installOverlayScrollbars();
   });
-  onBeforeUnmount(() => disposeInteractionMotion?.());
+  onBeforeUnmount(() => { disposeInteractionMotion?.(); disposeOverlayScrollbars?.(); });
 
   const systemThemeMedia = window.matchMedia?.('(prefers-color-scheme: dark)');
   const onSystemThemeChange = () => {
@@ -389,6 +394,8 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
   // Editor & UI preferences
   const defaultSource = ref(readPreference('defaultSource', false));
   const revealMarkdown = ref(readPreference('revealMarkdown', true));
+  const autoSave = ref(readPreference('autoSave', true));
+  const minimizeToTray = ref(readPreference('minimizeToTray', false));
   const toolbarMode = ref(parseToolbarMode(readTextPreference('toolbarMode')));
   const shortcuts = ref(readShortcutBindings());
   watch(shortcuts, saveShortcutBindings, { deep: true });
@@ -418,6 +425,42 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
     if (!editing.active && !editing.activeBusy) onDefaultSourceChange(value, previous);
   });
   watch(revealMarkdown, (value) => savePreference('revealMarkdown', value));
+  watch(
+    autoSave,
+    (value) => {
+      savePreference('autoSave', value);
+      store.setAutoSave(value);
+    },
+    { immediate: true },
+  );
+  function syncAutoSavePreference(event: StorageEvent) {
+    if (event.key === 'tano.preference.autoSave' || event.key === null)
+      autoSave.value = readPreference('autoSave', true);
+  }
+  onMounted(() => window.addEventListener('storage', syncAutoSavePreference));
+  onBeforeUnmount(() => window.removeEventListener('storage', syncAutoSavePreference));
+
+  const runtime = useWorkbenchRuntime();
+  watch(
+    [minimizeToTray, uiLocale],
+    ([enabled]) => {
+      savePreference('minimizeToTray', enabled);
+      if (runtime.native && !runtime.mobile) {
+        void nativeInvoke('window_set_minimize_to_tray', {
+          enabled,
+          showLabel: t('显示主窗口'),
+          quitLabel: t('退出同页'),
+        }).catch(() => {});
+      }
+    },
+    { immediate: true },
+  );
+  function syncMinimizeToTrayPreference(event: StorageEvent) {
+    if (event.key === 'tano.preference.minimizeToTray' || event.key === null)
+      minimizeToTray.value = readPreference('minimizeToTray', false);
+  }
+  onMounted(() => window.addEventListener('storage', syncMinimizeToTrayPreference));
+  onBeforeUnmount(() => window.removeEventListener('storage', syncMinimizeToTrayPreference));
 
   const visualFontChoice = ref<VisualFontChoice>(
     parseVisualFontChoice(readTextPreference('visualFontChoice')),
@@ -635,6 +678,8 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
     theme,
     defaultSource,
     revealMarkdown,
+    autoSave,
+    minimizeToTray,
     toolbarMode,
     shortcuts,
     shortcutHint,

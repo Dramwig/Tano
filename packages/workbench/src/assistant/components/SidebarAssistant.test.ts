@@ -11,7 +11,7 @@ import SidebarAssistant from './SidebarAssistant.vue';
 const cleanups: (() => void | Promise<void>)[] = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); localStorage.clear(); });
 
-it('filters workspace sessions, preserves drafts and prevents replacing a running session', async () => {
+it('filters workspace sessions, preserves drafts and allows switching while a session runs in the background', async () => {
   const pinia = configureWorkbench(createPinia(), { adapter: new DemoAdapter(), native: false, mobile: false });
   cleanups.push(() => disposePinia(pinia));
   const workspace = useWorkspaceStore(pinia);
@@ -26,18 +26,27 @@ it('filters workspace sessions, preserves drafts and prevents replacing a runnin
   assistant.prompt = '尚未发送';
   const root = document.createElement('div'); document.body.append(root);
   const app = createApp(SidebarAssistant).use(pinia); app.mount(root);
-  cleanups.push(() => { assistant.busy = false; app.unmount(); root.remove(); });
+  cleanups.push(() => { assistant.stopAll(); assistant.selectSession('first'); assistant.busy = false; app.unmount(); root.remove(); });
   expect(root.textContent).not.toContain('其他工作区');
   expect(root.querySelectorAll('.assistant-navigation-session')).toHaveLength(2);
   openAssistantPage(workspace, assistant);
   expect(assistant.prompt).toBe('尚未发送');
   expect(assistant.fullscreenTabId).toBe(ASSISTANT_TAB_ID);
   assistant.busy = true;
-  openAssistantPage(workspace, assistant, 'second');
-  openAssistantPage(workspace, assistant, undefined, true);
-  expect(assistant.session?.id).toBe('first');
   await nextTick();
-  expect(root.querySelector<HTMLButtonElement>('.assistant-navigation-new')?.disabled).toBe(true);
+  expect(root.querySelector<HTMLButtonElement>('.assistant-navigation-new')?.disabled).toBe(false);
+  expect(root.querySelector('.assistant-navigation-running')).not.toBeNull();
+  openAssistantPage(workspace, assistant, 'second');
+  expect(assistant.session?.id).toBe('second');
+  expect(assistant.busy).toBe(false);
+  expect(assistant.isSessionBusy('first')).toBe(true);
+  openAssistantPage(workspace, assistant, undefined, true);
+  expect(assistant.session?.id).not.toBe('first');
+  expect(assistant.session?.id).not.toBe('second');
+  expect(assistant.busy).toBe(false);
+  assistant.selectSession('first');
+  expect(assistant.prompt).toBe('尚未发送');
+  expect(assistant.busy).toBe(true);
   assistant.busy = false;
   const input = root.querySelector('input')!; input.value = '研究'; input.dispatchEvent(new Event('input'));
   await nextTick();

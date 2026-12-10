@@ -9,8 +9,7 @@ import {
   type WorkspaceLayout,
   type WorkspaceSession,
 } from '@tano/protocol';
-import type { createDataTableController } from '../data-tables/data-table-controller';
-import { isTableTab, tableFileId, tableTabId } from '../data-tables/data-tables';
+import { isTableTab, tableFileId, tableTabId, type WorkspaceDataTableHost } from './workspace-data-table-port';
 import type { useDocumentIndex } from '../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
 import { layoutPanes, restoreLayout } from '../shell/layout/pane-layout';
@@ -24,7 +23,7 @@ export interface WorkspaceSessionDeps {
   fileRegistry: Ref<FileRegistry | null>;
   documents: Ref<OpenDocument[]>;
   documentIndex: ReturnType<typeof useDocumentIndex>;
-  dataTables: ReturnType<typeof createDataTableController>;
+  dataTables: WorkspaceDataTableHost;
   tabsLayout: ReturnType<typeof createWorkspaceTabsLayout>;
   tabIds: Ref<string[]>;
   tabAliases: Ref<Map<string, string>>;

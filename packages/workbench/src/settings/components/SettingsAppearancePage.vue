@@ -96,7 +96,7 @@ const { preferences: helpPreferences, setEnabled: setHelpEnabled } = useHelpPref
         <Monitor :size="13" /><span>{{ scopeLabel }}</span>
       </div>
     </div>
-    <p class="settings-lead">{{ t('外观默认用于当前用户的所有工作区，也可为此工作区单独设置。') }}</p>
+    <p class="settings-lead">{{ t('适用于这台设备上的所有工作区，仅影响你的显示效果。') }}</p>
 
     <section class="settings-section" :aria-label="t('常规')">
       <h3>{{ t('常规') }}</h3>
@@ -128,6 +128,23 @@ const { preferences: helpPreferences, setEnabled: setHelpEnabled } = useHelpPref
             <span />
           </button>
         </div>
+        <div v-if="props.native && !props.mobile" class="settings-row" data-settings-key="appearance-minimize-to-tray">
+          <div>
+            <strong>{{ t('关闭窗口时最小化到系统托盘') }}</strong>
+            <p>{{ t('点击主窗口关闭按钮时隐藏到系统托盘而非退出，可点击托盘图标恢复或右键退出。') }}</p>
+          </div>
+          <button
+            type="button"
+            class="settings-switch"
+            :class="{ on: props.minimizeToTray === true }"
+            role="switch"
+            :aria-checked="props.minimizeToTray === true"
+            :aria-label="t('关闭窗口时最小化到系统托盘')"
+            @click="ctx.emitUpdateMinimizeToTray(props.minimizeToTray !== true)"
+          >
+            <span />
+          </button>
+        </div>
       </div>
     </section>
 
@@ -153,24 +170,6 @@ const { preferences: helpPreferences, setEnabled: setHelpEnabled } = useHelpPref
     <section class="settings-section" :aria-label="t('主题与风格')">
       <h3>{{ t('主题与风格') }}</h3>
       <div class="settings-card" data-surface-role="section">
-        <div v-if="props.appearance" class="settings-row" data-settings-key="appearance-scope">
-          <div>
-            <strong>{{ t('为此工作区单独设置') }}</strong>
-            <p>{{ t(props.appearance.scope === 'workspace' ? '仅覆盖配色、图标、布局、材质和形态；关闭后恢复用户默认。' : '外观各项使用用户默认；其他工作区会沿用这些选择。') }}</p>
-          </div>
-          <button
-            type="button"
-            class="settings-switch"
-            :class="{ on: props.appearance.scope === 'workspace' }"
-            role="switch"
-            :aria-label="t('为此工作区单独设置')"
-            :aria-checked="props.appearance.scope === 'workspace'"
-            :disabled="!props.appearance.workspaceId"
-            @click="ctx.emitAppearance({ workspaceId: props.appearance.workspaceId, kind: 'scope', id: props.appearance.scope === 'workspace' ? 'user' : 'workspace' })"
-          >
-            <span />
-          </button>
-        </div>
         <div class="settings-row" data-settings-key="appearance-theme">
           <div>
             <strong>{{ t('显示模式') }}</strong>

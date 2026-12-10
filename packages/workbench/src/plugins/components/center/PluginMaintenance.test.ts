@@ -6,6 +6,7 @@ import type { PluginPackageUsage } from '@tano/protocol';
 import { DemoAdapter } from '../../../workspace/adapter';
 import { configureWorkbench } from '../../../runtime';
 import { useWorkspaceStore } from '../../../stores/workspace';
+import { createWorkspacePluginsState } from '../../runtime/workspace-plugins-state';
 import PluginMaintenance from './PluginMaintenance.vue';
 import PluginRepositoryStorage from './PluginRepositoryStorage.vue';
 
@@ -19,7 +20,7 @@ async function mountStorage(load: () => Promise<PluginPackageUsage>, canManage =
   localStorage.clear(); pinia = createPinia();
   configureWorkbench(pinia, { adapter: new DemoAdapter({ files: {} }), native: false, mobile: false,
     plugins: { repository: { load: vi.fn(), publish: vi.fn(), usage: load, remove } } });
-  setActivePinia(pinia); store = useWorkspaceStore(); await store.initialize();
+  setActivePinia(pinia); store = useWorkspaceStore(); store.attachPluginsRuntime(createWorkspacePluginsState); await store.initialize();
   store.workspace!.canManagePlugins = canManage;
   const plugin = ref('example');
   root = document.createElement('div'); document.body.append(root);
@@ -84,7 +85,7 @@ it('gates developer cache, watch, and logs inside PluginMaintenance behind devel
   localStorage.clear(); pinia = createPinia();
   configureWorkbench(pinia, { adapter: new DemoAdapter({ files: {} }), native: false, mobile: false,
     plugins: { repository: { load: vi.fn(), publish: vi.fn(), usage: load } } });
-  setActivePinia(pinia); store = useWorkspaceStore(); await store.initialize();
+  setActivePinia(pinia); store = useWorkspaceStore(); store.attachPluginsRuntime(createWorkspacePluginsState); await store.initialize();
   store.workspace!.canManagePlugins = true;
   const devMode = ref(false);
   root = document.createElement('div'); document.body.append(root);

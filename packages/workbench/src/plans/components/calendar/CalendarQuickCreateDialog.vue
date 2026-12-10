@@ -7,7 +7,7 @@ import { t } from '../../../i18n/i18n';
 import { useWindowContext } from '../../../windows/context';
 import ModalBackdrop from '../../../shell/components/ModalBackdrop.vue';
 import type { PlanScope } from '../../../stores/plans';
-import { usePlanSyncStore } from '../../../stores/plan-sync';
+import { usePlanSyncStore } from '../../../plan-sync/store';
 import type { PlanDateValue } from '../../plan-date';
 import PlanDateField from '../PlanDateField.vue';
 

@@ -52,6 +52,7 @@ it.each([
   ['toggleSource', '切换源码模式', 'Ctrl+Shift+E'],
   ['toggleMarkdownReveal', '光标展开源码', 'Ctrl+Shift+M'],
   ['toggleAssistant', '打开或关闭同页助手', 'Ctrl+Shift+A'],
+  ['voiceInput', '语音输入', 'Ctrl+Shift+D'],
 ] as const)('edits, clears, and restores the %s shortcut', async (id, label, keys) => {
   const bindings = mountSettings();
   expect(button(`设置${label}快捷键`).textContent).toBe(keys);
@@ -135,4 +136,38 @@ it('clears, restores individual bindings, and restores all defaults', async () =
   await record('查找文档', 'j', { ctrlKey: true, shiftKey: true });
   button('恢复查找文档默认快捷键').click(); await nextTick();
   expect(bindings.value.findDocument).toBe('Mod+K');
+});
+
+it('renders the shortcut filter as a composite tano-field, matches key labels, and clears on Escape without closing settings', async () => {
+  root = document.createElement('div'); document.body.append(root);
+  const bindings = ref({ ...defaultShortcutBindings });
+  app = createApp({ render: () => h(ShortcutSettings, {
+    bindings: bindings.value,
+    initialFilter: '',
+    onChange: (value: ShortcutBindings) => { bindings.value = value; },
+  }) });
+  app.mount(root);
+  await nextTick();
+
+  const wrapper = root.querySelector<HTMLElement>('.settings-shortcut-filter')!;
+  expect(wrapper.classList.contains('tano-field')).toBe(true);
+  const input = wrapper.querySelector<HTMLInputElement>('input[type="search"]')!;
+
+  input.value = 'Ctrl+K';
+  input.dispatchEvent(new Event('input'));
+  await nextTick();
+  expect([...root.querySelectorAll('.shortcut-settings-row')].map(row => row.getAttribute('data-settings-key'))).toEqual(['shortcut-findDocument']);
+
+  input.value = 'zzzz-no-match';
+  input.dispatchEvent(new Event('input'));
+  await nextTick();
+  expect(root.querySelector('.settings-search-empty')?.textContent).toContain('没有找到匹配的快捷键');
+
+  let bubbled = 0;
+  root.addEventListener('keydown', () => { bubbled++; });
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await nextTick();
+  expect(bubbled).toBe(0);
+  expect(input.value).toBe('');
+  expect(root.querySelector('.settings-search-empty')).toBeNull();
 });

@@ -3,7 +3,7 @@ import { computed, defineAsyncComponent, inject, watch } from 'vue';
 import { t } from '../i18n/i18n';
 import { mobile, nativeOs } from '../platform/platform';
 import { getNativeWindowByLabel } from '../platform/native-bridge';
-import { AssistantPanel } from '../shell/workbench-async-components';
+import { useWorkbenchContributions } from '../shell/contributions/registry';
 import { workbenchDocumentsKey, workbenchPrefsKey, workbenchShellKey } from '../shell/workbench-context';
 import { layoutPanes } from '../shell/layout/pane-layout';
 import AppTooltip from '../shell/components/AppTooltip.vue';
@@ -16,6 +16,7 @@ const UiTreeInspectorWindow = defineAsyncComponent(
   () => import('../ui-tree/components/UiTreeInspectorWindow.vue'),
 );
 
+const contributions = useWorkbenchContributions();
 const workbench = inject(workbenchShellKey);
 const prefs = inject(workbenchPrefsKey);
 const documents = inject(workbenchDocumentsKey);
@@ -57,11 +58,13 @@ watch(() => entries.value.map(entry => {
         <WorkbenchSettings v-if="entry.kind === 'settings'" windowed />
         <UiTreeInspectorWindow v-else-if="entry.kind === 'devtools'" />
         <div v-else-if="entry.kind === 'assistant'" class="assistant-windowed-shell">
-          <AssistantPanel
-            v-if="workbench.assistant.available"
+          <component
+            :is="contributions.get('regions', 'assistant-window')?.component"
+            v-if="workbench.assistant.available && contributions.get('regions', 'assistant-window')"
             windowed
             :can-open-window="workbench.native && !mobile"
             :toggle-shortcut="prefs.shortcuts.toggleAssistant"
+            :voice-shortcut="prefs.shortcuts.voiceInput"
             @open-reference="workbench.openReference"
             @reveal-selection="documents.revealAssistantSelection"
             @open-settings="openAssistantSettings"
@@ -73,7 +76,7 @@ watch(() => entries.value.map(entry => {
                 :actions="workbench.extensionActions"
               />
             </template>
-          </AssistantPanel>
+          </component>
         </div>
         <div v-else class="app-shell sidebar-hidden">
           <div class="main-column"><WorkbenchPanes /></div>

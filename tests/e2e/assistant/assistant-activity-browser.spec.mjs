@@ -147,8 +147,10 @@ for (const locale of ['zh-CN', 'en-US']) test(`keeps waiting work open and repor
   await expect(process).not.toHaveAttribute('open');
   const summary = panel.locator('.assistant-run-summary');
   await expect(summary).toContainText(locale === 'en-US' ? 'Request round limit reached' : '已达到请求轮数上限');
-  await expect(summary).toContainText(locale === 'en-US' ? 'Saved changes' : '已保存的修改');
-  await expect(summary.locator('li')).toHaveText(['applied.md', 'ready.md', 'unknown.md']);
+  await expect(summary.locator('li')).toHaveCount(0);
+  const changeList = panel.locator('.assistant-change-list');
+  await changeList.locator('.change-list-toggle').click();
+  await expect(changeList.locator('.change-file-name')).toHaveText(['applied.md', 'ready.md', 'unknown.md']);
   await expect(panel.locator('.assistant-message-assistant > .assistant-answer')).toHaveCount(0);
   await expect(panel.getByRole('button', { name: locale === 'en-US' ? 'Copy assistant answer' : '复制助手回答', exact: true })).toBeDisabled();
   await page.screenshot({ path: testInfo.outputPath(`assistant-incomplete-${locale}.png`) });

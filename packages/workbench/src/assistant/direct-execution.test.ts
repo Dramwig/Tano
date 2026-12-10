@@ -5,6 +5,8 @@ import type { AssistantRequest, AssistantSession, AssistantTransport } from '@ta
 import { parseAssistantSession, parseObject } from '@tano/protocol';
 import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench } from '../runtime';
+import { createWorkspaceObjectsRuntime } from '../objects/runtime';
+import { createWorkspaceAssistantBridge } from './context/workspace-bridge';
 import { useWorkspaceStore } from '../stores/workspace';
 import { useAssistantStore } from './store';
 
@@ -25,7 +27,7 @@ beforeEach(async () => {
       chunk(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
     } };
   pinia = configureWorkbench(createPinia(), { adapter, native: false, mobile: false, assistant: transport }); setActivePinia(pinia);
-  workspace = useWorkspaceStore(); await workspace.openWorkspace(); assistant = useAssistantStore();
+  workspace = useWorkspaceStore(); workspace.attachObjectsRuntime(createWorkspaceObjectsRuntime()); workspace.attachAssistantBridge(createWorkspaceAssistantBridge); await workspace.openWorkspace(); assistant = useAssistantStore();
   await vi.waitFor(() => expect(assistant.loading).toBe(false)); await assistant.selectModel('test');
   saved = [];
 });

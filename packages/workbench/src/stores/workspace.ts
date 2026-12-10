@@ -7,13 +7,12 @@ import {
   type RecentWorkspace,
   type Workspace,
 } from '@tano/protocol';
-import { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
-import { createDataTableController } from '../data-tables/data-table-controller';
+import { createWorkspaceAssistantHost } from './workspace-assistant-port';
+import { createWorkspaceDataTableHost } from './workspace-data-table-port';
 import { useDocumentIndex } from '../documents/document-index';
 import { createDocumentSession, documentDirty as dirty, type OpenDocument } from '../documents/document-session';
 import { optimisticFiles } from '../files/optimistic-files';
 import { createHelpEditQueue } from '../help/help-edit-queue';
-import type { InstalledObjectPlugin } from '../plugins/workspace-plugins';
 import { useWorkbenchRuntime } from '../runtime';
 import { layoutDirty } from '../workspace/workspace-document-layout';
 import { WorkspaceLifecycle } from '../workspace/workspace-lifecycle';
@@ -21,7 +20,7 @@ import { createWorkspaceDocumentIO } from './workspace-document-io';
 import { createWorkspaceFileOps } from './workspace-file-ops';
 import { createWorkspaceKnowledge } from './workspace-knowledge';
 import { createWorkspaceLifecycle } from './workspace-lifecycle';
-import { createWorkspacePluginsState } from './workspace-plugins-state';
+import { createWorkspacePluginsHost, type InstalledObjectPlugin } from './workspace-plugins-port';
 import { createWorkspacePolicy } from './workspace-policy';
 import { createWorkspaceSession } from './workspace-session';
 import { createWorkspaceTabsLayout } from './workspace-tabs-layout';
@@ -73,6 +72,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const fatal = ref('');
   const recent = ref<RecentWorkspace[]>([]);
   const sessionError = ref('');
+  const autoSave = ref(true);
 
   let chain: Promise<unknown> = Promise.resolve();
   let disposed = false;
@@ -135,13 +135,14 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     return visibleWorkspace.value?.files.find((entry) => entry.id === file.id)?.path ?? file.path;
   }
 
-  const dataTables = createDataTableController({
+  const dataTables = createWorkspaceDataTableHost({
     adapter,
     workspace: () => workspace.value,
     serial,
     refresh: async () => {
       workspace.value = await adapter.refresh();
     },
+    autoSave: () => autoSave.value,
   });
 
   const workspaceLifecycle = new WorkspaceLifecycle(
@@ -199,10 +200,10 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     activity,
     loadWorkspacePart,
     refreshPlugins: (current) => plugins.refreshPlugins(current),
-    disposePluginExecutor: () => plugins.pluginExecutor.dispose(),
+    disposePluginExecutor: () => plugins.disposeExecutor(),
   });
 
-  const plugins = createWorkspacePluginsState({
+  const plugins = createWorkspacePluginsHost({
     adapter,
     runtime,
     workspace,
@@ -238,6 +239,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     dataTables,
     installedPlugins,
     pluginViews: plugins.pluginViews,
+    isPluginPreviewTab: plugins.isPreviewTab,
+    findPluginCatalogManifest: plugins.findCatalogManifest,
+    pluginCatalogDetailTabIds: plugins.catalogDetailTabIds,
     activePluginSidebar,
     workspaceLoading,
     restoringDocuments,
@@ -254,7 +258,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     openFile: (file, options) => docIO.openFile(file, options),
   });
 
-  const assistantBridge = createWorkspaceAssistantBridge({
+  const assistantBridge = createWorkspaceAssistantHost({
     adapter,
     workspace,
     fileRegistry,
@@ -379,11 +383,16 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     fileOps,
     helpEdits,
     journal: session.journal,
+    autoSave,
     hooks,
     isDisposed: () => disposed,
     layoutPending,
     serial,
     saveInternal,
+    invalidate: (id) => {
+      knowledge.referenceDocumentCache.delete(id);
+    },
+    activity,
     report,
   });
 
@@ -437,6 +446,16 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       documents.value.some((d) => (dirty(d) || layoutPending(d)) && !d.conflict),
   );
 
+  function setAutoSave(enabled: boolean) {
+    autoSave.value = enabled;
+    if (!enabled) {
+      docIO.clearSaveTimer();
+      dataTables.clearTimer();
+    } else if (pending.value) {
+      void docIO.flush();
+    }
+  }
+
   function dispose() {
     disposed = true;
     helpEdits.dispose();
@@ -449,6 +468,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   return {
     dataTableRecords: dataTables.records,
     dataTableErrors: dataTables.errors,
+    attachDataTables: dataTables.attach,
     editDataTable: dataTables.edit,
     undoDataTable: dataTables.undo,
     retryDataTable: dataTables.retry,
@@ -469,11 +489,14 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     panes: tabsLayout.panes,
     activePaneId: tabsLayout.activePaneId,
     paneDrop: tabsLayout.paneDrop,
+    paneDropTabId: tabsLayout.paneDropTabId,
     detachingTabId: tabsLayout.detachingTabId,
     focusPane: tabsLayout.focusPane,
     dockTab: tabsLayout.dockTab,
     resizeSplit: tabsLayout.resizeSplit,
     installedPlugins,
+    attachPluginsRuntime: plugins.attach,
+    attachAssistantBridge: assistantBridge.attach,
     installedPluginWorkspace: plugins.installedPluginWorkspace,
     personalCodePluginPolicy: plugins.personalCodePluginPolicy,
     pluginRuntime: plugins.pluginRuntime,
@@ -481,14 +504,14 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     userPluginIntegrities: plugins.userPluginIntegrities,
     canManagePlugins: plugins.canManagePlugins,
     canManageSettings: policy.canManageSettings,
-    authorizePlugin: plugins.pluginServices.authorizePlugin,
-    restartPlugin: plugins.pluginServices.restartPlugin,
-    rollbackPlugin: plugins.pluginServices.rollbackPlugin,
+    authorizePlugin: plugins.authorizePlugin,
+    restartPlugin: plugins.restartPlugin,
+    rollbackPlugin: plugins.rollbackPlugin,
     pluginDevelopment: plugins.pluginDevelopment,
-    startPluginDevelopment: (id: string, url: string) => plugins.pluginDeveloper.start(id, url),
-    stopPluginDevelopment: () => plugins.pluginDeveloper.stop(),
+    startPluginDevelopment: plugins.startPluginDevelopment,
+    stopPluginDevelopment: plugins.stopPluginDevelopment,
     pluginStorageUsage: (id: string) =>
-      plugins.pluginExecutor.storageUsage(workspace.value?.id ?? '', id),
+      plugins.pluginStorageUsage(workspace.value?.id ?? '', id),
     pluginRepositoryAvailable: !!runtime.plugins?.repository?.usage,
     pluginCatalogSource: runtime.plugins?.catalog?.source ?? '',
     pluginConnectionStorageLabel: runtime.plugins?.connections?.storageLabel ?? '',
@@ -496,16 +519,16 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     loadPluginConnections: plugins.loadPluginConnections,
     savePluginConnection: plugins.savePluginConnection,
     removePluginConnection: plugins.removePluginConnection,
-    loadPluginCatalog: plugins.pluginServices.loadPluginCatalog,
-    installCatalogRelease: plugins.pluginServices.installCatalogRelease,
+    loadPluginCatalog: plugins.loadPluginCatalog,
+    installCatalogRelease: plugins.installCatalogRelease,
     canRemovePluginPackage: !!runtime.plugins?.repository?.remove,
     removePluginPackage: plugins.removePluginPackage,
     loadPluginPackageUsage: plugins.loadPluginPackageUsage,
     clearPluginLogs: plugins.clearPluginLogs,
-    cachePluginPackage: plugins.pluginServices.cachePluginPackage,
+    cachePluginPackage: plugins.cachePluginPackage,
     setPluginEditor: plugins.setPluginEditor,
     pluginError: plugins.pluginError,
-    changePlugin: plugins.pluginServices.changePlugin,
+    changePlugin: plugins.changePlugin,
     relations: knowledge.relations,
     relationError: knowledge.relationError,
     relationDefinitions: knowledge.relationDefinitions,
@@ -521,6 +544,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     assistantReferenceContext: assistantBridge.assistantReferenceContext,
     createObject: knowledge.createObject,
     updateObject: knowledge.updateObject,
+    attachObjectsRuntime: knowledge.attachObjectsRuntime,
+    attachTaskRepeatRuntime: knowledge.attachTaskRepeatRuntime,
     templates: knowledge.templates,
     writeTemplate: knowledge.writeTemplate,
     repeatPreview: knowledge.repeatPreview,
@@ -564,6 +589,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     isWeb,
     pending,
     dirty,
+    autoSave,
+    setAutoSave,
     initialize: lifecycle.initialize,
     refreshWorkspaces: lifecycle.refreshWorkspaces,
     openWorkspace: lifecycle.openWorkspace,
@@ -674,6 +701,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     placeTab: tabsLayout.placeTab,
     close: docIO.close,
     resolveConflict: docIO.resolveConflict,
+    applyConflictResolution: docIO.applyConflictResolution,
     reveal: lifecycle.reveal,
     dispose,
     report,

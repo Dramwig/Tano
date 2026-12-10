@@ -10,19 +10,42 @@ export const SANDBOX_LIMITS = Object.freeze({
   startupMs: 15_000,
   approvalMs: 120_000,
   probeMs: 2_000,
+  maxViews: 16,
+  maxAssets: 256,
+  maxAssetBytes: 4 * 1024 * 1024,
+  maxTotalAssetBytes: 16 * 1024 * 1024,
 });
 
 export const SANDBOX_HEARTBEAT = Object.freeze({ intervalMs: 350, timeoutMs: 500, misses: 3 });
 
+export type SandboxUiBundle = Readonly<{ html: string; css: string; source: string }>;
+
+export interface SandboxAssetEntry {
+  /** Normalized relative asset path inside the module package (no leading '/', '..', or '.tano/'). */
+  readonly path: string;
+  /** Lowercase SHA-256 hex digest of the raw binary asset bytes. */
+  readonly digest: string;
+  /** Exact byte size of the external binary asset. */
+  readonly bytes: number;
+  /** Optional IANA MIME type hint. */
+  readonly mimeType?: string;
+}
+
 export interface SandboxedModulePackage {
   readonly manifest: ModuleManifest;
   readonly worker: string;
-  readonly ui?: Readonly<{ html: string; css: string; source: string }>;
+  readonly ui?: SandboxUiBundle;
+  /** Named UI bundles for multi-view modules (compatible alongside single-view `ui`). */
+  readonly views?: Readonly<Record<string, SandboxUiBundle>>;
+  /** Content-addressed external binary asset manifest (stored outside `sourceBytes`). */
+  readonly assets?: readonly SandboxAssetEntry[];
 }
 
 export type SandboxCall =
   | { kind: 'capability'; name: string; method: string; args: readonly unknown[] }
-  | { kind: 'provide'; name: string; methods: readonly string[] };
+  | { kind: 'provide'; name: string; methods: readonly string[] }
+  | { kind: 'subscribe'; name: string; event: string }
+  | { kind: 'unsubscribe'; name: string; event: string };
 
 export interface SandboxProbe {
   textPreview?: string;
@@ -40,12 +63,21 @@ export interface SandboxHost {
   onFailure(error: unknown): void;
 }
 
+export interface SandboxExecutorLimits {
+  readonly messageBytes?: number;
+  readonly concurrent?: number;
+  readonly callsPerSecond?: number;
+  readonly approvalMs?: number;
+  readonly rpcMs?: number;
+}
+
 export interface SandboxInstance {
   readonly ready: Promise<void>;
-  call(name: string, method: string, args: readonly unknown[]): Promise<unknown>;
+  call(name: string, method: string, args: readonly unknown[], timeoutMs?: number): Promise<unknown>;
   ping(): Promise<void>;
   probe(): Promise<SandboxProbe | undefined>;
   emitEvent?(name: string, payload: unknown): void;
+  emitCapabilityEvent?(capability: string, event: string, payload: unknown): void;
   terminate(): void;
   /** Executors can offer a bounded graceful shutdown for healthy modules. */
   dispose?(): void | Promise<void>;

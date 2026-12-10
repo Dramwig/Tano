@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { inject } from 'vue';
+import { loadingComponent } from '../../shell/loading-component';
 import { workbenchShellKey } from '../../shell/workbench-context';
-import { SidebarPlan } from '../../shell/workbench-async-components';
+
+const SidebarPlan = loadingComponent(() => import('../components/SidebarPlan.vue'), 'tree');
 
 const shell = inject(workbenchShellKey);
 if (!shell) throw new Error('Workbench context is required');

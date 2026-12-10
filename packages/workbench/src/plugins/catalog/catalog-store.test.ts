@@ -5,11 +5,22 @@ import { canonicalPluginJson, parsePluginPackage, type PluginCatalogRelease } fr
 import { DemoAdapter } from '../../workspace/adapter';
 import { configureWorkbench } from '../../runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
+import { createWorkspacePluginsState } from '../runtime/workspace-plugins-state';
 import { documentOverviewPlugin } from '../example';
 import { pluginIntegrity } from './packages';
 import type { PluginCatalogProvider } from './catalog';
 
-vi.mock('../sandbox/sandbox', () => ({ createPluginSandbox: () => ({ send: vi.fn(), dispose: vi.fn() }) }));
+vi.mock('../kernel/plugin-sandbox-executor', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../kernel/plugin-sandbox-executor')>();
+  return {
+    ...actual,
+    createDefaultPluginKernelExecutor: (options?: { onPluginReadySync?: (moduleId: string) => void }) =>
+      actual.createManagedPluginSandboxController(
+        actual.adaptLegacySandboxFactoryToKernelExecutor(() => ({ send: vi.fn(), dispose: vi.fn() }), options),
+        { wrapWithTanoShim: false },
+      ),
+  };
+});
 let store: ReturnType<typeof useWorkspaceStore>;
 afterEach(() => { store?.dispose(); store?.$dispose(); vi.restoreAllMocks(); });
 async function fixture() {
@@ -22,7 +33,9 @@ async function fixture() {
   const adapter = new DemoAdapter({ files: {} });
   setActivePinia(configureWorkbench(createPinia(), { adapter, native: false, mobile: false,
     plugins: { catalog: { source: 'https://catalog.example.com/index.json', list: vi.fn(), download }, repository: { publish, load: vi.fn() } } }));
-  store = useWorkspaceStore(); await store.initialize();
+  store = useWorkspaceStore();
+  store.attachPluginsRuntime(createWorkspacePluginsState);
+  await store.initialize();
   return { pkg, release, download, publish, workspace: store.workspace!.id, controller: new AbortController(), adapter };
 }
 it('installs into the existing workspace publication path without implicitly granting code trust', async () => {

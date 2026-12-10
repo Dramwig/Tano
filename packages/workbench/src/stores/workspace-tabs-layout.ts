@@ -7,17 +7,14 @@ import {
   type Workspace,
   type WorkspaceLayout,
 } from '@tano/protocol';
-import { CALENDAR_TAB_ID } from '../plans/calendar';
-import type { createDataTableController } from '../data-tables/data-table-controller';
-import { isTableTab, tableFileId, tableTabId } from '../data-tables/data-tables';
+import { CALENDAR_TAB_ID } from './workspace-types';
+import { isTableTab, tableFileId, tableTabId, type WorkspaceDataTableHost } from './workspace-data-table-port';
 import { GRAPH_TAB_ID } from '../documents/document-graph';
 import type { useDocumentIndex } from '../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
 import { recordHelpCompleted } from '../help/help-checklist';
 import { t } from '../i18n/i18n';
 import { dockLayout, layoutPanes, reconcileLayout, type PaneDrop } from '../shell/layout/pane-layout';
-import { bundledPluginCatalog } from '../plugins/catalog/plugin-catalog';
-import { isPluginPreviewTab, type PluginWorkbenchView } from '../plugins/workbench';
 import type { WorkbenchViewTab } from '../runtime';
 import { useWorkbenchContributions } from '../shell/contributions/registry';
 import { useTabNavigation } from '../tabs/tab-navigation';
@@ -28,7 +25,11 @@ import {
   newWindowLayout,
   type WindowLayouts,
 } from '../windows/layout';
-import { PLUGINS_TAB_ID, type InstalledObjectPlugin } from '../plugins/workspace-plugins';
+import {
+  PLUGINS_TAB_ID,
+  type InstalledObjectPlugin,
+  type PluginWorkbenchView,
+} from './workspace-plugins-port';
 import type { DocumentTab } from './workspace-types';
 
 export interface WorkspaceTabsLayoutDeps {
@@ -36,9 +37,12 @@ export interface WorkspaceTabsLayoutDeps {
   fileRegistry: Ref<FileRegistry | null>;
   documents: Ref<OpenDocument[]>;
   documentIndex: ReturnType<typeof useDocumentIndex>;
-  dataTables: ReturnType<typeof createDataTableController>;
+  dataTables: WorkspaceDataTableHost;
   installedPlugins: Ref<InstalledObjectPlugin[]>;
   pluginViews: Ref<PluginWorkbenchView[]>;
+  isPluginPreviewTab: (tabId: string) => boolean;
+  findPluginCatalogManifest: (tabId: string) => InstalledObjectPlugin['manifest'] | undefined;
+  pluginCatalogDetailTabIds: () => string[];
   activePluginSidebar: Ref<string>;
   workspaceLoading: Ref<{
     files: boolean;
@@ -84,6 +88,9 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     dataTables,
     installedPlugins,
     pluginViews,
+    isPluginPreviewTab: checkPluginPreviewTab,
+    findPluginCatalogManifest,
+    pluginCatalogDetailTabIds,
     activePluginSidebar,
     workspaceLoading,
     restoringDocuments,
@@ -118,7 +125,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
   const pluginDetailManifest = (id: string) =>
     id.startsWith('plugin:')
       ? (installedPlugins.value.find((item) => `plugin:${item.manifest.id}` === id)?.manifest ??
-        bundledPluginCatalog.find((item) => `plugin:${item.manifest.id}` === id)?.manifest)
+        findPluginCatalogManifest(id))
       : undefined;
   const attachmentForTab = (id: string) =>
     id.startsWith('attachment:') ? fileRegistry.value?.get(id.slice('attachment:'.length)) : undefined;
@@ -129,7 +136,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     id === PLUGINS_TAB_ID ||
     isTableTab(id) ||
     id.startsWith('attachment:') ||
-    isPluginPreviewTab(id, installedPlugins.value);
+    checkPluginPreviewTab(id);
   const isBuiltinTab = (id: string) =>
     isDirectoryTab(id) ||
     id.startsWith('blank:') ||
@@ -214,6 +221,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     { flush: 'sync' },
   );
   const paneDrop = ref<PaneDrop>();
+  const paneDropTabId = ref('');
   // Presentation only: keep the real tab/session until its new window is ready.
   const detachingTabId = ref('');
   let changingLayout = false;
@@ -398,7 +406,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     busy: () => busy.value,
     available: (id) => {
       if (id.startsWith('attachment:')) return !!attachmentForTab(id);
-      if (isPluginPreviewTab(id, installedPlugins.value))
+      if (checkPluginPreviewTab(id))
         return pluginViews.value.some((view) => view.key === id);
       const file = fileRegistry.value?.get(id);
       return (
@@ -448,7 +456,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     const keys = new Set([
       ...definitions.filter((view) => view.location === 'tab').map((view) => view.key),
       ...installedPlugins.value.map((item) => `plugin:${item.manifest.id}`),
-      ...bundledPluginCatalog.map((item) => `plugin:${item.manifest.id}`),
+      ...pluginCatalogDetailTabIds(),
     ]);
     const remaining = tabIds.value.filter((id) => !id.startsWith('plugin:') || keys.has(id));
     if (remaining.length !== tabIds.value.length) {
@@ -655,6 +663,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     panes,
     activePaneId,
     paneDrop,
+    paneDropTabId,
     detachingTabId,
     focusPane,
     dockTab,

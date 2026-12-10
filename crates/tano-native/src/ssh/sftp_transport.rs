@@ -357,15 +357,27 @@ import json, os, stat, sys
 root = sys.argv[1]
 limit = int(sys.argv[2])
 IGNORED = {"node_modules", "target", "dist"}
-DATA_DIRS = {".tano", ".tano/objects", ".tano/conflicts", ".tano/annotations", ".tano/discussions", ".tano/document-layout", ".tano/suggestions", ".tano/tables", ".tano/rules", ".tano/templates", ".tano/views", ".tano/files"}
+DATA_DIRS = {".tano", ".tano/objects", ".tano/conflicts", ".tano/annotations", ".tano/discussions", ".tano/document-layout", ".tano/suggestions", ".tano/tables", ".tano/rules", ".tano/templates", ".tano/views", ".tano/files", ".tano/modules"}
 def is_data_dir(rel):
-    return rel in DATA_DIRS or rel.startswith(".tano/objects/") or rel.startswith(".tano/conflicts/")
+    if rel in DATA_DIRS or rel.startswith(".tano/objects/") or rel.startswith(".tano/conflicts/"):
+        return True
+    if rel.startswith(".tano/modules/"):
+        parts = rel[len(".tano/modules/"):].split("/")
+        return len(parts) == 1 or (len(parts) == 2 and parts[1] == "assets")
+    return False
 def is_data_path(rel):
     if not rel.startswith(".tano/"):
         return False
     sub = rel[6:]
-    if sub in ("capabilities.json", "settings.tano.json", "relations.tano-relations.json", "plugins.tano.json"):
+    if sub in ("capabilities.json", "settings.tano.json", "relations.tano-relations.json", "plugins.tano.json", "modules/policy.tano.json"):
         return True
+    if sub.startswith("modules/"):
+        parts = sub[len("modules/"):].split("/")
+        if len(parts) == 2 and parts[1] == "package.json":
+            return True
+        if len(parts) == 3 and parts[1] == "assets" and len(parts[2]) == 64:
+            return True
+        return False
     if sub.startswith(("objects/", "annotations/", "discussions/", "document-layout/", "suggestions/", "tables/", "templates/", "views/", "files/")) and sub.endswith(".tano.json"):
         return True
     if sub.startswith("conflicts/") and (sub.endswith(".md") or sub.endswith(".table.json") or sub.endswith(".tano.json")):

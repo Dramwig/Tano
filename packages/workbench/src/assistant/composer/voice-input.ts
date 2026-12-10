@@ -1,5 +1,11 @@
-import { computed, onBeforeUnmount, ref, type ComputedRef, type Ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, type ComputedRef, type Ref } from 'vue';
+import { isElement } from '@tano/editor/dom-realm';
 import type { AssistantTranscriptionRequest } from '@tano/protocol';
+import {
+  shortcutBindingFromEvent,
+  shortcutKeys,
+  type ShortcutBinding,
+} from '../../shell/navigation/shortcuts';
 
 export type VoiceInputState = 'idle' | 'recording' | 'transcribing';
 export type VoiceInputMode = 'api' | 'speech';
@@ -35,8 +41,11 @@ interface SpeechRecognitionLike {
 }
 type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
 
-const DEFAULT_BAR_COUNT = 24;
+const DEFAULT_BAR_COUNT = 32;
 const IDLE_LEVEL = 0.14;
+const DEFAULT_LIVE_TRANSCRIBE_INTERVAL_MS = 2000;
+const LIVE_AUDIO_ACTIVITY_RMS = 0.008;
+const MAX_LIVE_TRANSCRIBE_BYTES = 4 * 1024 * 1024;
 
 export function getSpeechRecognitionCtor(): SpeechRecognitionCtor | undefined {
   const scope = globalThis as unknown as {
@@ -163,9 +172,12 @@ export interface UseVoiceInputOptions {
   canUseApi?: () => boolean;
   transcribe?: VoiceTranscribeFn;
   language?: () => string | undefined;
+  onInterim?: (text: string) => void;
   onTranscript: (text: string) => void;
   onError?: (message: string) => void;
   barCount?: number;
+  /** Interval in ms for periodic live API transcription while recording (0 disables). */
+  liveTranscribeIntervalMs?: number;
 }
 
 export interface VoiceInputController {
@@ -184,6 +196,7 @@ export interface VoiceInputController {
 
 export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputController {
   const barCount = options.barCount ?? DEFAULT_BAR_COUNT;
+  const liveIntervalMs = options.liveTranscribeIntervalMs ?? DEFAULT_LIVE_TRANSCRIBE_INTERVAL_MS;
   const state = ref<VoiceInputState>('idle');
   const mode = ref<VoiceInputMode | null>(null);
   const elapsedMs = ref(0);
@@ -205,10 +218,19 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
   let clockTimer: ReturnType<typeof setInterval> | undefined;
   let startedAt = 0;
   let transcribeAbort: AbortController | undefined;
+  let liveTimer: ReturnType<typeof setInterval> | undefined;
+  let liveAbort: AbortController | undefined;
+  let liveInFlight = false;
+  let liveDisabled = false;
+  let liveErrorCount = 0;
+  let lastLiveChunkCount = 0;
+  let peakRmsSinceLastLive = 0;
+  let recordedMimeType = 'audio/webm';
   let recognition: SpeechRecognitionLike | undefined;
   let speechFinalText = '';
   let speechConfirming = false;
   let speechCancelling = false;
+  let speechFatalError = false;
   let recordAction: 'confirm' | 'cancel' | null = null;
 
   function reportError(message: string) {
@@ -231,7 +253,18 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
     }
   }
 
+  function stopLiveApiTranscriber() {
+    if (liveTimer !== undefined) {
+      clearInterval(liveTimer);
+      liveTimer = undefined;
+    }
+    liveAbort?.abort();
+    liveAbort = undefined;
+    liveInFlight = false;
+  }
+
   function releaseMedia() {
+    stopLiveApiTranscriber();
     stopTimers();
     if (mediaStream) {
       for (const track of mediaStream.getTracks()) {
@@ -270,6 +303,7 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
           sum += centered * centered;
         }
         const rms = Math.sqrt(sum / data.length);
+        if (rms > peakRmsSinceLastLive) peakRmsSinceLastLive = rms;
         amplitude = Math.max(IDLE_LEVEL, Math.min(1, rms * 3.4));
       } else {
         phase += 0.55;
@@ -279,12 +313,77 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
     }, 70);
   }
 
+  async function runLiveApiTranscription() {
+    if (
+      state.value !== 'recording' ||
+      mode.value !== 'api' ||
+      !options.transcribe ||
+      liveInFlight ||
+      liveDisabled
+    ) {
+      return;
+    }
+    const chunkCount = audioChunks.length;
+    if (chunkCount <= lastLiveChunkCount) return;
+    if (analyser && peakRmsSinceLastLive < LIVE_AUDIO_ACTIVITY_RMS) return;
+
+    const mimeType = mediaRecorder?.mimeType || recordedMimeType || 'audio/webm';
+    const blob = new Blob(audioChunks, { type: mimeType });
+    if (!blob.size || blob.size > MAX_LIVE_TRANSCRIBE_BYTES) return;
+
+    liveInFlight = true;
+    const abort = new AbortController();
+    liveAbort = abort;
+    const consumedRms = peakRmsSinceLastLive;
+    peakRmsSinceLastLive = 0;
+    try {
+      const audioBase64 = await blobToBase64(blob);
+      if (abort.signal.aborted || state.value !== 'recording') return;
+      const text = await options.transcribe(
+        {
+          audioBase64,
+          mimeType,
+          fileName: `voice.${audioFileExtension(mimeType)}`,
+          language: normalizeLanguageCode(options.language?.()),
+        },
+        abort.signal,
+      );
+      if (abort.signal.aborted || state.value !== 'recording') return;
+      lastLiveChunkCount = chunkCount;
+      liveErrorCount = 0;
+      const trimmed = text.trim();
+      if (trimmed) {
+        interimText.value = trimmed;
+        options.onInterim?.(trimmed);
+      }
+    } catch (reason) {
+      if (abort.signal.aborted) return;
+      peakRmsSinceLastLive = Math.max(peakRmsSinceLastLive, consumedRms);
+      liveErrorCount += 1;
+      const message = reason instanceof Error ? reason.message : String(reason);
+      if (
+        liveErrorCount >= 2 ||
+        /\b(401|403|404|405|501)\b|不支持|无权|密钥无效/.test(message)
+      ) {
+        liveDisabled = true;
+      }
+    } finally {
+      if (liveAbort === abort) liveAbort = undefined;
+      liveInFlight = false;
+    }
+  }
+
   async function startApiRecording() {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     mediaStream = stream;
     const mimeType = preferredAudioMimeType();
+    recordedMimeType = mimeType;
     audioChunks = [];
     recordAction = null;
+    liveDisabled = false;
+    liveErrorCount = 0;
+    lastLiveChunkCount = 0;
+    peakRmsSinceLastLive = 0;
     try {
       const AudioCtx = (globalThis as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext
         ?? (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -312,6 +411,7 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
         state.value = 'idle';
         mode.value = null;
         elapsedMs.value = 0;
+        interimText.value = '';
         resetLevels();
         return;
       }
@@ -319,6 +419,7 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
       if (!blob.size) {
         state.value = 'idle';
         mode.value = null;
+        interimText.value = '';
         reportError('未录到有效语音，请重试');
         return;
       }
@@ -331,6 +432,11 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
     error.value = '';
     startClock();
     startWaveformSampler(analyser);
+    if (liveIntervalMs > 0 && options.transcribe) {
+      liveTimer = setInterval(() => {
+        void runLiveApiTranscription();
+      }, liveIntervalMs);
+    }
   }
 
   async function transcribeRecordedBlob(blob: Blob, mimeType: string) {
@@ -355,18 +461,24 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
         abort.signal,
       );
       if (abort.signal.aborted) return;
-      const trimmed = text.trim();
+      const trimmed = text.trim() || interimText.value.trim();
       if (trimmed) options.onTranscript(trimmed);
       else reportError('未识别到有效语音内容');
     } catch (reason) {
       if (!abort.signal.aborted) {
-        reportError(reason instanceof Error ? reason.message : String(reason));
+        const fallback = interimText.value.trim();
+        if (fallback) {
+          options.onTranscript(fallback);
+        } else {
+          reportError(reason instanceof Error ? reason.message : String(reason));
+        }
       }
     } finally {
       if (transcribeAbort === abort) transcribeAbort = undefined;
       state.value = 'idle';
       mode.value = null;
       elapsedMs.value = 0;
+      interimText.value = '';
       resetLevels();
     }
   }
@@ -382,6 +494,7 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
     speechFinalText = '';
     speechConfirming = false;
     speechCancelling = false;
+    speechFatalError = false;
     instance.continuous = true;
     instance.interimResults = true;
     instance.lang = options.language?.() || 'zh-CN';
@@ -393,10 +506,13 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
         if (result?.isFinal) speechFinalText += transcript;
         else interim += transcript;
       }
-      interimText.value = (speechFinalText + interim).trim();
+      const combined = (speechFinalText + interim).trim();
+      interimText.value = combined;
+      options.onInterim?.(combined);
     };
     instance.onerror = event => {
       if (speechCancelling || event.error === 'aborted') return;
+      if (event.error !== 'no-speech') speechFatalError = true;
       const message =
         event.error === 'not-allowed' || event.error === 'service-not-allowed'
           ? '未授予麦克风权限，请在系统或浏览器设置中允许麦克风访问'
@@ -408,12 +524,22 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
       reportError(message);
     };
     instance.onend = () => {
+      if (!speechConfirming && !speechCancelling && !speechFatalError && state.value === 'recording' && recognition === instance) {
+        speechFinalText = (interimText.value || speechFinalText).trim();
+        try {
+          instance.start();
+          return;
+        } catch {
+          /* Fall through to clean up if the browser refuses to restart recognition. */
+        }
+      }
       stopTimers();
       const shouldCommit = speechConfirming && !speechCancelling;
       const text = (interimText.value || speechFinalText).trim();
       recognition = undefined;
       speechConfirming = false;
       speechCancelling = false;
+      speechFatalError = false;
       state.value = 'idle';
       mode.value = null;
       elapsedMs.value = 0;
@@ -457,8 +583,9 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
   async function confirm() {
     if (state.value !== 'recording') return;
     if (mode.value === 'api' && mediaRecorder) {
+      stopLiveApiTranscriber();
       recordAction = 'confirm';
-      try { mediaRecorder.stop(); } catch { releaseMedia(); state.value = 'idle'; mode.value = null; }
+      try { mediaRecorder.stop(); } catch { releaseMedia(); state.value = 'idle'; mode.value = null; interimText.value = ''; }
       return;
     }
     if (mode.value === 'speech' && recognition) {
@@ -474,16 +601,19 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
       state.value = 'idle';
       mode.value = null;
       elapsedMs.value = 0;
+      interimText.value = '';
       resetLevels();
       return;
     }
     if (state.value === 'recording') {
       if (mode.value === 'api' && mediaRecorder) {
+        stopLiveApiTranscriber();
         recordAction = 'cancel';
         try { mediaRecorder.stop(); } catch { releaseMedia(); }
         state.value = 'idle';
         mode.value = null;
         elapsedMs.value = 0;
+        interimText.value = '';
         resetLevels();
         return;
       }
@@ -521,4 +651,91 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
     cancel,
     dispose,
   };
+}
+
+const VOICE_SHORTCUT_TARGET_BLOCKER_SELECTOR =
+  '.shortcut-settings, .settings-dialog, .command-palette, .modal, .search-modal, .modal-backdrop, dialog[open], [aria-modal="true"]';
+const VOICE_SHORTCUT_MODAL_SELECTOR =
+  '.settings-backdrop, .command-palette, .modal, .search-modal, .modal-backdrop, dialog[open], [aria-modal="true"]';
+
+export interface UseVoiceInputShortcutsOptions {
+  targetWindow?: Window;
+  targetDocument?: Document;
+  voice: Pick<VoiceInputController, 'state' | 'supported' | 'confirm'>;
+  binding: () => ShortcutBinding;
+  canStart: (event: KeyboardEvent) => boolean;
+  onStart: () => void;
+  onCancel: () => void;
+}
+
+export function useVoiceInputShortcuts(options: UseVoiceInputShortcutsOptions) {
+  function isPlainKey(event: KeyboardEvent, key: string): boolean {
+    return event.key === key && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey;
+  }
+
+  function handleKeydown(event: KeyboardEvent) {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.repeat) return;
+
+    const keys = shortcutKeys(options.binding());
+    const pressed = shortcutBindingFromEvent(event);
+    const isVoiceShortcut = !!pressed && keys.includes(pressed);
+    const currentState = options.voice.state.value;
+
+    if (currentState === 'recording') {
+      if (isPlainKey(event, 'Escape')) {
+        event.preventDefault();
+        event.stopPropagation();
+        options.onCancel();
+        return;
+      }
+      if (isVoiceShortcut) {
+        event.preventDefault();
+        event.stopPropagation();
+        void options.voice.confirm();
+        return;
+      }
+      if (isPlainKey(event, 'Enter')) {
+        if (isElement(event.target) && event.target.closest('.voice-input-cancel, .chat-voice-cancel')) return;
+        event.preventDefault();
+        event.stopPropagation();
+        void options.voice.confirm();
+        return;
+      }
+      return;
+    }
+
+    if (currentState === 'transcribing') {
+      if (isPlainKey(event, 'Escape')) {
+        event.preventDefault();
+        event.stopPropagation();
+        options.onCancel();
+        return;
+      }
+      if (isVoiceShortcut) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+
+    if (!isVoiceShortcut || !options.voice.supported.value) return;
+    const doc = options.targetDocument ?? options.targetWindow?.document ?? (typeof document !== 'undefined' ? document : undefined);
+    if (isElement(event.target) && event.target.closest(VOICE_SHORTCUT_TARGET_BLOCKER_SELECTOR)) return;
+    if (doc?.querySelector(VOICE_SHORTCUT_MODAL_SELECTOR)) return;
+    if (!options.canStart(event)) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    options.onStart();
+  }
+
+  onMounted(() => {
+    const win = options.targetWindow ?? (typeof window !== 'undefined' ? window : undefined);
+    win?.addEventListener('keydown', handleKeydown, true);
+  });
+
+  onBeforeUnmount(() => {
+    const win = options.targetWindow ?? (typeof window !== 'undefined' ? window : undefined);
+    win?.removeEventListener('keydown', handleKeydown, true);
+  });
 }

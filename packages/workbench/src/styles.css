@@ -19,6 +19,7 @@
 @import './styles/print-and-locale.css' layer(components);
 @import './styles/dark-theme.css' layer(palette);
 @import './styles/appearance/surface-roles.css' layer(surface-roles);
+@import './styles/form-controls.css' layer(surface-roles);
 @import './styles/appearance/axis-layout.css' layer(layout);
 @import './styles/appearance/axis-shape.css' layer(shape);
 @import './styles/appearance/axis-material-flat.css' layer(material);

@@ -34,7 +34,9 @@ for (const locale of ['zh-CN', 'en-US', 'zh-TW', 'ja-JP', 'es-ES', 'de-DE']) tes
   await panel.getByRole('button', { name: copy.starters.summary, exact: true }).click();
   await expect.poll(prompt).toBe(uiText(locale, '请总结这篇笔记，提炼核心观点与重点。'));
   await panel.getByRole('button', { name: uiText(locale, '添加内容'), exact: true }).click();
-  await panel.getByRole('button', { name: uiText(locale, '引用当前笔记'), exact: true }).click();
+  await expect(panel.getByRole('button', { name: uiText(locale, '引用资料'), exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: uiText(locale, '引用当前笔记'), exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(composer.locator('.assistant-inline-reference')).toHaveCount(1);
   await panel.getByRole('button', { name: locale === 'en-US' ? 'Select assistant model' : uiText(locale, '选择助手模型'), exact: true }).click();
   await panel.locator('.assistant-model-option').filter({ hasText: '简洁模拟' }).click();

@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { configureWorkbench } from '../runtime';
 import { DemoAdapter } from '../workspace/adapter';
+import { createWorkspaceObjectsRuntime } from '../objects/runtime';
+import { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
 import { useWorkspaceStore } from './workspace';
 
 let pinia: ReturnType<typeof createPinia>;
@@ -13,6 +15,8 @@ beforeEach(() => {
   pinia = createPinia();
   configureWorkbench(pinia, { adapter, native: false, mobile: false });
   setActivePinia(pinia);
+  useWorkspaceStore().attachObjectsRuntime(createWorkspaceObjectsRuntime());
+  useWorkspaceStore().attachAssistantBridge(createWorkspaceAssistantBridge);
 });
 afterEach(() => { useWorkspaceStore().dispose(); disposePinia(pinia); });
 

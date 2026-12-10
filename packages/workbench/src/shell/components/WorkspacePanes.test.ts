@@ -233,7 +233,7 @@ it('does not refocus a pane when its native document scrollbar starts a drag', a
 it('keeps the pane stable when dragging its custom document scrollbar', async () => {
   await mountPanes();
   const scrollbar = document.createElement('div');
-  scrollbar.className = 'document-scrollbar';
+  scrollbar.className = 'tano-scrollbar';
   const thumb = document.createElement('div');
   scrollbar.append(thumb);
   root.querySelector('.workspace-pane')!.append(scrollbar);
@@ -326,4 +326,260 @@ it('keeps the original narrow edge active while its visible pane is squeezed awa
   } finally {
     delete (document as Partial<Document>).elementFromPoint;
   }
+});
+
+it('animates split layout changes smoothly, skips during pointer resize, and respects reduced motion', async () => {
+  const originalMatchMedia = window.matchMedia;
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+  });
+  try {
+    const { id } = await mountPanes('right', true);
+    const layoutEl = root.querySelector<HTMLElement>('.workspace-layout')!;
+    expect(layoutEl.classList.contains('workspace-layout-animating')).toBe(false);
+
+    // Splitting adds a new pane with entering class and activates layout transition.
+    fixture.store.layout = dockLayout(fixture.store.layout, 'b', { paneId: id, side: 'bottom' });
+    await nextTick();
+    expect(layoutEl.classList.contains('workspace-layout-animating')).toBe(true);
+    const panes = [...root.querySelectorAll<HTMLElement>('.workspace-pane')];
+    expect(panes.some((pane) => pane.classList.contains('workspace-pane-entering'))).toBe(true);
+
+    // Starting a pointer resize cancels transitions immediately for 1:1 tracking.
+    const divider = root.querySelector<HTMLElement>('.pane-divider')!;
+    divider.setPointerCapture = vi.fn();
+    divider.hasPointerCapture = vi.fn(() => false);
+    divider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 }));
+    await nextTick();
+    expect(layoutEl.classList.contains('workspace-layout-resizing')).toBe(true);
+    expect(layoutEl.classList.contains('workspace-layout-animating')).toBe(false);
+    expect(divider.classList.contains('pane-divider-resizing')).toBe(true);
+    divider.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1 }));
+    await nextTick();
+    expect(divider.classList.contains('pane-divider-resizing')).toBe(false);
+
+    // Reduced interface motion suppresses split layout animations.
+    document.documentElement.dataset.motion = 'reduced';
+    fixture.store.paneDrop = { paneId: id, side: 'left' };
+    await nextTick();
+    expect(layoutEl.classList.contains('workspace-layout-animating')).toBe(false);
+  } finally {
+    delete document.documentElement.dataset.motion;
+    Object.defineProperty(window, 'matchMedia', { configurable: true, value: originalMatchMedia });
+  }
+});
+
+it('previews post-release pages on both sides and splits the top tabbar during drag-to-split', async () => {
+  const layout = newPane(['a', 'b']);
+  layout.activeId = 'b';
+  fixture.store = reactive({
+    layout,
+    get panes() { return layoutPanes(this.layout); },
+    activePaneId: layout.id,
+    paneDrop: undefined as any,
+    paneDropTabId: '',
+    documents: [{ id: 'a', path: 'plan.md' }, { id: 'b', path: 'draft.md' }],
+    tabs: [
+      { id: 'a', path: 'plan.md', blank: false, document: { id: 'a', path: 'plan.md' } },
+      { id: 'b', path: 'draft.md', blank: false, document: { id: 'b', path: 'draft.md' } },
+    ],
+    focusPane: vi.fn(),
+  });
+  root = document.createElement('div');
+  document.body.append(root);
+  app = createApp({
+    render: () =>
+      h(WorkspacePanes, {}, {
+        tabs: ({ pane }: any) => h('div', { class: 'workspace-tabbar', 'data-tab-pane-id': pane.id }),
+        default: ({ pane, document: doc, preview }: any) =>
+          h('div', { class: 'pane-body', 'data-pane-body': pane.id, 'data-preview': String(!!preview) }, doc?.path ?? pane.activeId),
+      }),
+  });
+  app.mount(root);
+  await nextTick();
+
+  expect(root.querySelector('.pane-body')?.textContent).toBe('draft.md');
+  expect(root.querySelector('.workspace-pane-tabbar-preview')).toBeNull();
+
+  // Drag active tab 'b' to the right edge to preview splitting right.
+  fixture.store.paneDrop = { paneId: layout.id, side: 'right' };
+  fixture.store.paneDropTabId = 'b';
+  await nextTick();
+
+  // Left pane shows post-release remaining page 'a', right preview shows dragged page 'b'.
+  const leftBody = root.querySelector<HTMLElement>(`[data-pane-id="${layout.id}"] .pane-body`)!;
+  const previewBody = root.querySelector<HTMLElement>('.pane-dock-preview .pane-body')!;
+  expect(leftBody.textContent).toBe('plan.md');
+  expect(leftBody.dataset.preview).toBe('false');
+  expect(previewBody.textContent).toBe('draft.md');
+  expect(previewBody.dataset.preview).toBe('true');
+
+  // Top tabbar splits into 50% left tabbar + 50% right preview tabbar with real desktop-tab chrome.
+  const sourceTabbar = root.querySelector<HTMLElement>('.workspace-pane-tabbars > .workspace-pane-tabbar:not(.workspace-pane-tabbar-preview)')!;
+  const previewTabbar = root.querySelector<HTMLElement>('.workspace-pane-tabbar-preview')!;
+  expect(sourceTabbar.style.width).toBe('50%');
+  expect(previewTabbar.style.left).toBe('50%');
+  expect(previewTabbar.querySelector('.desktop-tab.desktop-tab-active .desktop-tab-corners')).not.toBeNull();
+  expect(previewTabbar.querySelector('.desktop-tab-navigation')).toBeNull();
+  expect(previewTabbar.querySelector('.desktop-tab-strip')?.classList.contains('desktop-tab-strip-inset')).toBe(true);
+  expect(previewTabbar.textContent).toContain('draft');
+  expect(root.querySelector('.pane-dock-preview-scrim')).toBeNull();
+
+  // Dragging to the left edge places the preview at top-left, including back/forward navigation.
+  fixture.store.paneDrop = { paneId: layout.id, side: 'left' };
+  await nextTick();
+  const leftPreviewTabbar = root.querySelector<HTMLElement>('.workspace-pane-tabbar-preview')!;
+  expect(leftPreviewTabbar.style.left).toBe('0%');
+  expect(leftPreviewTabbar.querySelectorAll('.desktop-tab-navigation .icon-button')).toHaveLength(2);
+  expect(leftPreviewTabbar.querySelector('.desktop-tab-strip')?.classList.contains('desktop-tab-strip-inset')).toBe(false);
+
+  // Cancelling preview restores the single pane and removes the preview tabbar.
+  fixture.store.paneDrop = undefined;
+  fixture.store.paneDropTabId = '';
+  await nextTick();
+  expect(root.querySelector(`[data-pane-id="${layout.id}"] .pane-body`)?.textContent).toBe('draft.md');
+  expect(root.querySelector('.workspace-pane-tabbar-preview')).toBeNull();
+});
+
+it('collapses a sole-tab source pane during drag preview onto another pane, while keeping multi-tab sources open', async () => {
+  const initial = newPane(['a', 'b', 'c']);
+  const layout = dockLayout(initial, 'c', { paneId: initial.id, side: 'right' });
+  const panes = layoutPanes(layout);
+  const leftPane = panes[0];
+  const rightPane = panes[1];
+  fixture.store = reactive({
+    layout,
+    get panes() { return layoutPanes(this.layout); },
+    activePaneId: rightPane.id,
+    paneDrop: undefined as any,
+    paneDropTabId: '',
+    documents: [
+      { id: 'a', path: 'alpha.md' },
+      { id: 'b', path: 'beta.md' },
+      { id: 'c', path: 'gamma.md' },
+      { id: 'd', path: 'delta.md' },
+    ],
+    tabs: [
+      { id: 'a', path: 'alpha.md', blank: false, document: { id: 'a', path: 'alpha.md' } },
+      { id: 'b', path: 'beta.md', blank: false, document: { id: 'b', path: 'beta.md' } },
+      { id: 'c', path: 'gamma.md', blank: false, document: { id: 'c', path: 'gamma.md' } },
+      { id: 'd', path: 'delta.md', blank: false, document: { id: 'd', path: 'delta.md' } },
+    ],
+    focusPane: vi.fn(),
+  });
+  root = document.createElement('div');
+  document.body.append(root);
+  app = createApp({
+    render: () =>
+      h(WorkspacePanes, {}, {
+        tabs: ({ pane }: any) => h('div', { class: 'workspace-tabbar', 'data-tab-pane-id': pane.id }),
+        default: ({ pane, document: doc }: any) =>
+          h('div', { class: 'pane-body', 'data-pane-body': pane.id }, doc?.path ?? pane.activeId),
+      }),
+  });
+  app.mount(root);
+  await nextTick();
+
+  const leftEl = () => root.querySelector<HTMLElement>(`[data-pane-id="${leftPane.id}"]`)!;
+  const rightEl = () => root.querySelector<HTMLElement>(`[data-pane-id="${rightPane.id}"]`)!;
+
+  // 1. Dragging the sole tab 'c' from right pane onto left pane's tabbar collapses the split preview to 100%.
+  fixture.store.paneDrop = { paneId: leftPane.id, side: 'center', index: 2 };
+  fixture.store.paneDropTabId = 'c';
+  await nextTick();
+
+  expect(leftEl().style.width).toBe('100%');
+  expect(rightEl().classList.contains('workspace-pane-preview-collapsed')).toBe(true);
+  expect(rightEl().style.display).not.toBe('none'); // stays mounted for WebView2 native drag lifecycle
+  expect(root.querySelectorAll('.pane-divider')).toHaveLength(0);
+  // Hit regions preserve committed 50/50 bounds so edge dragging cannot oscillate.
+  expect(root.querySelectorAll('.pane-dock-region')).toHaveLength(2);
+  const leftTabbar = root.querySelector<HTMLElement>('.workspace-pane-tabbars > .workspace-pane-tabbar:not(.workspace-pane-tabbar-preview-collapsed)')!;
+  expect(leftTabbar.style.right).toBe('0px');
+
+  // 2. Dragging the sole tab 'c' onto the shared divider (left pane's right edge) is a no-op:
+  // right pane stays visible with no preview flash and no entering animation on restore.
+  fixture.store.paneDrop = { paneId: leftPane.id, side: 'right' };
+  await nextTick();
+
+  expect(rightEl().classList.contains('workspace-pane-preview-collapsed')).toBe(false);
+  expect(rightEl().classList.contains('workspace-pane-entering')).toBe(false);
+  expect(root.querySelector('.pane-dock-preview')).toBeNull();
+  expect(leftEl().style.width).toBe('50%');
+  expect(rightEl().style.width).toBe('50%');
+  expect(root.querySelectorAll('.pane-divider')).toHaveLength(1);
+
+  // 3. Dragging the sole tab 'c' to left pane's left edge swaps sides cleanly (50/50, not 25/25/50).
+  fixture.store.paneDrop = { paneId: leftPane.id, side: 'left' };
+  await nextTick();
+
+  expect(leftEl().style.left).toBe('50%');
+  expect(leftEl().style.width).toBe('50%');
+  const preview = root.querySelector<HTMLElement>('.pane-dock-preview')!;
+  expect(preview.style.left).toBe('0%');
+  expect(preview.style.width).toBe('50%');
+  expect(rightEl().classList.contains('workspace-pane-preview-collapsed')).toBe(true);
+  expect(root.querySelectorAll('.pane-divider')).toHaveLength(0);
+
+  // 4. When the right pane has another tab ('d'), dragging 'c' onto left pane keeps the right pane open showing 'd'.
+  rightPane.tabs = ['d', 'c'];
+  rightPane.activeId = 'c';
+  fixture.store.paneDrop = { paneId: leftPane.id, side: 'center', index: 2 };
+  await nextTick();
+
+  expect(rightEl().classList.contains('workspace-pane-preview-collapsed')).toBe(false);
+  expect(leftEl().style.width).toBe('50%');
+  expect(rightEl().style.width).toBe('50%');
+  expect(rightEl().querySelector('.pane-body')?.textContent).toBe('delta.md');
+  expect(root.querySelectorAll('.pane-divider')).toHaveLength(1);
+
+  // Cancelling restores everything cleanly.
+  fixture.store.paneDrop = undefined;
+  fixture.store.paneDropTabId = '';
+  await nextTick();
+  expect(rightEl().querySelector('.pane-body')?.textContent).toBe('gamma.md');
+});
+
+it('renders a single top-level overlay across split panes and keeps editors mounted while covered', async () => {
+  const layout = newPane(['a', 'b']);
+  fixture.store = reactive({
+    layout: dockLayout(layout, 'b', { paneId: layout.id, side: 'right' }),
+    get panes() { return layoutPanes(this.layout); },
+    activePaneId: layout.id,
+    covered: false,
+    documents: [{ id: 'a' }, { id: 'b' }],
+    tabs: [{ id: 'a', path: 'a.md' }, { id: 'b', path: 'b.md' }],
+    focusPane: vi.fn(),
+  });
+  const mounted = vi.fn();
+  const editor = defineComponent({ setup() { mounted(); return () => h('textarea', { value: 'draft' }); } });
+  root = document.createElement('div');
+  document.body.append(root);
+  app = createApp({
+    render: () => h(WorkspacePanes, { covered: fixture.store.covered }, {
+      default: () => h(editor),
+      overlay: () => h('button', { class: 'assistant-launcher', type: 'button' }, 'assistant'),
+    }),
+  });
+  app.mount(root);
+  await nextTick();
+
+  const panes = [...root.querySelectorAll<HTMLElement>('.workspace-pane')];
+  expect(panes).toHaveLength(2);
+  expect(root.querySelectorAll('.assistant-launcher')).toHaveLength(1);
+  expect(root.querySelector('.assistant-launcher')!.closest('.workspace-pane')).toBeNull();
+  expect(root.querySelector('.assistant-launcher')!.parentElement).toBe(root.querySelector('.workspace-panes'));
+
+  fixture.store.covered = true;
+  await nextTick();
+  expect(root.querySelector('.workspace-panes')!.classList.contains('workspace-panes-covered')).toBe(true);
+  expect(panes.every(pane => pane.hasAttribute('inert'))).toBe(true);
+  expect(mounted).toHaveBeenCalledTimes(2);
+
+  fixture.store.covered = false;
+  await nextTick();
+  expect(root.querySelector('.workspace-panes')!.classList.contains('workspace-panes-covered')).toBe(false);
+  expect(panes.every(pane => !pane.hasAttribute('inert'))).toBe(true);
+  expect(mounted).toHaveBeenCalledTimes(2);
 });

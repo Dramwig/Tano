@@ -317,6 +317,13 @@ button:hover {
   padding: 0 7px;
   min-height: 0;
   user-select: none;
+  /* No overlay scrollbar anywhere in the sidebar (still scrolls by wheel/touch). */
+  --tano-scrollbar: none;
+}
+/* Menus and popovers opened from the sidebar keep their (mini) scrollbar. */
+.sidebar :is([data-surface-role="popover"], [role="menu"], [role="listbox"], .dropdown,
+  .compact-action-menu, .field-menu, .data-cell-popover) {
+  --tano-scrollbar: initial;
 }
 .sidebar:has(.workspace-dropdown) {
   z-index: 40;
@@ -423,6 +430,11 @@ button:hover {
 .sidebar-resizing,
 .sidebar-resizing * {
   cursor: col-resize !important;
+}
+:root.assistant-sidebar-resizing,
+:root.assistant-sidebar-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
 }
 .sidebar-enter-active,
 .sidebar-leave-active {
@@ -814,6 +826,7 @@ button:hover {
   background: var(--surface);
   font-size: 13px;
 }
+[data-scroll-fade],
 .tree-scroll,
 .outline {
   --scroll-fade-mask: linear-gradient(to bottom, transparent, #000 var(--scroll-fade-top, 0px), #000 calc(100% - var(--scroll-fade-bottom, 0px)), transparent);
@@ -1375,10 +1388,4 @@ button:hover {
   align-items: flex-start;
   overflow-y: auto;
   overflow-x: hidden;
-}
-.document-layout-managed-scrollbar {
-  scrollbar-width: none;
-}
-.document-layout-managed-scrollbar::-webkit-scrollbar {
-  display: none;
 }

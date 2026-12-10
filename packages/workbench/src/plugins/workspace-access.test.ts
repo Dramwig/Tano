@@ -4,15 +4,33 @@ import { createPinia, setActivePinia } from 'pinia';
 import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench } from '../runtime';
 import { useWorkspaceStore } from '../stores/workspace';
+import { createWorkspaceObjectsRuntime } from '../objects/runtime';
+import { createWorkspacePluginsState } from './runtime/workspace-plugins-state';
 import { documentOverviewPlugin } from './example';
 import type { PluginPackage, PluginPermission } from '@tano/protocol';
 import { nextTick } from 'vue';
 
 const bridge = vi.hoisted(() => ({ receive: undefined as ((message: unknown) => void) | undefined, send: vi.fn() }));
-vi.mock('./sandbox/sandbox', () => ({ createPluginSandbox: (_source: string, receive: (message: unknown) => void) => {
-  if (_source === documentOverviewPlugin.source) bridge.receive = receive;
-  return { send: bridge.send, dispose: vi.fn() };
-} }));
+vi.mock('./kernel/plugin-sandbox-executor', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./kernel/plugin-sandbox-executor')>();
+  return {
+    ...actual,
+    createDefaultPluginKernelExecutor: (options?: {
+      onPluginReadySync?: (moduleId: string) => void;
+      onPluginFailureSync?: (moduleId: string, message: string) => void;
+    }) =>
+      actual.createManagedPluginSandboxController(
+        actual.adaptLegacySandboxFactoryToKernelExecutor(
+          (_source, receive) => {
+            if (_source === documentOverviewPlugin.source) bridge.receive = receive;
+            return { send: bridge.send, dispose: vi.fn() };
+          },
+          options,
+        ),
+        { wrapWithTanoShim: false, onPluginFailureSync: options?.onPluginFailureSync },
+      ),
+  };
+});
 
 let store: ReturnType<typeof useWorkspaceStore>;
 let adapter: DemoAdapter;
@@ -25,7 +43,10 @@ beforeEach(async () => {
   }
   adapter = new Adapter({ files: { 'note.md': 'A\nB\nC\n', '.tano/rules/assistant.md': 'private rules' } });
   setActivePinia(configureWorkbench(createPinia(), { adapter, native: false, mobile: false }));
-  store = useWorkspaceStore(); await store.initialize();
+  store = useWorkspaceStore();
+  store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
+  store.attachPluginsRuntime(createWorkspacePluginsState);
+  await store.initialize();
   const pkg: PluginPackage = { ...documentOverviewPlugin, manifest: { ...documentOverviewPlugin.manifest,
     permissions: ['documents.read', 'documents.write', 'objects.read', 'objects.write'] as PluginPermission[],
     views: [...documentOverviewPlugin.manifest.views, { id: 'board', label: '看板', location: 'tab' },

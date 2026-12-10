@@ -4,11 +4,12 @@ import { computed, ref, watch } from 'vue';
 import type { PluginViewNode as ViewNode } from '@tano/protocol';
 import type { PluginRuntimeState } from '../../host';
 import type { PluginInteraction, PluginWorkbenchView } from '../../workbench';
+import { vScrollFade } from '../../../shell/layout/scroll-fade';
 import PluginViewNode from './PluginViewNode.vue';
 import PluginCustomView from './PluginCustomView.vue';
 
 const props = defineProps<{ view: PluginWorkbenchView; workspaceId: string; runtime?: PluginRuntimeState;
-  execute: (interaction: PluginInteraction) => Promise<void>; compact?: boolean; canAuthorize?: boolean }>();
+  execute: (interaction: PluginInteraction) => Promise<void>; compact?: boolean; canAuthorize?: boolean; scrollFade?: boolean }>();
 const emit = defineEmits<{ authorize: []; openDetails: [] }>();
 const tree = computed(() => props.runtime?.views.find(view => view.id === props.view.id)?.tree);
 const custom = computed(() => props.runtime?.views.find(view => view.id === props.view.id)?.custom);
@@ -40,6 +41,7 @@ async function action(action: string) {
 </script>
 <template>
   <section
+    v-scroll-fade="Boolean(scrollFade) && !(view.layout === 'fill' && custom && runtime?.status === 'running')"
     class="plugin-surface"
     :class="{
       'plugin-surface-fill': view.layout === 'fill' && custom && runtime?.status === 'running',

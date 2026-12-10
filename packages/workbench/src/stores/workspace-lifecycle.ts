@@ -12,16 +12,15 @@ import {
   type WorkspaceSession,
 } from '@tano/protocol';
 import { isFeatureEnabled } from '../features';
-import type { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
-import type { createDataTableController } from '../data-tables/data-table-controller';
+import type { WorkspaceAssistantHost } from './workspace-assistant-port';
+import type { WorkspaceDataTableHost } from './workspace-data-table-port';
 import type { OpenDocument } from '../documents/document-session';
-import type { InstalledObjectPlugin } from '../plugins/workspace-plugins';
+import type { InstalledObjectPlugin, WorkspacePluginsHost } from './workspace-plugins-port';
 import { layoutDirty } from '../workspace/workspace-document-layout';
 import type { WorkspaceLifecycle } from '../workspace/workspace-lifecycle';
 import { readStartupWorkspace, rememberStartupWorkspace } from '../workspace/workspace-startup';
 import { addWorkspaceWelcome, workspaceWelcomePath } from '../workspace/workspace-welcome';
 import type { createWorkspaceKnowledge } from './workspace-knowledge';
-import type { createWorkspacePluginsState } from './workspace-plugins-state';
 import type { createWorkspacePolicy } from './workspace-policy';
 import type { createWorkspaceSession } from './workspace-session';
 import type { createWorkspaceTabsLayout } from './workspace-tabs-layout';
@@ -50,12 +49,12 @@ export interface WorkspaceLifecycleDeps {
   sessionError: Ref<string>;
   workspaceLifecycle: WorkspaceLifecycle;
   stopWatching: () => void;
-  dataTables: ReturnType<typeof createDataTableController>;
+  dataTables: WorkspaceDataTableHost;
   policy: ReturnType<typeof createWorkspacePolicy>;
   knowledge: ReturnType<typeof createWorkspaceKnowledge>;
-  plugins: ReturnType<typeof createWorkspacePluginsState>;
+  plugins: WorkspacePluginsHost;
   tabsLayout: ReturnType<typeof createWorkspaceTabsLayout>;
-  assistantBridge: ReturnType<typeof createWorkspaceAssistantBridge>;
+  assistantBridge: WorkspaceAssistantHost;
   session: ReturnType<typeof createWorkspaceSession>;
   hooks: WorkspaceLifecycleHooks;
   serial: <T>(task: () => Promise<T>) => Promise<T>;
@@ -198,7 +197,7 @@ export function createWorkspaceLifecycle(deps: WorkspaceLifecycleDeps) {
         );
         const accountActive = accountTabs.includes(activeId.value) ? activeId.value : undefined;
         stopWatching();
-        plugins.pluginExecutor.dispose();
+        plugins.disposeExecutor();
         fatal.value = '';
         if (next.reinitialized) {
           report('.tano 已删除，工作区已重新初始化。旧对象已丢失，文档和附件保留。');
@@ -362,8 +361,7 @@ export function createWorkspaceLifecycle(deps: WorkspaceLifecycleDeps) {
         if (remembersStartupWorkspace) rememberStartupWorkspace(null);
         session.setReady(false);
         stopWatching();
-        plugins.pluginHost.dispose();
-        plugins.pluginExecutor.dispose();
+        plugins.disposeHostAndExecutor();
         workspace.value = null;
         dataTables.reset();
         policy.resetPolicy(true);

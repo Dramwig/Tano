@@ -4,15 +4,15 @@ const { window, document } = useWindowContext();
 const requestAnimationFrame = (callback: FrameRequestCallback) => window.requestAnimationFrame(callback);
 const cancelAnimationFrame = (id: number) => window.cancelAnimationFrame(id);
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
-import { isNode } from '@tano/editor/dom-realm';
+import { isElement, isNode } from '@tano/editor/dom-realm';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { t, uiLocale } from '../../i18n/i18n';
-import { Check, ChevronDown, ChevronRight, ChevronUp, MessageCircle, Mic, MoreHorizontal, Square, ThumbsDown, ThumbsUp, Undo2, X } from 'lucide-vue-next';
+import { Check, ChevronDown, ChevronRight, ChevronUp, LoaderCircle, MessageCircle, Mic, MoreHorizontal, Square, ThumbsDown, ThumbsUp, Undo2, X } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import MarkdownEditor from '@tano/editor';
 import AssistantButterfly from './AssistantButterfly.vue';
-import VoiceInputBar from './VoiceInputBar.vue';
-import { insertTranscriptAtCaret, useVoiceInput, type VoiceTranscribeFn } from '../composer/voice-input';
+import { insertTranscriptAtCaret, useVoiceInput, useVoiceInputShortcuts, type VoiceTranscribeFn } from '../composer/voice-input';
+import { defaultShortcutBindings, shortcutAriaLabel, shortcutKeys, type ShortcutBinding } from '../../shell/navigation/shortcuts';
 
 export interface InlineAssistantAnchor {
   element: HTMLElement;
@@ -30,6 +30,7 @@ const props = withDefaults(defineProps<{
   placeholder?: string;
   canTranscribeApi?: boolean;
   transcribeAudio?: VoiceTranscribeFn;
+  voiceShortcut?: ShortcutBinding;
   /** Render the real composer inside an inert visual example without focus/portals. */
   embedded?: boolean;
 }>(), { error: '', get placeholder() { return t('告诉助手如何处理所选内容…'); } });
@@ -54,7 +55,34 @@ let resizeObserver: ResizeObserver | undefined;
 const style = ref<Record<string, string>>({});
 const busy = computed(() => props.state === 'loading');
 const voiceError = ref('');
-let voiceCaret: { start: number; end: number } | undefined;
+let voiceBase: { text: string; start: number; end: number } | undefined;
+let voicePreviewApplied = false;
+function applyVoicePreview(liveText: string) {
+  if (!voiceBase) return;
+  const inserted = insertTranscriptAtCaret(voiceBase.text, liveText, voiceBase.start, voiceBase.end, 20_000);
+  voicePreviewApplied = true;
+  emit('update:value', inserted.text);
+  void nextTick(() => {
+    const el = input.value;
+    if (el) el.scrollLeft = el.scrollWidth;
+  });
+}
+function restoreVoiceBase(focus = false) {
+  const base = voiceBase;
+  const hadPreview = voicePreviewApplied;
+  voiceBase = undefined;
+  voicePreviewApplied = false;
+  if (!base) return;
+  if (hadPreview) emit('update:value', base.text);
+  if (focus) {
+    void nextTick(() => {
+      const el = input.value;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(base.start, base.end);
+    });
+  }
+}
 const voice = useVoiceInput({
   canUseApi: () => !!props.canTranscribeApi,
   transcribe: (request, signal) => {
@@ -62,11 +90,16 @@ const voice = useVoiceInput({
     return props.transcribeAudio(request, signal);
   },
   language: () => uiLocale.value,
-  barCount: 16,
+  barCount: 4,
+  onInterim: text => {
+    applyVoicePreview(text);
+  },
   onTranscript: text => {
-    const inserted = insertTranscriptAtCaret(props.value, text, voiceCaret?.start, voiceCaret?.end, 20_000);
+    const base = voiceBase;
+    voiceBase = undefined;
+    voicePreviewApplied = false;
+    const inserted = insertTranscriptAtCaret(base?.text ?? props.value, text, base?.start, base?.end, 20_000);
     emit('update:value', inserted.text);
-    voiceCaret = undefined;
     voiceError.value = '';
     void nextTick(() => {
       const el = input.value;
@@ -79,15 +112,59 @@ const voice = useVoiceInput({
     voiceError.value = message;
   },
 });
+const voiceActive = computed(() => voice.state.value !== 'idle');
+const voiceHasSignal = computed(() => voice.levels.value.some(level => level > 0.18));
+const voiceBars = computed(() => {
+  const envelope = [0.72, 1, 0.9, 0.68];
+  return voice.levels.value.slice(-4).map((level, index) =>
+    Math.max(0.24, Math.min(1, level * (envelope[index] ?? 1))),
+  );
+});
+const activePlaceholder = computed(() => {
+  if (voice.state.value === 'recording') return t('正在聆听，请说话…');
+  if (voice.state.value === 'transcribing') return t('正在转录语音…');
+  return props.placeholder;
+});
+watch(voiceActive, active => {
+  if (!active && voiceBase) restoreVoiceBase(false);
+});
+const activeVoiceShortcut = computed<ShortcutBinding>(() =>
+  props.voiceShortcut !== undefined ? props.voiceShortcut : defaultShortcutBindings.voiceInput,
+);
+const voiceConfirmShortcuts = computed(() => {
+  const first = shortcutKeys(activeVoiceShortcut.value)[0];
+  return first ? [first, 'Enter'] : ['Enter'];
+});
 function startVoice() {
   const el = input.value;
-  voiceCaret = {
+  voiceBase = {
+    text: props.value,
     start: el?.selectionStart ?? props.value.length,
     end: el?.selectionEnd ?? props.value.length,
   };
+  voicePreviewApplied = false;
   voiceError.value = '';
   void voice.start();
 }
+function cancelVoice() {
+  voice.cancel();
+  restoreVoiceBase(true);
+}
+useVoiceInputShortcuts({
+  targetWindow: window,
+  targetDocument: document,
+  voice,
+  binding: () => activeVoiceShortcut.value,
+  canStart: event => {
+    if (props.embedded || props.state !== 'input') return false;
+    const target = isElement(event.target) ? event.target : null;
+    const active = isElement(document.activeElement) ? document.activeElement : null;
+    if (target?.closest('.assistant-panel, .chat-compose') || active?.closest('.assistant-panel, .chat-compose')) return false;
+    return true;
+  },
+  onStart: startVoice,
+  onCancel: cancelVoice,
+});
 const progressText = computed(() => props.progress?.trim() || t('正在准备'));
 const resultText = computed(() => props.state === 'error' ? props.error : props.message || t('我已完成更新。'));
 const canExpand = computed(() => !!resultText.value.trim());
@@ -127,7 +204,7 @@ function schedule() {
   frame = requestAnimationFrame(() => { frame = 0; position(); });
 }
 function submit() {
-  if (props.value.trim() && props.state === 'input') emit('submit');
+  if (props.value.trim() && props.state === 'input' && !voiceActive.value) emit('submit');
 }
 function handleOutsidePointerDown(event: PointerEvent) {
   const target = event.target;
@@ -183,27 +260,51 @@ onBeforeUnmount(() => {
   <Teleport :to="document.body" :disabled="embedded">
     <div v-surface-motion="'InlineAssistantInput:0'" ref="shell" class="inline-assistant" :class="{ 'inline-assistant-error': state === 'error', 'inline-assistant-embedded': embedded }" :style="style" role="status">
       <div v-if="state === 'input'" class="inline-assistant-input-group">
-        <form class="inline-assistant-input" @submit.prevent="submit" @keydown.esc="voice.state.value !== 'idle' && voice.cancel()">
+        <form class="inline-assistant-input" :class="{ 'is-voice-active': voiceActive }" @submit.prevent="submit" @keydown.esc="voiceActive && cancelVoice()">
           <AssistantButterfly :size="22" motion="none" />
-          <VoiceInputBar
-            v-if="voice.state.value !== 'idle'"
-            compact
-            :state="voice.state.value"
-            :mode="voice.mode.value"
-            :elapsed-ms="voice.elapsedMs.value"
-            :levels="voice.levels.value"
-            :interim-text="voice.interimText.value"
-            @confirm="voice.confirm()"
-            @cancel="voice.cancel()"
-          />
+          <input ref="input" :value="value" :readonly="voiceActive" maxlength="20000" :aria-label="t('输入助手任务')" :placeholder="activePlaceholder" @input="!voiceActive && (voiceError = '', emit('update:value', ($event.target as HTMLInputElement).value))" @keydown.esc.prevent="!voiceActive && emit('close')" />
+          <template v-if="voiceActive">
+            <button
+              v-if="voice.state.value === 'recording'"
+              type="button"
+              class="inline-assistant-voice-stop is-recording"
+              :class="{ 'is-live-signal': voiceHasSignal }"
+              :aria-label="t('完成语音输入')"
+              :aria-keyshortcuts="shortcutAriaLabel(voiceConfirmShortcuts) || undefined"
+              :data-tooltip="t('完成并转文字')"
+              :data-tooltip-shortcut="voiceConfirmShortcuts.join(',')"
+              @click="voice.confirm()"
+            >
+              <span class="inline-assistant-voice-bars" aria-hidden="true">
+                <span
+                  v-for="(level, index) in voiceBars"
+                  :key="index"
+                  :style="voiceHasSignal ? { transform: `scaleY(${level})` } : undefined"
+                />
+              </span>
+            </button>
+            <button
+              v-else
+              type="button"
+              class="inline-assistant-voice-stop is-transcribing"
+              :aria-label="t('取消语音输入')"
+              aria-keyshortcuts="Escape"
+              :data-tooltip="t('正在转录语音…')"
+              data-tooltip-shortcut="Escape"
+              @click="cancelVoice()"
+            >
+              <LoaderCircle :size="14" class="spinning" aria-hidden="true" />
+            </button>
+          </template>
           <template v-else>
-            <input ref="input" :value="value" maxlength="20000" :aria-label="t('输入助手任务')" :placeholder="placeholder" @input="voiceError = ''; emit('update:value', ($event.target as HTMLInputElement).value)" @keydown.esc.prevent="emit('close')" />
             <button
               v-if="!embedded && voice.supported.value"
               type="button"
               class="icon-button inline-assistant-voice"
               :aria-label="t('语音输入')"
+              :aria-keyshortcuts="shortcutAriaLabel(activeVoiceShortcut) || undefined"
               :data-tooltip="t('语音输入')"
+              :data-tooltip-shortcut="shortcutKeys(activeVoiceShortcut)[0]"
               @click="startVoice"
             >
               <Mic :size="15" />
@@ -299,10 +400,20 @@ onBeforeUnmount(() => {
 }
 .inline-assistant-input input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
 .inline-assistant-input input::placeholder { color: var(--muted); }
-.inline-assistant-send, .inline-assistant-stop, .inline-assistant-done { display: grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--paper); cursor: pointer; }
+.inline-assistant-send, .inline-assistant-stop, .inline-assistant-done, .inline-assistant-voice-stop { display: grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--text); color: var(--paper); cursor: pointer; }
 .inline-assistant-send:disabled { opacity: .35; cursor: default; }
 .inline-assistant-voice { width: 26px; height: 26px; border-radius: 6px; color: var(--muted); flex-shrink: 0; }
 .inline-assistant-voice:hover { background: var(--surface); color: var(--text); }
+.inline-assistant-voice-stop { transition: background-color 120ms ease, transform 120ms ease, box-shadow 120ms ease; }
+.inline-assistant-voice-stop:hover { opacity: .9; }
+.inline-assistant-voice-stop:active { transform: scale(.92); }
+.inline-assistant-voice-stop.is-recording { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger, #d93025) 20%, transparent); animation: inline-voice-ring 1.6s ease-in-out infinite; }
+.inline-assistant-voice-bars { display: inline-flex; align-items: center; justify-content: center; gap: 2px; height: 14px; }
+.inline-assistant-voice-bars > span { display: block; width: 2px; height: 100%; border-radius: 999px; background: currentColor; transform-origin: center; transform: scaleY(.32); transition: transform 70ms linear; }
+.inline-assistant-voice-stop.is-recording:not(.is-live-signal) .inline-assistant-voice-bars > span { animation: inline-voice-wave .95s ease-in-out infinite; }
+.inline-assistant-voice-stop.is-recording:not(.is-live-signal) .inline-assistant-voice-bars > span:nth-child(2) { animation-delay: .15s; }
+.inline-assistant-voice-stop.is-recording:not(.is-live-signal) .inline-assistant-voice-bars > span:nth-child(3) { animation-delay: .3s; }
+.inline-assistant-voice-stop.is-recording:not(.is-live-signal) .inline-assistant-voice-bars > span:nth-child(4) { animation-delay: .45s; }
 .inline-assistant-voice-error { margin: 0 0 8px; font-size: 11.5px; line-height: 1.4; color: var(--danger); }
 .inline-assistant-stop { margin-left: auto; border-radius: 7px; background: var(--surface); color: var(--text); }
 .inline-assistant-thinking { display: inline-flex; align-items: baseline; min-width: 0; color: var(--text-secondary, var(--muted)); }
@@ -354,9 +465,14 @@ onBeforeUnmount(() => {
 .inline-assistant-done { background: #e3f1ff; color: #2876c7; }
 .inline-assistant-error :is(.inline-assistant-message, .inline-assistant-response) { color: var(--danger, #b64545); }
 @keyframes inline-assistant-thinking-dot { 0%, 60%, 100% { opacity: .3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
+@keyframes inline-voice-wave { 0%, 100% { transform: scaleY(.28); } 50% { transform: scaleY(.88); } }
+@keyframes inline-voice-ring { 0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger, #d93025) 18%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger, #d93025) 30%, transparent); } }
 @media (prefers-reduced-motion: reduce) {
   .inline-assistant-thinking-dots i { animation: none; }
   .inline-assistant-thinking-dots i { opacity: .7; }
+  .inline-assistant-voice-stop.is-recording { animation: none; }
+  .inline-assistant-voice-stop.is-recording:not(.is-live-signal) .inline-assistant-voice-bars > span { animation: none; transform: scaleY(.55); }
+  .inline-assistant-voice-bars > span { transition: none; }
 }
 @media (max-width: 620px) { .inline-assistant-complete:not(.inline-assistant-expanded) { flex-wrap: wrap; padding-block: 8px; } .inline-assistant-actions { margin-left: auto; } }
 </style>

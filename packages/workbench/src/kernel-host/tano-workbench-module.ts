@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: Apache-2.0
+import { KERNEL_ABI_VERSION, type Disposer, type KernelModule } from '@tano/kernel';
+import { TANO_DECLARATIVE_CAPABILITIES } from '@tano/protocol';
+import { shellContribution, type FactoryContributionContext, type WorkbenchContributionRegistry } from '../shell/contributions';
+import { bindKernelModuleSettings } from '../settings/registry';
+import { factoryCapabilityNames, provideFactoryContributionCapabilities } from './factory/modules';
+import type { Pinia } from 'pinia';
+import { createApp, type Component } from 'vue';
+import { version } from '../../package.json';
+import { provideTanoSdkCapabilities, tanoSdkCapabilityNames } from './kernel/tano-sdk-capabilities';
+import { provideWorkspaceCapabilities, workspaceCapabilityNames } from './kernel/workspace-capabilities';
+import { sandboxWorkbenchCapabilities, type createSandboxWorkbench } from './sandbox-workbench';
+
+type WorkspaceSource = Parameters<typeof provideWorkspaceCapabilities>[1];
+
+interface WorkbenchModuleDependencies {
+  view: Component;
+  desktopFrame?: Component;
+  pinia: Pinia;
+  startTitleEffect(): Disposer;
+  workspaceSource?: WorkspaceSource;
+  contributions?: { registry: WorkbenchContributionRegistry; context: FactoryContributionContext };
+  sandboxWorkbench?: ReturnType<typeof createSandboxWorkbench>;
+  deferRender?(mount: () => void): void;
+}
+
+export function createTanoWorkbenchModule(deps: WorkbenchModuleDependencies): KernelModule {
+  const provides = [
+    ...(deps.workspaceSource ? workspaceCapabilityNames : []),
+    ...(deps.contributions ? factoryCapabilityNames : []),
+    ...(deps.sandboxWorkbench ? sandboxWorkbenchCapabilities : []),
+    ...(deps.sandboxWorkbench ? tanoSdkCapabilityNames : []),
+  ];
+  return {
+    manifest: {
+      id: 'tano.workbench',
+      version,
+      abi: KERNEL_ABI_VERSION,
+      origin: 'factory',
+      domain: 'trusted',
+      surfaces: ['root'],
+      ...(provides.length && { provides }),
+    },
+    activate(ctx) {
+      ctx.onDispose(deps.startTitleEffect());
+      if (deps.workspaceSource) provideWorkspaceCapabilities(ctx, deps.workspaceSource);
+      if (deps.contributions) {
+        const { registry, context } = deps.contributions;
+        ctx.onDispose(registry.register({ id: shellContribution.id, contributions: shellContribution.create(context)! }));
+        provideFactoryContributionCapabilities(ctx, registry);
+        deps.sandboxWorkbench?.provide(ctx, registry, context.store);
+      }
+      if (deps.sandboxWorkbench) {
+        const contributionRegistry = deps.contributions?.registry;
+        const workspaceStore = deps.contributions?.context.store;
+        provideTanoSdkCapabilities(
+          ctx,
+          contributionRegistry
+            ? {
+                onBind: (capability, moduleId, config) => {
+                  if (capability !== TANO_DECLARATIVE_CAPABILITIES.settingsSchema) return undefined;
+                  const handle = bindKernelModuleSettings(contributionRegistry, moduleId, config, {
+                    isWorkspaceWritable: () =>
+                      Boolean(
+                        workspaceStore?.workspace &&
+                          !workspaceStore.workspace.readOnly &&
+                          workspaceStore.workspace.canManageSettings !== false,
+                      ),
+                  });
+                  return handle?.dispose;
+                },
+              }
+            : undefined,
+        );
+      }
+      const app = deps.desktopFrame
+        ? createApp(deps.desktopFrame, { view: deps.view })
+        : createApp(deps.view);
+      app.use(deps.pinia);
+      ctx.mount('root', host => {
+        // The kernel owns the mount element. Preserve the previous layout box
+        // tree so viewport sizing and desktop drag regions keep their geometry.
+        host.style.display = 'contents';
+        let disposed = false;
+        let mounted = false;
+        function mount() {
+          if (disposed || mounted) return;
+          ctx.signal.throwIfAborted();
+          app.mount(host);
+          mounted = true;
+        }
+        if (deps.deferRender) deps.deferRender(mount);
+        else mount();
+        return () => {
+          disposed = true;
+          if (mounted) app.unmount();
+        };
+      });
+    },
+  };
+}

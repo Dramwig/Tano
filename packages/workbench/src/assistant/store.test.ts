@@ -1,9 +1,10 @@
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
-import { reactive } from 'vue';
+import { nextTick, reactive } from 'vue';
 import type { AssistantProposal, AssistantSession, AssistantTransport, WorkspaceAdapter } from '@tano/protocol';
 import { parseAssistantSession } from '@tano/protocol';
 import { configureWorkbench, useWorkbenchRuntime } from '../runtime';
+import { ASSISTANT_TAB_ID } from './context/navigation';
 import { useAssistantStore, useInlineAssistantStore } from './store';
 import { setUiLocale, preloadUiLocale } from '../i18n/i18n';
 import { assistantLanguagePolicy, assistantTaskPrompts } from './language';
@@ -32,8 +33,30 @@ describe('assistant session coordination', () => {
     history = [];
     fixture.workspace = reactive({ workspace: { id: 'workspace', path: 'local', files: [] }, assistantEpoch: 1,
       capabilities: { features: { objectReferences: true } },
-      activeId: 'abc123', tabs: [{ id: 'abc123' }, { id: 'other' }],
+      activePaneId: 'pane', activeId: 'abc123', tabs: [{ id: 'abc123' }, { id: 'other' }],
       panes: [{ id: 'pane', tabs: ['abc123', 'other'], activeId: 'abc123' }], createBlankTab: vi.fn(),
+      openViewTab: vi.fn((id: string) => {
+        if (!fixture.workspace.tabs.some((tab: { id: string }) => tab.id === id)) {
+          fixture.workspace.tabs.push({ id });
+          fixture.workspace.panes[0]?.tabs.push(id);
+        }
+        fixture.workspace.activeId = id;
+        const pane = fixture.workspace.panes.find((item: { tabs: string[] }) => item.tabs.includes(id));
+        if (pane) {
+          pane.activeId = id;
+          fixture.workspace.activePaneId = pane.id;
+        }
+      }),
+      close: vi.fn((id: string) => {
+        fixture.workspace.tabs = fixture.workspace.tabs.filter((tab: { id: string }) => tab.id !== id);
+        for (const pane of fixture.workspace.panes) {
+          pane.tabs = pane.tabs.filter((tabId: string) => tabId !== id);
+          if (pane.activeId === id) pane.activeId = pane.tabs[0] ?? '';
+        }
+        if (fixture.workspace.activeId === id) {
+          fixture.workspace.activeId = fixture.workspace.tabs[0]?.id ?? '';
+        }
+      }),
       assistantRules: vi.fn(async () => []), assistantSnapshot: vi.fn(), search: vi.fn(),
       reviewAssistantProposal: vi.fn(async () => ({ status: 'saved', applied: { before: 'old', after: 'new', hash: 'new', fileId: 'abc123' } })) });
     transport = {
@@ -525,15 +548,35 @@ describe('assistant session coordination', () => {
     store.setDisplayMode('floating');
     expect(store.displayMode).toBe('floating');
     store.setDisplayMode('fullscreen');
-    expect(store.fullscreenTabId).toBe('abc123');
-    expect(store.fullscreenPaneId).toBe('pane');
-    expect(store.isFullscreenTab('abc123')).toBe(true);
+    expect(store.displayMode).toBe('fullscreen');
+    // Fullscreen opens the dedicated assistant tab instead of covering or hijacking a document tab.
+    expect(fixture.workspace.openViewTab).toHaveBeenCalledWith(ASSISTANT_TAB_ID);
+    expect(fixture.workspace.activeId).toBe(ASSISTANT_TAB_ID);
+    expect(store.fullscreenTabId).toBe(ASSISTANT_TAB_ID);
+    expect(store.isFullscreenTab(ASSISTANT_TAB_ID)).toBe(true);
+    expect(store.isFullscreenTab('abc123')).toBe(false);
     expect(store.isFullscreenTab('other')).toBe(false);
+    // Switching to another tab leaves the assistant tab in the tab bar without popping the panel over the document.
     fixture.workspace.activeId = 'other';
-    expect(store.fullscreenTabId).toBe('abc123');
+    fixture.workspace.panes[0].activeId = 'other';
+    await vi.waitFor(() => expect(store.displayMode).toBe('floating'));
+    expect(store.opened).toBe(false);
+    expect(fixture.workspace.tabs.some((tab: { id: string }) => tab.id === ASSISTANT_TAB_ID)).toBe(true);
+    // Floating and sidebar modes persist across tab switches once reopened.
+    store.open();
+    fixture.workspace.activeId = 'abc123';
+    fixture.workspace.panes[0].activeId = 'abc123';
+    await nextTick();
+    expect(store.displayMode).toBe('floating');
+    expect(store.opened).toBe(true);
+    // Leaving fullscreen back to window/sidebar closes the assistant tab and returns to the previous document.
+    store.setDisplayMode('fullscreen');
+    expect(fixture.workspace.activeId).toBe(ASSISTANT_TAB_ID);
     store.setDisplayMode('window');
     expect(store.displayMode).toBe('window');
     expect(store.fullscreenTabId).toBe('');
+    expect(fixture.workspace.activeId).toBe('abc123');
+    expect(fixture.workspace.tabs.some((tab: { id: string }) => tab.id === ASSISTANT_TAB_ID)).toBe(false);
     expect(localStorage.getItem('tano.preference.assistantDisplayMode')).toBe('floating');
     store.setDisplayMode('sidebar');
     expect(store.fullscreenTabId).toBe('');
@@ -543,27 +586,63 @@ describe('assistant session coordination', () => {
     expect(store.busy).toBe(true);
     expect(transport.request).not.toHaveBeenCalled();
   });
-  it('returns to the sidebar when the fullscreen tab closes or its workspace changes', async () => {
-    const store = await ready(); store.open(); store.setDisplayMode('fullscreen');
-    fixture.workspace.tabs = [{ id: 'other' }];
-    await vi.waitFor(() => expect(store.displayMode).toBe('sidebar'));
+  it('keeps fullscreen visible across split panes and resets when the assistant tab closes or workspace changes', async () => {
+    const store = await ready(); store.open();
+    store.setDisplayMode('sidebar');
+    store.setDisplayMode('fullscreen');
+    expect(store.fullscreenTabId).toBe(ASSISTANT_TAB_ID);
+    expect(store.fullscreenPaneId).toBe('pane');
+    expect(store.isFullscreenTab(ASSISTANT_TAB_ID)).toBe(true);
+    // Focusing another split pane keeps the assistant tab visible in its own pane.
+    fixture.workspace.panes.push({ id: 'pane-2', tabs: ['other'], activeId: 'other' });
+    fixture.workspace.activePaneId = 'pane-2';
+    fixture.workspace.activeId = 'other';
+    await nextTick();
+    expect(store.displayMode).toBe('fullscreen');
     expect(store.opened).toBe(true);
-    fixture.workspace.activeId = 'other'; store.setDisplayMode('fullscreen');
+    expect(store.fullscreenTabId).toBe(ASSISTANT_TAB_ID);
+    // Closing the assistant tab hides the assistant and restores the preferred in-window mode.
+    fixture.workspace.tabs = [{ id: 'other' }];
+    fixture.workspace.panes = [{ id: 'pane-2', tabs: ['other'], activeId: 'other' }];
+    await vi.waitFor(() => expect(store.displayMode).toBe('sidebar'));
+    expect(store.opened).toBe(false);
+    expect(store.fullscreenTabId).toBe('');
+    // Workspace epoch change resets fullscreen to the preferred in-window mode.
+    store.open();
+    store.setDisplayMode('fullscreen');
     fixture.workspace.assistantEpoch++;
     await vi.waitFor(() => expect(store.loading).toBe(false));
     expect(store.displayMode).toBe('sidebar');
     expect(store.fullscreenTabId).toBe('');
+    expect(store.opened).toBe(true);
   });
-  it('creates a blank tab for fullscreen when there is no current tab', async () => {
+  it('opens the dedicated assistant tab without creating a blank tab when there is no current tab', async () => {
     const store = await ready(); store.open();
-    fixture.workspace.activeId = ''; fixture.workspace.tabs = [];
-    fixture.workspace.createBlankTab.mockImplementation(() => {
-      fixture.workspace.activeId = 'blank:assistant';
-      fixture.workspace.tabs = [{ id: 'blank:assistant' }];
-    });
+    fixture.workspace.activeId = '';
+    fixture.workspace.tabs = [];
+    fixture.workspace.panes = [{ id: 'pane', tabs: [], activeId: '' }];
     store.setDisplayMode('fullscreen');
-    expect(fixture.workspace.createBlankTab).toHaveBeenCalledOnce();
-    expect(store.isFullscreenTab('blank:assistant')).toBe(true);
+    expect(fixture.workspace.createBlankTab).not.toHaveBeenCalled();
+    expect(fixture.workspace.openViewTab).toHaveBeenCalledWith(ASSISTANT_TAB_ID);
+    expect(store.displayMode).toBe('fullscreen');
+    expect(store.fullscreenTabId).toBe(ASSISTANT_TAB_ID);
+    expect(store.opened).toBe(true);
+  });
+  it('closes the assistant tab and restores the previous document when collapsing fullscreen assistant', async () => {
+    const store = await ready();
+    fixture.workspace.activeId = 'other';
+    fixture.workspace.panes[0].activeId = 'other';
+    store.open();
+    store.setDisplayMode('fullscreen');
+    expect(fixture.workspace.activeId).toBe(ASSISTANT_TAB_ID);
+    store.opened = false;
+    expect(fixture.workspace.close).toHaveBeenCalledWith(ASSISTANT_TAB_ID);
+    expect(fixture.workspace.activeId).toBe('other');
+    expect(store.fullscreenTabId).toBe('');
+    // Reopening restores the fullscreen assistant tab.
+    store.open();
+    expect(fixture.workspace.activeId).toBe(ASSISTANT_TAB_ID);
+    expect(store.fullscreenTabId).toBe(ASSISTANT_TAB_ID);
   });
   it('restores interrupted generation and unknown writes without restarting execution', async () => {
     const restored = session();
@@ -969,6 +1048,247 @@ describe('assistant session coordination', () => {
     await vi.waitFor(() => expect(store.busy).toBe(false));
     expect(seenPrompts).toEqual(['长任务', '紧急修正', '未提交草稿']);
     expect(store.prompt).toBe('普通排队');
+  });
+
+  it('reorders queued messages and drains them in the updated order', async () => {
+    const store = await ready();
+    await store.selectModel('test');
+    const seenPrompts: string[] = [];
+    const gates: Array<() => void> = [];
+    vi.mocked(transport.request).mockImplementation(async (_id, request, _signal, chunk) => {
+      const lastUser = [...request.messages].reverse().find(m => m.role === 'user');
+      seenPrompts.push(typeof lastUser?.content === 'string' ? lastUser.content.split('\n\n')[0]! : '');
+      await new Promise<void>(resolve => { gates.push(resolve); });
+      chunk(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'ok' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+    });
+
+    store.prompt = '第一条';
+    const first = store.send();
+    await vi.waitFor(() => expect(gates).toHaveLength(1));
+
+    store.prompt = '第二条';
+    expect(store.enqueue()).toBe(true);
+    store.prompt = '第三条';
+    expect(store.enqueue()).toBe(true);
+    store.prompt = '第四条';
+    expect(store.enqueue()).toBe(true);
+
+    const fourthId = store.queuedMessages[2]!.id;
+    store.reorderQueued(fourthId, 0);
+    expect(store.queuedMessages.map(item => item.prompt)).toEqual(['第四条', '第二条', '第三条']);
+
+    gates[0]!();
+    await first;
+    await vi.waitFor(() => expect(gates).toHaveLength(2));
+    gates[1]!();
+    await vi.waitFor(() => expect(gates).toHaveLength(3));
+    gates[2]!();
+    await vi.waitFor(() => expect(gates).toHaveLength(4));
+    gates[3]!();
+    await vi.waitFor(() => expect(store.busy).toBe(false));
+    expect(seenPrompts).toEqual(['第一条', '第四条', '第二条', '第三条']);
+  });
+
+  it('executes queued slash commands in order after the active turn finishes', async () => {
+    const store = await ready();
+    await store.selectModel('test');
+    const seenPrompts: string[] = [];
+    const seenSessionIds: string[] = [];
+    const gates: Array<() => void> = [];
+    vi.mocked(transport.request).mockImplementation(async (_id, request, _signal, chunk) => {
+      const lastUser = [...request.messages].reverse().find(m => m.role === 'user');
+      seenPrompts.push(typeof lastUser?.content === 'string' ? lastUser.content.split('\n\n')[0]! : '');
+      seenSessionIds.push(store.session?.id ?? '');
+      await new Promise<void>(resolve => { gates.push(resolve); });
+      chunk(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'ok' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+    });
+
+    store.prompt = '运行中的任务';
+    const first = store.send();
+    await vi.waitFor(() => expect(gates).toHaveLength(1));
+    const initialSessionId = store.session!.id;
+
+    // Queue a local slash command followed by a regular follow-up message
+    expect(store.enqueue({ prompt: '/new' })).toBe(true);
+    store.prompt = '新会话里的跟进';
+    expect(store.enqueue()).toBe(true);
+    expect(store.queuedMessages.map(item => item.prompt)).toEqual(['/new', '新会话里的跟进']);
+
+    // Release active turn; /new executes as a command (not sent to the model) and follow-up runs in the new session
+    gates[0]!();
+    await first;
+    await vi.waitFor(() => expect(gates).toHaveLength(2));
+    gates[1]!();
+    await vi.waitFor(() => expect(store.busy).toBe(false));
+    expect(seenPrompts).toEqual(['运行中的任务', '新会话里的跟进']);
+    expect(seenSessionIds[0]).toBe(initialSessionId);
+    expect(seenSessionIds[1]).not.toBe(initialSessionId);
+    expect(store.queuedMessages).toHaveLength(0);
+  });
+
+  it('executes inline /new and /fork commands with accompanying prompt text from the queue', async () => {
+    const store = await ready();
+    await store.selectModel('test');
+    const seenPrompts: string[] = [];
+    const seenSessionIds: string[] = [];
+    const gates: Array<() => void> = [];
+    vi.mocked(transport.request).mockImplementation(async (_id, request, _signal, chunk) => {
+      const lastUser = [...request.messages].reverse().find(m => m.role === 'user');
+      seenPrompts.push(typeof lastUser?.content === 'string' ? lastUser.content.split('\n\n')[0]! : '');
+      seenSessionIds.push(store.session?.id ?? '');
+      await new Promise<void>(resolve => { gates.push(resolve); });
+      chunk(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: 'ok' }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+    });
+
+    store.prompt = '主线程问题';
+    const first = store.send();
+    await vi.waitFor(() => expect(gates).toHaveLength(1));
+    const initialSessionId = store.session!.id;
+
+    store.prompt = '换个思路写方案 /fork';
+    expect(store.enqueue()).toBe(true);
+    store.prompt = '全新任务 /new';
+    expect(store.enqueue()).toBe(true);
+
+    gates[0]!();
+    await first;
+    await vi.waitFor(() => expect(gates).toHaveLength(2));
+    const forkedSessionId = store.session!.id;
+    expect(forkedSessionId).not.toBe(initialSessionId);
+    expect(seenPrompts[1]).toBe('换个思路写方案');
+
+    gates[1]!();
+    await vi.waitFor(() => expect(gates).toHaveLength(3));
+    const newSessionId = store.session!.id;
+    expect(newSessionId).not.toBe(forkedSessionId);
+    expect(seenPrompts[2]).toBe('全新任务');
+
+    gates[2]!();
+    await vi.waitFor(() => expect(store.busy).toBe(false));
+    expect(store.queuedMessages).toHaveLength(0);
+  });
+
+  it('runs multiple sessions concurrently in the background with isolated busy, stop, queue and draft state', async () => {
+    const store = await ready();
+    await store.selectModel('test');
+    const pending = new Map<string, {
+      chunk: (bytes: Uint8Array) => void;
+      resolve: () => void;
+      reject: (reason: unknown) => void;
+      signal: AbortSignal;
+      model: string;
+    }>();
+    vi.mocked(transport.request).mockImplementation(async (_id, request, signal, chunk) => {
+      const lastUser = [...request.messages].reverse().find(m => m.role === 'user');
+      const label = typeof lastUser?.content === 'string' ? lastUser.content.split('\n\n')[0]! : '';
+      await new Promise<void>((resolve, reject) => {
+        pending.set(label, { chunk, resolve, reject, signal, model: request.model });
+        signal.addEventListener('abort', () => reject(new DOMException('stopped', 'AbortError')), { once: true });
+      });
+    });
+
+    // Start Session A
+    const sessionAId = store.session!.id;
+    store.prompt = '会话A任务';
+    const runA = store.send();
+    await vi.waitFor(() => expect(pending.has('会话A任务')).toBe(true));
+    expect(store.busy).toBe(true);
+    expect(store.isSessionBusy(sessionAId)).toBe(true);
+    expect(store.sessions.some(item => item.id === sessionAId)).toBe(true);
+
+    // Queue a follow-up in Session A before switching away
+    store.prompt = '会话A跟进';
+    expect(store.enqueue()).toBe(true);
+
+    // Create Session B with a different model while Session A keeps running in background
+    store.newSession();
+    const sessionBId = store.session!.id;
+    expect(sessionBId).not.toBe(sessionAId);
+    expect(store.busy).toBe(false);
+    expect(store.anyBusy).toBe(true);
+    expect(store.queuedMessages).toHaveLength(0);
+    await store.selectModel('other');
+
+    store.prompt = '会话B任务';
+    const runB = store.send();
+    await vi.waitFor(() => expect(pending.has('会话B任务')).toBe(true));
+    expect(store.busy).toBe(true);
+    expect(store.isSessionBusy(sessionAId)).toBe(true);
+    expect(store.isSessionBusy(sessionBId)).toBe(true);
+    expect(pending.get('会话A任务')!.model).toBe('test');
+    expect(pending.get('会话B任务')!.model).toBe('other');
+
+    // Stopping Session B only cancels Session B; Session A stays active
+    store.stop();
+    await runB;
+    expect(store.busy).toBe(false);
+    expect(store.isSessionBusy(sessionBId)).toBe(false);
+    expect(store.isSessionBusy(sessionAId)).toBe(true);
+    expect(store.anyBusy).toBe(true);
+
+    // Deleting idle Session B succeeds while Session A runs; deleting running Session A is blocked
+    await store.deleteSession(sessionAId);
+    expect(store.sessions.some(item => item.id === sessionAId)).toBe(true);
+    await store.deleteSession(sessionBId);
+    expect(store.sessions.some(item => item.id === sessionBId)).toBe(false);
+
+    // Complete Session A's first turn in background; it drains its own queued follow-up with its own model ('test')
+    const reqA1 = pending.get('会话A任务')!;
+    reqA1.chunk(new TextEncoder().encode('data: {"choices":[{"index":0,"delta":{"content":"A1完成"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'));
+    reqA1.resolve();
+    await runA;
+    await vi.waitFor(() => expect(pending.has('会话A跟进')).toBe(true));
+    expect(pending.get('会话A跟进')!.model).toBe('test');
+
+    const reqA2 = pending.get('会话A跟进')!;
+    reqA2.chunk(new TextEncoder().encode('data: {"choices":[{"index":0,"delta":{"content":"A2完成"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'));
+    reqA2.resolve();
+    await vi.waitFor(() => expect(store.anyBusy).toBe(false));
+
+    store.selectSession(sessionAId);
+    expect(store.session!.messages.filter(m => m.role === 'assistant').map(m => m.content)).toEqual(['A1完成', 'A2完成']);
+  });
+
+  it('preserves pending user input per session when switching to a new session and back', async () => {
+    const store = await ready();
+    await store.selectModel('test');
+    let round = 0;
+    vi.mocked(transport.request).mockImplementation(async (_id, request, _signal, chunk) => {
+      const lastUser = [...request.messages].reverse().find(m => m.role === 'user');
+      const text = typeof lastUser?.content === 'string' ? lastUser.content : '';
+      if (text.startsWith('提问任务') && round++ === 0) {
+        chunk(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'ask-1', type: 'function', function: { name: 'ask_user', arguments: JSON.stringify({ questions: [{ id: 'q1', question: '选哪一个', options: ['甲', '乙'] }] }) } }] }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+        return;
+      }
+      const reply = text.startsWith('独立会话') ? '独立完成' : '继续完成';
+      chunk(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: reply }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+    });
+
+    const sessionAId = store.session!.id;
+    store.prompt = '提问任务';
+    const runA = store.send();
+    await vi.waitFor(() => expect(store.pendingUserInput).not.toBeNull());
+    expect(store.isSessionWaiting(sessionAId)).toBe(true);
+    const requestId = store.pendingUserInput!.request.id;
+
+    // Switch to a new session and run an independent conversation while Session A waits for input
+    store.newSession();
+    expect(store.pendingUserInput).toBeNull();
+    expect(store.busy).toBe(false);
+    store.prompt = '独立会话';
+    await store.send();
+    expect(store.session!.messages.at(-1)?.content).toBe('独立完成');
+
+    // Switch back to Session A, answer the preserved question, and verify completion
+    store.selectSession(sessionAId);
+    expect(store.pendingUserInput?.request.id).toBe(requestId);
+    store.pendingUserInput!.values[0] = '甲';
+    await store.submitUserInput(requestId);
+    await runA;
+    expect(store.busy).toBe(false);
+    expect(store.pendingUserInput).toBeNull();
+    expect(store.isSessionWaiting(sessionAId)).toBe(false);
+    expect(store.session!.messages.at(-1)?.content).toContain('继续完成');
   });
 });
 

@@ -32,7 +32,7 @@ watch(() => props.connectionKind, (_kind, _previous, onCleanup) => {
 </template>
 
 <style scoped>
-.assistant-generation-hint { flex: 1; min-width: 0; min-height: 3.2em; color: color-mix(in srgb, var(--muted) 70%, var(--paper)); line-height: 1.6; overflow-wrap: anywhere; }
+.assistant-generation-hint { flex: 1; min-width: 0; min-height: 36px; color: color-mix(in srgb, var(--muted) 70%, var(--paper)); line-height: inherit; overflow-wrap: anywhere; }
 .assistant-hint-enter-active, .assistant-hint-leave-active { transition: opacity 160ms ease; }
 .assistant-hint-enter-from, .assistant-hint-leave-to { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {

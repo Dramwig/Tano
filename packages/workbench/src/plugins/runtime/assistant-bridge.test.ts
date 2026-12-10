@@ -16,6 +16,8 @@ import {
 import { DemoAdapter } from '../../workspace/adapter';
 import { configureWorkbench } from '../../runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
+import { createWorkspacePluginsState } from './workspace-plugins-state';
+import { createWorkspaceAssistantBridge } from '../../assistant/context/workspace-bridge';
 import { useAssistantStore } from '../../assistant/store';
 import {
   canPluginToolExecute,
@@ -33,22 +35,33 @@ const sandboxBridge = vi.hoisted(() => ({
   onSend: undefined as ((message: Record<string, unknown>) => void) | undefined,
 }));
 
-vi.mock('../sandbox/sandbox', () => ({
-  createPluginSandbox: (source: string, receive: (message: unknown) => void) => {
-    if (source === TEST_AI_PLUGIN_SOURCE) {
-      sandboxBridge.receive = receive;
-      queueMicrotask(() => receive({ type: 'ready' }));
-      return {
-        send: (message: unknown) => {
-          sandboxBridge.send(message);
-          sandboxBridge.onSend?.(message as Record<string, unknown>);
-        },
-        dispose: vi.fn(),
-      };
-    }
-    return { send: vi.fn(), dispose: vi.fn() };
-  },
-}));
+vi.mock('../kernel/plugin-sandbox-executor', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../kernel/plugin-sandbox-executor')>();
+  return {
+    ...actual,
+    createDefaultPluginKernelExecutor: (options?: { onPluginReadySync?: (moduleId: string) => void }) =>
+      actual.createManagedPluginSandboxController(
+        actual.adaptLegacySandboxFactoryToKernelExecutor(
+          (source, receive) => {
+            if (source === TEST_AI_PLUGIN_SOURCE) {
+              sandboxBridge.receive = receive;
+              queueMicrotask(() => receive({ type: 'ready' }));
+              return {
+                send: (message: unknown) => {
+                  sandboxBridge.send(message);
+                  sandboxBridge.onSend?.(message as Record<string, unknown>);
+                },
+                dispose: vi.fn(),
+              };
+            }
+            return { send: vi.fn(), dispose: vi.fn() };
+          },
+          options,
+        ),
+        { wrapWithTanoShim: false },
+      ),
+  };
+});
 
 function makeAssistantPluginManifest(overrides: Partial<ExecutablePluginManifest> = {}): ExecutablePluginManifest {
   return parsePluginManifest({
@@ -316,6 +329,8 @@ describe('Phase 2 end-to-end Assistant <-> Plugin bidirectional protocol & tano.
     const adapter = new DemoAdapter({ files: { 'note.md': '# 项目周报\n' } });
     setActivePinia(configureWorkbench(createPinia(), { adapter, assistant: transport, native: false, mobile: false }));
     const workspace = useWorkspaceStore();
+    workspace.attachPluginsRuntime(createWorkspacePluginsState);
+    workspace.attachAssistantBridge(createWorkspaceAssistantBridge);
     const assistant = useAssistantStore();
 
     const createdCards: Record<string, unknown>[] = [];

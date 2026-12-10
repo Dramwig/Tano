@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ShieldAlert, ShieldCheck } from 'lucide-vue-next';
-import type { PluginManifest } from '@tano/protocol';
+import { summarizeUnifiedModuleManifest, type PluginManifest } from '@tano/protocol';
 import type { PluginInstallScope } from '../workspace-plugins';
 import { t } from '../../i18n/i18n';
 import {
@@ -23,17 +23,14 @@ const emit = defineEmits<{
   confirm: [options?: { allWorkspaces?: boolean }];
 }>();
 
+const unifiedSummary = computed(() => summarizeUnifiedModuleManifest(props.manifest));
 const highRiskSet = computed(() => new Set(highRiskPluginPermissions(props.manifest)));
-const isHighRisk = computed(() => hasHighRiskPluginCapabilities(props.manifest));
+const isHighRisk = computed(() => hasHighRiskPluginCapabilities(props.manifest) || unifiedSummary.value.isHighRisk);
 const permissions = computed(() =>
   props.manifest.manifestVersion === 2 ? props.manifest.permissions : [],
 );
-const networkOrigins = computed(() =>
-  props.manifest.manifestVersion === 2 ? props.manifest.networkOrigins : [],
-);
-const nativeCommands = computed(() =>
-  props.manifest.manifestVersion === 2 ? props.manifest.nativeCommands : [],
-);
+const networkOrigins = computed(() => unifiedSummary.value.networkOrigins);
+const nativeCommands = computed(() => unifiedSummary.value.nativeCommands);
 </script>
 
 <template>

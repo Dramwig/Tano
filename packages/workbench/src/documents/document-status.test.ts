@@ -26,3 +26,8 @@ it('includes document layout persistence errors even when Markdown is saved', ()
   const document = doc({ tableLayout: { file: { version: 1, fileId: 'a', tables: [] }, base: null, error: 'Layout save failed' } });
   expect(documentStatusItems({ document, storage: 'local' })[0]).toMatchObject({ kind: 'error', detail: 'Layout save failed' });
 });
+it('shows manual-save guidance when auto-save is disabled and the document has unsaved edits', () => {
+  const items = documentStatusItems({ document: doc({ content: 'draft' }), autoSave: false, storage: 'local' });
+  expect(items[0]).toMatchObject({ kind: 'updated', label: '未保存' });
+  expect(items[0]?.detail).toContain('自动保存');
+});

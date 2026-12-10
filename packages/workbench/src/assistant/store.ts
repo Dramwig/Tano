@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import {
   fileHandlers,
@@ -23,6 +23,7 @@ import { isFeatureEnabled } from '../features';
 import { assistantCopy, assistantTaskPrompts, formatAssistantText } from './language';
 import { assistantAttachmentBytes, describeAssistantAttachment, maxAssistantAttachments, readAssistantAttachments } from './context/attachments';
 import type { AssistantDraftAttachment } from './context/attachments';
+import { extractOfficeOrPdfText, isReadableOfficeOrPdfPath } from './agents/office-reader';
 import {
   extractPluginContextMentions,
   runPluginAiCompletion,
@@ -35,11 +36,17 @@ import type { AssistantAgentSuiteEvent } from '@tano/protocol';
 import { buildAssistantSkillRegistry, listAvailableSkills } from './skills';
 import { buildForkedSession, compactSessionWithLlm, rollbackCodeCheckpoint } from './context/compaction';
 import { memoryRegistry } from './context/memory';
+import { ASSISTANT_TAB_ID } from './context/navigation';
 import { createAssistantProposalActions } from './context/proposal-actions';
 import {
   resolveWorkflowRuntimePolicy,
   type StickyWorkflowMode,
 } from './composer/workflow-commands';
+import {
+  listAssistantSlashCommands,
+  parseSlashCommandInvocation,
+  slashCommandRequiresModel,
+} from './composer/slash-commands';
 import {
   MAX_QUEUED_MESSAGES,
   cloneDraftSnapshot,
@@ -48,22 +55,31 @@ import {
   enqueueQueuedMessage,
   hasDraftContent,
   removeQueuedMessage,
+  reorderQueuedMessage,
   takeLastQueuedMessage,
   type AssistantDraftSnapshot,
   type AssistantQueuedMessage,
 } from './composer/message-queue';
+import {
+  createAssistantSessionSlots,
+  type AssistantBtwState,
+  type AssistantSessionSlot,
+} from './session-slots';
+
+export type { AssistantBtwState } from './session-slots';
 
 export type AssistantConnectionCheck = { fingerprint: string; elapsedMs?: number; checkedAt?: number; message: string; failed: boolean };
 
 export type AssistantDisplayMode = 'sidebar' | 'floating' | 'fullscreen' | 'window';
 
-export interface AssistantBtwState {
-  id: string;
-  question: string;
-  answer: string;
-  state: 'running' | 'completed' | 'cancelled' | 'failed';
-  error?: string;
-}
+export type QueuedSlashCommandResult =
+  | 'not-handled'
+  | 'continue'
+  | 'pause'
+  | { sendDraft: AssistantDraftSnapshot };
+export type QueuedSlashCommandHandler = (
+  draft: AssistantQueuedMessage,
+) => Promise<QueuedSlashCommandResult> | QueuedSlashCommandResult;
 
 export const assistantConnectionRequiredMessage = '请先配置模型连接';
 
@@ -116,40 +132,60 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       !workspace.workspace?.readOnly,
   );
   const codingMode = ref<boolean>(inline || background ? false : preferredCodingMode());
-  const workflowMode = ref<StickyWorkflowMode | null>(null);
+  const opened = ref(false), loading = ref(false);
+  const sessions = ref<AssistantSession[]>([]);
+  const externalSessions = ref<AssistantSession[]>([]);
+  const session = ref<AssistantSession | null>(null);
+  const sessionSlots = createAssistantSessionSlots(() => session.value?.id);
+  const busy = computed({
+    get: () => sessionSlots.active.value.busy.value,
+    set: (value: boolean) => sessionSlots.setBusy(session.value?.id, value),
+  });
+  const stopping = computed({
+    get: () => sessionSlots.active.value.stopping.value,
+    set: (value: boolean) => { sessionSlots.active.value.stopping.value = value; },
+  });
+  const applying = computed({
+    get: () => sessionSlots.active.value.applying.value,
+    set: (value: boolean) => sessionSlots.setApplying(session.value?.id, value),
+  });
+  const workflowMode = computed({
+    get: () => sessionSlots.active.value.workflowMode.value,
+    set: (value: StickyWorkflowMode | null) => { sessionSlots.active.value.workflowMode.value = value; },
+  });
   function setWorkflowMode(mode: StickyWorkflowMode | null) {
     if (inline || background) return;
     workflowMode.value = mode;
   }
-  const btw = ref<AssistantBtwState | null>(null);
-  let btwController: AbortController | undefined;
-  let btwGeneration = 0;
+  const btw = computed({
+    get: () => sessionSlots.active.value.btw.value,
+    set: (value: AssistantBtwState | null) => { sessionSlots.active.value.btw.value = value; },
+  });
   function stopBtw() {
-    btwController?.abort();
+    sessionSlots.active.value.btwController?.abort();
   }
-  function dismissBtw() {
-    btwGeneration++;
-    btwController?.abort();
-    btwController = undefined;
-    btw.value = null;
+  function dismissBtw(sessionId?: string) {
+    sessionSlots.dismissBtw(sessionId);
   }
   async function askBtw(rawQuestion: string): Promise<boolean> {
     const question = rawQuestion.trim();
     if (!question || !transport || inline || background) return false;
-    if (!connection.value) { error.value = assistantConnectionRequiredMessage; return false; }
-    if (!isAssistantModelId(modelId.value)) { error.value = '请为当前对话选择模型'; return false; }
-    if (question.length > 20_000) { error.value = '问题超过 20,000 字，请缩短后发送'; return false; }
+    const targetId = session.value?.id;
+    const slot = sessionSlots.forId(targetId);
+    if (!connection.value) { slot.error.value = assistantConnectionRequiredMessage; return false; }
+    if (!isAssistantModelId(modelId.value)) { slot.error.value = '请为当前对话选择模型'; return false; }
+    if (question.length > 20_000) { slot.error.value = '问题超过 20,000 字，请缩短后发送'; return false; }
     const config = { ...connection.value };
     const model = modelId.value;
     const effort = config.kind === 'codex-cli' ? reasoningEffort.value : undefined;
     const requestLocale = uiLocale.value;
     const wsId = workspace.workspace?.id ?? 'ephemeral';
-    btwController?.abort();
+    slot.btwController?.abort();
     const abort = new AbortController();
-    btwController = abort;
-    const runGen = ++btwGeneration;
+    slot.btwController = abort;
+    const runGen = ++slot.btwGeneration;
     const id = crypto.randomUUID();
-    btw.value = { id, question, answer: '', state: 'running' };
+    slot.btw.value = { id, question, answer: '', state: 'running' };
     // Read-only snapshot of recent main-thread history so /btw understands references without polluting main session.
     const recentHistory = assistantHistory(session.value?.messages ?? []).slice(-6);
     try {
@@ -178,25 +214,25 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
         prompt: question,
         signal: abort.signal,
         delta: text => {
-          if (runGen !== btwGeneration || !btw.value || btw.value.id !== id) return;
-          btw.value.answer += text;
+          if (runGen !== slot.btwGeneration || !slot.btw.value || slot.btw.value.id !== id) return;
+          slot.btw.value.answer += text;
         },
         proposal: () => {},
         progress: () => {},
       });
-      if (runGen === btwGeneration && btw.value?.id === id) {
-        btw.value.state = 'completed';
+      if (runGen === slot.btwGeneration && slot.btw.value?.id === id) {
+        slot.btw.value.state = 'completed';
       }
       return true;
     } catch (reason) {
-      if (runGen === btwGeneration && btw.value?.id === id) {
+      if (runGen === slot.btwGeneration && slot.btw.value?.id === id) {
         const cancelled = abort.signal.aborted;
-        btw.value.state = cancelled ? 'cancelled' : 'failed';
-        if (!cancelled) btw.value.error = String(reason);
+        slot.btw.value.state = cancelled ? 'cancelled' : 'failed';
+        if (!cancelled) slot.btw.value.error = String(reason);
       }
       return false;
     } finally {
-      if (btwController === abort) btwController = undefined;
+      if (slot.btwController === abort) slot.btwController = undefined;
     }
   }
   function setCodingMode(enabled: boolean) {
@@ -231,22 +267,86 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       /* Storage may be unavailable. */
     }
   }
-  const opened = ref(false), loading = ref(false), busy = ref(false), applying = ref(false);
   const displayMode = ref<AssistantDisplayMode>(inline ? 'floating' : preferredDisplayMode());
   const fullscreenTabId = ref('');
   const fullscreenPaneId = computed(() => workspace.panes.find(pane => pane.tabs.includes(fullscreenTabId.value))?.id);
+  let lastNonAssistantTabId =
+    workspace.activeId && workspace.activeId !== ASSISTANT_TAB_ID ? workspace.activeId : '';
+  watch(
+    () => workspace.activeId,
+    (id) => {
+      if (id && id !== ASSISTANT_TAB_ID) lastNonAssistantTabId = id;
+    },
+    { flush: 'sync' },
+  );
+  function isTabVisibleInAnyPane(id: string) {
+    if (!id || !workspace.tabs.some(tab => tab.id === id)) return false;
+    if (workspace.activeId === id) return true;
+    return workspace.panes.some(pane => pane.id !== workspace.activePaneId && pane.activeId === id);
+  }
+  function openAssistantTab() {
+    if (!workspace.workspace || typeof workspace.openViewTab !== 'function') return;
+    if (workspace.activeId === ASSISTANT_TAB_ID && workspace.tabs.some(tab => tab.id === ASSISTANT_TAB_ID)) return;
+    try { workspace.openViewTab(ASSISTANT_TAB_ID); } catch { /* View tab may be unregistered in isolated tests. */ }
+  }
+  function leaveAssistantTab() {
+    const preferred =
+      lastNonAssistantTabId &&
+      lastNonAssistantTabId !== ASSISTANT_TAB_ID &&
+      workspace.tabs.some(tab => tab.id === lastNonAssistantTabId)
+        ? lastNonAssistantTabId
+        : '';
+    if (typeof workspace.close === 'function' && workspace.tabs.some(tab => tab.id === ASSISTANT_TAB_ID)) {
+      void workspace.close(ASSISTANT_TAB_ID);
+      if (preferred && workspace.tabs.some(tab => tab.id === preferred)) {
+        workspace.activeId = preferred;
+      }
+    } else if (preferred && workspace.activeId === ASSISTANT_TAB_ID) {
+      workspace.activeId = preferred;
+    }
+  }
   function isFullscreenTab(id: string) {
-    return opened.value && displayMode.value === 'fullscreen' && fullscreenTabId.value === id;
+    return opened.value && displayMode.value === 'fullscreen' && !!fullscreenTabId.value && fullscreenTabId.value === id;
   }
   function setDisplayMode(mode: AssistantDisplayMode) {
-    if (mode === 'fullscreen' && !workspace.activeId) workspace.createBlankTab();
-    fullscreenTabId.value = mode === 'fullscreen' ? workspace.activeId : '';
+    const wasFullscreen = displayMode.value === 'fullscreen';
+    const wasAssistantTabActive =
+      fullscreenTabId.value === ASSISTANT_TAB_ID && isTabVisibleInAnyPane(ASSISTANT_TAB_ID);
+    if (mode === 'fullscreen') {
+      // Fullscreen opens or activates the dedicated assistant tab instead of covering the active document.
+      if (opened.value) openAssistantTab();
+      fullscreenTabId.value = workspace.activeId === ASSISTANT_TAB_ID ? ASSISTANT_TAB_ID : '';
+    } else {
+      fullscreenTabId.value = '';
+    }
     displayMode.value = mode;
-    // Fullscreen belongs to a document tab and window opens a separate native window; remember the reusable in-window layout.
+    // Fullscreen and detached window are transient layouts; remember the reusable in-window layout.
     if (!inline && mode !== 'fullscreen' && mode !== 'window') {
       try { localStorage.setItem(displayModePreferenceKey, mode); } catch { /* Storage may be unavailable. */ }
     }
+    if (wasFullscreen && mode !== 'fullscreen' && wasAssistantTabActive) {
+      leaveAssistantTab();
+    }
   }
+  function exitFullscreen() {
+    if (displayMode.value === 'fullscreen') setDisplayMode(preferredDisplayMode());
+  }
+  watch(
+    opened,
+    (isOpen, wasOpen) => {
+      if (isOpen && displayMode.value === 'fullscreen' && !fullscreenTabId.value) {
+        openAssistantTab();
+        fullscreenTabId.value = workspace.activeId === ASSISTANT_TAB_ID ? ASSISTANT_TAB_ID : '';
+        return;
+      }
+      if (wasOpen && !isOpen && displayMode.value === 'fullscreen' && fullscreenTabId.value === ASSISTANT_TAB_ID) {
+        const activeInPane = isTabVisibleInAnyPane(ASSISTANT_TAB_ID);
+        fullscreenTabId.value = '';
+        if (activeInPane) leaveAssistantTab();
+      }
+    },
+    { flush: 'sync' },
+  );
   const connections = ref<AssistantConnection[]>([]);
   const connectionCheckResults = ref<Record<string, AssistantConnectionCheck>>({});
   const connectionQuotaResults = ref<Record<string, { fingerprint: string; result: AssistantQuotaResult }>>({});
@@ -262,11 +362,14 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
   const reasoningEffort = ref<AssistantReasoningSelection>('medium');
   const models = ref<string[]>([]);
   const modelsLoading = ref(false), modelsError = ref('');
-  const sessions = ref<AssistantSession[]>([]);
-  const externalSessions = ref<AssistantSession[]>([]);
-  const session = ref<AssistantSession | null>(null);
-  const files = ref<string[]>([]);
-  const pluginContextKeys = ref<string[]>([]);
+  const files = computed({
+    get: () => sessionSlots.active.value.files.value,
+    set: (value: string[]) => { sessionSlots.active.value.files.value = value; },
+  });
+  const pluginContextKeys = computed({
+    get: () => sessionSlots.active.value.pluginContextKeys.value,
+    set: (value: string[]) => { sessionSlots.active.value.pluginContextKeys.value = value; },
+  });
   const availableSkills = ref<AssistantSkillSummary[]>([]);
   async function refreshSkills() {
     if (inline || background || !workspace.workspace) {
@@ -285,8 +388,11 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     }
   }
   const queueEnabled = !inline && !background;
-  const queuedMessages = ref<AssistantQueuedMessage[]>([]);
-  let steerPending: AssistantQueuedMessage | undefined;
+  const queuedMessages = computed({
+    get: () => sessionSlots.active.value.queuedMessages.value,
+    set: (value: AssistantQueuedMessage[]) => { sessionSlots.active.value.queuedMessages.value = value; },
+  });
+  let queuedSlashHandler: QueuedSlashCommandHandler | undefined;
   function togglePluginContext(key: string) {
     if (loading.value || applying.value || (!queueEnabled && busy.value)) return;
     pluginContextKeys.value = pluginContextKeys.value.includes(key)
@@ -294,22 +400,49 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       : [...pluginContextKeys.value, key].slice(0, 4);
   }
   const attachmentsEnabled = !inline && !background && available && isFeatureEnabled('assistantClipboardAttachments');
-  const attachments = shallowRef<AssistantDraftAttachment[]>([]);
-  const selection = ref<{ fileId: string; text: string; from?: number; to?: number } | null>(null);
-  const prompt = ref(''), error = ref(''), progress = ref('');
+  const attachments = computed({
+    get: () => sessionSlots.active.value.attachments.value,
+    set: (value: AssistantDraftAttachment[]) => { sessionSlots.active.value.attachments.value = value; },
+  });
+  const selection = computed({
+    get: () => sessionSlots.active.value.selection.value,
+    set: (value: { fileId: string; text: string; from?: number; to?: number } | null) => { sessionSlots.active.value.selection.value = value; },
+  });
+  // 引用以 `@…` 串写进正文（追加在末尾）时，内置提示词仍算内置来源。
+  const keepsBuiltInPrompt = (slot: AssistantSessionSlot, value: string) =>
+    slot.builtInPrompt !== undefined &&
+    value.startsWith(slot.builtInPrompt) &&
+    /^(?:[ \t\u2002]+@[^\n]+)?[ \t\u2002]*$/.test(value.slice(slot.builtInPrompt.length));
+  const prompt = computed({
+    get: () => sessionSlots.active.value.prompt.value,
+    set: (value: string) => {
+      const slot = sessionSlots.active.value;
+      slot.prompt.value = value;
+      if (!keepsBuiltInPrompt(slot, value)) slot.builtInPrompt = undefined;
+    },
+  });
+  const error = computed({
+    get: () => sessionSlots.active.value.error.value,
+    set: (value: string) => { sessionSlots.active.value.error.value = value; },
+  });
+  const progress = computed({
+    get: () => sessionSlots.active.value.progress.value,
+    set: (value: string) => { sessionSlots.active.value.progress.value = value; },
+  });
   const hasDraft = computed(() => !!(prompt.value.trim() || attachments.value.length));
   function addClipboardAttachments(
     pasted: readonly File[],
     fingerprints?: readonly (string | undefined)[],
+    workspacePaths?: readonly (string | undefined)[],
   ): { notice: string; items: AssistantDraftAttachment[] } {
     if (!attachmentsEnabled || !workspace.workspace || loading.value || applying.value || (!queueEnabled && busy.value))
       return { notice: t('当前无法添加附件'), items: [] };
     let notice = '';
     const next = [...attachments.value];
     const items: AssistantDraftAttachment[] = [];
-    let bytes = next.reduce((total, item) => total + item.file.size, 0);
+    let bytes = next.reduce((total, item) => total + (item.workspacePath && item.kind !== 'image' ? 0 : item.file.size), 0);
     for (const [index, file] of pasted.entries()) {
-      const attachment = describeAssistantAttachment(file, fingerprints?.[index]);
+      const attachment = describeAssistantAttachment(file, fingerprints?.[index], workspacePaths?.[index]);
       if (!attachment) {
         notice ||= t('无法读取附件：{0}', [file.name]);
         continue;
@@ -334,13 +467,14 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
         while (next.some(item => item.name === `${stem} (${suffix})${ext}`)) suffix++;
         attachment.name = `${stem} (${suffix})${ext}`;
       }
-      if (bytes + file.size > assistantAttachmentBytes.text + assistantAttachmentBytes.media) {
+      const countsTowardUpload = !(attachment.workspacePath && attachment.kind !== 'image');
+      if (countsTowardUpload && bytes + file.size > assistantAttachmentBytes.text + assistantAttachmentBytes.media) {
         notice ||= t('附件超过大小限制：{0}', [attachment.name]);
         continue;
       }
       next.push(attachment);
       items.push(attachment);
-      bytes += file.size;
+      if (countsTowardUpload) bytes += file.size;
     }
     attachments.value = next;
     return { notice, items };
@@ -348,11 +482,20 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
   function removeAttachment(id: string) {
     if (!loading.value && !applying.value && (queueEnabled || !busy.value)) attachments.value = attachments.value.filter(item => item.id !== id);
   }
-  async function attachWorkspaceFile(file: Pick<FileEntry, 'path' | 'name'>): Promise<boolean> {
+  async function attachWorkspaceFileWithResult(
+    file: Pick<FileEntry, 'path' | 'name'>,
+  ): Promise<{ attached: boolean; alreadyAttached?: boolean; item?: AssistantDraftAttachment; notice: string }> {
     const currentWorkspace = workspace.workspace;
-    if (!attachmentsEnabled || !currentWorkspace || busy.value || loading.value || applying.value) return false;
+    const targetSessionId = session.value?.id;
+    if (!attachmentsEnabled || !currentWorkspace || (!queueEnabled && busy.value) || loading.value || applying.value) {
+      return { attached: false, notice: t('当前无法添加附件') };
+    }
     const fingerprint = `workspace:${currentWorkspace.id}:${file.path}`;
-    if (attachments.value.some(item => item.fingerprint === fingerprint)) return false;
+    const existing = attachments.value.find(item => item.fingerprint === fingerprint);
+    if (existing) return { attached: false, alreadyAttached: true, item: existing, notice: '' };
+    if (attachments.value.length >= maxAssistantAttachments) {
+      return { attached: false, notice: t('一次最多添加 {0} 个附件', [maxAssistantAttachments]) };
+    }
     const attachmentService = runtime.attachments
       ?? (runtime.native && runtime.adapter.mode === 'desktop' ? nativeAttachments : undefined);
     let bytes: Uint8Array | undefined;
@@ -361,43 +504,50 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
         bytes = await attachmentService.readAttachment(currentWorkspace.id, file.path);
       } else if (attachmentService?.imageUrl) {
         const url = attachmentService.imageUrl(currentWorkspace, '', relativeWorkspaceReference('', file.path));
-        if (!url) return false;
+        if (!url) return { attached: false, notice: t('无法读取附件：{0}', [file.path]) };
         const response = await fetch(url);
-        if (!response.ok) return false;
+        if (!response.ok) return { attached: false, notice: t('无法读取附件：{0}', [file.path]) };
         bytes = new Uint8Array(await response.arrayBuffer());
       } else {
-        return false;
+        return { attached: false, notice: t('无法读取附件：{0}', [file.path]) };
       }
     } catch {
-      return false;
+      return { attached: false, notice: t('无法读取附件：{0}', [file.path]) };
     }
     if (
       !opened.value ||
-      busy.value ||
+      session.value?.id !== targetSessionId ||
+      (!queueEnabled && busy.value) ||
       loading.value ||
       applying.value ||
-      workspace.workspace?.id !== currentWorkspace.id ||
-      attachments.value.some(item => item.fingerprint === fingerprint)
+      workspace.workspace?.id !== currentWorkspace.id
     ) {
-      return false;
+      return { attached: false, notice: '' };
     }
+    const afterExisting = attachments.value.find(item => item.fingerprint === fingerprint);
+    if (afterExisting) return { attached: false, alreadyAttached: true, item: afterExisting, notice: '' };
     const mime = fileHandlers.resolve(file.path).mimeType;
     const attachmentFile = new File([bytes.slice().buffer], file.name, { type: mime });
-    const added = addClipboardAttachments([attachmentFile], [fingerprint]);
-    return added.items.length > 0;
+    const added = addClipboardAttachments([attachmentFile], [fingerprint], [file.path]);
+    return { attached: added.items.length > 0, item: added.items[0], notice: added.notice };
   }
-  let builtInPrompt: string | undefined;
-  // 引用以 `@…` 串写进正文（追加在末尾）时，内置提示词仍算内置来源。
-  const keepsBuiltInPrompt = (value: string) => builtInPrompt !== undefined && value.startsWith(builtInPrompt)
-    && /^(?:[ \t\u2002]+@[^\n]+)?[ \t\u2002]*$/.test(value.slice(builtInPrompt.length));
-  watch(prompt, value => { if (!keepsBuiltInPrompt(value)) builtInPrompt = undefined; }, { flush: 'sync' });
+  async function attachWorkspaceFile(file: Pick<FileEntry, 'path' | 'name'>): Promise<boolean> {
+    const result = await attachWorkspaceFileWithResult(file);
+    return result.attached;
+  }
   function setBuiltInPrompt(value: string) {
-    builtInPrompt = value;
-    prompt.value = value;
+    const slot = sessionSlots.active.value;
+    slot.builtInPrompt = value;
+    slot.prompt.value = value;
   }
-  const pendingUserInput = ref<{ request: AssistantUserInput; step: number; values: string[]; submitting: boolean } | null>(null);
-  let answerUserInput: ((id: string, answers: AssistantQuestionAnswer[]) => Promise<void>) | undefined;
-  const replyTarget = shallowRef<{ label: string; draft: (body: string) => Promise<void> } | null>(null);
+  const pendingUserInput = computed({
+    get: () => sessionSlots.active.value.pendingUserInput.value,
+    set: value => sessionSlots.setPendingUserInput(session.value?.id, value),
+  });
+  const replyTarget = computed({
+    get: () => sessionSlots.active.value.replyTarget.value,
+    set: value => { sessionSlots.active.value.replyTarget.value = value; },
+  });
   const connection = computed(() => connections.value.find(item => item.id === connectionId.value));
   function pickTranscriptionConnection(): AssistantConnection | undefined {
     const isApi = (item: AssistantConnection | undefined): item is AssistantConnection =>
@@ -412,15 +562,6 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     if (!target) throw new Error('请先配置支持语音转录的 API 模型连接');
     return transport.transcribe(target.id, request, signal);
   }
-  const stopping = ref(false);
-  function startRequest() {
-    const abort = new AbortController();
-    controller = abort;
-    stopping.value = false;
-    abort.signal.addEventListener('abort', () => { if (controller === abort) stopping.value = true; }, { once: true });
-    return abort;
-  }
-  let controller: AbortController | undefined;
   let generation = 0;
   let persistTask = Promise.resolve();
   let managed: (fileId: string) => boolean = () => false;
@@ -428,18 +569,21 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     if (!workspace.workspace) throw new Error('请先打开工作区');
     return { id: workspace.workspace.id, path: workspace.workspace.path, epoch: workspace.assistantEpoch };
   };
-  function newSession() {
-    if (busy.value || applying.value) return;
+  function newSession(options?: { preserveQueue?: boolean; preserveDraft?: boolean }) {
+    const previousId = session.value?.id;
     const now = Date.now();
-    session.value = { version: 1, id: crypto.randomUUID(), workspaceId: scope().id,
+    const created: AssistantSession = { version: 1, id: crypto.randomUUID(), workspaceId: scope().id,
       title: '新会话', createdAt: now, updatedAt: now, revision: 0, messages: [],
       ...(connectionId.value ? { connectionId: connectionId.value } : {}),
       ...(modelId.value ? { model: modelId.value } : {}),
       ...(connection.value?.kind === 'codex-cli' ? { reasoningEffort: reasoningEffort.value } : {}) };
-    prompt.value = ''; attachments.value = []; pluginContextKeys.value = []; error.value = '';
-    workflowMode.value = null;
-    queuedMessages.value = []; steerPending = undefined;
-    replyTarget.value = null;
+    session.value = created;
+    if (options?.preserveQueue || options?.preserveDraft) {
+      sessionSlots.transferTo(previousId, created.id, {
+        queue: options.preserveQueue,
+        draft: options.preserveDraft,
+      });
+    }
   }
   async function persist(target = session.value) {
     if (!target || !transport) return;
@@ -464,6 +608,8 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     loading,
     busy,
     applying,
+    anyBusy: sessionSlots.anyBusy,
+    anyApplying: sessionSlots.anyApplying,
     connections,
     connectionId,
     connection,
@@ -515,24 +661,27 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     error,
     progress,
     session,
+    sessions,
+    setApplying: sessionSlots.setApplying,
+    setProgress: (id, value) => { sessionSlots.forId(id).progress.value = value; },
+    setError: (id, value) => { sessionSlots.forId(id).error.value = value; },
     scope,
     persist,
     isManaged: (fileId: string) => managed(fileId),
   });
 
-  function stop() {
-    if (steerPending) {
-      queuedMessages.value = [steerPending, ...queuedMessages.value];
-      steerPending = undefined;
-    }
-    controller?.abort();
+  function stop(sessionId?: string) {
+    sessionSlots.stopSession(sessionId);
+  }
+  function stopAll() {
+    sessionSlots.stopAll(false);
   }
   async function settle() {
-    steerPending = undefined;
-    controller?.abort(); abortModels();
-    if (busy.value || applying.value) {
+    sessionSlots.stopAll(false);
+    abortModels();
+    if (sessionSlots.anyBusy.value || sessionSlots.anyApplying.value) {
       await new Promise<void>(resolve => {
-        const unwatch = watch([busy, applying], ([running, writing]) => {
+        const unwatch = watch([sessionSlots.anyBusy, sessionSlots.anyApplying], ([running, writing]) => {
           if (!running && !writing) { unwatch(); resolve(); }
         });
       });
@@ -541,8 +690,8 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
   }
   function open(fileId?: string, selected?: { text: string; from?: number; to?: number }) {
     if (!available) return;
-    if (displayMode.value === 'fullscreen') setDisplayMode('fullscreen');
     opened.value = true;
+    if (displayMode.value === 'fullscreen') setDisplayMode('fullscreen');
     recordHelpCompleted('assistant');
     if (fileId && !busy.value) {
       if (!files.value.includes(fileId)) files.value.push(fileId);
@@ -550,7 +699,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     }
   }
   async function startDocumentDraft(fileId: string) {
-    if (!available || busy.value || applying.value || loading.value) return;
+    if (!available || loading.value) return;
     const doc = workspace.documents.find(item => item.id === fileId);
     if (!doc || workspace.workspace?.files.find(file => file.id === fileId)?.readOnly || workspace.workspace?.readOnly || doc.missing || doc.conflict || doc.error) return;
     newSession();
@@ -571,73 +720,110 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     try { await persist(target); signal.throwIfAborted(); }
     catch (reason) { request.status = 'cancelled'; throw reason; }
     if (background) return background.askUser(questions);
+    const slot = sessionSlots.forId(target.id);
     return new Promise<AssistantQuestionAnswer[]>((resolve, reject) => {
       const clear = () => {
         signal.removeEventListener('abort', cancel);
-        if (pendingUserInput.value?.request.id === request.id) { pendingUserInput.value = null; answerUserInput = undefined; }
+        if (slot.pendingUserInput.value?.request.id === request.id) {
+          sessionSlots.setPendingUserInput(target.id, null);
+          slot.answerUserInput = undefined;
+        }
       };
       const cancel = () => {
         request.status = 'cancelled'; delete request.answers;
         clear(); reject(signal.reason ?? new DOMException('已停止', 'AbortError'));
       };
-      pendingUserInput.value = { request, step: 0, values: questions.map(() => ''), submitting: false };
+      sessionSlots.setPendingUserInput(target.id, { request, step: 0, values: questions.map(() => ''), submitting: false });
       signal.addEventListener('abort', cancel, { once: true });
-      answerUserInput = async (id, answers) => {
-        const pending = pendingUserInput.value;
-        if (id !== request.id || pending?.request.id !== id || pending.submitting || signal.aborted || session.value?.id !== target.id) return;
+      slot.answerUserInput = async (id, answers) => {
+        const pending = slot.pendingUserInput.value;
+        if (id !== request.id || pending?.request.id !== id || pending.submitting || signal.aborted) return;
         pending.submitting = true;
         request.answers = answers; request.status = 'answered';
         try {
           await persist(target); signal.throwIfAborted();
           reply.state = 'running';
-          error.value = ''; clear(); resolve(answers);
+          slot.error.value = ''; clear(); resolve(answers);
         } catch (reason) {
           if (signal.aborted) return;
           request.status = 'pending'; delete request.answers;
           pending.submitting = false;
-          error.value = `回答保存失败，请重试：${String(reason)}`;
+          slot.error.value = `回答保存失败，请重试：${String(reason)}`;
         }
       };
       if (signal.aborted) cancel();
     });
   }
   async function submitUserInput(id: string) {
-    const pending = pendingUserInput.value;
-    if (!pending || pending.request.id !== id || pending.submitting || !answerUserInput) return;
+    const slot = sessionSlots.active.value;
+    const pending = slot.pendingUserInput.value;
+    if (!pending || pending.request.id !== id || pending.submitting || !slot.answerUserInput) return;
     try {
       const answers = parseAssistantAnswers(pending.request.questions.map((question, index) => ({
         questionId: question.id, answer: pending.values[index]?.trim() || null,
       })), pending.request.questions);
-      await answerUserInput(id, answers);
-    } catch (reason) { error.value = String(reason); }
+      await slot.answerUserInput(id, answers);
+    } catch (reason) { slot.error.value = String(reason); }
   }
-  async function compactCurrentSession() {
-    if (!transport || busy.value || applying.value || loading.value || !session.value) return;
-    if (!connection.value) { error.value = assistantConnectionRequiredMessage; return; }
-    if (!isAssistantModelId(modelId.value)) { error.value = '请为当前对话选择模型'; return; }
-    busy.value = true; error.value = ''; progress.value = '正在压缩上下文…';
-    const abort = startRequest();
+  function resolveSessionModel(target?: AssistantSession | null) {
+    const isActive = !target || session.value?.id === target.id;
+    const resolvedConnection = isActive
+      ? connection.value
+      : (connections.value.find(item => item.id === target.connectionId) ?? connection.value);
+    const resolvedModel = isActive
+      ? modelId.value
+      : (target.model || modelId.value);
+    const resolvedEffort = isActive
+      ? reasoningEffort.value
+      : (target.reasoningEffort ?? resolvedConnection?.reasoningEffort ?? reasoningEffort.value);
+    return { resolvedConnection, resolvedModel, resolvedEffort };
+  }
+  async function compactCurrentSession(focus?: string, targetSession = session.value): Promise<boolean> {
+    if (!transport || loading.value || !targetSession) return false;
+    const slot = sessionSlots.forId(targetSession.id);
+    if (slot.busy.value || slot.applying.value) return false;
+    const { resolvedConnection, resolvedModel } = resolveSessionModel(targetSession);
+    if (!resolvedConnection) { slot.error.value = assistantConnectionRequiredMessage; return false; }
+    if (!isAssistantModelId(resolvedModel)) { slot.error.value = '请为当前对话选择模型'; return false; }
+    sessionSlots.setBusy(targetSession.id, true); slot.error.value = ''; slot.progress.value = '正在压缩上下文…';
+    const abort = sessionSlots.startRequest(targetSession.id);
+    const epoch = generation;
+    let completed = false;
     try {
       await compactSessionWithLlm({
-        session: session.value,
+        session: targetSession,
         transport,
-        connectionId: connection.value.id,
-        model: modelId.value,
+        connectionId: resolvedConnection.id,
+        model: resolvedModel,
         signal: abort.signal,
+        ...(focus?.trim() ? { focus: focus.trim() } : {}),
       });
-      await persist(session.value);
+      await persist(targetSession);
+      completed = true;
     } catch (reason) {
-      if (!abort.signal.aborted) error.value = String(reason);
+      if (epoch === generation && !abort.signal.aborted) slot.error.value = String(reason);
     } finally {
-      if (controller === abort) controller = undefined;
-      busy.value = false; stopping.value = false; progress.value = '';
+      if (slot.controller === abort) slot.controller = undefined;
+      if (epoch === generation) {
+        sessionSlots.setBusy(targetSession.id, false);
+        slot.stopping.value = false;
+        slot.progress.value = '';
+      }
     }
+    return completed;
   }
-  async function forkSession(fromMessageId: string) {
+  async function forkSession(fromMessageId: string, options?: { preserveQueue?: boolean; preserveDraft?: boolean }) {
     if (!transport || busy.value || applying.value || loading.value || !session.value) return;
+    const previousId = session.value.id;
     try {
       const forked = buildForkedSession(session.value, fromMessageId);
       session.value = forked;
+      if (options?.preserveQueue || options?.preserveDraft) {
+        sessionSlots.transferTo(previousId, forked.id, {
+          queue: options.preserveQueue,
+          draft: options.preserveDraft,
+        });
+      }
       await persist(forked);
     } catch (reason) {
       error.value = String(reason);
@@ -660,7 +846,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       selection: selection.value,
       attachments: attachments.value,
       pluginContextKeys: pluginContextKeys.value,
-      promptOrigin: keepsBuiltInPrompt(prompt.value) ? 'builtin' : 'user',
+      promptOrigin: keepsBuiltInPrompt(sessionSlots.active.value, prompt.value) ? 'builtin' : 'user',
     });
   }
   function clearLiveComposer(clearSelection = false) {
@@ -677,16 +863,45 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     attachments.value = [...draft.attachments];
     pluginContextKeys.value = [...draft.pluginContextKeys];
   }
-  function validateDraftForDispatch(draft: AssistantDraftSnapshot): boolean {
+  function parseQueuedSlashCommand(draft: AssistantDraftSnapshot, targetSession = session.value) {
+    const commands = listAssistantSlashCommands({
+      canUseCodingMode: canUseCodingMode.value,
+      codingMode: codingMode.value,
+      hasMessages: !!targetSession?.messages.length,
+      skillCount: availableSkills.value.length,
+      demo,
+    });
+    const parsed = parseSlashCommandInvocation(draft.prompt, commands);
+    if (!parsed) return null;
+    if (draft.attachments.length && !slashCommandRequiresModel(parsed)) return null;
+    return parsed;
+  }
+  function validateDraftForDispatch(draft: AssistantDraftSnapshot, targetSession = session.value): boolean {
     if (!hasDraftContent(draft)) return false;
-    if (!connection.value) { error.value = assistantConnectionRequiredMessage; return false; }
-    if (!isAssistantModelId(modelId.value)) { error.value = '请为当前对话选择模型'; return false; }
-    if (draft.prompt.length > 20_000) { error.value = '问题超过 20,000 字，请缩短后发送'; return false; }
+    const slot = sessionSlots.forId(targetSession?.id);
+    const parsedSlash = parseQueuedSlashCommand(draft, targetSession);
+    const requiresModel = !parsedSlash || slashCommandRequiresModel(parsedSlash);
+    if (requiresModel) {
+      const { resolvedConnection, resolvedModel } = resolveSessionModel(targetSession);
+      if (!resolvedConnection) { slot.error.value = assistantConnectionRequiredMessage; return false; }
+      if (!isAssistantModelId(resolvedModel)) { slot.error.value = '请为当前对话选择模型'; return false; }
+    }
+    if (draft.prompt.length > 20_000) { slot.error.value = '问题超过 20,000 字，请缩短后发送'; return false; }
     return true;
   }
-  function enqueue(): boolean {
-    if (!transport || !queueEnabled || applying.value || loading.value || !hasDraft.value) return false;
-    const draft = captureDraft();
+  function enqueue(override?: Partial<AssistantDraftSnapshot>): boolean {
+    if (!transport || !queueEnabled || applying.value || loading.value) return false;
+    if (!override && !hasDraft.value) return false;
+    const draft = override
+      ? cloneDraftSnapshot({
+          prompt: override.prompt ?? '',
+          files: override.files ?? [],
+          selection: override.selection ?? null,
+          attachments: override.attachments ?? [],
+          pluginContextKeys: override.pluginContextKeys ?? [],
+          promptOrigin: override.promptOrigin ?? 'user',
+        })
+      : captureDraft();
     if (!validateDraftForDispatch(draft)) return false;
     const queued = createQueuedMessage(draft);
     const result = enqueueQueuedMessage(queuedMessages.value, queued, MAX_QUEUED_MESSAGES);
@@ -696,15 +911,104 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     }
     queuedMessages.value = result.queue;
     error.value = '';
-    clearLiveComposer(true);
+    if (!override) clearLiveComposer(true);
     return true;
+  }
+  function setQueuedSlashCommandHandler(handler?: QueuedSlashCommandHandler): () => void {
+    queuedSlashHandler = handler;
+    return () => {
+      if (queuedSlashHandler === handler) queuedSlashHandler = undefined;
+    };
+  }
+  async function tryRunQueuedSlashCommand(
+    draft: AssistantQueuedMessage,
+    targetSession: AssistantSession | null,
+  ): Promise<QueuedSlashCommandResult> {
+    const isActive = !targetSession || session.value?.id === targetSession.id;
+    if (isActive && queuedSlashHandler) return queuedSlashHandler(draft);
+    const parsed = parseQueuedSlashCommand(draft, targetSession);
+    if (!parsed) return 'not-handled';
+    if (parsed.command.requiresModel && !parsed.command.allowWhileBusy) return 'not-handled';
+    switch (parsed.command.id) {
+      case 'btw': {
+        if (!isActive) return 'pause';
+        const question = parsed.args.trim();
+        if (!question) return 'pause';
+        void askBtw(question);
+        return 'continue';
+      }
+      case 'compact': {
+        if (!targetSession?.messages.length) return 'continue';
+        const completed = await compactCurrentSession(parsed.args || undefined, targetSession);
+        return completed && !sessionSlots.forId(targetSession.id).error.value ? 'continue' : 'pause';
+      }
+      case 'new': {
+        if (!isActive) return 'pause';
+        newSession({ preserveQueue: true, preserveDraft: true });
+        return parsed.args ? { sendDraft: { ...draft, prompt: parsed.args } } : 'continue';
+      }
+      case 'fork': {
+        if (!isActive) return 'pause';
+        const lastMessage = targetSession?.messages.at(-1);
+        if (!lastMessage) return parsed.args ? 'pause' : 'continue';
+        await forkSession(lastMessage.id, { preserveQueue: true, preserveDraft: true });
+        if (error.value) return 'pause';
+        return parsed.args ? { sendDraft: { ...draft, prompt: parsed.args } } : 'continue';
+      }
+      case 'coding': {
+        if (!isActive) return 'pause';
+        if (!canUseCodingMode.value) return parsed.args ? 'pause' : 'continue';
+        if (parsed.args) {
+          if (!codingMode.value) setCodingMode(true);
+          return { sendDraft: { ...draft, prompt: parsed.args } };
+        }
+        toggleCodingMode();
+        return 'continue';
+      }
+      default:
+        return 'pause';
+    }
+  }
+  async function dispatchQueuedDraft(draft: AssistantQueuedMessage, targetSession?: AssistantSession | null) {
+    let target = targetSession ?? session.value;
+    let current: AssistantQueuedMessage | undefined = draft;
+    while (current) {
+      const slot = sessionSlots.forId(target?.id);
+      if (!transport || slot.busy.value || slot.applying.value || loading.value) return;
+      const epoch = generation;
+      const wasActive = !target || session.value?.id === target.id;
+      const outcome = await tryRunQueuedSlashCommand(current, target);
+      if (outcome === 'not-handled') {
+        await executeDraft(current, false, target ?? undefined);
+        return;
+      }
+      if (wasActive && session.value && session.value.id !== target?.id) {
+        target = session.value;
+      }
+      const activeSlot = sessionSlots.forId(target?.id);
+      if (epoch !== generation || activeSlot.busy.value || activeSlot.applying.value || loading.value) return;
+      if (typeof outcome === 'object' && 'sendDraft' in outcome) {
+        await executeDraft(outcome.sendDraft, false, target ?? undefined);
+        return;
+      }
+      if (activeSlot.steerPending) {
+        current = activeSlot.steerPending;
+        activeSlot.steerPending = undefined;
+        continue;
+      }
+      if (outcome === 'pause' || activeSlot.pendingUserInput.value || !queueEnabled || !activeSlot.queuedMessages.value.length) return;
+      const next = dequeueQueuedMessage(activeSlot.queuedMessages.value);
+      activeSlot.queuedMessages.value = next.queue;
+      current = next.item;
+    }
   }
   function removeQueued(id: string) {
     const result = removeQueuedMessage(queuedMessages.value, id);
     queuedMessages.value = result.queue;
   }
-  function clearQueue() {
-    queuedMessages.value = [];
+  function reorderQueued(id: string, toIndex: number) {
+    if (!queueEnabled || applying.value || loading.value) return;
+    queuedMessages.value = reorderQueuedMessage(queuedMessages.value, id, toIndex);
   }
   function editQueued(id?: string): boolean {
     if (!queueEnabled || applying.value || loading.value) return false;
@@ -727,66 +1031,83 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
   }
   async function steerQueued(id: string) {
     if (!transport || !queueEnabled || applying.value || loading.value) return;
-    const taken = removeQueuedMessage(queuedMessages.value, id);
+    const target = session.value;
+    const slot = sessionSlots.forId(target?.id);
+    const taken = removeQueuedMessage(slot.queuedMessages.value, id);
     if (!taken.item) return;
-    if (!validateDraftForDispatch(taken.item)) return;
-    queuedMessages.value = taken.queue;
-    if (busy.value) {
-      if (steerPending) queuedMessages.value = [steerPending, ...queuedMessages.value];
-      steerPending = taken.item;
-      controller?.abort();
+    if (!validateDraftForDispatch(taken.item, target)) return;
+    slot.queuedMessages.value = taken.queue;
+    if (slot.busy.value) {
+      if (slot.steerPending) slot.queuedMessages.value = [slot.steerPending, ...slot.queuedMessages.value];
+      slot.steerPending = taken.item;
+      slot.controller?.abort();
       return;
     }
-    await executeDraft(taken.item, false);
+    await dispatchQueuedDraft(taken.item, target);
   }
   async function steerDraft() {
     if (!transport || !queueEnabled || applying.value || loading.value || !hasDraft.value) return;
+    const target = session.value;
+    const slot = sessionSlots.forId(target?.id);
     const draft = captureDraft();
-    if (!validateDraftForDispatch(draft)) return;
+    if (!validateDraftForDispatch(draft, target)) return;
     const item = createQueuedMessage(draft);
-    error.value = '';
+    slot.error.value = '';
     clearLiveComposer(true);
-    if (busy.value) {
-      if (steerPending) queuedMessages.value = [steerPending, ...queuedMessages.value];
-      steerPending = item;
-      controller?.abort();
+    if (slot.busy.value) {
+      if (slot.steerPending) slot.queuedMessages.value = [slot.steerPending, ...slot.queuedMessages.value];
+      slot.steerPending = item;
+      slot.controller?.abort();
       return;
     }
-    await executeDraft(item, false);
+    if (slot.pendingUserInput.value) {
+      slot.pendingUserInput.value.request.status = 'cancelled';
+      delete slot.pendingUserInput.value.request.answers;
+      sessionSlots.setPendingUserInput(target?.id, null);
+      slot.answerUserInput = undefined;
+    }
+    await dispatchQueuedDraft(item, target);
   }
   async function resumeQueue() {
-    if (!transport || !queueEnabled || busy.value || applying.value || loading.value || !queuedMessages.value.length) return;
-    const next = dequeueQueuedMessage(queuedMessages.value);
+    const target = session.value;
+    const slot = sessionSlots.forId(target?.id);
+    if (!transport || !queueEnabled || slot.busy.value || slot.applying.value || loading.value || !slot.queuedMessages.value.length) return;
+    const next = dequeueQueuedMessage(slot.queuedMessages.value);
     if (!next.item) return;
-    queuedMessages.value = next.queue;
-    await executeDraft(next.item, false);
+    slot.queuedMessages.value = next.queue;
+    await dispatchQueuedDraft(next.item, target);
   }
-  async function executeDraft(draft: AssistantDraftSnapshot, clearLiveDraft: boolean) {
-    if (!transport || busy.value || applying.value || loading.value || !hasDraftContent(draft)) return;
+  async function executeDraft(draft: AssistantDraftSnapshot, clearLiveDraft: boolean, targetSession?: AssistantSession) {
+    if (!transport || loading.value || !hasDraftContent(draft)) return;
     const requestLocale = uiLocale.value;
     const promptOrigin = draft.promptOrigin;
-    if (!validateDraftForDispatch(draft)) return;
-    const config = { ...connection.value! };
+    if (!targetSession && !session.value) newSession();
+    const target = targetSession ?? session.value!;
+    const slot = sessionSlots.forId(target.id);
+    if (slot.busy.value || slot.applying.value) return;
+    if (!validateDraftForDispatch(draft, target)) return;
+    const { resolvedConnection, resolvedModel, resolvedEffort } = resolveSessionModel(target);
+    const config = { ...resolvedConnection! };
     const pasted = draft.attachments;
     const question = draft.prompt;
-    if (!session.value) newSession();
-    const target = session.value!;
-    if (target.messages.length >= 290) { error.value = '会话已达到消息上限，请新建会话'; return; }
+    if (target.messages.length >= 290) { slot.error.value = '会话已达到消息上限，请新建会话'; return; }
     const expected = scope();
     const epoch = generation;
     const objectContext = workspace.capabilities.features.objectReferences;
-    const model = modelId.value;
-    const effort = config.kind === 'codex-cli' ? reasoningEffort.value : undefined;
+    const model = resolvedModel;
+    const effort = config.kind === 'codex-cli' ? resolvedEffort : undefined;
     target.connectionId = config.id; target.model = model;
     if (effort !== undefined) target.reasoningEffort = effort;
-    busy.value = true; error.value = ''; progress.value = assistantCopy(requestLocale).progress.reading;
+    const addedToList = !sessions.value.some(item => item.id === target.id);
+    if (addedToList) sessions.value.unshift(target);
+    sessionSlots.setBusy(target.id, true); slot.error.value = ''; slot.progress.value = assistantCopy(requestLocale).progress.reading;
     const startedAt = performance.now();
     let firstContentMs: number | undefined;
-    const abort = startRequest();
+    const abort = sessionSlots.startRequest(target.id);
     let reply: AssistantMessage | undefined;
     let completedNormally = false;
     const workflowPolicy = !inline && !background
-      ? resolveWorkflowRuntimePolicy(workflowMode.value, question)
+      ? resolveWorkflowRuntimePolicy(slot.workflowMode.value, question)
       : null;
     const kernelTurn = !inline && !background && isFeatureEnabled('agentKernel') &&
       !workflowPolicy?.readOnlySandbox && !workspace.workspace?.readOnly
@@ -796,8 +1117,16 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       if (reply) addAgentSuiteEvent(reply, event);
     });
     try {
-      const inputs = pasted.length ? await readAssistantAttachments(pasted,
-        kind => transport.supportsMediaAttachments?.(config, kind) ?? false, abort.signal) : undefined;
+      const inputs = pasted.length ? await readAssistantAttachments(
+        pasted,
+        kind => transport.supportsMediaAttachments?.(config, kind) ?? false,
+        abort.signal,
+        {
+          preferWorkspacePath: config.kind === 'codex-cli' || config.kind === 'claude-cli',
+          allowWorkspacePathFallback: Boolean(config.tools || config.kind === 'codex-cli' || config.kind === 'claude-cli'),
+          fallbackText: async (bytes, name) => isReadableOfficeOrPdfPath(name) ? extractOfficeOrPdfText(bytes, name) : undefined,
+        },
+      ) : undefined;
       const sources: AssistantSource[] = [];
       const rules = await workspace.assistantRules(expected);
       const matchedProviders = extractPluginContextMentions(
@@ -857,12 +1186,12 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       const first = target.messages.find(message => message.role === 'user')!;
       target.title = (first.content || first.attachments?.[0]?.name || target.title).slice(0, 50);
       target.updatedAt = now;
-      if (clearLiveDraft) prompt.value = '';
+      if (clearLiveDraft) { slot.prompt.value = ''; slot.builtInPrompt = undefined; }
       await persist(target);
-      if (clearLiveDraft && epoch === generation) { attachments.value = []; pluginContextKeys.value = []; }
+      if (clearLiveDraft && epoch === generation) { slot.attachments.value = []; slot.pluginContextKeys.value = []; }
       const codingActive = canUseCodingMode.value && codingMode.value;
       if (workflowPolicy && epoch === generation) {
-        workflowMode.value = workflowPolicy.activeMode;
+        slot.workflowMode.value = workflowPolicy.activeMode;
       }
       const effectiveRules = [...rules];
       if (workflowPolicy) {
@@ -945,6 +1274,28 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
           if (!file) return null;
           return workspace.assistantSnapshot(expected, file.id);
         },
+        readAttachmentBytes: async (relPath: string) => {
+          const currentWorkspace = workspace.workspace;
+          if (!currentWorkspace || currentWorkspace.id !== expected.id) return null;
+          const normalized = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
+          const file = currentWorkspace.files.find(
+            item => item.kind === 'file' && item.path.replace(/\\/g, '/') === normalized,
+          );
+          if (!file) return null;
+          const attachmentService = runtime.attachments
+            ?? (runtime.native && runtime.adapter.mode === 'desktop' ? nativeAttachments : undefined);
+          if (attachmentService?.readAttachment) {
+            return attachmentService.readAttachment(currentWorkspace.id, file.path);
+          }
+          if (attachmentService?.imageUrl) {
+            const url = attachmentService.imageUrl(currentWorkspace, '', relativeWorkspaceReference('', file.path));
+            if (!url) return null;
+            const response = await fetch(url);
+            if (!response.ok) return null;
+            return new Uint8Array(await response.arrayBuffer());
+          }
+          return null;
+        },
         applyProposal: async (proposal: AssistantProposal, direct: boolean) => {
           reply!.proposals!.push(proposal);
           if (!direct) return { status: 'ready', written: false };
@@ -990,9 +1341,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
         managedDocs,
         mentionedPluginIds: matchedProviders.map(entry => entry.pluginId),
         externalMcp,
-        supportsImageAttachments: connection.value
-          ? (transport.supportsMediaAttachments?.(connection.value, 'image') ?? true)
-          : true,
+        supportsImageAttachments: transport.supportsMediaAttachments?.(config, 'image') ?? true,
         readOnlySandbox: workflowPolicy?.readOnlySandbox,
         eagerMemoryTools: workflowPolicy?.eagerMemoryTools,
         kernelHarness: kernelTurn,
@@ -1074,25 +1423,26 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
           } else if (event.type === 'run-complete') {
             runCompleted = true;
           } else {
-            reply!.activity!.push({ kind: 'tool', name: event.name, status: 'running' });
+            reply!.activity!.push({ kind: 'tool', name: event.name, status: 'running', ...(event.input ? { input: event.input } : {}) });
             toolActivity = reply!.activity!.at(-1) as typeof toolActivity;
             const toolLabel = (assistantCopy(requestLocale).tools as Record<string, string>)[event.name]
               ?? assistantExtension?.toolLabel?.(event.name)
               ?? assistantToolLabel(event.name);
-            progress.value = formatAssistantText(assistantCopy(requestLocale).progress.executing, [toolLabel]);
+            slot.progress.value = formatAssistantText(assistantCopy(requestLocale).progress.executing, [toolLabel]);
           }
         },
         proposal: proposal => { if (epoch === generation) reply!.proposals!.push(proposal); },
-        toolResult: result => {
+        toolResult: (result, output) => {
           if (epoch !== generation) return;
           reply!.toolResults!.push(result);
           if (toolActivity) {
             toolActivity.status = result.status;
             toolActivity.resultIndex = reply!.toolResults!.length - 1;
+            if (output) toolActivity.output = output;
             toolActivity = undefined;
           }
         },
-        progress: text => { if (epoch === generation) progress.value = text; },
+        progress: text => { if (epoch === generation) slot.progress.value = text; },
       });
       abort.signal.throwIfAborted();
       if (!runCompleted || reply.userInputs?.some(input => input.status === 'pending') || reply.activity?.some(item => item.kind === 'tool' && item.status === 'running'))
@@ -1100,8 +1450,8 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       reply.state = 'completed';
       reply.termination = { reason: 'completed' };
       completedNormally = true;
-      if (workflowPolicy?.goalMode && epoch === generation && workflowMode.value === 'goal') {
-        workflowMode.value = null;
+      if (workflowPolicy?.goalMode && epoch === generation && slot.workflowMode.value === 'goal') {
+        slot.workflowMode.value = null;
       }
       if (!background) {
         recordHelpCompleted('assistant-question');
@@ -1115,33 +1465,38 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
           : { reason: cancelled ? 'cancelled' : reason instanceof AssistantRunError ? reason.reason : 'error' };
         for (const item of reply.activity ?? []) if (item.kind === 'text') item.phase = 'working';
         reply.error = cancelled ? '已停止，已完成的修改保留在变更清单中，未完成的操作不会继续执行' : String(reason);
-      } else if (epoch === generation) error.value = String(reason);
+      } else if (epoch === generation) slot.error.value = String(reason);
     } finally {
       try { await kernelTurn?.finish(completedNormally && epoch === generation && !abort.signal.aborted); }
-      catch (reason) { if (epoch === generation) error.value = String(reason); }
+      catch (reason) { if (epoch === generation) slot.error.value = String(reason); }
       finally { unsubscribe?.(); }
       if (reply && epoch === generation) {
         for (const item of reply.activity ?? []) if (item.kind === 'tool' && item.status === 'running') item.status = 'interrupted';
         reply.timing = { totalMs: Math.round(performance.now() - startedAt),
           ...(firstContentMs === undefined ? {} : { firstContentMs }) };
         target.updatedAt = Date.now();
-        try { await persist(target); } catch (reason) { error.value = `会话保存失败：${String(reason)}`; }
+        try { await persist(target); } catch (reason) { slot.error.value = `会话保存失败：${String(reason)}`; }
+      } else if (epoch === generation && addedToList && !target.messages.length && target.revision === 0) {
+        sessions.value = sessions.value.filter(item => item.id !== target.id);
       }
       let nextDraft: AssistantQueuedMessage | undefined;
       if (epoch === generation) {
-        busy.value = false; stopping.value = false; progress.value = ''; controller = undefined;
-        if (queueEnabled && session.value?.id === target.id && !applying.value && !loading.value) {
-          if (steerPending) {
-            nextDraft = steerPending;
-            steerPending = undefined;
-          } else if (completedNormally && !pendingUserInput.value && queuedMessages.value.length > 0) {
-            const next = dequeueQueuedMessage(queuedMessages.value);
-            queuedMessages.value = next.queue;
+        sessionSlots.setBusy(target.id, false);
+        slot.stopping.value = false;
+        slot.progress.value = '';
+        if (slot.controller === abort) slot.controller = undefined;
+        if (queueEnabled && !slot.applying.value && !loading.value) {
+          if (slot.steerPending) {
+            nextDraft = slot.steerPending;
+            slot.steerPending = undefined;
+          } else if (completedNormally && !slot.pendingUserInput.value && slot.queuedMessages.value.length > 0) {
+            const next = dequeueQueuedMessage(slot.queuedMessages.value);
+            slot.queuedMessages.value = next.queue;
             nextDraft = next.item;
           }
         }
       }
-      if (nextDraft) void executeDraft(nextDraft, false);
+      if (nextDraft) void dispatchQueuedDraft(nextDraft, target);
     }
   }
 
@@ -1155,8 +1510,10 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     const target = session.value;
     const message = target?.messages.find(item => item.id === messageId);
     const rollback = runtime.kernel?.rollbackAgentSuite;
-    if (busy.value || applying.value || !target || !message || !rollback || !isFeatureEnabled('agentKernel')) return;
-    applying.value = true;
+    if (!target || !message || !rollback || !isFeatureEnabled('agentKernel')) return;
+    const slot = sessionSlots.forId(target.id);
+    if (slot.busy.value || slot.applying.value) return;
+    sessionSlots.setApplying(target.id, true);
     const epoch = generation;
     try {
       const outcome = await rollback(hash);
@@ -1165,9 +1522,9 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       target.updatedAt = Date.now();
       if (epoch === generation) await persist(target);
     } catch (reason) {
-      if (epoch === generation) error.value = String(reason);
+      if (epoch === generation) slot.error.value = String(reason);
     } finally {
-      if (epoch === generation) applying.value = false;
+      if (epoch === generation) sessionSlots.setApplying(target.id, false);
     }
   }
 
@@ -1203,25 +1560,21 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     await send();
   }
   async function deleteSession(id: string) {
-    if (!transport || busy.value || applying.value) return;
+    if (!transport || sessionSlots.isSessionBusy(id) || sessionSlots.isSessionApplying(id)) return;
     await persistTask.catch(() => {});
     const target = sessions.value.find(item => item.id === id);
     if (!target) return;
     await transport.deleteSession(scope().id, id, target.revision);
     sessions.value = sessions.value.filter(item => item.id !== id);
+    sessionSlots.deleteSlot(id);
     if (session.value?.id === id) newSession();
   }
   function selectSession(id: string) {
-    if (busy.value || applying.value) return;
     session.value = sessions.value.find(item => item.id === id) ?? null;
     restoreModelSelection(session.value);
-    files.value = []; attachments.value = []; pluginContextKeys.value = []; selection.value = null; prompt.value = ''; error.value = '';
-    workflowMode.value = null;
-    queuedMessages.value = []; steerPending = undefined;
-    replyTarget.value = null;
   }
   async function loadExternal() {
-    if (!transport?.loadExternalSessions || busy.value || applying.value || loading.value) return;
+    if (!transport?.loadExternalSessions || loading.value) return;
     const epoch = generation;
     try {
       const loaded = await transport.loadExternalSessions(scope().id);
@@ -1229,22 +1582,19 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     } catch (reason) { if (epoch === generation) error.value = String(reason); }
   }
   async function importExternal(target: AssistantSession) {
-    if (busy.value || applying.value || loading.value || target.workspaceId !== scope().id) return;
+    if (loading.value || target.workspaceId !== scope().id) return;
     const parsed = parseAssistantSession(JSON.parse(JSON.stringify(target)));
     if (!parsed.external || parsed.messages.length !== 1 || parsed.messages[0].proposals?.length !== 1 || parsed.messages[0].proposals[0].id !== parsed.id)
       throw new Error('外部提案封装无效');
     await persist(parsed);
-    session.value = parsed; opened.value = true; files.value = []; attachments.value = []; selection.value = null; replyTarget.value = null;
-    queuedMessages.value = []; steerPending = undefined;
+    session.value = parsed; opened.value = true;
     restoreModelSelection(parsed);
     externalSessions.value = externalSessions.value.filter(item => item.id !== target.id);
   }
   watch(() => workspace.workspace ? `${workspace.workspace.id}:${workspace.workspace.path}:${workspace.assistantEpoch}` : '', async key => {
-    steerPending = undefined; queuedMessages.value = []; workflowMode.value = null; dismissBtw();
-    stop(); abortModels(); const epoch = ++generation;
-    if (displayMode.value === 'fullscreen') setDisplayMode('sidebar');
-    busy.value = false; stopping.value = false; prompt.value = ''; files.value = []; attachments.value = []; pluginContextKeys.value = []; selection.value = null; session.value = null; sessions.value = [];
-    replyTarget.value = null;
+    sessionSlots.resetAll(); abortModels(); const epoch = ++generation;
+    if (displayMode.value === 'fullscreen') exitFullscreen();
+    session.value = null; sessions.value = [];
     connectionId.value = ''; modelId.value = ''; models.value = []; modelsError.value = ''; modelsLoading.value = false;
     if (!key || !transport) return;
     externalSessions.value = [];
@@ -1269,9 +1619,26 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     } catch (reason) { if (epoch === generation) error.value = String(reason); }
     finally { if (epoch === generation) loading.value = false; }
   }, { immediate: true });
-  watch(() => workspace.tabs.map(tab => tab.id), ids => {
-    if (fullscreenTabId.value && !ids.includes(fullscreenTabId.value)) setDisplayMode('sidebar');
-  });
+  watch(
+    () => [
+      workspace.tabs.map(tab => tab.id).join(','),
+      workspace.activePaneId,
+      workspace.activeId,
+      workspace.panes.map(pane => `${pane.id}:${pane.activeId}`).join(','),
+    ] as const,
+    () => {
+      if (
+        opened.value &&
+        displayMode.value === 'fullscreen' &&
+        fullscreenTabId.value &&
+        !isTabVisibleInAnyPane(fullscreenTabId.value)
+      ) {
+        fullscreenTabId.value = '';
+        opened.value = false;
+        displayMode.value = preferredDisplayMode();
+      }
+    },
+  );
   watch([connection, opened], () => { void reloadModels(); });
   watch(
     () => [workspace.workspace?.id, opened.value, workspace.installedPlugins?.length ?? 0] as const,
@@ -1308,11 +1675,10 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
   }
   onScopeDispose(() => {
     if (!inline && !background) workspace.setPluginAiRunner?.(undefined);
-    dismissBtw();
-    stop();
+    sessionSlots.resetAll();
     abortModels();
   });
-  return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, setCodingMode, toggleCodingMode, autoReferenceActiveFile, setAutoReferenceActiveFile, eagerUiTree, setEagerUiTree, workflowMode, setWorkflowMode, approvePlanAndExecute, synthesizeGrillToPlan, continueGoal, btw, askBtw, stopBtw, dismissBtw, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, loading, busy, stopping, applying, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
-    files, pluginContextKeys, togglePluginContext, availableSkills, refreshSkills, compactCurrentSession, forkSession, rollbackCodeRun, attachmentsEnabled, attachments, addClipboardAttachments, attachWorkspaceFile, removeAttachment, selection, prompt, hasDraft, setBuiltInPrompt, queuedMessages, enqueue, removeQueued, clearQueue, editQueued, steerQueued, steerDraft, resumeQueue, canTranscribeApi, transcribeAudio, error, progress, pendingUserInput, startDocumentDraft, submitUserInput, reasoningEffort, selectReasoningEffort, replyTarget, open, stop, settle, send, newSession, selectSession, deleteSession, review, verify,
-    undo, reject, publishSuggestions, saveConnection, removeConnection, reloadConnections, checkConnection, readConnectionKey, queryQuota, saveQuota, rollbackAgentSuite, setManaged: (check: (id: string) => boolean) => { managed = check; } };
+  return { connectionCheckResults, connectionQuotaResults, canImportCcSwitch, scanCcSwitch, importCcSwitch, available, demo, canConfigure, canUseCodingMode, codingMode, setCodingMode, toggleCodingMode, autoReferenceActiveFile, setAutoReferenceActiveFile, eagerUiTree, setEagerUiTree, workflowMode, setWorkflowMode, approvePlanAndExecute, synthesizeGrillToPlan, continueGoal, btw, askBtw, stopBtw, dismissBtw, opened, displayMode, fullscreenTabId, fullscreenPaneId, isFullscreenTab, setDisplayMode, exitFullscreen, loading, busy, stopping, applying, anyBusy: sessionSlots.anyBusy, anyApplying: sessionSlots.anyApplying, runningSessionIds: sessionSlots.runningSessionIds, isSessionBusy: sessionSlots.isSessionBusy, isSessionApplying: sessionSlots.isSessionApplying, isSessionWaiting: sessionSlots.isSessionWaiting, connections, connectionId, connection, modelId, models, modelsLoading, modelsError, reloadModels, refreshModels, selectModel, selectConnection, sessions, session, externalSessions, loadExternal, importExternal,
+    files, pluginContextKeys, togglePluginContext, availableSkills, refreshSkills, compactCurrentSession, forkSession, rollbackCodeRun, attachmentsEnabled, attachments, addClipboardAttachments, attachWorkspaceFile, attachWorkspaceFileWithResult, removeAttachment, selection, prompt, hasDraft, setBuiltInPrompt, queuedMessages, enqueue, removeQueued, reorderQueued, editQueued, steerQueued, steerDraft, resumeQueue, canTranscribeApi, transcribeAudio, error, progress, pendingUserInput, startDocumentDraft, submitUserInput, reasoningEffort, selectReasoningEffort, replyTarget, open, stop, stopAll, settle, send, newSession, selectSession, deleteSession, review, verify,
+    undo, reject, publishSuggestions, saveConnection, removeConnection, reloadConnections, checkConnection, readConnectionKey, queryQuota, saveQuota, rollbackAgentSuite, setQueuedSlashCommandHandler, setManaged: (check: (id: string) => boolean) => { managed = check; } };
 }

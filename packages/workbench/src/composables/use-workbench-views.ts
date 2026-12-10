@@ -1,7 +1,6 @@
 import { computed, ref, watch, type Ref } from 'vue';
 import type { AttachmentService } from '../files/attachments';
 import { t } from '../i18n/i18n';
-import { MAIL_TAB_ID } from '../mail/types';
 import type { WorkbenchExtensions } from '../runtime';
 import type { SettingsPageId } from '../settings/settings-window';
 import {
@@ -9,17 +8,16 @@ import {
   useWorkbenchNavigation,
   type WorkspaceSidebarView,
 } from '../shell/navigation/workbench-navigation';
-import type { usePlanStore } from '../stores/plans';
+import type { WorkbenchPlansService } from '../shell/contributions/types';
 import type { useWorkspaceStore } from '../stores/workspace';
 import { useWorkbenchCalendar } from './use-workbench-calendar';
 import { useWorkbenchContributions } from '../shell/contributions/registry';
 import { settingsTabView } from '../shell/contributions/shell-contribution';
-import { mailTabView } from '../mail/distro/contribution';
 import type { NavigationItem } from '../shell/contributions/types';
 
 export interface WorkbenchViewsDeps {
   store: ReturnType<typeof useWorkspaceStore>;
-  plans: ReturnType<typeof usePlanStore>;
+  plans: WorkbenchPlansService;
   extensions: WorkbenchExtensions;
   attachments?: AttachmentService;
   isAuxiliaryWindow: boolean;
@@ -44,7 +42,6 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
 
   const extensionViews = extensions.views ?? [];
   const contributions = useWorkbenchContributions();
-  const mailEnabled = computed(() => contributions.entries('tabViews').some(view => view.id === MAIL_TAB_ID));
 
   watch(
     () => contributions.entries('tabViews'),
@@ -177,10 +174,16 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
     },
   );
 
-  function openExtensionView(id: string) {
+  function openHomeView(id: string) {
+    const tabView = contributions.get('tabViews', id);
+    const extView = extensionViews.find((view) => view.id === id);
+    if (!tabView?.home && !extView) return;
     if (navigationContext.value === 'home') personalPlanScope = plans.view;
     calendar.rememberCalendar();
-    if (extensionViews.find((view) => view.id === id)?.sidebar) navigation.openInHome(id);
+    const hasSidebar = Boolean(
+      extView?.sidebar || contributions.entries('sidebarItems').some(item => item.id === id && item.sidebar),
+    );
+    if (hasSidebar) navigation.openInHome(id);
     else navigation.selectContext('home');
     calendar.restoreCalendar();
     if (!store.workspace) homeContent.value = id;
@@ -193,8 +196,7 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
       view.id,
       {
         open: () => {
-          openExtensionView(view.id);
-          if (compactPanes.value) sidebar.value = false;
+          openHomeView(view.id);
         },
         showSidebar: () => {
           selectModule(view.id);
@@ -204,20 +206,13 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
     ]),
   );
 
-  function openMail() {
-    if (!mailEnabled.value) return;
-    if (navigationContext.value === 'home') personalPlanScope = plans.view;
-    calendar.rememberCalendar();
-    navigation.openInHome(MAIL_TAB_ID);
-    calendar.restoreCalendar();
-    if (!store.workspace) homeContent.value = MAIL_TAB_ID;
-    else store.openViewTab(MAIL_TAB_ID);
-    if (compactPanes.value) sidebar.value = false;
-  }
   watch(
-    [navigation.homeModule, mailEnabled],
-    ([mod, enabled]) => {
-      if (!enabled && mod === MAIL_TAB_ID) navigation.homeModule.value = 'plan';
+    [navigation.homeModule, () => contributions.entries('tabViews')],
+    ([mod, views]) => {
+      if (mod === 'plan' || mod === 'workspace') return;
+      const available = views.some(view => view.id === mod)
+        || extensionViews.some(view => view.id === mod);
+      if (!available) navigation.homeModule.value = 'plan';
     },
     { immediate: true },
   );
@@ -274,8 +269,6 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
   return {
     extensionViews,
     settingsTabView,
-    mailEnabled,
-    mailTabView,
     activeExtensionView,
     navigation,
     navigationContext,
@@ -290,7 +283,7 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
     selectWorkspaceView,
     selectModule,
     viewActions,
-    openMail,
+    openHomeView,
     sidebarNavigationItems,
     sidebarHeaderItems,
     repositoryActionItems,

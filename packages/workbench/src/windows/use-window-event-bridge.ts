@@ -1,5 +1,6 @@
 import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
 import { installInteractionMotion } from '@tano/editor/motion';
+import { installOverlayScrollbars } from '@tano/editor/overlay-scrollbar';
 import type { useWorkspaceStore } from '../stores/workspace';
 import type { WindowContext } from './context';
 import type { AuxiliaryEntry, useAuxiliaryWindows } from './manager';
@@ -19,6 +20,7 @@ export interface WindowEventBridgeDeps {
   outsideContextMenu: (event: MouseEvent) => void;
   dismissFileContextMenu: () => void;
   closeDirectoryContextMenu: () => void;
+  dismissBreadcrumbContextMenu?: () => void;
   dismissPageContextMenu: () => void;
   closeOutlineContextMenu: () => void;
   constrainSidebarToViewport: () => void;
@@ -42,6 +44,7 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
     outsideContextMenu,
     dismissFileContextMenu,
     closeDirectoryContextMenu,
+    dismissBreadcrumbContextMenu,
     dismissPageContextMenu,
     closeOutlineContextMenu,
     constrainSidebarToViewport,
@@ -51,7 +54,9 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
 
   function bindAuxiliaryEvents(entry: AuxiliaryEntry) {
     const { context, kind } = entry;
-    const stopMotion = installInteractionMotion(context.document);
+    const stopInteractionMotion = installInteractionMotion(context.document);
+    const stopScrollbars = installOverlayScrollbars(context.document);
+    const stopMotion = () => { stopInteractionMotion(); stopScrollbars(); };
     // Tool/panel windows (AUTP DevTools, standalone Settings, standalone Assistant)
     // must not steal activeWindow or forward clicks/Escape into main workbench overlays.
     if (kind !== 'tab') {
@@ -78,6 +83,12 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
       ['scroll', closeOutlineContextMenu, true],
       ['resize', dismissPageContextMenu, false],
       ['resize', closeOutlineContextMenu, false],
+      ...(dismissBreadcrumbContextMenu
+        ? [
+            ['scroll', dismissBreadcrumbContextMenu, true] as [string, EventListener, boolean],
+            ['resize', dismissBreadcrumbContextMenu, false] as [string, EventListener, boolean],
+          ]
+        : []),
     ];
     for (const [name, handler, capture] of handlers)
       context.window.addEventListener(name, handler, capture);
@@ -124,10 +135,12 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
     window.addEventListener('contextmenu', outsideContextMenu);
     window.addEventListener('scroll', dismissFileContextMenu, true);
     window.addEventListener('scroll', closeDirectoryContextMenu, true);
+    if (dismissBreadcrumbContextMenu) window.addEventListener('scroll', dismissBreadcrumbContextMenu, true);
     window.addEventListener('scroll', dismissPageContextMenu, true);
     window.addEventListener('scroll', closeOutlineContextMenu, true);
     window.addEventListener('resize', dismissFileContextMenu);
     window.addEventListener('resize', closeDirectoryContextMenu);
+    if (dismissBreadcrumbContextMenu) window.addEventListener('resize', dismissBreadcrumbContextMenu);
     window.addEventListener('resize', dismissPageContextMenu);
     window.addEventListener('resize', closeOutlineContextMenu);
     if (!isAuxiliaryWindow) window.addEventListener('resize', constrainSidebarToViewport);
@@ -148,10 +161,12 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
     window.removeEventListener('contextmenu', outsideContextMenu);
     window.removeEventListener('scroll', dismissFileContextMenu, true);
     window.removeEventListener('scroll', closeDirectoryContextMenu, true);
+    if (dismissBreadcrumbContextMenu) window.removeEventListener('scroll', dismissBreadcrumbContextMenu, true);
     window.removeEventListener('scroll', dismissPageContextMenu, true);
     window.removeEventListener('scroll', closeOutlineContextMenu, true);
     window.removeEventListener('resize', dismissFileContextMenu);
     window.removeEventListener('resize', closeDirectoryContextMenu);
+    if (dismissBreadcrumbContextMenu) window.removeEventListener('resize', dismissBreadcrumbContextMenu);
     window.removeEventListener('resize', dismissPageContextMenu);
     window.removeEventListener('resize', closeOutlineContextMenu);
     window.removeEventListener('resize', constrainSidebarToViewport);

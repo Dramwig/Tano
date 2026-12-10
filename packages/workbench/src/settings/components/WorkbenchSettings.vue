@@ -18,12 +18,16 @@ const modals = inject(workbenchModalsKey);
 if (!shell || !prefs || !documents || !modals) throw new Error('Workbench context is required');
 const windowContext = useWindowContext();
 const { workspace, store, extensions, updates, active, appVersion, documentationBaseUrl, assistant } = toRefs(shell);
-const { shortcuts, tabsEnabled, editorPreferences, showPageTitle, showDocumentProperties, defaultSource, theme, appearance, appearanceController, visualFontChoice, customFontName, splitFontSettings, revealMarkdown, toolbarMode, showDocumentDiscussion, visualFontSize, sourceFontSize } = toRefs(prefs);
+const { shortcuts, tabsEnabled, editorPreferences, showPageTitle, showDocumentProperties, defaultSource, theme, appearance, appearanceController, visualFontChoice, customFontName, splitFontSettings, revealMarkdown, autoSave, minimizeToTray, toolbarMode, showDocumentDiscussion, visualFontSize, sourceFontSize } = toRefs(prefs);
 const { showOutline, outlineOnLeft } = toRefs(documents);
 const { openingSettingsWindow, openSettingsTab, openSettingsInNewWindow, settingsPage, workspaceExporting, workspaceExportError, workspaceDeletionError, deleteWorkspace, exportWorkspace, settingsAction, settingsContext } = toRefs(modals);
 function closeSettings() {
   if (windowContext.id === 'settings') void shell!.auxiliaryWindows.close('settings');
   else modals!.settingsPanel = false;
+}
+function openPluginDetailFromSettings(_pluginId: string) {
+  closeSettings();
+  store.value.openViewTab('view:plugins');
 }
 </script>
 <template>
@@ -67,6 +71,8 @@ function closeSettings() {
       :custom-font-name="customFontName"
       :split-font-settings="splitFontSettings"
       :reveal-markdown="revealMarkdown"
+      :auto-save="autoSave"
+      :minimize-to-tray="minimizeToTray"
       :toolbar-mode="toolbarMode"
       :shortcuts="shortcuts"
       :show-page-title="showPageTitle"
@@ -80,6 +86,7 @@ function closeSettings() {
       :capabilities="store.capabilities"
       :version="updates.state.status?.currentVersion ?? appVersion"
       :documentation-base-url="documentationBaseUrl"
+      :update-advisory="extensions.updateAdvisory"
       :initial-page="settingsPage"
       :editor-preferences="editorPreferences"
       :capability-error="store.capabilityError"
@@ -94,6 +101,8 @@ function closeSettings() {
       @update:custom-font-name="customFontName = $event"
       @update:split-font-settings="splitFontSettings = $event"
       @update:reveal-markdown="revealMarkdown = $event"
+      @update:auto-save="autoSave = $event"
+      @update:minimize-to-tray="minimizeToTray = $event"
       @update:toolbar-mode="toolbarMode = $event"
       @update:shortcuts="shortcuts = $event"
       @update:show-page-title="showPageTitle = $event"
@@ -104,9 +113,13 @@ function closeSettings() {
       @update:visual-font-size="visualFontSize = $event"
       @update:source-font-size="sourceFontSize = $event"
       @action="settingsAction"
+      @open-plugin-detail="openPluginDetailFromSettings"
     >
       <template #workspace-members-export>
         <component v-if="extensions.regions['workspace-members-export']" :is="extensions.regions['workspace-members-export']" :workspace="workspace" :mode="store.isDemo ? 'demo' : store.isWeb ? 'web' : 'local'" />
+      </template>
+      <template #about-extra>
+        <component v-if="extensions.regions['about-extra']" :is="extensions.regions['about-extra']" />
       </template>
     </SettingsPanel>
 

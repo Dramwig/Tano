@@ -8,9 +8,8 @@ import { t } from '../../../i18n/i18n';
 import { useWorkspaceStore } from '../../../stores/workspace';
 import { useWorkbenchContributions } from '../../contributions/registry';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
-import PluginIcon from '../../../plugins/components/PluginIcon.vue';
-import { applyOverlayToWorkspaceViews } from '../../../plugins/runtime/overlay-mapping';
-import { Check, Ellipsis, FolderOpen } from 'lucide-vue-next';
+import { applyOverlayToWorkspaceViews } from '../../navigation/overlay-mapping';
+import { Check, Ellipsis, FolderOpen, Puzzle } from 'lucide-vue-next';
 import { vUiNode } from '../../../ui-tree/vue';
 const store = useWorkspaceStore();
 const contributions = useWorkbenchContributions();
@@ -25,7 +24,12 @@ const views = computed(() => {
         : [],
     ),
     ...(contributions.get('sidebarItems', 'plugin-views') ? store.pluginViews : [])
-      .filter(view => view.location === 'sidebar').map(view => ({ id: `plugin-sidebar:${view.key}`, label: view.label, icon: PluginIcon, pluginId: view.pluginId })),
+      .filter(view => view.location === 'sidebar').map(view => ({
+        id: `plugin-sidebar:${view.key}`,
+        label: view.label,
+        icon: contributions.service('plugins')?.iconComponent ?? Puzzle,
+        pluginId: view.pluginId,
+      })),
   ];
   const snapshot = store.overlaySnapshot;
   return applyOverlayToWorkspaceViews(base, snapshot?.hiddenSidebarItems, snapshot?.sidebarOrder);

@@ -8,23 +8,6 @@ import { workbenchModalsKey, workbenchShellKey } from '../workbench-context';
 import type { WindowContext } from '../../windows/context';
 import type { AuxiliaryEntry } from '../../windows/manager';
 
-vi.mock('../../ssh/store', () => ({
-  useSshStore: () => ({
-    available: false,
-    connectModalOpen: false,
-    activeChallenge: null,
-    initListeners: vi.fn(),
-    openConnectModal: vi.fn(),
-  }),
-}));
-
-vi.mock('../../stores/plan-sync', () => ({
-  usePlanSyncStore: () => ({
-    dialogKind: null,
-    closeDialog: vi.fn(),
-  }),
-}));
-
 vi.mock('../../settings/components/WorkbenchSettings.vue', () => ({
   default: defineComponent({
     name: 'WorkbenchSettingsStub',

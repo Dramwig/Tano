@@ -56,6 +56,7 @@
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+  --tano-scrollbar: none; /* strip: no overlay scrollbar */
 }
 .desktop-tab-list::-webkit-scrollbar {
   display: none;

@@ -19,6 +19,8 @@ export interface UpdateCandidate {
 export interface UpdateProgress {
   downloaded: number;
   total?: number;
+  /** 0..1 completion when the channel reports progress without byte counts (Microsoft Store). */
+  ratio?: number;
 }
 export type UpdatePhase =
   'idle' | 'checking' | 'available' | 'current' | 'downloading' | 'ready' | 'installing';
@@ -40,6 +42,7 @@ export class UpdateController {
   error = '';
   progress: UpdateProgress = { downloaded: 0 };
   private loadingStatus = false;
+  private epoch = 0;
   constructor(
     private host: UpdateHost,
     private changed: () => void,
@@ -47,25 +50,41 @@ export class UpdateController {
   get busy() {
     return this.loadingStatus || ['checking', 'downloading', 'installing'].includes(this.phase);
   }
+  reset() {
+    this.epoch += 1;
+    this.status = undefined;
+    this.candidate = undefined;
+    this.phase = 'idle';
+    this.error = '';
+    this.progress = { downloaded: 0 };
+    this.loadingStatus = false;
+    this.changed();
+  }
   async initialize() {
     if (this.status || this.busy) return;
     await this.check();
   }
   async check() {
     if (this.busy) return;
+    const currentEpoch = this.epoch;
     // A failed status IPC must remain retryable from the About panel.
     if (!this.status) {
       this.loadingStatus = true;
       this.error = '';
       this.changed();
       try {
-        this.status = await this.host.status();
+        const status = await this.host.status();
+        if (currentEpoch !== this.epoch) return;
+        this.status = status;
       } catch (error) {
+        if (currentEpoch !== this.epoch) return;
         this.error = String(error);
         return;
       } finally {
-        this.loadingStatus = false;
-        this.changed();
+        if (currentEpoch === this.epoch) {
+          this.loadingStatus = false;
+          this.changed();
+        }
       }
     }
     if (!this.status.configured && !this.status.manual) return;
@@ -74,9 +93,12 @@ export class UpdateController {
     this.candidate = undefined;
     this.changed();
     try {
-      this.candidate = (await this.host.check()) ?? undefined;
+      const candidate = (await this.host.check()) ?? undefined;
+      if (currentEpoch !== this.epoch) return;
+      this.candidate = candidate;
       this.phase = this.candidate ? (this.candidate.ready ? 'ready' : 'available') : 'current';
     } catch (error) {
+      if (currentEpoch !== this.epoch) return;
       this.phase = 'idle';
       this.error = String(error);
     }

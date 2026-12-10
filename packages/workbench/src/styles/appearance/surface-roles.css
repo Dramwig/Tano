@@ -42,13 +42,18 @@
   border-color: var(--surface-focus-border);
 }
 
-[data-surface-role='control'],
-.settings-row select {
+[data-surface-role='control'] {
   border-color: var(--surface-control-border);
   box-shadow: var(--surface-control-shadow);
 }
 
-:is(.settings-row select, .settings-row input, .modal input, [data-surface-role='dialog']:not(.command-palette) input, [data-surface-role='dialog'] select) {
+/* Fallback field colours for dialogs outside a `.tano-form` scope. Zero specificity so the
+   full field skin in form-controls.css (same layer, later) owns hover/focus states. */
+:where(
+  .modal input,
+  [data-surface-role='dialog']:not(.command-palette) input:not(.settings-search input, .plugin-ui-search input),
+  [data-surface-role='dialog'] select
+) {
   color: var(--text);
   background-color: var(--surface);
   border-color: var(--surface-control-border);

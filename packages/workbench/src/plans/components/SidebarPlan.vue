@@ -30,7 +30,7 @@ import { planKey, sourcePlanKey } from '../personal-plans';
 import { isVirtualOccurrence } from '../recurrence';
 import PlanEventList from './PlanEventList.vue';
 import { createPlanListMotion } from './plan-list-motion';
-import { usePlanSyncStore } from '../../stores/plan-sync';
+import { usePlanSyncStore } from '../../plan-sync/store';
 import { connectionColorCss, defaultConnectionColor } from '../../plan-sync/types';
 import type { SyncKind } from '../../plan-sync/types';
 import CalendarQuickCreateDialog from './calendar/CalendarQuickCreateDialog.vue';
@@ -43,6 +43,7 @@ import PlanEventContextMenu from './PlanEventContextMenu.vue';
 import PlanSourceRow from './PlanSourceRow.vue';
 import PlanCollapse from './PlanCollapse.vue';
 import SidebarMonthPicker from './SidebarMonthPicker.vue';
+import { vScrollFade } from '../../shell/layout/scroll-fade';
 
 const props = withDefaults(
   defineProps<{ date: Date; viewportRange?: CalendarDateRange; active?: boolean; workspaceOnly?: boolean }>(),
@@ -606,7 +607,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="listRoot" class="sidebar-calendar" role="region" :aria-label="t('计划侧栏')">
+  <div ref="listRoot" v-scroll-fade class="sidebar-calendar" role="region" :aria-label="t('计划侧栏')">
     <LoadingSkeleton v-if="store.workspaceLoading?.objects && plans.view === 'workspace'" variant="tree" :rows="6" />
     <div v-show="!store.workspaceLoading?.objects || plans.view !== 'workspace'" class="component-loading-content">
     <section class="sidebar-calendar-mini" :aria-label="t('迷你日历')">
@@ -1071,6 +1072,7 @@ onBeforeUnmount(() => {
   overscroll-behavior-y: contain;
   overflow-anchor: none;
   scrollbar-width: none;
+  --tano-scrollbar: none; /* strip: no overlay scrollbar */
   touch-action: pan-y;
   user-select: none;
   cursor: grab;

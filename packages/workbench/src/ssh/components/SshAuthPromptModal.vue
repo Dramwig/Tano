@@ -126,7 +126,7 @@ async function submitAuth() {
 <template>
   <div v-if="challenge" class="modal-backdrop ssh-auth-backdrop" data-surface-role="backdrop">
     <section
-      class="modal ssh-auth-modal"
+      class="modal ssh-auth-modal tano-form"
       data-surface-role="dialog"
       role="alertdialog"
       aria-modal="true"
@@ -354,11 +354,7 @@ async function submitAuth() {
   font-size: 13px;
 }
 .ssh-auth-field input {
-  padding: 7px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--text);
+  width: 100%;
 }
 .ssh-auth-save {
   display: flex;

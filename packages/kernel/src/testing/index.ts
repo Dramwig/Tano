@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { SANDBOX_LIMITS, type SandboxExecutor, type SandboxedModulePackage } from '../sandbox/index.js';
 
-export type ConformanceCase = 'lifecycle' | 'message-size' | 'message-rate' | 'navigation';
-export const conformanceCases: readonly ConformanceCase[] = ['lifecycle', 'message-size', 'message-rate', 'navigation'];
+export type ConformanceCase = 'lifecycle' | 'message-size' | 'message-rate' | 'navigation' | 'capability-events';
+export const conformanceCases: readonly ConformanceCase[] = ['lifecycle', 'message-size', 'message-rate', 'navigation', 'capability-events'];
 
 /** Run each case in a connected, visible DOM container reserved for this test. */
 export async function checkExecutor(executor: SandboxExecutor, container: HTMLElement, scenario: ConformanceCase) {
@@ -14,14 +14,28 @@ export async function checkExecutor(executor: SandboxExecutor, container: HTMLEl
     'message-size': `postMessage({ type: 'log', level: 'info', message: 'a'.repeat(${SANDBOX_LIMITS.messageBytes}) });`,
     'message-rate': `for (let i = 0; i <= ${SANDBOX_LIMITS.callsPerSecond}; i++) kernel.log('info', 'sample');`,
     navigation: '',
+    'capability-events': `
+      const received = [];
+      const unsub = kernel.events.subscribe('peer', 'changed', payload => { received.push(payload); });
+      await kernel.provide('echo', {
+        received: () => received,
+        unsubscribe: () => { unsub(); return true; },
+      });
+    `,
   }[scenario];
   const pkg: SandboxedModulePackage = {
     manifest: { id: 'conformance', version: '1', abi: 1, domain: 'sandboxed', origin: 'user', surfaces: ['root'] },
     worker, ui: { html: '<p>View ready</p>', css: '', source: 'kernelView.onState(() => {});' },
   };
+  const subscribed: string[] = [];
+  const unsubscribed: string[] = [];
   const instance = executor.start(pkg, {
     signal: controller.signal, uiHost: container,
-    async onCall(call) { return call.kind === 'capability' ? call.args[0] : null; },
+    async onCall(call) {
+      if (call.kind === 'subscribe') { subscribed.push(`${call.name}:${call.event}`); return null; }
+      if (call.kind === 'unsubscribe') { unsubscribed.push(`${call.name}:${call.event}`); return null; }
+      return call.kind === 'capability' ? call.args[0] : null;
+    },
     onLog() {}, onFailure: failed,
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -29,6 +43,26 @@ export async function checkExecutor(executor: SandboxExecutor, container: HTMLEl
     timer = setTimeout(() => reject(new Error(`Executor conformance timed out: ${scenario}`)), SANDBOX_LIMITS.startupMs);
   });
   async function check() {
+    if (scenario === 'capability-events') {
+      await instance.ready;
+      const waitFor = async (predicate: () => boolean, label: string) => {
+        for (let i = 0; i < 40 && !predicate(); i++) await new Promise(r => setTimeout(r, 25));
+        if (!predicate()) throw new Error(`Missing ${label}`);
+      };
+      await waitFor(() => subscribed.includes('peer:changed'), 'capability subscribe call');
+      instance.emitCapabilityEvent?.('peer', 'changed', { seq: 1 });
+      await new Promise(r => setTimeout(r, 30));
+      const first = await instance.call('echo', 'received', []) as Array<{ seq: number }>;
+      if (!Array.isArray(first) || first.length !== 1 || first[0]?.seq !== 1) {
+        throw new Error('Capability event delivery failed');
+      }
+      await instance.call('echo', 'unsubscribe', []);
+      await waitFor(() => unsubscribed.includes('peer:changed'), 'capability unsubscribe call');
+      instance.emitCapabilityEvent?.('peer', 'changed', { seq: 2 });
+      const second = await instance.call('echo', 'received', []) as Array<{ seq: number }>;
+      if (second.length !== 1) throw new Error('Unsubscribed capability event still delivered');
+      return;
+    }
     if (scenario === 'lifecycle' || scenario === 'navigation') {
       await instance.ready;
       const probe = await instance.probe();

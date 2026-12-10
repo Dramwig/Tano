@@ -3,8 +3,9 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { afterEach, expect, it } from 'vitest';
 import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench } from '../runtime';
+import { createWorkspaceObjectsRuntime } from '../objects/runtime';
 import { useWorkspaceStore } from '../stores/workspace';
-import { nextRepeatDate } from './task-repeat';
+import { nextRepeatDate, previewTaskRepeat, repeatRelations } from './task-repeat';
 import type { WorkspaceObject } from '@tano/protocol';
 let pinia: ReturnType<typeof createPinia> | undefined;
 afterEach(() => { if (pinia) { useWorkspaceStore(pinia).dispose(); disposePinia(pinia); } });
@@ -17,7 +18,10 @@ it('uses calendar recurrence rules at month ends and respects the last occurrenc
 it('confirms one stable new task, retains sources and assignees, and rejects stale previews', async () => {
   localStorage.clear(); const adapter = new DemoAdapter();
   pinia = configureWorkbench(createPinia(), { adapter, native: false, mobile: false }); setActivePinia(pinia);
-  const store = useWorkspaceStore(); await store.openWorkspace();
+  const store = useWorkspaceStore();
+  store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
+  store.attachTaskRepeatRuntime({ previewTaskRepeat, repeatRelations });
+  await store.openWorkspace();
   const person = await store.createObject({ type: 'person', name: 'Alice', description: '', archived: false, properties: {} });
   const task = await store.createObject({ type: 'event', name: '周报', description: '[@依据](object://document/a00001)', archived: false,
     properties: { checkable: true, completed: true, date: '2026-10-02', due: '2026-10-03', syncConnection: 'calendar', syncRemoteId: 'remote',

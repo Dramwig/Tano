@@ -5,6 +5,7 @@ import type { AssistantProposal } from '@tano/protocol';
 import { parseAssistantSession } from '@tano/protocol';
 import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench } from '../runtime';
+import { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
 import { useWorkspaceStore } from './workspace';
 
 let adapter: DemoAdapter, store: ReturnType<typeof useWorkspaceStore>, pinia: ReturnType<typeof createPinia>;
@@ -12,7 +13,7 @@ beforeEach(async () => {
   localStorage.clear();
   adapter = new DemoAdapter({ files: { 'note.md': 'original', 'folder/other.md': 'other' } });
   pinia = configureWorkbench(createPinia(), { adapter, native: false, mobile: false });
-  setActivePinia(pinia); store = useWorkspaceStore(); await store.openWorkspace();
+  setActivePinia(pinia); store = useWorkspaceStore(); store.attachAssistantBridge(createWorkspaceAssistantBridge); await store.openWorkspace();
 });
 afterEach(() => { store.dispose(); disposePinia(pinia); vi.restoreAllMocks(); });
 const scope = () => ({ id: store.workspace!.id, path: store.workspace!.path });

@@ -1,13 +1,28 @@
-import { computed, ref, type Ref } from 'vue';
+import { getActivePinia } from 'pinia';
+import { computed, onScopeDispose, provide, ref, watch, type Ref } from 'vue';
 import { isMarkdown, isWorkspaceInternalPath, type WorkspaceAdapter } from '@tano/protocol';
 import { version as appVersion } from '../../package.json';
 import { t } from '../i18n/i18n';
 import { mobile } from '../platform/platform';
 import type { WorkbenchExtensions } from '../runtime';
+import { isFeatureEnabled } from '../features';
+import {
+  adaptLegacySettingsPage,
+  createSettingsRegistry,
+  createSettingsService,
+  mapSettingsPageId,
+  registerWorkbenchSettingsService,
+  settingsServiceKey,
+} from '../settings/registry';
+import {
+  createBuiltinSettingsBundle,
+  createWorkbenchBuiltinBindings,
+} from '../settings/registry/builtin';
 import { readSettingsPage } from '../settings/settings-preference';
 import { SETTINGS_TAB_ID } from '../settings/settings-tab';
 import type { SettingsPageId } from '../settings/settings-window';
-import type { useUpdatesStore } from '../stores/updates';
+import { useWorkbenchContributions } from '../shell/contributions';
+import type { WorkbenchUpdatesService } from '../shell/contributions/types';
 import type { useWorkspaceStore } from '../stores/workspace';
 import type { useAuxiliaryWindows } from '../windows/manager';
 import { native } from '../workspace/adapter';
@@ -17,7 +32,7 @@ import type { useWorkbenchPreferences } from './use-workbench-preferences';
 
 export interface WorkbenchSettingsDeps {
   store: ReturnType<typeof useWorkspaceStore>;
-  updates: ReturnType<typeof useUpdatesStore>;
+  updates: WorkbenchUpdatesService;
   workspaceAdapter: WorkspaceAdapter;
   extensions: WorkbenchExtensions;
   auxiliaryWindows: ReturnType<typeof useAuxiliaryWindows>;
@@ -61,6 +76,157 @@ export function useWorkbenchSettings(deps: WorkbenchSettingsDeps) {
     navigationContext.value === 'workspace' ? store.workspace : null,
   );
 
+  // Workbench-scoped SettingsRegistry + SettingsService (lives for the window lifetime,
+  // independent of whether SettingsPanel is mounted).
+  const activePinia = getActivePinia();
+  const contributionRegistry = activePinia ? useWorkbenchContributions(activePinia) : undefined;
+
+  const settingsRegistry = createSettingsRegistry();
+  const builtinBundle = createBuiltinSettingsBundle(
+    createWorkbenchBuiltinBindings({
+      get native() { return native; },
+      get mobile() { return mobile; },
+      get isWebMode() { return store.isWeb; },
+      get workspaceId() { return settingsWorkspace.value?.id; },
+      get workspaceSettings() { return store.workspaceSettings; },
+      get workspacePages() {
+        return (
+          settingsWorkspace.value?.files
+            .filter(
+              (file) =>
+                file.kind === 'file' && isMarkdown(file.path) && !isWorkspaceInternalPath(file.path),
+            )
+            .map((file) => ({ id: file.id, label: file.path })) ?? []
+        );
+      },
+      get minimizeToTray() { return prefs.minimizeToTray.value === true; },
+      set minimizeToTray(value) { prefs.minimizeToTray.value = value; },
+      get developerMode() { return prefs.developerMode.value === true; },
+      set developerMode(value) { prefs.developerMode.value = value; },
+      get theme() { return prefs.theme.value; },
+      set theme(value) { prefs.theme.value = value; },
+      get appearance() { return prefs.appearance.value; },
+      selectAppearance: (selection) => prefs.appearanceController.select(selection),
+      get visualFontChoice() { return prefs.visualFontChoice.value; },
+      set visualFontChoice(value) { prefs.visualFontChoice.value = value; },
+      get customFontName() { return prefs.customFontName.value; },
+      set customFontName(value) { prefs.customFontName.value = value; },
+      get splitFontSettings() { return prefs.splitFontSettings.value; },
+      set splitFontSettings(value) { prefs.splitFontSettings.value = value; },
+      get visualFontSize() { return prefs.visualFontSize.value; },
+      set visualFontSize(value) { prefs.visualFontSize.value = value; },
+      get sourceFontSize() { return prefs.sourceFontSize.value; },
+      set sourceFontSize(value) { prefs.sourceFontSize.value = value; },
+      get editorPreferences() { return prefs.editorPreferences.value; },
+      set editorPreferences(value) { prefs.editorPreferences.value = value; },
+      get defaultSource() { return prefs.defaultSource.value; },
+      set defaultSource(value) { prefs.defaultSource.value = value; },
+      get revealMarkdown() { return prefs.revealMarkdown.value; },
+      set revealMarkdown(value) { prefs.revealMarkdown.value = value; },
+      get autoSave() { return prefs.autoSave.value; },
+      set autoSave(value) { prefs.autoSave.value = value; },
+      get showPageTitle() { return prefs.showPageTitle.value; },
+      set showPageTitle(value) { prefs.showPageTitle.value = value; },
+      get showDocumentProperties() { return prefs.showDocumentProperties.value; },
+      set showDocumentProperties(value) { prefs.showDocumentProperties.value = value; },
+      get showDocumentDiscussion() { return prefs.showDocumentDiscussion.value; },
+      set showDocumentDiscussion(value) { prefs.showDocumentDiscussion.value = value; },
+      get showOutline() { return outlineCtrl.showOutline.value; },
+      set showOutline(value) { outlineCtrl.showOutline.value = value; },
+      get outlineOnLeft() { return outlineCtrl.outlineOnLeft.value; },
+      set outlineOnLeft(value) { outlineCtrl.outlineOnLeft.value = value; },
+      get toolbarMode() { return prefs.toolbarMode.value; },
+      set toolbarMode(value) { prefs.toolbarMode.value = value; },
+      get shortcuts() { return prefs.shortcuts.value; },
+      set shortcuts(value) { prefs.shortcuts.value = value; },
+      patchWorkspaceSetting: (workspaceId, patch) => {
+        void store.updateWorkspaceSettings(workspaceId, patch);
+      },
+    }),
+  );
+  settingsRegistry.registerBatch(builtinBundle, { replace: true });
+
+  let disposeExternalContributions: (() => void) | undefined;
+  function syncExternalContributions() {
+    disposeExternalContributions?.();
+    const externalSections = [
+      ...(contributionRegistry ? contributionRegistry.entries('settingSections') : []),
+      ...(extensions.settingsPages ?? []).map((item) => adaptLegacySettingsPage(item)),
+    ];
+    const seenIds = new Set(externalSections.map((s) => s.id));
+    const pluginPages = settingsWorkspace.value ? store.pluginSettingsPages : [];
+    for (const pluginPage of pluginPages) {
+      const id = `plugin.${pluginPage.view.pluginId}`;
+      if (seenIds.has(id)) continue;
+      seenIds.add(id);
+      externalSections.push({
+        id,
+        group: 'modules',
+        label: pluginPage.view.pluginName,
+        owner: {
+          kind: 'plugin',
+          id: pluginPage.view.pluginId,
+          name: pluginPage.view.pluginName,
+        },
+        keywords: pluginPage.view.label,
+      });
+    }
+    const settings = contributionRegistry ? [...contributionRegistry.entries('settings')] : [];
+    if (!externalSections.length && !settings.length) {
+      disposeExternalContributions = undefined;
+      return;
+    }
+    disposeExternalContributions = settingsRegistry.registerBatch(
+      { sections: externalSections, settings },
+      { replace: true },
+    );
+  }
+
+  watch(
+    [
+      () => extensions.settingsPages,
+      () => store.pluginSettingsPages,
+      settingsWorkspace,
+      () => contributionRegistry?.entries('settingSections'),
+      () => contributionRegistry?.entries('settings'),
+    ],
+    syncExternalContributions,
+    { immediate: true },
+  );
+
+  const settingsService = createSettingsService({
+    registry: settingsRegistry,
+    workspaceAccess: {
+      getWorkspace: () =>
+        settingsWorkspace.value
+          ? {
+              id: settingsWorkspace.value.id,
+              name: settingsWorkspace.value.name,
+              path: settingsWorkspace.value.path,
+              readOnly: settingsWorkspace.value.readOnly,
+              canDelete: settingsWorkspace.value.canDelete,
+              canManageSettings: settingsWorkspace.value.canManageSettings,
+            }
+          : null,
+      getMode: () => (store.isDemo ? 'demo' : store.isWeb ? 'web' : 'local'),
+    },
+  });
+
+  const unregisterSettingsService = activePinia
+    ? registerWorkbenchSettingsService(activePinia, settingsService)
+    : undefined;
+  try {
+    provide(settingsServiceKey, settingsService);
+  } catch {
+    // Allow useWorkbenchSettings to be exercised in non-component effect scopes during unit tests.
+  }
+
+  onScopeDispose(() => {
+    unregisterSettingsService?.();
+    disposeExternalContributions?.();
+    settingsService.dispose();
+  });
+
   function openSettingsTab(page: SettingsPageId) {
     settingsPage.value = page;
     store.openViewTab(SETTINGS_TAB_ID);
@@ -88,7 +254,7 @@ export function useWorkbenchSettings(deps: WorkbenchSettingsDeps) {
   function openSettings(page: SettingsPageId = readSettingsPage(settingsPage.value)) {
     menu.value = false;
     workspaceMenu.value = false;
-    settingsPage.value = page === 'preferences' ? 'appearance' : page;
+    settingsPage.value = mapSettingsPageId(page, isFeatureEnabled('settingsRegistry'));
     const pane = store.panes.find((pane) => pane.tabs.includes(SETTINGS_TAB_ID));
     if (pane) {
       store.focusPane(pane.id);
@@ -176,5 +342,6 @@ export function useWorkbenchSettings(deps: WorkbenchSettingsDeps) {
     openSettings,
     settingsAction,
     settingsContext,
+    settingsService,
   };
 }

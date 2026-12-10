@@ -7,14 +7,9 @@ import {
 } from '@tano/protocol';
 import type { BatchReadItem, FileSnapshot, Workspace, WorkspaceAdapter, WorkspaceObject } from '@tano/protocol';
 import { mergeObject } from '@tano/editor/workspace-objects';
+import type { ObjectRecord } from '../workspace/object-record';
 
-export interface ObjectRecord {
-  object: WorkspaceObject;
-  path: string;
-  snapshot: FileSnapshot;
-  /** View metadata only; never serialized into a workspace object. */
-  source?: { scope: 'personal' | 'workspace'; id: string; name: string };
-}
+export type { ObjectRecord } from '../workspace/object-record';
 export type ObjectStorage = Pick<
   WorkspaceAdapter,
   'read' | 'readBatch' | 'write' | 'create' | 'refresh' | 'reserveObjectId'

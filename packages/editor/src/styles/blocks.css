@@ -662,6 +662,9 @@
   gap: 10px;
   margin: 22px 0 0;
   padding-top: 10px;
+  /* The ::before number has no paragraph inset of its own; let the dl carry
+     the text inset so the number lines up with body text. */
+  padding-inline: var(--tano-block-padding-inline, 0px);
   font-size: 14px;
   line-height: 1.65;
   color: var(--muted);
@@ -702,6 +705,9 @@
 }
 .tano-prose dl[data-type='footnote_definition'] p {
   margin: 0;
+}
+.tano-prose dl[data-type='footnote_definition'] dd > :is(p, h1, h2, h3, h4, h5, h6) {
+  --tano-text-padding-inline: 0px;
 }
 
 .tano-prose .tano-empty-block {

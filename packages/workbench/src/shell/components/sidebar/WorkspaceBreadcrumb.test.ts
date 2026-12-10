@@ -12,6 +12,7 @@ let root: HTMLDivElement;
 let props: { workspaceId: string; workspaceName: string; path: string; entries: FileEntry[] };
 const onOpen = vi.fn();
 const onOpenDirectory = vi.fn();
+const onContextMenu = vi.fn();
 const menu = () => document.querySelector<HTMLElement>('.breadcrumb-menu');
 const rows = () => [...document.querySelectorAll<HTMLButtonElement>('.breadcrumb-menu-entry')];
 const trigger = (label: string) => root.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
@@ -25,6 +26,7 @@ async function key(target: HTMLElement, value: string) {
 beforeEach(async () => {
   onOpen.mockClear();
   onOpenDirectory.mockClear();
+  onContextMenu.mockClear();
   props = reactive({
     workspaceId: 'workspace', workspaceName: '我的工作区', path: '项目/当前.md',
     entries: [entry('开始.md'), entry('项目', 'directory'), entry('项目/当前.md'),
@@ -33,7 +35,14 @@ beforeEach(async () => {
   });
   root = document.createElement('div');
   document.body.append(root);
-  app = createApp({ render: () => h(WorkspaceBreadcrumb, { ...props, onOpen, onOpenDirectory }) });
+  app = createApp({
+    render: () => h(WorkspaceBreadcrumb, {
+      ...props,
+      onOpen,
+      onOpenDirectory,
+      onContextMenu,
+    }),
+  });
   app.mount(root);
   await nextTick();
 });
@@ -195,4 +204,93 @@ it('opens a folder view when choosing a folder from the separator menu', async (
   await click(item('项目'));
   expect(onOpenDirectory).toHaveBeenCalledWith('项目');
   expect(menu()).toBeNull();
+});
+
+it('emits contextMenu events for workspace root, folders, files, and dropdown entries without bubbling', async () => {
+  const parentContext = vi.fn();
+  root.addEventListener('contextmenu', parentContext);
+
+  const dispatchContext = async (target: HTMLElement) => {
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 20, button: 2 });
+    target.dispatchEvent(event);
+    await nextTick();
+    return event;
+  };
+
+  await click(trigger('浏览目录：我的工作区'));
+  expect(menu()).not.toBeNull();
+
+  const workspaceEvent = await dispatchContext(trigger('打开文件夹：我的工作区'));
+  expect(workspaceEvent.defaultPrevented).toBe(true);
+  expect(parentContext).not.toHaveBeenCalled();
+  expect(menu()).toBeNull();
+  expect(onContextMenu).toHaveBeenCalledWith({ kind: 'workspace', current: false }, workspaceEvent);
+
+  const folderEvent = await dispatchContext(trigger('打开文件夹：项目'));
+  expect(folderEvent.defaultPrevented).toBe(true);
+  expect(parentContext).not.toHaveBeenCalled();
+  expect(onContextMenu).toHaveBeenLastCalledWith(
+    { kind: 'directory', path: '项目', file: expect.objectContaining({ path: '项目', kind: 'directory' }), current: false },
+    folderEvent,
+  );
+
+  const fileEvent = await dispatchContext(trigger('当前.md'));
+  expect(fileEvent.defaultPrevented).toBe(true);
+  expect(parentContext).not.toHaveBeenCalled();
+  expect(onContextMenu).toHaveBeenLastCalledWith(
+    { kind: 'file', file: expect.objectContaining({ path: '项目/当前.md', kind: 'file' }), current: true },
+    fileEvent,
+  );
+
+  await click(trigger('浏览目录：项目'));
+  const dropdownEvent = await dispatchContext(item('项目/同级.markdown'));
+  expect(dropdownEvent.defaultPrevented).toBe(true);
+  expect(menu()).toBeNull();
+  expect(onContextMenu).toHaveBeenLastCalledWith(
+    { kind: 'file', file: expect.objectContaining({ path: '项目/同级.markdown', kind: 'file' }), current: false },
+    dropdownEvent,
+  );
+
+  const home = entry('项目/README.md');
+  props.entries.push(home);
+  props.path = home.path;
+  await nextTick();
+  const homeEvent = await dispatchContext(trigger('打开文件夹：项目'));
+  expect(homeEvent.defaultPrevented).toBe(true);
+  expect(onContextMenu).toHaveBeenLastCalledWith(
+    { kind: 'directory', path: '项目', file: expect.objectContaining({ path: '项目', kind: 'directory' }), current: true },
+    homeEvent,
+  );
+});
+
+it('supports keyboard context menu keys on every breadcrumb level without bubbling', async () => {
+  const parentKeydown = vi.fn();
+  root.addEventListener('keydown', parentKeydown);
+
+  const contextKey = new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true });
+  trigger('打开文件夹：我的工作区').dispatchEvent(contextKey);
+  await nextTick();
+  expect(contextKey.defaultPrevented).toBe(true);
+  expect(parentKeydown).not.toHaveBeenCalled();
+  expect(onContextMenu).toHaveBeenCalledWith({ kind: 'workspace', current: false }, contextKey);
+
+  const shiftF10 = new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true });
+  trigger('打开文件夹：项目').dispatchEvent(shiftF10);
+  await nextTick();
+  expect(shiftF10.defaultPrevented).toBe(true);
+  expect(parentKeydown).not.toHaveBeenCalled();
+  expect(onContextMenu).toHaveBeenLastCalledWith(
+    { kind: 'directory', path: '项目', file: expect.objectContaining({ path: '项目', kind: 'directory' }), current: false },
+    shiftF10,
+  );
+
+  const fileContextKey = new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true });
+  trigger('当前.md').dispatchEvent(fileContextKey);
+  await nextTick();
+  expect(fileContextKey.defaultPrevented).toBe(true);
+  expect(parentKeydown).not.toHaveBeenCalled();
+  expect(onContextMenu).toHaveBeenLastCalledWith(
+    { kind: 'file', file: expect.objectContaining({ path: '项目/当前.md', kind: 'file' }), current: true },
+    fileContextKey,
+  );
 });

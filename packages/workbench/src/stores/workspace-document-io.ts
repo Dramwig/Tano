@@ -16,9 +16,8 @@ import {
 } from '@tano/protocol';
 import { isFeatureEnabled } from '../features';
 import type { WorkspaceSettings } from '../workspace/workspace-settings';
-import type { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
-import type { createDataTableController } from '../data-tables/data-table-controller';
-import { isTableTab, tableTabId } from '../data-tables/data-tables';
+import type { WorkspaceAssistantHost } from './workspace-assistant-port';
+import { isTableTab, tableTabId, type WorkspaceDataTableHost } from './workspace-data-table-port';
 import { GRAPH_TAB_ID } from '../documents/document-graph';
 import type { useDocumentIndex } from '../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
@@ -27,14 +26,12 @@ import type { optimisticFiles } from '../files/optimistic-files';
 import { recordHelpCompleted } from '../help/help-checklist';
 import type { createHelpEditQueue } from '../help/help-edit-queue';
 import {
-  resolvePluginFileHandler,
-  type PluginWorkbenchFileHandler,
-} from '../plugins/workbench';
-import {
   PLUGINS_TAB_ID,
   type MarketplaceBreadcrumbPage,
   type MarketplaceSection,
-} from '../plugins/workspace-plugins';
+  type PluginWorkbenchFileHandler,
+  type WorkspacePluginsHost,
+} from './workspace-plugins-port';
 import type { SessionJournal } from '../shell/session-journal';
 import {
   DocumentLayoutConflict,
@@ -43,9 +40,9 @@ import {
   saveDocumentLayout,
 } from '../workspace/workspace-document-layout';
 import type { createWorkspaceFileOps } from './workspace-file-ops';
-import type { createWorkspacePluginsState } from './workspace-plugins-state';
 import type { createWorkspaceTabsLayout } from './workspace-tabs-layout';
 import type { WorkspaceLifecycleHooks } from './workspace-types';
+import type { Activity } from './workspace-types';
 
 export interface WorkspaceDocumentIODeps {
   adapter: WorkspaceAdapter;
@@ -54,24 +51,32 @@ export interface WorkspaceDocumentIODeps {
   fileMutations: ReturnType<typeof optimisticFiles>;
   documents: Ref<OpenDocument[]>;
   documentIndex: ReturnType<typeof useDocumentIndex>;
-  dataTables: ReturnType<typeof createDataTableController>;
+  dataTables: WorkspaceDataTableHost;
   workspaceSettings: Ref<WorkspaceSettings>;
   referenceTargets: Ref<ReferenceTarget[]>;
   tabIds: Ref<string[]>;
   activeId: Ref<string>;
   busy: Ref<boolean>;
   openingDocuments: Ref<Record<string, { request: number; tabId: string }>>;
-  plugins: ReturnType<typeof createWorkspacePluginsState>;
+  plugins: WorkspacePluginsHost;
   tabsLayout: ReturnType<typeof createWorkspaceTabsLayout>;
-  assistantBridge: ReturnType<typeof createWorkspaceAssistantBridge>;
+  assistantBridge: WorkspaceAssistantHost;
   fileOps: ReturnType<typeof createWorkspaceFileOps>;
   helpEdits: ReturnType<typeof createHelpEditQueue>;
   journal: SessionJournal;
+  autoSave: Ref<boolean>;
   hooks: WorkspaceLifecycleHooks;
   isDisposed: () => boolean;
   layoutPending: (doc: OpenDocument) => boolean;
   serial: <T>(task: () => Promise<T>) => Promise<T>;
   saveInternal: (doc: OpenDocument) => Promise<void>;
+  invalidate: (id: string) => void;
+  activity: (
+    label: string,
+    detail: string,
+    kind: Activity['kind'],
+    change?: Activity['change'],
+  ) => void;
   report: (error: unknown) => void;
 }
 
@@ -96,11 +101,14 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     fileOps,
     helpEdits,
     journal,
+    autoSave,
     hooks,
     isDisposed,
     layoutPending,
     serial,
     saveInternal,
+    invalidate,
+    activity,
     report,
   } = deps;
 
@@ -311,7 +319,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
 
   function fileEditorHandler(file: FileEntry) {
     if (file.kind !== 'file' || !workspace.value || !isMarkdown(file.path)) return undefined;
-    return resolvePluginFileHandler(file.path, 'editor', plugins.pluginFileHandlers.value);
+    return plugins.resolveFileHandler(file.path, 'editor');
   }
 
   function filePreviewHandler(file: FileEntry) {
@@ -322,14 +330,14 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
       isDataTableFilePath(file.path)
     )
       return undefined;
-    return resolvePluginFileHandler(file.path, 'preview', plugins.pluginFileHandlers.value);
+    return plugins.resolveFileHandler(file.path, 'preview');
   }
 
   async function openFileWithEditorHandler(file: FileEntry, handler: PluginWorkbenchFileHandler) {
     const currentWorkspace = workspace.value;
     if (!currentWorkspace) return false;
     try {
-      await plugins.pluginExecutor.invoke(handler.pluginId, 'command', handler.command, {
+      await plugins.invokeFileHandlerCommand(handler.pluginId, handler.command, {
         workspaceId: currentWorkspace.id,
         fileId: file.id,
       });
@@ -470,7 +478,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
       return;
     const previewActivation = tabsLayout.getActivationRevision();
     try {
-      await plugins.pluginExecutor.invoke(handler.pluginId, 'command', handler.command, {
+      await plugins.invokeFileHandlerCommand(handler.pluginId, handler.command, {
         workspaceId,
         fileId: file.id,
         viewAlreadyOpen: true,
@@ -671,9 +679,11 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     doc.content = content;
     if (!doc.creating) doc.error = undefined;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      void flush();
-    }, 600);
+    if (autoSave.value || options.origin === 'remote') {
+      saveTimer = setTimeout(() => {
+        void flush();
+      }, 600);
+    }
     if (options.origin !== 'remote')
       helpEdits.record(id, before, content, referenceTargets.value);
   }
@@ -688,9 +698,11 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     const before = doc.content;
     doc.content = content;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      void flush();
-    }, 600);
+    if (autoSave.value || options.origin === 'remote') {
+      saveTimer = setTimeout(() => {
+        void flush();
+      }, 600);
+    }
     if (options.origin === 'local')
       helpEdits.record(id, before, content, referenceTargets.value);
   }
@@ -704,9 +716,11 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     };
     doc.tableLayout.error = undefined;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      void flush();
-    }, 300);
+    if (autoSave.value) {
+      saveTimer = setTimeout(() => {
+        void flush();
+      }, 300);
+    }
   }
 
   async function flush(): Promise<boolean> {
@@ -803,6 +817,50 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     }).catch(report);
   }
 
+  async function applyConflictResolution(doc: OpenDocument, mergedContent: string): Promise<boolean> {
+    try {
+      const saved = await serial(async () => {
+        if (!doc.conflict) return false;
+        const expectedHash = doc.conflict.disk.hash;
+        const previousDisk = doc.conflict.disk.content;
+        doc.saving = true;
+        try {
+          const result = await adapter.write(doc.path, mergedContent, expectedHash);
+          if (result.status === 'saved') {
+            invalidate(doc.id);
+            doc.base = result.snapshot;
+            doc.content = result.snapshot.content;
+            doc.conflict = undefined;
+            doc.missing = false;
+            doc.error = undefined;
+            activity('冲突已合并保存', doc.path, 'save', {
+              before: previousDisk,
+              after: result.snapshot.content,
+            });
+            return true;
+          }
+          if (result.status === 'conflict') {
+            doc.conflict = { ...doc.conflict, disk: result.snapshot };
+            report('磁盘文件在合并期间再次发生变化，已更新外部版本，请重新确认合并结果。');
+            return false;
+          }
+          doc.missing = true;
+          doc.conflict = undefined;
+          doc.content = mergedContent;
+          doc.error = '文件已在外部删除，请另存副本';
+          return false;
+        } finally {
+          doc.saving = false;
+        }
+      });
+      await journal.flush();
+      return saved;
+    } catch (error) {
+      report(error);
+      return false;
+    }
+  }
+
   function clearSaveTimer() {
     clearTimeout(saveTimer);
   }
@@ -841,6 +899,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     flushDocuments,
     close,
     resolveConflict,
+    applyConflictResolution,
     clearSaveTimer,
   };
 }

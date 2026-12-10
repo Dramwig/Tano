@@ -12,6 +12,9 @@ import type {
 } from '@tano/protocol';
 
 const fixture = vi.hoisted(() => ({ adapter: null as WorkspaceAdapter | null }));
+import { createWorkspaceObjectsRuntime } from '../objects/runtime';
+import { createWorkspacePluginsState } from '../plugins/runtime/workspace-plugins-state';
+import { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
 import { useWorkspaceStore } from './workspace';
 import { GRAPH_TAB_ID } from '../documents/document-graph';
 import { PLUGINS_TAB_ID } from '../plugins/workspace-plugins';
@@ -134,6 +137,9 @@ beforeEach(async () => {
   fixture.adapter = backend;
   setActivePinia(configureWorkbench(createPinia(), {adapter: fixture.adapter!, native: false, mobile: false}));
   store = useWorkspaceStore();
+  store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
+  store.attachPluginsRuntime(createWorkspacePluginsState);
+  store.attachAssistantBridge(createWorkspaceAssistantBridge);
   await store.initialize();
 });
 afterEach(() => store.dispose());
@@ -1702,6 +1708,53 @@ describe('workspace panes', () => {
     expect(store.panes).toHaveLength(1);
     expect(store.activeId).toBe('note-id');
   });
+
+  it('skips automatic writes when auto-save is disabled until an explicit flush or re-enable', async () => {
+    const write = vi.spyOn(backend, 'write');
+    store.setAutoSave(false);
+    expect(store.autoSave).toBe(false);
+    store.edit('Manual save draft');
+    await new Promise((resolve) => setTimeout(resolve, 750));
+    expect(write).not.toHaveBeenCalled();
+    expect(store.pending).toBe(true);
+    expect(backend.files.get('note.md')?.content).toBe('A\nB\nC\n');
+
+    await store.flush();
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(backend.files.get('note.md')?.content).toBe('Manual save draft');
+    expect(store.pending).toBe(false);
+
+    store.edit('Flushed when re-enabled');
+    expect(store.pending).toBe(true);
+    store.setAutoSave(true);
+    await vi.waitFor(() =>
+      expect(backend.files.get('note.md')?.content).toBe('Flushed when re-enabled'),
+    );
+  });
+
+  it('applies inline conflict resolution with conditional hash check and detects concurrent disk edits', async () => {
+    store.edit('A-ours\nB\nC\n');
+    backend.files.set('note.md', { id: 'note-id', content: 'A-theirs\nB\nC\n' });
+    await store.flush();
+    expect(store.active?.conflict?.disk.content).toBe('A-theirs\nB\nC\n');
+    const copyPath = store.active!.conflict!.copyPath;
+    expect(backend.files.has(copyPath)).toBe(true);
+
+    // Concurrent external change before apply must be detected without silent overwrite.
+    backend.files.set('note.md', { id: 'note-id', content: 'A-theirs-v3\nB\nC\n' });
+    const firstAttempt = await store.applyConflictResolution(store.active!, 'A-ours\nA-theirs\nB\nC\n');
+    expect(firstAttempt).toBe(false);
+    expect(store.active?.conflict?.disk.content).toBe('A-theirs-v3\nB\nC\n');
+    expect(backend.files.get('note.md')?.content).toBe('A-theirs-v3\nB\nC\n');
+
+    // Re-applying against the updated disk snapshot succeeds and preserves the backup copy.
+    const secondAttempt = await store.applyConflictResolution(store.active!, 'A-ours\nA-theirs-v3\nB\nC\n');
+    expect(secondAttempt).toBe(true);
+    expect(store.active?.conflict).toBeUndefined();
+    expect(store.active?.content).toBe('A-ours\nA-theirs-v3\nB\nC\n');
+    expect(backend.files.get('note.md')?.content).toBe('A-ours\nA-theirs-v3\nB\nC\n');
+    expect(backend.files.has(copyPath)).toBe(true);
+  });
 });
 
 it('opens folder tabs by identity, preserves drafts, and restores a folder session', async () => {
@@ -1724,6 +1777,9 @@ it('opens folder tabs by identity, preserves drafts, and restores a folder sessi
   await store.dispose();
   setActivePinia(configureWorkbench(createPinia(), { adapter: backend, native: false, mobile: false }));
   store = useWorkspaceStore();
+  store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
+  store.attachPluginsRuntime(createWorkspacePluginsState);
+  store.attachAssistantBridge(createWorkspaceAssistantBridge);
   await store.initialize();
   expect(store.activeId).toBe(id);
   expect(store.tabs.find(tab => tab.id === id)?.directory?.path).toBe('项目');

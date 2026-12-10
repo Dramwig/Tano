@@ -27,6 +27,8 @@ mod workspace;
 // Preserve public module paths and concise internal module aliases.
 #[cfg(desktop)]
 pub use window::auxiliary as auxiliary_windows;
+#[cfg(desktop)]
+pub use window::tray as window_tray;
 pub use workspace::identity_manifest;
 
 #[cfg(desktop)]
@@ -219,6 +221,8 @@ pub fn configure_with_commands(
     #[cfg(desktop)]
     let builder = builder.plugin(window::watchdog::plugin());
     #[cfg(desktop)]
+    let builder = builder.manage(window::tray::TrayState::default());
+    #[cfg(desktop)]
     let builder = builder.manage(plugin_native::PluginNativeState::default());
     #[cfg(desktop)]
     let builder = builder.manage(plugin_oauth::PluginOAuthState::default());
@@ -255,6 +259,7 @@ pub fn configure_with_commands(
                 if window.label() == "main" {
                     window.state::<ssh::SshState>().cancel_all_prompts();
                     window.state::<live_bridge::LiveBridgeState>().cleanup();
+                    window::tray::remove_tray(window.app_handle());
                 }
             }
         })

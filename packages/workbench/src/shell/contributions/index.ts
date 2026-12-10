@@ -11,5 +11,19 @@ export type {
   WorkbenchContributionGroup,
   WorkbenchContributions,
 } from './types';
-export { factoryContributions, registerFactoryContributions } from './factory';
+export { registerFactoryContributions } from './factory';
+export { shellContribution } from './shell-contribution';
+export {
+  createFactoryModuleLoader,
+  factoryCapabilityNames,
+  provideFactoryContributionCapabilities,
+} from '../../kernel-host/factory/modules';
+export {
+  FACTORY_CAPABILITY_NAMES,
+  resolveDefaultDistroManifest,
+  resolveDistroPlatform,
+  tanoFactoryModuleLoaders,
+  tanoMinimalDistroManifest,
+  tanoWorkbenchDistroManifest,
+} from '../../kernel-host/factory/distro-manifest';
 export { registerWorkbenchExtensionContributions } from './extension-adapter';

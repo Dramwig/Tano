@@ -139,3 +139,27 @@ describe('native assistant channel delivery', () => {
       () => {})).rejects.toThrow('provider failed');
   });
 });
+
+describe('native assistant media attachment capability', () => {
+  it('allows non-image attachments on local CLI connections with native capabilities while keeping isolated CLI image-only', () => {
+    const supports = nativeAssistantTransport().supportsMediaAttachments!;
+    const codexIsolated = { ...connection, kind: 'codex-cli' as const, endpoint: '', cliNativeCapabilities: false, hasKey: false };
+    const codexLocalNative = { ...codexIsolated, cliNativeCapabilities: true };
+    const codexRemoteNative = { ...codexLocalNative, executionTarget: { mode: 'remote-host' as const, hostId: 'h1' } };
+    const claudeLocalNative = { ...connection, kind: 'claude-cli' as const, endpoint: '', cliNativeCapabilities: true, hasKey: false };
+
+    expect(supports(codexIsolated, 'image')).toBe(true);
+    expect(supports(codexIsolated, 'file')).toBe(false);
+    expect(supports(codexIsolated, 'pdf')).toBe(false);
+
+    expect(supports(codexLocalNative, 'image')).toBe(true);
+    expect(supports(codexLocalNative, 'file')).toBe(true);
+    expect(supports(codexLocalNative, 'pdf')).toBe(true);
+
+    expect(supports(codexRemoteNative, 'image')).toBe(true);
+    expect(supports(codexRemoteNative, 'file')).toBe(false);
+
+    expect(supports(claudeLocalNative, 'file')).toBe(true);
+    expect(supports({ ...claudeLocalNative, cliNativeCapabilities: false }, 'file')).toBe(false);
+  });
+});

@@ -4,6 +4,7 @@ import { parsePluginPackage, type PluginConnectionProvider } from '../../package
 import { configureWorkbench } from '../../packages/workbench/src/runtime';
 import { DemoAdapter } from '../../packages/workbench/src/workspace/adapter';
 import { useWorkspaceStore } from '../../packages/workbench/src/stores/workspace';
+import { createWorkspacePluginsState } from '../../packages/workbench/src/plugins/runtime/workspace-plugins-state';
 import PluginDetailPage from '../../packages/workbench/src/plugins/components/center/PluginDetailPage.vue';
 import PluginInstaller from '../../packages/workbench/src/plugins/components/center/PluginInstaller.vue';
 
@@ -25,7 +26,7 @@ export async function mountConnections(withOAuth = false) {
     remove: (workspace, pluginId, origin, version, signal) => request(workspace, 'DELETE', { pluginId, origin, version }, signal),
     request: (context, origin, input) => request(context.workspaceId, 'POST', { pluginId: context.pluginId, integrity: context.integrity, origin, request: input }, context.signal) };
   const pinia = configureWorkbench(createPinia(), { adapter: new DemoAdapter({ files: {} }), native: false, mobile: false, plugins: { connections } });
-  setActivePinia(pinia); const store = useWorkspaceStore(); await store.initialize();
+  setActivePinia(pinia); const store = useWorkspaceStore(); store.attachPluginsRuntime(createWorkspacePluginsState); await store.initialize();
   const pkg = parsePluginPackage(JSON.stringify({ packageVersion: 1, manifest: { manifestVersion: 2, apiVersion: 1, id: 'service-example', name: '服务连接示例', version: '1.0.0',
     description: '', objectTypes: [], relationTypes: [], permissions: ['connections'], networkOrigins: ['https://api.example.com'], commands: [{ id: 'request', label: '请求服务' }], views: [{ id: 'main', label: '服务响应' }] },
     source: `await tano.commands.register('request', async () => { const result = await tano.connections.request('https://api.example.com', { path: '/v1/items' }); await tano.views.render('main', { type: 'text', text: result.body }); });` }));

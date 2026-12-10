@@ -2,6 +2,42 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$comment": "SPDX-License-Identifier: Apache-2.0",
   "$id": "urn:kernel:sandbox-package:1",
+  "definitions": {
+    "uiBundle": {
+      "type": "object",
+      "required": ["html", "css", "source"],
+      "properties": {
+        "html": { "type": "string" },
+        "css": { "type": "string" },
+        "source": { "type": "string" }
+      }
+    },
+    "assetEntry": {
+      "type": "object",
+      "required": ["path", "digest", "bytes"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4194304
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9!#$&^_.+-]+/[a-zA-Z0-9!#$&^_.+-]+$"
+        }
+      }
+    }
+  },
   "type": "object",
   "required": [
     "manifest",
@@ -18,7 +54,9 @@
             "origin": {
               "enum": [
                 "factory",
-                "user"
+                "user",
+                "workspace",
+                "community"
               ]
             },
             "domain": {
@@ -60,22 +98,24 @@
       "type": "string"
     },
     "ui": {
+      "$ref": "#/definitions/uiBundle"
+    },
+    "views": {
       "type": "object",
-      "required": [
-        "html",
-        "css",
-        "source"
-      ],
-      "properties": {
-        "html": {
-          "type": "string"
-        },
-        "css": {
-          "type": "string"
-        },
-        "source": {
-          "type": "string"
-        }
+      "minProperties": 1,
+      "maxProperties": 16,
+      "propertyNames": {
+        "pattern": "^[a-zA-Z][a-zA-Z0-9._-]{0,63}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/uiBundle"
+      }
+    },
+    "assets": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "$ref": "#/definitions/assetEntry"
       }
     }
   },
@@ -107,6 +147,51 @@
       "if": {
         "required": [
           "ui"
+        ]
+      },
+      "then": {
+        "anyOf": [
+          {
+            "properties": {
+              "manifest": {
+                "required": [
+                  "surfaces"
+                ],
+                "properties": {
+                  "surfaces": {
+                    "contains": {
+                      "const": "root"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "manifest": {
+                "required": [
+                  "requires"
+                ],
+                "properties": {
+                  "requires": {
+                    "contains": {
+                      "required": [
+                        "config"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "views"
         ]
       },
       "then": {

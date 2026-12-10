@@ -92,3 +92,74 @@ it('renders only the input composer in input state without leaking the completio
   expect(document.querySelector('.inline-assistant-thinking')).not.toBeNull();
   expect(document.querySelector('.inline-assistant-complete')).toBeNull();
 });
+
+it('exposes the voice input shortcut on the mic button and supports keyboard start, confirm, and cancel', async () => {
+  let recognition!: { onresult: ((event: any) => void) | null; onend: (() => void) | null };
+  class FakeSpeechRecognition {
+    continuous = false;
+    interimResults = false;
+    lang = '';
+    onresult: ((event: any) => void) | null = null;
+    onerror: ((event: any) => void) | null = null;
+    onend: (() => void) | null = null;
+    constructor() { recognition = this; }
+    start() {}
+    stop() { this.onend?.(); }
+    abort() { this.onend?.(); }
+  }
+  vi.stubGlobal('SpeechRecognition', FakeSpeechRecognition);
+
+  root = document.createElement('div');
+  document.body.append(root);
+  const value = ref('');
+  const anchor = { element: root, getRects: () => [new DOMRect(100, 100, 200, 20)], dispose: vi.fn() };
+  app = createApp(() => h(InlineAssistantInput, {
+    anchor,
+    state: 'input',
+    value: value.value,
+    'onUpdate:value': (next: string) => { value.value = next; },
+  }));
+  app.mount(root);
+  await nextTick();
+
+  const mic = document.querySelector<HTMLButtonElement>('.inline-assistant-voice')!;
+  expect(mic.dataset.tooltipShortcut).toBe('Mod+Shift+D');
+  expect(mic.getAttribute('aria-keyshortcuts')).toBe('Control+Shift+D');
+
+  // Press Ctrl+Shift+D to start voice input; stays single-row with the text input visible,
+  // switches the right button to an animated audio stop button, streams live text, and Escape cancels.
+  value.value = '先保留：';
+  await nextTick();
+  const textInput = document.querySelector<HTMLInputElement>('.inline-assistant-input input')!;
+  textInput.setSelectionRange(value.value.length, value.value.length);
+
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true, shiftKey: true, cancelable: true, bubbles: true }));
+  await nextTick();
+  expect(document.querySelector('.voice-input-bar')).toBeNull();
+  expect(document.querySelector('.inline-assistant-voice-stop.is-recording')).not.toBeNull();
+  expect(document.querySelectorAll('.inline-assistant-voice-bars > span')).toHaveLength(4);
+  expect(document.querySelector('.inline-assistant-input input')).not.toBeNull();
+
+  recognition.onresult?.({ resultIndex: 0, results: [{ isFinal: false, 0: { transcript: '临时转录' } }] });
+  await nextTick();
+  expect(value.value).toBe('先保留：临时转录');
+
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true }));
+  await nextTick();
+  await nextTick();
+  expect(document.querySelector('.inline-assistant-voice-stop')).toBeNull();
+  expect(value.value).toBe('先保留：');
+  expect(document.activeElement).toBe(document.querySelector('.inline-assistant-input input'));
+
+  // Press Ctrl+Shift+D to start again, receive live speech, and click the stop button to confirm without duplicating text.
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true, shiftKey: true, cancelable: true, bubbles: true }));
+  await nextTick();
+  recognition.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: '总结这段内容' } }] });
+  await nextTick();
+  expect(value.value).toBe('先保留：总结这段内容');
+  document.querySelector<HTMLButtonElement>('.inline-assistant-voice-stop')!.click();
+  await nextTick();
+  expect(document.querySelector('.inline-assistant-voice-stop')).toBeNull();
+  expect(value.value).toBe('先保留：总结这段内容');
+  vi.unstubAllGlobals();
+});

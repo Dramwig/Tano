@@ -32,8 +32,10 @@ const resolved = computed(() => registry.resolve(props));
 </template>
 
 <style scoped>
+@layer components {
 .resource-icon { display: inline-block; flex-shrink: 0; vertical-align: middle; }
 .resource-icon-dark { display: none; }
 :global(:root[data-theme='dark'] .resource-icon-dark) { display: inline; }
 :global(:root[data-theme='dark'] .resource-icon-light) { display: none; }
+}
 </style>

@@ -5,11 +5,22 @@ import { parsePluginPackage } from '@tano/protocol';
 import { DemoAdapter } from '../../workspace/adapter';
 import { configureWorkbench } from '../../runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
+import { createWorkspacePluginsState } from '../runtime/workspace-plugins-state';
 import { documentOverviewPlugin } from '../example';
 import { pluginIntegrity } from './packages';
 import { WorkspacePluginHost } from '../workspace-plugins';
 
-vi.mock('../sandbox/sandbox', () => ({ createPluginSandbox: () => ({ send: vi.fn(), dispose: vi.fn() }) }));
+vi.mock('../kernel/plugin-sandbox-executor', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../kernel/plugin-sandbox-executor')>();
+  return {
+    ...actual,
+    createDefaultPluginKernelExecutor: (options?: { onPluginReadySync?: (moduleId: string) => void }) =>
+      actual.createManagedPluginSandboxController(
+        actual.adaptLegacySandboxFactoryToKernelExecutor(() => ({ send: vi.fn(), dispose: vi.fn() }), options),
+        { wrapWithTanoShim: false },
+      ),
+  };
+});
 let store: ReturnType<typeof useWorkspaceStore> | undefined;
 afterEach(() => { store?.dispose(); store?.$dispose(); store = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -17,7 +28,9 @@ it.each(['active', 'stopped', 'revoked'] as const)('checks the real store develo
   localStorage.clear();
   const adapter = new DemoAdapter({ files: {} });
   setActivePinia(configureWorkbench(createPinia(), { adapter, native: false, mobile: false }));
-  store = useWorkspaceStore(); await store.initialize();
+  store = useWorkspaceStore();
+  store.attachPluginsRuntime(createWorkspacePluginsState);
+  await store.initialize();
   await store.changePlugin({ install: documentOverviewPlugin.manifest, package: documentOverviewPlugin }, store.workspace!.id);
   const oldHash = store.installedPlugins[0]!.rule!.integrity!;
   await store.authorizePlugin(documentOverviewPlugin.manifest.id, oldHash, store.workspace!.id);

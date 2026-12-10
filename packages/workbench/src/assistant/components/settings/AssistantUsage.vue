@@ -111,13 +111,12 @@ const states: Record<string, string> = { running: '执行中', waiting: '等待�
 .assistant-usage > .settings-section-description, .assistant-usage-details > .settings-section-description { margin-top: 0; }
 .usage-filters { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 20px 0 16px; }
 .usage-filter-scope { display: flex; gap: 8px; min-width: 0; }
-.usage-filter-scope select { width: 144px; max-width: 100%; min-width: 0; height: 32px; padding: 5px 26px 5px 10px; appearance: none; border: 1px solid var(--line); border-radius: 6px; background-color: var(--paper); color: var(--text); font: inherit; font-size: 12px; text-overflow: ellipsis; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23858b90' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 9px center; }
-.usage-filter-scope select:hover { border-color: var(--control-border); }
+.usage-filter-scope select { width: 144px; max-width: 100%; min-width: 0; }
 .usage-period { display: flex; flex-shrink: 0; gap: 2px; padding: 3px; background: var(--hover); border-radius: 7px; }
 .usage-period button { padding: 5px 12px; border: 0; border-radius: 5px; color: var(--muted); background: transparent; font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
 .usage-period button[aria-pressed='true'] { background: var(--paper); color: var(--text); box-shadow: 0 1px 3px #00000012; }
 .usage-period button:hover { color: var(--text); }
-.usage-period button:focus-visible, .usage-filter-scope select:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.usage-period button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .usage-summary { padding: 24px 20px 20px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--hover) 30%, var(--paper)); }
 .usage-chart-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .usage-pagination button { background: var(--surface); color: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 12px; }

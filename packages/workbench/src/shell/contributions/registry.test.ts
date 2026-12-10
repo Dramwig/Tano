@@ -80,4 +80,22 @@ describe('workbench contribution registry', () => {
     expect(registry.entries('fileHandlers')).toEqual([]);
     expect(registry.resolveTabView({ tabId: tab.id })).toBeUndefined();
   });
+
+  it('invokes group onDispose exactly once after flush succeeds', async () => {
+    const registry = createWorkbenchContributionRegistry();
+    const handler = { id: 'markdown', component, matches: () => true };
+    const onDispose = vi.fn();
+    const flush = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    registry.setFileHandlerFlush(flush);
+    const withdraw = registry.register({
+      id: 'disposable',
+      contributions: { fileHandlers: [handler] },
+      onDispose,
+    });
+    await expect(withdraw()).rejects.toThrow('未保存');
+    expect(onDispose).not.toHaveBeenCalled();
+    await withdraw();
+    await withdraw();
+    expect(onDispose).toHaveBeenCalledTimes(1);
+  });
 });

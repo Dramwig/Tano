@@ -5,9 +5,12 @@ import { referenceUrl } from '@tano/protocol';
 import { DemoAdapter } from '../workspace/adapter';
 import { BrowserPersonalPlans } from '../plans/personal-plans';
 import { configureWorkbench } from '../runtime';
+import { createWorkspaceObjectsRuntime } from '../objects/runtime';
+import { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
 import { useWorkspaceStore } from '../stores/workspace';
 import { usePlanStore } from '../stores/plans';
-import { useSuggestionStore } from '../stores/suggestions';
+import { createDataTableController } from '../data-tables/data-table-controller';
+import { useSuggestionStore } from '../suggestions/store';
 import { useAssistantStore } from '../assistant/store';
 import { demoAssistantTransport } from '../assistant/transport';
 import { helpChecklistKey, readHelpCompleted, recordHelpCompleted } from './help-checklist';
@@ -32,7 +35,10 @@ beforeEach(async () => {
 });
 afterEach(() => { disposePinia(pinia); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 async function workspace() {
-  const store = useWorkspaceStore(); await store.openWorkspace();
+  const store = useWorkspaceStore();
+  store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
+  store.attachAssistantBridge(createWorkspaceAssistantBridge);
+  await store.openWorkspace();
   const file = (path: string) => store.workspace!.files.find(item => item.path === path)!;
   return { store, file };
 }
@@ -255,6 +261,7 @@ it('credits folder homes and conversions only after successful user operations',
 
 it('credits a new data table and an actual split, not failed creation or tab reordering', async () => {
   const { store, file } = await workspace();
+  store.attachDataTables(createDataTableController);
   const create = vi.spyOn(adapter, 'create').mockRejectedValueOnce(new Error('cannot create'));
   await expect(store.createDataTable()).rejects.toThrow();
   expect(readHelpCompleted()).not.toContain('data-table');

@@ -15,6 +15,7 @@ import { configureWorkbench } from '../runtime';
 import { WorkspacePluginHost } from './workspace-plugins';
 import { PluginExecutionHost, type PluginRuntimeState } from './host';
 import { useWorkspaceStore } from '../stores/workspace';
+import { createWorkspacePluginsState } from './runtime/workspace-plugins-state';
 import { installUserPlugin } from './user-plugins';
 
 const TEST_PLUGIN_SOURCE = 'export function activate() { /* phase-1-4-scoped */ }';
@@ -22,16 +23,27 @@ const sandboxBridge = vi.hoisted(() => ({
   receive: undefined as ((message: unknown) => void) | undefined,
   send: vi.fn(),
 }));
-vi.mock('./sandbox/sandbox', () => ({
-  createPluginSandbox: (source: string, receive: (message: unknown) => void) => {
-    if (source === TEST_PLUGIN_SOURCE) {
-      sandboxBridge.receive = receive;
-      queueMicrotask(() => receive({ type: 'ready' }));
-      return { send: sandboxBridge.send, dispose: vi.fn() };
-    }
-    return { send: vi.fn(), dispose: vi.fn() };
-  },
-}));
+vi.mock('./kernel/plugin-sandbox-executor', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./kernel/plugin-sandbox-executor')>();
+  return {
+    ...actual,
+    createDefaultPluginKernelExecutor: (options?: { onPluginReadySync?: (moduleId: string) => void }) =>
+      actual.createManagedPluginSandboxController(
+        actual.adaptLegacySandboxFactoryToKernelExecutor(
+          (source, receive) => {
+            if (source === TEST_PLUGIN_SOURCE) {
+              sandboxBridge.receive = receive;
+              queueMicrotask(() => receive({ type: 'ready' }));
+              return { send: sandboxBridge.send, dispose: vi.fn() };
+            }
+            return { send: vi.fn(), dispose: vi.fn() };
+          },
+          options,
+        ),
+        { wrapWithTanoShim: false },
+      ),
+  };
+});
 
 function createMemoryStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   const data = new Map<string, string>();
@@ -170,6 +182,7 @@ describe('Phase 1.4 end-to-end pathScopes, move/trash/attachments.write, and per
       }),
     );
     const store = useWorkspaceStore();
+    store.attachPluginsRuntime(createWorkspacePluginsState);
     try {
       await store.initialize();
 

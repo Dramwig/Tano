@@ -1,26 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed } from 'vue';
 import { storeToRefs, type Pinia } from 'pinia';
-import { defaultSelectionContext } from '@tano/editor/selection-context';
 import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import { mobile } from '../../platform/platform';
-import { sshClient } from '../../ssh/client';
-import { useSshStore } from '../../ssh/store';
 import { native } from '../../workspace/adapter';
-import { editorPaletteCommands, type WorkbenchCommand } from '../navigation/command-palette';
+import type { WorkbenchCommand } from '../navigation/command-palette';
 import type { WorkbenchCommandsDeps } from '../navigation/use-workbench-commands';
 import type { WorkbenchContributionRegistry } from './registry';
 
 export function createShellCommands(
   deps: WorkbenchCommandsDeps,
-  pinia: Pinia,
+  _pinia: Pinia,
   contributions: WorkbenchContributionRegistry,
 ) {
   const {
     store,
     assistant,
-    updates,
     extensions,
     editing,
     isAuxiliaryWindow,
@@ -30,16 +26,11 @@ export function createShellCommands(
     shortcuts,
     updateLock,
     editorReadonly,
-    source,
-    revealMarkdown,
     pageLocked,
     workspaceLocked,
     limitPageWidth,
     pageWidthWritable,
-    showOutline,
     showDocumentProperties,
-    editor,
-    paneSelections,
     documentUndoAvailable,
     documentRedoAvailable,
     exportBusy,
@@ -66,7 +57,6 @@ export function createShellCommands(
     openSettings,
   } = deps;
   const { workspace, active, busy } = storeToRefs(store);
-  const ssh = useSshStore(pinia);
   const fileCommands = computed(() => registeredCommands('file'));
   const editorCommands = computed(() => registeredCommands('editor'));
   const otherCommands = computed(() => registeredCommands());
@@ -254,37 +244,6 @@ export function createShellCommands(
         available: editable && documentRedoAvailable.value,
         run: redoDocument,
       },
-      ...editorPaletteCommands({
-        editable: editable && !!editor.value,
-        source: source.value,
-        context: paneSelections[store.activePaneId] ?? defaultSelectionContext,
-        features: store.capabilities.features,
-        run: (name, value) => editor.value?.command(name, value),
-      }),
-      {
-        id: 'workbench.source',
-        category: t('视图'),
-        label: source.value ? t('返回可视化编辑') : t('切换源码模式'),
-        shortcut: shortcuts.value.toggleSource,
-        available: standardEditor,
-        keywords: 'Markdown source',
-        run: () => {
-          source.value = !source.value;
-        },
-      },
-      {
-        id: 'workbench.markdown-reveal',
-        category: t('视图'),
-        get label() {
-          return t('光标展开源码');
-        },
-        shortcut: shortcuts.value.toggleMarkdownReveal,
-        available: standardEditor && !source.value,
-        keywords: 'Markdown source cursor',
-        run: () => {
-          revealMarkdown.value = !revealMarkdown.value;
-        },
-      },
       ...editorCommands.value,
       {
         id: 'workbench.reading',
@@ -300,16 +259,6 @@ export function createShellCommands(
         label: limitPageWidth.value ? t('展开页面全宽') : t('限制页面宽度'),
         available: hasDocument && pageWidthWritable.value,
         run: () => setLimitPageWidth(!limitPageWidth.value),
-      },
-      {
-        id: 'workbench.outline',
-        category: t('视图'),
-        label: showOutline.value ? t('隐藏文档目录') : t('显示文档目录'),
-        available: hasDocument,
-        keywords: t('大纲'),
-        run: () => {
-          showOutline.value = !showOutline.value;
-        },
       },
       {
         id: 'workbench.properties',
@@ -434,70 +383,6 @@ export function createShellCommands(
         available: navigationContext.value === 'workspace' && !!workspace.value,
         run: () => openSettings('workspace'),
       },
-      ...(isFeatureEnabled('sshRemoteWorkspace') && native && !mobile
-        ? [
-            {
-              id: 'workbench.ssh-connect',
-              category: t('SSH 远程'),
-              get label() {
-                return t('连接 SSH 服务器…');
-              },
-              keywords: 'ssh remote server sftp',
-              available: !busy.value,
-              run: () => ssh.openConnectModal(),
-            },
-            {
-              id: 'workbench.ssh-terminal',
-              category: t('SSH 远程'),
-              get label() {
-                return t('打开远端 SSH 终端');
-              },
-              keywords: 'ssh terminal shell',
-              available: workspace.value?.remote?.kind === 'ssh',
-              run: () => {
-                const remote = workspace.value?.remote;
-                if (remote) return sshClient.openTerminal(remote.hostId, remote.remotePath);
-              },
-            },
-            {
-              id: 'workbench.ssh-reconnect',
-              category: t('SSH 远程'),
-              get label() {
-                return t('重新连接 SSH 服务器');
-              },
-              keywords: 'ssh reconnect',
-              available: workspace.value?.remote?.kind === 'ssh',
-              run: async () => {
-                const remote = workspace.value?.remote;
-                if (!remote) return;
-                await ssh.reconnect(remote.hostId);
-                await store.refresh();
-              },
-            },
-            {
-              id: 'workbench.ssh-disconnect',
-              category: t('SSH 远程'),
-              get label() {
-                return t('断开 SSH 连接');
-              },
-              keywords: 'ssh disconnect',
-              available: workspace.value?.remote?.kind === 'ssh',
-              run: () => {
-                const remote = workspace.value?.remote;
-                if (remote) return ssh.disconnect(remote.hostId);
-              },
-            },
-            {
-              id: 'workbench.settings.ssh',
-              category: t('设置'),
-              get label() {
-                return t('SSH 远程设置');
-              },
-              keywords: 'ssh known_hosts server',
-              run: () => openSettings('ssh'),
-            },
-          ]
-        : []),
       {
         id: 'workbench.settings.about',
         category: t('设置'),
@@ -519,18 +404,6 @@ export function createShellCommands(
             },
           ]
         : []),
-      {
-        id: 'workbench.check-updates',
-        category: t('设置'),
-        get label() {
-          return t('检查更新');
-        },
-        available: native && !mobile && !updateLock.value && !updates.state.busy,
-        run: () => {
-          openSettings('about');
-          return updates.check();
-        },
-      },
     ];
   });
 

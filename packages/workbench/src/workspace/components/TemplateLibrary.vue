@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
 import { t } from '../../i18n/i18n';
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, inject, nextTick, onMounted, ref, watch } from 'vue';
 import { ArrowRight, Check, Eye, FilePlus2, FileText, Files, LayoutTemplate, Plus, Save, Search, X } from 'lucide-vue-next';
 import type { MarketplaceBreadcrumbPage } from '../../plugins/workspace-plugins';
 import MarkdownEditor from '@tano/editor';
@@ -15,6 +15,7 @@ import { useWorkspaceStore } from '../../stores/workspace';
 import { recordHelpCompleted } from '../../help/help-checklist';
 import TemplateThumbnail from './TemplateThumbnail.vue';
 import WorkspaceBreadcrumb from '../../shell/components/sidebar/WorkspaceBreadcrumb.vue';
+import { workbenchTreeMenusKey } from '../../shell/workbench-context';
 
 const props = defineProps<{
   source?: string;
@@ -32,6 +33,7 @@ const emit = defineEmits<{
   breadcrumb: [pages: MarketplaceBreadcrumbPage[]];
 }>();
 const store = useWorkspaceStore(), workspaceId = store.workspace!.id;
+const treeMenus = inject(workbenchTreeMenusKey, undefined);
 const page = ref<HTMLElement>(), scroller = ref<HTMLElement>();
 const custom = ref<DocumentTemplate[]>([]), selected = ref<DocumentTemplate>();
 const query = ref(''), category = ref<TemplateCategory>('all');
@@ -174,6 +176,7 @@ onMounted(async () => {
         :workspace-icon="store.workspaceSettings.icon" :workspace-mode="store.isDemo ? 'demo' : store.isWeb ? 'web' : 'local'"
         :entries="store.workspace?.files ?? []" :demo-label="demoLabel" :read-only="store.workspace?.readOnly"
         :pages="breadcrumbPages" @navigate="navigateBreadcrumb" @open="emit('openFile', $event)" @open-directory="emit('openDirectory', $event)"
+        @context-menu="(target, event) => treeMenus?.openBreadcrumbContextMenu(target, event)"
       /></div>
       <button v-if="mode === 'preview'" class="template-button template-button-primary" @click="navigate('detail')"><FilePlus2 :size="15" />{{ t('使用模板') }}</button>
     </header>

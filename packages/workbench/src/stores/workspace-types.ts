@@ -1,9 +1,12 @@
 import type { FileEntry, PluginManifest } from '@tano/protocol';
 import type { OpenDocument } from '../documents/document-session';
-import type { PluginWorkbenchView } from '../plugins/workbench';
 import type { WorkbenchViewTab } from '../runtime';
+import type { PluginWorkbenchView } from './workspace-plugins-port';
 
 export type { OpenDocument } from '../documents/document-session';
+export type { ObjectRecord } from '../workspace/object-record';
+
+export const CALENDAR_TAB_ID = 'view:calendar';
 
 export interface DocumentTab {
   id: string;

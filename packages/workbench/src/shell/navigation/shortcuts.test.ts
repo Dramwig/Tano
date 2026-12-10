@@ -66,6 +66,7 @@ it.each([
   ['toggleSource', 'e', '切换源码模式'],
   ['toggleMarkdownReveal', 'm', '光标展开源码'],
   ['toggleAssistant', 'a', '打开或关闭同页助手'],
+  ['voiceInput', 'd', '语音输入'],
 ] as const)('supports %s defaults, customization, and existing saved bindings', (id, key, label) => {
   expect(matchesShortcut(shortcut(key, { ctrlKey: true, shiftKey: true }), id)).toBe(true);
   expect(matchesShortcut(shortcut(key, { metaKey: true, shiftKey: true }), id)).toBe(true);

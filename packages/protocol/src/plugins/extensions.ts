@@ -1,5 +1,13 @@
 import { parseFileIconTheme, type FileIconTheme, type FileIconThemeRef } from '../appearance';
 import { parseObjectPlugin, type ObjectPluginManifest } from './plugins';
+import {
+  SETTING_COLOR_PATTERN,
+  SETTING_SCOPES,
+  SETTING_STRING_LIST_ITEM_MAX_LENGTH,
+  SETTING_STRING_LIST_MAX_ITEMS,
+  type SettingEnabledWhen,
+  type SettingScope,
+} from '../settings';
 
 export const workspacePluginPath = '.tano/plugins.tano.json';
 export const pluginPackageLimit = 4 * 1024 * 1024;
@@ -85,7 +93,13 @@ export const pluginViewLocations = [
   'newTab',
 ] as const;
 export type PluginViewLocation = typeof pluginViewLocations[number];
-export interface PluginViewDefinition { id: string; label: string; location?: PluginViewLocation; layout?: PluginViewLayout }
+export interface PluginViewDefinition {
+  id: string;
+  label: string;
+  location?: PluginViewLocation;
+  layout?: PluginViewLayout;
+  searchTerms?: string;
+}
 export type PluginStatusBarAlign = 'left' | 'right';
 export type PluginStatusBarTone = 'default' | 'accent' | 'warning' | 'danger';
 export interface PluginStatusBarItem {
@@ -129,17 +143,37 @@ export interface PluginUiToastOptions {
 }
 export type PluginFileHandlerMode = 'preview' | 'editor';
 export interface PluginFileHandlerDefinition { extensions: string[]; mode: PluginFileHandlerMode; view: string; command: string }
-export type PluginSettingFieldType = 'string' | 'number' | 'boolean' | 'select';
+export type PluginSettingFieldType =
+  | 'string'
+  | 'number'
+  | 'boolean'
+  | 'select'
+  | 'text'
+  | 'string-list'
+  | 'color';
+export interface PluginSettingsSectionDefinition {
+  id: string;
+  label: string;
+  description?: string;
+  order?: number;
+}
 export interface PluginSettingField {
   key: string;
   label: string;
   description?: string;
   type: PluginSettingFieldType;
-  default?: string | number | boolean;
+  default?: string | number | boolean | string[];
   options?: { value: string; label: string }[];
   min?: number;
   max?: number;
+  step?: number;
+  placeholder?: string;
   required?: boolean;
+  scope?: SettingScope;
+  section?: string;
+  order?: number;
+  keywords?: string;
+  enabledWhen?: SettingEnabledWhen;
 }
 export type PluginAssistantToolEffect = 'read' | 'write' | 'external';
 export interface PluginAssistantToolGroupDefinition {
@@ -250,6 +284,8 @@ export interface ExecutablePluginManifest extends Omit<ObjectPluginManifest, 'ma
   usesServices?: PluginServiceDependency[];
   /** Optional declarative settings form schema; host renders controls and merges defaults. */
   settingsSchema?: PluginSettingField[];
+  /** Optional named sections within the plugin's settings page. */
+  settingsSections?: PluginSettingsSectionDefinition[];
   /** Optional lazy activation triggers; omitting activates on workspace startup. */
   activationEvents?: PluginActivationEvent[];
   /** Server entry points require separate workspace authorization; installation never schedules them. */
@@ -309,7 +345,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
   keys(value, ['manifestVersion', 'apiVersion', 'id', 'name', 'version', 'description', 'objectTypes',
     'relationTypes', 'permissions', 'networkOrigins', 'nativeCommands', 'commands', 'slashCommands', 'views',
     'codeBlockRenderers', 'fileHandlers', 'assistantToolGroups', 'assistantTools', 'assistantContextProviders', 'assistantSkills', 'memoryProvider', 'services', 'usesServices',
-    'settingsSchema', 'activationEvents', 'automations', 'appearance', 'engines', 'platforms']);
+    'settingsSchema', 'settingsSections', 'activationEvents', 'automations', 'appearance', 'engines', 'platforms']);
   if (value.manifestVersion !== 2 || value.apiVersion !== 1) throw new Error('不支持此插件 API 版本');
   const base = parseObjectPlugin(JSON.stringify({ manifestVersion: 1, id: value.id, name: value.name,
     version: value.version, description: value.description, objectTypes: value.objectTypes ?? [], relationTypes: value.relationTypes ?? [],
@@ -333,7 +369,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
     if (!Array.isArray(input) || input.length > limit) throw new Error('插件入口数量无效');
     const ids = new Set<string>();
     return input.map(item => {
-      keys(item, kind === 'command' ? ['id', 'label', 'shortcut', 'menus'] : ['id', 'label', 'location', 'layout']);
+      keys(item, kind === 'command' ? ['id', 'label', 'shortcut', 'menus'] : ['id', 'label', 'location', 'layout', 'searchTerms']);
       if (!pluginKey(item.id) || !pluginText(item.label, 80) || ids.has(item.id)) throw new Error('插件入口重复或无效');
       ids.add(item.id);
       const entry: PluginCommandDefinition & PluginViewDefinition = { id: item.id, label: item.label };
@@ -353,6 +389,10 @@ export function parsePluginManifest(value: unknown): PluginManifest {
         if (typeof item.layout !== 'string' || !['contained', 'fill'].includes(item.layout)) throw new Error('插件视图布局无效');
         if (item.layout === 'fill' && entry.location !== 'tab') throw new Error('只有标签页视图支持全高填充布局');
         entry.layout = item.layout as PluginViewLayout;
+      }
+      if (kind === 'view' && item.searchTerms !== undefined) {
+        if (!pluginText(item.searchTerms, 200)) throw new Error('插件视图搜索词无效');
+        entry.searchTerms = item.searchTerms;
       }
       return entry;
     });
@@ -447,25 +487,91 @@ export function parsePluginManifest(value: unknown): PluginManifest {
       return { extensions, mode: item.mode as PluginFileHandlerMode, view: item.view, command: item.command };
     });
   }
+  let settingsSections: PluginSettingsSectionDefinition[] | undefined;
+  const declaredSectionIds = new Set<string>();
+  if (value.settingsSections !== undefined) {
+    if (!Array.isArray(value.settingsSections) || !value.settingsSections.length || value.settingsSections.length > 15)
+      throw new Error('插件设置分组数量无效');
+    settingsSections = value.settingsSections.map((item: unknown): PluginSettingsSectionDefinition => {
+      keys(item, ['id', 'label', 'description', 'order']);
+      const row = item as Record<string, unknown>;
+      if (!pluginKey(row.id) || declaredSectionIds.has(row.id) || !pluginText(row.label, 80))
+        throw new Error('插件设置分组 ID 重复或名称无效');
+      if (row.description !== undefined && !pluginText(row.description, 200))
+        throw new Error('插件设置分组说明无效');
+      if (row.order !== undefined && (typeof row.order !== 'number' || !Number.isFinite(row.order)))
+        throw new Error('插件设置分组排序无效');
+      declaredSectionIds.add(row.id);
+      return {
+        id: row.id,
+        label: row.label,
+        ...(row.description !== undefined ? { description: row.description } : {}),
+        ...(row.order !== undefined ? { order: row.order } : {}),
+      };
+    });
+  }
   let settingsSchema: PluginSettingField[] | undefined;
   if (value.settingsSchema !== undefined) {
     if (!Array.isArray(value.settingsSchema) || !value.settingsSchema.length || value.settingsSchema.length > 30)
       throw new Error('插件设置表单定义数量无效');
     const fieldKeys = new Set<string>();
+    const allowedFieldTypes = ['string', 'number', 'boolean', 'select', 'text', 'string-list', 'color'];
     settingsSchema = value.settingsSchema.map(item => {
-      keys(item, ['key', 'label', 'description', 'type', 'default', 'options', 'min', 'max', 'required']);
+      keys(item, [
+        'key',
+        'label',
+        'description',
+        'type',
+        'default',
+        'options',
+        'min',
+        'max',
+        'step',
+        'placeholder',
+        'required',
+        'scope',
+        'section',
+        'order',
+        'keywords',
+        'enabledWhen',
+      ]);
       if (!pluginKey(item.key) || fieldKeys.has(item.key) || !pluginText(item.label, 80))
         throw new Error('插件设置字段键或名称无效');
       if (item.description !== undefined && !pluginText(item.description, 200))
         throw new Error('插件设置字段说明无效');
       if (item.required !== undefined && typeof item.required !== 'boolean')
         throw new Error('插件设置字段必填声明无效');
-      if (!['string', 'number', 'boolean', 'select'].includes(String(item.type)))
+      if (item.scope !== undefined && !SETTING_SCOPES.includes(item.scope as SettingScope))
+        throw new Error('插件设置字段作用域无效');
+      if (item.section !== undefined && !pluginKey(item.section))
+        throw new Error('插件设置字段分组 ID 无效');
+      if (item.order !== undefined && (typeof item.order !== 'number' || !Number.isFinite(item.order)))
+        throw new Error('插件设置字段排序无效');
+      if (item.keywords !== undefined && !pluginText(item.keywords, 200))
+        throw new Error('插件设置字段搜索词无效');
+      if (item.placeholder !== undefined && !pluginText(item.placeholder, 120))
+        throw new Error('插件设置字段占位提示无效');
+      if (item.enabledWhen !== undefined) {
+        keys(item.enabledWhen, ['key', 'equals']);
+        const cond = item.enabledWhen as Record<string, unknown>;
+        if (!pluginKey(cond.key) || !('equals' in cond))
+          throw new Error('插件设置字段条件依赖无效');
+      }
+      if (!allowedFieldTypes.includes(String(item.type)))
         throw new Error('插件设置字段类型无效');
       const type = item.type as PluginSettingFieldType;
       const field: PluginSettingField = { key: item.key, label: item.label, type };
       if (item.description !== undefined) field.description = item.description;
       if (item.required !== undefined) field.required = item.required;
+      if (item.scope !== undefined) field.scope = item.scope as SettingScope;
+      if (item.section !== undefined) field.section = item.section;
+      if (item.order !== undefined) field.order = item.order;
+      if (item.keywords !== undefined) field.keywords = item.keywords;
+      if (item.placeholder !== undefined) field.placeholder = item.placeholder;
+      if (item.enabledWhen !== undefined) {
+        const cond = item.enabledWhen as { key: string; equals: unknown };
+        field.enabledWhen = { key: cond.key, equals: cond.equals };
+      }
       if (type === 'select') {
         if (!Array.isArray(item.options) || !item.options.length || item.options.length > 30)
           throw new Error('下拉设置字段必须提供 1 至 30 个选项');
@@ -483,7 +589,8 @@ export function parsePluginManifest(value: unknown): PluginManifest {
             throw new Error('下拉设置默认值必须在选项列表中');
           field.default = item.default;
         }
-        if (item.min !== undefined || item.max !== undefined) throw new Error('只有数字设置字段支持范围限制');
+        if (item.min !== undefined || item.max !== undefined || item.step !== undefined)
+          throw new Error('只有数字设置字段支持范围限制');
       } else {
         if (item.options !== undefined) throw new Error('只有下拉设置字段支持 options');
         if (type === 'number') {
@@ -493,8 +600,11 @@ export function parsePluginManifest(value: unknown): PluginManifest {
             throw new Error('数字设置最大值无效');
           if (item.min !== undefined && item.max !== undefined && item.min > item.max)
             throw new Error('数字设置最小值不能大于最大值');
+          if (item.step !== undefined && (typeof item.step !== 'number' || !Number.isFinite(item.step) || item.step <= 0))
+            throw new Error('数字设置步长无效');
           if (item.min !== undefined) field.min = item.min;
           if (item.max !== undefined) field.max = item.max;
+          if (item.step !== undefined) field.step = item.step;
           if (item.default !== undefined) {
             if (typeof item.default !== 'number' || !Number.isFinite(item.default))
               throw new Error('数字设置默认值无效');
@@ -503,19 +613,44 @@ export function parsePluginManifest(value: unknown): PluginManifest {
             field.default = item.default;
           }
         } else {
-          if (item.min !== undefined || item.max !== undefined) throw new Error('只有数字设置字段支持范围限制');
+          if (item.min !== undefined || item.max !== undefined || item.step !== undefined)
+            throw new Error('只有数字设置字段支持范围限制');
           if (item.default !== undefined) {
             if (type === 'string' && (typeof item.default !== 'string' || item.default.length > 2000))
               throw new Error('文本设置默认值无效');
+            if (type === 'text' && (typeof item.default !== 'string' || item.default.length > 20000))
+              throw new Error('多行文本设置默认值无效');
             if (type === 'boolean' && typeof item.default !== 'boolean')
               throw new Error('开关设置默认值无效');
-            field.default = item.default;
+            if (type === 'color' && (typeof item.default !== 'string' || !SETTING_COLOR_PATTERN.test(item.default)))
+              throw new Error('颜色设置默认值必须为 #rrggbb 格式');
+            if (type === 'string-list') {
+              if (
+                !Array.isArray(item.default) ||
+                item.default.length > SETTING_STRING_LIST_MAX_ITEMS ||
+                item.default.some(
+                  (entry: unknown) => typeof entry !== 'string' || entry.length > SETTING_STRING_LIST_ITEM_MAX_LENGTH,
+                )
+              ) {
+                throw new Error('列表设置默认值无效');
+              }
+              field.default = [...item.default];
+            } else {
+              field.default = item.default;
+            }
           }
         }
       }
       fieldKeys.add(item.key);
       return field;
     });
+    for (const field of settingsSchema) {
+      if (field.enabledWhen) {
+        if (!fieldKeys.has(field.enabledWhen.key) || field.enabledWhen.key === field.key) {
+          throw new Error('插件设置字段条件依赖只能引用本插件已声明的其他字段');
+        }
+      }
+    }
   }
   let assistantToolGroups: PluginAssistantToolGroupDefinition[] | undefined;
   if (value.assistantToolGroups !== undefined) {
@@ -780,6 +915,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
     ...(services ? { services } : {}),
     ...(usesServices ? { usesServices } : {}),
     ...(settingsSchema ? { settingsSchema } : {}),
+    ...(settingsSections ? { settingsSections } : {}),
     ...(activationEvents ? { activationEvents } : {}),
     ...(automations ? { automations } : {}) };
 }
@@ -790,7 +926,9 @@ export function resolvePluginSettingsWithDefaults(
   const result = parsePluginSettings(settings);
   if (!schema?.length) return result;
   for (const field of schema) {
-    if (result[field.key] === undefined && field.default !== undefined) result[field.key] = field.default;
+    if (result[field.key] === undefined && field.default !== undefined) {
+      result[field.key] = Array.isArray(field.default) ? [...field.default] : field.default;
+    }
   }
   return result;
 }
@@ -807,7 +945,7 @@ export function validatePluginSettingsAgainstSchema(
         throw new Error(`插件设置项「${field.label}」为必填项`);
       continue;
     }
-    if (field.type === 'string' && typeof val !== 'string')
+    if ((field.type === 'string' || field.type === 'text') && typeof val !== 'string')
       throw new Error(`插件设置项「${field.label}」必须为文本`);
     if (field.type === 'boolean' && typeof val !== 'boolean')
       throw new Error(`插件设置项「${field.label}」必须为布尔值`);
@@ -822,6 +960,19 @@ export function validatePluginSettingsAgainstSchema(
     if (field.type === 'select') {
       if (typeof val !== 'string' || !field.options?.some(opt => opt.value === val))
         throw new Error(`插件设置项「${field.label}」取值不在允许选项中`);
+    }
+    if (field.type === 'color') {
+      if (typeof val !== 'string' || !SETTING_COLOR_PATTERN.test(val))
+        throw new Error(`插件设置项「${field.label}」必须为 #rrggbb 颜色值`);
+    }
+    if (field.type === 'string-list') {
+      if (
+        !Array.isArray(val) ||
+        val.length > SETTING_STRING_LIST_MAX_ITEMS ||
+        val.some(item => typeof item !== 'string' || item.length > SETTING_STRING_LIST_ITEM_MAX_LENGTH)
+      ) {
+        throw new Error(`插件设置项「${field.label}」必须为不超过 ${SETTING_STRING_LIST_MAX_ITEMS} 项的字符串数组`);
+      }
     }
   }
   return parsed;

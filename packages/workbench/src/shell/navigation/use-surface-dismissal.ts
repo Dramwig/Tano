@@ -1,16 +1,15 @@
 import type { Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import type { FileEntry } from '@tano/protocol';
-import type { useAssistantStore } from '../../assistant/store';
+import type { WorkbenchAssistantHandle } from '../contributions/types';
 import { mobile } from '../../platform/platform';
-import type { SelectionTodoSession } from '../../plans/selection-todo';
 import type { WorkbenchExtensions } from '../../runtime';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import { handleMobileVisibility } from '../mobile-lifecycle';
 
 export interface SurfaceDismissalDeps {
   store: ReturnType<typeof useWorkspaceStore>;
-  assistant: ReturnType<typeof useAssistantStore>;
+  assistant: WorkbenchAssistantHandle;
   extensions: WorkbenchExtensions;
   editing: WorkbenchExtensions['editing'];
   compactPanes: Ref<boolean>;
@@ -30,16 +29,18 @@ export interface SurfaceDismissalDeps {
   touchOutlineOpen: Ref<boolean>;
   calendarModeOpen: Ref<boolean>;
   selectedDiff: Ref<unknown>;
-  selectionTodo: Ref<SelectionTodoSession | undefined>;
+  selectionTodo: Ref<unknown>;
   modal: Ref<'' | 'newTab' | 'search' | 'delete' | 'saveAs'>;
   modalBusy: Ref<boolean>;
   fileContextMenu: Ref<{ file: FileEntry; x: number; y: number } | null>;
   directoryContextMenu: Ref<{ parent: string; x: number; y: number } | null>;
+  breadcrumbContextMenu: Ref<unknown>;
   workspaceEntryContextMenu: Ref<unknown>;
   pageContextMenu: Ref<unknown>;
   outlineContextMenu: Ref<unknown>;
   closeFileContextMenu: (restoreFocus?: boolean) => void;
   closeDirectoryContextMenu: () => void;
+  closeBreadcrumbContextMenu: (restoreFocus?: boolean) => void;
   closeWorkspaceEntryContextMenu: (restoreFocus?: boolean) => void;
   closePageContextMenu: () => void;
   closeOutlineContextMenu: () => void;
@@ -80,11 +81,13 @@ export function useSurfaceDismissal(deps: SurfaceDismissalDeps) {
     modalBusy,
     fileContextMenu,
     directoryContextMenu,
+    breadcrumbContextMenu,
     workspaceEntryContextMenu,
     pageContextMenu,
     outlineContextMenu,
     closeFileContextMenu,
     closeDirectoryContextMenu,
+    closeBreadcrumbContextMenu,
     closeWorkspaceEntryContextMenu,
     closePageContextMenu,
     closeOutlineContextMenu,
@@ -97,6 +100,7 @@ export function useSurfaceDismissal(deps: SurfaceDismissalDeps) {
   const backDismissStack: DismissableSurface[] = [
     { isOpen: () => !!fileContextMenu.value, dismiss: () => closeFileContextMenu(true) },
     { isOpen: () => !!directoryContextMenu.value, dismiss: closeDirectoryContextMenu },
+    { isOpen: () => !!breadcrumbContextMenu.value, dismiss: () => closeBreadcrumbContextMenu(true) },
     { isOpen: () => !!workspaceEntryContextMenu.value, dismiss: () => closeWorkspaceEntryContextMenu() },
     { isOpen: () => !!pageContextMenu.value, dismiss: closePageContextMenu },
     { isOpen: () => !!outlineContextMenu.value, dismiss: closeOutlineContextMenu },
@@ -172,6 +176,7 @@ export function useSurfaceDismissal(deps: SurfaceDismissalDeps) {
     if (!target.closest('.calendar-view-picker')) calendarModeOpen.value = false;
     if (!target.closest('.file-context-menu')) closeFileContextMenu();
     if (!target.closest('.directory-context-menu')) closeDirectoryContextMenu();
+    if (!target.closest('.breadcrumb-context-menu')) closeBreadcrumbContextMenu();
     if (!target.closest('.workspace-entry-context-menu')) closeWorkspaceEntryContextMenu();
     if (!target.closest('.page-context-menu')) closePageContextMenu();
     if (!target.closest('.outline-context-menu')) closeOutlineContextMenu();
@@ -185,10 +190,16 @@ export function useSurfaceDismissal(deps: SurfaceDismissalDeps) {
     closeFileContextMenu();
   }
 
+  function dismissBreadcrumbContextMenu() {
+    closeBreadcrumbContextMenu();
+  }
+
   function outsideContextMenu(event: MouseEvent) {
     if (!(event.target as HTMLElement).closest('.tree-row')) closeFileContextMenu();
     if (!event.defaultPrevented && !(event.target as HTMLElement).closest('.directory-context-menu'))
       closeDirectoryContextMenu();
+    if (!(event.target as HTMLElement).closest('.breadcrumb-context-menu'))
+      closeBreadcrumbContextMenu();
     if (
       !event.defaultPrevented &&
       !(event.target as HTMLElement).closest('.workspace-entry-context-menu')
@@ -210,6 +221,7 @@ export function useSurfaceDismissal(deps: SurfaceDismissalDeps) {
     mobileVisibility,
     outsideClick,
     dismissFileContextMenu,
+    dismissBreadcrumbContextMenu,
     outsideContextMenu,
     dismissPageContextMenu,
   };

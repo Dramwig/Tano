@@ -33,6 +33,8 @@ export function assistantToolLabel(name: string) {
   if (name === 'ui_inspect') return t('读取工作台语义树');
   if (name === 'ui_query') return t('检索工作台界面节点');
   if (name === 'ui_act') return t('执行工作台界面操作');
+  if (name === 'settings_search') return t('搜索工作台设置');
+  if (name === 'settings_set') return t('修改工作台设置');
   if (name === 'ui_capture') return t('截取工作台节点视觉快照');
   if (name === 'goal_complete') return t('目标完成核验');
   const kernelLabel = kernelToolLabel(name);

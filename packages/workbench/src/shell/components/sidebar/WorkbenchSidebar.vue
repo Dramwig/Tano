@@ -5,10 +5,8 @@ import { openExternalUrl } from '../../../files/attachments';
 import FileTree from '../../../files/components/FileTree.vue';
 import HelpLauncher from '../../../help/components/HelpLauncher.vue';
 import { t } from '../../../i18n/i18n';
-import { useMailStore } from '../../../stores/mail';
 import { mobile } from '../../../platform/platform';
-import PluginView from '../../../plugins/components/views/PluginView.vue';
-import { isOverlaySidebarNavHidden } from '../../../plugins/runtime/overlay-mapping';
+import { isOverlaySidebarNavHidden } from '../../navigation/overlay-mapping';
 import WorkspacePickerMenu from '../../../workspace/components/WorkspacePickerMenu.vue';
 import { useWorkbenchContributions } from '../../contributions/registry';
 import { vScrollFade } from '../../layout/scroll-fade';
@@ -22,7 +20,6 @@ import {
 } from '../../workbench-context';
 import ButtonVisibilityGroup from '../toolbar/ButtonVisibilityGroup.vue';
 import SidebarNavigation from './SidebarNavigation.vue';
-import SidebarUpdateButton from './SidebarUpdateButton.vue';
 import WorkspaceSidebar from './WorkspaceSidebar.vue';
 import WorkspaceViewSwitcher from './WorkspaceViewSwitcher.vue';
 import { vUiNode } from '../../../ui-tree/vue';
@@ -73,7 +70,6 @@ const {
   workspaceView,
   selectWorkspaceView,
   workspaceMenu,
-  mailEnabled,
   repositoryActionItems,
   createNewDocument,
   createNewEntry,
@@ -81,7 +77,6 @@ const {
   extensions,
   extensionActions,
   openSettings,
-  updates,
   helpContext,
   helpAvailability,
   helpBlocked,
@@ -127,15 +122,6 @@ const {
 } = toRefs(treeMenus);
 
 const { modal, settingsPanel, showModal } = toRefs(modals);
-
-const mail = useMailStore();
-watch(
-  mailEnabled,
-  (enabled) => {
-    if (enabled) void mail.init();
-  },
-  { immediate: true },
-);
 
 // Switching sidebar views replays the mail-style entrance on the new view.
 // Opening/closing the sidebar itself keeps its own slide, so a hidden sidebar
@@ -289,9 +275,9 @@ function setBrandButton(el: unknown) {
     >
       <span
         class="workspace-root-name"
-        :title="draggedEntry ? undefined : workspace?.name"
+        :title="workspace?.name"
         @contextmenu.prevent="openDirectoryContextMenu('', $event)"
-        >{{ draggedEntry ? t('放到工作区根目录') : (workspace?.name ?? '') }}</span
+        >{{ workspace?.name ?? '' }}</span
       >
       <ButtonVisibilityGroup
         v-slot="{ isVisible }"
@@ -332,8 +318,9 @@ function setBrandButton(el: unknown) {
       </ButtonVisibilityGroup>
     </div>
 
-    <PluginView
-      v-if="contributions.get('sidebarItems', 'plugin-views') && sidebarView.startsWith('plugin-sidebar:')"
+    <component
+      :is="contributions.get('regions', 'plugin-sidebar-view')?.component"
+      v-if="contributions.get('regions', 'plugin-sidebar-view') && sidebarView.startsWith('plugin-sidebar:')"
       :view-key="sidebarView.slice(15)"
     />
     <div
@@ -423,11 +410,9 @@ function setBrandButton(el: unknown) {
         v-if="extensions.regions['local-menu-login']"
         :actions="extensionActions"
       />
-      <SidebarUpdateButton
-        :enabled="native && !mobile && !isAuxiliaryWindow"
-        :state="updates.state"
-        @download="updates.download()"
-        @install="updates.install()"
+      <component
+        :is="contributions.get('regions', 'sidebar-update-button')?.component"
+        v-if="contributions.get('regions', 'sidebar-update-button')"
       >
         <HelpLauncher
           :context="helpContext"
@@ -444,7 +429,23 @@ function setBrandButton(el: unknown) {
           @settings="openSettings"
           @documentation="openExternalUrl($event).catch(store.report)"
         />
-      </SidebarUpdateButton>
+      </component>
+      <HelpLauncher
+        v-else
+        :context="helpContext"
+        :availability="helpAvailability"
+        :available="sidebar && !isAuxiliaryWindow"
+        :blocked="helpBlocked"
+        :scope="`${navigationContext}:${workspace?.id ?? 'home'}:${activeId}`"
+        :documentation-base-url="documentationBaseUrl"
+        :native="native"
+        @open="
+          workspaceMenu = false;
+          menu = false;
+        "
+        @settings="openSettings"
+        @documentation="openExternalUrl($event).catch(store.report)"
+      />
     </div>
 
     <div

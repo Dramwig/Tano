@@ -3,7 +3,7 @@ import { computed, inject } from 'vue';
 import { Mail } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
 import { workbenchShellKey } from '../../shell/workbench-context';
-import { useMailStore } from '../../stores/mail';
+import { useMailStore } from '../store';
 import { MAIL_TAB_ID } from '../types';
 
 const shell = inject(workbenchShellKey);
@@ -20,7 +20,7 @@ const label = computed(() => mail.totalUnread > 0 ? t('邮箱（{0} 封未读）
     :data-tooltip="label"
     :aria-controls="'sidebar-' + MAIL_TAB_ID"
     :aria-pressed="shell.sidebarView === MAIL_TAB_ID"
-    @click="shell.openMail()"
+    @click="shell.openHomeView(MAIL_TAB_ID)"
   >
     <Mail :size="18" :stroke-width="1.6" aria-hidden="true" />
     <span :aria-hidden="shell.sidebarView !== MAIL_TAB_ID"><span>{{ t('邮箱') }}</span></span>

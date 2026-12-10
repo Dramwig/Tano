@@ -17,7 +17,15 @@ interface Provider {
   binding?: CapabilityBinding;
   contextual?: ReadonlySet<string>;
   interactive?: ReadonlySet<string>;
+  events?: ReadonlySet<string>;
   documentation?: CapabilityEffects['documentation'];
+}
+
+interface EventSubscription {
+  readonly scope: ModuleScope;
+  readonly capability: string;
+  readonly event: string;
+  readonly deliver: (payload: unknown) => void;
 }
 
 export interface ScopedCapability extends Provider {
@@ -34,6 +42,7 @@ function methodOf(value: unknown, method: string) {
 export class CapabilityTable {
   readonly #providers = new Map<string, Provider>();
   readonly #bindings = new Set<{ moduleId: string; capability: string; provider: BindingProvider; revoke: Disposer }>();
+  readonly #subscriptions = new Set<EventSubscription>();
 
   constructor(
     storage: StorageDriver | undefined,
@@ -170,7 +179,57 @@ export class CapabilityTable {
     const withdraw = (name: string, provider: Provider) => {
       if (this.#providers.get(name) !== provider) return;
       this.#providers.delete(name);
+      for (const sub of [...this.#subscriptions]) {
+        if (sub.capability === name) this.#subscriptions.delete(sub);
+      }
       this.onWithdraw(name, provider.scope!.manifest.id);
+    };
+
+    const subscribe = (name: string, event: string, deliver: (payload: unknown) => void): Disposer => {
+      if (typeof event !== 'string' || !event || event.length > 128) {
+        throw new Error('Invalid capability event name');
+      }
+      const provider = requireProvider(name);
+      if (provider.events && !provider.events.has(event)) {
+        throw new Error(`Capability "${name}" does not declare event "${event}"`);
+      }
+      for (const existing of this.#subscriptions) {
+        if (existing.scope === scope && existing.capability === name && existing.event === event) {
+          return () => { this.#subscriptions.delete(existing); };
+        }
+      }
+      const entry: EventSubscription = { scope, capability: name, event, deliver };
+      this.#subscriptions.add(entry);
+      const dispose: Disposer = () => { this.#subscriptions.delete(entry); };
+      scope.addCleanup(dispose);
+      return dispose;
+    };
+
+    const unsubscribe = (name: string, event: string) => {
+      for (const existing of [...this.#subscriptions]) {
+        if (existing.scope === scope && existing.capability === name && existing.event === event) {
+          this.#subscriptions.delete(existing);
+        }
+      }
+    };
+
+    const emitCapabilityEvent = (name: string, event: string, payload: unknown) => {
+      scope.signal.throwIfAborted();
+      const provider = registered.get(name);
+      if (!provider || this.#providers.get(name) !== provider) {
+        throw new Error(`${id} is not the active provider of capability "${name}"`);
+      }
+      if (provider.events && !provider.events.has(event)) {
+        throw new Error(`Capability "${name}" does not declare event "${event}"`);
+      }
+      for (const sub of [...this.#subscriptions]) {
+        if (sub.capability !== name || sub.event !== event) continue;
+        if (sub.scope.signal.aborted) {
+          this.#subscriptions.delete(sub);
+          continue;
+        }
+        try { sub.deliver(payload); } catch { /* Subscriber delivery errors must not crash the provider. */ }
+      }
     };
 
     return {
@@ -183,6 +242,9 @@ export class CapabilityTable {
         return provider ? handle(name, provider) as T : undefined;
       },
       call,
+      subscribe,
+      unsubscribe,
+      emitCapabilityEvent,
       provide: <T>(name: string, value: T, effects?: CapabilityEffects) => {
         scope.signal.throwIfAborted();
         if (!provides.includes(name)) throw new Error(`${id} did not declare provided capability "${name}"`);
@@ -200,6 +262,7 @@ export class CapabilityTable {
           scope, value, reads, binding: effects?.binding,
           contextual: effects?.contextual && new Set(effects.contextual),
           interactive: effects?.interactive && new Set(effects.interactive.filter(isSandboxMethod)),
+          events: effects?.events ? new Set(effects.events) : undefined,
           documentation: effects?.documentation,
         };
         registered.set(name, provider);

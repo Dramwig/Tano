@@ -6,16 +6,21 @@ import { isKeyboardEvent } from '@tano/editor/dom-realm';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { t } from '../../../i18n/i18n';
 import LoadingSkeleton from '../LoadingSkeleton.vue';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type Component } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type Component, type ObjectDirective } from 'vue';
+import { getActivePinia } from 'pinia';
 import { Check, ChevronRight } from 'lucide-vue-next';
 import WorkspaceIcon from '../../../workspace/components/WorkspaceIcon.vue';
 import ResourceIcon from '../../../files/components/ResourceIcon.vue';
 import { indexFolderHomes, type FolderHomeFileName } from '../../../files/folder-home';
 import { basename, isMarkdown, isDataTableFilePath, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano/protocol';
-import { butterflyPerchDirective, useButterflyController, type ButterflyPerch } from '../../../assistant/butterfly/butterfly-vue';
+import { useWorkbenchContributions } from '../../contributions/registry';
+import type { WorkbenchButterflyPerch } from '../../contributions/types';
+import type { BreadcrumbContextTarget } from '../../navigation/breadcrumb-context';
 import DocumentFileIcon from '../../../documents/components/DocumentFileIcon.vue';
 
-const vButterflyPerch = butterflyPerchDirective(useButterflyController());
+const NOOP_PERCH_DIRECTIVE: ObjectDirective<HTMLElement, WorkbenchButterflyPerch | undefined> = {};
+const contributions = getActivePinia() ? useWorkbenchContributions() : undefined;
+const vButterflyPerch = contributions?.service('assistant')?.createPerchDirective() ?? NOOP_PERCH_DIRECTIVE;
 
 const props = defineProps<{
   loading?: boolean;
@@ -33,9 +38,14 @@ const props = defineProps<{
   pages?: { id: string; label: string; icon?: Component; current?: boolean; disabled?: boolean }[];
   demoLabel?: string | null;
   readOnly?: boolean;
-  perch?: ButterflyPerch;
+  perch?: WorkbenchButterflyPerch;
 }>();
-const emit = defineEmits<{ open: [file: FileEntry]; openDirectory: [path: string]; navigate: [id: string] }>();
+const emit = defineEmits<{
+  open: [file: FileEntry];
+  openDirectory: [path: string];
+  navigate: [id: string];
+  contextMenu: [target: BreadcrumbContextTarget, event: MouseEvent | KeyboardEvent];
+}>();
 const menuId = useId();
 const root = ref<HTMLElement>();
 const menu = ref<HTMLElement>();
@@ -59,6 +69,49 @@ function activatePart(part: typeof parts.value[number]) {
   close();
   if (part.directory) emit('openDirectory', part.path);
   else if (currentFile.value) emit('open', currentFile.value);
+}
+function isContextKey(event: KeyboardEvent) {
+  return !event.isComposing && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'));
+}
+function openWorkspaceContext(event: MouseEvent | KeyboardEvent) {
+  if (!props.workspaceId) return;
+  event.preventDefault();
+  event.stopPropagation();
+  close();
+  emit('contextMenu', { kind: 'workspace', current: !!props.directory && !props.path }, event);
+}
+function openPartContext(part: typeof parts.value[number], event: MouseEvent | KeyboardEvent) {
+  if (part.directory) {
+    const entry = props.entries.find(item => item.kind === 'directory' && item.path === part.path);
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+    emit('contextMenu', { kind: 'directory', path: part.path, file: entry, current: part.current }, event);
+    return;
+  }
+  if (!currentFile.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  close();
+  emit('contextMenu', { kind: 'file', file: currentFile.value, current: part.current }, event);
+}
+function openMenuEntryContext(entry: FileEntry, event: MouseEvent) {
+  event.preventDefault();
+  event.stopPropagation();
+  close();
+  emit(
+    'contextMenu',
+    entry.kind === 'directory'
+      ? { kind: 'directory', path: entry.path, file: entry, current: !!props.directory && entry.path === props.path }
+      : { kind: 'file', file: entry, current: !props.directory && entry.path === props.path },
+    event,
+  );
+}
+function workspaceKeydown(event: KeyboardEvent) {
+  if (isContextKey(event)) openWorkspaceContext(event);
+}
+function partKeydown(part: typeof parts.value[number], event: KeyboardEvent) {
+  if (isContextKey(event)) openPartContext(part, event);
 }
 const children = computed(() => props.entries
   .filter(entry => !isWorkspaceInternalPath(entry.path) && parentPath(entry.path) === folder.value)
@@ -187,7 +240,9 @@ onBeforeUnmount(() => {
       :class="{ 'demo-badge breadcrumb-demo-badge': demoLabel }"
       :disabled="!workspaceId" :data-tooltip="demoLabel ? t('浏览器演示 · 数据仅保存在本浏览器') : workspaceName"
       :aria-label="t('打开文件夹：{0}', [workspaceName])" :aria-current="directory && !path ? 'page' : undefined"
-      @click="close(); emit('openDirectory', '')">
+      @click="close(); emit('openDirectory', '')"
+      @contextmenu="openWorkspaceContext"
+      @keydown="workspaceKeydown">
       <span class="breadcrumb-workspace-icon" aria-hidden="true"><WorkspaceIcon :icon="workspaceIcon" :mode="workspaceMode" :size="14" /></span>
       <span class="breadcrumb-workspace-label">{{ workspaceName }}</span>
     </button>
@@ -215,7 +270,9 @@ onBeforeUnmount(() => {
         v-butterfly-perch="part.current ? perch : undefined"
         :data-tooltip="part.home?.path ?? part.path" :aria-label="part.directory ? t('打开文件夹：{0}', [part.path]) : part.name"
         :aria-current="part.current ? 'page' : undefined"
-        @click="activatePart(part)">
+        @click="activatePart(part)"
+        @contextmenu="openPartContext(part, $event)"
+        @keydown="partKeydown(part, $event)">
         <DocumentFileIcon
           v-if="part.home" :file="part.home" :icon="documentIcons?.[part.home.id]" :load="loadDocumentIcon"
           :resource="{ path: part.path, kind: 'directory', folderHome: true, expanded: true }"
@@ -245,7 +302,9 @@ onBeforeUnmount(() => {
       <div class="breadcrumb-menu-list panel-scrollbar">
         <button v-for="entry in children" :key="entry.id" type="button" class="breadcrumb-menu-entry"
           :class="{ 'is-current': entry.path === path }" role="menuitem" :data-path="entry.path"
-          :data-tooltip="entry.name" :aria-current="entry.path === path ? 'page' : undefined" @click="choose(entry)">
+          :data-tooltip="entry.name" :aria-current="entry.path === path ? 'page' : undefined"
+          @click="choose(entry)"
+          @contextmenu="openMenuEntryContext(entry, $event)">
           <DocumentFileIcon
             v-if="entry.kind === 'file' && (isMarkdown(entry.path) || isDataTableFilePath(entry.path))"
             :file="entry" :icon="documentIcons?.[entry.id]"
@@ -266,17 +325,17 @@ onBeforeUnmount(() => {
 /* Breadcrumb labels use a smaller UI face than the file tree. Its visible
    glyphs sit lower in the line box, so it needs its own optical correction. */
 .breadcrumb, .breadcrumb-menu { --navigation-icon-offset-y: 1.5px; }
-.breadcrumb { gap: 2px; }
+.breadcrumb { gap: 0; }
 .breadcrumb-loading { width: 160px; }
 .breadcrumb-loading :deep(.tano-skeleton-list) { padding: 0 6px; gap: 0; }
 .breadcrumb-loading :deep(.tano-skeleton-bar) { height: 12px; margin: 0; width: 100%; }
 .breadcrumb > .breadcrumb-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   margin: 0;
-  padding: 5px 6px;
+  padding: 4px 5px;
   border-radius: 6px;
   color: inherit;
   font-size: inherit;
@@ -303,8 +362,8 @@ button.breadcrumb-trigger:hover, .breadcrumb-trigger[aria-expanded='true'] { bac
   align-items: center;
   justify-content: center;
   align-self: center;
-  width: 22px;
-  height: 26px;
+  width: 14px;
+  height: 24px;
   margin: 0;
   padding: 0;
   border-radius: 5px;

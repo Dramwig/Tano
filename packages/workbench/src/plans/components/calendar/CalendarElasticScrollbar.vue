@@ -50,7 +50,15 @@ interface ElasticShape {
 }
 
 const isHorizontal = computed(() => props.orientation === 'horizontal');
+const root = ref<HTMLElement>();
 const track = ref<HTMLElement>();
+/** Overlay-scrollbar visibility: hidden at rest, shown on hover, scroll and drag. */
+const hovering = ref(false);
+const scrolling = ref(false);
+const SCROLL_IDLE_MS = 900;
+let scrollIdle: ReturnType<typeof setTimeout> | undefined;
+let hoverHost: HTMLElement | undefined;
+const visible = computed(() => hovering.value || scrolling.value || dragging.value || rebounding.value);
 const trackSize = ref(0);
 const thumbSize = ref(64);
 const thumbPos = ref(0);
@@ -426,11 +434,21 @@ function finishDrag(event?: PointerEvent) {
   syncFromScroll();
 }
 
+function revealOnScroll() {
+  scrolling.value = true;
+  if (scrollIdle !== undefined) clearTimeout(scrollIdle);
+  scrollIdle = setTimeout(() => { scrollIdle = undefined; scrolling.value = false; }, SCROLL_IDLE_MS);
+}
+const enterHost = () => { hovering.value = true; };
+const leaveHost = () => { hovering.value = false; };
+
 function bindContainer(el: HTMLElement | undefined, prev?: HTMLElement) {
   prev?.removeEventListener('scroll', syncFromScroll);
+  prev?.removeEventListener('scroll', revealOnScroll);
   if (prev) resizeObserver?.unobserve(prev);
   if (el) {
     el.addEventListener('scroll', syncFromScroll, { passive: true });
+    el.addEventListener('scroll', revealOnScroll, { passive: true });
     resizeObserver?.observe(el);
     syncFromScroll();
   }
@@ -447,6 +465,10 @@ onMounted(() => {
     if (track.value) resizeObserver.observe(track.value);
   }
   bindContainer(props.container);
+  // The calendar shell (our parent) is the hover area, like ScrollArea's host.
+  hoverHost = root.value?.parentElement ?? undefined;
+  hoverHost?.addEventListener('pointerenter', enterHost);
+  hoverHost?.addEventListener('pointerleave', leaveHost);
   window.addEventListener('pointermove', onPointerMove);
   window.addEventListener('pointerup', finishDrag);
   window.addEventListener('pointercancel', finishDrag);
@@ -455,8 +477,12 @@ onMounted(() => {
 onUnmounted(() => {
   stopAutoScroll();
   if (reboundTimer !== undefined) clearTimeout(reboundTimer);
+  if (scrollIdle !== undefined) clearTimeout(scrollIdle);
   props.setDragging(false);
   props.container?.removeEventListener('scroll', syncFromScroll);
+  props.container?.removeEventListener('scroll', revealOnScroll);
+  hoverHost?.removeEventListener('pointerenter', enterHost);
+  hoverHost?.removeEventListener('pointerleave', leaveHost);
   resizeObserver?.disconnect();
   window.removeEventListener('pointermove', onPointerMove);
   window.removeEventListener('pointerup', finishDrag);
@@ -466,10 +492,11 @@ onUnmounted(() => {
 
 <template>
   <div
+    ref="root"
     class="calendar-escroll"
     :class="[
       isHorizontal ? 'is-horizontal' : 'is-vertical',
-      { 'is-dragging': dragging, 'is-overscrolling': overscrollDirection !== 0, 'is-hidden': !scrollable },
+      { 'is-visible': visible, 'is-dragging': dragging, 'is-overscrolling': overscrollDirection !== 0, 'is-hidden': !scrollable },
     ]"
   >
     <div
@@ -538,30 +565,56 @@ onUnmounted(() => {
   visibility: hidden;
   pointer-events: none;
 }
+/* Hidden at rest; shown while the calendar is hovered, scrolled or dragged. */
+.calendar-escroll .calendar-escroll-track {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms var(--ease-exit, ease-in) 120ms;
+}
+.calendar-escroll.is-visible .calendar-escroll-track {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity var(--motion-quick, 140ms) var(--ease-standard, ease-out);
+}
 .calendar-escroll-track {
   position: relative;
   flex: 1;
   width: 100%;
   height: 100%;
   overflow: visible;
-  cursor: pointer;
 }
 .calendar-escroll-thumb {
-  --thumb-ink: var(--scrollbar-thumb-hover, var(--muted, #787774));
+  --thumb-ink: var(--scrollbar-thumb-active-color, var(--scrollbar-thumb-hover, var(--muted, #787774)));
+  /* Same thin → thick language as every overlay scrollbar (scrollbars.css). */
+  --escroll-thickness: var(--scrollbar-thumb-rest, 4px);
   position: absolute;
   border-radius: 4px;
   background-color: var(--scrollbar-thumb, var(--control-border, #d3d2ce));
-  cursor: grab;
   will-change: transform, left, top;
   transition: background-color 180ms var(--ease-standard, ease);
 }
-.calendar-escroll.is-horizontal .calendar-escroll-thumb {
-  top: 3px;
-  height: 8px;
+.calendar-escroll-track:hover .calendar-escroll-thumb,
+.calendar-escroll.is-dragging .calendar-escroll-thumb,
+.calendar-escroll-thumb.is-dragging {
+  --escroll-thickness: var(--scrollbar-thumb-active, 8px);
 }
-.calendar-escroll.is-vertical .calendar-escroll-thumb {
-  left: 3px;
-  width: 8px;
+/* Only the cross axis animates; the main-axis offset follows scrolling 1:1.
+   :where() keeps these below the overscroll / rebound transition rules. */
+.calendar-escroll:where(.is-horizontal) .calendar-escroll-thumb {
+  top: calc(7px - var(--escroll-thickness) / 2);
+  height: var(--escroll-thickness);
+  transition:
+    background-color 180ms var(--ease-standard, ease),
+    top var(--motion-quick, 140ms) var(--ease-standard, ease-out),
+    height var(--motion-quick, 140ms) var(--ease-standard, ease-out);
+}
+.calendar-escroll:where(.is-vertical) .calendar-escroll-thumb {
+  left: calc(7px - var(--escroll-thickness) / 2);
+  width: var(--escroll-thickness);
+  transition:
+    background-color 180ms var(--ease-standard, ease),
+    left var(--motion-quick, 140ms) var(--ease-standard, ease-out),
+    width var(--motion-quick, 140ms) var(--ease-standard, ease-out);
 }
 
 /* Hover and the whole drag (even with the pointer outside the track) share one ink. */
@@ -570,10 +623,18 @@ onUnmounted(() => {
 .calendar-escroll-thumb.is-dragging {
   background-color: var(--thumb-ink);
 }
-.calendar-escroll.is-dragging .calendar-escroll-thumb,
-.calendar-escroll-thumb.is-dragging {
-  cursor: grabbing;
-  transition: background-color 70ms var(--ease-standard, ease-out);
+/* Main-axis offset (left / top) must never transition: the thumb tracks the pointer 1:1. */
+.calendar-escroll:where(.is-horizontal).is-dragging .calendar-escroll-thumb {
+  transition:
+    background-color 70ms var(--ease-standard, ease-out),
+    top var(--motion-quick, 140ms) var(--ease-standard, ease-out),
+    height var(--motion-quick, 140ms) var(--ease-standard, ease-out);
+}
+.calendar-escroll:where(.is-vertical).is-dragging .calendar-escroll-thumb {
+  transition:
+    background-color 70ms var(--ease-standard, ease-out),
+    left var(--motion-quick, 140ms) var(--ease-standard, ease-out),
+    width var(--motion-quick, 140ms) var(--ease-standard, ease-out);
 }
 
 /*
@@ -605,7 +666,9 @@ onUnmounted(() => {
   transition:
     transform 90ms cubic-bezier(0.2, 0.9, 0.3, 1),
     border-radius 90ms cubic-bezier(0.2, 0.9, 0.3, 1),
-    background-color 70ms var(--ease-standard, ease-out);
+    background-color 70ms var(--ease-standard, ease-out),
+    width var(--motion-quick, 140ms) var(--ease-standard, ease-out),
+    height var(--motion-quick, 140ms) var(--ease-standard, ease-out);
 }
 
 /* Release: spring out of the squash, overshoot once, settle. */
@@ -615,7 +678,9 @@ onUnmounted(() => {
     left 180ms var(--ease-standard, ease-out),
     top 180ms var(--ease-standard, ease-out),
     border-radius 320ms var(--ease-standard, ease-out),
-    background-color 180ms var(--ease-standard, ease);
+    background-color 180ms var(--ease-standard, ease),
+    width var(--motion-quick, 140ms) var(--ease-standard, ease-out),
+    height var(--motion-quick, 140ms) var(--ease-standard, ease-out);
 }
 @keyframes calendar-escroll-rebound {
   0% {

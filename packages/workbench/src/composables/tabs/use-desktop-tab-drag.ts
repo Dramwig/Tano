@@ -22,7 +22,7 @@ import { tabLayoutRect } from '../../tabs/tab-layout';
 import { TAB_DRAG_IMAGE_INSET, encodeTabDragImage, tabDragImage } from '../../tabs/tab-drag-image';
 import { resolveTabRelease, type TabRelease } from '../../tabs/tab-release';
 import { useTabReleaseMotion } from '../../tabs/use-tab-release-motion';
-import type { PaneDrop } from '../../shell/layout/pane-layout';
+import { isNoopPaneDrop, type PaneDrop } from '../../shell/layout/pane-layout';
 import { nativeOs } from '../../platform/platform';
 import type { DocumentTab, useWorkspaceStore } from '../../stores/workspace';
 import type { useWindowContext } from '../../windows/context';
@@ -99,26 +99,38 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     return a?.paneId === b?.paneId && a?.side === b?.side && a?.index === b?.index;
   }
   function clearSourcePaneDrop() {
-    if (sourcePaneDrop && store.paneDrop === sourcePaneDrop) store.paneDrop = undefined;
+    if (sourcePaneDrop && store.paneDrop === sourcePaneDrop) {
+      store.paneDrop = undefined;
+      store.paneDropTabId = '';
+    }
     sourcePaneDrop = undefined;
   }
   function updatePaneDrop(x: number, y: number, id: string, drag?: TabDragGeometry) {
     if (!props.paneId) return;
     const drop = paneDropAt(x, y, drag);
     const source = store.panes.find((pane) => pane.tabs.includes(id));
-    const next =
-      drop && !(drop.side !== 'center' && source?.id === drop.paneId && source.tabs.length === 1)
-        ? drop
-        : undefined;
+    const layout = store.windowLayouts?.[windowContext.id]?.layout ?? store.layout;
+    const noop =
+      !!drop &&
+      (layout
+        ? isNoopPaneDrop(layout, id, drop)
+        : drop.side !== 'center' && source?.id === drop.paneId && source.tabs.length === 1);
+    const next = drop && !noop ? drop : undefined;
     if (!next) {
       clearSourcePaneDrop();
       return;
     }
-    if (sourcePaneDrop && store.paneDrop === sourcePaneDrop && samePaneDrop(sourcePaneDrop, next)) {
+    if (
+      sourcePaneDrop &&
+      store.paneDrop === sourcePaneDrop &&
+      samePaneDrop(sourcePaneDrop, next) &&
+      store.paneDropTabId === id
+    ) {
       return;
     }
     clearSourcePaneDrop();
     store.paneDrop = next;
+    store.paneDropTabId = id;
     sourcePaneDrop = store.paneDrop;
   }
 
@@ -398,7 +410,7 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
    */
   function overStrip(x: number, y: number) {
     const list = tabList.value;
-    if (!list) return false;
+    if (!list || list.closest('.workspace-pane-tabbar-preview-collapsed')) return false;
     const rows = list.getBoundingClientRect();
     const belowTolerance = rows.bottom > rows.top ? NEAR_TAB_STRIP_BELOW : 0;
     if (y < rows.top || y > rows.bottom + belowTolerance) return false;
@@ -598,7 +610,10 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     incomingSlot.value = { ...incomingHover, width: meta.width, index: index ?? undefined, drop };
-    if (drop) store.paneDrop = drop;
+    if (drop) {
+      store.paneDrop = drop;
+      store.paneDropTabId = meta.tabId;
+    }
   }
 
   function clearIncomingSlot() {
@@ -607,6 +622,7 @@ export function useDesktopTabDrag(options: DesktopTabDragOptions) {
     // Every pane has a listener; only the owner may remove the shared preview.
     if (incomingSlot.value?.drop && store.paneDrop === incomingSlot.value.drop) {
       store.paneDrop = undefined;
+      store.paneDropTabId = '';
     }
     incomingSlot.value = undefined;
     incomingHover = undefined;

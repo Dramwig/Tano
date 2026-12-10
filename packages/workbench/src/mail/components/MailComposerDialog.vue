@@ -3,7 +3,7 @@ import '../../styles/overlays/mail.css';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { AlertTriangle, Paperclip, Send, X } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
-import { useMailStore } from '../../stores/mail';
+import { useMailStore } from '../store';
 import { markdownToEmailHtml } from '../mail-markdown';
 import type { MailSendAttachment } from '../types';
 

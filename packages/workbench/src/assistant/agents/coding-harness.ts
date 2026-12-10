@@ -8,6 +8,8 @@ import {
   type AssistantToolCall,
 } from '@tano/protocol';
 import { isAssistantFile, validateAssistantContent } from '../context/files';
+import { assistantHash } from '../context/hash';
+import { extractOfficeOrPdfText, isReadableOfficeOrPdfPath } from './office-reader';
 import type { AssistantExecutionResult } from '../execution';
 
 export const CODING_EXTENSION_NAMESPACE = 'coding';
@@ -67,7 +69,7 @@ export function buildUnifiedCoreTools(options: { includeShell: boolean; readOnly
       function: {
         name: 'read',
         description:
-          '按行读取当前工作区内任意 UTF-8 文件（Markdown 文档、.table.json 数据表或源码/配置文件），返回带行号的正文与 baseHash（受管文档还会包含未保存草稿和 fileId）。大文件请使用 offset 和 limit 分段读取。',
+          '按行读取当前工作区内文件：支持 Markdown 文档、.table.json 数据表、Office 文件（.xls/.xlsx/.doc/.docx/.ppt/.pptx）、PDF 文档及 UTF-8 源码/配置文件，返回带行号的正文与 baseHash（受管文档还会包含未保存草稿和 fileId）。大文件请使用 offset 和 limit 分段读取。',
         parameters: {
           type: 'object',
           additionalProperties: false,
@@ -203,6 +205,7 @@ export interface ManagedDocumentBridge {
   findFiles: (glob?: string, path?: string, limit?: number) => Promise<{ files: string[]; totalMatched: number; truncated: boolean }>;
   grepFiles: (pattern: string, path?: string, glob?: string, limit?: number, caseSensitive?: boolean) => Promise<{ matches: { path: string; line: number; text: string }[]; scannedFiles: number; truncated: boolean }>;
   readByPath: (path: string) => Promise<AssistantSource | null>;
+  readAttachmentBytes?: (path: string) => Promise<Uint8Array | null>;
   applyProposal: (proposal: AssistantProposal, direct: boolean) => Promise<AssistantExecutionResult>;
 }
 
@@ -367,8 +370,22 @@ export async function executeCodingHarnessTool(
         };
       }
     }
+    if (isReadableOfficeOrPdfPath(relPath) && context.managedDocs?.readAttachmentBytes) {
+      const bytes = await context.managedDocs.readAttachmentBytes(relPath);
+      if (bytes) {
+        const extracted = await extractOfficeOrPdfText(bytes, relPath);
+        const hash = await assistantHash(extracted);
+        return {
+          kind: 'result',
+          data: {
+            ...formatNumberedLines(relPath, extracted, hash, '', offset, limit),
+            readonly: true,
+          },
+        };
+      }
+    }
     if (!context.nativeCodeEnabled) {
-      throw new Error('当前环境仅支持读取工作区 Markdown 与 .table.json 文档');
+      throw new Error('当前环境仅支持读取工作区 Markdown、.table.json 及 Office/PDF 文档');
     }
     const data = await callNative('assistant_code_read', {
       workspaceId: context.workspaceId,

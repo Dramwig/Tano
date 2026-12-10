@@ -6,6 +6,8 @@ import type { App } from 'vue';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { DemoAdapter } from '../../../workspace/adapter';
 import { configureWorkbench } from '../../../runtime';
+import { createWorkspaceObjectsRuntime } from '../../../objects/runtime';
+import { createWorkspacePluginsState } from '../../runtime/workspace-plugins-state';
 import { useWorkspaceStore } from '../../../stores/workspace';
 import PluginInstaller from './PluginInstaller.vue';
 import PluginDetailPage from './PluginDetailPage.vue';
@@ -41,6 +43,8 @@ beforeEach(async () => {
   configureWorkbench(pinia, { adapter: new DemoAdapter(), native: false, mobile: false });
   setActivePinia(pinia);
   store = useWorkspaceStore();
+  store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
+  store.attachPluginsRuntime(createWorkspacePluginsState);
   await store.openWorkspace();
   root = document.createElement('div');
   document.body.append(root);

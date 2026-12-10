@@ -6,22 +6,19 @@ import {
   isWorkspaceInternalPath,
   type WorkspaceAdapter,
 } from '@tano/protocol';
-import { ASSISTANT_TAB_ID } from '../assistant/context/navigation';
-import type { useAssistantStore } from '../assistant/store';
-import { isTableTab } from '../data-tables/data-tables';
+import { ASSISTANT_TAB_ID } from '../stores/workspace-assistant-port';
+import { CALENDAR_TAB_ID, isTableTab, PLUGINS_TAB_ID } from '../shell/navigation/view-tabs';
 import { GRAPH_TAB_ID } from '../documents/document-graph';
 import type { HelpAvailability, HelpContext } from '../help/help-content';
-import { CALENDAR_TAB_ID } from '../plans/calendar';
-import { PLUGINS_TAB_ID } from '../plugins/workspace-plugins';
 import type { WorkbenchExtensions } from '../runtime';
 import { SETTINGS_TAB_ID } from '../settings/settings-tab';
-import type { usePlanStore } from '../stores/plans';
+import type { WorkbenchAssistantHandle, WorkbenchPlansService } from '../shell/contributions/types';
 import type { useWorkspaceStore } from '../stores/workspace';
 
 export interface WorkbenchHelpDeps {
   store: ReturnType<typeof useWorkspaceStore>;
-  assistant: ReturnType<typeof useAssistantStore>;
-  plans: ReturnType<typeof usePlanStore>;
+  assistant: WorkbenchAssistantHandle;
+  plans: WorkbenchPlansService;
   workspaceAdapter: WorkspaceAdapter;
   editing: WorkbenchExtensions['editing'];
   compactPanes: Ref<boolean>;

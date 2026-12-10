@@ -28,19 +28,25 @@ vi.mock('@tano/workbench/runtime', () => ({
   configureWorkbench: () => ({}), createLocalExtensions: () => ({}),
 }));
 vi.mock('@tano/workbench/distro', () => ({
-  factoryContributions: [{ id: 'shell', create: () => ({}) }],
+  shellContribution: { id: 'shell', create: () => ({}) },
   useWorkbenchContributions: () => ({
     register: () => () => {},
     setEnableGroup: () => () => {},
   }),
 }));
-vi.mock('./distro/sandbox-workbench/conversation', () => ({
+vi.mock('../../../packages/workbench/src/kernel-host/sandbox-workbench/conversation', () => ({
   createClientConversation: () => ({ wrapExecutor: (executor: unknown) => executor, provide() {} }),
 }));
-vi.mock('./distro/factory/modules', () => ({
+vi.mock('../../../packages/workbench/src/kernel-host/factory/modules', () => ({
   factoryCapabilityNames: [],
   provideFactoryContributionCapabilities: () => {},
-  createFactoryModuleLoader: () => ({ start: app.factoryStart, stop: app.factoryStop }),
+  createFactoryModuleLoader: () => ({
+    start: app.factoryStart,
+    stop: app.factoryStop,
+    list: () => [],
+    load: async () => {},
+    unload: async () => {},
+  }),
 }));
 vi.mock('@tano/workbench/stores/workspace', () => ({
   useWorkspaceStore: () => ({ workspace: null, documents: [] }),
@@ -49,7 +55,7 @@ vi.mock('@tano/workbench/adapter', () => ({ native: true, NativeAdapter: class {
 vi.mock('@tano/workbench/platform', () => ({ mobile: false, initializePlatform: app.platform }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: app.windowLabel }) }));
 vi.mock('@tano/workbench/styles.css', () => ({}));
-vi.mock('@tano/workbench/features', () => ({ isFeatureEnabled: app.feature }));
+vi.mock('@tano/workbench/features', () => ({ isFeatureEnabled: app.feature, featureChannel: 'stable' }));
 vi.mock('@tano/workbench/settings-window', () => ({ settingsWindowRequest: () => undefined }));
 vi.mock('@tano/workbench/print-window', () => ({ startDocumentPrintWindow: app.print }));
 vi.mock('@tano/workbench/plugins/catalog', () => ({ HttpPluginCatalog: class {} }));
@@ -68,7 +74,7 @@ beforeEach(() => {
   app.tick.mockReset().mockResolvedValue(undefined);
   app.platform.mockReset().mockResolvedValue(undefined);
   app.create.mockReset();
-  app.feature.mockReset().mockReturnValue(false);
+  app.feature.mockReset().mockReturnValue(true);
   app.factoryStart.mockReset().mockResolvedValue(undefined);
   app.factoryStop.mockReset().mockResolvedValue(undefined);
   Reflect.deleteProperty(window, '__TANO_FACTORY_MODULES__');
@@ -101,7 +107,7 @@ it('signals native readiness only after the mounted workbench has flushed DOM up
   const { start } = await import('./start');
   const ready = vi.fn();
   const starting = start().then(ready);
-  await vi.waitFor(() => expect(app.mount).toHaveBeenCalledExactlyOnceWith('#app'));
+  await vi.waitFor(() => expect(app.mount).toHaveBeenCalledOnce());
   expect(ready).not.toHaveBeenCalled();
   flushed();
   await starting;
@@ -121,13 +127,11 @@ it('preserves timeout recovery when platform initialization finishes after cance
   expect(app.mount).not.toHaveBeenCalled();
 });
 
-it('mounts the workbench in the kernel child container when agentKernel is enabled', async () => {
-  app.feature.mockReturnValue(true);
+it('always mounts the workbench in the kernel child container (single kernel boot path)', async () => {
   const { start } = await import('./start');
   await start();
   const root = document.getElementById('app')!;
   const host = root.firstElementChild as HTMLElement;
-  expect(app.feature).toHaveBeenCalledExactlyOnceWith('agentKernel');
   expect(app.create).toHaveBeenCalledExactlyOnceWith(expect.anything(), { view: { name: 'WorkspaceShell' } });
   expect(app.mount).toHaveBeenCalledExactlyOnceWith(host);
   expect(app.factoryStart).toHaveBeenCalledBefore(app.mount);
@@ -135,14 +139,6 @@ it('mounts the workbench in the kernel child container when agentKernel is enabl
   expect(host.style.display).toBe('contents');
   expect(document.getElementById('tano-startup')).toBeNull();
   expect(app.tick).toHaveBeenCalledOnce();
-});
-
-it('mounts directly on #app when agentKernel is disabled', async () => {
-  const { start } = await import('./start');
-  await start();
-  expect(app.feature).toHaveBeenCalledExactlyOnceWith('agentKernel');
-  expect(app.mount).toHaveBeenCalledExactlyOnceWith('#app');
-  expect(app.factoryStart).not.toHaveBeenCalled();
 });
 
 it.each([

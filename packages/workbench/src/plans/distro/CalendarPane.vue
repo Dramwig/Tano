@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { inject } from 'vue';
 import type { WorkspacePane } from '@tano/protocol';
+import { loadingComponent } from '../../shell/loading-component';
 import { workbenchShellKey } from '../../shell/workbench-context';
-import { CalendarView } from '../../shell/workbench-async-components';
-import { usePlanSyncStore } from '../../stores/plan-sync';
+import { usePlanSyncStore } from '../../plan-sync/store';
+
+const CalendarView = loadingComponent(
+  () => import('../components/calendar/CalendarView.vue'),
+  'document',
+);
 
 defineOptions({ inheritAttrs: false });
 defineProps<{ pane?: WorkspacePane; isAuxiliaryWindow?: boolean }>();

@@ -5,6 +5,7 @@ import { commentMentionEvents, emptyAgentInbox, parseAgentInbox, parseAssistantS
 import type { AssistantSession, AssistantTransport } from '@tano/protocol';
 import { DemoAdapter } from '../../workspace/adapter';
 import { configureWorkbench } from '../../runtime';
+import { createWorkspaceAssistantBridge } from '../context/workspace-bridge';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { loadCommentFile, saveCommentChange } from '../../workspace/workspace-comments';
 import { createAgentTaskRunner } from './agent-runner';
@@ -29,7 +30,7 @@ async function fixture(question = false, signal?: AbortSignal) {
     saveSession: async value => { sessions.push(parseAssistantSession(JSON.parse(JSON.stringify(value)))); return value.revision + 1; } };
   const runtime = { adapter, native: false, mobile: false, assistant: transport };
   pinia = configureWorkbench(createPinia(), runtime); setActivePinia(pinia);
-  workspace = useWorkspaceStore(); await workspace.openWorkspace();
+  workspace = useWorkspaceStore(); workspace.attachAssistantBridge(createWorkspaceAssistantBridge); await workspace.openWorkspace();
   const workspaceId = workspace.workspace!.id;
   const fileId = workspace.workspace!.files.find(file => file.path === 'note.md')!.id;
   let state = emptyAgentInbox(workspaceId);
