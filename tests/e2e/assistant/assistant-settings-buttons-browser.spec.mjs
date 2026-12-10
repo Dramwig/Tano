@@ -13,7 +13,7 @@ async function openConnectionEditor(page) {
   });
   await page.getByRole('button', { name: /^切换上下文：/ }).click();
   await page.getByRole('button', { name: '设置', exact: true }).click();
-  await page.locator('.settings-nav button').filter({ hasText: /^助手$/ }).click();
+  await page.locator('.settings-nav').getByRole('button', { name: /^助手(?: 官方)?$/ }).click();
   await page.getByRole('button', { name: '添加连接', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '新建连接', exact: true });
   await expect(dialog).toBeVisible();

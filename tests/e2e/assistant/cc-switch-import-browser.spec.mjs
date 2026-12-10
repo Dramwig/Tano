@@ -21,7 +21,7 @@ for (const [theme, width, height] of [['light', 1440, 940], ['dark', 1440, 940],
     });
     await page.getByRole('button', { name: /^切换上下文：/ }).click();
     await page.getByRole('button', { name: '设置', exact: true }).click();
-    await page.locator('.settings-nav button').filter({ hasText: /^助手$/ }).click();
+    await page.locator('.settings-nav').getByRole('button', { name: /^助手(?: 官方)?$/ }).click();
     await page.getByRole('button', { name: '从 CC Switch 导入', exact: true }).click();
     await page.setViewportSize({ width, height });
     const dialog = page.locator('.cc-import-dialog');

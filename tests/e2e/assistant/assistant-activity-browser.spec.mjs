@@ -62,7 +62,8 @@ test('opens model connection settings from the model picker', async ({ page }) =
   const modelList = picker.locator('[aria-label="模型列表"]');
   await expect(modelList).toHaveCSS('overflow-x', 'hidden');
   expect(await modelList.evaluate(list => list.scrollHeight > list.clientHeight)).toBe(true);
-  expect(await modelList.evaluate(list => getComputedStyle(list, '::-webkit-scrollbar').width)).toBe('6px');
+  await modelList.hover();
+  await expect(modelList.getByRole('scrollbar').and(modelList.locator('[aria-orientation="vertical"]'))).toBeVisible();
   await expect.poll(() => modelList.evaluate(list => {
     const menu = list.closest('#assistant-model-options');
     const inset = menu.getBoundingClientRect().right - list.getBoundingClientRect().right
@@ -77,7 +78,6 @@ test('opens model connection settings from the model picker', async ({ page }) =
     return Math.abs(icon.top + icon.height / 2 - (label.top + label.height / 2));
   });
   expect(centerOffset).toBeLessThan(1);
-  await modelList.hover();
   await page.mouse.wheel(0, 120);
   await expect.poll(() => modelList.evaluate(list => list.scrollTop)).toBeGreaterThan(0);
   await currentConnection.click();
