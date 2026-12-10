@@ -5,6 +5,7 @@ import {
   ArrowDownToLine,
   Check,
   CopyPlus,
+  createLucideIcon,
   Eye,
   EyeOff,
   FileOutput,
@@ -39,6 +40,14 @@ import {
 } from '../workbench-context';
 import { useWorkbenchContributions } from '../contributions/registry';
 import PageDisplayOptions from './toolbar/PageDisplayOptions.vue';
+
+const ChildDocumentPlus = createLucideIcon('ChildDocumentPlus', [
+  ['path', { d: 'M3 4v8a2 2 0 0 0 2 2h1', key: 'branch' }],
+  ['path', { d: 'M11 5h6l4 4v10a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z', key: 'page' }],
+  ['path', { d: 'M17 5v4h4', key: 'fold' }],
+  ['path', { d: 'M15 12.5v5', key: 'plus-v' }],
+  ['path', { d: 'M12.5 15h5', key: 'plus-h' }],
+]);
 
 const contributions = useWorkbenchContributions();
 const shell = inject(workbenchShellKey);
@@ -91,6 +100,9 @@ const {
   directoryContextDuplicateDisabled,
   directoryContextRenameDisabled,
   directoryContextDeleteDisabled,
+  breadcrumbContextMenu,
+  breadcrumbContextFolderHome,
+  breadcrumbContextAction,
   workspaceEntryContextMenu,
   setWorkspaceEntryContextMenuElement,
   workspaceEntryContextKeydown,
@@ -302,7 +314,7 @@ const {
           "
           @click="convertDocumentStructure('child')"
         >
-          <FolderPlus :size="15" />{{ t('新建子文档') }}
+          <ChildDocumentPlus :size="15" />{{ t('新建子文档') }}
         </button>
         <div class="menu-divider" role="separator" />
         <!-- Copy and export. -->
@@ -350,35 +362,38 @@ const {
           </button>
         </template>
         <!-- File information and less frequent folder structure actions. -->
-        <template v-if="fileContextMenu.file.kind === 'directory'">
+        <template v-if="fileContextMenu.file.kind === 'directory' && contextFolderHome">
           <div class="menu-divider" role="separator" />
-          <template v-if="contextFolderHome">
-            <button role="menuitem" @click="folderHomeContextAction(true)">
-              <EyeOff v-if="revealedHomeId === contextFolderHome.id" :size="15" />
-              <Eye v-else :size="15" />{{
-                t(revealedHomeId === contextFolderHome.id ? '隐藏首页文件' : '显示首页文件')
-              }}
-            </button>
-            <button
-              role="menuitem"
-              :disabled="
-                fileMutationDisabled(fileContextMenu.file) ||
-                !!folderConversionIssue(fileContextMenu.file, 'flatten')
-              "
-              :data-tooltip="
-                folderConversionIssue(fileContextMenu.file, 'flatten') ||
-                t('仅首页会移出，空文件夹将被移除，相关链接会同步更新。')
-              "
-              @click="convertDocumentStructure('flatten')"
-            >
-              <FileSymlink :size="15" />{{ t('转为普通文档') }}
-            </button>
-          </template>
+          <button role="menuitem" @click="folderHomeContextAction(true)">
+            <EyeOff v-if="revealedHomeId === contextFolderHome.id" :size="15" />
+            <Eye v-else :size="15" />{{
+              t(revealedHomeId === contextFolderHome.id ? '隐藏首页文件' : '显示首页文件')
+            }}
+          </button>
+          <button
+            role="menuitem"
+            :disabled="
+              fileMutationDisabled(fileContextMenu.file) ||
+              !!folderConversionIssue(fileContextMenu.file, 'flatten')
+            "
+            :data-tooltip="
+              folderConversionIssue(fileContextMenu.file, 'flatten') ||
+              t('仅首页会移出，空文件夹将被移除，相关链接会同步更新。')
+            "
+            @click="convertDocumentStructure('flatten')"
+          >
+            <FileSymlink :size="15" />{{ t('转为普通文档') }}
+          </button>
         </template>
-        <template v-else-if="!isWorkspaceInternalPath(fileContextMenu.file.path)">
+        <template
+          v-else-if="
+            fileContextMenu.file.kind === 'file' &&
+            !isMarkdown(fileContextMenu.file.path) &&
+            !isWorkspaceInternalPath(fileContextMenu.file.path)
+          "
+        >
           <div class="menu-divider" role="separator" />
           <button
-            v-if="!isWorkspaceInternalPath(fileContextMenu.file.path)"
             role="menuitem"
             @click="fileContextAction('metadata')"
           >
@@ -498,6 +513,231 @@ const {
             ><ShortcutHint :label="shortcutHint('deleteFile')"
           /></kbd>
         </button>
+      </template>
+    </div>
+  </Teleport>
+
+  <Teleport :to="activeWindow.overlays">
+    <div
+      v-surface-motion="'App:8'"
+      v-if="breadcrumbContextMenu"
+      class="dropdown compact-action-menu file-context-menu breadcrumb-context-menu" data-surface-role="popover"
+      role="menu"
+      tabindex="-1"
+      :aria-label="t('面包屑操作')"
+      :style="{ left: `${breadcrumbContextMenu.x}px`, top: `${breadcrumbContextMenu.y}px` }"
+      @keydown="fileContextKeydown"
+    >
+      <template v-if="breadcrumbContextMenu.target.kind === 'workspace'">
+        <button
+          v-if="!breadcrumbContextMenu.target.current || (isAuxiliaryWindow && !(localNative && !mobile))"
+          role="menuitem"
+          @click="breadcrumbContextAction('open-directory')"
+        >
+          <FolderOpen :size="15" />{{ t('打开文件夹') }}
+        </button>
+        <button
+          v-if="!isAuxiliaryWindow"
+          role="menuitem"
+          @click="breadcrumbContextAction('reveal-in-tree')"
+        >
+          <PanelLeftOpen :size="15" />{{ t('在文件树中显示') }}
+        </button>
+        <template v-if="localNative && !mobile">
+          <div
+            v-if="!breadcrumbContextMenu.target.current || !isAuxiliaryWindow"
+            class="menu-divider"
+            role="separator"
+          />
+          <button
+            role="menuitem"
+            :disabled="!workspace"
+            @click="breadcrumbContextAction('copy-full-path')"
+          >
+            <FolderTree :size="15" />{{ t('复制文件夹路径') }}
+          </button>
+          <button
+            role="menuitem"
+            :disabled="!workspace || busy"
+            @click="breadcrumbContextAction('reveal')"
+          >
+            <FolderSearch :size="15" />{{ t('在系统资源管理器中显示') }}
+          </button>
+        </template>
+      </template>
+
+      <template v-else-if="breadcrumbContextMenu.target.kind === 'directory'">
+        <button
+          v-if="breadcrumbContextFolderHome"
+          role="menuitem"
+          @click="breadcrumbContextAction('open-home')"
+        >
+          <House :size="15" />{{ t('打开首页') }}
+        </button>
+        <button
+          v-if="!breadcrumbContextMenu.target.current || breadcrumbContextFolderHome"
+          role="menuitem"
+          @click="breadcrumbContextAction('open-directory')"
+        >
+          <FolderOpen :size="15" />{{ t('打开文件夹') }}
+        </button>
+        <button
+          v-if="
+            !isAuxiliaryWindow &&
+            breadcrumbContextMenu.target.file &&
+            !isWorkspaceInternalPath(breadcrumbContextMenu.target.path)
+          "
+          role="menuitem"
+          @click="breadcrumbContextAction('reveal-in-tree')"
+        >
+          <PanelLeftOpen :size="15" />{{ t('在文件树中显示') }}
+        </button>
+        <button
+          v-if="breadcrumbContextMenu.target.file"
+          role="menuitem"
+          :disabled="
+            fileMutationDisabled(breadcrumbContextMenu.target.file) ||
+            directoryHasManagedFile(breadcrumbContextMenu.target.file)
+          "
+          @click="breadcrumbContextAction('rename')"
+        >
+          <TextCursorInput :size="15" />{{ t('重命名文件夹') }}
+          <kbd class="menu-shortcut" aria-hidden="true"
+            ><ShortcutHint :label="shortcutHint('renameFile')"
+          /></kbd>
+        </button>
+        <div
+          v-if="
+            breadcrumbContextFolderHome ||
+            !breadcrumbContextMenu.target.current ||
+            breadcrumbContextMenu.target.file
+          "
+          class="menu-divider"
+          role="separator"
+        />
+        <button role="menuitem" @click="breadcrumbContextAction('copy')">
+          <Route :size="15" />{{ t('复制相对路径') }}
+        </button>
+        <button
+          v-if="localNative && !mobile"
+          role="menuitem"
+          @click="breadcrumbContextAction('copy-full-path')"
+        >
+          <FolderTree :size="15" />{{ t('复制文件夹路径') }}
+        </button>
+        <template v-if="localNative && !mobile">
+          <div class="menu-divider" role="separator" />
+          <button role="menuitem" @click="breadcrumbContextAction('open-default')">
+            <AppWindow :size="15" />{{ t('使用默认应用打开') }}
+          </button>
+          <button role="menuitem" @click="breadcrumbContextAction('reveal')">
+            <FolderSearch :size="15" />{{ t('在系统资源管理器中显示') }}
+          </button>
+        </template>
+      </template>
+
+      <template v-else>
+        <button
+          v-if="
+            !breadcrumbContextMenu.target.current &&
+            (isMarkdown(breadcrumbContextMenu.target.file.path) ||
+              isDataTableFilePath(breadcrumbContextMenu.target.file.path) ||
+              attachments)
+          "
+          role="menuitem"
+          @click="breadcrumbContextAction('open')"
+        >
+          <Table2 v-if="isDataTableFilePath(breadcrumbContextMenu.target.file.path)" :size="15" />
+          <FileText v-else-if="isMarkdown(breadcrumbContextMenu.target.file.path)" :size="15" />
+          <Paperclip v-else :size="15" />{{
+            isDataTableFilePath(breadcrumbContextMenu.target.file.path)
+              ? t('打开数据表')
+              : isMarkdown(breadcrumbContextMenu.target.file.path)
+                ? t('打开文档')
+                : t('打开附件')
+          }}
+        </button>
+        <button
+          v-if="store.hasMarkdownFileHandler(breadcrumbContextMenu.target.file)"
+          role="menuitem"
+          @click="breadcrumbContextAction('open-markdown-source')"
+        >
+          <FileText :size="15" />{{ t('用 Markdown 源码打开') }}
+        </button>
+        <button
+          v-if="!isAuxiliaryWindow && !isWorkspaceInternalPath(breadcrumbContextMenu.target.file.path)"
+          role="menuitem"
+          @click="breadcrumbContextAction('reveal-in-tree')"
+        >
+          <PanelLeftOpen :size="15" />{{ t('在文件树中显示') }}
+        </button>
+        <button
+          v-if="isMarkdown(breadcrumbContextMenu.target.file.path)"
+          role="menuitem"
+          :disabled="fileMutationDisabled(breadcrumbContextMenu.target.file)"
+          @click="breadcrumbContextAction('rename')"
+        >
+          <TextCursorInput :size="15" />{{ t('重命名文档') }}
+          <kbd class="menu-shortcut" aria-hidden="true"
+            ><ShortcutHint :label="shortcutHint('renameFile')"
+          /></kbd>
+        </button>
+        <button
+          v-else-if="attachments || isDataTableFilePath(breadcrumbContextMenu.target.file.path)"
+          role="menuitem"
+          :disabled="fileMutationDisabled(breadcrumbContextMenu.target.file)"
+          @click="breadcrumbContextAction('rename')"
+        >
+          <TextCursorInput :size="15" />{{ t('重命名文件') }}
+          <kbd class="menu-shortcut" aria-hidden="true"
+            ><ShortcutHint :label="shortcutHint('renameFile')"
+          /></kbd>
+        </button>
+        <div
+          v-if="
+            (!breadcrumbContextMenu.target.current &&
+              (isMarkdown(breadcrumbContextMenu.target.file.path) ||
+                isDataTableFilePath(breadcrumbContextMenu.target.file.path) ||
+                attachments)) ||
+            store.hasMarkdownFileHandler(breadcrumbContextMenu.target.file) ||
+            (!isAuxiliaryWindow && !isWorkspaceInternalPath(breadcrumbContextMenu.target.file.path)) ||
+            isMarkdown(breadcrumbContextMenu.target.file.path) ||
+            attachments ||
+            isDataTableFilePath(breadcrumbContextMenu.target.file.path)
+          "
+          class="menu-divider"
+          role="separator"
+        />
+        <button role="menuitem" @click="breadcrumbContextAction('copy')">
+          <Route :size="15" />{{ t('复制相对路径') }}
+        </button>
+        <button
+          v-if="
+            store.isWeb &&
+            (isMarkdown(breadcrumbContextMenu.target.file.path) ||
+              isDataTableFilePath(breadcrumbContextMenu.target.file.path))
+          "
+          role="menuitem"
+          @click="breadcrumbContextAction('copy-link')"
+        >
+          <Link :size="15" />{{ t('复制链接') }}
+        </button>
+        <button
+          v-if="localNative && !mobile"
+          role="menuitem"
+          @click="breadcrumbContextAction('copy-full-path')"
+        >
+          <FolderTree :size="15" />{{ t('复制文件路径') }}
+        </button>
+        <template v-if="localNative && !mobile">
+          <div class="menu-divider" role="separator" />
+          <button role="menuitem" @click="breadcrumbContextAction('open-default')">
+            <AppWindow :size="15" />{{ t('使用默认应用打开') }}
+          </button>
+          <button role="menuitem" @click="breadcrumbContextAction('reveal')">
+            <FolderSearch :size="15" />{{ t('在系统资源管理器中显示') }}
+          </button>
+        </template>
       </template>
     </div>
   </Teleport>

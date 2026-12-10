@@ -22,6 +22,7 @@ import {
   type MailFolderTreeNode,
 } from '../mail-folders';
 import { folderIcon, localizedFolderLabel } from '../mail-folder-ui';
+import { vScrollFade } from '../../shell/layout/scroll-fade';
 import MailProviderIcon from './MailProviderIcon.vue';
 
 const emit = defineEmits<{ openMail: [] }>();
@@ -181,7 +182,7 @@ function openAccounts() {
       </button>
     </div>
 
-    <div v-else class="sidebar-mail-tree">
+    <div v-else v-scroll-fade class="sidebar-mail-tree">
       <!-- Aggregated views: Unified Inbox (2+ accounts) and Local Drafts (when non-empty). -->
       <ul v-if="showQuickSection" class="sidebar-mail-folder-list sidebar-mail-quick-list">
         <li v-if="mail.accounts.length > 1">

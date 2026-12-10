@@ -49,6 +49,7 @@ async function confirmTrust(options?: { allWorkspaces?: boolean }) {
       :workspace-id="store.workspace.id"
       :runtime="store.pluginRuntime.find(runtime => runtime.id === view!.pluginId)"
       :execute="store.interactWithPlugin"
+      :scroll-fade="view.location === 'sidebar'"
       :can-authorize="needsAuthorization"
       @authorize="trustOpen = true"
       @open-details="store.openPluginDetail(view.pluginId)"

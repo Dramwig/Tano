@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t } from '../../i18n/i18n';
-import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch, type ComputedRef } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch, type ComputedRef, type Ref } from 'vue';
 import { captureList } from '@tano/editor/motion';
 import { DROP_PLACEHOLDER_PREFIX, flattenFileTree, indexFileTree, isDropPlaceholderId, withFileTreeDropPreview } from '../file-tree-model';
 import { warmFileDragIcon } from '../file-drag-image';
@@ -66,23 +66,25 @@ const emit = defineEmits<{
   drop: [folder: string, event: DragEvent];
   renameFinished: [file: FileEntry];
 }>();
-const collapsed = ref(new Set<string>());
-const expanded = ref(new Set<string>());
 const hoverExpandDelay = 650;
 let hoverExpandTimer: ReturnType<typeof setTimeout> | undefined;
 let hoverExpandPath: string | null = null;
 const largeTree = computed(() => props.entries.length > 500);
-const isCollapsed = (path: string) =>
-  largeTree.value ? !expanded.value.has(path) : collapsed.value.has(path);
 const treeElement = ref<HTMLElement>();
 const virtual = computed(() => !props.loading && props.depth === 0 && largeTree.value);
 interface FileTreeIndexScope {
   homes: ComputedRef<Map<string, FileEntry>>;
   hiddenHomeIds: ComputedRef<Set<string>>;
   folders: ComputedRef<Map<string, FileEntry[]>>;
+  collapsed: Ref<Set<string>>;
+  expanded: Ref<Set<string>>;
 }
 const treeIndexKey = Symbol.for('tano-file-tree-index');
 const parentIndex = props.depth > 0 ? inject<FileTreeIndexScope | undefined>(treeIndexKey, undefined) : undefined;
+const collapsed = parentIndex?.collapsed ?? ref(new Set<string>());
+const expanded = parentIndex?.expanded ?? ref(new Set<string>());
+const isCollapsed = (path: string) =>
+  largeTree.value ? !expanded.value.has(path) : collapsed.value.has(path);
 const homes = parentIndex?.homes ?? computed(() => indexFolderHomes(props.entries, props.folderHomeFileName));
 const hiddenHomeIds = parentIndex?.hiddenHomeIds ?? computed(() => new Set([...homes.value.values()].map(file => file.id).filter(id => id !== props.revealedHomeId)));
 const baseFolders = parentIndex ? undefined : computed(() =>
@@ -90,7 +92,7 @@ const baseFolders = parentIndex ? undefined : computed(() =>
 const folders = parentIndex?.folders ?? computed(() => props.draggedId
   ? withFileTreeDropPreview(baseFolders!.value, props.dropPreview)
   : baseFolders!.value);
-if (!parentIndex) provide(treeIndexKey, { homes, hiddenHomeIds, folders });
+if (!parentIndex) provide(treeIndexKey, { homes, hiddenHomeIds, folders, collapsed, expanded });
 const homeFor = (file: FileEntry) => file.kind === 'directory' ? homes.value.get(file.path) : undefined;
 const isSelected = (file: FileEntry) => props.selectedIds.has(file.id) ||
   (!!homeFor(file) && hiddenHomeIds.value.has(homeFor(file)!.id) && props.selectedIds.has(homeFor(file)!.id));
@@ -126,7 +128,23 @@ function getVisibleIds(): string[] {
   return virtual.value ? rows.value.map(row => row.file.id).filter(id => !isDropPlaceholderId(id))
     : [...(treeElement.value?.querySelectorAll<HTMLElement>('.tree-row[data-entry-id]:not(.tree-row-placeholder)') ?? [])].map(row => row.dataset.entryId!);
 }
-defineExpose({ getVisibleIds });
+async function revealEntry(id: string) {
+  const file = props.entries.find(entry => entry.id === id);
+  if (!file) return;
+  for (let path = parentPath(file.path); path; path = parentPath(path)) {
+    expanded.value.add(path);
+    collapsed.value.delete(path);
+  }
+  await nextTick();
+  if (props.depth !== 0) return;
+  if (virtual.value) await focus(file.id);
+  else {
+    const row = [...(treeElement.value?.querySelectorAll<HTMLElement>('.tree-row') ?? [])].find(row => row.dataset.entryId === id);
+    row?.focus();
+    row?.scrollIntoView?.({ block: 'nearest' });
+  }
+}
+defineExpose({ getVisibleIds, revealEntry });
 watch(() => props.revealedHomeId, async id => {
   const file = props.entries.find(file => file.id === id);
   if (!file) return;

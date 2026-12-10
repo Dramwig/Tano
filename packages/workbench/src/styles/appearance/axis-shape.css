@@ -13,7 +13,7 @@
   [data-surface-role='dialog']:not(.assistant-panel) :is(select, button),
   [data-surface-role='dialog']:not(.assistant-panel, .command-palette) input:not(.settings-search input, .plugin-ui-search input),
   .tano-editor-panel button
-):not([role='switch']) {
+):not([role='switch'], .tano-field *) {
   /* Switches are pills in every shape; the dialog-wide button sweep must not square them off. */
   border-radius: var(--radius-control);
 }

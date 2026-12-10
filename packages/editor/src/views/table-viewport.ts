@@ -38,6 +38,7 @@ export class TableViewport extends TableView {
   private layoutState: { annotated: boolean; target: string } | undefined;
   private motions: ReturnType<typeof animate>[] | undefined;
   private motionFrame: number | undefined;
+  private idle: number | undefined;
 
   constructor(node: Node, minimumWidth: number, private view: EditorView) {
     super(node, minimumWidth);
@@ -70,6 +71,7 @@ export class TableViewport extends TableView {
     entries.add(this);
     viewports.set(view, entries);
     this.wrapper.addEventListener('scroll', this.edges);
+    this.wrapper.addEventListener('scroll', this.reveal, { passive: true });
     this.window.addEventListener('resize', this.schedule);
     if (typeof this.window.ResizeObserver !== 'undefined') {
       this.observer = new this.window.ResizeObserver(this.schedule);
@@ -235,6 +237,16 @@ export class TableViewport extends TableView {
     this.applyEdges(this.measureEdges());
   };
 
+  /** Like every overlay scrollbar, the bar shows while scrolling and fades after idling. */
+  private reveal = () => {
+    this.scrollbar.classList.add('is-scrolling');
+    if (this.idle !== undefined) this.window.clearTimeout(this.idle);
+    this.idle = this.window.setTimeout(() => {
+      this.idle = undefined;
+      this.scrollbar.classList.remove('is-scrolling');
+    }, 900);
+  };
+
   private measureEdges(): ScrollbarGeometry {
     const content = this.wrapper.scrollWidth;
     const viewport = this.wrapper.clientWidth;
@@ -321,6 +333,8 @@ export class TableViewport extends TableView {
     }
     this.observer?.disconnect();
     this.wrapper.removeEventListener('scroll', this.edges);
+    this.wrapper.removeEventListener('scroll', this.reveal);
+    if (this.idle !== undefined) this.window.clearTimeout(this.idle);
     this.window.removeEventListener('resize', this.schedule);
     viewports.get(this.view)?.delete(this);
   }

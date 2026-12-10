@@ -1,6 +1,7 @@
-/* One scrollbar treatment for pages, panels and native horizontal overflow.
-   Managed document/table scrollbars use these same tokens; their native tracks
-   remain hidden by the owning component to avoid duplicate scrollbars. */
+/* Scrollbars. The workbench draws its own overlay scrollbars (section below,
+   @tano/editor/overlay-scrollbar). The native rules here only style what
+   cannot host an overlay — textareas and editable content — and isolated
+   plugin viewers that reuse this stylesheet without the overlay runtime. */
 :root {
   --scrollbar-size: 12px;
   --scrollbar-inset: 2px;
@@ -34,4 +35,134 @@
 @media (forced-colors: active) {
   * { scrollbar-color: auto; }
   *::-webkit-scrollbar-thumb { background-color: ButtonText; }
+}
+
+/* ---- Overlay scrollbars ---------------------------------------------------
+   installOverlayScrollbars() marks the root and adopts scroll containers; the
+   native scrollbar is hidden everywhere except textareas and editable content.
+   Bars are hidden at rest, shown while the area is hovered or scrolling; the
+   track is a fixed hit zone over the content edge and only the thumb's
+   thickness animates. */
+:root[data-overlay-scrollbars] :not(textarea, [contenteditable], [contenteditable] *),
+.tano-scroll-viewport {
+  scrollbar-width: none !important;
+}
+:root[data-overlay-scrollbars] :not(textarea, [contenteditable], [contenteditable] *)::-webkit-scrollbar,
+.tano-scroll-viewport::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+:root {
+  --scrollbar-hit: 12px;
+  --scrollbar-edge: 2px;
+  --scrollbar-thumb-rest: 4px;
+  --scrollbar-thumb-active: 8px;
+  --scrollbar-end: 5px;
+}
+.tano-scrollbars[data-size='mini'] {
+  --scrollbar-hit: 8px;
+  --scrollbar-end: 4px;
+  --scrollbar-thumb-rest: 3px;
+  --scrollbar-thumb-active: 5px;
+}
+
+/* The layer sits inside the scroll element over its padding box and travels
+   with the scroll position, so it always covers the visible area. */
+.tano-scrollbars {
+  /* Hover / drag ink: a soft step up from the rest colour rather than the full
+     hover token, so the thickened thumb doesn't read as heavy. Derived here (not
+     on :root) so it follows theme tokens set on any ancestor. */
+  --scrollbar-thumb-active-color: color-mix(in srgb, var(--scrollbar-thumb-hover) 45%, var(--scrollbar-thumb));
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  overflow-anchor: none;
+  opacity: 0;
+  transition: opacity 320ms var(--ease-exit, ease-in) 120ms;
+}
+.tano-scrollbars-plane { position: absolute; inset: 0; }
+.tano-scrollbars[data-visible] {
+  opacity: 1;
+  transition: opacity var(--motion-quick, 140ms) var(--ease-standard, ease-out);
+}
+/* Scroll-driven follow (compositor): the layer moves one block-scroll range,
+   the plane one inline range, each thumb one track travel. */
+.tano-scrollbars[data-driven] {
+  animation: tano-scrollbars-follow-y linear both;
+  animation-timeline: scroll(nearest block);
+}
+.tano-scrollbars[data-driven] > .tano-scrollbars-plane {
+  animation: tano-scrollbars-follow-x linear both;
+  animation-timeline: scroll(nearest inline);
+}
+.tano-scrollbars[data-driven] .tano-scrollbar[data-axis='y'] > .tano-scrollbar-thumb {
+  animation: tano-scrollbar-thumb-y linear both;
+  animation-timeline: scroll(nearest block);
+}
+.tano-scrollbars[data-driven] .tano-scrollbar[data-axis='x'] > .tano-scrollbar-thumb {
+  animation: tano-scrollbar-thumb-x linear both;
+  animation-timeline: scroll(nearest inline);
+}
+@keyframes tano-scrollbars-follow-y { from { transform: translateY(0); } to { transform: translateY(var(--tano-scroll-range-y, 0px)); } }
+@keyframes tano-scrollbars-follow-x { from { transform: translateX(0); } to { transform: translateX(var(--tano-scroll-range-x, 0px)); } }
+@keyframes tano-scrollbar-thumb-y { from { transform: translateY(0); } to { transform: translateY(var(--tano-thumb-travel, 0px)); } }
+@keyframes tano-scrollbar-thumb-x { from { transform: translateX(0); } to { transform: translateX(var(--tano-thumb-travel, 0px)); } }
+
+.tano-scrollbar {
+  position: absolute;
+  touch-action: none;
+  user-select: none;
+}
+.tano-scrollbars[data-visible] .tano-scrollbar { pointer-events: auto; }
+/* Track ends are inset so thumbs clear the rounded corners of cards and menus. */
+.tano-scrollbar[data-axis='y'] { top: var(--scrollbar-end); right: 0; bottom: var(--scrollbar-end); width: var(--scrollbar-hit); }
+.tano-scrollbar[data-axis='x'] { left: var(--scrollbar-end); right: var(--scrollbar-end); bottom: 0; height: var(--scrollbar-hit); }
+.tano-scrollbars[data-corner] .tano-scrollbar[data-axis='y'] { bottom: var(--scrollbar-hit); }
+.tano-scrollbars[data-corner] .tano-scrollbar[data-axis='x'] { right: var(--scrollbar-hit); }
+.tano-scrollbar-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 999px;
+  background: var(--scrollbar-thumb);
+  cursor: default;
+  transition:
+    width var(--motion-quick, 140ms) var(--ease-standard, ease-out),
+    height var(--motion-quick, 140ms) var(--ease-standard, ease-out),
+    left var(--motion-quick, 140ms) var(--ease-standard, ease-out),
+    top var(--motion-quick, 140ms) var(--ease-standard, ease-out),
+    background-color var(--motion-quick, 140ms) var(--ease-standard, ease-out);
+}
+/* Thumbs hug the outer edge and grow inward. */
+.tano-scrollbar[data-axis='y'] .tano-scrollbar-thumb {
+  left: calc(var(--scrollbar-hit) - var(--scrollbar-edge) - var(--scrollbar-thumb-rest));
+  width: var(--scrollbar-thumb-rest);
+}
+.tano-scrollbar[data-axis='x'] .tano-scrollbar-thumb {
+  top: calc(var(--scrollbar-hit) - var(--scrollbar-edge) - var(--scrollbar-thumb-rest));
+  height: var(--scrollbar-thumb-rest);
+}
+.tano-scrollbar[data-axis='y']:is(:hover, .is-dragging, :focus-visible) .tano-scrollbar-thumb {
+  left: calc(var(--scrollbar-hit) - var(--scrollbar-edge) - var(--scrollbar-thumb-active));
+  width: var(--scrollbar-thumb-active);
+}
+.tano-scrollbar[data-axis='x']:is(:hover, .is-dragging, :focus-visible) .tano-scrollbar-thumb {
+  top: calc(var(--scrollbar-hit) - var(--scrollbar-edge) - var(--scrollbar-thumb-active));
+  height: var(--scrollbar-thumb-active);
+}
+.tano-scrollbar:is(:hover, .is-dragging, :focus-visible) .tano-scrollbar-thumb { background-color: var(--scrollbar-thumb-active-color); }
+/* While one bar is dragged the other stays put, even if the pointer crosses it. */
+.tano-scrollbars[data-dragging] .tano-scrollbar:not(.is-dragging) { pointer-events: none; }
+.tano-scrollbar:focus-visible { outline: none; }
+@media (forced-colors: active) {
+  .tano-scrollbar-thumb { background: ButtonText; }
 }

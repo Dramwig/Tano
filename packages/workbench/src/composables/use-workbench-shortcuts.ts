@@ -74,6 +74,7 @@ export interface WorkbenchShortcutsDeps {
   modalBusy: Ref<boolean>;
   fileContextMenu: Ref<{ file: FileEntry; x: number; y: number } | null>;
   directoryContextMenu: Ref<{ parent: string; x: number; y: number } | null>;
+  breadcrumbContextMenu: Ref<unknown>;
   workspaceEntryContextMenu: Ref<unknown>;
   pageContextMenu: Ref<unknown>;
   outlineContextMenu: Ref<unknown>;
@@ -105,6 +106,7 @@ export interface WorkbenchShortcutsDeps {
   openUiTreeInspector?: () => void;
   closeFileContextMenu: (restoreFocus?: boolean) => void;
   closeDirectoryContextMenu: () => void;
+  closeBreadcrumbContextMenu: (restoreFocus?: boolean) => void;
   closeWorkspaceEntryContextMenu: (restoreFocus?: boolean) => void;
   closePageContextMenu: () => void;
   closeOutlineContextMenu: () => void;
@@ -138,6 +140,7 @@ export function useWorkbenchShortcuts(deps: WorkbenchShortcutsDeps) {
     outsideContextMenu: dismissal.outsideContextMenu,
     dismissFileContextMenu: dismissal.dismissFileContextMenu,
     closeDirectoryContextMenu: deps.closeDirectoryContextMenu,
+    dismissBreadcrumbContextMenu: dismissal.dismissBreadcrumbContextMenu,
     dismissPageContextMenu: dismissal.dismissPageContextMenu,
     closeOutlineContextMenu: deps.closeOutlineContextMenu,
     constrainSidebarToViewport: deps.constrainSidebarToViewport,

@@ -175,6 +175,7 @@
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  --tano-scrollbar: none; /* strip: no overlay scrollbar */
 }
 .center-nav::-webkit-scrollbar {
   display: none;

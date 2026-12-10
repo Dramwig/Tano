@@ -196,7 +196,7 @@ const tabbarStyle = (rect: LayoutRect) => ({
 });
 function focusPaneFromPointer(event: PointerEvent, paneId: string) {
   const target = event.target;
-  if (isHTMLElement(target) && target.closest('.document-scrollbar')) return;
+  if (isHTMLElement(target) && target.closest('.tano-scrollbar')) return;
   if (isHTMLElement(target) && target.classList.contains('document-layout')) {
     const rect = target.getBoundingClientRect();
     const scrollbarWidth = target.offsetWidth - target.clientWidth;

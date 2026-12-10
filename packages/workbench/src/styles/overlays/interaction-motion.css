@@ -70,7 +70,7 @@
    The selector also matches controls mounted in a selected state. Controls
    with their own selection feedback can opt out with data-no-selection-pop. -- */
 @media (prefers-reduced-motion: no-preference) {
-  :where([role='tab'][aria-selected='true'], [role='radio'][aria-checked='true'], button[aria-pressed='true']:not([data-no-selection-pop]), [role='menuitemradio'][aria-checked='true'] > svg) {
+  :where([role='tab'][aria-selected='true']:not([data-no-selection-pop]), [role='radio'][aria-checked='true']:not([data-no-selection-pop]), button[aria-pressed='true']:not([data-no-selection-pop]), [role='menuitemradio'][aria-checked='true'] > svg) {
     animation: tano-select-pop var(--motion-bouncy) var(--ease-spring-bouncy);
   }
 }

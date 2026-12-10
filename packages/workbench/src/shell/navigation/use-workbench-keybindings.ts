@@ -37,6 +37,7 @@ export interface WorkbenchKeybindingsDeps {
   modalBusy: Ref<boolean>;
   fileContextMenu: Ref<{ file: FileEntry; x: number; y: number } | null>;
   directoryContextMenu: Ref<{ parent: string; x: number; y: number } | null>;
+  breadcrumbContextMenu: Ref<unknown>;
   outlineContextMenu: Ref<unknown>;
   fileTree: Ref<InstanceType<typeof FileTree> | undefined>;
   selectedEntryIds: Ref<Set<string>>;
@@ -50,6 +51,7 @@ export interface WorkbenchKeybindingsDeps {
   toggleSidebar: () => void;
   closeFileContextMenu: (restoreFocus?: boolean) => void;
   closeDirectoryContextMenu: () => void;
+  closeBreadcrumbContextMenu: (restoreFocus?: boolean) => void;
   closeOutlineContextMenu: () => void;
   fileMutationDisabled: (file: FileEntry) => boolean;
   directoryHasManagedFile: (file: FileEntry) => boolean;
@@ -84,6 +86,7 @@ export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
     modalBusy,
     fileContextMenu,
     directoryContextMenu,
+    breadcrumbContextMenu,
     outlineContextMenu,
     fileTree,
     selectedEntryIds,
@@ -97,6 +100,7 @@ export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
     toggleSidebar,
     closeFileContextMenu,
     closeDirectoryContextMenu,
+    closeBreadcrumbContextMenu,
     closeOutlineContextMenu,
     fileMutationDisabled,
     directoryHasManagedFile,
@@ -300,6 +304,11 @@ export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
     if (event.key === 'Escape' && directoryContextMenu.value) {
       event.preventDefault();
       closeDirectoryContextMenu();
+      return;
+    }
+    if (event.key === 'Escape' && breadcrumbContextMenu.value) {
+      event.preventDefault();
+      closeBreadcrumbContextMenu(true);
       return;
     }
     if (event.key === 'Escape' && outlineContextMenu.value) {

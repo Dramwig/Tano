@@ -67,7 +67,11 @@ const {
   showOutline,
   touchOutlineOpen,
 } = toRefs(documents);
-const { treeDocumentIcons, loadTreeDocumentIcon } = toRefs(treeMenus);
+const {
+  treeDocumentIcons,
+  loadTreeDocumentIcon,
+  openBreadcrumbContextMenu,
+} = toRefs(treeMenus);
 const contributions = useWorkbenchContributions();
 const paneContext = computed(() => ({
   tabId: props.pane.activeId,
@@ -162,6 +166,7 @@ const renderedItems = computed(() => contributions.entries('topbarItems').filter
       @navigate="store.navigateMarketplaceBreadcrumb($event)"
       @open="(file) => { store.focusPane(pane.id); openEntry(file); }"
       @open-directory="(path) => { store.focusPane(pane.id); void openBreadcrumbDirectory(path); }"
+      @context-menu="(target, event) => { store.focusPane(pane.id); closeButtonVisibilityMenus(); openBreadcrumbContextMenu(target, event); }"
     >
       <template #status>
         <DocumentStatus

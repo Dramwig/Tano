@@ -22,6 +22,7 @@ import { matchesPlugin, usePluginActions } from '../use-plugin-actions';
 import PluginIcon from './PluginIcon.vue';
 import PluginTrustDialog from './PluginTrustDialog.vue';
 import { workbenchPrefsKey } from '../../shell/workbench-context';
+import { vScrollFade } from '../../shell/layout/scroll-fade';
 import { useWindowContext } from '../../windows/context';
 const { window } = useWindowContext();
 const root = ref<HTMLElement>();
@@ -117,6 +118,7 @@ function openImport() {
         </div>
       </details>
     </header>
+    <div v-scroll-fade class="pe-scroll">
     <p v-if="error || store.pluginError" class="pe-feedback error" role="alert">{{ error || store.pluginError }}</p>
     <p v-if="status" class="pe-feedback" role="status">{{ status }}</p>
     <p v-if="query && !installed.length && !recommended.length" class="pe-empty">
@@ -232,6 +234,7 @@ function openImport() {
         <span>{{ t('浏览全部插件') }}</span><ArrowRight :size="13" aria-hidden="true" />
       </button>
     </template>
+    </div>
     <PluginImportDialog
       v-if="importing"
       @close="importing = false"
@@ -263,14 +266,30 @@ function openImport() {
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  padding: 4px 8px 16px;
-  overflow: auto;
+  padding: 4px 8px 0;
 }
 .pe-header {
+  position: relative;
+  z-index: 2;
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 2px;
   margin-bottom: 6px;
+}
+.pe-scroll {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  margin: 0 -8px;
+  padding: 0 8px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.pe-scroll::-webkit-scrollbar {
+  display: none;
 }
 .pe-search {
   flex: 1;

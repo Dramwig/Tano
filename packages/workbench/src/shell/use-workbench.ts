@@ -183,6 +183,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     closeMenus: () => {
       tree.closeFileContextMenu();
       tree.closeDirectoryContextMenu();
+      tree.closeBreadcrumbContextMenu();
       docs.closePageContextMenu();
       outlineCtrl.closeOutlineContextMenu();
       calendar.calendarModeOpen.value = false;
@@ -242,6 +243,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     closeOtherContextMenus: () => {
       tree.closeFileContextMenu();
       tree.closeDirectoryContextMenu();
+      tree.closeBreadcrumbContextMenu();
       outlineCtrl.closeOutlineContextMenu();
     },
     getOutline: () => outlineCtrl.outline.value,
@@ -261,6 +263,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     closeOtherContextMenus: () => {
       tree.closeFileContextMenu();
       tree.closeDirectoryContextMenu();
+      tree.closeBreadcrumbContextMenu();
       docs.closePageContextMenu();
     },
   });
@@ -293,14 +296,16 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     menu,
     workspaceMenu,
     updateLock,
-    showDocumentProperties: docs.showDocumentProperties,
-    setPaneSource: docs.setPaneSource,
     sessionBlocksFileMutation: docs.sessionBlocksFileMutation,
     withFileMutation: docs.withFileMutation,
     fileMutationIds: docs.fileMutationIds,
     closePageContextMenu: docs.closePageContextMenu,
     closeOutlineContextMenu: outlineCtrl.closeOutlineContextMenu,
     selectContext,
+    revealFileTree: () => {
+      sidebar.value = true;
+      sidebarView.value = 'repository';
+    },
     openEntry: (file, newTab) => entryNav.openEntry(file, newTab),
     openImport: entryNav.openImport,
     createNewEntry: (kind, parent) => modals.createNewEntry(kind, parent),

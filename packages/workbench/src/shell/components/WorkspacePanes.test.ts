@@ -233,7 +233,7 @@ it('does not refocus a pane when its native document scrollbar starts a drag', a
 it('keeps the pane stable when dragging its custom document scrollbar', async () => {
   await mountPanes();
   const scrollbar = document.createElement('div');
-  scrollbar.className = 'document-scrollbar';
+  scrollbar.className = 'tano-scrollbar';
   const thumb = document.createElement('div');
   scrollbar.append(thumb);
   root.querySelector('.workspace-pane')!.append(scrollbar);

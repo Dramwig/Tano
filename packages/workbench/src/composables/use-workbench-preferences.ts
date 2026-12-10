@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { installInteractionMotion } from '@tano/editor/motion';
+import { installOverlayScrollbars } from '@tano/editor/overlay-scrollbar';
 import {
   defaultEditorPreferences,
   normalizeChineseInput,
@@ -375,10 +376,12 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
   // Delegated press/hover springs for every button in the workbench and its
   // teleported surfaces (dialogs, menus, settings).
   let disposeInteractionMotion: (() => void) | undefined;
+  let disposeOverlayScrollbars: (() => void) | undefined;
   onMounted(() => {
     disposeInteractionMotion = installInteractionMotion();
+    disposeOverlayScrollbars = installOverlayScrollbars();
   });
-  onBeforeUnmount(() => disposeInteractionMotion?.());
+  onBeforeUnmount(() => { disposeInteractionMotion?.(); disposeOverlayScrollbars?.(); });
 
   const systemThemeMedia = window.matchMedia?.('(prefers-color-scheme: dark)');
   const onSystemThemeChange = () => {
