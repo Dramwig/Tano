@@ -54,7 +54,13 @@ export function mapSettingsPageId(pageId: string, useRegistry: boolean): string 
   if (!pageId) return useRegistry ? 'general' : 'appearance';
   if (useRegistry) {
     if (pageId in LEGACY_TO_REGISTRY_PAGE) return LEGACY_TO_REGISTRY_PAGE[pageId];
-    // Legacy plugin settings view keys look like "<pluginId>:<viewId>"
+    // Legacy plugin settings view keys look like "plugin:<pluginId>:<viewId>" or "<pluginId>:<viewId>"
+    if (pageId.startsWith('plugin:')) {
+      const rest = pageId.slice('plugin:'.length);
+      const sep = rest.indexOf(':');
+      const pluginId = sep >= 0 ? rest.slice(0, sep) : rest;
+      if (pluginId) return `plugin.${pluginId}`;
+    }
     if (pageId.includes(':') && !pageId.startsWith('plugin.')) {
       const pluginId = pageId.slice(0, pageId.indexOf(':'));
       if (pluginId) return `plugin.${pluginId}`;

@@ -176,4 +176,17 @@ describe('SettingsRegistry', () => {
       }),
     ).not.toThrow();
   });
+
+  it('maps legacy plugin:<pluginId>:<viewId> settings page keys to plugin.<pluginId> in registry mode', async () => {
+    const { mapSettingsPageId, resolveAvailableSettingsPageId } = await import('./navigation');
+    expect(mapSettingsPageId('plugin:workbench-sample:preferences', true)).toBe('plugin.workbench-sample');
+    expect(mapSettingsPageId('workbench-sample:preferences', true)).toBe('plugin.workbench-sample');
+    expect(
+      resolveAvailableSettingsPageId(
+        'plugin:workbench-sample:preferences',
+        ['general', 'appearance', 'plugin.workbench-sample'],
+        true,
+      ),
+    ).toBe('plugin.workbench-sample');
+  });
 });
