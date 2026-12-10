@@ -208,6 +208,10 @@ export function createManagedPluginSandboxController(
         emitEvent: rawInstance.emitEvent
           ? (name, payload) => rawInstance.emitEvent!(name, toSafeJson(payload))
           : undefined,
+        emitCapabilityEvent: rawInstance.emitCapabilityEvent
+          ? (capability, event, payload) =>
+              rawInstance.emitCapabilityEvent!(capability, event, toSafeJson(payload))
+          : undefined,
         terminate() {
           if (instances.get(moduleId) === tracked) instances.delete(moduleId);
           rawInstance.terminate();
@@ -348,6 +352,9 @@ export function adaptLegacySandboxFactoryToKernelExecutor(
         }
         if (message.type === 'settings.subscribed') {
           void host
+            .onCall({ kind: 'subscribe', name: 'tano.runtime', event: 'settings.changed' })
+            .catch(() => {});
+          void host
             .onCall({
               kind: 'capability',
               name: 'tano.runtime',
@@ -461,6 +468,17 @@ export function adaptLegacySandboxFactoryToKernelExecutor(
           if (name === dispatchCapability && method === 'activate') {
             if (!started) {
               started = true;
+              // Subscribe on declared read capabilities through `@tano/kernel` so `emitCapabilityEvent`
+              // delivers domain events exclusively to authorized holders.
+              for (const req of pkg.manifest.requires ?? []) {
+                if (
+                  req.name === 'tano.documents.read' ||
+                  req.name === 'tano.objects.read' ||
+                  req.name === 'tano.relations.read'
+                ) {
+                  await host.onCall({ kind: 'subscribe', name: req.name, event: 'changed' });
+                }
+              }
               sandbox = factory(pkg.worker, onLegacyMessage, fail);
             }
             await pluginReady;
@@ -496,10 +514,26 @@ export function adaptLegacySandboxFactoryToKernelExecutor(
             sandbox?.send({ type: 'event', event: payload });
           } else if (name === 'tano.settings.changed') {
             const record = pluginRecord(payload) ? payload : {};
+            if (typeof record.pluginId === 'string' && record.pluginId !== moduleId) return;
             sandbox?.send({
               type: 'settings.changed',
               keys: Array.isArray(record.keys) ? record.keys : [],
             });
+          }
+        },
+        emitCapabilityEvent(capability, event, payload) {
+          if (closed || host.signal.aborted) return;
+          if (capability === 'tano.runtime' && event === 'settings.changed') {
+            const record = pluginRecord(payload) ? payload : {};
+            if (typeof record.pluginId === 'string' && record.pluginId !== moduleId) return;
+            sandbox?.send({
+              type: 'settings.changed',
+              keys: Array.isArray(record.keys) ? record.keys : [],
+            });
+            return;
+          }
+          if (event === 'changed') {
+            sandbox?.send({ type: 'event', event: payload });
           }
         },
         terminate() {

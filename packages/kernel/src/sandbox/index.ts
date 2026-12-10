@@ -43,7 +43,9 @@ export interface SandboxedModulePackage {
 
 export type SandboxCall =
   | { kind: 'capability'; name: string; method: string; args: readonly unknown[] }
-  | { kind: 'provide'; name: string; methods: readonly string[] };
+  | { kind: 'provide'; name: string; methods: readonly string[] }
+  | { kind: 'subscribe'; name: string; event: string }
+  | { kind: 'unsubscribe'; name: string; event: string };
 
 export interface SandboxProbe {
   textPreview?: string;
@@ -75,6 +77,7 @@ export interface SandboxInstance {
   ping(): Promise<void>;
   probe(): Promise<SandboxProbe | undefined>;
   emitEvent?(name: string, payload: unknown): void;
+  emitCapabilityEvent?(capability: string, event: string, payload: unknown): void;
   terminate(): void;
   /** Executors can offer a bounded graceful shutdown for healthy modules. */
   dispose?(): void | Promise<void>;

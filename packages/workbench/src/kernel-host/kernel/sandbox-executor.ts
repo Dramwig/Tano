@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createSandboxExecutor } from '@tano/kernel/dom';
-import { createPluginUiSandbox } from '../../plugins/sandbox/ui-sandbox';
+import { createKernelViewFrame } from './view-host';
 
 export const clientSandboxExecutor = createSandboxExecutor({
-  createView: createPluginUiSandbox, workerTitle: '插件隔离运行时', workerDecodeError: '插件消息无法解码',
+  createView: createKernelViewFrame, workerTitle: '插件隔离运行时', workerDecodeError: '插件消息无法解码',
 });

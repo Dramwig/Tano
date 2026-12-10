@@ -30,6 +30,7 @@ export interface TanoSdkRuntimeMethodEffects {
   readonly reads?: readonly string[];
   readonly writes?: readonly string[];
   readonly interactive?: readonly string[];
+  readonly events?: readonly string[];
 }
 
 export interface TanoSdkBindHandlers {
@@ -151,10 +152,12 @@ export function provideTanoSdkCapabilities(ctx: ModuleContext, handlers?: TanoSd
   // 0. Base unprivileged runtime capability shared by Plugin V2 / Tano sandboxed modules
   const runtimeImpl = handlers?.runtimeMethods?.[TANO_RUNTIME_BASE_CAPABILITY] ?? {};
   const runtimeEffects = handlers?.runtimeEffects?.[TANO_RUNTIME_BASE_CAPABILITY];
+  const runtimeEvents = runtimeEffects?.events ?? ['settings.changed'];
   ctx.provide(TANO_RUNTIME_BASE_CAPABILITY, runtimeImpl, {
     ...(runtimeEffects?.reads?.length ? { reads: runtimeEffects.reads } : {}),
     ...(runtimeEffects?.writes?.length ? { writes: runtimeEffects.writes } : {}),
     ...(runtimeEffects?.interactive?.length ? { interactive: runtimeEffects.interactive } : {}),
+    ...(runtimeEvents.length ? { events: runtimeEvents } : {}),
     documentation: { description: '基础运行时上下文、设置读写、资产读取、命令/视图登记与宿主交互接口' },
   });
 
@@ -252,10 +255,19 @@ export function provideTanoSdkCapabilities(ctx: ModuleContext, handlers?: TanoSd
     const interactive =
       customEffects?.interactive ?? (descriptor.effect === 'interactive' ? staticKeys : undefined);
 
+    const defaultEvents =
+      descriptor.capability === 'tano.documents.read' ||
+      descriptor.capability === 'tano.objects.read' ||
+      descriptor.capability === 'tano.relations.read'
+        ? ['changed']
+        : undefined;
+    const events = customEffects?.events ?? defaultEvents;
+
     ctx.provide(descriptor.capability, impl, {
       ...(reads?.length ? { reads } : {}),
       ...(writes?.length ? { writes } : {}),
       ...(interactive?.length ? { interactive } : {}),
+      ...(events?.length ? { events } : {}),
       ...(binding ? { binding } : {}),
       documentation: { description: `${descriptor.label}：${descriptor.description}` },
     });

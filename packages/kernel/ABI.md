@@ -23,6 +23,7 @@ A sandbox package contains the manifest, classic Worker body and optional `ui: {
 | `kernel.capability(name)[method](...args)` | Calls a declared capability over RPC |
 | `kernel.provide(name, implementation)` | Registers methods for a declared capability |
 | `kernel.events.on(name, handler)` | Receives host events and returns an unsubscribe function |
+| `kernel.events.subscribe(capability, event, handler)` | Subscribes to named push events on a declared capability (requires `capability` in `manifest.requires`) and returns an unsubscribe function |
 | `kernel.ui.post(state)` / `kernel.ui.onMessage(handler)` | Publishes view state and receives view events |
 | `kernel.log(level, message, data?)`, `kernel.reportFailure(error)`, `kernel.onDispose(fn)` | Diagnostics, failure notification and bounded cleanup |
 
@@ -67,6 +68,10 @@ The first standalone release adds the DOM, sandbox-glue, testing and schema entr
 Hosts may declare `protectedModuleIds` in `KernelOptions` so user packages cannot claim reserved host module IDs even before those factory modules finish loading (loaded non-seed `origin: 'factory'` modules are always protected by default). `createKernelRepository(storage, options?)` accepts optional `modulesKey` and `bootKey` overrides while defaulting to the ABI 1 keys (`tano.kernel.modules.v1` and `tano.kernel.boot.v1`).
 
 Sandbox packages may additionally declare named multi-view bundles (`views: Record<string, SandboxUiBundle>`, up to `SANDBOX_LIMITS.maxViews`) and external content-addressed binary assets (`assets: SandboxAssetEntry[]`, up to `SANDBOX_LIMITS.maxAssets`, `maxAssetBytes`, and `maxTotalAssetBytes`), while preserving full compatibility with single-`ui` ABI 1 packages. `parseSandboxPackage(input, origin?)` and `kernel.stage(input)` accept `'user'`, `'workspace'`, and `'community'` sandboxed origins while keeping `'factory'` reserved for host-supplied seeds. Workspace-origin packages (`origin: 'workspace'`) are never persisted in the global cross-workspace `ModuleStore` history and are never auto-restored by `restoreAfterBoot()`; hosts authorize them per `(workspaceId, moduleId, contentHash)` in device-local application data.
+
+Capability providers may declare push event names in `CapabilityEffects.events` and deliver events via `ModuleContext.emitCapabilityEvent(capability, event, payload)`. Sandboxed modules subscribe with `kernel.events.subscribe(capability, event, handler)` (sending `subscribe` / `unsubscribe` `SandboxCall` messages). The kernel verifies that the subscriber declared `capability` in `manifest.requires`, delivers only to active authorized subscribers through `SandboxInstance.emitCapabilityEvent`, and automatically revokes subscriptions when a module unloads or the capability is withdrawn. `./testing` adds the `'capability-events'` conformance case to verify executor support.
+
+`KernelOptions.sandboxObserveMs` optionally configures the sandbox commit observation window (defaulting to `DEFAULT_OBSERVE_MS = 1000`). `createSandboxExecutor(options)` and `createKernelWorkerPrelude(manifest, interactive?, limits?)` accept optional `SandboxExecutorLimits` overrides, and `SandboxInstance.call` accepts an optional per-call `timeoutMs`.
 
 ## ABI 2 candidates
 

@@ -29,6 +29,7 @@ import {
   createKernel,
   type ApprovalPresenter,
   type BootGuardStore,
+  type ModuleContext,
   type ModuleManifest,
   type ModuleStore,
   type ModuleVersion,
@@ -54,7 +55,15 @@ import {
   createUnifiedPluginBootGuard,
 } from './runtime/kernel-plugin-bridge';
 import type { PluginConnectionProvider, PluginAutomationProvider } from '@tano/protocol';
-import { TANO_WORKSPACE_WRITE_CAPABILITIES, tanoPluginDispatchCapability } from './kernel/capability-map';
+import {
+  TANO_RUNTIME_CAPABILITY,
+  TANO_WORKSPACE_WRITE_CAPABILITIES,
+  tanoPluginDispatchCapability,
+} from './kernel/capability-map';
+import {
+  createPluginContributionBinder,
+  type PluginContributionBinder,
+} from './kernel/contribution-bindings';
 import {
   createTanoSdkRuntimeCapabilities,
   type PluginKernelSessionView,
@@ -166,8 +175,10 @@ export class PluginExecutionHost {
   private pendingUnloads = new Map<string, Promise<void>>();
   private readonly bootGuard: BootGuardStore;
   private readonly sandboxController: ManagedPluginSandboxController;
+  private readonly contributionBinder: PluginContributionBinder;
   private readonly kernel: ReturnType<typeof createKernel>;
   private readonly kernelReady: Promise<void>;
+  private providerContext?: ModuleContext;
 
   constructor(
     private access: PluginAccess,
@@ -256,6 +267,16 @@ export class PluginExecutionHost {
         this.invokeCrossPluginService(callerSession as Session, targetId, serviceName, payload),
     });
 
+    this.contributionBinder = createPluginContributionBinder({
+      getState: (moduleId) => this.sessions.get(moduleId)?.state,
+      publish: () => this.publish(),
+    });
+
+    const contributionBinder = this.contributionBinder;
+    const setProviderContext = (ctx: ModuleContext) => {
+      this.providerContext = ctx;
+    };
+
     this.kernelReady = this.kernel.load({
       manifest: {
         id: 'tano.plugin-sdk.host',
@@ -266,7 +287,12 @@ export class PluginExecutionHost {
         provides: [...tanoSdkCapabilityNames],
       },
       activate(ctx) {
-        provideTanoSdkCapabilities(ctx, { runtimeMethods, runtimeEffects });
+        setProviderContext(ctx);
+        provideTanoSdkCapabilities(ctx, {
+          onBind: contributionBinder.onBind,
+          runtimeMethods,
+          runtimeEffects,
+        });
       },
     });
     void this.kernelReady.catch(() => {});
@@ -649,9 +675,10 @@ export class PluginExecutionHost {
     // Never wake idle (lazy-activated) plugins on setting changes; they read latest values on activation.
     if (session.state.status !== 'running' || session.controller.signal.aborted) return;
     if (session.settingsSubscribed) {
-      this.sandboxController
-        .getInstance(pluginId)
-        ?.emitEvent?.('tano.settings.changed', { keys: [...new Set(keys)] });
+      this.providerContext?.emitCapabilityEvent(TANO_RUNTIME_CAPABILITY, 'settings.changed', {
+        pluginId,
+        keys: [...new Set(keys)],
+      });
       return;
     }
     // Legacy plugins that never subscribed to tano.settings.onDidChange restart on external edits
@@ -1044,8 +1071,13 @@ export class PluginExecutionHost {
     return {};
   }
 
+  /** Returns active declarative capability bindings tracked by `@tano/kernel` for `pluginId`. */
+  activeDeclarativeBindings(pluginId: string) {
+    return this.contributionBinder.listBindings(pluginId);
+  }
+
   notify(event: PluginEvent) {
-    const requiredCapability =
+    const capability =
       event.type === 'documents.changed'
         ? 'tano.documents.read'
         : event.type === 'objects.changed'
@@ -1053,15 +1085,7 @@ export class PluginExecutionHost {
           : event.type === 'relations.changed'
             ? 'tano.relations.read'
             : undefined;
-    for (const session of this.sessions.values()) {
-      if (session.state.status !== 'running') continue;
-      if (
-        requiredCapability &&
-        !session.kernelManifest?.requires?.some((req) => req.name === requiredCapability)
-      ) {
-        continue;
-      }
-      this.sandboxController.getInstance(session.manifest.id)?.emitEvent?.('tano.event', event);
-    }
+    if (!capability || !this.providerContext) return;
+    this.providerContext.emitCapabilityEvent(capability, 'changed', event);
   }
 }

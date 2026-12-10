@@ -229,6 +229,7 @@ export function createKernel(options: KernelOptions = {}) {
       capability: access.capability,
       optionalCapability: access.optionalCapability,
       provide: access.provide,
+      emitCapabilityEvent: access.emitCapabilityEvent,
       mount: view.mount,
       onDispose(fn) {
         scope.signal.throwIfAborted();
@@ -446,7 +447,10 @@ export function createKernel(options: KernelOptions = {}) {
         options.bootGuard!.setPending(id, true);
         bootGuardSet = true;
         sandbox = activateSandbox(options.sandboxExecutor!, next, candidate.scope, context, access.call,
-          error => failSandbox(candidate, error), access.interactiveMethods());
+          error => failSandbox(candidate, error), access.interactiveMethods(), {
+            subscribe: access.subscribe,
+            unsubscribe: access.unsubscribe,
+          });
         await sandbox.ready();
       } else {
         await next.activate(context);

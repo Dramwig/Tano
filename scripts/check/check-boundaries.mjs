@@ -383,5 +383,28 @@ if (fs.existsSync(workbenchSrcDir)) {
   }
 }
 
+// 5. Plugin sandbox unification guard (ADR 0002 / M6b Phase 2 — zero whitelist).
+// `packages/workbench/src/plugins/**` must never build its own Worker/SharedWorker/iframe
+// or directly import low-level `workerFrame` / `viewFrame` primitives; all execution and
+// view hosting must flow through `@tano/kernel` + `kernel-host`.
+const pluginsSrcDir = path.join(root, 'packages/workbench/src/plugins');
+if (fs.existsSync(pluginsSrcDir)) {
+  for (const f of walk(pluginsSrcDir)) {
+    if (/\.(test|spec)(\.[^/\\]+)?\.(ts|tsx|m?js|cjs|jsx|mts|cts|vue)$/.test(f)) continue;
+    if (!/\.(ts|vue|mjs|js)$/.test(f)) continue;
+    const relative = path.relative(root, f).replaceAll('\\', '/');
+    const text = fs.readFileSync(f, 'utf8');
+    if (/\bnew\s+(?:Shared)?Worker\s*\(/.test(text)) {
+      failures.push(`${relative}: self-built Worker is forbidden under plugins/ (use @tano/kernel SandboxExecutor)`);
+    }
+    if (/createElement\s*\(\s*['"]iframe['"]|<iframe\b/i.test(text)) {
+      failures.push(`${relative}: self-built iframe is forbidden under plugins/ (use kernel-host/kernel/view-host.ts)`);
+    }
+    if (/\b(?:workerFrame|viewFrame)\b/.test(text)) {
+      failures.push(`${relative}: direct workerFrame/viewFrame usage is forbidden under plugins/ (route through @tano/kernel and kernel-host)`);
+    }
+  }
+}
+
 if (failures.length) throw new Error([...new Set(failures)].join('\n'));
-console.log('Public, DAG, zero-dependency kernel, explicit-exports, phantom-dependency, store-acyclic, shell-isolation, and protocol-barrel boundaries verified.');
+console.log('Public, DAG, zero-dependency kernel, explicit-exports, phantom-dependency, store-acyclic, shell-isolation, plugin-sandbox-unification, and protocol-barrel boundaries verified.');

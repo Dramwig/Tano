@@ -147,6 +147,23 @@ export function createOverlayLayout(doc: Document) {
         },
       };
     },
+    registerAnchorElement(id: string, element: HTMLElement) {
+      element.dataset.sandboxTabAnchor = id;
+      element.style.position = 'relative';
+      element.style.isolation = 'isolate';
+      element.style.zIndex = '0';
+      const entries = anchors.get(id) ?? new Set<HTMLElement>();
+      anchors.set(id, entries);
+      entries.add(element);
+      return () => {
+        const shell = doc.querySelector<HTMLElement>('#app .app-shell');
+        for (const overlay of positions.keys()) {
+          if (shell && overlay.element.parentElement === element) move(shell, overlay.element);
+        }
+        entries.delete(element);
+        if (!entries.size && anchors.get(id) === entries) anchors.delete(id);
+      };
+    },
     anchor(id: string) {
       return defineComponent({
         inheritAttrs: false,

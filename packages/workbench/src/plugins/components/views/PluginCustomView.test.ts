@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, shallowRef, type App } from 'vue';
 import PluginCustomView from './PluginCustomView.vue';
 const bridge = vi.hoisted(() => ({ create: vi.fn(), dispose: vi.fn(), update: vi.fn() }));
-vi.mock('../../sandbox/ui-sandbox', () => ({ createPluginUiSandbox: bridge.create }));
+vi.mock('../../../kernel-host/kernel/view-host', () => ({ mountOverlayKernelView: bridge.create }));
 let app: App, root: HTMLElement;
 afterEach(() => { app?.unmount(); root?.remove(); vi.clearAllMocks(); });
 it('updates state without restarting a native-window snapshot, then disposes on instance or workspace changes', async () => {

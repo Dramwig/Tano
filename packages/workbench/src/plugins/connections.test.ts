@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { parsePluginPackage, type PluginConnectionProvider } from '@tano/protocol';
 import { PluginExecutionHost } from './host';
 import { PluginPackageCache } from './catalog/packages';
-import type { PluginSandboxFactory } from './sandbox/sandbox';
+import type { LegacyMockPluginSandboxFactory as PluginSandboxFactory } from './kernel/plugin-sandbox-executor';
 
 it('binds connection requests to the authorized session and rejects undeclared origins and stale results', async () => {
   localStorage.clear();

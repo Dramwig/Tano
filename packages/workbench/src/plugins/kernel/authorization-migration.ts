@@ -438,7 +438,16 @@ export function createPluginKernelTrustManager(
 
     latestApprovedGrant(scope, workspaceId, moduleId, options) {
       if (scope === 'workspace') {
-        return workspaceGrantRecord(workspaceId, moduleId);
+        const active = workspaceGrantRecord(workspaceId, moduleId);
+        if (active) return active;
+        // If `WorkspaceModuleRuntime.pruneStale` already invalidated the previous hash from
+        // `workspaceTrust` after the workspace rule moved to a new digest (e.g. dev-mode reload
+        // or upgrade), fall back to the unrevoked metadata record for CAS / capability diffing.
+        // Note: `isApproved()` strictly checks `workspaceTrust.isTrusted(...)` and never trusts
+        // pruned hashes, while explicit `revoke()` clears both stores.
+        return readGrants(workspaceMetaKey).find(
+          (row) => row.scope === 'workspace' && row.workspaceId === workspaceId && row.moduleId === moduleId,
+        );
       }
       const grants = readGrants(userGrantsKey).filter((row) => row.scope === 'user' && row.moduleId === moduleId);
       const local = grants.find((row) => row.workspaceId === workspaceId);

@@ -17,6 +17,9 @@ function callFrom(value: unknown): SandboxCall {
   if (value.kind === 'provide' && Array.isArray(value.methods) && value.methods.every(method => typeof method === 'string')) {
     return { kind: 'provide', name: value.name, methods: value.methods };
   }
+  if ((value.kind === 'subscribe' || value.kind === 'unsubscribe') && typeof value.event === 'string') {
+    return { kind: value.kind, name: value.name, event: value.event };
+  }
   throw new Error('Invalid kernel request');
 }
 
@@ -199,6 +202,7 @@ export function createSandboxExecutor(options: {
         async ping() { await request('pong', { type: 'ping' }, SANDBOX_HEARTBEAT.timeoutMs); },
         async probe() { return ui?.probe?.(SANDBOX_LIMITS.probeMs); },
         emitEvent(name, payload) { send({ type: 'event', name, payload }); },
+        emitCapabilityEvent(capability, event, payload) { send({ type: 'capability-event', capability, event, payload }); },
         terminate: () => close(false),
         dispose: () => close(true),
       };

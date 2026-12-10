@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import type { PluginJson, PluginUiBundle } from '@tano/protocol';
-import { createPluginUiSandbox, type PluginUiSandbox } from '../../sandbox/ui-sandbox';
+import { mountOverlayKernelView, type KernelViewFrame } from '../../../kernel-host/kernel/view-host';
 import type { PluginInteraction } from '../../workbench';
 const props = defineProps<{ bundle: PluginUiBundle; state: PluginJson; workspaceId: string; pluginId: string; instanceId: string; viewId: string; fill?: boolean;
   execute: (interaction: PluginInteraction) => Promise<void> }>();
 const container = ref<HTMLElement>();
 const error = ref('');
-let sandbox: PluginUiSandbox | undefined;
+let sandbox: KernelViewFrame | undefined;
 watch([() => container.value, () => props.workspaceId, () => props.pluginId, () => props.instanceId, () => props.viewId,
   () => props.bundle.html, () => props.bundle.css, () => props.bundle.source], (_next, _previous, cleanup) => {
   if (!container.value) return;
@@ -16,8 +16,15 @@ watch([() => container.value, () => props.workspaceId, () => props.pluginId, () 
   const diagnostic = (level: string, message: string) => {
     void props.execute({ workspaceId, pluginId, instanceId, name, kind: 'diagnostic', payload: { level, message } }).catch(() => {});
   };
-  const current = createPluginUiSandbox(container.value, props.bundle, props.state, payload => props.execute({ workspaceId, pluginId, instanceId, name, kind: 'message', payload }),
-    cause => { error.value = cause; diagnostic('error', cause); }, diagnostic);
+  const current = mountOverlayKernelView(
+    container.value,
+    props.bundle,
+    props.state,
+    payload => props.execute({ workspaceId, pluginId, instanceId, name, kind: 'message', payload }),
+    cause => { error.value = cause; diagnostic('error', cause); },
+    diagnostic,
+    { overlayId: `plugin-view:${pluginId}:${name}:${instanceId}`, title: `${pluginId}:${name}` },
+  );
   sandbox = current;
   cleanup(() => { current.dispose(); if (sandbox === current) sandbox = undefined; });
 }, { flush: 'post' });

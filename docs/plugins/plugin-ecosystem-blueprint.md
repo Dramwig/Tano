@@ -257,6 +257,7 @@ flowchart LR
 
 - **Apache-2.0 `Tano`（公开底座与开发者生态）**：
   - [x] **Phase 0–2 & Phase 4 通用插件底座**：`fileHandlers`、`layout: 'fill'`、User/Workspace 双层作用域、`engines`/`platforms`/`hostInfo()`、结构化错误码、`settingsSchema`、`activationEvents`、`deactivate()`、外部化图标资产；宿主 UI 交互与状态栏、文档槽位、编辑器选区/斜杠命令/代码块渲染器/装饰器、`frontmatter`、`pathScopes`、`personalCodePlugins`、`attachments.write`、`documents.move/trash`；`assistantTools` / `assistantContextProviders` / `tano.ai` 双向协议；`packageVersion: 2` 确定性 ZIP 容器、`tano.assets.list/read`、CLI `--format zip`、跨插件 `services` RPC、`homeTab`/`newTab` 视图声明、官方 [manifest.schema.json](../../packages/protocol/manifest.schema.json)。
+  - [x] **统一 `@tano/kernel` 模块运行态与审批合流（ADR 0002 M6b）**：所有 Plugin V2 插件自动转译为 `@tano/kernel` 沙箱模块包，统一经 `tano-sdk-capabilities` 能力句柄、能力门控推送事件、内核审批流与 overlay 视图宿主执行，并提供一次性幂等旧授权迁移（升级不重复弹窗、不静默扩权）；**插件作者侧 `tano.*` SDK 形状零改动，既有插件包无需重打包**。
   - [x] **通用 Cloud Extension 注入钩子**：`WorkbenchExtensions` 仅暴露中立的 `regions['plugin-forge']`、`overlay`（只读壳层快照 + Safe Mode）与 `assistant`（外部扩展工具/提示词/提案执行）接口，不包含任何私有商业化实现。
 - **私有 `Tano-cloud`（核心商业化与 AI 可塑软件产品层）**：
   - [x] **L1 / Tier 2 工作台可塑层 + L2 Plugin Forge + 统一静态体检**：完整迁入 `Tano-cloud/packages/cloud-contracts/src/malleable` 与 `packages/cloud-ui/src/malleable`（通过 Cloud Extension API 注入），并与服务端 `plugin-prereview.ts` 统一复用同一份 `auditPluginPackage()`（原 P1-5 已同步收口）。

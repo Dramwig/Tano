@@ -7,7 +7,7 @@ import type {
   ExternalCodeBlockRenderer,
   ExternalEditorDecoration,
 } from '@tano/editor/external-decorations';
-import { createPluginUiSandbox } from '../sandbox/ui-sandbox';
+import { createKernelViewFrame } from '../../kernel-host/kernel/view-host';
 import type { useWorkspaceStore } from '../../stores/workspace';
 
 export function createEditorPluginAdapters(
@@ -115,7 +115,7 @@ export function createEditorPluginAdapters(
           source: ctx.source,
           readonly: ctx.readonly,
         });
-        const sandbox = createPluginUiSandbox(
+        const sandbox = createKernelViewFrame(
           container,
           renderer.bundle,
           buildState(context),

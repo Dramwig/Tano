@@ -1,8 +1,14 @@
+// SPDX-License-Identifier: Apache-2.0
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { sandboxBootstrap } from './sandbox';
-import { uiSandboxBootstrap, uiSandboxHash, uiInnerBootstrap, uiInnerHash } from './ui-sandbox';
+import {
+  sandboxBootstrap,
+  uiSandboxBootstrap,
+  uiSandboxHash,
+  uiInnerBootstrap,
+  uiInnerHash,
+} from './view-host';
 
 it('keeps the fixed bootstrap authorized by the desktop and frame CSP', () => {
   const hash = `sha256-${createHash('sha256').update(sandboxBootstrap).digest('base64')}`;

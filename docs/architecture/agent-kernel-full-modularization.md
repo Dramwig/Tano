@@ -4,7 +4,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | 进行中（2026-12-10；M1–M6a、M5、外壳含 `composables/` 全隔离及客户端单一内核启动路径已完成；M6b 插件宿主 RPC/审批完全合流与 M7 `agentKernel` 开关周期移除待收口） |
+| 状态 | 进行中（2026-12-10；M1–M6b 全部完成，外壳含 `composables/` 全隔离、客户端单一内核启动路径及**插件与模块单一运行态**已落地；仅剩 M7 `agentKernel` 开关与 `registerFactoryContributions` 于 0.20.0 稳定版满一周期后移除） |
 | 范围 | 公共 Core（`Tano`）；`Tano-cloud` 作为消费方与协作适配方遵循本契约 |
 | 关系 | 延伸 [ADR 0001：Agent-Native 软件内核](agent-native-kernel.md)，细化并取代其与全插件化目标冲突的过渡表述 |
 
@@ -92,6 +92,10 @@ ADR 0001 已落地零依赖微内核 `packages/kernel`、沙箱域执行器、�
    - 新标准统一使用 `.tano/modules/` 与 `(workspaceId, moduleId, contentHash)` 绑定信任（本机应用数据目录存储，默认不执行，协作者更新哈希自动失效，强制沙箱域）；
    - 同时复用并吸收现有 `WorkspacePluginPolicy` 的团队治理能力（工作区规则覆盖个人模块、`personalCodePolicy`、`pathScopes` 目录白名单）；
    - 既有工作区中的 `.tano/plugins/` 规则与安装包在 M6b 中通过只读兼容适配器平滑映射加载，不再新造第二套工作区审批流程。
+3. **M6b 落地状态与既有授权迁移策略（已落地）**：
+   - **单一执行与能力路径**：全部 Plugin V2 插件（内置系统插件、个人插件、工作区 `.tano/plugins/` 插件、社区工坊插件）统一经 `convertPluginToKernelSandboxPackage` 转译为标准内核沙箱模块包，交由 `@tano/kernel` 沙箱执行器、`tano-sdk-capabilities` 能力句柄与内核能力推送事件（ABI 1 向后兼容扩展 `emitCapabilityEvent` / `kernel.events.subscribe`）运行，声明式与动态外壳贡献通过 `TANO_DECLARATIVE_CAPABILITIES` 的 `onBind` 销毁器随停止/热更新/回滚自动回收；自定义界面统一复用内核 overlay 视图宿主（`kernel-host/kernel/view-host.ts`），`plugins/` 目录下不再存在自建 Worker/iframe 代码（由 `boundary:check` 0 白名单守卫）。插件作者视角的 `tano.*` SDK 形状零改动，既有已发布插件包无需重新打包。
+   - **单一审批与无感迁移**：插件安装、启用、能力扩大升级与协作者更新统一走 `requestKernelPluginApproval` → `kernel-host/kernel/approval.ts`，并复用 `.tano/modules/` 的 `WorkspaceModuleTrustStore`（工作区信任）及统一启动保护 `tano.kernel.boot.v1`。升级时执行一次性、幂等迁移（`migrateLegacyPluginAuthorizations`），将旧版已接受安装记录、清单 `permissions` 与工作区 `WorkspacePluginPolicy` 映射为 `(scope, moduleId, contentHash)` 对应的已批准内核能力集合：迁移结果严格满足 `migrated ⊆ legacyPermissions`（绝不静默扩权），无法确定或摘要缺失的记录按未批准处理；能力未扩大的补丁/重载沿用既有批准不重复弹窗，能力扩大或协作者变更摘要时触发内核审批。迁移标记写入与 boot guard 同一存储层，旧存储键保留只读至少一个完整版本周期。
+   - **内核绑定期策略强制**：`personalCodePolicy: 'read-only'` 在内核能力绑定期直接剥离个人作用域模块的写类能力（`documents.write/move/trash`、`attachments.write`、`objects.write`、`relations.write`），`pathScopes` 作为 `documents.*` / `attachments.*` 能力的 `config` 由能力实现强制执行，不再在宿主查表鉴权。
 
 ---
 
@@ -112,7 +116,7 @@ M6a（模块 ABI 四项扩展 + 统一工作区策略模型）
   ▼
 M5（基于统一模型落地 .tano/modules/ 运行时与工作区信任）
   ▼
-M6b（Plugin V2 自动转换 + 内置插件与社区工坊合流）
+M6b（已完成：Plugin V2 运行态、RPC、审批、推送事件与外壳贡献完全合流至 @tano/kernel，插件与模块单一运行态已落地）
   ▼
-M7（0.20.0 稳定发布满一个版本周期后移除 agentKernel 开关与静态启动分支）
+M7（待 0.20.0 稳定发布满一个版本周期后移除 agentKernel 开关与静态启动分支）
 ```

@@ -16,5 +16,5 @@ test('client executor implements the public browser contract', async ({ page }) 
     '/@fs/' + fileURLToPath(new URL('../../../packages/workbench/src/kernel-host/kernel/sandbox-executor.ts', import.meta.url)).replaceAll('\\', '/'),
     '/@fs/' + fileURLToPath(new URL('../../../packages/kernel/src/testing/index.ts', import.meta.url)).replaceAll('\\', '/'),
   ]);
-  expect(completed).toEqual(['lifecycle', 'message-size', 'message-rate', 'navigation']);
+  expect(completed).toEqual(['lifecycle', 'message-size', 'message-rate', 'navigation', 'capability-events']);
 });

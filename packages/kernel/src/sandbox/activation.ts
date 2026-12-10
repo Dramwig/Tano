@@ -12,6 +12,10 @@ export function activateSandbox(
   callCapability: (name: string, method: string, args: readonly unknown[]) => unknown,
   onFailure: (error: unknown) => void,
   interactive: Readonly<Record<string, readonly string[]>> = {},
+  subscriptions?: {
+    subscribe: (name: string, event: string, deliver: (payload: unknown) => void) => void;
+    unsubscribe: (name: string, event: string) => void;
+  },
 ) {
   let uiHost: HTMLElement | undefined;
   for (const slot of context.manifest.surfaces ?? []) {
@@ -41,6 +45,19 @@ export function activateSandbox(
     async onCall(request) {
       scope.signal.throwIfAborted();
       if (request.kind === 'capability') return callCapability(request.name, request.method, request.args);
+      if (request.kind === 'subscribe') {
+        if (!subscriptions) throw new Error('Capability event subscriptions are unavailable');
+        subscriptions.subscribe(request.name, request.event, payload => {
+          if (!terminated && !scope.signal.aborted) {
+            sandbox.emitCapabilityEvent?.(request.name, request.event, payload);
+          }
+        });
+        return null;
+      }
+      if (request.kind === 'unsubscribe') {
+        subscriptions?.unsubscribe(request.name, request.event);
+        return null;
+      }
       if (request.kind !== 'provide' || !Array.isArray(request.methods) || request.methods.length === 0 ||
         request.methods.length > SANDBOX_LIMITS.concurrent || request.methods.some(method => !isSandboxMethod(method)) ||
         new Set(request.methods).size !== request.methods.length) {

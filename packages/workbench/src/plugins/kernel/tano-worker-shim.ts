@@ -14,12 +14,21 @@ import { tanoPluginDispatchCapability } from './capability-map';
  *    `dispatch.activate()` which executes the unmodified Plugin V2 `pluginSource`.
  */
 export function createTanoWorkerCompatSource(
-  manifest: Pick<ModuleManifest, 'id' | 'version'>,
+  manifest: Pick<ModuleManifest, 'id' | 'version' | 'requires'>,
   pluginSource: string,
 ): string {
   const dispatchCapability = tanoPluginDispatchCapability(manifest.id);
+  const declaredEventCapabilities = (manifest.requires ?? [])
+    .map((req) => req.name)
+    .filter(
+      (name) =>
+        name === 'tano.documents.read' ||
+        name === 'tano.objects.read' ||
+        name === 'tano.relations.read',
+    );
   return `
 const __tanoCompat = (() => {
+  const declaredEventCapabilities = ${JSON.stringify(declaredEventCapabilities)};
   const commands = new Map();
   const actions = new Map();
   const viewMessages = new Map();
@@ -30,6 +39,9 @@ const __tanoCompat = (() => {
   const listeners = new Set();
   const settingsListeners = new Set();
   const deactivators = new Set();
+  const eventUnsubscribers = [];
+  let domainEventsSubscribed = false;
+  let settingsUnsubscribe = null;
   let settingsSubscribed = false;
   let activated = false;
 
@@ -44,24 +56,31 @@ const __tanoCompat = (() => {
   }
 
   kernel.onDispose(async () => {
+    for (const unsub of eventUnsubscribers.splice(0)) {
+      try { unsub(); } catch {}
+    }
+    if (settingsUnsubscribe) {
+      try { settingsUnsubscribe(); } catch {}
+      settingsUnsubscribe = null;
+    }
     for (const handler of [...deactivators]) {
       try { await handler(); } catch (error) { kernel.log('warn', String(error)); }
     }
     deactivators.clear();
   });
 
-  kernel.events.on('tano.event', event => {
-    for (const listener of [...listeners]) {
-      Promise.resolve().then(() => listener(event)).catch(error => kernel.log('error', String(error)));
+  function ensureDomainEventSubscriptions() {
+    if (domainEventsSubscribed) return;
+    domainEventsSubscribed = true;
+    for (const capabilityName of declaredEventCapabilities) {
+      const unsub = kernel.events.subscribe(capabilityName, 'changed', event => {
+        for (const listener of [...listeners]) {
+          Promise.resolve().then(() => listener(event)).catch(error => kernel.log('error', String(error)));
+        }
+      });
+      eventUnsubscribers.push(unsub);
     }
-  });
-
-  kernel.events.on('tano.settings.changed', payload => {
-    const event = { keys: Array.isArray(payload?.keys) ? payload.keys : [] };
-    for (const listener of [...settingsListeners]) {
-      Promise.resolve().then(() => listener(event)).catch(error => kernel.log('error', String(error)));
-    }
-  });
+  }
 
   const capCache = new Map();
   const cap = name => {
@@ -96,6 +115,13 @@ const __tanoCompat = (() => {
         settingsListeners.add(handler);
         if (!settingsSubscribed) {
           settingsSubscribed = true;
+          settingsUnsubscribe = kernel.events.subscribe('tano.runtime', 'settings.changed', payload => {
+            if (payload?.pluginId && payload.pluginId !== kernel.manifest.id) return;
+            const event = { keys: Array.isArray(payload?.keys) ? payload.keys : [] };
+            for (const listener of [...settingsListeners]) {
+              Promise.resolve().then(() => listener(event)).catch(error => kernel.log('error', String(error)));
+            }
+          });
           void callCap('tano.runtime', 'settingsSubscribed', {}).catch(() => {});
         }
         return () => settingsListeners.delete(handler);
@@ -230,6 +256,7 @@ const __tanoCompat = (() => {
     events: Object.freeze({
       subscribe: (handler, options = {}) => {
         if (typeof handler !== 'function') throw new Error('事件必须提供处理函数');
+        ensureDomainEventSubscriptions();
         const listener = event => {
           if (options.types && !options.types.includes(event.type)) return;
           if (options.ids && event.changes && !event.reset) {

@@ -4,6 +4,8 @@
 
 本文覆盖 [SDK 类型定义](../../packages/workbench/src/plugins/plugin-sdk.ts) 的全部公开方法。清单、运行限制和示例见 [插件开发](plugins.md)。SDK 只导入类型，运行时对象由宿主传给 `activate(tano)`。
 
+> **单一内核运行态兼容性说明**：所有 Plugin V2 插件均在底层自动转译为 `@tano/kernel` 沙箱模块并经 `tano-sdk-capabilities` 能力句柄执行与审批。**对插件作者暴露的 `tano.*` API 形状、消息语义与结构化错误码完全不变**，已发布的 v1 JSON / v2 ZIP 插件包无需重新打包即可直接运行。
+
 ## 创建与验证
 
 ### 附件只读预览
@@ -186,7 +188,7 @@ UI 没有文档、网络、本机存储或 Tauri API；Worker 读取后推送。
 
 ## 事件和自动化
 
-`events.subscribe(handler, { types?,ids? }?)` 返回取消函数。事件为 workspace.changed（可带 fileId）或 documents.changed/objects.changed/relations.changed（`changes:[{id,kind}]`，kind 为 created/updated/deleted）。变化合并 150 ms，超过 100 项发送 reset:true，应重新查询。资源事件需要对应读权限；收到事件不代表永久获得该 ID 的访问权限。
+`events.subscribe(handler, { types?,ids? }?)` 返回取消函数。底层复用 `@tano/kernel` 的能力门控事件投递（`kernel.events.subscribe`），宿主仅向已获批对应读能力（`tano.documents.read` / `tano.objects.read` / `tano.relations.read`）的模块实例派发事件，并在模块停用、重载或能力撤回时自动清理订阅。事件为 workspace.changed（可带 fileId）或 documents.changed/objects.changed/relations.changed（`changes:[{id,kind}]`，kind 为 created/updated/deleted）。变化合并 150 ms，超过 100 项发送 reset:true，应重新查询。资源事件需要对应读权限；收到事件不代表永久获得该 ID 的访问权限。
 
 后台入口是 `automation.ts` 的默认异步函数 `(tano: TanoAutomationApi, execution)`。仅提供 context、除 open 外的文档方法、对象、关系、网络和连接；没有 UI、命令、通知、storage、native 或 events。execution 含 runId/automationId/trigger/scheduledAt/payload/webhook?；trigger 为 manual/schedule/webhook。webhook 是不可信外部 JSON；任务参数和权限由宿主管理，导入不自动启用。未知执行结果不得自动重复副作用。
 

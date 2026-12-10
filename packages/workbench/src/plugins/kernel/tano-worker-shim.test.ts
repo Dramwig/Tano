@@ -160,6 +160,9 @@ function createInProcessRealKernelExecutor(): SandboxExecutor {
         emitEvent(name, payload) {
           postToWorker({ type: 'event', name, payload });
         },
+        emitCapabilityEvent(capability, event, payload) {
+          postToWorker({ type: 'capability-event', capability, event, payload });
+        },
         terminate() {
           closed = true;
           for (const entry of pending.values()) {
@@ -207,9 +210,14 @@ describe('Real @tano/kernel worker prelude + tano-worker-shim integration', () =
       manifest,
       source: `
         const seenSettingEvents = [];
+        const seenDomainEvents = [];
         tano.settings.onDidChange(ev => {
           seenSettingEvents.push(ev.keys);
           void tano.notify('settings:' + JSON.stringify(seenSettingEvents));
+        });
+        tano.events.subscribe(ev => {
+          seenDomainEvents.push(ev.type);
+          void tano.notify('events:' + JSON.stringify(seenDomainEvents));
         });
         await tano.commands.register('run', async () => {
           const ctx = await tano.context();
@@ -270,6 +278,11 @@ describe('Real @tano/kernel worker prelude + tano-worker-shim integration', () =
 
     host.notifySettingsChanged('shim-e2e', ['prefix'], { prefix: 'next' });
     await vi.waitFor(() => expect(states[0]?.message).toBe('settings:[["prefix"]]'));
+
+    // Capability-gated push events: objects.changed is NOT delivered (undeclared), documents.changed IS delivered!
+    host.notify({ type: 'objects.changed', changes: [{ id: 'o1', kind: 'updated' }] });
+    host.notify({ type: 'documents.changed', changes: [{ id: 'd1', kind: 'updated' }] });
+    await vi.waitFor(() => expect(states[0]?.message).toBe('events:["documents.changed"]'));
 
     host.dispose();
   });

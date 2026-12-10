@@ -529,6 +529,14 @@ export type SandboxCall = {
     kind: 'provide';
     name: string;
     methods: readonly string[];
+} | {
+    kind: 'subscribe';
+    name: string;
+    event: string;
+} | {
+    kind: 'unsubscribe';
+    name: string;
+    event: string;
 };
 export interface SandboxProbe {
     textPreview?: string;
@@ -560,6 +568,7 @@ export interface SandboxInstance {
     ping(): Promise<void>;
     probe(): Promise<SandboxProbe | undefined>;
     emitEvent?(name: string, payload: unknown): void;
+    emitCapabilityEvent?(capability: string, event: string, payload: unknown): void;
     terminate(): void;
     /** Executors can offer a bounded graceful shutdown for healthy modules. */
     dispose?(): void | Promise<void>;
@@ -607,7 +616,7 @@ export declare function createStorageCapability(driver: StorageDriver): StorageC
 
 // testing/index.d.ts
 import { type SandboxExecutor } from '../sandbox/index.js';
-export type ConformanceCase = 'lifecycle' | 'message-size' | 'message-rate' | 'navigation';
+export type ConformanceCase = 'lifecycle' | 'message-size' | 'message-rate' | 'navigation' | 'capability-events';
 export declare const conformanceCases: readonly ConformanceCase[];
 /** Run each case in a connected, visible DOM container reserved for this test. */
 export declare function checkExecutor(executor: SandboxExecutor, container: HTMLElement, scenario: ConformanceCase): Promise<void>;
@@ -652,6 +661,8 @@ export interface CapabilityEffects {
      * deadline for them; every other capability call uses the startup deadline.
      */
     readonly interactive?: readonly string[];
+    /** Named push events that this capability may deliver to authorized subscribers. */
+    readonly events?: readonly string[];
     readonly documentation?: {
         description: string;
         configSchema?: CapabilityConfig;
@@ -673,6 +684,8 @@ export interface ModuleContext {
     capability<T>(name: string): T;
     optionalCapability<T>(name: string): T | undefined;
     provide<T>(name: string, impl: CapabilityHandleFactory<T> | T, effects?: CapabilityEffects): void;
+    /** Emits a named event on a capability provided by this module to active authorized subscribers. */
+    emitCapabilityEvent(capability: string, event: string, payload: unknown): void;
     mount(slot: string, render: (host: HTMLElement) => Disposer | void): void;
     onDispose(fn: Disposer): void;
     log(level: LogLevel, message: string, data?: unknown): void;
