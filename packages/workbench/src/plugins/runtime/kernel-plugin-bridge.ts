@@ -21,7 +21,11 @@ import {
 } from '@tano/protocol';
 import { createApprovalPresenter } from '../../kernel-host/kernel/approval';
 import { pluginApplicationStorage } from '../catalog/packages';
-import { TANO_RUNTIME_CAPABILITY, tanoPluginDispatchCapability } from '../kernel/capability-map';
+import {
+  TANO_RUNTIME_CAPABILITY,
+  TANO_WORKSPACE_WRITE_EFFECT_CAPABILITY,
+  tanoPluginDispatchCapability,
+} from '../kernel/capability-map';
 
 export interface UnifiedConvertedPluginPackage {
   pkg: SandboxedModulePackage;
@@ -74,6 +78,12 @@ export async function convertPluginToKernelSandboxPackage(
   if (legacyPkg.manifest.manifestVersion === 2) {
     if (!normalizedRequires.some((req) => req.name === TANO_RUNTIME_CAPABILITY)) {
       normalizedRequires.push({ name: TANO_RUNTIME_CAPABILITY });
+    }
+    if (
+      !denied?.has(TANO_WORKSPACE_WRITE_EFFECT_CAPABILITY) &&
+      !normalizedRequires.some((req) => req.name === TANO_WORKSPACE_WRITE_EFFECT_CAPABILITY)
+    ) {
+      normalizedRequires.push({ name: TANO_WORKSPACE_WRITE_EFFECT_CAPABILITY });
     }
     const dispatchCap = tanoPluginDispatchCapability(converted.manifest.id);
     if (!normalizedProvides.includes(dispatchCap)) {

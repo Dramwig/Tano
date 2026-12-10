@@ -8,6 +8,13 @@ import {
 /** Base unprivileged runtime capability shared by all Plugin V2 sandbox modules. */
 export const TANO_RUNTIME_CAPABILITY = 'tano.runtime' as const;
 
+/**
+ * Host-bound marker capability granting workspace-mutating host dispatches
+ * (write-effect assistant tools and UI-tree actions). Withheld at kernel binding time
+ * when a personal-scope module runs in a `personalCodePolicy: 'read-only'` workspace.
+ */
+export const TANO_WORKSPACE_WRITE_EFFECT_CAPABILITY = 'tano.workspace.writeEffect' as const;
+
 /** Capability name provided by each active Plugin V2 sandbox module for host-to-plugin dispatch. */
 export function tanoPluginDispatchCapability(pluginId: string): string {
   return `tano.plugin.dispatch.${pluginId}`;
@@ -138,6 +145,12 @@ export const TANO_WORKSPACE_WRITE_CAPABILITIES: ReadonlySet<TanoPermissionCapabi
   TANO_PERMISSION_TO_CAPABILITY['documents.trash'],
   TANO_PERMISSION_TO_CAPABILITY['objects.write'],
   TANO_PERMISSION_TO_CAPABILITY['relations.write'],
+]);
+
+/** Full capability set withheld at kernel binding time under `personalCodePolicy: 'read-only'`. */
+export const TANO_READ_ONLY_DENIED_CAPABILITIES: ReadonlySet<string> = new Set<string>([
+  ...TANO_WORKSPACE_WRITE_CAPABILITIES,
+  TANO_WORKSPACE_WRITE_EFFECT_CAPABILITY,
 ]);
 
 const ROUTE_BY_RPC_METHOD = new Map<string, PluginRpcCapabilityRoute>(
