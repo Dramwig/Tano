@@ -102,20 +102,19 @@ async function setupPlugin(manifest = makePhase13Manifest(), includeUi = true) {
     rule: { manifest, mode: 'recommended', integrity, settings: {} },
   };
   host.sync(sampleWorkspace, [installed]);
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await vi.waitFor(() => expect(lastStates[0]?.status).toBe('running'));
   let callId = 0;
   const rpc = async (method: string, params: Record<string, unknown> = {}) => {
     const id = ++callId;
     const before = sent.length;
     onMessage!({ type: 'call', id, method, params });
-    for (let i = 0; i < 40; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
+    return vi.waitFor(() => {
       const reply = sent.slice(before).find((msg) => (msg as { id?: number }).id === id) as
         | { result?: unknown; error?: string; code?: string }
         | undefined;
-      if (reply) return reply;
-    }
-    throw new Error(`RPC timeout for ${method}`);
+      if (!reply) throw new Error(`No RPC reply for ${method}`);
+      return reply;
+    }, { interval: 10 });
   };
   return { host, rpc, getStates: () => lastStates, installed, sent, onMessage: () => onMessage! };
 }
@@ -190,9 +189,11 @@ describe('Phase 1.3 runtime codeBlockRenderers and decorations', () => {
       { fileId: 'doc-1', language: 'chart', payload: { action: 'ping' } },
       renderers[0]!.instanceId,
     );
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    const invokeMsg = sent.find((msg) => (msg as { type?: string }).type === 'invoke') as { id: number; kind: string; name: string };
-    expect(invokeMsg).toMatchObject({ kind: 'message', name: 'chart-card' });
+    const invokeMsg = await vi.waitFor(() => {
+      const message = sent.find((msg) => (msg as { type?: string }).type === 'invoke') as { id: number; kind: string; name: string };
+      expect(message).toMatchObject({ kind: 'message', name: 'chart-card' });
+      return message;
+    }, { interval: 10 });
     onMessage()({ type: 'invoked', id: invokeMsg.id });
     await invokePromise;
 
