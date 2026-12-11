@@ -85,7 +85,7 @@ function buildAutpNodes(
   editable: boolean,
   meta: { filePath?: string; layout: MindMapLayout; theme: MindMapTheme; dirty?: boolean },
 ) {
-  const counter = { value: 0, max: 80 };
+  const counter = { value: 0, max: 40 };
   const projectNode = (node: MindMapNode, depth: number): Record<string, unknown> | null => {
     if (counter.value >= counter.max) return null;
     counter.value++;
@@ -911,6 +911,113 @@ export default async function activate(tano: TanoPluginApi) {
     },
   };
 
+  const blockSelectedIds = new Map<string, string>();
+  const serializeOutlineNodes = (node: MindMapNode, depth = 0, lines: string[] = []): string[] => {
+    lines.push(`${'  '.repeat(depth)}- ${node.text}`);
+    for (const child of node.children) {
+      serializeOutlineNodes(child, depth + 1, lines);
+    }
+    return lines;
+  };
+
+  const blockUiTreeProvider: PluginUiTreeProvider = {
+    provideChildren(context) {
+      if (!context || context.location !== 'codeBlock' || typeof context.source !== 'string') {
+        return [];
+      }
+      const key = `${context.fileId ?? ''}:${context.blockIndex ?? 0}`;
+      const selectedId = blockSelectedIds.get(key) ?? '';
+      const root = parseOutlineToTree(context.source, '思维导图');
+      return buildAutpNodes(root, selectedId, !context.readonly, {
+        filePath: context.fileId,
+        layout: 'logical',
+        theme: 'auto',
+      }) as unknown as ReturnType<PluginUiTreeProvider['provideChildren']>;
+    },
+    async executeAction(localNodeId, action, args, context) {
+      return enqueue(async () => {
+        if (!context || context.location !== 'codeBlock') {
+          throw new Error('缺少思维导图代码块上下文');
+        }
+        const key = `${context.fileId ?? ''}:${context.blockIndex ?? 0}`;
+        if (action === 'select_node') {
+          blockSelectedIds.set(key, localNodeId);
+          return { message: `已选中代码块导图节点 ${localNodeId}` };
+        }
+        if (action === 'fit_view' || action === 'expand_all' || action === 'collapse_all' || action === 'toggle_collapse') {
+          return { message: `已执行代码块导图动作 ${action}` };
+        }
+        if (
+          context.readonly ||
+          !context.fileId ||
+          typeof context.contentFrom !== 'number' ||
+          typeof context.contentTo !== 'number'
+        ) {
+          throw new Error('当前思维导图代码块不可编辑或缺少位置上下文');
+        }
+        const doc = await tano.documents.read(context.fileId);
+        const currentSource = doc.content.slice(context.contentFrom, context.contentTo);
+        const hasHeading = /^#{1,6}\s+/m.test(currentSource);
+        const parsedDoc = hasHeading
+          ? {
+              frontmatter: { layout: 'logical' as const, theme: 'auto' as const, extra: {} },
+              hasFrontmatter: false,
+              frontmatterRaw: '',
+              frontmatterDirty: false,
+              eol: currentSource.includes('\r\n') ? ('\r\n' as const) : ('\n' as const),
+              indentUnit: '  ',
+              defaultMarker: '-' as const,
+              prefixLines: [],
+              suffixLines: [],
+              trailingNewline: false,
+              virtualRoot: false,
+              root: parseOutlineToTree(currentSource, '思维导图'),
+            }
+          : parseMindMapDocument(currentSource, '思维导图');
+
+        let changed = false;
+        let message = '';
+        if (action === 'add_child') {
+          const text = typeof args.text === 'string' && args.text.trim() ? args.text.trim() : '新子节点';
+          const added = addChildNode(parsedDoc, localNodeId, text);
+          changed = Boolean(added);
+          if (added) blockSelectedIds.set(key, added.id);
+          message = `已在代码块节点 ${localNodeId} 下新增子节点「${text}」`;
+        } else if (action === 'add_sibling') {
+          const text = typeof args.text === 'string' && args.text.trim() ? args.text.trim() : '新同级节点';
+          const added = addSiblingNode(parsedDoc, localNodeId, text);
+          changed = Boolean(added);
+          if (added) blockSelectedIds.set(key, added.id);
+          message = `已在代码块节点 ${localNodeId} 同级新增节点「${text}」`;
+        } else if (action === 'edit_node') {
+          const text = typeof args.text === 'string' ? args.text : '';
+          changed = updateNodeText(parsedDoc, localNodeId, text);
+          if (changed) blockSelectedIds.set(key, localNodeId);
+          message = `已更新代码块节点 ${localNodeId}`;
+        } else if (action === 'delete_node') {
+          const res = deleteNode(parsedDoc, localNodeId);
+          changed = res.deleted;
+          if (res.nextSelectedId) blockSelectedIds.set(key, res.nextSelectedId);
+          message = `已删除代码块节点 ${localNodeId}`;
+        } else {
+          throw new Error(`代码块导图不支持动作：${action}`);
+        }
+        if (!changed) throw new Error(`未找到或未能修改代码块节点 ${localNodeId}`);
+
+        const nextSource = hasHeading
+          ? serializeOutlineNodes(parsedDoc.root).join(parsedDoc.eol)
+          : serializeMindMapDocument(parsedDoc).replace(/\r?\n$/, '');
+        await tano.documents.edit(
+          doc.id,
+          [{ from: context.contentFrom, to: context.contentTo, insert: nextSource }],
+          doc.hash,
+        );
+        return { message };
+      });
+    },
+  };
+
+  const unregBlockTree = tano.views.registerUiTreeProvider?.('block', blockUiTreeProvider);
   const unregEditorTree = tano.views.registerUiTreeProvider?.('editor', editorUiTreeProvider);
   const unregPreviewTree = tano.views.registerUiTreeProvider?.('preview', previewUiTreeProvider);
 
@@ -1154,8 +1261,10 @@ export default async function activate(tano: TanoPluginApi) {
     unsubEvents();
     unsubPreviewMsg();
     unsubEditorMsg();
+    unregBlockTree?.();
     unregEditorTree?.();
     unregPreviewTree?.();
+    blockSelectedIds.clear();
   });
 
   // Initial lightweight setup

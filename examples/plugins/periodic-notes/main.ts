@@ -3,12 +3,16 @@ import type {
   PluginAssistantContextResult,
   PluginDocumentEntry,
   PluginJson,
+  PluginViewNode,
   TanoPluginApi,
 } from '@tano/protocol/plugin-sdk';
 import {
   PERIOD_LABELS,
+  PERIOD_SETTING_PREFIX,
   basenameWithoutExtension,
   buildNavState,
+  buildPeriodicTemplateVariables,
+  buildTemplateSettingsView,
   computeCaptureEdit,
   defaultTemplateForPeriod,
   ensurePeriodicFrontmatter,
@@ -32,6 +36,7 @@ import {
   type PeriodicNavState,
   type PeriodicNotesSettings,
   type PeriodicPeriod,
+  type WorkspaceTemplateOption,
 } from './model';
 
 const DAILY_CONTEXT_MAX_BYTES = 8000;
@@ -113,6 +118,65 @@ async function readDailyAgenda(tano: TanoPluginApi, dateStr: string): Promise<st
     // Optional dependency on tano.plans: degrade silently when unavailable.
     return '';
   }
+}
+
+async function isTemplatesServiceAvailable(
+  tano: TanoPluginApi,
+  service: 'list' | 'render',
+): Promise<boolean> {
+  try {
+    return Boolean(await tano.services.available('templates', service));
+  } catch {
+    return false;
+  }
+}
+
+async function listWorkspaceTemplates(
+  tano: TanoPluginApi,
+): Promise<{ available: boolean; templates: WorkspaceTemplateOption[]; error?: string }> {
+  const available = await isTemplatesServiceAvailable(tano, 'list');
+  if (!available) return { available: false, templates: [] };
+  try {
+    const response = await tano.services.call<{ templates?: WorkspaceTemplateOption[] }>(
+      'templates',
+      'list',
+      { shape: 'page' },
+    );
+    const items = Array.isArray(response?.templates) ? response.templates : [];
+    return { available: true, templates: items };
+  } catch (error) {
+    return {
+      available: true,
+      templates: [],
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+async function renderWithTemplatesService(
+  tano: TanoPluginApi,
+  payload: {
+    templateId?: string;
+    content?: string;
+    variables: Record<string, string>;
+    weekStart: 'monday' | 'sunday';
+    now: Date;
+  },
+): Promise<string | null> {
+  if (!(await isTemplatesServiceAvailable(tano, 'render'))) {
+    return null;
+  }
+  const response = await tano.services.call<{ content?: string }>('templates', 'render', {
+    ...(payload.templateId ? { templateId: payload.templateId } : {}),
+    ...(payload.content !== undefined ? { content: payload.content } : {}),
+    variables: payload.variables,
+    weekStart: payload.weekStart,
+    now: payload.now.toISOString(),
+  });
+  if (response && typeof response === 'object' && typeof response.content === 'string') {
+    return response.content;
+  }
+  return null;
 }
 
 async function loadTemplateSource(
@@ -204,29 +268,63 @@ export default async function activate(tano: TanoPluginApi) {
       };
     }
 
-    const { source, warning } = await loadTemplateSource(tano, period, settings);
+    const now = options?.now ?? new Date();
     const agenda = period === 'day' ? await readDailyAgenda(tano, canonicalDate) : '';
-    const rendered = renderPeriodicTemplate(source, {
+    const title = basenameWithoutExtension(path);
+    const renderOptions = {
       period,
       date: anchor,
-      title: basenameWithoutExtension(path),
+      title,
       weekStart: settings.weekStart,
-      now: options?.now ?? new Date(),
+      now,
       agenda,
-    });
-    const content = ensurePeriodicFrontmatter(rendered, period, canonicalDate);
-    let created: { id: string; path: string };
-    try {
-      created = await tano.documents.create(path, content);
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error);
-      const slash = path.lastIndexOf('/');
-      if (slash > 0 && msg.includes('目标文件夹不存在')) {
-        const folder = path.slice(0, slash);
-        throw new Error(`目标文件夹「${folder}」不存在，请先在工作区创建该文件夹或在设置中调整文件夹路径`);
+    };
+    const variables = buildPeriodicTemplateVariables(renderOptions);
+
+    let rendered: string | undefined;
+    let warning: string | undefined;
+
+    // Path 1: Workspace/builtin template ID via optional `templates.render` capability.
+    if (cfg.templateId) {
+      try {
+        const viaService = await renderWithTemplatesService(tano, {
+          templateId: cfg.templateId,
+          variables,
+          weekStart: settings.weekStart,
+          now,
+        });
+        if (viaService !== null) {
+          rendered = viaService;
+        } else {
+          warning = `文档模板模块未启用，模板「${cfg.templateId}」已退回普通模板文件或内置默认模板`;
+        }
+      } catch {
+        warning = `未能渲染工作区模板「${cfg.templateId}」，已退回普通模板文件或内置默认模板`;
       }
-      throw error;
     }
+
+    // Path 2: Ordinary Markdown template file or built-in default template.
+    // Preferentially renders through `templates.render` (for shared variable providers),
+    // falling back to local `renderPeriodicTemplate` when `tano.templates` is absent.
+    if (rendered === undefined) {
+      const loaded = await loadTemplateSource(tano, period, settings);
+      if (loaded.warning) {
+        warning = warning ? `${warning}；${loaded.warning}` : loaded.warning;
+      }
+      try {
+        const viaService = await renderWithTemplatesService(tano, {
+          content: loaded.source,
+          variables,
+          weekStart: settings.weekStart,
+          now,
+        });
+        rendered = viaService ?? renderPeriodicTemplate(loaded.source, renderOptions);
+      } catch {
+        rendered = renderPeriodicTemplate(loaded.source, renderOptions);
+      }
+    }
+    const content = ensurePeriodicFrontmatter(rendered, period, canonicalDate);
+    const created = await tano.documents.create(path, content, { createParents: true });
     return {
       fileId: created.id,
       path: created.path,
@@ -292,7 +390,9 @@ export default async function activate(tano: TanoPluginApi) {
         path = existing.path;
       } else {
         const title = basenameWithoutExtension(mdPath);
-        const createdDoc = await tano.documents.create(mdPath, `# ${title}\n\n${heading}\n\n${line}\n`);
+        const createdDoc = await tano.documents.create(mdPath, `# ${title}\n\n${heading}\n\n${line}\n`, {
+          createParents: true,
+        });
         return { fileId: createdDoc.id, path: createdDoc.path, heading, line, created: true };
       }
     }
@@ -389,6 +489,95 @@ export default async function activate(tano: TanoPluginApi) {
         heading: chosen.heading,
       });
       await tano.ui.toast(`已记录到「${result.path}」`, 'success');
+    } catch (error) {
+      await tano.ui.toast(friendlyErrorMessage(error), 'error');
+    }
+  });
+
+  async function refreshTemplateSettingsView() {
+    if (typeof tano.views.render !== 'function') return;
+    try {
+      const state = await listWorkspaceTemplates(tano);
+      const tree = buildTemplateSettingsView(settings, state);
+      await tano.views.render('template-settings', tree as unknown as PluginViewNode);
+    } catch {
+      // Settings view may not be mounted in lightweight runtimes.
+    }
+  }
+
+  async function pickWorkspaceTemplateForPeriod(period: PeriodicPeriod) {
+    const state = await listWorkspaceTemplates(tano);
+    if (!state.available) {
+      await tano.ui.toast('文档模板模块未启用，请在设置中填写普通 Markdown 模板文件路径', 'warning');
+      await refreshTemplateSettingsView();
+      return;
+    }
+    const items = [
+      {
+        id: '__clear__',
+        label: '不使用工作区模板（退回普通模板文件或默认模板）',
+        detail: settings.periods[period].template
+          ? `当前普通模板文件：${settings.periods[period].template}`
+          : '使用周期笔记自带默认模板',
+      },
+      ...state.templates.map((tpl) => ({
+        id: tpl.id,
+        label: `${tpl.source === 'workspace' ? '[工作区]' : '[内置]'} ${tpl.name}`,
+        detail: tpl.variables.length ? `变量：${tpl.variables.join(', ')}` : '无自定义变量',
+      })),
+    ];
+    const picked = await tano.ui.pick({
+      title: `选择${PERIOD_LABELS[period]}模板`,
+      placeholder: '搜索工作区或内置单页模板…',
+      items,
+    });
+    if (!picked) return;
+    const nextId = picked === '__clear__' ? '' : picked;
+    const settingKey = `${PERIOD_SETTING_PREFIX[period]}.template-id`;
+    await tano.settings.set(settingKey, nextId);
+    await refreshSettings();
+    await refreshTemplateSettingsView();
+    if (nextId) {
+      const matched = state.templates.find((item) => item.id === nextId);
+      await tano.ui.toast(`已将${PERIOD_LABELS[period]}模板设为「${matched?.name ?? nextId}」`, 'success');
+    } else {
+      await tano.ui.toast(`已清除${PERIOD_LABELS[period]}工作区模板，将使用普通模板文件或默认模板`, 'info');
+    }
+  }
+
+  await tano.commands.register('choose-template', async () => {
+    try {
+      const periodPicked = await tano.ui.pick({
+        title: '选择要配置模板的周期类型',
+        items: (['day', 'week', 'month', 'year'] as PeriodicPeriod[]).map((period) => ({
+          id: period,
+          label: PERIOD_LABELS[period],
+          detail: settings.periods[period].templateId
+            ? `已选模板 ID：${settings.periods[period].templateId}`
+            : settings.periods[period].template || '自带默认模板',
+        })),
+      });
+      if (
+        periodPicked !== 'day' &&
+        periodPicked !== 'week' &&
+        periodPicked !== 'month' &&
+        periodPicked !== 'year'
+      ) {
+        return;
+      }
+      await pickWorkspaceTemplateForPeriod(periodPicked);
+    } catch (error) {
+      await tano.ui.toast(friendlyErrorMessage(error), 'error');
+    }
+  });
+
+  const unsubTemplateSettingsAction = tano.views.onAction?.('template-settings', async ({ action }) => {
+    try {
+      if (action === 'select-day') await pickWorkspaceTemplateForPeriod('day');
+      else if (action === 'select-week') await pickWorkspaceTemplateForPeriod('week');
+      else if (action === 'select-month') await pickWorkspaceTemplateForPeriod('month');
+      else if (action === 'select-year') await pickWorkspaceTemplateForPeriod('year');
+      else if (action === 'refresh-templates') await refreshTemplateSettingsView();
     } catch (error) {
       await tano.ui.toast(friendlyErrorMessage(error), 'error');
     }
@@ -605,6 +794,7 @@ export default async function activate(tano: TanoPluginApi) {
       if (event.type === 'workspace.changed') {
         activeFileId = event.fileId;
         await refreshNavForFile(event.fileId);
+        await refreshTemplateSettingsView();
         return;
       }
       if (event.type === 'documents.changed') {
@@ -619,15 +809,18 @@ export default async function activate(tano: TanoPluginApi) {
   const unsubSettings = tano.settings.onDidChange(async () => {
     await refreshSettings();
     await refreshNavForFile(activeFileId);
+    await refreshTemplateSettingsView();
   });
 
   tano.lifecycle.onDeactivate(() => {
+    unsubTemplateSettingsAction?.();
     unsubMessage();
     unsubUiTree?.();
     unsubEvents();
     unsubSettings();
   });
 
-  // Initial sync for currently open document.
+  // Initial sync for currently open document and template settings view.
   await refreshNavForFile();
+  await refreshTemplateSettingsView();
 }

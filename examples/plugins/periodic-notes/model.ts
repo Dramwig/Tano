@@ -8,6 +8,15 @@ export interface PeriodConfig {
   folder: string;
   format: string;
   template: string;
+  templateId: string;
+}
+
+export interface WorkspaceTemplateOption {
+  id: string;
+  name: string;
+  shape: 'page' | 'pages' | 'folder';
+  source: 'builtin' | 'workspace';
+  variables: string[];
 }
 
 export interface PeriodicNotesSettings {
@@ -80,13 +89,20 @@ export const PERIOD_LABELS: Readonly<Record<PeriodicPeriod, string>> = Object.fr
   year: '年记',
 });
 
+export const PERIOD_SETTING_PREFIX: Readonly<Record<PeriodicPeriod, string>> = Object.freeze({
+  day: 'daily',
+  week: 'weekly',
+  month: 'monthly',
+  year: 'yearly',
+});
+
 export const DEFAULT_SETTINGS: PeriodicNotesSettings = {
   weekStart: 'monday',
   periods: {
-    day: { enabled: true, folder: '', format: 'YYYY-MM-DD', template: '' },
-    week: { enabled: true, folder: '', format: 'YYYY-[W]ww', template: '' },
-    month: { enabled: true, folder: '', format: 'YYYY-MM', template: '' },
-    year: { enabled: true, folder: '', format: 'YYYY', template: '' },
+    day: { enabled: true, folder: '', format: 'YYYY-MM-DD', template: '', templateId: '' },
+    week: { enabled: true, folder: '', format: 'YYYY-[W]ww', template: '', templateId: '' },
+    month: { enabled: true, folder: '', format: 'YYYY-MM', template: '', templateId: '' },
+    year: { enabled: true, folder: '', format: 'YYYY', template: '', templateId: '' },
   },
   capture: {
     heading: '## 记录',
@@ -133,6 +149,7 @@ export function resolveSettings(raw?: Record<string, unknown> | null): PeriodicN
     folder: normalizeFolderPath(str(`${prefix}.folder`, fallback.folder)),
     format: str(`${prefix}.format`, fallback.format) || fallback.format,
     template: normalizeRelativePath(str(`${prefix}.template`, fallback.template)),
+    templateId: str(`${prefix}.template-id`, str(`${prefix}.templateId`, fallback.templateId)),
   });
 
   return {
@@ -624,6 +641,24 @@ export interface RenderPeriodicTemplateOptions {
   agenda?: string;
 }
 
+export function buildPeriodicTemplateVariables(
+  options: RenderPeriodicTemplateOptions,
+): Record<string, string> {
+  const anchor = parseLocalDate(options.date);
+  const now = options.now ?? new Date();
+  const weekInfo = getWeekInfo(anchor, options.weekStart);
+  return {
+    date: formatLocalDate(anchor),
+    time: formatLocalTime(now),
+    title: options.title,
+    weekday: WEEKDAYS_ZH[anchor.getDay()]!,
+    week: `${pad4(weekInfo.weekYear)}-W${pad2(weekInfo.week)}`,
+    yesterday: formatLocalDate(addDays(anchor, -1)),
+    tomorrow: formatLocalDate(addDays(anchor, 1)),
+    agenda: options.agenda ?? '',
+  };
+}
+
 /**
  * Renders periodic template variables:
  * `{{date}}`, `{{time}}`, `{{title}}`, `{{weekday}}`, `{{week}}`,
@@ -636,17 +671,7 @@ export function renderPeriodicTemplate(
 ): string {
   const anchor = parseLocalDate(options.date);
   const now = options.now ?? new Date();
-  const weekInfo = getWeekInfo(anchor, options.weekStart);
-  const values: Record<string, string> = {
-    date: formatLocalDate(anchor),
-    time: formatLocalTime(now),
-    title: options.title,
-    weekday: WEEKDAYS_ZH[anchor.getDay()]!,
-    week: `${pad4(weekInfo.weekYear)}-W${pad2(weekInfo.week)}`,
-    yesterday: formatLocalDate(addDays(anchor, -1)),
-    tomorrow: formatLocalDate(addDays(anchor, 1)),
-    agenda: options.agenda ?? '',
-  };
+  const values = buildPeriodicTemplateVariables(options);
 
   return template.replace(TEMPLATE_VAR_RE, (full, name: string, formatArg?: string) => {
     if (name === 'date' && formatArg !== undefined) {
@@ -660,6 +685,73 @@ export function renderPeriodicTemplate(
     }
     return full;
   });
+}
+
+export interface TemplateSettingsViewNode {
+  type: 'text' | 'heading' | 'code' | 'button' | 'table' | 'stack';
+  text?: string;
+  label?: string;
+  action?: string;
+  columns?: string[];
+  rows?: string[][];
+  children?: TemplateSettingsViewNode[];
+}
+
+export function buildTemplateSettingsView(
+  settings: PeriodicNotesSettings,
+  state: {
+    available: boolean;
+    templates: readonly WorkspaceTemplateOption[];
+    error?: string;
+  },
+): TemplateSettingsViewNode {
+  if (!state.available) {
+    return {
+      type: 'stack',
+      children: [
+        {
+          type: 'text',
+          text: '文档模板模块（tano.templates）当前未启用，已自动退回普通 Markdown 模板文件路径与自带默认模板。',
+        },
+      ],
+    };
+  }
+
+  const byId = new Map(state.templates.map((item) => [item.id, item]));
+  const periods: PeriodicPeriod[] = ['day', 'week', 'month', 'year'];
+  const rows = periods.map((period) => {
+    const cfg = settings.periods[period];
+    let currentLabel = '自带默认模板';
+    if (cfg.templateId) {
+      const matched = byId.get(cfg.templateId);
+      currentLabel = matched
+        ? `${matched.source === 'workspace' ? '[工作区]' : '[内置]'} ${matched.name}`
+        : `模板 ID：${cfg.templateId}（未找到）`;
+    } else if (cfg.template) {
+      currentLabel = `普通文件：${cfg.template}`;
+    }
+    return [PERIOD_LABELS[period], cfg.enabled ? '已启用' : '未启用', currentLabel];
+  });
+
+  const children: TemplateSettingsViewNode[] = [
+    {
+      type: 'text',
+      text: `可直接从文档模板模块选用工作区或内置单页模板（当前可用 ${state.templates.length} 个）。选择后将优先通过 templates.render 渲染；停用文档模板模块时自动退回普通模板文件或默认模板。`,
+    },
+    ...(state.error ? [{ type: 'text' as const, text: `提示：${state.error}` }] : []),
+    {
+      type: 'table',
+      columns: ['周期', '状态', '当前模板'],
+      rows,
+    },
+    { type: 'button', label: '选择每日笔记模板', action: 'select-day' },
+    { type: 'button', label: '选择每周笔记模板', action: 'select-week' },
+    { type: 'button', label: '选择每月笔记模板', action: 'select-month' },
+    { type: 'button', label: '选择每年笔记模板', action: 'select-year' },
+    { type: 'button', label: '刷新模板列表', action: 'refresh-templates' },
+  ];
+
+  return { type: 'stack', children };
 }
 
 /** Parses `capture.targets` string-list entries (`路径 :: 标题`, `路径 | 标题`, or `路径`). */

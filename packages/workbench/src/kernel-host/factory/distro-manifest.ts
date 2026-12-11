@@ -209,6 +209,7 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
       enabledByDefault: true,
       order: 70,
       requires: [cap.fileHandlers, cap.topbarItems, cap.commands, cap.uiTreeProviders],
+      provides: ['data-tables.query', 'data-tables.list'],
     },
     {
       id: 'tano.folder-home',
@@ -562,7 +563,11 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
       enabledByDefault: false,
       order: 169,
       provides: ['tano.service.charts.render'],
-      requires: [{ name: 'tano.objects.read', optional: true }],
+      requires: [
+        { name: 'tano.objects.read', optional: true },
+        { name: 'data-tables.query', optional: true },
+        { name: 'data-tables.list', optional: true },
+      ],
       sandboxLoader: createPluginV2DistroSandboxLoader({
         id: 'charts',
         expectedDigest: pinned('charts'),

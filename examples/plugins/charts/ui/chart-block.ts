@@ -65,7 +65,7 @@ interface ResolvedSourceEntry {
   code?: string;
   warnings?: string[];
   meta?: {
-    kind: 'table' | 'objects';
+    kind: 'table' | 'objects' | 'data-table';
     label?: string;
     loaded?: number;
     truncated?: boolean;
@@ -169,6 +169,9 @@ function hexWithAlpha(hex: string, alpha: number): string {
 function computeRequestKey(fileId: string, spec: ChartSpec): string | null {
   if (spec.source?.table) {
     return `table:${fileId}:${JSON.stringify(spec.source.table)}`;
+  }
+  if (spec.source?.dataTable) {
+    return `dataTable:${JSON.stringify(spec.source.dataTable)}`;
   }
   if (spec.source?.objects) {
     return `objects:${JSON.stringify(spec.source.objects)}`;
@@ -869,9 +872,19 @@ export default function mount(api: TanoPluginViewApi) {
       const entry = requestKey ? currentState.data?.datasets?.[requestKey] : undefined;
 
       if (!entry) {
-        badgeEl.textContent = spec.source.table ? '读取表格中…' : '查询对象中…';
+        badgeEl.textContent = spec.source.table
+          ? '读取表格中…'
+          : spec.source.dataTable
+            ? '读取数据表中…'
+            : '查询对象中…';
         warningsEl.hidden = true;
-        showStatus(spec.source.table ? '正在读取文档表格数据…' : '正在聚合工作区对象数据…');
+        showStatus(
+          spec.source.table
+            ? '正在读取文档表格数据…'
+            : spec.source.dataTable
+              ? '正在查询工作区数据表…'
+              : '正在聚合工作区对象数据…',
+        );
         requestExternalData(spec);
         return;
       }
@@ -882,9 +895,17 @@ export default function mount(api: TanoPluginViewApi) {
       }
 
       if (entry.status === 'error') {
-        badgeEl.textContent = spec.source.table ? '表格数据源' : '对象数据源';
+        badgeEl.textContent = spec.source.table
+          ? '表格数据源'
+          : spec.source.dataTable
+            ? '数据表数据源'
+            : '对象数据源';
         warningsEl.hidden = true;
-        showErrors('数据源加载失败：', [{ line: 0, message: entry.error || '无法加载外部数据源' }]);
+        if (entry.code === 'PROVIDER_UNAVAILABLE' || entry.code === 'UNAVAILABLE') {
+          showStatus(entry.error || '所需数据源模块当前未启用，请启用后重试。');
+        } else {
+          showErrors('数据源加载失败：', [{ line: 0, message: entry.error || '无法加载外部数据源' }]);
+        }
         return;
       }
 
@@ -905,7 +926,9 @@ export default function mount(api: TanoPluginViewApi) {
       badgeEl.textContent =
         entry.meta?.kind === 'table'
           ? `表格 · ${entry.meta.label ?? ''}`
-          : `对象 · ${entry.meta?.loaded ?? 0} 条`;
+          : entry.meta?.kind === 'data-table'
+            ? `数据表 · ${entry.meta.label ?? ''} · ${entry.meta.loaded ?? 0} 行`
+            : `对象 · ${entry.meta?.loaded ?? 0} 条`;
 
       const allWarnings = [...parsed.warnings, ...(entry.warnings ?? [])];
       if (allWarnings.length > 0) {

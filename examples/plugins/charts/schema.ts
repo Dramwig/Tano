@@ -29,6 +29,33 @@ export type LegendPosition = (typeof LEGEND_POSITIONS)[number];
 export const OBJECT_AGGREGATES = ['count', 'sum', 'avg', 'min', 'max'] as const;
 export type ObjectAggregate = (typeof OBJECT_AGGREGATES)[number];
 
+export const DATA_TABLE_FILTER_OPERATORS = [
+  'eq',
+  'ne',
+  'contains',
+  'empty',
+  'notEmpty',
+  'gt',
+  'lt',
+] as const;
+export type DataTableFilterOperator = (typeof DATA_TABLE_FILTER_OPERATORS)[number];
+
+export interface ChartDataTableFilter {
+  field: string;
+  operator: DataTableFilterOperator;
+  value?: string | number | boolean | null;
+}
+
+export interface ChartDataTableSource {
+  dataTable: string;
+  view?: string;
+  groupBy: string;
+  aggregate: ObjectAggregate;
+  valueField?: string;
+  filters?: ChartDataTableFilter[];
+  sort?: 'label' | 'asc' | 'desc';
+}
+
 export interface ChartPoint {
   x: number;
   y: number;
@@ -58,6 +85,7 @@ export interface ChartObjectsSource {
 
 export interface ChartSourceSpec {
   table?: ChartTableSource;
+  dataTable?: ChartDataTableSource;
   objects?: ChartObjectsSource;
 }
 
@@ -287,21 +315,128 @@ function validateSpecInternal(
           source = { table: tableSpec };
         } else if (typeof srcRec.table === 'object' && !Array.isArray(srcRec.table)) {
           const nested = srcRec.table as Record<string, unknown>;
-          const selector = nested.selector ?? nested.index ?? nested.heading ?? nested.name;
-          if (typeof selector !== 'string' && typeof selector !== 'number') {
-            pushError(['source', 'table'], 'source.table 需提供表格序号（如 1、第一个表格）或上方标题文字');
-          } else {
+          if (Object.prototype.hasOwnProperty.call(nested, 'dataTable')) {
+            const dtRef = typeof nested.dataTable === 'string' ? nested.dataTable.trim() : '';
+            if (!dtRef) {
+              pushError(['source', 'table', 'dataTable'], 'source.table.dataTable 必须填写数据表路径或文件 ID');
+            }
+            const rawView = nested.view ?? nested.viewId;
+            let view: string | undefined;
+            if (rawView !== undefined && rawView !== null && rawView !== '') {
+              if (typeof rawView !== 'string' || !rawView.trim()) {
+                pushError(['source', 'table', 'view'], 'source.table.view 必须是非空视图名称或视图 ID');
+              } else {
+                view = rawView.trim();
+              }
+            }
+            const groupBy = typeof nested.groupBy === 'string' ? nested.groupBy.trim() : '';
+            if (!groupBy) {
+              pushError(['source', 'table', 'groupBy'], 'source.table.groupBy 为必填字段（分组列名或列 ID）');
+            }
+            const rawAgg =
+              nested.aggregate === undefined || nested.aggregate === null
+                ? 'count'
+                : typeof nested.aggregate === 'string'
+                  ? nested.aggregate.trim().toLowerCase()
+                  : '';
+            if (!(OBJECT_AGGREGATES as readonly string[]).includes(rawAgg)) {
+              pushError(
+                ['source', 'table', 'aggregate'],
+                `不支持的聚合方式「${String(nested.aggregate)}」，可选值：${OBJECT_AGGREGATES.join(' | ')}`,
+              );
+            }
+            const aggregate = ((OBJECT_AGGREGATES as readonly string[]).includes(rawAgg)
+              ? rawAgg
+              : 'count') as ObjectAggregate;
+            const rawValueField = nested.valueField ?? nested.value;
+            const valueField =
+              typeof rawValueField === 'string' && rawValueField.trim()
+                ? rawValueField.trim()
+                : undefined;
+            if (aggregate !== 'count' && !valueField) {
+              pushError(
+                ['source', 'table', 'valueField'],
+                `聚合方式为 ${aggregate} 时必须提供 source.table.valueField（数值或公式列名/列 ID）`,
+              );
+            }
+            let filters: ChartDataTableFilter[] | undefined;
+            if (nested.filters !== undefined && nested.filters !== null) {
+              if (!Array.isArray(nested.filters)) {
+                pushError(['source', 'table', 'filters'], 'source.table.filters 必须是筛选条件数组');
+              } else {
+                filters = [];
+                for (let idx = 0; idx < nested.filters.length; idx++) {
+                  const item = nested.filters[idx];
+                  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+                    pushError(['source', 'table', 'filters', idx], '筛选条件必须是对象（包含 field、operator）');
+                    continue;
+                  }
+                  const fRec = item as Record<string, unknown>;
+                  const fField = typeof fRec.field === 'string' ? fRec.field.trim() : '';
+                  const fOp = typeof fRec.operator === 'string' ? fRec.operator.trim() : '';
+                  if (!fField) {
+                    pushError(['source', 'table', 'filters', idx, 'field'], '筛选条件缺少 field');
+                  }
+                  if (!(DATA_TABLE_FILTER_OPERATORS as readonly string[]).includes(fOp)) {
+                    pushError(
+                      ['source', 'table', 'filters', idx, 'operator'],
+                      `不支持的筛选运算符「${String(fRec.operator)}」，可选值：${DATA_TABLE_FILTER_OPERATORS.join(' | ')}`,
+                    );
+                  }
+                  const fVal = fRec.value;
+                  if (
+                    fVal !== undefined &&
+                    fVal !== null &&
+                    typeof fVal !== 'string' &&
+                    typeof fVal !== 'number' &&
+                    typeof fVal !== 'boolean'
+                  ) {
+                    pushError(['source', 'table', 'filters', idx, 'value'], '筛选值必须是标量值');
+                  } else if (fField && (DATA_TABLE_FILTER_OPERATORS as readonly string[]).includes(fOp)) {
+                    filters.push({
+                      field: fField,
+                      operator: fOp as DataTableFilterOperator,
+                      ...(fVal !== undefined ? { value: fVal as string | number | boolean | null } : {}),
+                    });
+                  }
+                }
+              }
+            }
+            const sortRaw = typeof nested.sort === 'string' ? nested.sort.trim().toLowerCase() : undefined;
+            if (sortRaw && sortRaw !== 'label' && sortRaw !== 'asc' && sortRaw !== 'desc') {
+              pushError(['source', 'table', 'sort'], 'source.table.sort 可选值：label | asc | desc');
+            }
             source = {
-              table: {
-                table: selector,
-                ...(typeof nested.labelColumn === 'string' || typeof nested.labelColumn === 'number'
-                  ? { labelColumn: nested.labelColumn }
-                  : {}),
-                ...(Array.isArray(nested.valueColumns)
-                  ? { valueColumns: nested.valueColumns.filter((v) => typeof v === 'string' || typeof v === 'number') }
-                  : {}),
+              dataTable: {
+                dataTable: dtRef,
+                ...(view ? { view } : {}),
+                groupBy: groupBy || '',
+                aggregate,
+                ...(valueField ? { valueField } : {}),
+                ...(filters && filters.length > 0 ? { filters } : {}),
+                ...(sortRaw === 'label' || sortRaw === 'asc' || sortRaw === 'desc' ? { sort: sortRaw } : {}),
               },
             };
+          } else {
+            const selector = nested.selector ?? nested.index ?? nested.heading ?? nested.name;
+            if (typeof selector !== 'string' && typeof selector !== 'number') {
+              pushError(
+                ['source', 'table'],
+                'source.table 需提供表格序号/上方标题文字，或数据表配置 { dataTable, groupBy, aggregate }',
+              );
+            } else {
+              source = {
+                table: {
+                  table: selector,
+                  ...(typeof nested.labelColumn === 'string' || typeof nested.labelColumn === 'number'
+                    ? { labelColumn: nested.labelColumn }
+                    : {}),
+                  ...(Array.isArray(nested.valueColumns)
+                    ? { valueColumns: nested.valueColumns.filter((v) => typeof v === 'string' || typeof v === 'number') }
+                    : {}),
+                },
+              };
+            }
           }
         } else {
           pushError(['source', 'table'], 'source.table 必须是表格序号或标题文字');
@@ -750,6 +885,8 @@ export function serializeChartSpecToYaml(spec: ChartSpec, headerComment?: string
         ...(spec.source.table.labelColumn !== undefined ? { labelColumn: spec.source.table.labelColumn } : {}),
         ...(spec.source.table.valueColumns ? { valueColumns: spec.source.table.valueColumns } : {}),
       };
+    } else if (spec.source.dataTable) {
+      plain.source = { table: spec.source.dataTable };
     } else if (spec.source.objects) {
       plain.source = { objects: spec.source.objects };
     }

@@ -2,7 +2,7 @@
 
 Tano 出厂沙箱模块（`origin: factory`、`domain: sandboxed`，默认不启用，可在市场「内置插件」中按需开启）。
 
-在 Markdown 文档中使用 ` ```chart ` 围栏代码块与简洁的 YAML 语法绘制交互式图表，支持**内联数据**、**文档内 Markdown 表格**与**工作区对象聚合**三种数据源，同时通过 `charts.render`（内核能力 `tano.service.charts.render`）向其他模块与同页助手提供可复用的 SVG / PNG 图表渲染能力。
+在 Markdown 文档中使用 ` ```chart ` 围栏代码块与简洁的 YAML 语法绘制交互式图表，支持**内联数据**、**文档内 Markdown 表格**、**`.table.json` 工作区数据表**与**工作区对象聚合**四种数据源，同时通过 `charts.render`（内核能力 `tano.service.charts.render`）向其他模块与同页助手提供可复用的 SVG / PNG 图表渲染能力。
 
 ---
 
@@ -13,7 +13,7 @@ Tano 出厂沙箱模块（`origin: factory`、`domain: sandboxed`，默认不启
 | 模块 ID | `charts` |
 | 来源与执行域 | `origin: factory`，`domain: sandboxed`（Worker + 双层隔离 iframe），默认不启用 |
 | 提供能力（`provides`） | `charts.render`（Plugin V2 服务 `render` → 内核能力 `tano.service.charts.render`）：输入与代码块一致的 JSON/YAML spec 与可选数据，输出 SVG 或 PNG（base64） |
-| 依赖能力（`requires`） | `tano.objects.read`（`optional: true`）：仅 `source.objects` 需要；缺席或无权限时块内给出明确中文提示，不影响内联与表格数据源 |
+| 依赖能力（`requires`） | `tano.objects.read`（`optional: true`）：仅 `source.objects` 需要；`data-tables.query` / `data-tables.list`（`optional: true`，由 `tano.data-tables` 通过能力桥对沙箱开放）：仅 `source.table.dataTable` 需要；提供者缺席或无权限时块内给出明确中文提示，不影响其他数据源 |
 | 卸载降级 | `chart` 围栏代码块自动回退为普通 Markdown 代码块，YAML 源码与注释完整保留，工作区文件无任何修改；依赖 `charts.render` 的模块通过 `services.available('charts', 'render')` 检测到 `false` 后优雅隐藏图表入口 |
 
 ### 权限清单与理由
@@ -25,7 +25,7 @@ Tano 出厂沙箱模块（`origin: factory`、`domain: sandboxed`，默认不启
 | `documents.write` | 执行 `/图表` 斜杠命令、「从光标处表格生成图表」命令及助手工具 `insert_chart` 时写入 ` ```chart ` 代码块（始终校验基线 hash 或走单步可撤销插入） |
 | `objects.read` | 解析 `source.objects` 时通过 `objects.query` 分页读取并聚合工作区对象；无权限或对象模块停用时返回明确中文提示 |
 
-> 说明：因当前宿主 `pluginWorkbenchCodeBlockRenderers` 仅挂载处于 `running` 态的插件且协议暂无 `onCodeBlock:<lang>` 激活事件，本模块声明了 `onStartup` 以确保启用后打开含 ` ```chart ` 的文档即可直接渲染；未启用时零冷启动开销。
+> 说明：本模块声明 `onCodeBlock:chart`、`onSlashCommand:insert-chart` 以及命令、视图、助手工具与服务按需激活事件，不使用 `onStartup`。启用后在未打开含 ` ```chart ` 代码块的文档或未触发其他入口前保持待唤醒态（`idle`），零启动开销。
 
 ---
 
@@ -49,14 +49,27 @@ series:
   - name: 支出
     data: [80, 110, 95, 130]
 
-# 方式二 / 三：外部数据源（可选，与 labels/series 二选一；table 与 objects 二选一）
+# 方式二 / 三 / 四：外部数据源（可选，与 labels/series 二选一；table 与 objects 二选一）
 source:
   # 方式二：读取当前文档中的 Markdown 表格
   table: 第一个表格    # 支持：1 / "第一个表格" / "第2个表格" / "最后一个表格" / 表格上方标题文字
   # labelColumn: 0    # 可选：标签列索引（从 0 起）或列名，默认第 0 列
   # valueColumns: [1, 2] # 可选：数值列索引或列名数组，默认自动识别所有数值列
 
-  # 方式三：分页聚合工作区对象（需 objects.read 权限）
+  # 方式三：读取工作区 .table.json 数据表（可选依赖 data-tables.query / data-tables.list）
+  # table:
+  #   dataTable: 配件选择.table.json  # 数据表相对路径、文件 ID（6 位十六进制）或表名
+  #   view: 最终配置                  # 可选：复用指定视图 ID 或视图名称的筛选条件
+  #   groupBy: status                 # 必填：分组列 ID 或列名
+  #   aggregate: sum                  # 可选：count（默认）| sum | avg | min | max
+  #   valueField: cost                # sum / avg / min / max 时必填的数值或公式列 ID / 列名
+  #   filters:                        # 可选：附加筛选条件（与视图筛选取交集）
+  #     - field: price
+  #       operator: gt                # eq | ne | contains | empty | notEmpty | gt | lt
+  #       value: 100
+  #   sort: desc                      # 可选：desc（默认）| asc | label
+
+  # 方式四：分页聚合工作区对象（需 objects.read 权限）
   # objects:
   #   type: event         # 可选：按对象类型筛选
   #   groupBy: status     # 必填：内置字段（type / name / archived）或对象属性名
@@ -86,7 +99,7 @@ options:
 - 完整识别 GFM 对齐行（`:---`、`:---:`、`---:`、`---`）与转义管道符 `\|`。
 - 自动解析千分位数字（`1,234.56`、`-1,000`）、百分号（`45.2%`，当所有数值列均为百分比时自动附加 `%` 单位）、货币符号前缀（`¥3,400`、`$500`）与行内格式（`**2,345**`）。
 - 空单元格与占位符（空字符串、`-`、`—`、`N/A`、`null`、`暂无`）解析为 `null`，避免错误补零。
-- 订阅 `documents.changed` 与 `objects.changed` 并做 220 ms 防抖合并，文档表格或对象变动后自动刷新图表。
+- 订阅 `documents.changed`、`objects.changed` 与 `workspace.changed` 并做 220 ms 防抖合并，文档表格、`.table.json` 数据表或对象变动（以及 `tano.data-tables` 启停）后自动刷新图表。
 
 ---
 
@@ -114,18 +127,14 @@ options:
   }
   ```
 - **同页助手工具（`assistantTools`）**：
-  - `render_chart`（`read`）：支持内联数据、`source.table`、`source.objects`，直接返回 SVG / PNG（base64 + `dataUrl`）与摘要。
+  - `render_chart`（`read`）：支持内联数据、`source.table`（Markdown 表格与 `.table.json` 数据表）、`source.objects`，直接返回 SVG / PNG（base64 + `dataUrl`）与摘要。
   - `insert_chart`（`write`，经提案确认）：在光标处或指定文档末尾插入校验通过的 ` ```chart ` 代码块。
 
 ---
 
 ## 已知限制与缺口
 
-1. **数据表（`.table.json`）暂不可作为数据源**：当前插件 SDK 的文档 API（`documents.read` / `documents.query`）明确排除 `.table.json` 与 `.tano/` 内部文件，沙箱模块无法直接读取数据表行数据。
-   - **架构建议**：建议由受信出厂模块 `tano.data-tables` 通过 F0 能力桥提供一个只读领域能力 **`data-tables.query`**（`sandbox: { enabled: true, approvalSummary: '只读查询工作区数据表列定义与行记录' }`），支持按表文件 ID / 路径分页返回列 schema 与行记录（受目录白名单 `pathScopes` 与结果体积上限约束）。届时 `charts` 可通过 `usesServices: [{ pluginId: 'data-tables', service: 'query', optional: true }]` 零耦合支持 `source.dataTable`，同页助手与统计类插件也能统一复用。
-2. **AUTP 沙箱 iframe 可见性**：编辑表单内部控件均遵循 AUTP Level 0 语义化 HTML、ARIA 与 `data-autp-id` 标注，且 Worker 注册了 `views.registerUiTreeProvider('chart-block', ...)`。但经浏览器实测，宿主 DOM 编译器无法穿透 `codeBlockRenderer` 的双层 opaque-origin 沙箱 iframe，宿主 `ui.inspect` 仅可见外层 `.tano-plugin-code-block` 容器与「源码」按钮，尚无法直接编入 iframe 内控件；需宿主后续扩展 `codeBlockRenderers` 的 AUTP 桥接。
-3. **停用模块时的即时回退**：停用 `charts` 后，`pluginCodeBlockRenderers` 立即清空且 Worker 立即终止；但在当前已打开的 Markdown 编辑器标签页中，ProseMirror `watch(() => props.codeBlockRenderers)` 仅派发空事务（`docChanged === false`），已挂载的 `code_block` NodeView 需切换文档或触发编辑后才重绘为普通代码块（YAML 源码始终完整保留）。
-4. **缺少 `onCodeBlock:<lang>` 按需激活事件**：协议 `activationEvents` 目前无代码围栏按需激活事件，故启用 `charts` 后通过 `onStartup` 保持就绪。
+1. **AUTP 沙箱 iframe 可见性**：编辑表单内部控件均遵循 AUTP Level 0 语义化 HTML、ARIA 与 `data-autp-id` 标注，且 Worker 注册了 `views.registerUiTreeProvider('chart-block', ...)`。但经浏览器实测，宿主 DOM 编译器无法穿透 `codeBlockRenderer` 的双层 opaque-origin 沙箱 iframe，宿主 `ui.inspect` 仅可见外层 `.tano-plugin-code-block` 容器与「源码」按钮，尚无法直接编入 iframe 内控件；需宿主后续扩展 `codeBlockRenderers` 的 AUTP 桥接。
 
 ---
 

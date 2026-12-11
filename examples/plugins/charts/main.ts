@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { PluginJson, TanoPluginApi, TanoPluginError } from '@tano/workbench/plugin-sdk';
+import { queryAndAggregateDataTable } from './data-table-aggregator';
 import { queryAndAggregateObjects } from './object-aggregator';
 import { renderChartArtifact, type RenderChartRequest } from './render-service';
 import {
@@ -7,8 +8,10 @@ import {
   CHART_TYPE_LABELS,
   DEFAULT_CHART_EXAMPLE_YAML,
   parseChartYaml,
+  patchChartYaml,
   serializeChartSpecToYaml,
   validateChartSpecObject,
+  type ChartDataTableSource,
   type ChartObjectsSource,
   type ChartSpec,
   type ChartTableSource,
@@ -25,7 +28,7 @@ export interface ResolvedSourceEntry {
   code?: string;
   warnings?: string[];
   meta?: {
-    kind: 'table' | 'objects';
+    kind: 'table' | 'objects' | 'data-table';
     label?: string;
     loaded?: number;
     truncated?: boolean;
@@ -35,9 +38,10 @@ export interface ResolvedSourceEntry {
 
 interface TrackedSubscription {
   requestKey: string;
-  kind: 'table' | 'objects';
+  kind: 'table' | 'objects' | 'data-table';
   fileId?: string;
   table?: ChartTableSource;
+  dataTable?: ChartDataTableSource;
   objects?: ChartObjectsSource;
 }
 
@@ -65,6 +69,7 @@ export async function activate(tano: TanoPluginApi) {
   let stateRevision = 0;
   let docTimer: ReturnType<typeof setTimeout> | undefined;
   let objTimer: ReturnType<typeof setTimeout> | undefined;
+  let dataTableTimer: ReturnType<typeof setTimeout> | undefined;
   const dirtyFileIds = new Set<string>();
   let allDocsDirty = false;
   let disposed = false;
@@ -139,6 +144,32 @@ export async function activate(tano: TanoPluginApi) {
       }
     }
 
+    if (sub.kind === 'data-table' && sub.dataTable) {
+      const result = await queryAndAggregateDataTable(tano, sub.dataTable);
+      if (!result.ok) {
+        return {
+          requestKey: sub.requestKey,
+          status: 'error',
+          code: result.code,
+          error: result.error,
+          updatedAt: now,
+        };
+      }
+      return {
+        requestKey: sub.requestKey,
+        status: 'ok',
+        data: result.data,
+        warnings: result.warnings,
+        meta: {
+          kind: 'data-table',
+          label: result.label,
+          loaded: result.loaded,
+          truncated: result.truncated,
+        },
+        updatedAt: now,
+      };
+    }
+
     if (sub.kind === 'objects' && sub.objects) {
       const result = await queryAndAggregateObjects(tano, sub.objects);
       if (!result.ok) {
@@ -185,6 +216,12 @@ export async function activate(tano: TanoPluginApi) {
         kind: 'table',
         fileId: typeof rawPayload.fileId === 'string' ? rawPayload.fileId : fileId,
         table: source.table as unknown as ChartTableSource,
+      };
+    } else if (isRecord(source.dataTable) && typeof source.dataTable.dataTable === 'string') {
+      sub = {
+        requestKey,
+        kind: 'data-table',
+        dataTable: source.dataTable as unknown as ChartDataTableSource,
       };
     } else if (isRecord(source.objects) && typeof source.objects.groupBy === 'string') {
       sub = {
@@ -259,9 +296,45 @@ export async function activate(tano: TanoPluginApi) {
             await publishDatasets();
           })().catch(() => {});
         }, REFRESH_DEBOUNCE_MS);
+      } else if (event.type === 'workspace.changed') {
+        const hasDataTableSub = [...tracked.values()].some((sub) => sub.kind === 'data-table');
+        if (!hasDataTableSub) return;
+        clearTimeout(dataTableTimer);
+        dataTableTimer = setTimeout(() => {
+          const targets = [...tracked.values()].filter((sub) => sub.kind === 'data-table');
+          if (targets.length === 0) return;
+          void (async () => {
+            let changed = false;
+            for (const sub of targets) {
+              const prev = resolved.get(sub.requestKey);
+              const next = await resolveSingle(sub);
+              const prevKey = prev
+                ? JSON.stringify({
+                    status: prev.status,
+                    code: prev.code,
+                    error: prev.error,
+                    data: prev.data,
+                    warnings: prev.warnings,
+                    meta: prev.meta,
+                  })
+                : '';
+              const nextKey = JSON.stringify({
+                status: next.status,
+                code: next.code,
+                error: next.error,
+                data: next.data,
+                warnings: next.warnings,
+                meta: next.meta,
+              });
+              resolved.set(sub.requestKey, next);
+              if (prevKey !== nextKey) changed = true;
+            }
+            if (changed) await publishDatasets();
+          })().catch(() => {});
+        }, REFRESH_DEBOUNCE_MS);
       }
     },
-    { types: ['documents.changed', 'objects.changed'] },
+    { types: ['documents.changed', 'objects.changed', 'workspace.changed'] },
   );
 
   // Command 1: Slash command /图表 -> insert example chart block
@@ -382,6 +455,11 @@ export async function activate(tano: TanoPluginApi) {
       if (!tableRes.ok) throw new Error(tableRes.error);
       resolvedData = tableRes.data;
       extraWarnings.push(...tableRes.warnings);
+    } else if (spec.source?.dataTable) {
+      const dtRes = await queryAndAggregateDataTable(tano, spec.source.dataTable);
+      if (!dtRes.ok) throw new Error(dtRes.error);
+      resolvedData = dtRes.data;
+      extraWarnings.push(...dtRes.warnings);
     } else if (spec.source?.objects) {
       const objRes = await queryAndAggregateObjects(tano, spec.source.objects);
       if (!objRes.ok) throw new Error(objRes.error);
@@ -484,9 +562,81 @@ export async function activate(tano: TanoPluginApi) {
     };
   });
 
-  // AUTP v0.1 subtree provider for plugin view inspection
+  // AUTP v0.1 subtree provider for plugin view inspection (per code block instance via context)
   const offUiTree = tano.views.registerUiTreeProvider?.('chart-block', {
-    provideChildren() {
+    provideChildren(context) {
+      if (context?.location === 'codeBlock' && typeof context.source === 'string') {
+        const parsed = parseChartYaml(context.source);
+        if (!parsed.ok) {
+          const first = parsed.errors[0];
+          return [
+            {
+              id: 'chart-error',
+              kind: 'plugin:status',
+              label: `图表语法错误（第 ${first?.line ?? 1} 行）：${first?.message ?? '解析失败'}`,
+              state: {
+                valid: false,
+                line: first?.line ?? 1,
+                ...(context.blockIndex !== undefined ? { blockIndex: context.blockIndex } : {}),
+              },
+            },
+          ];
+        }
+        const spec = parsed.spec;
+        const chartTitle = spec.title || CHART_TYPE_LABELS[spec.type];
+        const children = [
+          ...(!context.readonly
+            ? [
+                {
+                  id: 'chart-edit-btn',
+                  kind: 'plugin:button',
+                  label: `编辑图表「${chartTitle}」`,
+                  actions: [
+                    {
+                      name: 'update_chart',
+                      description: `修改图表「${chartTitle}」的类型或标题`,
+                      risk: 'confirm' as const,
+                      paramsSchema: {
+                        type: 'object',
+                        additionalProperties: false,
+                        properties: {
+                          type: { type: 'string', enum: [...CHART_TYPES] },
+                          title: { type: 'string' },
+                        },
+                      },
+                    },
+                  ],
+                },
+              ]
+            : []),
+          {
+            id: 'chart-export-png-btn',
+            kind: 'plugin:button',
+            label: `导出图表「${chartTitle}」`,
+            actions: [
+              {
+                name: 'render_preview',
+                description: `渲染图表「${chartTitle}」预览摘要`,
+                risk: 'read' as const,
+              },
+            ],
+          },
+        ];
+        return [
+          {
+            id: 'chart-block',
+            kind: 'plugin:panel',
+            label: chartTitle,
+            state: {
+              chartType: spec.type,
+              ...(context.blockIndex !== undefined ? { blockIndex: context.blockIndex } : {}),
+              readonly: Boolean(context.readonly),
+            },
+            children,
+          },
+        ];
+      }
+
       const entries = [...resolved.values()];
       return [
         {
@@ -514,7 +664,57 @@ export async function activate(tano: TanoPluginApi) {
         },
       ];
     },
-    async executeAction(_nodeId, action) {
+    async executeAction(_nodeId, action, args, context) {
+      if (action === 'update_chart') {
+        if (
+          !context ||
+          context.location !== 'codeBlock' ||
+          context.readonly ||
+          !context.fileId ||
+          typeof context.contentFrom !== 'number' ||
+          typeof context.contentTo !== 'number'
+        ) {
+          throw new Error('当前图表代码块不可编辑或缺少位置上下文');
+        }
+        const doc = await tano.documents.read(context.fileId);
+        const currentYaml = doc.content.slice(context.contentFrom, context.contentTo);
+        const patch: { type?: ChartType; title?: string } = {};
+        if (typeof args.type === 'string' && (CHART_TYPES as readonly string[]).includes(args.type)) {
+          patch.type = args.type as ChartType;
+        }
+        if (typeof args.title === 'string') {
+          patch.title = args.title.trim();
+        }
+        if (patch.type === undefined && patch.title === undefined) {
+          throw new Error('update_chart 需要提供 type 或 title');
+        }
+        const nextYaml = patchChartYaml(currentYaml, patch);
+        await tano.documents.edit(
+          doc.id,
+          [{ from: context.contentFrom, to: context.contentTo, insert: nextYaml }],
+          doc.hash,
+        );
+        return { message: `已更新图表代码块${patch.title ? `「${patch.title}」` : ''}` };
+      }
+      if (action === 'render_preview') {
+        const source = context?.source ?? DEFAULT_CHART_EXAMPLE_YAML;
+        const parsed = parseChartYaml(source);
+        if (!parsed.ok) {
+          const first = parsed.errors[0];
+          throw new Error(`图表配置无效（第 ${first?.line ?? 1} 行）：${first?.message ?? '解析失败'}`);
+        }
+        const rendered = await renderChartArtifact({
+          spec: parsed.spec,
+          format: 'svg',
+          width: 480,
+          height: 280,
+          theme: 'light',
+          maxBytes: 20_000,
+        });
+        return {
+          message: `已渲染图表「${parsed.spec.title || CHART_TYPE_LABELS[parsed.spec.type]}」（${rendered.width}×${rendered.height}）`,
+        };
+      }
       if (action === 'insert_chart') {
         const active = await tano.editor.active();
         if (!active || active.readOnly) throw new Error('当前没有可编辑的活动文档');
@@ -529,6 +729,7 @@ export async function activate(tano: TanoPluginApi) {
     disposed = true;
     clearTimeout(docTimer);
     clearTimeout(objTimer);
+    clearTimeout(dataTableTimer);
     offMessage();
     offEvents();
     offUiTree?.();

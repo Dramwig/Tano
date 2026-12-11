@@ -3,8 +3,8 @@
   "apiVersion": 1,
   "id": "charts",
   "name": "图表代码块",
-  "version": "1.0.0",
-  "description": "在 Markdown 中使用 YAML 绘制柱状图、折线图、饼图、环形图、散点图与雷达图，支持文档表格与工作区对象数据源、可视化编辑与 charts.render 渲染能力。",
+  "version": "1.1.0",
+  "description": "在 Markdown 中使用 YAML 绘制柱状图、折线图、饼图、环形图、散点图与雷达图，支持文档表格、.table.json 数据表与工作区对象数据源、可视化编辑与 charts.render 渲染能力。",
   "engines": {
     "tano": ">=0.20.0"
   },
@@ -25,7 +25,8 @@
   "networkOrigins": [],
   "nativeCommands": [],
   "activationEvents": [
-    "onStartup",
+    "onCodeBlock:chart",
+    "onSlashCommand:insert-chart",
     "onCommand:insert-chart",
     "onCommand:chart-from-table",
     "onView:chart-block",
@@ -78,6 +79,18 @@
       "view": "chart-block",
       "label": "图表",
       "height": 360
+    }
+  ],
+  "usesServices": [
+    {
+      "pluginId": "data-tables",
+      "service": "query",
+      "optional": true
+    },
+    {
+      "pluginId": "data-tables",
+      "service": "list",
+      "optional": true
     }
   ],
   "services": [
@@ -171,7 +184,7 @@
     {
       "name": "render_chart",
       "label": "渲染图表图片",
-      "description": "根据图表配置（内联数据、文档表格或工作区对象聚合）渲染 SVG 或 PNG（base64）图表图片，不修改工作区文件。",
+      "description": "根据图表配置（内联数据、文档表格、.table.json 数据表或工作区对象聚合）渲染 SVG 或 PNG（base64）图表图片，不修改工作区文件。",
       "effect": "read",
       "parameters": {
         "type": "object",

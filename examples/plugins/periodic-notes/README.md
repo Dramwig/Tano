@@ -10,9 +10,9 @@
 
 ### 主要功能
 
-1. **四种周期笔记**：支持每日、每周、每月、每年四类笔记，可分别启用，并独立配置存放文件夹、文件名格式（支持 `YYYY`、`MM`、`M`、`DD`、`D`、`ww`、`w`、`Q` 及 `[字面量]`）、周起始日（周一 ISO 周数 / 周日）以及工作区内的模板 Markdown 文件。
-2. **快捷打开与防覆盖**：命令中心与快捷键提供「打开今日笔记（`Alt+Shift+D`）」「打开本周笔记」「打开本月笔记」「打开本年笔记」。存在则直接打开，不存在则按模板创建；若目标路径已存在同名但非周期笔记的文件，**保留原文件且绝不覆盖**。
-3. **模板变量**：支持 `{{date}}`、`{{time}}`、`{{title}}`、`{{weekday}}`、`{{week}}`、`{{yesterday}}`、`{{tomorrow}}`、`{{date:YYYY年M月D日}}`，以及可选的 `{{agenda}}`（从内置日历读取当天日程）；未识别的变量原样保留。
+1. **四种周期笔记**：支持每日、每周、每月、每年四类笔记，可分别启用，并独立配置存放文件夹、文件名格式（支持 `YYYY`、`MM`、`M`、`DD`、`D`、`ww`、`w`、`Q` 及 `[字面量]`）、周起始日（周一 ISO 周数 / 周日），以及通过 `tano.templates` 能力直接选用的工作区/内置模板或普通 Markdown 模板文件。
+2. **快捷打开与防覆盖**：命令中心与快捷键提供「打开今日笔记（`Alt+Shift+D`）」「打开本周笔记」「打开本月笔记」「打开本年笔记」「选择周期笔记模板」。存在则直接打开，不存在则按模板创建；若目标路径已存在同名但非周期笔记的文件，**保留原文件且绝不覆盖**。
+3. **模板变量**：支持 `{{date}}`、`{{time}}`、`{{title}}`、`{{weekday}}`、`{{week}}`、`{{yesterday}}`、`{{tomorrow}}`、`{{date:YYYY年M月D日}}`，以及可选的 `{{agenda}}`（从内置日历读取当天日程）；启用 `tano.templates` 时优先通过 `templates.render` 渲染并共享其他模块注册的变量提供者，停用时自动退回本地渲染；未识别的变量原样保留。
 4. **顶部导航条**：打开周期笔记时在文档正文顶部显示轻量导航条（`← 上一篇 · 今天 · 下一篇 →`，以及跳转到所在周、月或年）；打开普通文档时自动隐藏。
 5. **快速记录**：命令「快速记录（`Alt+Shift+C`）」弹窗输入一行内容，按基线读取并追加到今日笔记的指定标题下（默认 `## 记录`，不存在则在末尾创建），可选自动附带时间戳（`- 14:32 内容`）。配置多个捕获目标（`路径 :: 标题`）时先选择目标再输入。
 6. **日历与助手联动**：
@@ -41,10 +41,11 @@
 
 ### 已知限制
 
-1. **内置模板目录不可访问**：工作台内置模板位于 `.tano/templates/`，沙箱模块按安全边界不可访问 `.tano/`。目前通过设置指定工作区普通 Markdown 模板文件（留空使用模块自带默认模板）。
+1. **文档模板模块降级**：沙箱模块按安全边界不直接访问 `.tano/templates/`；启用 `tano.templates` 时，通过只读能力 `templates.list` / `templates.render` 选用并渲染工作区模板；停用或卸载 `tano.templates` 时，自动退回普通 Markdown 模板文件路径与模块自带默认模板。
 2. **沙箱 `documentHeader` 的 AUTP 可见性**：导航条按钮已按 AUTP Level 0 标注语义 HTML、ARIA 与 `data-autp-id`，且 Worker 侧已注册 `views.registerUiTreeProvider('nav', ...)`；但当前宿主 `@autp/dom` 不穿透沙箱 iframe，且 `createPluginViewUiProvider` 仅匹配 `plugin_tab` 节点，尚未展开 `documentHeader` 槽位。导航与打开操作可通过命令中心与助手工具被 Agent 调用。
-3. **自动创建缺失文件夹受限**：当前 Plugin V2 SDK 的 `documents.create` 不会自动创建缺失的父目录，且未暴露 `documents.createFolder` 方法。默认配置将周期笔记存放在工作区根目录以保证开箱即用；若在设置中指定了子文件夹（如 `日记`），需先在工作区中创建对应文件夹。
-4. **无外部日程服务时的 `{{agenda}}`**：若 `tano.plans` 模块被停用或卸载，`{{agenda}}` 自动降级为空文本，不影响笔记创建。
+3. **无外部日程服务时的 `{{agenda}}`**：若 `tano.plans` 模块被停用或卸载，`{{agenda}}` 自动降级为空文本，不影响笔记创建。
+
+> 提示：在设置中指定自定义多级子文件夹（如 `日记/2026`）时，首次创建周期笔记或快速记录目标文档会通过 `documents.create(path, content, { createParents: true })` 自动创建缺失的父目录。
 
 ---
 
@@ -63,6 +64,8 @@
     - 输出：`{ fileId: string, path: string, heading: string, line: string, created: boolean }`
 - **可选依赖（`usesServices`）**：
   - `plans.agenda`（`{ pluginId: "plans", service: "agenda", optional: true }`）：只读查询指定日期的日程与待办，用于填充 `{{agenda}}`。
+  - `templates.list`（`{ pluginId: "templates", service: "list", optional: true }`）：只读列出内置与工作区单页模板摘要（不暴露 `.tano/` 路径），用于在设置中直接选用工作区模板。
+  - `templates.render`（`{ pluginId: "templates", service: "render", optional: true }`）：只读渲染工作区模板或普通模板正文与变量，并与 `tano.templates` 变量提供者保持语法一致。
 
 ### 构建与测试
 

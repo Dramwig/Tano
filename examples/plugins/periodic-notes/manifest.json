@@ -4,7 +4,7 @@
   "apiVersion": 1,
   "id": "periodic-notes",
   "name": "周期笔记",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "按日、周、月、年自动创建和导航周期笔记，支持自定义模板变量、快速记录、日历联动与同页助手工具。",
   "engines": {
     "tano": ">=0.20.0"
@@ -51,6 +51,11 @@
       "label": "快速记录",
       "shortcut": "Alt+Shift+C",
       "menus": ["workspace", "document"]
+    },
+    {
+      "id": "choose-template",
+      "label": "选择周期笔记模板",
+      "menus": ["workspace"]
     }
   ],
   "views": [
@@ -58,6 +63,11 @@
       "id": "nav",
       "label": "周期导航",
       "location": "documentHeader"
+    },
+    {
+      "id": "template-settings",
+      "label": "工作区模板",
+      "location": "settings"
     }
   ],
   "services": [
@@ -148,6 +158,16 @@
     {
       "pluginId": "plans",
       "service": "agenda",
+      "optional": true
+    },
+    {
+      "pluginId": "templates",
+      "service": "list",
+      "optional": true
+    },
+    {
+      "pluginId": "templates",
+      "service": "render",
       "optional": true
     }
   ],
@@ -267,7 +287,7 @@
     {
       "key": "daily.folder",
       "label": "存放文件夹",
-      "description": "工作区中已存在的文件夹路径（留空则存放在工作区根目录）",
+      "description": "工作区内的文件夹路径，如 日记/2026（留空则存放在工作区根目录；首次创建时自动创建缺失父目录）",
       "type": "string",
       "default": "",
       "placeholder": "例如：日记（需先在工作区创建该文件夹）",
@@ -286,6 +306,18 @@
       "scope": "workspace",
       "section": "daily",
       "order": 30,
+      "enabledWhen": { "key": "daily.enabled", "equals": true }
+    },
+    {
+      "key": "daily.template-id",
+      "label": "工作区/内置模板 ID",
+      "description": "启用文档模板模块后，可在下方「工作区模板」直接选择；留空时退回下方普通模板文件或自带默认模板",
+      "type": "string",
+      "default": "",
+      "placeholder": "留空或从下方「工作区模板」选择",
+      "scope": "workspace",
+      "section": "daily",
+      "order": 35,
       "enabledWhen": { "key": "daily.enabled", "equals": true }
     },
     {
@@ -313,7 +345,7 @@
     {
       "key": "weekly.folder",
       "label": "存放文件夹",
-      "description": "工作区中已存在的文件夹路径（留空则存放在工作区根目录）",
+      "description": "工作区内的文件夹路径，如 日记/2026（留空则存放在工作区根目录；首次创建时自动创建缺失父目录）",
       "type": "string",
       "default": "",
       "placeholder": "例如：周记",
@@ -332,6 +364,18 @@
       "scope": "workspace",
       "section": "weekly",
       "order": 30,
+      "enabledWhen": { "key": "weekly.enabled", "equals": true }
+    },
+    {
+      "key": "weekly.template-id",
+      "label": "工作区/内置模板 ID",
+      "description": "启用文档模板模块后，可在下方「工作区模板」直接选择；留空时退回下方普通模板文件或自带默认模板",
+      "type": "string",
+      "default": "",
+      "placeholder": "留空或从下方「工作区模板」选择",
+      "scope": "workspace",
+      "section": "weekly",
+      "order": 35,
       "enabledWhen": { "key": "weekly.enabled", "equals": true }
     },
     {
@@ -359,7 +403,7 @@
     {
       "key": "monthly.folder",
       "label": "存放文件夹",
-      "description": "工作区中已存在的文件夹路径（留空则存放在工作区根目录）",
+      "description": "工作区内的文件夹路径，如 日记/2026（留空则存放在工作区根目录；首次创建时自动创建缺失父目录）",
       "type": "string",
       "default": "",
       "placeholder": "例如：月记",
@@ -378,6 +422,18 @@
       "scope": "workspace",
       "section": "monthly",
       "order": 30,
+      "enabledWhen": { "key": "monthly.enabled", "equals": true }
+    },
+    {
+      "key": "monthly.template-id",
+      "label": "工作区/内置模板 ID",
+      "description": "启用文档模板模块后，可在下方「工作区模板」直接选择；留空时退回下方普通模板文件或自带默认模板",
+      "type": "string",
+      "default": "",
+      "placeholder": "留空或从下方「工作区模板」选择",
+      "scope": "workspace",
+      "section": "monthly",
+      "order": 35,
       "enabledWhen": { "key": "monthly.enabled", "equals": true }
     },
     {
@@ -405,7 +461,7 @@
     {
       "key": "yearly.folder",
       "label": "存放文件夹",
-      "description": "工作区中已存在的文件夹路径（留空则存放在工作区根目录）",
+      "description": "工作区内的文件夹路径，如 日记/2026（留空则存放在工作区根目录；首次创建时自动创建缺失父目录）",
       "type": "string",
       "default": "",
       "placeholder": "例如：年记",
@@ -424,6 +480,18 @@
       "scope": "workspace",
       "section": "yearly",
       "order": 30,
+      "enabledWhen": { "key": "yearly.enabled", "equals": true }
+    },
+    {
+      "key": "yearly.template-id",
+      "label": "工作区/内置模板 ID",
+      "description": "启用文档模板模块后，可在下方「工作区模板」直接选择；留空时退回下方普通模板文件或自带默认模板",
+      "type": "string",
+      "default": "",
+      "placeholder": "留空或从下方「工作区模板」选择",
+      "scope": "workspace",
+      "section": "yearly",
+      "order": 35,
       "enabledWhen": { "key": "yearly.enabled", "equals": true }
     },
     {
@@ -477,7 +545,9 @@
     "onCommand:open-monthly",
     "onCommand:open-yearly",
     "onCommand:quick-capture",
+    "onCommand:choose-template",
     "onView:nav",
+    "onView:template-settings",
     "onService:resolve",
     "onService:capture",
     "onAssistantTool:append_to_daily_note",

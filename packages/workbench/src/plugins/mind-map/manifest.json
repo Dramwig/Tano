@@ -25,7 +25,26 @@
   "networkOrigins": [],
   "nativeCommands": [],
   "activationEvents": [
-    "onStartup"
+    "onCodeBlock:markmap",
+    "onCodeBlock:mindmap",
+    "onSlashCommand:mindmap",
+    "onCommand:preview-document",
+    "onCommand:create",
+    "onCommand:open-editor",
+    "onCommand:insert-block",
+    "onCommand:node-add-child",
+    "onCommand:node-add-sibling",
+    "onCommand:node-delete",
+    "onCommand:node-toggle-collapse",
+    "onView:block",
+    "onView:preview",
+    "onView:editor",
+    "onFile:.mindmap.md",
+    "onAssistantTool:render_mindmap",
+    "onAssistantTool:inspect_mindmap",
+    "onAssistantTool:edit_mindmap",
+    "onAssistantContext:mindmap",
+    "onService:render"
   ],
   "commands": [
     {

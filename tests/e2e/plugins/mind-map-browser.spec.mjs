@@ -68,6 +68,7 @@ test('mind-map factory module: code blocks, doc preview, .mindmap.md editing & u
     }
   }, bundlePkg);
 
+  // Lazy activation: mind-map stays idle until a markmap/mindmap code block, slash command, command, or .mindmap.md triggers it
   await expect
     .poll(
       () =>
@@ -75,11 +76,18 @@ test('mind-map factory module: code blocks, doc preview, .mindmap.md editing & u
           const store = document
             .querySelector('#app[data-v-app], #app > [data-v-app]')
             .__vue_app__.config.globalProperties.$pinia._s.get('workspace');
-          return store.pluginRuntime.find((r) => r.id === 'mind-map')?.status;
+          const rt = store.pluginRuntime.find((r) => r.id === 'mind-map');
+          const renderer = store.pluginCodeBlockRenderers.find((r) => r.pluginId === 'mind-map');
+          const slash = store.pluginSlashCommands.find((c) => c.pluginId === 'mind-map');
+          return {
+            status: rt?.status ?? null,
+            languages: renderer?.languages ?? [],
+            hasSlash: Boolean(slash && slash.id === 'mindmap'),
+          };
         }),
-      { timeout: 20000 },
+      { timeout: 15000 },
     )
-    .toBe('running');
+    .toEqual({ status: 'idle', languages: ['markmap', 'mindmap'], hasSlash: true });
 
   // 3. Create Markdown document with markmap, mindmap, and reserved mermaid code blocks
   const demoDoc = `# Tano 思维导图验收
@@ -123,6 +131,20 @@ graph LR
     if (file) await store.openFile(file);
   }, demoDoc);
 
+  // Opening mindmap-demo.md wakes mind-map on demand via onCodeBlock:markmap / onCodeBlock:mindmap
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const store = document
+            .querySelector('#app[data-v-app], #app > [data-v-app]')
+            .__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+          return store.pluginRuntime.find((r) => r.id === 'mind-map')?.status;
+        }),
+      { timeout: 20000 },
+    )
+    .toBe('running');
+
   // Verify markmap & mindmap blocks are rendered by mind-map plugin, while mermaid is NOT
   const markmapBlocks = page.locator('.tano-plugin-code-block[data-language="markmap"]');
   const mindmapBlocks = page.locator('.tano-plugin-code-block[data-language="mindmap"]');
@@ -143,6 +165,53 @@ graph LR
   // Expand back
   await blockInner.locator('[data-autp-id="mindmap-ctrl-expand-all"]').click();
   await expect(blockInner.locator('g.mm-node')).toHaveCount(7, { timeout: 5000 });
+
+  // Verify AUTP Level 2 mounts BOTH markmap and mindmap code block subtrees independently,
+  // discoverable via ui.query and operable via ui.act
+  const runtimeUrl = `/@fs/${resolve('packages/workbench/src/runtime.ts').replaceAll('\\', '/')}`;
+  const blockAutp = await page.evaluate(async (modUrl) => {
+    const app = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__;
+    const pinia = app.config.globalProperties.$pinia;
+    const runtimeMod = await import(modUrl);
+    const host = runtimeMod.resolveWorkbenchUiTreeHost?.(pinia);
+    const markmapQ = host ? await host.query({ labelContains: '产品路线图' }) : { matches: [] };
+    const mindmapQ = host ? await host.query({ labelContains: '分布式系统' }) : { matches: [] };
+    const markmapNode = markmapQ.matches.find((m) => m.id.includes(':pblock:0:markmap:'));
+    const mindmapNode = mindmapQ.matches.find((m) => m.id.includes(':pblock:1:mindmap:'));
+    const selectRes =
+      host && markmapNode
+        ? await host.act({ nodeId: markmapNode.id, action: 'select_node' }, { access: 'read' })
+        : null;
+    const gatedAdd =
+      host && mindmapNode
+        ? await host.act(
+            { nodeId: mindmapNode.id, action: 'add_child', args: { text: 'AUTP代码块子节点' } },
+            { access: 'write', allowConfirmed: false },
+          )
+        : null;
+    const confirmedAdd =
+      host && mindmapNode
+        ? await host.act(
+            { nodeId: mindmapNode.id, action: 'add_child', args: { text: 'AUTP代码块子节点' } },
+            { access: 'write', allowConfirmed: true },
+          )
+        : null;
+    const store = pinia._s.get('workspace');
+    return {
+      markmapId: markmapNode?.id ?? '',
+      mindmapId: mindmapNode?.id ?? '',
+      selectOk: Boolean(selectRes?.ok),
+      gatedStatus: gatedAdd?.status ?? null,
+      confirmedOk: Boolean(confirmedAdd?.ok),
+      docContent: store.active?.content ?? '',
+    };
+  }, runtimeUrl);
+  expect(blockAutp.markmapId).toContain(':pblock:0:markmap:mind-map:block:cpv:');
+  expect(blockAutp.mindmapId).toContain(':pblock:1:mindmap:mind-map:block:cpv:');
+  expect(blockAutp.selectOk).toBe(true);
+  expect(blockAutp.gatedStatus).toBe('confirmation_required');
+  expect(blockAutp.confirmedOk).toBe(true);
+  expect(blockAutp.docContent).toContain('AUTP代码块子节点');
 
   await page.screenshot({ path: resolve(artifactDir, '01-codeblock-light.png'), fullPage: true });
 
@@ -295,21 +364,48 @@ graph LR
   console.info(`[mind-map browser 500-node open+render] ${t500Elapsed}ms`);
   await page.screenshot({ path: resolve(artifactDir, '05-bench-500-nodes.png'), fullPage: true });
 
-  // 8. Check AUTP custom provider registration on runtime state
-  const autpInfo = await page.evaluate(() => {
-    const store = document
-      .querySelector('#app[data-v-app], #app > [data-v-app]')
-      .__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+  // 8. Check AUTP custom provider registration AND real ui.query / ui.act on mind-map tab view
+  const autpInfo = await page.evaluate(async (modUrl) => {
+    const app = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__;
+    const pinia = app.config.globalProperties.$pinia;
+    const store = pinia._s.get('workspace');
     const rt = store.pluginRuntime.find((r) => r.id === 'mind-map');
+    const blockView = rt?.views.find((v) => v.id === 'block');
     const editorView = rt?.views.find((v) => v.id === 'editor');
     const previewView = rt?.views.find((v) => v.id === 'preview');
+    const runtimeMod = await import(modUrl);
+    const host = runtimeMod.resolveWorkbenchUiTreeHost?.(pinia);
+    const tabQuery = host ? await host.query({ labelContains: '500 节点浏览器压测' }) : { matches: [] };
+    const rootNode = tabQuery.matches.find((m) => m.id.startsWith('tab:plugin:mind-map:editor:cpv:'));
+    const selectRes =
+      host && rootNode
+        ? await host.act({ nodeId: rootNode.id, action: 'select_node' }, { access: 'read' })
+        : null;
+    const addRes =
+      host && rootNode
+        ? await host.act(
+            { nodeId: rootNode.id, action: 'add_child', args: { text: 'AUTP标签页新增分支' } },
+            { access: 'write', allowConfirmed: true },
+          )
+        : null;
     return {
+      blockHasAutp: Boolean(blockView?.hasUiTreeProvider),
       editorHasAutp: Boolean(editorView?.hasUiTreeProvider),
       previewHasAutp: Boolean(previewView?.hasUiTreeProvider),
+      rootId: rootNode?.id ?? '',
+      rootUntrusted: rootNode?.untrustedSource ?? '',
+      selectOk: Boolean(selectRes?.ok),
+      addOk: Boolean(addRes?.ok),
     };
-  });
+  }, runtimeUrl);
+  expect(autpInfo.blockHasAutp).toBe(true);
   expect(autpInfo.editorHasAutp).toBe(true);
   expect(autpInfo.previewHasAutp).toBe(true);
+  expect(autpInfo.rootId).toContain('tab:plugin:mind-map:editor:cpv:');
+  expect(autpInfo.rootUntrusted).toBe('mind-map');
+  expect(autpInfo.selectOk).toBe(true);
+  expect(autpInfo.addOk).toBe(true);
+  await expect(editorIframe.locator('svg.mm-svg')).toContainText('AUTP标签页新增分支', { timeout: 10000 });
 
   // 9. Unload degradation: disable mind-map -> code blocks fall back, .mindmap.md opens as readable Markdown list
   await page.evaluate(async () => {
@@ -323,6 +419,15 @@ graph LR
 
   await expect(page.locator('.tano-plugin-code-block[data-language="markmap"]')).toHaveCount(0, { timeout: 15000 });
   await expect(page.locator('.tano-plugin-code-block[data-language="mindmap"]')).toHaveCount(0, { timeout: 15000 });
+  const remainingMindMapAutp = await page.evaluate(async (modUrl) => {
+    const app = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__;
+    const pinia = app.config.globalProperties.$pinia;
+    const runtimeMod = await import(modUrl);
+    const host = runtimeMod.resolveWorkbenchUiTreeHost?.(pinia);
+    const q = host ? await host.query({ kind: 'plugin:mindmap_node' }) : { matches: [] };
+    return q.matches.length;
+  }, runtimeUrl);
+  expect(remainingMindMapAutp).toBe(0);
 
   // Open 未命名导图.mindmap.md as ordinary Markdown document after disabling plugin
   await page.evaluate(async () => {

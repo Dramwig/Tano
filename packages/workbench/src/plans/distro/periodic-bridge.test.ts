@@ -268,16 +268,16 @@ describe('tano.plans <-> periodic-notes bidirectional capability bridge', () => 
       },
     });
 
-    // 1. Load v1.0.0 converted from the real periodic-notes bundle
+    // 1. Load v1.1.0 converted from the real periodic-notes bundle
     const v1 = await convertPluginToKernelSandboxPackage(basePkg, { origin: 'user' });
     await kernel.load(v1.pkg);
-    expect(kernel.inspect().modules.find((m) => m.manifest.id === 'periodic-notes')?.manifest.version).toBe('1.0.0');
+    expect(kernel.inspect().modules.find((m) => m.manifest.id === 'periodic-notes')?.manifest.version).toBe('1.1.0');
 
-    // 2. Agent modifies a visible behavior (e.g. nav label) -> v1.0.1 -> stage -> swap succeeds
+    // 2. Agent modifies a visible behavior (e.g. nav label) -> v1.1.1 -> stage -> swap succeeds
     const editedV2Pkg = parsePluginPackage(
       JSON.stringify({
         ...basePkg,
-        manifest: { ...basePkg.manifest, version: '1.0.1' },
+        manifest: { ...basePkg.manifest, version: '1.1.1' },
         source: basePkg.source.replace('打开今日笔记', '立即打开今日笔记'),
       }),
     );
@@ -289,15 +289,15 @@ describe('tano.plans <-> periodic-notes bidirectional capability bridge', () => 
     expect(swapOk.ok).toBe(true);
     expect(kernel.inspect().modules.find((m) => m.manifest.id === 'periodic-notes')).toMatchObject({
       state: 'active',
-      manifest: { version: '1.0.1' },
+      manifest: { version: '1.1.1' },
     });
-    expect(terminated).toContain('periodic-notes@1.0.0');
+    expect(terminated).toContain('periodic-notes@1.1.0');
 
-    // 3. Agent submits a throwing candidate -> v1.0.2 -> stage -> install fails and rolls back to v1.0.1
+    // 3. Agent submits a throwing candidate -> v1.1.2 -> stage -> install fails and rolls back to v1.1.1
     const brokenV3Pkg = parsePluginPackage(
       JSON.stringify({
         ...basePkg,
-        manifest: { ...basePkg.manifest, version: '1.0.2' },
+        manifest: { ...basePkg.manifest, version: '1.1.2' },
         source: `throw new Error('__PERIODIC_NOTES_FAULTY_CANDIDATE__');\n${basePkg.source}`,
       }),
     );
@@ -307,10 +307,10 @@ describe('tano.plans <-> periodic-notes bidirectional capability bridge', () => 
     if (!stagedV3.ok) throw new Error(stagedV3.error);
     const swapFail = await kernel.install(stagedV3.draftId);
     expect(swapFail.ok).toBe(false);
-    // Active version remains 1.0.1 (rolled back cleanly)
+    // Active version remains 1.1.1 (rolled back cleanly)
     expect(kernel.inspect().modules.find((m) => m.manifest.id === 'periodic-notes')).toMatchObject({
       state: 'active',
-      manifest: { version: '1.0.1' },
+      manifest: { version: '1.1.1' },
     });
   });
 });

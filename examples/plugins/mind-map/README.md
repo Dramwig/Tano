@@ -32,7 +32,7 @@ Tano 出厂沙箱模块（`origin: factory`，`domain: sandboxed`，默认不启
 | `storage` | 在设备本地保存上次打开的导图 ID（业务内容一律保存在工作区 `.mindmap.md`） |
 | `ui` | 渲染代码块、整篇预览与导图编辑器隔离界面，并通过 `views.setHeader` 提供页眉操作 |
 
-> **激活事件说明**：因宿主当前的 `codeBlockRenderers` 与 `slashCommands` 仅在运行态生效，本模块声明 `activationEvents: ["onStartup"]`。模块本身在出厂发行版中默认不启用（`enabledByDefault: false`），用户启用后即可立即渲染 `markmap`/`mindmap` 代码块并响应 `/思维导图`。
+> **激活事件说明**：本模块声明 `onCodeBlock:markmap`、`onCodeBlock:mindmap`、`onSlashCommand:mindmap` 以及命令、视图、`.mindmap.md` 文件打开器、助手工具、上下文与服务按需激活事件，不使用 `onStartup`。启用后在未触发上述入口前保持待唤醒态（`idle`），首次渲染导图代码块或选中 `/思维导图` 时自动唤醒。
 
 ## 功能说明
 

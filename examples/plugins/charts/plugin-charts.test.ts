@@ -8,6 +8,12 @@ import type {
   TanoPluginApi,
 } from '@tano/workbench/plugin-sdk';
 import activate from './main';
+import {
+  aggregateDataTableRows,
+  queryAndAggregateDataTable,
+  type DataTableQueryColumn,
+  type DataTableQueryRow,
+} from './data-table-aggregator';
 import { aggregateObjects, queryAndAggregateObjects } from './object-aggregator';
 import { renderChartArtifact, renderChartPngBase64, renderChartSvg } from './render-service';
 import {
@@ -627,5 +633,254 @@ describe('charts Worker lifecycle, commands, event refresh, and assistant tools'
     env.deactivateHandlers.forEach((fn) => fn());
     expect(env.eventListeners).toHaveLength(0);
     expect(env.messageHandlers.size).toBe(0);
+  });
+});
+
+describe('source.table.dataTable schema, aggregation, and capability bridge integration', () => {
+  it('parses and validates source.table { dataTable, view, groupBy, aggregate, valueField, filters, sort }', () => {
+    const yaml = `# 数据表来源注释
+type: bar
+title: 采购预算统计
+source:
+  table:
+    dataTable: 研发/采购.table.json
+    view: 已购项
+    groupBy: category
+    aggregate: sum
+    valueField: budget
+    filters:
+      - field: price
+        operator: gt
+        value: 100
+    sort: desc
+options:
+  legend: bottom`;
+
+    const parsed = parseChartYaml(yaml);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.spec.source?.dataTable).toEqual({
+        dataTable: '研发/采购.table.json',
+        view: '已购项',
+        groupBy: 'category',
+        aggregate: 'sum',
+        valueField: 'budget',
+        filters: [{ field: 'price', operator: 'gt', value: 100 }],
+        sort: 'desc',
+      });
+      // Visual edit preserves comments and source.table.dataTable verbatim.
+      const patched = patchChartYaml(yaml, { title: '新预算标题' });
+      expect(patched).toContain('# 数据表来源注释');
+      expect(patched).toContain('dataTable: 研发/采购.table.json');
+      expect(patched).toContain('title: 新预算标题');
+
+      const serialized = serializeChartSpecToYaml(parsed.spec);
+      expect(parseChartYaml(serialized).ok).toBe(true);
+    }
+
+    // Missing valueField for sum fails with accurate path.
+    const invalid = parseChartYaml(`type: bar\nsource:\n  table:\n    dataTable: test.table.json\n    groupBy: status\n    aggregate: sum`);
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) {
+      expect(invalid.errors.some((e) => e.path === 'source.table.valueField')).toBe(true);
+    }
+  });
+
+  it('aggregates data-table rows with formula values, column names, multiselect tags, and formula error warnings', () => {
+    const columns: DataTableQueryColumn[] = [
+      { id: 'category', name: '类型', type: 'multiselect' },
+      { id: 'budget', name: '计入预算', type: 'formula' },
+    ];
+    const rows: DataTableQueryRow[] = [
+      { id: 'r1', values: { category: ['硬件', '核心'], budget: 3200 } },
+      { id: 'r2', values: { category: ['硬件'], budget: 900 } },
+      { id: 'r3', values: { category: ['服务'], budget: 2400 } },
+      { id: 'r4', values: { category: ['软件'], budget: null }, errors: { budget: '除数为零' } },
+    ];
+
+    const sumRes = aggregateDataTableRows(columns, rows, {
+      dataTable: 'budget.table.json',
+      groupBy: '类型',
+      aggregate: 'sum',
+      valueField: '计入预算',
+      sort: 'desc',
+    });
+    expect(sumRes.ok).toBe(true);
+    if (sumRes.ok) {
+      expect(sumRes.data.labels).toEqual(['硬件', '核心', '服务']);
+      expect(sumRes.data.series[0]?.data).toEqual([4100, 3200, 2400]);
+      expect(sumRes.warnings.some((w) => w.includes('公式列'))).toBe(true);
+    }
+
+    const countRes = aggregateDataTableRows(columns, rows, {
+      dataTable: 'budget.table.json',
+      groupBy: 'category',
+      aggregate: 'count',
+      sort: 'desc',
+    });
+    expect(countRes.ok).toBe(true);
+    if (countRes.ok) {
+      expect(countRes.data.labels[0]).toBe('硬件');
+      expect(countRes.data.series[0]?.data[0]).toBe(2);
+    }
+  });
+
+  it('paginates data-tables.query via nextCursor and returns a clear prompt when provider is absent', async () => {
+    // 1. Provider unavailable
+    const absentRes = await queryAndAggregateDataTable(
+      {
+        services: {
+          register: vi.fn(),
+          available: vi.fn(async () => false),
+          call: vi.fn(),
+        },
+      },
+      { dataTable: 'budget.table.json', groupBy: 'status', aggregate: 'count' },
+    );
+    expect(absentRes.ok).toBe(false);
+    if (!absentRes.ok) {
+      expect(absentRes.code).toBe('PROVIDER_UNAVAILABLE');
+      expect(absentRes.error).toContain('tano.data-tables');
+    }
+
+    // 2. Multi-page query via data-tables.query
+    const call = vi
+      .fn()
+      .mockResolvedValueOnce({
+        columns: [
+          { id: 'status', name: '状态', type: 'select' },
+          { id: 'cost', name: '金额', type: 'formula' },
+        ],
+        rows: [
+          { id: 'r1', values: { status: '已购', cost: 100 } },
+          { id: 'r2', values: { status: '待定', cost: 50 } },
+        ],
+        nextCursor: '2',
+      })
+      .mockResolvedValueOnce({
+        columns: [
+          { id: 'status', name: '状态', type: 'select' },
+          { id: 'cost', name: '金额', type: 'formula' },
+        ],
+        rows: [{ id: 'r3', values: { status: '已购', cost: 250 } }],
+      });
+
+    const okRes = await queryAndAggregateDataTable(
+      {
+        services: {
+          register: vi.fn(),
+          available: vi.fn(async () => true),
+          call,
+        },
+      },
+      { dataTable: 'budget.table.json', view: '已购项', groupBy: 'status', aggregate: 'sum', valueField: 'cost' },
+    );
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(okRes.ok).toBe(true);
+    if (okRes.ok) {
+      expect(okRes.loaded).toBe(3);
+      expect(okRes.data.labels).toEqual(['已购', '待定']);
+      expect(okRes.data.series[0]?.data).toEqual([350, 50]);
+    }
+  });
+
+  it('refreshes data-table chart on workspace.changed and degrades cleanly when tano.data-tables turns off', async () => {
+    vi.useFakeTimers();
+    let providerAvailable = true;
+    let currentRows: DataTableQueryRow[] = [
+      { id: 'r1', values: { category: '硬件', cost: 1000 } },
+      { id: 'r2', values: { category: '软件', cost: 400 } },
+    ];
+    const messageHandlers = new Map<string, (msg: PluginJson) => void | Promise<void>>();
+    const eventListeners: Array<(event: { type: string }) => void> = [];
+    const renderCustom = vi.fn(async () => {});
+
+    const tano = {
+      views: {
+        render: vi.fn(async () => {}),
+        renderCustom,
+        setHeader: vi.fn(async () => {}),
+        open: vi.fn(async () => {}),
+        onMessage: (viewId: string, handler: (msg: PluginJson) => void | Promise<void>) => {
+          messageHandlers.set(viewId, handler);
+          return () => messageHandlers.delete(viewId);
+        },
+        registerUiTreeProvider: vi.fn(() => () => {}),
+      },
+      commands: { register: vi.fn(async () => () => {}) },
+      services: {
+        register: vi.fn(async () => () => {}),
+        available: vi.fn(async (pluginId: string, service: string) =>
+          pluginId === 'data-tables' && service === 'query' ? providerAvailable : false,
+        ),
+        call: vi.fn(async () => ({
+          columns: [
+            { id: 'category', name: '分类', type: 'select' },
+            { id: 'cost', name: '费用', type: 'formula' },
+          ],
+          rows: currentRows,
+        })),
+      },
+      assistant: { registerTool: vi.fn(async () => () => {}) },
+      events: {
+        subscribe: (fn: (event: { type: string }) => void) => {
+          eventListeners.push(fn);
+          return () => {
+            const idx = eventListeners.indexOf(fn);
+            if (idx >= 0) eventListeners.splice(idx, 1);
+          };
+        },
+      },
+      ui: { toast: vi.fn(async () => {}), pick: vi.fn(async () => null) },
+      editor: { active: vi.fn(async () => null), insert: vi.fn(async () => ({ fileId: 'd', status: 'applied' })) },
+      documents: { read: vi.fn(), edit: vi.fn() },
+      objects: { query: vi.fn() },
+      lifecycle: { onDeactivate: vi.fn() },
+    } as unknown as TanoPluginApi;
+
+    await activate(tano);
+    const onMsg = messageHandlers.get('chart-block')!;
+    await onMsg({
+      fileId: 'doc-1',
+      language: 'chart',
+      payload: {
+        type: 'chart.resolve',
+        requestKey: 'k-dt',
+        fileId: 'doc-1',
+        source: {
+          dataTable: {
+            dataTable: 'budget.table.json',
+            groupBy: 'category',
+            aggregate: 'sum',
+            valueField: 'cost',
+          },
+        },
+      },
+    });
+    expect(renderCustom).toHaveBeenCalledTimes(1);
+    const snap1 = (renderCustom.mock.calls[0] as unknown as [string, { datasets: Record<string, { status: string; data?: { series: { data: number[] }[] } }> }])[1];
+    expect(snap1.datasets['k-dt']?.status).toBe('ok');
+    expect(snap1.datasets['k-dt']?.data?.series[0]?.data).toEqual([1000, 400]);
+
+    // Data table modified -> workspace.changed triggers debounced refresh
+    currentRows = [
+      { id: 'r1', values: { category: '硬件', cost: 1800 } },
+      { id: 'r2', values: { category: '软件', cost: 400 } },
+    ];
+    eventListeners.forEach((fn) => fn({ type: 'workspace.changed' }));
+    await vi.advanceTimersByTimeAsync(250);
+    expect(renderCustom).toHaveBeenCalledTimes(2);
+    const snap2 = (renderCustom.mock.calls[1] as unknown as [string, { datasets: Record<string, { status: string; data?: { series: { data: number[] }[] } }> }])[1];
+    expect(snap2.datasets['k-dt']?.data?.series[0]?.data).toEqual([1800, 400]);
+
+    // Disable tano.data-tables -> workspace.changed transitions to PROVIDER_UNAVAILABLE prompt
+    providerAvailable = false;
+    eventListeners.forEach((fn) => fn({ type: 'workspace.changed' }));
+    await vi.advanceTimersByTimeAsync(250);
+    expect(renderCustom).toHaveBeenCalledTimes(3);
+    const snap3 = (renderCustom.mock.calls[2] as unknown as [string, { datasets: Record<string, { status: string; code?: string; error?: string }> }])[1];
+    expect(snap3.datasets['k-dt']?.status).toBe('error');
+    expect(snap3.datasets['k-dt']?.code).toBe('PROVIDER_UNAVAILABLE');
+    expect(snap3.datasets['k-dt']?.error).toContain('tano.data-tables');
   });
 });

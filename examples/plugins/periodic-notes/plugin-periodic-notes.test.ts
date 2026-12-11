@@ -306,18 +306,44 @@ function createMockPluginRuntime(options?: {
   settings?: Record<string, unknown>;
   agendaByDate?: Record<string, Array<{ title: string; time?: string; checkable?: boolean; completed?: boolean }>>;
   plansAvailable?: boolean;
+  templatesAvailable?: boolean;
+  workspaceTemplates?: Array<{
+    id: string;
+    name: string;
+    shape: 'page' | 'pages' | 'folder';
+    source: 'builtin' | 'workspace';
+    variables: string[];
+    content?: string;
+  }>;
+  renderTemplate?: (payload: {
+    templateId?: string;
+    content?: string;
+    variables?: Record<string, string>;
+    weekStart?: 'monday' | 'sunday';
+    now?: string;
+  }) => { content: string; templateId?: string; variables: string[]; unresolved: string[] };
 }) {
   const docs = new Map<string, { id: string; path: string; content: string; hash: string }>();
+  const folders = new Set<string>();
   let seq = 1;
   const makeHash = (content: string) => `h-${content.length}-${seq++}`;
+  const recordParents = (path: string) => {
+    const parts = path.split('/');
+    for (let i = 1; i < parts.length; i++) {
+      folders.add(parts.slice(0, i).join('/'));
+    }
+  };
   for (const [path, content] of Object.entries(options?.initialDocs ?? {})) {
     const id = `doc-${seq++}`;
     docs.set(id, { id, path, content, hash: makeHash(content) });
+    recordParents(path);
   }
 
   let currentSettings: Record<string, unknown> = { ...(options?.settings ?? {}) };
   let activeId: string | undefined;
   let lastNavState: PluginJson | undefined = undefined;
+  const renderedViews = new Map<string, unknown>();
+  const viewActions = new Map<string, (event: { action: string; values: Record<string, string> }) => Promise<void> | void>();
   const commands = new Map<string, (ctx?: unknown) => Promise<void> | void>();
   const services = new Map<string, (payload: PluginJson, caller: { pluginId: string }) => Promise<PluginJson> | PluginJson>();
   const tools = new Map<string, (args: Record<string, unknown>, ctx: { workspaceId: string }) => Promise<PluginJson> | PluginJson>();
@@ -363,7 +389,17 @@ function createMockPluginRuntime(options?: {
         if (!doc) throw new Error('NOT_FOUND');
         return { ...doc };
       }),
-      create: vi.fn(async (path: string, content: string) => {
+      create: vi.fn(async (path: string, content: string, createOptions?: { createParents?: boolean }) => {
+        const slash = path.lastIndexOf('/');
+        if (slash > 0) {
+          const parent = path.slice(0, slash);
+          if (!folders.has(parent)) {
+            if (!createOptions?.createParents) {
+              throw new Error('目标文件夹不存在，请先创建文件夹');
+            }
+            recordParents(path);
+          }
+        }
         const id = `doc-${seq++}`;
         docs.set(id, { id, path, content, hash: makeHash(content) });
         return { id, path };
@@ -402,6 +438,15 @@ function createMockPluginRuntime(options?: {
       }),
     },
     views: {
+      render: vi.fn(async (id: string, tree: unknown) => {
+        renderedViews.set(id, tree);
+      }),
+      onAction: vi.fn((id: string, handler: (event: { action: string; values: Record<string, string> }) => Promise<void> | void) => {
+        viewActions.set(id, handler);
+        return () => {
+          viewActions.delete(id);
+        };
+      }),
       renderCustom: vi.fn(async (_id: string, state: PluginJson) => {
         lastNavState = state;
       }),
@@ -434,12 +479,44 @@ function createMockPluginRuntime(options?: {
         if (pluginId === 'plans' && service === 'agenda') {
           return options?.plansAvailable ?? Boolean(options?.agendaByDate);
         }
+        if (pluginId === 'templates' && (service === 'list' || service === 'render')) {
+          return options?.templatesAvailable ?? Boolean(options?.workspaceTemplates || options?.renderTemplate);
+        }
         return false;
       }),
       call: vi.fn(async (pluginId: string, service: string, payload?: PluginJson) => {
         if (pluginId === 'plans' && service === 'agenda') {
           const date = (payload as { date?: string })?.date ?? '';
           return { date, items: options?.agendaByDate?.[date] ?? [] };
+        }
+        if (pluginId === 'templates' && service === 'list') {
+          const items = (options?.workspaceTemplates ?? []).map(({ content: _content, ...meta }) => meta);
+          return { templates: items };
+        }
+        if (pluginId === 'templates' && service === 'render') {
+          const req = (payload ?? {}) as {
+            templateId?: string;
+            content?: string;
+            variables?: Record<string, string>;
+            weekStart?: 'monday' | 'sunday';
+            now?: string;
+          };
+          if (options?.renderTemplate) return options.renderTemplate(req);
+          const matched = req.templateId
+            ? options?.workspaceTemplates?.find((item) => item.id === req.templateId)
+            : undefined;
+          const base = req.content ?? matched?.content;
+          if (base === undefined) throw new Error('NOT_FOUND');
+          const vars = req.variables ?? {};
+          const rendered = renderPeriodicTemplate(base, {
+            period: 'day',
+            date: vars.date ?? '2026-12-11',
+            title: vars.title ?? '',
+            weekStart: req.weekStart ?? 'monday',
+            now: req.now ? new Date(req.now) : undefined,
+            agenda: vars.agenda ?? '',
+          });
+          return { content: rendered, ...(req.templateId ? { templateId: req.templateId } : {}), variables: [], unresolved: [] };
         }
         throw new Error('UNAVAILABLE');
       }),
@@ -463,6 +540,7 @@ function createMockPluginRuntime(options?: {
   return {
     tano,
     docs,
+    folders,
     commands,
     services,
     tools,
@@ -470,6 +548,10 @@ function createMockPluginRuntime(options?: {
     toasts,
     opened,
     getLastNavState: () => lastNavState,
+    getRenderedView: (id: string) => renderedViews.get(id),
+    triggerViewAction: (id: string, action: string, values: Record<string, string> = {}) =>
+      viewActions.get(id)?.({ action, values }),
+    getSettings: () => ({ ...currentSettings }),
     getUiTreeProvider: () => uiTreeProvider,
     sendNavMessage: (msg: PluginJson) => navMessageHandler?.(msg),
     setPick: (v: string | null) => {
@@ -621,6 +703,158 @@ describe('periodic-notes worker integration', () => {
     const ctxResult = (await dailyCtx('', { workspaceId: 'ws-1' })) as { content: string; metadata: { truncated: boolean } };
     expect(ctxResult.metadata.truncated).toBe(true);
     expect(new TextEncoder().encode(ctxResult.content).length).toBeLessThanOrEqual(8000);
+
+    await rt.deactivate();
+  });
+
+  it('creates missing multi-level custom folders on first periodic note and capture creation via createParents: true', async () => {
+    const rt = createMockPluginRuntime({
+      settings: {
+        'daily.folder': '工作日志/2026/12月',
+        'daily.format': 'YYYY-MM-DD',
+        'capture.timestamp': false,
+      },
+    });
+    await activate(rt.tano);
+
+    const resolve = rt.services.get('resolve')!;
+    const daily = (await resolve(
+      { period: 'day', date: '2026-12-11', create: true },
+      { pluginId: 'tano.plans' },
+    )) as { fileId: string; path: string; created: boolean };
+
+    expect(daily.created).toBe(true);
+    expect(daily.path).toBe('工作日志/2026/12月/2026-12-11.md');
+    expect(rt.folders.has('工作日志')).toBe(true);
+    expect(rt.folders.has('工作日志/2026')).toBe(true);
+    expect(rt.folders.has('工作日志/2026/12月')).toBe(true);
+    expect(rt.tano.documents.create).toHaveBeenCalledWith(
+      '工作日志/2026/12月/2026-12-11.md',
+      expect.stringContaining('periodic: day'),
+      { createParents: true },
+    );
+
+    const capture = rt.services.get('capture')!;
+    const captured = (await capture(
+      { text: '新灵感', target: { path: '收集箱/季度/Q4.md', heading: '## 灵感' } },
+      { pluginId: 'tano.assistant' },
+    )) as { fileId: string; path: string; created: boolean };
+    expect(captured.created).toBe(true);
+    expect(captured.path).toBe('收集箱/季度/Q4.md');
+    expect(rt.folders.has('收集箱/季度')).toBe(true);
+    expect(rt.tano.documents.create).toHaveBeenCalledWith(
+      '收集箱/季度/Q4.md',
+      expect.stringContaining('- 新灵感'),
+      { createParents: true },
+    );
+  });
+
+  it('uses templates.list and templates.render when tano.templates is available (workspace template + preferred rendering)', async () => {
+    const rt = createMockPluginRuntime({
+      templatesAvailable: true,
+      workspaceTemplates: [
+        {
+          id: 'ws-daily-1',
+          name: '工作区每日复盘',
+          shape: 'page',
+          source: 'workspace',
+          variables: ['date', 'weekday', 'custom_ext'],
+          content: '# {{date:YYYY年M月D日}} {{weekday}}\n\n扩展：{{custom_ext}}\n',
+        },
+      ],
+      renderTemplate: (req) => {
+        const raw =
+          req.templateId === 'ws-daily-1'
+            ? '# {{date:YYYY年M月D日}} {{weekday}}\n\n扩展：{{custom_ext}}\n'
+            : req.content ?? '';
+        const base = renderPeriodicTemplate(raw, {
+          period: 'day',
+          date: req.variables?.date ?? '2026-12-11',
+          title: req.variables?.title ?? '',
+          weekStart: req.weekStart ?? 'monday',
+          agenda: req.variables?.agenda ?? '',
+        });
+        return {
+          content: base.replace('{{custom_ext}}', '来自变量提供者'),
+          ...(req.templateId ? { templateId: req.templateId } : {}),
+          variables: ['date', 'weekday', 'custom_ext'],
+          unresolved: [],
+        };
+      },
+    });
+    await activate(rt.tano);
+
+    // Settings view lists workspace templates and lets user pick one directly
+    const view = rt.getRenderedView('template-settings');
+    expect(JSON.stringify(view)).toContain('选择每日笔记模板');
+    rt.setPick('ws-daily-1');
+    await rt.triggerViewAction('template-settings', 'select-day');
+    expect(rt.getSettings()['daily.template-id']).toBe('ws-daily-1');
+
+    // Creating a daily note calls templates.render with templateId
+    const res = (await rt.services.get('resolve')!(
+      { period: 'day', date: '2026-12-11', create: true },
+      { pluginId: 'tano.plans' },
+    )) as { fileId: string; created: boolean };
+    expect(res.created).toBe(true);
+    expect(rt.tano.services.call).toHaveBeenCalledWith(
+      'templates',
+      'render',
+      expect.objectContaining({ templateId: 'ws-daily-1' }),
+    );
+    expect(rt.docs.get(res.fileId)!.content).toContain('# 2026年12月11日 星期五');
+    expect(rt.docs.get(res.fileId)!.content).toContain('扩展：来自变量提供者');
+
+    // Default / ordinary Markdown templates also preferentially call templates.render({ content })
+    const weekRes = (await rt.services.get('resolve')!(
+      { period: 'week', date: '2026-12-11', create: true },
+      { pluginId: 'tano.plans' },
+    )) as { fileId: string; created: boolean };
+    expect(weekRes.created).toBe(true);
+    expect(rt.tano.services.call).toHaveBeenCalledWith(
+      'templates',
+      'render',
+      expect.objectContaining({ content: expect.stringContaining('# {{week}} 周记') }),
+    );
+
+    await rt.deactivate();
+  });
+
+  it('degrades to ordinary Markdown template file and built-in default template when tano.templates is unavailable', async () => {
+    const rt = createMockPluginRuntime({
+      templatesAvailable: false,
+      initialDocs: {
+        '模板/普通日记.md': '# 普通模板 {{date:YYYY年M月D日}} {{weekday}}\n\n昨日：{{yesterday}}\n',
+      },
+      settings: {
+        'daily.template-id': 'ws-daily-1',
+        'daily.template': '模板/普通日记.md',
+      },
+    });
+    await activate(rt.tano);
+
+    // Settings view shows clean fallback message without workspace template picker buttons
+    const view = JSON.stringify(rt.getRenderedView('template-settings'));
+    expect(view).toContain('未启用');
+    expect(view).not.toContain('select-day');
+
+    // Daily note falls back to ordinary Markdown file with local renderPeriodicTemplate
+    const dailyRes = (await rt.services.get('resolve')!(
+      { period: 'day', date: '2026-12-11', create: true },
+      { pluginId: 'tano.plans' },
+    )) as { fileId: string; created: boolean };
+    expect(dailyRes.created).toBe(true);
+    expect(rt.docs.get(dailyRes.fileId)!.content).toContain('# 普通模板 2026年12月11日 星期五');
+    expect(rt.docs.get(dailyRes.fileId)!.content).toContain('昨日：2026-12-10');
+
+    // Weekly note without ordinary file falls back to built-in default template
+    const weeklyRes = (await rt.services.get('resolve')!(
+      { period: 'week', date: '2026-12-11', create: true },
+      { pluginId: 'tano.plans' },
+    )) as { fileId: string; created: boolean };
+    expect(weeklyRes.created).toBe(true);
+    expect(rt.docs.get(weeklyRes.fileId)!.content).toContain('# 2026-W50 周记');
+    expect(rt.tano.services.call).not.toHaveBeenCalledWith('templates', 'render', expect.anything());
 
     await rt.deactivate();
   });

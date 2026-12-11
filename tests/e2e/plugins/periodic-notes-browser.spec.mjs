@@ -121,16 +121,62 @@ test('periodic-notes: 4 periods, documentHeader nav, quick capture, assistant to
   await expect(navFrame.locator('[data-autp-id="periodic-nav-week"]')).toBeVisible();
   await expect(navFrame.locator('[data-autp-id="periodic-nav-month"]')).toBeVisible();
 
-  // Verify AUTP subtree provider registered on nav view exposes semantic nav buttons
-  const autpInfo = await page.evaluate(async () => {
-    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+  // Verify AUTP Level 2 documentHeader subtree is mounted in host WorkbenchUiTreeHost,
+  // discoverable via ui.query, and actionable via ui.act.
+  const runtimeUrl = `/@fs/${resolve('packages/workbench/src/runtime.ts').replaceAll('\\', '/')}`;
+  const autpInfo = await page.evaluate(async (modUrl) => {
+    const app = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__;
+    const pinia = app.config.globalProperties.$pinia;
+    const store = pinia._s.get('workspace');
     const rt = store.pluginRuntime.find((r) => r.id === 'periodic-notes');
     const navView = rt?.views?.find((v) => v.id === 'nav');
-    const nodes = store.queryPluginUiTree ? await store.queryPluginUiTree('periodic-notes', 'nav') : [];
-    return { hasUiTreeProvider: Boolean(navView?.hasUiTreeProvider), nodes };
-  });
+    const runtimeMod = await import(modUrl);
+    const host = runtimeMod.resolveWorkbenchUiTreeHost?.(pinia);
+    const queried = host ? await host.query({ hasAction: 'navigate' }) : { matches: [] };
+    const prevNode = queried.matches.find((m) => m.id.includes('periodic-nav-prev'));
+    const actPrev =
+      host && prevNode
+        ? await host.act({ nodeId: prevNode.id, action: 'navigate' }, { access: 'read' })
+        : null;
+    return {
+      hasUiTreeProvider: Boolean(navView?.hasUiTreeProvider),
+      matchCount: queried.matches.length,
+      prevId: prevNode?.id ?? '',
+      prevUntrusted: prevNode?.untrustedSource ?? '',
+      actPrevOk: Boolean(actPrev?.ok),
+    };
+  }, runtimeUrl);
   expect(autpInfo.hasUiTreeProvider).toBe(true);
-  expect(autpInfo.nodes.length).toBeGreaterThan(0);
+  expect(autpInfo.matchCount).toBeGreaterThanOrEqual(3);
+  expect(autpInfo.prevId).toContain(':pheader:periodic-notes:nav:cpv:');
+  expect(autpInfo.prevUntrusted).toBe('periodic-notes');
+  expect(autpInfo.actPrevOk).toBe(true);
+  await expect.poll(() =>
+    page.evaluate(() => {
+      const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+      return store.active?.path ?? '';
+    }),
+  ).not.toBe(todayPath);
+
+  // Navigate back to today via ui.act on the updated periodic-nav-today node
+  const backTodayOk = await page.evaluate(async (modUrl) => {
+    const app = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__;
+    const pinia = app.config.globalProperties.$pinia;
+    const runtimeMod = await import(modUrl);
+    const host = runtimeMod.resolveWorkbenchUiTreeHost?.(pinia);
+    const queried = host ? await host.query({ hasAction: 'navigate' }) : { matches: [] };
+    const todayNode = queried.matches.find((m) => m.id.includes('periodic-nav-today'));
+    if (!host || !todayNode) return false;
+    const res = await host.act({ nodeId: todayNode.id, action: 'navigate' }, { access: 'read' });
+    return Boolean(res.ok);
+  }, runtimeUrl);
+  expect(backTodayOk).toBe(true);
+  await expect.poll(() =>
+    page.evaluate(() => {
+      const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+      return store.active?.path ?? '';
+    }),
+  ).toBe(todayPath);
 
   await page.screenshot({ path: resolve(artifactDir, 'daily-nav-light.png') });
 
@@ -216,6 +262,16 @@ test('periodic-notes: 4 periods, documentHeader nav, quick capture, assistant to
     if (file) await store.openFile(file);
   }, ordinaryDocPath);
   await expect(headerSlot).toHaveCount(0);
+  // AUTP documentHeader subtree must also be withdrawn on non-periodic notes
+  const navMatchesOnOrdinaryDoc = await page.evaluate(async (modUrl) => {
+    const app = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__;
+    const pinia = app.config.globalProperties.$pinia;
+    const runtimeMod = await import(modUrl);
+    const host = runtimeMod.resolveWorkbenchUiTreeHost?.(pinia);
+    const queried = host ? await host.query({ hasAction: 'navigate' }) : { matches: [] };
+    return queried.matches.filter((m) => m.untrustedSource === 'periodic-notes').length;
+  }, runtimeUrl);
+  expect(navMatchesOnOrdinaryDoc).toBe(0);
 
   // 5. Quick Capture via command + ui.prompt
   const capturePromise = page.evaluate(async () => {
