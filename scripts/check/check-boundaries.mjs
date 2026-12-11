@@ -263,10 +263,15 @@ for (const file of walk(hello)) {
 // 3. Workbench stores static import cycle guard (both runtime and type-only imports).
 const storesDir = path.join(root, 'packages/workbench/src/stores');
 if (fs.existsSync(storesDir)) {
-  const storeFiles = fs
-    .readdirSync(storesDir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.ts') && !/\.(test|spec)\.ts$/.test(entry.name))
-    .map((entry) => path.join(storesDir, entry.name));
+  // Shell ports live in stores/ports/; they are part of the same acyclic store graph.
+  const storeFiles = [storesDir, path.join(storesDir, 'ports')]
+    .filter((dir) => fs.existsSync(dir))
+    .flatMap((dir) =>
+      fs
+        .readdirSync(dir, { withFileTypes: true })
+        .filter((entry) => entry.isFile() && entry.name.endsWith('.ts') && !/\.(test|spec)\.ts$/.test(entry.name))
+        .map((entry) => path.join(dir, entry.name)),
+    );
   const storeFileSet = new Set(storeFiles);
   const storeGraph = new Map();
   for (const f of storeFiles) {
@@ -342,12 +347,14 @@ if (fs.existsSync(workbenchSrcDir)) {
     path.join(workbenchSrcDir, 'App.vue'),
     ...walk(path.join(workbenchSrcDir, 'shell')),
     ...walk(path.join(workbenchSrcDir, 'composables')),
-    ...(fs.existsSync(storesDir)
-      ? fs
-          .readdirSync(storesDir, { withFileTypes: true })
+    ...[storesDir, path.join(storesDir, 'ports')]
+      .filter((dir) => fs.existsSync(dir))
+      .flatMap((dir) =>
+        fs
+          .readdirSync(dir, { withFileTypes: true })
           .filter((entry) => entry.isFile() && entry.name.startsWith('workspace') && entry.name.endsWith('.ts'))
-          .map((entry) => path.join(storesDir, entry.name))
-      : []),
+          .map((entry) => path.join(dir, entry.name)),
+      ),
   ].filter(
     (f) => fs.existsSync(f) && /\.(ts|vue|mjs)$/.test(f) && !/\.(test|spec)(\.[^/\\]+)?\.(ts|vue|mjs)$/.test(f),
   );
