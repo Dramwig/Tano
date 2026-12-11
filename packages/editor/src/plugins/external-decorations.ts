@@ -1,4 +1,5 @@
 import { serializerCtx } from '@milkdown/kit/core';
+import type { Node as ProseMirrorNode } from '@milkdown/kit/prose/model';
 import { Plugin, PluginKey } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
@@ -61,6 +62,117 @@ export interface ExternalBlockRenderer {
 }
 
 export const externalDecorationsKey = new PluginKey('tano-external-decorations');
+export const codeBlockRendererSyncKey = new PluginKey<ReadonlyMap<string, number>>(
+  'tano-code-block-renderer-sync',
+);
+
+export function codeBlockRendererByLanguage(
+  renderers: readonly ExternalCodeBlockRenderer[] | undefined,
+): Map<string, ExternalCodeBlockRenderer> {
+  const map = new Map<string, ExternalCodeBlockRenderer>();
+  if (!renderers?.length) return map;
+  for (const renderer of renderers) {
+    for (const rawLang of renderer.languages) {
+      const lang = rawLang.trim().toLowerCase();
+      if (lang && !map.has(lang)) map.set(lang, renderer);
+    }
+  }
+  return map;
+}
+
+export function sameExternalCodeBlockRenderer(
+  prev: ExternalCodeBlockRenderer | undefined,
+  next: ExternalCodeBlockRenderer | undefined,
+): boolean {
+  if (prev === next) return true;
+  if (!prev || !next) return false;
+  if (prev.id && next.id) {
+    return (
+      prev.id === next.id &&
+      prev.label === next.label &&
+      prev.height === next.height
+    );
+  }
+  return false;
+}
+
+export function diffCodeBlockRendererLanguages(
+  previous: ReadonlyMap<string, ExternalCodeBlockRenderer>,
+  next: ReadonlyMap<string, ExternalCodeBlockRenderer>,
+): Set<string> {
+  const affected = new Set<string>();
+  const languages = new Set([...previous.keys(), ...next.keys()]);
+  for (const lang of languages) {
+    if (!sameExternalCodeBlockRenderer(previous.get(lang), next.get(lang))) {
+      affected.add(lang);
+    }
+  }
+  return affected;
+}
+
+export function docHasCodeBlockLanguages(
+  doc: ProseMirrorNode,
+  languages: ReadonlySet<string>,
+): boolean {
+  if (!languages.size) return false;
+  let found = false;
+  doc.descendants((node) => {
+    if (found) return false;
+    if (node.type.name === 'code_block') {
+      const lang = String(node.attrs.language ?? '').trim().toLowerCase();
+      if (lang && languages.has(lang)) {
+        found = true;
+        return false;
+      }
+    }
+    return true;
+  });
+  return found;
+}
+
+/**
+ * Forces ProseMirror to re-evaluate (and rebuild) only `code_block` NodeViews whose
+ * language renderer changed (register, unregister, or hot-swap), without touching
+ * unaffected blocks, document content, selection, or undo history.
+ */
+export function createCodeBlockRendererSyncPlugin() {
+  return $prose(
+    () =>
+      new Plugin<ReadonlyMap<string, number>>({
+        key: codeBlockRendererSyncKey,
+        state: {
+          init: () => new Map<string, number>(),
+          apply(tr, prev) {
+            const affected = tr.getMeta(codeBlockRendererSyncKey) as ReadonlySet<string> | undefined;
+            if (!affected?.size) return prev;
+            const next = new Map(prev);
+            for (const lang of affected) {
+              next.set(lang, (next.get(lang) ?? 0) + 1);
+            }
+            return next;
+          },
+        },
+        props: {
+          decorations(state) {
+            const revisions = codeBlockRendererSyncKey.getState(state);
+            if (!revisions?.size) return DecorationSet.empty;
+            const decorations: Decoration[] = [];
+            state.doc.descendants((node, pos) => {
+              if (node.type.name !== 'code_block') return;
+              const lang = String(node.attrs.language ?? '').trim().toLowerCase();
+              const rev = lang ? revisions.get(lang) : undefined;
+              if (rev !== undefined) {
+                decorations.push(
+                  Decoration.node(pos, pos + node.nodeSize, {}, { tanoCodeBlockRendererRev: rev }),
+                );
+              }
+            });
+            return decorations.length ? DecorationSet.create(state.doc, decorations) : DecorationSet.empty;
+          },
+        },
+      }),
+  );
+}
 
 export function createExternalDecorationsPlugin(options: {
   getDecorations: () => readonly ExternalEditorDecoration[];

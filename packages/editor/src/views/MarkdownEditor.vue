@@ -55,7 +55,12 @@ import { expandBlockSelection } from '../plugins/blocks/block-selection';
 import { emptyBlockDeletion } from '../plugins/empty-block';
 import { slashCommands, type ExternalSlashCommand, type SlashTranslate } from '../plugins/slash-commands';
 import {
+  codeBlockRendererByLanguage,
+  codeBlockRendererSyncKey,
+  createCodeBlockRendererSyncPlugin,
   createExternalDecorationsPlugin,
+  diffCodeBlockRendererLanguages,
+  docHasCodeBlockLanguages,
   type ExternalBlockRenderer,
   type ExternalCodeBlockRenderer,
   type ExternalEditorDecoration,
@@ -393,6 +398,25 @@ const externalDecorations = createExternalDecorationsPlugin({
   getMarkdown: () => lastValue,
   getFrontmatterPrefix: () => frontmatter.prefix,
 });
+const codeBlockRendererSync = createCodeBlockRendererSyncPlugin();
+let previousCodeBlockRenderers = codeBlockRendererByLanguage(props.codeBlockRenderers);
+
+function syncCodeBlockRenderers(nextRenderers: readonly ExternalCodeBlockRenderer[] | undefined) {
+  const nextMap = codeBlockRendererByLanguage(nextRenderers);
+  const affected = diffCodeBlockRendererLanguages(previousCodeBlockRenderers, nextMap);
+  previousCodeBlockRenderers = nextMap;
+  if (!affected.size || !editor || disposed) return;
+  editor.action((ctx) => {
+    const view = ctx.get(editorViewCtx);
+    if (!docHasCodeBlockLanguages(view.state.doc, affected)) return;
+    view.dispatch(
+      view.state.tr
+        .setMeta(codeBlockRendererSyncKey, affected)
+        .setMeta('addToHistory', false)
+        .setMeta(blockMotionKey, false),
+    );
+  });
+}
 
 const clipboardPlugin = $prose(
   (ctx) =>
@@ -985,6 +1009,7 @@ onMounted(async () => {
       .use(commentMarks)
       .use(referenceFlash)
       .use(externalDecorations)
+      .use(codeBlockRendererSync)
       .use($prose(richViewport))
       .use($prose(gapCursor))
       .use($prose(visualAnchorPlugin))
@@ -1013,12 +1038,14 @@ onMounted(async () => {
       )
       .use($prose(() => suggestionMarks(() => props.suggestionMarks)))
       .use($prose(() => pageSearchPlugin(() => emit('searchChange'))));
+    previousCodeBlockRenderers = codeBlockRendererByLanguage(props.codeBlockRenderers);
     editor = await instance.create();
     if (disposed) {
       bridgeView?.destroy();
       await editor.destroy();
       return;
     }
+    syncCodeBlockRenderers(props.codeBlockRenderers);
     if (bridgeView) linkPanel.bindOtherPanelListener(bridgeView.dom);
     if (props.extension) {
       unbindExtension = editor.action((ctx) =>
@@ -1202,11 +1229,8 @@ watch(
 );
 watch(
   () => props.codeBlockRenderers,
-  () => {
-    editor?.action((ctx) => {
-      const view = ctx.get(editorViewCtx);
-      view.dispatch(view.state.tr.setMeta('addToHistory', false));
-    });
+  (nextRenderers) => {
+    syncCodeBlockRenderers(nextRenderers);
   },
 );
 watch(

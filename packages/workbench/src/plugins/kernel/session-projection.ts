@@ -59,6 +59,8 @@ export interface PluginRuntimeServices {
   hostMode?: 'demo' | 'web' | 'local';
   /** Optional trusted <-> sandbox capability bridge bound to the workbench kernel host. */
   capabilityBridge?: CapabilityBridge;
+  /** Lazy getter resolving the workbench capability bridge when created after the workspace store. */
+  getCapabilityBridge?: () => CapabilityBridge | undefined;
 }
 
 export interface PluginNativeContext {

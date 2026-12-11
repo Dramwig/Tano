@@ -17,6 +17,13 @@ describe('manifest.schema.json parity with parsePluginManifest', () => {
     expect(contextRe.test('active_project')).toBe(true);
     expect(contextRe.test('active.project')).toBe(false);
     expect(serviceRe.test('search.full_text')).toBe(true);
+    expect(activationRe.test('onCodeBlock:chart')).toBe(true);
+    expect(activationRe.test('onCodeBlock:mark-map')).toBe(true);
+    expect(activationRe.test('onCodeBlock:Chart')).toBe(false);
+    expect(activationRe.test('onCodeBlock:1chart')).toBe(false);
+    expect(activationRe.test('onSlashCommand:insert-chart')).toBe(true);
+    expect(activationRe.test('onSlashCommand:chart.insert')).toBe(true);
+    expect(activationRe.test('onSlashCommand:Bad')).toBe(false);
     expect(activationRe.test('onAssistantTool:find_notes')).toBe(true);
     expect(activationRe.test('onAssistantContext:active_project')).toBe(true);
     expect(activationRe.test('onService:search.full_text')).toBe(true);
@@ -30,11 +37,13 @@ describe('manifest.schema.json parity with parsePluginManifest', () => {
       description: 'Validates underscore and dot identifiers consistently',
       objectTypes: [],
       relationTypes: [],
-      permissions: ['documents.read'],
+      permissions: ['documents.read', 'ui'],
       networkOrigins: [],
       nativeCommands: [],
       commands: [{ id: 'run', label: 'Run' }],
-      views: [],
+      slashCommands: [{ id: 'insert-chart', label: 'Insert Chart', command: 'run' }],
+      views: [{ id: 'block', label: 'Chart Block', location: 'panel' }],
+      codeBlockRenderers: [{ languages: ['chart'], view: 'block' }],
       assistantTools: [
         {
           name: 'find_notes',
@@ -58,6 +67,8 @@ describe('manifest.schema.json parity with parsePluginManifest', () => {
         },
       ],
       activationEvents: [
+        'onCodeBlock:chart',
+        'onSlashCommand:insert-chart',
         'onAssistantTool:find_notes',
         'onAssistantContext:active_project',
         'onService:search.full_text',

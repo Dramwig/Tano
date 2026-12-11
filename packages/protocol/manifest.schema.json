@@ -315,7 +315,7 @@
     },
     "activationEvent": {
       "type": "string",
-      "pattern": "^(onStartup|onCommand:[a-z][a-z0-9.-]{0,79}|onView:[a-z][a-z0-9.-]{0,79}|onFile:\\.[a-z0-9][a-z0-9.-]{0,39}|onAssistantTool:[a-z][a-z0-9_-]{0,47}|onAssistantContext:[a-z][a-z0-9_-]{0,31}|onService:[a-z][a-z0-9_.-]{0,47})$"
+      "pattern": "^(onStartup|onCommand:[a-z][a-z0-9.-]{0,79}|onView:[a-z][a-z0-9.-]{0,79}|onFile:\\.[a-z0-9][a-z0-9.-]{0,39}|onCodeBlock:[a-z][a-z0-9-]{0,31}|onSlashCommand:[a-z][a-z0-9.-]{0,79}|onAssistantTool:[a-z][a-z0-9_-]{0,47}|onAssistantContext:[a-z][a-z0-9_-]{0,31}|onService:[a-z][a-z0-9_.-]{0,47})$"
     },
     "automationDefinition": {
       "type": "object",

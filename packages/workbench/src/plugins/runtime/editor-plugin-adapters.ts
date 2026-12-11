@@ -92,11 +92,33 @@ export function createEditorPluginAdapters(
     const cached = codeBlockRendererCache.get(cacheKey);
     if (cached && cached.source === source) return cached.list;
     const list: ExternalCodeBlockRenderer[] = source.map((renderer) => ({
-      id: `${renderer.key}:${renderer.instanceId}`,
+      id: `${renderer.key}:${renderer.instanceId}:${renderer.bundle ? 'ready' : 'pending'}`,
       languages: renderer.languages,
       label: renderer.label ?? renderer.pluginName,
       height: renderer.height,
       mount(container, context) {
+        const bundle = renderer.bundle;
+        if (!bundle) {
+          const doc = container.ownerDocument;
+          const placeholder = doc.createElement('div');
+          placeholder.className = 'tano-plugin-code-loading';
+          placeholder.setAttribute('role', 'status');
+          placeholder.setAttribute('aria-live', 'polite');
+          const spinner = doc.createElement('span');
+          spinner.className = 'tano-plugin-code-spinner';
+          spinner.setAttribute('aria-hidden', 'true');
+          const text = doc.createElement('span');
+          text.textContent = `正在加载 ${renderer.label ?? renderer.pluginName}…`;
+          placeholder.append(spinner, text);
+          container.replaceChildren(placeholder);
+          void store.ensurePluginActivated(renderer.pluginId).catch(() => {});
+          return {
+            update() {},
+            dispose() {
+              placeholder.remove();
+            },
+          };
+        }
         const workspaceId = ws.id;
         const diagnostic = (level: string, message: string) => {
           void store
@@ -135,7 +157,7 @@ export function createEditorPluginAdapters(
         });
         const sandbox = createKernelViewFrame(
           container,
-          renderer.bundle,
+          bundle,
           buildState(latestContext),
           async (payload) => {
             if (

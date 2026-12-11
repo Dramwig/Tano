@@ -276,6 +276,8 @@ export type PluginActivationEvent =
   | `onCommand:${string}`
   | `onView:${string}`
   | `onFile:${string}`
+  | `onCodeBlock:${string}`
+  | `onSlashCommand:${string}`
   | `onAssistantTool:${string}`
   | `onAssistantContext:${string}`
   | `onService:${string}`;
@@ -1026,6 +1028,8 @@ export function parsePluginManifest(value: unknown): PluginManifest {
     if (!Array.isArray(value.activationEvents) || !value.activationEvents.length || value.activationEvents.length > 20)
       throw new Error('插件激活事件数量无效');
     const declaredExtensions = new Set((fileHandlers ?? []).flatMap(handler => handler.extensions));
+    const declaredCodeBlockLanguages = new Set((codeBlockRenderers ?? []).flatMap(renderer => renderer.languages));
+    const declaredSlashCommands = new Set((slashCommands ?? []).map(slash => slash.id));
     const declaredTools = new Set((assistantTools ?? []).map(tool => tool.name));
     const declaredProviders = new Set((assistantContextProviders ?? []).map(provider => provider.id));
     const declaredServices = new Set((services ?? []).map(service => service.name));
@@ -1035,6 +1039,8 @@ export function parsePluginManifest(value: unknown): PluginManifest {
       if (item.startsWith('onCommand:')) return commands.some(command => command.id === item.slice('onCommand:'.length));
       if (item.startsWith('onView:')) return views.some(view => view.id === item.slice('onView:'.length));
       if (item.startsWith('onFile:')) return declaredExtensions.has(item.slice('onFile:'.length));
+      if (item.startsWith('onCodeBlock:')) return declaredCodeBlockLanguages.has(item.slice('onCodeBlock:'.length));
+      if (item.startsWith('onSlashCommand:')) return declaredSlashCommands.has(item.slice('onSlashCommand:'.length));
       if (item.startsWith('onAssistantTool:')) return declaredTools.has(item.slice('onAssistantTool:'.length));
       if (item.startsWith('onAssistantContext:')) return declaredProviders.has(item.slice('onAssistantContext:'.length));
       if (item.startsWith('onService:')) return declaredServices.has(item.slice('onService:'.length));
