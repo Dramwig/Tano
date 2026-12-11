@@ -25,6 +25,7 @@ export {
   type RegisteredTrustedCapability,
   type SandboxServiceCallOptions,
   type SandboxServiceDispatcher,
+  type TrustedCapabilitySandboxCaller,
   type TrustedCapabilitySandboxExposure,
 } from './factory/capability-bridge';
 export {

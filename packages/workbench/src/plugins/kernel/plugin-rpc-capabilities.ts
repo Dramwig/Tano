@@ -325,7 +325,11 @@ export function createTanoSdkRuntimeCapabilities(host: PluginRpcCapabilitiesHost
       const bridge = host.getCapabilityBridge?.();
       if (bridge) {
         const result = await bridge.callTrustedCapabilityFromSandbox(
-          { moduleId: session.manifest.id, origin: session.scope ?? 'user' },
+          {
+            moduleId: session.manifest.id,
+            origin: session.scope ?? 'user',
+            ...(session.pathScopes ? { pathScopes: session.pathScopes } : {}),
+          },
           targetId,
           serviceName,
           (params.payload ?? null) as PluginJson,
@@ -546,7 +550,11 @@ export function createTanoSdkRuntimeCapabilities(host: PluginRpcCapabilitiesHost
         }
         const payload = { kind: gitQueryKind, ...rawArgs } as PluginJson;
         const result = await bridge.callTrustedCapabilityFromSandbox(
-          { moduleId: session.manifest.id, origin: session.scope ?? 'user' },
+          {
+            moduleId: session.manifest.id,
+            origin: session.scope ?? 'user',
+            ...(session.pathScopes ? { pathScopes: session.pathScopes } : {}),
+          },
           'git',
           'query',
           payload,

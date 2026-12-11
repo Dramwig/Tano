@@ -203,6 +203,7 @@ describe('Phase 4 cross-plugin stateless services RPC', () => {
       approvalSummary: '只读读取编辑器输入规则',
       invoke: async (_payload, caller) => ({
         caller: caller.moduleId,
+        pathScopes: caller.pathScopes ? [...caller.pathScopes] : null,
         rules: [{ input: '》', output: '> ' }],
       }),
     });
@@ -279,7 +280,8 @@ describe('Phase 4 cross-plugin stateless services RPC', () => {
       enabled: true,
       authorized: true,
       scope: 'workspace',
-      rule: { manifest: pluginManifest, integrity, mode: 'recommended', settings: {} },
+      pathScopes: ['docs/'],
+      rule: { manifest: pluginManifest, integrity, mode: 'recommended', settings: {}, pathScopes: ['docs/'] },
     };
     host.sync(workspace, [installation]);
     await vi.waitFor(() => expect(onPluginMessage).toBeDefined());
@@ -310,6 +312,7 @@ describe('Phase 4 cross-plugin stateless services RPC', () => {
     expect(exposedRes.error).toBeUndefined();
     expect(exposedRes.result).toEqual({
       caller: 'typeset-bridge-demo',
+      pathScopes: ['docs/'],
       rules: [{ input: '》', output: '> ' }],
     });
 

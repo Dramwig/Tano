@@ -15,6 +15,7 @@ export type CapabilityBridgeErrorCode =
   | 'PROVIDER_UNAVAILABLE'
   | 'NOT_DECLARED'
   | 'NOT_EXPOSED_TO_SANDBOX'
+  | 'PERMISSION_DENIED'
   | 'TIMEOUT'
   | 'PAYLOAD_TOO_LARGE'
   | 'INVALID_PAYLOAD'
@@ -38,6 +39,12 @@ export class CapabilityBridgeError extends Error {
   }
 }
 
+export interface TrustedCapabilitySandboxCaller {
+  readonly moduleId: string;
+  readonly origin: string;
+  readonly pathScopes?: readonly string[];
+}
+
 export interface TrustedCapabilitySandboxExposure {
   /** Must be explicitly `true` for a trusted capability to be callable from sandboxed modules. */
   readonly enabled: true;
@@ -50,7 +57,7 @@ export interface TrustedCapabilitySandboxExposure {
   /** Handler invoked when a sandboxed module calls this capability via `usesServices` + `tano.services.call`. */
   invoke(
     payload: PluginJson,
-    caller: { readonly moduleId: string; readonly origin: string },
+    caller: TrustedCapabilitySandboxCaller,
   ): Promise<PluginJson | void> | PluginJson | void;
 }
 
@@ -104,6 +111,8 @@ export interface CapabilityBridge {
   listSandboxServiceProviders(serviceName: string): readonly string[];
   /** Subscribes to changes in available sandbox service providers. */
   onSandboxServiceProvidersChanged(listener: () => void): () => void;
+  /** Subscribes to trusted capability registrations and removals (e.g. module enable/disable). */
+  onTrustedCapabilitiesChanged(listener: () => void): () => void;
   /** Calls a sandboxed Plugin V2 service from a trusted module with timeout & size bounds. */
   callSandboxService<T = PluginJson>(
     callerModuleId: string,
@@ -122,7 +131,7 @@ export interface CapabilityBridge {
   isTrustedCapabilityAvailableForSandbox(targetId: string, serviceName: string): boolean;
   /** Invokes a sandbox-exposed trusted capability on behalf of a sandboxed module. */
   callTrustedCapabilityFromSandbox<T = PluginJson>(
-    caller: { readonly moduleId: string; readonly origin: string },
+    caller: TrustedCapabilitySandboxCaller,
     targetId: string,
     serviceName: string,
     payload?: PluginJson,
@@ -201,11 +210,22 @@ async function runWithTimeout<T>(
 export function createCapabilityBridge(): CapabilityBridge {
   const trustedCapabilities = new Map<string, RegisteredTrustedCapability>();
   const providerListeners = new Set<() => void>();
+  const trustedCapabilityListeners = new Set<() => void>();
   let sandboxDispatcher: SandboxServiceDispatcher | undefined;
   let detachDispatcherListener: (() => void) | undefined;
 
   function notifyProviderListeners() {
     for (const listener of [...providerListeners]) {
+      try {
+        listener();
+      } catch {
+        // Ignore individual listener errors.
+      }
+    }
+  }
+
+  function notifyTrustedCapabilityListeners() {
+    for (const listener of [...trustedCapabilityListeners]) {
       try {
         listener();
       } catch {
@@ -246,9 +266,11 @@ export function createCapabilityBridge(): CapabilityBridge {
         ...(exposed && sandbox ? { approvalSummary: sandbox.approvalSummary.trim(), sandbox } : {}),
       });
       trustedCapabilities.set(capabilityName, record);
+      notifyTrustedCapabilityListeners();
       return () => {
         if (trustedCapabilities.get(capabilityName) === record) {
           trustedCapabilities.delete(capabilityName);
+          notifyTrustedCapabilityListeners();
         }
       };
     },
@@ -280,6 +302,13 @@ export function createCapabilityBridge(): CapabilityBridge {
       providerListeners.add(listener);
       return () => {
         providerListeners.delete(listener);
+      };
+    },
+
+    onTrustedCapabilitiesChanged(listener) {
+      trustedCapabilityListeners.add(listener);
+      return () => {
+        trustedCapabilityListeners.delete(listener);
       };
     },
 
@@ -347,7 +376,7 @@ export function createCapabilityBridge(): CapabilityBridge {
     },
 
     async callTrustedCapabilityFromSandbox<T = PluginJson>(
-      caller: { readonly moduleId: string; readonly origin: string },
+      caller: TrustedCapabilitySandboxCaller,
       targetId: string,
       serviceName: string,
       payload: PluginJson = null,
