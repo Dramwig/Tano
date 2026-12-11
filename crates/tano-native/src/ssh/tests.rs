@@ -954,9 +954,122 @@ async fn remote_workspace_storage_preserves_identities_dotfile_boundary_code_edi
     .is_err());
 
     // 4. Create, rename/move (preserving short ID), duplicate, folder create/remove, and remote trash.
-    remote_storage::remote_create_document(&transport, "/project", &ws_id, "notes.md", "# Notes\n")
-        .await
-        .unwrap();
+    remote_storage::remote_create_document(
+        &transport,
+        "/project",
+        &ws_id,
+        "notes.md",
+        "# Notes\n",
+        false,
+    )
+    .await
+    .unwrap();
+    // Missing parent dir fails when create_parents is false
+    let missing_parent_err = remote_storage::remote_create_document(
+        &transport,
+        "/project",
+        &ws_id,
+        "journal/2026/12/day.md",
+        "# Day\n",
+        false,
+    )
+    .await
+    .unwrap_err();
+    assert!(
+        missing_parent_err.contains("目标文件夹不存在"),
+        "unexpected err: {missing_parent_err}"
+    );
+    // Multi-level parent creation succeeds when create_parents is true
+    remote_storage::remote_create_document(
+        &transport,
+        "/project",
+        &ws_id,
+        "journal/2026/12/day.md",
+        "# Day\n",
+        true,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        fs::read_to_string(canonical_root.join("project/journal/2026/12/day.md")).unwrap(),
+        "# Day\n"
+    );
+    // Already-existing parent dir succeeds cleanly
+    remote_storage::remote_create_document(
+        &transport,
+        "/project",
+        &ws_id,
+        "journal/2026/12/day2.md",
+        "# Day 2\n",
+        true,
+    )
+    .await
+    .unwrap();
+    // Rejects .tano/ and excessive depth when create_parents is true
+    assert!(remote_storage::remote_create_document(
+        &transport,
+        "/project",
+        &ws_id,
+        ".tano/sub/evil.md",
+        "# bad",
+        true,
+    )
+    .await
+    .is_err());
+    let deep_remote = format!(
+        "{}/note.md",
+        (0..=storage::MAX_DOCUMENT_PARENT_DEPTH)
+            .map(|i| format!("r{i}"))
+            .collect::<Vec<_>>()
+            .join("/")
+    );
+    assert!(remote_storage::remote_create_document(
+        &transport,
+        "/project",
+        &ws_id,
+        &deep_remote,
+        "# deep",
+        true,
+    )
+    .await
+    .is_err());
+    // Rejects symlink ancestor without creating subdirectories in target
+    let outside_remote = tempfile::tempdir().unwrap();
+    let outside_remote_root = fs::canonicalize(outside_remote.path()).unwrap();
+    let remote_link = canonical_root.join("project/link_dir");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&outside_remote_root, &remote_link).unwrap();
+    #[cfg(windows)]
+    {
+        let status = std::process::Command::new("cmd")
+            .args([
+                "/C",
+                "mklink",
+                "/J",
+                &remote_link.to_string_lossy(),
+                &outside_remote_root.to_string_lossy(),
+            ])
+            .output()
+            .unwrap();
+        assert!(status.status.success());
+    }
+    let symlink_err = remote_storage::remote_create_document(
+        &transport,
+        "/project",
+        &ws_id,
+        "link_dir/sub/escape.md",
+        "# escape",
+        true,
+    )
+    .await
+    .unwrap_err();
+    assert!(
+        symlink_err.contains("符号链接"),
+        "unexpected remote symlink err: {symlink_err}"
+    );
+    assert!(!outside_remote_root.join("sub").exists());
+    // Remove junction/symlink before subsequent workspace scans
+    let _ = fs::remove_dir(&remote_link).or_else(|_| fs::remove_file(&remote_link));
     remote_storage::remote_create_folder(&transport, "/project", &ws_id, "empty_dir")
         .await
         .unwrap();

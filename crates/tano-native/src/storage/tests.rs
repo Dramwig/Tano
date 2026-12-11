@@ -1111,3 +1111,182 @@ fn deletion_keeps_document_and_imported_object_ids_reserved() {
     assert!(!claim_reference_id(&connection, "workspace", &old).unwrap());
     assert!(!claim_reference_id(&connection, "workspace", "a82f91").unwrap());
 }
+
+#[test]
+fn create_local_document_supports_create_parents_and_enforces_safety_invariants() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(temp.path()).unwrap();
+    let cache_dir = tempfile::tempdir().unwrap();
+    let cache = cache_dir.path().join("index.sqlite");
+    let ws_id = workspace_identity(&root).unwrap();
+    scan(&root, &ws_id, &cache).unwrap();
+
+    // 1. Default (create_parents = false) still rejects missing parent directory
+    let err = crate::ipc::documents::create_local_document(
+        &root,
+        &ws_id,
+        &cache,
+        "日记/2026/12/2026-12-11.md",
+        "# 今日\n",
+        false,
+    )
+    .unwrap_err();
+    assert!(err.contains("目标文件夹不存在"), "unexpected err: {err}");
+    assert!(!root.join("日记").exists());
+
+    // 2. create_parents = true creates multi-level parent directories + file in one operation
+    crate::ipc::documents::create_local_document(
+        &root,
+        &ws_id,
+        &cache,
+        "日记/2026/12/2026-12-11.md",
+        "# 今日\n",
+        true,
+    )
+    .unwrap();
+    assert!(root.join("日记/2026/12").is_dir());
+    assert_eq!(
+        fs::read_to_string(root.join("日记/2026/12/2026-12-11.md")).unwrap(),
+        "# 今日\n"
+    );
+
+    // 3. Already-existing parent directories succeed cleanly
+    crate::ipc::documents::create_local_document(
+        &root,
+        &ws_id,
+        &cache,
+        "日记/2026/12/2026-12-12.md",
+        "# 明日\n",
+        true,
+    )
+    .unwrap();
+    assert_eq!(
+        fs::read_to_string(root.join("日记/2026/12/2026-12-12.md")).unwrap(),
+        "# 明日\n"
+    );
+
+    // 4. Rejects .tano/ paths (both allowlisted and non-allowlisted) when create_parents = true
+    assert!(crate::ipc::documents::create_local_document(
+        &root,
+        &ws_id,
+        &cache,
+        ".tano/sub/evil.md",
+        "# bad",
+        true,
+    )
+    .is_err());
+    assert!(crate::ipc::documents::create_local_document(
+        &root,
+        &ws_id,
+        &cache,
+        ".tano/rules/assistant.md",
+        "# bad",
+        true,
+    )
+    .is_err());
+    assert!(!root.join(".tano/sub").exists());
+
+    // 5. Rejects workspace escape and depth > MAX_DOCUMENT_PARENT_DEPTH
+    assert!(crate::ipc::documents::create_local_document(
+        &root,
+        &ws_id,
+        &cache,
+        "../outside/evil.md",
+        "# bad",
+        true,
+    )
+    .is_err());
+    let deep = format!(
+        "{}/note.md",
+        (0..=MAX_DOCUMENT_PARENT_DEPTH)
+            .map(|i| format!("d{i}"))
+            .collect::<Vec<_>>()
+            .join("/")
+    );
+    let deep_err =
+        crate::ipc::documents::create_local_document(&root, &ws_id, &cache, &deep, "# deep", true)
+            .unwrap_err();
+    assert!(
+        deep_err.contains("层级超过上限"),
+        "unexpected err: {deep_err}"
+    );
+    assert!(!root.join("d0").exists());
+
+    // 6. Rejects ancestor occupied by an existing file without creating partial dirs
+    fs::write(root.join("已有文件.md"), "# file").unwrap();
+    let non_dir_err = crate::ipc::documents::create_local_document(
+        &root,
+        &ws_id,
+        &cache,
+        "已有文件.md/子目录/child.md",
+        "# child",
+        true,
+    )
+    .unwrap_err();
+    assert!(
+        non_dir_err.contains("不是文件夹"),
+        "unexpected err: {non_dir_err}"
+    );
+
+    // 7. Rejects invalid extension before creating any parent directory
+    assert!(crate::ipc::documents::create_local_document(
+        &root,
+        &ws_id,
+        &cache,
+        "不应创建的目录/bad.exe",
+        "bad",
+        true,
+    )
+    .is_err());
+    assert!(!root.join("不应创建的目录").exists());
+}
+
+#[test]
+fn create_local_document_with_create_parents_rejects_symlinks() {
+    let temp = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(temp.path()).unwrap();
+    let outside_root = fs::canonicalize(outside.path()).unwrap();
+    let cache_dir = tempfile::tempdir().unwrap();
+    let cache = cache_dir.path().join("index.sqlite");
+    let ws_id = workspace_identity(&root).unwrap();
+    scan(&root, &ws_id, &cache).unwrap();
+
+    fs::create_dir(root.join("safe")).unwrap();
+    let link_path = root.join("safe/link");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&outside_root, &link_path).unwrap();
+    #[cfg(windows)]
+    {
+        let status = std::process::Command::new("cmd")
+            .args([
+                "/C",
+                "mklink",
+                "/J",
+                &link_path.to_string_lossy(),
+                &outside_root.to_string_lossy(),
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            status.status.success(),
+            "mklink /J failed: {}",
+            String::from_utf8_lossy(&status.stderr)
+        );
+    }
+
+    let err = crate::ipc::documents::create_local_document(
+        &root,
+        &ws_id,
+        &cache,
+        "safe/link/sub/escape.md",
+        "# escape",
+        true,
+    )
+    .unwrap_err();
+    assert!(
+        err.contains("符号链接") || err.contains("离开工作空间"),
+        "unexpected symlink err: {err}"
+    );
+    assert!(!outside_root.join("sub").exists());
+}

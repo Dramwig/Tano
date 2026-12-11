@@ -103,7 +103,21 @@ pub fn create_atomic(path: &Path, content: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-pub fn create(path: &Path, content: &str) -> Result<(), String> {
+pub(crate) fn validate_create_input(path: &Path, content: &str, code: bool) -> Result<(), String> {
+    if code {
+        if !super::is_editable_code_path(path) {
+            return Err(
+                NativeError::UnsupportedFormat("此文件类型不支持作为代码/纯文本创建").into(),
+            );
+        }
+        if content.len() as u64 > 2 * 1024 * 1024 {
+            return Err(NativeError::SizeLimit("代码/文本文件不能超过 2 MB").into());
+        }
+        if content.as_bytes().contains(&0) {
+            return Err(NativeError::InvalidEncoding("纯文本内容不能包含空字节").into());
+        }
+        return Ok(());
+    }
     if !is_markdown(path)
         && !is_data_table(path)
         && !is_workspace_module_package_file(path)
@@ -120,19 +134,16 @@ pub fn create(path: &Path, content: &str) -> Result<(), String> {
     if content.len() as u64 > MAX_DOCUMENT_BYTES {
         return Err(NativeError::SizeLimit("文档不能超过 8 MB").into());
     }
+    Ok(())
+}
+
+pub fn create(path: &Path, content: &str) -> Result<(), String> {
+    validate_create_input(path, content, false)?;
     create_atomic(path, content.as_bytes())
 }
 
 pub(crate) fn create_code(path: &Path, content: &str) -> Result<(), String> {
-    if !super::is_editable_code_path(path) {
-        return Err(NativeError::UnsupportedFormat("此文件类型不支持作为代码/纯文本创建").into());
-    }
-    if content.len() as u64 > 2 * 1024 * 1024 {
-        return Err(NativeError::SizeLimit("代码/文本文件不能超过 2 MB").into());
-    }
-    if content.as_bytes().contains(&0) {
-        return Err(NativeError::InvalidEncoding("纯文本内容不能包含空字节").into());
-    }
+    validate_create_input(path, content, true)?;
     create_atomic(path, content.as_bytes())
 }
 

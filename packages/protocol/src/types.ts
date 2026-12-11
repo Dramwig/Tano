@@ -66,8 +66,15 @@ export interface FileChangeRequest {
   destination?: string;
 }
 
+export interface CreateDocumentOptions {
+  /** Create missing ancestor folders inside the workspace in the same operation (default: false). */
+  createParents?: boolean;
+}
+
 export interface WorkspaceAdapter {
   readonly mode: 'desktop' | 'demo' | 'web';
+  /** Set to false if an adapter explicitly rejects automatic parent folder creation. */
+  readonly supportsCreateParents?: boolean;
   reserveObjectId?(occupied: string[]): Promise<string>;
   /** Reserve an externally proposed, never-used object or table ID before exclusive creation. */
   createAgentRecord?(path: string, content: string): Promise<void>;
@@ -91,7 +98,7 @@ export interface WorkspaceAdapter {
   prefetch?(path: string): Promise<void>;
   write(path: string, content: string, expectedHash: string): Promise<WriteResult>;
   /** May return the workspace including the confirmed creation to avoid a redundant refresh. */
-  create(path: string, content: string): Promise<void | Workspace>;
+  create(path: string, content: string, options?: CreateDocumentOptions): Promise<void | Workspace>;
   /** Persist a recoverable local draft without waiting for the remote authority. */
   stageCreate?(path: string, content: string): Promise<{ workspace: Workspace; file: FileEntry }>;
   /** Confirm the staged request, reusing its durable identity and idempotency key on retry. */

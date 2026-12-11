@@ -2,12 +2,17 @@ import type { Ref } from 'vue';
 import type { WorkspaceCapabilities } from '@tano/editor/runtime';
 import { mergeMarkdown } from '@tano/markdown';
 import {
+  MAX_DOCUMENT_PARENT_DEPTH,
+  PluginError,
+  ancestorPaths,
   isMarkdown,
   isWorkspaceInternalPath,
   matchesPluginPathScopes,
   objectDirectory,
   parseObject,
   parsePluginAttachmentWrite,
+  parsePluginDocumentCreateOptions,
+  pathKey,
   pluginRecord,
   referenceKey,
   validateObjectProperties,
@@ -188,11 +193,52 @@ async function handleDocumentWriteRpc(
 ): Promise<unknown> {
   if (method === 'documents.create') {
     const path = resolveDocumentText(params.path);
-    if (!isMarkdown(path) || validatePath(path)) throw new Error('新文档路径无效');
+    const content = resolveDocumentText(params.content);
+    const createOptions = parsePluginDocumentCreateOptions(params.options);
+    if (!isMarkdown(path) || validatePath(path) || isWorkspaceInternalPath(path))
+      throw new PluginError('INVALID_ARGUMENT', '新文档路径无效');
+    const ancestors = ancestorPaths(path);
+    if (ancestors.length > MAX_DOCUMENT_PARENT_DEPTH) {
+      throw new PluginError(
+        'INVALID_ARGUMENT',
+        `目标目录层级超过上限（最多 ${MAX_DOCUMENT_PARENT_DEPTH} 级）`,
+      );
+    }
     if (!matchesPluginPathScopes(path, pathScopes))
-      throw new Error('新文档路径不在插件授权目录范围内');
+      throw new PluginError('PERMISSION_DENIED', '新文档路径不在插件授权目录范围内');
+    if (createOptions.createParents && ancestors.length > 0) {
+      if (ctx.adapter.supportsCreateParents === false) {
+        throw new PluginError('UNAVAILABLE', '当前工作区适配器不支持自动创建父目录');
+      }
+      const existingDirKeys = new Set(
+        current.files
+          .filter((row) => row.kind === 'directory')
+          .map((row) => pathKey(row.path)),
+      );
+      const existingFileKeys = new Set(
+        current.files
+          .filter((row) => row.kind === 'file')
+          .map((row) => pathKey(row.path)),
+      );
+      for (const dir of ancestors) {
+        if (isWorkspaceInternalPath(dir) || validatePath(dir)) {
+          throw new PluginError('INVALID_ARGUMENT', '父目录路径无效');
+        }
+        const dirKey = pathKey(dir);
+        if (existingFileKeys.has(dirKey)) {
+          throw new PluginError('CONFLICT', '目标父路径已存在同名文件');
+        }
+        if (!existingDirKeys.has(dirKey) && !matchesPluginPathScopes(`${dir}/`, pathScopes)) {
+          throw new PluginError('PERMISSION_DENIED', '父目录路径不在插件授权目录范围内');
+        }
+      }
+    }
     assertCurrent();
-    await ctx.adapter.create(path, resolveDocumentText(params.content));
+    if (createOptions.createParents) {
+      await ctx.adapter.create(path, content, { createParents: true });
+    } else {
+      await ctx.adapter.create(path, content);
+    }
     ctx.workspace.value = await ctx.adapter.refresh();
     const entry = ctx.fileRegistry.value?.at(path)!;
     return { id: entry.id, path };

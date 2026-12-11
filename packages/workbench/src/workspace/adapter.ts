@@ -6,6 +6,7 @@ import {
 } from '../platform/native-bridge';
 import type {
   BatchReadItem,
+  CreateDocumentOptions,
   FileEntry,
   FileChangeRequest,
   FileSnapshot,
@@ -17,6 +18,8 @@ import type {
   SearchHit,
 } from '@tano/protocol';
 import {
+  MAX_DOCUMENT_PARENT_DEPTH,
+  ancestorPaths,
   basename,
   parentPath,
   pathKey,
@@ -289,13 +292,45 @@ export class DemoAdapter implements WorkspaceAdapter {
     });
     return result;
   }
-  async create(path: string, content: string) {
+  async create(path: string, content: string, options?: CreateDocumentOptions) {
     this.check(path);
+    const createParents = options?.createParents === true;
+    const isData = isWorkspaceDataPath(path);
+    if (createParents && isWorkspaceInternalPath(path)) {
+      throw new Error('不能在 .tano 内部目录下自动创建文件夹');
+    }
+    const ancestors = ancestorPaths(path);
+    if (createParents && ancestors.length > MAX_DOCUMENT_PARENT_DEPTH) {
+      throw new Error(`目标目录层级超过上限（最多 ${MAX_DOCUMENT_PARENT_DEPTH} 级）`);
+    }
     const id = await this.reserveObjectId();
     await this.changeEntries(() => {
       if (this.has(path)) throw new Error('同名文件或文件夹已经存在');
-      if (!isWorkspaceDataPath(path) && parentPath(path) && !this.folders.includes(parentPath(path)))
-        throw new Error('目标文件夹不存在，请先创建文件夹');
+      if (!isData && parentPath(path)) {
+        if (createParents) {
+          const toCreate: string[] = [];
+          for (const dir of ancestors) {
+            const dirError = validatePath(dir);
+            if (dirError) throw new Error(dirError);
+            const dirKey = pathKey(dir);
+            if (Object.keys(this.files).some((existing) => pathKey(existing) === dirKey)) {
+              throw new Error('目标父路径不是文件夹');
+            }
+            const existingFolder = this.folders.find((existing) => pathKey(existing) === dirKey);
+            if (existingFolder && existingFolder !== dir) {
+              throw new Error('目标父路径与已有文件夹大小写冲突');
+            }
+            if (!existingFolder) {
+              toCreate.push(dir);
+            }
+          }
+          for (const dir of toCreate) {
+            this.folders.push(dir);
+          }
+        } else if (!this.folders.includes(parentPath(path))) {
+          throw new Error('目标文件夹不存在，请先创建文件夹');
+        }
+      }
       this.files[path] = { id, content, modified: Date.now() };
     });
   }
@@ -488,7 +523,11 @@ export class NativeAdapter implements WorkspaceAdapter {
   readBatch = (paths: string[]) => invoke<Record<string, BatchReadItem>>('read_documents_batch', { paths });
   write = (path: string, content: string, expectedHash: string) =>
     invoke<WriteResult>('write_document', { path, content, expectedHash });
-  create = (path: string, content: string) => invoke<void>('create_document', { path, content });
+  create = (path: string, content: string, options?: CreateDocumentOptions) =>
+    invoke<void>(
+      'create_document',
+      options?.createParents ? { path, content, createParents: true } : { path, content },
+    );
   createFolder = (path: string) => invoke<void>('create_folder', { path });
   removeEmptyFolder = (workspaceId: string, path: string) => invoke<void>('remove_empty_folder', { workspaceId, path });
   rename = (from: string, to: string) => invoke<void>('rename_document', { from, to });

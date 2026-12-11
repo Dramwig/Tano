@@ -8,6 +8,19 @@ export function parentPath(path: string) {
   return path.split('/').slice(0, -1).join('/');
 }
 
+/** Maximum ancestor directory depth allowed when creating documents with missing parent folders. */
+export const MAX_DOCUMENT_PARENT_DEPTH = 16;
+
+/** Returns ancestor directory paths from shallowest to deepest (e.g. 'a/b/c.md' -> ['a', 'a/b']). */
+export function ancestorPaths(path: string): string[] {
+  const parts = path.split('/');
+  const parents: string[] = [];
+  for (let i = 1; i < parts.length; i++) {
+    parents.push(parts.slice(0, i).join('/'));
+  }
+  return parents;
+}
+
 /**
  * Stable cross-platform comparison key for workspace paths. Filesystems vary
  * in case and Unicode compatibility handling, so sync must reject aliases

@@ -380,4 +380,146 @@ describe('Phase 1.4 end-to-end pathScopes, move/trash/attachments.write, and per
     execHost.dispose();
     policyHost.dispose();
   });
+
+  it('enforces createParents constraints across pathScopes, .tano/, depth limit, online adapter, and unsupported adapter', async () => {
+    sandboxBridge.send.mockClear();
+    sandboxBridge.receive = undefined;
+    const adapter = new DemoAdapter({
+      files: {
+        '日报/a.md': '# A\n',
+        '团队/现有.md': '# 团队\n',
+      },
+    });
+    setActivePinia(configureWorkbench(createPinia(), { adapter, native: false, mobile: false }));
+    const store = useWorkspaceStore();
+    store.attachPluginsRuntime(createWorkspacePluginsState);
+    try {
+      await store.initialize();
+      const manifest = makeScopedManifest();
+      const pkg = parsePluginPackage(
+        JSON.stringify({ packageVersion: 1, manifest, source: TEST_PLUGIN_SOURCE }),
+      );
+      await store.changePlugin({ install: manifest, package: pkg, scope: 'workspace' }, store.workspace!.id);
+      await store.changePlugin(
+        {
+          id: manifest.id,
+          mode: 'recommended',
+          settings: {},
+          pathScopes: ['日报/', '团队/周报/', '未建上级/子域/'],
+        },
+        store.workspace!.id,
+      );
+      const installed = store.installedPlugins.find((item) => item.manifest.id === manifest.id)!;
+      await store.authorizePlugin(manifest.id, installed.rule!.integrity, store.workspace!.id);
+      await vi.waitFor(() => expect(sandboxBridge.receive).toBeDefined());
+
+      let callId = 0;
+      const rpc = async (method: string, params: Record<string, unknown> = {}) => {
+        const id = ++callId;
+        sandboxBridge.receive!({ type: 'call', id, method, params });
+        await vi.waitFor(() =>
+          expect(
+            sandboxBridge.send.mock.calls.some(
+              ([message]) =>
+                (message as { id?: number; type?: string }).id === id &&
+                (message as { type?: string }).type === 'result',
+            ),
+          ).toBe(true),
+        );
+        return sandboxBridge.send.mock.calls.find(
+          ([message]) =>
+            (message as { id?: number; type?: string }).id === id &&
+            (message as { type?: string }).type === 'result',
+        )![0] as { result?: unknown; error?: string; code?: string };
+      };
+
+      // 1. Default (createParents omitted) fails when parent directory is missing
+      const missingRes = await rpc('documents.create', { path: '日报/2026/12/note.md', content: '# hi' });
+      expect(missingRes.code).toBe('NOT_FOUND');
+
+      // 2. createParents: true creates multi-level parents within authorized pathScopes
+      const createdRes = await rpc('documents.create', {
+        path: '日报/2026/12/note.md',
+        content: '# 2026-12-11\n',
+        options: { createParents: true },
+      });
+      expect(createdRes.error).toBeUndefined();
+      expect(createdRes.result).toMatchObject({ path: '日报/2026/12/note.md' });
+      expect(store.workspace!.files.some((f) => f.kind === 'directory' && f.path === '日报/2026/12')).toBe(true);
+
+      // 3. Existing ancestor ('团队') outside scope + missing in-scope child ('团队/周报/2026') succeeds
+      const nestedAllowed = await rpc('documents.create', {
+        path: '团队/周报/2026/W50.md',
+        content: '# W50\n',
+        options: { createParents: true },
+      });
+      expect(nestedAllowed.error).toBeUndefined();
+
+      // 4. Missing ancestor ('未建上级') outside scope ('未建上级/子域/') is rejected without creating '未建上级'
+      const ancestorOutOfScope = await rpc('documents.create', {
+        path: '未建上级/子域/a.md',
+        content: '# nope\n',
+        options: { createParents: true },
+      });
+      expect(ancestorOutOfScope.code).toBe('PERMISSION_DENIED');
+      expect(ancestorOutOfScope.error).toContain('授权目录范围');
+      expect(store.workspace!.files.some((f) => f.path === '未建上级')).toBe(false);
+
+      // 5. Out-of-scope path and .tano/ and depth > 16 and invalid options are rejected with structured codes
+      expect(
+        await rpc('documents.create', {
+          path: '机密/2026/a.md',
+          content: '# bad',
+          options: { createParents: true },
+        }),
+      ).toMatchObject({ code: 'PERMISSION_DENIED' });
+
+      expect(
+        await rpc('documents.create', {
+          path: '.tano/sub/a.md',
+          content: '# bad',
+          options: { createParents: true },
+        }),
+      ).toMatchObject({ code: 'INVALID_ARGUMENT' });
+
+      const deepPath = `日报/${Array.from({ length: 16 }, (_, i) => `d${i}`).join('/')}/x.md`;
+      expect(
+        await rpc('documents.create', {
+          path: deepPath,
+          content: '# deep',
+          options: { createParents: true },
+        }),
+      ).toMatchObject({ code: 'INVALID_ARGUMENT' });
+
+      expect(
+        await rpc('documents.create', {
+          path: '日报/bad-opt.md',
+          content: '# bad',
+          options: { createParents: 'yes' },
+        }),
+      ).toMatchObject({ code: 'INVALID_ARGUMENT' });
+
+      // 6. Existing file occupying ancestor path returns CONFLICT
+      expect(
+        await rpc('documents.create', {
+          path: '日报/a.md/child.md',
+          content: '# conflict',
+          options: { createParents: true },
+        }),
+      ).toMatchObject({ code: 'CONFLICT' });
+
+      // 7. Adapter explicitly rejecting createParents returns UNAVAILABLE
+      Object.defineProperty(adapter, 'supportsCreateParents', { value: false, configurable: true });
+      expect(
+        await rpc('documents.create', {
+          path: '日报/2027/new.md',
+          content: '# unavailable',
+          options: { createParents: true },
+        }),
+      ).toMatchObject({ code: 'UNAVAILABLE' });
+    } finally {
+      store.dispose();
+      store.$dispose();
+    }
+  });
 });
