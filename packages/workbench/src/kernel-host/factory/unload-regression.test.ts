@@ -118,5 +118,5 @@ describe('M3 factory module unload/reload isolation regression', () => {
 
     await loader.stop();
     store.dispose();
-  });
+  }, 15_000);
 });

@@ -33,7 +33,18 @@ import { TemplateLibrary } from '../../../shell/workbench-async-components';
 import { useWorkspaceStore } from '../../../stores/workspace';
 
 import PluginListItem from './PluginListItem.vue';
-import { bundledPluginCatalog, type PluginCatalogEntry } from '../../catalog/plugin-catalog';
+import { isFeatureEnabled } from '../../../features';
+import {
+  listDistroSandboxModules,
+  resolveDistroPlatform,
+  tanoWorkbenchDistroManifest,
+  type DistroModuleEntry,
+} from '../../../kernel-host/factory/distro-manifest';
+import {
+  bundledObjectPluginCatalog,
+  bundledPluginCatalog,
+  type PluginCatalogEntry,
+} from '../../catalog/plugin-catalog';
 
 const props = withDefaults(
   defineProps<{
@@ -110,8 +121,117 @@ const installedById = computed(
 const feedbackError = computed(() => error.value || store.pluginError);
 
 const matches = (plugin: PluginManifest) => matchesPlugin(plugin, query.value);
+const usingDefaultCatalog = computed(() => props.catalog === bundledPluginCatalog);
+const platform = computed(() => resolveDistroPlatform(runtime.native, runtime.mobile));
+const seedTick = ref(0);
+const seedBusyId = ref('');
+
+function isKernelSeedActive(id: string): boolean {
+  void seedTick.value;
+  const inspected = runtime.kernel?.inspect() as
+    | { modules?: Array<{ manifest?: { id?: string }; state?: string }> }
+    | undefined;
+  return Boolean(
+    inspected?.modules?.some((item) => item.manifest?.id === id && item.state === 'active'),
+  );
+}
+
+interface FactoryBuiltinItem {
+  readonly entry: DistroModuleEntry;
+  readonly format: 'plugin-v2' | 'kernel-sandbox';
+  readonly manifest: PluginManifest;
+  readonly categoryId: string;
+  readonly enabled: boolean;
+  readonly toggleDisabled: boolean;
+  readonly hasDetail: boolean;
+}
+
+const factoryBuiltinItems = computed<FactoryBuiltinItem[]>(() => {
+  if (!usingDefaultCatalog.value) return [];
+  const entries = listDistroSandboxModules(tanoWorkbenchDistroManifest, {
+    platform: platform.value,
+    isFeatureEnabled: (feature) => isFeatureEnabled(feature as never),
+  });
+  const items: FactoryBuiltinItem[] = [];
+  for (const entry of entries) {
+    const loader = entry.sandboxLoader;
+    if (!loader) continue;
+    if (loader.format === 'plugin-v2' && loader.pluginManifest) {
+      items.push({
+        entry,
+        format: 'plugin-v2',
+        manifest: loader.pluginManifest,
+        categoryId: loader.category?.id ?? 'tools',
+        enabled: Boolean(installedById.value.get(entry.id)?.enabled),
+        toggleDisabled: !store.workspace,
+        hasDetail: true,
+      });
+    } else if (loader.format === 'kernel-sandbox') {
+      const displayManifest: PluginManifest = {
+        manifestVersion: 1,
+        id: entry.id,
+        name: t(entry.name ?? entry.id),
+        version: entry.version ?? tanoWorkbenchDistroManifest.version,
+        description: t(entry.description ?? ''),
+        objectTypes: [],
+        relationTypes: [],
+      };
+      items.push({
+        entry,
+        format: 'kernel-sandbox',
+        manifest: displayManifest,
+        categoryId: 'tools',
+        enabled: isKernelSeedActive(entry.id),
+        toggleDisabled: !runtime.kernel?.enableFactorySeed || !runtime.kernel?.disableFactorySeed,
+        hasDetail: entry.id === 'tano.editor.chinese-input',
+      });
+    }
+  }
+  return items.filter(
+    (item) =>
+      (category.value === 'all' || item.categoryId === category.value) && matches(item.manifest),
+  );
+});
+
+async function toggleFactoryBuiltin(item: FactoryBuiltinItem, nextEnabled: boolean) {
+  if (item.format === 'plugin-v2') {
+    await change({ id: item.entry.id, enabled: nextEnabled });
+    return;
+  }
+  if (!runtime.kernel?.enableFactorySeed || !runtime.kernel?.disableFactorySeed) return;
+  if (seedBusyId.value) return;
+  seedBusyId.value = item.entry.id;
+  error.value = '';
+  status.value = '';
+  try {
+    if (nextEnabled) {
+      const res = await runtime.kernel.enableFactorySeed(item.entry.id);
+      if (!res.ok) throw new Error(res.error);
+      status.value = t('{0}已启用', [item.manifest.name]);
+    } else {
+      await runtime.kernel.disableFactorySeed(item.entry.id);
+      status.value = t('{0}已停用', [item.manifest.name]);
+    }
+    seedTick.value++;
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : String(cause);
+  } finally {
+    seedBusyId.value = '';
+  }
+}
+
 const catalog = computed(() =>
   props.catalog
+    .filter((entry) => !retiredSystemPlugin(entry.manifest.id))
+    .filter(
+      (entry) =>
+        (category.value === 'all' || entry.category.id === category.value) &&
+        matches(entry.manifest),
+    )
+    .map((entry) => entry.manifest),
+);
+const catalogObjectPlugins = computed(() =>
+  bundledObjectPluginCatalog
     .filter((entry) => !retiredSystemPlugin(entry.manifest.id))
     .filter(
       (entry) =>
@@ -128,15 +248,28 @@ const installed = computed(() =>
   ),
 );
 const resultCount = computed(() =>
-  view.value === 'plugins' ? catalog.value.length : installed.value.length,
+  view.value === 'plugins'
+    ? usingDefaultCatalog.value
+      ? factoryBuiltinItems.value.length + catalogObjectPlugins.value.length
+      : catalog.value.length
+    : installed.value.length,
 );
 const visiblePlugins = computed(() =>
-  (view.value === 'plugins' ? catalog.value : installed.value.map((item) => item.manifest)).slice(
+  (view.value === 'plugins'
+    ? usingDefaultCatalog.value
+      ? catalogObjectPlugins.value
+      : catalog.value
+    : installed.value.map((item) => item.manifest)
+  ).slice(0, visibleLimit.value),
+);
+const remaining = computed(() =>
+  Math.max(
     0,
-    visibleLimit.value,
+    (view.value === 'plugins' && usingDefaultCatalog.value
+      ? catalogObjectPlugins.value.length
+      : resultCount.value) - visibleLimit.value,
   ),
 );
-const remaining = computed(() => Math.max(0, resultCount.value - visibleLimit.value));
 const resultsTitle = computed(() =>
   query.value.trim()
     ? t('搜索结果')
@@ -492,43 +625,105 @@ watch(
         :aria-label="view === 'plugins' ? t('可安装插件') : t('已安装插件')"
       >
         <template v-if="view === 'installed' || pluginSource !== 'community'">
-          <div class="catalog-heading">
-            <h2>{{ resultsTitle }}</h2>
-            <span class="result-count" role="status" :aria-label="t('{0} 款插件', [resultCount])">{{
-              resultCount
-            }}</span>
-          </div>
-          <div v-if="visiblePlugins.length" class="plugin-list">
-            <PluginListItem
-              v-for="plugin in visiblePlugins"
-              :key="plugin.id"
-              :plugin="plugin"
-              :installed="installedById.has(plugin.id)"
-              :enabled="installedById.get(plugin.id)?.enabled"
-              :scope="installedById.get(plugin.id)?.scope"
-              :show-state="view === 'installed'"
-              :busy="busy || !store.canManagePlugins"
-              :pending="pending === plugin.id"
-              @details="showDetails(plugin)"
-              @install="installFromCatalog(plugin)"
-            />
-          </div>
-          <div v-else-if="view === 'installed' && !store.installedPlugins.length" class="pc-empty">
-            <Package :size="28" :stroke-width="1.4" />
-            <h3>{{ t('还没有安装插件') }}</h3>
-            <p>{{ t('去发现适合你的插件，扩展你的工作台能力。') }}</p>
-            <button class="pc-button pc-secondary" @click="browse">{{ t('浏览插件') }}</button>
-          </div>
-          <div v-else-if="view === 'installed' || !communityAvailable || pluginSource === 'bundled'" class="pc-empty">
-            <Search :size="28" :stroke-width="1.4" />
-            <h3>{{ t('没有找到匹配的插件') }}</h3>
-            <p>{{ t('试试其他关键词，或调整筛选条件。') }}</p>
-            <button class="pc-button pc-secondary" @click="clearFilters">{{ t('重置筛选') }}</button>
-          </div>
+          <template v-if="view === 'plugins' && usingDefaultCatalog">
+            <section
+              v-if="factoryBuiltinItems.length"
+              class="builtin-distro-section"
+              :aria-label="t('内置插件')"
+            >
+              <div class="catalog-heading">
+                <h2>{{ t('内置插件') }}</h2>
+                <span class="result-count" role="status" :aria-label="t('{0} 款内置插件', [factoryBuiltinItems.length])">{{
+                  factoryBuiltinItems.length
+                }}</span>
+              </div>
+              <div class="plugin-list">
+                <PluginListItem
+                  v-for="item in factoryBuiltinItems"
+                  :key="item.entry.id"
+                  :class="{ 'factory-seed-card': item.format === 'kernel-sandbox' }"
+                  :plugin="item.manifest"
+                  :installed="item.enabled"
+                  :enabled="item.enabled"
+                  factory-toggle
+                  :clickable="item.hasDetail"
+                  :toggle-disabled="item.toggleDisabled"
+                  :busy="busy || seedBusyId === item.entry.id"
+                  :pending="pending === item.entry.id || seedBusyId === item.entry.id"
+                  @details="item.hasDetail ? showDetails(item.manifest) : undefined"
+                  @toggle="(next) => toggleFactoryBuiltin(item, next)"
+                />
+              </div>
+            </section>
+            <template v-if="visiblePlugins.length">
+              <div class="catalog-heading">
+                <h2>{{ query.trim() ? t('搜索结果') : category === 'all' ? t('对象与扩展插件') : resultsTitle }}</h2>
+                <span class="result-count" role="status" :aria-label="t('{0} 款插件', [catalogObjectPlugins.length])">{{
+                  catalogObjectPlugins.length
+                }}</span>
+              </div>
+              <div class="plugin-list">
+                <PluginListItem
+                  v-for="plugin in visiblePlugins"
+                  :key="plugin.id"
+                  :plugin="plugin"
+                  :installed="installedById.has(plugin.id)"
+                  :enabled="installedById.get(plugin.id)?.enabled"
+                  :scope="installedById.get(plugin.id)?.scope"
+                  :show-state="false"
+                  :busy="busy || !store.canManagePlugins"
+                  :pending="pending === plugin.id"
+                  @details="showDetails(plugin)"
+                  @install="installFromCatalog(plugin)"
+                />
+              </div>
+            </template>
+            <div v-if="!factoryBuiltinItems.length && !visiblePlugins.length && (!communityAvailable || pluginSource === 'bundled')" class="pc-empty">
+              <Search :size="28" :stroke-width="1.4" />
+              <h3>{{ t('没有找到匹配的插件') }}</h3>
+              <p>{{ t('试试其他关键词，或调整筛选条件。') }}</p>
+              <button class="pc-button pc-secondary" @click="clearFilters">{{ t('重置筛选') }}</button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="catalog-heading">
+              <h2>{{ resultsTitle }}</h2>
+              <span class="result-count" role="status" :aria-label="t('{0} 款插件', [resultCount])">{{
+                resultCount
+              }}</span>
+            </div>
+            <div v-if="visiblePlugins.length" class="plugin-list">
+              <PluginListItem
+                v-for="plugin in visiblePlugins"
+                :key="plugin.id"
+                :plugin="plugin"
+                :installed="installedById.has(plugin.id)"
+                :enabled="installedById.get(plugin.id)?.enabled"
+                :scope="installedById.get(plugin.id)?.scope"
+                :show-state="view === 'installed'"
+                :busy="busy || !store.canManagePlugins"
+                :pending="pending === plugin.id"
+                @details="showDetails(plugin)"
+                @install="installFromCatalog(plugin)"
+              />
+            </div>
+            <div v-else-if="view === 'installed' && !store.installedPlugins.length" class="pc-empty">
+              <Package :size="28" :stroke-width="1.4" />
+              <h3>{{ t('还没有安装插件') }}</h3>
+              <p>{{ t('去发现适合你的插件，扩展你的工作台能力。') }}</p>
+              <button class="pc-button pc-secondary" @click="browse">{{ t('浏览插件') }}</button>
+            </div>
+            <div v-else-if="view === 'installed' || !communityAvailable || pluginSource === 'bundled'" class="pc-empty">
+              <Search :size="28" :stroke-width="1.4" />
+              <h3>{{ t('没有找到匹配的插件') }}</h3>
+              <p>{{ t('试试其他关键词，或调整筛选条件。') }}</p>
+              <button class="pc-button pc-secondary" @click="clearFilters">{{ t('重置筛选') }}</button>
+            </div>
+          </template>
           <div v-if="remaining" class="catalog-more">
             <button class="pc-button pc-secondary" @click="visibleLimit += pageSize">
               {{ t('显示更多') }} <ChevronDown :size="14" /></button
-            ><span>{{ t('已显示') }} {{ visiblePlugins.length }} / {{ resultCount }}</span>
+            ><span>{{ t('已显示') }} {{ visiblePlugins.length }} / {{ view === 'plugins' && usingDefaultCatalog ? catalogObjectPlugins.length : resultCount }}</span>
           </div>
         </template>
 

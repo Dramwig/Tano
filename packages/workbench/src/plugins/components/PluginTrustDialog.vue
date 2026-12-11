@@ -9,6 +9,7 @@ import {
   highRiskPluginPermissions,
   pluginPermissionLabel,
 } from '../catalog/plugin-permissions';
+import { resolveWorkbenchCapabilityBridge } from '../../kernel-host/factory/capability-bridge';
 import PluginDialog from './PluginDialog.vue';
 
 const props = defineProps<{
@@ -31,6 +32,24 @@ const permissions = computed(() =>
 );
 const networkOrigins = computed(() => unifiedSummary.value.networkOrigins);
 const nativeCommands = computed(() => unifiedSummary.value.nativeCommands);
+const serviceDependencies = computed(() => {
+  if (props.manifest.manifestVersion !== 2 || !props.manifest.usesServices?.length) return [];
+  const bridge = resolveWorkbenchCapabilityBridge();
+  return props.manifest.usesServices.map((dep) => {
+    const trusted = bridge?.describeForApproval(dep.pluginId, dep.service);
+    return {
+      key: `${dep.pluginId}.${dep.service}`,
+      optional: Boolean(dep.optional),
+      trusted: Boolean(trusted),
+      exposed: trusted ? trusted.exposed : true,
+      label: trusted
+        ? trusted.exposed
+          ? `${trusted.capabilityName}：${trusted.approvalSummary}`
+          : `${trusted.capabilityName}（未对沙箱开放）`
+        : `${dep.pluginId}.${dep.service}`,
+    };
+  });
+});
 </script>
 
 <template>
@@ -81,6 +100,17 @@ const nativeCommands = computed(() => unifiedSummary.value.nativeCommands);
           <div class="trust-chips">
             <span v-for="command in nativeCommands" :key="command">{{ command }}</span>
           </div>
+        </section>
+
+        <section v-if="serviceDependencies.length" class="trust-section">
+          <h3>{{ t('调用模块能力：') }}</h3>
+          <ul class="trust-list">
+            <li v-for="dep in serviceDependencies" :key="dep.key">
+              <ShieldAlert v-if="dep.trusted && !dep.exposed" :size="15" aria-hidden="true" />
+              <ShieldCheck v-else :size="15" aria-hidden="true" />
+              <span>{{ dep.label }}{{ dep.optional ? t('（可选）') : '' }}</span>
+            </li>
+          </ul>
         </section>
 
         <p class="trust-hint">{{ t('授权绑定当前内容摘要；更新后需要重新授权。') }}</p>

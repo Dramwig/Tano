@@ -28,4 +28,6 @@ export interface WorkbenchKernelBridge {
   exitTakeover(): Promise<KernelFailure | { ok: true; exited: boolean; id?: string }>;
   harness?(signal?: AbortSignal): WorkbenchAgentHarness | undefined;
   rollbackAgentSuite?(hash: string): Promise<InstallResult>;
+  enableFactorySeed?(id: string): Promise<InstallResult>;
+  disableFactorySeed?(id: string): Promise<void>;
 }

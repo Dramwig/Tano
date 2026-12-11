@@ -63,6 +63,7 @@ export interface MarketplaceBreadcrumbPage {
 export type PluginInstallScope = 'system' | 'workspace' | 'user';
 export interface InstalledObjectPlugin {
   system?: boolean;
+  factory?: boolean;
   scope?: PluginInstallScope;
   shadowedUserPlugin?: boolean;
   globallyAuthorized?: boolean;

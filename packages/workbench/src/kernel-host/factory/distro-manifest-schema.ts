@@ -1,29 +1,61 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ModuleOrigin } from '@tano/kernel';
+import type { ExecutionDomain, ModuleOrigin } from '@tano/kernel';
+import {
+  isValidDistroDigest,
+  type DistroSandboxPackageFormat,
+  type DistroSandboxPackageLoader,
+} from './sandbox-loader';
+
+export type {
+  DistroSandboxPackageFormat,
+  DistroSandboxPackageLoader,
+  LoadedDistroSandboxPackage,
+} from './sandbox-loader';
 
 export const DISTRO_MANIFEST_VERSION = 1 as const;
 
 export type DistroPlatform = 'desktop' | 'web' | 'mobile';
 
+export type DistroCapabilityRequirement =
+  | string
+  | {
+      readonly name: string;
+      readonly optional?: boolean;
+    };
+
 export interface DistroModuleEntry {
-  /** Kernel module ID, e.g. 'tano.plans' or 'hello.toolbar'. */
+  /** Kernel module ID, e.g. 'tano.plans', 'word-preview', or 'agent.chat'. */
   readonly id: string;
   /** Optional contribution group ID (defaults to id without leading 'tano.' prefix). */
   readonly groupId?: string;
+  /** Optional human-readable module display name (defaults to Simplified Chinese). */
+  readonly name?: string;
+  /** Optional concise module description shown in Settings or Marketplace. */
+  readonly description?: string;
   /** Optional version override; defaults to manifest.version. */
   readonly version?: string;
   /** Module origin; defaults to 'factory'. */
   readonly origin?: ModuleOrigin;
+  /** Execution domain; defaults to 'trusted'. */
+  readonly domain?: ExecutionDomain;
   /** Explicit numeric load order; defaults to declaration index. */
   readonly order?: number;
   /** Restricts loading to matching platforms when provided. */
   readonly platforms?: readonly DistroPlatform[];
+  /** When true, skips loading in online/cloud workspaces (`adapter.mode === 'web'`). */
+  readonly localWorkspaceOnly?: boolean;
   /** Optional host feature-flag gate. */
   readonly feature?: string;
   /** Capability names required by this module (enforced by kernel requires). */
-  readonly requires?: readonly string[];
+  readonly requires?: readonly DistroCapabilityRequirement[];
+  /** Capability names provided by this module (enforced by kernel provides). */
+  readonly provides?: readonly string[];
+  /** Whether the module is enabled by default for fresh profiles; defaults to true. */
+  readonly enabledByDefault?: boolean;
   /** Whether a load failure is tolerated without aborting boot (defaults to true). */
   readonly optional?: boolean;
+  /** Lazy sandbox package loader (required when `domain === 'sandboxed'`, forbidden for `'trusted'`). */
+  readonly sandboxLoader?: DistroSandboxPackageLoader;
 }
 
 export interface DistroManifest {
@@ -39,12 +71,33 @@ export interface DistroManifest {
 
 export interface DistroResolutionEnv {
   readonly platform: DistroPlatform;
+  /** True when the active workspace adapter is an online/cloud workspace (`adapter.mode === 'web'`). */
+  readonly onlineWorkspace?: boolean;
   isFeatureEnabled?(feature: string): boolean;
 }
 
 const MODULE_ID_RE = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
+/** Standard capability name (`<domain>.<noun>` or `tano.service.<moduleId>.<serviceName>`). */
+export const CAPABILITY_NAME_RE = /^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$/;
 const PLATFORMS = new Set<DistroPlatform>(['desktop', 'web', 'mobile']);
 const ORIGINS = new Set<ModuleOrigin>(['factory', 'user', 'workspace', 'community']);
+const DOMAINS = new Set<ExecutionDomain>(['trusted', 'sandboxed']);
+const SANDBOX_FORMATS = new Set<DistroSandboxPackageFormat>(['plugin-v2', 'kernel-sandbox']);
+
+export function normalizeDistroRequirement(
+  req: DistroCapabilityRequirement,
+): { readonly name: string; readonly optional?: boolean } {
+  if (typeof req === 'string') return { name: req };
+  return req.optional !== undefined ? { name: req.name, optional: req.optional } : { name: req.name };
+}
+
+export function distroEntryDomain(entry: Pick<DistroModuleEntry, 'domain'>): ExecutionDomain {
+  return entry.domain ?? 'trusted';
+}
+
+export function distroEntryEnabledByDefault(entry: Pick<DistroModuleEntry, 'enabledByDefault'>): boolean {
+  return entry.enabledByDefault ?? true;
+}
 
 export function validateDistroManifest(manifest: DistroManifest): DistroManifest {
   if (!manifest || typeof manifest !== 'object') {
@@ -93,9 +146,20 @@ export function validateDistroManifest(manifest: DistroManifest): DistroManifest
     }
     seenModules.add(entry.id);
 
+    if (entry.name !== undefined && (typeof entry.name !== 'string' || !entry.name.trim())) {
+      throw new Error(`Invalid name for module ${entry.id}`);
+    }
+    if (entry.description !== undefined && (typeof entry.description !== 'string' || !entry.description.trim())) {
+      throw new Error(`Invalid description for module ${entry.id}`);
+    }
     if (entry.origin !== undefined && !ORIGINS.has(entry.origin)) {
       throw new Error(`Invalid origin for module ${entry.id}: ${String(entry.origin)}`);
     }
+    if (entry.domain !== undefined && !DOMAINS.has(entry.domain)) {
+      throw new Error(`Invalid domain for module ${entry.id}: ${String(entry.domain)}`);
+    }
+    const effectiveDomain: ExecutionDomain = entry.domain ?? 'trusted';
+
     if (entry.version !== undefined && (typeof entry.version !== 'string' || !entry.version.trim())) {
       throw new Error(`Invalid version for module ${entry.id}`);
     }
@@ -112,16 +176,80 @@ export function validateDistroManifest(manifest: DistroManifest): DistroManifest
         }
       }
     }
+    if (entry.localWorkspaceOnly !== undefined && typeof entry.localWorkspaceOnly !== 'boolean') {
+      throw new Error(`Invalid localWorkspaceOnly for module ${entry.id}`);
+    }
     if (entry.feature !== undefined && (typeof entry.feature !== 'string' || !entry.feature.trim())) {
       throw new Error(`Invalid feature flag for module ${entry.id}`);
     }
+    if (entry.enabledByDefault !== undefined && typeof entry.enabledByDefault !== 'boolean') {
+      throw new Error(`Invalid enabledByDefault for module ${entry.id}`);
+    }
+
+    let normalizedRequires: readonly DistroCapabilityRequirement[] | undefined;
     if (entry.requires !== undefined) {
-      if (
-        !Array.isArray(entry.requires) ||
-        entry.requires.some((name: unknown) => typeof name !== 'string' || !name.trim()) ||
-        new Set(entry.requires).size !== entry.requires.length
-      ) {
+      if (!Array.isArray(entry.requires)) {
         throw new Error(`Invalid requires for module ${entry.id}`);
+      }
+      const seenReq = new Set<string>();
+      const list: DistroCapabilityRequirement[] = [];
+      for (const raw of entry.requires) {
+        if (typeof raw === 'string') {
+          if (!raw.trim() || seenReq.has(raw)) {
+            throw new Error(`Invalid requires for module ${entry.id}`);
+          }
+          seenReq.add(raw);
+          list.push(raw);
+        } else if (raw && typeof raw === 'object' && typeof raw.name === 'string' && raw.name.trim()) {
+          if (raw.optional !== undefined && typeof raw.optional !== 'boolean') {
+            throw new Error(`Invalid requires for module ${entry.id}`);
+          }
+          if (seenReq.has(raw.name)) {
+            throw new Error(`Invalid requires for module ${entry.id}`);
+          }
+          seenReq.add(raw.name);
+          list.push(
+            Object.freeze(
+              raw.optional !== undefined ? { name: raw.name, optional: raw.optional } : { name: raw.name },
+            ),
+          );
+        } else {
+          throw new Error(`Invalid requires for module ${entry.id}`);
+        }
+      }
+      normalizedRequires = Object.freeze(list);
+    }
+
+    let normalizedProvides: readonly string[] | undefined;
+    if (entry.provides !== undefined) {
+      if (
+        !Array.isArray(entry.provides) ||
+        entry.provides.some(
+          (name: unknown) => typeof name !== 'string' || !CAPABILITY_NAME_RE.test(name),
+        ) ||
+        new Set(entry.provides).size !== entry.provides.length
+      ) {
+        throw new Error(`Invalid provides for module ${entry.id}`);
+      }
+      normalizedProvides = Object.freeze([...entry.provides]);
+    }
+
+    if (effectiveDomain === 'trusted' && entry.sandboxLoader !== undefined) {
+      throw new Error(`Trusted module ${entry.id} cannot declare sandboxLoader`);
+    }
+    if (effectiveDomain === 'sandboxed') {
+      const loader = entry.sandboxLoader;
+      if (
+        !loader ||
+        typeof loader !== 'object' ||
+        !SANDBOX_FORMATS.has(loader.format) ||
+        typeof loader.load !== 'function' ||
+        typeof loader.lockedDigest !== 'function'
+      ) {
+        throw new Error(`Sandboxed module ${entry.id} must declare a valid sandboxLoader`);
+      }
+      if (loader.expectedDigest !== undefined && !isValidDistroDigest(loader.expectedDigest)) {
+        throw new Error(`Invalid expectedDigest in sandboxLoader for module ${entry.id}`);
       }
     }
 
@@ -129,13 +257,20 @@ export function validateDistroManifest(manifest: DistroManifest): DistroManifest
       Object.freeze({
         id: entry.id,
         ...(entry.groupId !== undefined && { groupId: entry.groupId }),
+        ...(entry.name !== undefined && { name: entry.name }),
+        ...(entry.description !== undefined && { description: entry.description }),
         ...(entry.version !== undefined && { version: entry.version }),
         ...(entry.origin !== undefined && { origin: entry.origin }),
+        ...(entry.domain !== undefined && { domain: entry.domain }),
         ...(entry.order !== undefined && { order: entry.order }),
         ...(entry.platforms !== undefined && { platforms: Object.freeze([...entry.platforms]) }),
+        ...(entry.localWorkspaceOnly !== undefined && { localWorkspaceOnly: entry.localWorkspaceOnly }),
         ...(entry.feature !== undefined && { feature: entry.feature }),
-        ...(entry.requires !== undefined && { requires: Object.freeze([...entry.requires]) }),
+        ...(normalizedRequires !== undefined && { requires: normalizedRequires }),
+        ...(normalizedProvides !== undefined && { provides: normalizedProvides }),
+        ...(entry.enabledByDefault !== undefined && { enabledByDefault: entry.enabledByDefault }),
         ...(entry.optional !== undefined && { optional: entry.optional }),
+        ...(entry.sandboxLoader !== undefined && { sandboxLoader: entry.sandboxLoader }),
       }),
     );
   }
@@ -159,6 +294,7 @@ export function resolveDistroModules(
     .map((entry, index) => ({ entry, index }))
     .filter(({ entry }) => {
       if (entry.platforms && !entry.platforms.includes(env.platform)) return false;
+      if (entry.localWorkspaceOnly && env.onlineWorkspace) return false;
       if (entry.feature && env.isFeatureEnabled && !env.isFeatureEnabled(entry.feature)) return false;
       return true;
     })

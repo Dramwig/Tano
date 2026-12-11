@@ -3,10 +3,11 @@ import { getActivePinia, type Pinia } from 'pinia';
 import { readonly, shallowRef } from 'vue';
 import type {
   FileHandlerContribution,
+  KnownWorkbenchServiceContribution,
   PaneContentContext,
   WorkbenchContributionGroup,
   WorkbenchContributions,
-  WorkbenchServiceContribution,
+  WorkbenchCustomService,
 } from './types';
 
 type ContributionPoint = keyof WorkbenchContributions;
@@ -85,10 +86,12 @@ export function createWorkbenchContributionRegistry() {
     return entries(point).find(item => contributionItemId(item) === id);
   }
 
-  function service<Id extends WorkbenchServiceContribution['id']>(
+  function service<Id extends KnownWorkbenchServiceContribution['id']>(
     id: Id,
-  ): Extract<WorkbenchServiceContribution, { id: Id }> | undefined {
-    return get('services', id) as Extract<WorkbenchServiceContribution, { id: Id }> | undefined;
+  ): Extract<KnownWorkbenchServiceContribution, { id: Id }> | undefined;
+  function service<T extends WorkbenchCustomService = WorkbenchCustomService>(id: string): T | undefined;
+  function service(id: string) {
+    return get('services', id);
   }
 
   function register(group: WorkbenchContributionGroup, replace = false): () => Promise<void> {

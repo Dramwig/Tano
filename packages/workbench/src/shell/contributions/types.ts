@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Pinia } from 'pinia';
 import type {
+  CapabilityEffects,
+  CapabilityHandleFactory,
+  ModuleContext,
+} from '@tano/kernel';
+import type {
   AssistantSource,
   AssistantTranscriptionRequest,
   CommentKind,
   CommentThread,
   FileEntry,
+  PluginJson,
   ReferenceTarget,
 } from '@tano/protocol';
 import type { Component, ObjectDirective, Ref, ShallowRef } from 'vue';
@@ -308,12 +314,21 @@ export interface WorkbenchAssistantService {
   preloadPanel(): Promise<void>;
 }
 
-export type WorkbenchServiceContribution =
+export interface WorkbenchCustomService {
+  readonly id: string;
+  readonly [key: string]: unknown;
+}
+
+export type KnownWorkbenchServiceContribution =
   | WorkbenchUpdatesService
   | WorkbenchSuggestionsService
   | WorkbenchPlansService
   | WorkbenchPluginsService
   | WorkbenchAssistantService;
+
+export type WorkbenchServiceContribution =
+  | KnownWorkbenchServiceContribution
+  | WorkbenchCustomService;
 
 export interface WorkbenchContributions {
   tabViews: TabViewContribution;
@@ -339,15 +354,68 @@ export interface WorkbenchContributionGroup {
   contributions: { [K in keyof WorkbenchContributions]?: readonly WorkbenchContributions[K][] };
 }
 
+export interface FactoryCapabilitySandboxExposure {
+  readonly enabled: true;
+  readonly approvalSummary: string;
+  readonly parameters?: Record<string, unknown>;
+  readonly returns?: Record<string, unknown>;
+  invoke(
+    payload: PluginJson,
+    caller: { readonly moduleId: string; readonly origin: string },
+  ): Promise<PluginJson | void> | PluginJson | void;
+}
+
+export interface FactoryCapabilityEffects extends CapabilityEffects {
+  /**
+   * Optional opt-in exposure to sandboxed modules (`usesServices`).
+   * Capabilities are closed to sandboxed modules by default.
+   */
+  readonly sandbox?: FactoryCapabilitySandboxExposure;
+}
+
+export interface FactoryCapabilityContext extends Omit<ModuleContext, 'provide'> {
+  provide<T>(
+    name: string,
+    impl: CapabilityHandleFactory<T> | T,
+    effects?: FactoryCapabilityEffects,
+  ): void;
+  /** Calls a sandboxed Plugin V2 service declared in `requires` (with timeout & payload size bounds). */
+  callSandboxService<T = PluginJson>(
+    targetModuleId: string,
+    serviceName: string,
+    payload?: PluginJson,
+    options?: { readonly timeoutMs?: number; readonly maxPayloadBytes?: number },
+  ): Promise<T>;
+  /** Returns whether a sandboxed Plugin V2 service is currently available. */
+  isSandboxServiceAvailable(targetModuleId: string, serviceName: string): boolean;
+  /** Lists currently available sandbox module IDs providing `serviceName`. */
+  listSandboxServiceProviders?(serviceName: string): readonly string[];
+  /** Subscribes to availability changes for sandbox service providers. */
+  onSandboxServiceProvidersChanged?(listener: () => void): () => void;
+}
+
+export interface FactoryConversationProvider {
+  provide(ctx: ModuleContext, pinia: Pinia): void;
+}
+
 export interface FactoryContributionContext {
   pinia: Pinia;
   store: ReturnType<typeof useWorkspaceStore>;
   native: boolean;
   mobile: boolean;
+  /** Optional host-provided conversation capability binder for sandbox chat views. */
+  conversation?: FactoryConversationProvider;
 }
 
 export interface FactoryContributionDefinition {
   id: string;
+  /** Capability names this trusted module provides (registered inside `activate` via `moduleCtx.provide`). */
+  provides?: readonly string[];
+  /** Additional capability requirements (including optional sandbox services `tano.service.<id>.<name>`). */
+  requires?: readonly (string | { readonly name: string; readonly optional?: boolean })[];
   create(context: FactoryContributionContext): WorkbenchContributionGroup['contributions'] | undefined;
-  activate?(context: FactoryContributionContext): void | (() => void | Promise<void>);
+  activate?(
+    context: FactoryContributionContext,
+    moduleCtx?: FactoryCapabilityContext,
+  ): void | (() => void | Promise<void>);
 }

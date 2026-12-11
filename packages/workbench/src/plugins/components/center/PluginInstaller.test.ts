@@ -11,7 +11,12 @@ import { createWorkspacePluginsState } from '../../runtime/workspace-plugins-sta
 import { useWorkspaceStore } from '../../../stores/workspace';
 import PluginInstaller from './PluginInstaller.vue';
 import PluginDetailPage from './PluginDetailPage.vue';
-import { bundledPluginCatalog, type PluginCatalogEntry } from '../../catalog/plugin-catalog';
+import {
+  bundledObjectPluginCatalog,
+  bundledPluginCatalog,
+  type PluginCatalogEntry,
+} from '../../catalog/plugin-catalog';
+import { listDistroSandboxModules, tanoWorkbenchDistroManifest } from '../../../kernel-host/factory/distro-manifest';
 
 let app: App;
 let root: HTMLElement;
@@ -206,8 +211,48 @@ it('combines category and object-type search and resets an empty result', async 
   await nextTick();
   button('重置筛选').click();
   await nextTick();
-  expect(document.querySelectorAll('.plugin-entry')).toHaveLength(bundledPluginCatalog.length);
+  const expectedCount =
+    listDistroSandboxModules(tanoWorkbenchDistroManifest, { platform: 'web' }).length +
+    bundledObjectPluginCatalog.length;
+  expect(document.querySelectorAll('.plugin-entry')).toHaveLength(expectedCount);
   expect(search.value).toBe('');
+});
+
+it('reads factory sandboxed modules from distro manifest in 内置插件 with working enable switches', async () => {
+  button('插件').click();
+  await nextTick();
+  const builtinSection = document.querySelector<HTMLElement>('[aria-label="内置插件"]');
+  expect(builtinSection).not.toBeNull();
+  const switches = builtinSection!.querySelectorAll<HTMLButtonElement>('[role="switch"]');
+  expect(switches.length).toBeGreaterThanOrEqual(4);
+
+  const wordSwitch = builtinSection!.querySelector<HTMLButtonElement>(
+    '[data-autp-id="market-builtin-toggle-word-preview"]',
+  )!;
+  const excalidrawSwitch = builtinSection!.querySelector<HTMLButtonElement>(
+    '[data-autp-id="market-builtin-toggle-excalidraw"]',
+  )!;
+  const agentChatSwitch = builtinSection!.querySelector<HTMLButtonElement>(
+    '[data-autp-id="market-builtin-toggle-agent.chat"]',
+  )!;
+
+  expect(wordSwitch.getAttribute('aria-checked')).toBe('true');
+  expect(excalidrawSwitch.getAttribute('aria-checked')).toBe('false');
+  expect(agentChatSwitch.getAttribute('aria-checked')).toBe('false');
+
+  // Toggle Excalidraw ON directly via built-in switch (no untrusted install/approval prompt)
+  excalidrawSwitch.click();
+  await vi.waitFor(() =>
+    expect(store.installedPlugins.find((p) => p.manifest.id === 'excalidraw')?.enabled).toBe(true),
+  );
+  expect(excalidrawSwitch.getAttribute('aria-checked')).toBe('true');
+
+  // Toggle Excalidraw OFF
+  excalidrawSwitch.click();
+  await vi.waitFor(() =>
+    expect(store.installedPlugins.find((p) => p.manifest.id === 'excalidraw')).toBeUndefined(),
+  );
+  expect(excalidrawSwitch.getAttribute('aria-checked')).toBe('false');
 });
 
 it('does not offer the retired Git plugin for installation', () => {

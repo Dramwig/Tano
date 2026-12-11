@@ -2,14 +2,20 @@
 export { createWorkbenchContributionRegistry, useWorkbenchContributions } from './registry';
 export type { WorkbenchContributionRegistry } from './registry';
 export type {
+  FactoryCapabilityContext,
+  FactoryCapabilityEffects,
+  FactoryCapabilitySandboxExposure,
   FactoryContributionContext,
   FactoryContributionDefinition,
+  FactoryConversationProvider,
   FileHandlerContribution,
+  KnownWorkbenchServiceContribution,
   NavigationItem,
   PaneContentContext,
   TabViewContribution,
   WorkbenchContributionGroup,
   WorkbenchContributions,
+  WorkbenchCustomService,
 } from './types';
 export { registerFactoryContributions } from './factory';
 export { shellContribution } from './shell-contribution';

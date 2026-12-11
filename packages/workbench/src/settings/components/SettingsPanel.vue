@@ -2,6 +2,7 @@
 import type { Pinia } from 'pinia';
 import { computed, getCurrentInstance, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import {
+  Blocks,
   BookOpen,
   Bot,
   CircleHelp,
@@ -75,6 +76,7 @@ import {
   type SettingSearchEntry,
 } from './settings-search';
 import SettingsShell from './SettingsShell.vue';
+import SettingsModulesPage from './SettingsModulesPage.vue';
 import { vUiNode, type UiNodeDirectiveValue } from '../../ui-tree/vue';
 
 const { window, document } = useWindowContext();
@@ -196,6 +198,13 @@ const pages = [
     get group() { return t('个人偏好'); },
     icon: Keyboard,
     get terms() { return uiSearchText('键盘 快捷键 按键 组合键 热键 shortcut keybinding Ctrl Command 保存 搜索 查找 替换 侧栏 新建 默认'); },
+  },
+  {
+    id: 'modules',
+    get label() { return t('功能模块'); },
+    get group() { return t('个人偏好'); },
+    icon: Blocks,
+    get terms() { return uiSearchText('功能模块 模块管理 开关 出厂模块 编辑器 计划 助手 图谱 数据表 插件'); },
   },
   {
     id: 'assistant',
@@ -911,6 +920,9 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
         <SettingsAppearancePage v-else-if="page === 'appearance'" />
         <SettingsDocumentAppearancePage v-else-if="page === 'document-appearance'" />
         <SettingsEditingPage v-else-if="page === 'editing'" />
+        <div v-else-if="page === 'modules'" class="settings-content">
+          <SettingsModulesPage :native="native" :mobile="mobile" />
+        </div>
         <AssistantSettings v-else-if="page === 'assistant'" @changed="emit('assistant-changed')" />
         <div v-else-if="page === 'ssh'" class="settings-content">
           <div class="settings-title-line">

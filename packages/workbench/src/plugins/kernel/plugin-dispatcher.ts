@@ -134,6 +134,49 @@ export async function invokePluginCrossService(
   }
 }
 
+export async function invokePluginServiceFromTrusted(
+  runtime: PluginDispatchRuntime,
+  callerModuleId: string,
+  targetId: string,
+  serviceName: string,
+  payload: PluginJson,
+  timeoutMs = 15000,
+): Promise<unknown> {
+  let target = runtime.getSession(targetId);
+  if (!target || target.state.status === 'blocked' || target.state.status === 'error') {
+    throw new Error(`服务提供方插件 ${targetId} 未启用或未授权`);
+  }
+  const serviceDef = target.manifest.services?.find((item) => item.name === serviceName);
+  if (!serviceDef) {
+    throw new Error(`插件 ${targetId} 未声明服务 ${serviceName}`);
+  }
+  if (serviceDef.parameters) {
+    validateAgainstPluginJsonSchema(payload, serviceDef.parameters);
+  }
+  if (target.state.status === 'idle' || target.state.status === 'loading') {
+    await runtime.ensureActivated(targetId);
+    target = runtime.getSession(targetId);
+    if (!target || target.state.status !== 'running') {
+      throw new Error(`服务提供方插件 ${targetId} 激活失败`);
+    }
+  }
+  if (target.inFlightInvocations >= 32) throw new Error('目标插件服务请求过多，请稍后重试');
+  const raw = await callPluginKernelDispatch(
+    runtime,
+    target,
+    'service',
+    serviceName,
+    { args: payload, callerPluginId: callerModuleId },
+    timeoutMs,
+    { timeoutMessage: `跨执行域服务 ${targetId}.${serviceName} 调用超时` },
+  );
+  const result = parsePluginJson(raw ?? null, 64 * 1024);
+  if (serviceDef.returns) {
+    validateAgainstPluginJsonSchema(result, serviceDef.returns);
+  }
+  return result;
+}
+
 export async function invokePluginCommandOrMessage(
   runtime: PluginDispatchRuntime,
   pluginId: string,

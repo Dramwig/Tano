@@ -66,6 +66,7 @@ import {
   invokePluginAssistantTool,
   invokePluginCommandOrMessage,
   invokePluginCrossService,
+  invokePluginServiceFromTrusted,
   queryPluginAssistantContext,
   queryPluginUiTreeNodes,
   type PluginDispatchRuntime,
@@ -97,6 +98,9 @@ export class PluginExecutionHost {
   private readonly kernelReady: Promise<void>;
   private readonly dispatchRuntime: PluginDispatchRuntime;
   private providerContext?: ModuleContext;
+  private detachCapabilityBridge?: () => void;
+  private readonly providerListeners = new Set<() => void>();
+  private lastProviderSignature = '';
 
   constructor(
     private access: PluginAccess,
@@ -200,7 +204,10 @@ export class PluginExecutionHost {
           serviceName,
           payload,
         ),
+      getCapabilityBridge: () => this.services.capabilityBridge,
     });
+
+    this.ensureCapabilityBridgeAttached();
 
     this.contributionBinder = createPluginContributionBinder({
       getState: (moduleId) => this.sessions.get(moduleId)?.state,
@@ -234,6 +241,44 @@ export class PluginExecutionHost {
     void this.kernelReady.catch(() => {});
   }
 
+  private ensureCapabilityBridgeAttached() {
+    if (this.detachCapabilityBridge || !this.services.capabilityBridge) return;
+    this.detachCapabilityBridge = this.services.capabilityBridge.attachSandboxDispatcher({
+      isAvailable: (targetModuleId, serviceName) => {
+        const target = this.sessions.get(targetModuleId);
+        if (!target || (target.state.status !== 'running' && target.state.status !== 'idle')) {
+          return false;
+        }
+        return Boolean(target.manifest.services?.some((item) => item.name === serviceName));
+      },
+      listProviders: (serviceName) => {
+        const providers: string[] = [];
+        for (const [id, session] of this.sessions.entries()) {
+          if (session.state.status !== 'running' && session.state.status !== 'idle') continue;
+          if (session.manifest.services?.some((item) => item.name === serviceName)) {
+            providers.push(id);
+          }
+        }
+        return providers;
+      },
+      onProvidersChanged: (listener) => {
+        this.providerListeners.add(listener);
+        return () => {
+          this.providerListeners.delete(listener);
+        };
+      },
+      invoke: (callerModuleId, targetModuleId, serviceName, payload, timeoutMs) =>
+        invokePluginServiceFromTrusted(
+          this.dispatchRuntime,
+          callerModuleId,
+          targetModuleId,
+          serviceName,
+          payload,
+          timeoutMs,
+        ),
+    });
+  }
+
   private hasKernelCapability(pluginId: string, capability: string): boolean {
     const activeModule = this.kernel
       .inspect()
@@ -241,8 +286,30 @@ export class PluginExecutionHost {
     return Boolean(activeModule?.manifest.requires?.some((req) => req.name === capability));
   }
 
+  private computeProviderSignature(): string {
+    const parts: string[] = [];
+    for (const [id, session] of this.sessions.entries()) {
+      if (!session.manifest.services?.length) continue;
+      if (session.state.status !== 'running' && session.state.status !== 'idle') continue;
+      const names = session.manifest.services.map((item) => item.name).sort().join(',');
+      parts.push(`${id}@${session.integrity}:${names}`);
+    }
+    return parts.sort().join('|');
+  }
+
   private publish() {
     this.changed(projectPluginRuntimeStates(this.sessions, this.logs));
+    const sig = this.computeProviderSignature();
+    if (sig !== this.lastProviderSignature) {
+      this.lastProviderSignature = sig;
+      for (const listener of [...this.providerListeners]) {
+        try {
+          listener();
+        } catch {
+          // Ignore individual listener errors.
+        }
+      }
+    }
   }
 
   private log(session: PluginHostSession, level: 'info' | 'warn' | 'error', message: unknown) {
@@ -342,13 +409,19 @@ export class PluginExecutionHost {
     session.reads.clear();
   }
 
-  dispose() {
+  private clearWorkspaceState() {
     for (const session of this.sessions.values()) this.stop(session);
     this.sessions.clear();
     this.logs.clear();
     this.workspace = '';
     this.currentWorkspace = null;
     this.publish();
+  }
+
+  dispose() {
+    this.detachCapabilityBridge?.();
+    this.detachCapabilityBridge = undefined;
+    this.clearWorkspaceState();
   }
 
   invalidate(id: string) {
@@ -392,7 +465,7 @@ export class PluginExecutionHost {
         await this.pendingUnloads.get(pluginId);
         if (session.controller.signal.aborted) return;
 
-        const pkg = await (installation.system
+        const pkg = await (installation.system || installation.factory
           ? resolveSystemPlugin(rule)
           : new PluginPackageCache(this.storage).resolve(
               workspaceId,
@@ -528,9 +601,10 @@ export class PluginExecutionHost {
   }
 
   sync(workspace: Workspace, plugins: InstalledObjectPlugin[], safeMode = false) {
+    this.ensureCapabilityBridgeAttached();
     const scope = `${workspace.id}:${workspace.path}`;
     if (this.workspace !== scope) {
-      this.dispose();
+      this.clearWorkspaceState();
       this.workspace = scope;
     }
     this.currentWorkspace = workspace;
@@ -579,11 +653,13 @@ export class PluginExecutionHost {
         session.state.message = compatibility.reason ?? '当前运行环境不兼容此插件';
         continue;
       }
-      if (
-        manifest.nativeCommands.some(
-          (command) => !this.services.native || !Object.hasOwn(this.services.native, command),
-        )
-      ) {
+      const hasNativeCommand = (command: string) =>
+        Boolean(
+          (this.services.native && Object.hasOwn(this.services.native, command)) ||
+            ((command === 'git.status' || command === 'git.diff' || command === 'git.log') &&
+              this.services.capabilityBridge?.isTrustedCapabilityAvailableForSandbox('git', 'query')),
+        );
+      if (manifest.nativeCommands.some((command) => !hasNativeCommand(command))) {
         session.state.message = '当前运行环境不提供此插件要求的本机能力';
         continue;
       }
@@ -663,13 +739,15 @@ export class PluginExecutionHost {
 
   notify(event: PluginEvent) {
     const capability =
-      event.type === 'documents.changed'
-        ? 'tano.documents.read'
-        : event.type === 'objects.changed'
-          ? 'tano.objects.read'
-          : event.type === 'relations.changed'
-            ? 'tano.relations.read'
-            : undefined;
+      event.type === 'workspace.changed'
+        ? 'tano.runtime'
+        : event.type === 'documents.changed'
+          ? 'tano.documents.read'
+          : event.type === 'objects.changed'
+            ? 'tano.objects.read'
+            : event.type === 'relations.changed'
+              ? 'tano.relations.read'
+              : undefined;
     if (!capability || !this.providerContext) return;
     this.providerContext.emitCapabilityEvent(capability, 'changed', event);
   }

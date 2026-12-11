@@ -1,24 +1,39 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
   KERNEL_ABI_VERSION,
-  type createKernel,
+  type CapabilityRequirement,
+  type ExecutionDomain,
   type ModuleContext,
+  type ModuleOrigin,
+  type createKernel,
 } from '@tano/kernel';
 import {
-  DISTRO_MANIFEST_VERSION,
+  distroEntryDomain,
+  distroEntryEnabledByDefault,
+  normalizeDistroRequirement,
   resolveDistroModules,
   validateDistroManifest,
+  type DistroCapabilityRequirement,
   type DistroManifest,
   type DistroModuleEntry,
+  type LoadedDistroSandboxPackage,
 } from './distro-manifest-schema';
 import { version } from '../../../package.json';
 import { isFeatureEnabled as defaultIsFeatureEnabled } from '../../features';
 import type {
+  FactoryCapabilityContext,
   FactoryContributionContext,
   FactoryContributionDefinition,
+  FactoryConversationProvider,
   WorkbenchContributionRegistry,
   WorkbenchContributions,
 } from '../../shell/contributions';
+import { convertPluginToKernelSandboxPackage } from '../../plugins/runtime/kernel-plugin-bridge';
+import {
+  createCapabilityBridge,
+  registerWorkbenchCapabilityBridge,
+  type CapabilityBridge,
+} from './capability-bridge';
 import {
   FACTORY_CAPABILITY_NAMES,
   resolveDistroPlatform,
@@ -72,27 +87,74 @@ export function provideFactoryContributionCapabilities(
   }
 }
 
+export interface FactorySandboxPluginBridge {
+  load(entry: DistroModuleEntry, loaded: LoadedDistroSandboxPackage): Promise<void>;
+  unload(id: string): Promise<void>;
+}
+
 export interface FactoryModuleLoaderOptions {
-  conversation?: import('../sandbox-workbench/conversation').ClientConversation;
-  /** Distribution manifest declaring module order, platform/feature gates, and required capabilities. */
+  conversation?: FactoryConversationProvider;
+  /** Distribution manifest declaring module order, domain, platform/feature gates, and capabilities. */
   manifest?: DistroManifest;
-  /** Dynamic module loader map indexed by module ID (defaults to Tano built-in loaders). */
+  /** Dynamic trusted module loader map indexed by module ID (defaults to Tano built-in loaders). */
   loaders?: Readonly<Record<string, () => Promise<FactoryContributionDefinition>>>;
   /** Feature-flag predicate used when resolving manifest entries (defaults to workbench isFeatureEnabled). */
   isFeatureEnabled?: (feature: string) => boolean;
+  /** Optional predicate controlling whether a resolved distro module should auto-load on `start()`. */
+  isModuleEnabled?: (entry: DistroModuleEntry) => boolean;
+  /** Optional trusted <-> sandbox capability bridge instance (created and bound to Pinia if omitted). */
+  capabilityBridge?: CapabilityBridge;
+  /** Optional Plugin V2 host adapter for loading/unloading Plugin V2 factory sandboxed entries. */
+  sandboxPluginBridge?: FactorySandboxPluginBridge;
+  /** When true, auto-starts `enabledByDefault` kernel-sandbox entries during `start()`. Defaults to false so cold-start boot and sandboxless test kernels do not block or fail. */
+  enableKernelSandbox?: boolean;
   /** Convenience override for unit tests passing inline definitions directly. */
   definitions?: readonly FactoryContributionDefinition[];
   onError(id: string, error: unknown): void;
 }
 
+export interface ListedFactoryModule {
+  readonly id: string;
+  readonly active: boolean;
+  readonly domain: ExecutionDomain;
+  readonly origin: ModuleOrigin;
+  readonly enabledByDefault: boolean;
+  readonly groupId?: string;
+  readonly name?: string;
+  readonly description?: string;
+  readonly system?: boolean;
+}
+
 interface ResolvedFactoryTarget {
   entry: DistroModuleEntry;
-  loadDefinition: () => Promise<FactoryContributionDefinition>;
+  domain: ExecutionDomain;
+  loadDefinition?: () => Promise<FactoryContributionDefinition>;
 }
 
 interface ActiveFactoryModule {
+  domain: ExecutionDomain;
+  sandboxPluginManaged?: boolean;
   flushFileHandlers: () => Promise<void>;
   withdrawAll: () => Promise<void>;
+}
+
+function mergeRequires(
+  entryRequires: readonly DistroCapabilityRequirement[] | undefined,
+  definitionRequires: readonly DistroCapabilityRequirement[] | undefined,
+  fallback: readonly string[],
+): CapabilityRequirement[] {
+  const byName = new Map<string, CapabilityRequirement>();
+  const base = entryRequires ?? fallback;
+  for (const item of [...base, ...(definitionRequires ?? [])]) {
+    const normalized = normalizeDistroRequirement(item);
+    const existing = byName.get(normalized.name);
+    if (!existing) {
+      byName.set(normalized.name, normalized);
+    } else if (existing.optional && !normalized.optional) {
+      byName.set(normalized.name, { name: normalized.name });
+    }
+  }
+  return [...byName.values()];
 }
 
 export function createFactoryModuleLoader(
@@ -101,6 +163,13 @@ export function createFactoryModuleLoader(
   context: FactoryContributionContext,
   options: FactoryModuleLoaderOptions,
 ) {
+  const capabilityBridge = options.capabilityBridge ?? createCapabilityBridge();
+  const detachBridge = context.pinia
+    ? registerWorkbenchCapabilityBridge(context.pinia, capabilityBridge)
+    : undefined;
+  const activationContext: FactoryContributionContext = options.conversation
+    ? { ...context, conversation: options.conversation }
+    : context;
   const targets = new Map<string, ResolvedFactoryTarget>();
   let manifestVersion = version;
 
@@ -116,8 +185,12 @@ export function createFactoryModuleLoader(
           groupId: def.id,
           order: index,
           origin: 'factory',
+          domain: 'trusted',
+          enabledByDefault: true,
           requires: factoryCapabilityNames,
+          ...(def.provides?.length ? { provides: def.provides } : {}),
         },
+        domain: 'trusted',
         loadDefinition: async () => def,
       });
     }
@@ -128,16 +201,24 @@ export function createFactoryModuleLoader(
     const platform = resolveDistroPlatform(context.native, context.mobile);
     const resolved = resolveDistroModules(manifest, {
       platform,
+      onlineWorkspace: Boolean(context.store?.isWeb),
       isFeatureEnabled: options.isFeatureEnabled ?? ((feature) => defaultIsFeatureEnabled(feature as never)),
     });
     registry.setGroupOrder([
       'shell',
-      ...manifest.modules.map((entry) => entry.groupId ?? entry.id.replace(/^tano\./, '')),
+      ...manifest.modules
+        .filter((entry) => distroEntryDomain(entry) === 'trusted')
+        .map((entry) => entry.groupId ?? entry.id.replace(/^tano\./, '')),
     ]);
     for (const entry of resolved) {
+      const domain = distroEntryDomain(entry);
+      if (domain === 'sandboxed') {
+        targets.set(entry.id, { entry, domain });
+        continue;
+      }
       const loader = loaders[entry.id];
       if (!loader) continue;
-      targets.set(entry.id, { entry, loadDefinition: loader });
+      targets.set(entry.id, { entry, domain, loadDefinition: loader });
     }
   }
 
@@ -150,14 +231,113 @@ export function createFactoryModuleLoader(
     return result;
   }
 
+  function createModuleCapabilityContext(
+    moduleId: string,
+    ctx: ModuleContext,
+    declaredRequireNames: readonly string[],
+  ): FactoryCapabilityContext {
+    return {
+      manifest: ctx.manifest,
+      signal: ctx.signal,
+      capability: ctx.capability,
+      optionalCapability: ctx.optionalCapability,
+      emitCapabilityEvent: ctx.emitCapabilityEvent,
+      mount: ctx.mount,
+      onDispose: ctx.onDispose,
+      log: ctx.log,
+      reportFailure: ctx.reportFailure,
+      provide(name, impl, effects) {
+        const unregister = capabilityBridge.registerTrustedCapability(moduleId, name, effects?.sandbox);
+        ctx.onDispose(unregister);
+        ctx.provide(name, impl, effects);
+      },
+      callSandboxService(targetModuleId, serviceName, payload, callOptions) {
+        return capabilityBridge.callSandboxService(
+          moduleId,
+          declaredRequireNames,
+          targetModuleId,
+          serviceName,
+          payload,
+          callOptions,
+        );
+      },
+      isSandboxServiceAvailable(targetModuleId, serviceName) {
+        return capabilityBridge.isSandboxServiceAvailable(targetModuleId, serviceName);
+      },
+      listSandboxServiceProviders(serviceName) {
+        return capabilityBridge.listSandboxServiceProviders(serviceName);
+      },
+      onSandboxServiceProvidersChanged(listener) {
+        return capabilityBridge.onSandboxServiceProvidersChanged(listener);
+      },
+    };
+  }
+
+  async function loadSandboxed(id: string, target: ResolvedFactoryTarget) {
+    const sandboxLoader = target.entry.sandboxLoader;
+    if (!sandboxLoader) {
+      throw new Error(`Sandboxed factory module ${id} is missing sandboxLoader`);
+    }
+    const loaded = await sandboxLoader.load();
+    if (loaded.format === 'plugin-v2') {
+      if (options.sandboxPluginBridge) {
+        await options.sandboxPluginBridge.load(target.entry, loaded);
+        active.set(id, {
+          domain: 'sandboxed',
+          sandboxPluginManaged: true,
+          flushFileHandlers: async () => {},
+          withdrawAll: async () => {
+            await options.sandboxPluginBridge!.unload(id);
+          },
+        });
+        return;
+      }
+      if (!loaded.pluginPackage) {
+        throw new Error(`Sandboxed factory module ${id} did not return a Plugin V2 package`);
+      }
+      const converted = await convertPluginToKernelSandboxPackage(loaded.pluginPackage, {
+        origin: 'user',
+      });
+      await kernel.load(converted.pkg);
+      active.set(id, {
+        domain: 'sandboxed',
+        flushFileHandlers: async () => {},
+        withdrawAll: async () => {},
+      });
+      return;
+    }
+
+    if (!loaded.kernelPackage) {
+      throw new Error(`Sandboxed factory module ${id} did not return a kernel sandbox package`);
+    }
+    await kernel.load(loaded.kernelPackage);
+    active.set(id, {
+      domain: 'sandboxed',
+      flushFileHandlers: async () => {},
+      withdrawAll: async () => {},
+    });
+  }
+
   async function load(id: string) {
     const target = targets.get(id);
     if (!target) throw new Error('Unknown factory contribution module: ' + id);
     if (active.has(id)) return;
 
-    const definition = await target.loadDefinition();
-    const declaredRequires = (target.entry.requires ?? factoryCapabilityNames).map((name) => ({ name }));
-    const conversation = id === 'tano.assistant' && options.conversation;
+    if (target.domain === 'sandboxed') {
+      await loadSandboxed(id, target);
+      return;
+    }
+
+    const definition = await target.loadDefinition!();
+    const declaredRequires = mergeRequires(
+      target.entry.requires,
+      definition.requires,
+      factoryCapabilityNames,
+    );
+    const declaredRequireNames = declaredRequires.map((item) => item.name);
+    const declaredProvides = [
+      ...new Set([...(target.entry.provides ?? []), ...(definition.provides ?? [])]),
+    ];
 
     let createdContributions: ReturnType<FactoryContributionDefinition['create']>;
     try {
@@ -169,46 +349,46 @@ export function createFactoryModuleLoader(
           domain: 'trusted',
           abi: KERNEL_ABI_VERSION,
           requires: declaredRequires,
-          ...(conversation && { provides: ['assistant.session', 'assistant.conversation'] }),
+          ...(declaredProvides.length > 0 && { provides: declaredProvides }),
         },
         activate(ctx) {
+          const moduleCtx = createModuleCapabilityContext(id, ctx, declaredRequireNames);
           // Execute module create() inside the kernel activation scope.
-          const contributions = definition.create(context);
+          const contributions = definition.create(activationContext);
           createdContributions = contributions;
-          if (!contributions) return;
-
-          if (conversation) conversation.provide(ctx, context.pinia);
-
-          const points = (Object.keys(contributions) as ContributionPoint[]).filter(
-            (point) => (contributions[point]?.length ?? 0) > 0,
-          );
-          // Resolve ONLY the point-scoped capability handles this module actually needs.
-          // Undeclared points are rejected by the kernel's requires enforcement.
-          const scopedHandles = points.map((point) => {
-            const capName = FACTORY_CAPABILITY_NAMES[point];
-            const handle = ctx.capability<ScopedContributionHandle<typeof point>>(capName);
-            if (!handle || handle[scopedToken] !== true || handle.point !== point) {
-              throw new Error(`Factory contribution capability is unavailable: ${id} (${capName})`);
-            }
-            return { point, handle };
-          });
 
           const pointDisposers: Array<{ point: ContributionPoint; withdraw: () => Promise<void> }> = [];
-          try {
-            for (const { point, handle } of scopedHandles) {
-              const items = contributions[point]!;
-              const withdraw = handle.register(
-                definition.id,
-                items as never,
-                { keepUnavailable: true },
-              );
-              pointDisposers.push({ point, withdraw });
+          if (contributions) {
+            const points = (Object.keys(contributions) as ContributionPoint[]).filter(
+              (point) => (contributions[point]?.length ?? 0) > 0,
+            );
+            // Resolve ONLY the point-scoped capability handles this module actually needs.
+            // Undeclared points are rejected by the kernel's requires enforcement.
+            const scopedHandles = points.map((point) => {
+              const capName = FACTORY_CAPABILITY_NAMES[point];
+              const handle = ctx.capability<ScopedContributionHandle<typeof point>>(capName);
+              if (!handle || handle[scopedToken] !== true || handle.point !== point) {
+                throw new Error(`Factory contribution capability is unavailable: ${id} (${capName})`);
+              }
+              return { point, handle };
+            });
+
+            try {
+              for (const { point, handle } of scopedHandles) {
+                const items = contributions[point]!;
+                const withdraw = handle.register(
+                  definition.id,
+                  items as never,
+                  { keepUnavailable: true },
+                );
+                pointDisposers.push({ point, withdraw });
+              }
+            } catch (error) {
+              for (const entry of pointDisposers.reverse()) {
+                void entry.withdraw().catch(() => {});
+              }
+              throw error;
             }
-          } catch (error) {
-            for (const entry of pointDisposers.reverse()) {
-              void entry.withdraw().catch(() => {});
-            }
-            throw error;
           }
 
           let activateCleanup: (() => void | Promise<void>) | void;
@@ -232,7 +412,7 @@ export function createFactoryModuleLoader(
             await activateCleanup?.();
           };
 
-          active.set(id, { flushFileHandlers, withdrawAll });
+          active.set(id, { domain: 'trusted', flushFileHandlers, withdrawAll });
           ctx.onDispose(async () => {
             try {
               await withdrawAll();
@@ -242,7 +422,7 @@ export function createFactoryModuleLoader(
           });
 
           try {
-            activateCleanup = definition.activate?.(context);
+            activateCleanup = definition.activate?.(activationContext, moduleCtx);
           } catch (error) {
             active.delete(id);
             for (const entry of [...pointDisposers].reverse()) {
@@ -264,15 +444,57 @@ export function createFactoryModuleLoader(
     if (!targets.has(id)) throw new Error('Unknown factory contribution module: ' + id);
     const entry = active.get(id);
     if (!entry) return;
+    if (entry.sandboxPluginManaged) {
+      try {
+        await entry.withdrawAll();
+      } finally {
+        active.delete(id);
+      }
+      return;
+    }
+    if (entry.domain === 'sandboxed') {
+      try {
+        await kernel.unload(id);
+      } finally {
+        active.delete(id);
+      }
+      return;
+    }
     // Decline an unload on save failure before the kernel begins irreversible disposal.
     await entry.flushFileHandlers();
     await kernel.unload(id);
   }
 
+  const shouldEnableOnStart = (target: ResolvedFactoryTarget): boolean => {
+    const defaultEnabled = distroEntryEnabledByDefault(target.entry);
+    const enabled = options.isModuleEnabled ? options.isModuleEnabled(target.entry) : defaultEnabled;
+    if (!enabled) return false;
+    // In the workbench, workspace-scoped Plugin V2 factory modules (word-preview, presentation-preview)
+    // are executed by `tano.plugins` (`WorkspacePluginHost` + `PluginExecutionHost`) once a workspace opens,
+    // unless an explicit `sandboxPluginBridge` is supplied.
+    if (
+      target.domain === 'sandboxed' &&
+      target.entry.sandboxLoader?.format === 'plugin-v2' &&
+      !options.sandboxPluginBridge
+    ) {
+      return false;
+    }
+    if (
+      target.domain === 'sandboxed' &&
+      target.entry.sandboxLoader?.format === 'kernel-sandbox' &&
+      !options.enableKernelSandbox
+    ) {
+      return false;
+    }
+    return true;
+  };
+
   return {
+    capabilityBridge,
     async start(signal?: AbortSignal) {
-      for (const id of targets.keys()) {
+      for (const [id, target] of targets.entries()) {
         signal?.throwIfAborted();
+        if (!shouldEnableOnStart(target)) continue;
         try {
           await serialize(() => load(id));
         } catch (error) {
@@ -284,7 +506,19 @@ export function createFactoryModuleLoader(
     unload: (id: string) => serialize(() => unload(id)),
     async stop() {
       for (const id of [...active.keys()].reverse()) await serialize(() => unload(id));
+      detachBridge?.();
     },
-    list: () => [...targets.keys()].map((id) => ({ id, active: active.has(id) })),
+    list: (): ListedFactoryModule[] =>
+      [...targets.values()].map(({ entry, domain }) => ({
+        id: entry.id,
+        active: active.has(entry.id),
+        domain,
+        origin: entry.origin ?? 'factory',
+        enabledByDefault: distroEntryEnabledByDefault(entry),
+        ...(entry.groupId !== undefined && { groupId: entry.groupId }),
+        ...(entry.name !== undefined && { name: entry.name }),
+        ...(entry.description !== undefined && { description: entry.description }),
+        ...(entry.sandboxLoader?.system !== undefined && { system: entry.sandboxLoader.system }),
+      })),
   };
 }

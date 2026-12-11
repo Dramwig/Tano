@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import './plugin-center.css';
-import { computed, inject, ref, watch } from 'vue';
-import { Download, FileInput, Info, LoaderCircle, PanelsTopLeft, ShieldCheck, SquareTerminal, TriangleAlert } from 'lucide-vue-next';
-import { checkPluginCompatibility, type PluginMode } from '@tano/protocol';
+import { computed, getCurrentInstance, inject, ref, watch } from 'vue';
+import type { Pinia } from 'pinia';
+import { Download, FileInput, Info, Keyboard, LoaderCircle, PanelsTopLeft, ShieldCheck, SquareTerminal, TriangleAlert } from 'lucide-vue-next';
+import { checkPluginCompatibility, type PluginInputRuleDefinition, type PluginMode } from '@tano/protocol';
+import { inputRuleKey } from '@tano/editor/runtime';
+import { resolveEditorInputRulesRegistry } from '../../../documents/editor/input-rules';
+import { findDistroSandboxModule, tanoWorkbenchDistroManifest } from '../../../kernel-host/factory/distro-manifest';
+import { useWorkbenchRuntime } from '../../../runtime';
 import { isFeatureEnabled } from '../../../features';
 import { t } from '../../../i18n/i18n';
 import { vEnterStagger } from '../../../shell/layout/enter-stagger';
@@ -28,11 +33,69 @@ function openPluginSettingsInPanel() {
   };
 }
 const store = useWorkspaceStore();
-const detail = computed(
-  () =>
-    store.installedPlugins.find((item) => item.manifest.id === props.pluginId)?.manifest ??
-    bundledPluginCatalog.find((item) => item.manifest.id === props.pluginId)?.manifest,
-);
+const runtime = useWorkbenchRuntime();
+const seedTick = ref(0);
+const seedBusy = ref(false);
+const activePinia =
+  (getCurrentInstance()?.appContext.config.globalProperties.$pinia as Pinia | undefined) ?? null;
+const kernelSandboxEntry = computed(() => {
+  const entry = findDistroSandboxModule(props.pluginId);
+  return entry?.sandboxLoader?.format === 'kernel-sandbox' ? entry : undefined;
+});
+const kernelSandboxActive = computed(() => {
+  void seedTick.value;
+  if (!kernelSandboxEntry.value) return false;
+  if (runtime.kernel?.inspect) {
+    const inspected = runtime.kernel.inspect() as {
+      modules?: Array<{ manifest?: { id?: string }; state?: string }>;
+    };
+    return Boolean(
+      inspected.modules?.some(
+        (m) => m.manifest?.id === kernelSandboxEntry.value!.id && m.state === 'active',
+      ),
+    );
+  }
+  return Boolean(inputRuleRegistry.value?.getProvider(kernelSandboxEntry.value.id));
+});
+async function toggleKernelSandbox() {
+  const entry = kernelSandboxEntry.value;
+  if (!entry || !runtime.kernel?.enableFactorySeed || !runtime.kernel?.disableFactorySeed || seedBusy.value) return;
+  seedBusy.value = true;
+  error.value = '';
+  status.value = '';
+  try {
+    if (kernelSandboxActive.value) {
+      await runtime.kernel.disableFactorySeed(entry.id);
+      status.value = t('{0}已停用', [detail.value?.name ?? entry.id]);
+    } else {
+      const result = await runtime.kernel.enableFactorySeed(entry.id);
+      if (!result.ok) throw new Error(result.error);
+      status.value = t('{0}已启用', [detail.value?.name ?? entry.id]);
+    }
+    seedTick.value++;
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : String(cause);
+  } finally {
+    seedBusy.value = false;
+  }
+}
+const detail = computed(() => {
+  const installed = store.installedPlugins.find((item) => item.manifest.id === props.pluginId)?.manifest;
+  if (installed) return installed;
+  const fromCatalog = bundledPluginCatalog.find((item) => item.manifest.id === props.pluginId)?.manifest;
+  if (fromCatalog) return fromCatalog;
+  const seed = kernelSandboxEntry.value;
+  if (!seed) return undefined;
+  return {
+    manifestVersion: 1 as const,
+    id: seed.id,
+    name: seed.name ?? seed.id,
+    version: seed.version ?? tanoWorkbenchDistroManifest.version,
+    description: seed.description ?? '',
+    objectTypes: [],
+    relationTypes: [],
+  };
+});
 const {
   error,
   status,
@@ -55,6 +118,7 @@ const needsDeviceAuthorization = computed(
     Boolean(
       selectedInstallation.value &&
         !selectedInstallation.value.system &&
+        !selectedInstallation.value.factory &&
         detail.value?.manifestVersion === 2 &&
         !selectedInstallation.value.authorized &&
         selectedInstallation.value.rule?.integrity,
@@ -90,10 +154,34 @@ const detailViews = computed(() =>
 );
 const commands = computed(() => (detail.value?.manifestVersion === 2 ? detail.value.commands : []));
 const fileHandlers = computed(() => (detail.value?.manifestVersion === 2 ? (detail.value.fileHandlers ?? []) : []));
+const inputRuleRegistry = computed(() => resolveEditorInputRulesRegistry(activePinia));
+const inputRules = computed<readonly PluginInputRuleDefinition[]>(() => {
+  const registered = inputRuleRegistry.value?.getProvider(props.pluginId)?.rules;
+  if (registered?.length) return registered;
+  return detail.value?.manifestVersion === 2 ? (detail.value.inputRules ?? []) : [];
+});
+const inputRuleConflicts = computed(() =>
+  inputRuleRegistry.value ? inputRuleRegistry.value.getConflictsForModule(props.pluginId) : [],
+);
+const conflictByRuleId = computed(() => {
+  const resolved = inputRuleRegistry.value?.resolveRules();
+  const map = new Map<string, string>();
+  if (!resolved) return map;
+  for (const rule of inputRules.value) {
+    const conflict = resolved.conflictByRuleKey.get(inputRuleKey(props.pluginId, rule.id));
+    if (conflict) map.set(rule.id, conflict.reason);
+  }
+  return map;
+});
+const inputRuleScopeLabels: Record<PluginInputRuleDefinition['scope'], string> = {
+  anywhere: '任意位置',
+  lineStart: '行首',
+  emptyBlock: '空行',
+};
 const tabKeys = { details: '详细信息', features: '功能', permissions: '权限', settings: '设置' };
 const tabs = computed(() => [
   '详细信息',
-  ...(detailViews.value.length || commands.value.length || fileHandlers.value.length ? ['功能'] : []),
+  ...(detailViews.value.length || commands.value.length || fileHandlers.value.length || inputRules.value.length ? ['功能'] : []),
   ...(detail.value?.manifestVersion === 2 ? ['权限'] : []),
   ...(selectedInstallation.value && !selectedInstallation.value.system ? ['设置'] : []),
 ]);
@@ -104,8 +192,9 @@ watch(tabs, (values) => {
 const catalogEntry = computed(() => bundledPluginCatalog.find((item) => item.manifest.id === props.pluginId));
 const installKind = computed(() => {
   const item = selectedInstallation.value;
-  if (!item) return '';
+  if (!item) return kernelSandboxEntry.value ? t('内置模块') : '';
   if (item.system) return t('系统插件');
+  if (item.factory) return t('内置插件');
   return item.scope === 'user' ? t('全局插件') : t('工作区插件');
 });
 const hasDetailSections = computed(
@@ -150,6 +239,9 @@ const modeLabels: Record<PluginMode, string> = {
             <span v-if="selectedInstallation" class="pd-state" :class="{ enabled: selectedInstallation.enabled }"
               ><i aria-hidden="true" />{{ selectedInstallation.enabled ? t('已启用') : t('已停用') }}</span
             >
+            <span v-else-if="kernelSandboxEntry" class="pd-state" :class="{ enabled: kernelSandboxActive }"
+              ><i aria-hidden="true" />{{ kernelSandboxActive ? t('已启用') : t('已停用') }}</span
+            >
             <span v-if="needsDeviceAuthorization" class="pd-state pd-state-warn"
               ><i aria-hidden="true" />{{ t('待信任授权') }}</span
             >
@@ -174,14 +266,22 @@ const modeLabels: Record<PluginMode, string> = {
               >
                 {{ selectedInstallation.enabled ? t('停用插件') : t('启用插件') }}</button
               ><button
-                v-if="!selectedInstallation.system"
+                v-if="!selectedInstallation.system && !selectedInstallation.factory"
                 class="pc-button pc-text uninstall"
                 :disabled="busy || (selectedInstallation.scope !== 'user' && !store.canManagePlugins)"
                 @click="change({ uninstall: detail.id })"
               >
                 {{ t('卸载插件') }}
               </button></template
-            ><template v-else>
+            ><template v-else-if="kernelSandboxEntry">
+              <button
+                class="pc-button pc-secondary"
+                :disabled="seedBusy || !runtime.kernel?.enableFactorySeed || !runtime.kernel?.disableFactorySeed"
+                @click="toggleKernelSandbox"
+              >
+                {{ kernelSandboxActive ? t('停用模块') : t('启用模块') }}
+              </button>
+            </template><template v-else>
               <button
                 class="pc-button pc-primary"
                 :disabled="busy || !store.canManagePlugins"
@@ -206,6 +306,15 @@ const modeLabels: Record<PluginMode, string> = {
 
       <p v-if="!compatibility.compatible" role="alert" class="pd-notice pd-warning">
         <TriangleAlert :size="15" aria-hidden="true" /><span>{{ compatibility.reason }}</span>
+      </p>
+      <p
+        v-for="conflict in inputRuleConflicts"
+        :key="`input-conflict-${conflict.input}`"
+        role="alert"
+        class="pd-notice pd-warning"
+        data-input-rule-conflict
+      >
+        <TriangleAlert :size="15" aria-hidden="true" /><span>{{ conflict.reason }}</span>
       </p>
       <p v-if="selectedInstallation?.shadowedUserPlugin" role="status" class="pd-notice">
         <Info :size="15" aria-hidden="true" /><span>{{
@@ -322,6 +431,25 @@ const modeLabels: Record<PluginMode, string> = {
                 </li>
               </ul>
             </section>
+            <section v-if="inputRules.length" class="pd-section" data-input-rules-section>
+              <h2>{{ t('输入规则') }} <span class="pd-count">{{ inputRules.length }}</span></h2>
+              <ul class="pd-list">
+                <li v-for="rule in inputRules" :key="rule.id" :data-input-rule-id="rule.id">
+                  <Keyboard :size="15" class="pd-row-icon" aria-hidden="true" />
+                  <strong>{{ rule.label }}</strong>
+                  <kbd class="pd-kbd">{{ rule.displayInput ?? rule.input }} → {{ rule.displayOutput ?? rule.output }}</kbd>
+                  <span class="pd-muted">{{ t(inputRuleScopeLabels[rule.scope]) }}</span>
+                  <span
+                    v-if="conflictByRuleId.get(rule.id)"
+                    class="pd-state pd-state-warn"
+                    role="alert"
+                    :title="conflictByRuleId.get(rule.id)"
+                  >
+                    {{ conflictByRuleId.get(rule.id) }}
+                  </span>
+                </li>
+              </ul>
+            </section>
           </section>
 
           <section v-if="active === tabKeys.permissions">
@@ -349,11 +477,13 @@ const modeLabels: Record<PluginMode, string> = {
                 {{
                   selectedInstallation?.system
                     ? t('随应用提供，默认启用，无需单独授权；版本随应用更新。')
-                    : t('授权绑定当前内容摘要；更新后需要重新授权。')
+                    : selectedInstallation?.factory
+                      ? t('随应用提供，无需单独授权；版本随应用更新。')
+                      : t('授权绑定当前内容摘要；更新后需要重新授权。')
                 }}
               </p>
               <div
-                v-if="selectedInstallation && !selectedInstallation.system"
+                v-if="selectedInstallation && !selectedInstallation.system && !selectedInstallation.factory"
                 class="pd-inline-actions"
               >
                 <button class="pc-button pc-secondary" @click="authorize(!selectedInstallation.authorized)">
@@ -488,7 +618,7 @@ const modeLabels: Record<PluginMode, string> = {
               {{ t('启用方式由工作区管理员控制：') }}{{ modeLabels[selectedInstallation.rule.mode] }}
             </p>
             <PluginMaintenance
-              v-if="selectedInstallation && !selectedInstallation.system && detail.manifestVersion === 2"
+              v-if="selectedInstallation && !selectedInstallation.system && !selectedInstallation.factory && detail.manifestVersion === 2"
               :id="detail.id"
               :developer-mode="isDeveloperMode"
             />

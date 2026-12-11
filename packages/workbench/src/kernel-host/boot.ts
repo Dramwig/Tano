@@ -1,15 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createKernel, type Disposer } from '@tano/kernel';
-import type { DistroManifest } from './factory/distro-manifest-schema';
+import { createKernel, type Disposer, type SandboxedModulePackage } from '@tano/kernel';
+import {
+  distroEntryDomain,
+  distroEntryEnabledByDefault,
+  resolveDistroModules,
+  type DistroManifest,
+} from './factory/distro-manifest-schema';
 import type { WindowControls } from '@tano/kernel/dom';
 import type { WorkspaceAdapter } from '@tano/protocol';
 import type { Pinia } from 'pinia';
 import { nextTick, watch, type Component } from 'vue';
+import { isFeatureEnabled } from '../features';
 import type { WorkbenchKernelBridge } from '../runtime';
 import { useWorkbenchContributions } from '../shell/contributions';
 import { useWorkspaceStore } from '../stores/workspace';
-import { resolveDefaultDistroManifest } from './factory/distro-manifest';
-import { createFactoryModuleLoader } from './factory/modules';
+import { resolveDefaultDistroManifest, resolveDistroPlatform } from './factory/distro-manifest';
+import {
+  createFactoryModulesController,
+  isTrustedDistroModuleEnabled,
+  registerFactoryModulesController,
+} from './factory/module-controller';
+import { createFactoryModuleLoader, type ListedFactoryModule } from './factory/modules';
 import { createClientKernel } from './kernel/client-kernel';
 import { tanoRecoveryCopy } from './recovery-copy';
 import { createTanoWorkbenchModule } from './tano-workbench-module';
@@ -38,7 +49,7 @@ export interface BootKernelWorkbenchOptions {
 export interface BootedKernelWorkbench {
   recovered: boolean;
   unload(): Promise<void>;
-  listModules(): Array<{ id: string; active: boolean }>;
+  listModules(): ListedFactoryModule[];
   loadModule(id: string): Promise<void>;
   unloadModule(id: string): Promise<void>;
   workspaceModules?: WorkspaceModuleRuntime;
@@ -58,7 +69,28 @@ export async function bootKernelWorkbench(
   } = options;
   const manifest = distroManifest ?? resolveDefaultDistroManifest();
   const recoveryCopy = tanoRecoveryCopy(locale);
-  const sandbox = enableSandbox ? createClientKernel(native, recoveryCopy, desktopWindow) : undefined;
+  const platform = resolveDistroPlatform(native, mobile);
+  let factorySeeds: SandboxedModulePackage[] = [];
+  if (enableSandbox) {
+    const resolvedKernelSandbox = resolveDistroModules(manifest, {
+      platform,
+      isFeatureEnabled: (feature) => isFeatureEnabled(feature as never),
+    }).filter(
+      (entry) =>
+        distroEntryDomain(entry) === 'sandboxed' &&
+        entry.sandboxLoader?.format === 'kernel-sandbox',
+    );
+    const loadedSeeds = await Promise.all(
+      resolvedKernelSandbox.map((entry) => entry.sandboxLoader!.load()),
+    );
+    factorySeeds = loadedSeeds
+      .map((item) => item.kernelPackage)
+      .filter((pkg): pkg is SandboxedModulePackage => Boolean(pkg));
+    signal?.throwIfAborted();
+  }
+  const sandbox = enableSandbox
+    ? createClientKernel(native, recoveryCopy, desktopWindow, factorySeeds)
+    : undefined;
   signal?.throwIfAborted();
 
   const kernel = sandbox?.kernel ?? createKernel({
@@ -74,10 +106,20 @@ export async function bootKernelWorkbench(
   const modules = createFactoryModuleLoader(kernel, registry, contributionContext, {
     manifest,
     conversation: sandbox?.conversation,
+    isModuleEnabled: (entry) =>
+      distroEntryDomain(entry) === 'trusted'
+        ? isTrustedDistroModuleEnabled(entry)
+        : (entry.enabledByDefault ?? true),
     onError(id, error) {
       console.error('Failed to load factory contribution module', id, error);
     },
   });
+  const moduleController = createFactoryModulesController({
+    list: modules.list,
+    load: modules.load,
+    unload: modules.unload,
+  });
+  const detachModuleController = registerFactoryModulesController(pinia, moduleController);
 
   const workspaceModules =
     sandbox && adapter
@@ -100,6 +142,7 @@ export async function bootKernelWorkbench(
   sandbox?.setWorkspaceApprovalGate(workspaceModules?.shouldAutoApproveRequest);
 
   let stopWorkspaceModulesWatch: (() => void) | undefined;
+  let disposeFallbackInputRules: (() => void) | undefined;
 
   let mountWorkbench: (() => void) | undefined;
   const clearEnable = registry.setEnableGroup(id => modules.load('tano.' + id));
@@ -121,9 +164,12 @@ export async function bootKernelWorkbench(
     unloaded = true;
     stopWorkspaceModulesWatch?.();
     stopWorkspaceModulesWatch = undefined;
+    disposeFallbackInputRules?.();
+    disposeFallbackInputRules = undefined;
     sandbox?.setWorkspaceApprovalGate(undefined);
     await workspaceModules?.dispose();
     clearEnable();
+    detachModuleController();
     await modules.stop();
     await kernel.unload(workbench.manifest.id);
   };
@@ -151,7 +197,53 @@ export async function bootKernelWorkbench(
     signal?.throwIfAborted();
     await nextTick();
     signal?.throwIfAborted();
-    sandbox?.restore(watchdogRecovery);
+    if (sandbox) {
+      const defaultKernelSandboxIds = resolveDistroModules(manifest, {
+        platform,
+        isFeatureEnabled: (feature) => isFeatureEnabled(feature as never),
+      })
+        .filter(
+          (entry) =>
+            distroEntryDomain(entry) === 'sandboxed' &&
+            entry.sandboxLoader?.format === 'kernel-sandbox' &&
+            distroEntryEnabledByDefault(entry),
+        )
+        .map((entry) => entry.id);
+
+      sandbox.restore(watchdogRecovery, async () => {
+        if (unloaded || signal?.aborted) return;
+        for (const seedId of defaultKernelSandboxIds) {
+          if (unloaded || signal?.aborted) return;
+          if (sandbox.hasPersistedModuleState(seedId)) continue;
+          const active = kernel.inspect().modules.some((m) => m.manifest.id === seedId && m.state === 'active');
+          if (active) continue;
+          try {
+            await modules.load(seedId);
+          } catch (error) {
+            console.error('Failed to load default factory sandbox module', seedId, error);
+          }
+        }
+      });
+    } else if (isFeatureEnabled('editorInputRules')) {
+      // Environments without a sandbox worker (e.g. mobile or standalone file windows) still
+      // register the factory Chinese input rules declaratively into the editor registry.
+      const [{ resolveEditorInputRulesRegistry }, { CHINESE_INPUT_MODULE_ID, CHINESE_INPUT_MODULE_NAME, factoryChineseInputRules }] =
+        await Promise.all([
+          import('../documents/editor/input-rules'),
+          import('../documents/editor/chinese-input-module'),
+        ]);
+      if (!unloaded && !signal?.aborted) {
+        const inputRegistry = resolveEditorInputRulesRegistry(pinia);
+        if (inputRegistry && !inputRegistry.getProvider(CHINESE_INPUT_MODULE_ID)) {
+          disposeFallbackInputRules = inputRegistry.registerProvider({
+            moduleId: CHINESE_INPUT_MODULE_ID,
+            moduleName: CHINESE_INPUT_MODULE_NAME,
+            origin: 'factory',
+            rules: factoryChineseInputRules,
+          });
+        }
+      }
+    }
     if (workspaceModules) {
       const store = contributionContext.store;
       stopWorkspaceModulesWatch = watch(

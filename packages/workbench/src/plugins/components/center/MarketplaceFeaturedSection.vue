@@ -4,8 +4,7 @@ import { ArrowRight, LayoutTemplate, Puzzle, Search } from 'lucide-vue-next';
 import type { PluginManifest } from '@tano/protocol';
 import { t } from '../../../i18n/i18n';
 import type { InstalledObjectPlugin } from '../../workspace-plugins';
-import { builtinTemplates } from '../../../workspace/demo/workspace-templates';
-import { filterTemplates, templateInfo } from '../../../workspace/demo/template-catalog';
+import { filterTemplates, orderedBuiltinTemplates, templateInfo, templateStructureLabel } from '../../../workspace/demo/template-catalog';
 import TemplateThumbnail from '../../../workspace/components/TemplateThumbnail.vue';
 import PluginListItem from './PluginListItem.vue';
 import PluginIcon from '../PluginIcon.vue';
@@ -27,10 +26,8 @@ const emit = defineEmits<{
   'clear-filters': [];
 }>();
 
-const templateOrder = ['meeting', 'weekly', 'project', 'todo', 'study', 'travel', 'handoff'];
-const orderedTemplates = [...builtinTemplates].sort(
-  (a, b) => templateOrder.indexOf(a.id) - templateOrder.indexOf(b.id),
-);
+const orderedTemplates = orderedBuiltinTemplates();
+const bannerTemplates = ['finance', 'project'].map((id) => orderedTemplates.find((item) => item.id === id)!);
 
 const searching = computed(() => Boolean(props.query.trim()));
 const featuredPlugins = computed(() => (searching.value ? props.plugins : props.plugins.slice(0, 6)));
@@ -65,8 +62,7 @@ const emptySearch = computed(
           <span class="banner-link">{{ t('浏览全部模板') }}<ArrowRight :size="14" /></span>
         </div>
         <div class="banner-thumbnails" aria-hidden="true">
-          <TemplateThumbnail v-if="orderedTemplates[2]" :template="orderedTemplates[2]" />
-          <TemplateThumbnail v-if="orderedTemplates[0]" :template="orderedTemplates[0]" />
+          <TemplateThumbnail v-for="item in bannerTemplates" :key="item.id" :template="item" />
         </div>
       </button>
     </div>
@@ -124,7 +120,7 @@ const emptySearch = computed(
               <strong>{{ t(item.name) }}</strong>
               <p>{{ templateInfo(item).description }}</p>
             </div>
-            <span>{{ t('内置') }}</span>
+            <span>{{ templateStructureLabel(item) }}</span>
           </div>
         </button>
       </div>

@@ -755,8 +755,11 @@ test('uses plugin pages without desktop tabs, sidebar, settings, menus, palette 
   await page.getByRole('button', { name: '保存示例偏好', exact: true }).click();
   await expect(page.getByRole('region', { name: '工作台示例 · 示例偏好' }).getByText('已保存示例偏好：工作区偏好')).toBeVisible();
   await page.getByRole('button', { name: '关闭设置', exact: true }).click();
+  // Plugin commands stay out of the workspace switcher; they run via shortcut / 命令中心.
   await page.getByRole('button', { name: /^切换上下文：/ }).click();
-  await page.getByRole('menuitem', { name: /运行示例命令/ }).click();
+  await expect(page.locator('#workspace-menu').getByText('运行示例命令')).toHaveCount(0);
+  await page.getByRole('button', { name: /^切换上下文：/ }).click();
+  await page.keyboard.press('Alt+Shift+J');
   await selectWorkspaceSidebarTab(page, '示例摘要');
   await expect(sidebar.getByText('示例命令 1 工作区', { exact: true })).toBeVisible();
   await page.keyboard.press('Alt+Shift+J');

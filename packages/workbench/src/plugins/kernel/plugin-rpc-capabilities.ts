@@ -33,6 +33,9 @@ import {
 import { patchFrontmatterMarkdown, readFrontmatterData } from '@tano/protocol/frontmatter';
 import { canManageWorkspaceSettings } from '../../settings/registry';
 import type {
+  CapabilityBridge,
+} from '../../kernel-host/factory/capability-bridge';
+import type {
   TanoSdkCapabilityImpl,
   TanoSdkMethodMap,
   TanoSdkRuntimeMethodEffects,
@@ -86,6 +89,7 @@ export interface PluginRpcCapabilitiesHost {
     serviceName: string,
     payload: PluginJson,
   ): Promise<unknown>;
+  getCapabilityBridge?(): CapabilityBridge | undefined;
 }
 
 function readCallerPathScopes(caller: CapabilityCaller, capability: string): string[] | undefined {
@@ -281,8 +285,14 @@ export function createTanoSdkRuntimeCapabilities(host: PluginRpcCapabilitiesHost
       );
       if (!declaredDep) throw new Error('目标插件服务未在清单 usesServices 中声明');
       const target = host.getSession(targetId);
-      if (!target || (target.state.status !== 'running' && target.state.status !== 'idle')) return false;
-      return !!target.manifest.services?.some((item) => item.name === serviceName);
+      if (target && (target.state.status === 'running' || target.state.status === 'idle')) {
+        return !!target.manifest.services?.some((item) => item.name === serviceName);
+      }
+      const bridge = host.getCapabilityBridge?.();
+      if (bridge?.isTrustedCapabilityAvailableForSandbox(targetId, serviceName)) {
+        return true;
+      }
+      return false;
     }
     if (rpcMethod === 'services.call') {
       const targetId = String(params.pluginId ?? '');
@@ -294,22 +304,36 @@ export function createTanoSdkRuntimeCapabilities(host: PluginRpcCapabilitiesHost
       if (targetId === session.manifest.id) throw new Error('不能通过跨插件服务总线递归调用自身');
       if (session.serviceCallDepth >= 4) throw new Error('跨插件服务调用深度超过限制（可能存在循环依赖）');
       const target = host.getSession(targetId);
-      if (!target || target.state.status === 'blocked' || target.state.status === 'error') {
-        throw new Error(`服务提供方插件 ${targetId} 未启用或未授权`);
+      if (target) {
+        if (target.state.status === 'blocked' || target.state.status === 'error') {
+          throw new Error(`服务提供方插件 ${targetId} 未启用或未授权`);
+        }
+        const serviceDef = target.manifest.services?.find((item) => item.name === serviceName);
+        if (!serviceDef) throw new Error(`插件 ${targetId} 未声明服务 ${serviceName}`);
+        const payload = parsePluginJson(params.payload ?? null, 64 * 1024);
+        if (serviceDef.parameters) {
+          validateAgainstPluginJsonSchema(payload, serviceDef.parameters);
+        }
+        const raw = await host.invokeCrossPluginService(session, targetId, serviceName, payload);
+        host.assertSession(session);
+        const result = parsePluginJson(raw ?? null, 64 * 1024);
+        if (serviceDef.returns) {
+          validateAgainstPluginJsonSchema(result, serviceDef.returns);
+        }
+        return result;
       }
-      const serviceDef = target.manifest.services?.find((item) => item.name === serviceName);
-      if (!serviceDef) throw new Error(`插件 ${targetId} 未声明服务 ${serviceName}`);
-      const payload = parsePluginJson(params.payload ?? null, 64 * 1024);
-      if (serviceDef.parameters) {
-        validateAgainstPluginJsonSchema(payload, serviceDef.parameters);
+      const bridge = host.getCapabilityBridge?.();
+      if (bridge) {
+        const result = await bridge.callTrustedCapabilityFromSandbox(
+          { moduleId: session.manifest.id, origin: session.scope ?? 'user' },
+          targetId,
+          serviceName,
+          (params.payload ?? null) as PluginJson,
+        );
+        host.assertSession(session);
+        return result;
       }
-      const raw = await host.invokeCrossPluginService(session, targetId, serviceName, payload);
-      host.assertSession(session);
-      const result = parsePluginJson(raw ?? null, 64 * 1024);
-      if (serviceDef.returns) {
-        validateAgainstPluginJsonSchema(result, serviceDef.returns);
-      }
-      return result;
+      throw new Error(`服务提供方插件 ${targetId} 未启用或未授权`);
     }
     if (rpcMethod === 'views.render') {
       const definition = session.manifest.views.find((item) => item.id === params.id);
@@ -500,7 +524,37 @@ export function createTanoSdkRuntimeCapabilities(host: PluginRpcCapabilitiesHost
         session.manifest.nativeCommands,
       );
       const command = String(params.command);
-      if (!allowedCommands.includes(command) || !services.native || !Object.hasOwn(services.native, command)) {
+      if (!allowedCommands.includes(command)) {
+        throw new Error('此本机命令不可用');
+      }
+      const gitQueryKind =
+        command === 'git.status'
+          ? 'status'
+          : command === 'git.diff'
+            ? 'diff'
+            : command === 'git.log'
+              ? 'log'
+              : undefined;
+      const bridge = host.getCapabilityBridge?.();
+      if (gitQueryKind && bridge?.isTrustedCapabilityAvailableForSandbox('git', 'query')) {
+        const rawArgs = params.args ?? {};
+        if (!pluginRecord(rawArgs)) {
+          throw new Error('Git 查询参数无效');
+        }
+        if (gitQueryKind === 'status' && Object.keys(rawArgs).length > 0) {
+          throw new Error('Git 状态查询不接受参数');
+        }
+        const payload = { kind: gitQueryKind, ...rawArgs } as PluginJson;
+        const result = await bridge.callTrustedCapabilityFromSandbox(
+          { moduleId: session.manifest.id, origin: session.scope ?? 'user' },
+          'git',
+          'query',
+          payload,
+        );
+        host.assertSession(session);
+        return parsePluginJson(result, 300 * 1024);
+      }
+      if (!services.native || !Object.hasOwn(services.native, command)) {
         throw new Error('此本机命令不可用');
       }
       const result = await services.native[command](params.args, {

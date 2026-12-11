@@ -641,6 +641,8 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
               :mode="panelProps.mode"
               :workspace="panelProps.workspace"
               :active-file="panelProps.activeFile"
+              :native="panelProps.native"
+              :mobile="panelProps.mobile"
             />
           </div>
 
