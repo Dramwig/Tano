@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { effectivePageWidth, pageWidthProperty, withPageWidth } from './page-width';
-import { builtinTemplates, templateFiles } from '../workspace/demo/workspace-templates';
+import { builtinTemplates, templateFiles } from '../templates/workspace-templates';
 
 it('reads and toggles the page width declared in Markdown', () => {
   expect(pageWidthProperty('# 无属性')).toBeUndefined();

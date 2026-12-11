@@ -8,8 +8,8 @@ import { t } from '../../i18n/i18n';
 import { parseDataTableTarget } from '../../documents/host-blocks';
 import { optionStyle } from '../../data-tables/data-table-properties';
 import DataTableChartView from '../../data-tables/components/DataTableChartView.vue';
-import type { TemplateFile } from '../demo/workspace-templates';
-import { previewTableContent } from '../demo/template-catalog';
+import type { TemplateFile } from '../workspace-templates';
+import { previewTableContent } from '../template-catalog';
 
 /** Read-only rendering of template data blocks before any file exists in the workspace. */
 const props = defineProps<{ context: ExternalBlockContext; files: readonly TemplateFile[]; documentPath: string; values?: Record<string, string> }>();

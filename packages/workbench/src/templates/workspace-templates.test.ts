@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
-import { DemoAdapter } from '../adapter';
+import { DemoAdapter } from '../workspace/adapter';
 import { builtinTemplates, loadTemplates, materializeTemplate, nameTemplate, renderTemplate, saveTemplate, templateEntryPath, templateVariables, writeTemplateFiles } from './workspace-templates';
 import { documentTargets, parseDataTable } from '@tano/protocol';
 

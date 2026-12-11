@@ -24,7 +24,7 @@ import { convertFolderDocument, type FolderConversionKind } from '../files/folde
 import { recordHelpCompleted } from '../help/help-checklist';
 import { t } from '../i18n/i18n';
 import type { FileMutationPreview, optimisticFiles } from '../files/optimistic-files';
-import { writeTemplateFiles, type TemplateFile } from '../workspace/demo/workspace-templates';
+import { writeTemplateFiles, type TemplateFile } from '../templates/workspace-templates';
 import type { WorkspaceSettings } from '../workspace/workspace-settings';
 import type { Activity } from './workspace-types';
 

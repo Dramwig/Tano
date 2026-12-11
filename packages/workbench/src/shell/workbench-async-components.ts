@@ -7,7 +7,7 @@ import { loadingComponent } from './loading-component';
 export type { MarkdownEditor, SourceEditor } from '../documents/editor/async-components';
 
 export const TemplateLibrary = loadingComponent(
-  () => import('../workspace/components/TemplateLibrary.vue'),
+  () => import('../templates/components/TemplateLibrary.vue'),
   'document',
 );
 // Discussion and annotation surfaces decide their own visibility and loading state.

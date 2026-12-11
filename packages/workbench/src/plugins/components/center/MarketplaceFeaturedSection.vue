@@ -4,8 +4,8 @@ import { ArrowRight, LayoutTemplate, Puzzle, Search } from 'lucide-vue-next';
 import type { PluginManifest } from '@tano/protocol';
 import { t } from '../../../i18n/i18n';
 import type { InstalledObjectPlugin } from '../../workspace-plugins';
-import { filterTemplates, orderedBuiltinTemplates, templateInfo, templateStructureLabel } from '../../../workspace/demo/template-catalog';
-import TemplateThumbnail from '../../../workspace/components/TemplateThumbnail.vue';
+import { filterTemplates, orderedBuiltinTemplates, templateInfo, templateStructureLabel } from '../../../templates/template-catalog';
+import TemplateThumbnail from '../../../templates/components/TemplateThumbnail.vue';
 import PluginListItem from './PluginListItem.vue';
 import PluginIcon from '../PluginIcon.vue';
 

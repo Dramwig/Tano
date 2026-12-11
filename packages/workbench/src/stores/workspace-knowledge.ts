@@ -36,7 +36,7 @@ import {
 import { recordHelpCompleted, recordHelpPlanEdit } from '../help/help-checklist';
 import { t } from '../i18n/i18n';
 import type { InstalledObjectPlugin } from './workspace-plugins-port';
-import { loadTemplates, saveTemplate, type DocumentTemplate } from '../workspace/demo/workspace-templates';
+import { loadTemplates, saveTemplate, type DocumentTemplate } from '../templates/workspace-templates';
 import type { Activity, ObjectRecord } from './workspace-types';
 
 export type WorkspaceRelationChange =

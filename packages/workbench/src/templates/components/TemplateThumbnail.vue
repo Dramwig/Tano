@@ -3,13 +3,13 @@ import { computed } from 'vue';
 import { t } from '../../i18n/i18n';
 import { Check, ChevronRight, Plus, Square } from 'lucide-vue-next';
 import { parseDataTable, resolveWorkspaceReference } from '@tano/protocol';
-import type { DocumentTemplate } from '../demo/workspace-templates';
-import { templateFiles, templateShape } from '../demo/workspace-templates';
-import { previewTableContent, templateInfo, templatePreview } from '../demo/template-catalog';
+import type { DocumentTemplate } from '../workspace-templates';
+import { templateFiles, templateShape } from '../workspace-templates';
+import { previewTableContent, templateInfo, templatePreview } from '../template-catalog';
 import { templateStarterBody } from '../../documents/document-starters';
 import { appearanceText } from '../../documents/document-appearance';
 import TemplateCover from './TemplateCover.vue';
-import WorkspaceIcon from './WorkspaceIcon.vue';
+import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 
 const props = defineProps<{ template: DocumentTemplate }>();
 type Line =
