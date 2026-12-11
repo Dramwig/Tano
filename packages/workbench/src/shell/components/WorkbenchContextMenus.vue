@@ -467,7 +467,7 @@ const {
         <Table2 :size="15" />{{ t('新建数据表') }}
       </button>
       <button
-        v-if="!directoryContextMenu.parent"
+        v-if="!directoryContextMenu.parent && contributions.get('regions', 'import-panel')"
         role="menuitem"
         :disabled="!workspace || workspace.readOnly || busy"
         @click="directoryContextAction('import')"

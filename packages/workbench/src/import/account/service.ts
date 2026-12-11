@@ -1,27 +1,42 @@
 import { prepareImport, importName, importLimits } from '../document-import';
 import type { PreparedImport } from '../document-import';
-import type { AccountImportService, ImportAccount, ImportAccountHost, ImportRequest, ImportResource } from './types';
+import type { AccountImportService, ImportAccount, ImportAccountHost, ImportProviderId, ImportRequest, ImportResource } from './types';
 import { thriftFields, thriftField, thriftResult } from './thrift';
+import {
+  convertAsanaTasksToMarkdown,
+  convertEvernoteEnmlToHtml,
+  convertJiraIssuesToMarkdown,
+  convertMondayItemsToMarkdown,
+  convertNotionBlockTreeToMarkdown,
+  convertRoamGraphRowsToPages,
+  convertWorkflowyTreeToMarkdown,
+  escapeAccountHtml,
+  notionRichText,
+} from './converters';
 
 type Data = Record<string, any>;
 const enc = encodeURIComponent;
 const text = (value: unknown) => String(value ?? '').replace(/\r/g, '');
 const title = (value: unknown) => text(value).replace(/\n/g, ' ');
-const rich = (values: Data[] = []) => values.map(value => value.plain_text ?? value.text?.content ?? '').join('');
+const rich = notionRichText;
 const array = (value: unknown): Data[] => { if (!Array.isArray(value)) throw new Error('第三方服务返回的列表格式无效'); return value; };
 const selected = (id: unknown, name: unknown): ImportResource => {
   if (typeof id !== 'string' || !id || id.length > 1000) throw new Error('第三方内容缺少有效标识');
   return { id, name: title(name) || '未命名' };
 };
-function adf(node: Data | undefined, depth = 0): string {
-  if (!node || depth > 100) return '';
-  if (node.type === 'text') return text(node.text);
-  if (node.type === 'hardBreak') return '\n';
-  const value = (node.content ?? []).map((child: Data) => adf(child, depth + 1)).join('');
-  return ['paragraph', 'heading', 'listItem', 'codeBlock'].includes(node.type) ? `${value}\n` : value;
+
+export interface AccountImportServiceOptions {
+  /** Optional external converter hook (e.g. sandboxed `import-source-accounts` module). */
+  convertAccountData?: (
+    provider: ImportProviderId,
+    payload: Record<string, unknown>,
+  ) => Promise<{ documents: { name: string; content: string; ext?: string }[] } | undefined>;
 }
 
-export function createAccountImportService(host: ImportAccountHost): AccountImportService {
+export function createAccountImportService(
+  host: ImportAccountHost,
+  options: AccountImportServiceOptions = {},
+): AccountImportService {
   let requests = 0;
   async function response(account: ImportAccount, request: ImportRequest, signal: AbortSignal) {
     signal.throwIfAborted();
@@ -149,39 +164,50 @@ export function createAccountImportService(host: ImportAccountHost): AccountImpo
       files.push(new File([content], `${files.length + 1}-${importName(name)}.${ext}`));
     }
     let blockCount = 0;
-    async function notionBlocks(id: string, depth = 0): Promise<string> {
+    async function fetchNotionBlockTree(id: string, depth = 0): Promise<Data[]> {
       if (depth > 100) throw new Error('Notion 页面层级超过限制');
       const blocks = await paginate(async cursor => {
         const data = await json(account, `/v1/blocks/${enc(id)}/children?page_size=100${cursor ? `&start_cursor=${enc(cursor)}` : ''}`, signal);
         return { items: array(data.results), next: data.has_more ? data.next_cursor : undefined };
       });
-      const lines: string[] = [];
+      const result: Data[] = [];
       for (const block of blocks) {
         if (++blockCount > 20000) throw new Error('Notion 内容超过 20,000 个块，请分批导入');
-        const data = block[block.type] ?? {}, value = rich(data.rich_text);
-        lines.push(block.type.startsWith('heading_') ? `${'#'.repeat(Number(block.type.at(-1)))} ${value}`
-          : block.type === 'to_do' ? `- [${data.checked ? 'x' : ' '}] ${value}`
-          : block.type === 'bulleted_list_item' ? `- ${value}` : block.type === 'numbered_list_item' ? `1. ${value}`
-          : block.type === 'code' ? `\`\`\`${data.language ?? ''}\n${value}\n\`\`\``
-          : block.type === 'equation' ? `$$\n${data.expression}\n$$`
-          : block.type === 'divider' ? '---'
-          : block.type === 'image' || block.type === 'file' ? `${block.type === 'image' ? '!' : ''}[${rich(data.caption) || '附件'}](${data.external?.url ?? data.file?.url ?? ''})`
-          : block.type === 'table_row' ? `| ${(data.cells ?? []).map((values: Data[]) => rich(values).replace(/\|/g, '\\|')).join(' | ')} |`
-          : value || (block.type === 'child_page' ? `子页面：${data.title}` : `[${block.type}]`));
-        if (block.has_children && block.type !== 'child_page' && block.type !== 'child_database') lines.push(await notionBlocks(block.id, depth + 1));
+        const entry: Data = { ...block };
+        if (block.has_children && block.type !== 'child_page' && block.type !== 'child_database') {
+          entry.__children = await fetchNotionBlockTree(block.id, depth + 1);
+        }
+        result.push(entry);
       }
-      return lines.join('\n\n');
+      return result;
+    }
+    async function addConverted(
+      provider: ImportProviderId,
+      payload: Record<string, unknown>,
+      fallback: () => { name: string; content: string; ext?: string }[],
+    ) {
+      const converted = await options.convertAccountData?.(provider, payload);
+      const docs = converted?.documents?.length ? converted.documents : fallback();
+      for (const doc of docs) add(doc.name, doc.content, doc.ext ?? 'md');
     }
     for (const resource of chosen) {
       signal.throwIfAborted(); progress(resource.name);
-      const heading = `# ${title(resource.name)}\n\n`;
       switch (account.provider) {
-        case 'notion': add(resource.name, heading + await notionBlocks(resource.id)); break;
+        case 'notion': {
+          const blocks = await fetchNotionBlockTree(resource.id);
+          await addConverted('notion', { name: resource.name, blocks }, () => [
+            { name: resource.name, content: convertNotionBlockTreeToMarkdown(resource.name, blocks) },
+          ]);
+          break;
+        }
         case 'google-docs': add(resource.name, (await response(account, { path: `/drive/v3/files/${enc(resource.id)}/export?mimeType=text%2Fhtml` }, signal)).body, 'html'); break;
         case 'trello': add(resource.name, (await response(account, { path: `/1/boards/${enc(resource.id)}?lists=all&list_fields=name&cards=all&card_fields=name,desc,idList,closed,due&checklists=all` }, signal)).body, 'json'); break;
         case 'asana': {
           const tasks = await asana(account, `/api/1.0/projects/${enc(resource.id)}/tasks?opt_fields=name,notes,completed,due_on,assignee.name`, signal);
-          add(resource.name, heading + tasks.map(task => `## ${title(task.name)}\n\n- [${task.completed ? 'x' : ' '}] ${title(task.name)}\n${task.due_on ? `截止日期：${task.due_on}\n` : ''}${task.assignee?.name ? `负责人：${title(task.assignee.name)}\n` : ''}\n${text(task.notes)}\n`).join('\n')); break;
+          await addConverted('asana', { name: resource.name, tasks }, () => [
+            { name: resource.name, content: convertAsanaTasksToMarkdown(resource.name, tasks) },
+          ]);
+          break;
         }
         case 'jira': {
           const [site, project] = resource.id.split(':');
@@ -190,7 +216,10 @@ export function createAccountImportService(host: ImportAccountHost): AccountImpo
             const data = await json(account, `/ex/jira/${enc(site)}/rest/api/3/search/jql`, signal, { jql: `project = ${project}`, maxResults: 100, fields: ['summary', 'description', 'status', 'assignee', 'duedate'], ...(cursor ? { nextPageToken: cursor } : {}) });
             return { items: array(data.issues), next: data.isLast === false ? data.nextPageToken : undefined };
           });
-          add(resource.name, heading + issues.map(issue => `## ${title(issue.key)} ${title(issue.fields?.summary)}\n\n状态：${title(issue.fields?.status?.name)}\n\n${adf(issue.fields?.description)}`).join('\n')); break;
+          await addConverted('jira', { name: resource.name, issues }, () => [
+            { name: resource.name, content: convertJiraIssuesToMarkdown(resource.name, issues) },
+          ]);
+          break;
         }
         case 'confluence': {
           const [site, space] = resource.id.split(':');
@@ -198,48 +227,50 @@ export function createAccountImportService(host: ImportAccountHost): AccountImpo
             const data = await json(account, `/ex/confluence/${enc(site)}/wiki/api/v2/spaces/${enc(space)}/pages?limit=100&body-format=storage${cursor ? `&cursor=${enc(cursor)}` : ''}`, signal);
             return { items: array(data.results), next: data._links?.next ? new URL(data._links.next, 'https://api.atlassian.com').searchParams.get('cursor') ?? undefined : undefined };
           });
-          for (const page of pages) add(`${resource.name}-${page.title}`, `<h1>${escapeHtml(title(page.title))}</h1>${page.body?.storage?.value ?? ''}`, 'html');
+          for (const page of pages) add(`${resource.name}-${page.title}`, `<h1>${escapeAccountHtml(title(page.title))}</h1>${page.body?.storage?.value ?? ''}`, 'html');
           break;
         }
         case 'monday': {
           if (!/^\d+$/.test(resource.id)) throw new Error('Monday 看板标识无效');
           const board = array((await monday(account, `{ boards(ids:[${resource.id}]) { name items_page(limit:100) { cursor items { id name group { title } column_values { id text } } } } }`, signal)).boards)[0];
-          let batch = board?.items_page, lines = heading, cursor: string | undefined; const seen = new Set<string>();
+          let batch = board?.items_page; let cursor: string | undefined; const seen = new Set<string>();
+          const allItems: Data[] = [];
           for (let page = 0; ; page++) {
-            for (const item of array(batch?.items)) lines += `## ${title(item.name)}\n\n${item.group?.title ? `分组：${title(item.group.title)}\n` : ''}${array(item.column_values).map(column => `- ${title(column.id)}：${text(column.text)}`).join('\n')}\n\n`;
+            allItems.push(...array(batch?.items));
             cursor = batch.cursor;
             if (!cursor) break;
             if (page >= 99 || seen.has(cursor)) throw new Error('Monday 分页超过限制或重复，请缩小导入范围');
             seen.add(cursor);
             batch = (await monday(account, `{ next_items_page(limit:100,cursor:${JSON.stringify(cursor)}) { cursor items { id name group { title } column_values { id text } } } }`, signal)).next_items_page;
           }
-          add(resource.name, lines); break;
+          await addConverted('monday', { name: resource.name, items: allItems }, () => [
+            { name: resource.name, content: convertMondayItemsToMarkdown(resource.name, allItems) },
+          ]);
+          break;
         }
         case 'workflowy': {
           let count = 0;
-          async function outline(id: string, depth: number): Promise<string> {
+          async function fetchOutline(id: string, depth: number): Promise<Data> {
             if (depth > 100 || ++count > 20000) throw new Error('Workflowy 层级或条目数量超过限制');
             const node = (await json(account, `/api/v1/nodes/${enc(id)}`, signal)).node;
             if (!node) throw new Error('Workflowy 节点不可读取');
             const children = array((await json(account, `/api/v1/nodes?parent_id=${enc(id)}`, signal)).nodes);
-            let result = `${'  '.repeat(depth)}- ${node.completed ? '[x] ' : ''}${title(node.name ?? node.text)}\n`;
-            if (node.note) result += `${'  '.repeat(depth + 1)}${text(node.note).replace(/\n/g, `\n${'  '.repeat(depth + 1)}`)}\n`;
-            for (const child of children) result += await outline(child.id, depth + 1);
-            return result;
+            const childNodes: Data[] = [];
+            for (const child of children) childNodes.push(await fetchOutline(child.id, depth + 1));
+            return { ...node, children: childNodes };
           }
-          add(resource.name, heading + await outline(resource.id, 0)); break;
+          const root = await fetchOutline(resource.id, 0);
+          await addConverted('workflowy', { name: resource.name, root }, () => [
+            { name: resource.name, content: convertWorkflowyTreeToMarkdown(resource.name, root) },
+          ]);
+          break;
         }
         case 'roam': {
           const data = await json(account, `/api/graph/${enc(account.context)}/q`, signal, { query: '[:find (pull ?p [:node/title :block/string :block/order {:block/children ...}]) :where [?p :node/title]]' });
-          let count = 0;
-          function blocks(nodes: Data[], depth = 0): string {
-            if (depth > 100) throw new Error('Roam 页面层级超过限制');
-            return [...nodes].sort((left, right) => Number(left['block/order'] ?? 0) - Number(right['block/order'] ?? 0)).map(node => {
-              if (++count > 20000) throw new Error('Roam 内容超过 20,000 个块');
-              return `${'  '.repeat(depth)}- ${text(node['block/string']).replace(/\n/g, `\n${'  '.repeat(depth + 1)}`)}\n${blocks(node['block/children'] ?? [], depth + 1)}`;
-            }).join('');
-          }
-          for (const row of array(data.result)) { const page = Array.isArray(row) ? row[0] : row; add(page['node/title'], `# ${title(page['node/title'])}\n\n${blocks(page['block/children'] ?? [])}`); }
+          const rows = array(data.result);
+          await addConverted('roam', { rows }, () =>
+            convertRoamGraphRowsToPages(rows).map((page) => ({ name: page.title, content: page.markdown })),
+          );
           break;
         }
         case 'quip': {
@@ -256,7 +287,7 @@ export function createAccountImportService(host: ImportAccountHost): AccountImpo
             const notes = array(thriftField(result, 3));
             for (const metadata of notes) {
               const note = await edam(account, 'getNote', [{ id: 2, type: 11, value: thriftField(metadata, 1) }, { id: 3, type: 2, value: true }, { id: 4, type: 2, value: false }, { id: 5, type: 2, value: false }, { id: 6, type: 2, value: false }], signal);
-              add(`${resource.name}-${thriftField(note, 2)}`, text(thriftField(note, 3)).replace(/<en-todo checked="true"\s*\/?\s*>/g, '[x] ').replace(/<en-todo[^>]*>/g, '[ ] '), 'html');
+              add(`${resource.name}-${thriftField(note, 2)}`, convertEvernoteEnmlToHtml(text(thriftField(note, 3))), 'html');
             }
             offset += notes.length;
             if (offset >= Number(thriftField(result, 2))) break;
@@ -274,4 +305,3 @@ export function createAccountImportService(host: ImportAccountHost): AccountImpo
   }
   return { host, resources, prepare };
 }
-function escapeHtml(value: string) { return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }

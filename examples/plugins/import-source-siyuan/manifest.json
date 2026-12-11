@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../packages/protocol/manifest.schema.json",
+  "manifestVersion": 2,
+  "apiVersion": 1,
+  "id": "import-source-siyuan",
+  "name": "思源笔记导入来源",
+  "version": "1.0.0",
+  "description": "将思源笔记导出的 .sy.zip 压缩包或 .sy JSON 文档转换为工作区 Markdown 与附件（社区导入来源模块样板）。",
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": ["web", "desktop-local", "desktop-online", "mobile"],
+  "objectTypes": [],
+  "relationTypes": [],
+  "permissions": [],
+  "networkOrigins": [],
+  "nativeCommands": [],
+  "commands": [],
+  "views": [],
+  "activationEvents": [
+    "onService:import.source"
+  ],
+  "services": [
+    {
+      "name": "import.source",
+      "description": "思源笔记 .sy.zip / .sy 文档转换服务（describe / convert），纯函数不直接写工作区。"
+    }
+  ],
+  "usesServices": [
+    {
+      "pluginId": "import",
+      "service": "pipeline",
+      "optional": true
+    }
+  ]
+}

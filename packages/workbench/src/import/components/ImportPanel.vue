@@ -35,6 +35,8 @@ import type { AttachmentService } from '../../files/attachments';
 import { useWorkspaceStore } from '../../stores/workspace';
 import ImportAccountStep from './ImportAccountStep.vue';
 import type { ImportProviderId } from '../account/types';
+import { resolveWorkbenchImportService } from '../distro/assistant-tools';
+import type { ImportSourceDescriptor } from '../types';
 
 export interface ImportRecord extends ImportReceipt { id: string; time: number; workspaceId: string; sourceCount: number }
 type ImportEntry = { path: string; name: string; depth: number; kind: 'folder' | 'file' };
@@ -42,14 +44,36 @@ const props = defineProps<{ attachments?: AttachmentService; records: ImportReco
 const emit = defineEmits<{ close: []; completed: [record: ImportRecord] }>();
 const { window, document, overlays } = useWindowContext();
 const store = useWorkspaceStore();
+const importService = resolveWorkbenchImportService();
 const workspaceId = store.workspace!.id;
 const titleId = useId();
 const dialog = ref<HTMLDialogElement>();
 const input = ref<HTMLInputElement>();
 const originalFocus = document.activeElement as HTMLElement | null;
 const dragActive = ref(false);
+const sourceTick = ref(0);
+const unsubscribeSources = importService?.subscribeSources(() => { sourceTick.value++; });
+const dynamicSources = computed<readonly ImportSourceDescriptor[]>(() => {
+  void sourceTick.value;
+  return importService ? importService.listSourcesSync() : [];
+});
+const extensionSources = computed(() =>
+  dynamicSources.value.filter(source => source.category === 'extension'),
+);
+const allAccept = computed(() => {
+  const extra = dynamicSources.value.flatMap(source => source.inputs.extensions ?? []);
+  if (!extra.length) return importAccept;
+  return [...new Set([...importAccept.split(','), ...extra])].join(',');
+});
 const accept = ref(importAccept);
 const sourceLabel = ref('');
+const selectedSourceId = ref<string>();
+const activePreviewId = ref<string>();
+const typesetAvailable = computed(() => {
+  void sourceTick.value;
+  return Boolean(importService?.isTypesetAvailable());
+});
+const applyTypesetAfterImport = ref(false);
 const files = shallowRef<File[]>([]);
 const remoteSourceCount = ref(0);
 const prepared = shallowRef<PreparedImport>();
@@ -144,16 +168,24 @@ async function animateDialogHeight() {
   });
 }
 
-function choose(value = importAccept, label = '') {
+function choose(value = allAccept.value, label = '', sourceId?: string) {
   if (busy.value || store.workspace?.readOnly) return;
   accept.value = value;
   sourceLabel.value = label;
+  selectedSourceId.value = sourceId;
   void nextTick(() => input.value?.click());
+}
+function releasePendingPreview() {
+  if (activePreviewId.value) {
+    importService?.cancel(activePreviewId.value);
+    activePreviewId.value = undefined;
+  }
 }
 async function addFiles(incoming: File[]) {
   if (!incoming.length || busy.value || store.workspace?.readOnly) return;
   error.value = '';
   remoteSourceCount.value = 0;
+  releasePendingPreview();
   const merged = [...files.value];
   for (const file of incoming) if (!merged.some(existing => existing.name === file.name && existing.size === file.size && existing.lastModified === file.lastModified)) merged.push(file);
   files.value = merged;
@@ -161,7 +193,31 @@ async function addFiles(incoming: File[]) {
   const version = ++generation;
   processing.value = true;
   try {
-    const result = await prepareImport(merged, name => { if (generation === version) progressName.value = name; });
+    let result: PreparedImport;
+    const explicitSource = selectedSourceId.value;
+    const matchesExtension =
+      Boolean(importService) &&
+      (Boolean(explicitSource) ||
+        merged.some(file =>
+          extensionSources.value.some(src =>
+            (src.inputs.extensions ?? []).some(ext => file.name.toLowerCase().endsWith(ext)),
+          ),
+        ));
+    if (importService && matchesExtension) {
+      const preview = await importService.preview({
+        sourceId: explicitSource,
+        files: merged,
+        onProgress: name => { if (generation === version) progressName.value = name; },
+      });
+      if (generation !== version) {
+        importService.cancel(preview.previewId);
+        return;
+      }
+      activePreviewId.value = preview.previewId;
+      result = preview.prepared;
+    } else {
+      result = await prepareImport(merged, name => { if (generation === version) progressName.value = name; });
+    }
     if (generation !== version) return;
     captureDialogHeight();
     prepared.value = result;
@@ -178,18 +234,25 @@ function selected(event: Event) {
 function dropped(event: DragEvent) {
   dragActive.value = false;
   sourceLabel.value = '';
+  selectedSourceId.value = undefined;
   void addFiles([...(event.dataTransfer?.files ?? [])]);
 }
 function clear() {
+  releasePendingPreview();
   captureDialogHeight();
   prepared.value = undefined;
   void animateDialogHeight();
-  files.value = []; remoteSourceCount.value = 0; selectedProvider.value = undefined; error.value = ''; sourceLabel.value = ''; destinationFolder.value = '';
+  files.value = []; remoteSourceCount.value = 0; selectedProvider.value = undefined; selectedSourceId.value = undefined; error.value = ''; sourceLabel.value = ''; destinationFolder.value = ''; applyTypesetAfterImport.value = false;
 }
 function openProvider(provider: typeof providers[number]) {
-  error.value = ''; selectedProvider.value = provider; sourceLabel.value = provider.name;
+  error.value = ''; selectedProvider.value = provider; selectedSourceId.value = undefined; sourceLabel.value = provider.name;
+}
+function openExtensionSource(source: ImportSourceDescriptor) {
+  const extAccept = source.inputs.extensions?.length ? source.inputs.extensions.join(',') : allAccept.value;
+  choose(extAccept, source.label, source.id);
 }
 function accountPrepared(result: PreparedImport, sourceCount: number) {
+  releasePendingPreview();
   captureDialogHeight(); prepared.value = result; remoteSourceCount.value = sourceCount;
   void animateDialogHeight();
 }
@@ -199,11 +262,40 @@ async function importFiles() {
   error.value = '';
   progressCount.value = 0;
   try {
-    const receipt = await store.importDocuments(prepared.value, destinationFolder.value, workspaceId, {
-      destination: destinationFolder.value ? 'existing' : 'root',
-      importAsset: props.attachments ? async (file, documentPath) => (await props.attachments!.importAttachment(workspaceId, documentPath, file, false)).path : undefined,
-      progress: done => { progressCount.value = done; },
-    });
+    const useTypeset = Boolean(typesetAvailable.value && applyTypesetAfterImport.value);
+    const importAsset = props.attachments
+      ? async (file: File, documentPath: string) => (await props.attachments!.importAttachment(workspaceId, documentPath, file, false)).path
+      : undefined;
+    let receipt: ImportReceipt;
+    if (importService && activePreviewId.value) {
+      const previewId = activePreviewId.value;
+      activePreviewId.value = undefined;
+      receipt = await importService.confirm(previewId, {
+        destination: destinationFolder.value ? 'existing' : 'root',
+        folderName: destinationFolder.value,
+        expectedWorkspaceId: workspaceId,
+        typeset: useTypeset,
+        importAsset,
+        onProgress: done => { progressCount.value = done; },
+      });
+    } else {
+      const payloadToWrite = prepared.value;
+      if (useTypeset && importService) {
+        const tempPreview = await importService.preview({
+          textFiles: payloadToWrite.pages.map(page => ({ path: page.sourcePath, content: page.content })),
+          typeset: true,
+        });
+        for (let i = 0; i < payloadToWrite.pages.length && i < tempPreview.prepared.pages.length; i++) {
+          payloadToWrite.pages[i]!.content = tempPreview.prepared.pages[i]!.content;
+        }
+        importService.cancel(tempPreview.previewId);
+      }
+      receipt = await store.importDocuments(payloadToWrite, destinationFolder.value, workspaceId, {
+        destination: destinationFolder.value ? 'existing' : 'root',
+        importAsset,
+        progress: done => { progressCount.value = done; },
+      });
+    }
     emit('completed', { ...receipt, issues: [...prepared.value.issues, ...receipt.issues], id: crypto.randomUUID(),
       time: Date.now(), workspaceId, sourceCount: remoteSourceCount.value || files.value.length });
     clear();
@@ -245,24 +337,35 @@ function backdropClick(event: MouseEvent) {
   backdropPress = false;
   if (shouldClose) close();
 }
-onMounted(() => { dialog.value?.showModal(); });
-onBeforeUnmount(() => { generation++; dialogHeightMotion?.stop(); dialogHeightMotion = undefined; closeSurfaceDialog(dialog.value); originalFocus?.isConnected && originalFocus.focus(); });
+onMounted(() => {
+  dialog.value?.showModal();
+  void importService?.refreshSandboxSources().then(() => { sourceTick.value++; }).catch(() => {});
+});
+onBeforeUnmount(() => {
+  generation++;
+  releasePendingPreview();
+  unsubscribeSources?.();
+  dialogHeightMotion?.stop();
+  dialogHeightMotion = undefined;
+  closeSurfaceDialog(dialog.value);
+  originalFocus?.isConnected && originalFocus.focus();
+});
 const issueText = (issue: ImportIssue) => `${issue.name}：${issue.message}`;
 </script>
 
 <template>
   <Teleport :to="overlays">
-    <dialog v-surface-motion="'ImportPanel:0'" ref="dialog" class="import-dialog" data-surface-role="dialog" :class="{ 'import-dialog-detail': prepared }" :aria-labelledby="titleId" @cancel.prevent="close" @keydown="keydown"
+    <dialog v-surface-motion="'ImportPanel:0'" ref="dialog" class="import-dialog" data-surface-role="dialog" data-autp-id="import-dialog" :class="{ 'import-dialog-detail': prepared }" :aria-labelledby="titleId" @cancel.prevent="close" @keydown="keydown"
       @pointerdown="backdropPointerDown" @click.self="backdropClick">
       <div class="import-main">
         <header class="import-heading" :class="{ 'import-heading-detail': prepared }">
           <div class="import-heading-main">
-            <button v-if="historyOpen || prepared || selectedProvider" class="import-back-button" type="button" :data-tooltip="t('返回导入来源')" :aria-label="t('返回导入来源')" :disabled="saving" @click="back"><ArrowLeft :size="18" /></button>
+            <button v-if="historyOpen || prepared || selectedProvider" class="import-back-button" data-autp-id="import-back-button" type="button" :data-tooltip="t('返回导入来源')" :aria-label="t('返回导入来源')" :disabled="saving" @click="back"><ArrowLeft :size="18" /></button>
             <div><h2 :id="titleId">{{ detailTitle }}</h2></div>
           </div>
           <div class="import-heading-actions">
-            <button v-if="!historyOpen && !prepared && !selectedProvider" class="import-history-button" type="button" :disabled="busy" @click="openHistory"><History :size="16" />{{ t('导入历史') }}<span v-if="records.length">{{ records.length }}</span></button>
-            <button class="import-icon-button" type="button" :data-tooltip="t('关闭导入面板')" :aria-label="t('关闭导入面板')" :disabled="saving" @click="close"><X :size="19" /></button>
+            <button v-if="!historyOpen && !prepared && !selectedProvider" class="import-history-button" data-autp-id="import-history-button" type="button" :disabled="busy" @click="openHistory"><History :size="16" />{{ t('导入历史') }}<span v-if="records.length">{{ records.length }}</span></button>
+            <button class="import-icon-button" data-autp-id="import-close-button" type="button" :data-tooltip="t('关闭导入面板')" :aria-label="t('关闭导入面板')" :disabled="saving" @click="close"><X :size="19" /></button>
           </div>
         </header>
         <div class="import-scroll panel-scrollbar">
@@ -290,7 +393,11 @@ const issueText = (issue: ImportIssue) => `${issue.name}：${issue.message}`;
                 </div>
                 <details v-if="issues.length" class="import-issues"><summary><CircleAlert :size="14" />{{ issues.length }} {{ t('条提示') }}</summary><p v-for="(issue, index) in issues" :key="index">{{ issueText(issue) }}</p></details>
               </section>
-              <label class="import-destination"><Folder :size="19" /><span><strong>{{ t('导入位置') }}</strong><small>{{ destinationFolder ? t('页面会保存到「{0}」', [destinationFolder]) : t('页面会直接保存到工作区根目录') }}</small></span><select v-model="destinationFolder" :aria-label="t('导入位置')" :disabled="saving"><option value="">{{ t('工作区根目录') }}</option><option v-for="folder in destinationFolders" :key="folder.path" :value="folder.path">{{ folder.path }}</option></select></label>
+              <label class="import-destination"><Folder :size="19" /><span><strong>{{ t('导入位置') }}</strong><small>{{ destinationFolder ? t('页面会保存到「{0}」', [destinationFolder]) : t('页面会直接保存到工作区根目录') }}</small></span><select v-model="destinationFolder" data-autp-id="import-destination-select" :aria-label="t('导入位置')" :disabled="saving"><option value="">{{ t('工作区根目录') }}</option><option v-for="folder in destinationFolders" :key="folder.path" :value="folder.path">{{ folder.path }}</option></select></label>
+              <label v-if="typesetAvailable" class="import-option-row" data-autp-id="import-option-typeset">
+                <input v-model="applyTypesetAfterImport" type="checkbox" :disabled="saving" />
+                <span><strong>{{ t('导入后整理排版') }}</strong><small>{{ t('使用排版整理模块规范中英文间距与标点') }}</small></span>
+              </label>
               <div v-if="saving" class="import-progress" role="status" aria-live="polite"><div class="import-progress-heading"><span>{{ t('正在导入') }}</span><strong>{{ progressCount }}/{{ prepared.pages.length }}</strong></div><div class="import-progress-track"><span :style="{ width: `${prepared.pages.length ? (progressCount / prepared.pages.length) * 100 : 0}%` }" /></div></div>
             </div>
           </template>
@@ -300,7 +407,7 @@ const issueText = (issue: ImportIssue) => `${issue.name}：${issue.message}`;
               <input ref="input" type="file" multiple hidden :accept="accept" @change="selected" />
               <ImportAccountStep v-if="selectedProvider" :key="selectedProvider.id" :provider="selectedProvider" @file="choose(selectedProvider.accept, selectedProvider.name)" @prepared="accountPrepared" />
               <template v-else>
-              <button class="import-dropzone" :class="{ dragging: dragActive }" :disabled="busy || store.workspace?.readOnly"
+              <button class="import-dropzone" data-autp-id="import-dropzone" :class="{ dragging: dragActive }" :disabled="busy || store.workspace?.readOnly"
                 @click="choose()" @dragover.prevent="dragActive = true" @dragleave.prevent="dragActive = false" @drop.prevent="dropped">
                 <LoaderCircle v-if="processing" :size="30" class="import-spinning" /><UploadCloud v-else :size="30" />
                 <strong>{{ processing ? t('正在解析文件') : t('选择文件或拖放到此处') }}</strong>
@@ -315,15 +422,24 @@ const issueText = (issue: ImportIssue) => `${issue.name}：${issue.message}`;
               </section>
               <section class="import-section">
                 <div class="import-section-heading"><h3>{{ t('第三方应用') }}</h3><span>{{ t('连接账号或导入文件') }}</span></div>
-                <div class="import-grid"><button v-for="provider in providers" :key="provider.name" class="import-source" :disabled="busy || store.workspace?.readOnly" @click="openProvider(provider)">
+                <div class="import-grid"><button v-for="provider in providers" :key="provider.name" class="import-source" :data-autp-id="`import-provider-${provider.id}`" :disabled="busy || store.workspace?.readOnly" @click="openProvider(provider)">
                   <span class="import-provider-icon" :style="{ color: provider.color }" aria-hidden="true" v-html="provider.icon" /><span><strong>{{ provider.name }}</strong><small>{{ provider.id === 'obsidian' ? t('本地仓库 · 导出文件') : t('连接账号 · 导出文件') }}</small></span><ChevronRight :size="14" /></button></div>
+              </section>
+              <section v-if="extensionSources.length" class="import-section" :aria-label="t('扩展导入来源')">
+                <div class="import-section-heading"><h3>{{ t('扩展导入来源') }}</h3><span>{{ t('由沙箱来源模块提供') }}</span></div>
+                <div class="import-grid"><button v-for="source in extensionSources" :key="source.id" class="import-source import-extension-source" :data-autp-id="`import-source-${source.id}`" :disabled="busy || store.workspace?.readOnly" @click="openExtensionSource(source)">
+                  <span v-if="source.icon" class="import-provider-icon" :style="{ color: source.color || 'var(--text)' }" aria-hidden="true" v-html="source.icon" />
+                  <FileText v-else :size="19" />
+                  <span><strong>{{ source.label }}</strong><small>{{ source.detail || (source.inputs.extensions?.join(' · ') ?? '') }}</small></span>
+                  <ChevronRight :size="14" />
+                </button></div>
               </section>
               </template>
           </template>
         </div>
         <footer v-if="prepared" class="import-footer import-detail-footer">
-          <button class="import-secondary" type="button" :disabled="saving" @click="clear">{{ t('重新选择') }}</button>
-          <button class="import-submit" :disabled="!canImport" @click="importFiles"><LoaderCircle v-if="saving" :size="16" class="import-spinning" /><ArrowDownToLine v-else :size="16" />{{ saving ? t('导入中 {0}/{1}', [progressCount, prepared.pages.length]) : t('开始导入 {0} 个页面', [prepared.pages.length]) }}</button>
+          <button class="import-secondary" data-autp-id="import-cancel-button" type="button" :disabled="saving" @click="clear">{{ t('重新选择') }}</button>
+          <button class="import-submit" data-autp-id="import-submit-button" data-autp-risk="confirm" :disabled="!canImport" @click="importFiles"><LoaderCircle v-if="saving" :size="16" class="import-spinning" /><ArrowDownToLine v-else :size="16" />{{ saving ? t('导入中 {0}/{1}', [progressCount, prepared.pages.length]) : t('开始导入 {0} 个页面', [prepared.pages.length]) }}</button>
         </footer>
       </div>
     </dialog>
@@ -395,6 +511,12 @@ const issueText = (issue: ImportIssue) => `${issue.name}：${issue.message}`;
 .import-destination > span { min-width: 0; flex: 1; }.import-destination strong, .import-destination small { display: block; }
 .import-destination strong { font-size: 12px; font-weight: 500; }.import-destination small { margin-top: 4px; color: var(--muted); font-size: 11px; }
 .import-destination select { width: 190px; max-width: 45%; padding: 8px 10px; border: 1px solid var(--control-border); border-radius: 8px; color: var(--text); background: var(--paper); }
+.import-option-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); cursor: pointer; }
+.import-option-row input { width: 15px; height: 15px; margin: 0; accent-color: var(--green-fill); flex: 0 0 auto; }
+.import-option-row > span { min-width: 0; flex: 1; }
+.import-option-row strong, .import-option-row small { display: block; }
+.import-option-row strong { font-size: 12px; font-weight: 500; }
+.import-option-row small { margin-top: 2px; color: var(--muted); font-size: 11px; }
 .import-progress { margin-top: 12px; padding: 11px 12px; border-radius: 8px; background: var(--accent); }
 .import-progress-heading { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }.import-progress-heading strong { color: var(--text); font-weight: 500; }
 .import-progress-track { height: 5px; margin-top: 9px; overflow: hidden; border-radius: 999px; background: var(--line); }.import-progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--green-fill); transition: width .2s ease; }

@@ -7,12 +7,39 @@ import { createAccountImportService } from '../account/service';
 import { nativeImportHost } from '../account/native';
 import type { ImportAccount, ImportCapability, ImportProviderId, ImportResource } from '../account/types';
 import type { PreparedImport } from '../document-import';
+import { resolveWorkbenchImportService } from '../distro/assistant-tools';
+import type { PluginJson } from '@tano/protocol';
 
 const props = defineProps<{ provider: { id: ImportProviderId; name: string; detail: string; icon: string; color: string; accept: string } }>();
 const emit = defineEmits<{ file: []; prepared: [result: PreparedImport, sourceCount: number] }>();
 const runtime = useWorkbenchRuntime();
+const importService = resolveWorkbenchImportService();
 const host = runtime.accountImports ?? (runtime.native && !runtime.mobile ? nativeImportHost() : undefined);
-const service = host ? createAccountImportService(host) : undefined;
+const service = host
+  ? createAccountImportService(host, {
+      convertAccountData: importService
+        ? async (provider, payload) => {
+            const sourceId = `account-${provider}`;
+            const sources = importService.listSourcesSync();
+            if (!sources.some((src) => src.id === sourceId)) return undefined;
+            try {
+              const preview = await importService.preview({
+                sourceId,
+                accountPayload: payload as PluginJson,
+              });
+              const docs = preview.prepared.pages.map((page) => ({
+                name: page.sourcePath.replace(/\.md$/i, ''),
+                content: page.content,
+              }));
+              importService.cancel(preview.previewId);
+              return { documents: docs };
+            } catch {
+              return undefined;
+            }
+          }
+        : undefined,
+    })
+  : undefined;
 const mode = ref<'account' | 'file'>(props.provider.id === 'obsidian' ? 'file' : 'account');
 const accounts = shallowRef<ImportAccount[]>([]), resources = shallowRef<ImportResource[]>([]);
 const capability = shallowRef<ImportCapability>();
@@ -122,14 +149,14 @@ onBeforeUnmount(() => { disposed = true; controller.abort(); void cancel(); toke
             <label v-if="provider.id === 'trello'">{{ t('应用 API Key') }}<input v-model="apiKey" autocomplete="off" :disabled="working" /></label>
             <label>{{ t('API 令牌') }}<input v-model="token" type="password" autocomplete="off" spellcheck="false" :disabled="working" /></label>
           </template>
-          <button class="account-import-primary" type="button" :disabled="working || !capability || (useToken ? !capability.token || !token.trim() : !capability.oauth)" @click="connect"><LoaderCircle v-if="connecting" :size="16" class="account-import-spin" /><Globe2 v-else :size="16" />{{ connecting ? t('等待浏览器授权或连接结果…') : t('连接 {0} 账号', [provider.name]) }}</button>
-          <button v-if="connecting" class="account-import-cancel" type="button" @click="cancel">{{ t('取消连接') }}</button>
+          <button class="account-import-primary" data-autp-id="account-import-connect" type="button" :disabled="working || !capability || (useToken ? !capability.token || !token.trim() : !capability.oauth)" @click="connect"><LoaderCircle v-if="connecting" :size="16" class="account-import-spin" /><Globe2 v-else :size="16" />{{ connecting ? t('等待浏览器授权或连接结果…') : t('连接 {0} 账号', [provider.name]) }}</button>
+          <button v-if="connecting" class="account-import-cancel" data-autp-id="account-import-cancel" type="button" @click="cancel">{{ t('取消连接') }}</button>
         </template>
         <template v-else>
-          <div class="account-import-connected"><span><Check :size="16" />{{ t('已连接') }} {{ account.label }}</span><button type="button" :disabled="working" @click="disconnect"><Unplug :size="14" />{{ t('断开连接') }}</button></div>
+          <div class="account-import-connected"><span><Check :size="16" />{{ t('已连接') }} {{ account.label }}</span><button type="button" data-autp-id="account-import-disconnect" :disabled="working" @click="disconnect"><Unplug :size="14" />{{ t('断开连接') }}</button></div>
           <div class="account-import-resource-heading"><strong>{{ t('选择导入内容') }}</strong><button type="button" :disabled="working || !resources.length" @click="selected = selected.length === resources.length ? [] : resources.map(item => item.id)">{{ selected.length === resources.length && resources.length ? t('取消全选') : t('全选') }}</button></div>
           <div class="account-import-resources panel-scrollbar"><label v-for="item in resources" :key="item.id"><input v-model="selected" type="checkbox" :value="item.id" :disabled="working" /><span>{{ item.name }}</span></label><p v-if="!resources.length && !working">{{ t('账号中没有可读取的内容。请检查应用授权范围或共享页面后重试。') }}</p></div>
-          <button class="account-import-primary" type="button" :disabled="working || !selected.length" @click="prepare"><LoaderCircle v-if="working" :size="16" class="account-import-spin" />{{ working ? t('正在读取内容…') : t('继续，预览 {0} 项内容', [selected.length]) }}</button>
+          <button class="account-import-primary" data-autp-id="account-import-prepare" type="button" :disabled="working || !selected.length" @click="prepare"><LoaderCircle v-if="working" :size="16" class="account-import-spin" />{{ working ? t('正在读取内容…') : t('继续，预览 {0} 项内容', [selected.length]) }}</button>
         </template>
         <p v-if="working && !connecting" role="status">{{ progress || t('正在读取账号内容…') }}</p>
         <small class="account-import-note">{{ t('连接仅在本次桌面会话中保留。导入只读取内容，不会修改第三方账号。') }}</small>

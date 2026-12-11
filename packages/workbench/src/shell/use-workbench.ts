@@ -21,7 +21,7 @@ import { useWorkspaceStore } from '../stores/workspace';
 import { useWindowContext } from '../windows/context';
 import { useAuxiliaryWindows } from '../windows/manager';
 import { native } from '../workspace/adapter';
-import type { ImportRecord } from '../import/components/ImportPanel.vue';
+import type { WorkspaceImportRecord as ImportRecord } from '../stores/workspace-import-port';
 import { registerWorkbenchExtensionContributions } from './contributions/extension-adapter';
 import { registerFactoryContributions } from './contributions/factory';
 import { useWorkbenchContributions } from './contributions/registry';

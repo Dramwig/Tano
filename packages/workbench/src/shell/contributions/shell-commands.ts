@@ -169,15 +169,6 @@ export function createShellCommands(
       },
       ...fileCommands.value,
       {
-        id: 'workbench.import',
-        category: t('文档'),
-        get label() {
-          return t('导入文档');
-        },
-        available: writableWorkspace,
-        run: openImport,
-      },
-      {
         id: 'workbench.templates',
         category: t('文档'),
         get label() {

@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../packages/protocol/manifest.schema.json",
+  "manifestVersion": 2,
+  "apiVersion": 1,
+  "id": "import-source-documents",
+  "name": "文档与表格导入来源",
+  "version": "1.0.0",
+  "description": "将 HTML、Word（DOCX）、CSV/TSV、OPML、PDF、EPUB 及 Trello/Roam JSON 文件转换为工作区 Markdown。",
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": ["web", "desktop-local", "desktop-online", "mobile"],
+  "objectTypes": [],
+  "relationTypes": [],
+  "permissions": [],
+  "networkOrigins": [],
+  "nativeCommands": [],
+  "commands": [],
+  "views": [],
+  "activationEvents": [
+    "onService:import.source"
+  ],
+  "services": [
+    {
+      "name": "import.source",
+      "description": "HTML、Word、CSV/TSV、OPML、PDF、EPUB 与 Trello/Roam JSON 纯转换来源服务。"
+    }
+  ],
+  "usesServices": [
+    {
+      "pluginId": "import",
+      "service": "pipeline",
+      "optional": true
+    }
+  ]
+}
