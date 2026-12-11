@@ -39,8 +39,11 @@ Tano is a File-Native Workspace: real files remain the source of truth while peo
 
 ## Plugins (`plugins/`)
 
+A plugin is a sandboxed module in the Plugin V2 author format, not a system separate from the kernel. Read ADR 0001/0002 above before designing features; see the first-party module prompts for the domain rules and known anti-patterns.
+
 | Document | Topic |
 | --- | --- |
+| [First-party module task prompts (ZH)](plugins/first-party-plugin-prompts.md) | Module-first design rules, anti-patterns, current gaps, and per-module agent prompts |
 | [Plugins & workspace governance (ZH)](plugins/plugins.md) | Plugin SDK, shared workspace rules, permissions, and dev tools |
 | [Plugin API v1 reference (ZH)](plugins/plugin-api.md) | SDK methods, Vue/React starters, compatibility, and migration |
 | [Plugin catalogs & publishing (ZH)](plugins/plugin-catalog.md) | Reviewed releases, immutable packages, self-hosted catalogs |

@@ -4,7 +4,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | 进行中（2026-12-10；M1–M6b 全部完成，外壳含 `composables/` 全隔离、客户端单一内核启动路径及**插件与模块单一运行态**已落地；仅剩 M7 `agentKernel` 开关与 `registerFactoryContributions` 于 0.20.0 稳定版满一周期后移除） |
+| 状态 | 进行中（2026-12-11；M1–M6b 与 F0 发行版清单统一全部完成：外壳含 `composables/` 全隔离、客户端单一内核启动路径、插件与模块单一运行态、出厂受信与沙箱模块统一发行版清单、通用模块 `provides` 及受信 ↔ 沙箱能力桥已落地；剩余 M1–M3 业务模块拆分与 M7 `agentKernel` 开关移除） |
 | 范围 | 公共 Core（`Tano`）；`Tano-cloud` 作为消费方与协作适配方遵循本契约 |
 | 关系 | 延伸 [ADR 0001：Agent-Native 软件内核](agent-native-kernel.md)，细化并取代其与全插件化目标冲突的过渡表述 |
 
@@ -120,3 +120,59 @@ M6b（已完成：Plugin V2 运行态、RPC、审批、推送事件与外壳贡�
   ▼
 M7（待 0.20.0 稳定发布满一个版本周期后移除 agentKernel 开关与静态启动分支）
 ```
+
+## 与目标形态的剩余差距（2026-12-11 核实）
+
+“M1–M6b 与 F0 已完成”指运行态、审批、发行版清单（含 `domain`、`provides`、`enabledByDefault`、`sandboxLoader`）、出厂沙箱模块登记与跨执行域能力桥均已合流，但尚余以下业务拆分项，新工作不应把它们当作既定设计沿用：
+
+1. **D2 清单之外的功能**：Git 与同步、账号与文件导入、编辑器中文输入映射等仍嵌在外壳或其他模块内部，没有自己的模块 ID。它们“随应用出厂”，但还不是可单独停用的出厂模块（对应 M1–M3）。
+2. **M7 过渡态清理**：`agentKernel` 开关与旧启动分支待 0.20.0 稳定发布满一周期后移除。
+
+以下曾列出的基础设施缺口已由 F0 收口（2026-12-11）：
+- ~~D5 字段未落地~~：`DistroModuleEntry` 已支持 `domain`、`provides`、`enabledByDefault` 与懒加载校验内容摘要的 `sandboxLoader`。
+- ~~出厂沙箱模块分散登记~~：`word-preview`、`presentation-preview`、`excalidraw`、`agent.chat` 均已迁入 `tanoWorkbenchDistroManifest`（`origin: 'factory'`、`domain: 'sandboxed'`），市场「内置插件」与设置「功能模块 → 模块管理」均直接由清单驱动。
+- ~~受信模块能力特判与跨执行域缺口~~：`tano.assistant` 特判已移除，受信模块可通过通用 `provides` 声明与 `moduleCtx.provide` 登记能力，并通过 `CapabilityBridge` 与沙箱模块双向调用。
+
+对应的后续实施任务见 [第一方模块开发提示词](../plugins/first-party-plugin-prompts.md) 的 M1–M3 与 P1–P7。完成后更新本节。
+
+---
+
+## 附录 A：模块能力命名规范与跨执行域映射
+
+### A.1 能力命名格式
+
+所有内核能力名均须满足 `^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$`（小写 ASCII、点号分段、段内允许连字符或下划线，至少两段），按前缀划分命名空间：
+
+| 命名空间 / 格式 | 归属 | 示例 | 说明 |
+| --- | --- | --- | --- |
+| `kernel.<名词>` | 内核保留 | `kernel.storage`、`kernel.modules` | 仅微内核自身提供，模块不得声明提供 |
+| `workbench.factory.<点>` | 工作台外壳 | `workbench.factory.tab-views`、`workbench.factory.commands` | 外壳按贡献点发放的最小注册句柄 |
+| `workbench.<能力>` | 工作台外壳 | `workbench.views`、`workbench.commands`、`workbench.workspace` | 面向沙箱模块的工作台宿主能力 |
+| `tano.<资源>.<动作>` / `tano.declarative.<点>` | 插件 SDK 宿主 | `tano.documents.read`、`tano.declarative.views`、`tano.runtime` | Plugin V2 权限与声明式扩展转译产物 |
+| `<领域>.<名词>` | 业务受信模块 | `assistant.session`、`editor.input-rules`、`git.query`、`sync.backend`、`import.pipeline`、`plans.events` | 受信业务模块通过 `provides` 与 `moduleCtx.provide` 提供的领域能力 |
+| `tano.service.<模块ID>.<服务名>` | 沙箱模块（Plugin V2） | `tano.service.typeset.format`、`tano.service.periodic-notes.resolve` | Plugin V2 清单 `services` 条目自动映射的内核能力名 |
+
+### A.2 `<领域>.<名词>` 与 `tano.service.<模块ID>.<服务名>` 的对应关系
+
+1. **沙箱模块提供服务（Plugin V2 `services` → 内核 `provides`）**：
+   - 沙箱模块 `<模块ID>` 在 `manifest.json` 中声明 `services: [{ name: "<服务名>", description, parameters?, returns? }]`；
+   - 宿主通过 `tanoServiceCapabilityName(<模块ID>, <服务名>)` 自动将其映射为内核能力名 `tano.service.<模块ID>.<服务名>`，避免与 `kernel.*`、`workbench.*` 及受信域 `<领域>.<名词>` 冲突。
+2. **受信模块调用沙箱服务（Trusted → Sandboxed）**：
+   - 受信模块在发行版条目或贡献定义的 `requires` 中声明可选依赖 `{ name: "tano.service.<模块ID>.<服务名>", optional: true }`；
+   - 在激活作用域内通过 `moduleCtx.callSandboxService("<模块ID>", "<服务名>", payload, { timeoutMs? })` 经宿主 `CapabilityBridge` 调用；
+   - 宿主强制校验：已在 `requires` 中声明（否则返回 `NOT_DECLARED`）、提供者在线或可按需唤醒（缺席返回 `PROVIDER_UNAVAILABLE`）、请求与返回均为合法 JSON 且不超过 64 KiB（超限返回 `PAYLOAD_TOO_LARGE` / `INVALID_PAYLOAD`）、默认 15 s 超时（上限 30 s，超时返回 `TIMEOUT`）。
+3. **沙箱模块调用受信能力（Sandboxed → Trusted）**：
+   - **默认封闭**：受信模块提供的 `<领域>.<名词>` 能力默认仅限受信域使用，沙箱调用一律返回 `NOT_EXPOSED_TO_SANDBOX`；
+   - **显式开放与审批摘要**：仅当受信提供者在 `moduleCtx.provide(name, impl, { sandbox: { enabled: true, approvalSummary, parameters?, returns?, invoke } })` 中显式标注 `sandbox.enabled = true` 并给出 `approvalSummary` 时，该能力才对沙箱开放；
+   - **沙箱侧声明与寻址**：沙箱模块在 `manifest.json` 的 `usesServices` 中声明依赖，支持两种寻址方式：
+     - **按领域能力名（推荐，不耦合具体模块 ID）**：`{ "pluginId": "<领域>", "service": "<名词>", "optional": true }`，例如 `{ "pluginId": "editor", "service": "input-rules", "optional": true }` 对应受信能力 `editor.input-rules`；
+     - **按模块与能力全名**：`{ "pluginId": "<提供者模块ID>", "service": "<领域>.<名词>", "optional": true }`，例如 `{ "pluginId": "tano.editor.markdown", "service": "editor.input-rules", "optional": true }`；
+   - **进入审批摘要**：宿主构建内核审批请求（`buildKernelApprovalRequestForPlugin`）与信任弹窗（`PluginTrustDialog`）时，会将提供者声明的 `approvalSummary` 写入审批条目，让用户在授权前明确看到沙箱模块请求的受信能力；若请求了未对沙箱开放的能力，审批摘要也会标出并给出警告。
+
+### 设计新功能时的检查清单
+
+1. 它是哪个模块？新功能默认是新模块，而不是给外壳或已有模块“加一块”。
+2. 来源与执行域分别是什么？默认沙箱域；选择受信域时写明依据（同步路径、宿主实例、原生能力、`.tano/` 契约数据之一）。
+3. `requires` 和 `provides` 各是什么？跨业务依赖是否都是可选的？
+4. 卸载后如何降级？工作区文件是否保持不变？
+5. 界面能否被 AUTP 看到和操作？Agent 能否读取、改写并热替换它？

@@ -13,6 +13,17 @@ Tano — Humans and agents, on the same page.
 - Keep the editor, filesystem adapter, and future network sync separate.
 - Do not follow symlinks outside the selected workspace.
 
+## Architecture: everything outside the kernel is a module
+
+Read [ADR 0001](docs/architecture/agent-native-kernel.md) and [ADR 0002](docs/architecture/agent-kernel-full-modularization.md) before proposing, splitting or building any feature, plugin or "system function".
+
+- Tano is a zero-dependency microkernel (`@tano/kernel`) running the document workbench as its factory distro. Calendar, mail, assistant, data tables, SSH and every other product feature are modules listed in `packages/workbench/src/kernel-host/factory/distro-manifest.ts`. The kernel holds mechanisms only (module lifecycle, capabilities, mount slots, conditional writes, inspection, recovery); it owns no business feature.
+- Do not frame design questions as "core vs plugin" or "built-in vs plugin". Describe every feature as a module with an `origin` (`factory` / `user` / `workspace` / `community`), a `domain` (`trusted` / `sandboxed`), and the capabilities it `requires` and `provides`. "Ships with the app" means `origin: factory`; it says nothing about the domain.
+- A "plugin" is a sandboxed module written in the Plugin V2 author format (`manifest.json` + `tano.*` SDK); the host converts it into a kernel sandbox package. It is not a separate system next to the kernel.
+- Default to the sandboxed domain. Use the trusted domain only when the module must run on a synchronous input/render path, use host editor instances or Vue components, call native capabilities the sandbox lacks, or read/write `.tano/` workspace-contract data. Even then, expose reusable parts (rules, converters, formatters) as declarative data or capabilities so sandboxed and agent-written modules can extend or replace them.
+- A new module must state its capabilities, unload/degrade behaviour, AUTP visibility, and how `agent.suite` can rewrite and hot-swap it. Cross-domain dependencies are `optional: true`. First-party modules are registered in the distro manifest, not only in a plugin catalog.
+- Task prompts for first-party modules, including known gaps and anti-patterns, live in [docs/plugins/first-party-plugin-prompts.md](docs/plugins/first-party-plugin-prompts.md).
+
 ## Licensing
 
 - The local open-source product and public shared core use the standard Apache License 2.0 (SPDX: `Apache-2.0`), copyright 九野通衢（深圳）科技有限公司. This license choice is settled.
