@@ -1,0 +1,487 @@
+{
+  "$schema": "../../../packages/protocol/manifest.schema.json",
+  "manifestVersion": 2,
+  "apiVersion": 1,
+  "id": "periodic-notes",
+  "name": "周期笔记",
+  "version": "1.0.0",
+  "description": "按日、周、月、年自动创建和导航周期笔记，支持自定义模板变量、快速记录、日历联动与同页助手工具。",
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": [
+    "desktop-local",
+    "desktop-online",
+    "web",
+    "mobile"
+  ],
+  "objectTypes": [],
+  "relationTypes": [],
+  "permissions": [
+    "documents.read",
+    "documents.write",
+    "ui"
+  ],
+  "networkOrigins": [],
+  "nativeCommands": [],
+  "commands": [
+    {
+      "id": "open-daily",
+      "label": "打开今日笔记",
+      "shortcut": "Alt+Shift+D",
+      "menus": ["workspace", "document"]
+    },
+    {
+      "id": "open-weekly",
+      "label": "打开本周笔记",
+      "menus": ["workspace"]
+    },
+    {
+      "id": "open-monthly",
+      "label": "打开本月笔记",
+      "menus": ["workspace"]
+    },
+    {
+      "id": "open-yearly",
+      "label": "打开本年笔记",
+      "menus": ["workspace"]
+    },
+    {
+      "id": "quick-capture",
+      "label": "快速记录",
+      "shortcut": "Alt+Shift+C",
+      "menus": ["workspace", "document"]
+    }
+  ],
+  "views": [
+    {
+      "id": "nav",
+      "label": "周期导航",
+      "location": "documentHeader"
+    }
+  ],
+  "services": [
+    {
+      "name": "resolve",
+      "description": "定位或按模板创建指定周期（日/周/月/年）与日期对应的周期笔记，返回笔记 fileId 与路径。",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["period", "date"],
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": ["day", "week", "month", "year"]
+          },
+          "date": {
+            "type": "string"
+          },
+          "create": {
+            "type": "boolean"
+          }
+        }
+      },
+      "returns": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "created", "existed", "conflict"],
+        "properties": {
+          "fileId": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "created": {
+            "type": "boolean"
+          },
+          "existed": {
+            "type": "boolean"
+          },
+          "conflict": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "capture",
+      "description": "向今日笔记或指定工作区文档的标题下追加一条快速记录（read → edit 基线写入）。",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text"],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": { "type": "string" },
+              "heading": { "type": "string" },
+              "date": { "type": "string" },
+              "timestamp": { "type": "boolean" }
+            }
+          }
+        }
+      },
+      "returns": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fileId", "path", "heading", "line", "created"],
+        "properties": {
+          "fileId": { "type": "string" },
+          "path": { "type": "string" },
+          "heading": { "type": "string" },
+          "line": { "type": "string" },
+          "created": { "type": "boolean" }
+        }
+      }
+    }
+  ],
+  "usesServices": [
+    {
+      "pluginId": "plans",
+      "service": "agenda",
+      "optional": true
+    }
+  ],
+  "assistantTools": [
+    {
+      "name": "append_to_daily_note",
+      "label": "追加到今日笔记",
+      "description": "向今日周期笔记的指定标题下追加一条记录（默认标题为设置中的捕获标题），若今日笔记不存在则按模板创建。",
+      "effect": "write",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text"],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "要追加的文本内容"
+          },
+          "heading": {
+            "type": "string",
+            "description": "目标标题（可选，默认为“## 记录”）"
+          }
+        }
+      }
+    },
+    {
+      "name": "open_periodic_note",
+      "label": "打开周期笔记",
+      "description": "按周期类型（日/周/月/年）和相对当前周期的偏移量查找并打开对应周期笔记。",
+      "effect": "read",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["period"],
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": ["day", "week", "month", "year"],
+            "description": "周期类型：day（日）、week（周）、month（月）、year（年）"
+          },
+          "offset": {
+            "type": "integer",
+            "description": "相对当前周期的偏移量（默认 0，-1 表示上一周期，1 表示下一周期）"
+          }
+        }
+      }
+    }
+  ],
+  "assistantContextProviders": [
+    {
+      "id": "daily-note",
+      "label": "今日笔记",
+      "description": "读取今日周期笔记内容作为同页助手上下文",
+      "maxBytes": 8000
+    }
+  ],
+  "settingsSections": [
+    {
+      "id": "general",
+      "label": "通用设置",
+      "description": "周起始日等跨周期共享规则",
+      "order": 10
+    },
+    {
+      "id": "daily",
+      "label": "每日笔记",
+      "order": 20
+    },
+    {
+      "id": "weekly",
+      "label": "每周笔记",
+      "order": 30
+    },
+    {
+      "id": "monthly",
+      "label": "每月笔记",
+      "order": 40
+    },
+    {
+      "id": "yearly",
+      "label": "每年笔记",
+      "order": 50
+    },
+    {
+      "id": "capture",
+      "label": "快速记录",
+      "description": "配置默认追加标题、时间戳与多个捕获目标",
+      "order": 60
+    }
+  ],
+  "settingsSchema": [
+    {
+      "key": "week-start",
+      "label": "每周起始日",
+      "description": "影响周数计算、本周笔记定位与周导航",
+      "type": "select",
+      "default": "monday",
+      "options": [
+        { "value": "monday", "label": "周一（ISO 周数）" },
+        { "value": "sunday", "label": "周日" }
+      ],
+      "scope": "user",
+      "section": "general",
+      "order": 10,
+      "keywords": "周 起始日 周一 周日 ISO 周期"
+    },
+    {
+      "key": "daily.enabled",
+      "label": "启用每日笔记",
+      "type": "boolean",
+      "default": true,
+      "scope": "workspace",
+      "section": "daily",
+      "order": 10,
+      "keywords": "日记 每日 周期笔记"
+    },
+    {
+      "key": "daily.folder",
+      "label": "存放文件夹",
+      "description": "工作区中已存在的文件夹路径（留空则存放在工作区根目录）",
+      "type": "string",
+      "default": "",
+      "placeholder": "例如：日记（需先在工作区创建该文件夹）",
+      "scope": "workspace",
+      "section": "daily",
+      "order": 20,
+      "enabledWhen": { "key": "daily.enabled", "equals": true }
+    },
+    {
+      "key": "daily.format",
+      "label": "文件名格式",
+      "description": "支持 YYYY、MM、DD、ww、Q 及 [字面量]",
+      "type": "string",
+      "default": "YYYY-MM-DD",
+      "placeholder": "YYYY-MM-DD",
+      "scope": "workspace",
+      "section": "daily",
+      "order": 30,
+      "enabledWhen": { "key": "daily.enabled", "equals": true }
+    },
+    {
+      "key": "daily.template",
+      "label": "模板文件路径",
+      "description": "工作区内的普通 Markdown 文件路径，留空使用内置模板",
+      "type": "string",
+      "default": "",
+      "placeholder": "例如：模板/日记.md",
+      "scope": "workspace",
+      "section": "daily",
+      "order": 40,
+      "enabledWhen": { "key": "daily.enabled", "equals": true }
+    },
+    {
+      "key": "weekly.enabled",
+      "label": "启用每周笔记",
+      "type": "boolean",
+      "default": true,
+      "scope": "workspace",
+      "section": "weekly",
+      "order": 10,
+      "keywords": "周记 每周 周期笔记"
+    },
+    {
+      "key": "weekly.folder",
+      "label": "存放文件夹",
+      "description": "工作区中已存在的文件夹路径（留空则存放在工作区根目录）",
+      "type": "string",
+      "default": "",
+      "placeholder": "例如：周记",
+      "scope": "workspace",
+      "section": "weekly",
+      "order": 20,
+      "enabledWhen": { "key": "weekly.enabled", "equals": true }
+    },
+    {
+      "key": "weekly.format",
+      "label": "文件名格式",
+      "description": "支持 YYYY、MM、DD、ww、Q 及 [字面量]",
+      "type": "string",
+      "default": "YYYY-[W]ww",
+      "placeholder": "YYYY-[W]ww",
+      "scope": "workspace",
+      "section": "weekly",
+      "order": 30,
+      "enabledWhen": { "key": "weekly.enabled", "equals": true }
+    },
+    {
+      "key": "weekly.template",
+      "label": "模板文件路径",
+      "description": "工作区内的普通 Markdown 文件路径，留空使用内置模板",
+      "type": "string",
+      "default": "",
+      "placeholder": "例如：模板/周记.md",
+      "scope": "workspace",
+      "section": "weekly",
+      "order": 40,
+      "enabledWhen": { "key": "weekly.enabled", "equals": true }
+    },
+    {
+      "key": "monthly.enabled",
+      "label": "启用每月笔记",
+      "type": "boolean",
+      "default": true,
+      "scope": "workspace",
+      "section": "monthly",
+      "order": 10,
+      "keywords": "月记 每月 周期笔记"
+    },
+    {
+      "key": "monthly.folder",
+      "label": "存放文件夹",
+      "description": "工作区中已存在的文件夹路径（留空则存放在工作区根目录）",
+      "type": "string",
+      "default": "",
+      "placeholder": "例如：月记",
+      "scope": "workspace",
+      "section": "monthly",
+      "order": 20,
+      "enabledWhen": { "key": "monthly.enabled", "equals": true }
+    },
+    {
+      "key": "monthly.format",
+      "label": "文件名格式",
+      "description": "支持 YYYY、MM、DD、ww、Q 及 [字面量]",
+      "type": "string",
+      "default": "YYYY-MM",
+      "placeholder": "YYYY-MM",
+      "scope": "workspace",
+      "section": "monthly",
+      "order": 30,
+      "enabledWhen": { "key": "monthly.enabled", "equals": true }
+    },
+    {
+      "key": "monthly.template",
+      "label": "模板文件路径",
+      "description": "工作区内的普通 Markdown 文件路径，留空使用内置模板",
+      "type": "string",
+      "default": "",
+      "placeholder": "例如：模板/月记.md",
+      "scope": "workspace",
+      "section": "monthly",
+      "order": 40,
+      "enabledWhen": { "key": "monthly.enabled", "equals": true }
+    },
+    {
+      "key": "yearly.enabled",
+      "label": "启用每年笔记",
+      "type": "boolean",
+      "default": true,
+      "scope": "workspace",
+      "section": "yearly",
+      "order": 10,
+      "keywords": "年记 每年 周期笔记"
+    },
+    {
+      "key": "yearly.folder",
+      "label": "存放文件夹",
+      "description": "工作区中已存在的文件夹路径（留空则存放在工作区根目录）",
+      "type": "string",
+      "default": "",
+      "placeholder": "例如：年记",
+      "scope": "workspace",
+      "section": "yearly",
+      "order": 20,
+      "enabledWhen": { "key": "yearly.enabled", "equals": true }
+    },
+    {
+      "key": "yearly.format",
+      "label": "文件名格式",
+      "description": "支持 YYYY、MM、DD、ww、Q 及 [字面量]",
+      "type": "string",
+      "default": "YYYY",
+      "placeholder": "YYYY",
+      "scope": "workspace",
+      "section": "yearly",
+      "order": 30,
+      "enabledWhen": { "key": "yearly.enabled", "equals": true }
+    },
+    {
+      "key": "yearly.template",
+      "label": "模板文件路径",
+      "description": "工作区内的普通 Markdown 文件路径，留空使用内置模板",
+      "type": "string",
+      "default": "",
+      "placeholder": "例如：模板/年记.md",
+      "scope": "workspace",
+      "section": "yearly",
+      "order": 40,
+      "enabledWhen": { "key": "yearly.enabled", "equals": true }
+    },
+    {
+      "key": "capture.heading",
+      "label": "默认捕获标题",
+      "description": "快速记录追加到此标题下，不存在时在末尾创建",
+      "type": "string",
+      "default": "## 记录",
+      "placeholder": "## 记录",
+      "scope": "workspace",
+      "section": "capture",
+      "order": 10,
+      "keywords": "快速记录 捕获 标题 quickadd"
+    },
+    {
+      "key": "capture.timestamp",
+      "label": "记录前添加时间戳",
+      "description": "开启后记录格式为“- 14:32 内容”",
+      "type": "boolean",
+      "default": true,
+      "scope": "user",
+      "section": "capture",
+      "order": 20
+    },
+    {
+      "key": "capture.targets",
+      "label": "额外捕获目标",
+      "description": "每项格式为「文件路径 :: 标题」（如 收集箱.md :: ## 灵感），配置后快速记录前可选择目标",
+      "type": "string-list",
+      "default": [],
+      "scope": "workspace",
+      "section": "capture",
+      "order": 30
+    }
+  ],
+  "activationEvents": [
+    "onCommand:open-daily",
+    "onCommand:open-weekly",
+    "onCommand:open-monthly",
+    "onCommand:open-yearly",
+    "onCommand:quick-capture",
+    "onView:nav",
+    "onService:resolve",
+    "onService:capture",
+    "onAssistantTool:append_to_daily_note",
+    "onAssistantTool:open_periodic_note",
+    "onAssistantContext:daily-note"
+  ]
+}

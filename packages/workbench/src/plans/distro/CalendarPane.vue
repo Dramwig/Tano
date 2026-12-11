@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { inject } from 'vue';
+import { computed, inject } from 'vue';
 import type { WorkspacePane } from '@tano/protocol';
 import { loadingComponent } from '../../shell/loading-component';
 import { workbenchShellKey } from '../../shell/workbench-context';
 import { usePlanSyncStore } from '../../plan-sync/store';
+import { usePlanStore } from '../state/store';
+import { getPlansPeriodicBridge } from './periodic-bridge';
 
 const CalendarView = loadingComponent(
   () => import('../components/calendar/CalendarView.vue'),
@@ -15,6 +17,14 @@ defineProps<{ pane?: WorkspacePane; isAuxiliaryWindow?: boolean }>();
 const shell = inject(workbenchShellKey);
 if (!shell) throw new Error('Workbench context is required');
 const planSync = usePlanSyncStore();
+const plans = usePlanStore();
+const canOpenDailyNote = computed(() => {
+  void shell.store.pluginRuntime;
+  return Boolean(getPlansPeriodicBridge(plans)?.isAvailable());
+});
+function openDailyNote(day: Date) {
+  void getPlansPeriodicBridge(plans)?.openDailyNote(day);
+}
 </script>
 
 <template>
@@ -25,6 +35,7 @@ const planSync = usePlanSyncStore();
     :mode="shell.calendarMode"
     :records="planSync.visibleRecords(!!pane && shell.navigationContext === 'workspace', shell.calendarScope)"
     :filters-target="pane && !isAuxiliaryWindow ? '#calendar-filters-' + pane.id : undefined"
+    :can-open-daily-note="canOpenDailyNote"
     @select-mode="shell.selectCalendarMode"
     @visible-month="shell.calendarDate = $event"
     @visible-year="shell.calendarDate = $event"
@@ -33,5 +44,6 @@ const planSync = usePlanSyncStore();
     @select-date="shell.showCalendarDay"
     @select-month="shell.showCalendarMonth"
     @select-event="shell.showPlanEvent"
+    @open-daily-note="openDailyNote"
   />
 </template>

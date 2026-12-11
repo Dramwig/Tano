@@ -47,14 +47,17 @@ const props = withDefaults(
     loading?: boolean;
     /** Pane topbar host; when set, the filter bar joins the navigation controls on one row. */
     filtersTarget?: string;
+    /** Optional entry shown only when the `periodic-notes` module provides `periodic.resolve`. */
+    canOpenDailyNote?: boolean;
   }>(),
-  { planView: 'calendar' },
+  { planView: 'calendar', canOpenDailyNote: false },
 );
 const emit = defineEmits<{
   'select-mode': [mode: CalendarViewMode];
   'select-date': [date: Date];
   'select-month': [date: Date];
   'select-event': [id: string];
+  'open-daily-note': [date: Date];
   'visible-month': [date: Date];
   'visible-year': [date: Date];
   'visible-timeline': [date: Date];
@@ -394,9 +397,11 @@ onUnmounted(() => {
           :now-minutes="nowMinutes"
           :weekdays="weekdays"
           :can-create="canCreate"
+          :can-open-daily-note="canOpenDailyNote"
           :interactions="interactions"
           :pending-title="createDraft?.name"
           @select-event="emit('select-event', $event)"
+          @open-daily-note="emit('open-daily-note', $event)"
         />
         <CalendarMonthView
           v-else-if="mode === 'month'"
@@ -406,6 +411,7 @@ onUnmounted(() => {
           :today="today"
           :weekdays="weekdays"
           :can-create="canCreate"
+          :can-open-daily-note="canOpenDailyNote"
           :day-popover-key="dayPopoverKey"
           :day-popover-id="dayPopoverId"
           :interactions="interactions"
@@ -413,6 +419,7 @@ onUnmounted(() => {
           @select-event="emit('select-event', $event)"
           @open-day-popover="openDayPopover"
           @open-quick-create="openQuickCreate"
+          @open-daily-note="emit('open-daily-note', $event)"
         />
         <CalendarYearView
           v-else-if="mode === 'year'"
@@ -434,8 +441,10 @@ onUnmounted(() => {
           :viewport-height="viewport.agendaViewportHeight.value"
           :today="today"
           :weekdays="weekdays"
+          :can-open-daily-note="canOpenDailyNote"
           :interactions="interactions"
           @select-event="emit('select-event', $event)"
+          @open-daily-note="emit('open-daily-note', $event)"
         />
       </div>
     </main>
@@ -480,10 +489,12 @@ onUnmounted(() => {
     :records="dayPopoverEntries(dayPopover.date).map(entry => entry.record)"
     :entries="dayPopoverEntries(dayPopover.date)"
     :can-edit="interactions.canEditRecord"
+    :can-open-daily-note="canOpenDailyNote"
     :pending="interactions.pending.value"
     @close="dayPopover = undefined"
     @select-event="emit('select-event', $event)"
     @toggle-complete="interactions.toggleComplete"
+    @open-daily-note="emit('open-daily-note', $event)"
   />
 </template>
 

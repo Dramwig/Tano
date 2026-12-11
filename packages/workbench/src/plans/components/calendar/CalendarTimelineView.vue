@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { Circle, CircleCheck, Flag, Plus } from 'lucide-vue-next';
+import { Circle, CircleCheck, FileText, Flag, Plus } from 'lucide-vue-next';
 import { t, uiLocale } from '../../../i18n/i18n';
 import {
   isCheckableEvent,
@@ -29,6 +29,7 @@ const props = defineProps<{
   nowMinutes: number;
   weekdays: readonly string[];
   canCreate: boolean;
+  canOpenDailyNote?: boolean;
   interactions: CalendarInteractions;
   /** Title typed so far in the open quick-create form, shown on the event being made. */
   pendingTitle?: string;
@@ -36,6 +37,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'select-event': [id: string];
+  'open-daily-note': [day: Date];
 }>();
 
 const hours = Array.from({ length: 24 }, (_, hour) => hour);
@@ -292,6 +294,15 @@ watch(
       >
         <span>{{ uiLocale === 'zh-CN' ? t('周') : '' }}{{ weekday(day) }}</span>
         <strong :data-zoom-num="localDayKey(day)">{{ day.getDate() }}</strong>
+        <button
+          v-if="canOpenDailyNote"
+          type="button"
+          class="calendar-timeline-note"
+          :data-autp-id="`calendar-open-daily-note-${localDayKey(day)}`"
+          :title="t('打开当天笔记')"
+          :aria-label="t('打开 {0} 当天笔记', [localDayKey(day)])"
+          @click.stop="emit('open-daily-note', day)"
+        ><FileText :size="13" aria-hidden="true" /></button>
       </div>
       <template v-if="hasVisibleBanner">
         <span class="calendar-view-date-label">{{ t('全天') }}</span>
@@ -553,6 +564,19 @@ watch(
   font-variant-numeric: tabular-nums;
 }
 .calendar-view-day-heading.today span { color: var(--text); font-weight: 500; }
+.calendar-timeline-note {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity var(--motion-quick) var(--ease-standard), background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard);
+}
+.calendar-view-day-heading:hover .calendar-timeline-note,
+.calendar-timeline-note:focus-visible { opacity: 1; }
+.calendar-timeline-note:hover { background: var(--hover); color: var(--text); }
 .calendar-view-date-label {
   position: sticky;
   left: 0;
