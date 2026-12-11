@@ -1,0 +1,13 @@
+Mind Map for Tano
+Copyright 2026 九野通衢（深圳）科技有限公司
+SPDX-License-Identifier: Apache-2.0
+
+This module is an original Apache-2.0 implementation built with zero bundled
+third-party runtime libraries.
+
+Design & Interaction References (no code copied; licenses verified 2026-12-11):
+- markmap/markmap (MIT): Markdown heading/list outline to collapsible mindmap
+  rendering conventions and markmap code-block syntax.
+- wanglin2/mind-map / simple-mind-map (MIT): Keyboard editing ergonomics
+  (Tab child node, Enter sibling node, Delete removal, undo/redo, layouts).
+- lynchjames/obsidian-mind-map (MIT): Active document live mindmap preview UX.

@@ -1,0 +1,331 @@
+{
+  "manifestVersion": 2,
+  "apiVersion": 1,
+  "id": "mind-map",
+  "name": "思维导图",
+  "version": "1.0.0",
+  "description": "将 Markdown 大纲与标题渲染为可交互思维导图，支持 markmap/mindmap 代码块、整篇文档导图预览与 .mindmap.md 双向编辑。",
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": [
+    "web",
+    "desktop-local",
+    "desktop-online",
+    "mobile"
+  ],
+  "objectTypes": [],
+  "relationTypes": [],
+  "permissions": [
+    "documents.read",
+    "documents.write",
+    "storage",
+    "ui"
+  ],
+  "networkOrigins": [],
+  "nativeCommands": [],
+  "activationEvents": [
+    "onStartup"
+  ],
+  "commands": [
+    {
+      "id": "preview-document",
+      "label": "以导图查看当前文档",
+      "shortcut": "Mod+Shift+M",
+      "menus": [
+        "workspace",
+        "document",
+        "file"
+      ]
+    },
+    {
+      "id": "create",
+      "label": "新建导图",
+      "menus": [
+        "workspace"
+      ]
+    },
+    {
+      "id": "open-editor",
+      "label": "思维导图：打开导图文件",
+      "menus": [
+        "file"
+      ]
+    },
+    {
+      "id": "insert-block",
+      "label": "插入思维导图代码块",
+      "menus": [
+        "document"
+      ]
+    },
+    {
+      "id": "node-add-child",
+      "label": "导图：新增子节点"
+    },
+    {
+      "id": "node-add-sibling",
+      "label": "导图：新增同级节点"
+    },
+    {
+      "id": "node-delete",
+      "label": "导图：删除选中节点"
+    },
+    {
+      "id": "node-toggle-collapse",
+      "label": "导图：折叠或展开节点"
+    }
+  ],
+  "slashCommands": [
+    {
+      "id": "mindmap",
+      "label": "思维导图",
+      "command": "insert-block",
+      "description": "插入 markmap 思维导图代码块模板",
+      "keywords": [
+        "mindmap",
+        "markmap",
+        "siweidaotu",
+        "naotu",
+        "导图"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "block",
+      "label": "思维导图代码块",
+      "location": "panel"
+    },
+    {
+      "id": "preview",
+      "label": "文档导图预览",
+      "location": "tab",
+      "layout": "fill"
+    },
+    {
+      "id": "editor",
+      "label": "思维导图编辑器",
+      "location": "tab",
+      "layout": "fill"
+    }
+  ],
+  "codeBlockRenderers": [
+    {
+      "languages": [
+        "markmap",
+        "mindmap"
+      ],
+      "view": "block",
+      "label": "思维导图",
+      "height": 360
+    }
+  ],
+  "fileHandlers": [
+    {
+      "extensions": [
+        ".mindmap.md"
+      ],
+      "mode": "editor",
+      "view": "editor",
+      "command": "open-editor"
+    }
+  ],
+  "services": [
+    {
+      "name": "render",
+      "description": "输入 Markdown 大纲（标题或嵌套列表），输出独立可嵌入的 SVG 字符串与尺寸元数据。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "markdown": {
+            "type": "string",
+            "description": "Markdown 大纲文本"
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "mindmap",
+              "logical",
+              "org"
+            ],
+            "description": "导图布局（默认 mindmap）"
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "light",
+              "dark",
+              "minimal",
+              "colorful"
+            ],
+            "description": "导图配色主题（默认 auto）"
+          },
+          "maxDepth": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "最大展开层级"
+          },
+          "title": {
+            "type": "string",
+            "description": "多根节点或无标题时的默认根标题"
+          }
+        },
+        "required": [
+          "markdown"
+        ],
+        "additionalProperties": false
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "svg": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "nodeCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "svg",
+          "width",
+          "height",
+          "nodeCount"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "assistantTools": [
+    {
+      "name": "render_mindmap",
+      "label": "渲染思维导图 SVG",
+      "description": "将 Markdown 大纲或会议纪要渲染为独立 SVG 字符串并返回导图尺寸与节点数。",
+      "effect": "read",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "markdown": {
+            "type": "string",
+            "description": "Markdown 大纲文本"
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "mindmap",
+              "logical",
+              "org"
+            ]
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "light",
+              "dark",
+              "minimal",
+              "colorful"
+            ]
+          },
+          "maxDepth": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 12
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "markdown"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_mindmap",
+      "label": "读取思维导图结构",
+      "description": "读取指定 .mindmap.md 或当前打开导图/文档的节点树结构与布局元数据。",
+      "effect": "read",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "description": "可选目标文档短 ID；省略时使用当前打开的导图或活动文档"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "edit_mindmap",
+      "label": "编辑思维导图节点",
+      "description": "在指定或当前打开的 .mindmap.md 文件中执行节点增删改或切换布局/主题，采用基线条件写入。",
+      "effect": "write",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "description": "目标 .mindmap.md 文档短 ID（省略时操作当前打开导图）"
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "add_child",
+              "add_sibling",
+              "update_text",
+              "delete_node",
+              "set_meta"
+            ]
+          },
+          "targetNodeId": {
+            "type": "string",
+            "description": "目标节点 ID（如 n-0、n-0-1）"
+          },
+          "text": {
+            "type": "string",
+            "description": "新节点文字或修改后的文字"
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "mindmap",
+              "logical",
+              "org"
+            ]
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "minimal",
+              "colorful"
+            ]
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "assistantContextProviders": [
+    {
+      "id": "mindmap",
+      "label": "导图结构",
+      "description": "提供当前思维导图或当前文档大纲的紧凑树状上下文",
+      "maxBytes": 8000
+    }
+  ]
+}
