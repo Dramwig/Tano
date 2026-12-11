@@ -79,6 +79,7 @@ export function createEditorSections(): SettingsSectionDefinition[] {
       label: '中文输入优化',
       order: 45,
       legacyPage: 'editing',
+      isVisible: () => !isFeatureEnabled('editorInputRules'),
     },
     {
       id: 'editor.elements',
@@ -366,35 +367,42 @@ export function createEditorSettings(
         },
       },
     })),
-    ...[...chineseSyntaxOptions, ...chineseInputOptions].map<TrustedSettingDefinition>((option, idx) => ({
-      key: `editor.chineseInput.${option.key}`,
-      type: 'boolean',
-      scope: 'user',
-      section: 'editor.chinese-input',
-      order: 10 + idx,
-      label: option.label,
-      description: `${option.input} → ${option.output}`,
-      keywords: '中文输入优化 输入法 标点 符号映射 Chinese IME punctuation',
-      default: Boolean(defaultEditorPreferences.chineseInput?.[option.key]),
-      legacySearchId: `editing-chinese-input-${option.key}`,
-      legacyPage: 'editing',
-      backing: {
-        get: () =>
-          (bindings.getEditorPreferences().chineseInput ?? defaultEditorPreferences.chineseInput!)[
-            option.key
-          ],
-        set: (value) => {
-          const prefs = bindings.getEditorPreferences();
-          const current = {
-            ...defaultEditorPreferences.chineseInput!,
-            ...prefs.chineseInput,
-          };
-          bindings.updateEditorPreferences({
-            chineseInput: { ...current, [option.key]: Boolean(value) },
-          });
+    ...[...chineseSyntaxOptions, ...chineseInputOptions].map<TrustedSettingDefinition>((option, idx) => {
+      const modularInputRules = isFeatureEnabled('editorInputRules');
+      return {
+        key: `editor.chineseInput.${option.key}`,
+        type: 'boolean',
+        scope: 'user',
+        section: 'editor.chinese-input',
+        order: 10 + idx,
+        label: option.label,
+        description: `${option.input} → ${option.output}`,
+        keywords: '中文输入优化 输入法 标点 符号映射 Chinese IME punctuation',
+        default: Boolean(defaultEditorPreferences.chineseInput?.[option.key]),
+        legacySearchId: `editing-chinese-input-${option.key}`,
+        legacyPage: 'editing',
+        ...(modularInputRules ? { deprecated: true } : {}),
+        backing: {
+          get: () =>
+            (bindings.getEditorPreferences().chineseInput ?? defaultEditorPreferences.chineseInput!)[
+              option.key
+            ],
+          set: (value) => {
+            // Once `editorInputRules` is active, legacy `editor.chineseInput.*` keys are read-only
+            // for one release cycle; rule toggles are persisted under `editor.inputRule.*`.
+            if (isFeatureEnabled('editorInputRules')) return;
+            const prefs = bindings.getEditorPreferences();
+            const current = {
+              ...defaultEditorPreferences.chineseInput!,
+              ...prefs.chineseInput,
+            };
+            bindings.updateEditorPreferences({
+              chineseInput: { ...current, [option.key]: Boolean(value) },
+            });
+          },
         },
-      },
-    })),
+      };
+    }),
     {
       key: 'editor.showPageTitle',
       type: 'boolean',

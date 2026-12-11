@@ -6,6 +6,25 @@ import type { SelectionWrappingPreferences } from './layout/selection-wrapping';
 import type { ChineseInputPreferences } from './clipboard/chinese-input';
 export { chineseSyntaxEdit, chineseSyntaxOptions, chineseInputOptions, defaultChineseInput, normalizeChineseInput, mapChineseInput, mappedChineseInputKey, mappedChineseBeforeInput } from './clipboard/chinese-input';
 export type { ChineseInputPreferences } from './clipboard/chinese-input';
+export {
+  chinesePreferencesToInputRules,
+  hasSlashInputRule,
+  inputRuleKey,
+  mappedInputRuleBeforeInput,
+  mappedInputRuleKey,
+  mapTextWithInputRules,
+  matchInputRuleEdit,
+  resolveEditorInputRules,
+  ruleEditors,
+  rulesConflict,
+} from './clipboard/input-rules';
+export type {
+  ActiveEditorInputRule,
+  EditorInputRuleConflict,
+  EditorInputRuleConflictParticipant,
+  InputRuleEdit,
+  ResolvedEditorInputRules,
+} from './clipboard/input-rules';
 export { selectionWrap, selectionWrappingOptions, defaultSelectionWrapping, normalizeSelectionWrapping } from './layout/selection-wrapping';
 export type { SelectionWrappingPreferences } from './layout/selection-wrapping';
 export { workspaceCapabilityPath as capabilityPath } from '@tano/protocol';

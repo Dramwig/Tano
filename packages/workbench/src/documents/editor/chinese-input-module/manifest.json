@@ -1,0 +1,179 @@
+{
+  "id": "tano.editor.chinese-input",
+  "version": "1.0.0",
+  "abi": 1,
+  "origin": "factory",
+  "domain": "sandboxed",
+  "requires": [
+    {
+      "name": "editor.input-rules",
+      "optional": true,
+      "config": {
+        "moduleName": "中文输入优化",
+        "rules": [
+          {
+            "id": "quote-marker",
+            "label": "行首 》 识别为引用",
+            "input": "》 ",
+            "output": "> ",
+            "scope": "lineStart",
+            "defaultEnabled": true,
+            "group": "语法快捷输入"
+          },
+          {
+            "id": "ordered-marker",
+            "label": "行首 数字。 识别为有序列表",
+            "input": "。 ",
+            "output": ". ",
+            "scope": "lineStart",
+            "linePrefix": "digits",
+            "displayInput": "1。 ",
+            "displayOutput": "1. ",
+            "defaultEnabled": true,
+            "group": "语法快捷输入"
+          },
+          {
+            "id": "code-fence",
+            "label": "行首 ··· 识别为代码块",
+            "input": "···",
+            "output": "```",
+            "scope": "lineStart",
+            "defaultEnabled": true,
+            "group": "语法快捷输入"
+          },
+          {
+            "id": "wiki-link",
+            "label": "双链左右括号分别识别",
+            "input": "【【",
+            "output": "[[",
+            "scope": "anywhere",
+            "defaultEnabled": true,
+            "group": "语法快捷输入"
+          },
+          {
+            "id": "wiki-link-close",
+            "label": "双链右括号",
+            "input": "】】",
+            "output": "]]",
+            "scope": "anywhere",
+            "pairWith": "wiki-link",
+            "requireOpenPair": true,
+            "defaultEnabled": true,
+            "group": "语法快捷输入"
+          },
+          {
+            "id": "slash-command",
+            "label": "空行 、 打开块菜单（仅可视化编辑）",
+            "input": "、",
+            "output": "/",
+            "scope": "emptyBlock",
+            "editors": ["rich"],
+            "defaultEnabled": true,
+            "group": "语法快捷输入"
+          },
+          {
+            "id": "middle-dot",
+            "label": "中文间隔号 · 映射为 `",
+            "input": "·",
+            "output": "`",
+            "scope": "anywhere",
+            "defaultEnabled": false,
+            "group": "标点映射"
+          },
+          {
+            "id": "brackets",
+            "label": "中文方括号",
+            "input": "【",
+            "output": "[",
+            "scope": "anywhere",
+            "defaultEnabled": false,
+            "group": "标点映射"
+          },
+          {
+            "id": "brackets-close",
+            "label": "中文右方括号",
+            "input": "】",
+            "output": "]",
+            "scope": "anywhere",
+            "pairWith": "brackets",
+            "defaultEnabled": false,
+            "group": "标点映射"
+          },
+          {
+            "id": "parentheses",
+            "label": "中文圆括号",
+            "input": "（",
+            "output": "(",
+            "scope": "anywhere",
+            "defaultEnabled": false,
+            "group": "标点映射"
+          },
+          {
+            "id": "parentheses-close",
+            "label": "中文右圆括号",
+            "input": "）",
+            "output": ")",
+            "scope": "anywhere",
+            "pairWith": "parentheses",
+            "defaultEnabled": false,
+            "group": "标点映射"
+          },
+          {
+            "id": "semicolon",
+            "label": "中文分号",
+            "input": "；",
+            "output": ";",
+            "scope": "anywhere",
+            "defaultEnabled": false,
+            "group": "标点映射"
+          },
+          {
+            "id": "comma",
+            "label": "中文逗号",
+            "input": "，",
+            "output": ",",
+            "scope": "anywhere",
+            "defaultEnabled": false,
+            "group": "标点映射"
+          },
+          {
+            "id": "period",
+            "label": "中文句号",
+            "input": "。",
+            "output": ".",
+            "scope": "anywhere",
+            "defaultEnabled": false,
+            "group": "标点映射"
+          },
+          {
+            "id": "exclamation",
+            "label": "中文感叹号",
+            "input": "！",
+            "output": "!",
+            "scope": "anywhere",
+            "defaultEnabled": false,
+            "group": "标点映射"
+          },
+          {
+            "id": "ellipsis-to-caret",
+            "label": "中文省略号映射为 ^",
+            "input": "……",
+            "output": "^",
+            "scope": "anywhere",
+            "defaultEnabled": false,
+            "group": "标点映射"
+          },
+          {
+            "id": "yen-to-dollar",
+            "label": "中文 ￥ 映射为 $",
+            "input": "￥",
+            "output": "$",
+            "scope": "anywhere",
+            "defaultEnabled": false,
+            "group": "标点映射"
+          }
+        ]
+      }
+    }
+  ]
+}
