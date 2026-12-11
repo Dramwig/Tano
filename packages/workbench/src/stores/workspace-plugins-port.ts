@@ -50,6 +50,7 @@ import type { useDocumentIndex } from '../documents/document-index';
 import type { OpenDocument } from '../documents/document-session';
 import { resolveOverlayExtension, type WorkbenchOverlaySnapshot, type WorkbenchRuntime } from '../runtime';
 import type { ObjectRecord } from '../workspace/object-record';
+import type { WorkspaceDataTableRecordLike } from './workspace-data-table-port';
 
 export const PLUGINS_TAB_ID = 'view:plugins';
 export type MarketplaceSection = 'featured' | 'plugins' | 'templates' | 'installed' | 'customize' | 'developer';
@@ -149,7 +150,8 @@ export interface PluginWorkbenchCodeBlockRenderer extends PluginCodeBlockRendere
   pluginId: string;
   pluginName: string;
   instanceId: string;
-  bundle: PluginUiBundle;
+  bundle?: PluginUiBundle;
+  status?: 'idle' | 'loading' | 'running';
 }
 export interface PluginWorkbenchDecoration extends PluginEditorDecoration {
   key: string;
@@ -208,6 +210,7 @@ export interface WorkspacePluginsStateDeps {
   fileRegistry: Ref<FileRegistry | null>;
   documents: Ref<OpenDocument[]>;
   documentIndex: ReturnType<typeof useDocumentIndex>;
+  dataTableRecords?: Ref<WorkspaceDataTableRecordLike[]>;
   capabilities: Ref<WorkspaceCapabilities>;
   objects: Ref<ObjectRecord[]>;
   relations: Ref<WorkspaceRelation[]>;
@@ -265,6 +268,7 @@ export interface WorkspacePluginsStatePort {
   pluginError: Ref<string>;
   refreshPlugins: (current: Workspace) => Promise<void>;
   openPluginView: (pluginId: string, viewId: string) => void;
+  ensurePluginActivated: (pluginId: string) => Promise<void>;
   interactWithPlugin: (interaction: PluginInteraction) => Promise<void>;
   invokePluginAssistantTool: (pluginId: string, toolName: string, args: Record<string, unknown>) => Promise<PluginJson>;
   queryPluginAssistantContext: (
@@ -272,13 +276,18 @@ export interface WorkspacePluginsStatePort {
     providerId: string,
     query: string,
   ) => Promise<{ title: string; content: string; metadata?: PluginJson }>;
-  queryPluginUiTree: (pluginId: string, viewId: string) => Promise<unknown[]>;
+  queryPluginUiTree: (
+    pluginId: string,
+    viewId: string,
+    context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
+  ) => Promise<unknown[]>;
   executePluginUiTreeAction: (
     pluginId: string,
     viewId: string,
     nodeId: string,
     action: string,
     args: Record<string, unknown>,
+    context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
   ) => Promise<{ message?: string }>;
   setPluginAiRunner: (runner?: PluginAiRunner) => void;
   startPluginOAuth: (workspaceId: string, input: PluginOAuthInput, signal: AbortSignal) => Promise<PluginOAuthFlow>;
@@ -422,22 +431,31 @@ export function createWorkspacePluginsHost(deps: WorkspacePluginsStateDeps) {
     }),
     refreshPlugins: (current: Workspace) => (active.value ? active.value.refreshPlugins(current) : Promise.resolve()),
     openPluginView: (pluginId: string, viewId: string) => active.value?.openPluginView(pluginId, viewId),
+    ensurePluginActivated: (pluginId: string) =>
+      active.value ? active.value.ensurePluginActivated(pluginId) : disabledError(),
     interactWithPlugin: (interaction: PluginInteraction) =>
       active.value ? active.value.interactWithPlugin(interaction) : disabledError(),
     invokePluginAssistantTool: (pluginId: string, toolName: string, args: Record<string, unknown>) =>
       active.value ? active.value.invokePluginAssistantTool(pluginId, toolName, args) : disabledError(),
     queryPluginAssistantContext: (pluginId: string, providerId: string, query: string) =>
       active.value ? active.value.queryPluginAssistantContext(pluginId, providerId, query) : disabledError(),
-    queryPluginUiTree: (pluginId: string, viewId: string) =>
-      active.value ? active.value.queryPluginUiTree(pluginId, viewId) : Promise.resolve([]),
+    queryPluginUiTree: (
+      pluginId: string,
+      viewId: string,
+      context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
+    ) =>
+      active.value ? active.value.queryPluginUiTree(pluginId, viewId, context) : Promise.resolve([]),
     executePluginUiTreeAction: (
       pluginId: string,
       viewId: string,
       nodeId: string,
       action: string,
       args: Record<string, unknown>,
+      context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
     ) =>
-      active.value ? active.value.executePluginUiTreeAction(pluginId, viewId, nodeId, action, args) : disabledError(),
+      active.value
+        ? active.value.executePluginUiTreeAction(pluginId, viewId, nodeId, action, args, context)
+        : disabledError(),
     setPluginAiRunner: (runner?: PluginAiRunner) => {
       pendingAiRunner = runner;
       active.value?.setPluginAiRunner(runner);

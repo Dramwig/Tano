@@ -1,5 +1,7 @@
+import { getActivePinia } from 'pinia';
 import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import {
+  isDataTableFilePath,
   isMarkdown,
   isWorkspaceInternalPath,
   parsePluginConnectionInput,
@@ -66,6 +68,7 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     fileRegistry,
     documents,
     documentIndex,
+    dataTableRecords,
     capabilities,
     objects,
     relations,
@@ -223,6 +226,7 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
   };
   const pluginHostSettingsBridge = createPluginHostSettingsBridge(pluginSettingsBridgeDeps);
 
+  const activePinia = getActivePinia();
   const pluginServices = new WorkspacePluginRuntime({
     adapter,
     services: {
@@ -230,7 +234,9 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
       host: pluginHostEnvironment,
       hostMode: adapter.mode === 'demo' ? 'demo' : adapter.mode === 'web' ? 'web' : 'local',
       settings: pluginHostSettingsBridge,
-      capabilityBridge: runtime.plugins?.capabilityBridge ?? resolveWorkbenchCapabilityBridge(),
+      capabilityBridge: runtime.plugins?.capabilityBridge,
+      getCapabilityBridge: () =>
+        runtime.plugins?.capabilityBridge ?? resolveWorkbenchCapabilityBridge(activePinia),
     },
     serial,
     refresh: refreshObjects,
@@ -425,10 +431,29 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
         relations.value.map(
           (relation) => [relation.id, JSON.stringify(relation)] as [string, string],
         ),
+        workspace.value?.files
+          .filter(
+            (file) =>
+              file.kind === 'file' && isDataTableFilePath(file.path) && !isWorkspaceInternalPath(file.path),
+          )
+          .map((file) => {
+            const record = dataTableRecords?.value.find((item) => item.fileId === file.id);
+            return [
+              file.id,
+              JSON.stringify([
+                file.path,
+                file.size,
+                file.modified,
+                record?.snapshot.hash ?? '',
+                record ? JSON.stringify(record.draft) : '',
+              ]),
+            ] as [string, string];
+          }) ?? [],
       ] as const,
   );
   let pluginEventScope: string | undefined;
   let pluginPrevious = [
+    new Map<string, string>(),
     new Map<string, string>(),
     new Map<string, string>(),
     new Map<string, string>(),
@@ -456,6 +481,14 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
             changed = true;
             pluginExecutor.notify(event);
           }
+        }
+        const prevTables = pluginPrevious[3]!;
+        const nextTables = next[3]!;
+        if (
+          prevTables.size !== nextTables.size ||
+          [...nextTables.entries()].some(([id, stamp]) => prevTables.get(id) !== stamp)
+        ) {
+          changed = true;
         }
         pluginPrevious = next;
         if (changed) pluginExecutor.notify({ type: 'workspace.changed' });
@@ -572,9 +605,13 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     });
   }
 
-  function queryPluginUiTree(pluginId: string, viewId: string) {
+  function queryPluginUiTree(
+    pluginId: string,
+    viewId: string,
+    context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
+  ) {
     if (!workspace.value) return Promise.resolve([]);
-    return pluginExecutor.queryPluginUiTree(pluginId, viewId);
+    return pluginExecutor.queryPluginUiTree(pluginId, viewId, context);
   }
 
   function executePluginUiTreeAction(
@@ -583,9 +620,16 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     nodeId: string,
     action: string,
     args: Record<string, unknown>,
+    context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
   ) {
     if (!workspace.value) return Promise.reject(new Error('请先打开工作区'));
-    return pluginExecutor.executePluginUiTreeAction(pluginId, viewId, nodeId, action, args);
+    return pluginExecutor.executePluginUiTreeAction(pluginId, viewId, nodeId, action, args, context);
+  }
+
+  function ensurePluginActivated(pluginId: string) {
+    if (!pluginsEnabled.value) return Promise.reject(new Error(t('该模块已停用')));
+    if (!workspace.value) return Promise.reject(new Error('请先打开工作区'));
+    return pluginExecutor.ensureActivated(pluginId);
   }
 
   function interactWithPlugin(interaction: PluginInteraction) {
@@ -737,6 +781,7 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     pluginError,
     refreshPlugins,
     openPluginView,
+    ensurePluginActivated,
     interactWithPlugin,
     invokePluginAssistantTool,
     queryPluginAssistantContext,

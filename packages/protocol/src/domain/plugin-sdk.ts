@@ -131,13 +131,38 @@ export interface PluginAssistantContextResult {
   content: string;
   metadata?: PluginJson;
 }
+export type PluginUiTreeLocation =
+  | 'tab'
+  | 'sidebar'
+  | 'documentSidebar'
+  | 'documentHeader'
+  | 'documentFooter'
+  | 'codeBlock';
+
+/** Host mount context forwarded to Level 2 `views.registerUiTreeProvider` callbacks. */
+export interface PluginUiTreeContext {
+  location?: PluginUiTreeLocation;
+  fileId?: string;
+  blockIndex?: number;
+  from?: number;
+  to?: number;
+  contentFrom?: number;
+  contentTo?: number;
+  language?: string;
+  source?: string;
+  readonly?: boolean;
+}
+
 /** Declarative AUTP v0.1 subtree provider allowing v2 plugins to expose semantic nodes and actions. */
 export interface PluginUiTreeProvider {
-  provideChildren(): import('./ui-tree').UiTreeNode[] | Promise<import('./ui-tree').UiTreeNode[]>;
+  provideChildren(
+    context?: PluginUiTreeContext,
+  ): import('./ui-tree').UiTreeNode[] | Promise<import('./ui-tree').UiTreeNode[]>;
   executeAction?(
     nodeId: string,
     action: string,
     args: Record<string, unknown>,
+    context?: PluginUiTreeContext,
   ): { message?: string } | void | Promise<{ message?: string } | void>;
 }
 export interface PluginHostInfo {
@@ -169,6 +194,10 @@ export interface PluginDocumentEntry { id: string; name: string; path: string; r
 export interface PluginSearchHit extends PluginDocumentEntry { snippet: string; offset: number; hash: string }
 /** Offsets are UTF-16 indices into the exact content returned by read(). Edits must not overlap. */
 export interface PluginTextEdit { from: number; to: number; insert: string }
+export interface PluginDocumentCreateOptions {
+  /** Create missing ancestor folders in the workspace in the same operation (default: false). */
+  createParents?: boolean;
+}
 export interface PluginAutomationExecution {
   runId: string;
   automationId: string;
@@ -225,7 +254,7 @@ export interface TanoPluginApi {
     read(fileId: string): Promise<PluginDocument>;
     write(fileId: string, content: string, baseHash: string): Promise<{ id: string; hash: string; status: 'applied' | 'saved' }>;
     edit(fileId: string, edits: PluginTextEdit[], baseHash: string): Promise<{ id: string; hash: string; status: 'applied' | 'saved' }>;
-    create(path: string, content: string): Promise<{ id: string; path: string }>;
+    create(path: string, content: string, options?: PluginDocumentCreateOptions): Promise<{ id: string; path: string }>;
     move(fileId: string, destination: string, baseHash: string): Promise<{ id: string; path: string }>;
     trash(fileId: string, baseHash: string): Promise<{ id: string; path: string; trashed: true }>;
     open(fileId: string): Promise<void>;

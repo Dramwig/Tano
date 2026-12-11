@@ -6,6 +6,7 @@ import {
   validateAgainstPluginJsonSchema,
   type PluginJson,
 } from '@tano/protocol';
+import type { PluginUiTreeContext } from '@tano/protocol/plugin-sdk';
 import type { SandboxInstance } from '@tano/kernel';
 import {
   TANO_WORKSPACE_WRITE_EFFECT_CAPABILITY,
@@ -311,19 +312,38 @@ export async function queryPluginAssistantContext(
   return { title, content, ...(metadata !== undefined ? { metadata } : {}) };
 }
 
+function sanitizeUiTreeContext(context?: PluginUiTreeContext): PluginJson | undefined {
+  if (!context) return undefined;
+  const bounded: PluginUiTreeContext = {
+    ...context,
+    ...(typeof context.source === 'string' && context.source.length > 20_000
+      ? { source: context.source.slice(0, 20_000) }
+      : {}),
+  };
+  return parsePluginJson(bounded, 32 * 1024);
+}
+
 export async function queryPluginUiTreeNodes(
   runtime: PluginDispatchRuntime,
   pluginId: string,
   viewId: string,
+  context?: PluginUiTreeContext,
 ): Promise<unknown[]> {
   const session = runtime.getSession(pluginId);
   if (!session || session.state.status !== 'running') return [];
   const view = session.state.views.find((item) => item.id === viewId);
   if (!view?.hasUiTreeProvider) return [];
-  const raw = await callPluginKernelDispatch(runtime, session, 'ui-tree-provide', viewId, {}, 2000, {
-    timeoutMessage: '插件 UI 树读取超时',
-  });
-  const parsed = parsePluginJson(raw ?? [], 32 * 1024);
+  const safeContext = sanitizeUiTreeContext(context);
+  const raw = await callPluginKernelDispatch(
+    runtime,
+    session,
+    'ui-tree-provide',
+    viewId,
+    safeContext ? { context: safeContext } : {},
+    2000,
+    { timeoutMessage: '插件 UI 树读取超时' },
+  );
+  const parsed = parsePluginJson(raw ?? [], 64 * 1024);
   return Array.isArray(parsed) ? parsed : [];
 }
 
@@ -334,6 +354,7 @@ export async function executePluginUiTreeActionDispatch(
   nodeId: string,
   action: string,
   args: Record<string, unknown>,
+  context?: PluginUiTreeContext,
 ): Promise<{ message?: string }> {
   const session = runtime.getSession(pluginId);
   if (!session || session.state.status !== 'running') throw new Error(session?.state.message || '插件尚未运行');
@@ -343,12 +364,13 @@ export async function executePluginUiTreeActionDispatch(
   const view = session.state.views.find((item) => item.id === viewId);
   if (!view?.hasUiTreeProvider) throw new Error('插件视图未注册自定义 UI 树提供者');
   const safeArgs = parsePluginJson(args ?? {}, 16 * 1024);
+  const safeContext = sanitizeUiTreeContext(context);
   const raw = await callPluginKernelDispatch(
     runtime,
     session,
     'ui-tree-act',
     viewId,
-    { nodeId, action, args: safeArgs },
+    { nodeId, action, args: safeArgs, ...(safeContext ? { context: safeContext } : {}) },
     10000,
     { timeoutMessage: '插件 UI 树动作执行超时' },
   );

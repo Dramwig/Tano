@@ -16,6 +16,10 @@ import {
 } from '@tano/kernel';
 import workbenchPackage from '../../package.json';
 import {
+  resolveWorkbenchCapabilityBridge,
+  type CapabilityBridge,
+} from '../kernel-host/factory/capability-bridge';
+import {
   provideTanoSdkCapabilities,
   tanoSdkCapabilityNames,
 } from '../kernel-host/kernel/tano-sdk-capabilities';
@@ -99,6 +103,8 @@ export class PluginExecutionHost {
   private readonly dispatchRuntime: PluginDispatchRuntime;
   private providerContext?: ModuleContext;
   private detachCapabilityBridge?: () => void;
+  private detachTrustedCapabilities?: () => void;
+  private attachedBridge?: CapabilityBridge;
   private readonly providerListeners = new Set<() => void>();
   private lastProviderSignature = '';
 
@@ -204,7 +210,7 @@ export class PluginExecutionHost {
           serviceName,
           payload,
         ),
-      getCapabilityBridge: () => this.services.capabilityBridge,
+      getCapabilityBridge: () => this.resolveCapabilityBridge(),
     });
 
     this.ensureCapabilityBridgeAttached();
@@ -241,9 +247,22 @@ export class PluginExecutionHost {
     void this.kernelReady.catch(() => {});
   }
 
+  private resolveCapabilityBridge(): CapabilityBridge | undefined {
+    return (
+      this.services.capabilityBridge ??
+      this.services.getCapabilityBridge?.() ??
+      resolveWorkbenchCapabilityBridge()
+    );
+  }
+
   private ensureCapabilityBridgeAttached() {
-    if (this.detachCapabilityBridge || !this.services.capabilityBridge) return;
-    this.detachCapabilityBridge = this.services.capabilityBridge.attachSandboxDispatcher({
+    const bridge = this.resolveCapabilityBridge();
+    if (!bridge) return;
+    if (this.detachCapabilityBridge && this.attachedBridge === bridge) return;
+    this.detachCapabilityBridge?.();
+    this.detachTrustedCapabilities?.();
+    this.attachedBridge = bridge;
+    this.detachCapabilityBridge = bridge.attachSandboxDispatcher({
       isAvailable: (targetModuleId, serviceName) => {
         const target = this.sessions.get(targetModuleId);
         if (!target || (target.state.status !== 'running' && target.state.status !== 'idle')) {
@@ -276,6 +295,9 @@ export class PluginExecutionHost {
           payload,
           timeoutMs,
         ),
+    });
+    this.detachTrustedCapabilities = bridge.onTrustedCapabilitiesChanged(() => {
+      this.notify({ type: 'workspace.changed' });
     });
   }
 
@@ -421,6 +443,9 @@ export class PluginExecutionHost {
   dispose() {
     this.detachCapabilityBridge?.();
     this.detachCapabilityBridge = undefined;
+    this.detachTrustedCapabilities?.();
+    this.detachTrustedCapabilities = undefined;
+    this.attachedBridge = undefined;
     this.clearWorkspaceState();
   }
 
@@ -657,7 +682,7 @@ export class PluginExecutionHost {
         Boolean(
           (this.services.native && Object.hasOwn(this.services.native, command)) ||
             ((command === 'git.status' || command === 'git.diff' || command === 'git.log') &&
-              this.services.capabilityBridge?.isTrustedCapabilityAvailableForSandbox('git', 'query')),
+              this.resolveCapabilityBridge()?.isTrustedCapabilityAvailableForSandbox('git', 'query')),
         );
       if (manifest.nativeCommands.some((command) => !hasNativeCommand(command))) {
         session.state.message = '当前运行环境不提供此插件要求的本机能力';
@@ -718,8 +743,12 @@ export class PluginExecutionHost {
     return queryPluginAssistantContext(this.dispatchRuntime, pluginId, providerId, query, context);
   }
 
-  queryPluginUiTree(pluginId: string, viewId: string): Promise<unknown[]> {
-    return queryPluginUiTreeNodes(this.dispatchRuntime, pluginId, viewId);
+  queryPluginUiTree(
+    pluginId: string,
+    viewId: string,
+    context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
+  ): Promise<unknown[]> {
+    return queryPluginUiTreeNodes(this.dispatchRuntime, pluginId, viewId, context);
   }
 
   executePluginUiTreeAction(
@@ -728,8 +757,17 @@ export class PluginExecutionHost {
     nodeId: string,
     action: string,
     args: Record<string, unknown>,
+    context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
   ): Promise<{ message?: string }> {
-    return executePluginUiTreeActionDispatch(this.dispatchRuntime, pluginId, viewId, nodeId, action, args);
+    return executePluginUiTreeActionDispatch(
+      this.dispatchRuntime,
+      pluginId,
+      viewId,
+      nodeId,
+      action,
+      args,
+      context,
+    );
   }
 
   /** Returns active declarative capability bindings tracked by `@tano/kernel` for `pluginId`. */

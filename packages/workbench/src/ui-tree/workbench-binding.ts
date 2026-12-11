@@ -2,6 +2,7 @@
 import { getActivePinia } from 'pinia';
 import { onScopeDispose, watch, type Ref } from 'vue';
 import type { DataTable, FileEntry, PluginViewNode, WorkspaceLayout } from '@tano/protocol';
+import type { PluginUiTreeContext } from '@tano/protocol/plugin-sdk';
 import { ASSISTANT_TAB_ID } from '../assistant/context/navigation';
 import { documentDirty } from '../documents/document-session';
 import { isFeatureEnabled } from '../features';
@@ -66,6 +67,7 @@ export interface WorkbenchUiTreeBindingDeps {
   workbenchCommands: Ref<WorkbenchCommand[]>;
   paneSource: (tabId: string) => boolean;
   setPaneSource: (tabId: string, source: boolean) => void;
+  paneReadonly?: (tabId: string) => boolean;
   jumpToHeading?: (index: number) => void;
   getModals: () => WorkbenchUiModalSnapshot[];
   closeModal: (modalId: string) => void;
@@ -75,21 +77,38 @@ export interface WorkbenchUiTreeBindingDeps {
     activeId: string;
     layout: WorkspaceLayout;
     tabs: readonly DocumentTab[];
-    pluginViews?: readonly { key: string; label: string; location?: string }[];
+    pluginViews?: readonly { key: string; label: string; location?: string; pluginId?: string; id?: string }[];
+    pluginCodeBlockRenderers?: readonly {
+      key: string;
+      pluginId: string;
+      pluginName: string;
+      instanceId: string;
+      languages: readonly string[];
+      view: string;
+      label?: string;
+    }[];
+    activePluginSidebar?: string;
+    activeDocumentPluginSidebar?: string;
     dataTableRecords?: readonly { fileId?: string; draft: DataTable }[];
     pluginRuntime?: readonly {
       id: string;
       instanceId: string;
       status: string;
-      views: readonly { id: string; tree?: PluginViewNode; hasUiTreeProvider?: boolean }[];
+      views: readonly {
+        id: string;
+        tree?: PluginViewNode;
+        hasUiTreeProvider?: boolean;
+        custom?: { state: unknown };
+      }[];
     }[];
-    queryPluginUiTree?: (pluginId: string, viewId: string) => Promise<unknown[]>;
+    queryPluginUiTree?: (pluginId: string, viewId: string, context?: PluginUiTreeContext) => Promise<unknown[]>;
     executePluginUiTreeAction?: (
       pluginId: string,
       viewId: string,
       nodeId: string,
       action: string,
       args: Record<string, unknown>,
+      context?: PluginUiTreeContext,
     ) => Promise<{ message?: string }>;
     interactWithPlugin?: (interaction: {
       workspaceId: string;
@@ -367,6 +386,26 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
       onCleanup(() => removeProviders.forEach(remove => remove()));
     },
     { immediate: true, flush: 'sync' },
+  ));
+  // Bump AUTP revision whenever plugin runtime, slots, code block renderers, or active document content changes
+  // so stale refs/revisions are invalidated immediately upon deactivate, hot-swap, doc switch, or block deletion.
+  disposers.push(watch(
+    () => {
+      const activeDoc = deps.store.tabs.find(tab => tab.id === deps.store.activeId)?.document;
+      const runtimeSig = (deps.store.pluginRuntime ?? [])
+        .map(rt =>
+          `${rt.id}:${rt.instanceId}:${rt.status}:${rt.views.map(v => `${v.id}:${v.hasUiTreeProvider ? 1 : 0}:${v.tree ? 1 : 0}:${v.custom ? 1 : 0}`).join(',')}`,
+        )
+        .join('|');
+      const blockSig = (deps.store.pluginCodeBlockRenderers ?? [])
+        .map(r => `${r.key}:${r.instanceId}`)
+        .join('|');
+      return `${deps.store.activeId}|${deps.store.activePluginSidebar ?? ''}|${deps.store.activeDocumentPluginSidebar ?? ''}|${runtimeSig}|${blockSig}|${activeDoc?.content.length ?? -1}`;
+    },
+    () => {
+      host.bumpRevision();
+    },
+    { flush: 'sync' },
   ));
 
   const unregister = registerWorkbenchUiTreeHost(pinia, host);
