@@ -18,7 +18,15 @@ const renderedSlots = computed(() =>
     .map((view) => {
       const runtime = props.runtimes.find((rt) => rt.id === view.pluginId);
       const state = runtime?.views.find((entry) => entry.id === view.id);
-      return { view, runtime, hasContent: !!state && (!!state.tree || !!state.custom) };
+      const customVisible =
+        !!state?.custom &&
+        state.custom.state !== null &&
+        !(
+          typeof state.custom.state === 'object' &&
+          !Array.isArray(state.custom.state) &&
+          (state.custom.state as Record<string, unknown>).visible === false
+        );
+      return { view, runtime, hasContent: !!state && (!!state.tree || customVisible) };
     })
     .filter((entry) => entry.runtime?.status === 'running' && entry.hasContent),
 );

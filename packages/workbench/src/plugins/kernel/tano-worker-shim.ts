@@ -22,6 +22,7 @@ export function createTanoWorkerCompatSource(
     .map((req) => req.name)
     .filter(
       (name) =>
+        name === 'tano.runtime' ||
         name === 'tano.documents.read' ||
         name === 'tano.objects.read' ||
         name === 'tano.relations.read',

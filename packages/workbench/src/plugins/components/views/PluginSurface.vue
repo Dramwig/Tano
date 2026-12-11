@@ -46,6 +46,7 @@ async function action(action: string) {
     :class="{
       'plugin-surface-fill': view.layout === 'fill' && custom && runtime?.status === 'running',
       'plugin-surface-compact': compact,
+      'plugin-surface-compact-custom': compact && custom && runtime?.status === 'running',
     }"
     :data-plugin="view.pluginId"
     :data-layout="view.layout ?? 'contained'"
@@ -54,7 +55,7 @@ async function action(action: string) {
     <header><div><h2>{{ view.label }}</h2><span>{{ view.pluginName }}</span></div><span>{{ runtime ? { idle: t('待唤醒'), loading: t('加载中'), running: t('运行中'), blocked: t('等待授权或运行环境'), error: t('已停止') }[runtime.status] : t('未运行') }}</span></header>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="runtime?.message" :role="runtime.status === 'error' ? 'alert' : 'status'">{{ runtime.message }}</p>
-    <PluginCustomView v-if="custom && runtime?.status === 'running'" :bundle="custom.bundle" :state="custom.state" :workspace-id="workspaceId" :plugin-id="view.pluginId" :instance-id="runtime.instanceId" :view-id="view.id" :fill="view.layout === 'fill'" :execute="execute" />
+    <PluginCustomView v-if="custom && runtime?.status === 'running'" :bundle="custom.bundle" :state="custom.state" :workspace-id="workspaceId" :plugin-id="view.pluginId" :instance-id="runtime.instanceId" :view-id="view.id" :fill="view.layout === 'fill'" :compact="compact" :execute="execute" />
     <PluginViewNode v-else-if="tree" :node="tree" :values="values" :disabled="pending || runtime?.status !== 'running'"
       @input="(key, value) => values[key] = value" @action="action" />
     <div v-else-if="runtime?.status === 'blocked' && canAuthorize" class="blocked-actions">
@@ -72,6 +73,8 @@ async function action(action: string) {
 .plugin-surface-compact { flex: 0 0 auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface, var(--paper)); }
 .plugin-surface-compact > header { margin-bottom: 8px; }
 .plugin-surface-compact h2 { font-size: 13px; font-weight: 600; margin: 0 0 2px; }
+.plugin-surface-compact-custom { padding: 4px 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; overflow: hidden; }
+.plugin-surface-compact-custom > header { display: none; }
 .plugin-surface-fill { display: flex; flex-direction: column; height: 100%; padding: 0; overflow: hidden; }
 .plugin-surface-fill > header { display: none; }
 header { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }

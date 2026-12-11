@@ -1,5 +1,7 @@
+import { watch } from 'vue';
 import {
   pluginRecord,
+  type PluginJson,
   type Workspace,
 } from '@tano/protocol';
 import type { ExternalSlashCommand } from '@tano/editor/slash-commands';
@@ -108,26 +110,42 @@ export function createEditorPluginAdapters(
             })
             .catch(() => {});
         };
-        const buildState = (ctx: { language: string; source: string; readonly: boolean }) => ({
+        const updateSource = context.updateSource;
+        let latestContext = {
+          language: context.language,
+          source: context.source,
+          readonly: context.readonly,
+        };
+        const readWorkerState = (): PluginJson | undefined => {
+          const runtime = store.pluginRuntime.find(
+            (item) => item.id === renderer.pluginId && item.instanceId === renderer.instanceId,
+          );
+          return runtime?.views.find((view) => view.id === renderer.view)?.custom?.state;
+        };
+        const buildState = (
+          ctx: { language: string; source: string; readonly: boolean },
+          workerState: PluginJson | undefined = readWorkerState(),
+        ): PluginJson => ({
           kind: 'codeBlock',
           fileId,
           language: ctx.language,
           source: ctx.source,
           readonly: ctx.readonly,
+          ...(workerState !== undefined ? { data: workerState } : {}),
         });
         const sandbox = createKernelViewFrame(
           container,
           renderer.bundle,
-          buildState(context),
+          buildState(latestContext),
           async (payload) => {
             if (
               pluginRecord(payload) &&
               payload.type === 'codeBlock.updateSource' &&
               typeof payload.source === 'string' &&
               payload.source.length <= 200 * 1024 &&
-              !context.readonly
+              !latestContext.readonly
             ) {
-              context.updateSource(payload.source);
+              updateSource(payload.source);
               return;
             }
             await store.interactWithPlugin({
@@ -136,7 +154,7 @@ export function createEditorPluginAdapters(
               instanceId: renderer.instanceId,
               name: renderer.view,
               kind: 'message',
-              payload: { fileId, language: context.language, payload },
+              payload: { fileId, language: latestContext.language, payload },
             });
           },
           (cause) => {
@@ -144,11 +162,20 @@ export function createEditorPluginAdapters(
           },
           diagnostic,
         );
+        const stopWorkerWatch = watch(readWorkerState, (nextWorkerState) => {
+          sandbox.update(buildState(latestContext, nextWorkerState));
+        });
         return {
           update(nextContext) {
-            sandbox.update(buildState(nextContext));
+            latestContext = {
+              language: nextContext.language,
+              source: nextContext.source,
+              readonly: nextContext.readonly,
+            };
+            sandbox.update(buildState(latestContext));
           },
           dispose() {
+            stopWorkerWatch();
             sandbox.dispose();
           },
         };
