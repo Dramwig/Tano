@@ -316,6 +316,8 @@ const workbenchSrcDir = path.join(root, 'packages/workbench/src');
 const shellForbiddenBusinessDirs = new Set([
   'assistant',
   'data-tables',
+  'git',
+  'import',
   'mail',
   'objects',
   'plan-sync',

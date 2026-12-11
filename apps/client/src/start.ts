@@ -7,7 +7,7 @@ import { markdownDemoLocaleFromPath } from '@tano/workbench/markdown-demo-routes
 import { initializePlatform, mobile } from '@tano/workbench/platform';
 import '@tano/workbench/styles.css';
 import { HttpPluginCatalog } from '@tano/workbench/plugins/catalog';
-import { createNativePluginConnections, createNativePluginServices } from '@tano/workbench/plugins/native';
+import { createNativePluginConnections } from '@tano/workbench/plugins/native';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { startDocumentPrintWindow } from '@tano/workbench/print-window';
 import { showWatchdogRecovery, startMainWebviewHeartbeat } from './distro/watchdog';
@@ -42,7 +42,7 @@ export async function start(signal?: AbortSignal) {
   const extensions = createLocalExtensions();
   const catalogUrl = import.meta.env.VITE_TANO_PLUGIN_CATALOG_URL?.trim();
   const plugins = { ...(catalogUrl ? { catalog: new HttpPluginCatalog(catalogUrl) } : {}),
-    ...(native && !mobile ? { native: createNativePluginServices(), connections: createNativePluginConnections() } : {}) };
+    ...(native && !mobile ? { connections: createNativePluginConnections() } : {}) };
   const runtime = { ...storage, native, mobile, plugins, extensions: () => extensions };
   const startTitleEffect = () => watchEffect(() => {
     document.documentElement.lang = uiLocale.value;

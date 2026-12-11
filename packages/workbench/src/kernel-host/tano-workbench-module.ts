@@ -2,6 +2,8 @@
 import { KERNEL_ABI_VERSION, type Disposer, type KernelModule } from '@tano/kernel';
 import { TANO_DECLARATIVE_CAPABILITIES } from '@tano/protocol';
 import { shellContribution, type FactoryContributionContext, type WorkbenchContributionRegistry } from '../shell/contributions';
+import { useWorkbenchRuntime } from '../runtime';
+import { useWorkspaceSyncArbitrator } from '../shell/sync-backend';
 import { bindKernelModuleSettings } from '../settings/registry';
 import { factoryCapabilityNames, provideFactoryContributionCapabilities } from './factory/modules';
 import type { Pinia } from 'pinia';
@@ -39,10 +41,20 @@ export function createTanoWorkbenchModule(deps: WorkbenchModuleDependencies): Ke
       origin: 'factory',
       domain: 'trusted',
       surfaces: ['root'],
+      requires: [{ name: 'sync.backend', optional: true }],
       ...(provides.length && { provides }),
     },
     activate(ctx) {
       ctx.onDispose(deps.startTitleEffect());
+      try {
+        const runtime = useWorkbenchRuntime(deps.pinia);
+        const arbitrator = useWorkspaceSyncArbitrator(deps.pinia);
+        ctx.onDispose(
+          arbitrator.setCollaborationChecker(() => Boolean(runtime.extensions?.().editing.active)),
+        );
+      } catch {
+        // Standalone test harnesses without configureWorkbench skip collaboration wiring.
+      }
       if (deps.workspaceSource) provideWorkspaceCapabilities(ctx, deps.workspaceSource);
       if (deps.contributions) {
         const { registry, context } = deps.contributions;
