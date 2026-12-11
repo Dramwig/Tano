@@ -23,7 +23,7 @@ import {
   CAPABILITY_BRIDGE_MAX_PAYLOAD_BYTES,
   CapabilityBridgeError,
 } from '../kernel-host/factory/capability-bridge';
-import type { WorkspaceDataTableRecordLike } from '../stores/workspace-data-table-port';
+import type { WorkspaceDataTableRecordLike } from '../stores/ports/workspace-data-table-port';
 
 export const DATA_TABLES_QUERY_CAPABILITY = 'data-tables.query';
 export const DATA_TABLES_LIST_CAPABILITY = 'data-tables.list';

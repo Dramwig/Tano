@@ -9,7 +9,7 @@ import type { AttachmentService } from './files/attachments';
 import type { SettingsPageId } from './settings/settings-window';
 import type { PluginRuntimeServices } from './plugins/host';
 import type { ImportAccountHost } from './import/account/types';
-import type { WorkspaceImportWriter } from './stores/workspace-import-port';
+import type { WorkspaceImportWriter } from './stores/ports/workspace-import-port';
 import type { DocumentSyncStatus } from './documents/document-status';
 import type { WorkbenchKernelBridge } from './kernel/bridge';
 

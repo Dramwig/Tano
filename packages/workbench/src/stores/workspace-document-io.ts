@@ -16,8 +16,8 @@ import {
 } from '@tano/protocol';
 import { isFeatureEnabled } from '../features';
 import type { WorkspaceSettings } from '../workspace/workspace-settings';
-import type { WorkspaceAssistantHost } from './workspace-assistant-port';
-import { isTableTab, tableTabId, type WorkspaceDataTableHost } from './workspace-data-table-port';
+import type { WorkspaceAssistantHost } from './ports/workspace-assistant-port';
+import { isTableTab, tableTabId, type WorkspaceDataTableHost } from './ports/workspace-data-table-port';
 import { GRAPH_TAB_ID } from '../documents/document-graph';
 import type { useDocumentIndex } from '../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
@@ -31,7 +31,7 @@ import {
   type MarketplaceSection,
   type PluginWorkbenchFileHandler,
   type WorkspacePluginsHost,
-} from './workspace-plugins-port';
+} from './ports/workspace-plugins-port';
 import type { SessionJournal } from '../shell/session-journal';
 import {
   DocumentLayoutConflict,

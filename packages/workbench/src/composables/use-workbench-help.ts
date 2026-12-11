@@ -6,7 +6,7 @@ import {
   isWorkspaceInternalPath,
   type WorkspaceAdapter,
 } from '@tano/protocol';
-import { ASSISTANT_TAB_ID } from '../stores/workspace-assistant-port';
+import { ASSISTANT_TAB_ID } from '../stores/ports/workspace-assistant-port';
 import { CALENDAR_TAB_ID, isTableTab, PLUGINS_TAB_ID } from '../shell/navigation/view-tabs';
 import { GRAPH_TAB_ID } from '../documents/document-graph';
 import type { HelpAvailability, HelpContext } from '../help/help-content';

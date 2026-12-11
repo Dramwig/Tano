@@ -16,7 +16,7 @@ import type { AttachmentStatusUpdate } from '../../files/attachment-status';
 import type { AttachmentService } from '../../files/attachments';
 import { t } from '../../i18n/i18n';
 import type { useWorkspaceStore } from '../../stores/workspace';
-import { PLUGINS_TAB_ID, type MarketplaceSection } from '../../stores/workspace-plugins-port';
+import { PLUGINS_TAB_ID, type MarketplaceSection } from '../../stores/ports/workspace-plugins-port';
 import type { ObjectRecord } from '../../stores/workspace-types';
 import type { WindowContext } from '../../windows/context';
 import type { useAuxiliaryWindows } from '../../windows/manager';

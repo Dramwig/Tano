@@ -18,12 +18,12 @@ import type {
 } from '@tano/protocol';
 import type { StructureSnapshot, structureProposal } from '@tano/protocol/assistant-structures';
 import type { queryTasks, TaskQuery } from '@tano/protocol/assistant-tasks';
-import type { useDocumentIndex } from '../documents/document-index';
-import type { OpenDocument } from '../documents/document-session';
-import type { ObjectRecord } from '../workspace/object-record';
-import type { SuggestionState } from '../workspace/workspace-suggestions';
+import type { useDocumentIndex } from '../../documents/document-index';
+import type { OpenDocument } from '../../documents/document-session';
+import type { ObjectRecord } from '../../workspace/object-record';
+import type { SuggestionState } from '../../workspace/workspace-suggestions';
 import type { WorkspaceDataTableHost } from './workspace-data-table-port';
-import type { Activity } from './workspace-types';
+import type { Activity } from '../workspace-types';
 
 export const ASSISTANT_TAB_ID = 'view:assistant';
 

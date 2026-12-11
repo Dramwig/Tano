@@ -1,6 +1,6 @@
 import type { useAssistantStore } from '../store';
 import type { useWorkspaceStore } from '../../stores/workspace';
-import { ASSISTANT_TAB_ID } from '../../stores/workspace-assistant-port';
+import { ASSISTANT_TAB_ID } from '../../stores/ports/workspace-assistant-port';
 
 export { ASSISTANT_TAB_ID };
 

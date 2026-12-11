@@ -41,7 +41,7 @@ import {
 } from '../structures';
 import { parseTaskQuery, possibleDuplicateTasks, queryTasks, type TaskQuery } from '../tasks';
 import { contentReferences } from '../../objects/content-references';
-import type { WorkspaceDataTableHost } from '../../stores/workspace-data-table-port';
+import type { WorkspaceDataTableHost } from '../../stores/ports/workspace-data-table-port';
 import { tableTabId } from '../../data-tables/data-tables';
 import type { useDocumentIndex } from '../../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../../documents/document-session';
@@ -52,7 +52,7 @@ import type {
   AssistantScope,
   WorkspaceAssistantBridgeDeps,
   WorkspaceAssistantBridgePort,
-} from '../../stores/workspace-assistant-port';
+} from '../../stores/ports/workspace-assistant-port';
 
 export type { AssistantScope, WorkspaceAssistantBridgeDeps };
 

@@ -10,12 +10,12 @@ import {
   type Workspace,
   type WorkspaceAdapter,
 } from '@tano/protocol';
-import { isTableTab, tableFileId, tableTabId, type WorkspaceDataTableHost } from './workspace-data-table-port';
+import { isTableTab, tableFileId, tableTabId, type WorkspaceDataTableHost } from './ports/workspace-data-table-port';
 import type {
   WorkspaceImportPrepared,
   WorkspaceImportWriteOptions,
   WorkspaceImportWriter,
-} from './workspace-import-port';
+} from './ports/workspace-import-port';
 import type { useDocumentIndex } from '../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
 import { planFileMove } from '../files/file-move';
@@ -27,7 +27,7 @@ import type { FileMutationPreview, optimisticFiles } from '../files/optimistic-f
 import type {
   WorkspaceTemplateFile,
   WorkspaceTemplatesRuntime,
-} from './workspace-templates-port';
+} from './ports/workspace-templates-port';
 import type { WorkspaceSettings } from '../workspace/workspace-settings';
 import type { Activity } from './workspace-types';
 

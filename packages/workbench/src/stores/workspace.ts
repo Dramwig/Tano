@@ -7,8 +7,8 @@ import {
   type RecentWorkspace,
   type Workspace,
 } from '@tano/protocol';
-import { createWorkspaceAssistantHost } from './workspace-assistant-port';
-import { createWorkspaceDataTableHost } from './workspace-data-table-port';
+import { createWorkspaceAssistantHost } from './ports/workspace-assistant-port';
+import { createWorkspaceDataTableHost } from './ports/workspace-data-table-port';
 import { useDocumentIndex } from '../documents/document-index';
 import { createDocumentSession, documentDirty as dirty, type OpenDocument } from '../documents/document-session';
 import { optimisticFiles } from '../files/optimistic-files';
@@ -20,11 +20,11 @@ import { createWorkspaceDocumentIO } from './workspace-document-io';
 import { createWorkspaceFileOps } from './workspace-file-ops';
 import { createWorkspaceKnowledge } from './workspace-knowledge';
 import { createWorkspaceLifecycle } from './workspace-lifecycle';
-import { createWorkspacePluginsHost, type InstalledObjectPlugin } from './workspace-plugins-port';
+import { createWorkspacePluginsHost, type InstalledObjectPlugin } from './ports/workspace-plugins-port';
 import { createWorkspacePolicy } from './workspace-policy';
 import { createWorkspaceSession } from './workspace-session';
 import { createWorkspaceTabsLayout } from './workspace-tabs-layout';
-import type { WorkspaceTemplatesRuntime } from './workspace-templates-port';
+import type { WorkspaceTemplatesRuntime } from './ports/workspace-templates-port';
 import type {
   Activity,
   DocumentTab,

@@ -9,7 +9,7 @@ import {
   type WorkspaceLayout,
   type WorkspaceSession,
 } from '@tano/protocol';
-import { isTableTab, tableFileId, tableTabId, type WorkspaceDataTableHost } from './workspace-data-table-port';
+import { isTableTab, tableFileId, tableTabId, type WorkspaceDataTableHost } from './ports/workspace-data-table-port';
 import type { useDocumentIndex } from '../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
 import { layoutPanes, restoreLayout } from '../shell/layout/pane-layout';

@@ -49,7 +49,7 @@ import { resolveEditorInputRulesRegistry } from '../../documents/editor/input-ru
 import { listDistroSandboxModules, tanoWorkbenchDistroManifest } from '../../kernel-host/factory/distro-manifest';
 import { resolveWorkbenchCapabilityBridge } from '../../kernel-host/factory/capability-bridge';
 import { resolveOverlayExtension, type WorkbenchOverlaySnapshot } from '../../runtime';
-import type { WorkspacePluginsStateDeps, WorkspacePluginsStatePort } from '../../stores/workspace-plugins-port';
+import type { WorkspacePluginsStateDeps, WorkspacePluginsStatePort } from '../../stores/ports/workspace-plugins-port';
 import { WorkspacePluginRuntime } from '../workspace-plugin-runtime';
 import type { PluginChange } from '../workspace-plugins';
 import {

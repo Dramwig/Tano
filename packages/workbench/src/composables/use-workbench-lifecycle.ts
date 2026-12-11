@@ -1,6 +1,6 @@
 import { nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
-import { ASSISTANT_TAB_ID } from '../stores/workspace-assistant-port';
+import { ASSISTANT_TAB_ID } from '../stores/ports/workspace-assistant-port';
 import { tableFileId } from '../shell/navigation/view-tabs';
 import { t } from '../i18n/i18n';
 import { nativeInvoke, nativeListen as listen } from '../platform/native-bridge';

@@ -35,11 +35,11 @@ import {
 } from '../files/file-metadata';
 import { recordHelpCompleted, recordHelpPlanEdit } from '../help/help-checklist';
 import { t } from '../i18n/i18n';
-import type { InstalledObjectPlugin } from './workspace-plugins-port';
+import type { InstalledObjectPlugin } from './ports/workspace-plugins-port';
 import type {
   WorkspaceDocumentTemplate,
   WorkspaceTemplatesRuntime,
-} from './workspace-templates-port';
+} from './ports/workspace-templates-port';
 import type { Activity, ObjectRecord } from './workspace-types';
 
 export type WorkspaceRelationChange =

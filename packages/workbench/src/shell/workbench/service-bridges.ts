@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed, ref, shallowReactive, watch, type Ref } from 'vue';
 import { t } from '../../i18n/i18n';
-import { ASSISTANT_TAB_ID } from '../../stores/workspace-assistant-port';
+import { ASSISTANT_TAB_ID } from '../../stores/ports/workspace-assistant-port';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import type { WindowContext } from '../../windows/context';
 import type { useAuxiliaryWindows } from '../../windows/manager';

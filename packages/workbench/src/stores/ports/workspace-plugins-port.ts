@@ -46,10 +46,10 @@ import type {
   WorkspaceRelation,
 } from '@tano/protocol';
 import type { PluginViewHeader } from '@tano/protocol/plugin-sdk';
-import type { useDocumentIndex } from '../documents/document-index';
-import type { OpenDocument } from '../documents/document-session';
-import { resolveOverlayExtension, type WorkbenchOverlaySnapshot, type WorkbenchRuntime } from '../runtime';
-import type { ObjectRecord } from '../workspace/object-record';
+import type { useDocumentIndex } from '../../documents/document-index';
+import type { OpenDocument } from '../../documents/document-session';
+import { resolveOverlayExtension, type WorkbenchOverlaySnapshot, type WorkbenchRuntime } from '../../runtime';
+import type { ObjectRecord } from '../../workspace/object-record';
 import type { WorkspaceDataTableRecordLike } from './workspace-data-table-port';
 
 export const PLUGINS_TAB_ID = 'view:plugins';
