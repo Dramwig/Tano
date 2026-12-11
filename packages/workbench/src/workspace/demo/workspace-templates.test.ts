@@ -1,8 +1,35 @@
 // @vitest-environment jsdom
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { DemoAdapter } from '../adapter';
-import { loadTemplates, nameTemplate, renderTemplate, saveTemplate, templateVariables } from './workspace-templates';
-import { documentTargets } from '@tano/protocol';
+import { builtinTemplates, loadTemplates, materializeTemplate, nameTemplate, renderTemplate, saveTemplate, templateEntryPath, templateVariables, writeTemplateFiles } from './workspace-templates';
+import { documentTargets, parseDataTable } from '@tano/protocol';
+
+it('creates a page with nested sub-pages under a fresh folder, following the folder home setting', async () => {
+  // The demo adapter requires Web Locks once data tables exist.
+  vi.stubGlobal('navigator', Object.create(navigator, { locks: { value: { request: async (_name: string, action: () => unknown) => action() } } }));
+  localStorage.clear(); const adapter = new DemoAdapter();
+  const workspace = await adapter.refresh();
+  const template = builtinTemplates.find(item => item.id === 'project')!;
+  const values = { title: '新官网', date: '2026-12-11', owner: '张三' };
+  const files = materializeTemplate(template, values, 'index.md');
+  expect(files.map(file => file.path)).toContain('会议记录/index.md');
+  // Links into renamed home pages follow the rename; sibling links stay intact.
+  expect(files.find(file => file.path === '复盘.md')!.content).toContain('](index.md)');
+  expect(files.find(file => file.path === 'index.md')!.content).toContain('](会议记录/index.md)');
+  expect(files.find(file => file.path === 'index.md')!.content).toContain('](需求与范围.md)');
+  const entry = templateEntryPath(template, 'index.md');
+  const first = await writeTemplateFiles(adapter, '新官网', files, entry, workspace.id);
+  const second = await writeTemplateFiles(adapter, '新官网', files, entry, workspace.id);
+  expect(first.entry).toBe('新官网/index.md');
+  expect(second.folder).toBe('新官网 2');
+  const tables = await Promise.all([first, second].map(async receipt =>
+    parseDataTable((await adapter.read(`${receipt.folder}/任务看板.table.json`)).content)));
+  expect(tables[0]!.id).not.toBe(tables[1]!.id);
+  expect(tables[0]!.name).toBe('任务看板');
+  expect((await adapter.read(first.entry)).content).toContain('title: "新官网"');
+  await expect(writeTemplateFiles(adapter, '新官网', files, entry, 'other')).rejects.toThrow('工作区已切换');
+  vi.unstubAllGlobals();
+});
 import { parse } from 'yaml';
 
 it('keeps Markdown templates portable and out of user document targets and searches', async () => {

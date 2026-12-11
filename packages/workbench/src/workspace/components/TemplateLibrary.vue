@@ -2,18 +2,28 @@
 import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
 import { t } from '../../i18n/i18n';
 import { computed, inject, nextTick, onMounted, ref, watch } from 'vue';
-import { ArrowRight, Check, Eye, FilePlus2, FileText, Files, LayoutTemplate, Plus, Save, Search, X } from 'lucide-vue-next';
+import { ArrowRight, Check, Eye, FilePlus2, FileText, Files, Folder, LayoutTemplate, Plus, Save, Search, Table2, X } from 'lucide-vue-next';
 import type { MarketplaceBreadcrumbPage } from '../../plugins/workspace-plugins';
 import MarkdownEditor from '@tano/editor';
-import type { FileEntry } from '@tano/protocol';
+import { dataValueText, isDataTableFilePath, parseDataTable } from '@tano/protocol';
+import type { DataField, DataValue, FileEntry } from '@tano/protocol';
+import { optionStyle } from '../../data-tables/data-table-properties';
 import { localDayKey } from '../../plans/calendar';
-import { builtinTemplates, nameTemplate, renderTemplate, templateVariables } from '../demo/workspace-templates';
+import { allTemplateVariables, materializeTemplate, nameTemplate, renderTemplate, templateEntryPath, templateFiles, templateShape } from '../demo/workspace-templates';
 import type { DocumentTemplate } from '../demo/workspace-templates';
-import { filterTemplates, templateCategories, templateDocumentPath, templateInfo, templatePreview } from '../demo/template-catalog';
+import { filterTemplates, orderedBuiltinTemplates, previewTableContent, templateCategories, templateDocumentPath, templateFolderPath, templateInfo, templatePreview, templateStructureLabel } from '../demo/template-catalog';
 import type { TemplateCategory } from '../demo/template-catalog';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { recordHelpCompleted } from '../../help/help-checklist';
 import TemplateThumbnail from './TemplateThumbnail.vue';
+import TemplateCover from './TemplateCover.vue';
+import TemplateBlockPreview from './TemplateBlockPreview.vue';
+import WorkspaceIcon from './WorkspaceIcon.vue';
+import { createHostBlocks } from '../../documents/host-blocks';
+import { appearanceText } from '../../documents/document-appearance';
+import { pageWidthProperty } from '../../documents/page-width';
+import { splitFrontmatter } from '@tano/editor/syntax';
+import { frontmatterValue } from '@tano/editor/frontmatter-display';
 import WorkspaceBreadcrumb from '../../shell/components/sidebar/WorkspaceBreadcrumb.vue';
 import { workbenchTreeMenusKey } from '../../shell/workbench-context';
 
@@ -42,23 +52,90 @@ const mode = ref<'browse' | 'detail' | 'preview' | 'edit'>('browse');
 const busy = ref(false), loading = ref(true), error = ref(''), loadError = ref('');
 const body = ref(''), templateName = ref(''), editBase = ref<DocumentTemplate>();
 const targetPath = ref(''), values = ref<Record<string, string>>({});
-const labels: Record<string, string> = { get title() { return t('标题'); }, get date() { return t('日期 / 周期'); }, get owner() { return t('参与人 / 接手人'); }, get project() { return t('项目 / 目录'); } };
+const labels: Record<string, string> = { get title() { return t('标题'); }, get date() { return t('日期 / 周期'); }, get owner() { return t('负责人 / 参与人'); }, get project() { return t('项目 / 目录'); } };
 const templateLabel = (template: DocumentTemplate) => template.path ? template.name : t(template.name);
-const order = ['meeting', 'weekly', 'project', 'todo', 'study', 'travel', 'handoff'];
-const builtins = [...builtinTemplates].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+const allBuiltins = orderedBuiltinTemplates();
+// Initializing an existing page can only take a single-page template.
+const builtins = props.initialize ? allBuiltins.filter(item => templateShape(item) === 'page') : allBuiltins;
+const builtinById = (id: string) => allBuiltins.find(item => item.id === id)!;
 const visibleBuiltins = computed(() => filterTemplates(builtins, category.value, activeQuery.value));
 const visibleCustom = computed(() => filterTemplates(custom.value, category.value, activeQuery.value));
-const variables = computed(() => templateVariables(selected.value?.content ?? ''));
+const shape = computed(() => (selected.value ? templateShape(selected.value) : 'page'));
+const multiFile = computed(() => shape.value !== 'page');
+const fieldOrder = ['title', 'date', 'owner', 'project'];
+const variables = computed(() => (selected.value ? allTemplateVariables(selected.value) : [])
+  .sort((a, b) => (fieldOrder.indexOf(a) + 1 || 99) - (fieldOrder.indexOf(b) + 1 || 99)));
 const fields = computed(() => variables.value.filter(key => !props.initialize || key !== 'title'));
 const missing = computed(() => variables.value.filter(key => !values.value[key]?.trim()));
 const rendered = computed(() => { try { return renderTemplate(selected.value?.content ?? '', values.value); } catch { return ''; } });
+const folderHome = computed(() => store.workspaceSettings.folderHomeFileName ?? 'README.md');
+/** File of a multi-file template currently shown in the preview. */
+const previewPath = ref('');
+const previewFile = computed(() => selected.value && templateFiles(selected.value).find(file => file.path === previewPath.value));
 const preview = computed(() => {
   if (!selected.value) return '';
-  try { return templatePreview(selected.value, values.value); } catch { return ''; }
+  try { return templatePreview(selected.value, values.value, previewFile.value?.content ?? selected.value.content); } catch { return ''; }
 });
+const previewBlocks = createHostBlocks();
+const previewCover = computed(() => appearanceText(previewFile.value?.content ?? selected.value?.content ?? '', 'cover'));
+/** Pages keep their title in YAML (like real pages), so the preview shows it above the body. */
+const previewTitle = computed(() => {
+  try {
+    const property = frontmatterValue(splitFrontmatter(preview.value).prefix, 'title');
+    return property?.kind === 'text' ? property.value : previewFile.value ? fileName(previewFile.value.path) : '';
+  } catch { return ''; }
+});
+const previewWide = computed(() => pageWidthProperty(previewFile.value?.content ?? selected.value?.content ?? '') === 'full');
+const previewIcon = computed(() => appearanceText(previewFile.value?.content ?? selected.value?.content ?? '', 'icon'));
+const previewTable = computed(() => {
+  const file = previewFile.value;
+  if (!file || !isDataTableFilePath(file.path)) return null;
+  try {
+    const table = parseDataTable(previewTableContent(file.content, values.value));
+    const fields = table.fields.filter(field => field.type !== 'formula');
+    const chips = (field: DataField, value: DataValue | undefined) =>
+      field.type === 'select' || field.type === 'multiselect'
+        ? (Array.isArray(value) ? value : value ? [String(value)] : []).map(option => ({ text: option, style: optionStyle(field, option) }))
+        : null;
+    return {
+      fields,
+      rows: table.rows.map(row => fields.map(field => ({ text: dataValueText(row.values[field.id] ?? null), chips: chips(field, row.values[field.id]) }))),
+      views: table.views.map(view => view.name),
+    };
+  } catch { return null; }
+});
+const fileName = (path: string) => path.split('/').at(-1)!.replace(/\.table\.json$|\.md$/i, '');
+interface StructureRow { key: string; name: string; depth: number; kind: 'page' | 'folder' | 'table'; path?: string; home?: boolean }
+/** Folder rows represent their README home page, matching how the file tree shows folder homes. */
+const structure = computed<StructureRow[]>(() => {
+  if (!selected.value || !multiFile.value) return [];
+  const files = templateFiles(selected.value);
+  const rows: StructureRow[] = [];
+  const rootName = targetPath.value.trim().split('/').at(-1) || templateLabel(selected.value);
+  const parent = (path: string) => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+  const visit = (dir: string, depth: number) => {
+    const home = files.find(file => file.path === (dir ? `${dir}/README.md` : 'README.md'));
+    rows.push({ key: `dir:${dir}`, name: dir ? dir.split('/').at(-1)! : rootName, depth, kind: home ? 'page' : 'folder', path: home?.path, home: !!home });
+    const seen = new Set<string>();
+    for (const file of files) {
+      if (file === home) continue;
+      if (parent(file.path) === dir) {
+        rows.push({ key: file.path, name: fileName(file.path), depth: depth + 1, kind: isDataTableFilePath(file.path) ? 'table' : 'page', path: file.path });
+        continue;
+      }
+      const rest = dir ? (file.path.startsWith(`${dir}/`) ? file.path.slice(dir.length + 1) : '') : file.path;
+      const child = rest.includes('/') ? (dir ? `${dir}/` : '') + rest.split('/')[0] : '';
+      if (child && !seen.has(child)) { seen.add(child); visit(child, depth + 1); }
+    }
+  };
+  visit('', 0);
+  return rows;
+});
+const fileCount = computed(() => (selected.value ? templateFiles(selected.value).length : 0));
 const disabled = computed(() => busy.value || store.workspace?.id !== workspaceId || store.workspace.readOnly);
-const canAdd = computed(() => !disabled.value && !!rendered.value && (!!props.initialize || !!targetPath.value.trim()));
+const canAdd = computed(() => !disabled.value && !!rendered.value && missing.value.length === 0 && (!!props.initialize || !!targetPath.value.trim()));
 const addLabel = computed(() => props.initialize ? t('添加到当前文档') : t('添加到工作区'));
+const pathLabel = computed(() => multiFile.value ? t('新文件夹路径') : t('新文档路径'));
 const breadcrumbPages = computed(() => [
   { id: 'browse', get label() { return t('模板库'); }, icon: LayoutTemplate, current: mode.value === 'browse', disabled: busy.value },
   ...(selected.value && (mode.value === 'detail' || mode.value === 'preview')
@@ -89,7 +166,9 @@ function navigateBreadcrumb(id: string) {
 function choose(template: DocumentTemplate) {
   selected.value = template;
   values.value = { title: props.initialize?.title ?? template.name, date: localDayKey(new Date()), owner: '', project: store.workspace?.name ?? '' };
-  targetPath.value = templateDocumentPath(template.name, store.workspace?.files.map(file => file.path) ?? []);
+  const paths = store.workspace?.files.map(file => file.path) ?? [];
+  targetPath.value = templateShape(template) === 'page' ? templateDocumentPath(template.name, paths) : templateFolderPath(template.name, paths);
+  previewPath.value = template.entry ?? '';
   void navigate('detail');
 }
 function cancelEdit() {
@@ -119,7 +198,11 @@ async function create() {
   busy.value = true; error.value = '';
   try {
     if (props.initialize) await props.initialize.apply(rendered.value);
-    else await store.create(targetPath.value.trim(), false, rendered.value, workspaceId);
+    else if (multiFile.value && selected.value) {
+      const home = folderHome.value;
+      await store.createTemplateFiles(targetPath.value.trim(), materializeTemplate(selected.value, values.value, home),
+        templateEntryPath(selected.value, home), workspaceId);
+    } else await store.create(targetPath.value.trim(), false, rendered.value, workspaceId);
     recordHelpCompleted('use-template'); emit('close');
   } catch (reason) { error.value = reason instanceof Error ? reason.message : String(reason); }
   finally { busy.value = false; }
@@ -135,6 +218,7 @@ function resetToBrowse() {
 function openTemplateById(id?: string) {
   if (!id) return;
   const match = builtins.find(item => item.id === id) ?? custom.value.find(item => item.id === id);
+  // Deep links may target a multi-file template while initializing a page; those stay unavailable.
   if (match) choose(match);
 }
 const embeddedSubPages = computed<MarketplaceBreadcrumbPage[]>(() => [
@@ -182,7 +266,7 @@ onMounted(async () => {
     </header>
 
     <div ref="scroller" class="template-library-scroll" :class="{ 'panel-scrollbar': !embedded }">
-      <main class="template-library-content" :class="{ 'template-preview-content': mode === 'preview' }">
+      <main class="template-library-content" :class="{ 'template-preview-content': mode === 'preview', 'is-wide': mode === 'preview' && previewWide }">
         <div v-if="embedded && initialize" class="template-init-banner" role="status">
           <span>{{ t('正在为「{0}」选择模板', [initialize.title]) }}</span>
           <button type="button" class="template-button" :disabled="busy" @click="emit('close')">{{ t('取消并返回') }}</button>
@@ -207,11 +291,11 @@ onMounted(async () => {
           <div v-if="category === 'all' && !activeQuery.trim()" class="template-collections">
             <button class="template-collection collection-work" @click="category = 'work'">
               <div><strong>{{ t('让工作，有条不紊。') }}</strong><span>{{ t('浏览工作模板') }}<ArrowRight :size="15" /></span></div>
-              <div class="template-collection-pages" aria-hidden="true"><TemplateThumbnail :template="builtins[2]!" /><TemplateThumbnail :template="builtins[0]!" /></div>
+              <div class="template-collection-pages" aria-hidden="true"><TemplateThumbnail :template="builtinById('project')" /><TemplateThumbnail :template="builtinById('meeting')" /></div>
             </button>
             <button class="template-collection collection-life" @click="category = 'life'">
               <div><strong>{{ t('给生活，留一点空间。') }}</strong><span>{{ t('浏览生活模板') }}<ArrowRight :size="15" /></span></div>
-              <div class="template-collection-pages" aria-hidden="true"><TemplateThumbnail :template="builtins[5]!" /><TemplateThumbnail :template="builtins[3]!" /></div>
+              <div class="template-collection-pages" aria-hidden="true"><TemplateThumbnail :template="builtinById('finance')" /><TemplateThumbnail :template="builtinById('reading')" /></div>
             </button>
           </div>
           <section v-if="visibleBuiltins.length" class="template-section" :aria-label="t('精选模板')">
@@ -219,7 +303,7 @@ onMounted(async () => {
             <div class="template-grid">
               <button v-for="item in visibleBuiltins" :key="item.id" class="template-card" :data-template-id="item.id" :aria-label="t('查看{0}模板', [templateLabel(item)])" @click="choose(item)">
                 <TemplateThumbnail :template="item" />
-                <div class="template-card-caption"><div><strong>{{ templateLabel(item) }}</strong><p>{{ templateInfo(item).description }}</p></div><span>{{ t('内置') }}</span></div>
+                <div class="template-card-caption"><div><strong>{{ templateLabel(item) }}</strong><p>{{ templateInfo(item).description }}</p></div><span>{{ templateStructureLabel(item) }}</span></div>
               </button>
             </div>
           </section>
@@ -252,34 +336,78 @@ onMounted(async () => {
           <div v-if="mode === 'preview'" class="template-detail-heading"><h1 tabindex="-1">{{ templateLabel(selected) }}</h1><p>{{ t('模板预览') }}</p></div>
           <div class="template-detail-layout" :class="{ 'is-preview': mode === 'preview' }">
             <div class="template-document-stage" :class="`tone-${templateInfo(selected).tone}`">
+              <div v-if="multiFile && mode === 'preview'" class="template-preview-files" role="group" :aria-label="t('模板包含的文件')">
+                <button v-for="row in structure.filter(item => item.path)" :key="row.key" type="button" :aria-pressed="previewPath === row.path" @click="previewPath = row.path!">
+                  <component :is="row.kind === 'table' ? Table2 : FileText" :size="14" />{{ row.name }}
+                </button>
+              </div>
               <div class="template-document-paper" :aria-label="t('模板内容预览')">
-                <MarkdownEditor :key="selected.id" :model-value="preview" :document-id="`template-preview-${workspaceId}-${selected.id}`" readonly :preferences="{ folding: false, previewMathWhileEditing: true, blankBlockAiShortcut: false }" :show-document-properties="false" :reveal-markdown="false" :resolve-image="() => null" @error="error = $event" />
+                <div v-if="previewTable" class="template-table-preview">
+                  <h2><Table2 :size="18" />{{ fileName(previewPath) }}</h2>
+                  <div class="template-table-views"><span v-for="name in previewTable.views" :key="name">{{ name }}</span></div>
+                  <div class="template-table-scroll">
+                    <table>
+                      <thead><tr><th v-for="field in previewTable.fields" :key="field.id">{{ field.name }}</th></tr></thead>
+                      <tbody><tr v-for="(row, index) in previewTable.rows" :key="index"><td v-for="(cell, cellIndex) in row" :key="cellIndex">
+                        <template v-if="cell.chips"><span v-for="chip in cell.chips" :key="chip.text" class="template-table-chip" :style="chip.style">{{ chip.text }}</span></template>
+                        <template v-else>{{ cell.text }}</template>
+                      </td></tr></tbody>
+                    </table>
+                  </div>
+                  <p>{{ t('数据表：可切换表格、看板和卡片视图，字段与公式可以继续调整。') }}</p>
+                </div>
+                <template v-else>
+                <div v-if="previewCover || previewIcon" class="template-paper-appearance" :class="{ 'has-cover': previewCover }">
+                  <TemplateCover v-if="previewCover" class="template-paper-cover" :cover="previewCover" />
+                  <span v-if="previewIcon" class="template-paper-icon"><WorkspaceIcon :icon="previewIcon" :size="46" /></span>
+                </div>
+                <h2 v-if="previewTitle" class="template-paper-title">{{ previewTitle }}</h2>
+                <MarkdownEditor :block-renderers="previewBlocks.renderers" :key="`${selected.id}:${previewPath}`" :model-value="preview" :document-id="`template-preview-${workspaceId}-${selected.id}`" readonly :preferences="{ folding: false, previewMathWhileEditing: true, blankBlockAiShortcut: false }" :show-document-properties="false" :reveal-markdown="false" :resolve-image="() => null" @error="error = $event" />
+                </template>
               </div>
             </div>
             <aside v-if="mode === 'detail'" class="template-detail-sidebar" :aria-label="t('使用模板')">
               <div class="template-detail-heading"><span class="template-detail-category" :class="`tone-${templateInfo(selected!).tone}`">{{ templateCategories.find(item => item.id === templateInfo(selected!).category)?.label }}</span><h1 tabindex="-1">{{ templateLabel(selected) }}</h1><p>{{ templateInfo(selected).description }}</p></div>
               <div class="template-author"><FileText :size="15" />{{ selected.path ? t('当前工作区 · 自定义模板') : t('同页 · 内置模板') }}</div>
+              <section v-if="multiFile" class="template-structure" :aria-label="t('模板结构')">
+                <h2>{{ shape === 'pages' ? t('页面与子页面') : t('文件夹结构') }}<span>{{ t('{0} 项', [fileCount]) }}</span></h2>
+                <ul>
+                  <li v-for="row in structure" :key="row.key" :style="{ '--depth': row.depth }">
+                    <button v-if="row.path" type="button" :class="{ selected: previewPath === row.path }" :aria-current="previewPath === row.path ? 'true' : undefined" @click="previewPath = row.path!">
+                      <component :is="row.kind === 'table' ? Table2 : row.home ? Folder : FileText" :size="14" /><span>{{ row.name }}</span>
+                    </button>
+                    <div v-else class="template-structure-folder"><Folder :size="14" /><span>{{ row.name }}</span></div>
+                  </li>
+                </ul>
+              </section>
               <form @submit.prevent="create">
                 <button type="submit" class="template-button template-button-primary template-wide" :disabled="!canAdd"><FilePlus2 :size="17" />{{ busy ? t('正在添加…') : addLabel }}</button>
                 <button type="button" class="template-button template-wide" @click="navigate('preview')"><Eye :size="17" />{{ t('预览模板') }}</button>
                 <p v-if="initialize" class="template-target"><span>{{ t('添加到「') }}{{ initialize.title }}{{ t('」，保留当前标题和文档属性。') }}</span></p>
+                <p v-else-if="multiFile" class="template-target"><span>{{ t('在当前工作区创建一个文件夹，共 {0} 个文件。', [fileCount]) }}</span></p>
                 <p v-else class="template-target"><span>{{ t('在当前工作区创建一篇新文档。') }}</span></p>
                 <div v-if="fields.length || !initialize" class="template-fields">
                   <h2>{{ t('填写模板信息') }}</h2>
                   <label v-for="key in fields" :key="key">{{ labels[key] ?? key }}<input v-model="values[key]" :aria-label="labels[key] ?? key" :disabled="disabled" required :placeholder="t('填写{0}', [labels[key] ?? key])" /></label>
-                  <label v-if="!initialize">{{ t('新文档路径') }}<input v-model="targetPath" required :disabled="disabled" /></label>
+                  <label v-if="!initialize">{{ pathLabel }}<input v-model="targetPath" required :disabled="disabled" /></label>
                 </div>
                 <p v-if="missing.length" class="template-hint">{{ t('填写') }}{{ missing.map(key => labels[key] ?? key).join('、') }}{{ t('后即可添加。') }}</p>
                 <p v-if="error" class="template-error" role="alert">{{ error }}</p>
               </form>
-              <div class="template-about"><h2>{{ t('关于这个模板') }}</h2><p><Check :size="14" />{{ t('添加后可自由编辑内容') }}</p><p><Check :size="14" />{{ t('以 Markdown 文档保存在工作区') }}</p></div>
-              <button class="template-customize" :disabled="disabled" @click="edit()">{{ selected.path ? t('编辑模板') : t('自定义这个模板') }}<ArrowRight :size="15" /></button>
+              <div class="template-about"><h2>{{ t('关于这个模板') }}</h2><p><Check :size="14" />{{ t('添加后可自由编辑内容') }}</p>
+                <p v-if="shape === 'pages'"><Check :size="14" />{{ t('子页面以文件夹首页组织，可继续新建子文档') }}</p>
+                <p v-else-if="multiFile"><Check :size="14" />{{ t('页面与数据表按文件夹组织，可自由调整') }}</p>
+                <p v-else><Check :size="14" />{{ t('以 Markdown 文档保存在工作区') }}</p></div>
+              <button v-if="!multiFile" class="template-customize" :disabled="disabled" @click="edit()">{{ selected.path ? t('编辑模板') : t('自定义这个模板') }}<ArrowRight :size="15" /></button>
             </aside>
           </div>
           <p v-if="mode === 'preview'" class="template-library-note">{{ t('模板预览 · 只读，尚未添加到文档') }}</p>
         </template>
       </main>
     </div>
+    <Teleport v-for="[id, slot] in previewBlocks.slots" :key="id" :to="slot.element">
+      <TemplateBlockPreview v-if="selected" :context="slot.context" :files="templateFiles(selected)" :document-path="previewFile?.path || selected.entry || ''" :values="values" />
+    </Teleport>
   </section>
 </template>
 
@@ -364,11 +492,47 @@ onMounted(async () => {
 .template-document-stage.tone-blue, .template-detail-category.tone-blue { --template-tint: #9aadc2; } .template-document-stage.tone-sand, .template-detail-category.tone-sand { --template-tint: #d7c5a2; } .template-document-stage.tone-lavender, .template-detail-category.tone-lavender { --template-tint: #b2a8c3; }
 .template-document-paper { min-height: 720px; padding: 44px 40px 56px; border-radius: 6px 6px 0 0; background: var(--paper); box-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 12px 32px -16px rgb(0 0 0 / 16%); overflow: hidden; overflow-wrap: anywhere; }
 .template-document-paper :deep(.tano-editor) { min-height: 0; }
+/* Cover runs full-bleed across the paper; the icon overlaps its lower edge like a page. */
+.template-paper-appearance { margin: -44px -40px 18px; }
+.template-paper-appearance:not(.has-cover) { margin: -8px 0 10px; }
+.template-paper-cover { height: 168px; }
+.template-library .template-paper-title { margin: 6px 0 18px; font-size: 28px; line-height: 1.3; font-weight: 700; letter-spacing: -.4px; }
+.is-preview .template-library .template-paper-title, .is-preview .template-paper-title { font-size: 34px; }
+.template-paper-appearance.has-cover .template-paper-icon { display: block; margin: -30px 0 0 40px; position: relative; line-height: 1; }
+.is-preview .template-paper-appearance { margin: -52px -60px 22px; }
+.is-preview .template-paper-appearance.has-cover .template-paper-icon { margin-left: 60px; }
+.is-preview .template-paper-cover { height: 220px; }
 .template-document-paper :deep(.ProseMirror) { min-height: 0; font-size: 13px; line-height: 1.8; padding: 0; }
 .template-document-paper :deep(.ProseMirror h1) { font-size: 25px; margin: 0 0 22px; }
 .template-document-paper :deep(.ProseMirror h2) { font-size: 17px; margin: 26px 0 12px; }
 .template-document-paper :deep(.ProseMirror h3) { font-size: 15px; }
 .template-document-paper :deep(.ProseMirror table) { font-size: 12px; }
+.template-structure { margin: -6px 0 24px; }
+.template-structure h2 { display: flex; align-items: baseline; justify-content: space-between; font-size: 12px; margin-bottom: 8px; }
+.template-structure h2 span { color: var(--muted); font-size: 11px; font-weight: 400; }
+.template-structure ul { margin: 0; padding: 6px; list-style: none; border-radius: 10px; background: var(--surface); }
+.template-structure li { padding-left: calc(var(--depth) * 16px); }
+.template-structure button, .template-structure-folder { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); font-size: 12.5px; text-align: left; }
+.template-structure span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.template-structure svg { flex-shrink: 0; color: var(--muted); }
+.template-structure button:hover { background: var(--hover); color: var(--text); }
+.template-structure button.selected { background: var(--paper); color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgb(0 0 0 / 6%); }
+.template-structure-folder { color: var(--muted); }
+.template-preview-files { display: flex; flex-wrap: wrap; gap: 6px; margin: -16px 0 16px; }
+.template-preview-files button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--paper) 55%, transparent); color: var(--text-secondary); font-size: 12px; }
+.template-preview-files button:hover { background: var(--paper); color: var(--text); }
+.template-preview-files button[aria-pressed='true'] { background: var(--paper); color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgb(0 0 0 / 6%); }
+.template-table-preview h2 { display: flex; align-items: center; gap: 9px; font-size: 22px; line-height: 1.4; margin-bottom: 14px; }
+.template-table-preview h2 svg { color: var(--muted); }
+.template-table-views { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.template-table-views span { padding: 6px 10px; color: var(--muted); font-size: 12px; }
+.template-table-views span:first-child { color: var(--text); font-weight: 500; box-shadow: inset 0 -2px 0 var(--text); }
+.template-table-scroll { overflow-x: auto; }
+.template-table-preview table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.template-table-preview th, .template-table-preview td { height: 32px; padding: 0 10px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.template-table-preview th { color: var(--muted); font-weight: 500; }
+.template-table-chip { display: inline-block; margin-right: 4px; padding: 0 7px; border-radius: 4px; font-size: 11.5px; line-height: 20px; }
+.template-table-preview > p { margin-top: 16px; color: var(--muted); font-size: 12px; }
 .template-detail-sidebar { position: sticky; top: 16px; min-width: 0; padding-top: 4px; }
 .template-detail-sidebar .template-detail-heading { margin: 0 0 16px; }
 .template-detail-category { --template-tint: #9db7a8; display: inline-flex; align-items: center; height: 22px; padding: 0 9px; margin-bottom: 14px; border-radius: 999px; background: color-mix(in srgb, var(--template-tint) 22%, var(--paper)); color: var(--text-secondary); font-size: 11.5px; font-weight: 500; }
@@ -400,6 +564,8 @@ onMounted(async () => {
 .template-preview-content { max-width: 950px; }
 .is-preview .template-document-paper { padding: 52px 60px 64px; }
 .template-library-content.template-preview-content { max-width: 950px; }
+/* Templates that declare `width: full` are previewed at the width they were laid out for. */
+.template-library-content.template-preview-content.is-wide { max-width: 1320px; }
 .is-preview .template-document-paper :deep(.ProseMirror) { font-size: 15px; }
 .template-edit-form { display: grid; gap: 20px; max-width: 760px; }
 .template-edit-form textarea { resize: vertical; min-height: 280px; font-family: var(--font-mono); font-size: 12px; line-height: 1.8; }
@@ -416,6 +582,9 @@ onMounted(async () => {
   .template-detail-layout { grid-template-columns: minmax(0, 1fr) 235px; gap: 22px; }
   .template-document-stage { padding: 20px 20px 0; }
   .template-document-paper { padding: 24px 20px 36px; }
+  .template-paper-appearance { margin: -24px -20px 16px; }
+  .template-paper-appearance.has-cover .template-paper-icon { margin-left: 20px; }
+  .template-paper-cover { height: 120px; }
   .template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (max-width: 600px) {
@@ -437,6 +606,8 @@ onMounted(async () => {
   .template-document-stage { width: 100%; padding: 14px 14px 0; }
   .template-detail-sidebar { position: static; }
   .template-document-paper, .is-preview .template-document-paper { padding: 24px 20px 36px; }
+  .is-preview .template-paper-appearance { margin: -24px -20px 16px; }
+  .is-preview .template-paper-appearance.has-cover .template-paper-icon { margin-left: 20px; }
   .template-custom-empty { flex-wrap: wrap; padding: 22px; }
   .template-custom-empty > div { min-width: 160px; }
   .template-button { min-height: 38px; }

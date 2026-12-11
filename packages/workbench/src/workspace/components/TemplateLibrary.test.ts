@@ -27,10 +27,10 @@ async function mount(props = {}) {
 beforeEach(() => {
   onClose.mockReset();
   mock.store = reactive({
-    workspaceSettings: { icon: '' }, isDemo: false, isWeb: false,
+    workspaceSettings: { icon: '', folderHomeFileName: 'index.md' }, isDemo: false, isWeb: false,
     workspace: { id: 'workspace', name: '测试工作区', files: [{ id: 'weekly', name: '周报.md', path: '周报.md', kind: 'file' }], readOnly: false },
     templates: vi.fn().mockResolvedValue({ templates: [], errors: [] }),
-    writeTemplate: vi.fn(), create: vi.fn().mockResolvedValue(undefined),
+    writeTemplate: vi.fn(), create: vi.fn().mockResolvedValue(undefined), createTemplateFiles: vi.fn().mockResolvedValue(undefined),
   });
 });
 afterEach(() => { app?.unmount(); root?.remove(); });
@@ -65,10 +65,10 @@ it('opens details and a rendered read-only preview without creating or modifying
   await click('查看会议纪要模板');
   expect(button('添加到工作区').disabled).toBe(true);
   await click('预览模板');
-  expect(root.querySelector('.preview-stub')?.textContent).toContain('参与人：待补充');
+  expect(root.querySelector('.preview-stub')?.textContent).toContain('**参与人** 待补充');
   expect(root.querySelector('aside')).toBeNull();
   await click('会议纪要');
-  await fill('参与人 / 接手人', '张三');
+  await fill('负责人 / 参与人', '张三');
   expect(button('添加到工作区').disabled).toBe(false);
   expect(mock.store.create).not.toHaveBeenCalled();
   expect(mock.store.writeTemplate).not.toHaveBeenCalled();
@@ -77,13 +77,13 @@ it('opens details and a rendered read-only preview without creating or modifying
 it('applies to the captured blank document and keeps errors visible if the document changes', async () => {
   const apply = vi.fn().mockImplementationOnce(() => { throw new Error('文档已变化，现有内容已保留'); });
   await mount({ initialize: { title: '我的标题', apply } });
-  await click('查看会议纪要模板'); await fill('参与人 / 接手人', '张三');
+  await click('查看会议纪要模板'); await fill('负责人 / 参与人', '张三');
   await click('添加到当前文档');
   expect(root.querySelector('[role="alert"]')?.textContent).toContain('现有内容已保留');
   expect(onClose).not.toHaveBeenCalled();
   await click('添加到当前文档');
-  expect(apply).toHaveBeenLastCalledWith(expect.stringContaining('# 我的标题'));
-  expect(apply).toHaveBeenLastCalledWith(expect.stringContaining('参与人：张三'));
+  expect(apply).toHaveBeenLastCalledWith(expect.stringContaining('title: "我的标题"'));
+  expect(apply).toHaveBeenLastCalledWith(expect.stringContaining('**参与人** 张三'));
   expect(mock.store.create).not.toHaveBeenCalled();
   expect(onClose).toHaveBeenCalledOnce();
 });
@@ -102,7 +102,7 @@ it('creates a new document with an unused suggested path and prevents repeated s
 
 it('filters the gallery, reports empty results and restores browsing', async () => {
   await mount(); await click('学习');
-  expect(root.querySelectorAll('.template-card')).toHaveLength(1);
+  expect(root.querySelectorAll('.template-card')).toHaveLength(4);
   await fill('搜索模板', '找不到的模板');
   expect(root.textContent).toContain('没有找到匹配的模板');
   await click('查看全部模板');
@@ -126,4 +126,29 @@ it('blocks writes when the original workspace becomes read-only', async () => {
   mock.store.workspace.readOnly = true; await settle();
   expect(button('添加到工作区').disabled).toBe(true);
   await click('添加到工作区'); expect(mock.store.create).not.toHaveBeenCalled();
+});
+
+it('shows the structure of a page with sub-pages, previews each file and creates them as one folder', async () => {
+  await mount(); await click('查看项目空间模板');
+  const tree = root.querySelector('section[aria-label="模板结构"]')!;
+  expect(tree.textContent).toContain('会议记录');
+  expect(tree.textContent).toContain('任务看板');
+  await click('任务看板');
+  expect(root.querySelector('.template-table-preview th')?.textContent).toBe('任务');
+  await click('启动会');
+  expect(root.querySelector('.template-paper-title')?.textContent).toBe('启动会');
+  expect(button('添加到工作区').disabled).toBe(true);
+  await fill('负责人 / 参与人', '张三');
+  await click('添加到工作区');
+  expect(mock.store.create).not.toHaveBeenCalled();
+  const [folder, files, entry, workspace] = mock.store.createTemplateFiles.mock.calls[0]!;
+  expect([folder, entry, workspace]).toEqual(['项目空间', 'index.md', 'workspace']);
+  expect(files.map((file: { path: string }) => file.path)).toContain('会议记录/index.md');
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
+it('offers only single-page templates when initializing an existing page', async () => {
+  await mount({ initialize: { title: '我的标题', apply: vi.fn() } });
+  expect(root.querySelector('[data-template-id="project"]')).toBeNull();
+  expect(root.querySelector('[data-template-id="meeting"]')).not.toBeNull();
 });

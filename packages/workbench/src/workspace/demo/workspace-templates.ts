@@ -1,18 +1,116 @@
-import { isTemplatePath, newShortId, templateDirectory } from '@tano/protocol';
+import { isDataTableFilePath, isTemplatePath, newShortId, parentPath, pathKey, templateDirectory, validatePath } from '@tano/protocol';
 import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano/protocol';
 import { headings, mergeMarkdown } from '@tano/markdown';
 import { Document, isMap, parseDocument, visit } from 'yaml';
 
-export interface DocumentTemplate { id: string; name: string; content: string; path?: string; snapshot?: FileSnapshot }
-export const builtinTemplates: DocumentTemplate[] = [
-  { id: 'meeting', name: '会议纪要', content: '# {{title}}\n\n日期：{{date}}\n\n参与人：{{owner}}\n\n## 议题\n\n- 本次会议需要讨论的问题\n\n## 决定\n\n记录达成共识的结论。\n\n## 行动项\n\n- [ ] 明确下一步与负责人\n\n## 依据\n\n补充相关文档与参考资料。\n' },
-  { id: 'weekly', name: '周报', content: '# {{title}}\n\n周期：{{date}}\n\n项目：{{project}}\n\n## 已完成\n\n- 本周完成的工作与成果\n\n## 待处理\n\n- [ ] 下周需要推进的事项\n\n## 逾期\n\n记录延期事项与调整计划。\n\n## 阻塞\n\n需要哪些支持或协作？\n\n## 来源与依据\n\n补充相关文档与参考资料。\n' },
-  { id: 'handoff', name: '交接', content: '# {{title}}\n\n日期：{{date}}\n\n接手人：{{owner}}\n\n## 当前进展\n\n概括目前的状态与已完成的工作。\n\n## 未完成事项\n\n- [ ] 需要继续跟进的任务\n\n## 验收要求\n\n记录完成标准与注意事项。\n\n## 相关文档与任务\n\n补充接手时需要的资料。\n' },
-  { id: 'project', name: '项目计划', content: '# {{title}}\n\n项目：{{project}}\n日期：{{date}}\n\n## 项目目标\n\n希望解决什么问题？如何判断项目成功？\n\n## 里程碑\n\n- [ ] 明确需求与范围\n- [ ] 完成第一版方案\n- [ ] 验收与复盘\n\n## 任务分工\n\n| 任务 | 负责人 | 截止日期 |\n| --- | --- | --- |\n| 确认项目范围 | 待分配 | 待确定 |\n\n## 风险与应对\n\n## 相关资料\n' },
-  { id: 'todo', name: '待办清单', content: '# {{title}}\n\n日期：{{date}}\n\n## 今天要做\n\n- [ ] 最重要的一件事\n- [ ] 第二项待办\n- [ ] 第三项待办\n\n## 稍后处理\n\n- [ ] 待安排的事项\n\n## 备注\n\n记录需要跟进的细节。\n' },
-  { id: 'study', name: '学习笔记', content: '# {{title}}\n\n日期：{{date}}\n\n## 核心观点\n\n用自己的话概括这次学到的内容。\n\n## 知识整理\n\n- 关键概念\n- 例子与应用\n- 和已有知识的联系\n\n## 我的疑问\n\n## 下一步\n\n- [ ] 回顾笔记\n- [ ] 尝试在实践中应用\n\n## 参考资料\n' },
-  { id: 'travel', name: '旅行计划', content: '# {{title}}\n\n出发日期：{{date}}\n\n## 行程安排\n\n| 日期 | 目的地 | 安排 |\n| --- | --- | --- |\n| 第一天 | 待确定 | 出发与入住 |\n| 第二天 | 待确定 | 自由探索 |\n\n## 准备清单\n\n- [ ] 证件与车票\n- [ ] 住宿预订\n- [ ] 衣物与日用品\n- [ ] 充电器与常用药品\n\n## 预算\n\n## 旅行备忘\n' },
-];
+/**
+ * - page: one Markdown document.
+ * - pages: a page with nested sub-pages (folder whose home page is `README.md`).
+ * - folder: a directory structure; the entry file is opened after creation.
+ */
+export type TemplateShape = 'page' | 'pages' | 'folder';
+/** Paths are relative to the template root. `README.md` is mapped to the workspace's folder home name. */
+export interface TemplateFile { path: string; content: string }
+export interface DocumentTemplate {
+  id: string; name: string;
+  /** Entry page; for multi-file templates this is also the first preview and the search body. */
+  content: string;
+  path?: string; snapshot?: FileSnapshot;
+  shape?: TemplateShape;
+  /** All files of a multi-file template, including the entry page. */
+  files?: TemplateFile[];
+  /** Path of the entry page inside `files`. */
+  entry?: string;
+}
+export { builtinTemplates } from './builtin-templates';
+
+export const templateShape = (template: DocumentTemplate): TemplateShape =>
+  template.files?.length ? template.shape ?? 'folder' : 'page';
+export function templateFiles(template: DocumentTemplate): TemplateFile[] {
+  return template.files?.length ? template.files : [{ path: '', content: template.content }];
+}
+export const isTemplatePage = (file: TemplateFile) => !file.path || /\.md$/i.test(file.path);
+/** Variables used anywhere in the template, so one form fills every page. */
+export function allTemplateVariables(template: DocumentTemplate) {
+  return [...new Set(templateFiles(template).filter(isTemplatePage).flatMap(file => templateVariables(file.content)))];
+}
+const homeTemplateName = 'README.md';
+function mapHome(path: string, home: string) {
+  const parts = path.split('/');
+  if (home && parts.at(-1) === homeTemplateName) parts[parts.length - 1] = home;
+  return parts.join('/');
+}
+/**
+ * Render every file of a multi-file template. Folder home pages follow the workspace setting and
+ * relative links are rewritten to match. Table identities are assigned when written.
+ */
+export function materializeTemplate(template: DocumentTemplate, values: Record<string, string>, folderHome = homeTemplateName) {
+  const home = folderHome || homeTemplateName;
+  return templateFiles(template).map(file => {
+    const path = mapHome(file.path, home);
+    if (!isTemplatePage(file)) return { path, content: renderTemplateTable(file.content, values) };
+    const rendered = renderTemplate(file.content, values);
+    // Built-in templates link home pages as `](README.md)` or `](dir/README.md#x)`; keep other links readable as authored.
+    return { path, content: home === homeTemplateName ? rendered
+      : rendered.replace(/\]\(((?:[^()\s]*\/)?)README\.md((?:#[^()\s]*)?)\)/g, (_, dir: string, hash: string) => `](${dir}${home}${hash})`) };
+  });
+}
+/** Fill `{{field}}` placeholders inside a table template's JSON strings (e.g. sample dates). */
+export function renderTemplateTable(content: string, values: Record<string, string>) {
+  return content.replace(/\{\{([a-zA-Z][a-zA-Z0-9_]{0,39})\}\}/g, (match, key: string) =>
+    values[key] === undefined ? match : JSON.stringify(values[key]).slice(1, -1));
+}
+export const templateEntryPath = (template: DocumentTemplate, folderHome = homeTemplateName) =>
+  mapHome(template.entry ?? templateFiles(template)[0]!.path, folderHome || homeTemplateName);
+
+export interface TemplateReceipt { folder: string; paths: string[]; entry: string }
+/**
+ * Create a multi-file template below a new, unoccupied folder. Never overwrites existing entries;
+ * a numeric suffix is added to the folder name instead.
+ */
+export async function writeTemplateFiles(
+  adapter: WorkspaceAdapter, folderPath: string, files: TemplateFile[], entry: string, expectedWorkspaceId: string,
+): Promise<TemplateReceipt> {
+  const requested = folderPath.trim().replace(/^\/+|\/+$/g, '');
+  if (!requested || validatePath(requested)) throw new Error('请输入有效的文件夹路径');
+  const workspace = await adapter.refresh();
+  if (workspace.id !== expectedWorkspaceId) throw new Error('工作区已切换，请重新选择模板');
+  if (workspace.readOnly) throw new Error('你在此工作区只有阅读权限');
+  const occupied = new Set(workspace.files.map(file => pathKey(file.path)));
+  let folder = requested;
+  for (let index = 2; occupied.has(pathKey(folder)); index++) folder = `${requested} ${index}`;
+  const paths = files.map(file => `${folder}/${file.path}`);
+  if (paths.some(path => validatePath(path))) throw new Error('模板路径无效，请缩短文件夹名称');
+  const ids = new Set(workspace.files.map(file => file.id));
+  const virtualFolders = adapter.mode === 'web';
+  const directories = new Set<string>();
+  async function ensureFolder(path: string) {
+    if (virtualFolders || !path) return;
+    const parts = path.split('/');
+    for (let index = 1; index <= parts.length; index++) {
+      const directory = parts.slice(0, index).join('/');
+      if (directories.has(directory)) continue;
+      if (!workspace.files.some(file => file.kind === 'directory' && pathKey(file.path) === pathKey(directory)))
+        await adapter.createFolder(directory);
+      directories.add(directory);
+    }
+  }
+  await ensureFolder(folder);
+  const written: string[] = [];
+  for (const [index, file] of files.entries()) {
+    const path = paths[index]!;
+    let content = file.content;
+    if (isDataTableFilePath(path)) {
+      const id = adapter.reserveObjectId ? await adapter.reserveObjectId([...ids]) : newShortId(ids);
+      ids.add(id);
+      content = JSON.stringify({ ...JSON.parse(content), id, name: path.split('/').at(-1)!.replace(/\.table\.json$/i, '') }, null, 2) + '\n';
+    }
+    await ensureFolder(parentPath(path));
+    await adapter.create(path, content);
+    written.push(path);
+  }
+  return { folder, paths: written, entry: `${folder}/${entry}` };
+}
 function header(content: string) {
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(content);
   if (!match) return { document: new Document(), body: content };
