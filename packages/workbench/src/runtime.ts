@@ -9,6 +9,7 @@ import type { AttachmentService } from './files/attachments';
 import type { SettingsPageId } from './settings/settings-window';
 import type { PluginRuntimeServices } from './plugins/host';
 import type { ImportAccountHost } from './import/account/types';
+import type { WorkspaceImportWriter } from './stores/workspace-import-port';
 import type { DocumentSyncStatus } from './documents/document-status';
 import type { WorkbenchKernelBridge } from './kernel/bridge';
 
@@ -207,6 +208,8 @@ export interface WorkbenchRuntime {
   plugins?: PluginRuntimeServices;
   /** Optional account-import backend; desktop uses its native credential boundary by default. */
   accountImports?: ImportAccountHost;
+  /** Optional lazy workspace import writer fallback used when `tano.import` is not loaded via kernel (e.g. unit tests). */
+  importWriter?: WorkspaceImportWriter;
   native: boolean;
   mobile: boolean;
   /** Optional stateless overlay hook available before workspace store initialization. */
@@ -293,7 +296,20 @@ export function resolveWorkbenchUiTreeHost(
 }
 export function configureWorkbench(pinia: Pinia, runtime: WorkbenchRuntime) {
   if (runtimes.has(pinia)) throw new Error('工作台实例已配置；切换存储请创建新实例');
-  runtimes.set(pinia, runtime);
+  const defaultImportWriter: WorkspaceImportWriter = async (
+    adapter,
+    prepared,
+    folderName,
+    expectedWorkspaceId,
+    options,
+  ) => {
+    const { writeWorkspaceImport } = await import('./import/workspace-import');
+    return writeWorkspaceImport(adapter, prepared, folderName, expectedWorkspaceId, options);
+  };
+  runtimes.set(pinia, {
+    ...runtime,
+    importWriter: runtime.importWriter ?? defaultImportWriter,
+  });
   if (runtime.documentCoverBaseUrl) customCoverBaseUrlCount++;
   if (runtime.native && !runtime.mobile) {
     void import('./assistant/agents/live-bridge')
