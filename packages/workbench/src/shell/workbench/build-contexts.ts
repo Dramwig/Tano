@@ -17,7 +17,7 @@ import type { WorkbenchActions, WorkbenchExtensions } from '../../runtime';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import type { WindowContext } from '../../windows/context';
 import type { useAuxiliaryWindows } from '../../windows/manager';
-import type { ImportRecord } from '../../workspace/components/ImportPanel.vue';
+import type { ImportRecord } from '../../import/components/ImportPanel.vue';
 import type { WorkbenchCommand } from '../navigation/command-palette';
 import type { useWorkbenchEntryNavigation } from './entry-navigation';
 import type { createWorkbenchServiceBridges } from './service-bridges';

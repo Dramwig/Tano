@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest';
-import { DemoAdapter } from './adapter';
+import { DemoAdapter } from '../workspace/adapter';
 import { rewriteImportLinks, writeWorkspaceImport } from './workspace-import';
-import type { PreparedImport } from '../documents/io/document-import';
+import type { PreparedImport } from './document-import';
 
 let adapter: DemoAdapter;
 beforeEach(() => { localStorage.clear(); adapter = new DemoAdapter(); });
@@ -35,7 +35,7 @@ it('rewrites reference definitions and Obsidian links while preserving code and 
 });
 
 it('remaps Roam cross-page references to the generated page filenames', async () => {
-  const { prepareImport } = await import('../documents/io/document-import');
+  const { prepareImport } = await import('./document-import');
   const bytes = new TextEncoder().encode(JSON.stringify([{ title: 'First', children: [{ string: '[[Second]]' }] }, { title: 'Second', children: [] }]));
   const file = new File([bytes], 'Roam.json');
   Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.buffer });

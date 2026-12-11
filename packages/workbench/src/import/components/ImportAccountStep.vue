@@ -3,10 +3,10 @@ import { t } from '../../i18n/i18n';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { Check, ChevronRight, Globe2, LoaderCircle, Unplug } from 'lucide-vue-next';
 import { useWorkbenchRuntime } from '../../runtime';
-import { createAccountImportService } from '../../account-import/service';
-import { nativeImportHost } from '../../account-import/native';
-import type { ImportAccount, ImportCapability, ImportProviderId, ImportResource } from '../../account-import/types';
-import type { PreparedImport } from '../../documents/io/document-import';
+import { createAccountImportService } from '../account/service';
+import { nativeImportHost } from '../account/native';
+import type { ImportAccount, ImportCapability, ImportProviderId, ImportResource } from '../account/types';
+import type { PreparedImport } from '../document-import';
 
 const props = defineProps<{ provider: { id: ImportProviderId; name: string; detail: string; icon: string; color: string; accept: string } }>();
 const emit = defineEmits<{ file: []; prepared: [result: PreparedImport, sourceCount: number] }>();

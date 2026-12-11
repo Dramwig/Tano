@@ -1,4 +1,4 @@
-import { nativeInvoke as invoke } from '../platform/native-bridge';
+import { nativeInvoke as invoke } from '../../platform/native-bridge';
 import type { ImportAccountHost, ImportAccount, ImportCapability, ImportResponse } from './types';
 
 export function nativeImportHost(): ImportAccountHost {

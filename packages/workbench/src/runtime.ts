@@ -8,7 +8,7 @@ import type { CommentAuthor } from './workspace/workspace-comments';
 import type { AttachmentService } from './files/attachments';
 import type { SettingsPageId } from './settings/settings-window';
 import type { PluginRuntimeServices } from './plugins/host';
-import type { ImportAccountHost } from './account-import/types';
+import type { ImportAccountHost } from './import/account/types';
 import type { DocumentSyncStatus } from './documents/document-status';
 import type { WorkbenchKernelBridge } from './kernel/bridge';
 

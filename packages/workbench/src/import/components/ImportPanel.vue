@@ -28,13 +28,13 @@ import jiraIcon from '../../assets/import-icons/jira.svg?raw';
 import mondayIcon from '../../assets/import-icons/monday.svg?raw';
 import quipIcon from '../../assets/import-icons/quip.svg?raw';
 import googleDocsIcon from '../../assets/import-icons/googledocs.svg?raw';
-import { importAccept, prepareImport } from '../../documents/io/document-import';
-import type { PreparedImport, ImportIssue } from '../../documents/io/document-import';
+import { importAccept, prepareImport } from '../document-import';
+import type { PreparedImport, ImportIssue } from '../document-import';
 import type { ImportReceipt } from '../workspace-import';
 import type { AttachmentService } from '../../files/attachments';
 import { useWorkspaceStore } from '../../stores/workspace';
 import ImportAccountStep from './ImportAccountStep.vue';
-import type { ImportProviderId } from '../../account-import/types';
+import type { ImportProviderId } from '../account/types';
 
 export interface ImportRecord extends ImportReceipt { id: string; time: number; workspaceId: string; sourceCount: number }
 type ImportEntry = { path: string; name: string; depth: number; kind: 'folder' | 'file' };

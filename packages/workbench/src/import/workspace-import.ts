@@ -6,8 +6,8 @@ import remarkGfm from 'remark-gfm';
 import { toMarkdown } from 'mdast-util-to-markdown';
 import type { Nodes } from 'mdast';
 import { splitFrontmatter } from '@tano/editor/syntax';
-import { importLimits } from '../documents/io/document-import';
-import type { PreparedImport, ImportIssue } from '../documents/io/document-import';
+import { importLimits } from './document-import';
+import type { PreparedImport, ImportIssue } from './document-import';
 
 const parser = unified().use(remarkParse).use(remarkGfm);
 

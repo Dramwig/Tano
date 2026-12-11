@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { configureWorkbench } from '../../runtime';
-import { DemoAdapter } from '../adapter';
+import { DemoAdapter } from '../../workspace/adapter';
 import { useWorkspaceStore } from '../../stores/workspace';
 import ImportPanel from './ImportPanel.vue';
 import type { ImportRecord } from './ImportPanel.vue';

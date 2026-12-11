@@ -3,9 +3,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick } from 'vue';
 import { createPinia, disposePinia } from 'pinia';
 import { configureWorkbench } from '../../runtime';
-import { DemoAdapter } from '../adapter';
+import { DemoAdapter } from '../../workspace/adapter';
 import ImportAccountStep from './ImportAccountStep.vue';
-import type { ImportAccountHost, ImportProviderId } from '../../account-import/types';
+import type { ImportAccountHost, ImportProviderId } from '../account/types';
 
 let app: ReturnType<typeof createApp> | undefined;
 let pinia: ReturnType<typeof createPinia>;
