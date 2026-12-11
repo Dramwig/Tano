@@ -55,6 +55,7 @@ export interface FileTreeControllerDeps {
   revealFileTree?: () => void;
   openEntry: (file: FileEntry, newTab?: boolean) => Promise<void>;
   openImport: () => void;
+  openTemplateLibrary?: () => void;
   createNewEntry: (kind: 'document' | 'folder' | 'table', parent?: string) => Promise<void>;
   removeDocument: (target?: FileEntry) => Promise<void>;
   removeDocuments: (entries: FileEntry[]) => Promise<void>;
@@ -79,6 +80,7 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
     revealFileTree,
     openEntry,
     openImport,
+    openTemplateLibrary,
     createNewEntry,
     removeDocument,
     removeDocuments,
@@ -939,13 +941,17 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
   }
 
   async function directoryContextAction(
-    action: 'document' | 'folder' | 'table' | 'import' | 'duplicate' | 'copy' | 'rename' | 'delete',
+    action: 'document' | 'folder' | 'table' | 'template' | 'import' | 'duplicate' | 'copy' | 'rename' | 'delete',
   ) {
     const parent = directoryContextMenu.value?.parent ?? '';
     const target = parent
       ? workspace.value?.files.find((entry) => entry.kind === 'directory' && entry.path === parent)
       : undefined;
     closeDirectoryContextMenu();
+    if (action === 'template') {
+      openTemplateLibrary?.();
+      return;
+    }
     if (action === 'import') {
       openImport();
       return;

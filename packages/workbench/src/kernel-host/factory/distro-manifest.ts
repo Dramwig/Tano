@@ -177,6 +177,18 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
       provides: ['assistant.session', 'assistant.conversation'],
     },
     {
+      id: 'tano.templates',
+      groupId: 'templates',
+      name: '文档模板',
+      description: '内置与工作区模板库、模板渲染与跨模块变量扩展。',
+      origin: 'factory',
+      domain: 'trusted',
+      enabledByDefault: true,
+      order: 55,
+      requires: [cap.commands, cap.services],
+      provides: ['templates.list', 'templates.render', 'templates.manage'],
+    },
+    {
       id: 'tano.plugins',
       groupId: 'plugins',
       name: '插件与市场',
@@ -526,7 +538,11 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
       enabledByDefault: false,
       order: 168,
       provides: ['tano.service.periodic-notes.resolve', 'tano.service.periodic-notes.capture'],
-      requires: [{ name: 'plans.agenda', optional: true }],
+      requires: [
+        { name: 'plans.agenda', optional: true },
+        { name: 'templates.list', optional: true },
+        { name: 'templates.render', optional: true },
+      ],
       sandboxLoader: createPluginV2DistroSandboxLoader({
         id: 'periodic-notes',
         expectedDigest: pinned('periodic-notes'),
@@ -692,6 +708,8 @@ export const tanoFactoryModuleLoaders: Readonly<
     import('../../objects/graph/contribution').then((m) => m.graphContribution),
   'tano.assistant': () =>
     import('../../assistant/distro/contribution').then((m) => m.assistantContribution),
+  'tano.templates': () =>
+    import('../../templates/contribution').then((m) => m.templatesContribution),
   'tano.plugins': () =>
     import('../../plugins/distro/contribution').then((m) => m.pluginsContribution),
   'tano.data-tables': () =>

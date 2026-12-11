@@ -18,6 +18,7 @@ import {
   FolderSearch,
   FolderTree,
   House,
+  LayoutTemplate,
   Link,
   PanelLeftOpen,
   PanelsTopLeft,
@@ -450,6 +451,14 @@ const {
         @click="directoryContextAction('document')"
       >
         <FilePlus2 :size="15" />{{ t('新建文档') }}
+      </button>
+      <button
+        v-if="!directoryContextMenu.parent && contributions.service('templates')"
+        role="menuitem"
+        :disabled="!workspace || workspace.readOnly || busy"
+        @click="directoryContextAction('template')"
+      >
+        <LayoutTemplate :size="15" />{{ t('从模板新建') }}
       </button>
       <button
         role="menuitem"

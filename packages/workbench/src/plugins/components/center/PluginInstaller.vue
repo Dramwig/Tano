@@ -28,7 +28,7 @@ import PluginAutomations from '../PluginAutomations.vue';
 import PluginImportDialog from './PluginImportDialog.vue';
 import PluginDeveloperArea from './PluginDeveloperArea.vue';
 import MarketplaceFeaturedSection from './MarketplaceFeaturedSection.vue';
-import { TemplateLibrary } from '../../../shell/workbench-async-components';
+import { useWorkbenchContributions } from '../../../shell/contributions/registry';
 
 import { useWorkspaceStore } from '../../../stores/workspace';
 
@@ -64,6 +64,9 @@ const slots = useSlots();
 const workbench = inject(workbenchPrefsKey, null);
 const runtime = useWorkbenchRuntime();
 const store = useWorkspaceStore();
+const contributions = useWorkbenchContributions();
+const templatesService = computed(() => contributions.service('templates'));
+const templatesAvailable = computed(() => Boolean(templatesService.value));
 const { error, status, pending, pendingTrustId, busy, change, authorizeById, installFromCatalog } = usePluginActions(
   undefined,
   () => props.catalog,
@@ -285,7 +288,7 @@ const searchVisible = computed(
     view.value === 'installed',
 );
 const searchPlaceholder = computed(() => {
-  if (view.value === 'featured') return t('搜索插件或模板');
+  if (view.value === 'featured') return templatesAvailable.value ? t('搜索插件或模板') : t('搜索插件');
   if (view.value === 'templates') return t('搜索模板');
   if (view.value === 'installed') return t('搜索已安装插件');
   return t('搜索插件');
@@ -314,11 +317,19 @@ watch(
 watch(
   () => props.templateInitialize,
   (init) => {
-    if (init) view.value = 'templates';
+    if (init && templatesAvailable.value) view.value = 'templates';
   },
 );
+watch(templatesAvailable, (available) => {
+  if (!available && view.value === 'templates') {
+    view.value = 'featured';
+    selectedTemplateId.value = undefined;
+    templateSubPages.value = [];
+  }
+});
 
 function chooseView(value: MarketplaceSection) {
+  if (value === 'templates' && !templatesAvailable.value) return;
   if (value === 'customize' && !slots.customize) return;
   if (value === 'developer' && !isDeveloperMode.value) return;
   if (value === 'developer') developerOpened.value = true;
@@ -392,6 +403,7 @@ onBeforeUnmount(() => {
   store.setMarketplaceBreadcrumb([]);
 });
 function openTemplateFromFeatured(id: string) {
+  if (!templatesAvailable.value) return;
   selectedTemplateId.value = id;
   view.value = 'templates';
   query.value = '';
@@ -506,6 +518,7 @@ watch(
               {{ t('插件') }}
             </button>
             <button
+              v-if="templatesAvailable"
               :class="{ active: view === 'templates' }"
               :aria-pressed="view === 'templates'"
               @click="chooseView('templates')"
@@ -597,6 +610,7 @@ watch(
         :installed-by-id="installedById"
         :busy="busy || !store.canManagePlugins"
         :pending="pending"
+        :templates-service="templatesService"
         @browse-plugins="chooseView('plugins')"
         @browse-templates="chooseView('templates')"
         @open-template="openTemplateFromFeatured"
@@ -605,8 +619,9 @@ watch(
         @clear-filters="clearFilters"
       />
 
-      <TemplateLibrary
-        v-else-if="view === 'templates' && store.workspace"
+      <component
+        :is="templatesService.libraryComponent"
+        v-else-if="view === 'templates' && templatesService && store.workspace"
         ref="templateLibraryRef"
         :key="store.workspace.id"
         embedded

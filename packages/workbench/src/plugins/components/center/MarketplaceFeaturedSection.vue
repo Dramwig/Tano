@@ -4,10 +4,14 @@ import { ArrowRight, LayoutTemplate, Puzzle, Search } from 'lucide-vue-next';
 import type { PluginManifest } from '@tano/protocol';
 import { t } from '../../../i18n/i18n';
 import type { InstalledObjectPlugin } from '../../workspace-plugins';
-import { filterTemplates, orderedBuiltinTemplates, templateInfo, templateStructureLabel } from '../../../templates/template-catalog';
-import TemplateThumbnail from '../../../templates/components/TemplateThumbnail.vue';
+import type { WorkbenchTemplatesService } from '../../../shell/contributions/types';
 import PluginListItem from './PluginListItem.vue';
 import PluginIcon from '../PluginIcon.vue';
+
+interface FeaturedTemplateItem {
+  id: string;
+  name: string;
+}
 
 const props = defineProps<{
   query: string;
@@ -15,6 +19,7 @@ const props = defineProps<{
   installedById: ReadonlyMap<string, InstalledObjectPlugin>;
   busy: boolean;
   pending: string;
+  templatesService?: WorkbenchTemplatesService;
 }>();
 
 const emit = defineEmits<{
@@ -26,12 +31,24 @@ const emit = defineEmits<{
   'clear-filters': [];
 }>();
 
-const orderedTemplates = orderedBuiltinTemplates();
-const bannerTemplates = ['finance', 'project'].map((id) => orderedTemplates.find((item) => item.id === id)!);
+const templatesAvailable = computed(() => Boolean(props.templatesService));
+const orderedTemplates = computed<readonly FeaturedTemplateItem[]>(
+  () => (props.templatesService?.orderedBuiltinTemplates() as readonly FeaturedTemplateItem[] | undefined) ?? [],
+);
+const bannerTemplates = computed<FeaturedTemplateItem[]>(() => {
+  if (!props.templatesService) return [];
+  return ['finance', 'project']
+    .map((id) => orderedTemplates.value.find((item) => item.id === id))
+    .filter((item): item is FeaturedTemplateItem => Boolean(item));
+});
 
 const searching = computed(() => Boolean(props.query.trim()));
 const featuredPlugins = computed(() => (searching.value ? props.plugins : props.plugins.slice(0, 6)));
-const matchedTemplates = computed(() => filterTemplates(orderedTemplates, 'all', props.query));
+const matchedTemplates = computed<readonly FeaturedTemplateItem[]>(() =>
+  props.templatesService
+    ? (props.templatesService.filterTemplates(orderedTemplates.value, 'all', props.query) as readonly FeaturedTemplateItem[])
+    : [],
+);
 const featuredTemplates = computed(() =>
   searching.value ? matchedTemplates.value : matchedTemplates.value.slice(0, 3),
 );
@@ -55,14 +72,14 @@ const emptySearch = computed(
           <PluginIcon v-for="id in bannerIcons" :id="id" :key="id" :size="52" />
         </div>
       </button>
-      <button type="button" class="marketplace-banner banner-templates" @click="emit('browse-templates')">
+      <button v-if="templatesAvailable && templatesService" type="button" class="marketplace-banner banner-templates" @click="emit('browse-templates')">
         <div>
           <span class="banner-eyebrow"><LayoutTemplate :size="14" aria-hidden="true" />{{ t('内容起点') }}</span>
           <strong>{{ t('下一页，从好用的模板开始。') }}</strong>
           <span class="banner-link">{{ t('浏览全部模板') }}<ArrowRight :size="14" /></span>
         </div>
         <div class="banner-thumbnails" aria-hidden="true">
-          <TemplateThumbnail v-for="item in bannerTemplates" :key="item.id" :template="item" />
+          <component :is="templatesService.thumbnailComponent" v-for="item in bannerTemplates" :key="item.id" :template="item" />
         </div>
       </button>
     </div>
@@ -94,7 +111,7 @@ const emptySearch = computed(
       </div>
     </section>
 
-    <section v-if="featuredTemplates.length" class="featured-section" :aria-label="t('精选模板')">
+    <section v-if="templatesService && featuredTemplates.length" class="featured-section" :aria-label="t('精选模板')">
       <div class="featured-heading">
         <div>
           <h2>{{ searching ? t('匹配的模板') : t('精选模板') }}</h2>
@@ -114,13 +131,13 @@ const emptySearch = computed(
           :aria-label="t('查看{0}模板', [t(item.name)])"
           @click="emit('open-template', item.id)"
         >
-          <TemplateThumbnail :template="item" />
+          <component :is="templatesService.thumbnailComponent" :template="item" />
           <div class="featured-template-caption">
             <div>
               <strong>{{ t(item.name) }}</strong>
-              <p>{{ templateInfo(item).description }}</p>
+              <p>{{ templatesService.templateInfo(item).description }}</p>
             </div>
-            <span>{{ templateStructureLabel(item) }}</span>
+            <span>{{ templatesService.templateStructureLabel(item) }}</span>
           </div>
         </button>
       </div>

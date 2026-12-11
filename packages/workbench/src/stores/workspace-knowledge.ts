@@ -36,7 +36,10 @@ import {
 import { recordHelpCompleted, recordHelpPlanEdit } from '../help/help-checklist';
 import { t } from '../i18n/i18n';
 import type { InstalledObjectPlugin } from './workspace-plugins-port';
-import { loadTemplates, saveTemplate, type DocumentTemplate } from '../templates/workspace-templates';
+import type {
+  WorkspaceDocumentTemplate,
+  WorkspaceTemplatesRuntime,
+} from './workspace-templates-port';
 import type { Activity, ObjectRecord } from './workspace-types';
 
 export type WorkspaceRelationChange =
@@ -144,6 +147,7 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
   let relationBase: FileSnapshot | null = null;
   const objectsRuntime = shallowRef<WorkspaceObjectsRuntime>();
   const taskRepeatRuntime = shallowRef<WorkspaceTaskRepeatRuntime>();
+  const templatesRuntime = shallowRef<WorkspaceTemplatesRuntime>();
 
   function requireObjectsRuntime(): WorkspaceObjectsRuntime {
     const runtime = objectsRuntime.value;
@@ -155,6 +159,21 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
     const runtime = taskRepeatRuntime.value;
     if (!runtime) throw new Error('计划重复任务模块未启用');
     return runtime;
+  }
+
+  function requireTemplatesRuntime(): WorkspaceTemplatesRuntime {
+    const runtime = templatesRuntime.value;
+    if (!runtime) throw new Error('文档模板模块未启用');
+    return runtime;
+  }
+
+  function attachTemplatesRuntime(runtime: WorkspaceTemplatesRuntime): () => void {
+    templatesRuntime.value = runtime;
+    return () => {
+      if (templatesRuntime.value === runtime) {
+        templatesRuntime.value = undefined;
+      }
+    };
   }
 
   function attachObjectsRuntime(runtime: WorkspaceObjectsRuntime): () => void {
@@ -506,9 +525,10 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
 
   // Templates & task repeats
   async function templates(expectedWorkspace: string) {
+    const runtime = requireTemplatesRuntime();
     if (workspace.value?.id !== expectedWorkspace) throw new Error(t('工作区已切换'));
     const current = await adapter.refresh();
-    const loaded = await loadTemplates(adapter, current);
+    const loaded = await runtime.loadTemplates(adapter, current);
     if (workspace.value?.id !== expectedWorkspace) throw new Error(t('工作区已切换'));
     return loaded;
   }
@@ -516,14 +536,15 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
   async function writeTemplate(
     content: string,
     expectedWorkspace: string,
-    base?: DocumentTemplate,
+    base?: WorkspaceDocumentTemplate,
   ) {
     return serial(async () => {
+      const runtime = requireTemplatesRuntime();
       if (workspace.value?.id !== expectedWorkspace)
         throw new Error('工作区已切换，模板草稿已保留');
       writable();
       workspace.value = await adapter.refresh();
-      const path = await saveTemplate(
+      const path = await runtime.saveTemplate(
         adapter,
         content,
         base,
@@ -730,5 +751,6 @@ export function createWorkspaceKnowledge(deps: WorkspaceKnowledgeDeps) {
     resetKnowledge,
     attachObjectsRuntime,
     attachTaskRepeatRuntime,
+    attachTemplatesRuntime,
   };
 }

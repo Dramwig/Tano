@@ -42,7 +42,6 @@ export function createShellCommands(
     createNewEntry,
     detachTab,
     openImport,
-    openTemplateLibrary,
     exportDocument,
     printActiveDocument,
     openPaneSearch,
@@ -168,15 +167,6 @@ export function createShellCommands(
         run: () => createNewEntry('folder'),
       },
       ...fileCommands.value,
-      {
-        id: 'workbench.templates',
-        category: t('文档'),
-        get label() {
-          return t('文档模板');
-        },
-        available: writableWorkspace,
-        run: openTemplateLibrary,
-      },
       ...(['markdown', 'docx', 'pdf', 'html', 'png'] as const).map((format) => ({
         id: `workbench.export.${format}`,
         category: t('导出'),

@@ -325,6 +325,7 @@ const shellForbiddenBusinessDirs = new Set([
   'plugins',
   'ssh',
   'suggestions',
+  'templates',
   'updates',
 ]);
 const shellForbiddenBusinessStores = new Set([

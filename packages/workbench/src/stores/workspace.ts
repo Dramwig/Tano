@@ -24,6 +24,7 @@ import { createWorkspacePluginsHost, type InstalledObjectPlugin } from './worksp
 import { createWorkspacePolicy } from './workspace-policy';
 import { createWorkspaceSession } from './workspace-session';
 import { createWorkspaceTabsLayout } from './workspace-tabs-layout';
+import type { WorkspaceTemplatesRuntime } from './workspace-templates-port';
 import type {
   Activity,
   DocumentTab,
@@ -686,6 +687,14 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     create: fileOps.create,
     attachImportWriter: fileOps.attachImportWriter,
     importDocuments: fileOps.importDocuments,
+    attachTemplatesRuntime: (nextRuntime: WorkspaceTemplatesRuntime) => {
+      const detachKnowledge = knowledge.attachTemplatesRuntime(nextRuntime);
+      const detachFileOps = fileOps.attachTemplateFilesWriter(nextRuntime.writeTemplateFiles);
+      return () => {
+        detachFileOps();
+        detachKnowledge();
+      };
+    },
     createTemplateFiles: fileOps.createTemplateFiles,
     createUntitledDocument: fileOps.createUntitledDocument,
     createUntitledFolder: fileOps.createUntitledFolder,

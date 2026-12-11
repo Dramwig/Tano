@@ -81,6 +81,7 @@ const modals = inject(workbenchModalsKey);
 if (!shell || !prefs || !documents || !modals) throw new Error('Workbench context is required');
 
 const assistantAvailable = computed(() => shell.assistant.available && !!contributions.get('regions', 'assistant-panel'));
+const templatesAvailable = computed(() => Boolean(contributions.service('templates')));
 
 const {
   workspace,
@@ -548,6 +549,7 @@ const hostBlocks = createHostBlocks();
                 <DocumentStarter
                   :assistant="assistantAvailable"
                   :assistant-busy="assistant.loading"
+                  :templates="templatesAvailable"
                   @draft="startDocumentDraft(pane.id, active.id)"
                   @initialize="quickInitialize(pane.id, active.id, $event)"
                   @template="chooseInitialTemplate(pane.id, active.id)"

@@ -314,6 +314,55 @@ export interface WorkbenchAssistantService {
   preloadPanel(): Promise<void>;
 }
 
+export interface WorkbenchTemplatesService {
+  readonly id: 'templates';
+  readonly libraryComponent: Component;
+  readonly thumbnailComponent: Component;
+  orderedBuiltinTemplates(): readonly unknown[];
+  filterTemplates(templates: readonly unknown[], category: string, query: string): readonly unknown[];
+  templateInfo(template: unknown): { category: string; description: string; tone: string };
+  templateStructureLabel(template: unknown): string;
+  documentStarter(kind: 'meeting' | 'weekly' | 'todo', workspaceName: string): string;
+  templateStarterBody(content: string): string;
+  list(request?: { source?: 'all' | 'builtin' | 'workspace'; shape?: 'page' | 'pages' | 'folder' }): Promise<{
+    templates: Array<{
+      id: string;
+      name: string;
+      shape: 'page' | 'pages' | 'folder';
+      source: 'builtin' | 'workspace';
+      variables: string[];
+    }>;
+  }>;
+  render(request: {
+    templateId?: string;
+    content?: string;
+    variables?: Record<string, string>;
+    weekStart?: 'monday' | 'sunday';
+    now?: string;
+  }): Promise<{
+    content: string;
+    templateId?: string;
+    variables: string[];
+    unresolved: string[];
+  }>;
+  registerVariableProvider(provider: {
+    readonly id: string;
+    readonly names?: readonly string[];
+    resolve(
+      name: string,
+      arg: string | undefined,
+      context: {
+        readonly date: Date;
+        readonly now: Date;
+        readonly weekStart: 'monday' | 'sunday';
+        readonly variables: Readonly<Record<string, string>>;
+        readonly templateId?: string;
+      },
+    ): string | undefined | Promise<string | undefined>;
+  }): () => void;
+  listVariableProviders(): readonly string[];
+}
+
 export interface WorkbenchCustomService {
   readonly id: string;
   readonly [key: string]: unknown;
@@ -324,7 +373,8 @@ export type KnownWorkbenchServiceContribution =
   | WorkbenchSuggestionsService
   | WorkbenchPlansService
   | WorkbenchPluginsService
-  | WorkbenchAssistantService;
+  | WorkbenchAssistantService
+  | WorkbenchTemplatesService;
 
 export type WorkbenchServiceContribution =
   | KnownWorkbenchServiceContribution
@@ -361,7 +411,7 @@ export interface FactoryCapabilitySandboxExposure {
   readonly returns?: Record<string, unknown>;
   invoke(
     payload: PluginJson,
-    caller: { readonly moduleId: string; readonly origin: string },
+    caller: { readonly moduleId: string; readonly origin: string; readonly pathScopes?: readonly string[] },
   ): Promise<PluginJson | void> | PluginJson | void;
 }
 

@@ -13,6 +13,7 @@ import type { HelpAvailability, HelpContext } from '../help/help-content';
 import type { WorkbenchExtensions } from '../runtime';
 import { SETTINGS_TAB_ID } from '../settings/settings-tab';
 import type { WorkbenchAssistantHandle, WorkbenchPlansService } from '../shell/contributions/types';
+import { useWorkbenchContributions } from '../shell/contributions/registry';
 import type { useWorkspaceStore } from '../stores/workspace';
 
 export interface WorkbenchHelpDeps {
@@ -80,6 +81,7 @@ export function useWorkbenchHelp(deps: WorkbenchHelpDeps) {
     updateLock,
   } = deps;
   const { workspace, active, activeId, fatal, busy } = storeToRefs(store);
+  const contributions = useWorkbenchContributions();
 
   const noteCount = computed(
     () =>
@@ -109,7 +111,7 @@ export function useWorkbenchHelp(deps: WorkbenchHelpDeps) {
     'workspace-write': !!workspace.value && !workspace.value.readOnly,
     plans: plans.personalWritable || plans.workspaceWritable,
     comments: !!active.value && !editorReadonly.value,
-    templates: !!workspace.value && !workspace.value.readOnly,
+    templates: !!workspace.value && !workspace.value.readOnly && !!contributions.service('templates'),
     import: !!workspace.value && !workspace.value.readOnly,
     duplicate: !!workspace.value && !workspace.value.readOnly && !!workspaceAdapter.duplicate,
     'folder-home': !!workspace.value && !!store.workspaceSettings.folderHomeFileName,

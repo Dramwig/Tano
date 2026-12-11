@@ -21,6 +21,7 @@ import type { ObjectRecord } from '../../stores/workspace-types';
 import type { WindowContext } from '../../windows/context';
 import type { useAuxiliaryWindows } from '../../windows/manager';
 import type { WorkbenchPlansService } from '../contributions/types';
+import { useWorkbenchContributions } from '../contributions/registry';
 
 export interface WorkbenchEntryNavigationDeps {
   store: ReturnType<typeof useWorkspaceStore>;
@@ -65,6 +66,7 @@ export function useWorkbenchEntryNavigation(deps: WorkbenchEntryNavigationDeps) 
     closeWorkspaceEntryContextMenu,
   } = deps;
   const { workspace } = storeToRefs(store);
+  const contributions = useWorkbenchContributions();
 
   const objectDetail = shallowRef<{ record?: ObjectRecord; initialType?: string }>();
   const planArchiveOpen = ref(false);
@@ -129,6 +131,7 @@ export function useWorkbenchEntryNavigation(deps: WorkbenchEntryNavigationDeps) 
     void store.openPluginsTab({ section, newTab: options?.newTab });
   }
   function openTemplateLibrary(options?: { newTab?: boolean }) {
+    if (!contributions.service('templates')) return;
     openMarketplace('templates', options);
   }
   function dismissTemplateInitialization(returnToDocument = true) {

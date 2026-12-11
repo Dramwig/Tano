@@ -8,6 +8,8 @@ import { DemoAdapter } from '../../../workspace/adapter';
 import { configureWorkbench } from '../../../runtime';
 import { createWorkspaceObjectsRuntime } from '../../../objects/runtime';
 import { createWorkspacePluginsState } from '../../runtime/workspace-plugins-state';
+import { templatesContribution } from '../../../templates/contribution';
+import { useWorkbenchContributions } from '../../../shell/contributions/registry';
 import { useWorkspaceStore } from '../../../stores/workspace';
 import PluginInstaller from './PluginInstaller.vue';
 import PluginDetailPage from './PluginDetailPage.vue';
@@ -22,6 +24,7 @@ let app: App;
 let root: HTMLElement;
 let store: ReturnType<typeof useWorkspaceStore>;
 let pinia: ReturnType<typeof createPinia>;
+let detachTemplates: (() => void | Promise<void>) | void;
 const showModal = HTMLDialogElement.prototype.showModal;
 const close = HTMLDialogElement.prototype.close;
 const catalogOverride = shallowRef<readonly PluginCatalogEntry[]>();
@@ -50,6 +53,12 @@ beforeEach(async () => {
   store = useWorkspaceStore();
   store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
   store.attachPluginsRuntime(createWorkspacePluginsState);
+  const contributions = useWorkbenchContributions(pinia);
+  const templateContributions = templatesContribution.create({ pinia, store, native: false, mobile: false });
+  if (templateContributions) {
+    contributions.register({ id: templatesContribution.id, contributions: templateContributions });
+  }
+  detachTemplates = templatesContribution.activate?.({ pinia, store, native: false, mobile: false });
   await store.openWorkspace();
   root = document.createElement('div');
   document.body.append(root);
@@ -82,6 +91,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   app.unmount();
+  void detachTemplates?.();
+  detachTemplates = undefined;
   store.dispose();
   disposePinia(pinia);
   root.remove();

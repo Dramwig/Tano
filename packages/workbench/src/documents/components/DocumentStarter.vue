@@ -8,7 +8,10 @@ import { t } from '../../i18n/i18n';
 import { vEnterStagger } from '../../shell/layout/enter-stagger';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { CalendarDays, ClipboardList, LayoutTemplate, ListTodo, MoreHorizontal, Sparkles } from 'lucide-vue-next';
-const props = defineProps<{ assistant: boolean; assistantBusy: boolean }>();
+const props = withDefaults(
+  defineProps<{ assistant: boolean; assistantBusy: boolean; templates?: boolean }>(),
+  { templates: true },
+);
 const emit = defineEmits<{ draft: []; template: []; initialize: [kind: 'meeting' | 'weekly' | 'todo'] }>();
 const allActions = [
   { id: 'draft', get label() { return t('AI 起草'); }, icon: Sparkles },
@@ -18,7 +21,13 @@ const allActions = [
   { id: 'template', get label() { return t('模板'); }, icon: LayoutTemplate },
 ] as const;
 type ActionId = typeof allActions[number]['id'];
-const actions = computed(() => allActions.filter(action => action.id !== 'draft' || props.assistant));
+const actions = computed(() =>
+  allActions.filter((action) => {
+    if (action.id === 'draft' && !props.assistant) return false;
+    if (!props.templates && (action.id === 'meeting' || action.id === 'weekly' || action.id === 'template')) return false;
+    return true;
+  }),
+);
 const row = ref<HTMLElement>();
 const more = ref<HTMLButtonElement>();
 const menu = ref<HTMLElement>();
@@ -119,7 +128,7 @@ function scrolled(event: Event) {
   if (!menu.value?.contains(event.target as Node)) close();
 }
 function resized() { close(open.value); measure(); }
-watch(() => props.assistant, observe, { flush: 'post' });
+watch(() => [props.assistant, props.templates], observe, { flush: 'post' });
 onMounted(() => {
   if (typeof ResizeObserver !== 'undefined') observer = new ResizeObserver(measure);
   observe();

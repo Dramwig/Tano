@@ -24,7 +24,10 @@ import { convertFolderDocument, type FolderConversionKind } from '../files/folde
 import { recordHelpCompleted } from '../help/help-checklist';
 import { t } from '../i18n/i18n';
 import type { FileMutationPreview, optimisticFiles } from '../files/optimistic-files';
-import { writeTemplateFiles, type TemplateFile } from '../templates/workspace-templates';
+import type {
+  WorkspaceTemplateFile,
+  WorkspaceTemplatesRuntime,
+} from './workspace-templates-port';
 import type { WorkspaceSettings } from '../workspace/workspace-settings';
 import type { Activity } from './workspace-types';
 
@@ -287,17 +290,30 @@ export function createWorkspaceFileOps(deps: WorkspaceFileOpsDeps) {
     });
   }
 
+  let templateFilesWriter: WorkspaceTemplatesRuntime['writeTemplateFiles'] | undefined;
+  function attachTemplateFilesWriter(
+    writer: WorkspaceTemplatesRuntime['writeTemplateFiles'],
+  ): () => void {
+    templateFilesWriter = writer;
+    return () => {
+      if (templateFilesWriter === writer) {
+        templateFilesWriter = undefined;
+      }
+    };
+  }
+
   /** Create a multi-file template (page with sub-pages or folder) and open its entry page. */
   async function createTemplateFiles(
     folder: string,
-    files: TemplateFile[],
+    files: WorkspaceTemplateFile[],
     entry: string,
     workspaceId: string,
   ) {
     return serial(async () => {
       writable();
+      if (!templateFilesWriter) throw new Error('文档模板模块未启用');
       if (workspace.value?.id !== workspaceId) throw new Error('工作区已切换，请重新选择模板');
-      const receipt = await writeTemplateFiles(adapter, folder, files, entry, workspaceId);
+      const receipt = await templateFilesWriter(adapter, folder, files, entry, workspaceId);
       activity('已从模板创建', `${receipt.folder} · ${receipt.paths.length} 个文件`, 'file');
       workspace.value = await adapter.refresh();
       if (files.some((file) => isDataTableFilePath(file.path))) await dataTables.reload();
@@ -839,6 +855,7 @@ export function createWorkspaceFileOps(deps: WorkspaceFileOpsDeps) {
     createUntitledFolder,
     attachImportWriter,
     importDocuments,
+    attachTemplateFilesWriter,
     createTemplateFiles,
     rename,
     renameEntry,

@@ -306,6 +306,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     },
     openEntry: (file, newTab) => entryNav.openEntry(file, newTab),
     openImport: entryNav.openImport,
+    openTemplateLibrary: entryNav.openTemplateLibrary,
     createNewEntry: (kind, parent) => modals.createNewEntry(kind, parent),
     removeDocument: (target) => modals.removeDocument(target),
     removeDocuments: (entries) => modals.removeDocuments(entries),
