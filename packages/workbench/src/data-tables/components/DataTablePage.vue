@@ -8,7 +8,10 @@ import {
   Copy,
   Download,
   GripVertical,
+  ArrowUpRight,
+  ChartPie,
   LayoutGrid,
+  Link2,
   MoreHorizontal,
   Plus,
   Redo2,
@@ -34,6 +37,8 @@ import DocumentAppearance from '../../documents/components/menus/DocumentAppeara
 import DocumentComments from '../../documents/components/review/DocumentComments.vue';
 import DocumentScrollbar from '../../documents/components/DocumentScrollbar.vue';
 import DataTableCardsView from './DataTableCardsView.vue';
+import DataTableChartView from './DataTableChartView.vue';
+import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import DataTableViewSettings from './DataTableViewSettings.vue';
 import DataTableRecordDetail from './DataTableRecordDetail.vue';
 import DataTableModals from './DataTableModals.vue';
@@ -43,7 +48,15 @@ const props = defineProps<{
   controlsTarget?: string;
   commentAuthor?: CommentAuthor;
   touchLayout?: boolean;
+  /** Rendered inside a Markdown page: compact heading, no comments, local view selection. */
+  embedded?: boolean;
+  initialView?: string;
+  /** Heading for an embed; defaults to the table name. */
+  label?: string;
 }>();
+const emit = defineEmits<{ open: []; editLink: [] }>();
+const viewIcon = (type: string) =>
+  type === 'cards' ? LayoutGrid : type === 'board' ? Columns3 : type === 'chart' ? ChartPie : Table2;
 
 const comments = ref<InstanceType<typeof DocumentComments>>();
 
@@ -128,18 +141,60 @@ const {
 </script>
 
 <template>
-  <div class="data-page-layout">
+  <div class="data-page-layout" :class="{ 'is-embedded': embedded }">
     <PreviewSkeleton v-if="store.workspaceLoading?.tables" kind="spreadsheet" />
     <div v-show="!store.workspaceLoading?.tables" class="component-loading-content">
       <section
         ref="root"
         class="data-page"
-        :aria-label="t('数据表工作区')"
+        :class="{ 'is-embedded': embedded }"
+        :aria-label="embedded ? t('嵌入的数据表：{0}', [title]) : t('数据表工作区')"
         @paste="paste"
         @keydown="keydown"
       >
         <template v-if="table && view && state">
-          <header class="data-heading document-title">
+          <header v-if="embedded" class="data-embed-heading">
+            <button type="button" class="data-embed-title" :data-tooltip="t('打开数据表')" @click="emit('open')">
+              <WorkspaceIcon v-if="table.icon" :icon="table.icon" :size="16" /><Table2 v-else :size="16" />
+              <span>{{ label || title }}</span><ArrowUpRight :size="14" class="data-embed-open" />
+            </button>
+            <span v-if="state.saving || state.error" class="data-save-state">{{ state.saving ? t('保存中…') : t('保存暂停') }}</span>
+            <span class="data-embed-tools">
+            <button
+              v-if="initialView"
+              type="button"
+              class="data-icon"
+              :class="{ active: settings }"
+              :aria-label="t('视图设置')"
+              :data-tooltip="t('视图设置')"
+              @click="settings = !settings"
+            >
+              <SlidersHorizontal :size="14" />
+            </button>
+            <button
+              v-if="initialView && view.type !== 'table' && view.type !== 'chart'"
+              type="button"
+              class="data-icon"
+              :disabled="readonly"
+              :aria-label="t('新记录')"
+              :data-tooltip="t('新记录')"
+              @click="addRow"
+            >
+              <Plus :size="14" />
+            </button>
+            <button
+              v-if="!readonly"
+              type="button"
+              class="data-icon data-embed-link"
+              :aria-label="t('更换嵌入的数据表')"
+              :data-tooltip="t('更换嵌入的数据表')"
+              @click="emit('editLink')"
+            >
+              <Link2 :size="14" />
+            </button>
+            </span>
+          </header>
+          <header v-else class="data-heading document-title">
             <DocumentAppearance
               :key="tableId"
               :model-value="appearance"
@@ -235,7 +290,7 @@ const {
               {{ t('保留恢复文件并重新载入') }}
             </button>
           </div>
-          <div class="data-view-bar">
+          <div v-if="!embedded || !initialView" class="data-view-bar">
             <div v-if="selectedRows.length" class="data-selection" role="group" :aria-label="t('已选择')">
               <span role="status">{{ t('已选择') }} {{ selectedRows.length }} {{ t('条') }}</span>
               <button
@@ -273,10 +328,7 @@ const {
                   selectedRows = [];
                 "
               >
-                <component
-                  :is="item.type === 'cards' ? LayoutGrid : item.type === 'board' ? Columns3 : Table2"
-                  :size="14"
-                />{{ item.name }}</button
+                <component :is="viewIcon(item.type)" :size="14" />{{ item.name }}</button
               ><button v-if="!readonly" class="data-icon" :aria-label="t('新增视图')" @click="addView">
                 <Plus :size="14" />
               </button>
@@ -303,7 +355,7 @@ const {
                   <ChevronRight :size="15" />
                 </button>
               </nav>
-              <label class="data-search"
+              <label v-if="!embedded" class="data-search"
                 ><Search :size="14" /><input
                   v-model="query"
                   :aria-label="t('搜索记录')"
@@ -512,6 +564,14 @@ const {
                   </tr>
                 </tfoot>
               </table>
+              <DataTableChartView
+                v-else-if="view.type === 'chart'"
+                :table="table"
+                :view="view"
+                :rows="rows"
+                :evaluate="evaluate!"
+                :compact="embedded"
+              />
               <DataTableCardsView
                 v-else
                 :table="table"
@@ -523,7 +583,7 @@ const {
                 @select-row="detailId = $event"
               />
               <div
-                v-if="store.workspace && commentDocument"
+                v-if="!embedded && store.workspace && commentDocument"
                 class="data-comments"
                 @keydown.stop
                 @paste.stop
@@ -618,7 +678,7 @@ const {
           @import-csv="importCsv"
         />
       </section>
-      <DocumentScrollbar v-if="!touchLayout" :scroll-element="root" />
+      <DocumentScrollbar v-if="!touchLayout && !embedded" :scroll-element="root" />
     </div>
   </div>
 </template>
@@ -1097,6 +1157,94 @@ const {
   }
   .data-selection {
     left: 12px;
+  }
+}
+/* Embedded in a Markdown page: flows with the prose, keeps row handles in the left gutter. */
+.data-page-layout.is-embedded {
+  display: block;
+  flex: none;
+  background: transparent;
+}
+.data-page.is-embedded {
+  display: block;
+  overflow: visible;
+  background: transparent;
+  line-height: 1.5;
+}
+.data-embed-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.data-page .data-embed-title {
+  min-width: 0;
+  margin-left: -6px;
+  padding: 4px 6px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+.data-embed-title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.data-embed-title > svg:first-child {
+  flex: none;
+  color: var(--muted);
+}
+.data-embed-open,
+.data-embed-tools {
+  flex: none;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity var(--motion-quick, 0.12s) var(--ease-standard, ease);
+}
+.data-embed-tools {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+.data-embed-title:hover .data-embed-open,
+.data-embed-title:focus-visible .data-embed-open,
+.data-page.is-embedded:hover .data-embed-tools,
+.data-embed-tools:focus-within,
+.data-embed-tools:has(.active) {
+  opacity: 1;
+}
+.data-embed-tools .active {
+  background: var(--accent);
+  color: var(--text);
+}
+.is-embedded .data-view-bar {
+  padding: 0 0 2px;
+  border-bottom: 1px solid var(--line);
+}
+.is-embedded .data-body {
+  min-height: 0;
+}
+.is-embedded .data-grid-scroll {
+  margin-left: -48px;
+  padding: 0 0 4px 48px;
+  overflow-x: auto;
+  overflow-y: visible;
+}
+.is-embedded .data-settings {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 20;
+  width: min(100%, 300px);
+  max-height: 520px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px -12px rgb(0 0 0 / 22%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .data-embed-open,
+  .data-embed-tools {
+    transition: none;
   }
 }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Plus, X } from 'lucide-vue-next';
-import type { DataTable, DataView } from '@tano/protocol';
+import { computed } from 'vue';
+import type { DataChart, DataTable, DataView } from '@tano/protocol';
 import { t } from '../../i18n/i18n';
 import { tableItemId } from '../data-tables';
 
@@ -17,6 +18,11 @@ const emit = defineEmits<{
   'remove-view': [];
 }>();
 
+const numericFields = computed(() => props.table.fields.filter(field => field.type === 'number' || field.type === 'formula'));
+const defaultChart = (): DataChart => {
+  const value = numericFields.value[0]?.id ?? '';
+  return { kind: 'donut', value, aggregate: value ? 'sum' : 'count' };
+};
 const filterOperators = [
   { id: 'eq', get label() { return t('等于'); } },
   { id: 'ne', get label() { return t('不等于'); } },
@@ -52,13 +58,48 @@ const filterOperators = [
           @change="
             props.changeView((view) => {
               view.type = ($event.target as HTMLSelectElement).value as DataView['type'];
+              if (view.type === 'chart' && !view.chart) view.chart = defaultChart();
             })
           "
         >
           <option value="table">{{ t('表格') }}</option>
           <option value="cards">{{ t('卡片') }}</option>
           <option value="board">{{ t('看板') }}</option>
+          <option value="chart">{{ t('图表') }}</option>
         </select></label
+      ><template v-if="view.type === 'chart'"
+        ><label
+          >{{ t('图表类型') }}<select
+            :aria-label="t('图表类型')"
+            :value="view.chart?.kind ?? 'donut'"
+            @change="
+              props.changeView((view) => {
+                view.chart = { ...(view.chart ?? defaultChart()), kind: ($event.target as HTMLSelectElement).value as DataChart['kind'] };
+              })
+            "
+          >
+            <option value="donut">{{ t('环形图') }}</option>
+            <option value="bar">{{ t('柱状图') }}</option>
+            <option value="number">{{ t('数字') }}</option>
+          </select></label
+        ><label
+          >{{ t('统计数值') }}<select
+            :aria-label="t('统计数值')"
+            :value="view.chart?.aggregate === 'count' || !view.chart?.value ? '' : `${view.chart.aggregate}:${view.chart.value}`"
+            @change="
+              props.changeView((view) => {
+                const [aggregate, value] = ($event.target as HTMLSelectElement).value.split(':');
+                view.chart = { ...(view.chart ?? defaultChart()), aggregate: value ? (aggregate as DataChart['aggregate']) : 'count', value: value ?? '' };
+              })
+            "
+          >
+            <option value="">{{ t('记录数') }}</option>
+            <template v-for="field in numericFields" :key="field.id">
+              <option :value="`sum:${field.id}`">{{ t('{0} 求和', [field.name]) }}</option>
+              <option :value="`average:${field.id}`">{{ t('{0} 平均值', [field.name]) }}</option>
+            </template>
+          </select></label
+        ></template
       ><label
         >{{ t('分组') }}<select
           :aria-label="t('分组字段')"

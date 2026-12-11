@@ -36,6 +36,30 @@ export interface ExternalCodeBlockRenderer {
   };
 }
 
+/** A host-owned block target, e.g. `:::embed` of a data table or a `:::button` action. */
+export interface ExternalBlockTarget {
+  kind: 'embed' | 'button';
+  url: string;
+}
+export interface ExternalBlockContext extends ExternalBlockTarget {
+  title: string;
+  readonly: boolean;
+  /** Open the editor's own title/link panel for this block. */
+  editLink: () => void;
+}
+/**
+ * Lets the host render live content (data table views, action buttons) inside embed-like blocks.
+ * Markdown stays a plain link, so other editors still see a readable reference.
+ */
+export interface ExternalBlockRenderer {
+  id?: string;
+  matches(target: ExternalBlockTarget): boolean;
+  mount(container: HTMLElement, context: ExternalBlockContext): {
+    update(context: ExternalBlockContext): void;
+    dispose(): void;
+  };
+}
+
 export const externalDecorationsKey = new PluginKey('tano-external-decorations');
 
 export function createExternalDecorationsPlugin(options: {

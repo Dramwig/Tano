@@ -44,10 +44,22 @@ export interface DataFilter {
   operator: 'eq' | 'ne' | 'contains' | 'empty' | 'notEmpty' | 'gt' | 'lt';
   value: string;
 }
+/**
+ * Chart views summarize the filtered rows. Donut and bar charts group by `view.groupBy`;
+ * `value` is a number/formula field (empty counts records). `number` shows one total.
+ */
+export type DataChartKind = 'donut' | 'bar' | 'number';
+export interface DataChart {
+  kind: DataChartKind;
+  value: string;
+  aggregate: 'sum' | 'average' | 'count';
+}
+export const dataViewTypes = ['table', 'cards', 'board', 'chart'] as const;
 export interface DataView {
   id: string;
   name: string;
-  type: 'table' | 'cards' | 'board';
+  type: (typeof dataViewTypes)[number];
+  chart?: DataChart;
   filters: DataFilter[];
   sorts: { field: string; direction: 'asc' | 'desc' }[];
   groupBy: string;
@@ -236,7 +248,7 @@ export function parseDataTable(content: string, expectedId?: string): DataTable 
       !record(view) ||
       !validId(view.id) ||
       !validName(view.name) ||
-      !['table', 'cards', 'board'].includes(view.type) ||
+      !(dataViewTypes as readonly string[]).includes(view.type) ||
       typeof view.wrap !== 'boolean' ||
       typeof view.freeze !== 'boolean'
     )
@@ -294,6 +306,15 @@ export function parseDataTable(content: string, expectedId?: string): DataTable 
       )
     )
       fail('汇总');
+    if (
+      view.chart !== undefined &&
+      (!record(view.chart) ||
+        !['donut', 'bar', 'number'].includes(view.chart.kind) ||
+        typeof view.chart.value !== 'string' ||
+        (view.chart.value && !fields.has(view.chart.value)) ||
+        !['sum', 'average', 'count'].includes(view.chart.aggregate))
+    )
+      fail('图表设置');
   }
   return table;
 }

@@ -6,7 +6,7 @@ import type { Handle } from 'mdast-util-to-markdown';
 import { defaultHandlers } from 'mdast-util-to-markdown';
 import { parseColumnWidths } from '../core/layout/column-widths';
 
-export type EnhancedKind = 'toggle' | 'tabs' | 'columns' | 'panel' | 'file' | 'embed';
+export type EnhancedKind = 'toggle' | 'tabs' | 'columns' | 'panel' | 'file' | 'embed' | 'button';
 export interface EnhancedNode extends Parent {
   type: 'tanoEnhanced';
   kind: EnhancedKind;
@@ -67,7 +67,7 @@ export function enhancedRegions(source: string): Region[] {
     const panel = /^(:{3,})panel ("(?:[^"\\]|\\.)*")\s*$/.exec(line);
     const columns = /^(:{3,})columns(?:\s+widths=([\d.,]+))?\s*$/.exec(line);
     const container =
-      /^(:{3,})(tabs|columns|file|embed|callout)(?:\s+type=(note|tip|important|warning|caution))?\s*$/.exec(
+      /^(:{3,})(tabs|columns|file|embed|button|callout)(?:\s+type=(note|tip|important|warning|caution))?\s*$/.exec(
         line,
       ) ?? (panel ? [panel[0], panel[1], 'panel'] : columns ? [columns[0], columns[1], 'columns'] : null);
     const details = /^<details>\s*$/.test(line);
@@ -327,7 +327,7 @@ export const remarkEnhanced: Plugin<[], Root> = function () {
                 children: parse(panel.body),
               }))
             : parse(region.body);
-        if (region.kind === 'file' || region.kind === 'embed') {
+        if (region.kind === 'file' || region.kind === 'embed' || region.kind === 'button') {
           const paragraph = contents[0];
           const link =
             paragraph?.type === 'paragraph' && paragraph.children.length === 1

@@ -3,7 +3,8 @@ import { remarkEnhanced } from './enhanced-markdown';
 import type { EnhancedKind } from './enhanced-markdown';
 
 export const enhancedRemark = $remark('tano-enhanced', () => remarkEnhanced);
-const kinds: EnhancedKind[] = ['toggle', 'tabs', 'columns', 'panel', 'file', 'embed'];
+const kinds: EnhancedKind[] = ['toggle', 'tabs', 'columns', 'panel', 'file', 'embed', 'button'];
+const linkBlock = (kind: EnhancedKind) => kind === 'file' || kind === 'embed' || kind === 'button';
 export const enhancedNodes = kinds
   .map((kind) =>
     $nodeSchema(`tano_${kind}`, () => ({
@@ -14,7 +15,7 @@ export const enhancedNodes = kinds
           : kind === 'toggle' || kind === 'panel'
             ? 'block+'
             : '',
-      atom: kind === 'file' || kind === 'embed',
+      atom: linkBlock(kind),
       isolating: true,
       defining: true,
       attrs: {
@@ -43,7 +44,7 @@ export const enhancedNodes = kinds
             'data-url': node.attrs.url,
             ...(kind === 'columns' ? { 'data-widths': node.attrs.widths } : {}),
           },
-          ...(kind === 'file' || kind === 'embed'
+          ...(linkBlock(kind)
             ? [['span', node.attrs.title]]
             : [['div', { class: 'tano-enhanced-content' }, 0]]),
         ] as import('@milkdown/kit/prose/model').DOMOutputSpec,
@@ -64,7 +65,7 @@ export const enhancedNodes = kinds
             url: node.attrs.url,
             ...(kind === 'columns' ? { widths: node.attrs.widths } : {}),
           });
-          if (kind === 'file' || kind === 'embed') {
+          if (linkBlock(kind)) {
             state.openNode('paragraph');
             state.openNode('link', undefined, { url: node.attrs.url });
             state.addNode('text', undefined, node.attrs.title || node.attrs.url);

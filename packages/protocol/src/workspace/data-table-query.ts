@@ -1,4 +1,4 @@
-import type { DataAggregate, DataField, DataRow, DataTable, DataValue, DataView } from './data-tables';
+import type { DataAggregate, DataField, DataOptionColor, DataRow, DataTable, DataValue, DataView } from './data-tables';
 type Token = { kind: 'number' | 'string' | 'field' | 'word' | 'symbol'; value: string };
 type Expression =
   | { kind: 'literal'; value: DataValue }
@@ -326,4 +326,55 @@ export function aggregateData(
           ? Math.min(...numbers)
           : Math.max(...numbers);
   return Number.isFinite(result) ? String(Number(result.toFixed(8))) : '结果超出范围';
+}
+
+export interface DataChartSegment {
+  label: string;
+  value: number;
+  /** Option color for select fields; the renderer chooses a palette color otherwise. */
+  color?: DataOptionColor;
+}
+/**
+ * Summarize filtered rows for a chart view. Donut and bar charts group by `view.groupBy`
+ * (select options keep their order and colors; multi-select rows count in every option).
+ */
+export function dataChartSeries(
+  table: DataTable,
+  view: DataView,
+  rows: DataRow[],
+  evaluate = dataEvaluator(table),
+): { segments: DataChartSegment[]; total: number; error?: string } {
+  const chart = view.chart ?? { kind: 'number', value: '', aggregate: 'count' };
+  const measure = (group: DataRow[]): number | string => {
+    if (chart.aggregate === 'count' || !chart.value) return group.length;
+    const results = group.map((row) => evaluate(row, chart.value));
+    if (results.some((result) => result.error)) return '含公式错误';
+    const numbers = results.map((result) => result.value).filter((value): value is number => typeof value === 'number');
+    if (!numbers.length) return 0;
+    const sum = numbers.reduce((a, b) => a + b, 0);
+    return chart.aggregate === 'average' ? sum / numbers.length : sum;
+  };
+  const round = (value: number) => Number(value.toFixed(8));
+  const overall = measure(rows);
+  if (typeof overall === 'string') return { segments: [], total: 0, error: overall };
+  const field = table.fields.find((item) => item.id === view.groupBy);
+  if (chart.kind === 'number' || !field) return { segments: [], total: round(overall) };
+  const groups = new Map<string, DataRow[]>();
+  for (const option of field.options ?? []) groups.set(option, []);
+  for (const row of rows) {
+    const value = evaluate(row, field.id).value;
+    const keys = Array.isArray(value) ? value : [value === null || value === '' ? '' : dataValueText(value)];
+    for (const key of keys.length ? keys : ['']) {
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(row);
+    }
+  }
+  const segments: DataChartSegment[] = [];
+  for (const [label, group] of groups) {
+    if (!group.length) continue;
+    const value = measure(group);
+    if (typeof value === 'string') return { segments: [], total: 0, error: value };
+    segments.push({ label: label || '未设置', value: round(value), ...(field.optionColors?.[label] ? { color: field.optionColors[label] } : {}) });
+  }
+  return { segments, total: round(overall) };
 }

@@ -61,6 +61,7 @@ export function sourcePresentation(node: Node, policy: WorkspaceCapabilities) {
     case 'tano_tabs':
     case 'tano_columns':
     case 'tano_file':
+    case 'tano_button':
       return !features.enhanced;
     default:
       return false;
@@ -87,6 +88,7 @@ export function runtimeViews(
     'tano_tabs',
     'tano_columns',
     'tano_file',
+    'tano_button',
   ]) {
     const original = views[name];
     result[name] = (node, view, getPos, decorations, innerDecorations) => {

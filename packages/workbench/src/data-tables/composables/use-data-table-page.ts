@@ -40,6 +40,10 @@ export interface DataTableConfirmAction {
 
 export interface DataTablePageProps {
   tableId: string;
+  /** Embedded in a page: the active view is local and not shared with the table's tab. */
+  embedded?: boolean;
+  /** View id or name to show first (from an embed link such as `tasks.table.json#Board`). */
+  initialView?: string;
 }
 
 export function useDataTablePage(props: DataTablePageProps) {
@@ -131,24 +135,24 @@ export function useDataTablePage(props: DataTablePageProps) {
   );
 
   const query = ref('');
-  const viewId = ref(activeTableViewIds[props.tableId] ?? '');
+  const viewId = ref(props.embedded ? '' : (activeTableViewIds[props.tableId] ?? ''));
   watch(
     () => activeTableViewIds[props.tableId],
     (externalViewId) => {
-      if (externalViewId && externalViewId !== viewId.value) {
+      if (!props.embedded && externalViewId && externalViewId !== viewId.value) {
         viewId.value = externalViewId;
       }
     },
   );
   watch(viewId, (nextId) => {
-    if (nextId && activeTableViewIds[props.tableId] !== nextId) {
+    if (!props.embedded && nextId && activeTableViewIds[props.tableId] !== nextId) {
       setActiveTableViewId(props.tableId, nextId);
     }
   });
 
   // Component-native AUTP node enrichment: directly exposes local table view & filter actions.
   useUiNode({
-    id: () => `tab:table:${props.tableId}`,
+    id: () => `${props.embedded ? 'embed' : 'tab'}:table:${props.tableId}${props.embedded ? `:${props.initialView ?? ''}` : ''}`,
     kind: 'table_tab',
     label: () => title.value,
     state: () => ({
@@ -212,7 +216,12 @@ export function useDataTablePage(props: DataTablePageProps) {
   const root = ref<HTMLElement>();
 
   const view = computed(
-    () => table.value?.views.find((item) => item.id === viewId.value) ?? table.value?.views[0],
+    () =>
+      table.value?.views.find((item) => item.id === viewId.value) ??
+      (props.initialView
+        ? table.value?.views.find((item) => item.id === props.initialView || item.name === props.initialView)
+        : undefined) ??
+      table.value?.views[0],
   );
   const evaluate = computed(() => (table.value ? dataEvaluator(table.value) : undefined));
   const fields = computed(
