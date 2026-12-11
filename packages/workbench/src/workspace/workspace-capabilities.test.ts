@@ -67,34 +67,17 @@ it('persists bullet markers, merges independent rules, and rejects competing mar
   expect(await adapter.read(capabilityPath)).toEqual(saved.snapshot);
   expect(await adapter.read(document.path)).toEqual(before);
 });
-it('shares page width per document and merges changes to different documents', async () => {
+it('keeps legacy page widths from older rules files while saving other policy changes', async () => {
+  // Page width now lives in each page's YAML; old `.tano` values are preserved, never written.
   const adapter = new DemoAdapter();
   const workspace = await adapter.open();
-  const markdown = workspace.files.filter((file) => file.kind === 'file' && file.path.endsWith('.md'));
-  const first = markdown[0]!;
-  const second = markdown[1]!;
-  const before = await adapter.read(first.path);
-  await saveCapabilityPatch(adapter, null, {
-    pageWidth: { documentId: first.id, limited: false },
-  });
-  const merged = await saveCapabilityPatch(adapter, null, {
-    pageWidth: { documentId: second.id, limited: false },
-  });
-  expect(merged.capabilities.pageWidthLimits).toMatchObject({
-    [first.id]: false,
-    [second.id]: false,
-  });
-  expect((await loadCapabilities(new DemoAdapter(), await adapter.refresh())).capabilities.pageWidthLimits)
-    .toEqual(merged.capabilities.pageWidthLimits);
-  expect(await adapter.read(first.path)).toEqual(before);
-  await expect(saveCapabilityPatch(adapter, null, {
-    pageWidth: { documentId: first.id, limited: true },
-  })).rejects.toThrow('外部修改');
-  const restored = await saveCapabilityPatch(adapter, merged.snapshot, {
-    pageWidth: { documentId: first.id, limited: true },
-  });
-  expect(restored.capabilities.pageWidthLimits[first.id]).toBeUndefined();
-  expect(restored.capabilities.pageWidthLimits[second.id]).toBe(false);
+  const id = workspace.files.find((file) => file.kind === 'file' && file.path.endsWith('.md'))!.id;
+  await adapter.create(capabilityPath, JSON.stringify({ pageWidthLimits: { [id]: false } }) + '\n');
+  const loaded = await loadCapabilities(adapter, await adapter.refresh());
+  expect(loaded.capabilities.pageWidthLimits[id]).toBe(false);
+  const saved = await saveCapabilityPatch(adapter, loaded.snapshot, { bulletListMarker: '+' });
+  expect(saved.capabilities.pageWidthLimits[id]).toBe(false);
+  expect(JSON.parse((await adapter.read(capabilityPath)).content).pageWidthLimits).toEqual({ [id]: false });
 });
 it('rejects conflicting external changes and corrupt policy without overwriting', async () => {
   const adapter = new DemoAdapter();
