@@ -11,7 +11,11 @@ import {
   type WorkspaceAdapter,
 } from '@tano/protocol';
 import { isTableTab, tableFileId, tableTabId, type WorkspaceDataTableHost } from './workspace-data-table-port';
-import type { PreparedImport } from '../import/document-import';
+import type {
+  WorkspaceImportPrepared,
+  WorkspaceImportWriteOptions,
+  WorkspaceImportWriter,
+} from './workspace-import-port';
 import type { useDocumentIndex } from '../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
 import { planFileMove } from '../files/file-move';
@@ -20,12 +24,13 @@ import { convertFolderDocument, type FolderConversionKind } from '../files/folde
 import { recordHelpCompleted } from '../help/help-checklist';
 import { t } from '../i18n/i18n';
 import type { FileMutationPreview, optimisticFiles } from '../files/optimistic-files';
-import { writeWorkspaceImport } from '../import/workspace-import';
+import { writeTemplateFiles, type TemplateFile } from '../workspace/demo/workspace-templates';
 import type { WorkspaceSettings } from '../workspace/workspace-settings';
 import type { Activity } from './workspace-types';
 
 export interface WorkspaceFileOpsDeps {
   adapter: WorkspaceAdapter;
+  defaultImportWriter?: WorkspaceImportWriter;
   mobile: boolean;
   isDemo: boolean;
   isWeb: boolean;
@@ -109,6 +114,14 @@ export function createWorkspaceFileOps(deps: WorkspaceFileOpsDeps) {
   let creationChain: Promise<unknown> = Promise.resolve();
   let creationRevision = 0;
   const creationTasks = new Map<string, Promise<boolean>>();
+  let attachedImportWriter: WorkspaceImportWriter | undefined;
+
+  function attachImportWriter(writer: WorkspaceImportWriter): () => void {
+    attachedImportWriter = writer;
+    return () => {
+      if (attachedImportWriter === writer) attachedImportWriter = undefined;
+    };
+  }
 
   async function createInternal(
     path: string,
@@ -238,15 +251,17 @@ export function createWorkspaceFileOps(deps: WorkspaceFileOpsDeps) {
   }
 
   async function importDocuments(
-    prepared: PreparedImport,
+    prepared: WorkspaceImportPrepared,
     folder: string,
     workspaceId: string,
-    options: Parameters<typeof writeWorkspaceImport>[4] = {},
+    options: WorkspaceImportWriteOptions = {},
   ) {
     return serial(async () => {
       writable();
       if (workspace.value?.id !== workspaceId) throw new Error('工作区已切换，请重新选择导入文件');
-      const receipt = await writeWorkspaceImport(adapter, prepared, folder, workspaceId, options);
+      const writer = attachedImportWriter ?? deps.defaultImportWriter;
+      if (!writer) throw new Error('导入模块未启用');
+      const receipt = await writer(adapter, prepared, folder, workspaceId, options);
       if (receipt.paths.length) recordHelpCompleted('import-document');
       activity('内容已导入', `${receipt.folder} · ${receipt.paths.length} 个页面`, 'file');
       try {
@@ -268,6 +283,26 @@ export function createWorkspaceFileOps(deps: WorkspaceFileOpsDeps) {
           message: `文件已导入，刷新工作区失败：${error instanceof Error ? error.message : String(error)}`,
         });
       }
+      return receipt;
+    });
+  }
+
+  /** Create a multi-file template (page with sub-pages or folder) and open its entry page. */
+  async function createTemplateFiles(
+    folder: string,
+    files: TemplateFile[],
+    entry: string,
+    workspaceId: string,
+  ) {
+    return serial(async () => {
+      writable();
+      if (workspace.value?.id !== workspaceId) throw new Error('工作区已切换，请重新选择模板');
+      const receipt = await writeTemplateFiles(adapter, folder, files, entry, workspaceId);
+      activity('已从模板创建', `${receipt.folder} · ${receipt.paths.length} 个文件`, 'file');
+      workspace.value = await adapter.refresh();
+      if (files.some((file) => isDataTableFilePath(file.path))) await dataTables.reload();
+      const opened = workspace.value.files.find((file) => file.path === receipt.entry);
+      if (opened) await openInternal(opened);
       return receipt;
     });
   }
@@ -802,7 +837,9 @@ export function createWorkspaceFileOps(deps: WorkspaceFileOpsDeps) {
     create,
     createUntitledDocument,
     createUntitledFolder,
+    attachImportWriter,
     importDocuments,
+    createTemplateFiles,
     rename,
     renameEntry,
     canConvertFolderDocuments,

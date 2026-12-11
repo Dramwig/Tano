@@ -2,6 +2,8 @@
 
 主题贡献、稳定样式变量、独立配色/图标选择及隔离页面同步见 [主题插件](theme-plugins.md)。
 
+> **定位**：本 SDK 是沙箱域模块的作者接口。需要同步执行、宿主编辑器实例、原生能力或 `.tano/` 契约数据的功能应设计为受信域出厂模块，而不是要求扩大本 SDK 或判定为“只能留在内核”。判断规则见 [第一方模块开发提示词](first-party-plugin-prompts.md) 的「架构前提」与 [ADR 0002](../architecture/agent-kernel-full-modularization.md)。
+
 本文覆盖 [SDK 类型定义](../../packages/workbench/src/plugins/plugin-sdk.ts) 的全部公开方法。清单、运行限制和示例见 [插件开发](plugins.md)。SDK 只导入类型，运行时对象由宿主传给 `activate(tano)`。
 
 > **单一内核运行态兼容性说明**：所有 Plugin V2 插件均在底层自动转译为 `@tano/kernel` 沙箱模块并经 `tano-sdk-capabilities` 能力句柄执行与审批。**对插件作者暴露的 `tano.*` API 形状、消息语义与结构化错误码完全不变**，已发布的 v1 JSON / v2 ZIP 插件包无需重新打包即可直接运行。
@@ -116,6 +118,45 @@ npm run plugin -- verify ./artifacts/my-vue-plugin/my-vue-plugin-1.0.0.tano-plug
 | `editor.clearDecorations(fileId?)` | `void` | `documents.read`，清除指定或全部文档的插件装饰；停用时自动清空 |
 
 清单还支持 `slashCommands`（最多 20 项，每项 `{ id, label, command, description?, keywords? }`，`command` 须已在 `commands` 中声明）；用户在富文本空段落输入 `/` 搜索并选中时，宿主先删除 `/query` 文本再调用对应命令并传入 `{ workspaceId, fileId, source: 'slash' }`。
+
+### 输入规则（`inputRules`）
+
+`tano.editor.markdown` 提供声明式能力 `editor.input-rules`（当前由 `dev` 特性开关 `editorInputRules` 门控）。模块不需要在按键路径上运行代码：只需在 Plugin V2 清单声明 `inputRules`（或在 `@tano/kernel` 模块的 `requires` 中绑定 `editor.input-rules`），编辑器即会在富文本与源码模式的按键、合成提交路径上同步执行映射，保留撤销合并、只读与代码/公式/行内代码/链接上下文保护。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | `string` | 必填，模块内唯一规则标识（`pluginKey`：`^[a-z][a-z0-9.-]{0,79}$`） |
+| `label` | `string` | 必填，规则显示名称（1–80 字符），用于自动生成设置项 |
+| `input` | `string` | 必填，字面触发文本（1–8 字符，不含控制字符或换行，不支持正则） |
+| `output` | `string` | 必填，字面替换文本（1–8 字符，不含换行） |
+| `scope` | `'anywhere' \| 'lineStart' \| 'emptyBlock'` | 必填，生效范围；`lineStart` 尾部空格自动兼容全角空格 `　` |
+| `editors` | `('rich' \| 'source')[]` | 可选，限定富文本或源码模式，省略时两者均生效 |
+| `pairWith` | `string` | 可选，引用同模块另一条规则 `id`（用于成对括号共用设置开关或闭合配对） |
+| `requireOpenPair` | `boolean` | 可选，配合 `pairWith` 使用，仅在光标前存在未闭合的配对起始输出时触发（如 `】】 → ]]`） |
+| `linePrefix` | `'digits'` | 可选，仅用于 `lineStart`，要求行首与 `input` 之间为 1–9 位数字（如 `1。 → 1. `） |
+| `displayInput` / `displayOutput` | `string` | 可选，设置页中展示的示例输入/输出（最多 24 字符） |
+| `defaultEnabled` | `boolean` | 可选，默认开关状态（省略时为 `true`） |
+| `group` | `string` | 可选，设置页分组标题（最多 40 字符）；宿主按 `group` 自动生成分组开关 |
+
+约束与冲突规则：
+- 单模块最多声明 **64** 条规则；不支持正则表达式，所有 `input` 均按字面匹配；`output` 禁止换行。
+- Plugin V2 清单中的 `inputRules` 会自动映射为可选内核能力依赖 `{ name: "editor.input-rules", optional: true, config: { rules } }`，不要求额外运行权限；卸载 `tano.editor.markdown` 时模块不会报错。
+- **跨模块冲突**：当两个及以上已启用模块声明了相同 `input` 且 `scope` 与 `editors` 存在重叠时，冲突规则**全部暂停触发**，并在模块详情页与设置项中显示冲突原因；停用任一方规则或模块后立即恢复。
+- 出厂沙箱模块 `tano.editor.chinese-input` 即以该机制声明中文标点与语法快捷输入规则，可由用户在市场中启停或由 `agent.suite` 读取、改写并热替换。
+
+```json
+"inputRules": [
+  {
+    "id": "arrow-right",
+    "label": "右箭头映射",
+    "input": "->",
+    "output": "→",
+    "scope": "anywhere",
+    "defaultEnabled": true,
+    "group": "常用符号"
+  }
+]
+```
 
 清单支持 `codeBlockRenderers`（需 `ui` 权限，最多 10 项，每项 `{ languages, view, label?, height? }`，不可覆盖保留语言 `mermaid`），对应 `pkg.ui[view]` 在文档流中复用双层沙箱 iframe 渲染指定围栏代码块。界面通过 `tanoView.onState` 接收 `{ kind: 'codeBlock', fileId, language, source, readonly }`；发送 `{ type: 'codeBlock.updateSource', source }` 可在非只读时单步可撤销回写代码块源码，其余消息照常路由至 Worker 的 `views.onMessage(view, handler)`。
 

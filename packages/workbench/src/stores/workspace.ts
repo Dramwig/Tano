@@ -302,6 +302,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
 
   const fileOps = createWorkspaceFileOps({
     adapter,
+    defaultImportWriter: runtime.importWriter,
     mobile,
     isDemo,
     isWeb,
@@ -683,7 +684,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       return workspace.value?.id === scope && !signal?.aborted ? results : [];
     },
     create: fileOps.create,
+    attachImportWriter: fileOps.attachImportWriter,
     importDocuments: fileOps.importDocuments,
+    createTemplateFiles: fileOps.createTemplateFiles,
     createUntitledDocument: fileOps.createUntitledDocument,
     createUntitledFolder: fileOps.createUntitledFolder,
     saveCopy: fileOps.saveCopy,

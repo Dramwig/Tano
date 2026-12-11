@@ -1,17 +1,21 @@
 # 插件开发与工作区管理
 
+> **先读架构前提。** 在 Tano 中，“插件”是**沙箱域模块**的作者格式：宿主把 Plugin V2 包转译为 `@tano/kernel` 沙箱模块运行，它不是与内核功能并列的另一套体系。日历、邮件、助手等“系统功能”同样是模块，只是来源为 `factory`、多数运行在受信域。设计或拆分功能时，不要按“内核 / 插件”二分，而要说明模块的来源、执行域、`requires` 与 `provides`。见 [ADR 0001](../architecture/agent-native-kernel.md)、[ADR 0002](../architecture/agent-kernel-full-modularization.md) 与 [第一方模块开发提示词](first-party-plugin-prompts.md) 中的「架构前提」。
+
 主题贡献、稳定样式变量、独立配色/图标选择及隔离页面同步见 [主题插件](theme-plugins.md)。
 
 同页在浏览器和桌面共用插件 API v1。插件规则是 `.tano/plugins.tano.json`，由工作区存储适配器读取和同步。插件代码按 SHA-256 存在应用缓存，代码不会写入工作区。`.tano/config.json` 仍只保存工作区身份。
 
 ## 安装和管理
 
-[演示文稿预览与 Word 文档预览](../features/office-preview.md) 是随应用提供的系统插件，新旧工作区默认启用，
-无需安装或单独授权；只读工作区同样可用。系统插件使用应用内置代码，不能卸载、
-导入替换或独立升级，版本随应用更新。用户可在插件中心停用，设备偏好会保留。
-自动加载不会向工作区写入插件规则，也不会替第三方插件授予任何权限。
+[演示文稿预览与 Word 文档预览](../features/office-preview.md)、[Excalidraw 白板](excalidraw.md) 以及可改写对话视图种子 `agent.chat` 均统一登记在出厂发行版清单（`tanoWorkbenchDistroManifest`）中，作为 `origin: 'factory'`、`domain: 'sandboxed'` 的出厂沙箱模块，通过各自的 `sandboxLoader` 按需懒加载，并校验构建时固定的 SHA-256 内容摘要（`kernel-host/factory/distro-digests.json`，由各插件构建脚本或 `npm run distro:digests` 生成，`npm run check` 中的 `distro:digests:check` 检查是否过期；包内容与固定摘要不一致时拒绝加载）：
+- **系统内置模块（`word-preview`、`presentation-preview`）**：`enabledByDefault: true`，新旧工作区默认启用，无需安装或单独授权；只读工作区同样可用。代码随应用内置，不能卸载、导入替换或独立升级，版本随应用更新；用户可在「市场 → 插件 → 内置插件」或详情页停用，设备偏好会保留。
+- **按需启用内置模块（`excalidraw`、`agent.chat`）**：`enabledByDefault: false`，冷启动时不加载多 MB 资源包；用户可在「市场 → 插件 → 内置插件」通过开关随时启用或停用，停用后保留工作区内的 `.excalidraw.md` 等普通 Markdown 文件。
+- **无感升级迁移**：旧版本中已调整 Word / 演示文稿预览开关或已安装授权 Excalidraw 的用户，升级后执行一次性幂等迁移，既有启用状态、设置与授权全部保留，不会重复弹出审批框，也不会改动工作区文件。
+- **工作区规则仍然有效**：非系统的出厂沙箱模块（如 `excalidraw`）可以由管理员在详情页「工作区规则」中设为必需、推荐、允许自行启用或禁止，并设置共享设置与目录范围，规则写入 `.tano/plugins.tano.json`，对所有成员生效；必需与禁止不能由成员本机开关覆盖。规则只取启用方式、共享设置与目录范围，代码始终来自应用内置包，不需要单独授权。没有规则时，启用状态与设置保存在成员本机。
+- **出厂受信模块**：Markdown 编辑器、日历与计划、关系图谱、同页助手等出厂受信模块在「设置 → 功能模块 → 模块管理」中提供启停开关；停用不会修改工作区文件，随时可重新启用。
 
-内置 [Excalidraw 插件](excalidraw.md) 复用官方绘图组件，支持独立画布标签页、工作区 Markdown 自动保存与标准 Excalidraw 文件导入导出。
+自动加载出厂沙箱模块不会向工作区写入 `.tano/plugins.tano.json`（只有管理员主动保存工作区规则时才写入），也不会替第三方插件授予任何权限。
 
 [Material 文件图标](../../examples/plugins/material-icon-theme/README.md) 是可按需导入的独立图标插件，
 安装后在「设置 → 外观 → 文件与目录图标」选择；不需要脚本授权，资源离线可用。
@@ -166,6 +170,8 @@ const unsubscribe = tano.events.subscribe(event => {
 }
 ```
 
+命令 `menus` 中的 `document`、`file` 分别进入文档操作菜单和文件右键菜单。`workspace` 仍是合法值（兼容旧清单），但工作区切换菜单只放工作区本身，不渲染插件命令；这类命令通过快捷键和命令中心使用。
+
 未指定 `location` 的视图仍显示在插件中心。`location: "sidebar"` 的视图在侧栏切换器里自成一项；标签页、面板、设置位置的视图通过命令面板和插件详情页「功能」打开；标签页支持分栏、会话恢复和前后导航，并可声明 `"layout": "fill"` 启用无内边距全高填充布局（默认 `"contained"`）。标签页暂不支持移到独立窗口。设置页在浏览器内显示，在桌面设置窗口中通过原工作台实例处理操作。
 
 插件可通过 `fileHandlers` 声明文件打开器，使第三方插件与内置白板、Office 预览使用同一套文件路由协议：
@@ -197,7 +203,7 @@ const diff = await tano.native.invoke('git.diff', { path: '笔记.md', staged: f
 
 Git 可执行文件必须来自工作区外的系统 PATH，不能由插件指定。宿主复制最多 32 MiB Git 元数据到应用缓存，使用隔离的 Git 配置，不改写原索引；不运行配置中的辅助程序、过滤器、外部 diff、textconv 或 fsmonitor，不读取系统、全局及 include 配置。使用这些配置的仓库可能与普通 Git 显示不同。这里使用的禁用选项参考 [Git diff 官方说明](https://git-scm.com/docs/git-diff)。
 
-当前只支持根目录含普通 `.git` 目录的仓库，不支持链接工作树、共享对象库、稀疏检出、嵌套仓库、符号链接或额外 Git 存储扩展。路径检查最多 200000 个目录项、64 层；隐藏文件不开放正文差异读取，不提供任意命令、暂存、提交或网络操作。Git 状态、差异、历史与同步已成为[系统功能](../architecture/git.md)，不再分发 Git 插件。
+当前只支持根目录含普通 `.git` 目录的仓库，不支持链接工作树、共享对象库、稀疏检出、嵌套仓库、符号链接或额外 Git 存储扩展。路径检查最多 200000 个目录项、64 层；隐藏文件不开放正文差异读取，不提供任意命令、暂存、提交或网络操作。Git 状态、差异、历史与同步由出厂提供（见 [Git 与版本历史](../architecture/git.md)），不再作为可安装插件分发。“出厂提供”指来源为 `factory`，不代表它属于内核；按 ADR 0002，它应成为可停用的出厂受信模块 `tano.git`，目前尚未登记到发行版清单。
 
 ## 服务连接与凭据
 

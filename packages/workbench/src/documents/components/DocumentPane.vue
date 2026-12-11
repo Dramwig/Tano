@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { useWorkbenchContributions } from '../../shell/contributions/registry';
-import { computed, inject, ref, toRefs, watch } from 'vue';
+import { computed, getCurrentInstance, inject, ref, toRefs, watch } from 'vue';
+import type { Pinia } from 'pinia';
 import { AlertTriangle, ArrowUpRight, Eye, ListTodo, WrapText } from 'lucide-vue-next';
 import { defaultSelectionContext } from '@tano/editor/selection-context';
 import { safeRemoteImage, type WorkspacePane } from '@tano/protocol';
 import { isFeatureEnabled } from '../../features';
+import { resolveEditorInputRulesRegistry } from '../editor/input-rules';
 import { t } from '../../i18n/i18n';
 import type { OpenDocument } from '../../stores/workspace-types';
 import { shortcutAriaLabel, shortcutKeys } from '../../shell/navigation/shortcuts';
@@ -32,6 +34,8 @@ import DocumentStarter from './DocumentStarter.vue';
 import DocumentConflictMerge from './review/DocumentConflictMerge.vue';
 import DocumentSuggestions from './review/DocumentSuggestions.vue';
 import DocumentTitle from './DocumentTitle.vue';
+import DataTableBlock from '../../data-tables/components/DataTableBlock.vue';
+import { createHostBlocks } from '../host-blocks';
 import MarkdownRevealToggle from './menus/MarkdownRevealToggle.vue';
 import SourceCodeIcon from './menus/SourceCodeIcon.vue';
 
@@ -164,6 +168,15 @@ const documentEditorPreferences = computed(() =>
     : { ...editorPreferences.value, completeTextSpacing: false },
 );
 
+const activePinia =
+  (getCurrentInstance()?.appContext.config.globalProperties.$pinia as Pinia | undefined) ?? null;
+const activeEditorInputRules = computed(() => {
+  if (!isFeatureEnabled('editorInputRules')) return undefined;
+  const registry = resolveEditorInputRulesRegistry(activePinia);
+  if (!registry) return undefined;
+  return registry.resolveRules().active;
+});
+
 const {
   editorPluginSlashCommands,
   editorPluginDecorations,
@@ -172,6 +185,8 @@ const {
   () => store.value,
   () => workspace.value,
 );
+// Live data table views and record buttons inside the page (see host-blocks.ts).
+const hostBlocks = createHostBlocks();
 </script>
 
 <template>
@@ -451,6 +466,7 @@ const {
               :reference-targets="store.referenceTargets"
               :capabilities="store.capabilities"
               :preferences="documentEditorPreferences"
+              :input-rules="activeEditorInputRules"
               :suggestion-marks="suggestions.sourceMarks"
               :translate="t"
               :show-all-line-numbers="showAllLineNumbers"
@@ -485,6 +501,7 @@ const {
               :slash-commands="editorPluginSlashCommands(active.id)"
               :decorations="editorPluginDecorations(active.id)"
               :code-block-renderers="editorPluginCodeBlockRenderers(active.id)"
+              :block-renderers="hostBlocks.renderers"
               :content-revision="suggestions.viewKey"
               :key="`${active.id}:${active.id === store.active?.id ? (editing.active?.key ?? 'local') : 'local'}`"
               :ref="(el) => setPaneEditor(pane.id, el)"
@@ -496,6 +513,7 @@ const {
               :capabilities="store.capabilities"
               :reference-targets="store.referenceTargets"
               :preferences="documentEditorPreferences"
+              :input-rules="activeEditorInputRules"
               :translate="t"
               :extension="active.id === store.active?.id ? editing.active?.extension : undefined"
               :model-value="suggestions.content"
@@ -565,6 +583,9 @@ const {
       </main>
     </div>
     <DocumentScrollbar v-if="!touchLayout" :scroll-element="paneScrolls.get(pane.id)" />
+    <Teleport v-for="[id, slot] in hostBlocks.slots" :key="id" :to="slot.element">
+      <DataTableBlock :context="slot.context" :document-path="active.path" />
+    </Teleport>
   </div>
 </template>
 
