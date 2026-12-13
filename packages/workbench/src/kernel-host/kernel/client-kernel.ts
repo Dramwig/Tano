@@ -101,6 +101,9 @@ export function createClientKernel(
           repository.moduleStore.history(id).length > 0,
       );
     },
+    isFactorySeedDisabled(id: string): boolean {
+      return Boolean(repository.moduleStore.isDisabled?.(id));
+    },
     restore(factoryOnly = false, onRestored?: () => void | Promise<void>) {
       void kernel
         .restoreAfterBoot(factoryOnly)

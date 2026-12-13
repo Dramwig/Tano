@@ -7,13 +7,14 @@ import {
   type DistroManifest,
 } from './factory/distro-manifest-schema';
 import type { WindowControls } from '@tano/kernel/dom';
-import type { WorkspaceAdapter } from '@tano/protocol';
+import { EDITOR_INPUT_RULES_CAPABILITY, parsePluginInputRules, type WorkspaceAdapter } from '@tano/protocol';
 import type { Pinia } from 'pinia';
 import { nextTick, watch, type Component } from 'vue';
 import { isFeatureEnabled } from '../features';
 import type { WorkbenchKernelBridge } from '../runtime';
 import { useWorkbenchContributions } from '../shell/contributions';
 import { useWorkspaceStore } from '../stores/workspace';
+import { resolveEditorInputRulesRegistry } from '../documents/editor/input-rules';
 import { resolveDefaultDistroManifest, resolveDistroPlatform } from './factory/distro-manifest';
 import {
   createFactoryModulesController,
@@ -105,6 +106,7 @@ export async function bootKernelWorkbench(
   const contributionContext = { pinia, store: useWorkspaceStore(pinia), native, mobile };
   const modules = createFactoryModuleLoader(kernel, registry, contributionContext, {
     manifest,
+    enableKernelSandbox: true,
     conversation: sandbox?.conversation,
     isModuleEnabled: (entry) =>
       distroEntryDomain(entry) === 'trusted'
@@ -112,6 +114,26 @@ export async function bootKernelWorkbench(
         : (entry.enabledByDefault ?? true),
     onError(id, error) {
       console.error('Failed to load factory contribution module', id, error);
+    },
+    onSandboxModuleLoaded: (entry, loaded) => {
+      if (entry.id !== 'tano.editor.chinese-input' || loaded.format !== 'kernel-sandbox') return;
+      const requirement = loaded.kernelPackage?.manifest.requires?.find(
+        item => item.name === EDITOR_INPUT_RULES_CAPABILITY,
+      );
+      const config = requirement?.config;
+      if (!config || typeof config !== 'object') return;
+      const rules = (config as { rules?: unknown }).rules;
+      if (!Array.isArray(rules)) return;
+      const inputRegistry = resolveEditorInputRulesRegistry(pinia);
+      if (!inputRegistry || inputRegistry.getProvider(entry.id)) return;
+      return inputRegistry.registerProvider({
+        moduleId: entry.id,
+        moduleName: typeof (config as { moduleName?: unknown }).moduleName === 'string'
+          ? (config as { moduleName: string }).moduleName
+          : entry.name ?? entry.id,
+        origin: entry.origin ?? 'factory',
+        rules: parsePluginInputRules(rules),
+      });
     },
   });
   const moduleController = createFactoryModulesController({
@@ -214,7 +236,7 @@ export async function bootKernelWorkbench(
         if (unloaded || signal?.aborted) return;
         for (const seedId of defaultKernelSandboxIds) {
           if (unloaded || signal?.aborted) return;
-          if (sandbox.hasPersistedModuleState(seedId)) continue;
+          if (sandbox.isFactorySeedDisabled(seedId)) continue;
           const active = kernel.inspect().modules.some((m) => m.manifest.id === seedId && m.state === 'active');
           if (active) continue;
           try {

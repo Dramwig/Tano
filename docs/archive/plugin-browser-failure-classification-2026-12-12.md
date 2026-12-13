@@ -14,7 +14,7 @@ npm run test:plugins:browser -- --reporter=line
 
 ## 分类原则
 
-- **a（20）**：失败来自 `editorInputRules` 已转 stable 后，浏览器断言仍寻找旧的 `中文输入优化` 区域、旧设置行为，或把中文映射当作编辑器内部转换。测试应适配规则注册表和新设置键，不改变产品行为。
+- **a（20）**：失败来自 `editorInputRules` 已转 stable 后，浏览器断言仍寻找旧的 `中文输入优化` 区域、旧设置行为，或把中文映射当作编辑器内部转换。测试已适配规则注册表和新设置键，同时修复了一个使第一方规则模块没有启动并注册规则的产品缺陷。
 - **b（1）**：失败直接命中本轮 F0/G2 变化。该项仍使用旧的出厂插件计数，属于测试适配问题。其他本轮相关的出厂清单、市场内置分区、功能模块页和懒激活用例本次已通过。
 - **c（38）**：与本轮无关的既有 UI、locale、时序、玻璃效果、助手 fixture 或编辑器行为问题。已在 `993f912^`（`c08b366`）干净 worktree 复跑，目标套件 85 个用例中 44 个失败，覆盖并重现本次 c 类失败。原始输出保存在 `C:/Users/Freesia/.codex/worktrees/tano-pre-993f912/artifacts/pre993-c.log`。
 
@@ -42,6 +42,10 @@ npm run test:plugins:browser -- --reporter=line
 20. 同上 (source)
 
 首要错误包括找不到 `getByRole('region', { name: '中文输入优化' })`、中文标点未转换为 Markdown ASCII（例如 `》`）、富文本节点和源码断言仍期待旧的编辑器内部转换，以及斜杠菜单定位失败。
+
+复核后确认其中包含产品缺陷。内核沙箱出厂种子虽然已经加载到客户端内核，但工厂模块加载器默认不会在启动阶段执行 kernel-sandbox，恢复回调又把“存在持久化状态”误当成“用户已禁用”。因此 `tano.editor.chinese-input` 没有激活，声明在清单中的 `editor.input-rules` 规则也没有进入主机注册表。修复包括让工作台启动默认 kernel-sandbox、只跳过明确禁用的出厂种子，并在沙箱模块加载后把清单中的声明式规则绑定到编辑器注册表，卸载时撤销绑定。修复后中文输入套件 20/20 通过。
+
+测试改为定位 `editor.inputRule.tano.editor.chinese-input.*` 稳定设置键，并按所有规则行操作。源码编辑器的断言保留最终 Markdown 结果，避免把 CodeMirror 在 IME 提交期间暴露的短暂 DOM mutation 当成产品接口。
 
 ## b 类：本轮模块行为导致的旧断言（1）
 

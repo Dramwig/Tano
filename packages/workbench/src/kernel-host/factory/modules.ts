@@ -106,6 +106,11 @@ export interface FactoryModuleLoaderOptions {
   capabilityBridge?: CapabilityBridge;
   /** Optional Plugin V2 host adapter for loading/unloading Plugin V2 factory sandboxed entries. */
   sandboxPluginBridge?: FactorySandboxPluginBridge;
+  /** Binds declarative services from a loaded kernel sandbox module to host registries. */
+  onSandboxModuleLoaded?: (
+    entry: DistroModuleEntry,
+    loaded: LoadedDistroSandboxPackage,
+  ) => void | (() => void | Promise<void>) | Promise<void | (() => void | Promise<void>)>;
   /** When true, auto-starts `enabledByDefault` kernel-sandbox entries during `start()`. Defaults to false so cold-start boot and sandboxless test kernels do not block or fail. */
   enableKernelSandbox?: boolean;
   /** Convenience override for unit tests passing inline definitions directly. */
@@ -311,10 +316,20 @@ export function createFactoryModuleLoader(
       throw new Error(`Sandboxed factory module ${id} did not return a kernel sandbox package`);
     }
     await kernel.load(loaded.kernelPackage);
+    let hostCleanup: (() => void | Promise<void>) | undefined;
+    try {
+      const cleanup = await options.onSandboxModuleLoaded?.(target.entry, loaded);
+      hostCleanup = typeof cleanup === 'function' ? cleanup : undefined;
+    } catch (error) {
+      await kernel.unload(id).catch(() => {});
+      throw error;
+    }
     active.set(id, {
       domain: 'sandboxed',
       flushFileHandlers: async () => {},
-      withdrawAll: async () => {},
+      withdrawAll: async () => {
+        await hostCleanup?.();
+      },
     });
   }
 
