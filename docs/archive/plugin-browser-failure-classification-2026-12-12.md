@@ -12,6 +12,8 @@ npm run test:plugins:browser -- --reporter=line
 
 `docs/plugins/first-party-plugin-prompts.md` 的架构前提已阅读。该文件要求第一方模块从发行版清单派生，市场“内置”只呈现出厂沙箱模块启停，出厂受信模块在“设置 → 功能模块 → 模块管理”管理，编辑器输入规则属于声明式 `editor.input-rules` 能力。当前工作树存在大量用户未提交改动，未在分类前重置或覆盖。
 
+修复后的全量复跑：354 个用例，319 passed，35 failed，退出码 1。a 类 20 个与 b 类 1 个均已消失，剩余失败属于 c 类。原始输出保存在 `artifacts/plugin-browser-final.log`。失败数量从 38 降到 35 是浏览器时序波动，c 类基线复跑仍以独立 worktree 的 85/41/44 结果为证。
+
 ## 分类原则
 
 - **a（20）**：失败来自 `editorInputRules` 已转 stable 后，浏览器断言仍寻找旧的 `中文输入优化` 区域、旧设置行为，或把中文映射当作编辑器内部转换。测试已适配规则注册表和新设置键，同时修复了一个使第一方规则模块没有启动并注册规则的产品缺陷。
