@@ -55,26 +55,48 @@ npm run test:plugins:browser -- --reporter=line
 
 ## c 类：既有问题（38）
 
-22. `tests/e2e/editor/editor-arrow-down-browser.spec.mjs:30:3` ArrowDown exits the final visual line of `- 第一项\n- 第二项`
+22. `tests/e2e/editor/editor-arrow-down-browser.spec.mjs:30:3` ArrowDown exits the final visual line of `- 第一项`
 23. `tests/e2e/editor/editor-mode-browser.spec.mjs:8:3` suggestion mode preserves reading position on entry and exit in source
 24. `tests/e2e/workbench/auxiliary-workbench-browser.spec.mjs:213` the glass settings modal keeps the same wallpaper framing when its zoom finishes
 25. `tests/e2e/workbench/auxiliary-workbench-browser.spec.mjs:1052` settings edits update the actual main and auxiliary editors immediately
-26–38. `tests/e2e/workbench/conversation-browser.spec.mjs` cases at lines 34, 72, 96, 110, 138, 149, 199, 227, 257, 277, 287, 341, 404
-39–44. `tests/e2e/workbench/locale-browser.spec.mjs` localized starter prompt cases for zh-CN, en-US, zh-TW, ja-JP, es-ES, de-DE
+26. `tests/e2e/workbench/conversation-browser.spec.mjs:34:1` factory conversation shares the live draft and restores the trusted panel
+27. `:72:3` scripted model edits the chat through agent.suite and preserves a draft across activation
+28. `:96:3` long drafts round trip beyond the iframe packet limit and latest host references survive activation
+29. `:110:3` hot replacement preserves folded tools and projects current connection notices
+30. `:138:3` binding probes reject missing rendered sample and missing staged send while retaining the old UI
+31. `:149:3` records the candidate wire, reads return fixtures, send is staged, model remains idle
+32. `:199:3` factory send, mentions, stop, questions and direct proposal adoption use one host session
+33. `:227:3` opens the original extension card in a trusted host dialog
+34. `:257:3` restores the installed view at startup and keeps its version history after removal
+35. `:277:3` interrupted activation boots into the trusted panel with a notice
+36. `:287:3` sidebar resize and tab drag pass over the conversation frame, menus remain hittable
+37. `:341:3` measures visible streaming latency, paging and switching with 300 messages
+38. `:404:3` host confirms user-origin apply and preserves proposal contents when declined
+39. `tests/e2e/workbench/locale-browser.spec.mjs:6:78` localized starter prompts with zh-CN UI
+40. `:6:78` localized starter prompts with en-US UI
+41. `:6:78` localized starter prompts with zh-TW UI
+42. `:6:78` localized starter prompts with ja-JP UI
+43. `:6:78` localized starter prompts with es-ES UI
+44. `:6:78` localized starter prompts with de-DE UI
 45. `tests/e2e/workbench/locale-browser.spec.mjs:62` switches desktop pages live, preserves document content and remembers the language
 46. `tests/e2e/workbench/sandbox-contributions-browser.spec.mjs:69` keeps a contributed timer alive, replaces it in place and withdraws its entries
 47. `tests/e2e/workbench/settings-previews-browser.spec.mjs:22` theme presets only bounce when the user switches presets
 48. `:59` saves, reapplies and deletes a custom theme without changing the active appearance on deletion
-49–50. `:130:42` settings explain visual behavior with hover animations (zh-CN, en-US)
+49. `:130:42` settings explain visual behavior with hover animations (zh-CN)
+50. `:130:42` settings explain visual behavior with hover animations (en-US)
 51. `:207` page title preview stays close to its row when the settings window gets narrower
 52. `:235` spacing preview inserts literal spaces during individual keystrokes
 53. `:260` folding preview animates in both directions without rescaling headings
 54. `:314` Mermaid setting preview reserves its height and fades in the rendered diagram
 55. `:351` setting previews stay informative without motion and explain disabled controls
-56–58. `tests/e2e/workbench/settings-window-browser.spec.mjs:78:4` home settings tab with workspace, without workspace, narrow window without workspace
+56. `tests/e2e/workbench/settings-window-browser.spec.mjs:78:4` home settings tab with a workspace open
+57. `:78:4` home settings tab without a workspace
+58. `:78:4` home settings tab in a narrow window without a workspace
 59. `tests/e2e/workbench/shortcut-settings-browser.spec.mjs:89` shows and independently edits multiple redo keys, persists them, and routes live editor input
 
 基线复跑 `993f912^` 的结果重现了上述 c 类问题。典型错误包括 P3 fixture board activation failed、locale starter reference 缺失、英文页面仍显示中文“通用”、旧设置页脚断言缺失、以及多项 45 秒时序超时。未跳过或删除任何用例。
+
+c 类本轮没有直接改动产品或删改断言。低成本的 locale 页面标题问题实际牵涉设置注册表页面命名与多语言映射，不能只改一条断言掩盖行为差异。建议由 i18n/设置注册表负责人统一处理页面与分组标签翻译，再补跑 locale 全套。编辑器 ArrowDown、源码建议模式和设置预览交给编辑器/Workbench UI 负责人，conversation 的 P3 fixture 与 agent.suite 失败交给会话运行时负责人，sandbox timer 交给插件宿主负责人，shortcut 失败交给快捷键负责人。玻璃布局、跨窗口时序和辅助编辑器问题需要对应视觉/窗口专项处理。
 
 ## 缺口与处理计划
 
