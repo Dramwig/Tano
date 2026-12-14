@@ -12,13 +12,14 @@ npm run test:plugins:browser -- --reporter=line
 
 `docs/plugins/first-party-plugin-prompts.md` 的架构前提已阅读。该文件要求第一方模块从发行版清单派生，市场“内置”只呈现出厂沙箱模块启停，出厂受信模块在“设置 → 功能模块 → 模块管理”管理，编辑器输入规则属于声明式 `editor.input-rules` 能力。当前工作树存在大量用户未提交改动，未在分类前重置或覆盖。
 
-修复后的全量复跑：354 个用例，319 passed，35 failed，退出码 1。a 类 20 个与 b 类 1 个均已消失，剩余失败属于 c 类。原始输出保存在 `artifacts/plugin-browser-final.log`。失败数量从 38 降到 35 是浏览器时序波动，c 类基线复跑仍以独立 worktree 的 85/41/44 结果为证。
+修复后的全量复跑：354 个用例，319 passed，35 failed，退出码 1。a 类 20 个与 b 类 1 个均已消失。原报告中的剩余 35 项经过新基线复跑后，14 项归为 d 类，21 项归为 c 类。原始输出保存在 `artifacts/plugin-browser-final.log`，基线输出保存在 `C:/Users/Freesia/.codex/worktrees/tano-pre-5330c77/artifacts/plugin-browser-5330c77.log`。
 
 ## 分类原则
 
 - **a（20）**：失败来自 `editorInputRules` 已转 stable 后，浏览器断言仍寻找旧的 `中文输入优化` 区域、旧设置行为，或把中文映射当作编辑器内部转换。测试已适配规则注册表和新设置键，同时修复了一个使第一方规则模块没有启动并注册规则的产品缺陷。
 - **b（1）**：失败直接命中本轮 F0/G2 变化。该项仍使用旧的出厂插件计数，属于测试适配问题。其他本轮相关的出厂清单、市场内置分区、功能模块页和懒激活用例本次已通过。
-- **c（38）**：与本轮无关的既有 UI、locale、时序、玻璃效果、助手 fixture 或编辑器行为问题。已在 `993f912^`（`c08b366`）干净 worktree 复跑，目标套件 85 个用例中 44 个失败，覆盖并重现本次 c 类失败。原始输出保存在 `C:/Users/Freesia/.codex/worktrees/tano-pre-993f912/artifacts/pre993-c.log`。
+- **c（21）**：在修正后的 `5330c77` 基线仍失败的既有 UI、locale、时序和视觉问题。
+- **d（14）**：在 `5330c77` 通过、在修复前 dev 全量中失败的 conversation 与 sandbox contribution 用例，属于本轮回归。
 
 ## a 类：旧中文输入断言（20）
 
@@ -49,52 +50,56 @@ npm run test:plugins:browser -- --reporter=line
 
 测试改为定位 `editor.inputRule.tano.editor.chinese-input.*` 稳定设置键，并按所有规则行操作。源码编辑器的断言保留最终 Markdown 结果，避免把 CodeMirror 在 IME 提交期间暴露的短暂 DOM mutation 当成产品接口。
 
+## d 类：本轮回归（14）
+
+以下用例在 `5330c77` 的基线套件中通过，在修复前 dev 全量中失败。
+
+1. `tests/e2e/workbench/conversation-browser.spec.mjs:34:1` factory conversation shares the live draft and restores the trusted panel
+2. `:72:3` scripted model edits the chat through agent.suite and preserves a draft across activation
+3. `:96:3` long drafts round trip beyond the iframe packet limit and latest host references survive activation
+4. `:110:3` hot replacement preserves folded tools and projects current connection notices
+5. `:138:3` binding probes reject missing rendered sample and missing staged send while retaining the old UI
+6. `:149:3` records the candidate wire, reads return fixtures, send is staged, model remains idle
+7. `:199:3` factory send, mentions, stop, questions and direct proposal adoption use one host session
+8. `:227:3` opens the original extension card in a trusted host dialog
+9. `:257:3` restores the installed view at startup and keeps its version history after removal
+10. `:277:3` interrupted activation boots into the trusted panel with a notice
+11. `:287:3` sidebar resize and tab drag pass over the conversation frame, menus remain hittable
+12. `:341:3` measures visible streaming latency, paging and switching with 300 messages
+13. `:404:3` host confirms user-origin apply and preserves proposal contents when declined
+14. `tests/e2e/workbench/sandbox-contributions-browser.spec.mjs:69:1` keeps a contributed timer alive, replaces it in place and withdraws its entries
+
+对 conversation 代表用例和 sandbox timer 代表用例分别执行 `git bisect`，范围均为 `5330c77..65b8f7c`，最早失败提交均为 `3df0a9d feat(import): modularize import pipeline and sandboxed import source modules`。该提交后工作台启动时相关沙箱贡献未完成注册，助手入口/编辑器初始化失败。后续 `72b4466` 又把 `client-kernel.ts` 的解构改成多行，使测试原有单行源码注入锚点失效，放大了同一组 d 用例的表面错误。按 M1/F0/G1/G2 设计，源码注入应匹配稳定语义而不是格式，已改为跨行正则锚点，没有改变产品行为。
+
 ## b 类：本轮模块行为导致的旧断言（1）
 
 21. `tests/e2e/workbench/navigation-browser.spec.mjs:216` plugin explorer opens detail pages and restores independent sidebar views
 
 失败断言为 `.plugin-explorer` 中精确查找 `已安装 2`。F0 已将出厂沙箱模块从发行版清单派生，插件浏览器的系统/出厂条目数量已经变化，测试应依据当前清单或行为断言，不写死旧数量。
 
-## c 类：既有问题（38）
+## c 类：既有问题（21）
 
-22. `tests/e2e/editor/editor-arrow-down-browser.spec.mjs:30:3` ArrowDown exits the final visual line of `- 第一项`
-23. `tests/e2e/editor/editor-mode-browser.spec.mjs:8:3` suggestion mode preserves reading position on entry and exit in source
-24. `tests/e2e/workbench/auxiliary-workbench-browser.spec.mjs:213` the glass settings modal keeps the same wallpaper framing when its zoom finishes
-25. `tests/e2e/workbench/auxiliary-workbench-browser.spec.mjs:1052` settings edits update the actual main and auxiliary editors immediately
-26. `tests/e2e/workbench/conversation-browser.spec.mjs:34:1` factory conversation shares the live draft and restores the trusted panel
-27. `:72:3` scripted model edits the chat through agent.suite and preserves a draft across activation
-28. `:96:3` long drafts round trip beyond the iframe packet limit and latest host references survive activation
-29. `:110:3` hot replacement preserves folded tools and projects current connection notices
-30. `:138:3` binding probes reject missing rendered sample and missing staged send while retaining the old UI
-31. `:149:3` records the candidate wire, reads return fixtures, send is staged, model remains idle
-32. `:199:3` factory send, mentions, stop, questions and direct proposal adoption use one host session
-33. `:227:3` opens the original extension card in a trusted host dialog
-34. `:257:3` restores the installed view at startup and keeps its version history after removal
-35. `:277:3` interrupted activation boots into the trusted panel with a notice
-36. `:287:3` sidebar resize and tab drag pass over the conversation frame, menus remain hittable
-37. `:341:3` measures visible streaming latency, paging and switching with 300 messages
-38. `:404:3` host confirms user-origin apply and preserves proposal contents when declined
-39. `tests/e2e/workbench/locale-browser.spec.mjs:6:78` localized starter prompts with zh-CN UI
-40. `:6:78` localized starter prompts with en-US UI
-41. `:6:78` localized starter prompts with zh-TW UI
-42. `:6:78` localized starter prompts with ja-JP UI
-43. `:6:78` localized starter prompts with es-ES UI
-44. `:6:78` localized starter prompts with de-DE UI
-45. `tests/e2e/workbench/locale-browser.spec.mjs:62` switches desktop pages live, preserves document content and remembers the language
-46. `tests/e2e/workbench/sandbox-contributions-browser.spec.mjs:69` keeps a contributed timer alive, replaces it in place and withdraws its entries
-47. `tests/e2e/workbench/settings-previews-browser.spec.mjs:22` theme presets only bounce when the user switches presets
-48. `:59` saves, reapplies and deletes a custom theme without changing the active appearance on deletion
-49. `:130:42` settings explain visual behavior with hover animations (zh-CN)
-50. `:130:42` settings explain visual behavior with hover animations (en-US)
-51. `:207` page title preview stays close to its row when the settings window gets narrower
-52. `:235` spacing preview inserts literal spaces during individual keystrokes
-53. `:260` folding preview animates in both directions without rescaling headings
-54. `:314` Mermaid setting preview reserves its height and fades in the rendered diagram
-55. `:351` setting previews stay informative without motion and explain disabled controls
-56. `tests/e2e/workbench/settings-window-browser.spec.mjs:78:4` home settings tab with a workspace open
-57. `:78:4` home settings tab without a workspace
-58. `:78:4` home settings tab in a narrow window without a workspace
-59. `tests/e2e/workbench/shortcut-settings-browser.spec.mjs:89` shows and independently edits multiple redo keys, persists them, and routes live editor input
+22. `tests/e2e/workbench/auxiliary-workbench-browser.spec.mjs:213:1` the glass settings modal keeps the same wallpaper framing when its zoom finishes
+23. `:1052:1` settings edits update the actual main and auxiliary editors immediately
+24. `tests/e2e/workbench/locale-browser.spec.mjs:6:78` localized starter prompts with zh-CN UI
+25. `:6:78` localized starter prompts with en-US UI
+26. `:6:78` localized starter prompts with zh-TW UI
+27. `:6:78` localized starter prompts with ja-JP UI
+28. `:6:78` localized starter prompts with es-ES UI
+29. `:6:78` localized starter prompts with de-DE UI
+30. `:62:1` switches desktop pages live, preserves document content and remembers the language
+31. `tests/e2e/workbench/settings-previews-browser.spec.mjs:22:1` theme presets only bounce when the user switches presets
+32. `:59:1` saves, reapplies and deletes a custom theme without changing the active appearance on deletion
+33. `:130:42` settings explain visual behavior with hover animations (zh-CN)
+34. `:130:42` settings explain visual behavior with hover animations (en-US)
+35. `:207:1` page title preview stays close to its row when the settings window gets narrower
+36. `:235:1` spacing preview inserts literal spaces during individual keystrokes
+37. `:260:1` folding preview animates in both directions without rescaling headings
+38. `:314:1` Mermaid setting preview reserves its height and fades in the rendered diagram
+39. `:351:1` setting previews stay informative without motion and explain disabled controls
+40. `tests/e2e/workbench/settings-window-browser.spec.mjs:78:4` home settings tab with a workspace open
+41. `:78:4` home settings tab without a workspace
+42. `:78:4` home settings tab in a narrow window without a workspace
 
 基线复跑 `993f912^` 的结果重现了上述 c 类问题。典型错误包括 P3 fixture board activation failed、locale starter reference 缺失、英文页面仍显示中文“通用”、旧设置页脚断言缺失、以及多项 45 秒时序超时。未跳过或删除任何用例。
 

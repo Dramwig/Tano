@@ -17,7 +17,10 @@ async function prepare(page) {
   await page.route('**/kernel-host/kernel/client-kernel.ts*', async route => {
     const response = await route.fetch();
     const script = await response.text();
-    const body = script.replace('const { inspect, inspectSummary,', 'window.p4SandboxKernel = kernel; const { inspect, inspectSummary,');
+    const body = script.replace(
+      /const\s*\{\s*inspect,\s*inspectSummary,/s,
+      'window.p4SandboxKernel = kernel; const { inspect, inspectSummary,',
+    );
     expect(body).not.toBe(script);
     await route.fulfill({ response, body });
   });

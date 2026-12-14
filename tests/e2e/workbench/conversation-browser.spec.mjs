@@ -12,7 +12,10 @@ async function open(page) {
   await page.route('**/kernel-host/kernel/client-kernel.ts*', async route => {
     const response = await route.fetch();
     const source = await response.text();
-    const body = source.replace('const { inspect, inspectSummary,', 'window.p6Kernel = kernel; const { inspect, inspectSummary,');
+    const body = source.replace(
+      /const\s*\{\s*inspect,\s*inspectSummary,/s,
+      'window.p6Kernel = kernel; const { inspect, inspectSummary,',
+    );
     expect(body).not.toBe(source);
     await route.fulfill({ response, body });
   });
