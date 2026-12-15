@@ -35,8 +35,10 @@ export async function inspectPlugin(page, expect, label) {
 }
 
 export async function reloadBuiltin(page, expect, id) {
-  const snapshot = () => page.evaluate(() => {
+  const snapshot = () => page.evaluate(async () => {
     const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    // Include any pending browser-demo identity writes before comparing both sides.
+    await store.refresh();
     return { files: store.workspace.files.map(f => [f.path, f.contentHash]), objects: store.objects.map(o => o.object) };
   });
   const before = await snapshot();

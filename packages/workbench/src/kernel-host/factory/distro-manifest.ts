@@ -45,6 +45,7 @@ import type {
 import chartsManifest from '../../plugins/charts/manifest.json';
 import kanbanManifest from '../../plugins/kanban/manifest.json';
 import taskInsightsManifest from '../../plugins/task-insights/manifest.json';
+import githubImporterManifest from '../../plugins/github-importer/manifest.json';
 import excalidrawManifest from '../../plugins/excalidraw/manifest.json';
 import importSourceAccountsManifest from '../../plugins/import-source-accounts/manifest.json';
 import importSourceDocumentsManifest from '../../plugins/import-source-documents/manifest.json';
@@ -642,6 +643,28 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
         pluginManifest: taskInsightsManifest as PluginManifest,
         category: { id: 'tools', label: '其他工具' },
         loadBundle: () => import('../../plugins/task-insights/bundle.tano-plugin.json'),
+      }),
+    },
+    {
+      id: 'github-importer',
+      name: githubImporterManifest.name,
+      description: githubImporterManifest.description,
+      version: githubImporterManifest.version,
+      origin: 'factory',
+      domain: 'sandboxed',
+      enabledByDefault: false,
+      optional: true,
+      platforms: ['desktop', 'web'],
+      order: 173,
+      provides: ['tano.service.github-importer.import.source'],
+      requires: [{ name: 'import.pipeline', optional: true }],
+      sandboxLoader: createPluginV2DistroSandboxLoader({
+        id: 'github-importer',
+        expectedDigest: pinned('github-importer'),
+        system: false,
+        pluginManifest: githubImporterManifest as PluginManifest,
+        category: { id: 'tools', label: '其他工具' },
+        loadBundle: () => import('../../plugins/github-importer/bundle.tano-plugin.json'),
       }),
     },
     {

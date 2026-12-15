@@ -8,7 +8,7 @@ import { parsePluginPackage } from '@tano/protocol';
 import { findDistroSandboxModule } from '../../kernel-host/factory/distro-manifest';
 import { convertPluginToKernelSandboxPackage } from '../runtime/kernel-plugin-bridge';
 
-it.each(['kanban', 'task-insights'])('%s swaps an edited notification and keeps it after an observation failure', async id => {
+it.each(['kanban', 'task-insights', 'github-importer'])('%s swaps an edited notification and keeps it after an observation failure', async id => {
   const entry = findDistroSandboxModule(id)!;
   expect(entry).toMatchObject({ origin: 'factory', domain: 'sandboxed', enabledByDefault: false });
   const original = (await entry.sandboxLoader!.load()).pluginPackage!;
