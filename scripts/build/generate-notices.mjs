@@ -75,6 +75,7 @@ const iconNotices = await Promise.all([
 ));
 iconNotices.push((await readFile(join(root, 'packages/workbench/src/assets/mail-provider-icons/NOTICE.txt'), 'utf8')).trimEnd());
 iconNotices.push((await readFile(join(root, 'examples/plugins/material-icon-theme/THIRD_PARTY_NOTICES.txt'), 'utf8')).trimEnd());
+iconNotices.push((await readFile(join(root, 'examples/plugins/vscode-icons/THIRD_PARTY_NOTICES.txt'), 'utf8')).trimEnd());
 for (const target of ['apps/client/public/THIRD_PARTY_NOTICES.txt', 'apps/mcp/THIRD_PARTY_NOTICES.txt']) {
   await mkdir(dirname(join(root, target)), { recursive: true });
   await writeFile(join(root, target), target.startsWith('apps/client/')

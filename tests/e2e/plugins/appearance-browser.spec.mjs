@@ -47,6 +47,7 @@ const modules = [
   ['theme-contrast', 'color', 'contrast'],
   ['theme-layouts', 'layout', 'paper'],
   ['material-icon-theme', 'icons', 'material'],
+  ['vscode-icons', 'icons', 'classic'],
 ];
 
 for (const [id, kind, key] of modules) test(`factory appearance ${id}`, async ({ page }) => {

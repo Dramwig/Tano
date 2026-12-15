@@ -17,9 +17,7 @@
 
 自动加载出厂沙箱模块不会向工作区写入 `.tano/plugins.tano.json`（只有管理员主动保存工作区规则时才写入），也不会替第三方插件授予任何权限。
 
-[Material 文件图标](../../examples/plugins/material-icon-theme/README.md) 是可按需导入的独立图标插件，
-安装后在「设置 → 外观 → 文件与目录图标」选择；不需要脚本授权，资源离线可用。
-同样可以安装 [vscode-icons 文件图标](../../examples/plugins/vscode-icons/README.md)，在外观设置中切换两套经典图标。
+纸页、潮汐、明晰、页面风格集、[Material 文件图标](../../examples/plugins/material-icon-theme/README.md) 和 [vscode-icons 文件图标](../../examples/plugins/vscode-icons/README.md) 在「插件 → 内置插件」中默认关闭。启用后到「设置 → 外观」选择。六项均为离线声明数据，无需脚本授权。详见[外观迁移报告](p7-b-appearance.md)。
 
 打开「插件」，使用内置声明式插件，或导入 JSON 插件包。导入窗口提供「文档总览」代码示例。检查、导入以及打开工作区均不会替用户授权第三方插件代码。
 

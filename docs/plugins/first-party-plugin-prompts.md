@@ -35,7 +35,11 @@ Plugin V2（`manifest.json` + `tano.*` SDK）是**沙箱域模块的作者格式
 - **把第一方模块当成“目录里可安装的内置插件”。** 出厂模块应登记在发行版清单里，市场中的“内置”只是这些模块的启用开关视图。
 - **只为人设计界面。** Agent 也是用户：界面要能被 AUTP 语义树读到和操作，模块本身要能被 `agent.suite` 读取、改写、热替换与回滚。
 
-## 现状与缺口（2026-12-11 F0 完成后核实）
+## 现状与缺口（2026-12-15 更新 P7 B 组）
+
+- **P7 B 组已完成**。`theme-paper`、`theme-tide`、`theme-contrast`、`theme-layouts`、`material-icon-theme`、`vscode-icons` 已登记为默认关闭的出厂沙箱模块，可从「插件 → 内置插件」启停。三模式正文对比度、图标映射、AUTP、Agent 热替换和观察窗口回滚结果见[迁移报告](p7-b-appearance.md)。A 组单独跟踪。
+
+### F0 完成时的记录（2026-12-11）
 
 - **已完成（F0）**：
   - 出厂发行版清单 `packages/workbench/src/kernel-host/factory/distro-manifest.ts` 已统一登记 13 个出厂受信模块与 4 个出厂沙箱模块（`presentation-preview`、`word-preview`、`excalidraw`、`agent.chat`）；`DistroModuleEntry` 支持 `domain`、`provides`、`enabledByDefault` 与懒加载锁定 SHA-256 摘要的 `sandboxLoader`。

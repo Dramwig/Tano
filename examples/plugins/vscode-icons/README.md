@@ -2,18 +2,17 @@
 
 将 [vscode-icons 13.0.0](https://github.com/vscode-icons/vscode-icons/tree/866d4f48701ba71e39d309e9e519bcf2eaf1c3e2) 的经典图标适配为同页独立插件，非上游官方发布。
 
-## 安装
+## 给用户
 
-1. 在支持嵌入式彩色图标的 Tano 中打开「插件 → 导入插件」。
-2. 选择本目录的 `vscode-icons-1.0.0.tano-plugin.json`，检查后安装。
-3. 打开「设置 → 外观 → 文件与目录图标」，选择 **vscode-icons**。
+1. 在「插件 → 内置插件」启用「vscode-icons 文件图标」，默认关闭。
+2. 打开「设置 → 外观 → 文件与目录图标」，选择 **vscode-icons**。
 
-安装只增加选项，不会自动切换。插件可与 [Material 文件图标](../material-icon-theme/README.md) 同时安装，通过外观设置切换。
-不需要脚本授权、网络权限或文件正文权限，安装后可离线使用。
-停用或卸载后回退默认图标；重新启用恢复原选择。用户自己设置的文档 emoji、上传图标继续优先。
+启用只增加选项，不会自动切换。插件可与 [Material 文件图标](../material-icon-theme/README.md) 同时启用，通过外观设置切换。
+不需要脚本授权、网络权限或文件正文权限，可离线使用。
+停用后回退默认图标；重新启用恢复原选择。用户自己设置的文档 emoji、上传图标继续优先。
 需要包含嵌入式彩色图标 Core 改动的宿主，旧版不能直接导入，也不能使用 VS Code 的 VSIX 安装文件。
 
-## 匹配与资源
+### 已知限制与匹配规则
 
 包含默认启用的文件、文件夹图标与浅色变体，支持文件名优先、最长复合扩展名、命名文件夹和展开/收起。
 额外使用上游语言目录的 `knownExtensions`、`knownFilenames`，使 JavaScript、TypeScript、Python、Markdown 等文件在没有 VS Code 语言服务的同页中也能正确识别；显式文件关联优先。
@@ -26,7 +25,13 @@
 上游 `file_type_xposed.svg` 单独声明 GPL-3.0-or-later；本适配未收录该图标，其专用关联回退为通用文件图标。
 具体提交、归档摘要、图标数量、匹配数量与包摘要见 [upstream.json](upstream.json)。
 
-## 重建
+## 给开发者
+
+requires 为 tano.appearance.theme，provides 为空。v1 纯声明，无 activationEvents、服务或助手工具。Agent 可通过 AUTP 选用图标，签出含 iconRefs 的清单修改标签与版本，经 stage 和批准安装后生效。PNG 由宿主按 ID 从已校验的出厂包还原，不进入工作副本。见[迁移报告](../../../docs/plugins/p7-b-appearance.md)。
+
+补充同页文件关联，包含 table.json、tar.gz、.env 和 readme.markdown，以及 rtf、htm、cmd、readme.md 和 makefile。其余未匹配文件显示通用图标。
+
+### 重建
 
 在仓库根目录执行：
 
@@ -34,7 +39,9 @@
 npm run plugin:vscode-icons
 # 离线使用同一源码归档，仍校验固定 SHA-256：
 npm run plugin:vscode-icons -- C:/downloads/vscode-icons-source.tgz
-npm run plugin -- verify examples/plugins/vscode-icons/vscode-icons-1.0.0.tano-plugin.json
+npm run distro:digests
+npx vitest run examples/plugins/vscode-icons
+npm run plugin -- verify examples/plugins/vscode-icons/vscode-icons-1.1.0.tano-plugin.json
 ```
 
 脚本下载并校验固定提交的源码归档，用现有 esbuild 读取关联目录与语言元数据，

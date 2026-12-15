@@ -116,3 +116,30 @@ it('retains a previously imported choice after the F0 migration, but only loads 
   expect(await host.loadWorkspace(adapter, workspace)).toHaveLength(0);
   host.dispose();
 });
+
+it('keeps both offline themes independent across disable and reload', async () => {
+  const ids = ['material-icon-theme', 'vscode-icons'];
+  const adapter = new DemoAdapter({ files: { 'notes.md': '# Notes' } });
+  const workspace = await adapter.open();
+  const host = new WorkspacePluginHost(new ObjectTypeRegistry(), localStorage, 'both', [], ids);
+  const registry = new FileIconRegistry();
+  const open = () => new AppearanceController(registry, 'both', localStorage, () => {});
+  const controller = open();
+  await host.loadWorkspace(adapter, workspace);
+  for (const id of ids) await host.changeWorkspace(adapter, workspace, { id, enabled: true }, () => {});
+  const installed = await host.loadWorkspace(adapter, workspace);
+  controller.sync(workspace.id, installed);
+  const current = () => registry.resolve({ path: 'notes.md' }).themeId;
+  for (const id of ['material-icon-theme:material', 'vscode-icons:classic']) {
+    controller.select({ workspaceId: workspace.id, kind: 'icons', id });
+    expect(current()).toBe(id);
+  }
+  controller.sync(workspace.id, installed.filter(row => row.manifest.id !== 'vscode-icons'));
+  expect(current()).toBe('builtin:tano');
+  controller.dispose();
+  const reloaded = open();
+  reloaded.sync(workspace.id, installed);
+  expect(current()).toBe('vscode-icons:classic');
+  reloaded.dispose();
+  host.dispose();
+}, 20000);
