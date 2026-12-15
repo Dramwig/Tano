@@ -306,7 +306,7 @@ export function useWorkbenchEntryNavigation(deps: WorkbenchEntryNavigationDeps) 
   }
 
   function openUiTreeInspector() {
-    if (!native || mobile || !isFeatureEnabled('workbenchUiTree')) return;
+    if (!native || mobile || !contributions.get('regions', 'ui-tree-inspector-window')) return;
     void auxiliaryWindows
       .open('ui-tree-devtools', 'devtools', 'AUTP UI Tree Inspector — Tano / 同页')
       .catch(store.report);

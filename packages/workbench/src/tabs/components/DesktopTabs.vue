@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import '../../styles/desktop-tabs.css';
 import { computed, inject, nextTick, ref } from 'vue';
+import { getActivePinia } from 'pinia';
 import {
   ArrowLeft,
   ArrowRight,
@@ -28,7 +29,7 @@ import { useWorkspaceStore, type DocumentTab } from '../../stores/workspace';
 import { appearanceText } from '../../documents/document-appearance';
 import { useWindowContext } from '../../windows/context';
 import type { DetachedDropPoint } from '../../windows/position';
-import { isFeatureEnabled } from '../../features';
+import { useWorkbenchContributions } from '../../shell/contributions/registry';
 import { workbenchPrefsKey, workbenchShellKey } from '../../shell/workbench-context';
 import { useDesktopTabLayout } from '../../composables/tabs/use-desktop-tab-layout';
 import { useDesktopTabDrag } from '../../composables/tabs/use-desktop-tab-drag';
@@ -67,8 +68,13 @@ const workbenchShell = inject(workbenchShellKey, null);
 const canOpenDevtools = computed(
   () => !!nativeOs && !mobile && (props.developerMode ?? workbenchPrefs?.developerMode === true),
 );
+const activePinia = getActivePinia();
+const contributions = activePinia ? useWorkbenchContributions(activePinia) : undefined;
+// The inspector window is contributed by the optional `tano.ui-tree-inspector` module.
 const canOpenUiTree = computed(
-  () => canOpenDevtools.value && isFeatureEnabled('workbenchUiTree') && !!workbenchShell?.openUiTreeInspector,
+  () => canOpenDevtools.value
+    && !!contributions?.get('regions', 'ui-tree-inspector-window')
+    && !!workbenchShell?.openUiTreeInspector,
 );
 const windowContext = useWindowContext();
 

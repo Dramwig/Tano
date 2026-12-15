@@ -382,6 +382,29 @@ if (fs.existsSync(workbenchSrcDir)) {
     }
   }
 
+  // `tano.ui-tree-inspector` (ADR 0002 D2): only the module itself and the distro loader may
+  // reach the inspector window; the shell, windows and tabs read its contributed region instead.
+  const inspectorTargets = ['ui-tree/inspector', 'ui-tree/components/UiTreeInspectorWindow'];
+  const inspectorImporters = new Set(['kernel-host/factory/distro-manifest.ts']);
+  for (const f of walk(workbenchSrcDir)) {
+    if (!/\.(ts|vue|mjs)$/.test(f) || /\.(test|spec)(\.[^/\\]+)?\.(ts|vue|mjs)$/.test(f)) continue;
+    const sourceRel = path.relative(workbenchSrcDir, f).replaceAll('\\', '/');
+    if (sourceRel.startsWith('ui-tree/inspector/') || inspectorImporters.has(sourceRel)) continue;
+    const text = fs.readFileSync(f, 'utf8');
+    for (const { specifier } of collectModuleSpecifiers(f, text)) {
+      if (!specifier.startsWith('.')) continue;
+      const targetRel = path
+        .relative(workbenchSrcDir, path.resolve(path.dirname(f), specifier))
+        .replaceAll('\\', '/')
+        .replace(/\.(ts|vue|mjs)$/, '');
+      if (inspectorTargets.some((target) => targetRel === target || targetRel.startsWith(`${target}/`))) {
+        failures.push(
+          `packages/workbench/src/${sourceRel}: disallowed import ${targetRel} (the AUTP inspector belongs to tano.ui-tree-inspector; read its contributed region)`,
+        );
+      }
+    }
+  }
+
   for (const [sourceRel, targets] of shellBusinessImportRatchet) {
     for (const targetRel of targets) {
       if (!seenRatchetEdges.has(`${sourceRel} -> ${targetRel}`)) {

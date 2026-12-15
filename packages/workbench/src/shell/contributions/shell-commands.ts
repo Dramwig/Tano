@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed } from 'vue';
 import { storeToRefs, type Pinia } from 'pinia';
-import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import { mobile } from '../../platform/platform';
 import { native } from '../../workspace/adapter';
@@ -372,19 +371,6 @@ export function createShellCommands(
         },
         run: () => openSettings('about'),
       },
-      ...(isFeatureEnabled('workbenchUiTree') && native && !mobile && deps.openUiTreeInspector
-        ? [
-            {
-              id: 'workbench.ui-tree-inspector',
-              category: t('开发者'),
-              get label() {
-                return t('打开语义化 UI 树检查器 (AUTP DevTools)');
-              },
-              keywords: 'autp ui tree devtools inspector 语义树 工作台树',
-              run: () => deps.openUiTreeInspector?.(),
-            },
-          ]
-        : []),
     ];
   });
 

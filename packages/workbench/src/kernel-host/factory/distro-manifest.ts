@@ -313,6 +313,19 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
       ],
       provides: ['import.pipeline'],
     },
+    {
+      id: 'tano.ui-tree-inspector',
+      groupId: 'ui-tree-inspector',
+      name: 'AUTP 检查器',
+      description: '开发者用的语义化 UI 树检查器窗口；停用后语义树本身仍对 Agent 可见。',
+      origin: 'factory',
+      domain: 'trusted',
+      enabledByDefault: true,
+      order: 138,
+      platforms: ['desktop'],
+      feature: 'workbenchUiTree',
+      requires: [cap.regions, cap.commands],
+    },
 
     // ---- Factory Sandboxed Modules ----
     {
@@ -735,6 +748,8 @@ export const tanoFactoryModuleLoaders: Readonly<
     import('../../suggestions/distro/contribution').then((m) => m.suggestionsContribution),
   'tano.import': () =>
     import('../../import/distro/contribution').then((m) => m.importContribution),
+  'tano.ui-tree-inspector': () =>
+    import('../../ui-tree/inspector/contribution').then((m) => m.uiTreeInspectorContribution),
 });
 
 export function resolveDefaultDistroManifest(): DistroManifest {

@@ -32,6 +32,7 @@ it('keeps the factory and platform ownership of the existing workbench entries',
   ).toEqual([
     'editor.markdown', 'plans', 'mail', 'graph', 'assistant', 'templates', 'plugins',
     'data-tables', 'folder-home', 'attachments', 'objects', 'ssh', 'git', 'updates', 'suggestions', 'import',
+    'ui-tree-inspector',
   ]);
   expect(registry.entries('tabViews').map(view => view.id)).toEqual([
     'view:settings', 'view:calendar', 'view:graph', 'view:assistant', 'view:plugins', 'plugin-view',

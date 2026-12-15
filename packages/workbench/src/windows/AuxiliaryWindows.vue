@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, watch } from 'vue';
+import { computed, inject, watch } from 'vue';
 import { t } from '../i18n/i18n';
 import { mobile, nativeOs } from '../platform/platform';
 import { getNativeWindowByLabel } from '../platform/native-bridge';
@@ -12,10 +12,6 @@ import DesktopWindow from '../shell/components/DesktopWindow.vue';
 import WorkbenchPanes from '../shell/components/WorkbenchPanes.vue';
 import WindowScope from './WindowScope.vue';
 
-const UiTreeInspectorWindow = defineAsyncComponent(
-  () => import('../ui-tree/components/UiTreeInspectorWindow.vue'),
-);
-
 const contributions = useWorkbenchContributions();
 const workbench = inject(workbenchShellKey);
 const prefs = inject(workbenchPrefsKey);
@@ -26,6 +22,17 @@ function openAssistantSettings() {
   workbench!.openSettings('assistant');
   void getNativeWindowByLabel('main').then(main => main?.setFocus()).catch(() => {});
 }
+// Unloading `tano.ui-tree-inspector` withdraws its region; close any inspector window it left open.
+watch(
+  () => !contributions.get('regions', 'ui-tree-inspector-window')
+    && entries.value.some(entry => entry.kind === 'devtools'),
+  (orphaned) => {
+    if (!orphaned) return;
+    for (const entry of entries.value) {
+      if (entry.kind === 'devtools') void workbench!.auxiliaryWindows.close(entry.id).catch(workbench!.store.report);
+    }
+  },
+);
 watch(() => entries.value.map(entry => {
   if (entry.kind === 'devtools') {
     return { entry, title: 'AUTP UI Tree Inspector — Tano / 同页' };
@@ -56,7 +63,10 @@ watch(() => entries.value.map(entry => {
         :title="entry.kind === 'devtools' ? 'AUTP DevTools — Semantic UI Tree (v0.1)' : undefined"
       >
         <WorkbenchSettings v-if="entry.kind === 'settings'" windowed />
-        <UiTreeInspectorWindow v-else-if="entry.kind === 'devtools'" />
+        <component
+          :is="contributions.get('regions', 'ui-tree-inspector-window')?.component"
+          v-else-if="entry.kind === 'devtools' && contributions.get('regions', 'ui-tree-inspector-window')"
+        />
         <div v-else-if="entry.kind === 'assistant'" class="assistant-windowed-shell">
           <component
             :is="contributions.get('regions', 'assistant-window')?.component"
