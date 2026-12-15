@@ -25,10 +25,11 @@ it('ships a layout-only plugin with independently composable structures and mate
 it.each(['paper', 'tide', 'contrast'])('ships a reproducible, complete, readable %s theme package without executable code', async name => {
   const directory = resolve(`examples/plugins/theme-${name}`);
   const built = await buildPlugin(directory);
-  const shipped = await verifyPlugin(await readFile(resolve(directory, `theme-${name}-1.0.0.tano-plugin.json`), 'utf8'));
+  const shipped = await verifyPlugin(await readFile(resolve(directory, `theme-${name}-${built.pkg.manifest.version}.tano-plugin.json`), 'utf8'));
   expect(shipped.integrity).toBe(built.integrity);
   expect(built.pkg.source).toBeUndefined(); expect(built.pkg.ui).toBeUndefined();
-  const { themeColorTokens, themeShapeTokens } = await protocol();
+  // The host ignores legacy shape fonts and shadows; theme packages ship geometry tokens only.
+  const { themeColorTokens, themeRadiusTokens, themeSpaceTokens } = await protocol();
   const appearance = built.pkg.manifest.appearance;
   expect(appearance.icons).toHaveLength(1);
   expect(appearance.presets.length).toBeGreaterThan(0);
@@ -36,7 +37,7 @@ it.each(['paper', 'tide', 'contrast'])('ships a reproducible, complete, readable
     expect(preset.color).toBe(appearance.colors[0].id);
     if (preset.icons) expect(preset.icons).toBe(appearance.icons[0].id);
   }
-  expect(Object.keys(appearance.shapes[0].tokens).sort()).toEqual([...themeShapeTokens].sort());
+  expect(Object.keys(appearance.shapes[0].tokens).sort()).toEqual([...themeRadiusTokens, ...themeSpaceTokens].sort());
   for (const mode of ['light', 'dark']) {
     const tokens = appearance.colors[0][mode];
     expect(Object.keys(tokens).sort()).toEqual([...themeColorTokens].sort());
