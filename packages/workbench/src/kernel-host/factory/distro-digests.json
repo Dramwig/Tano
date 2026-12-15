@@ -2,6 +2,7 @@
   "version": 1,
   "digests": {
     "charts": "f3f36fadda4b9dcf9277d3cd55d04360fb049ebd2a0edb6ea5eafacb1bb45d87",
+    "daily-report": "4bed2d74ac0af8390409793ad16ab598d285b0f315281df73c7fb6ec4e71911e",
     "excalidraw": "f0a504722e7f9285e6ef7758ab312c845daed445f31cc8b5b1b4c9bfdced9cfd",
     "github-importer": "58682c6f81987f3ebbccf2463ee4e7103d92970a56a1d191e60fcaae2f7c4aa2",
     "import-source-accounts": "a462a63da6f7d419dadcdffe050e71a977a0c60f273b9f7e7901328423193591",

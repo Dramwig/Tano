@@ -45,7 +45,7 @@ test('toggles every factory trusted and sandboxed module without mutating worksp
       }
     });
     const t0 = performance.now();
-    await page.goto('http://127.0.0.1:43845');
+    await page.goto(process.env.TANO_PLUGIN_TEST_URL ?? 'http://127.0.0.1:43845');
     await waitForWorkbenchReady(page);
     coldStarts.push(Math.round(performance.now() - t0));
     await context.close();
@@ -63,7 +63,7 @@ test('toggles every factory trusted and sandboxed module without mutating worksp
   const pageErrors = [];
   page.on('pageerror', (err) => pageErrors.push(err.message));
 
-  await page.goto('http://127.0.0.1:43845');
+  await page.goto(process.env.TANO_PLUGIN_TEST_URL ?? 'http://127.0.0.1:43845');
   await waitForWorkbenchReady(page);
   const filesBefore = await snapshotWorkspaceFiles(page);
 
@@ -118,6 +118,11 @@ test('toggles every factory trusted and sandboxed module without mutating worksp
     await expect(toggle).toHaveAttribute('aria-checked', toggled);
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-checked', initial);
+  }
+
+  for (const id of ['kanban', 'task-insights', 'github-importer', 'daily-report']) {
+    const toggle = builtinSection.locator(`[data-autp-id="market-builtin-toggle-${id}"]`);
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
   }
 
   // Verify agent.chat appears in 内置插件 and starts disabled

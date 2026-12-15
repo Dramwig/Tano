@@ -46,6 +46,7 @@ import chartsManifest from '../../plugins/charts/manifest.json';
 import kanbanManifest from '../../plugins/kanban/manifest.json';
 import taskInsightsManifest from '../../plugins/task-insights/manifest.json';
 import githubImporterManifest from '../../plugins/github-importer/manifest.json';
+import dailyReportManifest from '../../plugins/daily-report/manifest.json';
 import excalidrawManifest from '../../plugins/excalidraw/manifest.json';
 import importSourceAccountsManifest from '../../plugins/import-source-accounts/manifest.json';
 import importSourceDocumentsManifest from '../../plugins/import-source-documents/manifest.json';
@@ -665,6 +666,27 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
         pluginManifest: githubImporterManifest as PluginManifest,
         category: { id: 'tools', label: '其他工具' },
         loadBundle: () => import('../../plugins/github-importer/bundle.tano-plugin.json'),
+      }),
+    },
+    {
+      id: 'daily-report',
+      name: dailyReportManifest.name,
+      description: dailyReportManifest.description,
+      version: dailyReportManifest.version,
+      origin: 'factory',
+      domain: 'sandboxed',
+      enabledByDefault: false,
+      optional: true,
+      platforms: ['desktop', 'web'],
+      order: 174,
+      provides: ['tano.service.daily-report.format'],
+      sandboxLoader: createPluginV2DistroSandboxLoader({
+        id: 'daily-report',
+        expectedDigest: pinned('daily-report'),
+        system: false,
+        pluginManifest: dailyReportManifest as PluginManifest,
+        category: { id: 'tools', label: '其他工具' },
+        loadBundle: () => import('../../plugins/daily-report/bundle.tano-plugin.json'),
       }),
     },
     {

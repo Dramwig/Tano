@@ -35,7 +35,12 @@ Plugin V2（`manifest.json` + `tano.*` SDK）是**沙箱域模块的作者格式
 - **把第一方模块当成“目录里可安装的内置插件”。** 出厂模块应登记在发行版清单里，市场中的“内置”只是这些模块的启用开关视图。
 - **只为人设计界面。** Agent 也是用户：界面要能被 AUTP 语义树读到和操作，模块本身要能被 `agent.suite` 读取、改写、热替换与回滚。
 
-## 现状与缺口（2026-12-11 F0 完成后核实）
+## 现状与缺口（2026-12-15 核实）
+
+- **P7 A 组已迁入发行版**。`kanban`、`task-insights`、`github-importer`、`daily-report` 均为 1.1.0 出厂沙箱模块，默认关闭，在市场「内置插件」启停。看板按计划模型读写，统计可选调用 `charts.render`，GitHub 保留连接预览并提供文件型 `import.source`，日报支持前台草稿与独立授权的在线后台任务。详见[迁移审计与验收报告](p7-a-report.md)。
+- **P7 B 组**不在本次迁移范围内。本分支仍保留外观示例。
+
+### F0 完成时的记录（2026-12-11）
 
 - **已完成（F0）**：
   - 出厂发行版清单 `packages/workbench/src/kernel-host/factory/distro-manifest.ts` 已统一登记 13 个出厂受信模块与 4 个出厂沙箱模块（`presentation-preview`、`word-preview`、`excalidraw`、`agent.chat`）；`DistroModuleEntry` 支持 `domain`、`provides`、`enabledByDefault` 与懒加载锁定 SHA-256 摘要的 `sandboxLoader`。
@@ -100,7 +105,7 @@ flowchart LR
 5. 受信模块：`packages/workbench/src/kernel-host/factory/`（发行版清单与加载器）、任一现有出厂模块的 `contribution.ts`（如 `plans/distro/contribution.ts`），以及 `scripts/check/check-boundaries.mjs` 中的外壳隔离规则。
 6. 与自己最接近的现有沙箱示例：
    - React 大依赖、离线打包、专用构建脚本：`examples/plugins/excalidraw/` 与 `scripts/build/build-excalidraw.mjs`
-   - React + Chart.js、分页统计、事件刷新：`examples/plugins/task-insights/`
+   - React + charts.render、分页统计、事件刷新：`examples/plugins/task-insights/`
    - Vue、对象读写：`examples/plugins/kanban/`
    - 服务连接与凭据：`examples/plugins/github-importer/`
    - 附件预览与页眉操作：`examples/plugins/word-preview/`、`examples/plugins/presentation-preview/`
@@ -481,7 +486,7 @@ settingsSchema：每条规则开关（scope: user）、忽略的文件夹前缀�
 - 卸载降级：chart 代码块回退为普通代码块，YAML 保留。
 
 ## 参考实现（动手前核实许可证）
-- chartjs/Chart.js（MIT）：task-insights 已使用，优先沿用同一版本。
+- chartjs/Chart.js（MIT）：由 charts 打包，task-insights 通过可选服务复用。
 - apache/echarts（Apache-2.0）：图表类型更多但体积大，只有 Chart.js 无法满足时才换，并在报告中给出体积对比。
 - phibr0/obsidian-charts 为 AGPL-3.0，只参考代码块语法与“从表格生成图表”的交互。
 

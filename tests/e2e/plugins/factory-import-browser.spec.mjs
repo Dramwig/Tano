@@ -44,3 +44,18 @@ test('built-in GitHub preview rejects invalid targets and exposes an offline M3 
     return store.workspace.files.some(file => file.path.endsWith('GitHub-owner-repo-7.md'));
   })).toBe(true);
 });
+
+test('built-in daily report offers a read-only draft and states the online requirement', async ({ page }) => {
+  const id = 'daily-report';
+  await toggleBuiltin(page, expect, id, true);
+  await open(page, id, 'report');
+  await expect(page.getByText(/后台定时保存仅限在线工作区/)).toBeVisible();
+  await inspectPlugin(page, expect, '刷新日报预览');
+  await page.getByRole('button', { name: '刷新日报预览' }).click();
+  const report = page.locator('.plugin-surface pre');
+  await expect(report).toContainText('最近更新的文档');
+  await captureThemes(page, id);
+  await reloadBuiltin(page, expect, id);
+  await open(page, id, 'report');
+  await expect(report).toContainText('工作区日报');
+});

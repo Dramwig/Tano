@@ -180,15 +180,16 @@ test('periodic-notes: 4 periods, documentHeader nav, quick capture, assistant to
 
   await page.screenshot({ path: resolve(artifactDir, 'daily-nav-light.png') });
 
+  const themeUrl = runtimeUrl.replace('/runtime.ts', '/appearance/theme.ts');
   // Verify Dark mode and third-party warm paper theme rendering via host appearance controller
-  await page.evaluate(async () => {
-    const { applyTheme } = await import('/@fs/C:/Users/Freesia/Desktop/Projects/Tano/packages/workbench/src/appearance/theme.ts');
+  await page.evaluate(async (url) => {
+    const { applyTheme } = await import(url);
     applyTheme('dark');
-  });
+  }, themeUrl);
   await page.waitForTimeout(250);
   await page.screenshot({ path: resolve(artifactDir, 'daily-nav-dark.png') });
-  await page.evaluate(async () => {
-    const { applyAppearance } = await import('/@fs/C:/Users/Freesia/Desktop/Projects/Tano/packages/workbench/src/appearance/theme.ts');
+  await page.evaluate(async (url) => {
+    const { applyAppearance } = await import(url);
     applyAppearance(
       {
         id: 'custom:paper',
@@ -206,13 +207,13 @@ test('periodic-notes: 4 periods, documentHeader nav, quick capture, assistant to
       undefined,
       'light',
     );
-  });
+  }, themeUrl);
   await page.waitForTimeout(250);
   await page.screenshot({ path: resolve(artifactDir, 'daily-nav-paper.png') });
-  await page.evaluate(async () => {
-    const { applyAppearance } = await import('/@fs/C:/Users/Freesia/Desktop/Projects/Tano/packages/workbench/src/appearance/theme.ts');
+  await page.evaluate(async (url) => {
+    const { applyAppearance } = await import(url);
     applyAppearance(undefined, undefined, undefined, 'light');
-  });
+  }, themeUrl);
 
   // 4. Navigate via nav bar buttons: prev -> today -> week -> month -> year
   await navFrame.locator('[data-autp-id="periodic-nav-prev"]').click();
