@@ -4,9 +4,9 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | 进行中（2026-12-11；M1–M6b 与 F0 发行版清单统一全部完成：外壳含 `composables/` 全隔离、客户端单一内核启动路径、插件与模块单一运行态、出厂受信与沙箱模块统一发行版清单、通用模块 `provides` 及受信 ↔ 沙箱能力桥已落地；剩余 M1–M3 业务模块拆分与 M7 `agentKernel` 开关移除） |
+| 状态 | 进行中（2026-12-15 核实；M1–M6b、F0、第一方模块 M1–M3 与 P1–P3/P5/P6、宿主缺口 G1–G5 均已落地：外壳含 `composables/` 全隔离、客户端单一内核启动路径、插件与模块单一运行态、出厂受信与沙箱模块统一发行版清单、通用模块 `provides` 及受信 ↔ 沙箱能力桥；`tano.ui-tree-inspector` 已拆出，浏览器端冷启动已取证；剩余桌面端冷启动取证、兼容代理移除与 M7 `agentKernel` 开关移除） |
 | 范围 | 公共 Core（`Tano`）；`Tano-cloud` 作为消费方与协作适配方遵循本契约 |
-| 关系 | 延伸 [ADR 0001：Agent-Native 软件内核](agent-native-kernel.md)，细化并取代其与全插件化目标冲突的过渡表述 |
+| 关系 | 延伸 [ADR 0001：Agent-Native 软件内核](agent-native-kernel.md)，细化并取代其与全插件化目标冲突的过渡表述；后续“通用工作台底座”方向见 [ADR 0003](workbench-platform.md)（提议） |
 
 ## 背景
 
@@ -121,19 +121,25 @@ M6b（已完成：Plugin V2 运行态、RPC、审批、推送事件与外壳贡�
 M7（待 0.20.0 稳定发布满一个版本周期后移除 agentKernel 开关与静态启动分支）
 ```
 
-## 与目标形态的剩余差距（2026-12-11 核实）
+## 与目标形态的剩余差距（2026-12-15 核实）
 
-“M1–M6b 与 F0 已完成”指运行态、审批、发行版清单（含 `domain`、`provides`、`enabledByDefault`、`sandboxLoader`）、出厂沙箱模块登记与跨执行域能力桥均已合流，但尚余以下业务拆分项，新工作不应把它们当作既定设计沿用：
+出厂发行版清单 `tanoWorkbenchDistroManifest` 现登记 17 个出厂受信模块（`tano.editor.markdown`、`tano.plans`、`tano.mail`、`tano.graph`、`tano.assistant`、`tano.templates`、`tano.plugins`、`tano.data-tables`、`tano.folder-home`、`tano.attachments`、`tano.objects`、`tano.ssh`、`tano.git`、`tano.updates`、`tano.suggestions`、`tano.import`、`tano.ui-tree-inspector`）与 16 个出厂沙箱模块（`tano.editor.chinese-input`、`presentation-preview`、`word-preview`、5 个 `import-source-*`、`excalidraw`、`typeset`、`mind-map`、`periodic-notes`、`charts`、`zotero-citations`、`agent.chat`）。`boundary:check` 的外壳隔离白名单为 0，禁止目录已包含 `git`、`import`、`templates`。尚余以下差距，新工作不应把它们当作既定设计沿用：
 
-1. **D2 清单之外的功能**：Git 与同步、账号与文件导入、编辑器中文输入映射等仍嵌在外壳或其他模块内部，没有自己的模块 ID。它们“随应用出厂”，但还不是可单独停用的出厂模块（对应 M1–M3）。
-2. **M7 过渡态清理**：`agentKernel` 开关与旧启动分支待 0.20.0 稳定发布满一周期后移除。
+1. **D5 桌面端冷启动未取证**：浏览器端已用 `npm run bench:cold-start` 取证，相对 0.20.0 回退 2–3%（见 [冷启动预算](cold-start-budget.md)）；桌面端（含 Tauri 窗口与原生存储初始化）仍需单独测量。0.20.0 相对 0.19.0 的约 35% 回退来自已发布的内核启动路径，若以 0.19.0 为基线，还需把非首屏模块推迟到首屏之后激活。
+2. **D6 兼容代理待移除**：`stores/plans.ts`、`stores/updates.ts`、`plugins/native.ts`、`kernel-host/kernel/plugin-trial-compat.ts`、`kernel-host/kernel/view-host.ts` 中的 `@deprecated` 代理，以及 `@tano/workbench/assistant/*` 等深层导出，需等 `Tano-cloud` 完成消费方迁移后，至少保留一个完整 Core 次版本周期再移除。
+3. **M7 过渡态清理**：`agentKernel` 开关与旧启动分支待 0.20.0 稳定发布满一周期后移除。
+
+以下曾列出的业务拆分缺口已收口（2026-12-15 核实）：
+- ~~`tano.ui-tree-inspector` 尚未拆出~~：AUTP 检查器已成为出厂受信模块 `tano.ui-tree-inspector`（`ui-tree/inspector/`，仅桌面端，受 `workbenchUiTree` 开关控制），贡献检查器命令与 `ui-tree-inspector-window` 区域；外壳、标签栏与辅助窗口只读取该区域，停用模块会撤回命令、隐藏标签栏开发者入口并关闭已打开的检查器窗口，语义树本身仍对 Agent 可见。`boundary:check` 禁止模块外直接引用检查器。
+- ~~D5 冷启动门禁缺少取证~~：浏览器端已取证，并修复了启动期等待沙箱 worker 约 1 秒的回归与受信模块 chunk 串行瀑布，见 [冷启动预算](cold-start-budget.md)。
+- ~~D2 清单之外的功能~~：Git 与同步已成为 `tano.git`（`git.query`、`sync.backend`），导入已成为 `tano.import`（`import.pipeline`）加 5 个沙箱来源模块，中文输入映射已成为声明式 `editor.input-rules` 规则模块 `tano.editor.chinese-input`，模板已成为 `tano.templates`。
 
 以下曾列出的基础设施缺口已由 F0 收口（2026-12-11）：
 - ~~D5 字段未落地~~：`DistroModuleEntry` 已支持 `domain`、`provides`、`enabledByDefault` 与懒加载校验内容摘要的 `sandboxLoader`。
 - ~~出厂沙箱模块分散登记~~：`word-preview`、`presentation-preview`、`excalidraw`、`agent.chat` 均已迁入 `tanoWorkbenchDistroManifest`（`origin: 'factory'`、`domain: 'sandboxed'`），市场「内置插件」与设置「功能模块 → 模块管理」均直接由清单驱动。
 - ~~受信模块能力特判与跨执行域缺口~~：`tano.assistant` 特判已移除，受信模块可通过通用 `provides` 声明与 `moduleCtx.provide` 登记能力，并通过 `CapabilityBridge` 与沙箱模块双向调用。
 
-对应的后续实施任务见 [第一方模块开发提示词](../plugins/first-party-plugin-prompts.md) 的 M1–M3 与 P1–P7。完成后更新本节。
+第一方模块的完成情况与剩余任务（P4、P7）见 [第一方模块开发提示词](../plugins/first-party-plugin-prompts.md) 的「现状与缺口」。任一差距收口后更新本节。
 
 ---
 

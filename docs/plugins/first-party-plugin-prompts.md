@@ -35,14 +35,26 @@ Plugin V2（`manifest.json` + `tano.*` SDK）是**沙箱域模块的作者格式
 - **把第一方模块当成“目录里可安装的内置插件”。** 出厂模块应登记在发行版清单里，市场中的“内置”只是这些模块的启用开关视图。
 - **只为人设计界面。** Agent 也是用户：界面要能被 AUTP 语义树读到和操作，模块本身要能被 `agent.suite` 读取、改写、热替换与回滚。
 
-## 现状与缺口（2026-12-11 F0 完成后核实）
+## 现状与缺口（2026-12-15 核实）
+
+- **已完成（M1–M3、P1–P3、P5、P6、G1–G5）**：
+  - 出厂发行版清单现登记 17 个出厂受信模块与 16 个出厂沙箱模块（含 2026-12-15 拆出的 `tano.ui-tree-inspector`）。本轮新增受信模块 `tano.git`（`git.query`、`sync.backend`）、`tano.import`（`import.pipeline`）、`tano.templates`（`templates.list/render/manage`），`tano.editor.markdown` 提供 `editor.input-rules`，`tano.data-tables` 提供 `data-tables.query/list`，`tano.plans` 提供 `plans.agenda`；新增沙箱模块 `tano.editor.chinese-input`、5 个 `import-source-*`、`typeset`、`mind-map`、`periodic-notes`、`charts`、`zotero-citations`。
+  - 宿主缺口 G1–G5 已落地：沙箱视图挂入 AUTP 语义树、代码块与斜杠命令扩展点懒激活、`documents.create` 自动创建父目录、模板模块、数据表只读查询。
+  - 外壳隔离白名单为 0，`boundary:check` 禁止外壳引用 `git`、`import`、`templates` 等业务目录。
+- **剩余缺口**：
+  - P4 `drawio` 未开始，连第一步可行性验证也没有结论。
+  - P7 未开始：A 组 `kanban`、`task-insights`、`github-importer`、`daily-report` 与 B 组 `theme-paper`、`theme-tide`、`theme-contrast`、`theme-layouts`、`material-icon-theme`、`vscode-icons` 仍只在 `examples/plugins/` 中，未登记进发行版清单；`task-insights` 尚未改为调用 `charts.render`。
+  - 桌面端冷启动取证、兼容代理移除与 M7 见 [ADR 0002 剩余差距](../architecture/agent-kernel-full-modularization.md#与目标形态的剩余差距2026-12-15-核实)。
+  - 插件浏览器套件仍有 21 个既有 c 类失败（locale、设置预览、玻璃设置弹窗、设置窗口首页），与模块化无关，分类与负责人见 [插件浏览器失败分类](../archive/plugin-browser-failure-classification-2026-12-12.md)。原 14 个 d 类回归已于 2026-12-15 复跑通过。
+
+### F0 完成时的记录（2026-12-11）
 
 - **已完成（F0）**：
   - 出厂发行版清单 `packages/workbench/src/kernel-host/factory/distro-manifest.ts` 已统一登记 13 个出厂受信模块与 4 个出厂沙箱模块（`presentation-preview`、`word-preview`、`excalidraw`、`agent.chat`）；`DistroModuleEntry` 支持 `domain`、`provides`、`enabledByDefault` 与懒加载锁定 SHA-256 摘要的 `sandboxLoader`。
   - `plugins/system.ts` 与 `plugins/catalog/plugin-catalog.ts` 不再维护重复登记，均改为从发行版清单派生；旧版启用状态与授权通过一次性幂等迁移保留。
   - 受信模块支持通过 `provides` 与 `moduleCtx.provide` 登记模块级能力（`tano.assistant` 特判已移除）；工作台 `services` 贡献点已开放自定义扩展；`CapabilityBridge` 已打通受信 ↔ 沙箱双向能力调用（含超时、64 KiB 负载上限、错误码、默认对沙箱关闭、显式 `sandbox.enabled` 标注与审批摘要透出），命名规范见 ADR 0002 附录 A。
   - 市场「内置插件」分区从发行版清单读取出厂沙箱模块并展示启停开关；出厂受信模块在「设置 → 功能模块 → 模块管理」中提供启停开关。
-- **剩余缺口（供 M1–M3 与 P1–P7 承接）**：
+- **当时的剩余缺口（已由 M1–M3 与 G1 收口）**：
   - Git：原生实现在 `crates/tano-native/src/workspace/git.rs`，沙箱侧通过 `native.invoke('git.*')` 暴露只读查询；“Git 与同步”界面在本仓库只剩 i18n 词条，实际界面可能在 Tano-cloud。不在出厂清单中。
   - 导入：`workspace/workspace-import.ts`、`workspace/components/ImportAccountStep.vue`、`account-import/`、`documents/io/document-import.ts` 与 `crates/tano-native/src/import/`。不在出厂清单中。
   - 中文输入：在 `tano.editor.markdown` 内部（`packages/editor/src/plugins/chinese-input.ts`）。

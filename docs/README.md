@@ -17,12 +17,14 @@ Tano is a File-Native Workspace: real files remain the source of truth while peo
 | [Product strategy (ZH)](architecture/product-strategy.md) | File-Native Workspace positioning and delivery order |
 | [ADR 0001: Agent-native kernel (ZH)](architecture/agent-native-kernel.md) | Kernel/distro split, self-hosting, execution domains, roadmap |
 | [ADR 0002: Full modularization (ZH)](architecture/agent-kernel-full-modularization.md) | Workspace Core boundary, module-owned state, distro manifest, Plugin V2 unification |
+| [ADR 0003: General workbench platform (ZH, proposed)](architecture/workbench-platform.md) | Kernel → workbench base → optional domain modules → distros; workspace as an optional module, public workbench API |
 | [Standalone kernel](../packages/kernel/README.md) · [Public ABI](../packages/kernel/ABI.md) | Module and harness compatibility, host adapters and executor conformance |
 | [Git and version history (ZH)](architecture/git.md) | Local Git inspection and cloud history boundary |
 | [Workspace sync and Git backend (ZH)](architecture/git-sync.md) | Workspace sync architecture with Git backend |
 | [Reliable Sync / Cloud (ZH)](architecture/reliable-sync.md) | Reliable sync contract and boundaries |
 | [Long document performance (ZH)](architecture/long-document-performance.md) | Rendering performance for large Markdown files |
 | [Workspace opening performance (ZH)](architecture/workspace-opening-performance.md) | Startup and workspace indexing performance |
+| [Cold-start budget (ZH)](architecture/cold-start-budget.md) | ADR 0002 D5 browser cold-start benchmark, evidence and fixed regressions |
 
 ## AI & agents (`ai/`)
 
