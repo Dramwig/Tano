@@ -45,6 +45,7 @@ const modules = [
   ['theme-paper', 'color', 'paper'],
   ['theme-tide', 'color', 'tide'],
   ['theme-contrast', 'color', 'contrast'],
+  ['theme-layouts', 'layout', 'paper'],
 ];
 
 for (const [id, kind, key] of modules) test(`factory appearance ${id}`, async ({ page }) => {
