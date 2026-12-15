@@ -223,8 +223,19 @@ export function createFactoryModuleLoader(
       }
       const loader = loaders[entry.id];
       if (!loader) continue;
-      targets.set(entry.id, { entry, domain, loadDefinition: loader });
+      targets.set(entry.id, { entry, domain, loadDefinition: memoizeDefinitionLoader(loader) });
     }
+  }
+
+  function memoizeDefinitionLoader(loader: () => Promise<FactoryContributionDefinition>) {
+    let cached: Promise<FactoryContributionDefinition> | undefined;
+    return () => {
+      cached ??= loader().catch((error) => {
+        cached = undefined;
+        throw error;
+      });
+      return cached;
+    };
   }
 
   const active = new Map<string, ActiveFactoryModule>();
@@ -507,6 +518,13 @@ export function createFactoryModuleLoader(
   return {
     capabilityBridge,
     async start(signal?: AbortSignal) {
+      // Prefetch every startup module chunk in parallel; activation below stays serial and ordered
+      // (ADR 0002 D5: parallel chunk prefetch on the factory core path).
+      for (const target of targets.values()) {
+        if (target.domain === 'trusted' && shouldEnableOnStart(target)) {
+          void target.loadDefinition?.().catch(() => {});
+        }
+      }
       for (const [id, target] of targets.entries()) {
         signal?.throwIfAborted();
         if (!shouldEnableOnStart(target)) continue;

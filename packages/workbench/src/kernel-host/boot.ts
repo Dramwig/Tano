@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createKernel, type Disposer, type SandboxedModulePackage } from '@tano/kernel';
+import { createKernel, type Disposer, type ModuleOrigin, type SandboxedModulePackage } from '@tano/kernel';
 import {
   distroEntryDomain,
   distroEntryEnabledByDefault,
@@ -103,10 +103,36 @@ export async function bootKernelWorkbench(
     ...(sandbox && { kernel: sandbox.bridge }),
   });
   const registry = useWorkbenchContributions(pinia);
+  // Declarative `editor.input-rules` rules bound before the sandbox worker starts, keyed by module ID.
+  // The sandbox module adopts the binding when it activates so unloading it still withdraws the rules.
+  const preboundInputRules = new Map<string, () => void>();
+  const bindDeclarativeInputRules = (
+    moduleId: string,
+    fallbackName: string,
+    origin: ModuleOrigin,
+    pkg: SandboxedModulePackage | undefined,
+  ) => {
+    const requirement = pkg?.manifest.requires?.find(item => item.name === EDITOR_INPUT_RULES_CAPABILITY);
+    const config = requirement?.config;
+    if (!config || typeof config !== 'object') return;
+    const rules = (config as { rules?: unknown }).rules;
+    if (!Array.isArray(rules)) return;
+    const inputRegistry = resolveEditorInputRulesRegistry(pinia);
+    if (!inputRegistry || inputRegistry.getProvider(moduleId)) return;
+    return inputRegistry.registerProvider({
+      moduleId,
+      moduleName: typeof (config as { moduleName?: unknown }).moduleName === 'string'
+        ? (config as { moduleName: string }).moduleName
+        : fallbackName,
+      origin,
+      rules: parsePluginInputRules(rules),
+    });
+  };
   const contributionContext = { pinia, store: useWorkspaceStore(pinia), native, mobile };
   const modules = createFactoryModuleLoader(kernel, registry, contributionContext, {
     manifest,
-    enableKernelSandbox: true,
+    // Default kernel-sandbox seeds load after the first mount (see `sandbox.restore` below);
+    // starting them here would block cold start on the sandbox worker (ADR 0002 D5).
     conversation: sandbox?.conversation,
     isModuleEnabled: (entry) =>
       distroEntryDomain(entry) === 'trusted'
@@ -117,23 +143,12 @@ export async function bootKernelWorkbench(
     },
     onSandboxModuleLoaded: (entry, loaded) => {
       if (entry.id !== 'tano.editor.chinese-input' || loaded.format !== 'kernel-sandbox') return;
-      const requirement = loaded.kernelPackage?.manifest.requires?.find(
-        item => item.name === EDITOR_INPUT_RULES_CAPABILITY,
-      );
-      const config = requirement?.config;
-      if (!config || typeof config !== 'object') return;
-      const rules = (config as { rules?: unknown }).rules;
-      if (!Array.isArray(rules)) return;
-      const inputRegistry = resolveEditorInputRulesRegistry(pinia);
-      if (!inputRegistry || inputRegistry.getProvider(entry.id)) return;
-      return inputRegistry.registerProvider({
-        moduleId: entry.id,
-        moduleName: typeof (config as { moduleName?: unknown }).moduleName === 'string'
-          ? (config as { moduleName: string }).moduleName
-          : entry.name ?? entry.id,
-        origin: entry.origin ?? 'factory',
-        rules: parsePluginInputRules(rules),
-      });
+      const adopted = preboundInputRules.get(entry.id);
+      if (adopted) {
+        preboundInputRules.delete(entry.id);
+        return adopted;
+      }
+      return bindDeclarativeInputRules(entry.id, entry.name ?? entry.id, entry.origin ?? 'factory', loaded.kernelPackage);
     },
   });
   const moduleController = createFactoryModulesController({
@@ -188,6 +203,8 @@ export async function bootKernelWorkbench(
     stopWorkspaceModulesWatch = undefined;
     disposeFallbackInputRules?.();
     disposeFallbackInputRules = undefined;
+    for (const dispose of preboundInputRules.values()) dispose();
+    preboundInputRules.clear();
     sandbox?.setWorkspaceApprovalGate(undefined);
     await workspaceModules?.dispose();
     clearEnable();
@@ -203,6 +220,17 @@ export async function bootKernelWorkbench(
       await kernel.load(workbench);
       await modules.start(signal);
       signal?.throwIfAborted();
+      if (sandbox) {
+        // Bind the default seeds' declarative input rules now: they are plain data, so the editor
+        // can use them from its first keystroke while the seed worker starts after mount.
+        for (const pkg of factorySeeds) {
+          const id = pkg.manifest.id;
+          const entry = manifest.modules.find(item => item.id === id);
+          if (!entry || !distroEntryEnabledByDefault(entry) || sandbox.isFactorySeedDisabled(id)) continue;
+          const dispose = bindDeclarativeInputRules(id, entry.name ?? id, entry.origin ?? 'factory', pkg);
+          if (dispose) preboundInputRules.set(id, dispose);
+        }
+      }
       if (!mountWorkbench) throw new Error('Workbench root surface did not initialize');
       mountWorkbench();
     } catch (error) {
@@ -242,6 +270,8 @@ export async function bootKernelWorkbench(
           try {
             await modules.load(seedId);
           } catch (error) {
+            preboundInputRules.get(seedId)?.();
+            preboundInputRules.delete(seedId);
             console.error('Failed to load default factory sandbox module', seedId, error);
           }
         }
