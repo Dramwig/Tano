@@ -1,17 +1,25 @@
 # 明晰主题
 
-声明式主题验收样例，包含独立的配色与图标主题。Apache-2.0 License；图标路径为原创。
+## 给用户
+
+黑白高对比配色，可搭配直角控件和明晰图标。
+
+1. 在「插件 → 内置插件」启用「明晰主题」。默认关闭，启用只增加选项。
+2. 打开「设置 → 外观」，在「主题预设」应用「明晰专注」，也可以单独选择配色、图标或形态。
+
+无需授权，无脚本、网络和文件访问。停用后仅对应选项回退到同页默认，重新启用恢复保留的选择。外观偏好保存在本机，不改工作区文件。
+
+### 已知限制
+
+字体、材质和阴影由宿主控制。图标区分代码、表格和普通文档，其余文件共用文稿图标。显示模式可选浅色、深色或跟随系统。
+
+## 给开发者
+
+配色、形态、图标与预设遵循[主题契约](../../../docs/plugins/theme-plugins.md)。原创 Apache-2.0。
+requires 为 tano.appearance.theme，provides 为空。v1 纯声明包没有 activationEvents、服务或助手工具。Agent 可通过 AUTP 开关和设置选用主题，也可签出 manifest.json 修改颜色和版本，经 stage、批准安装后生效。详见[迁移报告](../../../docs/plugins/p7-b-appearance.md)。
 
 ```sh
-npm run plugin -- pack examples/plugins/theme-contrast
-npm run plugin -- verify examples/plugins/theme-contrast/theme-contrast-1.0.0.tano-plugin.json
+node scripts/build/build-appearance.mjs theme-contrast
+npm run distro:digests
+npx vitest run examples/plugins/theme-contrast
 ```
-
-从插件中心导入生成文件，再在设置 → 外观中分别选择配色与图标。
-安装不会自动改变外观。白天、黑夜与跟随系统独立于主题选择。
-
-契约、生命周期和验收说明见 [主题插件](../../../docs/plugins/theme-plugins.md)。
-
-在「设置 → 外观 → 主题预设」点击「应用预设」即可一键应用。整套预设「明晰专注」同时应用明晰配色、明晰图标与默认连续布局。之后仍可分别调整配色、布局和图标。
-
-配色仅含颜色，字体/圆角/密度/阴影由独立形态槽位控制。预设省略项保持当前，外观默认继承用户设置，可开启工作区覆盖。

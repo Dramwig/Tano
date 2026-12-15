@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createKernel, type Disposer, type ModuleOrigin, type SandboxedModulePackage } from '@tano/kernel';
+import { createKernel, parseSandboxPackage, type Disposer, type ModuleOrigin, type SandboxedModulePackage } from '@tano/kernel';
 import {
   distroEntryDomain,
   distroEntryEnabledByDefault,
@@ -7,7 +7,7 @@ import {
   type DistroManifest,
 } from './factory/distro-manifest-schema';
 import type { WindowControls } from '@tano/kernel/dom';
-import { EDITOR_INPUT_RULES_CAPABILITY, parsePluginInputRules, type WorkspaceAdapter } from '@tano/protocol';
+import { convertPluginPackageToKernelPackage, EDITOR_INPUT_RULES_CAPABILITY, parsePluginInputRules, type WorkspaceAdapter } from '@tano/protocol';
 import type { Pinia } from 'pinia';
 import { nextTick, watch, type Component } from 'vue';
 import { isFeatureEnabled } from '../features';
@@ -73,10 +73,11 @@ export async function bootKernelWorkbench(
   const platform = resolveDistroPlatform(native, mobile);
   let factorySeeds: SandboxedModulePackage[] = [];
   if (enableSandbox) {
-    const resolvedKernelSandbox = resolveDistroModules(manifest, {
+    const resolved = resolveDistroModules(manifest, {
       platform,
       isFeatureEnabled: (feature) => isFeatureEnabled(feature as never),
-    }).filter(
+    });
+    const resolvedKernelSandbox = resolved.filter(
       (entry) =>
         distroEntryDomain(entry) === 'sandboxed' &&
         entry.sandboxLoader?.format === 'kernel-sandbox',
@@ -87,6 +88,15 @@ export async function bootKernelWorkbench(
     factorySeeds = loadedSeeds
       .map((item) => item.kernelPackage)
       .filter((pkg): pkg is SandboxedModulePackage => Boolean(pkg));
+    // Checkout needs only the v1 declaration. PNG data stays in the lazy, digest-checked bundle.
+    for (const entry of resolved) {
+      const preview = entry.sandboxLoader?.pluginManifest;
+      if (entry.origin !== 'factory' || preview?.manifestVersion !== 1 || !preview.appearance) continue;
+      const seed = convertPluginPackageToKernelPackage({ packageVersion: 1, manifest: preview });
+      factorySeeds.push(parseSandboxPackage({
+        ...seed, manifest: { ...seed.manifest, origin: 'factory' },
+      }, 'factory'));
+    }
     signal?.throwIfAborted();
   }
   const sandbox = enableSandbox

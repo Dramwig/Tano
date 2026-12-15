@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted, provide, ref, watch, type Ref } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, provide, ref, watch, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { installInteractionMotion } from '@tano/editor/motion';
 import { installOverlayScrollbars } from '@tano/editor/overlay-scrollbar';
@@ -10,6 +10,7 @@ import {
   normalizeSelectionWrapping,
   type EditorPreferences,
 } from '@tano/editor/runtime';
+import { appearanceOverridesKey } from '../appearance/module-overrides';
 import { AppearanceController } from '../appearance/appearance';
 import { effectivePageWidth, withPageWidth } from '../documents/page-width';
 import {
@@ -335,10 +336,11 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
     },
   );
   const appearance = appearanceController.state;
+  const overrides = inject(appearanceOverridesKey, null);
   watch(
-    [() => store.workspace?.id ?? '', () => store.installedPlugins, () => store.installedPluginWorkspace],
+    [() => store.workspace?.id ?? '', () => store.installedPlugins, () => store.installedPluginWorkspace, () => overrides?.current.value],
     ([id, installed, loadedFor]) => {
-      appearanceController.sync(id, id === loadedFor ? installed : []);
+      appearanceController.sync(id, id === loadedFor ? (overrides?.apply(installed) ?? installed) : []);
     },
     { immediate: true, deep: true },
   );

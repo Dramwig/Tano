@@ -87,21 +87,16 @@ it('toggles device activation and respects required and disabled policies', asyn
 });
 it('automatically authorizes a low-risk recommendation, then removes it without deleting content', async () => {
  [...root.querySelectorAll<HTMLButtonElement>('button')].find(item => item.classList.contains('group') && item.textContent?.includes('推荐'))!.click(); await nextTick();
- const recommendation = [...root.querySelectorAll<HTMLElement>('.row')].find((item) =>
-  item.textContent?.includes('研究工作台'),
- )!;
- (recommendation.querySelector('button[aria-label="安装"]') as HTMLButtonElement).click();
- await vi.waitFor(() => expect(store.installedPlugins.some(item => item.manifest.id === 'research')).toBe(true));
- const installed = store.installedPlugins.find(item => item.manifest.id === 'research')!;
+ const before = store.installedPlugins.map(item => item.manifest.id);
+ const search = root.querySelector('input')!;
+ search.value = 'excalidraw'; search.dispatchEvent(new Event('input')); await nextTick();
+ button('安装').click();
+ await vi.waitFor(() => expect(root.textContent).toContain('已安装并自动授权运行'));
+ const installed = store.installedPlugins.find(item => item.manifest.id === 'excalidraw')!;
  expect(installed.enabled).toBe(true);
  expect(installed.authorized).toBe(true);
- const row = [...root.querySelectorAll<HTMLElement>('.row')].find((item) =>
-  item.textContent?.includes(installed.manifest.name),
- )!;
- (row.querySelector('summary') as HTMLElement).click();
- await nextTick();
- [...row.querySelectorAll<HTMLButtonElement>('button')].find((item) => item.textContent?.includes('停用插件'))!.click();
- await vi.waitFor(() => expect(store.installedPlugins.find(item => item.manifest.id === installed.manifest.id)?.enabled).toBe(false));
+ button('卸载插件').click();
+ await vi.waitFor(() => expect(store.installedPlugins.map(item => item.manifest.id)).toEqual(before));
 });
 
 it('disables recommendation installs for members without management access', async () => {

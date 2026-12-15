@@ -1,0 +1,28 @@
+{
+  "manifestVersion": 1,
+  "id": "material-icon-theme",
+  "name": "Material 文件图标",
+  "version": "1.1.0",
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": [
+    "desktop-local",
+    "desktop-online",
+    "web",
+    "mobile"
+  ],
+  "description": "Material Icon Theme 5.40.0 的同页独立适配版（非官方）。彩色文件与目录图标，支持目录展开和深浅色变体；离线可用，无脚本权限。原作：Material Extensions，MIT。",
+  "objectTypes": [],
+  "relationTypes": [],
+  "appearance": {
+    "version": 2,
+    "iconRefs": [
+      {
+        "id": "material",
+        "label": "Material Icon Theme",
+        "notice": "Material Icon Theme 5.40.0\nhttps://github.com/material-extensions/vscode-material-icon-theme/tree/v5.40.0\nhttps://registry.npmjs.org/material-icon-theme/-/material-icon-theme-5.40.0.tgz\n\nThe MIT License (MIT)\nCopyright (c) 2025 Material Extensions\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n"
+      }
+    ]
+  }
+}

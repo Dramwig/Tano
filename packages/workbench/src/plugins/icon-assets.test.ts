@@ -147,10 +147,11 @@ it('keeps vector SVG icon themes inline without externalizing them', () => {
 
 it('automatically externalizes real 2.2 MiB Material Icon Theme out of .tano/plugins.tano.json and hydrates via cache and repository', async () => {
   const rawMaterial = readFileSync(
-    'examples/plugins/material-icon-theme/material-icon-theme-1.0.0.tano-plugin.json',
+    'examples/plugins/material-icon-theme/material-icon-theme-1.1.0.tano-plugin.json',
     'utf8',
   );
-  const materialPkg = parsePluginPackage(rawMaterial);
+  const bundled = parsePluginPackage(rawMaterial);
+  const materialPkg = { packageVersion: 1 as const, manifest: hydratePluginPackageAssets(bundled.manifest, bundled) };
   const ownerStorage = createMemoryStorage();
   const repoBlobs = new Map<string, string>();
   const repository: PluginPackageRepository = {

@@ -2,10 +2,19 @@
   "manifestVersion": 1,
   "id": "theme-tide",
   "name": "潮汐主题",
-  "version": "1.0.0",
-  "description": "潮汐主题：独立配色、图标与形态，可应用预设或自由混搭。",
+  "version": "1.1.0",
+  "description": "海蓝配色与圆润控件，可搭配潮汐图标和卡片岛布局。",
   "objectTypes": [],
   "relationTypes": [],
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": [
+    "desktop-local",
+    "desktop-online",
+    "web",
+    "mobile"
+  ],
   "appearance": {
     "version": 2,
     "colors": [
@@ -113,7 +122,7 @@
             ]
           },
           "folder": {
-            "color": "accent",
+            "color": "syntax-blue",
             "silhouette": "none",
             "paths": [
               "M2 6q3-3 7 0h9v10H2z"
@@ -133,6 +142,13 @@
             "paths": [
               "M7 5l-5 5l5 5 M13 5l5 5l-5 5"
             ]
+          },
+          "table": {
+            "color": "syntax-blue",
+            "silhouette": "none",
+            "paths": [
+              "M3 4h14v12H3z M3 8h14 M3 12h14 M8 8v8"
+            ]
           }
         },
         "file": "note",
@@ -141,7 +157,55 @@
         "fileExtensions": {
           "ts": "code",
           "js": "code",
-          "json": "code"
+          "json": "code",
+          "mjs": "code",
+          "cjs": "code",
+          "d.ts": "code",
+          "jsx": "code",
+          "tsx": "code",
+          "vue": "code",
+          "py": "code",
+          "rs": "code",
+          "go": "code",
+          "java": "code",
+          "c": "code",
+          "h": "code",
+          "cpp": "code",
+          "cs": "code",
+          "swift": "code",
+          "kt": "code",
+          "rb": "code",
+          "php": "code",
+          "jsonc": "code",
+          "yaml": "code",
+          "yml": "code",
+          "toml": "code",
+          "ini": "code",
+          "env": "code",
+          "html": "code",
+          "htm": "code",
+          "xml": "code",
+          "css": "code",
+          "scss": "code",
+          "less": "code",
+          "sh": "code",
+          "bash": "code",
+          "ps1": "code",
+          "bat": "code",
+          "cmd": "code",
+          "sql": "code",
+          "table.json": "table",
+          "csv": "table",
+          "tsv": "table",
+          "xls": "table",
+          "xlsx": "table",
+          "ods": "table"
+        },
+        "fileNames": {
+          "dockerfile": "code",
+          "makefile": "code",
+          ".gitignore": "code",
+          ".env": "code"
         }
       }
     ],
@@ -160,18 +224,13 @@
         "id": "tide",
         "label": "圆润宽松",
         "tokens": {
-          "font-ui": "'Segoe UI', 'Microsoft YaHei UI', sans-serif",
-          "font-prose": "'Segoe UI', 'Microsoft YaHei UI', sans-serif",
-          "font-mono": "'Cascadia Code', Consolas, monospace",
           "radius-control": "12px",
           "radius-card": "18px",
           "radius-dialog": "22px",
           "space-control-x": "10px",
           "space-control-y": "8px",
           "space-panel": "22px",
-          "space-row-gap": "8px",
-          "overlay-shadow": "0px 6px 20px #00000030",
-          "dialog-shadow": "0px 18px 60px #00000044"
+          "space-row-gap": "8px"
         }
       }
     ]

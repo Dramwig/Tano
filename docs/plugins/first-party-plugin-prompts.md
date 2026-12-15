@@ -38,14 +38,17 @@ Plugin V2（`manifest.json` + `tano.*` SDK）是**沙箱域模块的作者格式
 ## 现状与缺口（2026-12-15 核实）
 
 - **已完成（M1–M3、P1–P3、P5、P6、G1–G5）**：
-  - 出厂发行版清单现登记 17 个出厂受信模块与 16 个出厂沙箱模块（含 2026-12-15 拆出的 `tano.ui-tree-inspector`）。本轮新增受信模块 `tano.git`（`git.query`、`sync.backend`）、`tano.import`（`import.pipeline`）、`tano.templates`（`templates.list/render/manage`），`tano.editor.markdown` 提供 `editor.input-rules`，`tano.data-tables` 提供 `data-tables.query/list`，`tano.plans` 提供 `plans.agenda`；新增沙箱模块 `tano.editor.chinese-input`、5 个 `import-source-*`、`typeset`、`mind-map`、`periodic-notes`、`charts`、`zotero-citations`。
+  - 出厂发行版清单现登记 17 个出厂受信模块与 22 个出厂沙箱模块（含 2026-12-15 拆出的 `tano.ui-tree-inspector` 与 P7 B 组 6 个外观模块）。本轮新增受信模块 `tano.git`（`git.query`、`sync.backend`）、`tano.import`（`import.pipeline`）、`tano.templates`（`templates.list/render/manage`），`tano.editor.markdown` 提供 `editor.input-rules`，`tano.data-tables` 提供 `data-tables.query/list`，`tano.plans` 提供 `plans.agenda`；新增沙箱模块 `tano.editor.chinese-input`、5 个 `import-source-*`、`typeset`、`mind-map`、`periodic-notes`、`charts`、`zotero-citations`。
   - 宿主缺口 G1–G5 已落地：沙箱视图挂入 AUTP 语义树、代码块与斜杠命令扩展点懒激活、`documents.create` 自动创建父目录、模板模块、数据表只读查询。
   - 外壳隔离白名单为 0，`boundary:check` 禁止外壳引用 `git`、`import`、`templates` 等业务目录。
+- **P7 B 组已完成**。`theme-paper`、`theme-tide`、`theme-contrast`、`theme-layouts`、`material-icon-theme`、`vscode-icons` 已登记为默认关闭的出厂沙箱模块，可从「插件 → 内置插件」启停。三模式正文对比度、图标映射、AUTP、Agent 热替换和观察窗口回滚结果见[迁移报告](p7-b-appearance.md)。
+- **P4 可行性验证已完成**：结论为有条件可行，条件、实测和下一步见 [draw.io 可行性报告](drawio-feasibility.md)。
+- **插件浏览器套件的 21 个既有 c 类失败已修复**，归因见[插件浏览器失败分类](../archive/plugin-browser-failure-classification-2026-12-12.md)。
 - **剩余缺口**：
-  - P4 `drawio` 未开始，连第一步可行性验证也没有结论。
-  - P7 未开始：A 组 `kanban`、`task-insights`、`github-importer`、`daily-report` 与 B 组 `theme-paper`、`theme-tide`、`theme-contrast`、`theme-layouts`、`material-icon-theme`、`vscode-icons` 仍只在 `examples/plugins/` 中，未登记进发行版清单；`task-insights` 尚未改为调用 `charts.render`。
+  - P7 A 组（`kanban`、`task-insights`、`github-importer`、`daily-report`）已迁移，但审阅发现 3 个浏览器回归（后台任务授权、内置看板旧数据、插件浏览器授权按钮），返工通过前不并入 dev。
+  - P4 进入完整实施前，需先完成报告列出的后台导出、素材授权与离线编辑验证。
   - 桌面端冷启动取证、兼容代理移除与 M7 见 [ADR 0002 剩余差距](../architecture/agent-kernel-full-modularization.md#与目标形态的剩余差距2026-12-15-核实)。
-  - 插件浏览器套件仍有 21 个既有 c 类失败（locale、设置预览、玻璃设置弹窗、设置窗口首页），与模块化无关，分类与负责人见 [插件浏览器失败分类](../archive/plugin-browser-failure-classification-2026-12-12.md)。原 14 个 d 类回归已于 2026-12-15 复跑通过。
+
 
 ### F0 完成时的记录（2026-12-11）
 

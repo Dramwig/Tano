@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vUiNode } from '../../../ui-tree/vue';
 import './plugin-center.css';
 import { recordHelpCompleted } from '../../../help/help-checklist';
 import { usePluginActions, matchesPlugin } from '../../use-plugin-actions';
@@ -643,6 +644,10 @@ watch(
           <template v-if="view === 'plugins' && usingDefaultCatalog">
             <section
               v-if="factoryBuiltinItems.length"
+              v-ui-node="{
+                id: 'market:builtins', parent: 'tab:view:plugins', kind: 'section', label: t('内置插件'),
+                ariaFallback: { lazy: true, maxControls: factoryBuiltinItems.length * 2 }, defaultAction: false,
+              }"
               class="builtin-distro-section"
               :aria-label="t('内置插件')"
             >
