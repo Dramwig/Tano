@@ -7,7 +7,7 @@ import { AppearanceController } from '../../../packages/workbench/src/appearance
 
 const content = readFileSync('examples/plugins/vscode-icons/vscode-icons-1.0.0.tano-plugin.json', 'utf8');
 const pkg = parsePluginPackage(content);
-const material = parsePluginPackage(readFileSync('examples/plugins/material-icon-theme/material-icon-theme-1.0.0.tano-plugin.json', 'utf8'));
+const material = parsePluginPackage(readFileSync('examples/plugins/material-icon-theme/material-icon-theme-1.1.0.tano-plugin.json', 'utf8'));
 afterEach(() => localStorage.clear());
 
 it('imports the offline classic theme with correct artwork attribution and bounded packaging', () => {

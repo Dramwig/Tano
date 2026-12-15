@@ -443,7 +443,7 @@ export class WorkspacePluginHost {
       const { pkg, integrity } = await factorySandboxPlugin(id);
       const pathScopes = governing?.pathScopes?.length ? [...governing.pathScopes] : undefined;
       plugins.push({
-        manifest: pkg.manifest,
+        manifest: hydratePluginPackageAssets(pkg.manifest, pkg),
         factory: true,
         ...(isSystem ? { system: true } : {}),
         scope: 'system',

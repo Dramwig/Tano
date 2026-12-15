@@ -139,7 +139,7 @@ color、icons、layout、shape 均可选，至少声明一项；省略表示不�
 并非跟随操作系统模式。每张编码图片最多 44 KiB，必须包含 PNG 签名、IHDR、IDAT 与 IEND，尺寸限制为 1–128px；不接受远程资源、HTML、SVG 或脚本。
 图标主题可提供最多 4096 字符的 `notice`，保留第三方许可全文。原有单色主题无须修改。
 插件清单和完整包分别最多 4 MiB；彩色 PNG 位图图标主题在打包和写入工作区规则时会自动外置到插件包的 `assets.icons` 中，清单仅保留轻量的 `appearance.iconRefs` 与包 SHA-256 摘要，避免大体积位图进入 `.tano/plugins.tano.json`。现代工作区插件规则上限已收紧至 1 MiB（旧版内联位图规则仍保留 16 MiB 兼容读取），所有限制均按 UTF-8 字节计算。
-例如 [Material 文件图标](../../examples/plugins/material-icon-theme/README.md) 使用嵌入式彩色资源，作为按需导入的独立插件提供。
+例如 [Material 文件图标](../../examples/plugins/material-icon-theme/README.md) 使用嵌入式彩色资源，在「插件 → 内置插件」按需启用。
 用户显式指定的文档 emoji/图标仍优先。
 
 ## 生命周期与保存
