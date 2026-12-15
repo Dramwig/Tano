@@ -34,18 +34,20 @@ export async function inspectPlugin(page, expect, label) {
   }, { url: '/@fs/' + resolve('packages/workbench/src/runtime.ts').replaceAll('\\', '/'), label })).toContain(label);
 }
 
-export async function reloadBuiltin(page, expect, id) {
-  const snapshot = () => page.evaluate(async () => {
+export function workspaceSnapshot(page) {
+  return page.evaluate(async () => {
     const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
-    // Include any pending browser-demo identity writes before comparing both sides.
     await store.refresh();
     return { files: store.workspace.files.map(f => [f.path, f.contentHash]), objects: store.objects.map(o => o.object) };
   });
-  const before = await snapshot();
+}
+
+export async function reloadBuiltin(page, expect, id) {
+  const before = await workspaceSnapshot(page);
   await toggleBuiltin(page, expect, id, false);
-  expect(await snapshot()).toEqual(before);
+  expect(await workspaceSnapshot(page)).toEqual(before);
   await toggleBuiltin(page, expect, id, true);
-  expect(await snapshot()).toEqual(before);
+  expect(await workspaceSnapshot(page)).toEqual(before);
 }
 
 export async function captureThemes(page, id, ready) {

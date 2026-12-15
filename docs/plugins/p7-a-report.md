@@ -38,8 +38,25 @@
 
 - 2026-12-15，Windows。四个示例和热替换测试共 6 个文件、17 项通过。四包分别通过真实内核 stage → install 热替换。脚本在用户副本加入可见通知，随后注入延时异常，四次均在 observe 阶段失败并保留上一版，卸载后撤回。SDK、执行器与审批使用测试替身，未调用真实模型。
 - npm run typecheck:plugins、npm run distro:digests:check、npm run boundary:check、npm run structure:check 均通过。按本次指定范围未跑 docs:check、全量检查或原生测试。
-- 独立端口 43957 上的 Edge 浏览器演示通过全部 8 个内置分区相关用例，包括四个新模块、typeset、periodic-notes、zotero-citations 和发行版开关回归。使用真实市场开关，需要授权时通过工作区 store 按摘要授权。停用和重启前后比较文件路径、摘要及对象，未发现意外变动。
+- 独立端口 43957 上的 Edge 浏览器演示通过全部 8 个内置分区相关用例，包括四个新模块、typeset、periodic-notes、zotero-citations 和发行版开关回归。首轮使用 1440 × 940 视口和真实市场开关，未覆盖下文的工作区副本授权场景。停用和重启前后比较文件路径、摘要及对象，未发现意外变动。
 - AUTP 通过宿主 query 定位并 inspect 节点。看板卡片和统计摘要使用 Level 2 提供者，GitHub「读取并预览」及日报「刷新日报预览」使用宿主声明式节点。后两者复用宿主标题和操作，不增加自定义 ui 权限。演示覆盖看板拖放与键盘、统计 108 项分页与图表降级、议题文件预览与确认导入、日报只读刷新。浅色、深色、theme-paper 配色截图保存在本地 `artifacts/plugins/<id>/`。
+
+## 2026-12-16 浏览器回归复核
+
+本轮修正测试，产品的授权、任务读写与导入实现保持不变。
+
+| 场景 | 复现与归因 | 新的验证 |
+| --- | --- | --- |
+| 日报后台授权 | 测试选错安装对象。首项为 `presentation-preview`。用 `daily-report` 安装时，宿主启用随发行版提供的固定包，提交后台审批前它已获前台信任。 | 用独立工作区副本 `fixture-daily-report`，按 ID 查找。未确认权限时不可保存。确认后核对任务入口和规则摘要，验证前台在保存前、保存后及撤销 Webhook 后都未获授权且未运行。 |
+| 看板拖放 | 测试的落点超出视口。原用例操作新建卡片，在 1280 × 720 下落点纵坐标约 724，未触发拖动，任务仍是 `todo`。 | 滚动到两栏均可见后真实拖放，检查 `doing`、`done` 和完成标记。另建只有 `kanbanLane: doing`、无 `status` 的可勾选事件，验证初次打开与重启均在进行中且属性不变。按上箭头移动后才写入 `status: todo`，移除旧字段并保留优先级。 |
+| 导航与详情 | 测试插件与出厂看板同 ID。实际详情是内置插件，按既有规则无需单独授权，不存在列表挤出。 | 在导入界面安装独立的 `fixture-kanban`，验证工作区副本先未获授权，点击「授权此版本运行」后才获授权。保留刷新、隐藏插件入口和卸载后的导航检查。内置开关辅助函数只观察授权状态。 |
+| GitHub 快照 | 演示工作区初始化与取样时序冲突。差异的 15 行对应「浏览器模拟」这一个 Agent 成员及其对象文件，启用 GitHub 前就可观察到该成员。 | 等待成员出现后建立基线。无效目标预览、停用、重启、离线文件预览均核对文件路径、摘要和全部对象。确认导入后检查目标 Markdown 文件。 |
+
+在 Windows Edge 上使用仓库默认配置运行以下命令，三个文件分别通过 21、8、2 项，共 31 项，耗时 2.9 分钟，无跳过。另用 `--repeat-each=3` 重复 GitHub 和看板两项，6 次均通过。范围限于 `codex/p7-a`，不包含集成分支。
+
+```sh
+npx playwright test -c tests/e2e/playwright.config.mjs tests/e2e/plugins/plugin-browser.spec.mjs tests/e2e/workbench/navigation-browser.spec.mjs tests/e2e/plugins/factory-import-browser.spec.mjs --output=artifacts/p7-review/full
+```
 
 ## 已知限制与后续建议
 
