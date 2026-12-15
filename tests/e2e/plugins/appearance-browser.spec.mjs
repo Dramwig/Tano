@@ -43,6 +43,7 @@ async function contrast(page) {
 
 const modules = [
   ['theme-paper', 'color', 'paper'],
+  ['theme-tide', 'color', 'tide'],
 ];
 
 for (const [id, kind, key] of modules) test(`factory appearance ${id}`, async ({ page }) => {
