@@ -43,6 +43,7 @@ import type {
   WorkbenchContributions,
 } from '../../shell/contributions/types';
 import chartsManifest from '../../plugins/charts/manifest.json';
+import kanbanManifest from '../../plugins/kanban/manifest.json';
 import excalidrawManifest from '../../plugins/excalidraw/manifest.json';
 import importSourceAccountsManifest from '../../plugins/import-source-accounts/manifest.json';
 import importSourceDocumentsManifest from '../../plugins/import-source-documents/manifest.json';
@@ -597,6 +598,27 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
         pluginManifest: zoteroCitationsManifest as PluginManifest,
         category: { id: 'research', label: '学术研究' },
         loadBundle: () => import('../../plugins/zotero-citations/bundle.tano-plugin.json'),
+      }),
+    },
+    {
+      id: 'kanban',
+      name: kanbanManifest.name,
+      description: kanbanManifest.description,
+      version: kanbanManifest.version,
+      origin: 'factory',
+      domain: 'sandboxed',
+      enabledByDefault: false,
+      optional: true,
+      platforms: ['desktop', 'web', 'mobile'],
+      order: 171,
+      provides: ['tano.service.kanban.lane'],
+      sandboxLoader: createPluginV2DistroSandboxLoader({
+        id: 'kanban',
+        expectedDigest: pinned('kanban'),
+        system: false,
+        pluginManifest: kanbanManifest as PluginManifest,
+        category: { id: 'tools', label: '其他工具' },
+        loadBundle: () => import('../../plugins/kanban/bundle.tano-plugin.json'),
       }),
     },
     {

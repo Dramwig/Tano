@@ -1,3 +1,4 @@
+import { captureThemes, inspectPlugin, reloadBuiltin, toggleBuiltin } from '../../fixtures/factory-plugin.mjs';
 import { test, expect } from '@playwright/test';
 
 test.use({ locale: 'zh-CN' });
@@ -564,21 +565,11 @@ for (const desktopCsp of [true, false]) for (const navigation of ['navigation', 
   await expect(page.locator('iframe[title="插件界面隔离容器"]')).toHaveCount(0);
 });
 
-test('packs and runs the Vue kanban, persists drag and keyboard moves, and tears down its frames', async ({ page }) => {
-  execFileSync(process.execPath, ['scripts/plugin/plugin.mjs', 'pack', 'examples/plugins/kanban', 'artifacts/kanban.tano-plugin.json']);
-  const content = readFileSync('artifacts/kanban.tano-plugin.json', 'utf8');
+test('built-in Vue kanban persists drag and keyboard moves and tears down its frames', async ({ page }) => {
   const errors = []; page.on('pageerror', error => errors.push(error.stack ?? String(error)));
   await page.goto(origin);
-  await openPluginCenter(page);
-  await openPluginImport(page);
-  await page.getByRole('textbox', { name: '插件 JSON 清单' }).fill(content);
-  await page.getByRole('button', { name: '检查清单' }).click();
-  await page.getByRole('button', { name: '安装此插件' }).click();
-  await page.locator('.plugin-center:not(.plugin-center-sidebar)').getByRole('button', { name: '查看任务看板详情' }).click();
-  await page.locator('.plugin-detail-page').getByRole('button', { name: '权限', exact: true }).click();
-  await page.getByRole('button', { name: '授权此版本运行', exact: true }).click();
-  await closePluginDetails(page);
-  await selectWorkspaceSidebarTab(page, '插件');
+  await expect(page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true })).toBeVisible({ timeout: 20000 });
+  await toggleBuiltin(page, expect, 'kanban', true);
   await selectWorkspaceSidebarTab(page, '任务看板');
   const surface = page.getByRole('region', { name: '任务看板 · 任务看板' });
   const ui = surface.frameLocator('iframe[title="插件界面隔离容器"]').frameLocator('iframe[title="插件自定义界面"]');
@@ -596,14 +587,12 @@ test('packs and runs the Vue kanban, persists drag and keyboard moves, and tears
   await ui.getByRole('textbox', { name: '新任务名称' }).fill('整理插件开发文档');
   await ui.getByRole('button', { name: '添加任务', exact: true }).click();
   await expect(ui.getByRole('article', { name: '整理插件开发文档' })).toBeVisible();
-  await page.reload();
+  await inspectPlugin(page, expect, '验证隔离看板');
+  await captureThemes(page, 'kanban');
+  await reloadBuiltin(page, expect, 'kanban');
+  await selectWorkspaceSidebarTab(page, '任务看板');
   await expect(ui.getByRole('region', { name: '已完成', exact: true }).getByRole('article', { name: '验证隔离看板' })).toBeVisible();
-  await page.screenshot({ path: 'artifacts/plugin-kanban.png', fullPage: true });
-  await openPluginCenter(page);
-  await page.locator('.plugin-center:not(.plugin-center-sidebar)').getByRole('button', { name: /^已安装/ }).click();
-  await page.locator('.plugin-center:not(.plugin-center-sidebar)').getByRole('button', { name: '查看任务看板详情' }).click();
-  await page.getByRole('button', { name: '停用插件', exact: true }).click();
-  await closePluginDetails(page);
+  await toggleBuiltin(page, expect, 'kanban', false);
   await expect(page.locator('iframe[title="插件界面隔离容器"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
