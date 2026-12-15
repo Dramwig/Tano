@@ -582,10 +582,24 @@ test('built-in Vue kanban persists drag and keyboard moves and tears down its fr
   const errors = []; page.on('pageerror', error => errors.push(error.stack ?? String(error)));
   await page.goto(origin);
   await expect(page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true })).toBeVisible({ timeout: 20000 });
+  // A card written by the old board has no plan status.
+  const legacy = { checkable: true, completed: false, kanbanLane: 'doing', priority: 2 };
+  await page.evaluate(async properties => {
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    await store.createObject({ type: 'event', name: '旧版看板任务', description: '', archived: false, properties });
+  }, legacy);
+  const properties = name => page.evaluate(name => {
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    return store.objects.find(row => row.object.name === name)?.object.properties;
+  }, name);
   await toggleBuiltin(page, expect, 'kanban', true);
   await selectWorkspaceSidebarTab(page, '任务看板');
   const surface = page.getByRole('region', { name: '任务看板 · 任务看板' });
   const ui = surface.frameLocator('iframe[title="插件界面隔离容器"]').frameLocator('iframe[title="插件自定义界面"]');
+  const doing = ui.getByRole('region', { name: '进行中', exact: true });
+  const oldCard = doing.getByRole('article', { name: '旧版看板任务' });
+  await expect(oldCard).toBeVisible();
+  expect(await properties('旧版看板任务')).toEqual(legacy);
   await ui.getByRole('textbox', { name: '新任务名称' }).fill('验证隔离看板');
   await ui.getByRole('button', { name: '添加任务', exact: true }).click();
   const card = ui.getByRole('article', { name: '验证隔离看板', exact: true });
@@ -593,8 +607,14 @@ test('built-in Vue kanban persists drag and keyboard moves and tears down its fr
   const divider = await page.getByRole('separator', { name: '调整侧栏宽度', exact: true }).boundingBox();
   await page.mouse.move(divider.x + divider.width / 2, divider.y + divider.height / 2);
   await page.mouse.down(); await page.mouse.move(800, divider.y + divider.height / 2, { steps: 10 }); await page.mouse.up();
-  await card.dragTo(ui.getByRole('region', { name: '进行中', exact: true }), { sourcePosition: { x: 30, y: 20 }, targetPosition: { x: 40, y: 30 } });
-  await expect(ui.getByRole('region', { name: '进行中', exact: true }).getByRole('article', { name: '验证隔离看板' })).toBeVisible();
+  // Keep both ends of the drag visible in the vertically stacked sidebar lanes.
+  await expect(card).toHaveAttribute('draggable', 'true');
+  await ui.locator('.lanes').evaluate(element => element.scrollIntoView({ block: 'start' }));
+  await expect(card).toBeInViewport();
+  await expect(doing).toBeInViewport();
+  await card.dragTo(doing, { sourcePosition: { x: 30, y: 20 }, targetPosition: { x: 40, y: 30 } });
+  await expect(doing.getByRole('article', { name: '验证隔离看板' })).toBeVisible();
+  expect(await properties('验证隔离看板')).toMatchObject({ status: 'doing', completed: false });
   await ui.getByRole('combobox', { name: '移动验证隔离看板', exact: true }).selectOption('done');
   await expect(ui.getByRole('region', { name: '已完成', exact: true }).getByRole('article', { name: '验证隔离看板' })).toBeVisible();
   await ui.getByRole('textbox', { name: '新任务名称' }).fill('整理插件开发文档');
@@ -605,6 +625,12 @@ test('built-in Vue kanban persists drag and keyboard moves and tears down its fr
   await reloadBuiltin(page, expect, 'kanban');
   await selectWorkspaceSidebarTab(page, '任务看板');
   await expect(ui.getByRole('region', { name: '已完成', exact: true }).getByRole('article', { name: '验证隔离看板' })).toBeVisible();
+  expect(await properties('验证隔离看板')).toMatchObject({ status: 'done', completed: true });
+  await expect(oldCard).toBeVisible();
+  expect(await properties('旧版看板任务')).toEqual(legacy);
+  await oldCard.getByRole('combobox').press('ArrowUp');
+  await expect(ui.getByRole('region', { name: '待办', exact: true }).getByRole('article', { name: '旧版看板任务' })).toBeVisible();
+  expect(await properties('旧版看板任务')).toEqual({ checkable: true, completed: false, status: 'todo', priority: 2 });
   await toggleBuiltin(page, expect, 'kanban', false);
   await expect(page.locator('iframe[title="插件界面隔离容器"]')).toHaveCount(0);
   expect(errors).toEqual([]);
