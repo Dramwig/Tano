@@ -36,7 +36,7 @@ test('theme presets only bounce when the user switches presets', async ({ page }
       .filter(scales => scales.some(scale => scale !== undefined));
   });
 
-  await nav.getByRole('button', { name: '界面外观', exact: true }).click();
+  await nav.getByRole('button', { name: /^(界面)?外观$/ }).click();
   await expect(current).toHaveAccessibleName('应用预设：同页默认');
   await expect(current).toHaveCSS('animation-name', 'none');
   expect(await selectAndReadAnimations(islands)).toEqual([['0.94', '1']]);
@@ -44,7 +44,7 @@ test('theme presets only bounce when the user switches presets', async ({ page }
 
   await nav.getByRole('button', { name: '编辑器', exact: true }).click();
   await expect(current).toHaveCount(0);
-  await nav.getByRole('button', { name: '界面外观', exact: true }).click();
+  await nav.getByRole('button', { name: /^(界面)?外观$/ }).click();
   await expect(current).toHaveAccessibleName('应用预设：卡片岛');
   await expect(current).toHaveCSS('animation-name', 'none');
   expect(await selectAndReadAnimations(islands)).toEqual([]);
@@ -58,7 +58,7 @@ test('theme presets only bounce when the user switches presets', async ({ page }
 
 test('saves, reapplies and deletes a custom theme without changing the active appearance on deletion', async ({ page }) => {
   await openSettings(page);
-  const openAppearance = () => page.locator('.settings-nav').getByRole('button', { name: '界面外观', exact: true }).click();
+  const openAppearance = () => page.locator('.settings-nav').getByRole('button', { name: /^(界面)?外观$/ }).click();
   await openAppearance();
   const presets = page.getByRole('region', { name: '主题预设' });
   const save = presets.getByRole('button', { name: '保存当前搭配为自定义主题' });

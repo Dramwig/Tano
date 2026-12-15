@@ -45,7 +45,7 @@ test('toggles every factory trusted and sandboxed module without mutating worksp
       }
     });
     const t0 = performance.now();
-    await page.goto('http://127.0.0.1:43845');
+    await page.goto(process.env.TANO_PLUGIN_TEST_URL ?? 'http://127.0.0.1:43845');
     await waitForWorkbenchReady(page);
     coldStarts.push(Math.round(performance.now() - t0));
     await context.close();
@@ -63,7 +63,7 @@ test('toggles every factory trusted and sandboxed module without mutating worksp
   const pageErrors = [];
   page.on('pageerror', (err) => pageErrors.push(err.message));
 
-  await page.goto('http://127.0.0.1:43845');
+  await page.goto(process.env.TANO_PLUGIN_TEST_URL ?? 'http://127.0.0.1:43845');
   await waitForWorkbenchReady(page);
   const filesBefore = await snapshotWorkspaceFiles(page);
 

@@ -420,13 +420,23 @@ export class WorkspacePluginHost {
       const governing = isSystem ? undefined : this.factoryWorkspaceRule(id);
       const distroEntry = findDistroSandboxModule(id);
       const defaultEnabled = distroEntry ? distroEntryEnabledByDefault(distroEntry) : false;
+      // A workspace can already have the F0 marker when a formerly imported theme ships.
+      // Preserve only the old selection, never user-supplied bytes or authorization.
+      const preview = distroEntry?.sandboxLoader?.pluginManifest;
+      const previous = !saved && preview?.manifestVersion === 1 && preview.appearance
+        ? governing
+          ? preferences[id]?.enabled
+          : resolvedUserPlugins.find(({ record, pkg }) =>
+              record.id === id && pkg.manifest.manifestVersion === 1 && pkg.manifest.appearance,
+            )?.record.enabled
+        : undefined;
       const enabled = isSystem
         ? (saved?.enabled ?? preferences[id]?.enabled ?? true)
         : governing?.mode === 'required'
           ? true
           : governing?.mode === 'disabled'
             ? false
-            : (saved?.enabled ?? (governing ? governing.mode === 'recommended' : defaultEnabled));
+            : (saved?.enabled ?? previous ?? (governing ? governing.mode === 'recommended' : defaultEnabled));
       // On-demand factory sandboxed modules remain lazy when disabled and not governed by a
       // workspace rule, so cold startup never parses their multi-megabyte bundles.
       if (!isSystem && !enabled && !governing) continue;

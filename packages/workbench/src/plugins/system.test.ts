@@ -47,8 +47,10 @@ it('ignores a portable same-ID package and executes only bundled bytes without r
   const repository = { load: vi.fn(), publish: vi.fn() };
   const executor = new PluginExecutionHost({ call: vi.fn() }, () => {}, { repository }, localStorage, factory);
   executor.sync(workspace, installed);
-  await vi.waitFor(() => expect(factory).toHaveBeenCalledTimes(systemPluginIds.length));
-  expect(factory.mock.calls[0][0]).toBe(pkg.source);
+  const eager = installed.filter(({ manifest }) => manifest.manifestVersion === 2 &&
+    (!manifest.activationEvents?.length || manifest.activationEvents.includes('onStartup')));
+  await vi.waitFor(() => expect(factory).toHaveBeenCalledTimes(eager.length));
+  expect(factory.mock.calls.map(([source]) => source)).toContain(pkg.source);
   expect(repository.load).not.toHaveBeenCalled();
   executor.dispose(); host.dispose();
 });

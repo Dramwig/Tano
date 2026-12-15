@@ -46,7 +46,7 @@
 
 ```sh
 npm run plugin -- pack examples/plugins/theme-paper
-npm run plugin -- verify examples/plugins/theme-paper/theme-paper-1.0.0.tano-plugin.json
+npm run plugin -- verify examples/plugins/theme-paper/theme-paper-1.1.0.tano-plugin.json
 ```
 
 生成的 `.tano-plugin.json` 可从插件中心导入。现有版本的宿主会拒绝未知 `appearance` 字段；
@@ -264,9 +264,9 @@ iframe 仍为 opaque origin，不能访问宿主 DOM；主题不授予网络、�
 
 ## 验收样例
 
-- [纸页](../../examples/plugins/theme-paper/manifest.json)：暖纸色、衬线正文、小圆角。
-- [潮汐](../../examples/plugins/theme-tide/manifest.json)：蓝色、圆润控件、柔和阴影。
-- [明晰](../../examples/plugins/theme-contrast/manifest.json)：黑白高对比、直角、无阴影。
+- [纸页](../../examples/plugins/theme-paper/manifest.json)：暖纸色、小圆角。
+- [潮汐](../../examples/plugins/theme-tide/manifest.json)：蓝色、圆润控件。
+- [明晰](../../examples/plugins/theme-contrast/manifest.json)：黑白高对比、直角。
 
 每套均包含深浅两种配色、独立形态和一套原创 Apache-2.0 图标。验收应覆盖安装后手动选择、独立混搭、
 编辑器、目录展开、菜单弹窗、设置、系统模式变化、iframe 已打开时切换、停用/卸载/恢复、
