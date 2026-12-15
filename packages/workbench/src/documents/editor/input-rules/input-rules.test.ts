@@ -12,6 +12,7 @@ import {
   defaultEditorPreferences,
   mapTextWithInputRules,
   matchInputRuleEdit,
+  type EditorPreferences,
 } from '@tano/editor/runtime';
 import MarkdownEditor from '@tano/editor';
 import { createPinia, setActivePinia } from 'pinia';
@@ -171,7 +172,10 @@ describe('M1 editor.input-rules & tano.editor.chinese-input', () => {
     expect(settings).toHaveLength(14);
 
     const settingsRegistry = createSettingsRegistry();
-    const prefs = ref({ ...defaultEditorPreferences, chineseInput: { comma: true } as never });
+    const prefs = ref<EditorPreferences>({
+      ...defaultEditorPreferences,
+      chineseInput: { ...defaultEditorPreferences.chineseInput!, comma: true },
+    });
     const builtin = createBuiltinSettingsBundle(
       createWorkbenchBuiltinBindings({
         native: false,

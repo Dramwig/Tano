@@ -4752,5 +4752,16 @@
   "按状态排好的书架、阅读统计和读书笔记，一键加入想读。": "Una estantería por estado, estadísticas de lectura y notas; añade un libro con un clic.",
   "行程、行李清单和自动汇总的预算图，出发前都准备好。": "Itinerario, lista de equipaje y gráfico de presupuesto automático: todo listo antes de salir.",
   "理财助手": "Asistente financiero",
-  "阅读书架": "Estantería de lectura"
+  "阅读书架": "Estantería de lectura",
+  "从模板新建": "Nuevo desde plantilla",
+  "导入后整理排版": "Formatear después de importar",
+  "使用排版整理模块规范中英文间距与标点": "Usa el módulo de tipografía para normalizar espacios y puntuación en chino e inglés",
+  "停用模块": "Desactivar módulo",
+  "内置模块": "Módulo integrado",
+  "启用模块": "Activar módulo",
+  "打开 {0} 当天笔记": "Abrir la nota diaria de {0}",
+  "打开当天笔记": "Abrir nota diaria",
+  "扩展导入来源": "Fuentes de importación adicionales",
+  "由沙箱来源模块提供": "Proporcionado por módulos de origen aislados",
+  "输入规则": "Reglas de entrada"
 }

@@ -274,6 +274,7 @@ describe('tano.plans <-> periodic-notes bidirectional capability bridge', () => 
     expect(kernel.inspect().modules.find((m) => m.manifest.id === 'periodic-notes')?.manifest.version).toBe('1.1.0');
 
     // 2. Agent modifies a visible behavior (e.g. nav label) -> v1.1.1 -> stage -> swap succeeds
+    if (typeof basePkg.source !== 'string') throw new Error('periodic-notes fixture is missing source');
     const editedV2Pkg = parsePluginPackage(
       JSON.stringify({
         ...basePkg,

@@ -4752,5 +4752,16 @@
   "按状态排好的书架、阅读统计和读书笔记，一键加入想读。": "A bookshelf sorted by status, reading stats and book notes — add a book in one click.",
   "行程、行李清单和自动汇总的预算图，出发前都准备好。": "Itinerary, packing list and a self-updating budget chart — ready before you leave.",
   "理财助手": "Finance assistant",
-  "阅读书架": "Reading shelf"
+  "阅读书架": "Reading shelf",
+  "从模板新建": "New from template",
+  "导入后整理排版": "Format after import",
+  "使用排版整理模块规范中英文间距与标点": "Use the typesetting module to normalize Chinese and English spacing and punctuation",
+  "停用模块": "Disable module",
+  "内置模块": "Built-in module",
+  "启用模块": "Enable module",
+  "打开 {0} 当天笔记": "Open daily note for {0}",
+  "打开当天笔记": "Open daily note",
+  "扩展导入来源": "Extension import sources",
+  "由沙箱来源模块提供": "Provided by sandbox source modules",
+  "输入规则": "Input rules"
 }

@@ -21,7 +21,7 @@ export const features = defineFeatures({
   sshRemoteWorkspace: { status: 'stable', note: 'Connect to remote SSH servers to browse, preview, and edit workspaces.' },
   workbenchUiTree: { status: 'stable', note: 'Agent UI Tree Protocol (AUTP) semantic workbench tree for built-in assistant and external harness agents.' },
   settingsRegistry: { status: 'dev', note: 'Declarative settings registry and reorganized settings panel information architecture.' },
-  editorInputRules: { status: 'dev', note: 'Declarative editor.input-rules capability and factory Chinese input rules sandbox module.' },
+  editorInputRules: { status: 'stable', note: 'Declarative editor.input-rules capability and factory Chinese input rules sandbox module.' },
 });
 // Optional env keeps the pure API usable in Node as well as Vite consumers.
 export const featureChannel = resolveFeatureChannel(import.meta.env ?? {});

@@ -23,6 +23,10 @@ export default async function run(tano: TanoAutomationApi, execution: PluginAuto
   lines.push('', '## 最近更新的文档', '');
   for (const doc of documents) lines.push(`- [[object://document/${doc.id}]]`);
   if (!documents.length) lines.push('暂无其他文档。');
-  const created = await tano.documents.create(`${folder}/${execution.scheduledAt.slice(0, 10)}-${execution.runId}.md`, lines.join('\n') + '\n');
+  const created = await tano.documents.create(
+    `${folder}/${execution.scheduledAt.slice(0, 10)}-${execution.runId}.md`,
+    lines.join('\n') + '\n',
+    { createParents: true },
+  );
   return { ...created, tasks: tasks.length, truncated: !!cursor };
 }

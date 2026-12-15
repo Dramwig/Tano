@@ -113,10 +113,13 @@ it('loads a bundled code package on installation and keeps failed downloads retr
   const loadPackage = vi.fn().mockRejectedValueOnce(new Error('package unavailable')).mockResolvedValue({ packageVersion: 1, manifest });
   catalogOverride.value = [{ manifest, category: { id: 'tools', label: '工具' }, loadPackage }];
   await nextTick();
+  button('插件').click();
+  await nextTick();
+  const baselineNonSystem = store.installedPlugins.filter((plugin) => !plugin.system).length;
   expect(loadPackage).not.toHaveBeenCalled();
   button('安装按需白板').click();
   await vi.waitFor(() => expect(document.body.textContent).toContain('package unavailable'));
-  expect(store.installedPlugins.filter(plugin => !plugin.system)).toHaveLength(0);
+  expect(store.installedPlugins.filter(plugin => !plugin.system)).toHaveLength(baselineNonSystem);
   expect(button('安装按需白板').disabled).toBe(false);
   button('安装按需白板').click();
   await vi.waitFor(() => expect(store.installedPlugins[0]?.manifest.id).toBe('lazy-drawing'));
@@ -168,6 +171,9 @@ it('gates developer tools behind developerMode, keeps customize user-facing, and
 });
 
 it('installs a plugin and preserves its objects when disabled and re-enabled', async () => {
+  button('插件').click();
+  await nextTick();
+  const baselineNonSystem = store.installedPlugins.filter((plugin) => !plugin.system).length;
   button('安装研究工作台').click();
   await vi.waitFor(() => expect(store.installedPlugins.filter(plugin => !plugin.system)).toHaveLength(1));
   const paper = await store.createObject({
@@ -193,7 +199,7 @@ it('installs a plugin and preserves its objects when disabled and re-enabled', a
   expect(store.referenceTargets.some((item) => item.id === paper.object.id)).toBe(true);
 
   button('卸载插件').click();
-  await vi.waitFor(() => expect(store.installedPlugins.filter(plugin => !plugin.system)).toHaveLength(0));
+  await vi.waitFor(() => expect(store.installedPlugins.filter(plugin => !plugin.system)).toHaveLength(baselineNonSystem));
   expect(store.objects).toHaveLength(1);
   expect(document.body.textContent).toContain('演示文稿预览');
 });
@@ -205,8 +211,10 @@ it('combines category and object-type search and resets an empty result', async 
   category.value = 'reading';
   category.dispatchEvent(new Event('change'));
   await nextTick();
-  expect(document.querySelectorAll('.plugin-entry')).toHaveLength(1);
-  expect(document.querySelector('.plugin-entry')?.textContent).toContain('阅读书架');
+  const readingBuiltins = listDistroSandboxModules(tanoWorkbenchDistroManifest, { platform: 'web' })
+    .filter((entry) => entry.sandboxLoader?.category?.id === 'reading').length;
+  expect(document.querySelectorAll('.plugin-entry')).toHaveLength(readingBuiltins + 1);
+  expect([...document.querySelectorAll('.plugin-entry')].some((entry) => entry.textContent?.includes('阅读书架'))).toBe(true);
   const search = document.querySelector<HTMLInputElement>('input[type="search"]')!;
   search.value = '  RESEARCH.PAPER  ';
   search.dispatchEvent(new Event('input'));
@@ -272,6 +280,8 @@ it('does not offer the retired Git plugin for installation', () => {
 });
 
 it('opens details, installs there, and shows the installed manifest version', async () => {
+  button('插件').click();
+  await nextTick();
   button('查看研究工作台详情').click();
   await vi.waitFor(() => expect(document.querySelector('.plugin-detail-page')).not.toBeNull());
   const dialog = document.querySelector('.plugin-detail-page')!;
@@ -328,6 +338,9 @@ it('validates imports and invalidates a preview after editing before installatio
 
 it('keeps a failed install actionable and reports the error in its dialog', async () => {
   vi.spyOn(store, 'changePlugin').mockRejectedValueOnce(new Error('安装记录已在另一窗口改变'));
+  button('插件').click();
+  await nextTick();
+  const baselineNonSystem = store.installedPlugins.filter((plugin) => !plugin.system).length;
   button('查看研究工作台详情').click();
   await vi.waitFor(() => expect(document.querySelector('.plugin-detail-page')).not.toBeNull());
   const install = document.querySelector<HTMLButtonElement>('.plugin-detail-page .pc-primary')!;
@@ -336,7 +349,7 @@ it('keeps a failed install actionable and reports the error in its dialog', asyn
     expect(document.querySelector('.plugin-detail-page [role="alert"]')?.textContent).toContain('另一窗口'),
   );
   expect(install.disabled).toBe(false);
-  expect(store.installedPlugins.filter(plugin => !plugin.system)).toHaveLength(0);
+  expect(store.installedPlugins.filter(plugin => !plugin.system)).toHaveLength(baselineNonSystem);
 });
 
 it('clears an earlier preview when a newly selected file cannot be imported', async () => {

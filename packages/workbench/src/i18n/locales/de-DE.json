@@ -4752,5 +4752,16 @@
   "按状态排好的书架、阅读统计和读书笔记，一键加入想读。": "Ein Bücherregal nach Status, Lesestatistik und Buchnotizen – Bücher mit einem Klick hinzufügen.",
   "行程、行李清单和自动汇总的预算图，出发前都准备好。": "Reiseplan, Packliste und automatisches Budgetdiagramm – alles bereit vor der Abreise.",
   "理财助手": "Finanzassistent",
-  "阅读书架": "Lese-Regal"
+  "阅读书架": "Lese-Regal",
+  "从模板新建": "Neu aus Vorlage",
+  "导入后整理排版": "Nach dem Import formatieren",
+  "使用排版整理模块规范中英文间距与标点": "Das Satzmodul vereinheitlicht Abstände und Zeichensetzung in chinesischen und englischen Texten",
+  "停用模块": "Modul deaktivieren",
+  "内置模块": "Integriertes Modul",
+  "启用模块": "Modul aktivieren",
+  "打开 {0} 当天笔记": "Tagesnotiz für {0} öffnen",
+  "打开当天笔记": "Tagesnotiz öffnen",
+  "扩展导入来源": "Erweiterte Importquellen",
+  "由沙箱来源模块提供": "Von Sandbox-Quellmodulen bereitgestellt",
+  "输入规则": "Eingaberegeln"
 }

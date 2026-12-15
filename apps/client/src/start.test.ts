@@ -62,6 +62,67 @@ vi.mock('@tano/workbench/plugins/catalog', () => ({ HttpPluginCatalog: class {} 
 vi.mock('@tano/workbench/plugins/native', () => ({
   createNativePluginServices: () => ({}), createNativePluginConnections: () => ({}),
 }));
+// `start()` orchestration tests should not load the real agent.chat seed. Vitest's
+// CSS `?raw` transform intentionally returns an empty string, which cannot match
+// the production digest; kernel boot has its own integrity tests.
+vi.mock('@tano/workbench/kernel-host', () => ({
+  bootKernelWorkbench: async (options: {
+    root: HTMLElement;
+    view: unknown;
+    desktopFrame?: unknown;
+    configurePinia: (options: unknown) => unknown;
+    startTitleEffect: () => unknown;
+    signal?: AbortSignal;
+  }) => {
+    const { createApp } = await import('vue');
+    const loader = {
+      start: app.factoryStart,
+      stop: app.factoryStop,
+      list: () => [],
+      load: async () => {},
+      unload: async () => {},
+    } as {
+      start: () => Promise<void>;
+      stop: () => Promise<void>;
+      list: () => unknown[];
+      load: (id: string) => Promise<void>;
+      unload: (id: string) => Promise<void>;
+    };
+    await loader.start();
+    options.startTitleEffect();
+    const host = document.createElement('div');
+    host.style.display = 'contents';
+    options.root.replaceChildren(host);
+    const instance = options.desktopFrame
+      ? createApp(options.desktopFrame as any, { view: options.view as any }).use(options.configurePinia({}) as any)
+      : createApp(options.view as any).use(options.configurePinia({}) as any);
+    let disposed = false;
+    const unload = async () => {
+      if (disposed) return;
+      disposed = true;
+      instance.unmount();
+      await loader.stop();
+    };
+    options.signal?.addEventListener('abort', () => { void unload(); }, { once: true });
+    try {
+      instance.mount(host);
+    } catch (error) {
+      const english = localStorage.getItem(localePreferenceKey) === 'en-US';
+      options.root.innerHTML = `<h1>${english ? 'Unable to open Tano' : '无法打开同页'}</h1><pre>${String(error instanceof Error ? error.message : error)}</pre><button>${english ? 'Reload' : '重新启动'}</button><button>${english ? 'Restore factory Agent' : '恢复出厂 Agent'}</button><button>${english ? 'Restore factory conversation view' : '恢复出厂对话界面'}</button><button>${english ? 'Copy error details' : '复制错误信息'}</button>`;
+      return { recovered: true, unload, listModules: loader.list, loadModule: loader.load, unloadModule: loader.unload };
+    }
+    const { nextTick } = await import('vue');
+    await nextTick();
+    options.signal?.throwIfAborted();
+    return {
+      recovered: false,
+      unload,
+      listModules: loader.list,
+      loadModule: loader.load,
+      unloadModule: loader.unload,
+    };
+  },
+}));
 vi.mock('@tano/workbench', () => ({ default: { name: 'Workbench' } }));
 vi.mock('./WorkspaceShell.vue', () => ({ default: { name: 'WorkspaceShell' } }));
 vi.mock('./StandaloneFile.vue', () => ({ default: { name: 'StandaloneFile' } }));

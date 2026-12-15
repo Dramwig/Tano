@@ -30,8 +30,8 @@ it('keeps the factory and platform ownership of the existing workbench entries',
       .filter(entry => (entry.domain ?? 'trusted') === 'trusted')
       .map(entry => entry.groupId),
   ).toEqual([
-    'editor.markdown', 'plans', 'mail', 'graph', 'assistant', 'plugins',
-    'data-tables', 'folder-home', 'attachments', 'objects', 'ssh', 'git', 'updates', 'suggestions',
+    'editor.markdown', 'plans', 'mail', 'graph', 'assistant', 'templates', 'plugins',
+    'data-tables', 'folder-home', 'attachments', 'objects', 'ssh', 'git', 'updates', 'suggestions', 'import',
   ]);
   expect(registry.entries('tabViews').map(view => view.id)).toEqual([
     'view:settings', 'view:calendar', 'view:graph', 'view:assistant', 'view:plugins', 'plugin-view',

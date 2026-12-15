@@ -720,14 +720,14 @@ describe('mind-map distro bundle, kernel conversion, and Agent stage -> swap / r
       },
     });
 
-    // 1. Stage & install baseline v1.0.0
+    // 1. Stage & install baseline v1.1.0
     const stagedV1 = await kernel.stage(v1);
     expect(stagedV1.ok).toBe(true);
     if (!stagedV1.ok) throw new Error(stagedV1.error);
     const installedV1 = await kernel.install(stagedV1.draftId);
     if (!installedV1.ok) throw new Error(`install v1 failed at ${installedV1.phase}: ${installedV1.error}`);
-    expect(installedV1).toMatchObject({ ok: true, version: '1.0.0' });
-    expect(kernel.inspect().modules.find((m) => m.manifest.id === 'mind-map')?.manifest.version).toBe('1.0.0');
+    expect(installedV1).toMatchObject({ ok: true, version: '1.1.0' });
+    expect(kernel.inspect().modules.find((m) => m.manifest.id === 'mind-map')?.manifest.version).toBe('1.1.0');
 
     // 2. Agent edits a visible label and runs stage -> install (swap) to v1.0.1
     const v2: SandboxedModulePackage = {
