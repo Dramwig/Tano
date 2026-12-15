@@ -44,6 +44,7 @@ import type {
 } from '../../shell/contributions/types';
 import chartsManifest from '../../plugins/charts/manifest.json';
 import kanbanManifest from '../../plugins/kanban/manifest.json';
+import taskInsightsManifest from '../../plugins/task-insights/manifest.json';
 import excalidrawManifest from '../../plugins/excalidraw/manifest.json';
 import importSourceAccountsManifest from '../../plugins/import-source-accounts/manifest.json';
 import importSourceDocumentsManifest from '../../plugins/import-source-documents/manifest.json';
@@ -619,6 +620,28 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
         pluginManifest: kanbanManifest as PluginManifest,
         category: { id: 'tools', label: '其他工具' },
         loadBundle: () => import('../../plugins/kanban/bundle.tano-plugin.json'),
+      }),
+    },
+    {
+      id: 'task-insights',
+      name: taskInsightsManifest.name,
+      description: taskInsightsManifest.description,
+      version: taskInsightsManifest.version,
+      origin: 'factory',
+      domain: 'sandboxed',
+      enabledByDefault: false,
+      optional: true,
+      platforms: ['desktop', 'web', 'mobile'],
+      order: 172,
+      provides: ['tano.service.task-insights.distribution'],
+      requires: [{ name: 'tano.service.charts.render', optional: true }],
+      sandboxLoader: createPluginV2DistroSandboxLoader({
+        id: 'task-insights',
+        expectedDigest: pinned('task-insights'),
+        system: false,
+        pluginManifest: taskInsightsManifest as PluginManifest,
+        category: { id: 'tools', label: '其他工具' },
+        loadBundle: () => import('../../plugins/task-insights/bundle.tano-plugin.json'),
       }),
     },
     {

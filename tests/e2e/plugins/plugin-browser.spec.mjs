@@ -85,14 +85,13 @@ for (const template of ['vue', 'react']) test(`runs a newly generated ${template
   }
 });
 
-test('runs a packaged React chart through pagination, pointer and keyboard filters, live events and cleanup', async ({ page }) => {
+test('runs a built-in React chart through pagination, pointer and keyboard filters, live events and cleanup', async ({ page }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 1280, height: 1000 });
   const errors = []; page.on('pageerror', error => errors.push(String(error)));
-  const { canonical } = await buildPlugin(resolve('examples/plugins/task-insights'));
   await page.goto(origin);
   await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
-  await acceptTaskInsights(page, expect, canonical, 'artifacts/plugin-react-browser.png');
+  await acceptTaskInsights(page, expect, 'artifacts/plugins/task-insights/filtered.png', true);
   expect(errors).toEqual([]);
 });
 

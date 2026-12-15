@@ -321,7 +321,7 @@ export default function mount(view: TanoPluginViewApi) {
 
 界面采用两层不透明来源的 sandbox iframe：外层只有固定启动代码并禁止子页面加载外部地址，内层运行包内代码。CSP 阻止直接网络请求、外部图片/CSS、表单提交、嵌套网络页面和 Worker；窗口、宿主存储、凭据及 Tauri IPC 不提供给界面。固定启动代码也禁用 WebRTC 构造器，避免其独立网络通道。正常表单事件可用于交互，界面允许用户导出本地生成的文件，实际联网必须交给 Worker 的已授权 SDK。[iframe sandbox](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe#sandbox) 和 [CSP frame-src](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-src) 提供浏览器边界；跨浏览器行为仍需实际验收。
 
-完整 Vue 示例见 [任务看板](../../examples/plugins/kanban/README.md)，包含拖拽、键盘移动、错误反馈、工作区对象持久化和重启恢复。React 与 Chart.js 示例见 [任务统计](../../examples/plugins/task-insights/README.md)，包含分页汇总、交互图表、筛选、实时刷新与资源清理。两个示例都使用工作区事件任务，内容没有移到插件缓存或数据库。
+完整 Vue 示例见 [任务看板](../../examples/plugins/kanban/README.md)，包含拖拽、键盘移动、错误反馈、工作区对象持久化和重启恢复。React 与可选 charts.render 服务 示例见 [任务统计](../../examples/plugins/task-insights/README.md)，包含分页汇总、图表服务调用、筛选、实时刷新与资源清理。两个示例都使用工作区事件任务，内容没有移到插件缓存或数据库。
 
 宿主可通过 `WorkbenchRuntime.plugins.native` 注册受信任系统集成，并接收工作区 ID 与取消信号。核心没有默认开放任意 shell/文件系统。浏览器缺少本机集成时会阻止依赖这些命令的插件。云端上传与后台授权分开：上传包不会执行服务端脚本。后台任务由在线宿主的持久队列统一调度。
 
@@ -365,7 +365,7 @@ export default async function run(tano: TanoAutomationApi, execution: PluginAuto
 
 `npm run check` 检查协议、授权、持久化、并发和构建。`npm run test:plugins:browser` 在真实浏览器检查沙箱及插件中心安装流程；Windows 本地默认使用 Edge，CI 使用已安装的 Playwright Chromium。更改沙箱 bootstrap 时必须同步桌面 CSP 哈希并运行浏览器测试。
 
-Windows 上可运行 `npm run test:plugins:native`，使用真实 WebView2、生产 CSP、Rust 提供方和系统 Git 验收安装、授权、状态、差异、停用及工作区切换；用真实任务对象验收 React/Chart.js 的分页统计、图表交互、刷新及清理；使用合成密钥验收系统凭据保存、刷新后沿用与撤销；使用测试注册验证 OAuth 的 PKCE、本机回调错误状态、拒绝、取消和切换清理，不打开真实登录服务。测试构建独立身份的隐藏窗口，使用临时仓库和独立浏览器配置，结束后清理本次测试凭据、恢复测试应用的原有 OAuth 配置，并恢复普通发布构建配置。截图、结果和临时仓库保留在 `artifacts/`，测试应用状态位于 `app.tano.plugin-smoke` 的系统应用目录。此命令需要已安装 Rust、Git 和 WebView2，不属于普通网页检查。原生单元测试的 HTTPS 测试服务由 Node.js 启动，只信任专用测试 CA，不修改系统信任库；固定测试证书到期前需重新生成。
+Windows 上可运行 `npm run test:plugins:native`，使用真实 WebView2、生产 CSP、Rust 提供方和系统 Git 验收安装、授权、状态、差异、停用及工作区切换；用真实任务对象验收 React/charts.render 的分页统计、状态筛选、刷新及清理；使用合成密钥验收系统凭据保存、刷新后沿用与撤销；使用测试注册验证 OAuth 的 PKCE、本机回调错误状态、拒绝、取消和切换清理，不打开真实登录服务。测试构建独立身份的隐藏窗口，使用临时仓库和独立浏览器配置，结束后清理本次测试凭据、恢复测试应用的原有 OAuth 配置，并恢复普通发布构建配置。截图、结果和临时仓库保留在 `artifacts/`，测试应用状态位于 `app.tano.plugin-smoke` 的系统应用目录。此命令需要已安装 Rust、Git 和 WebView2，不属于普通网页检查。原生单元测试的 HTTPS 测试服务由 Node.js 启动，只信任专用测试 CA，不修改系统信任库；固定测试证书到期前需重新生成。
 
 公共 Apache-2.0 核心包含 SDK、格式、管理界面、运行时和开发工具。账户、在线包分发、云端权限与部署位于独立私有产品仓库。插件作者仍需遵循各自依赖的许可义务。
 
