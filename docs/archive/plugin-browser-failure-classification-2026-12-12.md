@@ -16,42 +16,54 @@
 
 原编号 22（列表末行 ArrowDown）、23（源码建议模式阅读位置）及 59（多重重做快捷键）在第二轮全量中通过，未纳入 35 项，也未按新基线归类。d 类修复后未重跑全部 354 项。
 
-## c 类既有问题（21 项）
+## c 类既有问题（21 项，2026-12-15 已修复）
 
-以下用例在 `5330c77` 和修复前 dev 都失败。
+以下用例在 `5330c77` 和原报告的修复前 dev 都失败。本次以 `13acb13` 为起点，保留原编号、位置和标题。dev 渠道启用 `settingsRegistry`，复跑沿用该渠道，未切回旧版，也未跳过或删除用例。
 
-| 原编号 | 用例位置 | 用例 |
-|---:|---|---|
-| 24 | `auxiliary-workbench:213:1` | the glass settings modal keeps the same wallpaper framing when its zoom finishes |
-| 25 | `auxiliary-workbench:1052:1` | settings edits update the actual main and auxiliary editors immediately |
-| 39 | `locale:6:78` | uses localized starter prompts with zh-CN UI and responses while preserving the document |
-| 40 | `locale:6:78` | uses localized starter prompts with en-US UI and responses while preserving the document |
-| 41 | `locale:6:78` | uses localized starter prompts with zh-TW UI and responses while preserving the document |
-| 42 | `locale:6:78` | uses localized starter prompts with ja-JP UI and responses while preserving the document |
-| 43 | `locale:6:78` | uses localized starter prompts with es-ES UI and responses while preserving the document |
-| 44 | `locale:6:78` | uses localized starter prompts with de-DE UI and responses while preserving the document |
-| 45 | `locale:62:1` | switches desktop pages live, preserves document content and remembers the language |
-| 47 | `settings-previews:22:1` | theme presets only bounce when the user switches presets |
-| 48 | `settings-previews:59:1` | saves, reapplies and deletes a custom theme without changing the active appearance on deletion |
-| 49 | `settings-previews:130:42` | settings explain visual behavior with hover animations (zh-CN) |
-| 50 | `settings-previews:130:42` | settings explain visual behavior with hover animations (en-US) |
-| 51 | `settings-previews:207:1` | the page title preview stays close to its row when the settings window gets narrower |
-| 52 | `settings-previews:235:1` | the spacing preview inserts literal spaces during individual keystrokes |
-| 53 | `settings-previews:260:1` | the folding preview animates in both directions without rescaling headings |
-| 54 | `settings-previews:314:1` | the Mermaid setting preview reserves its height and fades in the rendered diagram |
-| 55 | `settings-previews:351:1` | setting previews stay informative without motion and explain disabled controls |
-| 56 | `settings-window:78:4` | Home settings open as a desktop tab with a workspace open |
-| 57 | `settings-window:78:4` | Home settings open as a desktop tab without a workspace |
-| 58 | `settings-window:78:4` | Home settings open as a desktop tab in a narrow window without a workspace |
+**21/21 通过。** 其中 7 项只有测试过时，6 项是助手产品缺陷，8 项同时有旧断言和产品缺陷。表中的“混合”指最后一种情况。
 
-| 原编号 | 失败位置和建议处理人 |
-|---|---|
-| 24、25 | 单 worker 复核时，遮罩透明度保持 1，另一项等待“显示模式”下拉框超时。并行时两项可能更早等不到工作区。由窗口与设置维护者核查动画采样、设置入口和跨窗口同步。 |
-| 39–44 | 六种语言下关闭菜单后，输入框内引用数均为 0，预期 1。由助手编辑器维护者核查引用保留行为。 |
-| 45 | 切换英语后标题显示“通用”，测试期待 Interface。由设置与国际化维护者核对默认页及翻译。 |
-| 47–51 | 找不到旧的“界面外观”、Interface 或“文档外观”导航项。由设置维护者核对注册表导航和预览入口。 |
-| 52–55 | 间距、折叠和公式仍定位旧设置键。Mermaid 用例超时后清理观察器时报页面关闭，需单独确认首个阻塞点。由设置预览维护者处理。 |
-| 56–58 | 三种窗口布局都找不到 `.settings-nav-foot`。由桌面设置维护者核对当前设备偏好的展示位置。 |
+| 原编号 | 原位置 | 用例 | 归因与改动 | 结果 |
+|---:|---|---|---|---|
+| 24 | `auxiliary-workbench:213:1` | the glass settings modal keeps the same wallpaper framing when its zoom finishes | 测试过时。遮罩根节点透明度为 1，改测分层淡入、缩放和壁纸取景。 | 通过 |
+| 25 | `auxiliary-workbench:1052:1` | settings edits update the actual main and auxiliary editors immediately | 测试过时。先进入外观页，操作显示模式和字号数值框，再按页面 ID 验证工作区名、复制格式、快捷键及主副窗口同步。 | 通过 |
+| 39 | `locale:6:78` | uses localized starter prompts with zh-CN UI and responses while preserving the document | 产品缺陷。切换开场提示丢失引用，保留并去重，验证简体中文提示、引用和响应。 | 通过 |
+| 40 | `locale:6:78` | uses localized starter prompts with en-US UI and responses while preserving the document | 产品缺陷。切换开场提示丢失引用，保留并去重，验证英文提示、引用和响应。 | 通过 |
+| 41 | `locale:6:78` | uses localized starter prompts with zh-TW UI and responses while preserving the document | 产品缺陷。切换开场提示丢失引用，保留并去重，验证繁体中文提示、引用和响应。 | 通过 |
+| 42 | `locale:6:78` | uses localized starter prompts with ja-JP UI and responses while preserving the document | 产品缺陷。切换开场提示丢失引用，保留并去重，验证日文提示、引用和响应。 | 通过 |
+| 43 | `locale:6:78` | uses localized starter prompts with es-ES UI and responses while preserving the document | 产品缺陷。切换开场提示丢失引用，保留并去重，验证西班牙文提示、引用和响应。 | 通过 |
+| 44 | `locale:6:78` | uses localized starter prompts with de-DE UI and responses while preserving the document | 产品缺陷。切换开场提示丢失引用，保留并去重，验证德文提示、引用和响应。 | 通过 |
+| 45 | `locale:62:1` | switches desktop pages live, preserves document content and remembers the language | 混合。默认页已变为通用且缺译。补译并检查 General、各页英文标题、溢出、重载记忆、切回中文和正文。 | 通过 |
+| 47 | `settings-previews:22:1` | theme presets only bounce when the user switches presets | 测试过时。改用 appearance 和 editor 切页，保留仅切换预设时弹动和减少动效检查。 | 通过 |
+| 48 | `settings-previews:59:1` | saves, reapplies and deletes a custom theme without changing the active appearance on deletion | 测试过时。按 appearance 重开外观页，保留自定义主题保存、重载、重用、删除和焦点检查。 | 通过 |
+| 49 | `settings-previews:130:42` | settings explain visual behavior with hover animations (zh-CN) | 混合。改用新版导航并恢复行提示，中文验证 20 种设置预览及 14 个 Markdown 能力示例。 | 通过 |
+| 50 | `settings-previews:130:42` | settings explain visual behavior with hover animations (en-US) | 混合。与 49 同一缺陷，英文验证全部示例、位置、动画、控件及文档不变。 | 通过 |
+| 51 | `settings-previews:207:1` | the page title preview stays close to its row when the settings window gets narrower | 混合。标题移到 editor.showPageTitle，恢复预览并验证窄窗时的位置和间距。 | 通过 |
+| 52 | `settings-previews:235:1` | the spacing preview inserts literal spaces during individual keystrokes | 混合。恢复 editor.completeTextSpacing 预览，逐键验证写入的空格与高度。 | 通过 |
+| 53 | `settings-previews:260:1` | the folding preview animates in both directions without rescaling headings | 混合。恢复 editor.folding 预览，验证双向折叠、标题像素和列表裁剪。 | 通过 |
+| 54 | `settings-previews:314:1` | the Mermaid setting preview reserves its height and fades in the rendered diagram | 混合。恢复 editor.previewMermaidWhileEditing 预览并修正清理，验证 SVG、104 px 占位、缩放稳定和淡入。 | 通过 |
+| 55 | `settings-previews:351:1` | setting previews stay informative without motion and explain disabled controls | 混合。用 editor.revealMarkdown 禁用公式控件，验证公式和间距示例在减少动效时仍可读。 | 通过 |
+| 56 | `settings-window:78:4` | Home settings open as a desktop tab with a workspace open | 测试过时。主页有工作区时，验证编辑器页随标签打开、设备标记、无工作区导航、复用及关闭返回文档。 | 通过 |
+| 57 | `settings-window:78:4` | Home settings open as a desktop tab without a workspace | 测试过时。无工作区时，改查通用页语言行的本设备标记与说明，验证标签打开和关闭。 | 通过 |
+| 58 | `settings-window:78:4` | Home settings open as a desktop tab in a narrow window without a workspace | 测试过时。680 px 无工作区时，展开侧栏后同样验证标签、设备作用域与工作区分组隐藏。 | 通过 |
+
+### 归因依据
+
+- **玻璃弹窗（24）**。`surface-motion.ts` 在分层动画下让根节点保持不透明，使玻璃模糊持续生效。测试在 60 ms 采样 `::before` 和弹窗的淡入及缩放，继续比较缩放最后一帧和结束后同一区域的像素差，差异比例仍须小于 1%。
+- **助手（39–44）**。在切换到“总结”之后、打开菜单之前补断言，复现引用已经从 1 变为 0。旧逻辑替换整个草稿，双向同步把消失的标记视为主动删除。现在内置与扩展开场提示都会保留已附加的引用并去重。各语言仍检查重复选择、关闭菜单后恰有一个引用、本地化响应和原文不变。
+- **国际化（45）**。五份语言目录各补 43 条注册表及模块设置文案，覆盖导航、分区、选项和说明。另同步基线缺少的 11 条直接调用文案。自动补全的一串中英搜索词移至 `keywords`，不再当作说明展示。AST 审计收集注册表及工作台模块 `settings.ts` 中含汉字的 `label`、`defaultLabel`、`title`、`description`、`placeholder` 字面量。工具 `settings_search` 和 `settings_set` 的参数说明供模型解析调用，不展示在设置页，故不提取 `assistant-tools.ts` 的对象元数据，仍检查其中的显式翻译调用。多语言目录测试核对键集和占位符。
+- **预览（49–55）**。旧测试把示例 ID 当成行键。仅改为注册表行键后，Mermaid 能找到行，仍等不到图表。新版 `SettingsSectionForm` 漏绑了提示属性。现在用定义的 `legacySearchId` 查找既有示例，Markdown 模块通过 `capabilityExample` 声明能力示例。旧 ID 仅标识示例，页面和行分别用 `data-settings-nav`、`data-settings-key` 定位。Mermaid 原先在超时关闭页面后才报清理错误，现仅在页面仍打开时断开观察器。
+
+### 局部复跑
+
+Windows、Edge、单 worker。下列命令使用修复后的行号，25 项全部通过（3.8 分钟）。除 c 类外，还覆盖英文启动恢复、四种语言连续切换和主窗口、辅助窗口各自分离设置。未运行全量浏览器套件。
+
+```powershell
+npm run test:plugins:browser -- --reporter=line --workers=1 tests/e2e/workbench/auxiliary-workbench-browser.spec.mjs:213 tests/e2e/workbench/auxiliary-workbench-browser.spec.mjs:1056 tests/e2e/workbench/locale-browser.spec.mjs tests/e2e/workbench/settings-previews-browser.spec.mjs tests/e2e/workbench/settings-window-browser.spec.mjs
+npm test -- scripts/check/i18n-audit.test.mjs packages/workbench/src/i18n/i18n-catalog.test.ts packages/workbench/src/i18n/multilingual-catalog.test.ts packages/workbench/src/assistant/components/AssistantPanel.test.ts packages/workbench/src/assistant/composer/inline-references.test.ts packages/workbench/src/settings/components/SettingsShell.test.ts packages/workbench/src/shell/components/AppTooltip.test.ts packages/workbench/src/settings/registry/registry.test.ts packages/editor/src/primitives/surface-motion.test.ts
+npm run typecheck -w @tano/client
+```
+
+相关 Vitest 共 9 个文件，101/101 通过。客户端类型检查未通过，起点 `13acb13` 和修复后均只有两处相同错误。输入规则测试 `documents/editor/input-rules/input-rules.test.ts:220` 在 `never` 类型上访问 `comma`（TS2339），计划测试 `plans/distro/periodic-bridge.test.ts:281` 的 `basePkg.source` 可能为 `undefined`（TS18048）。这两项不属于本轮浏览器修复，未改动。
 
 ## d 类本轮回归（14 项，均已修复）
 

@@ -33,6 +33,7 @@ for (const locale of ['zh-CN', 'en-US', 'zh-TW', 'ja-JP', 'es-ES', 'de-DE']) tes
   await expect(composer.locator('.assistant-inline-reference')).toHaveCount(1);
   await panel.getByRole('button', { name: copy.starters.summary, exact: true }).click();
   await expect.poll(prompt).toBe(uiText(locale, '请总结这篇笔记，提炼核心观点与重点。'));
+  await expect(composer.locator('.assistant-inline-reference')).toHaveCount(1);
   await panel.getByRole('button', { name: uiText(locale, '添加内容'), exact: true }).click();
   await expect(panel.getByRole('button', { name: uiText(locale, '引用资料'), exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: uiText(locale, '引用当前笔记'), exact: true })).toHaveCount(0);
@@ -66,11 +67,16 @@ test('switches desktop pages live, preserves document content and remembers the 
   await page.getByRole('button', { name: /^切换上下文：/ }).click();
   await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.getByRole('combobox', { name: '界面语言', exact: true }).selectOption('en-US');
-  await expect(page.locator('#settings-title')).toHaveText('Interface');
+  await expect(page.locator('[data-settings-nav="general"]')).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('#settings-title')).toHaveText('General');
+  await expect(page.locator('[data-settings-key="general.locale"]')).toContainText('Switch the interface language immediately.');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
-  await page.screenshot({ path: testInfo.outputPath('english-appearance.png') });
-  for (const name of ['Editor', 'Keyboard shortcuts', 'Assistant', 'General settings', 'Markdown & formatting', 'About Tano']) {
-    await page.locator('.settings-nav button').filter({ hasText: new RegExp(`^${name}$`) }).click();
+  await page.screenshot({ path: testInfo.outputPath('english-general.png') });
+  for (const [id, name] of Object.entries({
+    appearance: 'Appearance', editor: 'Editor', shortcuts: 'Keyboard shortcuts', 'module.assistant': 'Assistant',
+    'workspace.general': 'General settings', 'workspace.markdown': 'Markdown & formatting', about: 'About Tano',
+  })) {
+    await page.locator(`[data-settings-nav="${id}"]`).click();
     await expect(page.locator('#settings-title')).toHaveText(name);
     expect(await page.locator('.settings-main').evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   }
@@ -85,7 +91,7 @@ test('switches desktop pages live, preserves document content and remembers the 
   await page.setViewportSize({ width: 900, height: 700 });
   expect(await page.locator('.settings-dialog').evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-CN');
-  await expect(page.locator('#settings-title')).toHaveText('界面外观');
+  await expect(page.locator('#settings-title')).toHaveText('通用');
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
 });
 
@@ -97,15 +103,17 @@ test('switches the four new locales through settings without changing Markdown',
   await page.getByRole('button', { name: /^切换上下文：/ }).click();
   await page.getByRole('button', { name: '设置', exact: true }).click();
   for (const locale of ['zh-TW', 'ja-JP', 'es-ES', 'de-DE']) {
-    await page.locator('.settings-row select').first().selectOption(locale);
+    await page.locator('[data-settings-key="general.locale"] select').selectOption(locale);
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
     expect(await page.evaluate(() => localStorage.getItem('tano.preference.locale'))).toBe(locale);
-    const pages = page.locator('.settings-nav-scroll button');
+    await expect(page.locator('#settings-title')).toHaveText(uiText(locale, '通用'));
+    await expect(page.locator('[data-settings-nav="modules.manage"]')).toContainText(uiText(locale, '模块管理'));
+    const pages = page.locator('[data-settings-nav]');
     for (let index = 0; index < await pages.count(); index++) {
       await pages.nth(index).click();
       expect(await page.locator('.settings-main').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     }
-    await pages.first().click();
+    await page.locator('[data-settings-nav="general"]').click();
     await page.setViewportSize({ width: 900, height: 700 });
     expect(await page.locator('.settings-dialog').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`settings-${locale}.png`) });
