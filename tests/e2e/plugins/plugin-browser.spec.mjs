@@ -99,6 +99,9 @@ test('manages owner-authorized background tasks in the plugin center without act
   await page.setViewportSize({ width: 1280, height: 1400 });
   let job, execution, webhookToken;
   const { pkg } = await buildPlugin(resolve('examples/plugins/daily-report'));
+  // A factory id enables the bundled package. Keep this workspace copy untrusted.
+  const fixtureId = 'fixture-daily-report';
+  pkg.manifest.id = fixtureId;
   await page.route('**/fixture-automations/**', async route => {
     const request = route.request(), method = request.method(), path = new URL(request.url()).pathname.split('/').slice(3);
     if (method === 'PUT') {
@@ -120,19 +123,30 @@ test('manages owner-authorized background tasks in the plugin center without act
   await page.goto(origin);
   await page.evaluate(async ({ url, pkg }) => { window.automationsFixture = await (await import(url)).mountAutomations(pkg); },
     { url: `/@fs/${resolve('tests/fixtures/plugin-automations-browser.ts').replaceAll('\\', '/')}`, pkg });
+  const foreground = () => page.evaluate(id => {
+    const store = window.automationsFixture.store;
+    const plugin = store.installedPlugins.find(item => item.manifest.id === id);
+    return { scope: plugin.scope, authorized: plugin.authorized,
+      running: store.pluginRuntime.some(item => item.id === id && item.status === 'running') };
+  }, fixtureId);
+  const untrusted = { scope: 'workspace', authorized: false, running: false };
+  expect(await foreground()).toEqual(untrusted);
   const center = page.locator('#automations-fixture');
   await center.getByRole('button', { name: /^已安装 / }).click();
   await center.getByText('后台自动化', { exact: true }).click();
   const panel = center.getByRole('group', { name: '后台自动化', exact: true });
   await panel.getByRole('button', { name: '新建后台任务', exact: true }).click();
-  await panel.getByRole('combobox', { name: '自动化插件', exact: true }).selectOption('daily-report');
+  await panel.getByRole('combobox', { name: '自动化插件', exact: true }).selectOption(fixtureId);
   await expect(panel.getByRole('button', { name: '保存并授权后台任务' })).toBeDisabled();
   await panel.getByRole('textbox', { name: '后台任务名称' }).fill('每日工作区汇总');
+  await expect(panel.getByRole('button', { name: '保存并授权后台任务' })).toBeDisabled();
   await panel.getByRole('checkbox', { name: '我已核对版本与权限，授权按以上设置执行' }).check();
   await panel.evaluate(element => element.scrollIntoView({ block: 'start' }));
   await panel.screenshot({ path: 'artifacts/plugin-automations-form.png' });
   await panel.getByRole('button', { name: '保存并授权后台任务' }).click();
   await expect(panel.getByRole('status')).toContainText('已授权后台执行');
+  expect(job).toMatchObject({ pluginId: fixtureId, automationId: 'daily' });
+  expect(await foreground()).toEqual(untrusted);
   expect(job.expectedRuleHash).toMatch(/^[a-f0-9]{64}$/);
   await panel.getByRole('button', { name: '关闭编辑' }).click();
   await panel.getByRole('button', { name: '运行 每日工作区汇总', exact: true }).click();
@@ -156,7 +170,7 @@ test('manages owner-authorized background tasks in the plugin center without act
   await expect(credential).toHaveCount(0);
   await webhook.getByRole('button', { name: '撤销触发凭据' }).click();
   await expect(webhook.getByText('Webhook · 未配置', { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => window.automationsFixture.store.installedPlugins[0].authorized)).toBe(false);
+  expect(await foreground()).toEqual(untrusted);
   await panel.getByRole('button', { name: '删除 每日工作区汇总', exact: true }).click();
   await panel.getByRole('button', { name: '删除任务与记录' }).click();
   await expect(panel.getByText('还没有后台任务。')).toBeVisible();

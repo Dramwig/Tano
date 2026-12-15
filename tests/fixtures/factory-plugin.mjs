@@ -12,11 +12,11 @@ export async function toggleBuiltin(page, expect, id, enabled) {
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-checked', String(enabled));
   if (enabled) {
-    await page.evaluate(async id => {
+    await expect.poll(() => page.evaluate(id => {
       const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
       const plugin = store.installedPlugins.find(p => p.manifest.id === id);
-      if (!plugin.authorized) await store.authorizePlugin(id, plugin.rule.integrity, store.workspace.id);
-    }, id);
+      return plugin?.factory && plugin.authorized;
+    }, id)).toBe(true);
   }
   await expect.poll(() => page.evaluate(id => {
     const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
