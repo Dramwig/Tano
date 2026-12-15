@@ -580,8 +580,14 @@ it('prepares a starter draft with the current document without sending', async (
   expect(root.querySelector('textarea, .assistant-composer-mirror')).toBeNull();
   expect(assistant.session!.messages).toHaveLength(0);
   expect(document.activeElement).toBe(composerInput());
-  root.querySelector<HTMLButtonElement>('.assistant-starters button')!.click();
-  expect(assistant.files).toHaveLength(1);
+  const starters = root.querySelectorAll<HTMLButtonElement>('.assistant-starters button');
+  for (const index of [0, 2, 0]) {
+    starters[index]!.click();
+    await nextTick();
+    expect(assistant.files).toEqual([workspace.active!.id]);
+    expect(composerInput().querySelectorAll('.assistant-inline-reference')).toHaveLength(1);
+  }
+  expect(assistant.prompt).toBe(`请总结这篇笔记，提炼核心观点与重点。\u2002@${workspace.active!.path}\u2002`);
 });
 
 it('selects a model in the composer and dismisses menus without losing focus', async () => {

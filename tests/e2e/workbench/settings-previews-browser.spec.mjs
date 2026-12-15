@@ -1,12 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { capabilityTargets, settingTargets } from '../../../scripts/build/preview-renderer-targets.mjs';
 
-const pages = {
-  editing: ['编辑器', 'Editor'],
-  appearance: ['界面外观', 'Interface'],
-  documentAppearance: ['文档外观', 'Document appearance'],
-  documents: ['Markdown 与格式', 'Markdown & formatting'],
-};
+const openPage = (page, id) => page.locator(`[data-settings-nav="${id}"]`).click();
 async function openSettings(page, locale = 'zh-CN') {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.addInitScript(locale => {
@@ -22,7 +17,6 @@ async function openSettings(page, locale = 'zh-CN') {
 test('theme presets only bounce when the user switches presets', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await openSettings(page);
-  const nav = page.locator('.settings-nav');
   const presets = page.locator('.theme-preset-quick-row');
   const current = presets.getByRole('button', { pressed: true });
   const islands = presets.getByRole('button', { name: '应用预设：卡片岛' });
@@ -36,15 +30,15 @@ test('theme presets only bounce when the user switches presets', async ({ page }
       .filter(scales => scales.some(scale => scale !== undefined));
   });
 
-  await nav.getByRole('button', { name: '界面外观', exact: true }).click();
+  await openPage(page, 'appearance');
   await expect(current).toHaveAccessibleName('应用预设：同页默认');
   await expect(current).toHaveCSS('animation-name', 'none');
   expect(await selectAndReadAnimations(islands)).toEqual([['0.94', '1']]);
   await expect(islands).toHaveAttribute('aria-pressed', 'true');
 
-  await nav.getByRole('button', { name: '编辑器', exact: true }).click();
+  await openPage(page, 'editor');
   await expect(current).toHaveCount(0);
-  await nav.getByRole('button', { name: '界面外观', exact: true }).click();
+  await openPage(page, 'appearance');
   await expect(current).toHaveAccessibleName('应用预设：卡片岛');
   await expect(current).toHaveCSS('animation-name', 'none');
   expect(await selectAndReadAnimations(islands)).toEqual([]);
@@ -58,7 +52,7 @@ test('theme presets only bounce when the user switches presets', async ({ page }
 
 test('saves, reapplies and deletes a custom theme without changing the active appearance on deletion', async ({ page }) => {
   await openSettings(page);
-  const openAppearance = () => page.locator('.settings-nav').getByRole('button', { name: '界面外观', exact: true }).click();
+  const openAppearance = () => openPage(page, 'appearance');
   await openAppearance();
   const presets = page.getByRole('region', { name: '主题预设' });
   const save = presets.getByRole('button', { name: '保存当前搭配为自定义主题' });
@@ -133,18 +127,18 @@ for (const locale of ['zh-CN', 'en-US']) test(`settings explain visual behavior 
   await openSettings(page, locale);
   const content = await page.locator('.ProseMirror').first().innerText();
   const tooltip = page.getByRole('tooltip');
-  let covered = 0;
-  for (const [category, names] of Object.entries(pages)) {
-    await page.locator('.settings-nav').getByRole('button', { name: names[locale === 'en-US' ? 1 : 0], exact: true }).click();
+  const covered = new Set();
+  for (const category of ['editor', 'appearance', 'workspace.markdown']) {
+    await openPage(page, category);
     await expect(page.locator('.settings-main .settings-row').first()).toBeVisible();
     const controlState = () => page.locator('.settings-main').evaluate(root => [...root.querySelectorAll('input, select, [role="switch"]')].map(element => ({
       name: element.getAttribute('aria-label'), value: element.value, checked: element.getAttribute('aria-checked'), disabled: element.disabled,
     })));
     const original = await controlState();
     const rows = page.locator('.settings-row[data-tooltip-setting]');
-    const keys = await rows.evaluateAll(rows => rows.map(row => row.dataset.tooltipSetting));
-    for (const key of keys) {
-      const row = page.locator(`[data-settings-key="${key}"]`);
+    const keys = await rows.evaluateAll(rows => rows.map(row => [row.dataset.settingsKey, row.dataset.tooltipSetting]));
+    for (const [setting, key] of keys) {
+      const row = page.locator(`[data-settings-key="${setting}"]`);
       await hoverRow(page, row);
       const example = tooltip.locator('.setting-example');
       await expect(example).toHaveAttribute('data-setting', key);
@@ -180,12 +174,12 @@ for (const locale of ['zh-CN', 'en-US']) test(`settings explain visual behavior 
       expect(await height()).toBe(afterHeight);
       if (['editing-preview-math', 'editing-preview-mermaid', 'editing-folding'].includes(key))
         await example.screenshot({ path: testInfo.outputPath(`${key}-before-${locale}.png`) });
-      covered++;
+      covered.add(key);
     }
     expect(await controlState()).toEqual(original);
-    if (category === 'documents') {
+    if (category === 'workspace.markdown') {
       for (const [feature, selector] of Object.entries(capabilityTargets)) {
-        const row = page.locator(`[data-settings-key="documents-${feature}"]`);
+        const row = page.locator(`[data-settings-key="markdown.feature.${feature}"]`);
         await hoverRow(page, row);
         const example = tooltip.locator('.capability-example');
         await expect(example).toHaveAttribute('data-feature', feature);
@@ -196,7 +190,7 @@ for (const locale of ['zh-CN', 'en-US']) test(`settings explain visual behavior 
       }
     }
   }
-  expect(covered).toBe(20);
+  expect(covered.size).toBe(20);
   await page.keyboard.press('Escape');
   await expect(tooltip).toHaveCount(0);
   await expect(page.locator('.settings-dialog')).toBeVisible();
@@ -208,8 +202,8 @@ test('the page title preview stays close to its row when the settings window get
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await openSettings(page);
   await page.setViewportSize({ width: 1065, height: 700 });
-  await page.locator('.settings-nav').getByRole('button', { name: '文档外观', exact: true }).click();
-  const row = page.locator('[data-settings-key="appearance-page-title"]');
+  await openPage(page, 'editor');
+  const row = page.locator('[data-settings-key="editor.showPageTitle"]');
   const tooltip = page.getByRole('tooltip');
   await hoverRow(page, row);
   await expect(tooltip).toHaveAttribute('data-setting', 'appearance-page-title');
@@ -234,8 +228,8 @@ test('the page title preview stays close to its row when the settings window get
 
 test('the spacing preview inserts literal spaces during individual keystrokes', async ({ page }, testInfo) => {
   await openSettings(page);
-  await page.locator('.settings-nav').getByRole('button', { name: '编辑器', exact: true }).click();
-  const row = page.locator('[data-settings-key="editing-autocomplete-spacing"]');
+  await openPage(page, 'editor');
+  const row = page.locator('[data-settings-key="editor.completeTextSpacing"]');
   await hoverRow(page, row);
   const example = page.getByRole('tooltip').locator('.setting-example[data-scene="input-spacing"]');
   const rendered = example.frameLocator('iframe');
@@ -259,8 +253,8 @@ test('the spacing preview inserts literal spaces during individual keystrokes', 
 
 test('the folding preview animates in both directions without rescaling headings', async ({ page }, testInfo) => {
   await openSettings(page);
-  await page.locator('.settings-nav').getByRole('button', { name: '编辑器', exact: true }).click();
-  await hoverRow(page, page.locator('[data-settings-key="editing-folding"]'));
+  await openPage(page, 'editor');
+  await hoverRow(page, page.locator('[data-settings-key="editor.folding"]'));
   const tooltip = page.getByRole('tooltip');
   await expect(tooltip).toHaveAttribute('data-ready', 'true');
   await expect(tooltip).toHaveCSS('animation-name', 'none');
@@ -313,7 +307,7 @@ test('the folding preview animates in both directions without rescaling headings
 
 test('the Mermaid setting preview reserves its height and fades in the rendered diagram', async ({ page }) => {
   await openSettings(page);
-  await page.locator('.settings-nav').getByRole('button', { name: '编辑器', exact: true }).click();
+  await openPage(page, 'editor');
   const recorded = await page.evaluateHandle(() => {
     const heights = new Set();
     const transforms = new Set();
@@ -327,7 +321,7 @@ test('the Mermaid setting preview reserves its height and fades in the rendered 
     return { heights, transforms, observer };
   });
   try {
-    await hoverRow(page, page.locator('[data-settings-key="editing-preview-mermaid"]'));
+    await hoverRow(page, page.locator('[data-settings-key="editor.previewMermaidWhileEditing"]'));
     const example = page.getByRole('tooltip').locator('.setting-example[data-scene="mermaid"]');
     await expect(example.frameLocator('iframe').locator('.demo-after .tano-live-mermaid-preview svg')).toBeVisible();
     const renderedPhase = example.frameLocator('iframe').locator('.demo-crossfade > .demo-after');
@@ -343,7 +337,7 @@ test('the Mermaid setting preview reserves its height and fades in the rendered 
     expect(await recorded.evaluate(({ heights }) => [...heights])).toEqual(['104px']);
     expect(await recorded.evaluate(({ transforms }) => transforms.size)).toBe(1);
   } finally {
-    await recorded.evaluate(({ observer }) => observer.disconnect());
+    if (!page.isClosed()) await recorded.evaluate(({ observer }) => observer.disconnect());
     await recorded.dispose();
   }
 });
@@ -351,9 +345,9 @@ test('the Mermaid setting preview reserves its height and fades in the rendered 
 test('setting previews stay informative without motion and explain disabled controls', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openSettings(page);
-  await page.locator('.settings-nav').getByRole('button', { name: '编辑器', exact: true }).click();
-  await page.getByRole('switch', { name: '光标进入时展开 Markdown 源码', exact: true }).click();
-  const row = page.locator('[data-settings-key="editing-preview-math"]');
+  await openPage(page, 'editor');
+  await page.locator('[data-settings-key="editor.revealMarkdown"]').getByRole('switch').click();
+  const row = page.locator('[data-settings-key="editor.previewMathWhileEditing"]');
   await expect(row.getByRole('switch')).toBeDisabled();
   await hoverRow(page, row);
   const tooltip = page.getByRole('tooltip');
@@ -362,7 +356,7 @@ test('setting previews stay informative without motion and explain disabled cont
   await expect(example.frameLocator('iframe').locator('.demo-after .tano-live-math-preview .katex')).toBeVisible();
   expect(await example.evaluate(element => element.getAnimations({ subtree: true }).length + element.querySelector('iframe').contentDocument.body.getAnimations({ subtree: true }).length)).toBe(0);
 
-  await hoverRow(page, page.locator('[data-settings-key="editing-autocomplete-spacing"]'));
+  await hoverRow(page, page.locator('[data-settings-key="editor.completeTextSpacing"]'));
   await expect(example).toHaveAttribute('data-scene', 'input-spacing');
   const rendered = example.frameLocator('iframe');
   await expect(rendered.locator('.input-spacing-caret')).toHaveCount(0);

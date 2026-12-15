@@ -137,6 +137,7 @@ export function createMarkdownSettingsContributions(store: MarkdownSettingsStore
         section: 'workspace.markdown',
         order: 100 + idx,
         label: feature.label,
+        capabilityExample: feature.key,
         keywords: 'Markdown extension',
         default: true,
         legacySearchId: `documents-${feature.key}`,

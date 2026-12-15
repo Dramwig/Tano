@@ -10,6 +10,9 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const ignored = /(?:\.test\.[cm]?[jt]s$|(?:^|[/\\])(?:locales|assets|node_modules)(?:[/\\]|$))/;
 
 export function inspectUiSource(code, file = 'source.vue') {
+  // Registry labels are translated at render time. Tool schemas describe arguments to the model.
+  const path = file.replaceAll('\\', '/');
+  const settings = /(?:^|\/)settings\/registry\/(?!assistant-tools\.ts$)|(?:^|\/)workbench\/src\/.+\/settings\.ts$/.test(path);
   const issues = [], keys = new Set(), literals = new Set();
   function inspectExpression(code, template = false, offset = 0) {
     const source = ts.createSourceFile('ui.ts', code, ts.ScriptTarget.Latest, true);
@@ -23,6 +26,12 @@ export function inspectUiSource(code, file = 'source.vue') {
       }
     }
     function visit(node, translated = false) {
+      if (settings && ts.isPropertyAssignment(node) &&
+          (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
+          ['label', 'defaultLabel', 'title', 'description', 'placeholder'].includes(node.name.text) &&
+          ts.isStringLiteralLike(node.initializer) && han.test(node.initializer.text)) {
+        keys.add(node.initializer.text);
+      }
       if (ts.isStringLiteralLike(node)) {
         literals.add(node.text);
         if (template && !translated && han.test(node.text)) issues.push({ kind: 'template', text: node.text, offset: offset + node.getStart(source) });

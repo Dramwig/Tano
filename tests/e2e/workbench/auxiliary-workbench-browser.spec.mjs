@@ -234,6 +234,7 @@ test('the glass settings modal keeps the same wallpaper framing when its zoom fi
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (...args) {
       const animation = animate.apply(this, args);
+      if (this.matches('.settings-backdrop')) window.settingsVeil = animation;
       if (this.matches('.settings-backdrop, .settings-dialog')) {
         animation.pause();
         animation.currentTime = 60;
@@ -243,7 +244,10 @@ test('the glass settings modal keeps the same wallpaper framing when its zoom fi
     window.workbench.openSettings('appearance');
   });
   const backdrop = page.locator('.settings-backdrop');
-  await expect.poll(() => backdrop.evaluate(el => Number(getComputedStyle(el).opacity))).toBeLessThan(1);
+  // The glass surface keeps its backdrop root opaque and fades the veil separately.
+  await expect(backdrop).toHaveCSS('opacity', '1');
+  await expect.poll(() => backdrop.evaluate(el => Number(getComputedStyle(el, '::before').opacity))).toBeLessThan(1);
+  await expect.poll(() => dialog.evaluate(el => Number(getComputedStyle(el).opacity))).toBeLessThan(1);
   expect(await dialog.evaluate(el => Number(getComputedStyle(el).scale))).toBeLessThan(1);
   await backdrop.evaluate(el => {
     for (const animation of el.getAnimations({ subtree: true })) {
@@ -259,7 +263,7 @@ test('the glass settings modal keeps the same wallpaper framing when its zoom fi
   const clip = { x: Math.round(box.x + 24), y: Math.round(box.y + box.height / 2), width: 160, height: 150 };
   const capture = async () => sharp(await page.screenshot({ clip })).removeAlpha().raw().toBuffer();
   const animated = await capture();
-  await backdrop.evaluate(el => el.getAnimations()[0].finish());
+  await page.evaluate(() => window.settingsVeil.finish());
   await expect(dialog).toHaveCSS('scale', 'none');
   const settled = await capture();
   const changed = settled.reduce((count, channel, index) => count + Number(Math.abs(channel - animated[index]) > 4), 0);
@@ -1070,23 +1074,26 @@ test('settings edits update the actual main and auxiliary editors immediately', 
   await expect(closeWindow).toHaveCSS('background-color', 'rgb(217, 45, 32)');
   await expect(settings.getByRole('button', { name: '关闭设置', exact: true })).toHaveCount(0);
   await expect(settings.getByRole('button', { name: '作为标签页打开', exact: true })).toHaveCount(0);
-  await settings.getByRole('combobox', { name: '显示模式', exact: true }).selectOption('dark');
+  await settings.locator('[data-settings-nav="appearance"]').click();
+  await settings.locator('[data-settings-key="appearance.colorMode"] select').selectOption('dark');
   for (const target of [page, child, settings]) {
     await expect(target.locator('html')).toHaveAttribute('data-theme', 'dark');
   }
-  await settings.locator('.settings-nav button').filter({ hasText: /^文档外观$/ }).click();
-  await settings.getByRole('button', { name: '增大可视化编辑字号', exact: true }).click();
+  const fontSize = settings.locator('[data-settings-key="appearance.visualFontSize"] input');
+  await expect(fontSize).toHaveValue('16');
+  await fontSize.press('ArrowUp');
+  await fontSize.blur();
   for (const target of [page, child]) {
     await expect(target.locator('.ProseMirror')).toHaveCSS('font-size', '17px');
   }
-  await settings.locator('.settings-nav button').filter({ hasText: /^基本设置$/ }).click();
+  await settings.locator('[data-settings-nav="workspace.general"]').click();
   await settings.getByRole('textbox', { name: '工作区名称', exact: true }).fill('Shared window settings');
   await settings.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.getByRole('button', { name: '打开文件夹：Shared window settings', exact: true })).toBeVisible();
-  await settings.locator('.settings-nav button').filter({ hasText: /^编辑器$/ }).click();
-  await settings.getByRole('combobox', { name: '默认复制格式', exact: true }).selectOption('text');
+  await settings.locator('[data-settings-nav="editor"]').click();
+  await settings.locator('[data-settings-key="editor.copyFormat"] select').selectOption('text');
   expect(await page.evaluate(() => [...window.workbench.paneEditors.values()].map(editor => editor.$props.preferences.copyFormat))).toEqual(['text', 'text']);
-  await settings.locator('.settings-nav button').filter({ hasText: /^快捷键$/ }).click();
+  await settings.locator('[data-settings-nav="shortcuts"]').click();
   const sourceBinding = settings.getByRole('button', { name: '设置切换源码模式快捷键', exact: true });
   await sourceBinding.click();
   await sourceBinding.press('Alt+e');
