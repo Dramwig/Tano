@@ -1,25 +1,102 @@
-# 插件浏览器失败分类（2026-12-12）
+# 插件浏览器失败分类（2026-12-12，基线已修正）
 
-## 范围与基线
+## 结论与复跑范围
 
-在 `Tano` 仓库 `dev` 分支（HEAD `766c647`，工作树保留既有未提交改动）运行：
+**原全量剩余 35 项中，21 项为既有问题，14 项为本轮测试回归。** 回归修复提交 `ac1dd67` 只修改两个浏览器测试的内核注入方式和报告。干净工作树上这 14 项由全部失败变为全部通过。
 
-```text
-npm run test:plugins:browser -- --reporter=line
+此前使用的 `993f912^`（`c08b366`）已包含本轮 F0、M1 等改动，撤销以它认定既有问题的结论。以本轮开始前的 **`5330c77`** 为基线，比较终点固定为修复前的 dev HEAD `65b8f7c`。表内沿用原报告编号，位置写作 `tests/e2e/workbench/<文件名>-browser.spec.mjs:行:列`，对应修复前版本。
+
+| 版本与范围 | 通过 | 失败 | 说明 |
+|---|---:|---:|---|
+| 原始 dev 工作树 `766c647` 全量 | 295 | 59 | 含原有未提交修改 |
+| a、b 修复后 dev 工作树全量 | 319 | 35 | 以此轮失败标题为本次范围 |
+| `5330c77` 独立 worktree，上述 35 项 | 14 | 21 | npm ci 后单 worker 运行，另用 3 workers 复核，失败集合相同 |
+| `65b8f7c` 干净提交，d 类 | 0 | 14 | 13 项在会话测试第 16 行失败，1 项在沙箱测试第 21 行失败 |
+| `ac1dd67` 干净提交，d 类 | 14 | 0 | 单 worker，未跳过或删除用例 |
+
+原编号 22（列表末行 ArrowDown）、23（源码建议模式阅读位置）及 59（多重重做快捷键）在第二轮全量中通过，未纳入 35 项，也未按新基线归类。d 类修复后未重跑全部 354 项。
+
+## c 类既有问题（21 项）
+
+以下用例在 `5330c77` 和修复前 dev 都失败。
+
+| 原编号 | 用例位置 | 用例 |
+|---:|---|---|
+| 24 | `auxiliary-workbench:213:1` | the glass settings modal keeps the same wallpaper framing when its zoom finishes |
+| 25 | `auxiliary-workbench:1052:1` | settings edits update the actual main and auxiliary editors immediately |
+| 39 | `locale:6:78` | uses localized starter prompts with zh-CN UI and responses while preserving the document |
+| 40 | `locale:6:78` | uses localized starter prompts with en-US UI and responses while preserving the document |
+| 41 | `locale:6:78` | uses localized starter prompts with zh-TW UI and responses while preserving the document |
+| 42 | `locale:6:78` | uses localized starter prompts with ja-JP UI and responses while preserving the document |
+| 43 | `locale:6:78` | uses localized starter prompts with es-ES UI and responses while preserving the document |
+| 44 | `locale:6:78` | uses localized starter prompts with de-DE UI and responses while preserving the document |
+| 45 | `locale:62:1` | switches desktop pages live, preserves document content and remembers the language |
+| 47 | `settings-previews:22:1` | theme presets only bounce when the user switches presets |
+| 48 | `settings-previews:59:1` | saves, reapplies and deletes a custom theme without changing the active appearance on deletion |
+| 49 | `settings-previews:130:42` | settings explain visual behavior with hover animations (zh-CN) |
+| 50 | `settings-previews:130:42` | settings explain visual behavior with hover animations (en-US) |
+| 51 | `settings-previews:207:1` | the page title preview stays close to its row when the settings window gets narrower |
+| 52 | `settings-previews:235:1` | the spacing preview inserts literal spaces during individual keystrokes |
+| 53 | `settings-previews:260:1` | the folding preview animates in both directions without rescaling headings |
+| 54 | `settings-previews:314:1` | the Mermaid setting preview reserves its height and fades in the rendered diagram |
+| 55 | `settings-previews:351:1` | setting previews stay informative without motion and explain disabled controls |
+| 56 | `settings-window:78:4` | Home settings open as a desktop tab with a workspace open |
+| 57 | `settings-window:78:4` | Home settings open as a desktop tab without a workspace |
+| 58 | `settings-window:78:4` | Home settings open as a desktop tab in a narrow window without a workspace |
+
+| 原编号 | 失败位置和建议处理人 |
+|---|---|
+| 24、25 | 单 worker 复核时，遮罩透明度保持 1，另一项等待“显示模式”下拉框超时。并行时两项可能更早等不到工作区。由窗口与设置维护者核查动画采样、设置入口和跨窗口同步。 |
+| 39–44 | 六种语言下关闭菜单后，输入框内引用数均为 0，预期 1。由助手编辑器维护者核查引用保留行为。 |
+| 45 | 切换英语后标题显示“通用”，测试期待 Interface。由设置与国际化维护者核对默认页及翻译。 |
+| 47–51 | 找不到旧的“界面外观”、Interface 或“文档外观”导航项。由设置维护者核对注册表导航和预览入口。 |
+| 52–55 | 间距、折叠和公式仍定位旧设置键。Mermaid 用例超时后清理观察器时报页面关闭，需单独确认首个阻塞点。由设置预览维护者处理。 |
+| 56–58 | 三种窗口布局都找不到 `.settings-nav-foot`。由桌面设置维护者核对当前设备偏好的展示位置。 |
+
+## d 类本轮回归（14 项，均已修复）
+
+| 原编号 | 用例位置 | 用例 | dev 回归引入 |
+|---:|---|---|---|
+| 26 | `conversation:34:1` | factory conversation shares the live draft and restores the trusted panel | `72b4466` |
+| 27 | `conversation:72:3` | scripted model edits the chat through agent.suite and preserves a draft across activation | `72b4466` |
+| 28 | `conversation:96:3` | long drafts round trip beyond the iframe packet limit and latest host references survive activation | `72b4466` |
+| 29 | `conversation:110:3` | hot replacement preserves folded tools and projects current connection notices | `72b4466` |
+| 30 | `conversation:138:3` | binding probes reject missing rendered sample and missing staged send while retaining the old UI | `72b4466` |
+| 31 | `conversation:149:3` | records the candidate wire: reads return fixtures, send is staged, model remains idle | `72b4466` |
+| 32 | `conversation:199:3` | factory send, mentions, stop, questions and direct proposal adoption use one host session | `72b4466` |
+| 33 | `conversation:227:3` | opens the original extension card in a trusted host dialog | `72b4466` |
+| 34 | `conversation:257:3` | restores the installed view at startup and keeps its version history after removal | `72b4466` |
+| 35 | `conversation:277:3` | interrupted activation boots into the trusted panel with a notice | `72b4466` |
+| 36 | `conversation:287:3` | sidebar resize and tab drag pass over the conversation frame, menus remain hittable | `72b4466` |
+| 37 | `conversation:341:3` | measures visible streaming latency, paging and switching with 300 messages | `72b4466` |
+| 38 | `conversation:404:3` | host confirms user-origin apply and preserves proposal contents when declined | `72b4466` |
+| 46 | `sandbox-contributions:69:1` | keeps a contributed timer alive, replaces it in place and withdraws its entries | `72b4466` |
+
+### 两次故障的边界
+
+- **早期启动失败**。对第 26、46 项直接运行 Playwright 做 `git bisect`，首次失败均为 `3df0a9d`，前一提交 `b9ff1e2` 通过。该提交删除了 `workbench-async-components.ts` 的 `ImportPanel` 导出，`WorkbenchModals.vue` 仍引用它。`e8240f1` 将消费端改为读取 `import-panel` 区域，历史问题在 dev 已修复。
+- **dev 的注入断言失败**。F0 的 `72b4466` 扩展内核桥接接口后，`client-kernel.ts` 的解构跨行。两份测试仍精确替换单行字符串 `const { inspect, inspectSummary,`，替换前后脚本相同，导致会话和计时器尚未执行就失败。`ac1dd67` 使用可匹配换行和空白的正则，保留替换生效断言与全部业务检查。无需修改产品代码。
+
+### 逐例二分证据
+
+对上述每项分别执行两轮 `git bisect start --no-checkout 65b8f7c 5330c77`。每轮读取候选提交的原测试，核对标题和 `open(page)` 或 `prepare(page)` 调用，提取实际替换参数并应用于 esbuild 转换后的内核脚本。中间点检查失败条件，完整浏览器用例在两端和修复后运行。第二轮同时检查缺失的导出，以区分最早阻塞与持续到 dev 的故障。
+
+| 判定条件 | 二分顺序（✓ 通过，✗ 失败） | 首次失败 |
+|---|---|---|
+| 原注入断言 | e7afaaf ✗ → 5a6a50a ✗ → df01c78 ✓ → e8240f1 ✗ → 72b4466 ✗ | 14/14 为 `72b4466` |
+| 加上 ImportPanel 导出缺失 | e7afaaf ✗ → 5a6a50a ✗ → df01c78 ✗ → 3df0a9d ✗ → b9ff1e2 ✓ | 14/14 为 `3df0a9d` |
+
+另用客户端 Vite 配置验证转换结果。旧锚点在 `df01c78` 仍匹配，到 `72b4466` 首次失效，之后在 `ead28e5`（M1）、`6235c9d`（G4）、`89d9a33`（G2）、`d6bcbbe`（G1）均已失效。新锚点在这些版本均匹配。
+
+### 复跑与日志
+
+在独立 worktree 的 `5330c77` 执行 `npm ci` 后可用下列命令选中相同的 35 项。六份测试从基线到修复前 dev 内容未变。执行 d 类专项只需保留 conversation 和 sandbox-contributions 两份文件。
+
+```powershell
+npm run test:plugins:browser -- --reporter=line tests/e2e/workbench/auxiliary-workbench-browser.spec.mjs:213 tests/e2e/workbench/auxiliary-workbench-browser.spec.mjs:1052 tests/e2e/workbench/conversation-browser.spec.mjs tests/e2e/workbench/locale-browser.spec.mjs:6 tests/e2e/workbench/locale-browser.spec.mjs:62 tests/e2e/workbench/sandbox-contributions-browser.spec.mjs tests/e2e/workbench/settings-previews-browser.spec.mjs tests/e2e/workbench/settings-window-browser.spec.mjs:78
 ```
 
-结果：354 个用例，295 passed，59 failed，退出码 1。用户先前记录为 294/60，本次单 worker 复跑存在 1 个时序差异。原始输出保存在 `artifacts/plugin-browser-current.log`。
-
-`docs/plugins/first-party-plugin-prompts.md` 的架构前提已阅读。该文件要求第一方模块从发行版清单派生，市场“内置”只呈现出厂沙箱模块启停，出厂受信模块在“设置 → 功能模块 → 模块管理”管理，编辑器输入规则属于声明式 `editor.input-rules` 能力。当前工作树存在大量用户未提交改动，未在分类前重置或覆盖。
-
-修复后的全量复跑：354 个用例，319 passed，35 failed，退出码 1。a 类 20 个与 b 类 1 个均已消失。原报告中的剩余 35 项经过新基线复跑后，14 项归为 d 类，21 项归为 c 类。原始输出保存在 `artifacts/plugin-browser-final.log`，基线输出保存在 `C:/Users/Freesia/.codex/worktrees/tano-pre-5330c77/artifacts/plugin-browser-5330c77.log`。
-
-## 分类原则
-
-- **a（20）**：失败来自 `editorInputRules` 已转 stable 后，浏览器断言仍寻找旧的 `中文输入优化` 区域、旧设置行为，或把中文映射当作编辑器内部转换。测试已适配规则注册表和新设置键，同时修复了一个使第一方规则模块没有启动并注册规则的产品缺陷。
-- **b（1）**：失败直接命中本轮 F0/G2 变化。该项仍使用旧的出厂插件计数，属于测试适配问题。其他本轮相关的出厂清单、市场内置分区、功能模块页和懒激活用例本次已通过。
-- **c（21）**：在修正后的 `5330c77` 基线仍失败的既有 UI、locale、时序和视觉问题。
-- **d（14）**：在 `5330c77` 通过、在修复前 dev 全量中失败的 conversation 与 sandbox contribution 用例，属于本轮回归。
+本机原始全量日志为 `artifacts/plugin-browser-current.log` 和 `artifacts/plugin-browser-final.log`。复核材料保存在主仓库 `artifacts/browser-5330c77/`，其中 `base.log` 为三 worker 复核，`aux.log` 为辅助窗口单 worker 复核，`before.log` 和 `after.log` 为干净提交对照，`bisect-<原行号>.log` 为各用例二分记录，`vite.json` 为转换检查。临时 worktree 已删除。
 
 ## a 类：旧中文输入断言（20）
 
@@ -50,67 +127,8 @@ npm run test:plugins:browser -- --reporter=line
 
 测试改为定位 `editor.inputRule.tano.editor.chinese-input.*` 稳定设置键，并按所有规则行操作。源码编辑器的断言保留最终 Markdown 结果，避免把 CodeMirror 在 IME 提交期间暴露的短暂 DOM mutation 当成产品接口。
 
-## d 类：本轮回归（14）
-
-以下用例在 `5330c77` 的基线套件中通过，在修复前 dev 全量中失败。
-
-1. `tests/e2e/workbench/conversation-browser.spec.mjs:34:1` factory conversation shares the live draft and restores the trusted panel
-2. `:72:3` scripted model edits the chat through agent.suite and preserves a draft across activation
-3. `:96:3` long drafts round trip beyond the iframe packet limit and latest host references survive activation
-4. `:110:3` hot replacement preserves folded tools and projects current connection notices
-5. `:138:3` binding probes reject missing rendered sample and missing staged send while retaining the old UI
-6. `:149:3` records the candidate wire, reads return fixtures, send is staged, model remains idle
-7. `:199:3` factory send, mentions, stop, questions and direct proposal adoption use one host session
-8. `:227:3` opens the original extension card in a trusted host dialog
-9. `:257:3` restores the installed view at startup and keeps its version history after removal
-10. `:277:3` interrupted activation boots into the trusted panel with a notice
-11. `:287:3` sidebar resize and tab drag pass over the conversation frame, menus remain hittable
-12. `:341:3` measures visible streaming latency, paging and switching with 300 messages
-13. `:404:3` host confirms user-origin apply and preserves proposal contents when declined
-14. `tests/e2e/workbench/sandbox-contributions-browser.spec.mjs:69:1` keeps a contributed timer alive, replaces it in place and withdraws its entries
-
-对 conversation 代表用例和 sandbox timer 代表用例分别执行 `git bisect`，范围均为 `5330c77..65b8f7c`，最早失败提交均为 `3df0a9d feat(import): modularize import pipeline and sandboxed import source modules`。该提交后工作台启动时相关沙箱贡献未完成注册，助手入口/编辑器初始化失败。后续 `72b4466` 又把 `client-kernel.ts` 的解构改成多行，使测试原有单行源码注入锚点失效，放大了同一组 d 用例的表面错误。按 M1/F0/G1/G2 设计，源码注入应匹配稳定语义而不是格式，已改为跨行正则锚点，没有改变产品行为。
-
 ## b 类：本轮模块行为导致的旧断言（1）
 
 21. `tests/e2e/workbench/navigation-browser.spec.mjs:216` plugin explorer opens detail pages and restores independent sidebar views
 
-失败断言为 `.plugin-explorer` 中精确查找 `已安装 2`。F0 已将出厂沙箱模块从发行版清单派生，插件浏览器的系统/出厂条目数量已经变化，测试应依据当前清单或行为断言，不写死旧数量。
-
-## c 类：既有问题（21）
-
-22. `tests/e2e/workbench/auxiliary-workbench-browser.spec.mjs:213:1` the glass settings modal keeps the same wallpaper framing when its zoom finishes
-23. `:1052:1` settings edits update the actual main and auxiliary editors immediately
-24. `tests/e2e/workbench/locale-browser.spec.mjs:6:78` localized starter prompts with zh-CN UI
-25. `:6:78` localized starter prompts with en-US UI
-26. `:6:78` localized starter prompts with zh-TW UI
-27. `:6:78` localized starter prompts with ja-JP UI
-28. `:6:78` localized starter prompts with es-ES UI
-29. `:6:78` localized starter prompts with de-DE UI
-30. `:62:1` switches desktop pages live, preserves document content and remembers the language
-31. `tests/e2e/workbench/settings-previews-browser.spec.mjs:22:1` theme presets only bounce when the user switches presets
-32. `:59:1` saves, reapplies and deletes a custom theme without changing the active appearance on deletion
-33. `:130:42` settings explain visual behavior with hover animations (zh-CN)
-34. `:130:42` settings explain visual behavior with hover animations (en-US)
-35. `:207:1` page title preview stays close to its row when the settings window gets narrower
-36. `:235:1` spacing preview inserts literal spaces during individual keystrokes
-37. `:260:1` folding preview animates in both directions without rescaling headings
-38. `:314:1` Mermaid setting preview reserves its height and fades in the rendered diagram
-39. `:351:1` setting previews stay informative without motion and explain disabled controls
-40. `tests/e2e/workbench/settings-window-browser.spec.mjs:78:4` home settings tab with a workspace open
-41. `:78:4` home settings tab without a workspace
-42. `:78:4` home settings tab in a narrow window without a workspace
-
-基线复跑 `993f912^` 的结果重现了上述 c 类问题。典型错误包括 P3 fixture board activation failed、locale starter reference 缺失、英文页面仍显示中文“通用”、旧设置页脚断言缺失、以及多项 45 秒时序超时。未跳过或删除任何用例。
-
-c 类本轮没有直接改动产品或删改断言。低成本的 locale 页面标题问题实际牵涉设置注册表页面命名与多语言映射，不能只改一条断言掩盖行为差异。建议由 i18n/设置注册表负责人统一处理页面与分组标签翻译，再补跑 locale 全套。编辑器 ArrowDown、源码建议模式和设置预览交给编辑器/Workbench UI 负责人，conversation 的 P3 fixture 与 agent.suite 失败交给会话运行时负责人，sandbox timer 交给插件宿主负责人，shortcut 失败交给快捷键负责人。玻璃布局、跨窗口时序和辅助编辑器问题需要对应视觉/窗口专项处理。
-
-## 缺口与处理计划
-
-- a：更新浏览器测试到稳定的设置注册表/模块设置入口和声明式规则行为，保留输入、粘贴、IME、源码/富文本双模式覆盖。
-- b：将插件浏览器数量断言改为从当前出厂清单或可见条目推导，并保留详情、启停、返回和独立视图断言。
-- c：先修复低成本、明确的 UI/locale 文案断言或产品文案映射。编辑器玻璃/助手 fixture/时序问题需要专项负责人处理，不能通过跳过或删除用例让测试变绿。每类改动分开提交。
-
-## 受限材料
-
-目标仓库原本没有 `docs/plugins/first-party-plugin-prompts.md` 时，曾在 `Tano-cloud` 根目录尝试读取；实际文件位于本仓库 `Tano/docs/plugins/first-party-plugin-prompts.md`，已按实际位置阅读。
+失败断言为 `.plugin-explorer` 中精确查找 `已安装 2`。F0 已将出厂沙箱模块从发行版清单派生，插件浏览器的系统/出厂条目数量已经变化，`8154b25` 将断言改为检查“已安装”及数字，保留详情页、安装、授权、导航和卸载检查。
