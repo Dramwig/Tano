@@ -82,7 +82,7 @@ L0 内核        @tano/kernel
 | 能力（暂定名） | 内容 |
 | --- | --- |
 | `workspace.session` | 打开、关闭、切换工作区，工作区身份与 `WorkspaceAdapter` |
-| `workspace.files` | `FileRegistry`、扫描、监听、移动与回收、路径守卫 |
+| `workspace.file-navigation`（受信文件导航，`workspace.files` 保留给宿主受限的 Markdown 列表与读取） | `FileRegistry`、扫描、监听、移动与回收、路径守卫 |
 | `workspace.buffers` | 文件缓冲、串行条件写入队列 `serial`、三方合并、`.tano/conflicts/` 冲突保留；实现底座的缓冲协议 |
 | `workspace.file-handlers` | 按后缀或类型把文件映射到视图（取代底座的 `fileHandlers` 贡献点） |
 | `workspace.trust` | `(workspaceId, moduleId, contentHash)` 工作区模块信任与 `.tano/modules/` 加载 |
@@ -141,6 +141,8 @@ L0 内核        @tano/kernel
 | `native` | 需要的原生功能集合，与 D5 的 crate/features 对应 |
 
 ### D7 · 版本与兼容承诺
+
+见[发行版与宿主接口变更和签名快照](distro-api.md)。
 
 在 ADR 0001 的三层契约之外，新增第四层：
 
@@ -243,7 +245,7 @@ L0 内核        @tano/kernel
 | W0 | 本 ADR 定案；术语表；把 D2/D3 的归属落到目录清单（每个 `src/` 顶层目录标注 L1/L2/L3）；统计初始耦合基线 | **已完成（2026-12-16，`355d0ba`）**：目录归属表（附录 A）、命名规范（附录 B）与耦合基线（附录 C）已合入本文；ADR 状态改为“已接受” |
 | W1 | **包内逻辑分层**：`boundary:check` 新增 L1 → L2/L3 隔离规则，覆盖附录 C 全部 L1 范围并加入 `documents`、`files`、`workspace`、`stores/workspace*`、`kernel/assistant-tools` 等禁止目标；用只减不增的棘轮白名单（`scripts/check/l1-layer-ratchet.json`）记录基线 77 个违规文件（183 条去重边） | **已完成（2026-12-16）**：规则已在 `scripts/check/check-boundaries.mjs` 上线，`boundary:check` 与 `structure:check` 通过，新增违规与过期条目均被拦截 |
 | W2 | **资源与缓冲抽象**：资源 URI 与 `workbench.resources`；缓冲协议 `workbench.buffers`；`session.rs` 白名单改为登记驱动；`documentToolItems` → `workbench.view-toolbar`；文档状态、文档菜单与 Agent 工具改为贡献 | **已完成（2026-12-16）**：`workbench.resources` / `workbench.buffers` / `viewToolbarItems` / `viewStatusItems` / `viewActionItems` / `agentTools` 契约、注册表与 `assistant-tools` 桥接均已落地并补齐单测；`session.rs` 解除硬编码 `view:*` 白名单（17 个 Rust 测试通过）；`PaneTopbar`、`WorkbenchPanes`、`ui-tree/workbench-binding` 已解耦 `DocumentStatus`/`DocumentActionMenu`/`DocumentLoading`/`EmptyEditor`/`documentDirty`/`MAIL_TAB_ID`/`ASSISTANT_TAB_ID`（棘轮 183 → 176 边）；`EditorToolbar` 与剩余 `stores/workspace*` 耦合按计划在 W3 随 `tano.workspace` 抽出 |
-| W3 | **抽出 `tano.workspace`**：工作区 store 下沉为模块自有状态；文件树、面包屑、搜索、文件处理器、工作区模块信任改为贡献/能力；无工作区启动路径 | **已完成（2026-12-16）**：受信模块 `tano.workspace`（[workspace/distro/contribution.ts](../../packages/workbench/src/workspace/distro/contribution.ts)）提供全部 6 项 `workspace.*` 能力并接管 `file` 资源方案 / `workspace.buffers` / `workspace-attachments` / `search` / `breadcrumb` / `sidebar-files` / 工作区设置与文件树等 UI 区域；新增无工作区最小清单 `tanoBaseDistroManifest`；新增 L1 契约端口（`shell/contracts/*`、`platform/application-storage`、`appearance/frontmatter-text` 等），将 `App.vue`、`windows/`、`tabs/`、`composables/tabs/`、`shell/navigation/`、`shell/workbench/`、`shell/components/sidebar/`、`ui-tree/`、`settings/registry/`、`stores/ports/`、`appearance/`、`help/`、`runtime.ts`、`kernel-host/boot.ts` 等全部通用壳层清零；W1 棘轮从 **77 文件 / 183 边** 压降至 **17 文件 / 43 边**（清零 60 文件、移除 140 边 / **76.5%**），剩余 17 个文档/文件工作区专属控制器、设置示例与 Plugin V2 桥接文件留待 W4 物理拆包整体归位 |
+| W3 | **抽出 `tano.workspace`**：工作区 store 下沉为模块自有状态；文件树、面包屑、搜索、文件处理器、工作区模块信任改为贡献/能力；无工作区启动路径 | **已完成（2026-12-16）**：受信模块 `tano.workspace`（[workspace/distro/contribution.ts](../../packages/workspace/src/workspace/distro/contribution.ts)）提供全部 6 项 `workspace.*` 能力并接管 `file` 资源方案 / `workspace.buffers` / `workspace-attachments` / `search` / `breadcrumb` / `sidebar-files` / 工作区设置与文件树等 UI 区域；新增无工作区最小清单 `tanoBaseDistroManifest`；新增 L1 契约端口（`shell/contracts/*`、`platform/application-storage`、`appearance/frontmatter-text` 等），将 `App.vue`、`windows/`、`tabs/`、`composables/tabs/`、`shell/navigation/`、`shell/workbench/`、`shell/components/sidebar/`、`ui-tree/`、`settings/registry/`、`stores/ports/`、`appearance/`、`help/`、`runtime.ts`、`kernel-host/boot.ts` 等全部通用壳层清零；W1 棘轮从 **77 文件 / 183 边** 压降至 **17 文件 / 43 边**（清零 60 文件、移除 140 边 / **76.5%**），剩余 17 个文档/文件工作区专属控制器、设置示例与 Plugin V2 桥接文件留待 W4 物理拆包整体归位 |
 | W3.5 | **组合语义（D9–D11）**：内核 `waiting` 状态、级联停用加可否决的前置检查、替换后重启受信依赖方、防抖动；加载器改用拓扑顺序；能力事件 `bail` / `waterfall` 加 `intercepts` 审批，`agent-tools` 试点；`DistroOverlay` 与 `composeDistro`，根清单换位，`workbench.distro` 与 `distro:dump` | 运行中停用 `tano.workspace` 时依赖方级联进入 `waiting`，重新启用后全部恢复，期间不刷新页面、不丢脏缓冲（flush 被否决时整次中止，有测试覆盖）；`capability-event-bail` 一致性用例在浏览器中通过；合成出的同页清单与改写前除 `order` 外完全相等；`ABI.md`、宿主 API 签名快照与更新日志已更新；W1 棘轮不增加；冷启动中位数回退 ≤ 3% |
 | W4 | **物理拆包与包名统一**：拆出 `@tano.page/workbench`（L1）、`@tano.page/workspace`、`@tano.page/distro-docs`，并将全套 Core 公开包名与 import 路径统一为 `@tano.page/*`（去掉 npm alias）；`apps/client` 只做宿主；纯目录移动与行为修改分开提交；旧导出保留兼容代理 | `boundary:check` 的新 DAG 通过；`Tano-cloud` 通过 `@tano.page/distro-docs` 与兼容代理可构建；浏览器与桌面冷启动中位数回退 ≤ 10%（基线见 [冷启动预算](cold-start-budget.md)） |
 | W5 | **原生层两步拆分**：先核验 crates.io 占名，将 `tano-native` 拆分为 `tano-host`（最小底座）+ `tano-native`（Cargo features 裁剪）；原生命令按模块登记；同步评估移动端最小形态与 App Store 2.5.2 | 只链接 `tano-host` 的最小桌面宿主可以启动底座；同页桌面包功能不变；`npm run test:native` 通过 |

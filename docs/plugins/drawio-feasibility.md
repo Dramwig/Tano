@@ -48,7 +48,7 @@
 ### 为什么 16 MiB 不能直接拿来装脚本
 
 1. [ZIP 协议](../../packages/protocol/src/plugins/plugin-archive.ts)的 v2 容器为 STORED，最多 16 MiB、256 项。打包前和解包后都会经 [parsePluginPackage](../../packages/protocol/src/plugins/extensions.ts) 检查内层 JSON，限 UTF-8 **4 MiB**。实试直接放入 8.7 MB 级文本，打包前已拒绝。另一路 `assets/bin` 属于插件二进制缓存，按[缓存实现](../../packages/workbench/src/plugins/catalog/packages.ts)单件 1 MiB、总计 4 MiB，`assets.read` 由 Worker 读回 base64，还受消息大小约束。
-2. [出厂 Excalidraw](../../packages/workbench/src/kernel-host/factory/distro-manifest.ts) 懒载带固定摘要的 JSON。现有包文件 3,731,916 字节。[专用构建脚本](../../scripts/build/build-excalidraw.mjs)内联依赖与字体，JS 预 gzip 后用 `DecompressionStream` 解包并导入 Blob 模块，中文走系统字体。drawio 可沿用，连 CSS 和资源表一起压缩以保留空间。
+2. [出厂 Excalidraw](../../packages/distro-docs/src/kernel-host/factory/distro-manifest.ts) 懒载带固定摘要的 JSON。现有包文件 3,731,916 字节。[专用构建脚本](../../scripts/build/build-excalidraw.mjs)内联依赖与字体，JS 预 gzip 后用 `DecompressionStream` 解包并导入 Blob 模块，中文走系统字体。drawio 可沿用，连 CSS 和资源表一起压缩以保留空间。
 3. [转译桥](../../packages/workbench/src/plugins/runtime/kernel-plugin-bridge.ts)发现序列化结果超过 [SANDBOX_LIMITS](../../packages/kernel/src/sandbox/index.ts) 的 256 KiB 时，将各视图中单项大于 24 KiB 的 JS、CSS 独立外置，若仍超出预算再外置 Worker。HTML 留在包内。描述符含路径、SHA-256、字节数和 MIME，连同占位文本计入源码预算。外置内容最多 256 项、单项 4 MiB、合计 16 MiB。[执行器](../../packages/workbench/src/plugins/kernel/plugin-sandbox-executor.ts)及 [host](../../packages/workbench/src/plugins/host.ts) 从内存映射还原。这里的外置清单与 ZIP 二进制缓存分开，不能绕过入口校验。
 4. 单独抽取现有 `convertPluginToKernelSandboxPackage` 函数并用仓库协议与内核解析器验证。第二行样包转译后为 **1,285 字节**，另有 `assets/views/board.js` **3,431,104 字节**。这验证了大视图路径，未经过真实安装、授权与热替换。
 
@@ -76,11 +76,11 @@
 | 入口 | 验证和拟定行为 |
 | --- | --- |
 | 新建、打开 `.drawio.md` | `fileHandlers` 的 `editor` 后缀已通过样包校验。文件与文档菜单新建普通 Markdown。允许可选 frontmatter，一个语言为 `drawio` 的围栏，内部为未压缩 mxfile，每页含 mxGraphModel。只替换围栏内容，保留换行、周边文字、可选 SVG 引用、未知属性及其他页。围栏缺失或歧义时拒绝覆盖。 |
-| 预览 `.drawio` | `preview` 后缀同样通过。按稳定 fileId 读取[附件快照](../../packages/workbench/src/plugins/runtime/attachment-reader.ts)，以 revision 和 18,000 字节步长续读，宿主上限 50 MiB。预览禁写。页眉“转换为可编辑图表”调用 `documents.create` 在同目录创建同名 `.drawio.md`，重名另选，原附件不变。 |
+| 预览 `.drawio` | `preview` 后缀同样通过。按稳定 fileId 读取[附件快照](../../packages/distro-docs/src/plugins/runtime/attachment-reader.ts)，以 revision 和 18,000 字节步长续读，宿主上限 50 MiB。预览禁写。页眉“转换为可编辑图表”调用 `documents.create` 在同目录创建同名 `.drawio.md`，重名另选，原附件不变。 |
 | 导入 SVG | 样包注册 `.drawio.svg` 被拒绝，预览仅接受单段后缀。不接管 `.svg`。对选中文件执行“从 SVG 导入图表”，按 [Editor.extractGraphModel](https://github.com/jgraph/drawio/blob/v32.8.8/src/main/webapp/js/diagramly/Editor.js#L4195) 解析根元素 content 的明文、百分号编码或 base64，验证模型后另建文档。缺数据则提示。 |
 
 - [压缩兼容](https://github.com/jgraph/drawio/blob/v32.8.8/src/main/webapp/js/grapheditor/Graph.js#L6274)按页识别直接子元素或压缩文本，后者依次 base64 解码、raw DEFLATE 解压、`decodeURIComponent`。裸 mxGraphModel 可包装为单页。限制解压后大小、深度、页数、图元与像素，禁用 DTD、外部实体、外链图片和脚本，禁止把输入 SVG 直接插入 DOM。不支持的对象保留原文并提示，避免有损回写。
-- 参照白板用 revision、顺序偏移和确认分块。UI 发消息上限 16 KiB，视图状态默认 128 KiB，按序列化 UTF-8 计费。[插件执行器](../../packages/workbench/src/plugins/kernel/plugin-sandbox-executor.ts) 的 Worker 消息预算为 600 KiB，区别于内核默认 64 KiB。[文档路由](../../packages/workbench/src/plugins/sandbox/plugin-rpc-router.ts) 限正文 512,000 个 JS 字符。建议首版按完整 Markdown 240 KiB 起步并复核 JSON 开销，超限保留只读及下载。
+- 参照白板用 revision、顺序偏移和确认分块。UI 发消息上限 16 KiB，视图状态默认 128 KiB，按序列化 UTF-8 计费。[插件执行器](../../packages/workbench/src/plugins/kernel/plugin-sandbox-executor.ts) 的 Worker 消息预算为 600 KiB，区别于内核默认 64 KiB。[文档路由](../../packages/distro-docs/src/plugins/sandbox/plugin-rpc-router.ts) 限正文 512,000 个 JS 字符。建议首版按完整 Markdown 240 KiB 起步并复核 JSON 开销，超限保留只读及下载。
 - 防抖后串行保存。打开或成功保存后 `documents.read` 取得原文及 hash。外部变化时无本地修改则重载，有修改则暂停并提供重载或另存。独立编辑用原基线 `documents.write(id, desired, baseHash)` 交给宿主三方合并，绝不用新读 hash 配旧内容强写。重叠冲突保留宿主冲突副本和当前画布，结果不明不自动重试。区分 `applied` 与 `saved`，读回核对模型后更新基线。附件和内容留在普通文件中，不接触 `.tano/`。
 
 ## 导出、AUTP 和模块边界
