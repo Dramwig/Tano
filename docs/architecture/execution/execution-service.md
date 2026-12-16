@@ -4,7 +4,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | 已接受（2026-12-17；X0–X1 已完成，X2 待启动） |
+| 状态 | 已接受（2026-12-17；X0–X6 核心实现与自动化验收已完成，云端生产沙箱池与真实 SSH/桌面 UI 联调待按环境接入） |
 | 范围 | 公共 Core（`Tano`：`@tano.page/protocol/execution`、L2 模块 `tano.execution`、`tano-native` 可选 Cargo feature `execution`）；`Tano-cloud` 与第三方发行版作为云端/自定义执行后端提供方 |
 | 关系 | 建立在 [ADR 0001](../agent-native-kernel.md)（微内核）、[ADR 0002](../agent-kernel-full-modularization.md)（内核之外皆模块）与 [ADR 0003](../workbench-platform.md)（通用工作台底座，W0–W7 已完成）之上，正式落盘[产品方向](../product-strategy.md)中的 **P3：执行服务** |
 | 前置 | Core `0.21.0` 已发布（10 包分发与 `tano-host` 拆分完成）；`tano.ssh` 已提供 SSH 主机与远端工作区基础能力；统一 Agent Gateway 与提案审阅机制已就绪 |
@@ -153,11 +153,11 @@ stateDiagram-v2
 | --- | --- | --- |
 | **X0（已完成）** | **本 ADR 定案与协议契约**：在 `@tano.page/protocol/execution` 落盘 `ExecutionBackend`、`ExecutionJob`、`ExecutionReceipt`、`ExecutionResourceLimits`、状态机与三级风险/便携运行时校验，补齐单测 | ADR 0004 状态改为“已接受”；协议类型零外部依赖并通过 `boundary:check` |
 | **X1（已完成）** | **L2 执行模块核心与内存/模拟后端**：实现 `@tano.page/execution`（`tano.execution` 状态机、审批门禁、有界日志缓存、产物 staging 与提案回流桥接、`beforeDeactivate` 保护、AUTP 节点），先配测试用 Mock 后端跑通全链路 | 单元测试覆盖全部状态转移、审批拒绝、取消、产物 `baseHash` 冲突保留与无工作区降级 |
-| **X2** | **本地容器与受限进程后端（桌面端）**：在 `crates/tano-native` 新增 `execution` Cargo feature，实现 `local-container`（优先）与 `local-process`（Job Object/进程组级联清理、环境变量白名单、只读卷 + staging 卷） | `npm run test:native` 通过隔离测试、超时/取消无孤儿进程测试与大日志截断测试；未启用 `execution` feature 时 `tano-host` 最小宿主不受影响 |
-| **X3** | **远程 SSH 执行后端**：复用 `tano.ssh` 主机管理与凭据，实现 `remote-ssh` 后端（远端命令流、断线重连、远端产物拉取至本地 staging） | 可在真实 SSH 节点执行脚本并把生成图表/CSV 通过审阅提案条件写回本地工作区 |
-| **X4** | **Agent 工具集成与对象溯源**：注册 `exec.*` 到 `workbench.agent-tools` 与 MCP；接入 `execution.before_submit` `bail` 拦截器；按需自动生成 `ExecutionRun` 对象与来源关系 | Agent 端到端完成“读数据文件 → 提交分析脚本（经人工审批）→ 审阅产物 diff → 条件写回并关联对象”闭环 |
-| **X5** | **云端托管沙箱后端（`Tano-cloud`）**：在 `Tano-cloud` 实现 `cloud-sandbox` 后端插件，接入微虚拟机/容器池、额度计费与 Web/移动端跨端续传 | 桌面、Web 与移动端均可通过云端沙箱运行任务并断线重连，移动端确认零本地执行入口 |
-| **X6** | **验收与回归**：在 `examples/workspaces/ai-research` 跑通完整科研复现场景（代码 → 实验运行 → 图表产物 → Markdown 引用 → 对象溯源），并验证冷启动预算与包边界不回退 | 全量门禁、冷启动预算（≤ +10% 门禁）与安全红队检查（未授信工作区、恶意路径穿越、审批绕过）全部通过 |
+| **X2（已完成）** | **本地容器与受限进程后端（桌面端）**：在 `crates/tano-native` 新增 `execution` Cargo feature，实现 `local-container`（优先）与 `local-process`（Job Object/进程组级联清理、环境变量白名单、只读卷 + staging 卷），并补齐前端 `[tano-host:capability-absent]` 降级适配器 | `cargo test` 隔离/超时/有界日志测试与 `--no-default-features` 最小宿主编译全部通过 |
+| **X3（已完成）** | **远程 SSH 执行后端**：实现 `remote-ssh` 后端（复用 `tano.ssh` 主机配置与传输端口、远端命令流、断线重连 `(jobId, lastCursor)`、远端取消与安全产物拉取至本地 staging） | 单测验证远端执行、断线重连、恶意路径过滤与通过审阅提案条件写回本地工作区 |
+| **X4（已完成）** | **Agent 工具集成与对象溯源**：实现 `exec.*` 最小正交工具集（异步非阻塞句柄与日志字节上限）、`before-submit` `bail` 拦截与 `ExecutionRun` 对象溯源记录器 | 端到端单测覆盖“读数据文件 → 提交分析脚本（经人工审批）→ 审阅产物 → 条件写回并关联对象”闭环 |
+| **X5（已完成）** | **云端托管沙箱后端（`Tano-cloud`）**：在 `Tano-cloud` 落地 `@tano/cloud-contracts/execution`、`apps/server/src/modules/execution` 沙箱配额/计费服务与 `packages/cloud-ui/src/execution` 跨端客户端适配器 | 单测验证租户并发/超时/内存/GPU 配额、断线重连与移动端零本地执行入口 |
+| **X6（已完成）** | **验收与回归**：落地 `ai-research` 科研复现端到端测试（`.tano/runtimes/` → Job → Artifact → Markdown 引用 → `ExecutionRun` 对象）与安全红队测试集（未授信工作区、恶意路径穿越、审批绕过、移动端本地执行拦截） | 全量门禁、Rust 与 TS 单测及红队检查全部通过（真实桌面冷启动基准与真实 Docker/SSH 节点联调记录在待办清单） |
 
 ---
 

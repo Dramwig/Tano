@@ -8,6 +8,8 @@ mod assistant;
 #[path = "assistant/files.rs"]
 mod assistant_files;
 pub mod error;
+#[cfg(all(desktop, feature = "execution"))]
+pub mod execution;
 #[cfg(all(desktop, feature = "import"))]
 mod import;
 mod ipc;
@@ -244,6 +246,8 @@ pub fn configure_with_commands(
     let builder = builder.manage(mail::MailState::default());
     #[cfg(all(desktop, feature = "ssh"))]
     let builder = builder.manage(ssh::SshState::default());
+    #[cfg(all(desktop, feature = "execution"))]
+    let builder = builder.manage(execution::ExecutionState::default());
     #[cfg(all(desktop, feature = "live-bridge"))]
     let builder = builder
         .manage(live_bridge::LiveBridgeState::default())
@@ -290,6 +294,18 @@ pub fn configure_with_commands(
                 window.state::<ssh::SshState>().cancel_all_prompts();
             }
         });
+    }
+    #[cfg(all(desktop, feature = "execution"))]
+    {
+        host = host
+            .on_window_destroyed(|window| {
+                if window.label() == "main" {
+                    window.state::<execution::ExecutionState>().cancel_all();
+                }
+            })
+            .on_main_recovery(|app| {
+                app.state::<execution::ExecutionState>().cancel_all();
+            });
     }
     #[cfg(all(desktop, feature = "live-bridge"))]
     {

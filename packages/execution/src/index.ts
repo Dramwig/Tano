@@ -36,3 +36,30 @@ export {
   type MockExecutionRunContext,
   type MockExecutionRunResult,
 } from './mock-backend';
+export {
+  createNativeExecutionBackend,
+  isCapabilityAbsentError,
+  listNativeExecutionBackends,
+  type NativeExecutionBackendOptions,
+  type NativeExecutionInvoke,
+} from './native-backend';
+export {
+  createRemoteSshExecutionBackend,
+  type RemoteSshExecutionBackendOptions,
+  type SshExecutionHostConfig,
+  type SshExecutionTransport,
+  type SshRemoteStatus,
+} from './ssh-backend';
+export {
+  createExecutionObjectRecorder,
+  formatReceiptMarkdownCitation,
+  type ExecutionObjectsPort,
+} from './provenance';
+export {
+  EXECUTION_AGENT_TOOL_NAMES,
+  createExecutionAgentTools,
+  executionAgentToolSchemas,
+  type ExecutionAgentToolName,
+  type ExecutionAgentToolSchema,
+  type ExecutionAgentToolsOptions,
+} from './agent-tools';

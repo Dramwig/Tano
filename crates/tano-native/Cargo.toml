@@ -18,6 +18,7 @@ default = [
   "assistant",
   "plugins",
   "live-bridge",
+  "execution",
 ]
 storage = []
 git = ["storage", "assistant"]
@@ -28,6 +29,7 @@ import = []
 assistant = ["storage"]
 plugins = []
 live-bridge = ["storage"]
+execution = []
 
 [dependencies]
 tano-host = { version = "=0.21.0", path = "../tano-host" }
