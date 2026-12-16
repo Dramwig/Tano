@@ -2,7 +2,7 @@
 import { useWindowContext } from '../../../windows/context';
 const { window } = useWindowContext();
 
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { t } from '../../../i18n/i18n';
 import { settingExamples, type SettingExampleKey } from '../../setting-examples';
 import { defaultCapabilities } from '@tano/editor/runtime';
@@ -30,14 +30,23 @@ const mermaidReady = ref(false);
 const foldingDemo = ref<HTMLElement>();
 const foldingTravel = ref<number>();
 let foldingEditorsReady = 0;
+let foldingResize: ResizeObserver | undefined;
 function prepareFoldingDemo() {
   if (++foldingEditorsReady < 2 || !foldingDemo.value) return;
-  const expanded = foldingDemo.value.querySelector('.demo-before .tano-prose > h2:last-of-type');
-  const collapsed = foldingDemo.value.querySelector('.demo-after .tano-prose > h2:last-of-type');
-  if (expanded && collapsed) {
-    foldingTravel.value = collapsed.getBoundingClientRect().top - expanded.getBoundingClientRect().top;
-  }
+  const expanded = foldingDemo.value.querySelector<HTMLElement>('.demo-before .tano-prose > h2:last-of-type');
+  const collapsed = foldingDemo.value.querySelector<HTMLElement>('.demo-after .tano-prose > h2:last-of-type');
+  if (!expanded?.parentElement || !collapsed?.parentElement) return;
+  const measure = () => {
+    // Layout offsets exclude the heading animation and the iframe scale.
+    foldingTravel.value = collapsed.offsetTop - expanded.offsetTop;
+  };
+  const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
+  foldingResize = new ResizeObserver(measure);
+  foldingResize.observe(expanded.parentElement);
+  foldingResize.observe(collapsed.parentElement);
+  measure();
 }
+onBeforeUnmount(() => foldingResize?.disconnect());
 const demoClasses = computed(() => ({
   'demo-mermaid': example.value.scene === 'mermaid',
   'demo-folding': example.value.scene === 'folding',
@@ -82,7 +91,12 @@ const phaseLabels = computed(() => {
     <div class="setting-example-stage" aria-hidden="true" inert>
       <div v-if="example.scene !== 'input-spacing'" class="demo-phase" :class="demoClasses"><span class="demo-before">{{ phaseLabels[0] }}</span><span class="demo-after">{{ phaseLabels[1] }}</span></div>
       <!-- Mermaid renders asynchronously, so reserve the full viewport from the start. -->
-      <ExampleViewport :fit-height="example.scene !== 'mermaid'" :width="demoWidth" :gutter="example.scene === 'folding' ? 24 : 0">
+      <ExampleViewport
+        :fit-height="example.scene !== 'mermaid'"
+        :content-ready="example.scene !== 'mermaid' || mermaidReady"
+        :width="demoWidth"
+        :gutter="example.scene === 'folding' ? 24 : 0"
+      >
         <div v-if="example.scene === 'math' || example.scene === 'mermaid'" class="demo-crossfade" :class="demoClasses">
           <RenderedExample class="demo-before" :markdown="source" :source="example.scene" :live-preview="false" />
           <RenderedExample class="demo-after" :markdown="source" :source="example.scene" live-preview @mermaid-ready="mermaidReady = true" />

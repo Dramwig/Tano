@@ -5795,7 +5795,7 @@ dependencies = [
 
 [[package]]
 name = "tano"
-version = "0.20.0"
+version = "0.20.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -5812,7 +5812,7 @@ dependencies = [
 
 [[package]]
 name = "tano-native"
-version = "0.20.0"
+version = "0.20.1"
 dependencies = [
  "ammonia",
  "async-trait",

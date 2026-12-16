@@ -5,9 +5,11 @@ const requestAnimationFrame = (callback: FrameRequestCallback) => window.request
 const cancelAnimationFrame = (id: number) => window.cancelAnimationFrame(id);
 const getComputedStyle = (element: Element, pseudo?: string | null) => window.getComputedStyle(element, pseudo);
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { t } from '../../../i18n/i18n';
-const props = withDefaults(defineProps<{ width?: number; gutter?: number; fitHeight?: boolean }>(), { width: 320, gutter: 0 });
+const props = withDefaults(defineProps<{
+  width?: number; gutter?: number; fitHeight?: boolean; contentReady?: boolean;
+}>(), { width: 320, gutter: 0, contentReady: true });
 const frame = ref<HTMLElement>(), iframe = ref<HTMLIFrameElement>(), content = ref<HTMLElement>(), portal = ref<HTMLElement>();
 const viewport = { width: window.innerWidth, height: window.innerHeight };
 const maxHeight = 104;
@@ -16,7 +18,7 @@ const ready = ref(false);
 let resize: ResizeObserver | undefined, mutations: MutationObserver | undefined, styles: MutationObserver | undefined, theme: MutationObserver | undefined, pending = 0;
 let waitingForFonts = false;
 function measure() {
-  if (!frame.value || !content.value || !iframe.value) return;
+  if (!props.contentReady || !frame.value || !content.value || !iframe.value) return;
   const width = frame.value.clientWidth;
   const contentHeight = Math.max(content.value.scrollHeight, content.value.offsetHeight, 1);
   if (!width) return;
@@ -41,6 +43,7 @@ function measure() {
   ready.value = true;
 }
 function schedule() { cancelAnimationFrame(pending); pending = requestAnimationFrame(measure); }
+watch(() => props.contentReady, schedule);
 function synchronize() {
   const document = iframe.value?.contentDocument;
   if (!document || !frame.value) return;
