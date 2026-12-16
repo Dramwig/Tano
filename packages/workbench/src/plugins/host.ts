@@ -27,7 +27,7 @@ import type { InstalledObjectPlugin } from './workspace-plugins';
 import { PluginPackageCache, pluginApplicationStorage } from './catalog/packages';
 import type { PluginEvent } from './plugin-sdk';
 import { afterEditorPaint } from '../kernel-host/factory/activation-policy';
-import { findDistroSandboxModule } from '../kernel-host/factory/distro-manifest';
+import { findDistroSandboxModule } from '../kernel-host/factory/distro-manifest-schema';
 import { resolveSystemPlugin } from './system';
 import {
   convertPluginToKernelSandboxPackage,

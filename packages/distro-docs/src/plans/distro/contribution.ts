@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { defineAsyncComponent } from 'vue';
+import { withPlanCompleted } from '@tano.page/protocol';
 import { CalendarDays } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import { usePlanSyncStore } from '../../plan-sync/store';
@@ -91,6 +92,13 @@ export const plansContribution: FactoryContributionDefinition = {
         get aggregatedExternalRecords() { return plans().aggregatedExternalRecords; },
         get personalWritable() { return plans().personalWritable; },
         get workspaceWritable() { return plans().workspaceWritable; },
+        canEdit: (record) => plans().canEdit(record),
+        createPersonal: (draft) => plans().createPersonal(draft),
+        async setCompleted(record, completed) {
+          const service = plans();
+          if (!service.canEdit(record)) throw new Error('无法编辑此计划');
+          await service.update(record, withPlanCompleted(record.object, completed));
+        },
         recordsFor: (scope) => plans().recordsFor(scope),
         findEventByKey: (key) =>
           plans().personal.find((item) => planKey(item) === key)

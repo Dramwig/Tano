@@ -7,7 +7,9 @@ import type {
   ModuleOrigin,
 } from '@tano.page/kernel';
 import type {
+  AssistantConnection,
   AssistantSource,
+  WorkspaceObject,
   AssistantTranscriptionRequest,
   CommentKind,
   CommentThread,
@@ -164,7 +166,12 @@ export interface WorkbenchSelectionTodoSession {
   save(name: string, append?: boolean, options?: Record<string, unknown>): Promise<void>;
 }
 
+export type PersonalPlanDraft = Pick<WorkspaceObject, 'type' | 'name' | 'description' | 'properties' | 'archived'>;
+
 export interface WorkbenchPlansService {
+  canEdit(record: ObjectRecord): boolean;
+  setCompleted(record: ObjectRecord, completed: boolean): Promise<void>;
+  createPersonal(draft: PersonalPlanDraft): Promise<ObjectRecord>;
   id: 'plans';
   view: WorkbenchPlanScope;
   readonly personal: readonly ObjectRecord[];
@@ -249,7 +256,19 @@ export interface WorkbenchAssistantHandle {
   readonly fullscreenTabId: string | undefined;
   readonly fullscreenPaneId: string | undefined;
   isFullscreenTab(id: string): boolean;
-  readonly session: { id: string; title: string; messages: readonly unknown[] } | null | undefined;
+  readonly connections: readonly Readonly<Pick<AssistantConnection, 'id' | 'name' | 'kind'>>[];
+  readonly connectionId: string;
+  readonly connection: Readonly<Pick<AssistantConnection, 'platformProvider' | 'managed'>> | undefined;
+  readonly sessions: readonly { readonly id: string; readonly connectionId?: string }[];
+  readonly session: {
+    readonly id: string;
+    readonly title: string;
+    readonly messages: readonly unknown[];
+    readonly connectionId?: string;
+  } | null | undefined;
+  selectConnection(id: string): Promise<void>;
+  readonly canTranscribeApi: boolean;
+  transcribeAudio(request: AssistantTranscriptionRequest, signal: AbortSignal): Promise<string>;
   setDisplayMode(mode: 'sidebar' | 'floating' | 'fullscreen' | 'window'): void;
   exitFullscreen(): void;
   newSession(): void;
@@ -344,6 +363,8 @@ export interface WorkbenchAssistantService {
   createInlineController(deps: Record<string, unknown>): WorkbenchInlineAssistantController;
   createPerchDirective(): ObjectDirective<HTMLElement, WorkbenchButterflyPerch | undefined>;
   openPage(store: unknown, id?: string, create?: boolean): void;
+  /** Opens document context without sending. A busy assistant keeps its current draft. */
+  openForDocument(documentId: string, prompt?: string): boolean;
   preloadPanel(): Promise<void>;
 }
 
