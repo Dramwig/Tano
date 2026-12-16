@@ -78,6 +78,10 @@ export interface ComposedDistro {
   readonly provenance: DistroProvenance;
 }
 
+// Preserve the field sources of composed manifests when the host adds profile preferences.
+// The association is per manifest identity, never keyed by a shared distro ID.
+const sources = new WeakMap<DistroManifest, DistroProvenance>();
+
 function hasEmbeddedExecutableCode(entry: unknown): boolean {
   if (!entry || typeof entry !== 'object') return false;
   const record = entry as Record<string, unknown>;
@@ -121,20 +125,23 @@ export function composeDistro(
     { addedBy: DistroFieldProvenance; fields: Record<string, DistroFieldProvenance> }
   >();
 
-  const baseSource: DistroFieldProvenance = { layer: 'base', overlayId: validatedBase.id };
+  const inherited = sources.get(base);
+  const baseSource: DistroFieldProvenance = Object.freeze({ layer: 'base', overlayId: validatedBase.id });
   for (const entry of validatedBase.modules) {
     const fields: Record<string, DistroFieldProvenance> = {};
     for (const key of Object.keys(entry)) {
       fields[key] = baseSource;
     }
-    moduleProvenance.set(entry.id, { addedBy: baseSource, fields });
+    const prior = inherited?.modules[entry.id];
+    moduleProvenance.set(entry.id, prior ? { addedBy: prior.addedBy, fields: { ...prior.fields } } : { addedBy: baseSource, fields });
   }
 
   const layers: Array<{ id: string; layer: 'base' | DistroOverlayLayer }> = [
-    { id: validatedBase.id, layer: 'base' },
+    ...(inherited?.layers ?? [{ id: validatedBase.id, layer: 'base' as const }]),
   ];
   const validExtends = new Set<string>([validatedBase.id]);
-  let lastRank = 0;
+  const lastLayer = layers[layers.length - 1].layer;
+  let lastRank = lastLayer === 'base' ? 0 : LAYER_RANK[lastLayer];
 
   for (const overlay of overlays) {
     if (!overlay || typeof overlay !== 'object') {
@@ -176,7 +183,7 @@ export function composeDistro(
       if (overlay.version !== undefined) currentVersion = overlay.version;
     }
 
-    const source: DistroFieldProvenance = { layer: overlay.layer, overlayId: overlay.id };
+    const source: DistroFieldProvenance = Object.freeze({ layer: overlay.layer, overlayId: overlay.id });
     const removedInOverlay = new Set<string>();
 
     for (const op of overlay.operations) {
@@ -367,12 +374,11 @@ export function composeDistro(
     });
   }
 
-  return Object.freeze({
-    manifest: finalManifest,
-    provenance: Object.freeze({
-      baseId: validatedBase.id,
-      layers: Object.freeze(layers.map((item) => Object.freeze({ ...item }))),
-      modules: Object.freeze(frozenModules),
-    }),
+  const provenance = Object.freeze({
+    baseId: inherited?.baseId ?? validatedBase.id,
+    layers: Object.freeze(layers.map((item) => Object.freeze({ ...item }))),
+    modules: Object.freeze(frozenModules),
   });
+  sources.set(finalManifest, provenance);
+  return Object.freeze({ manifest: finalManifest, provenance });
 }

@@ -7,6 +7,7 @@ import { useWorkspaceSyncArbitrator } from '../shell/sync-backend';
 import { bindKernelModuleSettings } from '../settings/registry';
 import { factoryCapabilityNames, provideFactoryContributionCapabilities } from './factory/modules';
 import type { Pinia } from 'pinia';
+import type { DescribedWorkbenchDistro } from './factory/distro-describe';
 import { appearanceOverridesKey, createAppearanceOverrides } from '../appearance/module-overrides';
 import { createApp, type Component } from 'vue';
 import { version } from '../../package.json';
@@ -22,6 +23,7 @@ interface WorkbenchModuleDependencies {
   pinia: Pinia;
   startTitleEffect(): Disposer;
   workspaceSource?: WorkspaceSource;
+  describeDistro?(): DescribedWorkbenchDistro;
   contributions?: { registry: WorkbenchContributionRegistry; context: FactoryContributionContext };
   sandboxWorkbench?: ReturnType<typeof createSandboxWorkbench>;
   deferRender?(mount: () => void): void;
@@ -31,6 +33,7 @@ export function createTanoWorkbenchModule(deps: WorkbenchModuleDependencies): Ke
   const provides = [
     ...(deps.workspaceSource ? workspaceCapabilityNames : []),
     ...(deps.contributions ? factoryCapabilityNames : []),
+    ...(deps.describeDistro ? ['workbench.distro'] : []),
     ...(deps.sandboxWorkbench ? sandboxWorkbenchCapabilities : []),
     ...(deps.sandboxWorkbench ? tanoSdkCapabilityNames : []),
   ];
@@ -58,6 +61,18 @@ export function createTanoWorkbenchModule(deps: WorkbenchModuleDependencies): Ke
         // Standalone test harnesses without configureWorkbench skip collaboration wiring.
       }
       if (deps.workspaceSource) provideWorkspaceCapabilities(ctx, deps.workspaceSource);
+      if (deps.describeDistro) {
+        const snapshot = deps.describeDistro;
+        ctx.provide('workbench.distro', {
+          describe(id?: string) {
+            const result = snapshot();
+            return id === undefined ? result : result.modules.find(item => item.id === id) ?? null;
+          },
+        }, {
+          reads: ['describe'],
+          documentation: { description: '只读查询当前发行版、模块来源与等待原因。describe() 返回完整清单，describe(id) 查询单个模块。' },
+        });
+      }
       if (deps.contributions) {
         const { registry, context } = deps.contributions;
         ctx.onDispose(registry.register({ id: shellContribution.id, contributions: shellContribution.create(context)! }));

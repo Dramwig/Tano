@@ -135,11 +135,21 @@ describe('W35-06 topological boot, settled lifecycle, diagnostics, and anti-thra
       inactiveReason: 'user-disabled',
     });
 
+    // An explicitly disabled waiter must not reactivate when the provider arrives.
+    await controller.setEnabled('tano.waiter', false);
+    await controller.setEnabled('tano.disabled-provider', true);
+    expect(controller.list().find(m => m.id === 'tano.waiter')?.state).toBe('disposed');
+    expect(activationOrder).not.toContain('tano.waiter');
+    await controller.setEnabled('tano.disabled-provider', false);
+    await controller.setEnabled('tano.waiter', true);
+    expect(controller.list().find(m => m.id === 'tano.waiter')?.state).toBe('waiting');
+
     // Enabling the disabled provider wakes the waiter automatically!
     await controller.setEnabled('tano.disabled-provider', true);
     expect(activationOrder).toEqual([
       'tano.provider',
       'tano.consumer',
+      'tano.disabled-provider',
       'tano.disabled-provider',
       'tano.waiter',
     ]);

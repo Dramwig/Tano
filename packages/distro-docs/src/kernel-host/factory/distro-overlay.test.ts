@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
   tanoBaseDistroComposed,
   tanoBaseDistroManifest,
@@ -238,6 +240,12 @@ describe('W35-12..14 D11 distro composition, migration, provenance, and describe
       'tano.editor.markdown',
     ]);
   });
+
+  it('prints the composed product including field sources, not a fixture or live state (W35-20)', () => {
+    const root = fileURLToPath(new URL('../../../../../', import.meta.url));
+    const output = execFileSync(process.execPath, ['scripts/distro/dump-distro.mjs'], { cwd: root, encoding: 'utf8' });
+    expect(JSON.parse(output)).toEqual(describeWorkbenchDistro(tanoWorkbenchDistroComposed));
+  }, 30000);
 
   it('describes offline and live distro snapshots with provenance and recovery hints without leaking host objects (W35-14)', () => {
     const offline = describeWorkbenchDistro(tanoWorkbenchDistroComposed);

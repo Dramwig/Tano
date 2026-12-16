@@ -7,11 +7,9 @@
  *   npm run distro:dump -- --distro minimal
  *   npm run distro:dump -- --distro base
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+import vue from '@vitejs/plugin-vue';
 
-const root = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const args = process.argv.slice(2);
 const distroIdx = args.indexOf('--distro');
 const distroName = distroIdx >= 0 && args[distroIdx + 1] ? args[distroIdx + 1] : 'workbench';
@@ -21,49 +19,24 @@ if (!['workbench', 'minimal', 'base'].includes(distroName)) {
   process.exit(1);
 }
 
-const baselinePath = resolve(
-  root,
-  'packages/distro-docs/src/kernel-host/factory/__fixtures__/w35-distro-baseline.json',
-);
-const snapshot = JSON.parse(readFileSync(baselinePath, 'utf8'));
-const pkgJson = JSON.parse(readFileSync(resolve(root, 'packages/workbench/package.json'), 'utf8'));
-const manifest = snapshot.manifests[distroName];
-
-const baseLayer = { id: 'tano.base-workbench', layer: 'base' };
-const layers =
-  distroName === 'base'
-    ? [baseLayer]
-    : [baseLayer, { id: manifest.id, layer: 'product' }];
-const sourceLayer = layers[layers.length - 1];
-
-const output = {
-  mode: 'offline',
-  distro: {
-    id: manifest.id,
-    name: manifest.name,
-    version: pkgJson.version,
-    shell: manifest.shell,
-  },
-  layers,
-  modules: manifest.modules.map((entry) => ({
-    id: entry.id,
-    ...(entry.name !== undefined ? { name: entry.name } : {}),
-    ...(entry.groupId !== undefined ? { groupId: entry.groupId } : {}),
-    domain: entry.domain,
-    origin: entry.origin,
-    enabledByDefault: entry.enabledByDefault ?? true,
-    requires: (entry.requires ?? []).map((r) => (typeof r === 'string' ? r : r.name)),
-    provides: entry.provides ?? [],
-    provenance: {
-      addedBy: { layer: sourceLayer.layer, overlayId: sourceLayer.id },
-      fields: Object.fromEntries(
-        Object.keys(entry).map((key) => [
-          key,
-          { layer: sourceLayer.layer, overlayId: sourceLayer.id },
-        ]),
-      ),
-    },
-  })),
-};
-
-process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
+// Load the real TypeScript/Vue entry in-process, without a listening server or a workspace.
+const server = await createServer({
+  configFile: false,
+  plugins: [vue()],
+  logLevel: 'error',
+  server: { middlewareMode: true, hmr: false, watch: null },
+  optimizeDeps: { noDiscovery: true },
+  ssr: { noExternal: [/^@tano\.page\//] },
+});
+try {
+  const factory = await server.ssrLoadModule('/packages/distro-docs/src/kernel-host/factory/distro-manifest.ts');
+  const { describeWorkbenchDistro } = await server.ssrLoadModule('/packages/workbench/src/kernel-host/factory/distro-describe.ts');
+  const selected = {
+    base: factory.tanoBaseDistroComposed,
+    minimal: factory.tanoMinimalDistroComposed,
+    workbench: factory.tanoWorkbenchDistroComposed,
+  }[distroName];
+  process.stdout.write(JSON.stringify(describeWorkbenchDistro(selected), null, 2) + '\n');
+} finally {
+  await server.close();
+}

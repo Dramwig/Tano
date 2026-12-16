@@ -166,6 +166,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       enabledByDefault: true,
       order: 10,
       requires: [
+        'workspace.buffers',
         cap.fileHandlers,
         cap.regions,
         cap.services,
@@ -228,7 +229,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 40,
-      requires: [cap.tabViews, cap.topbarItems, cap.headerItems, cap.commands],
+      requires: ['workspace.file-navigation', cap.tabViews, cap.topbarItems, cap.headerItems, cap.commands],
     },
     {
       id: 'tano.assistant',
@@ -251,7 +252,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 55,
-      requires: [cap.commands, cap.services],
+      requires: ['workspace.file-navigation', cap.commands, cap.services],
       provides: ['templates.list', 'templates.render', 'templates.manage'],
     },
     {
@@ -274,7 +275,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 70,
-      requires: [cap.fileHandlers, cap.topbarItems, cap.commands, cap.uiTreeProviders],
+      requires: ['workspace.file-handlers', cap.fileHandlers, cap.topbarItems, cap.commands, cap.uiTreeProviders],
       provides: ['data-tables.query', 'data-tables.list'],
     },
     {
@@ -288,7 +289,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 80,
-      requires: [cap.fileHandlers],
+      requires: ['workspace.file-handlers', cap.fileHandlers],
     },
     {
       id: 'tano.attachments',
@@ -301,7 +302,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 90,
-      requires: [cap.fileHandlers],
+      requires: ['workspace.file-handlers', cap.fileHandlers],
     },
     {
       id: 'tano.objects',
@@ -312,7 +313,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 100,
-      requires: [cap.regions],
+      requires: ['workspace.session', cap.regions],
     },
     {
       id: 'tano.ssh',
@@ -339,7 +340,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       platforms: ['desktop'],
       localWorkspaceOnly: true,
       feature: 'desktopGitSync',
-      requires: [cap.topbarItems, cap.regions, cap.commands, cap.uiTreeProviders],
+      requires: ['workspace.session', cap.topbarItems, cap.regions, cap.commands, cap.uiTreeProviders],
       provides: ['git.query', 'sync.backend'],
     },
     {
@@ -363,7 +364,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 130,
-      requires: [cap.services, cap.topbarItems],
+      requires: ['workspace.buffers', cap.services, cap.topbarItems],
     },
     {
       id: 'tano.import',
@@ -375,6 +376,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       enabledByDefault: true,
       order: 135,
       requires: [
+        'workspace.file-navigation',
         cap.regions,
         cap.commands,
         cap.services,
@@ -838,6 +840,8 @@ export const tanoWorkbenchDistroManifest: DistroManifest = tanoWorkbenchDistroCo
  * Minimal dev-channel distribution overlay: loads only the workbench shell and Markdown editor
  * on top of `tano.base-workbench` (ADR 0003 D11 / W35-13).
  */
+const minimalEditor = tanoWorkbenchDistroManifest.modules.find(entry => entry.id === 'tano.editor.markdown')!;
+
 export const tanoMinimalDistroOverlay: DistroOverlay = Object.freeze({
   overlayVersion: DISTRO_OVERLAY_VERSION,
   id: 'tano.minimal-workbench',
@@ -848,7 +852,8 @@ export const tanoMinimalDistroOverlay: DistroOverlay = Object.freeze({
   operations: Object.freeze([
     Object.freeze({
       op: 'add' as const,
-      entry: tanoWorkbenchDistroManifest.modules.find((entry) => entry.id === 'tano.editor.markdown')!,
+      // The minimal editor uses host-provided buffers, without the workspace module.
+      entry: { ...minimalEditor, requires: minimalEditor.requires?.filter(req => req !== 'workspace.buffers') },
     }),
   ]),
 });

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Pinia } from 'pinia';
 import { ref, type Ref } from 'vue';
-import type { DistroModuleEntry } from './distro-manifest-schema';
+import { distroEntryDomain, type DistroManifest, type DistroModuleEntry } from './distro-manifest-schema';
+import { composeDistro, DISTRO_OVERLAY_VERSION } from './distro-overlay';
+import { describeWorkbenchDistro, type DescribedWorkbenchDistro } from './distro-describe';
 import type { ListedFactoryModule } from './modules';
 
 const TRUSTED_MODULE_PREFS_KEY = 'tano.distro.trusted-modules.v1';
@@ -11,6 +13,7 @@ export interface FactoryModulesController {
   list(): readonly ListedFactoryModule[];
   setEnabled(id: string, enabled: boolean): Promise<void>;
   retry?(id: string): Promise<void>;
+  describe?(): DescribedWorkbenchDistro;
 }
 
 function getStorage(storage?: Pick<Storage, 'getItem' | 'setItem'>): Pick<Storage, 'getItem' | 'setItem'> | undefined {
@@ -64,14 +67,28 @@ export function isTrustedDistroModuleEnabled(
 }
 
 export function createFactoryModulesController(options: {
+  manifest?: DistroManifest;
   list: () => readonly ListedFactoryModule[];
   load: (id: string) => Promise<void>;
   unload: (id: string) => Promise<void>;
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
 }): FactoryModulesController {
   const version = ref(0);
+  const { manifest } = options;
+  function describe(base: DistroManifest) {
+    void version.value;
+    const prefs = readTrustedModulePreferences(options.storage);
+    const operations = base.modules
+      .filter(entry => distroEntryDomain(entry) === 'trusted' && Object.hasOwn(prefs, entry.id))
+      .map(({ id }) => ({ op: 'set' as const, id, patch: { enabledByDefault: prefs[id] } }));
+    const composed = composeDistro(base, operations.length ? [{
+      overlayVersion: DISTRO_OVERLAY_VERSION, layer: 'user', id: 'profile', extends: base.id, operations,
+    }] : []);
+    return describeWorkbenchDistro({ ...composed, runtimeModules: options.list() });
+  }
   return {
     version,
+    ...(manifest && { describe: () => describe(manifest) }),
     list: () => {
       void version.value;
       return options.list();

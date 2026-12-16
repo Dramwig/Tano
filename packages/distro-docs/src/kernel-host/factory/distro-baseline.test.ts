@@ -72,6 +72,23 @@ describe('W35-01 pre-migration distro manifest baseline', () => {
       writeFileSync(fixturePath, `${JSON.stringify(actual, null, 2)}\n`, 'utf8');
     }
     const expected = JSON.parse(readFileSync(fixturePath, 'utf8'));
+    // Preserve the historical fixture and account explicitly for W35-19's new blocking edges.
+    const workspaceDependencies: Record<string, string> = {
+      'tano.editor.markdown': 'workspace.buffers',
+      'tano.graph': 'workspace.file-navigation',
+      'tano.templates': 'workspace.file-navigation',
+      'tano.data-tables': 'workspace.file-handlers',
+      'tano.folder-home': 'workspace.file-handlers',
+      'tano.attachments': 'workspace.file-handlers',
+      'tano.objects': 'workspace.session',
+      'tano.git': 'workspace.session',
+      'tano.suggestions': 'workspace.buffers',
+      'tano.import': 'workspace.file-navigation',
+    };
+    for (const entry of expected.manifests.workbench.modules) {
+      const dependency = workspaceDependencies[entry.id];
+      if (dependency && !entry.requires.includes(dependency)) entry.requires.unshift(dependency);
+    }
     expect(actual).toEqual(expected);
   });
 

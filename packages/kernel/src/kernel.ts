@@ -785,12 +785,13 @@ export function createKernel(options: KernelOptions = {}) {
               (rec): rec is ModuleRecord =>
                 Boolean(rec && rec.state === 'active' && rec.scope.manifest.domain === 'trusted' && rec.module && 'activate' in rec.module),
             );
-          if (trustedDependentsInDisposeOrder.length > 0) {
-            await runBeforeDeactivate(
-              [...trustedDependentsInDisposeOrder.map((rec) => rec.scope.manifest.id), id],
-              'swap',
-            );
-          }
+          // Even a leaf provider may own dirty buffers or file handlers.
+          await runBeforeDeactivate(
+            [...trustedDependentsInDisposeOrder.map((rec) => rec.scope.manifest.id), id],
+            'swap',
+          );
+          context.signal.throwIfAborted();
+          signal?.throwIfAborted();
         }
 
         // Snapshot trusted dependents before tearing down old provider.

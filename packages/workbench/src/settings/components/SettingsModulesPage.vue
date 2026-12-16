@@ -38,15 +38,28 @@ const platform = computed(() => resolveDistroPlatform(props.native, props.mobile
 const modules = computed(() => {
   void fallbackTick.value;
   if (controller.value) {
+    const snapshot = controller.value.describe?.();
+    const details = new Map(snapshot?.modules.map(item => [item.id, item]));
     return controller.value
       .list()
       .filter((item) => item.domain === 'trusted')
-      .map((item) => ({
-        id: item.id,
-        name: item.name ?? item.id,
-        description: item.description ?? '',
-        active: item.active || !!item.deferred,
-      }));
+      .map(item => {
+        const info = details.get(item.id);
+        const source = info?.provenance?.addedBy.overlayId;
+        const origin = source === 'tano.document-workbench' ? t('同页') : source;
+        const personal = info?.provenance?.fields.enabledByDefault?.layer === 'user';
+        const waiting = item.state === 'waiting' && !item.needsReapproval;
+        const status = waiting && item.missing?.length
+          ? t('等待能力 {0}', [item.missing.join('、')])
+          : item.deferred ? t('按需加载') : '';
+        return {
+          id: item.id,
+          name: item.name ?? item.id,
+          description: item.description ?? '',
+          active: item.active || !!item.deferred || waiting,
+          detail: [origin, personal && t('个人设置'), status, info?.recoveryHint].filter(Boolean).join(' · '),
+        };
+      });
   }
   return listDistroTrustedModules(getDefaultDistroManifest(), {
     platform: platform.value,
@@ -58,6 +71,7 @@ const modules = computed(() => {
       name: entry.name ?? entry.id,
       description: entry.description ?? '',
       active: isTrustedDistroModuleEnabled(entry),
+      detail: '',
     }));
 });
 
@@ -86,7 +100,7 @@ async function toggleModule(id: string, nextEnabled: boolean) {
       <h2 id="settings-title">{{ t('功能模块') }}</h2>
     </div>
     <p class="settings-lead">
-      {{ t('启用或停用随应用出厂的功能模块。停用模块不会修改工作区文件，随时可重新启用。') }}
+      {{ t('停用模块前会检查并保存相关修改。依赖它的模块将在重新启用后自动恢复。') }}
     </p>
     <p v-if="errorMessage" class="settings-module-error" role="alert">
       {{ errorMessage }}
@@ -104,6 +118,8 @@ async function toggleModule(id: string, nextEnabled: boolean) {
             <span class="settings-module-id">{{ item.id }}</span>
           </div>
           <p v-if="item.description">{{ t(item.description) }}</p>
+          <p v-if="item.detail" :id="`module-info-${item.id}`" :data-autp-id="`settings-module-info-${item.id}`"
+             role="status" :aria-label="item.detail">{{ item.detail }}</p>
         </div>
         <button
           type="button"
@@ -111,9 +127,10 @@ async function toggleModule(id: string, nextEnabled: boolean) {
           :class="{ on: item.active }"
           role="switch"
           :aria-checked="item.active"
+          :aria-describedby="item.detail ? `module-info-${item.id}` : undefined"
           :aria-label="t(item.active ? '停用{0}' : '启用{0}', [t(item.name)])"
           :data-autp-id="`settings-module-toggle-${item.id}`"
-          :disabled="busyId === item.id"
+          :disabled="!!busyId"
           @click="toggleModule(item.id, !item.active)"
         >
           <span />

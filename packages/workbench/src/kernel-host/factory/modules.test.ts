@@ -70,8 +70,15 @@ it('refuses to dispose a factory module when its active file handler fails to fl
   await expect(loader.unload('tano.editor.markdown')).rejects.toThrow('未保存');
   expect(registry.resolveFileHandler(tab)?.id).toBe('markdown');
   expect(kernel.inspect().modules.find(module => module.manifest.id === 'tano.editor.markdown')?.state).toBe('active');
-  save.mockResolvedValueOnce(true);
+  save.mockResolvedValue(true);
+  const release = kernel.onBeforeDeactivate(() => { throw new Error('later veto'); });
+  await expect(loader.unload('tano.editor.markdown')).rejects.toThrow('later veto');
+  expect(registry.resolveFileHandler(tab)?.id).toBe('markdown');
+  expect(registry.unavailableFileOwner(tab)).toBeUndefined();
+  expect(loader.list().find(m => m.id === 'tano.editor.markdown')?.active).toBe(true);
+  release();
   await loader.unload('tano.editor.markdown');
+  expect(save).toHaveBeenCalledTimes(3);
   expect(registry.unavailableFileOwner(tab)).toBe('editor.markdown');
   expect(registry.resolveFileHandler(tab)).toBeUndefined();
   await loader.load('tano.editor.markdown');

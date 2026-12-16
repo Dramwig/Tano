@@ -39,6 +39,21 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+it('allows a leaf module to veto replacement before its old scope is released', async () => {
+  const { kernel, root, oldMount, cleanup, signal } = await runningModule();
+  const veto = vi.fn(() => false);
+  kernel.onBeforeDeactivate(veto);
+  const next = versioned('2.0.0', ctx => {
+    ctx.provide('search', 'new provider');
+    ctx.mount('root', host => { host.textContent = 'candidate'; });
+  });
+  expect(await kernel.swap('example', next, { observeMs: 0 })).toMatchObject({ ok: false, phase: 'commit' });
+  expect(veto).toHaveBeenCalledExactlyOnceWith(['example'], 'swap');
+  expect(root.firstElementChild).toBe(oldMount);
+  expect(signal.aborted).toBe(false);
+  expect(cleanup).not.toHaveBeenCalled();
+});
+
 it('commits the candidate DOM and capabilities after migration and observation', async () => {
   vi.useFakeTimers();
   const { kernel, root, oldMount, cleanup, current, signal } = await runningModule();
