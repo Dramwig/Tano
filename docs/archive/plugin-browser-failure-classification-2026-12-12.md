@@ -1,10 +1,28 @@
-# 插件浏览器失败分类（2026-12-12，基线已修正）
+# 插件浏览器失败分类（2026-12-12，2026-12-16 复核）
 
 ## 结论与复跑范围
 
-**原全量剩余 35 项中，21 项为既有问题，14 项为本轮测试回归。** 回归修复提交 `ac1dd67` 只修改两个浏览器测试的内核注入方式和报告。干净工作树上这 14 项由全部失败变为全部通过。
+**原全量剩余 35 项中，c 类 21 项（24–25、39–45、47–58），d 类 14 项（26–38、46）。** 分类依据是同一用例在 `5330c77` 和修复前 dev 上的差异。两端都失败归 c，只有修复前 dev 失败归 d。下方两张逐例表保留原编号、标题和位置。
 
-此前使用的 `993f912^`（`c08b366`）已包含本轮 F0、M1 等改动，撤销以它认定既有问题的结论。以本轮开始前的 **`5330c77`** 为基线，比较终点固定为修复前的 dev HEAD `65b8f7c`。表内沿用原报告编号，位置写作 `tests/e2e/workbench/<文件名>-browser.spec.mjs:行:列`，对应修复前版本。
+此前使用的 `993f912^`（`c08b366`）已包含本轮 F0、M1 等改动，撤销以它认定既有问题的结论。以本轮开始前的 **`5330c77`** 为基线，修复前的 dev 固定为 `65b8f7c`。位置写作 `tests/e2e/workbench/<文件名>-browser.spec.mjs:行:列`，对应修复前版本。
+
+### 2026-12-16 独立复核
+
+在两个干净的临时 worktree 中分别执行 `npm ci`，使用 Windows、Edge 和仓库 Playwright 配置。按文件名和完整标题核对原编号 24–58，未跳过、删除或改写用例。只复核这 35 项，未运行全量浏览器套件。
+
+| 提交与范围 | 通过 | 失败 | 复核结果 |
+|---|---:|---:|---|
+| `5330c77`，35 项，3 workers | 13 | 22 | 24、25、46 在界面就绪前超时，另行复跑 |
+| `5330c77`，上述 3 项，单 worker | 1 | 2 | 24 遮罩透明度为 1，25 等不到“显示模式”，46 通过。合并复核结果为 14 通过、21 失败 |
+| `65b8f7c`，基线通过的 14 项，3 workers | 0 | 14 | 26–38 在会话测试第 16 行失败，46 在沙箱测试第 21 行失败，均为注入后脚本未变 |
+| `b7f6f69`，35 项，单 worker | 34 | 1 | 24 在 `prepare` 第 18 行等待 `.workspace-layout` 超过 5 秒，同一服务上单独复跑通过 |
+| `b7f6f69`，预热后完整复跑，单 worker | **35** | **0** | 先在独立浏览器打开工作台，等待布局出现并关闭浏览器，再在同一 Vite 服务上连续跑完 35 项，耗时 4.3 分钟，零跳过、零重试 |
+
+14 项 d 类共用一个根因。F0 调整了内核桥接代码的排版，旧测试依赖单行文本。已合入 dev 的 `ac1dd67` 只调整两份测试的注入匹配方式和报告。c 类的翻译、助手引用、设置预览和测试修复见 `16fb9ba`、`37f4aee`、`2bb8038`。
+
+本机证据目录为 `artifacts/browser-recheck-20261216/`。`baseline.json`、`recheck.json`、`before.json`、`dev.json`、`dev-aux.json`、`warm.json` 记录各轮 Playwright 结果，`matrix.json` 按原编号对照。`bisect-<原编号>.log` 为逐例二分记录，`vite.json` 保存各提交的转换检查。两个临时 worktree 已删除。
+
+### 原始结果与首次修复
 
 | 版本与范围 | 通过 | 失败 | 说明 |
 |---|---:|---:|---|
@@ -91,6 +109,17 @@ npm run typecheck -w @tano/client
 
 ### 逐例二分证据
 
+2026-12-16 在 `5330c77..b7f6f69` 对 26–38、46 各执行一次 `git bisect start --no-checkout b7f6f69 5330c77`。当前 dev 已包含 `ac1dd67`，直接运行当前测试无法把已修复的端点标为失败。因此固定使用 `65b8f7c` 的原替换表达式，逐例核对标题和入口，检查该表达式能否修改候选提交经客户端 Vite 转换的 `client-kernel.ts`。相同提交复用转换结果。这里的 ✗ 仅表示原注入断言失败，完整浏览器结果另列。
+
+| 检查范围 | 结果 |
+|---|---|
+| 14 次二分的共同路径 | `ac1dd67` ✗ → `c08b366` ✗ → `5b85c5e` ✗ → `72b4466` ✗ → `3df0a9d` ✓ → `df01c78` ✓ |
+| 首次失效 | 14/14 均为 F0 `72b4466`，父提交 `df01c78` 的原注入仍有效 |
+| 后续重点提交 | M1 `ead28e5`、G4 `6235c9d`、G1 `d6bcbbe`、G2 `89d9a33` 均已失效 |
+| 修复后的表达式 | 上述候选、重点提交及两个端点均能注入。现有单一根因修复 `ac1dd67` 保留全部业务断言 |
+
+#### 修复前区间的两轮二分
+
 对上述每项分别执行两轮 `git bisect start --no-checkout 65b8f7c 5330c77`。每轮读取候选提交的原测试，核对标题和 `open(page)` 或 `prepare(page)` 调用，提取实际替换参数并应用于 esbuild 转换后的内核脚本。中间点检查失败条件，完整浏览器用例在两端和修复后运行。第二轮同时检查缺失的导出，以区分最早阻塞与持续到 dev 的故障。
 
 | 判定条件 | 二分顺序（✓ 通过，✗ 失败） | 首次失败 |
@@ -102,7 +131,7 @@ npm run typecheck -w @tano/client
 
 ### 复跑与日志
 
-在独立 worktree 的 `5330c77` 执行 `npm ci` 后可用下列命令选中相同的 35 项。六份测试从基线到修复前 dev 内容未变。执行 d 类专项只需保留 conversation 和 sandbox-contributions 两份文件。
+在独立 worktree 的 `5330c77` 执行 `npm ci` 后可用下列命令选中相同的 35 项。六份测试从基线到修复前 dev 内容未变。执行 d 类专项只需保留 conversation 和 sandbox-contributions 两份文件。在 `b7f6f69` 上将 auxiliary-workbench 的行号 1052 改为 1056、locale 的行号 62 改为 63，其余选择器不变。
 
 ```powershell
 npm run test:plugins:browser -- --reporter=line tests/e2e/workbench/auxiliary-workbench-browser.spec.mjs:213 tests/e2e/workbench/auxiliary-workbench-browser.spec.mjs:1052 tests/e2e/workbench/conversation-browser.spec.mjs tests/e2e/workbench/locale-browser.spec.mjs:6 tests/e2e/workbench/locale-browser.spec.mjs:62 tests/e2e/workbench/sandbox-contributions-browser.spec.mjs tests/e2e/workbench/settings-previews-browser.spec.mjs tests/e2e/workbench/settings-window-browser.spec.mjs:78
