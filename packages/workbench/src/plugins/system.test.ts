@@ -5,7 +5,7 @@ import { DemoAdapter } from '../workspace/adapter';
 import { WorkspacePluginHost } from './workspace-plugins';
 import { PluginExecutionHost } from './host';
 import type { LegacyMockPluginSandboxFactory as PluginSandboxFactory } from './kernel/plugin-sandbox-executor';
-import { systemPlugin, systemPluginIds } from './system';
+import { resolveSystemPlugin, systemPlugin, systemPluginIds } from './system';
 
 beforeEach(() => localStorage.clear());
 const policy = () => new WorkspacePluginHost(new ObjectTypeRegistry(), localStorage, 'device', systemPluginIds);
@@ -49,8 +49,20 @@ it('ignores a portable same-ID package and executes only bundled bytes without r
   executor.sync(workspace, installed);
   const eager = installed.filter(({ manifest }) => manifest.manifestVersion === 2 &&
     (!manifest.activationEvents?.length || manifest.activationEvents.includes('onStartup')));
+  expect(factory).not.toHaveBeenCalled();
+  for (const item of eager) void executor.ensureActivated(item.manifest.id).catch(() => {});
   await vi.waitFor(() => expect(factory).toHaveBeenCalledTimes(eager.length));
   expect(factory.mock.calls.map(([source]) => source)).toContain(pkg.source);
   expect(repository.load).not.toHaveBeenCalled();
   executor.dispose(); host.dispose();
+});
+
+it('matches each deferred discovery manifest and digest against the shipped package', async () => {
+  const adapter = new DemoAdapter({ files: {} });
+  const host = policy();
+  for (const item of await host.loadWorkspace(adapter, await adapter.open())) {
+    await expect(resolveSystemPlugin(item.rule!)).resolves.toMatchObject({ manifest: item.manifest });
+    await expect(resolveSystemPlugin({ ...item.rule!, integrity: '0'.repeat(64) })).rejects.toThrow();
+  }
+  host.dispose();
 });

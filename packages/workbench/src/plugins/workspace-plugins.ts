@@ -440,10 +440,27 @@ export class WorkspacePluginHost {
       // On-demand factory sandboxed modules remain lazy when disabled and not governed by a
       // workspace rule, so cold startup never parses their multi-megabyte bundles.
       if (!isSystem && !enabled && !governing) continue;
-      const { pkg, integrity } = await factorySandboxPlugin(id);
+      // Only static factory metadata is needed for discovery. resolveSystemPlugin
+      // verifies the actual bytes AND canonical manifest before stage/install.
+      const loader = distroEntry?.sandboxLoader;
+      const deferred = distroEntry?.activation && distroEntry.activation !== 'critical';
+      let manifest: PluginManifest;
+      let integrity: string;
+      let display: PluginManifest;
+      if (deferred && preview?.manifestVersion === 2 && loader?.expectedDigest) {
+        // Match the packer: JSON schema hints belong only to the source file.
+        const { $schema: _schema, ...source } = preview as PluginManifest & { $schema?: string };
+        manifest = display = parsePluginManifest(source);
+        integrity = loader.expectedDigest;
+      } else {
+        const loaded = await factorySandboxPlugin(id);
+        manifest = loaded.pkg.manifest;
+        display = hydratePluginPackageAssets(manifest, loaded.pkg);
+        integrity = loaded.integrity;
+      }
       const pathScopes = governing?.pathScopes?.length ? [...governing.pathScopes] : undefined;
       plugins.push({
-        manifest: hydratePluginPackageAssets(pkg.manifest, pkg),
+        manifest: display,
         factory: true,
         ...(isSystem ? { system: true } : {}),
         scope: 'system',
@@ -451,7 +468,7 @@ export class WorkspacePluginHost {
         authorized: true,
         ...(pathScopes ? { pathScopes } : {}),
         rule: {
-          manifest: pkg.manifest,
+          manifest,
           integrity,
           mode: isSystem ? 'recommended' : (governing?.mode ?? 'optional'),
           settings: governing ? governing.settings : (saved?.settings ?? {}),

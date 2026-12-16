@@ -8,6 +8,16 @@ async function open(page) {
   await page.goto('http://127.0.0.1:43845');
   await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
 }
+test('maps the first wiki-link input before opening settings or waiting for workers', async ({ page }) => {
+  await open(page);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await editor.focus();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.insertText('【【');
+  await expect(editor).toContainText('[[');
+  await expect(editor).not.toContainText('【【');
+});
+
 async function settings(page) {
   await page.getByRole('button', { name: /^切换上下文：/ }).click();
   await page.getByRole('button', { name: '设置', exact: true }).click();

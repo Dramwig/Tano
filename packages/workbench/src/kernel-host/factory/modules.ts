@@ -18,6 +18,9 @@ import {
   type DistroModuleEntry,
   type LoadedDistroSandboxPackage,
 } from './distro-manifest-schema';
+import { shallowReactive } from 'vue';
+import { deferredEntries, watchRestoredTabs } from './deferred-entries';
+import { afterEditorPaint } from './activation-policy';
 import { version } from '../../../package.json';
 import { isFeatureEnabled as defaultIsFeatureEnabled } from '../../features';
 import type {
@@ -121,6 +124,7 @@ export interface FactoryModuleLoaderOptions {
 export interface ListedFactoryModule {
   readonly id: string;
   readonly active: boolean;
+  readonly deferred?: boolean;
   readonly domain: ExecutionDomain;
   readonly origin: ModuleOrigin;
   readonly enabledByDefault: boolean;
@@ -238,6 +242,7 @@ export function createFactoryModuleLoader(
     };
   }
 
+  const previews = shallowReactive(new Map<string, () => void>());
   const active = new Map<string, ActiveFactoryModule>();
   let pending: Promise<void> = Promise.resolve();
 
@@ -245,6 +250,43 @@ export function createFactoryModuleLoader(
     const result = pending.then(task);
     pending = result.catch(() => {});
     return result;
+  }
+
+  function defer(entry: DistroModuleEntry) {
+    const { id } = entry;
+    const controller = new AbortController();
+    let request: Promise<void> | undefined;
+    const activate = () => request ??= serialize(async () => {
+      if (controller.signal.aborted) {
+        if (active.has(id)) return;
+        throw new Error('Module disabled: ' + id);
+      }
+      try {
+        await load(id);
+      } catch (error) {
+        options.onError(id, error);
+        throw error;
+      }
+    });
+    const group = deferredEntries(entry, context, registry, activate);
+    if (!group) return false; // No discovery contract: keep the original eager behavior.
+    const required = new Set(entry.requires?.map(item => normalizeDistroRequirement(item).name));
+    for (const point of Object.keys(group.contributions) as ContributionPoint[]) {
+      if (!required.has(FACTORY_CAPABILITY_NAMES[point])) return false;
+    }
+    const withdraw = registry.registerPreview(group);
+    const stop = watchRestoredTabs(context, group, activate);
+    previews.set(id, () => {
+      controller.abort();
+      stop();
+      void withdraw();
+      previews.delete(id);
+      registry.rememberUnavailable(group);
+    });
+    if (entry.activation === 'after-first-paint') {
+      afterEditorPaint(controller.signal, () => { void activate().catch(() => {}); });
+    }
+    return true;
   }
 
   function createModuleCapabilityContext(
@@ -354,7 +396,10 @@ export function createFactoryModuleLoader(
       return;
     }
 
-    const definition = await target.loadDefinition!();
+    const definition = await target.loadDefinition!().catch(error => {
+      previews.get(id)?.();
+      throw error;
+    });
     const declaredRequires = mergeRequires(
       target.entry.requires,
       definition.requires,
@@ -378,6 +423,7 @@ export function createFactoryModuleLoader(
           ...(declaredProvides.length > 0 && { provides: declaredProvides }),
         },
         activate(ctx) {
+          previews.get(id)?.();
           const moduleCtx = createModuleCapabilityContext(id, ctx, declaredRequireNames);
           // Execute module create() inside the kernel activation scope.
           const contributions = definition.create(activationContext);
@@ -459,6 +505,7 @@ export function createFactoryModuleLoader(
         },
       });
     } catch (error) {
+      previews.get(id)?.();
       if (createdContributions) {
         registry.rememberUnavailable({ id: definition.id, contributions: createdContributions });
       }
@@ -468,6 +515,7 @@ export function createFactoryModuleLoader(
 
   async function unload(id: string) {
     if (!targets.has(id)) throw new Error('Unknown factory contribution module: ' + id);
+    previews.get(id)?.();
     const entry = active.get(id);
     if (!entry) return;
     if (entry.sandboxPluginManaged) {
@@ -522,12 +570,13 @@ export function createFactoryModuleLoader(
       // (ADR 0002 D5: parallel chunk prefetch on the factory core path).
       for (const target of targets.values()) {
         if (target.domain === 'trusted' && shouldEnableOnStart(target)) {
+          if (target.entry.activation && target.entry.activation !== 'critical' && defer(target.entry)) continue;
           void target.loadDefinition?.().catch(() => {});
         }
       }
       for (const [id, target] of targets.entries()) {
         signal?.throwIfAborted();
-        if (!shouldEnableOnStart(target)) continue;
+        if (previews.has(id) || !shouldEnableOnStart(target)) continue;
         try {
           await serialize(() => load(id));
         } catch (error) {
@@ -538,6 +587,8 @@ export function createFactoryModuleLoader(
     load: (id: string) => serialize(() => load(id)),
     unload: (id: string) => serialize(() => unload(id)),
     async stop() {
+      for (const dispose of previews.values()) dispose();
+      await pending;
       for (const id of [...active.keys()].reverse()) await serialize(() => unload(id));
       detachBridge?.();
     },
@@ -545,6 +596,7 @@ export function createFactoryModuleLoader(
       [...targets.values()].map(({ entry, domain }) => ({
         id: entry.id,
         active: active.has(entry.id),
+        ...(previews.has(entry.id) && { deferred: true }),
         domain,
         origin: entry.origin ?? 'factory',
         enabledByDefault: distroEntryEnabledByDefault(entry),

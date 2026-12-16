@@ -826,7 +826,7 @@ export function createWorkbenchShellProvider(adapter: WorkbenchUiTreeAdapter): U
           return { message: '已打开查找文档弹窗' };
         }
         if (btnId === 'graph' && adapter.openGraph) {
-          adapter.openGraph();
+          await adapter.openGraph();
           return { message: '已打开关系图谱' };
         }
         if (btnId === 'mail' && adapter.openMail) {

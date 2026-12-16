@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { Component } from 'vue';
 import type { ExecutionDomain, ModuleOrigin } from '@tano/kernel';
 import {
   isValidDistroDigest,
@@ -40,6 +41,18 @@ export interface DistroModuleEntry {
   readonly domain?: ExecutionDomain;
   /** Explicit numeric load order; defaults to declaration index. */
   readonly order?: number;
+  /** Omitted entries follow the original critical startup path. */
+  readonly activation?: 'critical' | 'after-first-paint' | 'on-demand';
+  /** Factory-owned, static discovery data. Does not grant any capabilities. */
+  readonly preview?:
+    | {
+        readonly tabId: string;
+        readonly commandId: string;
+        readonly headerId: string;
+        readonly header: Component;
+        readonly toolbar: Component;
+      }
+    | { readonly handlerId: string; readonly tabPrefix: string; readonly renderWhileLoading?: boolean };
   /** Restricts loading to matching platforms when provided. */
   readonly platforms?: readonly DistroPlatform[];
   /** When true, skips loading in online/cloud workspaces (`adapter.mode === 'web'`). */
@@ -166,6 +179,17 @@ export function validateDistroManifest(manifest: DistroManifest): DistroManifest
     if (entry.order !== undefined && (typeof entry.order !== 'number' || !Number.isFinite(entry.order))) {
       throw new Error(`Invalid order for module ${entry.id}`);
     }
+    if (entry.activation !== undefined && !['critical', 'after-first-paint', 'on-demand'].includes(entry.activation)) {
+      throw new Error('Invalid activation phase for ' + entry.id);
+    }
+    if (entry.preview !== undefined) {
+      const preview = entry.preview;
+      if (!preview || typeof preview !== 'object' ||
+          ('tabId' in preview ? [preview.tabId, preview.commandId, preview.headerId]
+            : [preview.handlerId, preview.tabPrefix]).some(value => typeof value !== 'string' || !value.trim())) {
+        throw new Error('Invalid activation preview for ' + entry.id);
+      }
+    }
     if (entry.platforms !== undefined) {
       if (!Array.isArray(entry.platforms) || entry.platforms.length === 0) {
         throw new Error(`Invalid platforms for module ${entry.id}`);
@@ -262,6 +286,8 @@ export function validateDistroManifest(manifest: DistroManifest): DistroManifest
         ...(entry.version !== undefined && { version: entry.version }),
         ...(entry.origin !== undefined && { origin: entry.origin }),
         ...(entry.domain !== undefined && { domain: entry.domain }),
+        ...(entry.preview && { preview: Object.freeze({ ...entry.preview }) }),
+        ...(entry.activation !== undefined && { activation: entry.activation }),
         ...(entry.order !== undefined && { order: entry.order }),
         ...(entry.platforms !== undefined && { platforms: Object.freeze([...entry.platforms]) }),
         ...(entry.localWorkspaceOnly !== undefined && { localWorkspaceOnly: entry.localWorkspaceOnly }),

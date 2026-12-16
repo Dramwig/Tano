@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import GraphHeaderItem from '../../objects/graph/GraphHeaderItem.vue';
+import GraphToolbarHost from '../../objects/graph/GraphToolbarHost.vue';
 import type { PluginManifest } from '@tano/protocol';
 import {
   DISTRO_MANIFEST_VERSION,
@@ -195,6 +197,11 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
     {
       id: 'tano.graph',
       groupId: 'graph',
+      preview: {
+        tabId: 'view:graph', commandId: 'workbench.graph', headerId: 'graph',
+        header: GraphHeaderItem, toolbar: GraphToolbarHost,
+      },
+      activation: 'on-demand',
       name: '关系图谱',
       description: '展示文档与对象之间的双向引用关系。',
       origin: 'factory',
@@ -253,6 +260,8 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
     {
       id: 'tano.folder-home',
       groupId: 'folder-home',
+      preview: { handlerId: 'folder-home', tabPrefix: 'directory:', renderWhileLoading: true },
+      activation: 'on-demand',
       name: '文件夹首页',
       description: '为文件夹提供 README / _index 首页视图。',
       origin: 'factory',
@@ -264,6 +273,8 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
     {
       id: 'tano.attachments',
       groupId: 'attachments',
+      preview: { handlerId: 'attachment-preview', tabPrefix: 'attachment:' },
+      activation: 'on-demand',
       name: '附件预览',
       description: '图片、PDF、音视频等工作区附件预览器。',
       origin: 'factory',
@@ -390,6 +401,7 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
     },
     {
       id: 'presentation-preview',
+      activation: 'after-first-paint',
       name: presentationManifest.name,
       description: presentationManifest.description,
       version: presentationManifest.version,
@@ -408,6 +420,7 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
     },
     {
       id: 'word-preview',
+      activation: 'after-first-paint',
       name: wordManifest.name,
       description: wordManifest.description,
       version: wordManifest.version,
@@ -426,6 +439,7 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
     },
     {
       id: 'import-source-markdown',
+      activation: 'on-demand',
       name: importSourceMarkdownManifest.name,
       description: importSourceMarkdownManifest.description,
       version: importSourceMarkdownManifest.version,
@@ -446,6 +460,7 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
     },
     {
       id: 'import-source-evernote',
+      activation: 'on-demand',
       name: importSourceEvernoteManifest.name,
       description: importSourceEvernoteManifest.description,
       version: importSourceEvernoteManifest.version,
@@ -466,6 +481,7 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
     },
     {
       id: 'import-source-documents',
+      activation: 'on-demand',
       name: importSourceDocumentsManifest.name,
       description: importSourceDocumentsManifest.description,
       version: importSourceDocumentsManifest.version,
@@ -486,6 +502,7 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
     },
     {
       id: 'import-source-accounts',
+      activation: 'on-demand',
       name: importSourceAccountsManifest.name,
       description: importSourceAccountsManifest.description,
       version: importSourceAccountsManifest.version,
@@ -506,6 +523,7 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
     },
     {
       id: 'import-source-siyuan',
+      activation: 'on-demand',
       name: importSourceSiyuanManifest.name,
       description: importSourceSiyuanManifest.description,
       version: importSourceSiyuanManifest.version,
