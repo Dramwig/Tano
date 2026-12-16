@@ -1,0 +1,14 @@
+{
+  "github-importer": {
+    "integrity": "58682c6f81987f3ebbccf2463ee4e7103d92970a56a1d191e60fcaae2f7c4aa2",
+    "origins": [
+      "https://api.github.com"
+    ]
+  },
+  "zotero-citations": {
+    "integrity": "c4e97346bdb0a6bd6d0bb96c24a4c83b6ef4d14bc2ebc5b19141983decc79255",
+    "origins": [
+      "https://api.zotero.org"
+    ]
+  }
+}

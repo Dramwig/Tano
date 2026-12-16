@@ -3,7 +3,7 @@ import { applyTheme, readThemePreference } from '@tano.page/workbench/theme';
 import { installInterfaceFont } from '@tano.page/workbench/interface-font';
 import { applyUiLocale, readUiLocale } from '@tano.page/workbench/locale';
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import { startupPaint } from './startup-paint';
+import { nativeStartupPaint, startupPaint } from './startup-paint';
 
 // Resolve the saved theme before loading Vue or any workbench dependencies.
 applyTheme(readThemePreference());
@@ -32,8 +32,7 @@ async function boot() {
   const native = isTauri();
   const controller = new AbortController();
   async function initialize() {
-    // A hidden WebView can suspend rAF. Native startup must not wait for a
-    // frame or reveal an empty window while Vite is still loading modules.
+    // Start native imports immediately, while the host window is hidden.
     if (!native) await startupPaint();
     const { start } = await import('./start');
     controller.signal.throwIfAborted();
@@ -52,7 +51,8 @@ async function boot() {
           }, 30_000);
         }),
       ]);
-      // start() resolves after Vue has mounted and flushed its DOM updates.
+      // Wait only after mount, never before starting workbench imports.
+      await nativeStartupPaint();
       await invoke('startup_ready');
     } else await initialize();
   } finally {

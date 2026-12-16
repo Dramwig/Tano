@@ -1,6 +1,6 @@
 {
   "name": "@tano.page/distro-docs",
-  "version": "0.20.1",
+  "version": "0.21.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -154,12 +154,12 @@
     "./workspace/components/CapabilityExample.vue": "./src/workspace/components/CapabilityExample.vue"
   },
   "dependencies": {
-    "@tano.page/editor": "0.20.1",
-    "@tano.page/kernel": "0.20.1",
-    "@tano.page/markdown": "0.20.1",
-    "@tano.page/protocol": "0.20.1",
-    "@tano.page/workbench": "0.20.1",
-    "@tano.page/workspace": "0.20.1",
+    "@tano.page/editor": "0.21.0",
+    "@tano.page/kernel": "0.21.0",
+    "@tano.page/markdown": "0.21.0",
+    "@tano.page/protocol": "0.21.0",
+    "@tano.page/workbench": "0.21.0",
+    "@tano.page/workspace": "0.21.0",
     "@xmldom/xmldom": "0.9.12",
     "cfb": "1.2.2",
     "d3-force": "^3.0.0",

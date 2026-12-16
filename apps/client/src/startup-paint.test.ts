@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { startupPaint } from './startup-paint';
+import { nativeStartupPaint, startupPaint } from './startup-paint';
 
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it('gives a visible browser page a frame without treating elapsed time as a paint', async () => {
   vi.useFakeTimers();
@@ -53,5 +53,45 @@ it('unblocks after a bounded fallback if animation frames stall on a visible pag
   await ready;
   expect(painted).toHaveBeenCalledOnce();
   expect(cancel).toHaveBeenCalledWith(456);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+function observeNativePaint() {
+  vi.useFakeTimers();
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Windows NT');
+  vi.stubGlobal('performance', { getEntriesByName: () => [] });
+  const disconnect = vi.fn();
+  let report!: (name: string) => void;
+  vi.stubGlobal('PerformanceObserver', class {
+    static supportedEntryTypes = ['paint'];
+    disconnect = disconnect;
+    observe() {}
+    constructor(callback: (list: { getEntriesByName: (key: string) => unknown[] }) => void) {
+      report = name => callback({ getEntriesByName: key => name === key ? [{}] : [] });
+    }
+  });
+  const reveal = vi.fn();
+  const ready = nativeStartupPaint().then(reveal);
+  return { ready, reveal, report, disconnect };
+}
+
+it('waits for content rather than only a background paint before revealing WebView2', async () => {
+  const { ready, reveal, report } = observeNativePaint();
+  report('first-paint');
+  vi.advanceTimersToNextFrame();
+  await Promise.resolve();
+  expect(reveal).not.toHaveBeenCalled();
+  report('first-contentful-paint');
+  vi.advanceTimersToNextFrame();
+  await ready;
+  expect(reveal).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('bounds the native paint wait if the hidden controller suspends painting', async () => {
+  const { ready, disconnect } = observeNativePaint();
+  vi.advanceTimersByTime(300);
+  await ready;
+  expect(disconnect).toHaveBeenCalled();
   expect(vi.getTimerCount()).toBe(0);
 });

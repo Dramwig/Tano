@@ -15,7 +15,7 @@ const SOURCE_PLUGIN_IDS = [
 
 for (const id of SOURCE_PLUGIN_IDS) {
   const source = resolve(root, 'examples/plugins', id);
-  const destination = resolve(root, 'packages/workbench/src/plugins', id);
+  const destination = resolve(root, 'packages/distro-docs/src/plugins', id);
   const result = await buildPlugin(source);
   await mkdir(destination, { recursive: true });
   await writeFile(resolve(destination, 'bundle.tano-plugin.json'), result.canonical + '\n');

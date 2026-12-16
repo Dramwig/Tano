@@ -350,6 +350,7 @@ export function composeDistro(
   }
 
   const finalManifest = validateDistroManifest({
+    ...validatedBase,
     manifestVersion: DISTRO_MANIFEST_VERSION,
     id: currentId,
     name: currentName,

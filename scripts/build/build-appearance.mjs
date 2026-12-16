@@ -14,7 +14,7 @@ export async function buildAppearance(id) {
   if (manifest.id !== id || manifest.manifestVersion !== 1 || !manifest.appearance) {
     throw new Error('Expected a declarative appearance manifest matching its directory');
   }
-  const target = join(root, 'packages/workbench/src/plugins', id);
+  const target = join(root, 'packages/distro-docs/src/plugins', id);
   await mkdir(target, { recursive: true });
   // The preview is also the Agent checkout. Never copy inline PNGs into the startup graph.
   await writeFile(join(target, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');

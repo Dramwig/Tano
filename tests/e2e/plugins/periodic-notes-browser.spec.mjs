@@ -187,7 +187,7 @@ test('periodic-notes: 4 periods, documentHeader nav, quick capture, assistant to
   await page.screenshot({ path: resolve(artifactDir, 'daily-nav-dark.png') });
   await page.evaluate(async url => {
     const { applyAppearance } = await import(url);
-    const { default: paper } = await import(url.replace('/appearance/theme.ts', '/plugins/theme-paper/manifest.json'));
+    const { default: paper } = await import(url.replace('/workbench/src/appearance/theme.ts', '/distro-docs/src/plugins/theme-paper/manifest.json'));
     applyAppearance(paper.appearance.colors[0], undefined, undefined, 'light');
   }, themeUrl);
   await page.waitForTimeout(250);
