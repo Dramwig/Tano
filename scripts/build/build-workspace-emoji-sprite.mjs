@@ -7,7 +7,7 @@ import { workspaceEmojiGroups, workspaceBuiltinIconGroups } from '../../packages
 import { workspaceEmojiCodepoint } from '../../packages/workspace/src/workspace/icons/workspace-emoji-codepoint.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const sourceDir = join(root, 'packages/workbench/assets-src/twemoji');
+const sourceDir = join(root, 'packages/workspace/assets-src/twemoji');
 const target = join(root, 'packages/workspace/src/assets/emoji/twemoji');
 const sourceManifest = await readFile(join(sourceDir, 'manifest.json'));
 const source = JSON.parse(sourceManifest);

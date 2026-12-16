@@ -5,7 +5,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const helloManifest = 'examples/kernel-distros/hello/package.json';
-const templateManifest = 'examples/create-tano-app/package.json';
+const exampleDistroManifests = [
+  ['examples/create-tano-app/package.json', ['@tano.page/kernel', '@tano.page/protocol', '@tano.page/workbench']],
+  ['examples/workbench-distros/board/package.json', ['@tano.page/kernel', '@tano.page/protocol', '@tano.page/workbench']],
+  [
+    'examples/workbench-distros/csv-viewer/package.json',
+    ['@tano.page/kernel', '@tano.page/protocol', '@tano.page/workbench', '@tano.page/workspace'],
+  ],
+];
 const cargoPackages = [
   ['apps/client/src-tauri/Cargo.toml', 'tano'],
   ['crates/tano-host/Cargo.toml', 'tano-host'],
@@ -100,11 +107,12 @@ export function checkVersions(root = repository, tag) {
   const errors = [];
   if (existsSync(join(root, helloManifest)) && json(root, helloManifest).dependencies['@tano.page/kernel'] !== version)
     errors.push(`${helloManifest}: kernel dependency must pin Core ${version}`);
-  if (existsSync(join(root, templateManifest))) {
-    const template = json(root, templateManifest);
-    for (const dep of ['@tano.page/kernel', '@tano.page/protocol', '@tano.page/workbench']) {
-      if (template.dependencies?.[dep] !== version) {
-        errors.push(`${templateManifest}: ${dep} must pin Core ${version}`);
+  for (const [manifestFile, deps] of exampleDistroManifests) {
+    if (!existsSync(join(root, manifestFile))) continue;
+    const example = json(root, manifestFile);
+    for (const dep of deps) {
+      if (example.dependencies?.[dep] !== version) {
+        errors.push(`${manifestFile}: ${dep} must pin Core ${version}`);
       }
     }
   }
@@ -158,12 +166,13 @@ export function setVersions(root, version) {
     example.dependencies['@tano.page/kernel'] = version;
     changes.set(helloManifest, formatJson(example, read(root, helloManifest)));
   }
-  if (existsSync(join(root, templateManifest))) {
-    const template = json(root, templateManifest);
-    for (const dep of ['@tano.page/kernel', '@tano.page/protocol', '@tano.page/workbench']) {
-      if (template.dependencies?.[dep]) template.dependencies[dep] = version;
+  for (const [manifestFile, deps] of exampleDistroManifests) {
+    if (!existsSync(join(root, manifestFile))) continue;
+    const example = json(root, manifestFile);
+    for (const dep of deps) {
+      if (example.dependencies?.[dep]) example.dependencies[dep] = version;
     }
-    changes.set(templateManifest, formatJson(template, read(root, templateManifest)));
+    changes.set(manifestFile, formatJson(example, read(root, manifestFile)));
   }
   for (const [path, pkg] of packages) {
     const file = path ? `${path}/package.json` : 'package.json';
