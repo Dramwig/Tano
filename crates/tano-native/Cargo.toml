@@ -3,6 +3,7 @@ name = "tano-native"
 version = "0.21.0"
 edition = "2021"
 license = "Apache-2.0"
+repository = "https://github.com/Dramwig/Tano"
 description = "Tano local filesystem, search, git, mail, plans, ssh, import, and assistant native modules built on tano-host"
 include = ["src/**", "build.rs", "Cargo.toml", "LICENSE"]
 

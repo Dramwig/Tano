@@ -3,8 +3,9 @@ name = "tano-host"
 version = "0.21.0"
 edition = "2021"
 license = "Apache-2.0"
+repository = "https://github.com/Dramwig/Tano"
 description = "Minimal Tano workbench desktop and mobile host runtime (windows, tray, watchdog, printing, capture, IPC registry, app data, credentials, updater)"
-include = ["src/**", "build.rs", "Cargo.toml", "LICENSE"]
+include = ["src/**", "tests/minimal_host.rs", "build.rs", "Cargo.toml", "LICENSE"]
 
 [features]
 default = ["updater", "credentials"]
