@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
+import { ref } from 'vue';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
@@ -11,6 +12,7 @@ import { modelIcon, connectionBrandIcons } from '@tano.page/distro-docs/distro/i
 import { createNativePluginConnections, createNativePluginServices } from '@tano.page/workbench/distro/plugin-host';
 import { assistantContribution } from '../assistant/distro/contribution';
 import { plansContribution } from '../plans/distro/contribution';
+import { createWorkbenchServiceBridges } from '../shell/workbench/service-bridges';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 
 function setup() {
@@ -58,10 +60,19 @@ it('uses the existing assistant without starting shell controllers', async () =>
   const handle = service.assistant;
   const fixture = createAssistantFixture(context.pinia);
   await vi.waitFor(() => expect(handle.loading).toBe(false));
-  fixture.setConnections([{ id: 'api', name: '测试', endpoint: 'https://example.invalid', tools: false, hasKey: true, maxOutputTokens: 200 }]);
+  fixture.setConnections([
+    { id: 'api', name: '测试', endpoint: 'https://example.invalid', tools: false, hasKey: true, maxOutputTokens: 200 },
+    { id: 'cloud', name: '托管助手', endpoint: 'https://cloud.invalid', tools: true, hasKey: true, maxOutputTokens: 200, platformProvider: true, managed: true },
+  ]);
+  await handle.selectConnection('cloud');
+  expect(handle.connection?.platformProvider).toBe(true);
+  expect(handle.connection?.managed).toBe(true);
   await handle.selectConnection('api');
   expect(handle.connectionId).toBe('api');
   expect(handle.connections[0]?.name).toBe('测试');
+  expect(handle.connections[0]?.endpoint).toBe('https://example.invalid');
+  expect(handle.connections[1]?.platformProvider).toBe(true);
+  expect(handle.connections[1]?.managed).toBe(true);
   expect(handle.canTranscribeApi).toBe(true);
   const signal = new AbortController().signal;
   const request = { audioBase64: 'test', mimeType: 'audio/webm' };
@@ -82,4 +93,23 @@ it('exposes isolated host factories and presentation assets', () => {
   expect(Object.keys(connectionBrandIcons).length).toBeGreaterThan(0);
   expect(createNativePluginConnections().list).toBeTypeOf('function');
   expect(createNativePluginServices()['git.status']).toBeTypeOf('function');
+});
+
+it('provides a safe noop butterfly handle before the assistant module registers', async () => {
+  const emptyRegistry = createWorkbenchContributionRegistry();
+  const store = useWorkspaceStore(context.pinia);
+  const win = { id: 'main', label: 'main', window, document, overlays: document.body, native: undefined };
+  const bridges = createWorkbenchServiceBridges({
+    contributions: emptyRegistry,
+    store,
+    auxiliaryWindows: { entries: new Map(), open: vi.fn(), close: vi.fn(), closeAll: vi.fn() } as never,
+    mainWindow: win,
+    activeWindow: ref(win),
+    menu: ref(false),
+    native: false,
+    mobile: false,
+  });
+  expect(() => bridges.butterfly.setReducedMotion(true)).not.toThrow();
+  expect(() => bridges.butterfly.cancel()).not.toThrow();
+  await expect(bridges.butterfly.returnHome()).resolves.toBeUndefined();
 });
