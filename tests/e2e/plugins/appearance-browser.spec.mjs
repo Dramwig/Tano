@@ -53,7 +53,7 @@ const modules = [
 for (const [id, kind, key] of modules) test(`factory appearance ${id}`, async ({ page }) => {
   test.setTimeout(90000);
   page.setDefaultTimeout(8000);
-  const manifest = JSON.parse(await readFile(resolve('packages/workbench/src/plugins', id, 'manifest.json'), 'utf8'));
+  const manifest = JSON.parse(await readFile(resolve('packages/distro-docs/src/plugins', id, 'manifest.json'), 'utf8'));
   const dir = resolve('artifacts/plugins', id);
   await mkdir(dir, { recursive: true });
   const errors = [], messages = [], bundles = [];

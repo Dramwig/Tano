@@ -13,7 +13,7 @@ const digestsPath = join(root, 'packages/distro-docs/src/kernel-host/factory/dis
 // Every built factory Plugin V2 bundle is discovered automatically, so parallel module work
 // never edits a shared list here.
 async function pluginV2Modules() {
-  const dir = join(root, 'packages/workbench/src/plugins');
+  const dir = join(root, 'packages/distro-docs/src/plugins');
   const ids = [];
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
@@ -37,14 +37,14 @@ async function kernel() {
 
 async function pluginDigest(id) {
   const { parsePluginPackage, canonicalPluginJson } = await protocol();
-  const text = await readFile(join(root, 'packages/workbench/src/plugins', id, 'bundle.tano-plugin.json'), 'utf8');
+  const text = await readFile(join(root, 'packages/distro-docs/src/plugins', id, 'bundle.tano-plugin.json'), 'utf8');
   return sha256(canonicalPluginJson(parsePluginPackage(text)));
 }
 
 // Kernel sandbox seeds are directories holding manifest.json + worker.js (+ optional ui.html,
 // ui.css, ui.js) whose manifest declares origin "factory" and domain "sandboxed". They are
-// discovered under the workbench source tree so new seeds need no edit here.
-async function kernelSeedDirs(dir = join(root, 'packages/workbench/src'), out = []) {
+// discovered in the shell and document distro so new seeds need no edit here.
+async function kernelSeedDirs(dir, out = []) {
   const entries = await readdir(dir, { withFileTypes: true });
   const names = new Set(entries.filter((e) => e.isFile()).map((e) => e.name));
   if (names.has('manifest.json') && names.has('worker.js')) {
@@ -78,7 +78,9 @@ async function kernelSeedDigest({ dir, names }) {
 export async function computeDistroDigests() {
   const digests = {};
   for (const id of await pluginV2Modules()) digests[id] = await pluginDigest(id);
-  for (const seed of (await kernelSeedDirs()).sort((a, b) => a.id.localeCompare(b.id))) {
+  const seeds = [];
+  for (const pkg of ['workbench', 'distro-docs']) await kernelSeedDirs(join(root, 'packages', pkg, 'src'), seeds);
+  for (const seed of seeds.sort((a, b) => a.id.localeCompare(b.id))) {
     digests[seed.id] = await kernelSeedDigest(seed);
   }
   return { version: 1, digests };
@@ -95,7 +97,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   if (process.argv.includes('--check')) {
     const expected = JSON.parse(await readFile(digestsPath, 'utf8'));
     const actual = await computeDistroDigests();
-    const stale = Object.keys(actual.digests).filter((id) => expected.digests?.[id] !== actual.digests[id]);
+    const stale = [...new Set([...Object.keys(actual.digests), ...Object.keys(expected.digests)])].filter((id) => expected.digests?.[id] !== actual.digests[id]);
     if (stale.length) {
       console.error(`Pinned distro digests are stale for: ${stale.join(', ')}. Run npm run distro:digests.`);
       process.exit(1);
