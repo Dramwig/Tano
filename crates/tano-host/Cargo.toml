@@ -1,6 +1,6 @@
 [package]
 name = "tano-host"
-version = "0.20.1"
+version = "0.21.0"
 edition = "2021"
 license = "Apache-2.0"
 description = "Minimal Tano workbench desktop and mobile host runtime (windows, tray, watchdog, printing, capture, IPC registry, app data, credentials, updater)"
