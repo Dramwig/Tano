@@ -1,5 +1,6 @@
 {
   "该模块已停用": "Dieses Modul ist deaktiviert",
+  "计划模块未启用": "Das Planungsmodul ist deaktiviert",
   "助手模块未启用": "Das Assistentenmodul ist deaktiviert",
   "重新启用": "Erneut aktivieren",
   "Agent 工具链已切换到 {0}（SHA-256 {1}）": "Die Agent-Toolchain wurde auf {0} umgestellt (SHA-256 {1})",
