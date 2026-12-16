@@ -1,6 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 import { buildDependencyGraph, type ExecutionDomain, type ModuleOrigin } from '@tano.page/kernel';
+import {
+  WORKBENCH_API_VERSION,
+  isCompatibleWorkbenchApi,
+  type DistroDefaultLayout,
+  type DistroFeatureDeclaration,
+  type DistroManifestMetadata,
+  type DistroNativeRequirements,
+  type DistroProductIdentity,
+} from '@tano.page/protocol/distro';
 import { version } from '../../../package.json';
+
+export {
+  WORKBENCH_API_VERSION,
+  isCompatibleWorkbenchApi,
+  type DistroDefaultLayout,
+  type DistroFeatureDeclaration,
+  type DistroManifestMetadata,
+  type DistroNativeRequirements,
+  type DistroProductIdentity,
+};
 import type { FactoryContributionDefinition, WorkbenchContributions } from '../../shell/contributions/types';
 import type { Component } from 'vue';
 import {
@@ -73,7 +92,7 @@ export interface DistroModuleEntry {
   readonly sandboxLoader?: DistroSandboxPackageLoader;
 }
 
-export interface DistroManifest {
+export interface DistroManifest extends DistroManifestMetadata {
   readonly manifestVersion: typeof DISTRO_MANIFEST_VERSION;
   readonly id: string;
   readonly name: string;
@@ -324,6 +343,12 @@ export function validateDistroManifest(manifest: DistroManifest): DistroManifest
     );
   }
 
+  if (manifest.workbenchApi !== undefined && !isCompatibleWorkbenchApi(manifest.workbenchApi)) {
+    throw new Error(
+      `Incompatible workbenchApi "${manifest.workbenchApi}" in distribution ${manifest.id} (host provides ${WORKBENCH_API_VERSION})`,
+    );
+  }
+
   return Object.freeze({
     manifestVersion: DISTRO_MANIFEST_VERSION,
     id: manifest.id,
@@ -331,6 +356,14 @@ export function validateDistroManifest(manifest: DistroManifest): DistroManifest
     version: manifest.version,
     shell: Object.freeze([...manifest.shell]),
     modules: Object.freeze(normalizedModules),
+    ...(manifest.product !== undefined && { product: Object.freeze({ ...manifest.product }) }),
+    ...(manifest.workbenchApi !== undefined && { workbenchApi: manifest.workbenchApi }),
+    ...(manifest.rootView !== undefined && { rootView: manifest.rootView }),
+    ...(manifest.defaultLayout !== undefined && {
+      defaultLayout: Object.freeze({ ...manifest.defaultLayout }),
+    }),
+    ...(manifest.features !== undefined && { features: Object.freeze({ ...manifest.features }) }),
+    ...(manifest.native !== undefined && { native: Object.freeze({ ...manifest.native }) }),
   });
 }
 

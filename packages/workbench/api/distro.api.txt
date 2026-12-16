@@ -21,6 +21,60 @@ export interface AssistantFixture {
 createAssistantFixture: (pinia: Pinia) => AssistantFixture
 
 // @tano.page/workbench/distro
+export interface AgentToolContribution {
+    readonly id: string;
+    readonly name: string;
+    readonly description: string;
+    readonly parameters?: Record<string, unknown>;
+    execute(input: Record<string, unknown>): Promise<unknown> | unknown;
+}
+export interface BufferProviderContribution {
+    readonly id: string;
+    readonly schemes?: readonly string[];
+    list(): readonly BufferDescriptor[];
+    isDirty(uri?: string): boolean;
+    flush(uri?: string): Promise<BufferFlushResult> | BufferFlushResult;
+    describeConflict?(uri: string): BufferConflictDescription | undefined;
+}
+export interface DistroDefaultLayout {
+    readonly sidebarVisible?: boolean;
+    readonly sidebarWidth?: number;
+    readonly topbarVisible?: boolean;
+    readonly tabsEnabled?: boolean;
+}
+export interface DistroFeatureDeclaration {
+    readonly enabled: boolean;
+    readonly userConfigurable?: boolean;
+    readonly note?: string;
+}
+export interface DistroManifest extends DistroManifestMetadata {
+    readonly manifestVersion: typeof DISTRO_MANIFEST_VERSION;
+    readonly id: string;
+    readonly name: string;
+    readonly version: string;
+    readonly shell: readonly string[];
+    readonly modules: readonly DistroModuleEntry[];
+}
+export interface DistroManifestMetadata {
+    readonly product?: DistroProductIdentity;
+    readonly workbenchApi?: string;
+    readonly rootView?: string;
+    readonly defaultLayout?: DistroDefaultLayout;
+    readonly features?: Readonly<Record<string, DistroFeatureDeclaration>>;
+    readonly native?: DistroNativeRequirements;
+}
+export interface DistroNativeRequirements {
+    readonly hostOnly?: boolean;
+    readonly features?: readonly string[];
+}
+export interface DistroProductIdentity {
+    readonly name: string;
+    readonly shortName?: string;
+    readonly icon?: string;
+    readonly aboutUrl?: string;
+    readonly updateChannel?: string;
+    readonly defaultLocale?: string;
+}
 export interface ObjectRecord {
     object: WorkspaceObject;
     path: string;
@@ -32,6 +86,19 @@ export interface ObjectRecord {
     };
 }
 export type PersonalPlanDraft = Pick<WorkspaceObject, 'type' | 'name' | 'description' | 'properties' | 'archived'>;
+export interface ResourceSchemeContribution {
+    readonly id: string;
+    readonly scheme: string;
+    readonly label?: string;
+    readonly validate?: (body: string, uri: string) => boolean;
+    readonly restorable?: boolean;
+}
+export interface ViewSlotContribution {
+    readonly id: string;
+    readonly component: Component;
+    readonly order?: number;
+    matches?(context: PaneContentContext): boolean;
+}
 WORKBENCH_API_VERSION: "0.1.0"
 export interface WorkbenchAssistantHandle {
     readonly available: boolean;
@@ -114,6 +181,7 @@ export interface WorkbenchPlansService {
     readonly syncDialogOpen: boolean;
     closeSyncDialog(): void;
 }
+isCompatibleWorkbenchApi: (requiredRange: string, current?: string) => boolean
 
 // @tano.page/workbench/distro/plugin-host
 createNativePluginConnections: () => PluginConnectionProvider

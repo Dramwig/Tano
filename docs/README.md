@@ -78,6 +78,7 @@ A plugin is a sandboxed module in the Plugin V2 author format, not a system sepa
 | Document | Topic |
 | --- | --- |
 | [Local development](development/local-development.md) | Requirements, setup, and checks |
+| [Building on Tano (ZH)](development/building-on-tano.md) | Public workbench API (`0.1.0`), contribution points, `DistroManifest`, and `create-tano-app` template |
 | [Branching and integration](development/branching.md) | Branch policy, `--no-ff` merges, and release flow |
 | [Local validation and manual Actions](development/local-validation.md) | Local check matrix, manual Actions, and cache cleanup |
 | [Feature gating](development/feature-gating.md) ([中文](development/feature-gating.zh.md)) | `dev`/`stable` feature flags and release lifecycle |

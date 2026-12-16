@@ -127,8 +127,8 @@ export function renderHtml(
   const removedContent = DOMPurify.removed.some(
     (entry) => !('element' in entry) || entry.element.nodeName !== 'BODY',
   );
-  let renderable = !removedContent && fragment.hasChildNodes();
-  if (renderable) {
+  let renderable = !removedContent && !!fragment && fragment.hasChildNodes();
+  if (renderable && fragment) {
     for (const element of fragment.querySelectorAll<HTMLElement>('[style]')) {
       const style = safeStyle(element.getAttribute('style') ?? '');
       if (style === null) {
@@ -138,7 +138,7 @@ export function renderHtml(
       element.setAttribute('style', style);
     }
   }
-  if (renderable) {
+  if (renderable && fragment) {
     for (const image of fragment.querySelectorAll('img')) {
       const reference = image.getAttribute('src') ?? '';
       const url =
@@ -153,7 +153,7 @@ export function renderHtml(
       image.loading = 'lazy';
     }
   }
-  if (!renderable) {
+  if (!renderable || !fragment) {
     wrapper.classList.add('tano-html-fallback');
     wrapper.title = 'HTML 无法安全渲染，原文已保留';
     wrapper.textContent = raw;

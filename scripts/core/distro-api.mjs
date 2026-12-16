@@ -22,7 +22,12 @@ const program = ts.createProgram(entries.map(name => resolve(root, paths[name]))
 const checker = program.getTypeChecker();
 const printer = ts.createPrinter({ removeComments: true, newLine: ts.NewLineKind.LineFeed });
 const services = new Set([
-  'WORKBENCH_API_VERSION', 'ObjectRecord', 'PersonalPlanDraft', 'WorkbenchPlansService',
+  'WORKBENCH_API_VERSION', 'isCompatibleWorkbenchApi',
+  'DistroProductIdentity', 'DistroDefaultLayout', 'DistroFeatureDeclaration',
+  'DistroNativeRequirements', 'DistroManifestMetadata', 'DistroManifest',
+  'ResourceSchemeContribution', 'BufferProviderContribution', 'ViewSlotContribution',
+  'AgentToolContribution',
+  'ObjectRecord', 'PersonalPlanDraft', 'WorkbenchPlansService',
   'WorkbenchAssistantService', 'WorkbenchAssistantHandle',
 ]);
 const lines = ['// SPDX-License-Identifier: Apache-2.0'];

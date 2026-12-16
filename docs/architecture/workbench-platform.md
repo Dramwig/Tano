@@ -4,7 +4,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | 已接受（2026-12-16；W0–W5 与 ADR 0002 M7 已完成，下一步推进 W6 公开 API） |
+| 状态 | 已接受（2026-12-16；W0–W6 与 ADR 0002 M7 已完成，下一步推进 W7 验收） |
 | 范围 | 公共 Core（`Tano`）；`Tano-cloud` 与第三方发行版作为消费方 |
 | 关系 | 建立在 [ADR 0001](agent-native-kernel.md)（内核）与 [ADR 0002](agent-kernel-full-modularization.md)（内核之外皆模块）之上。ADR 0002 把“外壳 = Workspace Core”定为不可卸载；本文把其中与文件工作区相关的部分再拆成可选模块，并把外壳升格为对外发布的通用底座 |
 | 前置 | ADR 0002 的 M7（移除 `agentKernel` 开关与静态启动分支）已于 2026-12-16 完成，W3 抽出 `tano.workspace` 的前置条件已满足 |
@@ -142,7 +142,7 @@ L0 内核        @tano/kernel
 
 ### D7 · 版本与兼容承诺
 
-见[发行版与宿主接口变更和签名快照](distro-api.md)。
+见[发行版与宿主接口变更和签名快照](workbench/distro-api.md)。
 
 在 ADR 0001 的三层契约之外，新增第四层：
 
@@ -249,7 +249,7 @@ L0 内核        @tano/kernel
 | W3.5 | **组合语义（D9–D11）**：内核 `waiting` 状态、级联停用加可否决的前置检查、替换后重启受信依赖方、防抖动；加载器改用拓扑顺序；能力事件 `bail` / `waterfall` 加 `intercepts` 审批，`agent-tools` 试点；`DistroOverlay` 与 `composeDistro`，根清单换位，`workbench.distro` 与 `distro:dump` | **已完成（2026-12-16，`a7d3506`）**：W35-01～16 全部验收通过，冷启动相对 `f3f9548` 为 **−1.92%**（≤ +3% 门禁），详见 [W3.5 执行计划](../development/workbench-module-composition.md) |
 | W4 | **物理拆包与包名统一**：拆出 `@tano.page/workbench`（L1）、`@tano.page/workspace`、`@tano.page/distro-docs`，并将全套 Core 公开包名与 import 路径统一为 `@tano.page/*`（去掉 npm alias）；`apps/client` 只做宿主；纯目录移动与行为修改分开提交；旧导出保留兼容代理 | **已完成（2026-12-16，`e4ea0d3` / `93c5efb` / `3552691`）**：全套 8 个 Core npm 包统一为 `@tano.page/*`（无 npm alias）；物理拆分为 `@tano.page/workbench`（L1）、`@tano.page/workspace`（L2）、`@tano.page/distro-docs`（L3），`l1-layer-ratchet.json` 清零，9 包 DAG `boundary:check`、`structure:check`（299 目录）、560/560 Vitest、8/8 Playwright Chromium、8 包 `core:registry:smoke` 隔离消费方构建与 `Tano-cloud` 全部 62 处兼容导出校验通过；浏览器冷启动相对 W3.5 为 **−0.12%**（桌面端另测，见 [冷启动预算](cold-start-budget.md)） |
 | W5 | **原生层两步拆分**：先核验 crates.io 占名，将 `tano-native` 拆分为 `tano-host`（最小底座）+ `tano-native`（Cargo features 裁剪）；原生命令按模块登记；同步评估移动端最小形态与 App Store 2.5.2 | **已完成（2026-12-16）**：已核验 `tano-host` 在 crates.io 可用（404）；拆出 `crates/tano-host`（窗口、辅助窗口、托盘、看门狗、打印与截图、模块化 IPC 注册表 + `host_capabilities`、应用数据目录、系统凭据存储、更新器接入与生命周期钩子）；`crates/tano-native` 改为基于 `tano-host` 的 9 项 Cargo features（`storage` / `git` / `mail` / `plans` / `ssh` / `import` / `assistant` / `plugins` / `live-bridge`）模块化命令登记，未链接命令返回 `[tano-host:capability-absent]` 并由前端 `native-bridge.ts` 优雅降级；新增只链接 `tano-host` 的最小桌面宿主示例 `examples/workbench-host-minimal` 与集成测试；完成 Q6 移动端最小形态与 App Store 2.5.2 评估；`npm run test:native` 全通过 |
-| W6 | **公开 API（先内后外）**：`WORKBENCH_API_VERSION`（先 `0.x` 验证，跑通完整周期后再冻结 `1.0`）、贡献点与发行版清单文档、签名快照、`create-tano-app` 模板与“在 Tano 上构建”文档 | 第三方仓库只安装已发布 `@tano.page/*` 包即可构建运行模板 |
+| W6 | **公开 API（先内后外）**：`WORKBENCH_API_VERSION`（先 `0.x` 验证，跑通完整周期后再冻结 `1.0`）、贡献点与发行版清单文档、签名快照、`create-tano-app` 模板与“在 Tano 上构建”文档 | **已完成（2026-12-16）**：在 `@tano.page/protocol/distro` 与 `@tano.page/workbench/distro` 导出实验期 `WORKBENCH_API_VERSION = "0.1.0"`、`isCompatibleWorkbenchApi` 与 D6 `DistroManifestMetadata`（`product` / `workbenchApi` / `rootView` / `defaultLayout` / `features` / `native`）；更新签名快照 `packages/workbench/api/distro.api.txt`（`npm run distro:api:check`）；新增 [在 Tano 上构建](../development/building-on-tano.md) 文档与 `examples/create-tano-app` 模板；通过 `npm run template:smoke` 在仓库外隔离目录仅安装已导出的 `@tano.page/*` tarball 完成 `tsc --noEmit` 与 `vite build` |
 | W7 | **验收**（见下节） | 全部通过后，底座随下一个 Core 次版本对外宣布 |
 
 W1 与 W2 可以在 ADR 0002 M7 之前开始，因为它们只增加规则与抽象；W3 起需要 M7 完成，避免同时维护两条启动路径。

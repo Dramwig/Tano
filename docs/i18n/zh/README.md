@@ -79,6 +79,7 @@ Tano 是一个以真实文件为内容源、让人与 Agent 在同一页工作�
 | 文档 | 主题 |
 | --- | --- |
 | [功能开关](../../development/feature-gating.zh.md) ([EN](../../development/feature-gating.md)) | `dev`/`stable` 功能开关与生命周期 |
+| [在 Tano 上构建](../../development/building-on-tano.md) | 公开底座 API（`0.1.0`）、贡献点、发行版清单与 `create-tano-app` 模板 |
 | [分支与集成策略 (EN)](../../development/branching.md) | `--no-ff` 合并规范与分支流程 |
 | [本地验证与手动 Actions (EN)](../../development/local-validation.md) | 本地验证矩阵与缓存清理规则 |
 | [手机与平板开发 (EN)](../../development/mobile.md) | Android、iPhone/iPad、响应式布局与本机验证 |
