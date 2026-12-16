@@ -34,70 +34,80 @@ const freePort = () =>
     });
   });
 
-const port = await freePort();
-const preview = spawn(
-  process.execPath,
-  [path.join(root, 'node_modules/vite/bin/vite.js'), 'preview', '--outDir', dist, '--port', String(port), '--strictPort', '--host', '127.0.0.1'],
-  { cwd: path.join(root, 'apps/client'), stdio: ['ignore', 'pipe', 'pipe'] },
-);
-const url = `http://127.0.0.1:${port}`;
-await new Promise((resolve, reject) => {
-  const timer = setTimeout(() => reject(new Error('vite preview did not start')), 30000);
-  const onData = (chunk) => {
-    if (String(chunk).includes(String(port))) {
-      clearTimeout(timer);
-      resolve();
-    }
-  };
-  preview.stdout.on('data', onData);
-  preview.stderr.on('data', onData);
-  preview.once('exit', (code) => reject(new Error(`vite preview exited with ${code}`)));
-});
+async function serve(directory) {
+  const port = await freePort();
+  const preview = spawn(
+    process.execPath,
+    [path.join(root, 'node_modules/vite/bin/vite.js'), 'preview', '--outDir', directory, '--port', String(port), '--strictPort', '--host', '127.0.0.1'],
+    { cwd: path.join(root, 'apps/client'), stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  const url = `http://127.0.0.1:${port}`;
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('vite preview did not start')), 30000);
+    const onData = (chunk) => {
+      if (String(chunk).includes(String(port))) {
+        clearTimeout(timer);
+        resolve();
+      }
+    };
+    preview.stdout.on('data', onData);
+    preview.stderr.on('data', onData);
+    preview.once('exit', (code) => reject(new Error(`vite preview exited with ${code}`)));
+  });
+
+  return { preview, url, directory, editorTimes: [], workspaceTimes: [] };
+}
 
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 const browser = await chromium.launch();
-const editorTimes = [];
-const workspaceTimes = [];
+// Repeat --compare <dist> for alternating, same-browser measurements.
+const servers = [];
 try {
+  for (const directory of [dist, ...args.flatMap((arg, i) => arg === '--compare' ? [path.resolve(args[i + 1])] : [])]) {
+    servers.push(await serve(directory));
+  }
   for (let i = 0; i <= runs; i++) {
-    const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 940 } });
-    const page = await context.newPage();
-    const start = performance.now();
-    await page.goto(url);
-    await page.waitForFunction(
-      () => {
-        const store = document
-          .querySelector('#app[data-v-app], #app > [data-v-app]')
-          ?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace');
-        return Boolean(
-          store?.workspace &&
-            store.workspace.files?.length > 0 &&
-            !store.workspaceLoading?.objects &&
-            !store.workspaceLoading?.plugins,
-        );
-      },
-      null,
-      { timeout: 60000 },
-    );
-    const workspaceReady = performance.now();
-    await page.locator('.ProseMirror, .cm-content').first().waitFor({ state: 'visible', timeout: 60000 });
-    const editorReady = performance.now();
-    if (i > 0) {
-      workspaceTimes.push(Math.round(workspaceReady - start));
-      editorTimes.push(Math.round(editorReady - start));
+    for (const { url, workspaceTimes, editorTimes } of servers) {
+      const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 940 } });
+      const page = await context.newPage();
+      const start = performance.now();
+      await page.goto(url);
+      await page.waitForFunction(
+        () => {
+          const store = document
+            .querySelector('#app[data-v-app], #app > [data-v-app]')
+            ?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace');
+          return Boolean(
+            store?.workspace &&
+              store.workspace.files?.length > 0 &&
+              !store.workspaceLoading?.objects &&
+              !store.workspaceLoading?.plugins,
+          );
+        },
+        null,
+        { timeout: 60000 },
+      );
+      const workspaceReady = performance.now();
+      await page.locator('.ProseMirror, .cm-content').first().waitFor({ state: 'visible', timeout: 60000 });
+      const editorReady = performance.now();
+      if (i > 0) {
+        workspaceTimes.push(Math.round(workspaceReady - start));
+        editorTimes.push(Math.round(editorReady - start));
+      }
+      await context.close();
     }
-    await context.close();
   }
 } finally {
   await browser.close();
-  preview.kill();
+  for (const { preview } of servers) preview.kill();
 }
 
-console.log(
-  JSON.stringify({
-    label,
+for (const { directory, editorTimes, workspaceTimes } of servers) {
+  console.log(JSON.stringify({
+    label: directory === dist ? label : directory,
     runs: editorTimes,
+    workspaceTimes,
     medianEditorMs: median(editorTimes),
     medianWorkspaceMs: median(workspaceTimes),
-  }),
-);
+  }));
+}

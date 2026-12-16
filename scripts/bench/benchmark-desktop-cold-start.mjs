@@ -11,6 +11,7 @@
 // storage/SQLite initialization, kernel boot, workspace open, and editor readiness are all
 // included in the measurement. The first run is discarded as an OS file-cache warm-up.
 import { spawn, execFileSync } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 import net from 'node:net';
 import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -34,6 +35,9 @@ const shouldBuild = hasFlag('build');
 const buildOnly = hasFlag('build-only');
 const runs = Number(option('runs', '9'));
 const identifier = option('identifier', 'app.tano.cold-start-bench');
+if (!/^app\.tano\.cold-start-bench(?:[.-][a-z0-9-]+)*$/.test(identifier)) {
+  throw new Error('Use an isolated app.tano.cold-start-bench identifier for disposable benchmark data.');
+}
 const label = option('label', shouldBuild ? 'head' : 'desktop');
 const outExe = option('out-exe', '');
 const targetDir = option('target-dir', join(root, 'apps/client/src-tauri/target'));
@@ -112,6 +116,7 @@ const artifacts = join(root, 'artifacts');
 await mkdir(artifacts, { recursive: true });
 const scratchDir = await mkdtemp(join(artifacts, 'desktop-cold-start-'));
 
+let observer;
 let executable = option('exe', '');
 try {
   if (shouldBuild) {
@@ -154,6 +159,20 @@ try {
   const appDataDir = process.env.APPDATA ? join(process.env.APPDATA, identifier) : '';
   const localAppDataDir = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, identifier) : '';
 
+  const windows = new Map();
+  observer = spawn('powershell.exe', [
+    '-NoProfile', '-NonInteractive', '-File', join(root, 'scripts/bench/watch-tauri-window.ps1'),
+  ], { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
+  const lines = createInterface({ input: observer.stdout });
+  const [ready] = await Promise.race([once(lines, 'line'), once(observer, 'exit')]);
+  if (ready !== 'ready') throw new Error('Tauri window observer failed to start');
+  lines.on('line', line => {
+    const [pid, timestamp] = line.split(' ').map(Number);
+    if (!windows.has(pid)) windows.set(pid, timestamp);
+  });
+
+  const windowTimes = [];
+  const windowToEditorTimes = [];
   const cdpTimes = [];
   const workspaceTimes = [];
   const editorTimes = [];
@@ -172,6 +191,7 @@ try {
     let browser;
     let hostOutput = '';
     try {
+      const epoch = Date.now();
       const start = performance.now();
       app = spawn(executable, ['--open-folder', workspace], {
         cwd: runDir,
@@ -243,7 +263,12 @@ try {
       await page.locator('.ProseMirror, .cm-content').first().waitFor({ state: 'visible', timeout: 60_000 });
       const editorReady = performance.now();
 
+      const created = windows.get(app.pid);
+      if (!created) throw new Error('Missing Tauri HWND event for ' + app.pid);
+      windows.delete(app.pid);
       if (i > 0) {
+        windowTimes.push(created - epoch);
+        windowToEditorTimes.push(Math.round(editorReady - start) - (created - epoch));
         cdpTimes.push(Math.round(cdpReady - start));
         workspaceTimes.push(Math.round(workspaceReady - start));
         editorTimes.push(Math.round(editorReady - start));
@@ -267,6 +292,9 @@ try {
     JSON.stringify({
       label,
       executable,
+      runsWindowMs: windowTimes,
+      runsWindowToEditorMs: windowToEditorTimes,
+      medianWindowToEditorMs: median(windowToEditorTimes),
       runsCdpMs: cdpTimes,
       runsWorkspaceMs: workspaceTimes,
       runsEditorMs: editorTimes,
@@ -276,5 +304,6 @@ try {
     }),
   );
 } finally {
+  observer?.kill();
   await rm(scratchDir, { recursive: true, force: true }).catch(() => {});
 }
