@@ -82,7 +82,8 @@ describe('Windows local acceptance: real Git repo sync, conflict pause, and tano
     }
   });
 
-  it('enables sync, syncs now, pauses cleanly on real conflict without conflict markers, and preserves worktree & .git across module unload/reload', async () => {
+  // This integration test starts dozens of real Git processes on Windows. Keep the individual waitFor deadlines.
+  it('enables sync, syncs now, pauses cleanly on real conflict without conflict markers, and preserves worktree & .git across module unload/reload', { timeout: 20_000 }, async () => {
     const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tano-git-accept-'));
     tempDirs.push(baseDir);
 
