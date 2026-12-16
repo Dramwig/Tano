@@ -23,6 +23,7 @@
     "test:android:lifecycle": "powershell -NoProfile -File scripts/android/android-lifecycle-smoke.ps1",
     "bench:native": "node scripts/bench/benchmark-native.mjs",
     "bench:cold-start": "node scripts/bench/benchmark-cold-start.mjs",
+    "bench:cold-start:desktop": "node scripts/bench/benchmark-desktop-cold-start.mjs",
     "test:cross-volume": "node scripts/bench/cross-volume-native.mjs",
     "ios:init": "npm run tauri -w @tano/client -- ios init --ci",
     "ios:dev": "npm run tauri -w @tano/client -- ios dev",
