@@ -247,7 +247,17 @@ export async function bootKernelWorkbench(
           const dispose = bindDeclarativeInputRules(id, entry.name ?? id, entry.origin ?? 'factory', pkg);
           if (dispose) preboundInputRules.set(id, dispose);
         }
+      } else if (isFeatureEnabled('editorInputRules')) {
+        // Environments without a sandbox worker (e.g. mobile or standalone file windows) still
+        // register the factory Chinese input rules declaratively into the editor registry.
+        const dispose = await registry.service('editor-input-rules')?.bindFallbackChineseInput();
+        if (unloaded || signal?.aborted) {
+          dispose?.();
+        } else {
+          disposeFallbackInputRules = dispose;
+        }
       }
+      signal?.throwIfAborted();
       if (!mountWorkbench) throw new Error('Workbench root surface did not initialize');
       mountWorkbench();
     } catch (error) {
@@ -293,15 +303,6 @@ export async function bootKernelWorkbench(
           }
         }
       });
-    } else if (isFeatureEnabled('editorInputRules')) {
-      // Environments without a sandbox worker (e.g. mobile or standalone file windows) still
-      // register the factory Chinese input rules declaratively into the editor registry.
-      const dispose = await registry.service('editor-input-rules')?.bindFallbackChineseInput();
-      if (unloaded || signal?.aborted) {
-        dispose?.();
-      } else {
-        disposeFallbackInputRules = dispose;
-      }
     }
     if (workspaceModules) {
       const store = contributionContext.store;

@@ -66,6 +66,9 @@ test('toggles every factory trusted and sandboxed module without mutating worksp
   await page.goto(process.env.TANO_PLUGIN_TEST_URL ?? 'http://127.0.0.1:43845');
   await waitForWorkbenchReady(page);
   const filesBefore = await snapshotWorkspaceFiles(page);
+  const workspaceModule = await page.evaluate(() =>
+    window.__TANO_FACTORY_MODULES__.list().find(item => item.id === 'tano.workspace'));
+  expect(workspaceModule, workspaceModule?.lastError).toMatchObject({ active: true });
 
   // Open Settings -> 功能模块 via workspace menu button
   await page.locator('button[aria-label^="切换上下文"]').or(page.getByRole('button', { name: /切换上下文/ })).click();

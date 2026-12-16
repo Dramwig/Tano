@@ -780,10 +780,13 @@ test('tab widths animate when adding a tab to a full strip', async ({ page }) =>
   });
   expect(widths.during).toBeLessThan(widths.before);
   expect(widths.during).toBeGreaterThan(widths.after + 0.1);
-  for (const [index, sample] of widths.samples.entries()) {
+  // The snappy spring briefly narrows past the target before settling.
+  const overshoot = (widths.before - widths.after) * 0.045;
+  for (const sample of widths.samples) {
     expect(sample.scroll).toBe(0);
     expect(Math.abs(sample.x - widths.x)).toBeLessThan(0.1);
-    expect(sample.width).toBeLessThanOrEqual((widths.samples[index - 1]?.width ?? widths.before) + 0.1);
+    expect(sample.width).toBeLessThanOrEqual(widths.before + 0.2);
+    expect(sample.width).toBeGreaterThanOrEqual(widths.after - overshoot - 0.2);
   }
 });
 

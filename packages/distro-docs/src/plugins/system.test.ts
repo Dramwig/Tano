@@ -6,7 +6,7 @@ import '../kernel-host/factory/distro-manifest';
 import { WorkspacePluginHost } from '@tano.page/workbench/plugins/workspace-plugins';
 import { PluginExecutionHost } from '@tano.page/workbench/plugins/host';
 import type { LegacyMockPluginSandboxFactory as PluginSandboxFactory } from '@tano.page/workbench/plugins/kernel/plugin-sandbox-executor';
-import { systemPlugin, systemPluginIds } from '@tano.page/workbench/plugins/system';
+import { resolveSystemPlugin, systemPlugin, systemPluginIds } from '@tano.page/workbench/plugins/system';
 
 beforeEach(() => localStorage.clear());
 const policy = () => new WorkspacePluginHost(new ObjectTypeRegistry(), localStorage, 'device', systemPluginIds);
@@ -16,6 +16,7 @@ it.each([false, true])('loads the system plugin by default without changing work
   const workspace = await adapter.open(), create = vi.spyOn(adapter, 'create'), write = vi.spyOn(adapter, 'write');
   const host = policy();
   const installed = await host.loadWorkspace(adapter, workspace);
+  expect(systemPluginIds).toEqual(expect.arrayContaining(['presentation-preview', 'word-preview']));
   expect(installed).toHaveLength(systemPluginIds.length);
   for (const id of systemPluginIds) expect(installed.find(plugin => plugin.manifest.id === id)).toMatchObject({ system: true, enabled: true, authorized: true });
   expect(create).not.toHaveBeenCalled(); expect(write).not.toHaveBeenCalled();
@@ -50,8 +51,20 @@ it('ignores a portable same-ID package and executes only bundled bytes without r
   executor.sync(workspace, installed);
   const eager = installed.filter(({ manifest }) => manifest.manifestVersion === 2 &&
     (!manifest.activationEvents?.length || manifest.activationEvents.includes('onStartup')));
+  expect(factory).not.toHaveBeenCalled();
+  for (const item of eager) void executor.ensureActivated(item.manifest.id).catch(() => {});
   await vi.waitFor(() => expect(factory).toHaveBeenCalledTimes(eager.length));
   expect(factory.mock.calls.map(([source]) => source)).toContain(pkg.source);
   expect(repository.load).not.toHaveBeenCalled();
   executor.dispose(); host.dispose();
+});
+
+it('matches each deferred discovery manifest and digest against the shipped package', async () => {
+  const adapter = new DemoAdapter({ files: {} });
+  const host = policy();
+  for (const item of await host.loadWorkspace(adapter, await adapter.open())) {
+    await expect(resolveSystemPlugin(item.rule!)).resolves.toMatchObject({ manifest: item.manifest });
+    await expect(resolveSystemPlugin({ ...item.rule!, integrity: '0'.repeat(64) })).rejects.toThrow();
+  }
+  host.dispose();
 });

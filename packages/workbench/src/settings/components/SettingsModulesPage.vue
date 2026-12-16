@@ -45,7 +45,7 @@ const modules = computed(() => {
         id: item.id,
         name: item.name ?? item.id,
         description: item.description ?? '',
-        active: item.active,
+        active: item.active || !!item.deferred,
       }));
   }
   return listDistroTrustedModules(getDefaultDistroManifest(), {

@@ -48,6 +48,13 @@ function createNoopAssistantControllers(
       get fullscreenTabId() { return undefined; },
       get fullscreenPaneId() { return undefined; },
       isFullscreenTab: () => false,
+      connections: [],
+      connectionId: '',
+      connection: undefined,
+      sessions: [],
+      selectConnection: async () => { throw new Error(t('助手模块未启用')); },
+      canTranscribeApi: false,
+      transcribeAudio: async () => { throw new Error(t('助手模块未启用')); },
       get session() { return null; },
       setDisplayMode: () => {},
       exitFullscreen: () => {},
@@ -253,6 +260,11 @@ export function createWorkbenchServiceBridges(deps: ServiceBridgesDeps) {
     get workspaceWritable() {
       return contributions.service('plans')?.workspaceWritable ?? false;
     },
+    canEdit: (record) => contributions.service('plans')?.canEdit(record) ?? false,
+    setCompleted: (record, completed) => contributions.service('plans')?.setCompleted(record, completed)
+      ?? Promise.reject(new Error(t('计划模块未启用'))),
+    createPersonal: (draft) => contributions.service('plans')?.createPersonal(draft)
+      ?? Promise.reject(new Error(t('计划模块未启用'))),
     recordsFor: (scope) => contributions.service('plans')?.recordsFor(scope) ?? [],
     findEventByKey: (key) => contributions.service('plans')?.findEventByKey(key),
     extractDocumentSource: (record) => contributions.service('plans')?.extractDocumentSource(record),

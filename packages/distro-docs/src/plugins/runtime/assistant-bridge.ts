@@ -127,7 +127,7 @@ export function describeInstalledPluginsForAssistant(
         item.authorized &&
         !(item.scope === 'user' && item.personalCodePolicy === 'block') &&
         !!runtime &&
-        (runtime.status === 'running' || runtime.status === 'idle');
+        (runtime.status === 'running' || runtime.status === 'idle' || (item.system && runtime.status === 'loading'));
       return {
         id: manifest.id,
         name: manifest.name,

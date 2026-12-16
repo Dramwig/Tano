@@ -7,7 +7,7 @@ import { markdownDemoLocaleFromPath } from '@tano.page/workspace/markdown-demo-r
 import { initializePlatform, mobile } from '@tano.page/workbench/platform';
 import '@tano.page/workbench/styles.css';
 import { HttpPluginCatalog } from '@tano.page/workbench/plugins/catalog';
-import { createNativePluginConnections } from '@tano.page/workbench/plugins/native';
+import { createNativePluginConnections } from '@tano.page/workbench/distro/plugin-host';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { startDocumentPrintWindow } from '@tano.page/distro-docs/print-window';
 import { showWatchdogRecovery, startMainWebviewHeartbeat } from './distro/watchdog';

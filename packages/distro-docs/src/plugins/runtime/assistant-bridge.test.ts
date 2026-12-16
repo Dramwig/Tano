@@ -512,3 +512,33 @@ describe('Phase 2 end-to-end Assistant <-> Plugin bidirectional protocol & tano.
     }
   });
 });
+
+it('discovers a deferred read tool and activates the approved session on first invocation', async () => {
+  const adapter = new DemoAdapter({ files: { 'note.md': '# Hello' } });
+  setActivePinia(configureWorkbench(createPinia(), { adapter, native: false, mobile: false }));
+  const workspace = useWorkspaceStore();
+  workspace.attachPluginsRuntime(createWorkspacePluginsState);
+  sandboxBridge.onSend = message => {
+    if (message.type === 'invoke' && message.kind === 'assistant-tool' && message.name === 'list_cards') {
+      sandboxBridge.receive?.({ type: 'invoked', id: message.id, result: { cards: [] } });
+    }
+  };
+  try {
+    await workspace.initialize();
+    const manifest = makeAssistantPluginManifest({ activationEvents: ['onAssistantTool:list_cards'] });
+    const pkg = parsePluginPackage(JSON.stringify({ packageVersion: 1, manifest, source: TEST_AI_PLUGIN_SOURCE }));
+    await workspace.changePlugin({ install: manifest, package: pkg, scope: 'workspace' }, workspace.workspace!.id);
+    const installed = workspace.installedPlugins.find(item => item.manifest.id === manifest.id)!;
+    await workspace.authorizePlugin(manifest.id, installed.rule!.integrity, workspace.workspace!.id);
+    const state = () => workspace.pluginRuntime.find(item => item.id === manifest.id)?.status;
+    expect(state()).toBe('idle');
+    const catalog = compilePluginAssistantTools(workspace.installedPlugins, workspace.pluginRuntime, false);
+    expect(catalog.pluginTools.has(pluginAssistantWireName(manifest.id, 'list_cards'))).toBe(true);
+    expect(sandboxBridge.receive).toBeUndefined();
+    await expect(workspace.invokePluginAssistantTool(manifest.id, 'list_cards', { status: 'doing' }))
+      .resolves.toEqual({ cards: [] });
+    expect(state()).toBe('running');
+  } finally {
+    workspace.dispose();
+  }
+});

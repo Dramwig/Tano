@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+// ADR 0003 D7. The base API is experimental. Domain services follow the Core release.
+export const WORKBENCH_API_VERSION = '0.1.0' as const;
+export type { ObjectRecord } from '../contracts/workbench-session';
 export { createWorkbenchContributionRegistry, useWorkbenchContributions } from './registry';
 export type { WorkbenchContributionRegistry } from './registry';
 export {
@@ -39,6 +42,10 @@ export type {
   KnownWorkbenchServiceContribution,
   NavigationItem,
   PaneContentContext,
+  PersonalPlanDraft,
+  WorkbenchAssistantHandle,
+  WorkbenchAssistantService,
+  WorkbenchPlansService,
   TabViewContribution,
   ViewSlotContribution,
   WorkbenchContributionGroup,

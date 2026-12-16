@@ -23,7 +23,8 @@ import WorkspacePickerMenu from '../components/WorkspacePickerMenu.vue';
 
 export const WORKSPACE_CAPABILITY_NAMES = {
   session: 'workspace.session',
-  files: 'workspace.files',
+  // workspace.files is the existing filtered Markdown read contract of the host.
+  files: 'workspace.file-navigation',
   buffers: 'workspace.buffers',
   fileHandlers: 'workspace.file-handlers',
   trust: 'workspace.trust',

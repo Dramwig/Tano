@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { PluginManifest } from '@tano.page/protocol';
+import GraphHeaderItem from '../../objects/graph/GraphHeaderItem.vue';
+import GraphToolbarHost from '../../objects/graph/GraphToolbarHost.vue';
 import {
   DISTRO_MANIFEST_VERSION,
   FACTORY_CAPABILITY_NAMES,
@@ -147,7 +149,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       ],
       provides: [
         'workspace.session',
-        'workspace.files',
+        'workspace.file-navigation',
         'workspace.buffers',
         'workspace.file-handlers',
         'workspace.trust',
@@ -215,6 +217,11 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
     {
       id: 'tano.graph',
       groupId: 'graph',
+      preview: {
+        tabId: 'view:graph', commandId: 'workbench.graph', headerId: 'graph',
+        header: GraphHeaderItem, toolbar: GraphToolbarHost,
+      },
+      activation: 'on-demand',
       name: '关系图谱',
       description: '展示文档与对象之间的双向引用关系。',
       origin: 'factory',
@@ -273,6 +280,8 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
     {
       id: 'tano.folder-home',
       groupId: 'folder-home',
+      preview: { handlerId: 'folder-home', tabPrefix: 'directory:', renderWhileLoading: true },
+      activation: 'on-demand',
       name: '文件夹首页',
       description: '为文件夹提供 README / _index 首页视图。',
       origin: 'factory',
@@ -284,6 +293,8 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
     {
       id: 'tano.attachments',
       groupId: 'attachments',
+      preview: { handlerId: 'attachment-preview', tabPrefix: 'attachment:' },
+      activation: 'on-demand',
       name: '附件预览',
       description: '图片、PDF、音视频等工作区附件预览器。',
       origin: 'factory',
@@ -410,6 +421,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
     },
     {
       id: 'presentation-preview',
+      activation: 'after-first-paint',
       name: presentationManifest.name,
       description: presentationManifest.description,
       version: presentationManifest.version,
@@ -428,6 +440,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
     },
     {
       id: 'word-preview',
+      activation: 'after-first-paint',
       name: wordManifest.name,
       description: wordManifest.description,
       version: wordManifest.version,
@@ -446,6 +459,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
     },
     {
       id: 'import-source-markdown',
+      activation: 'on-demand',
       name: importSourceMarkdownManifest.name,
       description: importSourceMarkdownManifest.description,
       version: importSourceMarkdownManifest.version,
@@ -466,6 +480,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
     },
     {
       id: 'import-source-evernote',
+      activation: 'on-demand',
       name: importSourceEvernoteManifest.name,
       description: importSourceEvernoteManifest.description,
       version: importSourceEvernoteManifest.version,
@@ -486,6 +501,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
     },
     {
       id: 'import-source-documents',
+      activation: 'on-demand',
       name: importSourceDocumentsManifest.name,
       description: importSourceDocumentsManifest.description,
       version: importSourceDocumentsManifest.version,
@@ -506,6 +522,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
     },
     {
       id: 'import-source-accounts',
+      activation: 'on-demand',
       name: importSourceAccountsManifest.name,
       description: importSourceAccountsManifest.description,
       version: importSourceAccountsManifest.version,
@@ -526,6 +543,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
     },
     {
       id: 'import-source-siyuan',
+      activation: 'on-demand',
       name: importSourceSiyuanManifest.name,
       description: importSourceSiyuanManifest.description,
       version: importSourceSiyuanManifest.version,

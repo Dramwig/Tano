@@ -94,7 +94,7 @@
 
 ### W35-07 · 用真实工作区验收依赖图
 
-- [x] **W35-07**（前置：06）检查 [出厂清单](../../packages/workbench/src/kernel-host/factory/distro-manifest.ts) 与工作区、编辑器及其他消费模块的实际声明，补齐真实依赖。
+- [x] **W35-07**（前置：06）检查 [出厂清单](../../packages/distro-docs/src/kernel-host/factory/distro-manifest.ts) 与工作区、编辑器及其他消费模块的实际声明，补齐真实依赖。
 
 逐项区分底座贡献点 `workbench.*` 与领域服务 `workspace.*`。不要为了让示例通过给所有模块添加文件依赖。核对无工作区、仅编辑器和同页三种组合，明确各自可用入口与等待原因。
 
