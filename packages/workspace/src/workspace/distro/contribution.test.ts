@@ -164,7 +164,7 @@ describe('tano.workspace module (ADR 0003 D3 / W3)', () => {
     let unrelatedActivations = 0;
     const fileDependent: FactoryContributionDefinition = {
       id: 'graph-demo',
-      requires: ['workspace.files'],
+      requires: ['workspace.file-navigation'],
       create: () => ({
         commands: [
           {
@@ -247,7 +247,7 @@ describe('tano.workspace module (ADR 0003 D3 / W3)', () => {
       expect(kernel.inspect().modules.find((m) => m.manifest.id === 'tano.workspace')?.state).toBe('disposed');
       expect(kernel.inspect().modules.find((m) => m.manifest.id === 'tano.graph-demo')).toMatchObject({
         state: 'waiting',
-        missing: ['workspace.files'],
+        missing: ['workspace.file-navigation'],
       });
       // Unrelated module remains active and untouched!
       expect(kernel.inspect().modules.find((m) => m.manifest.id === 'tano.ssh-demo')?.state).toBe('active');

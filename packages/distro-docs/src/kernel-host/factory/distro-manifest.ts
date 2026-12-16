@@ -149,7 +149,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       ],
       provides: [
         'workspace.session',
-        'workspace.files',
+        'workspace.file-navigation',
         'workspace.buffers',
         'workspace.file-handlers',
         'workspace.trust',
