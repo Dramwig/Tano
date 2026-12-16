@@ -6,7 +6,7 @@ import { updateDistroDigests } from './distro-digests.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const source = resolve(root, 'examples/plugins/zotero-citations');
-const destination = resolve(root, 'packages/workbench/src/plugins/zotero-citations');
+const destination = resolve(root, 'packages/distro-docs/src/plugins/zotero-citations');
 
 const result = await buildPlugin(source);
 const rawManifest = JSON.parse(await readFile(resolve(source, 'manifest.json'), 'utf8'));

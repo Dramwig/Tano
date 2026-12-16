@@ -23,7 +23,7 @@ if (!['workbench', 'minimal', 'base'].includes(distroName)) {
 
 const baselinePath = resolve(
   root,
-  'packages/workbench/src/kernel-host/factory/__fixtures__/w35-distro-baseline.json',
+  'packages/distro-docs/src/kernel-host/factory/__fixtures__/w35-distro-baseline.json',
 );
 const snapshot = JSON.parse(readFileSync(baselinePath, 'utf8'));
 const pkgJson = JSON.parse(readFileSync(resolve(root, 'packages/workbench/package.json'), 'utf8'));

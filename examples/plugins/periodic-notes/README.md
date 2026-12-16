@@ -80,5 +80,5 @@ npm run typecheck:plugins
 npm run plugin:periodic-notes
 
 # 校验打包产物
-npm run plugin -- verify packages/workbench/src/plugins/periodic-notes/bundle.tano-plugin.json
+npm run plugin -- verify packages/distro-docs/src/plugins/periodic-notes/bundle.tano-plugin.json
 ```

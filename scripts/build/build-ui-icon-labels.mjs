@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { workspaceEmojiGroups, builtinWorkspaceIcons } from '../../packages/workbench/src/workspace/workspace-icons.ts';
+import { workspaceEmojiGroups, builtinWorkspaceIcons } from '../../packages/workspace/src/workspace/workspace-icons.ts';
 
 const require = createRequire(import.meta.url);
 const english = require('emojibase-data/en/data.json');

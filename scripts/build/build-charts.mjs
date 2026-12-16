@@ -7,7 +7,7 @@ import { updateDistroDigests } from './distro-digests.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const source = resolve(root, 'examples/plugins/charts');
-const destination = resolve(root, 'packages/workbench/src/plugins/charts');
+const destination = resolve(root, 'packages/distro-docs/src/plugins/charts');
 
 async function readLicenseText(directory) {
   const candidates = ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'license', 'LICENSE-MIT'];

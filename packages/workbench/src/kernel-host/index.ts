@@ -41,30 +41,21 @@ export {
   CAPABILITY_NAME_RE,
   DISTRO_MANIFEST_VERSION,
   FACTORY_CAPABILITY_NAMES,
-  createKernelDistroSandboxLoader,
-  createPluginV2DistroSandboxLoader,
   distroEntryDomain,
   distroEntryEnabledByDefault,
   findDistroSandboxModule,
-  isValidDistroDigest,
+  getDefaultDistroManifest,
+  getDefaultFactoryModuleLoaders,
   listDistroPluginV2Modules,
   listDistroSandboxModules,
   listDistroSystemPluginIds,
   listDistroTrustedModules,
   normalizeDistroRequirement,
+  registerDefaultDistro,
   resolveDefaultDistroManifest,
   resolveDistroModules,
   resolveDistroPlatform,
-  sha256HexBytes,
-  tanoBaseDistroComposed,
   tanoBaseDistroManifest,
-  tanoFactoryModuleLoaders,
-  tanoMinimalDistroComposed,
-  tanoMinimalDistroManifest,
-  tanoMinimalDistroOverlay,
-  tanoWorkbenchDistroComposed,
-  tanoWorkbenchDistroManifest,
-  tanoWorkbenchDistroOverlay,
   validateDistroManifest,
   type DistroCapabilityRequirement,
   type DistroManifest,
@@ -73,8 +64,16 @@ export {
   type DistroResolutionEnv,
   type DistroSandboxPackageFormat,
   type DistroSandboxPackageLoader,
+  type FactoryModuleLoaders,
   type LoadedDistroSandboxPackage,
-} from './factory/distro-manifest';
+  type RegisteredDefaultDistro,
+} from './factory/distro-manifest-schema';
+export {
+  createKernelDistroSandboxLoader,
+  createPluginV2DistroSandboxLoader,
+  isValidDistroDigest,
+  sha256HexBytes,
+} from './factory/sandbox-loader';
 export {
   composeDistro,
   DISTRO_OVERLAY_VERSION,
@@ -128,6 +127,4 @@ export {
   type UnifiedConvertedPluginPackage,
 } from '../plugins/runtime/kernel-plugin-bridge';
 export { factoryAgentSuite } from './agent-suite';
-export { factoryAgentChat } from './agent-chat';
 export { createSandboxWorkbench, sandboxWorkbenchCapabilities } from './sandbox-workbench';
-export { createClientConversation, type ClientConversation } from './sandbox-workbench/conversation';

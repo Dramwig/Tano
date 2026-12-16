@@ -7,7 +7,7 @@ import { updateDistroDigests } from './distro-digests.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const source = join(root, 'examples/plugins/mind-map');
-const destination = join(root, 'packages/workbench/src/plugins/mind-map');
+const destination = join(root, 'packages/distro-docs/src/plugins/mind-map');
 
 const result = await buildPlugin(source);
 const rawManifest = JSON.parse(await readFile(join(source, 'manifest.json'), 'utf8'));

@@ -76,10 +76,10 @@ const { showModal } = toRefs(modals);
 const compactPanes = computed(() => !isAuxiliaryWindow && mainCompactPanes.value);
 const assistantEnabled = computed(() => !!contributions.get('regions', 'assistant-panel'));
 const documentSidebarViews = computed(() =>
-  store.value.pluginViews.filter((view) => view.location === 'documentSidebar'),
+  store.value.pluginViews.filter((view: { location?: string }) => view.location === 'documentSidebar'),
 );
 const activeDocumentSidebarView = computed(() =>
-  documentSidebarViews.value.find((view) => view.key === store.value.activeDocumentPluginSidebar),
+  documentSidebarViews.value.find((view: { key: string }) => view.key === store.value.activeDocumentPluginSidebar),
 );
 
 function activeOverlayTabView(activeTabId: string) {
@@ -278,7 +278,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
                   :workspace-id="workspace.id"
                   :runtime="
                     store.pluginRuntime.find(
-                      (runtime) => runtime.id === activeOverlayTabView(pane.activeId)!.pluginId,
+                      (runtime: { id: string }) => runtime.id === activeOverlayTabView(pane.activeId)!.pluginId,
                     )
                   "
                   :execute="store.interactWithPlugin"

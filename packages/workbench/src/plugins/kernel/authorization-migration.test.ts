@@ -18,7 +18,7 @@ import {
   type PluginPermission,
   type Workspace,
 } from '@tano.page/protocol';
-import { DemoAdapter } from '../../workspace/adapter';
+import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { createWorkspaceModuleRuntime } from '../../kernel-host/workspace-modules/runtime';
 import {
   WORKSPACE_MODULE_TRUST_STORAGE_KEY,

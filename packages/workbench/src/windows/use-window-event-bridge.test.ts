@@ -4,7 +4,7 @@ import { createApp, shallowReactive, shallowRef } from 'vue';
 import type { WindowContext } from './context';
 import type { AuxiliaryEntry, useAuxiliaryWindows } from './manager';
 import { useWindowEventBridge } from './use-window-event-bridge';
-import type { useWorkspaceStore } from '../stores/workspace';
+import type { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 
 function createFakeWindowContext(id: string): {
   context: WindowContext;

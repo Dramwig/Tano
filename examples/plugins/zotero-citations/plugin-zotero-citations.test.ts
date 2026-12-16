@@ -813,7 +813,7 @@ describe('Cross-module capability test (another module calls citations.format vi
     const cache = new PluginPackageCache(storage);
 
     const bundleRaw = readFileSync(
-      resolve(__dirname, '../../../packages/workbench/src/plugins/zotero-citations/bundle.tano-plugin.json'),
+      resolve(__dirname, '../../../packages/distro-docs/src/plugins/zotero-citations/bundle.tano-plugin.json'),
       'utf8',
     );
     const providerPkg = parsePluginPackage(bundleRaw);
@@ -959,7 +959,7 @@ describe('Cross-module capability test (another module calls citations.format vi
 describe('Kernel stage -> swap -> faulty rollback verification', () => {
   it('stages and swaps a modified zotero-citations package, then rolls back a broken candidate to the previous version', async () => {
     const bundleRaw = readFileSync(
-      resolve(__dirname, '../../../packages/workbench/src/plugins/zotero-citations/bundle.tano-plugin.json'),
+      resolve(__dirname, '../../../packages/distro-docs/src/plugins/zotero-citations/bundle.tano-plugin.json'),
       'utf8',
     );
     const v1PluginPkg = parsePluginPackage(bundleRaw);

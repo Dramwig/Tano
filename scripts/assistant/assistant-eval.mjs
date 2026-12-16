@@ -98,8 +98,8 @@ async function main() {
   const sessionPath = resolve(options.session);
   if ((await stat(sessionPath)).size > 8_000_000) throw new Error('会话文件超过大小限制');
   const report = evaluateSession(JSON.parse(await readFile(sessionPath, 'utf8')), testCase, dataset.materials);
-  const engineFiles = ['packages/protocol/src/assistant.ts', 'packages/workbench/src/assistant/engine.ts',
-    'packages/workbench/src/assistant/store.ts', 'packages/workbench/src/assistant/transport.ts'];
+  const engineFiles = ['packages/protocol/src/assistant.ts', 'packages/distro-docs/src/assistant/engine.ts',
+    'packages/distro-docs/src/assistant/store.ts', 'packages/distro-docs/src/assistant/transport.ts'];
   report.implementationHashes = Object.fromEntries(await Promise.all(engineFiles.map(async path =>
     [path, sha256(await readFile(resolve(root, path)))])));
   report.datasetHash = sha256(await readFile(resolve(root, 'tests/assistant-eval/cases.json')));

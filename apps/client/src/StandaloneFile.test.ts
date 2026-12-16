@@ -2,14 +2,14 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, nextTick, type App } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
-import { printDocument } from '@tano.page/workbench/document-print';
+import { printDocument } from '@tano.page/distro-docs/document-print';
 import StandaloneFile from './StandaloneFile.vue';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({
   label: 'file-print-test', onCloseRequested: async () => () => {}, onFocusChanged: async () => () => {},
 }) }));
-vi.mock('@tano.page/workbench/document-print', () => ({ printDocument: vi.fn() }));
+vi.mock('@tano.page/distro-docs/document-print', () => ({ printDocument: vi.fn() }));
 vi.mock('@tano.page/editor', async () => {
   const { defineComponent, h } = await import('vue');
   return { default: defineComponent({ props: ['modelValue'], emits: ['update:modelValue'],

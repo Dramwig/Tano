@@ -3,13 +3,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
-import { workspaceEmojiGroups, workspaceBuiltinIconGroups } from '../../packages/workbench/src/workspace/workspace-icons.ts';
-import { workspaceEmojiCodepoint } from '../../packages/workbench/src/workspace/icons/workspace-emoji-codepoint.ts';
+import { workspaceEmojiGroups, workspaceBuiltinIconGroups } from '../../packages/workspace/src/workspace/workspace-icons.ts';
+import { workspaceEmojiCodepoint } from '../../packages/workspace/src/workspace/icons/workspace-emoji-codepoint.ts';
 
 const version = '17.0.3';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const sourceDir = join(root, 'packages/workbench/assets-src/twemoji');
-const target = join(root, 'packages/workbench/src/assets/emoji/twemoji');
+const target = join(root, 'packages/workspace/src/assets/emoji/twemoji');
 const prefix = `twemoji-${version}/`;
 const source = `https://github.com/jdecked/twemoji/tree/v${version}`;
 const archiveUrl = `https://codeload.github.com/jdecked/twemoji/zip/refs/tags/v${version}`;

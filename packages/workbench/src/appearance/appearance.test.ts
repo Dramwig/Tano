@@ -6,7 +6,7 @@ import { FileIconRegistry } from '../file-icons/registry';
 import { applyAppearance, applyTheme, readThemePreference, resolvedTheme } from './theme';
 import { WorkspacePluginHost } from '../plugins/workspace-plugins';
 import { ObjectTypeRegistry } from '@tano.page/protocol';
-import { DemoAdapter } from '../workspace/adapter';
+import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 
 const manifest: ObjectPluginManifest = { manifestVersion: 1, id: 'sample', name: '样例', version: '1.0.0', description: '', objectTypes: [], relationTypes: [],
   appearance: { version: 2, colors: [{ id: 'ink', label: '墨', light: { paper: '#fff' }, dark: { paper: '#123' } }],

@@ -25,7 +25,7 @@ it('rejects credential-bearing registries and invalid scopes', () => {
 });
 it('requires evidence for this exact clean stable commit before real publication', () => {
   const manifest = { format: 2, npmRegistry: 'https://registry.npmjs.org/', dirty: false, version: '0.8.2', sourceCommit: 'a'.repeat(40),
-    packages: ['kernel', 'protocol', 'markdown', 'editor', 'workbench', 'mcp'].map(name => ({ name: `@tano.page/${name}`, publishedName: `@tano.page/${name}`, version: '0.8.2' })),
+    packages: ['kernel', 'protocol', 'markdown', 'editor', 'workbench', 'workspace', 'distro-docs', 'mcp'].map(name => ({ name: `@tano.page/${name}`, publishedName: `@tano.page/${name}`, version: '0.8.2' })),
     native: { name: 'tano-native', version: '0.8.2' } };
   const evidence = { sourceCommit: manifest.sourceCommit, commands:
     ['npm run check', 'npm run test:native', 'npm run mcp:smoke', 'npm run core:registry:smoke'].map(command => ({ command, exitCode: 0 })) };

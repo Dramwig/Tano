@@ -6,7 +6,7 @@ import { updateDistroDigests } from './distro-digests.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const source = resolve(root, 'examples/plugins/typeset');
-const destination = resolve(root, 'packages/workbench/src/plugins/typeset');
+const destination = resolve(root, 'packages/distro-docs/src/plugins/typeset');
 
 const result = await buildPlugin(source);
 const rawManifest = JSON.parse(await readFile(resolve(source, 'manifest.json'), 'utf8'));

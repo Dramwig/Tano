@@ -34,7 +34,7 @@ vi.mock('@tano.page/workbench/distro', () => ({
     setEnableGroup: () => () => {},
   }),
 }));
-vi.mock('../../../packages/workbench/src/kernel-host/sandbox-workbench/conversation', () => ({
+vi.mock('../../../packages/distro-docs/src/kernel-host/sandbox-workbench/conversation', () => ({
   createClientConversation: () => ({ wrapExecutor: (executor: unknown) => executor, provide() {} }),
 }));
 vi.mock('../../../packages/workbench/src/kernel-host/factory/modules', () => ({
@@ -48,16 +48,16 @@ vi.mock('../../../packages/workbench/src/kernel-host/factory/modules', () => ({
     unload: async () => {},
   }),
 }));
-vi.mock('@tano.page/workbench/stores/workspace', () => ({
+vi.mock('@tano.page/workspace/stores/workspace', () => ({
   useWorkspaceStore: () => ({ workspace: null, documents: [] }),
 }));
-vi.mock('@tano.page/workbench/adapter', () => ({ native: true, NativeAdapter: class {} }));
+vi.mock('@tano.page/workspace/adapter', () => ({ native: true, NativeAdapter: class {} }));
 vi.mock('@tano.page/workbench/platform', () => ({ mobile: false, initializePlatform: app.platform }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: app.windowLabel }) }));
 vi.mock('@tano.page/workbench/styles.css', () => ({}));
 vi.mock('@tano.page/workbench/features', () => ({ isFeatureEnabled: app.feature, featureChannel: 'stable' }));
 vi.mock('@tano.page/workbench/settings-window', () => ({ settingsWindowRequest: () => undefined }));
-vi.mock('@tano.page/workbench/print-window', () => ({ startDocumentPrintWindow: app.print }));
+vi.mock('@tano.page/distro-docs/print-window', () => ({ startDocumentPrintWindow: app.print }));
 vi.mock('@tano.page/workbench/plugins/catalog', () => ({ HttpPluginCatalog: class {} }));
 vi.mock('@tano.page/workbench/plugins/native', () => ({
   createNativePluginServices: () => ({}), createNativePluginConnections: () => ({}),
@@ -65,7 +65,7 @@ vi.mock('@tano.page/workbench/plugins/native', () => ({
 // `start()` orchestration tests should not load the real agent.chat seed. Vitest's
 // CSS `?raw` transform intentionally returns an empty string, which cannot match
 // the production digest; kernel boot has its own integrity tests.
-vi.mock('@tano.page/workbench/kernel-host', () => ({
+vi.mock('@tano.page/distro-docs/kernel-host', () => ({
   bootKernelWorkbench: async (options: {
     root: HTMLElement;
     view: unknown;
@@ -123,7 +123,7 @@ vi.mock('@tano.page/workbench/kernel-host', () => ({
     };
   },
 }));
-vi.mock('@tano.page/workbench', () => ({ default: { name: 'Workbench' } }));
+vi.mock('@tano.page/distro-docs', () => ({ default: { name: 'Workbench' } }));
 vi.mock('./WorkspaceShell.vue', () => ({ default: { name: 'WorkspaceShell' } }));
 vi.mock('./StandaloneFile.vue', () => ({ default: { name: 'StandaloneFile' } }));
 vi.mock('@tano.page/workbench/desktop-window', () => ({ default: {} }));

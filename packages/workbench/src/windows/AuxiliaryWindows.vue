@@ -43,7 +43,7 @@ watch(() => entries.value.map(entry => {
   }
   const state = workbench.store.windowLayouts[entry.id];
   const active = state && layoutPanes(state.layout).find(pane => pane.id === state.activePaneId)?.activeId;
-  const tab = workbench.store.tabs.find(tab => tab.id === active);
+  const tab = workbench.store.tabs.find((tab: { id: string }) => tab.id === active);
   return { entry, title: tab ? workbench.detachedTitle(tab) + ' — Tano / 同页' : undefined };
 }), titles => {
   for (const { entry, title } of titles) {

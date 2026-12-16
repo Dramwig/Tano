@@ -9,7 +9,7 @@ async function openWithDesktopSettings(page) {
   await page.addInitScript(() => {
     if (window.top === window) localStorage.setItem('tano.preference.locale', 'zh-CN');
   });
-  await page.route('**/packages/workbench/src/shell/use-workbench.ts*', async route => {
+  await page.route('**/packages/distro-docs/src/shell/use-workbench.ts*', async route => {
     const response = await route.fetch();
     const source = await response.text();
     const body = source.replace('const tabsEnabled = native && !mobile;', 'const tabsEnabled = true;');

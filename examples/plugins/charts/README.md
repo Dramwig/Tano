@@ -145,7 +145,7 @@ options:
 npm run plugin:charts
 
 # 2. 校验包签名与清单
-npm run plugin -- verify packages/workbench/src/plugins/charts/bundle.tano-plugin.json
+npm run plugin -- verify packages/distro-docs/src/plugins/charts/bundle.tano-plugin.json
 npm run distro:digests:check
 
 # 3. 类型检查与单测 / 能力测试 / swap 与回滚验收

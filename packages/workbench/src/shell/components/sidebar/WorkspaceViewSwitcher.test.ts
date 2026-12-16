@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 import { createApp, h, reactive } from 'vue';
 import { createPinia } from 'pinia';
-import { plansContribution } from '../../../plans/distro/contribution';
-import { assistantContribution } from '../../../assistant/distro/contribution';
-import { pluginsContribution } from '../../../plugins/distro/contribution';
-import { useWorkspaceStore } from '../../../stores/workspace';
+import { plansContribution } from '@tano.page/distro-docs/plans/distro/contribution';
+import { assistantContribution } from '@tano.page/distro-docs/assistant/distro/contribution';
+import { pluginsContribution } from '@tano.page/distro-docs/plugins/distro/contribution';
+import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { useWorkbenchContributions } from '../../contributions/registry';
 import { expect, it, vi } from 'vitest';
 import WorkspaceViewSwitcher from './WorkspaceViewSwitcher.vue';
 import { registerWorkbenchStoreFactory } from '../../contracts/workbench-store';
-vi.mock('../../../stores/workspace', () => ({ useWorkspaceStore: () => state }));
+vi.mock('@tano.page/workspace/stores/workspace', () => ({ useWorkspaceStore: () => state }));
 registerWorkbenchStoreFactory(() => state);
-vi.mock('../../../assistant/store', () => ({ useAssistantStore: () => ({ available: true }) }));
+vi.mock('@tano.page/distro-docs/assistant/store', () => ({ useAssistantStore: () => ({ available: true }) }));
 const state = reactive({ workspaceSettings: { showPlugins: false, showPlan: true }, pluginViews: [] as object[], pluginCommands: [] as object[] });
 function createSwitcher() {
   const pinia = createPinia();

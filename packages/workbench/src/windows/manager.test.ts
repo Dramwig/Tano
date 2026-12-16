@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, nextTick, reactive } from 'vue';
 import { useAuxiliaryWindows } from './manager';
-import type { useWorkspaceStore } from '../stores/workspace';
+import type { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { newWindowLayout } from './layout';
 
 const fixture = vi.hoisted(() => ({

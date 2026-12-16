@@ -65,7 +65,7 @@ Tano 出厂沙箱模块（`origin: factory`，`domain: sandboxed`，默认不启
 npm run plugin:mind-map
 npm run typecheck:plugins
 npx vitest run examples/plugins/mind-map
-npm run plugin -- verify packages/workbench/src/plugins/mind-map/bundle.tano-plugin.json
+npm run plugin -- verify packages/distro-docs/src/plugins/mind-map/bundle.tano-plugin.json
 ```
 
 ## 已知限制

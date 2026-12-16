@@ -4,10 +4,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, markRaw, nextTick, reactive, ref } from 'vue';
 import type { App } from 'vue';
 import DesktopTabs from './DesktopTabs.vue';
-import ResourceIcon from '../../files/components/ResourceIcon.vue';
-import PluginIcon from '../../plugins/components/PluginIcon.vue';
+import ResourceIcon from '@tano.page/workspace/files/components/ResourceIcon.vue';
+import PluginIcon from '@tano.page/distro-docs/plugins/components/PluginIcon.vue';
 import { useWorkbenchContributions } from '../../shell/contributions/registry';
-import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
+import WorkspaceIcon from '@tano.page/workspace/workspace/components/WorkspaceIcon.vue';
 import WorkspacePanes from '../../shell/components/WorkspacePanes.vue';
 import { dockLayout, layoutPanes, newPane } from '../../shell/layout/pane-layout';
 import { finishedTabDrag, tabDragMetaType } from '../tab-docking';
@@ -38,7 +38,7 @@ const nativeEvents = vi.hoisted(() => ({
   emitTo: vi.fn(async (_label: string, _event: string, _payload: unknown) => {}),
 }));
 import { registerWorkbenchStoreFactory } from '../../shell/contracts/workbench-store';
-vi.mock('../../stores/workspace', () => ({ useWorkspaceStore: () => fixture.store }));
+vi.mock('@tano.page/workspace/stores/workspace', () => ({ useWorkspaceStore: () => fixture.store }));
 registerWorkbenchStoreFactory(() => fixture.store);
 vi.mock('../../platform/platform', () => platform);
 vi.mock('@tauri-apps/api/core', () => ({ invoke: nativeCore.invoke, isTauri: () => !!platform.nativeOs }));

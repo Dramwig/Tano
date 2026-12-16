@@ -2,7 +2,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import { ObjectTypeRegistry, bundledObjectPlugins, parsePluginPackage, parsePluginPolicy, parsePluginView, workspacePluginPath } from '@tano.page/protocol';
-import { DemoAdapter } from '../workspace/adapter';
+import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { WorkspacePluginHost } from './workspace-plugins';
 import { loadPluginPolicy, savePluginRule } from './catalog/policy';
 import { documentOverviewPlugin } from './example';

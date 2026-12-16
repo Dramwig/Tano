@@ -4,10 +4,10 @@ import { expect, it, vi } from 'vitest';
 import { ObjectTypeRegistry, type PluginAppearance } from '@tano.page/protocol';
 import { defaultFileIconTheme } from '../file-icons/default-theme';
 import { FileIconRegistry } from '../file-icons/registry';
-import { listDistroPluginV2Modules } from '../kernel-host/factory/distro-manifest';
+import { listDistroPluginV2Modules } from '@tano.page/distro-docs/kernel-host/factory/distro-manifest';
 import { installUserPlugin } from '../plugins/user-plugins';
 import { WorkspacePluginHost } from '../plugins/workspace-plugins';
-import { DemoAdapter } from '../workspace/adapter';
+import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { AppearanceController } from './appearance';
 import { createAppearanceOverrides } from './module-overrides';
 

@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 
 export default defineConfig({
   optimizeDeps: {
-    exclude: ['@tano.page/workbench'],
+    exclude: ['@tano.page/workbench', '@tano.page/workspace', '@tano.page/distro-docs'],
     // The dependency scanner does not crawl the excluded workbench (or the editor it
     // imports), so packages first loaded on demand were discovered only when used.
     // Vite then re-optimized and reloaded the whole page, losing in-memory state
@@ -44,7 +44,7 @@ export default defineConfig({
     host: process.env.TAURI_DEV_HOST || '127.0.0.1', port: 43841, strictPort: true,
     // Transform the startup path while Tauri compiles, rather than making the
     // first WebView navigation wait for the entire workbench module waterfall.
-    warmup: { clientFiles: ['./src/main.ts', './src/start.ts', '../../packages/workbench/src/App.vue'] },
+    warmup: { clientFiles: ['./src/main.ts', './src/start.ts', '../../packages/distro-docs/src/App.vue'] },
     watch: {
       // Tauri watches native sources itself; Rust build artifacts can be locked on Windows.
       ignored: ['**/src-tauri/**'],

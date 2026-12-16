@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { DemoAdapter } from '../workspace/adapter';
+import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { refreshWorkspace, subscribeBackgroundRefresh } from './background-refresh';
 
 const stops: (() => void)[] = [];

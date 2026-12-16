@@ -9,7 +9,7 @@ import { build } from 'esbuild';
 import { protocol } from '../plugin/plugin-build.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const digestsPath = join(root, 'packages/workbench/src/kernel-host/factory/distro-digests.json');
+const digestsPath = join(root, 'packages/distro-docs/src/kernel-host/factory/distro-digests.json');
 // Every built factory Plugin V2 bundle is discovered automatically, so parallel module work
 // never edits a shared list here.
 async function pluginV2Modules() {

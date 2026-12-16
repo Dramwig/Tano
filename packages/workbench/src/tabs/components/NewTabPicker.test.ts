@@ -6,7 +6,7 @@ import NewTabPicker from './NewTabPicker.vue';
 
 const fixture = vi.hoisted(() => ({ store: null as any }));
 import { registerWorkbenchStoreFactory } from '../../shell/contracts/workbench-store';
-vi.mock('../../stores/workspace', () => ({ useWorkspaceStore: () => fixture.store }));
+vi.mock('@tano.page/workspace/stores/workspace', () => ({ useWorkspaceStore: () => fixture.store }));
 registerWorkbenchStoreFactory(() => fixture.store);
 let app: App, root: HTMLDivElement, trigger: HTMLButtonElement;
 const close = vi.fn(),

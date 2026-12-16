@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { documentTabLabel } from './tab-label';
-import type { DocumentTab } from '../stores/workspace';
+import type { DocumentTab } from '@tano.page/workspace/stores/workspace';
 
 const tab: DocumentTab = {
   id: 'document', path: 'notes/窗口.md', blank: false, graph: false,

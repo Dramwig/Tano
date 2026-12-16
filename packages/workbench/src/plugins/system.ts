@@ -5,18 +5,32 @@ import {
   findDistroSandboxModule,
   listDistroPluginV2Modules,
   listDistroSystemPluginIds,
+  onDefaultDistroChanged,
 } from '../kernel-host/factory/distro-manifest-schema';
 
+const systemPluginIdsMutable: string[] = [];
+const factorySandboxPluginIdsMutable: string[] = [];
+
+function syncSystemPluginIds(): void {
+  systemPluginIdsMutable.splice(0, systemPluginIdsMutable.length, ...listDistroSystemPluginIds());
+  factorySandboxPluginIdsMutable.splice(
+    0,
+    factorySandboxPluginIdsMutable.length,
+    ...listDistroPluginV2Modules().map((entry) => entry.id),
+  );
+}
+
+syncSystemPluginIds();
+onDefaultDistroChanged(syncSystemPluginIds);
+
 /**
- * Factory sandboxed system plugin IDs derived directly from `tanoWorkbenchDistroManifest`.
+ * Factory sandboxed system plugin IDs derived directly from the active distro manifest.
  * Never supplied by a workspace manifest or external catalog.
  */
-export const systemPluginIds: readonly string[] = Object.freeze(listDistroSystemPluginIds());
+export const systemPluginIds: readonly string[] = systemPluginIdsMutable;
 
-/** All factory sandboxed Plugin V2 module IDs derived from `tanoWorkbenchDistroManifest`. */
-export const factorySandboxPluginIds: readonly string[] = Object.freeze(
-  listDistroPluginV2Modules().map((entry) => entry.id),
-);
+/** All factory sandboxed Plugin V2 module IDs derived from the active distro manifest. */
+export const factorySandboxPluginIds: readonly string[] = factorySandboxPluginIdsMutable;
 
 export function isFactorySandboxPluginId(id: string): boolean {
   return Boolean(findDistroSandboxModule(id)?.sandboxLoader?.format === 'plugin-v2');

@@ -3,7 +3,7 @@ import type { PluginPackage } from '../../packages/protocol/src';
 import { PluginPackageCache } from '@tano.page/workbench/plugins/packages';
 import { PluginExecutionHost, type PluginRuntimeState } from '../../packages/workbench/src/plugins/host';
 import { createNativePluginServices } from '../../packages/workbench/src/plugins/native';
-import PluginCustomView from '../../packages/workbench/src/plugins/components/views/PluginCustomView.vue';
+import PluginCustomView from '../../packages/distro-docs/src/plugins/components/views/PluginCustomView.vue';
 
 /** Real package/Worker/UI/IPC bridge; only the OS endpoint is a fixture. Native behavior has Rust tests. */
 export async function mountNative(pkg: PluginPackage) {

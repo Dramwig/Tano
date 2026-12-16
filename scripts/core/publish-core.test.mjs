@@ -42,7 +42,7 @@ it('keeps the dry run offline and previews the same Core distribution', async ()
   const run = vi.fn();
   const loadAuth = vi.fn();
   await expect(publishCore({ ...f, npmCli: '/npm.js', run, loadAuth })).resolves.toEqual(f.manifest);
-  expect(run).toHaveBeenCalledTimes(6);
+  expect(run).toHaveBeenCalledTimes(corePackages.length);
   for (const [, args] of run.mock.calls) expect(args).toEqual(expect.arrayContaining(['publish', '--dry-run']));
   expect(f.fetchImpl).not.toHaveBeenCalled();
   expect(loadAuth).not.toHaveBeenCalled();
@@ -61,7 +61,7 @@ it('retries a partial publication by skipping only identical existing versions',
   };
   await publishCore({ ...f, apply: true, npmCli: '/npm.js', run,
     fetchImpl: async url => url === protocolUrl ? new Response() : Response.json({ version: { checksum: f.manifest.native.sha256 } }) });
-  expect(published).toHaveLength(5);
+  expect(published).toHaveLength(corePackages.length - 1);
   expect(published.some(path => path.endsWith('protocol.tgz'))).toBe(false);
 });
 it('rejects a version collision before any remote writes', async () => {
@@ -140,7 +140,7 @@ it('publishes the complete set without passing the npm token to Cargo or enablin
       return 'dramwig';
     },
   });
-  expect(commands.filter(c => c.args[1] === 'publish')).toHaveLength(6);
+  expect(commands.filter(c => c.args[1] === 'publish')).toHaveLength(corePackages.length);
   expect(commands.some(c => c.command === 'cargo' && c.args[0] === 'publish')).toBe(true);
   expect(disposed).toBe(true);
 });

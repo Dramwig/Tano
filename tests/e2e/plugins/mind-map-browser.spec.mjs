@@ -55,7 +55,7 @@ test('mind-map factory module: code blocks, doc preview, .mindmap.md editing & u
 
   // 2. Enable built-in factory sandboxed mind-map module (same path as Marketplace installFromCatalog)
   const bundlePkg = JSON.parse(
-    await readFile(resolve('packages/workbench/src/plugins/mind-map/bundle.tano-plugin.json'), 'utf8'),
+    await readFile(resolve('packages/distro-docs/src/plugins/mind-map/bundle.tano-plugin.json'), 'utf8'),
   );
   await page.evaluate(async (pkg) => {
     const store = document

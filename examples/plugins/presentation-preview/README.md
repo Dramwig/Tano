@@ -11,5 +11,5 @@
 - 静态预览不播放动画/视频。字体缺失、复杂对象或引擎未覆盖的格式仍可能产生差异。
 
 构建：`npm run plugin:presentation`。生成的插件包在
-`packages/workbench/src/plugins/presentation-preview/bundle.tano-plugin.json`，
+`packages/distro-docs/src/plugins/presentation-preview/bundle.tano-plugin.json`，
 由应用作为系统插件加载，不通过导入更新。文件名显示在面包屑中，翻页和页码位于同一行右侧；打开文件、缩放、适应宽度和第三方许可收进右侧“…”菜单。
