@@ -128,7 +128,7 @@ M7（已完成：已移除 `agentKernel` 开关与旧启动分支，内核路径
 
 ADR 0002 自身实施范围已收口，仅保留一项按周期执行的弃用清理：
 
-1. **D6 兼容代理待移除**：`stores/plans.ts`、`stores/updates.ts`、`plugins/native.ts`、`kernel-host/kernel/plugin-trial-compat.ts`、`kernel-host/kernel/view-host.ts` 中的 `@deprecated` 代理，以及 `@tano/workbench/assistant/*` 等深层导出，需等 `Tano-cloud` 完成消费方迁移后，至少保留一个完整 Core 次版本周期再移除。
+1. **D6 兼容代理待移除**：`stores/plans.ts`、`stores/updates.ts`、`plugins/native.ts`、`distro-api/plugin-trial-compat.ts`、`kernel-host/kernel/view-host.ts` 中的 `@deprecated` 代理，以及 `@tano/workbench/assistant/*` 等深层导出，需等 `Tano-cloud` 完成消费方迁移后，至少保留一个完整 Core 次版本周期再移除。
 
 以下曾列出的业务拆分、性能门禁与过渡缺口已全部收口（2026-12-16 核实）：
 - ~~D5 桌面端冷启动未取证~~。2026-12-16 以 `core-v0.19.0` 为同机基线，`0a6ae20` 浏览器端交替 11 轮的工作区、编辑器就绪中位数分别为 409 ms（-30.8%）、615 ms（-3.8%）。Windows 本机复建 NSIS 包各 9 轮，窗口创建至编辑器就绪中位数为 1264 ms（+8.7%），仍在 10% 以内。见[冷启动预算](cold-start-budget.md)的逐轮数据及 0.20.1 对照。

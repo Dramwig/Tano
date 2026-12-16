@@ -81,6 +81,13 @@ export const assistantContribution: FactoryContributionDefinition = {
         createInlineController: (deps) => useInlineAssistant(deps as unknown as InlineAssistantDeps),
         createPerchDirective: () => butterflyPerchDirective(useButterflyController()),
         openPage: (storeArg, id, create) => openAssistantPage((storeArg ?? store) as typeof store, getAssistant(), id, create),
+        openForDocument(documentId, prompt) {
+          const assistant = getAssistant();
+          if (!documentId || !assistant.available || assistant.busy || assistant.applying || assistant.loading) return false;
+          assistant.open(documentId);
+          if (prompt !== undefined) assistant.prompt = prompt;
+          return true;
+        },
         preloadPanel: preloadAssistantPanel,
       }],
       commands: [{

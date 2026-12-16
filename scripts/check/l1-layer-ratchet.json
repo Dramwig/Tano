@@ -44,10 +44,6 @@
     "kernel-host/index.ts": [
       "plugins/runtime/kernel-plugin-bridge"
     ],
-    "kernel-host/kernel/plugin-trial-compat.ts": [
-      "plugins/kernel/capability-map",
-      "plugins/kernel/tano-worker-shim"
-    ],
     "kernel-host/sandbox-workbench/conversation.ts": [
       "assistant/conversation"
     ],

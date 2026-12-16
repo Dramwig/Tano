@@ -47,7 +47,7 @@
     "distro:digests:check": "node scripts/build/distro-digests.mjs --check",
     "distro:dump": "node scripts/distro/dump-distro.mjs",
     "test:native": "node scripts/dev/test-native.mjs",
-    "check": "npm run features:check && npm run version:check && npm run demo:check && npm run emoji:check && npm run typecheck && npm test && npm run build && npm run mcp:build && npm run docs:check && npm run distro:digests:check && npm run boundary:check && npm run structure:check && npm run appearance:check",
+    "check": "npm run features:check && npm run version:check && npm run demo:check && npm run emoji:check && npm run typecheck && npm test && npm run build && npm run mcp:build && npm run docs:check && npm run distro:digests:check && npm run distro:api:check && npm run boundary:check && npm run structure:check && npm run appearance:check",
     "mcp:build": "npm run build -w @tano.page/mcp",
     "mcp:start": "npm run start -w @tano.page/mcp",
     "mcp:smoke": "node scripts/smoke/mcp-smoke.mjs",
@@ -78,6 +78,8 @@
     "plugin:vscode-icons": "node --use-env-proxy scripts/build/build-vscode-icons.mjs",
     "features:check": "node scripts/dev/features-check.mjs",
     "kernel:example": "vite examples/kernel-distros/hello --host 127.0.0.1",
+    "distro:api:check": "node scripts/core/distro-api.mjs",
+    "distro:api:update": "node scripts/core/distro-api.mjs --update",
     "kernel:api:update": "node scripts/core/kernel/build.mjs --update"
   },
   "devDependencies": {

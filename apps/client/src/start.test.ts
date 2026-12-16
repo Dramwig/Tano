@@ -59,7 +59,7 @@ vi.mock('@tano.page/workbench/features', () => ({ isFeatureEnabled: app.feature,
 vi.mock('@tano.page/workbench/settings-window', () => ({ settingsWindowRequest: () => undefined }));
 vi.mock('@tano.page/workbench/print-window', () => ({ startDocumentPrintWindow: app.print }));
 vi.mock('@tano.page/workbench/plugins/catalog', () => ({ HttpPluginCatalog: class {} }));
-vi.mock('@tano.page/workbench/plugins/native', () => ({
+vi.mock('@tano.page/workbench/distro/plugin-host', () => ({
   createNativePluginServices: () => ({}), createNativePluginConnections: () => ({}),
 }));
 // `start()` orchestration tests should not load the real agent.chat seed. Vitest's

@@ -461,6 +461,7 @@ if (fs.existsSync(workbenchSrcDir) && fs.existsSync(l1RatchetPath)) {
   ]);
   const l1RootFiles = new Set(['App.vue', 'runtime.ts', 'features.ts']);
   const l1ForbiddenTopDirs = new Set([
+    'distro-api',
     'documents',
     'files',
     'workspace',
