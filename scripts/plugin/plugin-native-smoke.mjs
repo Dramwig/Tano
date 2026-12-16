@@ -135,7 +135,9 @@ try {
   const connection = page.locator('details[aria-label="插件服务连接"]');
   const expandConnections = async () => {
     await selectInstalledPlugins(page);
-    // Tab views no longer render a duplicate preview in the plugin center.
+    // An unopened factory tab remains idle after session restore. Request its normal on-demand activation.
+    await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__
+      .config.globalProperties.$pinia._s.get('workspace').ensurePluginActivated('github-importer'));
     // Wait for activation, then use the summary's keyboard action across layout changes.
     await expect.poll(() => page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').pluginRuntime.find(plugin => plugin.id === 'github-importer')?.status), { timeout: 30000 }).toBe('running');
     await connection.locator('summary').scrollIntoViewIfNeeded();
