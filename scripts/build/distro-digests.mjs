@@ -86,10 +86,29 @@ export async function computeDistroDigests() {
   return { version: 1, digests };
 }
 
+// The native connection provider cannot read factory declarations from workspace rules.
+// Derive its read-only policy from the same canonical packages and integrity pins.
+const policyPath = join(root, 'crates/tano-native/src/plugins/factory-connections.json');
+async function factoryConnections({ digests }) {
+  const result = {};
+  const { parsePluginPackage, canonicalPluginJson } = await protocol();
+  for (const id of await pluginV2Modules()) {
+    const file = join(root, 'packages/distro-docs/src/plugins', id, 'bundle.tano-plugin.json');
+    const pkg = parsePluginPackage(await readFile(file, 'utf8'));
+    const { manifest } = pkg;
+    if (!manifest.permissions?.includes('connections')) continue;
+    if (manifest.id !== id || manifest.manifestVersion !== 2 || manifest.apiVersion !== 1 ||
+        sha256(canonicalPluginJson(pkg)) !== digests[id]) throw new Error(`Invalid factory connection pin: ${id}`);
+    result[id] = { integrity: digests[id], origins: manifest.networkOrigins };
+  }
+  return JSON.stringify(result, null, 2) + '\n';
+}
+
 /** Rewrites the pinned digest file; build scripts call this after regenerating a bundle. */
 export async function updateDistroDigests() {
   const next = await computeDistroDigests();
   await writeFile(digestsPath, JSON.stringify(next, null, 2) + '\n');
+  await writeFile(policyPath, await factoryConnections(next));
   return next;
 }
 
@@ -98,6 +117,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const expected = JSON.parse(await readFile(digestsPath, 'utf8'));
     const actual = await computeDistroDigests();
     const stale = [...new Set([...Object.keys(actual.digests), ...Object.keys(expected.digests)])].filter((id) => expected.digests?.[id] !== actual.digests[id]);
+    if ((await readFile(policyPath, 'utf8')).replaceAll('\r\n', '\n') !== await factoryConnections(actual))
+      stale.push('native factory connection policy');
     if (stale.length) {
       console.error(`Pinned distro digests are stale for: ${stale.join(', ')}. Run npm run distro:digests.`);
       process.exit(1);

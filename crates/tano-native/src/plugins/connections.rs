@@ -35,7 +35,48 @@ fn call(
     app.state::<PluginNativeState>()
         .begin_control(window.label(), request_id)
 }
+// Reserved factory IDs must never fall back to a same-name workspace declaration.
+// This only checks the declared capability. The vault still binds user consent to the
+// workspace, content digest, origin, method and path.
+fn factory_policy(plugin: &str, integrity: &str, origin: &str) -> Result<Option<String>, String> {
+    const PINS: &[u8] = include_bytes!("factory-connections.json");
+    let pins: Value = serde_json::from_slice(PINS).map_err(|_| "出厂插件连接规则无效")?;
+    let Some(pin) = pins.get(plugin) else {
+        return Ok(None);
+    };
+    if pin["integrity"].as_str() != Some(integrity)
+        || !pin["origins"]
+            .as_array()
+            .is_some_and(|origins| origins.iter().any(|o| o.as_str() == Some(origin)))
+    {
+        return Err("此插件版本没有当前能力授权".into());
+    }
+    Ok(Some(crate::storage::hash(PINS)))
+}
+
+#[test]
+fn factory_connections_pin_the_exact_package_and_service() {
+    let pins: Value = serde_json::from_str(include_str!("factory-connections.json")).unwrap();
+    for (id, service) in [
+        ("github-importer", "https://api.github.com"),
+        ("zotero-citations", "https://api.zotero.org"),
+    ] {
+        let digest = pins[id]["integrity"].as_str().unwrap();
+        assert!(factory_policy(id, digest, service).unwrap().is_some());
+        assert!(factory_policy(id, &"0".repeat(64), service).is_err());
+        assert!(factory_policy(id, digest, "https://other.example").is_err());
+    }
+    assert!(
+        factory_policy("other-plugin", &"a".repeat(64), "https://api.github.com")
+            .unwrap()
+            .is_none()
+    );
+}
+
 pub(crate) fn policy(session: &crate::Session, config: &types::Config) -> Result<String, String> {
+    if let Some(pin) = factory_policy(&config.plugin_id, &config.integrity, &config.origin)? {
+        return Ok(pin);
+    }
     super::plugin_native::policy_for(
         &session.root,
         &config.plugin_id,
