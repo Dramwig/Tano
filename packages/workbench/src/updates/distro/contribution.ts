@@ -1,16 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
+import { defineAsyncComponent } from 'vue';
 import { t } from '../../i18n/i18n';
 import type { FactoryContributionDefinition } from '../../shell/contributions/types';
 import { useUpdatesStore } from '../store';
 import SidebarUpdateHost from './SidebarUpdateHost.vue';
 
+const UpdatePanel = defineAsyncComponent(() => import('../components/UpdatePanel.vue'));
+
 export const updatesContribution: FactoryContributionDefinition = {
   id: 'updates',
   create: ({ pinia, native, mobile }) => {
-    if (!native || mobile) return;
+    if (!native || mobile) {
+      return {
+        regions: [{ id: 'settings-update-panel', component: UpdatePanel }],
+      };
+    }
     const updates = useUpdatesStore(pinia);
     return {
-      regions: [{ id: 'sidebar-update-button', component: SidebarUpdateHost }],
+      regions: [
+        { id: 'sidebar-update-button', component: SidebarUpdateHost },
+        { id: 'settings-update-panel', component: UpdatePanel },
+      ],
       services: [{
         id: 'updates',
         get state() { return updates.state; },
@@ -33,7 +43,8 @@ export const updatesContribution: FactoryContributionDefinition = {
       }],
     };
   },
-  activate: ({ pinia }) => {
+  activate: ({ pinia, native, mobile }) => {
+    if (!native || mobile) return;
     const updates = useUpdatesStore(pinia);
     void updates.initialize();
     return () => {

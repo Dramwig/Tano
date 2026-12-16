@@ -56,8 +56,6 @@ describe('markdownEditorContribution lifecycle', () => {
 
     // Unloaded: no markdown editor handler, inspector, tools, outline, or command source.
     expect(registry.get('fileHandlers', 'editor.markdown')).toBeUndefined();
-    expect(registry.get('resources', 'file')).toBeUndefined();
-    expect(registry.get('buffers', 'editor.markdown.documents')).toBeUndefined();
     expect(registry.get('regions', 'document-inspector')).toBeUndefined();
     expect(registry.get('regions', 'editor-tools')).toBeUndefined();
     expect(registry.get('viewToolbarItems', 'source-mode')).toBeUndefined();
@@ -69,8 +67,6 @@ describe('markdownEditorContribution lifecycle', () => {
     // Load: all markdown editor contributions register.
     await loader.start();
     expect(registry.get('fileHandlers', 'editor.markdown')).toBeDefined();
-    expect(registry.get('resources', 'file')).toBeDefined();
-    expect(registry.get('buffers', 'editor.markdown.documents')).toBeDefined();
     expect(registry.get('regions', 'document-inspector')).toBeDefined();
     expect(registry.get('regions', 'editor-tools')).toBeDefined();
     expect(registry.get('viewToolbarItems', 'markdown-reveal')).toBeDefined();

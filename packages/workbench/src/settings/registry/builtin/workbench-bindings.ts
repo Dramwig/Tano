@@ -17,7 +17,7 @@ import { useHelpPreferences } from '../../../help/help-guidance';
 import { setUiLocale, uiLocale } from '../../../i18n/i18n';
 import type { ToolbarMode } from '../../../shell/layout/toolbar-preference';
 import type { ShortcutBindings } from '../../../shell/navigation/shortcuts';
-import type { WorkspaceSettings, WorkspaceSettingsPatch } from '../../../workspace/workspace-settings';
+import type { WorkspaceSettings, WorkspaceSettingsPatch } from '../../../shell/contracts/workspace-settings';
 import type { BuiltinSettingsBindings } from './index';
 
 export interface WorkbenchBuiltinSettingsSource {

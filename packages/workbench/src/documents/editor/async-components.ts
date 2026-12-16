@@ -17,3 +17,6 @@ export const CodeEditor = loadingComponent(() => import('@tano/editor/code-edito
 export const EditorTools = defineAsyncComponent(
   () => import('../../shell/components/toolbar/EditorTools.vue'),
 );
+export const DocumentComments = defineAsyncComponent(
+  () => import('../components/review/DocumentComments.vue'),
+);

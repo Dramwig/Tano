@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import type { ReferenceTarget, WorkspaceObject } from '@tano/protocol';
 import { referenceKey } from '@tano/protocol';
-import { contentReferences } from '../objects/content-references';
+import { contentReferences } from '@tano/editor/content-references';
 import { helpChecklist, selectHelpLesson, type HelpAvailability, type HelpChecklistId, type HelpContext, type HelpLessonCursor } from './help-content';
 import { helpMarkdownSnapshot, markdownMilestones, newMarkdownMilestones, planMilestones } from './help-milestones';
 

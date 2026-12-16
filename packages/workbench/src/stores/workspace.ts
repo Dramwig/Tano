@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, ref } from 'vue';
 import { defineStore } from 'pinia';
+import { registerWorkbenchStoreFactory } from '../shell/contracts/workbench-store';
 import {
   FileRegistry,
   type DataTable,
@@ -721,3 +722,5 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     report,
   };
 });
+
+registerWorkbenchStoreFactory((pinia) => useWorkspaceStore(pinia));

@@ -4,6 +4,7 @@ import type {
   CapabilityEffects,
   CapabilityHandleFactory,
   ModuleContext,
+  ModuleOrigin,
 } from '@tano/kernel';
 import type {
   AssistantSource,
@@ -15,6 +16,7 @@ import type {
   ReferenceTarget,
 } from '@tano/protocol';
 import type { Component, ObjectDirective, Ref, ShallowRef } from 'vue';
+import type { AttachmentService } from '../contracts/attachments';
 import type {
   BufferConflictDescription,
   BufferDescriptor,
@@ -48,7 +50,7 @@ export interface AgentToolContribution {
 import type { SettingsPage, WorkbenchView, WorkbenchViewTab } from '../../runtime';
 import type { SettingsSnapshot } from '../../settings/settings-window';
 import type { SettingsSectionDefinition, TrustedSettingDefinition } from '../../settings/registry';
-import type { DocumentTab, ObjectRecord, OpenDocument } from '../../stores/workspace-types';
+import type { DocumentTab, ObjectRecord, OpenDocument } from '../contracts/workbench-session';
 import type { useWorkspaceStore } from '../../stores/workspace';
 import type { UiTreeSubtreeProvider } from '../../ui-tree/registry';
 import type { WorkbenchUiTreeBindingDeps } from '../../ui-tree/workbench-binding';
@@ -338,10 +340,10 @@ export interface WorkbenchInlineAssistantController {
 export interface WorkbenchAssistantService {
   readonly id: 'assistant';
   readonly assistant: WorkbenchAssistantHandle;
-  setupShellControllers(store: ReturnType<typeof useWorkspaceStore>): WorkbenchAssistantShellControllers;
+  setupShellControllers(store: unknown): WorkbenchAssistantShellControllers;
   createInlineController(deps: Record<string, unknown>): WorkbenchInlineAssistantController;
   createPerchDirective(): ObjectDirective<HTMLElement, WorkbenchButterflyPerch | undefined>;
-  openPage(store: ReturnType<typeof useWorkspaceStore>, id?: string, create?: boolean): void;
+  openPage(store: unknown, id?: string, create?: boolean): void;
   preloadPanel(): Promise<void>;
 }
 
@@ -394,6 +396,22 @@ export interface WorkbenchTemplatesService {
   listVariableProviders(): readonly string[];
 }
 
+export interface WorkbenchEditorInputRulesService {
+  readonly id: 'editor-input-rules';
+  bindDeclarativeRules(
+    moduleId: string,
+    moduleName: string,
+    origin: ModuleOrigin,
+    rawRules: readonly unknown[],
+  ): (() => void) | undefined;
+  bindFallbackChineseInput(): Promise<(() => void) | undefined>;
+}
+
+export interface WorkbenchWorkspaceAttachmentsService {
+  readonly id: 'workspace-attachments';
+  readonly nativeAttachments: AttachmentService;
+}
+
 export interface WorkbenchCustomService {
   readonly id: string;
   readonly [key: string]: unknown;
@@ -405,7 +423,9 @@ export type KnownWorkbenchServiceContribution =
   | WorkbenchPlansService
   | WorkbenchPluginsService
   | WorkbenchAssistantService
-  | WorkbenchTemplatesService;
+  | WorkbenchTemplatesService
+  | WorkbenchEditorInputRulesService
+  | WorkbenchWorkspaceAttachmentsService;
 
 export type WorkbenchServiceContribution =
   | KnownWorkbenchServiceContribution

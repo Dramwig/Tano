@@ -1,5 +1,4 @@
 import { computed, type Ref } from 'vue';
-import { storeToRefs } from 'pinia';
 import {
   isDataTableFilePath,
   isMarkdown,
@@ -8,16 +7,17 @@ import {
 } from '@tano/protocol';
 import { ASSISTANT_TAB_ID } from '../stores/ports/workspace-assistant-port';
 import { CALENDAR_TAB_ID, isTableTab, PLUGINS_TAB_ID } from '../shell/navigation/view-tabs';
-import { GRAPH_TAB_ID } from '../documents/document-graph';
+import type { WorkbenchHelpStorePort } from '../shell/contracts/workbench-store';
 import type { HelpAvailability, HelpContext } from '../help/help-content';
 import type { WorkbenchExtensions } from '../runtime';
 import { SETTINGS_TAB_ID } from '../settings/settings-tab';
 import type { WorkbenchAssistantHandle, WorkbenchPlansService } from '../shell/contributions/types';
 import { useWorkbenchContributions } from '../shell/contributions/registry';
-import type { useWorkspaceStore } from '../stores/workspace';
+
+const GRAPH_TAB_ID = 'view:graph';
 
 export interface WorkbenchHelpDeps {
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: WorkbenchHelpStorePort;
   assistant: WorkbenchAssistantHandle;
   plans: WorkbenchPlansService;
   workspaceAdapter: WorkspaceAdapter;
@@ -80,7 +80,11 @@ export function useWorkbenchHelp(deps: WorkbenchHelpDeps) {
     draggedEntry,
     updateLock,
   } = deps;
-  const { workspace, active, activeId, fatal, busy } = storeToRefs(store);
+  const workspace = computed(() => store.workspace);
+  const active = computed(() => store.active);
+  const activeId = computed(() => store.activeId);
+  const fatal = computed(() => store.fatal);
+  const busy = computed(() => store.busy);
   const contributions = useWorkbenchContributions();
 
   const noteCount = computed(

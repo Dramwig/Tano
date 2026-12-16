@@ -1,13 +1,9 @@
 import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano/protocol';
 import { capabilityPath, defaultCapabilities, parseCapabilities } from '@tano/editor/runtime';
 import type { WorkspaceCapabilities } from '@tano/editor/runtime';
+import type { CapabilityPatch } from '../shell/contracts/workspace-settings';
 
-export type CapabilityPatch =
-  | { feature: keyof WorkspaceCapabilities['features']; enabled: boolean }
-  | { markdownDialect: WorkspaceCapabilities['markdownDialect'] }
-  | { mathRecognition: WorkspaceCapabilities['mathRecognition'] }
-  | { mathSyntax: WorkspaceCapabilities['mathSyntax'] }
-  | { bulletListMarker: WorkspaceCapabilities['bulletListMarker'] };
+export type { CapabilityPatch };
 // Page width is a page property (YAML `width`); legacy `pageWidthLimits` are preserved, never written.
 
 export async function loadCapabilities(adapter: WorkspaceAdapter, workspace: Workspace) {

@@ -24,51 +24,20 @@ import type {
   ModuleVersion,
   SandboxExecutor,
 } from '@tano/kernel';
-import type { CapabilityBridge } from '../../kernel-host/factory/capability-bridge';
+import type {
+  PluginNativeContext,
+  PluginRuntimeServices,
+  PluginSettingsRuntimeBridge,
+} from '../../stores/ports/workspace-plugins-port';
 import type { InstalledObjectPlugin } from '../workspace-plugins';
-import type { PluginCatalogProvider } from '../catalog/catalog';
-import type { PluginPackageRepository } from '../catalog/packages';
 import type { PluginViewHeader } from '../runtime/view-header';
 import type { PluginKernelSessionView } from './plugin-rpc-capabilities';
 
-export interface PluginSettingsRuntimeBridge {
-  get(pluginId: string, schema?: readonly PluginSettingField[], key?: string): unknown;
-  set(
-    pluginId: string,
-    schema: readonly PluginSettingField[] | undefined,
-    key: string,
-    value: unknown,
-  ): Promise<void>;
-}
-
-export interface PluginRuntimeServices {
-  principal?: string;
-  host?: PluginHostEnvironment;
-  repository?: PluginPackageRepository;
-  catalog?: PluginCatalogProvider;
-  connections?: PluginConnectionProvider;
-  /** Owner-facing host administration. Never exposed to executable plugin code. */
-  automations?: PluginAutomationProvider;
-  /** Trusted host integrations, explicitly named in a package and device authorization. */
-  native?: Record<string, (args: unknown, context: PluginNativeContext) => Promise<unknown>>;
-  /** Optional host settings service bridge for scope-aware tano.settings.* RPCs. */
-  settings?: PluginSettingsRuntimeBridge;
-  /** Optional unified kernel approval presenter (defaults to `createApprovalPresenter`). */
-  approve?: ApprovalPresenter;
-  /** Host runtime mode ('local' | 'web' | 'demo') used for workspace settings permission checks. */
-  hostMode?: 'demo' | 'web' | 'local';
-  /** Optional trusted <-> sandbox capability bridge bound to the workbench kernel host. */
-  capabilityBridge?: CapabilityBridge;
-  /** Lazy getter resolving the workbench capability bridge when created after the workspace store. */
-  getCapabilityBridge?: () => CapabilityBridge | undefined;
-}
-
-export interface PluginNativeContext {
-  workspaceId: string;
-  pluginId: string;
-  integrity: string;
-  signal: AbortSignal;
-}
+export type {
+  PluginNativeContext,
+  PluginRuntimeServices,
+  PluginSettingsRuntimeBridge,
+};
 
 export interface PluginRuntimeState {
   id: string;

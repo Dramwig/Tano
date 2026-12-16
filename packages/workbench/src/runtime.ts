@@ -3,14 +3,12 @@ import type { Pinia } from 'pinia';
 import type { Component } from 'vue';
 import type { WorkspaceAdapter, AssistantTransport, WorkspaceObject, Workspace, FileEntry, SettingsGroupId } from '@tano/protocol';
 import type { EditorExtension } from '@tano/editor/extension';
-import type { ObjectStorage } from './objects/workspace-objects';
-import type { CommentAuthor } from './workspace/workspace-comments';
-import type { AttachmentService } from './files/attachments';
+import type { CommentAuthor } from '@tano/protocol/workspace-comments';
+import type { AttachmentService, DocumentSyncStatus } from './shell/contracts/attachments';
+import type { ImportAccountHost, ObjectStorage } from './shell/contracts/workbench-session';
 import type { SettingsPageId } from './settings/settings-window';
-import type { PluginRuntimeServices } from './plugins/host';
-import type { ImportAccountHost } from './import/account/types';
+import type { PluginRuntimeServices } from './stores/ports/workspace-plugins-port';
 import type { WorkspaceImportWriter } from './stores/ports/workspace-import-port';
-import type { DocumentSyncStatus } from './documents/document-status';
 import type { WorkbenchKernelBridge } from './kernel/bridge';
 
 export type { WorkbenchKernelBridge } from './kernel/bridge';
@@ -296,26 +294,8 @@ export function resolveWorkbenchUiTreeHost(
 }
 export function configureWorkbench(pinia: Pinia, runtime: WorkbenchRuntime) {
   if (runtimes.has(pinia)) throw new Error('工作台实例已配置；切换存储请创建新实例');
-  const defaultImportWriter: WorkspaceImportWriter = async (
-    adapter,
-    prepared,
-    folderName,
-    expectedWorkspaceId,
-    options,
-  ) => {
-    const { writeWorkspaceImport } = await import('./import/workspace-import');
-    return writeWorkspaceImport(adapter, prepared, folderName, expectedWorkspaceId, options);
-  };
-  runtimes.set(pinia, {
-    ...runtime,
-    importWriter: runtime.importWriter ?? defaultImportWriter,
-  });
+  runtimes.set(pinia, { ...runtime });
   if (runtime.documentCoverBaseUrl) customCoverBaseUrlCount++;
-  if (runtime.native && !runtime.mobile) {
-    void import('./assistant/agents/live-bridge')
-      .then(mod => mod.startDesktopLiveBridge(pinia))
-      .catch(() => {});
-  }
   return pinia;
 }
 export function configureWorkbenchWithCloudExtension(

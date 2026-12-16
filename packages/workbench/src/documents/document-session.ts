@@ -1,20 +1,8 @@
 import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano/protocol';
 import { mergeMarkdown } from '@tano/markdown';
-import type { DocumentLayoutState } from '../workspace/workspace-document-layout';
+import type { OpenDocument } from '../shell/contracts/workbench-session';
 
-export interface OpenDocument {
-  id: string;
-  path: string;
-  format?: 'markdown' | 'code';
-  content: string;
-  base: FileSnapshot;
-  saving: boolean;
-  creating?: boolean;
-  missing: boolean;
-  conflict?: { copyPath: string; disk: FileSnapshot };
-  error?: string;
-  tableLayout?: DocumentLayoutState;
-}
+export type { OpenDocument };
 
 export function conflictCopyPath(path: string, stamp = `${new Date().toISOString().replace(/[:.]/g, '-')}-${crypto.randomUUID().slice(0, 6)}`): string {
   if (/\.(md|markdown)$/i.test(path)) {

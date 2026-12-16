@@ -1,8 +1,13 @@
 import { t } from '../i18n/i18n';
 import { splitFrontmatter } from '@tano/editor/syntax';
-import { frontmatterValue, removeFrontmatterProperty, updateFrontmatterProperty } from '@tano/editor/frontmatter-display';
+import { removeFrontmatterProperty, updateFrontmatterProperty } from '@tano/editor/frontmatter-display';
+import {
+  appearanceProperty,
+  appearanceText,
+  type AppearanceProperty,
+} from '../appearance/frontmatter-text';
 
-export type AppearanceProperty = 'icon' | 'cover';
+export { appearanceProperty, appearanceText, type AppearanceProperty };
 
 export const documentCovers = [
   { value: 'tano:coral', get label() { return t('珊瑚红'); }, background: '#e95b59' },
@@ -22,17 +27,6 @@ export const documentCovers = [
   { value: 'tano:aurora', get label() { return t('极光'); }, background: 'linear-gradient(145deg, #665bc6, #a952a0 50%, #df5274)' },
   { value: 'tano:coast', get label() { return t('海岸'); }, background: 'linear-gradient(145deg, #255979, #639aa7 50%, #ddd2b9)' },
 ] as const;
-
-export function appearanceProperty(markdown: string, key: AppearanceProperty) {
-  return frontmatterValue(splitFrontmatter(markdown).prefix, key);
-}
-
-export function appearanceText(markdown: string, key: AppearanceProperty): string {
-  try {
-    const property = appearanceProperty(markdown, key);
-    return property?.kind === 'text' ? property.value : '';
-  } catch { return ''; }
-}
 
 /** Apply to the latest Markdown, preserving independent edits and rejecting a stale field. */
 export function updateAppearance(markdown: string, key: AppearanceProperty, value: string,

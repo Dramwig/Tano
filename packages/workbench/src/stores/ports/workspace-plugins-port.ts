@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed, effectScope, ref, shallowRef, type ComputedRef, type Ref, type ShallowRef } from 'vue';
+import type { ApprovalPresenter } from '@tano/kernel';
 import type { WorkspaceCapabilities } from '@tano/editor/runtime';
 import type {
   FileEntry,
@@ -11,11 +12,13 @@ import type {
   PluginAiStructuredResult,
   PluginAssistantContextProviderDefinition,
   PluginAssistantToolDefinition,
+  PluginAutomationProvider,
   PluginCatalogRelease,
   PluginCodeBlockRendererDefinition,
   PluginCommandDefinition,
   PluginConnection,
   PluginConnectionInput,
+  PluginConnectionProvider,
   PluginEditorDecoration,
   PluginFileHandlerDefinition,
   PluginFileHandlerMode,
@@ -28,6 +31,7 @@ import type {
   PluginPackage,
   PluginPackageUsage,
   PluginReleaseCatalog,
+  PluginSettingField,
   PluginSlashCommandDefinition,
   PluginStatusBarItem,
   PluginUiBundle,
@@ -46,11 +50,63 @@ import type {
   WorkspaceRelation,
 } from '@tano/protocol';
 import type { PluginViewHeader } from '@tano/protocol/plugin-sdk';
-import type { useDocumentIndex } from '../../documents/document-index';
-import type { OpenDocument } from '../../documents/document-session';
+import type { CapabilityBridge } from '../../kernel-host/factory/capability-bridge';
+import type { DocumentIndexPort, ObjectRecord, OpenDocument } from '../../shell/contracts/workbench-session';
 import { resolveOverlayExtension, type WorkbenchOverlaySnapshot, type WorkbenchRuntime } from '../../runtime';
-import type { ObjectRecord } from '../../workspace/object-record';
 import type { WorkspaceDataTableRecordLike } from './workspace-data-table-port';
+
+export interface PluginPackageRepository {
+  load(workspaceId: string, integrity: string, signal: AbortSignal): Promise<string>;
+  publish(workspaceId: string, integrity: string, content: string): Promise<void>;
+  usage?(workspaceId: string): Promise<PluginPackageUsage>;
+  remove?(workspaceId: string, integrity: string): Promise<void>;
+}
+
+/** Supplied by the product host, never by a workspace or an executing plugin. */
+export interface PluginCatalogProvider {
+  readonly source: string;
+  list(signal: AbortSignal): Promise<PluginReleaseCatalog>;
+  download(release: PluginCatalogRelease, signal: AbortSignal): Promise<{ pkg: PluginPackage; sourceUrl?: string }>;
+}
+
+export interface PluginSettingsRuntimeBridge {
+  get(pluginId: string, schema?: readonly PluginSettingField[], key?: string): unknown;
+  set(
+    pluginId: string,
+    schema: readonly PluginSettingField[] | undefined,
+    key: string,
+    value: unknown,
+  ): Promise<void>;
+}
+
+export interface PluginNativeContext {
+  workspaceId: string;
+  pluginId: string;
+  integrity: string;
+  signal: AbortSignal;
+}
+
+export interface PluginRuntimeServices {
+  principal?: string;
+  host?: PluginHostEnvironment;
+  repository?: PluginPackageRepository;
+  catalog?: PluginCatalogProvider;
+  connections?: PluginConnectionProvider;
+  /** Owner-facing host administration. Never exposed to executable plugin code. */
+  automations?: PluginAutomationProvider;
+  /** Trusted host integrations, explicitly named in a package and device authorization. */
+  native?: Record<string, (args: unknown, context: PluginNativeContext) => Promise<unknown>>;
+  /** Optional host settings service bridge for scope-aware tano.settings.* RPCs. */
+  settings?: PluginSettingsRuntimeBridge;
+  /** Optional unified kernel approval presenter (defaults to `createApprovalPresenter`). */
+  approve?: ApprovalPresenter;
+  /** Host runtime mode ('local' | 'web' | 'demo') used for workspace settings permission checks. */
+  hostMode?: 'demo' | 'web' | 'local';
+  /** Optional trusted <-> sandbox capability bridge bound to the workbench kernel host. */
+  capabilityBridge?: CapabilityBridge;
+  /** Lazy getter resolving the workbench capability bridge when created after the workspace store. */
+  getCapabilityBridge?: () => CapabilityBridge | undefined;
+}
 
 export const PLUGINS_TAB_ID = 'view:plugins';
 export type MarketplaceSection = 'featured' | 'plugins' | 'templates' | 'installed' | 'customize' | 'developer';
@@ -209,7 +265,7 @@ export interface WorkspacePluginsStateDeps {
   workspace: Ref<Workspace | null>;
   fileRegistry: Ref<FileRegistry | null>;
   documents: Ref<OpenDocument[]>;
-  documentIndex: ReturnType<typeof useDocumentIndex>;
+  documentIndex: DocumentIndexPort;
   dataTableRecords?: Ref<WorkspaceDataTableRecordLike[]>;
   capabilities: Ref<WorkspaceCapabilities>;
   objects: Ref<ObjectRecord[]>;

@@ -1,12 +1,10 @@
 import { useWorkbenchContributions } from '../contributions/registry';
-import { onBeforeUnmount, type Ref } from 'vue';
-import { storeToRefs } from 'pinia';
+import { computed, onBeforeUnmount, type Ref } from 'vue';
 import { isElement } from '@tano/editor/dom-realm';
 import type { FileEntry } from '@tano/protocol';
+import type { WorkbenchKeybindingsStorePort } from '../contracts/workbench-store';
 import type { WorkbenchAssistantHandle } from '../contributions/types';
-import type FileTree from '../../files/components/FileTree.vue';
 import type { WorkbenchExtensions } from '../../runtime';
-import type { useWorkspaceStore } from '../../stores/workspace';
 import type { WindowContext } from '../../windows/context';
 import type PageSearch from '../components/PageSearch.vue';
 import { configuredEditorShortcuts } from './configured-editor-shortcuts';
@@ -14,7 +12,7 @@ import { isSidebarToggleShortcut, matchesShortcut, type ShortcutBindings } from 
 import type { MarkdownEditor } from '../workbench-async-components';
 
 export interface WorkbenchKeybindingsDeps {
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: WorkbenchKeybindingsStorePort;
   assistant: WorkbenchAssistantHandle;
   editing: WorkbenchExtensions['editing'];
   activeWindow: Ref<WindowContext>;
@@ -39,7 +37,7 @@ export interface WorkbenchKeybindingsDeps {
   directoryContextMenu: Ref<{ parent: string; x: number; y: number } | null>;
   breadcrumbContextMenu: Ref<unknown>;
   outlineContextMenu: Ref<unknown>;
-  fileTree: Ref<InstanceType<typeof FileTree> | undefined>;
+  fileTree: Ref<{ getVisibleIds(): string[] } | undefined>;
   selectedEntryIds: Ref<Set<string>>;
   selectionAnchorId: Ref<string | null>;
   selectedEntries: Ref<FileEntry[]>;
@@ -108,7 +106,9 @@ export function useWorkbenchKeybindings(deps: WorkbenchKeybindingsDeps) {
     removeDocuments,
     selectActiveFileInTree,
   } = deps;
-  const { workspace, active, openingWorkspace } = storeToRefs(store);
+  const workspace = computed(() => store.workspace);
+  const active = computed(() => store.active);
+  const openingWorkspace = computed(() => store.openingWorkspace);
 
   const routeConfiguredEditorShortcut = configuredEditorShortcuts(
     () => shortcuts.value,

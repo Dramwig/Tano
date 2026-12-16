@@ -1,6 +1,7 @@
 import { isNativeRuntime as isTauri, nativeInvoke as invoke } from './native-bridge';
 
 // Resolved from Rust before mounting; user-agent strings are not a platform boundary.
+export const native = isTauri();
 export let mobile = false;
 export let nativeOs = '';
 export async function initializePlatform() {

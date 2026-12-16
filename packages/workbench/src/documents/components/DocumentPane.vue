@@ -18,7 +18,7 @@ import {
   MarkdownEditor,
   SourceEditor,
 } from '../editor/async-components';
-import { DocumentComments } from '../../shell/workbench-async-components';
+import { DocumentComments } from '../editor/async-components';
 import {
   workbenchDocumentsKey,
   workbenchModalsKey,

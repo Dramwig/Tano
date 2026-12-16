@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed } from 'vue';
-import { storeToRefs, type Pinia } from 'pinia';
+import type { Pinia } from 'pinia';
 import { defaultSelectionContext } from '@tano/editor/selection-context';
 import { t } from '../../i18n/i18n';
 import { editorPaletteCommands, type WorkbenchCommand } from '../../shell/navigation/command-palette';
@@ -23,7 +23,7 @@ export function createMarkdownEditorCommands(
     editor,
     paneSelections,
   } = deps;
-  const { active } = storeToRefs(store);
+  const active = computed(() => store.active);
 
   return computed<WorkbenchCommand[]>(() => {
     const hasDocument = !!active.value && !!contributions.get('fileHandlers', 'editor.markdown');

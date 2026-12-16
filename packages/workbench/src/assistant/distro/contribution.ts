@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { provide } from 'vue';
 import { Bot } from 'lucide-vue-next';
+import { defineAsyncComponent } from 'vue';
 import { t } from '../../i18n/i18n';
 import type { FactoryContributionDefinition } from '../../shell/contributions/types';
 import { agentInboxKey, useAgentInboxController } from '../agents/agent-controller';
@@ -26,10 +27,12 @@ import AssistantPanelHost from './AssistantPanelHost.vue';
 import AssistantSidebar from './AssistantSidebar.vue';
 import { useInlineAssistant, type InlineAssistantDeps } from './use-inline-assistant';
 
+const AssistantSettings = defineAsyncComponent(() => import('../components/settings/AssistantSettings.vue'));
+
 export const assistantContribution: FactoryContributionDefinition = {
   id: 'assistant',
   provides: ['assistant.session', 'assistant.conversation'],
-  create: ({ pinia }) => {
+  create: ({ pinia, store }) => {
     const getAssistant = () => useAssistantStore(pinia);
     return {
       tabViews: [{
@@ -51,11 +54,13 @@ export const assistantContribution: FactoryContributionDefinition = {
         { id: 'assistant-inline', component: InlineAssistantInput },
         { id: 'assistant-butterfly', component: AssistantButterflyLayer },
         { id: 'agent-panel', component: AgentPanel },
+        { id: 'settings-page-assistant', component: AssistantSettings },
       ],
       services: [{
         id: 'assistant',
         get assistant() { return getAssistant(); },
-        setupShellControllers(store) {
+        setupShellControllers(storeArg) {
+          const targetStore = (storeArg ?? store) as typeof store;
           const assistant = getAssistant();
           const inlineRunner = useInlineAssistantStore(pinia);
           const agentInbox = useAgentInboxController();
@@ -63,7 +68,7 @@ export const assistantContribution: FactoryContributionDefinition = {
           const butterfly = provideButterflyController();
           const vButterflyPerch = butterflyPerchDirective(butterfly);
           const paneButterflyScope = (paneId: string, fileId: string) =>
-            butterflyScope(store.workspace?.id ?? '', paneId, fileId);
+            butterflyScope(targetStore.workspace?.id ?? '', paneId, fileId);
           return {
             assistant,
             inlineRunner,
@@ -75,7 +80,7 @@ export const assistantContribution: FactoryContributionDefinition = {
         },
         createInlineController: (deps) => useInlineAssistant(deps as unknown as InlineAssistantDeps),
         createPerchDirective: () => butterflyPerchDirective(useButterflyController()),
-        openPage: (store, id, create) => openAssistantPage(store, getAssistant(), id, create),
+        openPage: (storeArg, id, create) => openAssistantPage((storeArg ?? store) as typeof store, getAssistant(), id, create),
         preloadPanel: preloadAssistantPanel,
       }],
       commands: [{
@@ -92,14 +97,27 @@ export const assistantContribution: FactoryContributionDefinition = {
       }],
     };
   },
-  activate: ({ pinia, store, conversation }, moduleCtx) => {
+  activate: ({ pinia, store, native, mobile, conversation }, moduleCtx) => {
     if (conversation && moduleCtx) {
       conversation.provide(moduleCtx, pinia);
+    }
+    let disposed = false;
+    let stopLiveBridge: (() => void) | undefined;
+    if (native && !mobile) {
+      void import('../agents/live-bridge')
+        .then((mod) => {
+          if (disposed) return;
+          stopLiveBridge = mod.startDesktopLiveBridge(pinia);
+        })
+        .catch(() => {});
     }
     const detachBridge = store.attachAssistantBridge((deps) =>
       createWorkspaceAssistantBridge(deps),
     );
     return () => {
+      disposed = true;
+      stopLiveBridge?.();
+      stopLiveBridge = undefined;
       detachBridge();
       const assistant = useAssistantStore(pinia);
       assistant.stop();

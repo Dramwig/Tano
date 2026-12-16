@@ -1,14 +1,13 @@
-import type { Ref } from 'vue';
-import { storeToRefs } from 'pinia';
+import { computed, type Ref } from 'vue';
 import type { FileEntry } from '@tano/protocol';
+import type { SurfaceDismissalStorePort } from '../contracts/workbench-store';
 import type { WorkbenchAssistantHandle } from '../contributions/types';
 import { mobile } from '../../platform/platform';
 import type { WorkbenchExtensions } from '../../runtime';
-import type { useWorkspaceStore } from '../../stores/workspace';
 import { handleMobileVisibility } from '../mobile-lifecycle';
 
 export interface SurfaceDismissalDeps {
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: SurfaceDismissalStorePort;
   assistant: WorkbenchAssistantHandle;
   extensions: WorkbenchExtensions;
   editing: WorkbenchExtensions['editing'];
@@ -94,7 +93,8 @@ export function useSurfaceDismissal(deps: SurfaceDismissalDeps) {
     canNavigatePage,
     navigatePage,
   } = deps;
-  const { workspace, busy } = storeToRefs(store);
+  const workspace = computed(() => store.workspace);
+  const busy = computed(() => store.busy);
 
   // Ordered priority stack for Android back dismissal (topmost surface first).
   const backDismissStack: DismissableSurface[] = [

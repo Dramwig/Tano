@@ -1,5 +1,4 @@
 import { computed, inject, onBeforeUnmount, onMounted, provide, ref, watch, type Ref } from 'vue';
-import { storeToRefs } from 'pinia';
 import { installInteractionMotion } from '@tano/editor/motion';
 import { installOverlayScrollbars } from '@tano/editor/overlay-scrollbar';
 import {
@@ -12,7 +11,7 @@ import {
 } from '@tano/editor/runtime';
 import { appearanceOverridesKey } from '../appearance/module-overrides';
 import { AppearanceController } from '../appearance/appearance';
-import { effectivePageWidth, withPageWidth } from '../documents/page-width';
+import { effectivePageWidth, withPageWidth } from '../appearance/frontmatter-text';
 import {
   parseSplitFontSettings,
   parseVisualFontChoice,
@@ -46,7 +45,7 @@ import {
   shortcutPreferenceKey,
   type ShortcutId,
 } from '../shell/navigation/shortcuts';
-import type { useWorkspaceStore } from '../stores/workspace';
+import type { WorkbenchPreferencesStorePort } from '../shell/contracts/workbench-store';
 import { applyAppearance, applyTheme, resolveThemeMode, type ThemePreference } from '../appearance/theme';
 import { parseToolbarMode, toolbarPreferenceKey } from '../shell/layout/toolbar-preference';
 import { useEditorFontFamily } from '../appearance/use-editor-font';
@@ -128,7 +127,7 @@ function readChineseInput() {
 }
 
 export interface WorkbenchPreferencesDeps {
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: WorkbenchPreferencesStorePort;
   mainWindow: WindowContext;
   activeWindow: Ref<WindowContext>;
   isAuxiliaryWindow: boolean;
@@ -153,7 +152,9 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
     editing,
     onDefaultSourceChange,
   } = deps;
-  const { workspace, active, activeId } = storeToRefs(store);
+  const workspace = computed(() => store.workspace);
+  const active = computed(() => store.active);
+  const activeId = computed(() => store.activeId);
 
   function readFontSizePreference(key: string, fallback: number): number {
     const { window: activeWin } = activeWindow.value;

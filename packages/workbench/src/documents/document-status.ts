@@ -2,13 +2,9 @@ import { t } from '../i18n/i18n';
 import { documentDirty, type OpenDocument } from './document-session';
 import { layoutDirty } from '../workspace/workspace-document-layout';
 
-export type DocumentStatusKind = 'error' | 'offline' | 'syncing' | 'pushing' | 'saving' | 'locked' | 'preview' | 'updated' | 'saved';
-export interface DocumentSyncStatus {
-  kind: 'error' | 'offline' | 'syncing' | 'pushing' | 'updated' | 'saved';
-  detail: string;
-  readOnly?: boolean;
-}
-export interface DocumentStatusItem { kind: DocumentStatusKind; label: string; detail: string }
+import type { DocumentStatusItem, DocumentStatusKind, DocumentSyncStatus } from '../shell/contracts/attachments';
+
+export type { DocumentStatusItem, DocumentStatusKind, DocumentSyncStatus };
 const priority: DocumentStatusKind[] = ['error', 'offline', 'pushing', 'syncing', 'saving', 'locked', 'preview', 'updated', 'saved'];
 
 export function documentStatusItems(input: {

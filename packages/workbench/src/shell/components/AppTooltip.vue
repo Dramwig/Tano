@@ -4,14 +4,18 @@ const { window, document } = useWindowContext();
 
 import { isElement, isNode } from '@tano/editor/dom-realm';
 import ShortcutHint from '@tano/editor/shortcut-hint';
-import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { getActivePinia } from 'pinia';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { shortcutLabel } from '../navigation/shortcuts';
 import { featureDefinitions } from '@tano/editor/runtime';
 import type { DocumentFeature } from '@tano/editor/runtime';
 import { isSettingExample, type SettingExampleKey } from '../../settings/setting-examples';
 import { blockTypes } from '@tano/editor/selection-context';
+import { useWorkbenchContributions } from '../contributions/registry';
 
-const CapabilityExample = defineAsyncComponent(() => import('../../workspace/components/CapabilityExample.vue'));
+const capabilityExampleComponent = computed(() =>
+  getActivePinia() ? useWorkbenchContributions().get('regions', 'capability-example')?.component : undefined,
+);
 const BlockExample = defineAsyncComponent(() => import('../../settings/components/examples/BlockExample.vue'));
 const SettingExample = defineAsyncComponent(() => import('../../settings/components/examples/SettingExample.vue'));
 
@@ -246,7 +250,11 @@ onBeforeUnmount(() => {
       <span v-if="!example && !blockExample && !settingExample">{{ label }}</span>
       <span v-if="shortcut" class="app-tooltip-shortcut"><ShortcutHint :label="shortcut" /></span>
       <SettingExample v-if="settingExample" :key="settingExample" :setting="settingExample" />
-      <CapabilityExample v-else-if="example" :feature="example" />
+      <component
+        :is="capabilityExampleComponent"
+        v-else-if="example && capabilityExampleComponent"
+        :feature="example"
+      />
       <BlockExample v-else-if="blockExample" :command="blockExample" :value="blockValue" :label="label" />
     </div>
   </Teleport>

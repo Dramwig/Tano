@@ -1,13 +1,13 @@
-import type { WorkspaceSettings } from '../workspace/workspace-settings';
+import type { WorkspaceSettings } from '../shell/contracts/workspace-settings';
 import type { AppearanceSnapshot } from '../appearance/appearance';
-import type { PluginSettingsPage } from '../plugins/workbench';
+import type { PluginSettingsPage } from '../stores/ports/workspace-plugins-port';
 import type { SettingsPageContext } from '../runtime';
 import type { EditorPreferences, WorkspaceCapabilities } from '@tano/editor/runtime';
 import type { ThemePreference } from '../appearance/theme';
 import type { SplitFontSettings, VisualFontChoice } from '../appearance/editor-font';
 import type { ToolbarMode } from '../shell/layout/toolbar-preference';
 import type { ShortcutBindings } from '../shell/navigation/shortcuts';
-import type { UpdateCandidate, UpdatePhase, UpdateProgress, UpdateStatus } from '../updates/controller';
+import type { UpdateCandidate, UpdatePhase, UpdateProgress, UpdateStatus } from '../shell/contracts/updates';
 
 /** Built-in pages and IDs registered by a product's settings extension. */
 export type SettingsPageId = 'preferences' | 'appearance' | 'document-appearance' | 'editing' | 'shortcuts' | 'assistant' | 'ssh' | 'workspace' | 'about' | (string & {});

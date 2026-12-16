@@ -1,8 +1,9 @@
 import { parseSuggestionFile, suggestionDataPath } from '@tano/protocol';
 import { refreshWorkspace } from '../shell/background-refresh';
 import type { CommentMessage, DocumentSuggestion, FileSnapshot, SuggestionFile, WorkspaceAdapter } from '@tano/protocol';
+import type { SuggestionState } from '../shell/contracts/workbench-session';
 
-export interface SuggestionState { file: SuggestionFile; base: FileSnapshot | null }
+export type { SuggestionState };
 
 export async function loadSuggestions(adapter: WorkspaceAdapter, workspaceId: string, fileId: string): Promise<SuggestionState> {
   const workspace = await refreshWorkspace(adapter);

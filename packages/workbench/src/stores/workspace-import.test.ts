@@ -5,6 +5,7 @@ import { configureWorkbench } from '../runtime';
 import { DemoAdapter } from '../workspace/adapter';
 import { useWorkspaceStore } from './workspace';
 import type { PreparedImport } from '../import/document-import';
+import { writeWorkspaceImport } from '../import/workspace-import';
 
 let pinia: ReturnType<typeof createPinia>;
 let adapter: DemoAdapter;
@@ -12,7 +13,7 @@ beforeEach(async () => {
   localStorage.clear();
   adapter = new DemoAdapter();
   pinia = createPinia();
-  configureWorkbench(pinia, { adapter, native: false, mobile: false });
+  configureWorkbench(pinia, { adapter, native: false, mobile: false, importWriter: writeWorkspaceImport });
   setActivePinia(pinia);
   await useWorkspaceStore().openWorkspace();
 });

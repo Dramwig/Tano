@@ -16,14 +16,14 @@ import {
   type FileEntry,
 } from '@tano/protocol';
 import { resolveWikiLink } from '@tano/editor/content-references';
-import { native } from '../workspace/adapter';
+import { native } from '../platform/platform';
 import { assistantSourceRange } from '../documents/source-selection';
 import {
   openExternalUrl,
   resourceMarkdown,
   type AttachmentService,
 } from '../files/attachments';
-import type { DocumentExportFormat, DocumentExportOptions } from '../documents/io/document-export';
+import type { DocumentExportFormat, DocumentExportOptions } from '../shell/contracts/attachments';
 import { useWorkbenchContributions } from '../shell/contributions/registry';
 import { documentStatusItems, type DocumentSyncStatus } from '../documents/document-status';
 import { recordHelpCompleted } from '../help/help-checklist';

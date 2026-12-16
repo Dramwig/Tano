@@ -24,7 +24,8 @@ import { resolveTabRelease, type TabRelease } from '../../tabs/tab-release';
 import { useTabReleaseMotion } from '../../tabs/use-tab-release-motion';
 import { isNoopPaneDrop, type PaneDrop } from '../../shell/layout/pane-layout';
 import { nativeOs } from '../../platform/platform';
-import type { DocumentTab, useWorkspaceStore } from '../../stores/workspace';
+import type { DocumentTab } from '../../shell/contracts/workbench-session';
+import type { DesktopTabDragStorePort } from '../../shell/contracts/workbench-store';
 import type { useWindowContext } from '../../windows/context';
 import type { TabLayoutMotion, TabSnapLayout } from './use-desktop-tab-layout';
 
@@ -36,7 +37,7 @@ export interface DesktopTabDragProps {
 
 export interface DesktopTabDragOptions {
   props: DesktopTabDragProps;
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: DesktopTabDragStorePort;
   windowContext: ReturnType<typeof useWindowContext>;
   tabList: Ref<HTMLElement | undefined>;
   blankTrack: Ref<HTMLElement | null>;

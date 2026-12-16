@@ -14,7 +14,11 @@ import type { useWorkbenchSettings } from '../../composables/use-workbench-setti
 import { useWorkbenchShortcuts } from '../../composables/use-workbench-shortcuts';
 import type { useWorkbenchViews } from '../../composables/use-workbench-views';
 import type { WorkbenchExtensions } from '../../runtime';
-import type { useWorkspaceStore } from '../../stores/workspace';
+import type {
+  WorkbenchHelpStorePort,
+  WorkbenchLifecycleStorePort,
+  WorkbenchShortcutsStorePort,
+} from '../contracts/workbench-store';
 import type { WindowContext } from '../../windows/context';
 import type { useAuxiliaryWindows } from '../../windows/manager';
 import type { retainWorkbenchSession } from '../workbench-session';
@@ -33,7 +37,7 @@ export interface BindWorkbenchInteractionsDeps {
   modalWindow: Ref<WindowContext>;
   isAuxiliaryWindow: boolean;
   localNative: boolean;
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: WorkbenchShortcutsStorePort & WorkbenchHelpStorePort & WorkbenchLifecycleStorePort;
   workspaceAdapter: WorkspaceAdapter;
   extensions: WorkbenchExtensions;
   editing: WorkbenchExtensions['editing'];

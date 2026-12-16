@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ComputedRef, Ref } from 'vue';
-import { storeToRefs } from 'pinia';
+import { computed, type ComputedRef, type Ref } from 'vue';
 import type { useDocumentActions } from '../../composables/use-document-actions';
 import type { useFileTreeController } from '../../composables/use-file-tree-controller';
 import type { useInlineAssistant } from '../../composables/use-inline-assistant';
@@ -11,10 +10,9 @@ import type { useWorkbenchOutline } from '../../composables/use-workbench-outlin
 import type { useWorkbenchPreferences } from '../../composables/use-workbench-preferences';
 import type { useWorkbenchSettings } from '../../composables/use-workbench-settings';
 import type { useWorkbenchViews } from '../../composables/use-workbench-views';
-import type { AttachmentService } from '../../files/attachments';
-import type FileTree from '../../files/components/FileTree.vue';
+import type { AttachmentService } from '../contracts/attachments';
 import type { WorkbenchActions, WorkbenchExtensions } from '../../runtime';
-import type { useWorkspaceStore } from '../../stores/workspace';
+import type { BuildContextsStorePort } from '../contracts/workbench-store';
 import type { WindowContext } from '../../windows/context';
 import type { useAuxiliaryWindows } from '../../windows/manager';
 import type { WorkspaceImportRecord as ImportRecord } from '../../stores/ports/workspace-import-port';
@@ -22,14 +20,16 @@ import type { WorkbenchCommand } from '../navigation/command-palette';
 import type { useWorkbenchEntryNavigation } from './entry-navigation';
 import type { createWorkbenchServiceBridges } from './service-bridges';
 
-export interface BuildWorkbenchContextsDeps {
+export interface BuildWorkbenchContextsDeps<
+  TStore extends BuildContextsStorePort = BuildContextsStorePort,
+> {
   appVersion: string;
   native: boolean;
   tabsEnabled: boolean;
   isAuxiliaryWindow: boolean;
   localNative: boolean;
   documentationBaseUrl?: string;
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: TStore;
   extensions: WorkbenchExtensions;
   extensionActions: WorkbenchActions;
   editing: WorkbenchExtensions['editing'];
@@ -78,7 +78,9 @@ export interface BuildWorkbenchContextsDeps {
   workbenchCommands: ComputedRef<WorkbenchCommand[]>;
 }
 
-export function buildWorkbenchContexts(deps: BuildWorkbenchContextsDeps) {
+export function buildWorkbenchContexts<TStore extends BuildContextsStorePort>(
+  deps: BuildWorkbenchContextsDeps<TStore>,
+) {
   const {
     appVersion,
     native,
@@ -128,7 +130,12 @@ export function buildWorkbenchContexts(deps: BuildWorkbenchContextsDeps) {
     help,
     workbenchCommands,
   } = deps;
-  const { workspace, active, activeId, activities, fatal, busy } = storeToRefs(store);
+  const workspace = computed(() => store.workspace);
+  const active = computed(() => store.active);
+  const activeId = computed(() => store.activeId);
+  const activities = computed(() => store.activities);
+  const fatal = computed(() => store.fatal);
+  const busy = computed(() => store.busy);
   const {
     extensionViews,
     navigationContext,
@@ -143,7 +150,7 @@ export function buildWorkbenchContexts(deps: BuildWorkbenchContextsDeps) {
 
   // Explicit DOM ref setters (avoid mutating injected contexts directly).
   const setFileTree = (el: unknown) => {
-    tree.fileTree.value = (el as InstanceType<typeof FileTree> | null) ?? undefined;
+    tree.fileTree.value = (el as typeof tree.fileTree.value | null) ?? undefined;
   };
   const setDocumentMenuElement = (el: unknown) => {
     docs.documentMenuElement.value = (el as HTMLElement | null) ?? undefined;

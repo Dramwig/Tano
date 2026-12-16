@@ -4,7 +4,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | 已接受（2026-12-16；W0–W2 已完成，ADR 0002 M7 已完成，可推进 W3） |
+| 状态 | 已接受（2026-12-16；W0–W3 与 ADR 0002 M7 已完成，下一步推进 W3.5 组合语义 D9–D11） |
 | 范围 | 公共 Core（`Tano`）；`Tano-cloud` 与第三方发行版作为消费方 |
 | 关系 | 建立在 [ADR 0001](agent-native-kernel.md)（内核）与 [ADR 0002](agent-kernel-full-modularization.md)（内核之外皆模块）之上。ADR 0002 把“外壳 = Workspace Core”定为不可卸载；本文把其中与文件工作区相关的部分再拆成可选模块，并把外壳升格为对外发布的通用底座 |
 | 前置 | ADR 0002 的 M7（移除 `agentKernel` 开关与静态启动分支）已于 2026-12-16 完成，W3 抽出 `tano.workspace` 的前置条件已满足 |
@@ -160,6 +160,82 @@ L0 内核        @tano/kernel
 2. 内核不新增任何底座概念。资源 URI、缓冲、布局一律在 L1，内核继续只认 `root` 与命名插槽。
 3. 宿主 API 冲刺 1.0：冻结公开签名快照，作为第三方发行版的稳定依赖面。
 
+## 补充决策：组合语义（2026-12-16，D9–D11）
+
+> 状态：已接受，待实施（阶段 W3.5）。来源：对照 DeepSeek Harness 所用的插件框架 Cordis（上下文树、`inject` 等待、服务替换时自动重启依赖方、`waterfall` / `bail` 事件、`cordis.yml` 加 patch 层）做的评审。Cordis 只管同一信任域内的组合，没有执行域隔离；本节只吸收其中与隔离模型不冲突的三点。没有采纳的内容见本节末尾。
+
+这三点放在 W3 之后、W4 之前：W3 结束时第一次真正需要在运行中撤下并重新加载一个 L2 模块组（`tano.workspace`）；而 W4 只做目录移动，W6 要冻结公开格式。组合语义必须在冻结之前定型，又不能混进拆包提交（反模式 6）。
+
+### D9 · 按依赖驱动模块生命周期（宿主 API）
+
+**现状**（核实于 `7f2e602`）：
+
+1. `kernel.load()` 发现必需能力缺席就直接抛错（`checkRequirements` / `assertAvailable`）。发行版加载器按条目 `order` 串行加载，失败只调用 `onError`，模块就此缺席；提供方后来出现时，也不会补加载。
+2. 提供方被卸载时，`CapabilityTable` 的撤回回调只把依赖方标为 `failed` 并记一条错误，不释放它的作用域：它的贡献、计时器、绑定还留着，之后的调用会抛 `Missing capability`。撤回还会删掉依赖方对该能力的事件订阅，提供方回来后也不会重新订阅。
+3. 提供方被热替换时，沙箱依赖方每次 RPC 都重新解析提供方，不受影响；受信依赖方从 `ctx.capability()` 拿到的却是旧实现对象（或者旧的 `forCaller` 句柄），替换后仍然指向已经释放的实现。
+
+**决策**：
+
+1. **新增状态 `waiting`**（`ModuleState` 增量）：模块已登记，尚未激活，因为还缺某个必需能力。`KernelInspection` 为每个 `waiting` 模块列出 `missing: string[]`。
+2. **等待只用于已批准的代码**：`kernel.load(module, { whenUnavailable: 'wait' | 'fail' })`，默认 `'fail'`，与现行为相同。发行版加载器加载出厂模块、`restoreAfterBoot` 恢复已批准模块时使用 `'wait'`。用户或 Agent 经 `stage` / `install` 新装的模块仍然立即失败：Agent 需要马上拿到反馈，候选探测也必须真正运行起来。
+3. **依赖到齐即激活**：每次有能力发布，内核按拓扑顺序尝试激活依赖已满足的 `waiting` 模块，走原有激活路径（受信模块：`activate` 加 `checkRequirements`；沙箱模块：按已批准的哈希 `applySandbox`，并经过观察窗口）。沙箱模块重新激活时，如果绑定计划的 `describe()` 输出与批准时不同，就停在 `waiting`，标记“需要重新批准”，不静默放行。
+4. **先停依赖方，再停提供方**：卸载提供方或撤回能力之前，内核先算出依赖闭包。判定口径与现有撤回回调一致：非 `optional` 的需求，以及带 `config` 的可选绑定。然后按逆拓扑序把闭包内的模块释放回 `waiting`，最后才释放提供方。从此不再有“标为 failed 但仍在运行”的模块。
+5. **可否决的前置检查**：新增 `KernelOptions.beforeDeactivate?(ids, reason): Promise<void>`，在级联里任何模块被释放之前调用一次；它抛错，整次操作就在发生任何释放前中止。底座用 `workbench.buffers` 的 flush 状态机实现它（取代 `modules.ts` 里只对卸载对象本身调用的 `flushFileHandlers`），保证级联停用不会静默丢掉缓冲。内核本身不知道“缓冲”这个概念。
+6. **替换后重启受信依赖方**：提供方热替换提交后，依赖它的受信模块按 `snapshotState → dispose → activate → migrate` 重启，以拿到新句柄（复用 `KernelModule` 已有的两个钩子）。沙箱依赖方因为 RPC 晚绑定，不需要重启；替换后订阅不丢失，这一点写进 ABI 文档作为保证。重启失败不会回滚提供方：在 `SwapResult` 中以 `dependents: Array<{ id, ok, error? }>` 报告，并在模块管理里显示。
+7. **可选能力不触发重启**：`optionalCapability()` 本来就在调用时解析。受信模块不得在激活期缓存可选能力的句柄，这条写进模块编写规则。
+8. **环与安顿点**：`requires` / `provides` 成环时，发行版清单校验报错；运行期新装模块引入环，在 stage 报告中报错。等待不设超时；加载器跑完首轮后发出 `settled`，此时仍在 `waiting` 的模块，在模块管理中显示“等待能力 X（由 Y 提供 / 本发行版不提供）”。D3.3 所说“按拓扑跳过”就由这个状态实现。
+9. **防抖动**：同一模块在 60 秒内因依赖变化被重启超过 3 次，就置为 `failed`，停止自动激活，直到手动重试，或者它自身或提供方的内容哈希发生变化。
+10. **加载顺序**：发行版加载器按 `requires` / `provides` 拓扑决定加载顺序，同一层内按声明顺序。条目字段 `order` 弃用：W3.5 期间仍作为同层次序的提示并给出告警，W6 公开格式中删除。界面分组顺序不变，仍按声明顺序（`setGroupOrder`）。启动激活保持串行；按拓扑分层并行另议（Q7）。
+11. **契约影响**：属于宿主 API，随 Core 版本，需要签名快照和更新日志。`KernelInspection` 新增状态值和 `missing` 字段，对自举契约 1 是增量。模块 ABI 不变。
+
+### D10 · 能力事件的分发模式（模块 ABI 1 增量）
+
+**现状**：`CapabilityEffects.events` 只是事件名列表；`emitCapabilityEvent` 同步投递，忽略返回值和异常；订阅方只要在 `requires` 中声明该能力即可订阅。需要“否决 / 接管 / 改写”的场景只能在宿主里各写各的，例如助手工具调用时的策略检查。
+
+**决策**：
+
+1. `events` 的条目可以写成 `{ name, mode, deadlineMs?, onTimeout? }`；只写字符串等价于 `{ name, mode: 'notify' }`，即现行为。目前只提供三种模式：
+
+| 模式 | 提供方 | 订阅方 | 用途 |
+| --- | --- | --- | --- |
+| `notify` | `emitCapabilityEvent`，不等待 | 受信与沙箱 | 观察（现状） |
+| `bail` | `await ctx.dispatchCapabilityEvent(cap, event, payload)` | 受信与沙箱 | 依次调用订阅方，第一个非 `undefined` 的返回值即为结论，后面的不再调用；用于否决或接管某个单一决定 |
+| `waterfall` | 同上 | **仅受信** | 环绕式中间件 `(payload, next)`，可以改写入参和结果；不调用 `next()` 即短路 |
+
+2. **顺序固定**：受信订阅方先于沙箱订阅方；同一执行域内按发行版拓扑序，再按订阅时间。v1 不提供 `priority` / `prepend`，避免抢先级竞争。
+3. **拦截要经过审批**：`requires` 的条目新增可选字段 `intercepts?: string[]`。要订阅 `bail` / `waterfall` 事件，必须先在这里列出事件名。内核在 stage 阶段校验（事件存在、模式允许该执行域），订阅时再核对一次；内核的审批界面为它显示一行通用说明（“会参与 X 的决定”）。`notify` 维持现规则。
+4. **沙箱订阅方的约束**：每次调用受 `deadlineMs` 约束（默认 250 ms，上限 2000 ms），同时受沙箱消息预算约束。超时、抛错或返回非 JSON 值时，按提供方声明的 `onTimeout` 处理：`'pass'`（默认，视为没有意见）或 `{ bail: value }`（按指定结论处理，用于需要“失败即拒绝”的安全事件）。同一订阅连续超时 3 次，内核会自动退订并发出通知，防止一个沙箱模块借“失败即拒绝”卡住整个流程。
+5. 返回值是否合法由提供方校验；内核只保证它是 JSON 并且不超过大小上限。
+6. **模式属于公开契约**：改变某个事件的模式就是不兼容变更，按 D7 提升该能力的 `apiVersion`。
+7. **ABI**：Worker 端 `kernel.events.subscribe` 的处理函数的返回值（可以是 Promise）在 `bail` 事件中被采用，新增 reply 消息类型；`./testing` 新增一致性用例 `capability-event-bail`。旧执行器不回 reply，按超时处理。以上都是 ABI 1 的增量，清单 schema 同步加入 `intercepts`。
+8. 内核只提供机制，不定义任何具体事件名。首个试点是 `workbench.agent-tools` 的 `before-execute`（`bail`，返回 `{ deny: string }`），把现有调用时策略检查中可以外置的部分迁过去。
+
+### D11 · 发行版清单分层覆盖（底座 API，随 D6 公开）
+
+**现状**：同页的 `tanoWorkbenchDistroManifest` 是唯一一份完整清单；`tanoMinimalDistroManifest` 靠 `find()` 手工复制条目，`tanoBaseDistroManifest` 是一份空清单；dev 渠道通过 `?distro=minimal` / `VITE_TANO_DISTRO` 整份切换；没有地方能看到“最终生效的清单”。W7 需要三个发行版，`Tano-cloud` 将来也要收敛到显式清单（D5.5），整份复制迟早会分叉。
+
+**决策**：
+
+1. **覆盖层格式** `DistroOverlay`，与 `DistroManifest` 一起按 D6 迁入 `@tano/protocol`：`{ overlayVersion: 1, id, name?, version?, extends, product?, features?, defaultLayout?, rootView?, modules?: DistroModulePatch[] }`。补丁行有四种：`add`（新条目，模块 id 必须在宿主的 loader 表或 `sandboxLoader` 中已登记）、`remove`（按 id 删除）、`set`（按 id 浅合并白名单字段：`enabledByDefault`、`feature`、`platforms`、`localWorkspaceOnly`、`name`、`description`、`optional`）、`replace`（整条替换）。
+2. **分层顺序**（后面的覆盖前面的）：基础发行版 → 产品层（同页、`Tano-cloud`、示例发行版）→ 开发层（dev 渠道的 URL / 环境变量 / 测试夹具）→ 用户层（profile 应用数据）。**没有工作区层**：仓库里的文件不能修改发行版；工作区模块继续走 `.tano/modules/` 加工作区信任。
+3. **各层权限**：
+   - 任何层都不能：引入宿主没有对应代码的模块（覆盖层只是数据，不带代码）、修改 `sandboxLoader` 或摘要、把 `sandboxed` 改成 `trusted`、把来源改成 `factory`、移除 `shell` 或受保护模块。
+   - `replace` 只允许在产品层使用。
+   - 用户层只能启停模块，以及切换发行版 `features` 中声明为用户可调的开关。现有的模块启停存储在读取时映射成用户层，存储格式不变。
+4. **合成**：纯函数 `composeDistro(base, overlays)` 输出 `{ manifest, provenance }`，`provenance` 记录每个条目、每个字段来自哪一层；结果再过一遍 `validateDistroManifest`。校验错误要带上层 id 和条目 id。
+5. **可见性**：底座提供只读能力 `workbench.distro`，`describe()` 返回生效清单、来源记录和 `waiting` 原因，Agent 可经 `kernel_capabilities` 发现它；模块管理页显示每个模块的来源（同页 / Tano-cloud / 你）；`npm run distro:dump` 在命令行打印合成结果。
+6. **根清单换位**：`tano.base-workbench`（L0 + L1，零模块）成为根清单；同页文档工作台和 minimal 都改写成在它之上 `add` 条目的覆盖层，与 D1 的 L1 → L3 方向一致。验收要求：合成出的同页清单，除 `order` 字段外，与改写前的 `tanoWorkbenchDistroManifest` 完全相等。
+7. `Tano-cloud` 本阶段不迁移，只在文档里给一个覆盖层示例，证明 `CloudExtension v1` 中涉及模块选择的部分可以用覆盖层表达。
+
+### 考虑过但未采纳
+
+| 方案 | 不采纳的原因 |
+| --- | --- |
+| 直接引入 Cordis 作为组合层 | 它没有信任边界，引进来等于在 `@tano/kernel` 旁边再放一个内核；而且它的 v4 仍在 RC 阶段，2026-11-25 刚把官方服务整体迁进 `std` 命名空间（cordiverse/cordis#383），API 还在变 |
+| Proxy 式 `ctx.xxx` 动态属性加 TypeScript 声明合并 | 无法跨 Worker 边界，也无法在安装前向用户描述；清单静态声明是审批链路成立的前提 |
+| 上下文树与按分支隔离服务 | 按工作区授权的模块已经覆盖主要用途；等出现“同一能力在不同子树里需要不同实例”的真实需求再议 |
+| `parallel` / `serial` 收集型事件 | 暂无消费方，`notify` 已经覆盖观察场景；出现真实需求时再按 ABI 1 增量加入（Q8） |
+
 ## 实施阶段
 
 | 阶段 | 内容 | 退出条件 |
@@ -167,7 +243,8 @@ L0 内核        @tano/kernel
 | W0 | 本 ADR 定案；术语表；把 D2/D3 的归属落到目录清单（每个 `src/` 顶层目录标注 L1/L2/L3）；统计初始耦合基线 | **已完成（2026-12-16，`355d0ba`）**：目录归属表（附录 A）、命名规范（附录 B）与耦合基线（附录 C）已合入本文；ADR 状态改为“已接受” |
 | W1 | **包内逻辑分层**：`boundary:check` 新增 L1 → L2/L3 隔离规则，覆盖附录 C 全部 L1 范围并加入 `documents`、`files`、`workspace`、`stores/workspace*`、`kernel/assistant-tools` 等禁止目标；用只减不增的棘轮白名单（`scripts/check/l1-layer-ratchet.json`）记录基线 77 个违规文件（183 条去重边） | **已完成（2026-12-16）**：规则已在 `scripts/check/check-boundaries.mjs` 上线，`boundary:check` 与 `structure:check` 通过，新增违规与过期条目均被拦截 |
 | W2 | **资源与缓冲抽象**：资源 URI 与 `workbench.resources`；缓冲协议 `workbench.buffers`；`session.rs` 白名单改为登记驱动；`documentToolItems` → `workbench.view-toolbar`；文档状态、文档菜单与 Agent 工具改为贡献 | **已完成（2026-12-16）**：`workbench.resources` / `workbench.buffers` / `viewToolbarItems` / `viewStatusItems` / `viewActionItems` / `agentTools` 契约、注册表与 `assistant-tools` 桥接均已落地并补齐单测；`session.rs` 解除硬编码 `view:*` 白名单（17 个 Rust 测试通过）；`PaneTopbar`、`WorkbenchPanes`、`ui-tree/workbench-binding` 已解耦 `DocumentStatus`/`DocumentActionMenu`/`DocumentLoading`/`EmptyEditor`/`documentDirty`/`MAIL_TAB_ID`/`ASSISTANT_TAB_ID`（棘轮 183 → 176 边）；`EditorToolbar` 与剩余 `stores/workspace*` 耦合按计划在 W3 随 `tano.workspace` 抽出 |
-| W3 | **抽出 `tano.workspace`**：工作区 store 下沉为模块自有状态；文件树、面包屑、搜索、文件处理器、工作区模块信任改为贡献/能力；无工作区启动路径 | 停用 `tano.workspace` 后底座启动到根视图，磁盘文件不变；重新启用后标签会话恢复；W1 白名单清零 |
+| W3 | **抽出 `tano.workspace`**：工作区 store 下沉为模块自有状态；文件树、面包屑、搜索、文件处理器、工作区模块信任改为贡献/能力；无工作区启动路径 | **已完成（2026-12-16）**：受信模块 `tano.workspace`（[workspace/distro/contribution.ts](../../packages/workbench/src/workspace/distro/contribution.ts)）提供全部 6 项 `workspace.*` 能力并接管 `file` 资源方案 / `workspace.buffers` / `workspace-attachments` / `search` / `breadcrumb` / `sidebar-files` / 工作区设置与文件树等 UI 区域；新增无工作区最小清单 `tanoBaseDistroManifest`；新增 L1 契约端口（`shell/contracts/*`、`platform/application-storage`、`appearance/frontmatter-text` 等），将 `App.vue`、`windows/`、`tabs/`、`composables/tabs/`、`shell/navigation/`、`shell/workbench/`、`shell/components/sidebar/`、`ui-tree/`、`settings/registry/`、`stores/ports/`、`appearance/`、`help/`、`runtime.ts`、`kernel-host/boot.ts` 等全部通用壳层清零；W1 棘轮从 **77 文件 / 183 边** 压降至 **17 文件 / 43 边**（清零 60 文件、移除 140 边 / **76.5%**），剩余 17 个文档/文件工作区专属控制器、设置示例与 Plugin V2 桥接文件留待 W4 物理拆包整体归位 |
+| W3.5 | **组合语义（D9–D11）**：内核 `waiting` 状态、级联停用加可否决的前置检查、替换后重启受信依赖方、防抖动；加载器改用拓扑顺序；能力事件 `bail` / `waterfall` 加 `intercepts` 审批，`agent-tools` 试点；`DistroOverlay` 与 `composeDistro`，根清单换位，`workbench.distro` 与 `distro:dump` | 运行中停用 `tano.workspace` 时依赖方级联进入 `waiting`，重新启用后全部恢复，期间不刷新页面、不丢脏缓冲（flush 被否决时整次中止，有测试覆盖）；`capability-event-bail` 一致性用例在浏览器中通过；合成出的同页清单与改写前除 `order` 外完全相等；`ABI.md`、宿主 API 签名快照与更新日志已更新；W1 棘轮不增加；冷启动中位数回退 ≤ 3% |
 | W4 | **物理拆包与包名统一**：拆出 `@tano.page/workbench`（L1）、`@tano.page/workspace`、`@tano.page/distro-docs`，并将全套 Core 公开包名与 import 路径统一为 `@tano.page/*`（去掉 npm alias）；`apps/client` 只做宿主；纯目录移动与行为修改分开提交；旧导出保留兼容代理 | `boundary:check` 的新 DAG 通过；`Tano-cloud` 通过 `@tano.page/distro-docs` 与兼容代理可构建；浏览器与桌面冷启动中位数回退 ≤ 10%（基线见 [冷启动预算](cold-start-budget.md)） |
 | W5 | **原生层两步拆分**：先核验 crates.io 占名，将 `tano-native` 拆分为 `tano-host`（最小底座）+ `tano-native`（Cargo features 裁剪）；原生命令按模块登记；同步评估移动端最小形态与 App Store 2.5.2 | 只链接 `tano-host` 的最小桌面宿主可以启动底座；同页桌面包功能不变；`npm run test:native` 通过 |
 | W6 | **公开 API（先内后外）**：`WORKBENCH_API_VERSION`（先 `0.x` 验证，跑通完整周期后再冻结 `1.0`）、贡献点与发行版清单文档、签名快照、`create-tano-app` 模板与“在 Tano 上构建”文档 | 第三方仓库只安装已发布 `@tano.page/*` 包即可构建运行模板 |
@@ -211,6 +288,9 @@ W1 与 W2 可以在 ADR 0002 M7 之前开始，因为它们只增加规则与抽
 | Q4 | Plugin V2 的 `tano.*` SDK 命名在第三方发行版中是否保留 | **已定案**：保留，作为生态的统一作者格式；中性别名在 ABI 2 讨论 |
 | Q5 | `Tano-cloud` 的迁移窗口：与 W4 同一个 Core 次版本，还是滞后一个次版本 | **已定案**：先作为 `@tano.page/distro-docs` 的扩展消费方（保留 `CloudExtension v1` 与兼容代理），迁移窗口滞后一个 Core 次版本，再按需收敛到显式模块清单 |
 | Q6 | 移动端（Android / iOS）上底座的最小形态与 App Store 2.5.2 评估是否需要重做 | 待 W5 与原生层拆分一并评估 |
+| Q7 | D9 有了拓扑顺序之后，启动时是否按拓扑分层并行激活，以回收 0.20.0 的冷启动回退 | 待 W3.5 完成后，按[冷启动预算](cold-start-budget.md)实测再定；W3.5 内保持串行 |
+| Q8 | 是否加入 `parallel` / `serial` 收集型事件 | 暂不加入；出现真实消费方时按 ABI 1 增量补上 |
+| Q9 | D10 的 `waterfall` 将来是否向沙箱开放（例如只允许改写入参、不允许包裹结果） | 暂不开放；至少等 `bail` 在沙箱中稳定运行一个 Core 次版本后再评估 |
 
 ## 附录 A：目录归属（W0 已核对定稿）
 

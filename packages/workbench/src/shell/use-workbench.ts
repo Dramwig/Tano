@@ -11,16 +11,13 @@ import { useWorkbenchOutline } from '../composables/use-workbench-outline';
 import { useWorkbenchPreferences } from '../composables/use-workbench-preferences';
 import { useWorkbenchSettings } from '../composables/use-workbench-settings';
 import { useWorkbenchViews } from '../composables/use-workbench-views';
-import { appearanceText } from '../documents/document-appearance';
-import { useDocumentFavicon } from '../documents/document-favicon';
-import { nativeAttachments } from '../files/attachments';
 import { t } from '../i18n/i18n';
 import { mobile } from '../platform/platform';
 import { createLocalExtensions, useWorkbenchRuntime, type WorkbenchActions } from '../runtime';
 import { useWorkspaceStore } from '../stores/workspace';
 import { useWindowContext } from '../windows/context';
 import { useAuxiliaryWindows } from '../windows/manager';
-import { native } from '../workspace/adapter';
+import { native } from '../platform/platform';
 import type { WorkspaceImportRecord as ImportRecord } from '../stores/ports/workspace-import-port';
 import { registerWorkbenchExtensionContributions } from './contributions/extension-adapter';
 import { registerFactoryContributions } from './contributions/factory';
@@ -99,7 +96,9 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
   const { width: viewportWidth, touch: touchLayout, compact: compactPanes } = useViewport(mobile);
   const isAuxiliaryWindow = false;
   const localNative = native && !store.isWeb;
-  const attachments = runtime.attachments ?? (localNative ? nativeAttachments : undefined);
+  const attachments =
+    runtime.attachments ??
+    (localNative ? contributions.service('workspace-attachments')?.nativeAttachments : undefined);
   const workspaceAdapter = runtime.adapter;
   const documentationBaseUrl = runtime.documentationBaseUrl;
   const extensions = registerWorkbenchExtensionContributions(contributions, () => runtime.extensions?.() ?? createLocalExtensions());
@@ -121,9 +120,6 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
   const workspaceStatusLabel = computed(() =>
     store.workspace?.readOnly ? t('只读权限') : store.isDemo ? t('浏览器演示') : null,
   );
-  if (!native) {
-    useDocumentFavicon(() => (workspace.value && active.value ? appearanceText(active.value.content, 'icon') : ''));
-  }
 
   const sidebar = ref(!isAuxiliaryWindow && !compactPanes.value);
   const mainColumn = ref<HTMLElement>();

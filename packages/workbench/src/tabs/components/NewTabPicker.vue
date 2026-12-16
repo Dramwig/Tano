@@ -18,12 +18,12 @@ import {
 } from 'lucide-vue-next';
 import { basename, isMarkdown, isDataTableFilePath, isWorkspaceInternalPath } from '@tano/protocol';
 import type { FileEntry } from '@tano/protocol';
-import { useWorkspaceStore } from '../../stores/workspace';
-import { tableFileId } from '../../data-tables/data-tables';
+import { useWorkbenchStore, type NewTabPickerStorePort } from '../../shell/contracts/workbench-store';
+import { tableFileId } from '../../shell/navigation/view-tabs';
 
 const props = withDefaults(defineProps<{ dataTables?: boolean }>(), { dataTables: true });
 const emit = defineEmits<{ close: []; 'new-document': []; 'new-table': [] }>();
-const store = useWorkspaceStore();
+const store = useWorkbenchStore<NewTabPickerStorePort>();
 const query = ref('');
 const input = ref<HTMLInputElement>();
 const list = ref<HTMLElement>();

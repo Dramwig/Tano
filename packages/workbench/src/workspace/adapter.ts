@@ -37,8 +37,8 @@ import {
 import { demoFiles } from './demo/demo';
 import { isAssistantFile, validAssistantDestination } from '../assistant/context/files';
 
-export const native = isTauri();
-import { mobile } from '../platform/platform';
+import { mobile, native } from '../platform/platform';
+export { native };
 const DEMO_KEY = 'tano.demo.v2';
 type DemoFiles = Record<string, { id: string; content: string; modified: number }>;
 export interface DemoOptions {

@@ -2,7 +2,7 @@
 import { computed, ref, shallowReactive, watch, type Ref } from 'vue';
 import { t } from '../../i18n/i18n';
 import { ASSISTANT_TAB_ID } from '../../stores/ports/workspace-assistant-port';
-import type { useWorkspaceStore } from '../../stores/workspace';
+import type { ServiceBridgesStorePort } from '../contracts/workbench-store';
 import type { WindowContext } from '../../windows/context';
 import type { useAuxiliaryWindows } from '../../windows/manager';
 import type { WorkbenchContributionRegistry } from '../contributions/registry';
@@ -15,7 +15,7 @@ import type {
 
 export interface ServiceBridgesDeps {
   contributions: WorkbenchContributionRegistry;
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: ServiceBridgesStorePort;
   auxiliaryWindows: ReturnType<typeof useAuxiliaryWindows>;
   mainWindow: WindowContext;
   activeWindow: Ref<WindowContext>;
@@ -27,7 +27,7 @@ export interface ServiceBridgesDeps {
 const ASSISTANT_WINDOW_ID = 'assistant';
 
 function createNoopAssistantControllers(
-  store: ReturnType<typeof useWorkspaceStore>,
+  store: ServiceBridgesStorePort,
 ): WorkbenchAssistantShellControllers {
   const opened = ref(false);
   const noopInboxError = ref('');

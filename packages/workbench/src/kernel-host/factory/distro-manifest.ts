@@ -134,6 +134,33 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
   modules: [
     // ---- Factory Trusted Modules ----
     {
+      id: 'tano.workspace',
+      groupId: 'workspace',
+      name: '文件工作区',
+      description: '本地与云端文件夹工作区、文件缓冲、条件写入、面包屑与工作区搜索（ADR 0003 D3）。',
+      origin: 'factory',
+      domain: 'trusted',
+      enabledByDefault: true,
+      order: 5,
+      requires: [
+        cap.resources,
+        cap.buffers,
+        cap.headerItems,
+        cap.topbarItems,
+        cap.regions,
+        cap.services,
+        cap.uiTreeProviders,
+      ],
+      provides: [
+        'workspace.session',
+        'workspace.files',
+        'workspace.buffers',
+        'workspace.file-handlers',
+        'workspace.trust',
+        'workspace.search',
+      ],
+    },
+    {
       id: 'tano.editor.markdown',
       groupId: 'editor.markdown',
       name: 'Markdown 编辑器',
@@ -144,9 +171,8 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
       order: 10,
       requires: [
         cap.fileHandlers,
-        cap.resources,
-        cap.buffers,
         cap.regions,
+        cap.services,
         cap.viewToolbarItems,
         cap.viewStatusItems,
         cap.viewActionItems,
@@ -847,12 +873,27 @@ export const tanoMinimalDistroManifest: DistroManifest = validateDistroManifest(
 });
 
 /**
+ * Workspace-less base distribution manifest (L0 + L1 only, ADR 0003 D1/W3):
+ * boots the workbench shell with zero file-workspace or document modules.
+ */
+export const tanoBaseDistroManifest: DistroManifest = validateDistroManifest({
+  manifestVersion: DISTRO_MANIFEST_VERSION,
+  id: 'tano.base-workbench',
+  name: 'Tano Base Workbench (Workspace-less)',
+  version,
+  shell: ['tano.workbench'],
+  modules: [],
+});
+
+/**
  * On-demand dynamic module loaders indexed by kernel module ID.
  * Modules omitted from a distribution manifest or gated by platform/feature are never imported.
  */
 export const tanoFactoryModuleLoaders: Readonly<
   Record<string, () => Promise<FactoryContributionDefinition>>
 > = Object.freeze({
+  'tano.workspace': () =>
+    import('../../workspace/distro/contribution').then((m) => m.workspaceContribution),
   'tano.editor.markdown': () =>
     import('../../documents/editor/contribution').then((m) => m.markdownEditorContribution),
   'tano.plans': () =>

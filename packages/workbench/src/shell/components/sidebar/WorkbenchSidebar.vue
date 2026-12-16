@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import { inject, nextTick, onBeforeUnmount, ref, toRefs, watch } from 'vue';
 import { FolderPlus, SquarePen } from 'lucide-vue-next';
-import { openExternalUrl } from '../../../files/attachments';
-import FileTree from '../../../files/components/FileTree.vue';
+import { openExternalUrl } from '../../../platform/native-bridge';
 import HelpLauncher from '../../../help/components/HelpLauncher.vue';
 import { t } from '../../../i18n/i18n';
 import { mobile } from '../../../platform/platform';
 import { isOverlaySidebarNavHidden } from '../../navigation/overlay-mapping';
-import WorkspacePickerMenu from '../../../workspace/components/WorkspacePickerMenu.vue';
 import { useWorkbenchContributions } from '../../contributions/registry';
 import { vScrollFade } from '../../layout/scroll-fade';
 import { playSidebarEntrance } from '../../layout/sidebar-entrance';
@@ -338,9 +336,10 @@ function setBrandButton(el: unknown) {
         @dragleave.self="fileDragLeave('', $event)"
         @drop.self="fileDrop('', $event)"
       >
-        <FileTree
+        <component
+          :is="contributions.get('regions', 'workspace-file-tree')?.component"
           :ref="setFileTree"
-          v-if="workspace || startupPending || filesPending"
+          v-if="contributions.get('regions', 'workspace-file-tree') && (workspace || startupPending || filesPending)"
           :loading="filesPending"
           :entries="treeFiles"
           :folder-home-file-name="store.workspaceSettings.folderHomeFileName"
@@ -399,7 +398,10 @@ function setBrandButton(el: unknown) {
       v-ui-node="{ id: 'sidebar:footer', parent: 'sidebar', kind: 'section', label: t('侧栏底部栏'), ariaFallback: { lazy: true }, defaultAction: false }"
       class="sidebar-bottom"
     >
-      <WorkspacePickerMenu />
+      <component
+        :is="contributions.get('regions', 'workspace-picker-menu')?.component"
+        v-if="contributions.get('regions', 'workspace-picker-menu')"
+      />
       <component
         :is="extensions.regions['sidebar-footer']"
         v-if="extensions.regions['sidebar-footer']"

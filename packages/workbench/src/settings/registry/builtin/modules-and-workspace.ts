@@ -15,7 +15,7 @@ import {
   type WorkspaceSettingKey,
   type WorkspaceSettings,
   type WorkspaceSettingsPatch,
-} from '../../../workspace/workspace-settings';
+} from '../../../shell/contracts/workspace-settings';
 import type { SettingsSectionDefinition, TrustedSettingDefinition } from '../types';
 
 export interface ModulesAndWorkspaceBindings {

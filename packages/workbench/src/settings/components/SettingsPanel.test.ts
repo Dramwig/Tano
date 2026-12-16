@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 import type { AppearanceSnapshot, AppearanceSelection } from '../../appearance/appearance';
 import { builtinAppearance } from '../../appearance/appearance';
+import { createPinia, setActivePinia } from 'pinia';
 import { beforeAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 import type { App } from 'vue';
 import SettingsPanel from './SettingsPanel.vue';
+import { useWorkbenchContributions } from '../../shell/contributions/registry';
+import CapabilitySyntax from '../../workspace/components/CapabilitySyntax.vue';
+import WorkspaceDeletionSettings from '../../workspace/components/WorkspaceDeletionSettings.vue';
+import WorkspaceGeneralSettings from '../../workspace/components/WorkspaceGeneralSettings.vue';
+import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import { defaultCapabilities, defaultEditorPreferences, chineseInputOptions } from '@tano/editor/runtime';
 import type { EditorPreferences } from '@tano/editor/runtime';
 import type { CapabilityPatch } from '../../workspace/workspace-capabilities';
@@ -184,6 +190,15 @@ beforeEach(() => {
   hostFile = ref(null);
   root = document.createElement('div');
   document.body.append(root);
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  useWorkbenchContributions(pinia).registerPoint('workspace', 'regions', [
+    { id: 'workspace-general-settings', component: WorkspaceGeneralSettings },
+    { id: 'workspace-deletion-settings', component: WorkspaceDeletionSettings },
+    { id: 'capability-syntax', component: CapabilitySyntax },
+    { id: 'workspace-icon', component: WorkspaceIcon },
+    { id: 'settings-update-panel', component: { template: '<div class="update-panel-stub">应用更新</div>' } },
+  ]);
   app = createApp(
     defineComponent(() => () =>
       h(SettingsPanel, {

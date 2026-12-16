@@ -10,6 +10,7 @@ import { configureWorkbench } from '../runtime';
 import { DemoAdapter } from '../workspace/adapter';
 import { useWorkspaceStore } from '../stores/workspace';
 import { createImportPipelineService } from './pipeline';
+import { writeWorkspaceImport } from './workspace-import';
 import { createAccountImportService } from './account/service';
 import type { ImportAccountHost } from './account/types';
 import {
@@ -122,7 +123,7 @@ describe('tano.import pipeline, sources, >400 KiB attachments, typeset, and agen
     });
     adapter = new DemoAdapter();
     pinia = createPinia();
-    configureWorkbench(pinia, { adapter, native: false, mobile: false });
+    configureWorkbench(pinia, { adapter, native: false, mobile: false, importWriter: writeWorkspaceImport });
     setActivePinia(pinia);
     await useWorkspaceStore().openWorkspace();
   });

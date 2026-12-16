@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue';
+import { getActivePinia } from 'pinia';
 import { BookOpen } from 'lucide-vue-next';
 import { featureDefinitions, type WorkspaceCapabilities } from '@tano/editor/runtime';
 import { t } from '../../i18n/i18n';
+import { useWorkbenchContributions } from '../../shell/contributions/registry';
 import { settingHint } from '../setting-examples';
-import CapabilitySyntax from '../../workspace/components/CapabilitySyntax.vue';
 import { settingsPanelContextKey } from './settings-context';
 
 const ctx = inject(settingsPanelContextKey);
 if (!ctx) throw new Error('Settings panel context is required');
 const { props, scopeLabel, rules, rulesDisabled } = ctx;
+const capabilitySyntaxComponent = computed(() =>
+  getActivePinia() ? useWorkbenchContributions().get('regions', 'capability-syntax')?.component : undefined,
+);
 
 const mathSyntaxDescription = computed(
   () =>
@@ -57,7 +61,9 @@ const mathSyntaxDescription = computed(
         >
           <div class="settings-inline-copy">
             <strong>{{ t(feature.label) }}</strong>
-            <CapabilitySyntax
+            <component
+              :is="capabilitySyntaxComponent"
+              v-if="capabilitySyntaxComponent"
               :feature="feature.key"
               :data-tooltip="t(feature.label)"
               :data-tooltip-example="feature.key"

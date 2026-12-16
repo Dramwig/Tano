@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { isFeatureEnabled } from '../../features';
+import { defineAsyncComponent } from 'vue';
 import { t } from '../../i18n/i18n';
 import type { FactoryContributionDefinition } from '../../shell/contributions/types';
 import { sshClient } from '../client';
 import { useSshStore } from '../store';
 import SshModalsHost from './SshModalsHost.vue';
 import SshStatusTopbarItem from './SshStatusTopbarItem.vue';
+
+const SettingsSshPage = defineAsyncComponent(() => import('../components/SettingsSshPage.vue'));
 
 export const sshContribution: FactoryContributionDefinition = {
   id: 'ssh',
@@ -19,11 +22,17 @@ export const sshContribution: FactoryContributionDefinition = {
         component: SshStatusTopbarItem,
         matches: () => store.workspace?.remote?.kind === 'ssh',
       }],
-      regions: [{
-        id: 'ssh-modals',
-        component: SshModalsHost,
-        isModalOpen: () => ssh.available && Boolean(ssh.connectModalOpen || ssh.activeChallenge),
-      }],
+      regions: [
+        {
+          id: 'ssh-modals',
+          component: SshModalsHost,
+          isModalOpen: () => ssh.available && Boolean(ssh.connectModalOpen || ssh.activeChallenge),
+        },
+        {
+          id: 'settings-page-ssh',
+          component: SettingsSshPage,
+        },
+      ],
       commands: [
         {
           id: 'workbench.ssh-connect',

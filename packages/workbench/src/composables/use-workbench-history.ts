@@ -1,22 +1,23 @@
-import { ref, watch, type Ref } from 'vue';
-import { storeToRefs } from 'pinia';
+import { computed, ref, watch, type Ref } from 'vue';
 import { isMarkdown } from '@tano/protocol';
-import { native } from '../workspace/adapter';
+import { native } from '../platform/platform';
 import { isTableTab, tableFileId } from '../shell/navigation/view-tabs';
 import { t } from '../i18n/i18n';
-import type { useWorkspaceStore } from '../stores/workspace';
+import type { WorkbenchHistoryStorePort } from '../shell/contracts/workbench-store';
 import { pageRoutePath, parsePageRoute } from '../shell/navigation/web-navigation';
 import type { WindowContext } from '../windows/context';
 
 export interface WorkbenchHistoryDeps {
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: WorkbenchHistoryStorePort;
   activeWindow: Ref<WindowContext>;
   leaveWorkspace: () => Promise<void>;
 }
 
 export function useWorkbenchHistory(deps: WorkbenchHistoryDeps) {
   const { store, activeWindow, leaveWorkspace } = deps;
-  const { workspace, activeId, busy } = storeToRefs(store);
+  const workspace = computed(() => store.workspace);
+  const activeId = computed(() => store.activeId);
+  const busy = computed(() => store.busy);
 
   const webPageRouting = !native && (store.isDemo || store.isWeb);
   const initialPageRoute = webPageRouting ? parsePageRoute(window.location.pathname) : null;

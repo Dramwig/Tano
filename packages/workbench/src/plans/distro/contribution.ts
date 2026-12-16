@@ -23,6 +23,9 @@ import {
   attachPlansPeriodicBridge,
 } from './periodic-bridge';
 
+const CalendarAppearanceSetting = defineAsyncComponent(
+  () => import('./CalendarAppearanceSetting.vue'),
+);
 const PlanArchiveDialog = defineAsyncComponent(
   () => import('../components/PlanArchiveDialog.vue'),
 );
@@ -78,6 +81,7 @@ export const plansContribution: FactoryContributionDefinition = {
         },
         { id: 'plan-detail', component: PlanDetailPanel },
         { id: 'selection-todo', component: SelectionTodoDialog },
+        { id: 'settings-appearance-calendar', component: CalendarAppearanceSetting },
       ],
       services: [{
         id: 'plans',

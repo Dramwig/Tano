@@ -10,17 +10,9 @@ import {
   safeRemoteImage,
 } from '@tano/protocol';
 import type { Workspace } from '@tano/protocol';
+import type { AttachmentService } from '../shell/contracts/attachments';
 
-export interface AttachmentService {
-  readonly revision?: number;
-  imageUrl(workspace: Workspace | null, documentPath: string, reference: string): string | null;
-  importAttachment(workspaceId: string, documentPath: string, file: File, requireImage: boolean): Promise<{
-    path: string; name: string; image: boolean; url: string;
-  }>;
-  exportAttachment(workspaceId: string, path: string): Promise<void>;
-  readAttachment?(workspaceId: string, path: string): Promise<Uint8Array>;
-  writeSpreadsheet?(workspaceId: string, path: string, bytes: Uint8Array, expected: string): Promise<string>;
-}
+export type { AttachmentService };
 
 export const nativeAttachments: AttachmentService = {
   imageUrl, importAttachment, exportAttachment,

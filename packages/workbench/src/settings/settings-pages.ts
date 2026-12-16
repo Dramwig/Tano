@@ -1,4 +1,19 @@
+import { getActivePinia } from 'pinia';
 import { defineComponent, h, shallowRef, type Component } from 'vue';
+import { useWorkbenchContributions } from '../shell/contributions/registry';
+
+function contributedRegionComponent(regionId: string): Component {
+  return defineComponent({
+    inheritAttrs: false,
+    setup(_, { attrs, slots }) {
+      return () => {
+        const pinia = getActivePinia();
+        const region = pinia ? useWorkbenchContributions(pinia).get('regions', regionId) : undefined;
+        return region ? h(region.component, attrs, slots) : null;
+      };
+    },
+  });
+}
 
 export interface PreloadableComponent<T extends Component = Component> {
   component: T;
@@ -59,12 +74,6 @@ const documentAppearancePage = preloadableAsyncComponent(
 const editingPage = preloadableAsyncComponent(
   () => import('./components/SettingsEditingPage.vue'),
 );
-const assistantPage = preloadableAsyncComponent(
-  () => import('../assistant/components/settings/AssistantSettings.vue'),
-);
-const sshPage = preloadableAsyncComponent(
-  () => import('../ssh/components/SettingsSshPage.vue'),
-);
 const documentsPage = preloadableAsyncComponent(
   () => import('./components/SettingsDocumentsPage.vue'),
 );
@@ -77,28 +86,23 @@ const shortcutsPage = preloadableAsyncComponent(
 const aboutPage = preloadableAsyncComponent(
   () => import('./components/SettingsAboutPage.vue'),
 );
-const pluginSurface = preloadableAsyncComponent(
-  () => import('../plugins/components/views/PluginSurface.vue'),
-);
 
 export const SettingsAppearancePage = appearancePage.component;
 export const SettingsDocumentAppearancePage = documentAppearancePage.component;
 export const SettingsEditingPage = editingPage.component;
-export const AssistantSettings = assistantPage.component;
-export const SettingsSshPage = sshPage.component;
+export const AssistantSettings = contributedRegionComponent('settings-page-assistant');
+export const SettingsSshPage = contributedRegionComponent('settings-page-ssh');
 export const SettingsDocumentsPage = documentsPage.component;
 export const SettingsWorkspacePage = workspacePage.component;
 export const ShortcutSettings = shortcutsPage.component;
 export const SettingsAboutPage = aboutPage.component;
-export const SettingsPluginSurface = pluginSurface.component;
+export const SettingsPluginSurface = contributedRegionComponent('plugin-surface');
 
 const pageLoaders: Record<string, () => Promise<Component>> = {
   appearance: appearancePage.preload,
   preferences: appearancePage.preload,
   'document-appearance': documentAppearancePage.preload,
   editing: editingPage.preload,
-  assistant: assistantPage.preload,
-  ssh: sshPage.preload,
   documents: documentsPage.preload,
   workspace: workspacePage.preload,
   shortcuts: shortcutsPage.preload,
@@ -106,7 +110,8 @@ const pageLoaders: Record<string, () => Promise<Component>> = {
 };
 
 export function preloadSettingsPage(pageId: string): Promise<void> {
-  const loader = pageLoaders[pageId] ?? pluginSurface.preload;
+  const loader = pageLoaders[pageId];
+  if (!loader) return Promise.resolve();
   return loader().then(
     () => undefined,
     () => undefined,
@@ -118,12 +123,9 @@ export function preloadAllSettingsPages(): Promise<void> {
     appearancePage.preload(),
     documentAppearancePage.preload(),
     editingPage.preload(),
-    assistantPage.preload(),
-    sshPage.preload(),
     documentsPage.preload(),
     workspacePage.preload(),
     shortcutsPage.preload(),
     aboutPage.preload(),
-    pluginSurface.preload(),
   ]).then(() => undefined);
 }

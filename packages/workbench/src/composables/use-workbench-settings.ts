@@ -23,15 +23,15 @@ import { SETTINGS_TAB_ID } from '../settings/settings-tab';
 import type { SettingsPageId } from '../settings/settings-window';
 import { useWorkbenchContributions } from '../shell/contributions';
 import type { WorkbenchUpdatesService } from '../shell/contributions/types';
-import type { useWorkspaceStore } from '../stores/workspace';
+import type { WorkbenchSettingsStorePort } from '../shell/contracts/workbench-store';
 import type { useAuxiliaryWindows } from '../windows/manager';
-import { native } from '../workspace/adapter';
+import { native } from '../platform/platform';
 import type { useWorkbenchModals } from './use-workbench-modals';
 import type { useWorkbenchOutline } from './use-workbench-outline';
 import type { useWorkbenchPreferences } from './use-workbench-preferences';
 
 export interface WorkbenchSettingsDeps {
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: WorkbenchSettingsStorePort;
   updates: WorkbenchUpdatesService;
   workspaceAdapter: WorkspaceAdapter;
   extensions: WorkbenchExtensions;

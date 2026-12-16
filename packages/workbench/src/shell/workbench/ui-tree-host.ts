@@ -8,8 +8,8 @@ import type { useWorkbenchPreferences } from '../../composables/use-workbench-pr
 import type { useWorkbenchSettings } from '../../composables/use-workbench-settings';
 import type { useWorkbenchViews } from '../../composables/use-workbench-views';
 import { t } from '../../i18n/i18n';
-import type { useWorkspaceStore } from '../../stores/workspace';
-import type { ObjectRecord } from '../../stores/workspace-types';
+import type { UiTreeHostStorePort } from '../contracts/workbench-store';
+import type { ObjectRecord } from '../contracts/workbench-session';
 import { bindWorkbenchUiTree } from '../../ui-tree';
 import type { useAuxiliaryWindows } from '../../windows/manager';
 import type { WorkbenchContributionRegistry } from '../contributions/registry';
@@ -21,7 +21,7 @@ export interface WorkbenchUiTreeHostDeps {
   native: boolean;
   mobile: boolean;
   contributions: WorkbenchContributionRegistry;
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: UiTreeHostStorePort;
   assistant: WorkbenchAssistantHandle;
   plans: WorkbenchPlansService;
   auxiliaryWindows: ReturnType<typeof useAuxiliaryWindows>;

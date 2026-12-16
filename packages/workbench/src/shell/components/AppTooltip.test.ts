@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
+import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, type App } from 'vue';
+import CapabilityExample from '../../workspace/components/CapabilityExample.vue';
+import { useWorkbenchContributions } from '../contributions/registry';
 import AppTooltip from './AppTooltip.vue';
 import WorkspaceBreadcrumb from './sidebar/WorkspaceBreadcrumb.vue';
 import { settingHint } from '../../settings/setting-examples';
@@ -82,7 +85,13 @@ beforeEach(() => {
   button.getBoundingClientRect = () => new DOMRect(20, 200, 30, 30);
   button.getClientRects = () => [button.getBoundingClientRect()] as unknown as DOMRectList;
   document.body.append(root, button);
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  useWorkbenchContributions(pinia).registerPoint('workspace', 'regions', [
+    { id: 'capability-example', component: CapabilityExample },
+  ]);
   app = createApp(AppTooltip);
+  app.use(pinia);
   app.mount(root);
 });
 afterEach(() => {

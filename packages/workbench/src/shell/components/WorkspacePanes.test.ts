@@ -8,7 +8,9 @@ import { paneDropAt } from '../layout/pane-docking';
 import { windowContextKey } from '../../windows/context';
 
 const fixture = vi.hoisted(() => ({ store: null as any }));
+import { registerWorkbenchStoreFactory } from '../contracts/workbench-store';
 vi.mock('../../stores/workspace', () => ({ useWorkspaceStore: () => fixture.store }));
+registerWorkbenchStoreFactory(() => fixture.store);
 let app: App | undefined;
 let root: HTMLElement;
 afterEach(() => { app?.unmount(); root?.remove(); vi.restoreAllMocks(); });

@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
+import { createPinia, setActivePinia } from 'pinia';
 import { expect, it } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
+import DocumentFileIcon from '../../documents/components/DocumentFileIcon.vue';
 import { FileIconRegistry, fileIconRegistryKey } from '../../file-icons/registry';
+import { useWorkbenchContributions } from '../../shell/contributions/registry';
+import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import FileTree from './FileTree.vue';
 import FolderView from './FolderView.vue';
 import WorkspaceBreadcrumb from '../../shell/components/sidebar/WorkspaceBreadcrumb.vue';
@@ -59,11 +63,19 @@ it('keeps Office formats consistent across explorer, folder rows and breadcrumbs
   const entries = reactive(formats.map(([path], index) => ({ id: String(index), path: String(path), name: String(path),
     kind: 'file' as const, size: (index + 1) * 1024 * 1024, modified: 0 })));
   const root = document.createElement('div'); document.body.append(root);
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  useWorkbenchContributions(pinia).registerPoint('workspace', 'regions', [
+    { id: 'workspace-icon', component: WorkspaceIcon },
+    { id: 'resource-icon', component: ResourceIcon },
+    { id: 'document-file-icon', component: DocumentFileIcon },
+  ]);
   const app = createApp({ render: () => h('div', [
     h(FileTree, { entries }),
     h(FolderView, { entries, directory: { path: '', name: 'Office', missing: false } }),
     ...entries.map(file => h(WorkspaceBreadcrumb, { key: file.id, entries, workspaceName: 'Office', path: file.path })),
   ]) });
+  app.use(pinia);
   app.mount(root);
   try {
     const assertIcon = (path: string, id: string) => {

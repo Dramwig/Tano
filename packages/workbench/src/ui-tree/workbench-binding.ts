@@ -9,7 +9,7 @@ import { SETTINGS_TAB_ID } from '../settings/settings-tab';
 import { useWorkbenchContributions } from '../shell/contributions/registry';
 import type { DockSide } from '../shell/layout/pane-layout';
 import type { WorkbenchCommand } from '../shell/navigation/command-palette';
-import type { DocumentTab } from '../stores/workspace-types';
+import type { DocumentTab } from '../shell/contracts/workbench-session';
 import {
   createWorkbenchShellProvider,
   type WorkbenchUiAssistantPanelSnapshot,

@@ -7,7 +7,7 @@ import {
   type WorkspaceModuleTrustKey,
   type WorkspaceModuleTrustRecord,
 } from '@tano/protocol';
-import { pluginApplicationStorage } from '../../plugins/catalog/packages';
+import { createApplicationStorage } from '../../platform/application-storage';
 
 export const WORKSPACE_MODULE_TRUST_STORAGE_KEY = 'tano.kernel.workspace-trust.v1';
 
@@ -49,7 +49,7 @@ function isValidRecord(value: unknown): value is WorkspaceModuleTrustRecord {
  * `(workspaceId, moduleId, contentHash)`.
  */
 export function createWorkspaceModuleTrustStore(
-  storage: Pick<Storage, 'getItem' | 'setItem'> = pluginApplicationStorage(),
+  storage: Pick<Storage, 'getItem' | 'setItem'> = createApplicationStorage(),
   storageKey = WORKSPACE_MODULE_TRUST_STORAGE_KEY,
 ): WorkspaceModuleTrustStore {
   function read(): WorkspaceModuleTrustRecord[] {

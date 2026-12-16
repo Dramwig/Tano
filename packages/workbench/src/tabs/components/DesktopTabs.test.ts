@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
+import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, markRaw, nextTick, reactive, ref } from 'vue';
 import type { App } from 'vue';
 import DesktopTabs from './DesktopTabs.vue';
+import ResourceIcon from '../../files/components/ResourceIcon.vue';
+import PluginIcon from '../../plugins/components/PluginIcon.vue';
+import { useWorkbenchContributions } from '../../shell/contributions/registry';
+import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import WorkspacePanes from '../../shell/components/WorkspacePanes.vue';
 import { dockLayout, layoutPanes, newPane } from '../../shell/layout/pane-layout';
 import { finishedTabDrag, tabDragMetaType } from '../tab-docking';
@@ -32,7 +37,9 @@ const nativeEvents = vi.hoisted(() => ({
   listeners: new Map<string, Set<(event: { payload: any }) => void>>(),
   emitTo: vi.fn(async (_label: string, _event: string, _payload: unknown) => {}),
 }));
+import { registerWorkbenchStoreFactory } from '../../shell/contracts/workbench-store';
 vi.mock('../../stores/workspace', () => ({ useWorkspaceStore: () => fixture.store }));
+registerWorkbenchStoreFactory(() => fixture.store);
 vi.mock('../../platform/platform', () => platform);
 vi.mock('@tauri-apps/api/core', () => ({ invoke: nativeCore.invoke, isTauri: () => !!platform.nativeOs }));
 vi.mock('@tauri-apps/api/event', () => ({
@@ -71,6 +78,16 @@ function pointer(target: HTMLElement, type: string, x: number, y = 18) {
 }
 
 beforeEach(() => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  const contributions = useWorkbenchContributions(pinia);
+  contributions.registerPoint('workspace', 'regions', [
+    { id: 'workspace-icon', component: WorkspaceIcon },
+    { id: 'resource-icon', component: ResourceIcon },
+  ]);
+  contributions.registerPoint('plugins', 'services', [
+    { id: 'plugins', iconComponent: PluginIcon } as never,
+  ]);
   vi.stubGlobal('__TAURI_INTERNALS__', {});
   HTMLElement.prototype.scrollIntoView = vi.fn();
   platform.nativeOs = 'windows';

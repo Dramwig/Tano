@@ -1,5 +1,4 @@
-import { nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
-import { storeToRefs } from 'pinia';
+import { computed, nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
 import { ASSISTANT_TAB_ID } from '../stores/ports/workspace-assistant-port';
 import { tableFileId } from '../shell/navigation/view-tabs';
 import { t } from '../i18n/i18n';
@@ -16,10 +15,10 @@ import type {
   WorkbenchPlansService,
   WorkbenchUpdatesService,
 } from '../shell/contributions/types';
-import type { useWorkspaceStore } from '../stores/workspace';
+import type { WorkbenchLifecycleStorePort } from '../shell/contracts/workbench-store';
 import type { WindowContext } from '../windows/context';
 import type { useAuxiliaryWindows } from '../windows/manager';
-import { native } from '../workspace/adapter';
+import { native } from '../platform/platform';
 import type { useDocumentActions } from './use-document-actions';
 import type { useFileTreeController } from './use-file-tree-controller';
 import type { useWorkbenchCalendar } from './use-workbench-calendar';
@@ -35,7 +34,7 @@ export interface WorkbenchLifecycleDeps {
   };
   emitReady: () => void;
   mainWindow: WindowContext;
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: WorkbenchLifecycleStorePort;
   assistant: WorkbenchAssistantHandle;
   inlineRunner: WorkbenchInlineRunnerHandle;
   agentInbox: WorkbenchAgentInboxHandle;
@@ -110,7 +109,7 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
     history,
   } = deps;
   const contributions = useWorkbenchContributions();
-  const { activeId } = storeToRefs(store);
+  const activeId = computed(() => store.activeId);
 
   let unmounted = false;
   let cancelSettingsPreload: (() => void) | undefined;

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, toRefs } from 'vue';
 import { PanelLeftOpen } from 'lucide-vue-next';
-import FileMetadataPanel from './files/components/FileMetadataPanel.vue';
 import { t } from './i18n/i18n';
 import { mobile } from './platform/platform';
 import AppMenu from './shell/components/AppMenu.vue';
@@ -142,8 +141,9 @@ const brandButton = ref<HTMLElement | null>(null);
       </WindowScope>
     </Teleport>
     <Teleport :to="activeWindow.overlays">
-      <FileMetadataPanel
-        v-if="fileMetadataTarget && !switchingWorkspace"
+      <component
+        :is="contributions.get('regions', 'file-metadata-panel')?.component"
+        v-if="contributions.get('regions', 'file-metadata-panel') && fileMetadataTarget && !switchingWorkspace"
         v-bind="fileMetadataTarget"
         @close="fileMetadataTarget = null"
       />

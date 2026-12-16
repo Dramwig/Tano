@@ -2,8 +2,7 @@ import type { Ref } from 'vue';
 import type { EditorSelectionContext } from '@tano/editor/selection-context';
 import type { FileEntry } from '@tano/protocol';
 import type { WorkbenchAssistantHandle } from '../shell/contributions/types';
-import type { DocumentExportFormat } from '../documents/io/document-export';
-import type FileTree from '../files/components/FileTree.vue';
+import type { DocumentExportFormat } from '../shell/contracts/attachments';
 import type { WorkbenchSelectionTodoSession as SelectionTodoSession } from '../shell/contributions/types';
 import type { WorkbenchExtensions } from '../runtime';
 import type { SettingsPageId } from '../settings/settings-window';
@@ -13,7 +12,7 @@ import { useSurfaceDismissal } from '../shell/navigation/use-surface-dismissal';
 import { useWorkbenchCommands } from '../shell/navigation/use-workbench-commands';
 import { useWorkbenchKeybindings } from '../shell/navigation/use-workbench-keybindings';
 import type { MarkdownEditor } from '../shell/workbench-async-components';
-import type { useWorkspaceStore } from '../stores/workspace';
+import type { WorkbenchShortcutsStorePort } from '../shell/contracts/workbench-store';
 import type { WindowContext } from '../windows/context';
 import type { useAuxiliaryWindows } from '../windows/manager';
 import { useWindowEventBridge } from '../windows/use-window-event-bridge';
@@ -21,7 +20,7 @@ import { useWindowEventBridge } from '../windows/use-window-event-bridge';
 export { runWorkbenchCommandOrPlugin } from '../shell/navigation/use-workbench-commands';
 
 export interface WorkbenchShortcutsDeps {
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: WorkbenchShortcutsStorePort;
   assistant: WorkbenchAssistantHandle;
   extensions: WorkbenchExtensions;
   editing: WorkbenchExtensions['editing'];
@@ -78,7 +77,7 @@ export interface WorkbenchShortcutsDeps {
   workspaceEntryContextMenu: Ref<unknown>;
   pageContextMenu: Ref<unknown>;
   outlineContextMenu: Ref<unknown>;
-  fileTree: Ref<InstanceType<typeof FileTree> | undefined>;
+  fileTree: Ref<{ getVisibleIds(): string[] } | undefined>;
   selectedEntryIds: Ref<Set<string>>;
   selectionAnchorId: Ref<string | null>;
   selectedEntries: Ref<FileEntry[]>;

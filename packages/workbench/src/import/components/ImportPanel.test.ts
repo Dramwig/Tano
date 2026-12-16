@@ -5,6 +5,7 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { configureWorkbench } from '../../runtime';
 import { DemoAdapter } from '../../workspace/adapter';
 import { useWorkspaceStore } from '../../stores/workspace';
+import { writeWorkspaceImport } from '../workspace-import';
 import ImportPanel from './ImportPanel.vue';
 import type { ImportRecord } from './ImportPanel.vue';
 
@@ -16,7 +17,7 @@ beforeEach(async () => {
   Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute('open', ''); } });
   Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute('open'); } });
   pinia = createPinia();
-  configureWorkbench(pinia, { adapter: new DemoAdapter(), native: false, mobile: false });
+  configureWorkbench(pinia, { adapter: new DemoAdapter(), native: false, mobile: false, importWriter: writeWorkspaceImport });
   setActivePinia(pinia);
   await useWorkspaceStore().openWorkspace();
   root = document.createElement('div');

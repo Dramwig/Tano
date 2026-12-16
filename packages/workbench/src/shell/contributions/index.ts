@@ -57,6 +57,7 @@ export {
   resolveDefaultDistroManifest,
   resolveDistroPlatform,
   tanoFactoryModuleLoaders,
+  tanoBaseDistroManifest,
   tanoMinimalDistroManifest,
   tanoWorkbenchDistroManifest,
 } from '../../kernel-host/factory/distro-manifest';

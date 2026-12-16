@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import { EDITOR_INPUT_RULES_CAPABILITY } from '@tano/protocol';
+import { watch } from 'vue';
+import { EDITOR_INPUT_RULES_CAPABILITY, parsePluginInputRules } from '@tano/protocol';
+import { appearanceText } from '../../appearance/frontmatter-text';
 import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import { useWorkbenchContributions, type FactoryContributionDefinition } from '../../shell/contributions';
@@ -9,7 +11,7 @@ import DocumentLoading from '../components/DocumentLoading.vue';
 import DocumentStatus from '../components/DocumentStatus.vue';
 import EmptyEditor from '../components/EmptyEditor.vue';
 import DocumentActionMenu from '../components/menus/DocumentActionMenu.vue';
-import { documentDirty } from '../document-session';
+import { createDocumentFavicon } from '../document-favicon';
 import { createMarkdownEditorCommands } from './commands';
 import {
   buildInputRuleSettingsContributions,
@@ -19,6 +21,7 @@ import {
   migrateLegacyChineseInputPreferences,
   parseEditorInputRulesConfig,
   registerEditorInputRulesRegistry,
+  resolveEditorInputRulesRegistry,
   validateEditorInputRulesConfig,
 } from './input-rules';
 import MarkdownEditorTopbarTools from './MarkdownEditorTopbarTools.vue';
@@ -28,54 +31,41 @@ import { createMarkdownSettingsContributions } from './settings';
 export const markdownEditorContribution: FactoryContributionDefinition = {
   id: 'editor.markdown',
   provides: [EDITOR_INPUT_RULES_CAPABILITY],
-  create: ({ store }) => ({
+  create: ({ pinia, store }) => ({
     ...createMarkdownSettingsContributions(store),
+    services: [{
+      id: 'editor-input-rules',
+      bindDeclarativeRules(moduleId, moduleName, origin, rawRules) {
+        const inputRegistry = resolveEditorInputRulesRegistry(pinia);
+        if (!inputRegistry || inputRegistry.getProvider(moduleId)) return;
+        return inputRegistry.registerProvider({
+          moduleId,
+          moduleName,
+          origin,
+          rules: parsePluginInputRules(rawRules),
+        });
+      },
+      async bindFallbackChineseInput() {
+        const {
+          CHINESE_INPUT_MODULE_ID,
+          CHINESE_INPUT_MODULE_NAME,
+          factoryChineseInputRules,
+        } = await import('./chinese-input-module');
+        const inputRegistry = resolveEditorInputRulesRegistry(pinia);
+        if (!inputRegistry || inputRegistry.getProvider(CHINESE_INPUT_MODULE_ID)) return;
+        return inputRegistry.registerProvider({
+          moduleId: CHINESE_INPUT_MODULE_ID,
+          moduleName: CHINESE_INPUT_MODULE_NAME,
+          origin: 'factory',
+          rules: factoryChineseInputRules,
+        });
+      },
+    }],
     fileHandlers: [{
       id: 'editor.markdown',
       component: MarkdownPane,
       matches: ({ document }) => !!document,
     }],
-    resources: [
-      { id: 'file', scheme: 'file', label: '文件' },
-    ],
-    buffers: [
-      {
-        id: 'editor.markdown.documents',
-        schemes: ['file'],
-        list: () =>
-          store.documents.map((doc) => ({
-            id: doc.id,
-            uri: `file:${doc.id}`,
-            title: doc.path.split('/').pop() || doc.path || doc.id,
-            dirty: documentDirty(doc),
-            conflict: !!doc.conflict,
-          })),
-        isDirty: (uri?: string) => {
-          const targetId = uri?.startsWith('file:') ? uri.slice('file:'.length) : uri;
-          return store.documents.some((doc) => (!targetId || doc.id === targetId) && documentDirty(doc));
-        },
-        flush: async (uri?: string) => {
-          const targetId = uri?.startsWith('file:') ? uri.slice('file:'.length) : uri;
-          const ok = await store.flush();
-          if (ok) return { status: 'saved' as const };
-          const conflicted = store.documents.find((doc) => (!targetId || doc.id === targetId) && doc.conflict);
-          if (conflicted) {
-            return {
-              status: 'conflict' as const,
-              summary: '文档存在外部修改冲突',
-              detail: conflicted.path,
-            };
-          }
-          return { status: 'failed' as const, reason: '存在未保存的文档修改' };
-        },
-        describeConflict: (uri: string) => {
-          const targetId = uri.startsWith('file:') ? uri.slice('file:'.length) : uri;
-          const doc = store.documents.find((item) => item.id === targetId);
-          if (!doc?.conflict) return undefined;
-          return { summary: '文档存在外部修改冲突', detail: doc.path };
-        },
-      },
-    ],
     regions: [
       { id: 'document-inspector', component: DocumentInspector },
       { id: 'document-loading', component: DocumentLoading },
@@ -107,7 +97,20 @@ export const markdownEditorContribution: FactoryContributionDefinition = {
       }),
     }],
   }),
-  activate: ({ pinia }, moduleCtx) => {
+  activate: ({ pinia, store, native }, moduleCtx) => {
+    let stopFavicon: (() => void) | undefined;
+    if (!native && typeof document !== 'undefined') {
+      const favicon = createDocumentFavicon();
+      const stopWatch = watch(
+        () => (store.workspace && store.active ? appearanceText(store.active.content, 'icon') : ''),
+        (value) => { void favicon.update(value); },
+        { immediate: true },
+      );
+      stopFavicon = () => {
+        stopWatch();
+        favicon.dispose();
+      };
+    }
     const inputRulesRegistry = createEditorInputRulesRegistry();
     migrateLegacyChineseInputPreferences(inputRulesRegistry);
     const detachRegistry = registerEditorInputRulesRegistry(pinia, inputRulesRegistry);
@@ -178,6 +181,7 @@ export const markdownEditorContribution: FactoryContributionDefinition = {
     );
 
     return () => {
+      stopFavicon?.();
       unsubscribeRegistry();
       void withdrawRuleSettings?.().catch(() => {});
       detachRegistry();

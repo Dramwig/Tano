@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
-import { createPinia } from 'pinia';
+import { createPinia, setActivePinia } from 'pinia';
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultCapabilities, defaultEditorPreferences } from '@tano/editor/runtime';
@@ -38,6 +38,7 @@ vi.mock('../../assistant/components/settings/AssistantSettings.vue', () => ({
 }));
 
 import SettingsPanel from './SettingsPanel.vue';
+import AssistantSettingsStub from '../../assistant/components/settings/AssistantSettings.vue';
 import SettingsSectionForm from './SettingsSectionForm.vue';
 import { preloadAllSettingsPages } from '../settings-pages';
 import {
@@ -401,7 +402,10 @@ describe('SettingsShell (P2 settingsRegistry)', () => {
   });
 
   it('maps legacy page IDs cleanly and navigates module footer shortcuts link with filter', async () => {
-    const { root: el } = mountPanel({ initialPage: 'editing' });
+    const pinia = createPinia();
+    const contributions = useWorkbenchContributions(pinia);
+    contributions.register({ id: 'plans', contributions: createPlanSettingsContributions() });
+    const { root: el } = mountPanel({ initialPage: 'editing', pinia });
     await nextTick();
     expect(el.querySelector('#settings-title')?.textContent?.trim()).toBe('编辑器');
 
@@ -514,7 +518,12 @@ describe('SettingsShell (P2 settingsRegistry)', () => {
   });
 
   it('finds the auto-reference active file setting when searching 当前笔记 and highlights its legacy row', async () => {
-    const { root: el } = mountPanel({ initialPage: 'general' });
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    useWorkbenchContributions(pinia).registerPoint('assistant', 'regions', [
+      { id: 'settings-page-assistant', component: AssistantSettingsStub },
+    ]);
+    const { root: el } = mountPanel({ initialPage: 'general', pinia });
     await nextTick();
 
     const searchInput = el.querySelector<HTMLInputElement>('.settings-search input')!;

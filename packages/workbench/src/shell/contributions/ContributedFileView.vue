@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { WorkspacePane } from '@tano/protocol';
-import type { DocumentTab, OpenDocument } from '../../stores/workspace-types';
+import type { DocumentTab, OpenDocument } from '../contracts/workbench-session';
 import DisabledContributionPane from './DisabledContributionPane.vue';
 import { useWorkbenchContributions } from './registry';
 

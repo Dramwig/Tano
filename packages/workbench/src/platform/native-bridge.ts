@@ -28,6 +28,10 @@ export function nativeInvoke<T>(
   return tauriCore.invoke<T>(...args);
 }
 
+export async function openExternalUrl(url: string): Promise<void> {
+  await tauriCore.invoke('open_external_url', { url });
+}
+
 export function nativeConvertFileSrc(
   ...args: Parameters<typeof tauriCore.convertFileSrc>
 ): string {

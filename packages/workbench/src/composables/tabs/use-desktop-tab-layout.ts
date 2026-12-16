@@ -4,7 +4,8 @@ import { ownerWindow } from '@tano/editor/dom-realm';
 import { springEasing } from '@tano/editor/motion';
 import { tabLayoutRect } from '../../tabs/tab-layout';
 import { settlingTab } from '../../tabs/tab-settle';
-import type { DocumentTab, useWorkspaceStore } from '../../stores/workspace';
+import type { DocumentTab } from '../../shell/contracts/workbench-session';
+import type { DesktopTabLayoutStorePort } from '../../shell/contracts/workbench-store';
 import type { useWindowContext } from '../../windows/context';
 
 export type TabLayoutMotion = 'open' | 'close' | 'reflow';
@@ -22,7 +23,7 @@ export interface DesktopTabLayoutOptions {
   paneTabs: ComputedRef<DocumentTab[]>;
   paneTabIds: ComputedRef<string[]>;
   selectedId: ComputedRef<string>;
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: DesktopTabLayoutStorePort;
 }
 
 export interface DesktopTabLayoutDragBinding {

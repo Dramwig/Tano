@@ -8,9 +8,9 @@ import { t } from '../../i18n/i18n';
 import { shortcutLabel } from '../navigation/shortcuts';
 import type { WorkbenchCommand } from '../navigation/command-palette';
 import { useWindowContext } from '../../windows/context';
-import { useWorkspaceStore } from '../../stores/workspace';
+import { useWorkbenchStore, type AppMenuStorePort } from '../contracts/workbench-store';
 const { window, document } = useWindowContext();
-const store = useWorkspaceStore();
+const store = useWorkbenchStore<AppMenuStorePort>();
 
 /**
  * Self-drawn application menu opened from the sidebar brand icon. It owns no

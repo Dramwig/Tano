@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { ref, shallowRef, watch, type Ref } from 'vue';
-import { storeToRefs } from 'pinia';
+import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import {
   editableDocumentKind,
   fileHandlers,
@@ -12,19 +11,18 @@ import {
   type ReferenceIdentity,
 } from '@tano/protocol';
 import { isFeatureEnabled } from '../../features';
-import type { AttachmentStatusUpdate } from '../../files/attachment-status';
-import type { AttachmentService } from '../../files/attachments';
+import type { AttachmentService, AttachmentStatusUpdate } from '../contracts/attachments';
 import { t } from '../../i18n/i18n';
-import type { useWorkspaceStore } from '../../stores/workspace';
+import type { EntryNavigationStorePort } from '../contracts/workbench-store';
 import { PLUGINS_TAB_ID, type MarketplaceSection } from '../../stores/ports/workspace-plugins-port';
-import type { ObjectRecord } from '../../stores/workspace-types';
+import type { ObjectRecord } from '../contracts/workbench-session';
 import type { WindowContext } from '../../windows/context';
 import type { useAuxiliaryWindows } from '../../windows/manager';
 import type { WorkbenchPlansService } from '../contributions/types';
 import { useWorkbenchContributions } from '../contributions/registry';
 
 export interface WorkbenchEntryNavigationDeps {
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: EntryNavigationStorePort;
   plans: WorkbenchPlansService;
   attachments?: AttachmentService;
   auxiliaryWindows: ReturnType<typeof useAuxiliaryWindows>;
@@ -65,7 +63,7 @@ export function useWorkbenchEntryNavigation(deps: WorkbenchEntryNavigationDeps) 
     closeMenus,
     closeWorkspaceEntryContextMenu,
   } = deps;
-  const { workspace } = storeToRefs(store);
+  const workspace = computed(() => store.workspace);
   const contributions = useWorkbenchContributions();
 
   const objectDetail = shallowRef<{ record?: ObjectRecord; initialType?: string }>();

@@ -1,6 +1,6 @@
 import { basename } from '@tano/protocol';
 import { t } from '../i18n/i18n';
-import type { DocumentTab } from '../stores/workspace';
+import type { DocumentTab } from '../shell/contracts/workbench-session';
 
 /** Shared by the tab strip and the auxiliary native window title. */
 export function documentTabLabel(tab: DocumentTab): string {

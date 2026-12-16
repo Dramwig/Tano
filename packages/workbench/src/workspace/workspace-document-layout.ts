@@ -1,12 +1,8 @@
 import { documentLayoutPath, parseDocumentLayout } from '@tano/protocol';
-import type { DocumentLayoutFile, FileSnapshot, Workspace, WorkspaceAdapter } from '@tano/protocol';
+import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano/protocol';
+import type { DocumentLayoutState } from '../shell/contracts/workbench-session';
 
-export interface DocumentLayoutState {
-  file: DocumentLayoutFile;
-  base: FileSnapshot | null;
-  error?: string;
-  conflict?: { path: string; draft: string };
-}
+export type { DocumentLayoutState };
 
 export class DocumentLayoutConflict extends Error {
   constructor(readonly path: string) {

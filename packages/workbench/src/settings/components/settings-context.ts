@@ -2,13 +2,12 @@ import type { ComputedRef, InjectionKey } from 'vue';
 import type { EditorPreferences, WorkspaceCapabilities } from '@tano/editor/runtime';
 import type { AppearanceSelection, AppearanceSnapshot } from '../../appearance/appearance';
 import type { SplitFontSettings, VisualFontChoice } from '../../appearance/editor-font';
-import type { PluginInteraction, PluginSettingsPage } from '../../plugins/workbench';
+import type { PluginInteraction, PluginSettingsPage } from '../../stores/ports/workspace-plugins-port';
 import type { SettingsPage, SettingsPageContext } from '../../runtime';
 import type { ShortcutBindings } from '../../shell/navigation/shortcuts';
 import type { ThemePreference } from '../../appearance/theme';
 import type { ToolbarMode } from '../../shell/layout/toolbar-preference';
-import type { CapabilityPatch } from '../../workspace/workspace-capabilities';
-import type { WorkspaceSettings, WorkspaceSettingsPatch } from '../../workspace/workspace-settings';
+import type { CapabilityPatch, WorkspaceSettings, WorkspaceSettingsPatch } from '../../shell/contracts/workspace-settings';
 
 export type SettingsAction =
   | 'open-folder'

@@ -7,7 +7,7 @@ import ShortcutHint from '@tano/editor/shortcut-hint';
 import { t } from '../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { X } from 'lucide-vue-next';
-import { useWorkspaceStore } from '../../stores/workspace';
+import { useWorkbenchStore, type CommandPaletteStorePort } from '../contracts/workbench-store';
 import { shortcutLabel } from '../navigation/shortcuts';
 import { matchesCommand } from '../navigation/command-palette';
 import type { WorkbenchCommand } from '../navigation/command-palette';
@@ -16,7 +16,7 @@ const props = defineProps<{
   commands: WorkbenchCommand[];
 }>();
 const emit = defineEmits<{ close: [] }>();
-const store = useWorkspaceStore();
+const store = useWorkbenchStore<CommandPaletteStorePort>();
 const dialog = ref<HTMLDialogElement>();
 const input = ref<HTMLInputElement>();
 const query = ref('');

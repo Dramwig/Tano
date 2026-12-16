@@ -15,13 +15,13 @@ import {
 import { openWorkspaceEntry, workspaceEntryPath, type AttachmentService } from '../files/attachments';
 import type FileTree from '../files/components/FileTree.vue';
 import { tableFileId } from '../shell/navigation/view-tabs';
-import { appearanceText } from '../documents/document-appearance';
+import { appearanceText } from '../appearance/frontmatter-text';
 import { fileDragImage, settleFileDragCard } from '../files/file-drag-image';
 import { applyFileMovePreview, planFileMovePreview, type FileMovePreview } from '../files/file-move';
 import { selectTreeEntry, topLevelEntries } from '../files/file-selection';
 import { DROP_PLACEHOLDER_PREFIX } from '../files/file-tree-model';
 import { planFolderConversion, type FolderConversionKind } from '../files/folder-conversion';
-import { indexFolderHomes } from '../files/folder-home';
+import { indexFolderHomes } from '../shell/contracts/workspace-settings';
 import { t } from '../i18n/i18n';
 import { isDragWheelGliding } from '../platform/drag-wheel-scroll';
 import { isNativeRuntime } from '../platform/native-bridge';

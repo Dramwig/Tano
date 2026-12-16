@@ -18,12 +18,14 @@ import type {
 } from '@tano/protocol';
 import type { StructureSnapshot, structureProposal } from '@tano/protocol/assistant-structures';
 import type { queryTasks, TaskQuery } from '@tano/protocol/assistant-tasks';
-import type { useDocumentIndex } from '../../documents/document-index';
-import type { OpenDocument } from '../../documents/document-session';
-import type { ObjectRecord } from '../../workspace/object-record';
-import type { SuggestionState } from '../../workspace/workspace-suggestions';
+import type {
+  Activity,
+  DocumentIndexPort,
+  ObjectRecord,
+  OpenDocument,
+  SuggestionState,
+} from '../../shell/contracts/workbench-session';
 import type { WorkspaceDataTableHost } from './workspace-data-table-port';
-import type { Activity } from '../workspace-types';
 
 export const ASSISTANT_TAB_ID = 'view:assistant';
 
@@ -62,7 +64,7 @@ export interface WorkspaceAssistantBridgeDeps {
   workspace: Ref<Workspace | null>;
   fileRegistry: Ref<FileRegistry | null>;
   documents: Ref<OpenDocument[]>;
-  documentIndex: ReturnType<typeof useDocumentIndex>;
+  documentIndex: DocumentIndexPort;
   dataTables: WorkspaceDataTableHost;
   capabilities: Ref<WorkspaceCapabilities>;
   objects: Ref<ObjectRecord[]>;

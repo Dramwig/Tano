@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { AGENT_SUITE_ID, createKernel, type ModuleApproval, type RecoveryCopy, type SandboxedModulePackage } from '@tano/kernel';
 import type { WindowControls } from '@tano/kernel/dom';
-import type { WorkspaceAdapter } from '@tano/protocol';
+import type { Workspace, WorkspaceAdapter } from '@tano/protocol';
 import { t } from '../../i18n/i18n';
 import type { Pinia } from 'pinia';
 import type { WorkbenchKernelBridge } from '../../runtime';
-import { useWorkspaceStore } from '../../stores/workspace';
+import type { OpenDocument } from '../../shell/contracts/workbench-session';
+import { useWorkbenchStore } from '../../shell/contracts/workbench-store';
 import { factoryAgentSuite } from '../agent-suite';
 import { createClientConversation } from '../sandbox-workbench/conversation';
 import { createSandboxWorkbench } from '../sandbox-workbench';
@@ -87,9 +88,11 @@ export function createClientKernel(
     workspaceSource(pinia: Pinia, adapter: WorkspaceAdapter) {
       return {
         adapter,
-        workspace: () => useWorkspaceStore(pinia).workspace,
+        workspace: () => useWorkbenchStore<{ workspace: Workspace | null }>(pinia).workspace,
         hasUnsavedChanges(id: string) {
-          const doc = useWorkspaceStore(pinia).documents.find(document => document.id === id);
+          const doc = useWorkbenchStore<{ documents: readonly OpenDocument[] }>(pinia).documents.find(
+            document => document.id === id,
+          );
           return Boolean(doc && (doc.content !== doc.base.content || doc.conflict || doc.missing));
         },
       };

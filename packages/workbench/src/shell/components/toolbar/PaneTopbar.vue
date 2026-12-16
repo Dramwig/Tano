@@ -12,7 +12,7 @@ import {
 import type { WorkspacePane } from '@tano/protocol';
 import { t } from '../../../i18n/i18n';
 import { mobile } from '../../../platform/platform';
-import type { DocumentTab, OpenDocument } from '../../../stores/workspace-types';
+import type { DocumentTab, OpenDocument } from '../../contracts/workbench-session';
 import { shortcutAriaLabel, shortcutKeys } from '../../navigation/shortcuts';
 import {
   workbenchDocumentsKey,

@@ -1,12 +1,8 @@
-import { canonicalPluginJson, parsePluginCatalog, parsePluginPackage, pluginCatalogHttps, pluginCatalogLimit, type PluginCatalogRelease, type PluginPackage, type PluginReleaseCatalog } from '@tano/protocol';
+import { canonicalPluginJson, parsePluginCatalog, parsePluginPackage, pluginCatalogHttps, pluginCatalogLimit, type PluginCatalogRelease, type PluginPackage } from '@tano/protocol';
+import type { PluginCatalogProvider } from '../../stores/ports/workspace-plugins-port';
 import { fetchPluginText, pluginIntegrity } from './packages';
 
-/** Supplied by the product host, never by a workspace or an executing plugin. */
-export interface PluginCatalogProvider {
-  readonly source: string;
-  list(signal: AbortSignal): Promise<PluginReleaseCatalog>;
-  download(release: PluginCatalogRelease, signal: AbortSignal): Promise<{ pkg: PluginPackage; sourceUrl?: string }>;
-}
+export type { PluginCatalogProvider };
 export async function verifyCatalogPackage(release: PluginCatalogRelease, pkg: PluginPackage) {
   const canonical = canonicalPluginJson(pkg);
   if (new TextEncoder().encode(canonical).length !== release.bytes || await pluginIntegrity(pkg) !== release.integrity ||

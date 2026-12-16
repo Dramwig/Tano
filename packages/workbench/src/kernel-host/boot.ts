@@ -7,14 +7,13 @@ import {
   type DistroManifest,
 } from './factory/distro-manifest-schema';
 import type { WindowControls } from '@tano/kernel/dom';
-import { convertPluginPackageToKernelPackage, EDITOR_INPUT_RULES_CAPABILITY, parsePluginInputRules, type WorkspaceAdapter } from '@tano/protocol';
+import { convertPluginPackageToKernelPackage, EDITOR_INPUT_RULES_CAPABILITY, type WorkspaceAdapter } from '@tano/protocol';
 import type { Pinia } from 'pinia';
 import { nextTick, watch, type Component } from 'vue';
 import { isFeatureEnabled } from '../features';
 import type { WorkbenchKernelBridge } from '../runtime';
-import { useWorkbenchContributions } from '../shell/contributions';
-import { useWorkspaceStore } from '../stores/workspace';
-import { resolveEditorInputRulesRegistry } from '../documents/editor/input-rules';
+import { useWorkbenchContributions, type FactoryContributionContext } from '../shell/contributions';
+import { useWorkbenchStore } from '../shell/contracts/workbench-store';
 import { resolveDefaultDistroManifest, resolveDistroPlatform } from './factory/distro-manifest';
 import {
   createFactoryModulesController,
@@ -127,18 +126,17 @@ export async function bootKernelWorkbench(
     if (!config || typeof config !== 'object') return;
     const rules = (config as { rules?: unknown }).rules;
     if (!Array.isArray(rules)) return;
-    const inputRegistry = resolveEditorInputRulesRegistry(pinia);
-    if (!inputRegistry || inputRegistry.getProvider(moduleId)) return;
-    return inputRegistry.registerProvider({
-      moduleId,
-      moduleName: typeof (config as { moduleName?: unknown }).moduleName === 'string'
-        ? (config as { moduleName: string }).moduleName
-        : fallbackName,
-      origin,
-      rules: parsePluginInputRules(rules),
-    });
+    const moduleName = typeof (config as { moduleName?: unknown }).moduleName === 'string'
+      ? (config as { moduleName: string }).moduleName
+      : fallbackName;
+    return registry.service('editor-input-rules')?.bindDeclarativeRules(moduleId, moduleName, origin, rules);
   };
-  const contributionContext = { pinia, store: useWorkspaceStore(pinia), native, mobile };
+  const contributionContext: FactoryContributionContext = {
+    pinia,
+    store: useWorkbenchStore<FactoryContributionContext['store']>(pinia),
+    native,
+    mobile,
+  };
   const modules = createFactoryModuleLoader(kernel, registry, contributionContext, {
     manifest,
     // Default kernel-sandbox seeds load after the first mount (see `sandbox.restore` below);
@@ -289,21 +287,11 @@ export async function bootKernelWorkbench(
     } else if (isFeatureEnabled('editorInputRules')) {
       // Environments without a sandbox worker (e.g. mobile or standalone file windows) still
       // register the factory Chinese input rules declaratively into the editor registry.
-      const [{ resolveEditorInputRulesRegistry }, { CHINESE_INPUT_MODULE_ID, CHINESE_INPUT_MODULE_NAME, factoryChineseInputRules }] =
-        await Promise.all([
-          import('../documents/editor/input-rules'),
-          import('../documents/editor/chinese-input-module'),
-        ]);
-      if (!unloaded && !signal?.aborted) {
-        const inputRegistry = resolveEditorInputRulesRegistry(pinia);
-        if (inputRegistry && !inputRegistry.getProvider(CHINESE_INPUT_MODULE_ID)) {
-          disposeFallbackInputRules = inputRegistry.registerProvider({
-            moduleId: CHINESE_INPUT_MODULE_ID,
-            moduleName: CHINESE_INPUT_MODULE_NAME,
-            origin: 'factory',
-            rules: factoryChineseInputRules,
-          });
-        }
+      const dispose = await registry.service('editor-input-rules')?.bindFallbackChineseInput();
+      if (unloaded || signal?.aborted) {
+        dispose?.();
+      } else {
+        disposeFallbackInputRules = dispose;
       }
     }
     if (workspaceModules) {

@@ -6,8 +6,8 @@ import {
   type FileEntry,
   type WorkspaceAdapter,
 } from '@tano/protocol';
-import { native } from '../workspace/adapter';
-import type { AttachmentService } from '../files/attachments';
+import { native } from '../platform/platform';
+import type { AttachmentService } from '../shell/contracts/attachments';
 import { topLevelEntries } from '../files/file-selection';
 import { recordHelpCompleted } from '../help/help-checklist';
 import { t } from '../i18n/i18n';

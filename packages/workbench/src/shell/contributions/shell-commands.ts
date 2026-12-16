@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed } from 'vue';
-import { storeToRefs, type Pinia } from 'pinia';
+import type { Pinia } from 'pinia';
 import { t } from '../../i18n/i18n';
 import { mobile } from '../../platform/platform';
-import { native } from '../../workspace/adapter';
+import { native } from '../../platform/platform';
 import type { WorkbenchCommand } from '../navigation/command-palette';
 import type { WorkbenchCommandsDeps } from '../navigation/use-workbench-commands';
 import type { WorkbenchContributionRegistry } from './registry';
@@ -54,7 +54,9 @@ export function createShellCommands(
     toggleWorkspaceMenu,
     openSettings,
   } = deps;
-  const { workspace, active, busy } = storeToRefs(store);
+  const workspace = computed(() => store.workspace);
+  const active = computed(() => store.active);
+  const busy = computed(() => store.busy);
   const fileCommands = computed(() => registeredCommands('file'));
   const editorCommands = computed(() => registeredCommands('editor'));
   const otherCommands = computed(() => registeredCommands());

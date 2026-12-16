@@ -3,20 +3,9 @@ import MarkdownEditor from '@tano/editor';
 import type { WorkspaceCapabilities } from '@tano/editor/runtime';
 import type { ReferenceTarget, TableLayout } from '@tano/protocol';
 import { basename } from '@tano/protocol';
+import type { DocumentExportFormat, DocumentExportOptions } from '../../shell/contracts/attachments';
 
-export type DocumentExportFormat = 'markdown' | 'docx' | 'pdf' | 'html' | 'png';
-export interface DocumentExportOptions {
-  id: string;
-  path: string;
-  content: string;
-  title?: string;
-  capabilities: WorkspaceCapabilities;
-  referenceTargets: readonly ReferenceTarget[];
-  tableLayouts?: readonly TableLayout[];
-  resolveImage: (reference: string) => string | null;
-  fontFamily: string;
-  fontSize: number;
-}
+export type { DocumentExportFormat, DocumentExportOptions };
 
 export function exportFilename(path: string, format: DocumentExportFormat) {
   const name = basename(path);

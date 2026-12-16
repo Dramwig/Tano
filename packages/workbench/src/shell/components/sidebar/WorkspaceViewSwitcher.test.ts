@@ -8,7 +8,9 @@ import { useWorkspaceStore } from '../../../stores/workspace';
 import { useWorkbenchContributions } from '../../contributions/registry';
 import { expect, it, vi } from 'vitest';
 import WorkspaceViewSwitcher from './WorkspaceViewSwitcher.vue';
+import { registerWorkbenchStoreFactory } from '../../contracts/workbench-store';
 vi.mock('../../../stores/workspace', () => ({ useWorkspaceStore: () => state }));
+registerWorkbenchStoreFactory(() => state);
 vi.mock('../../../assistant/store', () => ({ useAssistantStore: () => ({ available: true }) }));
 const state = reactive({ workspaceSettings: { showPlugins: false, showPlan: true }, pluginViews: [] as object[], pluginCommands: [] as object[] });
 function createSwitcher() {

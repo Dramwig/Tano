@@ -4,7 +4,7 @@ import { headings } from '@tano/markdown';
 import { HeadingViewport } from '../documents/outline/heading-viewport';
 import { recordHelpCompleted } from '../help/help-checklist';
 import { focusedOutlineIndices } from '../documents/outline/outline-tree';
-import type { OpenDocument } from '../stores/workspace';
+import type { OpenDocument } from '../shell/contracts/workbench-session';
 import type { WindowContext } from '../windows/context';
 import type { SourceEditor } from '../shell/workbench-async-components';
 import { readPreference, savePreference } from './use-workbench-preferences';

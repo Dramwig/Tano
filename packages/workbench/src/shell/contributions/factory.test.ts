@@ -30,7 +30,7 @@ it('keeps the factory and platform ownership of the existing workbench entries',
       .filter(entry => (entry.domain ?? 'trusted') === 'trusted')
       .map(entry => entry.groupId),
   ).toEqual([
-    'editor.markdown', 'plans', 'mail', 'graph', 'assistant', 'templates', 'plugins',
+    'workspace', 'editor.markdown', 'plans', 'mail', 'graph', 'assistant', 'templates', 'plugins',
     'data-tables', 'folder-home', 'attachments', 'objects', 'ssh', 'git', 'updates', 'suggestions', 'import',
     'ui-tree-inspector',
   ]);

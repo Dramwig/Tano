@@ -19,7 +19,7 @@ import LoadingSkeleton from './LoadingSkeleton.vue';
 import PaneTopbar from './toolbar/PaneTopbar.vue';
 import { resolveOverlayTabView } from '../navigation/overlay-mapping';
 import WorkspacePanes from './WorkspacePanes.vue';
-import type { DocumentTab, OpenDocument } from '../../stores/workspace-types';
+import type { DocumentTab, OpenDocument } from '../contracts/workbench-session';
 
 const windowContext = useWindowContext();
 const isAuxiliaryWindow = windowContext.id !== 'main';

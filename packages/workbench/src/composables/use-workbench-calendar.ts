@@ -7,10 +7,10 @@ import type {
   WorkbenchPlanViewKind as PlanViewKind,
   WorkbenchPlansService,
 } from '../shell/contributions/types';
-import type { useWorkspaceStore } from '../stores/workspace';
+import type { WorkbenchCalendarStorePort } from '../shell/contracts/workbench-store';
 
 export interface WorkbenchCalendarDeps {
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: WorkbenchCalendarStorePort;
   plans: WorkbenchPlansService;
   navigationContext: Ref<'home' | 'workspace'>;
   navigationModule: Ref<string>;
