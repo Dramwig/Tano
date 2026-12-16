@@ -43,6 +43,10 @@ import type {
   WorkbenchContributions,
 } from '../../shell/contributions/types';
 import chartsManifest from '../../plugins/charts/manifest.json';
+import kanbanManifest from '../../plugins/kanban/manifest.json';
+import taskInsightsManifest from '../../plugins/task-insights/manifest.json';
+import githubImporterManifest from '../../plugins/github-importer/manifest.json';
+import dailyReportManifest from '../../plugins/daily-report/manifest.json';
 import excalidrawManifest from '../../plugins/excalidraw/manifest.json';
 import importSourceAccountsManifest from '../../plugins/import-source-accounts/manifest.json';
 import importSourceDocumentsManifest from '../../plugins/import-source-documents/manifest.json';
@@ -645,6 +649,92 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
         pluginManifest: zoteroCitationsManifest as PluginManifest,
         category: { id: 'research', label: '学术研究' },
         loadBundle: () => import('../../plugins/zotero-citations/bundle.tano-plugin.json'),
+      }),
+    },
+    {
+      id: 'kanban',
+      name: kanbanManifest.name,
+      description: kanbanManifest.description,
+      version: kanbanManifest.version,
+      origin: 'factory',
+      domain: 'sandboxed',
+      enabledByDefault: false,
+      optional: true,
+      platforms: ['desktop', 'web', 'mobile'],
+      order: 171,
+      provides: ['tano.service.kanban.lane'],
+      sandboxLoader: createPluginV2DistroSandboxLoader({
+        id: 'kanban',
+        expectedDigest: pinned('kanban'),
+        system: false,
+        pluginManifest: kanbanManifest as PluginManifest,
+        category: { id: 'tools', label: '其他工具' },
+        loadBundle: () => import('../../plugins/kanban/bundle.tano-plugin.json'),
+      }),
+    },
+    {
+      id: 'task-insights',
+      name: taskInsightsManifest.name,
+      description: taskInsightsManifest.description,
+      version: taskInsightsManifest.version,
+      origin: 'factory',
+      domain: 'sandboxed',
+      enabledByDefault: false,
+      optional: true,
+      platforms: ['desktop', 'web', 'mobile'],
+      order: 172,
+      provides: ['tano.service.task-insights.distribution'],
+      requires: [{ name: 'tano.service.charts.render', optional: true }],
+      sandboxLoader: createPluginV2DistroSandboxLoader({
+        id: 'task-insights',
+        expectedDigest: pinned('task-insights'),
+        system: false,
+        pluginManifest: taskInsightsManifest as PluginManifest,
+        category: { id: 'tools', label: '其他工具' },
+        loadBundle: () => import('../../plugins/task-insights/bundle.tano-plugin.json'),
+      }),
+    },
+    {
+      id: 'github-importer',
+      name: githubImporterManifest.name,
+      description: githubImporterManifest.description,
+      version: githubImporterManifest.version,
+      origin: 'factory',
+      domain: 'sandboxed',
+      enabledByDefault: false,
+      optional: true,
+      platforms: ['desktop', 'web'],
+      order: 173,
+      provides: ['tano.service.github-importer.import.source'],
+      requires: [{ name: 'import.pipeline', optional: true }],
+      sandboxLoader: createPluginV2DistroSandboxLoader({
+        id: 'github-importer',
+        expectedDigest: pinned('github-importer'),
+        system: false,
+        pluginManifest: githubImporterManifest as PluginManifest,
+        category: { id: 'tools', label: '其他工具' },
+        loadBundle: () => import('../../plugins/github-importer/bundle.tano-plugin.json'),
+      }),
+    },
+    {
+      id: 'daily-report',
+      name: dailyReportManifest.name,
+      description: dailyReportManifest.description,
+      version: dailyReportManifest.version,
+      origin: 'factory',
+      domain: 'sandboxed',
+      enabledByDefault: false,
+      optional: true,
+      platforms: ['desktop', 'web'],
+      order: 174,
+      provides: ['tano.service.daily-report.format'],
+      sandboxLoader: createPluginV2DistroSandboxLoader({
+        id: 'daily-report',
+        expectedDigest: pinned('daily-report'),
+        system: false,
+        pluginManifest: dailyReportManifest as PluginManifest,
+        category: { id: 'tools', label: '其他工具' },
+        loadBundle: () => import('../../plugins/daily-report/bundle.tano-plugin.json'),
       }),
     },
     {

@@ -1,0 +1,176 @@
+{
+  "manifestVersion": 2,
+  "apiVersion": 1,
+  "id": "kanban",
+  "name": "任务看板",
+  "version": "1.1.0",
+  "description": "在侧栏新建任务、查看进度，拖动卡片或使用键盘切换状态。",
+  "objectTypes": [],
+  "relationTypes": [],
+  "permissions": [
+    "objects.read",
+    "objects.write",
+    "ui"
+  ],
+  "networkOrigins": [],
+  "nativeCommands": [],
+  "commands": [
+    {
+      "id": "open",
+      "label": "打开任务看板",
+      "menus": [
+        "workspace"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "board",
+      "label": "任务看板",
+      "location": "sidebar"
+    }
+  ],
+  "settingsSections": [
+    {
+      "id": "display",
+      "label": "显示偏好"
+    }
+  ],
+  "settingsSchema": [
+    {
+      "key": "default-lane",
+      "label": "新建任务默认列",
+      "type": "select",
+      "default": "todo",
+      "scope": "workspace",
+      "section": "display",
+      "options": [
+        {
+          "value": "todo",
+          "label": "待办"
+        },
+        {
+          "value": "doing",
+          "label": "进行中"
+        }
+      ]
+    },
+    {
+      "key": "compact-cards",
+      "label": "紧凑卡片密度",
+      "type": "boolean",
+      "default": false,
+      "scope": "device",
+      "section": "display"
+    }
+  ],
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": [
+    "web",
+    "desktop-local",
+    "desktop-online",
+    "mobile"
+  ],
+  "services": [
+    {
+      "name": "lane",
+      "description": "按计划任务属性判断看板列",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "properties": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        "required": [
+          "type",
+          "properties"
+        ]
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "lane": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "doing",
+              "done"
+            ]
+          }
+        },
+        "required": [
+          "lane"
+        ]
+      }
+    }
+  ],
+  "assistantTools": [
+    {
+      "name": "create_task",
+      "label": "新建看板任务",
+      "effect": "write",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "description": "新建看板任务"
+    },
+    {
+      "name": "move_task",
+      "label": "移动看板任务",
+      "effect": "write",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "lane": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "doing",
+              "done"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "lane"
+        ]
+      },
+      "description": "移动看板任务"
+    }
+  ],
+  "assistantContextProviders": [
+    {
+      "id": "board",
+      "label": "任务看板",
+      "description": "查看任务看板摘要",
+      "maxBytes": 16000
+    }
+  ],
+  "activationEvents": [
+    "onCommand:open",
+    "onStartup",
+    "onView:board",
+    "onService:lane",
+    "onAssistantTool:create_task",
+    "onAssistantTool:move_task",
+    "onAssistantContext:board"
+  ]
+}

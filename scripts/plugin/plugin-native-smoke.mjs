@@ -90,9 +90,8 @@ try {
   await open(workspace);
   const identity = await page.evaluate(() => document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace').workspace?.id);
   if (!identity) throw new Error('The native workspace did not open.');
-  const insights = await buildPlugin(join(root, 'examples/plugins/task-insights'));
-  await acceptTaskInsights(page, expect, insights.canonical, join(artifacts, 'plugin-react-native.png'));
-  console.log('React/Chart.js native acceptance passed: pagination, canvas, filters, events and cleanup.');
+  await acceptTaskInsights(page, expect, join(artifacts, 'plugin-react-native.png'));
+  console.log('React/charts.render native acceptance passed: pagination, SVG, filters, events and cleanup.');
   const { canonical, integrity } = await buildPlugin(join(root, 'tests/fixtures/native-query-plugin'));
   await openPluginCenter(page);
   await openPluginImport(page);
@@ -236,7 +235,7 @@ try {
   }, { workspaceId: identity, integrity });
   expect(denied).toContain('已切换'); expect(errors).toEqual([]);
   await writeFile(join(artifacts, 'plugin-native-webview-result.json'), JSON.stringify({ passed: true, workspace: identity, integrity,
-    checks: ['production CSP and custom CSS', 'React/Chart.js package with 3-page statistics, canvas pointer and keyboard filters', 'React data refresh after native object edits, archived filtering and empty results', 'React frame teardown, reopen and plugin disable', 'package import and authorization', 'plugin tab session persistence', 'real Rust Git status and diff', 'original index unchanged', 'system credential save with 4096-byte secret', 'credential renewal after reload', 'connection version and method enforcement', 'native OAuth PKCE and loopback callback', 'invalid OAuth state preserves pending flow', 'OAuth denial and cancellation preserve previous connection', 'OAuth listeners close after denial, cancellation and workspace switch', 'credential revocation', 'disable removes UI', 'old workspace IPC denied'],
+    checks: ['production CSP and custom CSS', 'React/charts.render package with 3-page statistics, SVG, pointer and keyboard filters', 'React data refresh after native object edits, archived filtering and empty results', 'React frame teardown, reopen and plugin disable', 'package import and authorization', 'plugin tab session persistence', 'real Rust Git status and diff', 'original index unchanged', 'system credential save with 4096-byte secret', 'credential renewal after reload', 'connection version and method enforcement', 'native OAuth PKCE and loopback callback', 'invalid OAuth state preserves pending flow', 'OAuth denial and cancellation preserve previous connection', 'OAuth listeners close after denial, cancellation and workspace switch', 'credential revocation', 'disable removes UI', 'old workspace IPC denied'],
     directory, completedAt: new Date().toISOString() }, null, 2));
   console.log('Native WebView acceptance passed. Screenshot and result saved in artifacts.');
 } catch (error) {

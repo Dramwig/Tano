@@ -38,14 +38,14 @@ Plugin V2（`manifest.json` + `tano.*` SDK）是**沙箱域模块的作者格式
 ## 现状与缺口（2026-12-15 核实）
 
 - **已完成（M1–M3、P1–P3、P5、P6、G1–G5）**：
-  - 出厂发行版清单现登记 17 个出厂受信模块与 22 个出厂沙箱模块（含 2026-12-15 拆出的 `tano.ui-tree-inspector` 与 P7 B 组 6 个外观模块）。本轮新增受信模块 `tano.git`（`git.query`、`sync.backend`）、`tano.import`（`import.pipeline`）、`tano.templates`（`templates.list/render/manage`），`tano.editor.markdown` 提供 `editor.input-rules`，`tano.data-tables` 提供 `data-tables.query/list`，`tano.plans` 提供 `plans.agenda`；新增沙箱模块 `tano.editor.chinese-input`、5 个 `import-source-*`、`typeset`、`mind-map`、`periodic-notes`、`charts`、`zotero-citations`。
+  - 出厂发行版清单现登记 17 个出厂受信模块与 26 个出厂沙箱模块（含 2026-12-15 拆出的 `tano.ui-tree-inspector`、P7 B 组 6 个外观模块与 P7 A 组 4 个模块）。本轮新增受信模块 `tano.git`（`git.query`、`sync.backend`）、`tano.import`（`import.pipeline`）、`tano.templates`（`templates.list/render/manage`），`tano.editor.markdown` 提供 `editor.input-rules`，`tano.data-tables` 提供 `data-tables.query/list`，`tano.plans` 提供 `plans.agenda`；新增沙箱模块 `tano.editor.chinese-input`、5 个 `import-source-*`、`typeset`、`mind-map`、`periodic-notes`、`charts`、`zotero-citations`。
   - 宿主缺口 G1–G5 已落地：沙箱视图挂入 AUTP 语义树、代码块与斜杠命令扩展点懒激活、`documents.create` 自动创建父目录、模板模块、数据表只读查询。
   - 外壳隔离白名单为 0，`boundary:check` 禁止外壳引用 `git`、`import`、`templates` 等业务目录。
 - **P7 B 组已完成**。`theme-paper`、`theme-tide`、`theme-contrast`、`theme-layouts`、`material-icon-theme`、`vscode-icons` 已登记为默认关闭的出厂沙箱模块，可从「插件 → 内置插件」启停。三模式正文对比度、图标映射、AUTP、Agent 热替换和观察窗口回滚结果见[迁移报告](p7-b-appearance.md)。
+- **P7 A 组已完成**。`kanban`、`task-insights`、`github-importer`、`daily-report` 均为 1.1.0 出厂沙箱模块，默认关闭，在「插件 → 内置插件」启停。看板按计划模型读写并迁移旧 `kanbanLane` 数据，统计可选调用 `charts.render`，GitHub 保留连接预览并提供文件型 `import.source`，日报支持前台草稿与独立授权的在线后台任务。审阅发现的 3 个浏览器回归已返工修复，详见[迁移审计与验收报告](p7-a-report.md)。
 - **P4 可行性验证已完成**：结论为有条件可行，条件、实测和下一步见 [draw.io 可行性报告](drawio-feasibility.md)。
 - **插件浏览器套件的 21 个既有 c 类失败已修复**，归因见[插件浏览器失败分类](../archive/plugin-browser-failure-classification-2026-12-12.md)。
 - **剩余缺口**：
-  - P7 A 组（`kanban`、`task-insights`、`github-importer`、`daily-report`）已迁移，但审阅发现 3 个浏览器回归（后台任务授权、内置看板旧数据、插件浏览器授权按钮），返工通过前不并入 dev。
   - P4 进入完整实施前，需先完成报告列出的后台导出、素材授权与离线编辑验证。
   - 桌面端冷启动取证、兼容代理移除与 M7 见 [ADR 0002 剩余差距](../architecture/agent-kernel-full-modularization.md#与目标形态的剩余差距2026-12-15-核实)。
 
@@ -115,7 +115,7 @@ flowchart LR
 5. 受信模块：`packages/workbench/src/kernel-host/factory/`（发行版清单与加载器）、任一现有出厂模块的 `contribution.ts`（如 `plans/distro/contribution.ts`），以及 `scripts/check/check-boundaries.mjs` 中的外壳隔离规则。
 6. 与自己最接近的现有沙箱示例：
    - React 大依赖、离线打包、专用构建脚本：`examples/plugins/excalidraw/` 与 `scripts/build/build-excalidraw.mjs`
-   - React + Chart.js、分页统计、事件刷新：`examples/plugins/task-insights/`
+   - React + charts.render、分页统计、事件刷新：`examples/plugins/task-insights/`
    - Vue、对象读写：`examples/plugins/kanban/`
    - 服务连接与凭据：`examples/plugins/github-importer/`
    - 附件预览与页眉操作：`examples/plugins/word-preview/`、`examples/plugins/presentation-preview/`
@@ -496,7 +496,7 @@ settingsSchema：每条规则开关（scope: user）、忽略的文件夹前缀�
 - 卸载降级：chart 代码块回退为普通代码块，YAML 保留。
 
 ## 参考实现（动手前核实许可证）
-- chartjs/Chart.js（MIT）：task-insights 已使用，优先沿用同一版本。
+- chartjs/Chart.js（MIT）：由 charts 打包，task-insights 通过可选服务复用。
 - apache/echarts（Apache-2.0）：图表类型更多但体积大，只有 Chart.js 无法满足时才换，并在报告中给出体积对比。
 - phibr0/obsidian-charts 为 AGPL-3.0，只参考代码块语法与“从表格生成图表”的交互。
 

@@ -1,3 +1,4 @@
+import { captureThemes, inspectPlugin, reloadBuiltin, toggleBuiltin } from '../../fixtures/factory-plugin.mjs';
 import { test, expect } from '@playwright/test';
 
 test.use({ locale: 'zh-CN' });
@@ -84,14 +85,13 @@ for (const template of ['vue', 'react']) test(`runs a newly generated ${template
   }
 });
 
-test('runs a packaged React chart through pagination, pointer and keyboard filters, live events and cleanup', async ({ page }) => {
+test('runs a built-in React chart through pagination, pointer and keyboard filters, live events and cleanup', async ({ page }) => {
   test.setTimeout(90000);
   await page.setViewportSize({ width: 1280, height: 1000 });
   const errors = []; page.on('pageerror', error => errors.push(String(error)));
-  const { canonical } = await buildPlugin(resolve('examples/plugins/task-insights'));
   await page.goto(origin);
   await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
-  await acceptTaskInsights(page, expect, canonical, 'artifacts/plugin-react-browser.png');
+  await acceptTaskInsights(page, expect, 'artifacts/plugins/task-insights/filtered.png', true);
   expect(errors).toEqual([]);
 });
 
@@ -99,6 +99,9 @@ test('manages owner-authorized background tasks in the plugin center without act
   await page.setViewportSize({ width: 1280, height: 1400 });
   let job, execution, webhookToken;
   const { pkg } = await buildPlugin(resolve('examples/plugins/daily-report'));
+  // A factory id enables the bundled package. Keep this workspace copy untrusted.
+  const fixtureId = 'fixture-daily-report';
+  pkg.manifest.id = fixtureId;
   await page.route('**/fixture-automations/**', async route => {
     const request = route.request(), method = request.method(), path = new URL(request.url()).pathname.split('/').slice(3);
     if (method === 'PUT') {
@@ -120,19 +123,30 @@ test('manages owner-authorized background tasks in the plugin center without act
   await page.goto(origin);
   await page.evaluate(async ({ url, pkg }) => { window.automationsFixture = await (await import(url)).mountAutomations(pkg); },
     { url: `/@fs/${resolve('tests/fixtures/plugin-automations-browser.ts').replaceAll('\\', '/')}`, pkg });
+  const foreground = () => page.evaluate(id => {
+    const store = window.automationsFixture.store;
+    const plugin = store.installedPlugins.find(item => item.manifest.id === id);
+    return { scope: plugin.scope, authorized: plugin.authorized,
+      running: store.pluginRuntime.some(item => item.id === id && item.status === 'running') };
+  }, fixtureId);
+  const untrusted = { scope: 'workspace', authorized: false, running: false };
+  expect(await foreground()).toEqual(untrusted);
   const center = page.locator('#automations-fixture');
   await center.getByRole('button', { name: /^已安装 / }).click();
   await center.getByText('后台自动化', { exact: true }).click();
   const panel = center.getByRole('group', { name: '后台自动化', exact: true });
   await panel.getByRole('button', { name: '新建后台任务', exact: true }).click();
-  await panel.getByRole('combobox', { name: '自动化插件', exact: true }).selectOption('daily-report');
+  await panel.getByRole('combobox', { name: '自动化插件', exact: true }).selectOption(fixtureId);
   await expect(panel.getByRole('button', { name: '保存并授权后台任务' })).toBeDisabled();
   await panel.getByRole('textbox', { name: '后台任务名称' }).fill('每日工作区汇总');
+  await expect(panel.getByRole('button', { name: '保存并授权后台任务' })).toBeDisabled();
   await panel.getByRole('checkbox', { name: '我已核对版本与权限，授权按以上设置执行' }).check();
   await panel.evaluate(element => element.scrollIntoView({ block: 'start' }));
   await panel.screenshot({ path: 'artifacts/plugin-automations-form.png' });
   await panel.getByRole('button', { name: '保存并授权后台任务' }).click();
   await expect(panel.getByRole('status')).toContainText('已授权后台执行');
+  expect(job).toMatchObject({ pluginId: fixtureId, automationId: 'daily' });
+  expect(await foreground()).toEqual(untrusted);
   expect(job.expectedRuleHash).toMatch(/^[a-f0-9]{64}$/);
   await panel.getByRole('button', { name: '关闭编辑' }).click();
   await panel.getByRole('button', { name: '运行 每日工作区汇总', exact: true }).click();
@@ -156,7 +170,7 @@ test('manages owner-authorized background tasks in the plugin center without act
   await expect(credential).toHaveCount(0);
   await webhook.getByRole('button', { name: '撤销触发凭据' }).click();
   await expect(webhook.getByText('Webhook · 未配置', { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => window.automationsFixture.store.installedPlugins[0].authorized)).toBe(false);
+  expect(await foreground()).toEqual(untrusted);
   await panel.getByRole('button', { name: '删除 每日工作区汇总', exact: true }).click();
   await panel.getByRole('button', { name: '删除任务与记录' }).click();
   await expect(panel.getByText('还没有后台任务。')).toBeVisible();
@@ -564,24 +578,28 @@ for (const desktopCsp of [true, false]) for (const navigation of ['navigation', 
   await expect(page.locator('iframe[title="插件界面隔离容器"]')).toHaveCount(0);
 });
 
-test('packs and runs the Vue kanban, persists drag and keyboard moves, and tears down its frames', async ({ page }) => {
-  execFileSync(process.execPath, ['scripts/plugin/plugin.mjs', 'pack', 'examples/plugins/kanban', 'artifacts/kanban.tano-plugin.json']);
-  const content = readFileSync('artifacts/kanban.tano-plugin.json', 'utf8');
+test('built-in Vue kanban persists drag and keyboard moves and tears down its frames', async ({ page }) => {
   const errors = []; page.on('pageerror', error => errors.push(error.stack ?? String(error)));
   await page.goto(origin);
-  await openPluginCenter(page);
-  await openPluginImport(page);
-  await page.getByRole('textbox', { name: '插件 JSON 清单' }).fill(content);
-  await page.getByRole('button', { name: '检查清单' }).click();
-  await page.getByRole('button', { name: '安装此插件' }).click();
-  await page.locator('.plugin-center:not(.plugin-center-sidebar)').getByRole('button', { name: '查看任务看板详情' }).click();
-  await page.locator('.plugin-detail-page').getByRole('button', { name: '权限', exact: true }).click();
-  await page.getByRole('button', { name: '授权此版本运行', exact: true }).click();
-  await closePluginDetails(page);
-  await selectWorkspaceSidebarTab(page, '插件');
+  await expect(page.getByRole('textbox', { name: 'Markdown 文档编辑器', exact: true })).toBeVisible({ timeout: 20000 });
+  // A card written by the old board has no plan status.
+  const legacy = { checkable: true, completed: false, kanbanLane: 'doing', priority: 2 };
+  await page.evaluate(async properties => {
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    await store.createObject({ type: 'event', name: '旧版看板任务', description: '', archived: false, properties });
+  }, legacy);
+  const properties = name => page.evaluate(name => {
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    return store.objects.find(row => row.object.name === name)?.object.properties;
+  }, name);
+  await toggleBuiltin(page, expect, 'kanban', true);
   await selectWorkspaceSidebarTab(page, '任务看板');
   const surface = page.getByRole('region', { name: '任务看板 · 任务看板' });
   const ui = surface.frameLocator('iframe[title="插件界面隔离容器"]').frameLocator('iframe[title="插件自定义界面"]');
+  const doing = ui.getByRole('region', { name: '进行中', exact: true });
+  const oldCard = doing.getByRole('article', { name: '旧版看板任务' });
+  await expect(oldCard).toBeVisible();
+  expect(await properties('旧版看板任务')).toEqual(legacy);
   await ui.getByRole('textbox', { name: '新任务名称' }).fill('验证隔离看板');
   await ui.getByRole('button', { name: '添加任务', exact: true }).click();
   const card = ui.getByRole('article', { name: '验证隔离看板', exact: true });
@@ -589,21 +607,31 @@ test('packs and runs the Vue kanban, persists drag and keyboard moves, and tears
   const divider = await page.getByRole('separator', { name: '调整侧栏宽度', exact: true }).boundingBox();
   await page.mouse.move(divider.x + divider.width / 2, divider.y + divider.height / 2);
   await page.mouse.down(); await page.mouse.move(800, divider.y + divider.height / 2, { steps: 10 }); await page.mouse.up();
-  await card.dragTo(ui.getByRole('region', { name: '进行中', exact: true }), { sourcePosition: { x: 30, y: 20 }, targetPosition: { x: 40, y: 30 } });
-  await expect(ui.getByRole('region', { name: '进行中', exact: true }).getByRole('article', { name: '验证隔离看板' })).toBeVisible();
+  // Keep both ends of the drag visible in the vertically stacked sidebar lanes.
+  await expect(card).toHaveAttribute('draggable', 'true');
+  await ui.locator('.lanes').evaluate(element => element.scrollIntoView({ block: 'start' }));
+  await expect(card).toBeInViewport();
+  await expect(doing).toBeInViewport();
+  await card.dragTo(doing, { sourcePosition: { x: 30, y: 20 }, targetPosition: { x: 40, y: 30 } });
+  await expect(doing.getByRole('article', { name: '验证隔离看板' })).toBeVisible();
+  expect(await properties('验证隔离看板')).toMatchObject({ status: 'doing', completed: false });
   await ui.getByRole('combobox', { name: '移动验证隔离看板', exact: true }).selectOption('done');
   await expect(ui.getByRole('region', { name: '已完成', exact: true }).getByRole('article', { name: '验证隔离看板' })).toBeVisible();
   await ui.getByRole('textbox', { name: '新任务名称' }).fill('整理插件开发文档');
   await ui.getByRole('button', { name: '添加任务', exact: true }).click();
   await expect(ui.getByRole('article', { name: '整理插件开发文档' })).toBeVisible();
-  await page.reload();
+  await inspectPlugin(page, expect, '验证隔离看板');
+  await captureThemes(page, 'kanban');
+  await reloadBuiltin(page, expect, 'kanban');
+  await selectWorkspaceSidebarTab(page, '任务看板');
   await expect(ui.getByRole('region', { name: '已完成', exact: true }).getByRole('article', { name: '验证隔离看板' })).toBeVisible();
-  await page.screenshot({ path: 'artifacts/plugin-kanban.png', fullPage: true });
-  await openPluginCenter(page);
-  await page.locator('.plugin-center:not(.plugin-center-sidebar)').getByRole('button', { name: /^已安装/ }).click();
-  await page.locator('.plugin-center:not(.plugin-center-sidebar)').getByRole('button', { name: '查看任务看板详情' }).click();
-  await page.getByRole('button', { name: '停用插件', exact: true }).click();
-  await closePluginDetails(page);
+  expect(await properties('验证隔离看板')).toMatchObject({ status: 'done', completed: true });
+  await expect(oldCard).toBeVisible();
+  expect(await properties('旧版看板任务')).toEqual(legacy);
+  await oldCard.getByRole('combobox').press('ArrowUp');
+  await expect(ui.getByRole('region', { name: '待办', exact: true }).getByRole('article', { name: '旧版看板任务' })).toBeVisible();
+  expect(await properties('旧版看板任务')).toEqual({ checkable: true, completed: false, status: 'todo', priority: 2 });
+  await toggleBuiltin(page, expect, 'kanban', false);
   await expect(page.locator('iframe[title="插件界面隔离容器"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

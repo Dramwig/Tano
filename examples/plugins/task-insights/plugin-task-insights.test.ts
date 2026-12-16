@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { summarize } from './model';
+import { summarize, distribution, renderDistribution } from './model';
 import activate from './main';
 import type { PluginEvent, PluginJson, PluginObjectSnapshot, TanoPluginApi } from '@tano/workbench/plugin-sdk';
 
@@ -47,7 +47,9 @@ it('discards stale filter results, reports query failures and refreshes once for
     const query = vi.fn().mockResolvedValue({ items: [task(1)], total: 1 });
     const renderCustom = vi.fn(async () => {});
     const tano = { objects: { query }, commands: { register: vi.fn() },
-      views: { renderCustom, onMessage: (_id: string, handler: typeof message) => { message = handler; } },
+      services: { register: vi.fn(), available: async () => false },
+      lifecycle: { onDeactivate: vi.fn() }, assistant: { registerTool: vi.fn(), registerContextProvider: vi.fn() },
+      views: { setHeader: vi.fn(), renderCustom, onMessage: (_id: string, handler: typeof message) => { message = handler; } },
       events: { subscribe: (handler: typeof event) => { event = handler; } } } as unknown as TanoPluginApi;
     await activate(tano);
     let release!: (value: unknown) => void;
@@ -69,4 +71,20 @@ it('discards stale filter results, reports query failures and refreshes once for
     expect(renderCustom.mock.lastCall?.[1]).toMatchObject({ error: '', loaded: 1 });
     await expect(message({ type: 'filter', query: 'x'.repeat(201), includeArchived: false })).rejects.toThrow('筛选条件无效');
   } finally { vi.useRealTimers(); }
+});
+
+it('passes only counts to charts.render and falls back without trusting markup', async () => {
+  const call = vi.fn().mockResolvedValueOnce({ dataUrl: 'data:image/svg+xml;base64,QQ==' })
+    .mockResolvedValueOnce({ dataUrl: 'https://example.org' }).mockRejectedValueOnce(new Error('offline'));
+  const available = vi.fn().mockResolvedValue(true);
+  const tano = { services: { call, available } } as unknown as TanoPluginApi;
+  const render = () => renderDistribution(tano, [1, 2, 3], 'dark');
+  expect(await render()).toContain('data:image/svg+xml');
+  expect(call).toHaveBeenCalledWith('charts', 'render', expect.objectContaining({ spec: distribution([1, 2, 3]), theme: 'dark' }));
+  expect(await render()).toBe('');
+  expect(await render()).toBe('');
+  available.mockResolvedValue(false);
+  expect(await render()).toBe('');
+  expect(call).toHaveBeenCalledTimes(3);
+  expect(() => distribution([1, -1, 2])).toThrow();
 });

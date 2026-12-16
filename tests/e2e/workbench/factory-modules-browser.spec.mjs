@@ -120,6 +120,11 @@ test('toggles every factory trusted and sandboxed module without mutating worksp
     await expect(toggle).toHaveAttribute('aria-checked', initial);
   }
 
+  for (const id of ['kanban', 'task-insights', 'github-importer', 'daily-report']) {
+    const toggle = builtinSection.locator(`[data-autp-id="market-builtin-toggle-${id}"]`);
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  }
+
   // Verify agent.chat appears in 内置插件 and starts disabled
   const agentChatToggle = builtinSection.locator('[data-autp-id="market-builtin-toggle-agent.chat"]');
   await expect(agentChatToggle).toBeVisible();
