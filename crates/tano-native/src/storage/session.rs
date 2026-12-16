@@ -322,8 +322,48 @@ fn sandbox_tab(id: &str) -> bool {
     };
     valid_part(module) && valid_part(view)
 }
+fn view_tab(id: &str) -> bool {
+    let Some(rest) = id.strip_prefix("view:") else {
+        return false;
+    };
+    if rest.starts_with("sandbox-") {
+        return sandbox_tab(id);
+    }
+    !rest.is_empty()
+        && rest.len() <= 64
+        && rest.as_bytes()[0].is_ascii_lowercase()
+        && !rest.contains("..")
+        && rest.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
+        })
+}
+fn generic_resource_tab(id: &str) -> bool {
+    if id.len() > 160 {
+        return false;
+    }
+    let Some((scheme, body)) = id.split_once(':') else {
+        return false;
+    };
+    if matches!(
+        scheme,
+        "blank" | "view" | "table" | "plugin" | "directory" | "workspace-view" | "attachment"
+    ) {
+        return false;
+    }
+    let valid_scheme = (2..=24).contains(&scheme.len())
+        && scheme.as_bytes()[0].is_ascii_lowercase()
+        && scheme
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
+    let valid_body = (1..=128).contains(&body.len())
+        && body.as_bytes()[0].is_ascii_alphanumeric()
+        && !body.contains("..")
+        && !body.contains('\\')
+        && body.bytes().all(|byte| byte > 0x20 && byte != 0x7f);
+    valid_scheme && valid_body
+}
 fn tab_id_max_len(id: &str) -> usize {
-    if sandbox_tab(id) {
+    if sandbox_tab(id) || generic_resource_tab(id) {
         160
     } else if plugin_tab(id) {
         128
@@ -395,12 +435,7 @@ fn validate(session: &WorkspaceSession) -> Result<(), String> {
             || id.len() > tab_id_max_len(id)
             || !tab_ids.insert(id)
             || (!id.starts_with("blank:")
-                && id != "view:graph"
-                && id != "view:plugins"
-                && id != "view:calendar"
-                && id != "view:mail"
-                && id != "view:settings"
-                && id != "view:assistant"
+                && !view_tab(id)
                 && id != "tables"
                 && !id.strip_prefix("table:").is_some_and(|table_id| {
                     table_id.len() == 6
@@ -409,7 +444,7 @@ fn validate(session: &WorkspaceSession) -> Result<(), String> {
                             .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
                 })
                 && !plugin_tab(id)
-                && !sandbox_tab(id)
+                && !generic_resource_tab(id)
                 // Folder tabs refer to stable file IDs; only the workspace root
                 // uses a special key. Never accept arbitrary directory paths.
                 && !id.strip_prefix("directory:").is_some_and(|file_id| {
@@ -785,8 +820,25 @@ mod tests {
         assert_eq!(restored.active_id, "view:graph");
         assert_eq!(restored.tabs, ["file-id", "blank:test", "view:graph"]);
         assert_eq!(restored.documents.len(), 1);
-        saved.tabs.push("view:unknown".into());
-        assert!(validate(&saved).is_err());
+        // ADR 0003 W2: native validation checks syntax/bounds rather than a hardcoded view list,
+        // so new module views and custom resource URIs work without modifying Rust.
+        saved.tabs.push("view:custom-board".into());
+        saved.tabs.push("board:sprint-1".into());
+        assert!(validate(&saved).is_ok());
+        saved.tabs.pop();
+        saved.tabs.pop();
+        for invalid in [
+            "view:",
+            "view:BadUpper",
+            "view:../escape",
+            "view:a/b",
+            "board:../escape",
+            "bad_scheme:item",
+        ] {
+            saved.tabs.push(invalid.into());
+            assert!(validate(&saved).is_err(), "expected invalid tab: {invalid}");
+            saved.tabs.pop();
+        }
     }
     #[test]
     fn restores_settings_and_assistant_tabs_without_losing_document_drafts() {

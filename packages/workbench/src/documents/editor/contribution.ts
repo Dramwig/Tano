@@ -5,6 +5,11 @@ import { t } from '../../i18n/i18n';
 import { useWorkbenchContributions, type FactoryContributionDefinition } from '../../shell/contributions';
 import { createDocumentOutlineProvider } from '../../ui-tree/providers/document-provider';
 import DocumentInspector from '../components/DocumentInspector.vue';
+import DocumentLoading from '../components/DocumentLoading.vue';
+import DocumentStatus from '../components/DocumentStatus.vue';
+import EmptyEditor from '../components/EmptyEditor.vue';
+import DocumentActionMenu from '../components/menus/DocumentActionMenu.vue';
+import { documentDirty } from '../document-session';
 import { createMarkdownEditorCommands } from './commands';
 import {
   buildInputRuleSettingsContributions,
@@ -30,13 +35,66 @@ export const markdownEditorContribution: FactoryContributionDefinition = {
       component: MarkdownPane,
       matches: ({ document }) => !!document,
     }],
+    resources: [
+      { id: 'file', scheme: 'file', label: '文件' },
+    ],
+    buffers: [
+      {
+        id: 'editor.markdown.documents',
+        schemes: ['file'],
+        list: () =>
+          store.documents.map((doc) => ({
+            id: doc.id,
+            uri: `file:${doc.id}`,
+            title: doc.path.split('/').pop() || doc.path || doc.id,
+            dirty: documentDirty(doc),
+            conflict: !!doc.conflict,
+          })),
+        isDirty: (uri?: string) => {
+          const targetId = uri?.startsWith('file:') ? uri.slice('file:'.length) : uri;
+          return store.documents.some((doc) => (!targetId || doc.id === targetId) && documentDirty(doc));
+        },
+        flush: async (uri?: string) => {
+          const targetId = uri?.startsWith('file:') ? uri.slice('file:'.length) : uri;
+          const ok = await store.flush();
+          if (ok) return { status: 'saved' as const };
+          const conflicted = store.documents.find((doc) => (!targetId || doc.id === targetId) && doc.conflict);
+          if (conflicted) {
+            return {
+              status: 'conflict' as const,
+              summary: '文档存在外部修改冲突',
+              detail: conflicted.path,
+            };
+          }
+          return { status: 'failed' as const, reason: '存在未保存的文档修改' };
+        },
+        describeConflict: (uri: string) => {
+          const targetId = uri.startsWith('file:') ? uri.slice('file:'.length) : uri;
+          const doc = store.documents.find((item) => item.id === targetId);
+          if (!doc?.conflict) return undefined;
+          return { summary: '文档存在外部修改冲突', detail: doc.path };
+        },
+      },
+    ],
     regions: [
       { id: 'document-inspector', component: DocumentInspector },
+      { id: 'document-loading', component: DocumentLoading },
+      { id: 'empty-editor', component: EmptyEditor },
       { id: 'editor-tools', component: MarkdownEditorTopbarTools },
     ],
-    documentToolItems: [
+    viewToolbarItems: [
       { id: 'markdown-reveal', get label() { return t('光标展开源码'); } },
       { id: 'source-mode', get label() { return t('源码模式'); } },
+    ],
+    viewStatusItems: [
+      { id: 'document-status', component: DocumentStatus },
+    ],
+    viewActionItems: [
+      {
+        id: 'document-actions',
+        component: DocumentActionMenu,
+        matches: ({ document }) => !!document,
+      },
     ],
     commandSources: [{ id: 'editor.markdown', setup: createMarkdownEditorCommands }],
     uiTreeProviders: [{

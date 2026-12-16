@@ -3,10 +3,7 @@ import { getActivePinia } from 'pinia';
 import { onScopeDispose, watch, type Ref } from 'vue';
 import type { DataTable, FileEntry, PluginViewNode, WorkspaceLayout } from '@tano/protocol';
 import type { PluginUiTreeContext } from '@tano/protocol/plugin-sdk';
-import { ASSISTANT_TAB_ID } from '../assistant/context/navigation';
-import { documentDirty } from '../documents/document-session';
 import { isFeatureEnabled } from '../features';
-import { MAIL_TAB_ID } from '../mail/types';
 import { registerWorkbenchUiTreeHost } from '../runtime';
 import { SETTINGS_TAB_ID } from '../settings/settings-tab';
 import { useWorkbenchContributions } from '../shell/contributions/registry';
@@ -128,16 +125,23 @@ export interface WorkbenchUiTreeBindingDeps {
   };
 }
 
-function toTabSnapshot(tab: DocumentTab, activeId: string, sourceMode: boolean): WorkbenchUiTabSnapshot {
+function toTabSnapshot(
+  tab: DocumentTab,
+  activeId: string,
+  sourceMode: boolean,
+  isBufferDirty?: (uri: string) => boolean,
+): WorkbenchUiTabSnapshot {
   const isActive = tab.id === activeId;
   if (tab.document) {
     const fileName = tab.document.path.split('/').pop() || tab.document.path || tab.id;
+    const dirty = isBufferDirty?.(`file:${tab.document.id}`)
+      ?? (!!tab.document.creating || tab.document.content !== tab.document.base.content);
     return {
       id: tab.id,
       label: fileName,
       kind: 'document',
       path: tab.document.path,
-      dirty: documentDirty(tab.document),
+      dirty,
       sourceMode,
       active: isActive,
     };
@@ -163,7 +167,7 @@ function toTabSnapshot(tab: DocumentTab, activeId: string, sourceMode: boolean):
   if (tab.calendar) {
     return { id: tab.id, label: '计划', kind: 'calendar', active: isActive };
   }
-  if (tab.id === MAIL_TAB_ID) {
+  if (tab.id === 'view:mail') {
     return { id: tab.id, label: '邮箱', kind: 'mail', active: isActive };
   }
   if (tab.graph) {
@@ -190,7 +194,7 @@ function toTabSnapshot(tab: DocumentTab, activeId: string, sourceMode: boolean):
   if (tab.id === SETTINGS_TAB_ID) {
     return { id: tab.id, label: '设置', kind: 'settings', active: isActive };
   }
-  if (tab.id === ASSISTANT_TAB_ID) {
+  if (tab.id === 'view:assistant') {
     return { id: tab.id, label: 'Tano 助手', kind: 'assistant', active: isActive };
   }
   if (tab.blank) {
@@ -217,10 +221,12 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
       const context = deps.navigationContext.value;
       const activeSection = context === 'home' ? deps.sidebarView.value : deps.workspaceView.value;
       const tabMap = new Map<string, WorkbenchUiTabSnapshot>();
+      const hasBuffers = contributions.entries('buffers').length > 0;
+      const isBufferDirty = hasBuffers ? (uri: string) => contributions.isBufferDirty(uri) : undefined;
       for (const tab of deps.store.tabs) {
         tabMap.set(
           tab.id,
-          toTabSnapshot(tab, deps.store.activeId, deps.paneSource(tab.id)),
+          toTabSnapshot(tab, deps.store.activeId, deps.paneSource(tab.id), isBufferDirty),
         );
       }
 
@@ -243,7 +249,7 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
           ? [
               { id: 'plan', label: '计划', active: activeSection === 'plan' },
               ...(deps.mailEnabled?.()
-                ? [{ id: MAIL_TAB_ID, label: '邮箱', active: activeSection === MAIL_TAB_ID }]
+                ? [{ id: 'view:mail', label: '邮箱', active: activeSection === 'view:mail' }]
                 : []),
               ...extSidebars,
             ]
@@ -305,7 +311,7 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
     },
     selectSidebarSection(section) {
       if (deps.navigationContext.value === 'home' && deps.selectModule) {
-        if (section === MAIL_TAB_ID && deps.openMail) deps.openMail();
+        if (section === 'view:mail' && deps.openMail) deps.openMail();
         else deps.selectModule(section);
       } else {
         deps.selectWorkspaceView(section);

@@ -240,7 +240,7 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
     { id: 'folder', get label() { return t('新建文件夹'); } },
   ]);
 
-  const documentToolItems = computed(() => contributions.entries('documentToolItems'));
+  const documentToolItems = computed(() => contributions.viewToolbarItems());
 
   const topbarItems = computed(() => contributions.entries('topbarItems'));
 

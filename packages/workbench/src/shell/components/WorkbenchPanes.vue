@@ -15,8 +15,7 @@ import {
   workbenchTreeMenusKey,
 } from '../workbench-context';
 import DesktopTabs from '../../tabs/components/DesktopTabs.vue';
-import DocumentLoading from '../../documents/components/DocumentLoading.vue';
-import EmptyEditor from '../../documents/components/EmptyEditor.vue';
+import LoadingSkeleton from './LoadingSkeleton.vue';
 import PaneTopbar from './toolbar/PaneTopbar.vue';
 import { resolveOverlayTabView } from '../navigation/overlay-mapping';
 import WorkspacePanes from './WorkspacePanes.vue';
@@ -241,7 +240,9 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
             "
           >
             <template #loading>
-              <DocumentLoading
+              <component
+                :is="contributions.get('regions', 'document-loading')?.component ?? LoadingSkeleton"
+                variant="document"
                 :unlimited="!limitPageWidth"
                 :touch="touchLayout"
                 :style="{
@@ -255,8 +256,10 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
               class="workspace-no-tabs"
               :class="{ 'workspace-no-tabs-loading': sessionPending }"
             >
-              <DocumentLoading
+              <component
+                :is="contributions.get('regions', 'document-loading')?.component ?? LoadingSkeleton"
                 v-if="sessionPending"
+                variant="document"
                 :unlimited="!limitPageWidth"
                 :touch="touchLayout"
                 :style="{
@@ -281,8 +284,9 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
                   :execute="store.interactWithPlugin"
                 />
               </div>
-              <EmptyEditor
-                v-else
+              <component
+                :is="contributions.get('regions', 'empty-editor')?.component"
+                v-else-if="contributions.get('regions', 'empty-editor')"
                 :create-disabled="busy || !workspace || workspace.readOnly || updateLock"
                 @create="createNewDocument"
                 @open="showModal('newTab')"

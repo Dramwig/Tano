@@ -15,6 +15,36 @@ import type {
   ReferenceTarget,
 } from '@tano/protocol';
 import type { Component, ObjectDirective, Ref, ShallowRef } from 'vue';
+import type {
+  BufferConflictDescription,
+  BufferDescriptor,
+  BufferFlushResult,
+  BufferProviderContribution,
+} from '../contracts/buffers';
+import type { ResourceSchemeContribution } from '../contracts/resources';
+
+export type {
+  BufferConflictDescription,
+  BufferDescriptor,
+  BufferFlushResult,
+  BufferProviderContribution,
+  ResourceSchemeContribution,
+};
+
+export interface ViewSlotContribution {
+  readonly id: string;
+  readonly component: Component;
+  readonly order?: number;
+  matches?(context: PaneContentContext): boolean;
+}
+
+export interface AgentToolContribution {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly parameters?: Record<string, unknown>;
+  execute(input: Record<string, unknown>): Promise<unknown> | unknown;
+}
 import type { SettingsPage, WorkbenchView, WorkbenchViewTab } from '../../runtime';
 import type { SettingsSnapshot } from '../../settings/settings-window';
 import type { SettingsSectionDefinition, TrustedSettingDefinition } from '../../settings/registry';
@@ -22,6 +52,7 @@ import type { DocumentTab, ObjectRecord, OpenDocument } from '../../stores/works
 import type { useWorkspaceStore } from '../../stores/workspace';
 import type { UiTreeSubtreeProvider } from '../../ui-tree/registry';
 import type { WorkbenchUiTreeBindingDeps } from '../../ui-tree/workbench-binding';
+import type { TrustedAssistantToolsProvider } from './assistant-tools';
 import type { WorkbenchContributionRegistry } from './registry';
 import type { WorkbenchCommandsDeps } from '../navigation/use-workbench-commands';
 import type { WorkbenchCommand } from '../navigation/command-palette';
@@ -383,9 +414,20 @@ export type WorkbenchServiceContribution =
 export interface WorkbenchContributions {
   tabViews: TabViewContribution;
   fileHandlers: FileHandlerContribution;
+  resources: ResourceSchemeContribution;
+  buffers: BufferProviderContribution;
   sidebarItems: NavigationItem;
   headerItems: NavigationItem;
   topbarItems: TopbarItem;
+  /** General view toolbar slot (`workbench.view-toolbar`), superseding `documentToolItems`. */
+  viewToolbarItems: NavigationItem;
+  /** General pane view status slot (`workbench.view-status`). */
+  viewStatusItems: ViewSlotContribution;
+  /** General pane view action menu slot (`workbench.view-actions`). */
+  viewActionItems: ViewSlotContribution;
+  /** General agent tool contributions (`workbench.agent-tools`). */
+  agentTools: AgentToolContribution | TrustedAssistantToolsProvider;
+  /** @deprecated Use `viewToolbarItems` (`workbench.view-toolbar`). */
   documentToolItems: NavigationItem;
   commands: CommandContribution;
   commandSources: CommandSource;

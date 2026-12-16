@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getActivePinia, type Pinia } from 'pinia';
 import type { AssistantProposal, AssistantRequest } from '@tano/protocol';
+import { useWorkbenchContributions } from './registry';
 
 export type TrustedAssistantToolOutcome =
   | { kind: 'result'; data: unknown; attachments?: undefined }
@@ -45,8 +46,21 @@ export interface TrustedAssistantToolsRegistry {
   resolveToolLabel(name: string): string | undefined;
 }
 
-export function createTrustedAssistantToolsRegistry(): TrustedAssistantToolsRegistry {
+export function createTrustedAssistantToolsRegistry(
+  getContributedProviders?: () => readonly TrustedAssistantToolsProvider[],
+): TrustedAssistantToolsRegistry {
   const providers = new Map<string, TrustedAssistantToolsProvider>();
+
+  const allProviders = (): readonly TrustedAssistantToolsProvider[] => {
+    const merged = new Map<string, TrustedAssistantToolsProvider>();
+    for (const contributed of getContributedProviders?.() ?? []) {
+      merged.set(contributed.id, contributed);
+    }
+    for (const [id, provider] of providers) {
+      merged.set(id, provider);
+    }
+    return [...merged.values()];
+  };
 
   return {
     register(provider) {
@@ -58,22 +72,33 @@ export function createTrustedAssistantToolsRegistry(): TrustedAssistantToolsRegi
       };
     },
     list() {
-      return [...providers.values()];
+      return allProviders();
     },
     findByNamespace(namespace) {
-      for (const provider of providers.values()) {
+      for (const provider of allProviders()) {
         if (provider.namespace === namespace) return provider;
       }
       return undefined;
     },
     resolveToolLabel(name) {
-      for (const provider of providers.values()) {
+      for (const provider of allProviders()) {
         const label = provider.toolLabel?.(name);
         if (label) return label;
       }
       return undefined;
     },
   };
+}
+
+function isTrustedAssistantToolsProvider(value: unknown): value is TrustedAssistantToolsProvider {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<TrustedAssistantToolsProvider>;
+  return (
+    typeof candidate.id === 'string' &&
+    typeof candidate.namespace === 'string' &&
+    typeof candidate.listTools === 'function' &&
+    typeof candidate.executeTool === 'function'
+  );
 }
 
 const registries = new WeakMap<Pinia, TrustedAssistantToolsRegistry>();
@@ -87,7 +112,11 @@ export function useTrustedAssistantTools(
   }
   let registry = registries.get(pinia);
   if (!registry) {
-    registry = createTrustedAssistantToolsRegistry();
+    registry = createTrustedAssistantToolsRegistry(() =>
+      useWorkbenchContributions(pinia)
+        .entries('agentTools')
+        .filter(isTrustedAssistantToolsProvider),
+    );
     registries.set(pinia, registry);
   }
   return registry;
@@ -97,5 +126,5 @@ export function resolveTrustedAssistantTools(
   explicitPinia?: Pinia | null,
 ): TrustedAssistantToolsRegistry | undefined {
   const pinia = explicitPinia ?? getActivePinia();
-  return pinia ? registries.get(pinia) : undefined;
+  return pinia ? useTrustedAssistantTools(pinia) : undefined;
 }

@@ -1,7 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
 export { createWorkbenchContributionRegistry, useWorkbenchContributions } from './registry';
 export type { WorkbenchContributionRegistry } from './registry';
+export {
+  describeWorkbenchBufferConflict,
+  flushWorkbenchBuffers,
+  hasDirtyWorkbenchBuffer,
+  listWorkbenchBuffers,
+} from '../contracts/buffers';
 export type {
+  BufferConflictDescription,
+  BufferDescriptor,
+  BufferFlushResult,
+  BufferOrchestrationConflict,
+  BufferOrchestrationFailure,
+  BufferOrchestrationOutcome,
+  BufferProviderContribution,
+} from '../contracts/buffers';
+export {
+  formatResourceUri,
+  isValidResourceUri,
+  parseResourceUri,
+  resolveResourceUri,
+} from '../contracts/resources';
+export type {
+  ParsedResourceUri,
+  ResolvedResourceUri,
+  ResourceSchemeContribution,
+} from '../contracts/resources';
+export type {
+  AgentToolContribution,
   FactoryCapabilityContext,
   FactoryCapabilityEffects,
   FactoryCapabilitySandboxExposure,
@@ -13,6 +40,7 @@ export type {
   NavigationItem,
   PaneContentContext,
   TabViewContribution,
+  ViewSlotContribution,
   WorkbenchContributionGroup,
   WorkbenchContributions,
   WorkbenchCustomService,
