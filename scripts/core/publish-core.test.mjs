@@ -23,6 +23,8 @@ async function fixture() {
     manifest.packages.push({ name: `@tano.page/${name}`, publishedName: `@tano.page/${name}`, version: manifest.version,
       file, sha256: sha256(bytes), integrity: integrity(bytes) });
   }
+  await writeFile(join(out, 'host.crate'), 'host');
+  manifest.host = { name: 'tano-host', version: manifest.version, file: 'host.crate', sha256: sha256('host') };
   const bytes = Buffer.from('native'); await writeFile(join(out, 'native.crate'), bytes);
   manifest.native = { name: 'tano-native', version: manifest.version, file: 'native.crate', sha256: sha256(bytes) };
   const manifestBytes = JSON.stringify(manifest);
@@ -60,7 +62,7 @@ it('retries a partial publication by skipping only identical existing versions',
     return 'dramwig';
   };
   await publishCore({ ...f, apply: true, npmCli: '/npm.js', run,
-    fetchImpl: async url => url === protocolUrl ? new Response() : Response.json({ version: { checksum: f.manifest.native.sha256 } }) });
+    fetchImpl: async url => url === protocolUrl ? new Response() : Response.json({ version: { checksum: url.includes('tano-host') ? f.manifest.host.sha256 : f.manifest.native.sha256 } }) });
   expect(published).toHaveLength(corePackages.length - 1);
   expect(published.some(path => path.endsWith('protocol.tgz'))).toBe(false);
 });
@@ -86,6 +88,7 @@ it('blocks all uploads when the Rust protocol dependency version is missing on c
   await expect(publishCore({ ...f, apply: true, npmCli: '/npm.js', run, fetchImpl }))
     .rejects.toThrow(`Publish tano-page-protocol@${protocolVersion} to crates.io before publishing Core`);
   expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
+    `https://crates.io/api/v1/crates/tano-host/${f.manifest.version}`,
     `https://crates.io/api/v1/crates/tano-native/${f.manifest.version}`,
     protocolUrl,
   ]);
@@ -129,6 +132,7 @@ it('publishes the complete set without passing the npm token to Cargo or enablin
         expect(options.env).toBeUndefined();
         if (args[0] === 'package') {
           mkdirSync(join(f.out, 'native-target/package'), { recursive: true });
+          writeFileSync(join(f.out, 'native-target/package/host.crate'), 'host');
           writeFileSync(join(f.out, 'native-target/package/native.crate'), 'native');
         }
         return '';
@@ -141,6 +145,6 @@ it('publishes the complete set without passing the npm token to Cargo or enablin
     },
   });
   expect(commands.filter(c => c.args[1] === 'publish')).toHaveLength(corePackages.length);
-  expect(commands.some(c => c.command === 'cargo' && c.args[0] === 'publish')).toBe(true);
+  expect(commands.filter(c => c.command === 'cargo' && c.args[0] === 'publish').map(c => c.args[2])).toEqual(['tano-host', 'tano-native']);
   expect(disposed).toBe(true);
 });

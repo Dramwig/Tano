@@ -12,7 +12,7 @@ A public Product `vA.B.C` tag points to its pinned Core commit; the private tag
 with the same name points to the Product commit.
 
 Only a release that changes shipped Core contents needs a new Core version and
-all seven registry packages (six on npm, one on crates.io). Product-only changes
+all ten registry packages (eight on npm, two on crates.io). Product-only changes
 reuse the pinned Core, and adopting a previously published Core requires only a
 consumer sync. See the [publication decision table](core-distribution.md#when-publication-is-required).
 Neither a production deployment nor an ordinary commit automatically publishes
@@ -44,11 +44,11 @@ This requirement applies to release work, not ordinary non-release Git operation
    validation blocks publication; ordinary commits and pushes remain allowed.
 3. Manually run **Tag reviewed release** on main. It validates the release plan
    and creates an immutable tag; it neither runs tests nor waits for retired CI.
-4. Prepare and smoke-test the seven registry artifacts locally, then run
+4. Prepare and smoke-test the ten registry artifacts locally, then run
    **Publish reviewed Core packages** manually with the tag and exact local
    evidence, or publish locally with `npm run core:publish -- --apply --evidence
-   <json>`. Follow [Core distribution](core-distribution.md). Six npm packages
-   use `@tano.page`; the Rust crate uses crates.io. Publish the small discovery
+   <json>`. Follow [Core distribution](core-distribution.md). Eight npm packages
+   use `@tano.page`; both Rust crates use crates.io. Publish the small discovery
    manifest with the Core GitHub Release.
 5. In the consumer, run `npm run core:sync -- --registry <manifest-file-or-url>`
    and commit the manifests/locks and removal of tracked snapshots to dev. The

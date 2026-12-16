@@ -54,8 +54,8 @@ npm run core:publish -- --dry-run
 ```
 
 The preparation command creates `artifacts/core-registry/core-registry.json`,
-eight `.tgz` archives and the `.crate` archive(s) (note: `tano-native` packaging verifies against
-crates.io once `tano-host` of the matching version is published). Preparation may preview dirty
+eight `.tgz` archives and two `.crate` archives. Cargo packages both crates together using
+`crates/Cargo.lock` so it can resolve the unpublished host locally. Preparation may preview dirty
 development sources, but publication rejects them. The smoke commands serve these exact
 archives from a temporary local registry, install the packages in isolated directories,
 verify `create-tano-app`, the `board` / `csv-viewer` reference distros, the `Tano-cloud`
@@ -109,7 +109,7 @@ the computer retained the credentials. See the
 For local publication without repeated browser prompts, the rules as of
 2026-10-28 allow a granular access token with these settings:
 
-- Limit package/scope access to the six published `@tano.page` Core packages.
+- Limit package/scope access to the eight published `@tano.page` Core packages.
 - Select read and write permission that allows direct publication, rather than
   stage-only permission, and enable **Bypass 2FA** when creating the token.
 - Choose an appropriate expiry; write tokens have a maximum lifetime of 90 days.
@@ -153,7 +153,7 @@ completion or failure. Dry runs do not need this credential.
 An absent, expired, or invalid credential stops the publication before any crate
 or npm package is uploaded. The publisher does not fall back to a login session
 and repeated browser prompts. `core:auth:status -- --check` verifies identity and
-reads back the registry's token metadata to check the exact six-package write
+reads back the registry's token metadata to check the exact eight-package write
 scope, bypass 2FA and server-side expiry, without uploading anything. Account
 access changes or package policies that disallow tokens can still prevent a
 publication. No extra version is published to test authentication.
@@ -193,7 +193,7 @@ existing version with different contents stops publication. A partial publicatio
 can be resumed with the same source and artifacts. Changed content needs a new
 Core version. Never retarget tags or overwrite registry versions.
 
-After all seven packages are available, attach `core-registry.json` to the Core
+After all ten packages are available, attach `core-registry.json` to the Core
 GitHub Release using `node scripts/core/publish-core-manifest.mjs core-vX.Y.Z`.
 Create that Release from the existing immutable tag first if necessary. The
 manifest upload refuses to overwrite an asset with different contents. Registry
@@ -219,7 +219,7 @@ local acceptance; the workflow refuses a smoke receipt for different bytes.
 npm run core:sync -- --registry https://github.com/Dramwig/Tano/releases/download/core-vX.Y.Z/core-registry.json
 ```
 
-The consumer verifies all seven downloaded artifacts before changing pins, installs
+The consumer verifies all ten downloaded artifacts before changing pins, installs
 exact npm aliases, changes Cargo to the exact registry crate and verifies both
 locks. It then stops tracking old tarballs/native snapshots while preserving local
 files, and runs the cloud checks. A configuration backup is kept under the cloud
@@ -235,13 +235,13 @@ they must not replace registry pins in a published consumer.
 Stopping tracking prevents future archive growth. It does not remove existing
 Git history, and this migration does not rewrite that history.
 
-### First publication of the kernel
+### First publication of new packages
 
 The existing package-specific token grants write access only to its named packages.
-It cannot create `@tano.page/kernel`. At the first coordinated release, an authorized
-scope maintainer must publish the **prepared registry archive for that release**
+It cannot create `@tano.page/workspace` or `@tano.page/distro-docs`. At the first coordinated release, an authorized
+scope maintainer must publish each **prepared registry archive for that release**
 with interactive npm authentication and 2FA. Verify its version, integrity and
 `tanoCore.sourceCommit` against the release manifest. Then run the credential setup
-for all six existing package names and resume the normal publisher, which checks
+for all eight existing package names and resume the normal publisher, which checks
 and skips the matching version. A placeholder at the final version would prevent
 the verified archive from being published. See the credential setup above.

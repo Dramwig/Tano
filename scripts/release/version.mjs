@@ -13,6 +13,7 @@ const exampleDistroManifests = [
     ['@tano.page/kernel', '@tano.page/protocol', '@tano.page/workbench', '@tano.page/workspace'],
   ],
 ];
+const hostDependency = /^(tano-host\s*=\s*\{[^}\r\n]*?\bversion\s*=\s*")([^"]+)"/m;
 const cargoPackages = [
   ['apps/client/src-tauri/Cargo.toml', 'tano'],
   ['crates/tano-host/Cargo.toml', 'tano-host'],
@@ -20,8 +21,7 @@ const cargoPackages = [
 ];
 const cargoLocks = [
   ['apps/client/src-tauri/Cargo.lock', ['tano', 'tano-host', 'tano-native']],
-  ['crates/tano-host/Cargo.lock', ['tano-host']],
-  ['crates/tano-native/Cargo.lock', ['tano-host', 'tano-native']],
+  ['crates/Cargo.lock', ['tano-host', 'tano-native']],
 ];
 
 function read(root, path) {
@@ -142,7 +142,10 @@ export function checkVersions(root = repository, tag) {
   const tauri = json(root, 'apps/client/src-tauri/tauri.conf.json');
   if (tauri.version !== version) errors.push(`tauri.conf.json: ${tauri.version} (expected ${version})`);
   for (const [path, name] of cargoPackages) {
-    const actual = tomlVersion(read(root, path), 'package', name, path);
+    const content = read(root, path);
+    if (name === 'tano-native' && hostDependency.exec(content)?.[2] !== `=${version}`)
+      errors.push(`${path}: tano-host must pin =${version}`);
+    const actual = tomlVersion(content, 'package', name, path);
     if (actual !== version) errors.push(`${path}: ${actual} (expected ${version})`);
   }
   for (const [path, packageNames] of cargoLocks) {
@@ -202,8 +205,10 @@ export function setVersions(root, version) {
   const tauri = json(root, tauriPath);
   tauri.version = version;
   changes.set(tauriPath, formatJson(tauri, read(root, tauriPath)));
-  for (const [path, name] of cargoPackages)
-    changes.set(path, updateToml(read(root, path), 'package', name, path, version));
+  for (const [path, name] of cargoPackages) {
+    const content = updateToml(read(root, path), 'package', name, path, version);
+    changes.set(path, name === 'tano-native' ? content.replace(hostDependency, `$1=${version}"`) : content);
+  }
   for (const [path, packageNames] of cargoLocks) {
     let content = read(root, path);
     for (const name of packageNames)
