@@ -21,6 +21,7 @@ import {
   createUiTreeConfirmationProposal,
   type UiTreeHostLike,
 } from '@tano.page/workbench/ui-tree';
+import { resolveTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { buildAssistantPluginBridge } from './plugin-bridge-builder';
 
@@ -179,6 +180,39 @@ export async function dispatchLiveBridgeRequest(
           ...(entry.proposal.error ? { error: entry.proposal.error } : {}),
         },
       };
+    }
+
+    const DIRECT_BRIDGE_METHODS = new Set([
+      'ui.capabilities',
+      'ui.inspect',
+      'ui.query',
+      'ui.act',
+      'ui.visual_state',
+      'visual.inspect',
+      'ui.capture',
+      'visual.capture',
+      'workbench.commands',
+      'workbench.navigate',
+      'plugins.context',
+    ]);
+    if (DIRECT_BRIDGE_METHODS.has(request.method)) {
+      const denyReason = await resolveTrustedAssistantTools()?.checkBeforeExecute({
+        toolName: request.method,
+        providerId: 'live-bridge',
+        namespace: 'tano.live-bridge',
+        workspaceId: workspace.workspace.id,
+        readOnly: request.access === 'read' || !!workspace.workspace.readOnly,
+        args: params,
+      });
+      signal.throwIfAborted();
+      if (denyReason) {
+        return {
+          ok: false,
+          code: 'denied',
+          error: denyReason,
+          data: { ok: false, denied: true, reason: denyReason },
+        };
+      }
     }
 
     if (request.method === 'ui.capabilities') {
@@ -471,6 +505,21 @@ export async function dispatchLiveBridgeRequest(
           written: false,
           note: '提案已进入 Tano 审阅队列，等待用户确认；可通过 tano_live_proposal_status 查询审阅结果。',
         },
+      };
+    }
+
+    if (
+      outcome.data &&
+      typeof outcome.data === 'object' &&
+      !Array.isArray(outcome.data) &&
+      (outcome.data as { denied?: unknown }).denied === true &&
+      typeof (outcome.data as { reason?: unknown }).reason === 'string'
+    ) {
+      return {
+        ok: false,
+        code: 'denied',
+        error: (outcome.data as { reason: string }).reason,
+        data: outcome.data,
       };
     }
 

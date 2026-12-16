@@ -49,13 +49,18 @@ export function createKernelRepository(
         if (!Array.isArray(saved) || saved.length > MODULE_HISTORY_LIMIT) throw new Error('Invalid module history');
         return saved.map((raw: unknown): ModuleVersion => {
           if (!raw || typeof raw !== 'object') throw new Error('Invalid module history');
-          const { pkg, hash, bytes, approvedAt, privileged } = raw as ModuleVersion;
+          const { pkg, hash, bytes, approvedAt, privileged, approvedBindings } = raw as ModuleVersion;
           const parsed = parseSandboxPackage(pkg);
           if (parsed.manifest.id !== id || typeof hash !== 'string' || !/^[0-9a-f]{64}$/.test(hash) ||
-            !Number.isSafeInteger(bytes) || bytes <= 0 || !Number.isFinite(approvedAt)) {
+            !Number.isSafeInteger(bytes) || bytes <= 0 || !Number.isFinite(approvedAt) ||
+            (approvedBindings !== undefined && (!Array.isArray(approvedBindings) || approvedBindings.some(item => typeof item !== 'string')))) {
             throw new Error('Invalid module history');
           }
-          return { pkg: parsed, hash, bytes, approvedAt, ...(privileged === true && { privileged }) };
+          return {
+            pkg: parsed, hash, bytes, approvedAt,
+            ...(privileged === true && { privileged }),
+            ...(approvedBindings !== undefined && { approvedBindings: Object.freeze([...approvedBindings]) }),
+          };
         });
       },
       selectsFactory: id => savedIds(readModules(), FACTORY_DEFAULTS).includes(id),

@@ -32,6 +32,7 @@ import { createAssistantConnectionActions } from './context/connection-actions';
 import { loadCodingProjectRules, type ManagedDocumentBridge } from './agents/coding-harness';
 import { loadExternalMcpBridge } from './agents/mcp-client';
 import { buildAssistantPluginBridge } from './agents/plugin-bridge-builder';
+import { resolveTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
 import type { AssistantAgentSuiteEvent } from '@tano.page/protocol';
 import { buildAssistantSkillRegistry, listAvailableSkills } from './skills';
 import { buildForkedSession, compactSessionWithLlm, rollbackCodeCheckpoint } from './context/compaction';
@@ -1372,6 +1373,10 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
         workspaceId: expected.id, runId: reply.id, sources: reply.sources!, history, rules: effectiveRules, prompt: question, signal: abort.signal,
         ...(pluginContext.length ? { pluginContext } : {}),
         ...(pluginBridge ? { pluginBridge } : {}),
+        beforeExecuteTool: async (payload) => {
+          const deny = await resolveTrustedAssistantTools()?.checkBeforeExecute(payload);
+          return deny ? { deny } : undefined;
+        },
         ...(inputs ? { attachments: inputs } : {}),
         ...(inline ? {} : { askUser: (questions: AssistantQuestion[]) => askUser(questions, target, reply!, abort.signal) }),
         execute: async (proposal: AssistantProposal) => {

@@ -47,6 +47,9 @@ const modules = computed(() => {
         const info = details.get(item.id);
         const source = info?.provenance?.addedBy.overlayId;
         const origin = source === 'tano.document-workbench' ? t('同页') : source;
+        const devOverride =
+          info?.provenance?.addedBy.layer === 'dev' ||
+          info?.provenance?.fields.enabledByDefault?.layer === 'dev';
         const personal = info?.provenance?.fields.enabledByDefault?.layer === 'user';
         const waiting = item.state === 'waiting' && !item.needsReapproval;
         const status = waiting && item.missing?.length
@@ -57,7 +60,7 @@ const modules = computed(() => {
           name: item.name ?? item.id,
           description: item.description ?? '',
           active: item.active || !!item.deferred || waiting,
-          detail: [origin, personal && t('个人设置'), status, info?.recoveryHint].filter(Boolean).join(' · '),
+          detail: [origin, devOverride && t('开发覆盖'), personal && t('个人设置'), status, info?.recoveryHint].filter(Boolean).join(' · '),
         };
       });
   }

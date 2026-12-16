@@ -11,8 +11,14 @@ import { createServer } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
 const args = process.argv.slice(2);
-const distroIdx = args.indexOf('--distro');
-const distroName = distroIdx >= 0 && args[distroIdx + 1] ? args[distroIdx + 1] : 'workbench';
+const readArg = (flag) => {
+  const idx = args.indexOf(flag);
+  return idx >= 0 && args[idx + 1] ? args[idx + 1] : undefined;
+};
+const distroName = readArg('--distro') ?? 'workbench';
+const devPreset = readArg('--dev-distro');
+const devEnable = readArg('--dev-enable');
+const devDisable = readArg('--dev-disable');
 
 if (!['workbench', 'minimal', 'base'].includes(distroName)) {
   console.error(`Unknown --distro "${distroName}". Expected: workbench | minimal | base`);
@@ -30,12 +36,20 @@ const server = await createServer({
 });
 try {
   const factory = await server.ssrLoadModule('/packages/distro-docs/src/kernel-host/factory/distro-manifest.ts');
+  const { composeDevDistro } = await server.ssrLoadModule('/packages/workbench/src/kernel-host/factory/distro-overlay.ts');
   const { describeWorkbenchDistro } = await server.ssrLoadModule('/packages/workbench/src/kernel-host/factory/distro-describe.ts');
-  const selected = {
+  let selected = {
     base: factory.tanoBaseDistroComposed,
     minimal: factory.tanoMinimalDistroComposed,
     workbench: factory.tanoWorkbenchDistroComposed,
   }[distroName];
+  if (devPreset || devEnable || devDisable) {
+    selected = composeDevDistro(
+      selected.manifest,
+      { distro: devPreset, enable: devEnable, disable: devDisable },
+      { registeredLoaderIds: Object.keys(factory.tanoFactoryModuleLoaders) },
+    );
+  }
   process.stdout.write(JSON.stringify(describeWorkbenchDistro(selected), null, 2) + '\n');
 } finally {
   await server.close();

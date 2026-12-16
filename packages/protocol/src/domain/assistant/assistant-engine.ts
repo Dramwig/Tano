@@ -457,6 +457,14 @@ export async function runAssistant(options: {
       | { kind: 'proposal'; proposal: AssistantProposal }
     >;
   };
+  beforeExecuteTool?: (payload: {
+    toolName: string;
+    providerId: string;
+    namespace: string;
+    workspaceId: string;
+    readOnly: boolean;
+    args: Record<string, unknown>;
+  }) => Promise<string | { deny?: string } | undefined | void>;
 }) {
   const bytes = new TextEncoder().encode(JSON.stringify([options.sources, options.rules ?? [], options.pluginContext ?? []])).length;
   if (bytes > assistantLimits.contextBytes) throw new Error('参考内容超过 256 KB，请减少文档或选择较小片段');
@@ -828,6 +836,46 @@ export async function runAssistant(options: {
         // Answers can change the user's intent. Never run operations planned
         // before that answer; return all receipts and let the model re-plan.
         if (asksUser && call.function.name !== 'ask_user') throw new Error('请先依据用户回答重新规划，再在下一轮调用其他工具');
+        if (options.beforeExecuteTool && !options.pluginBridge?.isPluginTool(call.function.name)) {
+          let gateArgs: Record<string, unknown> = {};
+          try {
+            const parsed: unknown = JSON.parse(call.function.arguments || '{}');
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              gateArgs = parsed as Record<string, unknown>;
+            }
+          } catch {
+            // Let the concrete tool branch report invalid JSON if not vetoed.
+          }
+          const maybeDirect = directProposalName(call.function.name) ?? call.function.name;
+          const isObjectTool =
+            call.function.name === 'query_tasks' ||
+            call.function.name === 'read_reference_context' ||
+            structureToolNames.has(maybeDirect);
+          const isSessionTool =
+            call.function.name === 'ask_user' ||
+            call.function.name === 'load_tools' ||
+            call.function.name === 'read_skill' ||
+            call.function.name === 'goal_complete';
+          const verdict = await options.beforeExecuteTool({
+            toolName: call.function.name,
+            providerId: isObjectTool ? 'objects' : isSessionTool ? 'assistant' : 'workspace',
+            namespace: isObjectTool ? 'tano.objects' : isSessionTool ? 'tano.assistant' : 'tano.workspace',
+            workspaceId: options.workspaceId,
+            readOnly,
+            args: gateArgs,
+          });
+          options.signal.throwIfAborted();
+          const denyReason =
+            typeof verdict === 'string'
+              ? verdict.trim()
+              : verdict && typeof verdict === 'object' && typeof verdict.deny === 'string'
+                ? verdict.deny.trim()
+                : '';
+          if (denyReason) {
+            receipt(call, { ok: false, denied: true, reason: denyReason }, denyReason);
+            continue;
+          }
+        }
         if (call.function.name === 'ask_user') {
           if (!askUser) throw new Error('当前模式未提供询问用户能力');
           if (askedUser) throw new Error('请将相关问题合并到一次 ask_user 调用，后续问题留到下一轮');

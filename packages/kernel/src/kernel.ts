@@ -164,15 +164,48 @@ export function createKernel(options: KernelOptions = {}) {
   }
   const recentErrors: KernelInspection['recentErrors'] = [];
   const surfaces = new SurfaceTable(new RootStack(() => { void exitTakeover(); }, options.renderTakeover, options.onTakeover));
+  function computeActiveTopologicalRanks(): ReadonlyMap<string, number> {
+    const activeNodes = [...modules.values()]
+      .filter((record) => !record.scope.signal.aborted && (record.state === 'active' || record.state === 'registered'))
+      .map((record) => ({
+        id: record.scope.manifest.id,
+        domain: record.scope.manifest.domain,
+        requires: record.scope.manifest.requires,
+        provides: record.scope.manifest.provides,
+      }));
+    const graph = buildDependencyGraph(activeNodes);
+    return new Map(graph.topologicalOrder.map((id, index) => [id, index]));
+  }
   const capabilities = new CapabilityTable(options.storage, (name, providerId) => {
+    const unexpectedDependents: string[] = [];
     for (const record of modules.values()) {
-      if (record.scope.signal.aborted || (record.state !== 'active' && record.state !== 'failed')) continue;
+      if (record.scope.signal.aborted || record.state !== 'active') continue;
       if (record.scope.manifest.requires?.some(req => req.name === name && (!req.optional || req.config !== undefined))) {
-        record.state = 'failed';
-        recordError(record, `Required capability "${name}" was withdrawn by ${providerId}`);
+        unexpectedDependents.push(record.scope.manifest.id);
       }
     }
-  }, options.onNotice);
+    if (unexpectedDependents.length > 0) {
+      void serializeLifecycle(async () => {
+        if (recovery) return;
+        const activeNodes = [...modules.values()]
+          .filter((record) => !record.scope.signal.aborted && (record.state === 'active' || record.state === 'registered'))
+          .map((record) => ({
+            id: record.scope.manifest.id,
+            domain: record.scope.manifest.domain,
+            requires: record.scope.manifest.requires,
+            provides: record.scope.manifest.provides,
+          }));
+        const graph = buildDependencyGraph(activeNodes);
+        const plan = computeDeactivationOrder(graph, unexpectedDependents);
+        if (plan.order.includes(AGENT_SUITE_ID)) {
+          await activeTurn?.session.finish(false);
+        }
+        const moved = await disposeRecordsToWaiting(plan.order);
+        refreshWaitingMissing(moved);
+      });
+    }
+    void providerId;
+  }, options.onNotice, computeActiveTopologicalRanks);
   let recovery: Promise<void> | undefined;
   let activeTurn: ReturnType<typeof createAgentTurn> | undefined;
   let restoring = false;
@@ -219,16 +252,63 @@ export function createKernel(options: KernelOptions = {}) {
     return record;
   }
 
+  async function disposeRecordsToWaiting(ids: readonly string[]): Promise<ModuleRecord[]> {
+    const movedToWaiting: ModuleRecord[] = [];
+    for (const depId of ids) {
+      const record = modules.get(depId);
+      const pendingCandidate = candidates.get(depId);
+      if (!record || record.state === 'disposed') continue;
+      const savedModule = record.module;
+      const savedManifest = record.scope.manifest;
+      const savedDesired = record.desired !== false;
+      const savedHash = record.hash;
+      const savedApprovedHash = record.approvedHash;
+      const savedApprovedBindings = record.approvedBindings;
+      await Promise.all([
+        dispose(record),
+        pendingCandidate && pendingCandidate !== record && dispose(pendingCandidate),
+      ]);
+      if (savedDesired && savedModule) {
+        const waiting = registerWaitingRecord(savedModule, savedManifest, [], {
+          hash: savedHash,
+          approvedHash: savedApprovedHash,
+          approvedBindings: savedApprovedBindings,
+        });
+        movedToWaiting.push(waiting);
+      } else {
+        record.desired = false;
+        record.state = 'disposed';
+      }
+    }
+    return movedToWaiting;
+  }
+
+  function refreshWaitingMissing(waitingRecords: readonly ModuleRecord[]): void {
+    for (const waiting of waitingRecords) {
+      if (waiting.needsReapproval) continue;
+      const missing = missingBlockingCapabilities(waiting.scope.manifest);
+      waiting.missing = missing;
+      waiting.waitingReason =
+        missing.length > 0 ? `Waiting for capabilities: ${missing.join(', ')}` : 'Waiting for dependencies';
+    }
+  }
+
   const manager = createModuleManager({
     store: options.moduleStore, bootGuard: options.bootGuard, approve: options.approve,
     stageCheck: options.stageCheck, onNotice: options.onNotice,
     missingCapabilities: missingBlockingCapabilities,
-    registerWaiting: (pkg, hash, approvedBindings) => {
+    registerWaiting: (pkg, hash, approvedBindings, needsReapproval) => {
       const missing = missingBlockingCapabilities(pkg.manifest);
       registerWaitingRecord(pkg, pkg.manifest, missing, {
         hash,
         approvedHash: hash,
-        ...(approvedBindings ? { approvedBindings } : {}),
+        ...(approvedBindings !== undefined ? { approvedBindings } : {}),
+        ...(needsReapproval
+          ? {
+              needsReapproval: true,
+              waitingReason: 'Capability binding description changed; re-approval required',
+            }
+          : {}),
       });
     },
     planBindings: manifest => capabilities.planBindings(manifest),
@@ -496,9 +576,12 @@ export function createKernel(options: KernelOptions = {}) {
               recordError(record, bindings.report.errors[0].message);
               continue;
             }
+            const requiresApprovedBindings =
+              manifest.origin !== 'factory' || record.approvedBindings !== undefined;
             if (
-              record.approvedBindings &&
-              JSON.stringify(bindings.descriptions) !== JSON.stringify(record.approvedBindings)
+              requiresApprovedBindings &&
+              (!record.approvedBindings ||
+                JSON.stringify(bindings.descriptions) !== JSON.stringify(record.approvedBindings))
             ) {
               record.needsReapproval = true;
               record.waitingReason = 'Capability binding description changed; re-approval required';
@@ -681,8 +764,20 @@ export function createKernel(options: KernelOptions = {}) {
       bindings.assertAvailable();
       validateSuiteManifest(pkg.manifest);
       const current = modules.get(id);
-      if (candidates.has(id) || (!canReplaceFactory(id) && current?.state !== 'waiting' && current?.scope.manifest.origin === 'factory') ||
-        (current?.state === 'registered' && !current.scope.signal.aborted)) {
+      const replacingUnseededFactory =
+        !canReplaceFactory(id) &&
+        current !== undefined &&
+        current.scope.manifest.origin === 'factory' &&
+        (pkg.manifest.origin !== 'factory' ||
+          (!current.scope.signal.aborted &&
+            current.state !== 'waiting' &&
+            current.state !== 'failed' &&
+            current.state !== 'disposed'));
+      if (
+        candidates.has(id) ||
+        replacingUnseededFactory ||
+        (current?.state === 'registered' && !current.scope.signal.aborted)
+      ) {
         throw new Error(`Module ${id} cannot be replaced`);
       }
       if (current?.scope.signal.aborted) {
@@ -706,11 +801,35 @@ export function createKernel(options: KernelOptions = {}) {
     const id = record.scope.manifest.id;
     const wasRunning = modules.get(id) === record && !record.scope.signal.aborted;
     record.state = 'failed';
-    void dispose(record, new Error(message)).then(() => {
-      if (wasRunning) {
+    if (!wasRunning) {
+      void dispose(record, new Error(message));
+      return;
+    }
+    record.desired = false;
+    void serializeLifecycle(async () => {
+      if (!recovery && modules.get(id) === record) {
+        const activeNodes = [...modules.values()]
+          .filter((rec) => rec === record || (!rec.scope.signal.aborted && (rec.state === 'active' || rec.state === 'registered')))
+          .map((rec) => ({
+            id: rec.scope.manifest.id,
+            domain: rec.scope.manifest.domain,
+            requires: rec.scope.manifest.requires,
+            provides: rec.scope.manifest.provides,
+          }));
+        const graph = buildDependencyGraph(activeNodes);
+        const plan = computeDeactivationOrder(graph, [id]);
+        if (plan.order.includes(AGENT_SUITE_ID)) {
+          await activeTurn?.session.finish(false);
+        }
+        const movedToWaiting = await disposeRecordsToWaiting(plan.dependents);
+        await dispose(record, new Error(message));
         record.state = 'disposed';
-        options.onNotice?.({ kind: 'sandbox-failure', id, message });
+        refreshWaitingMissing(movedToWaiting);
+      } else {
+        await dispose(record, new Error(message));
+        record.state = 'disposed';
       }
+      options.onNotice?.({ kind: 'sandbox-failure', id, message });
     });
   }
 
@@ -822,10 +941,10 @@ export function createKernel(options: KernelOptions = {}) {
         markActive(candidate);
         candidate.desired = true;
         if (hash) candidate.approvedHash = hash;
-        if (bindings.descriptions.length) candidate.approvedBindings = [...bindings.descriptions];
+        if ('worker' in next) candidate.approvedBindings = [...bindings.descriptions];
         modules.set(id, candidate);
         access.publish();
-        if (previous && previous.state !== 'waiting') await dispose(previous);
+        if (previous && previous.state !== 'waiting' && !previous.scope.signal.aborted) await dispose(previous);
         release();
 
         // Restart trusted blocking dependents in topological order against the new provider.
@@ -1098,57 +1217,23 @@ export function createKernel(options: KernelOptions = {}) {
         await activeTurn?.session.finish(false);
       }
 
-      const movedToWaiting: ModuleRecord[] = [];
-      for (const affectedId of plan.order) {
-        const record = modules.get(affectedId);
-        const pendingCandidate = candidates.get(affectedId);
-        const isTarget = affectedId === id;
-
-        if (!isTarget && record && record.state !== 'disposed') {
-          const savedModule = record.module;
-          const savedManifest = record.scope.manifest;
-          const savedDesired = record.desired !== false;
-          const savedHash = record.hash;
-          const savedApprovedHash = record.approvedHash;
-          const savedApprovedBindings = record.approvedBindings;
-          await Promise.all([
-            dispose(record),
-            pendingCandidate && pendingCandidate !== record && dispose(pendingCandidate),
-          ]);
-          if (savedDesired && savedModule) {
-            const waiting = registerWaitingRecord(savedModule, savedManifest, [], {
-              hash: savedHash,
-              approvedHash: savedApprovedHash,
-              approvedBindings: savedApprovedBindings,
-            });
-            movedToWaiting.push(waiting);
-          } else {
-            record.desired = false;
-            record.state = 'disposed';
-          }
-          continue;
-        }
-
-        if (record) {
-          record.desired = false;
-          record.missing = undefined;
-          record.waitingReason = undefined;
-          record.needsReapproval = undefined;
-        }
-        await Promise.all([
-          record && record.state !== 'disposed' && dispose(record),
-          pendingCandidate && pendingCandidate !== record && dispose(pendingCandidate),
-        ]);
-        if (record) record.state = 'disposed';
+      const movedToWaiting = await disposeRecordsToWaiting(plan.dependents);
+      const targetRecord = modules.get(id);
+      const targetCandidate = candidates.get(id);
+      if (targetRecord) {
+        targetRecord.desired = false;
+        targetRecord.missing = undefined;
+        targetRecord.waitingReason = undefined;
+        targetRecord.needsReapproval = undefined;
       }
+      await Promise.all([
+        targetRecord && targetRecord.state !== 'disposed' && dispose(targetRecord),
+        targetCandidate && targetCandidate !== targetRecord && dispose(targetCandidate),
+      ]);
+      if (targetRecord) targetRecord.state = 'disposed';
 
       // Refresh missing capabilities on all waiting dependents after target capabilities are withdrawn.
-      for (const waiting of movedToWaiting) {
-        const missing = missingBlockingCapabilities(waiting.scope.manifest);
-        waiting.missing = missing;
-        waiting.waitingReason =
-          missing.length > 0 ? `Waiting for capabilities: ${missing.join(', ')}` : 'Waiting for dependencies';
-      }
+      refreshWaitingMissing(movedToWaiting);
     });
   }
 

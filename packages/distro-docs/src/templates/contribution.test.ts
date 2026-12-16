@@ -82,7 +82,7 @@ async function bootTemplatesHost() {
       abi: KERNEL_ABI_VERSION,
       origin: 'factory',
       domain: 'trusted',
-      provides: factoryCapabilityNames,
+      provides: [...factoryCapabilityNames, 'workspace.file-navigation'],
     },
     activate(ctx) {
       ctx.onDispose(
@@ -92,6 +92,7 @@ async function bootTemplatesHost() {
         }),
       );
       provideFactoryContributionCapabilities(ctx, registry);
+      ctx.provide('workspace.file-navigation', {});
     },
   });
 

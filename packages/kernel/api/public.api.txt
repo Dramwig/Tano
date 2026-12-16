@@ -72,6 +72,7 @@ declare const defaultCopy: {
     takeover: string;
     optional: (name: string) => string;
     capabilities: (capabilityNames: string[]) => string;
+    intercepts: (events: string[]) => string;
     bindings: string;
     privileged: string;
     size: (request: ModuleApproval) => string;
@@ -265,6 +266,8 @@ export interface DependencyGraph {
     readonly cycles: readonly DependencyCycle[];
     /** Deterministic topological load order (providers before blocking consumers; ties broken by declaration order). */
     readonly topologicalOrder: readonly string[];
+    /** Deterministic topological layers for parallel activation (ADR 0003 Q7; modules within a layer have no blocking dependencies on each other). */
+    readonly topologicalLevels: readonly (readonly string[])[];
     /** True when there are no duplicate providers and no blocking cycles. */
     readonly ok: boolean;
 }
@@ -433,6 +436,7 @@ export interface ModuleVersion {
     readonly bytes: number;
     readonly approvedAt: number;
     readonly privileged?: true;
+    readonly approvedBindings?: readonly string[];
 }
 /** Durable history is replaced in one write after approval and healthy observation. */
 export interface ModuleStore {

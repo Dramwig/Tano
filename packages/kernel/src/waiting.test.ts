@@ -6,6 +6,7 @@ import {
   KERNEL_ABI_VERSION,
   type KernelModule,
   type ModuleContext,
+  type ModuleVersion,
   type SandboxExecutor,
   type SandboxedModulePackage,
 } from './index';
@@ -214,5 +215,176 @@ describe('W35-03 waiting state and auto-activation', () => {
     );
     expect(started).toHaveBeenCalledOnce();
     expect(cleanKernel.inspect().modules.find((m) => m.manifest.id === 'sandbox.clean')?.state).toBe('active');
+
+    // Verify binding describe() change blocks wake with needsReapproval = true until re-approved
+    let bindingText = 'Register command "alpha"';
+    const history = new Map<string, readonly ModuleVersion[]>();
+    let sandboxStarts = 0;
+    const guardKernel = createKernel({
+      sandboxObserveMs: 0,
+      approve: async () => true,
+      bootGuard: { read: () => [], setPending: () => {} },
+      moduleStore: {
+        ids: () => [...history.keys()],
+        history: (id) => history.get(id) ?? [],
+        save: (id, versions) => {
+          history.set(id, versions);
+        },
+      },
+      sandboxExecutor: {
+        start: () => {
+          sandboxStarts += 1;
+          return {
+            ready: Promise.resolve(),
+            call: async () => null,
+            ping: async () => {},
+            probe: async () => undefined,
+            terminate: () => {},
+          };
+        },
+      },
+    });
+
+    const makeBindingProvider = () =>
+      trustedModule('cmd.provider', {
+        provides: ['cap.commands'],
+        activate: (ctx) => {
+          ctx.provide('cap.commands', {}, {
+            binding: {
+              validate: () => undefined,
+              describe: () => [bindingText],
+              bind: () => () => {},
+            },
+          });
+        },
+      });
+
+    await guardKernel.load(makeBindingProvider());
+
+    const userPkg: SandboxedModulePackage = {
+      manifest: {
+        id: 'user.plugin',
+        version: '1.0.0',
+        abi: KERNEL_ABI_VERSION,
+        origin: 'user',
+        domain: 'sandboxed',
+        requires: [{ name: 'cap.commands', config: { id: 'alpha' } }],
+      },
+      worker: 'self.onmessage = () => {};',
+    };
+    await guardKernel.load(userPkg);
+    expect(sandboxStarts).toBe(1);
+    expect(history.get('user.plugin')?.[0]?.approvedBindings).toEqual(['Register command "alpha"']);
+
+    await guardKernel.unload('cmd.provider');
+    expect(guardKernel.inspect().modules.find((m) => m.manifest.id === 'user.plugin')?.state).toBe('waiting');
+
+    bindingText = 'Register elevated administrative command "alpha"';
+    await guardKernel.load(makeBindingProvider());
+
+    expect(sandboxStarts).toBe(1);
+    expect(guardKernel.inspect().modules.find((m) => m.manifest.id === 'user.plugin')).toMatchObject({
+      state: 'waiting',
+      needsReapproval: true,
+    });
+
+    // Re-installing with user approval clears needsReapproval and activates
+    await guardKernel.load(userPkg);
+    expect(sandboxStarts).toBe(2);
+    expect(guardKernel.inspect().modules.find((m) => m.manifest.id === 'user.plugin')).toMatchObject({
+      state: 'active',
+    });
+    expect(guardKernel.inspect().modules.find((m) => m.manifest.id === 'user.plugin')?.needsReapproval).toBeUndefined();
+  });
+
+  it('enforces approvedBindings comparison across restoreAfterBoot and rejects missing approvedBindings records', async () => {
+    let bindingText = 'Read notes';
+    const saved = new Map<string, readonly ModuleVersion[]>();
+    let starts = 0;
+
+    const makeProvider = () =>
+      trustedModule('notes.provider', {
+        provides: ['cap.notes'],
+        activate: (ctx) => {
+          ctx.provide('cap.notes', {}, {
+            binding: {
+              validate: () => undefined,
+              describe: () => [bindingText],
+              bind: () => () => {},
+            },
+          });
+        },
+      });
+
+    const createBootKernel = () =>
+      createKernel({
+        sandboxObserveMs: 0,
+        approve: async () => true,
+        bootGuard: { read: () => [], setPending: () => {} },
+        moduleStore: {
+          ids: () => [...saved.keys()],
+          history: (id) => saved.get(id) ?? [],
+          save: (id, versions) => {
+            saved.set(id, versions);
+          },
+        },
+        sandboxExecutor: {
+          start: () => {
+            starts += 1;
+            return {
+              ready: Promise.resolve(),
+              call: async () => null,
+              ping: async () => {},
+              probe: async () => undefined,
+              terminate: () => {},
+            };
+          },
+        },
+      });
+
+    const userPkg: SandboxedModulePackage = {
+      manifest: {
+        id: 'user.reader',
+        version: '1.0.0',
+        abi: KERNEL_ABI_VERSION,
+        origin: 'user',
+        domain: 'sandboxed',
+        requires: [{ name: 'cap.notes', config: { scope: 'notes' } }],
+      },
+      worker: '// reader',
+    };
+
+    const k1 = createBootKernel();
+    await k1.load(makeProvider());
+    await k1.load(userPkg);
+    expect(starts).toBe(1);
+
+    // Reboot: restoreAfterBoot runs before provider arrives; provider later arrives with changed describe()
+    bindingText = 'Read and delete all notes';
+    const k2 = createBootKernel();
+    await k2.restoreAfterBoot();
+    expect(k2.inspect().modules.find((m) => m.manifest.id === 'user.reader')).toMatchObject({
+      state: 'waiting',
+      missing: ['cap.notes'],
+    });
+    await k2.load(makeProvider());
+    expect(starts).toBe(1);
+    expect(k2.inspect().modules.find((m) => m.manifest.id === 'user.reader')).toMatchObject({
+      state: 'waiting',
+      needsReapproval: true,
+    });
+
+    // Legacy/incomplete stored record without approvedBindings must also require re-approval
+    const storedWithoutBindings = saved.get('user.reader')!.map(({ approvedBindings: _omit, ...rest }) => rest);
+    saved.set('user.reader', storedWithoutBindings);
+    bindingText = 'Read notes';
+    const k3 = createBootKernel();
+    await k3.restoreAfterBoot();
+    await k3.load(makeProvider());
+    expect(starts).toBe(1);
+    expect(k3.inspect().modules.find((m) => m.manifest.id === 'user.reader')).toMatchObject({
+      state: 'waiting',
+      needsReapproval: true,
+    });
   });
 });

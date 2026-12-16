@@ -65,6 +65,7 @@ export {
   sha256HexBytes,
 } from '@tano.page/workbench/kernel-host/factory/sandbox-loader';
 import {
+  buildDevDistroOverlays,
   composeDistro,
   DISTRO_OVERLAY_VERSION,
   type ComposedDistro,
@@ -910,15 +911,36 @@ export const tanoFactoryModuleLoaders: Readonly<
     import('../../ui-tree/inspector/contribution').then((m) => m.uiTreeInspectorContribution),
 });
 
-function resolveTanoDistroManifest(): DistroManifest {
-  if (featureChannel === 'dev') {
-    const queryDistro =
-      typeof window !== 'undefined'
-        ? new URLSearchParams(window.location.search).get('distro')
-        : null;
-    const envDistro = (import.meta.env as Record<string, string | undefined> | undefined)?.VITE_TANO_DISTRO;
-    if (queryDistro === 'minimal' || envDistro === 'minimal') {
-      return tanoMinimalDistroManifest;
+export function resolveTanoDistroManifest(
+  overrideEnv?: {
+    readonly channel?: 'dev' | 'stable';
+    readonly search?: string;
+    readonly distro?: string;
+    readonly enable?: string;
+    readonly disable?: string;
+    readonly overlay?: string | DistroOverlay | readonly DistroOverlay[];
+  },
+): DistroManifest {
+  const channel = overrideEnv?.channel ?? featureChannel;
+  if (channel === 'dev') {
+    const metaEnv = (import.meta.env as Record<string, string | undefined> | undefined) ?? {};
+    const search =
+      overrideEnv?.search !== undefined
+        ? overrideEnv.search
+        : typeof window !== 'undefined'
+          ? window.location.search
+          : '';
+    const devOverlays = buildDevDistroOverlays(tanoWorkbenchDistroManifest, {
+      search,
+      distro: overrideEnv?.distro ?? metaEnv.VITE_TANO_DISTRO,
+      enable: overrideEnv?.enable ?? metaEnv.VITE_TANO_DISTRO_ENABLE,
+      disable: overrideEnv?.disable ?? metaEnv.VITE_TANO_DISTRO_DISABLE,
+      overlay: overrideEnv?.overlay ?? metaEnv.VITE_TANO_DISTRO_OVERLAY,
+    });
+    if (devOverlays.length > 0) {
+      return composeDistro(tanoWorkbenchDistroManifest, devOverlays, {
+        registeredLoaderIds: Object.keys(tanoFactoryModuleLoaders),
+      }).manifest;
     }
   }
   return tanoWorkbenchDistroManifest;
@@ -927,5 +949,5 @@ function resolveTanoDistroManifest(): DistroManifest {
 registerDefaultDistro({
   manifest: tanoWorkbenchDistroManifest,
   moduleLoaders: tanoFactoryModuleLoaders,
-  resolveManifest: resolveTanoDistroManifest,
+  resolveManifest: () => resolveTanoDistroManifest(),
 });

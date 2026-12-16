@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import { createPinia, setActivePinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
 import type { AssistantProposal } from '@tano.page/protocol';
+import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
 import { dispatchLiveBridgeRequest, updateTrackedLiveProposalStatus } from './live-bridge';
 import { WorkbenchUiTreeHost } from '@tano.page/workbench/ui-tree';
 
@@ -213,5 +215,121 @@ describe('Workbench Unified Capability Bus (dispatchLiveBridgeRequest)', () => {
     expect(staged.ok).toBe(true);
     expect((staged.data as { status: string; proposalId: string }).status).toBe('awaiting_review');
     expect((staged.data as { proposalId: string }).proposalId).toBeTruthy();
+  });
+
+  it('enforces workbench.agent-tools:before-execute across live-bridge direct RPCs, extension tools, and sandboxed Plugin V2 tools', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const seenPayloads: Array<{ toolName: string; providerId: string; namespace: string }> = [];
+    const detach = useTrustedAssistantTools(pinia).setBeforeExecuteDispatcher(async (payload) => {
+      seenPayloads.push({
+        toolName: payload.toolName,
+        providerId: payload.providerId,
+        namespace: payload.namespace,
+      });
+      if (payload.args.block === true) {
+        return { deny: `Guard denied ${payload.toolName}` };
+      }
+      return undefined;
+    });
+
+    try {
+      const invokePluginSpy = vi.fn(async () => ({ items: [1, 2] }));
+      const deps = createDeps();
+      (deps.workspace as unknown as {
+        installedPlugins: unknown[];
+        invokePluginAssistantTool: typeof invokePluginSpy;
+      }).installedPlugins = [
+        {
+          enabled: true,
+          authorized: true,
+          grantedPermissions: [],
+          manifest: {
+            manifestVersion: 2,
+            id: 'demo.kanban',
+            name: 'Kanban',
+            version: '1.0.0',
+            apiVersion: 1,
+            permissions: [],
+            activationEvents: ['onAssistantTool:list_cards'],
+            commands: [],
+            views: [],
+            assistantTools: [
+              {
+                name: 'list_cards',
+                label: 'List Cards',
+                description: 'Lists board cards',
+                effect: 'read',
+                parameters: { type: 'object', properties: { block: { type: 'boolean' } } },
+              },
+            ],
+          },
+        },
+      ];
+      (deps.workspace as unknown as {
+        pluginRuntime: unknown[];
+        invokePluginAssistantTool: typeof invokePluginSpy;
+      }).pluginRuntime = [{ id: 'demo.kanban', name: 'Kanban', status: 'running', logs: [] }];
+      (deps.workspace as unknown as {
+        invokePluginAssistantTool: typeof invokePluginSpy;
+      }).invokePluginAssistantTool = invokePluginSpy;
+
+      // 1. Direct live-bridge RPC (`ui.inspect`) denied when vetoed
+      const deniedUi = await dispatchLiveBridgeRequest(
+        { requestId: 'g1', method: 'ui.inspect', params: { block: true }, workspaceId: 'ws-live', clientName: 'codex', access: 'read' },
+        deps,
+      );
+      expect(deniedUi.ok).toBe(false);
+      expect(deniedUi.code).toBe('denied');
+      expect(deniedUi.error).toBe('Guard denied ui.inspect');
+
+      // 2. Malleable extension tool (`overlay.propose`) denied before creating proposal
+      const deniedExt = await dispatchLiveBridgeRequest(
+        { requestId: 'g2', method: 'overlay.propose', params: { block: true }, workspaceId: 'ws-live', clientName: 'codex', access: 'review' },
+        deps,
+      );
+      expect(deniedExt.ok).toBe(false);
+      expect(deniedExt.code).toBe('denied');
+      expect(deps.assistantExtension.executeTool).not.toHaveBeenCalled();
+
+      // 3. Sandboxed Plugin V2 tool (`plugins.invoke_tool`) denied when block=true, allowed (and gated once) when block=false
+      const deniedPlugin = await dispatchLiveBridgeRequest(
+        {
+          requestId: 'g3',
+          method: 'plugins.invoke_tool',
+          params: { pluginId: 'demo.kanban', toolName: 'list_cards', args: { block: true } },
+          workspaceId: 'ws-live',
+          clientName: 'codex',
+          access: 'read',
+        },
+        deps,
+      );
+      expect(deniedPlugin.ok).toBe(false);
+      expect(deniedPlugin.code).toBe('denied');
+      expect(invokePluginSpy).not.toHaveBeenCalled();
+
+      const allowedPlugin = await dispatchLiveBridgeRequest(
+        {
+          requestId: 'g4',
+          method: 'plugins.invoke_tool',
+          params: { pluginId: 'demo.kanban', toolName: 'list_cards', args: { block: false } },
+          workspaceId: 'ws-live',
+          clientName: 'codex',
+          access: 'read',
+        },
+        deps,
+      );
+      expect(allowedPlugin.ok).toBe(true);
+      expect(invokePluginSpy).toHaveBeenCalledTimes(1);
+
+      expect(seenPayloads).toEqual([
+        { toolName: 'ui.inspect', providerId: 'live-bridge', namespace: 'tano.live-bridge' },
+        { toolName: 'propose_workbench_overlay', providerId: 'malleable', namespace: 'tano.workbench.malleable' },
+        { toolName: 'plugin__demo_kanban__list_cards', providerId: 'demo.kanban', namespace: 'plugin:demo.kanban' },
+        { toolName: 'plugin__demo_kanban__list_cards', providerId: 'demo.kanban', namespace: 'plugin:demo.kanban' },
+      ]);
+    } finally {
+      detach();
+    }
   });
 });

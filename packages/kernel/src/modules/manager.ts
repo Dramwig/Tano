@@ -41,6 +41,7 @@ export function createModuleManager(options: {
     pkg: SandboxedModulePackage,
     hash: string,
     approvedBindings?: readonly string[],
+    needsReapproval?: boolean,
   ) => void;
   planBindings: (manifest: ModuleManifest) => CapabilityBindingPlan;
   onNotice?: (notice: KernelNotice) => void;
@@ -128,7 +129,8 @@ export function createModuleManager(options: {
       }, signal);
       signal?.throwIfAborted();
       if (!approved) return failed('approval', 'Module approval declined');
-      const version = { pkg, hash, bytes, approvedAt: Date.now(), ...(privileged && { privileged: true as const }) };
+      const approvedBindings = Object.freeze([...bindings.descriptions]);
+      const version = { pkg, hash, bytes, approvedAt: Date.now(), ...(privileged && { privileged: true as const }), approvedBindings };
       const result = await options.apply(pkg, hash, () => {
         if (pkg.manifest.origin === 'factory') {
           selectFactory(id);
@@ -232,7 +234,7 @@ export function createModuleManager(options: {
           if (requestsModulePrivilege(stored.pkg.manifest) && stored.privileged !== true) {
             throw new Error('Stored module requires explicit approval for kernel.modules');
           }
-          options.registerWaiting(stored.pkg, hash);
+          options.registerWaiting(stored.pkg, hash, stored.approvedBindings);
           continue;
         }
         const prepared = await prepare(stored.pkg);
@@ -241,6 +243,16 @@ export function createModuleManager(options: {
         }
         if (requestsModulePrivilege(prepared.pkg.manifest) && stored.privileged !== true) {
           throw new Error('Stored module requires explicit approval for kernel.modules');
+        }
+        if (
+          !stored.approvedBindings ||
+          JSON.stringify(prepared.bindings.descriptions) !== JSON.stringify(stored.approvedBindings)
+        ) {
+          if (options.registerWaiting) {
+            options.registerWaiting(prepared.pkg, prepared.hash, stored.approvedBindings, true);
+            continue;
+          }
+          throw new Error('Capability binding description changed; re-approval required');
         }
         const result = await options.apply(prepared.pkg, prepared.hash, () => {}, prepared.bindings);
         if (!result.ok) throw new Error(result.error);

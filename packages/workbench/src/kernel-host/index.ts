@@ -29,6 +29,7 @@ export {
   type TrustedCapabilitySandboxExposure,
 } from './factory/capability-bridge';
 export {
+  composeUserDistroOverlay,
   createFactoryModulesController,
   isTrustedDistroModuleEnabled,
   readTrustedModulePreferences,
@@ -75,10 +76,15 @@ export {
   sha256HexBytes,
 } from './factory/sandbox-loader';
 export {
+  buildDevDistroOverlays,
+  composeDevDistro,
   composeDistro,
   DISTRO_OVERLAY_VERSION,
+  getDevDistroFixtureOverlays,
+  setDevDistroFixtureOverlays,
   type ComposedDistro,
   type ComposeDistroOptions,
+  type DevDistroOverlayInput,
   type DistroFieldProvenance,
   type DistroModuleProvenance,
   type DistroOverlay,

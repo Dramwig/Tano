@@ -110,6 +110,7 @@ export class CapabilityTable {
     storage: StorageDriver | undefined,
     private readonly onWithdraw: (name: string, providerId: string) => void,
     private readonly onNotice?: (notice: KernelNotice) => void,
+    private readonly getTopologicalRanks?: () => ReadonlyMap<string, number>,
   ) {
     if (storage) this.#providers.set(STORAGE_CAPABILITY, {
       value: createStorageCapability(storage), reads: new Set(['read']), apiVersion: 1,
@@ -385,9 +386,21 @@ export class CapabilityTable {
         return undefined;
       }
 
+      const ranks = this.getTopologicalRanks?.();
+      const sortWithinDomain = (list: EventSubscription[]) => {
+        if (!ranks || list.length <= 1) return list;
+        return [...list].sort(
+          (a, b) =>
+            (ranks.get(a.scope.manifest.id) ?? Number.MAX_SAFE_INTEGER) -
+            (ranks.get(b.scope.manifest.id) ?? Number.MAX_SAFE_INTEGER),
+        );
+      };
+
       if (decl.mode === 'waterfall') {
-        const trustedSubs = activeSubs.filter(
-          sub => sub.scope.manifest.domain === 'trusted' && typeof sub.handler === 'function',
+        const trustedSubs = sortWithinDomain(
+          activeSubs.filter(
+            sub => sub.scope.manifest.domain === 'trusted' && typeof sub.handler === 'function',
+          ),
         );
         const invokeAt = async (index: number, currentPayload: T): Promise<R | undefined> => {
           if (index >= trustedSubs.length) return currentPayload as unknown as R;
@@ -406,10 +419,10 @@ export class CapabilityTable {
         return invokeAt(0, payload);
       }
 
-      // mode === 'bail': trusted first, then sandboxed, preserving subscription order within each domain.
+      // mode === 'bail': trusted first, then sandboxed; within each domain sort by topological rank then subscription order.
       const ordered = [
-        ...activeSubs.filter(sub => sub.scope.manifest.domain === 'trusted'),
-        ...activeSubs.filter(sub => sub.scope.manifest.domain === 'sandboxed'),
+        ...sortWithinDomain(activeSubs.filter(sub => sub.scope.manifest.domain === 'trusted')),
+        ...sortWithinDomain(activeSubs.filter(sub => sub.scope.manifest.domain === 'sandboxed')),
       ];
       const handleFailure = (sub: EventSubscription, timedOut: boolean): { bail: boolean; value?: R } => {
         if (timedOut && sub.scope.manifest.domain === 'sandboxed') {
@@ -419,7 +432,7 @@ export class CapabilityTable {
             this.onNotice?.({
               kind: 'sandbox-failure',
               id: sub.scope.manifest.id,
-              message: `已自动退订 ${sub.scope.manifest.id} 对 ${name}:${event} 的拦截订阅（连续超时 ${MAX_CONSECUTIVE_TIMEOUTS} 次）`,
+              message: `Automatically unsubscribed ${sub.scope.manifest.id} from "${name}:${event}" after ${MAX_CONSECUTIVE_TIMEOUTS} consecutive timeouts`,
             });
           }
         }

@@ -2,11 +2,35 @@
 import type { Pinia } from 'pinia';
 import { ref, type Ref } from 'vue';
 import { distroEntryDomain, type DistroManifest, type DistroModuleEntry } from './distro-manifest-schema';
-import { composeDistro, DISTRO_OVERLAY_VERSION } from './distro-overlay';
+import { composeDistro, DISTRO_OVERLAY_VERSION, type ComposedDistro } from './distro-overlay';
 import { describeWorkbenchDistro, type DescribedWorkbenchDistro } from './distro-describe';
 import type { ListedFactoryModule } from './modules';
 
 const TRUSTED_MODULE_PREFS_KEY = 'tano.distro.trusted-modules.v1';
+
+export function composeUserDistroOverlay(
+  base: DistroManifest,
+  storage?: Pick<Storage, 'getItem' | 'setItem'>,
+): ComposedDistro {
+  const prefs = readTrustedModulePreferences(storage);
+  const operations = base.modules
+    .filter((entry) => distroEntryDomain(entry) === 'trusted' && Object.hasOwn(prefs, entry.id))
+    .map(({ id }) => ({ op: 'set' as const, id, patch: { enabledByDefault: prefs[id] } }));
+  return composeDistro(
+    base,
+    operations.length
+      ? [
+          {
+            overlayVersion: DISTRO_OVERLAY_VERSION,
+            layer: 'user',
+            id: 'profile',
+            extends: base.id,
+            operations,
+          },
+        ]
+      : [],
+  );
+}
 
 export interface FactoryModulesController {
   readonly version: Ref<number>;
@@ -77,13 +101,7 @@ export function createFactoryModulesController(options: {
   const { manifest } = options;
   function describe(base: DistroManifest) {
     void version.value;
-    const prefs = readTrustedModulePreferences(options.storage);
-    const operations = base.modules
-      .filter(entry => distroEntryDomain(entry) === 'trusted' && Object.hasOwn(prefs, entry.id))
-      .map(({ id }) => ({ op: 'set' as const, id, patch: { enabledByDefault: prefs[id] } }));
-    const composed = composeDistro(base, operations.length ? [{
-      overlayVersion: DISTRO_OVERLAY_VERSION, layer: 'user', id: 'profile', extends: base.id, operations,
-    }] : []);
+    const composed = composeUserDistroOverlay(base, options.storage);
     return describeWorkbenchDistro({ ...composed, runtimeModules: options.list() });
   }
   return {

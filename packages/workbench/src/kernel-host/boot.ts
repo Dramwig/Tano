@@ -18,6 +18,7 @@ import type { WorkbenchKernelBridge } from '../runtime';
 import { useWorkbenchContributions, type FactoryContributionContext } from '../shell/contributions';
 import { useWorkbenchStore } from '../shell/contracts/workbench-store';
 import {
+  composeUserDistroOverlay,
   createFactoryModulesController,
   isTrustedDistroModuleEnabled,
   registerFactoryModulesController,
@@ -139,8 +140,11 @@ export async function bootKernelWorkbench(
     native,
     mobile,
   };
+  // Compose the user overlay layer (`base -> product -> dev -> user`) at boot so startup
+  // consumes the effective composed manifest rather than bypassing D11 overlay composition.
+  const bootComposed = composeUserDistroOverlay(manifest);
   const modules = createFactoryModuleLoader(kernel, registry, contributionContext, {
-    manifest,
+    manifest: bootComposed.manifest,
     // Default kernel-sandbox seeds load after the first mount (see `sandbox.restore` below);
     // starting them here would block cold start on the sandbox worker (ADR 0002 D5).
     conversation: sandbox?.conversation,

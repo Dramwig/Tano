@@ -28,6 +28,7 @@ export interface ModuleVersion {
   readonly bytes: number;
   readonly approvedAt: number;
   readonly privileged?: true;
+  readonly approvedBindings?: readonly string[];
 }
 
 /** Durable history is replaced in one write after approval and healthy observation. */

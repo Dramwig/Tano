@@ -210,7 +210,7 @@ L0 内核        @tano/kernel
 5. 返回值是否合法由提供方校验；内核只保证它是 JSON 并且不超过大小上限。
 6. **模式属于公开契约**：改变某个事件的模式就是不兼容变更，按 D7 提升该能力的 `apiVersion`。
 7. **ABI**：Worker 端 `kernel.events.subscribe` 的处理函数的返回值（可以是 Promise）在 `bail` 事件中被采用，新增 reply 消息类型；`./testing` 新增一致性用例 `capability-event-bail`。旧执行器不回 reply，按超时处理。以上都是 ABI 1 的增量，清单 schema 同步加入 `intercepts`。
-8. 内核只提供机制，不定义任何具体事件名。首个试点是 `workbench.agent-tools` 的 `before-execute`（`bail`，返回 `{ deny: string }`），把现有调用时策略检查中可以外置的部分迁过去。
+8. 内核只提供机制，不定义任何具体事件名。首个接入点是 `workbench.agent-tools` 的 `before-execute`（`bail`，返回 `{ deny: string }`），覆盖全部助手与 `live-bridge` 工具调用入口（内置工作区/对象工具、统一文件/终端、UI 树、记忆、外部 MCP、工作台扩展、设置、受信模块贡献工具以及沙箱 Plugin V2 工具），以便将调用时策略检查按模块订阅外置。
 
 ### D11 · 发行版清单分层覆盖（底座 API，随 D6 公开）
 

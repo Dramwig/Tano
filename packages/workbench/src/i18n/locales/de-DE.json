@@ -4807,5 +4807,10 @@
   "仅 \\(...\\) / \\[...\\]": "Nur \\(...\\) / \\[...\\]",
   "保留原样": "Ursprüngliches Format beibehalten",
   "统一为 $...$": "Alle in $...$ umwandeln",
-  "统一为 \\(...\\)": "Alle in \\(...\\) umwandeln"
+  "统一为 \\(...\\)": "Alle in \\(...\\) umwandeln",
+  "保存 {0} 项未保存的修改并停用模块？": "{0} ungespeicherte Änderungen speichern und Modul deaktivieren?",
+  "等待能力 {0}": "Wartet auf Funktion {0}",
+  "按需加载": "Bei Bedarf geladen",
+  "开发覆盖": "Entwicklungs-Override",
+  "停用模块前会检查并保存相关修改。依赖它的模块将在重新启用后自动恢复。": "Vor dem Deaktivieren eines Moduls werden zugehörige Änderungen geprüft und gespeichert. Abhängige Module werden beim erneuten Aktivieren automatisch fortgesetzt."
 }

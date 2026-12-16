@@ -8,6 +8,7 @@ const defaultCopy = {
   takeover: 'This module will take over the window. Use the window bar to exit.',
   optional: (name: string) => `${name} (optional)`,
   capabilities: (capabilityNames: string[]) => `Requested capabilities: ${capabilityNames.join(', ') || 'None'}`,
+  intercepts: (events: string[]) => `Participates in decisions for: ${events.join(', ')}`,
   bindings: 'Contributions',
   privileged: 'Privileged capability: may modify other modules. Installation and rollback require your approval.',
   size: (request: ModuleApproval) => `Source size: ${request.bytes.toLocaleString('en')} bytes`,
@@ -58,6 +59,13 @@ export function createApprovalPresenter(options: { document?: Document; copy?: P
     const capabilities = request.manifest.requires ?? [];
     const capabilityNames = capabilities.map(({ name, optional }) => optional ? copy.optional(name) : name);
     paragraph(copy.capabilities(capabilityNames));
+    const intercepts = capabilities.flatMap(({ name, intercepts: events }) =>
+      (events ?? []).map(event => `${name}:${event}`),
+    );
+    if (intercepts.length > 0) {
+      const interceptNote = paragraph(copy.intercepts(intercepts));
+      interceptNote.style.cssText = 'border:1px solid currentColor;padding:10px;border-radius:4px;font-weight:600';
+    }
     if (request.bindings.length) {
       const bindings = doc.createElement('ul');
       bindings.setAttribute('aria-label', copy.bindings);
