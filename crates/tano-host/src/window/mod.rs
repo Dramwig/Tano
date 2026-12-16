@@ -2,9 +2,10 @@
 pub mod auxiliary;
 #[cfg(desktop)]
 pub(crate) mod capture;
+pub(crate) mod commands;
 #[cfg(windows)]
 pub(crate) mod drag_wheel;
-pub(crate) mod printing;
+pub mod printing;
 #[cfg(windows)]
 pub(crate) mod tab_drag_preview;
 #[cfg(desktop)]

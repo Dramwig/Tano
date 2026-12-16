@@ -50,7 +50,7 @@ pub struct Workspace {
     pub newly_created: Option<bool>,
     #[serde(rename = "reinitialized", skip_serializing_if = "Option::is_none")]
     pub reinitialized: Option<bool>,
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remote: Option<crate::ssh::types::RemoteWorkspaceInfo>,
 }

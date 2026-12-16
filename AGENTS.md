@@ -15,7 +15,7 @@ Tano — Humans and agents, on the same page.
 
 ## Architecture: everything outside the kernel is a module
 
-Read [ADR 0001](docs/architecture/agent-native-kernel.md) and [ADR 0002](docs/architecture/agent-kernel-full-modularization.md) before proposing, splitting or building any feature, plugin or "system function". [ADR 0003](docs/architecture/workbench-platform.md) (accepted; W0–W4 completed) describes the next step: Tano as a general workbench base where the file workspace is itself an optional module; new shell code must not add dependencies on documents, files or workspace.
+Read [ADR 0001](docs/architecture/agent-native-kernel.md) and [ADR 0002](docs/architecture/agent-kernel-full-modularization.md) before proposing, splitting or building any feature, plugin or "system function". [ADR 0003](docs/architecture/workbench-platform.md) (accepted; W0–W5 completed) describes the next step: Tano as a general workbench base where the file workspace is itself an optional module; new shell code must not add dependencies on documents, files or workspace.
 
 - Tano is a zero-dependency microkernel (`@tano.page/kernel`) running the document workbench as its factory distro. Calendar, mail, assistant, data tables, SSH and every other product feature are modules listed in `packages/distro-docs/src/kernel-host/factory/distro-manifest.ts`. The kernel holds mechanisms only (module lifecycle, capabilities, mount slots, conditional writes, inspection, recovery); it owns no business feature.
 - Do not frame design questions as "core vs plugin" or "built-in vs plugin". Describe every feature as a module with an `origin` (`factory` / `user` / `workspace` / `community`), a `domain` (`trusted` / `sandboxed`), and the capabilities it `requires` and `provides`. "Ships with the app" means `origin: factory`; it says nothing about the domain.
@@ -45,7 +45,7 @@ Read [ADR 0001](docs/architecture/agent-native-kernel.md) and [ADR 0002](docs/ar
 - `npm run docs:check` to verify relative Markdown documentation links independently.
 - `npm run structure:check` to enforce directory file-count ratchets and `docs/` root hygiene (included in `npm run check`; pass `-- --report` to list large files).
 - `npm run test:native` for native storage tests using the release desktop configuration.
-- Run `cargo fmt --manifest-path crates/tano-native/Cargo.toml` and `cargo fmt --manifest-path apps/client/src-tauri/Cargo.toml` after Rust changes.
+- Run `cargo fmt --manifest-path crates/tano-host/Cargo.toml`, `cargo fmt --manifest-path crates/tano-native/Cargo.toml`, and `cargo fmt --manifest-path apps/client/src-tauri/Cargo.toml` after Rust changes.
 - UI text defaults to Simplified Chinese. Clearly label browser demo storage and unimplemented network capabilities.
 
 ## Structure & Modularity

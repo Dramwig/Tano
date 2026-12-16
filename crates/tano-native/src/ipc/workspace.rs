@@ -41,7 +41,7 @@ pub(crate) fn should_notify_workspace_change(relative: &Path) -> bool {
 pub(crate) fn stop_workspace_plugin_calls(_app: &tauri::AppHandle) {
     // Cancel at the transition itself, so switching away and back between polling
     // ticks cannot revive a previous workspace's request or account login.
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "plugins"))]
     if let Some(state) = _app.try_state::<crate::plugin_native::PluginNativeState>() {
         state.stop_workspace();
     }
@@ -52,7 +52,7 @@ pub(crate) async fn open_workspace(
     path: String,
     app: tauri::AppHandle,
 ) -> Result<storage::Workspace, String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if crate::ssh::uri::is_remote_workspace_uri(&path) {
         return crate::ssh::session::open_remote_workspace(path, app).await;
     }
@@ -104,7 +104,7 @@ pub(crate) fn unregister_workspace(
                 &session.id,
             )?;
         }
-        #[cfg(desktop)]
+        #[cfg(all(desktop, feature = "ssh"))]
         ActiveSession::Remote(remote) => {
             session_storage::unregister_remote(&cache_path(&app)?, &remote.id, &remote.uri)?;
         }
@@ -202,7 +202,7 @@ fn open_workspace_blocking(
         Some(lock) => lock,
         None => match guard.take().ok_or("工作区会话已关闭")? {
             ActiveSession::Local(local) => local._lock,
-            #[cfg(desktop)]
+            #[cfg(all(desktop, feature = "ssh"))]
             ActiveSession::Remote(_) => {
                 workspace_lock::acquire(&workspace_lock_directory(&app)?, &id)?
             }
@@ -221,7 +221,7 @@ fn open_workspace_blocking(
 
 #[tauri::command]
 pub(crate) async fn refresh_workspace(app: tauri::AppHandle) -> Result<storage::Workspace, String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
         let cache = cache_path(&app)?;
         let latency = remote.latency_ms.load(std::sync::atomic::Ordering::Relaxed);
@@ -251,7 +251,7 @@ pub(crate) async fn search_documents(
     query: String,
     app: tauri::AppHandle,
 ) -> Result<Vec<search::SearchHit>, String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_workspace_session(&workspace_id, &app.state::<AppState>())?
     {
         let cache = cache_path(&app)?;

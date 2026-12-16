@@ -5811,6 +5811,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "tano-host"
+version = "0.20.1"
+dependencies = [
+ "base64 0.22.1",
+ "keyring",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin-dialog",
+ "tauri-plugin-fs",
+ "tauri-plugin-opener",
+ "tauri-plugin-updater",
+ "time",
+ "tokio",
+ "uuid",
+ "webview2-com",
+ "windows 0.61.3",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "tano-native"
 version = "0.20.1"
 dependencies = [
@@ -5836,6 +5858,7 @@ dependencies = [
  "sha1 0.10.7",
  "sha2 0.10.9",
  "ssh2-config",
+ "tano-host",
  "tano-page-protocol",
  "tauri",
  "tauri-plugin-dialog",

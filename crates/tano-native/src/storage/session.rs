@@ -19,7 +19,7 @@ pub struct RecentWorkspace {
     created_at: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     icon: Option<String>,
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) remote: Option<crate::ssh::types::RemoteWorkspaceInfo>,
 }
@@ -92,7 +92,7 @@ pub fn record(cache: &Path, workspace: &storage::Workspace) -> Result<(), String
         params![workspace.id, workspace.name, workspace.path, time],
     )
     .map_err(|e| e.to_string())?;
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = &workspace.remote {
         let remote_json = serde_json::to_string(remote).map_err(|e| e.to_string())?;
         db.execute(
@@ -110,7 +110,7 @@ pub fn record(cache: &Path, workspace: &storage::Workspace) -> Result<(), String
     Ok(())
 }
 
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "ssh"))]
 pub fn unregister_remote(cache: &Path, workspace_id: &str, uri: &str) -> Result<(), String> {
     let db = connection(cache)?;
     db.execute(
@@ -152,7 +152,7 @@ pub fn recent(cache: &Path) -> Result<Vec<RecentWorkspace>, String> {
     let rows = statement
         .query_map([], |row| {
             let remote_raw: String = row.get(4)?;
-            #[cfg(desktop)]
+            #[cfg(all(desktop, feature = "ssh"))]
             let remote = (!remote_raw.is_empty())
                 .then(|| serde_json::from_str(&remote_raw).ok())
                 .flatten();
@@ -165,7 +165,7 @@ pub fn recent(cache: &Path) -> Result<Vec<RecentWorkspace>, String> {
                 opened_at: row.get(3)?,
                 created_at: None,
                 icon: None,
-                #[cfg(desktop)]
+                #[cfg(all(desktop, feature = "ssh"))]
                 remote,
             })
         })
@@ -174,7 +174,7 @@ pub fn recent(cache: &Path) -> Result<Vec<RecentWorkspace>, String> {
     drop(statement);
     let mut valid = Vec::new();
     for mut workspace in rows {
-        #[cfg(desktop)]
+        #[cfg(all(desktop, feature = "ssh"))]
         if crate::ssh::uri::is_remote_workspace_uri(&workspace.path) {
             valid.push(workspace);
             continue;

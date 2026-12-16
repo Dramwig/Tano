@@ -4,7 +4,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | 已接受（2026-12-16；W0–W4 与 ADR 0002 M7 已完成，下一步推进 W5 原生层两步拆分） |
+| 状态 | 已接受（2026-12-16；W0–W5 与 ADR 0002 M7 已完成，下一步推进 W6 公开 API） |
 | 范围 | 公共 Core（`Tano`）；`Tano-cloud` 与第三方发行版作为消费方 |
 | 关系 | 建立在 [ADR 0001](agent-native-kernel.md)（内核）与 [ADR 0002](agent-kernel-full-modularization.md)（内核之外皆模块）之上。ADR 0002 把“外壳 = Workspace Core”定为不可卸载；本文把其中与文件工作区相关的部分再拆成可选模块，并把外壳升格为对外发布的通用底座 |
 | 前置 | ADR 0002 的 M7（移除 `agentKernel` 开关与静态启动分支）已于 2026-12-16 完成，W3 抽出 `tano.workspace` 的前置条件已满足 |
@@ -248,7 +248,7 @@ L0 内核        @tano/kernel
 | W3 | **抽出 `tano.workspace`**：工作区 store 下沉为模块自有状态；文件树、面包屑、搜索、文件处理器、工作区模块信任改为贡献/能力；无工作区启动路径 | **已完成（2026-12-16）**：受信模块 `tano.workspace`（[workspace/distro/contribution.ts](../../packages/workspace/src/workspace/distro/contribution.ts)）提供全部 6 项 `workspace.*` 能力并接管 `file` 资源方案 / `workspace.buffers` / `workspace-attachments` / `search` / `breadcrumb` / `sidebar-files` / 工作区设置与文件树等 UI 区域；新增无工作区最小清单 `tanoBaseDistroManifest`；新增 L1 契约端口（`shell/contracts/*`、`platform/application-storage`、`appearance/frontmatter-text` 等），将 `App.vue`、`windows/`、`tabs/`、`composables/tabs/`、`shell/navigation/`、`shell/workbench/`、`shell/components/sidebar/`、`ui-tree/`、`settings/registry/`、`stores/ports/`、`appearance/`、`help/`、`runtime.ts`、`kernel-host/boot.ts` 等全部通用壳层清零；W1 棘轮从 **77 文件 / 183 边** 压降至 **17 文件 / 43 边**（清零 60 文件、移除 140 边 / **76.5%**），剩余 17 个文档/文件工作区专属控制器、设置示例与 Plugin V2 桥接文件留待 W4 物理拆包整体归位 |
 | W3.5 | **组合语义（D9–D11）**：内核 `waiting` 状态、级联停用加可否决的前置检查、替换后重启受信依赖方、防抖动；加载器改用拓扑顺序；能力事件 `bail` / `waterfall` 加 `intercepts` 审批，`agent-tools` 试点；`DistroOverlay` 与 `composeDistro`，根清单换位，`workbench.distro` 与 `distro:dump` | **已完成（2026-12-16，`a7d3506`）**：W35-01～16 全部验收通过，冷启动相对 `f3f9548` 为 **−1.92%**（≤ +3% 门禁），详见 [W3.5 执行计划](../development/workbench-module-composition.md) |
 | W4 | **物理拆包与包名统一**：拆出 `@tano.page/workbench`（L1）、`@tano.page/workspace`、`@tano.page/distro-docs`，并将全套 Core 公开包名与 import 路径统一为 `@tano.page/*`（去掉 npm alias）；`apps/client` 只做宿主；纯目录移动与行为修改分开提交；旧导出保留兼容代理 | **已完成（2026-12-16，`e4ea0d3` / `93c5efb` / `3552691`）**：全套 8 个 Core npm 包统一为 `@tano.page/*`（无 npm alias）；物理拆分为 `@tano.page/workbench`（L1）、`@tano.page/workspace`（L2）、`@tano.page/distro-docs`（L3），`l1-layer-ratchet.json` 清零，9 包 DAG `boundary:check`、`structure:check`（299 目录）、560/560 Vitest、8/8 Playwright Chromium、8 包 `core:registry:smoke` 隔离消费方构建与 `Tano-cloud` 全部 62 处兼容导出校验通过；浏览器冷启动相对 W3.5 为 **−0.12%**（桌面端另测，见 [冷启动预算](cold-start-budget.md)） |
-| W5 | **原生层两步拆分**：先核验 crates.io 占名，将 `tano-native` 拆分为 `tano-host`（最小底座）+ `tano-native`（Cargo features 裁剪）；原生命令按模块登记；同步评估移动端最小形态与 App Store 2.5.2 | 只链接 `tano-host` 的最小桌面宿主可以启动底座；同页桌面包功能不变；`npm run test:native` 通过 |
+| W5 | **原生层两步拆分**：先核验 crates.io 占名，将 `tano-native` 拆分为 `tano-host`（最小底座）+ `tano-native`（Cargo features 裁剪）；原生命令按模块登记；同步评估移动端最小形态与 App Store 2.5.2 | **已完成（2026-12-16）**：已核验 `tano-host` 在 crates.io 可用（404）；拆出 `crates/tano-host`（窗口、辅助窗口、托盘、看门狗、打印与截图、模块化 IPC 注册表 + `host_capabilities`、应用数据目录、系统凭据存储、更新器接入与生命周期钩子）；`crates/tano-native` 改为基于 `tano-host` 的 9 项 Cargo features（`storage` / `git` / `mail` / `plans` / `ssh` / `import` / `assistant` / `plugins` / `live-bridge`）模块化命令登记，未链接命令返回 `[tano-host:capability-absent]` 并由前端 `native-bridge.ts` 优雅降级；新增只链接 `tano-host` 的最小桌面宿主示例 `examples/workbench-host-minimal` 与集成测试；完成 Q6 移动端最小形态与 App Store 2.5.2 评估；`npm run test:native` 全通过 |
 | W6 | **公开 API（先内后外）**：`WORKBENCH_API_VERSION`（先 `0.x` 验证，跑通完整周期后再冻结 `1.0`）、贡献点与发行版清单文档、签名快照、`create-tano-app` 模板与“在 Tano 上构建”文档 | 第三方仓库只安装已发布 `@tano.page/*` 包即可构建运行模板 |
 | W7 | **验收**（见下节） | 全部通过后，底座随下一个 Core 次版本对外宣布 |
 
@@ -289,7 +289,7 @@ W1 与 W2 可以在 ADR 0002 M7 之前开始，因为它们只增加规则与抽
 | Q3 | `tano.objects`（对象与关系）是否必须依赖 `tano.workspace`，还是允许在应用数据中独立存储 | 暂保持依赖工作区，个人计划的 `personal/.tano/` 模式作为后续独立存储的参考 |
 | Q4 | Plugin V2 的 `tano.*` SDK 命名在第三方发行版中是否保留 | **已定案**：保留，作为生态的统一作者格式；中性别名在 ABI 2 讨论 |
 | Q5 | `Tano-cloud` 的迁移窗口：与 W4 同一个 Core 次版本，还是滞后一个次版本 | **已定案**：先作为 `@tano.page/distro-docs` 的扩展消费方（保留 `CloudExtension v1` 与兼容代理），迁移窗口滞后一个 Core 次版本，再按需收敛到显式模块清单 |
-| Q6 | 移动端（Android / iOS）上底座的最小形态与 App Store 2.5.2 评估是否需要重做 | 待 W5 与原生层拆分一并评估 |
+| Q6 | 移动端（Android / iOS）上底座的最小形态与 App Store 2.5.2 评估是否需要重做 | **已评估（W5，2026-12-16）**：无需重做架构。① 最小形态：`tano-host` 在 `#[cfg(mobile)]` 下仅保留 `tauri` 基础窗口、dialog/opener/fs 插件与 `host_capabilities` IPC 注册表，自动剔除桌面托盘、看门狗、更新器、OS keyring 及全部桌面域（SSH/Mail/Git/PTY），未链接命令由前端 `nativeInvokeOptional` 视为能力缺席；② App Store 2.5.2：iOS 端保持仅运行随包出厂的固定摘要模块与声明式数据配置，禁用远程动态代码下载/热替换，符合 2.5.2 条款要求 |
 | Q7 | D9 有了拓扑顺序之后，启动时是否按拓扑分层并行激活，以回收 0.20.0 的冷启动回退 | 待 W3.5 完成后，按[冷启动预算](cold-start-budget.md)实测再定；W3.5 内保持串行 |
 | Q8 | 是否加入 `parallel` / `serial` 收集型事件 | 暂不加入；出现真实消费方时按 ABI 1 增量补上 |
 | Q9 | D10 的 `waterfall` 将来是否向沙箱开放（例如只允许改写入参、不允许包裹结果） | 暂不开放；至少等 `bail` 在沙箱中稳定运行一个 Core 次版本后再评估 |

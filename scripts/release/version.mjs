@@ -7,11 +7,13 @@ const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[
 const helloManifest = 'examples/kernel-distros/hello/package.json';
 const cargoPackages = [
   ['apps/client/src-tauri/Cargo.toml', 'tano'],
+  ['crates/tano-host/Cargo.toml', 'tano-host'],
   ['crates/tano-native/Cargo.toml', 'tano-native'],
 ];
 const cargoLocks = [
-  ['apps/client/src-tauri/Cargo.lock', ['tano', 'tano-native']],
-  ['crates/tano-native/Cargo.lock', ['tano-native']],
+  ['apps/client/src-tauri/Cargo.lock', ['tano', 'tano-host', 'tano-native']],
+  ['crates/tano-host/Cargo.lock', ['tano-host']],
+  ['crates/tano-native/Cargo.lock', ['tano-host', 'tano-native']],
 ];
 
 function read(root, path) {

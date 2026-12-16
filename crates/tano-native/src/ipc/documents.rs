@@ -35,7 +35,7 @@ pub(crate) async fn read_document<R: tauri::Runtime>(
     path: String,
     app: tauri::AppHandle<R>,
 ) -> Result<storage::Snapshot, String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
         return crate::ssh::storage::remote_read_document(
             remote.transport.as_ref(),
@@ -69,7 +69,7 @@ pub(crate) async fn read_documents_batch(
     if paths.is_empty() {
         return Ok(HashMap::new());
     }
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
         let mut result = HashMap::with_capacity(paths.len());
         for path in paths {
@@ -121,7 +121,7 @@ pub(crate) async fn write_document<R: tauri::Runtime>(
     expected_hash: String,
     app: tauri::AppHandle<R>,
 ) -> Result<storage::WriteResult, String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
         return crate::ssh::storage::remote_write_document(
             remote.transport.as_ref(),
@@ -155,7 +155,7 @@ pub(crate) async fn create_agent_record(
     content: String,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
         let cache = cache_path(&app)?;
         return crate::ssh::storage::remote_create_agent_record(
@@ -200,7 +200,7 @@ pub(crate) async fn reserve_reference_id(
     app: tauri::AppHandle,
     occupied: Vec<String>,
 ) -> Result<String, String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
         let cache = cache_path(&app)?;
         return crate::ssh::storage::remote_reserve_reference_id(
@@ -266,7 +266,7 @@ pub(crate) async fn create_document(
     app: tauri::AppHandle,
 ) -> Result<(), String> {
     let create_parents = create_parents.unwrap_or(false);
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
         return crate::ssh::storage::remote_create_document(
             remote.transport.as_ref(),
@@ -293,7 +293,7 @@ pub(crate) async fn create_folder<R: tauri::Runtime>(
     path: String,
     app: tauri::AppHandle<R>,
 ) -> Result<(), String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
         return crate::ssh::storage::remote_create_folder(
             remote.transport.as_ref(),
@@ -318,7 +318,7 @@ pub(crate) async fn rename_document(
     to: String,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
         let cache = cache_path(&app)?;
         return crate::ssh::storage::remote_move_entry(
@@ -346,7 +346,7 @@ pub(crate) async fn remove_empty_folder(
     path: String,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_workspace_session(&workspace_id, &app.state::<AppState>())?
     {
         return crate::ssh::storage::remote_remove_empty_folder(
@@ -375,7 +375,7 @@ pub(crate) async fn move_entry(
     to: String,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
         let cache = cache_path(&app)?;
         return crate::ssh::storage::remote_move_entry(
@@ -399,7 +399,7 @@ pub(crate) async fn move_entry(
 
 #[tauri::command]
 pub(crate) async fn remove_document(path: String, app: tauri::AppHandle) -> Result<(), String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
         let res = crate::ssh::storage::remote_remove_entry(
             remote.transport.as_ref(),
@@ -450,7 +450,7 @@ pub(crate) async fn change_assistant_file(
     request: assistant_files::FileChangeRequest,
     app: tauri::AppHandle,
 ) -> Result<storage::WriteResult, String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) =
         crate::remote_workspace_session(&request.workspace_id, &app.state::<AppState>())?
     {
@@ -490,7 +490,7 @@ pub(crate) async fn delete_workspace_object(
     request: assistant_files::FileChangeRequest,
     app: tauri::AppHandle,
 ) -> Result<storage::WriteResult, String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) =
         crate::remote_workspace_session(&request.workspace_id, &app.state::<AppState>())?
     {
@@ -534,6 +534,7 @@ pub(crate) fn reveal_workspace(state: State<AppState>) -> Result<(), String> {
     }
     #[cfg(desktop)]
     {
+        #[cfg(feature = "ssh")]
         if crate::remote_session(&state).is_some() {
             return Err(NativeError::PlatformUnavailable(
                 "SSH 远程工作区位于远端服务器，请使用「打开远端终端」访问目录",
@@ -570,6 +571,7 @@ pub(crate) fn open_workspace_entry(
     }
     #[cfg(desktop)]
     {
+        #[cfg(feature = "ssh")]
         if crate::remote_workspace_session(&workspace_id, &state)?.is_some() {
             return Err(NativeError::PlatformUnavailable(
                 "远端文件无法直接用本机文件管理器打开，请复制路径或导出副本",
@@ -601,6 +603,7 @@ pub(crate) fn workspace_entry_path(
     }
     #[cfg(desktop)]
     {
+        #[cfg(feature = "ssh")]
         if let Some(remote) = crate::remote_workspace_session(&workspace_id, &state)? {
             storage::validate_relative_path(&path, false)?;
             return crate::ssh::uri::join_remote_posix(&remote.remote_root, &path)
@@ -621,7 +624,7 @@ pub(crate) async fn duplicate_workspace_entry(
     path: String,
     app: tauri::AppHandle,
 ) -> Result<String, String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_workspace_session(&workspace_id, &app.state::<AppState>())?
     {
         let duplicate = crate::ssh::storage::remote_duplicate_entry(

@@ -16,6 +16,8 @@ it('updates application manifests, workspace dependencies and both native lockfi
     'apps/client/src-tauri/tauri.conf.json',
     'apps/client/src-tauri/Cargo.toml',
     'apps/client/src-tauri/Cargo.lock',
+    'crates/tano-host/Cargo.toml',
+    'crates/tano-host/Cargo.lock',
     'crates/tano-native/Cargo.toml',
     'crates/tano-native/Cargo.lock',
   ];

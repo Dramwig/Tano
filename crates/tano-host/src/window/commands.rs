@@ -1,6 +1,6 @@
-use crate::error::NativeError;
+use crate::error::HostError;
 #[cfg(windows)]
-use crate::tab_drag_preview;
+use crate::window::tab_drag_preview;
 #[cfg(windows)]
 use tauri::Emitter;
 use tauri::Manager;
@@ -193,7 +193,7 @@ pub(crate) fn open_external_url(url: String, app: tauri::AppHandle) -> Result<()
 }
 
 fn validated_external_url(url: &str) -> Result<tauri::Url, String> {
-    let parsed = tauri::Url::parse(url).map_err(|_| NativeError::InvalidUrl("链接地址无效"))?;
+    let parsed = tauri::Url::parse(url).map_err(|_| HostError::InvalidUrl("链接地址无效"))?;
     match parsed.scheme() {
         "http" | "https" if parsed.username().is_empty() && parsed.password().is_none() => {}
         "mailto" => {
@@ -208,12 +208,10 @@ fn validated_external_url(url: &str) -> Result<tauri::Url, String> {
                     })
             });
             if !valid_address || parsed.query().is_some() || parsed.fragment().is_some() {
-                return Err(NativeError::InvalidUrl("邮箱链接仅支持单个有效地址").into());
+                return Err(HostError::InvalidUrl("邮箱链接仅支持单个有效地址").into());
             }
         }
-        _ => {
-            return Err(NativeError::InvalidUrl("外部链接只支持 HTTP、HTTPS 和 mailto 地址").into())
-        }
+        _ => return Err(HostError::InvalidUrl("外部链接只支持 HTTP、HTTPS 和 mailto 地址").into()),
     }
     Ok(parsed)
 }

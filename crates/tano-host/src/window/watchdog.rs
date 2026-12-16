@@ -148,10 +148,9 @@ fn recover(app: &AppHandle, main: &WebviewWindow, failure: &Failure) {
         eprintln!("Unable to record main WebView watchdog recovery: {error}");
     }
     crate::window::auxiliary::close_shared_windows(app);
-    app.state::<crate::assistant::AssistantState>()
-        .stop_window(MAIN);
-    app.state::<crate::plugin_native::PluginNativeState>()
-        .stop_window(MAIN);
+    if let Some(hooks) = app.try_state::<crate::hooks::HostLifecycleHooks>() {
+        hooks.run_main_recovery(app);
+    }
     if let Err(error) = main.reload() {
         eprintln!("Unable to reload the main WebView: {error}");
     }
