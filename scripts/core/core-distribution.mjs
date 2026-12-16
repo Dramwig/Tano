@@ -42,8 +42,9 @@ export function publicationAllowed(manifest, evidence) {
       JSON.stringify(manifest.packages.map(p => p.name).sort()) !==
         JSON.stringify(corePackages.map(name => `@tano.page/${name}`).sort()) ||
       manifest.packages.some(p => p.version !== manifest.version || !/^@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/.test(p.publishedName ?? '')) ||
+      manifest.host?.name !== 'tano-host' || manifest.host.version !== manifest.version ||
       manifest.native?.name !== 'tano-native' || manifest.native.version !== manifest.version)
-    throw new Error(`Publication requires exactly ${corePackages.length} npm packages and one matching native crate`);
+    throw new Error(`Publication requires exactly ${corePackages.length} npm packages and matching host and native crates`);
   const registry = new URL(manifest.npmRegistry);
   if (registry.protocol !== 'https:' || registry.username || registry.password || registry.search || registry.hash)
     throw new Error('Invalid npm publication registry');

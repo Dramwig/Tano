@@ -39,12 +39,19 @@ async function collect(folder, prefix = '') {
   }
   return entries;
 }
-const native = await collect(join(root, 'crates/tano-native/src'), 'src/');
-for (const name of ['Cargo.toml', 'Cargo.lock', 'build.rs', 'LICENSE']) native.push({ path: name, content: (await readFile(join(root, 'crates/tano-native', name))).toString('base64') });
-const nativeBytes = Buffer.from(JSON.stringify(native));
-await writeFile(join(output, 'tano-native.json'), nativeBytes);
+const crates = {};
+for (const key of ['host', 'native']) {
+  const folder = join(root, 'crates', `tano-${key}`);
+  const files = await collect(join(folder, 'src'), 'src/');
+  for (const name of ['Cargo.toml', 'build.rs', 'LICENSE'])
+    files.push({ path: name, content: (await readFile(join(folder, name))).toString('base64') });
+  const bytes = Buffer.from(JSON.stringify(files));
+  const file = `tano-${key}.json`;
+  await writeFile(join(output, file), bytes);
+  crates[key] = { file, sha256: createHash('sha256').update(bytes).digest('hex') };
+}
 let commit = 'uncommitted';
 try { commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(); } catch {}
 const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim().length > 0;
-await writeFile(join(output, 'core-manifest.json'), JSON.stringify({ format: 1, version, sourceCommit: commit, dirty, packages: files, native: {file: 'tano-native.json', sha256: createHash('sha256').update(nativeBytes).digest('hex')} }, null, 2) + '\n');
+await writeFile(join(output, 'core-manifest.json'), JSON.stringify({ format: 1, version, sourceCommit: commit, dirty, packages: files, ...crates }, null, 2) + '\n');
 console.log(`Core distribution exported to ${relative(root, output)} (${commit}${dirty ? ', working changes' : ''})`);

@@ -17,7 +17,8 @@ export async function publishCore({ root = repository, apply = false, evidencePa
   const npmOptions = () => ({ cwd: auth?.cwd ?? root, ...(auth ? { env: auth.env } : {}), windowsHide: true });
   const npm = args => run(process.execPath, [npmCli, ...args], { ...npmOptions(), encoding: 'utf8', stdio: 'pipe' });
   const git = args => run('git', args, { cwd: root, encoding: 'utf8' }).trim();
-  for (const item of [...manifest.packages, manifest.native]) {
+  const crates = [manifest.host, manifest.native];
+  for (const item of [...manifest.packages, ...crates]) {
     if (!/^[\w.-]+\.(tgz|crate)$/.test(item.file)) throw new Error('Unsafe Core artifact path');
     const bytes = await readFile(join(directory, item.file));
     if (sha256(bytes) !== item.sha256 || (item.integrity && integrity(bytes) !== item.integrity))
@@ -26,7 +27,7 @@ export async function publishCore({ root = repository, apply = false, evidencePa
   if (!apply) {
     for (const item of manifest.packages)
       npm(['publish', join(directory, item.file), '--dry-run', '--ignore-scripts', '--access', 'public', '--registry', manifest.npmRegistry]);
-    console.log(`Dry run only: ${manifest.packages.map(p => `${p.publishedName}@${p.version}`).join(', ')}, ${manifest.native.name}@${manifest.native.version}. No packages uploaded.`);
+    console.log(`Dry run only: ${manifest.packages.map(p => `${p.publishedName}@${p.version}`).join(', ')}, ${crates.map(c => `${c.name}@${c.version}`).join(', ')}. No packages uploaded.`);
     return manifest;
   }
   const evidence = evidencePath ? JSON.parse(await readFile(resolve(evidencePath), 'utf8')) : undefined;
@@ -43,7 +44,7 @@ export async function publishCore({ root = repository, apply = false, evidencePa
   // publish exactly the prepared archive, not silently reuse a modified source tree.
   auth = await loadAuth({ registry: manifest.npmRegistry });
   try {
-    // Never fall back to the short-lived login session and six interactive prompts.
+    // Never fall back to the short-lived login session and interactive prompts.
     // Reject missing/expired credentials before publishing even the native crate.
     npm(['whoami', '--registry', manifest.npmRegistry]);
     const pending = [];
@@ -61,13 +62,15 @@ export async function publishCore({ root = repository, apply = false, evidencePa
       `https://crates.io/api/v1/crates/${name}/${encodeURIComponent(version)}`,
       { headers: { 'User-Agent': 'Tano-Core-distribution (https://github.com/Dramwig/Tano)' }, signal: AbortSignal.timeout(30_000) },
     );
-    const nativeResponse = await queryCrate('tano-native', manifest.version);
-    let publishNative = false;
-    if (nativeResponse.status === 404) publishNative = true;
-    else {
-      if (!nativeResponse.ok) throw new Error(`Cannot query crates.io: HTTP ${nativeResponse.status}`);
-      if ((await nativeResponse.json()).version?.checksum !== manifest.native.sha256)
-        throw new Error('Immutable Rust version already contains different code');
+    const pendingCrates = [];
+    for (const crate of crates) {
+      const response = await queryCrate(crate.name, manifest.version);
+      if (response.status === 404) pendingCrates.push(crate);
+      else {
+        if (!response.ok) throw new Error(`Cannot query crates.io: HTTP ${response.status}`);
+        if ((await response.json()).version?.checksum !== crate.sha256)
+          throw new Error(`Immutable Rust version already contains different code: ${crate.name}`);
+      }
     }
     const nativeManifestPath = join(root, 'crates/tano-native/Cargo.toml');
     const nativeManifest = await readFile(nativeManifestPath, 'utf8');
@@ -83,13 +86,17 @@ export async function publishCore({ root = repository, apply = false, evidencePa
 
     // Complete all collision checks before the first remote write. Retrying a partial
     // publication skips only versions whose exact bytes and provenance already match.
-    if (publishNative) {
-      run('cargo', ['package', '--manifest-path', nativeManifestPath,
-        '--target-dir', join(directory, 'native-target'), '--locked', '--no-verify'], { cwd: root, stdio: 'inherit' });
-      const packed = await readFile(join(directory, 'native-target/package', manifest.native.file));
-      if (sha256(packed) !== manifest.native.sha256) throw new Error('Rust archive changed; prepare the distribution again');
-      run('cargo', ['publish', '--manifest-path', nativeManifestPath,
-        '--target-dir', join(directory, 'native-target'), '--locked', '--no-verify'], { cwd: root, stdio: 'inherit' });
+    if (pendingCrates.length) {
+      const options = ['--manifest-path', join(root, 'crates/Cargo.toml'),
+        '--target-dir', join(directory, 'native-target'), '--locked', '--no-verify'];
+      run('cargo', ['package', '--workspace', ...options], { cwd: root, stdio: 'inherit' });
+      for (const crate of crates) {
+        const packed = await readFile(join(directory, 'native-target/package', crate.file));
+        if (sha256(packed) !== crate.sha256) throw new Error(`Rust archive changed: ${crate.name}`);
+      }
+      // Cargo waits for the host to appear in the index before publishing the dependent crate.
+      for (const crate of pendingCrates)
+        run('cargo', ['publish', '-p', crate.name, ...options], { cwd: root, stdio: 'inherit' });
     }
     for (const item of pending)
       run(process.execPath, [npmCli, 'publish', join(directory, item.file), '--ignore-scripts', '--access', 'public', '--loglevel=warn', '--registry', manifest.npmRegistry],
