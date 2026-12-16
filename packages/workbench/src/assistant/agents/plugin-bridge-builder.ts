@@ -541,12 +541,16 @@ export function buildAssistantPluginBridge(options: {
           }
           const trustedProvider = trustedModuleToolMap.get(call.function.name);
           if (trustedProvider) {
-            return await trustedProvider.executeTool(call.function.name, args, {
+            const execCtx = {
               workspaceId: expected.id,
               runId,
               readOnly: workspaceReadOnly,
               signal,
-            });
+            };
+            const toolsRegistry = resolveTrustedAssistantTools();
+            return toolsRegistry
+              ? await toolsRegistry.executeToolWithGate(trustedProvider, call.function.name, args, execCtx)
+              : await trustedProvider.executeTool(call.function.name, args, execCtx);
           }
           if (call.function.name === 'inspect_plugins') {
             if (Object.keys(args).length) throw new Error('inspect_plugins 不接受参数');

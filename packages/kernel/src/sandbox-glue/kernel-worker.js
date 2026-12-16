@@ -170,6 +170,26 @@ addEventListener('message', async ({ data: packet }) => {
         }
       }
     } catch (error) { reportFailure(error); }
+  } else if (data?.type === 'capability-event-dispatch' && !closing) {
+    try {
+      let hasResult = false;
+      let result;
+      for (const entry of [...capabilityEventHandlers]) {
+        if (entry.capability === data.capability && entry.event === data.event) {
+          const reply = await entry.handler(data.payload);
+          if (reply !== undefined) {
+            hasResult = true;
+            result = reply;
+            break;
+          }
+        }
+      }
+      send(hasResult
+        ? { type: 'capability-event-reply', id: data.id, hasResult: true, result }
+        : { type: 'capability-event-reply', id: data.id, hasResult: false });
+    } catch (error) {
+      send({ type: 'capability-event-reply', id: data.id, error: String(error).slice(0, 1000) });
+    }
   } else if (data?.type === 'deactivate' && !closing) {
     closing = true;
     for (const handler of disposed.reverse()) {

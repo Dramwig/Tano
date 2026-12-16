@@ -56,9 +56,15 @@ export {
   resolveDistroModules,
   resolveDistroPlatform,
   sha256HexBytes,
+  tanoBaseDistroComposed,
+  tanoBaseDistroManifest,
   tanoFactoryModuleLoaders,
+  tanoMinimalDistroComposed,
   tanoMinimalDistroManifest,
+  tanoMinimalDistroOverlay,
+  tanoWorkbenchDistroComposed,
   tanoWorkbenchDistroManifest,
+  tanoWorkbenchDistroOverlay,
   validateDistroManifest,
   type DistroCapabilityRequirement,
   type DistroManifest,
@@ -69,6 +75,23 @@ export {
   type DistroSandboxPackageLoader,
   type LoadedDistroSandboxPackage,
 } from './factory/distro-manifest';
+export {
+  composeDistro,
+  DISTRO_OVERLAY_VERSION,
+  type ComposedDistro,
+  type ComposeDistroOptions,
+  type DistroFieldProvenance,
+  type DistroModuleProvenance,
+  type DistroOverlay,
+  type DistroOverlayLayer,
+  type DistroOverlayOperation,
+  type DistroProvenance,
+} from './factory/distro-overlay';
+export {
+  describeWorkbenchDistro,
+  type DescribedDistroModule,
+  type DescribedWorkbenchDistro,
+} from './factory/distro-describe';
 export { createClientKernel } from './kernel/client-kernel';
 export { clientSandboxExecutor } from './kernel/sandbox-executor';
 export {

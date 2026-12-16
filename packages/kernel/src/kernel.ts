@@ -5,10 +5,11 @@ import {
 import { createAgentProbe, validateDescription, validateSuiteManifest } from './agent-suite/probe.js';
 import { createAgentTurn } from './agent-suite/turn.js';
 import { CapabilityTable, type ScopedCapability } from './capabilities.js';
+import { buildDependencyGraph, checkCandidateGraph, computeDeactivationOrder, isBlockingRequirement } from './graph.js';
 import { validateManifest } from './manifest.js';
 import type { CapabilityBindingPlan } from './modules/capability-bindings.js';
 import { createModuleManager, stageFailure, stageInput } from './modules/manager.js';
-import { parseSandboxPackage } from './modules/package.js';
+import { packageBytes, packageHash, parseSandboxPackage } from './modules/package.js';
 import { createWorkingCopies } from './modules/working-copies.js';
 import { boundToolResult, summarizeInspection, summarizeStage } from './modules/tool-results.js';
 import { MODULES_CAPABILITY, requestsModulePrivilege, type ApprovalPresenter, type InstallResult, type KernelNotice, type ModuleStore, type StageCheck, type StageReport } from './modules/index.js';
@@ -20,14 +21,20 @@ import { errorMessage, ModuleScope } from './scope.js';
 import type { StorageDriver } from './storage.js';
 import { SurfaceTable } from './surface.js';
 import type {
+  BeforeDeactivateHook,
+  DeactivationReason,
+  Disposer,
   KernelInspection,
   KernelModule,
+  LoadModuleOptions,
   LogLevel,
   ModuleContext,
   ModuleManifest,
   ModuleState,
+  SwapDependentOutcome,
   SwapPhase,
   SwapResult,
+  UnloadModuleOptions,
 } from './types.js';
 
 export const DEFAULT_OBSERVE_MS = 1_000;
@@ -54,6 +61,8 @@ export interface KernelOptions {
   protectedModuleIds?: readonly string[];
   recoveryActions?: readonly { label: string; run(): void }[];
   onRestoreFactoryAgent?: () => void;
+  /** Optional vetoable preflight hook invoked once per affected batch before cascade deactivation. */
+  beforeDeactivate?: BeforeDeactivateHook;
 }
 
 type LoadableModule = KernelModule | SandboxedModulePackage;
@@ -65,6 +74,12 @@ interface ModuleRecord {
   state: ModuleState;
   activatedAt?: number;
   lastError?: string;
+  desired?: boolean;
+  missing?: readonly string[];
+  waitingReason?: string;
+  needsReapproval?: boolean;
+  approvedHash?: string;
+  approvedBindings?: readonly string[];
   harness?: {
     description: AgentHarnessDescription;
     execute: (name: string, args: unknown) => Promise<unknown>;
@@ -92,6 +107,61 @@ function observe(ms: number, signal: AbortSignal): Promise<void> {
 export function createKernel(options: KernelOptions = {}) {
   const modules = new Map<string, ModuleRecord>();
   const candidates = new Map<string, ModuleRecord>();
+  const beforeDeactivateHooks = new Set<BeforeDeactivateHook>();
+  if (options.beforeDeactivate) beforeDeactivateHooks.add(options.beforeDeactivate);
+  const RESTART_WINDOW_MS = 60_000;
+  const MAX_AUTO_RESTARTS = 3;
+  const restartHistory = new Map<
+    string,
+    { timestamps: number[]; seenInitial: boolean; fingerprint?: string }
+  >();
+  function providerFingerprint(manifest: ModuleManifest, selfHash?: string): string {
+    const depHashes = (manifest.requires ?? [])
+      .filter(isBlockingRequirement)
+      .map((req) => {
+        const ownerId = capabilities.inspect()[req.name];
+        const ownerRec = ownerId ? modules.get(ownerId) : undefined;
+        return `${req.name}:${ownerId ?? ''}:${ownerRec?.hash ?? ownerRec?.scope.manifest.version ?? ''}`;
+      })
+      .sort()
+      .join('|');
+    return `${selfHash ?? manifest.version}::${depHashes}`;
+  }
+  function checkAutoRestartBudget(
+    id: string,
+    manifest: ModuleManifest,
+    selfHash?: string,
+  ): boolean {
+    const now = Date.now();
+    const fp = providerFingerprint(manifest, selfHash);
+    let entry = restartHistory.get(id);
+    if (!entry) {
+      entry = { timestamps: [], seenInitial: true, fingerprint: fp };
+      restartHistory.set(id, entry);
+      return true;
+    }
+    if (!entry.seenInitial) {
+      entry.seenInitial = true;
+      entry.fingerprint = fp;
+      return true;
+    }
+    if (entry.fingerprint !== fp) {
+      entry.timestamps = [];
+      entry.fingerprint = fp;
+    }
+    entry.timestamps = entry.timestamps.filter((ts) => now - ts < RESTART_WINDOW_MS);
+    if (entry.timestamps.length >= MAX_AUTO_RESTARTS) {
+      return false;
+    }
+    entry.timestamps.push(now);
+    return true;
+  }
+  let lifecycleQueue: Promise<void> = Promise.resolve();
+  function serializeLifecycle<T>(task: () => Promise<T>): Promise<T> {
+    const run = lifecycleQueue.then(task, task);
+    lifecycleQueue = run.then(() => undefined, () => undefined);
+    return run;
+  }
   const recentErrors: KernelInspection['recentErrors'] = [];
   const surfaces = new SurfaceTable(new RootStack(() => { void exitTakeover(); }, options.renderTakeover, options.onTakeover));
   const capabilities = new CapabilityTable(options.storage, (name, providerId) => {
@@ -102,7 +172,7 @@ export function createKernel(options: KernelOptions = {}) {
         recordError(record, `Required capability "${name}" was withdrawn by ${providerId}`);
       }
     }
-  });
+  }, options.onNotice);
   let recovery: Promise<void> | undefined;
   let activeTurn: ReturnType<typeof createAgentTurn> | undefined;
   let restoring = false;
@@ -112,10 +182,91 @@ export function createKernel(options: KernelOptions = {}) {
     const seed = parseSandboxPackage(input, 'factory');
     seeds.set(seed.manifest.id, seed);
   }
+  function missingBlockingCapabilities(manifest: ModuleManifest): string[] {
+    const missing: string[] = [];
+    for (const req of manifest.requires ?? []) {
+      if (!isBlockingRequirement(req)) continue;
+      if (!capabilities.has(req.name)) missing.push(req.name);
+    }
+    return missing;
+  }
+
+  function registerWaitingRecord(
+    module: LoadableModule,
+    manifest: ModuleManifest,
+    missing: readonly string[],
+    extras: {
+      hash?: string;
+      approvedHash?: string;
+      approvedBindings?: readonly string[];
+      waitingReason?: string;
+      needsReapproval?: boolean;
+    } = {},
+  ): ModuleRecord {
+    const record: ModuleRecord = {
+      ...register(module, manifest, extras.hash),
+      state: 'waiting',
+      desired: true,
+      missing: [...missing],
+      waitingReason:
+        extras.waitingReason ??
+        (missing.length > 0 ? `Waiting for capabilities: ${missing.join(', ')}` : 'Waiting for dependencies'),
+      ...(extras.needsReapproval ? { needsReapproval: true } : {}),
+      ...(extras.approvedHash !== undefined ? { approvedHash: extras.approvedHash } : {}),
+      ...(extras.approvedBindings !== undefined ? { approvedBindings: [...extras.approvedBindings] } : {}),
+    };
+    modules.set(manifest.id, record);
+    return record;
+  }
+
   const manager = createModuleManager({
     store: options.moduleStore, bootGuard: options.bootGuard, approve: options.approve,
     stageCheck: options.stageCheck, onNotice: options.onNotice,
+    missingCapabilities: missingBlockingCapabilities,
+    registerWaiting: (pkg, hash, approvedBindings) => {
+      const missing = missingBlockingCapabilities(pkg.manifest);
+      registerWaitingRecord(pkg, pkg.manifest, missing, {
+        hash,
+        approvedHash: hash,
+        ...(approvedBindings ? { approvedBindings } : {}),
+      });
+    },
     planBindings: manifest => capabilities.planBindings(manifest),
+    checkGraph: manifest => {
+      const existing = [...modules.values()]
+        .filter(record => record.state === 'active' || record.state === 'registered')
+        .map(record => ({
+          id: record.scope.manifest.id,
+          domain: record.scope.manifest.domain,
+          requires: record.scope.manifest.requires,
+          provides: record.scope.manifest.provides,
+        }));
+      const hostCaps = Object.entries(capabilities.inspect())
+        .filter(([, owner]) => owner === 'kernel')
+        .map(([name]) => name);
+      const graph = checkCandidateGraph(existing, manifest, { hostCapabilities: hostCaps });
+      const issues: Array<{ code: string; location: string; message: string }> = [];
+      for (const dup of graph.duplicateProviders) {
+        if (dup.providers.includes(manifest.id)) {
+          issues.push({
+            code: 'duplicate_capability_provider',
+            location: 'manifest.provides',
+            message: `Capability "${dup.capability}" is already provided by another module (${dup.providers.join(', ')})`,
+          });
+        }
+      }
+      for (const cycle of graph.cycles) {
+        if (cycle.modules.includes(manifest.id)) {
+          issues.push({
+            code: 'dependency_cycle',
+            location: 'manifest.requires',
+            message: `Blocking dependency cycle detected: ${cycle.path}`,
+          });
+        }
+      }
+      issues.push(...capabilities.validateRequirements(manifest));
+      return issues;
+    },
     currentHash: id => {
       const current = modules.get(id);
       return id !== AGENT_SUITE_ID && current?.scope.signal.aborted ? undefined : current?.hash;
@@ -191,6 +342,7 @@ export function createKernel(options: KernelOptions = {}) {
     }
     const provider: ScopedCapability = {
       name: MODULES_CAPABILITY,
+      apiVersion: 1,
       // Working-copy operations mutate only the calling scope's private
       // memory. They never publish a module or change its running state.
       reads: new Set(['inspect', 'inspectSummary', 'listCapabilities', 'history', 'readSource', 'stage', ...Object.keys(workingCopies)]),
@@ -230,6 +382,8 @@ export function createKernel(options: KernelOptions = {}) {
       optionalCapability: access.optionalCapability,
       provide: access.provide,
       emitCapabilityEvent: access.emitCapabilityEvent,
+      onCapabilityEvent: access.onCapabilityEvent,
+      dispatchCapabilityEvent: access.dispatchCapabilityEvent,
       mount: view.mount,
       onDispose(fn) {
         scope.signal.throwIfAborted();
@@ -244,6 +398,9 @@ export function createKernel(options: KernelOptions = {}) {
   function markActive(record: ModuleRecord) {
     record.state = 'active';
     record.activatedAt = Date.now();
+    record.missing = undefined;
+    record.waitingReason = undefined;
+    record.needsReapproval = undefined;
   }
 
   function dispose(record: ModuleRecord, reason?: unknown): Promise<void> {
@@ -251,20 +408,192 @@ export function createKernel(options: KernelOptions = {}) {
     return record.scope.dispose(reason);
   }
 
-  async function load(module: LoadableModule): Promise<void> {
+  let waking = false;
+  let wakeAgain = false;
+
+  async function wakeWaitingModules(): Promise<void> {
+    if (recovery) return;
+    if (waking) {
+      wakeAgain = true;
+      return;
+    }
+    waking = true;
+    try {
+      do {
+        wakeAgain = false;
+        const waitingRecords = [...modules.values()].filter(
+          (record) => record.state === 'waiting' && record.desired && !record.needsReapproval,
+        );
+        if (!waitingRecords.length) break;
+
+        // Refresh missing capability diagnostics for every waiting module.
+        const readyRecords: ModuleRecord[] = [];
+        for (const record of waitingRecords) {
+          const missing = missingBlockingCapabilities(record.scope.manifest);
+          record.missing = missing;
+          if (missing.length === 0) {
+            readyRecords.push(record);
+          } else {
+            record.waitingReason = `Waiting for capabilities: ${missing.join(', ')}`;
+          }
+        }
+        if (!readyRecords.length) break;
+
+        // Activate ready waiting modules in deterministic topological order.
+        const graph = buildDependencyGraph(
+          readyRecords.map((record) => ({
+            id: record.scope.manifest.id,
+            domain: record.scope.manifest.domain,
+            requires: record.scope.manifest.requires,
+            provides: record.scope.manifest.provides,
+          })),
+          { hostCapabilities: Object.keys(capabilities.inspect()) },
+        );
+        const byId = new Map(readyRecords.map((record) => [record.scope.manifest.id, record]));
+        const orderedIds = graph.topologicalOrder.length
+          ? graph.topologicalOrder
+          : readyRecords.map((record) => record.scope.manifest.id);
+
+        for (const id of orderedIds) {
+          if (recovery) break;
+          const record = byId.get(id);
+          if (!record || modules.get(id) !== record || record.state !== 'waiting' || !record.desired) continue;
+          const missing = missingBlockingCapabilities(record.scope.manifest);
+          if (missing.length > 0) {
+            record.missing = missing;
+            record.waitingReason = `Waiting for capabilities: ${missing.join(', ')}`;
+            continue;
+          }
+          const mod = record.module;
+          if (!mod) continue;
+          const manifest = record.scope.manifest;
+
+          if (manifest.domain === 'sandboxed' && 'worker' in mod) {
+            const actualHash = await packageHash(packageBytes(mod));
+            if (!checkAutoRestartBudget(id, manifest, actualHash)) {
+              record.state = 'failed';
+              record.desired = false;
+              record.missing = undefined;
+              record.waitingReason = undefined;
+              recordError(
+                record,
+                `Auto-restart halted for ${id}: restarted more than ${MAX_AUTO_RESTARTS} times within 60s`,
+              );
+              await dispose(record);
+              continue;
+            }
+            if (record.approvedHash && actualHash !== record.approvedHash) {
+              record.needsReapproval = true;
+              record.waitingReason = 'Module content changed; re-approval required';
+              continue;
+            }
+            const bindings = capabilities.planBindings(manifest);
+            if (bindings.report.errors.length) {
+              record.state = 'failed';
+              record.desired = false;
+              record.missing = undefined;
+              record.waitingReason = undefined;
+              recordError(record, bindings.report.errors[0].message);
+              continue;
+            }
+            if (
+              record.approvedBindings &&
+              JSON.stringify(bindings.descriptions) !== JSON.stringify(record.approvedBindings)
+            ) {
+              record.needsReapproval = true;
+              record.waitingReason = 'Capability binding description changed; re-approval required';
+              continue;
+            }
+            const applied = await applySandbox(mod, actualHash, () => {}, bindings, undefined, false);
+            if (!applied.ok) {
+              record.state = 'failed';
+              record.desired = false;
+              record.missing = undefined;
+              record.waitingReason = undefined;
+              recordError(record, applied.error);
+            } else {
+              wakeAgain = true;
+            }
+            continue;
+          }
+
+          if ('activate' in mod) {
+            if (!checkAutoRestartBudget(id, manifest)) {
+              record.state = 'failed';
+              record.desired = false;
+              record.missing = undefined;
+              record.waitingReason = undefined;
+              recordError(
+                record,
+                `Auto-restart halted for ${id}: restarted more than ${MAX_AUTO_RESTARTS} times within 60s`,
+              );
+              await dispose(record);
+              continue;
+            }
+            const nextRecord = register(mod, manifest);
+            nextRecord.desired = true;
+            const bindings = capabilities.planBindings(manifest);
+            const { access, context } = bind(nextRecord);
+            modules.set(id, nextRecord);
+            try {
+              bindings.assertAvailable();
+              access.checkRequirements();
+              await mod.activate(context);
+              context.signal.throwIfAborted();
+              access.checkRequirements();
+              access.checkProviders();
+              capabilities.applyBindings(nextRecord.scope, bindings, access.caller);
+              markActive(nextRecord);
+              access.publish();
+              wakeAgain = true;
+            } catch (error) {
+              nextRecord.desired = false;
+              if (!context.signal.aborted) {
+                nextRecord.state = 'failed';
+                recordError(nextRecord, errorMessage(error));
+              }
+              await dispose(nextRecord);
+            }
+          }
+        }
+      } while (wakeAgain && !recovery);
+    } finally {
+      waking = false;
+    }
+  }
+
+  async function load(module: LoadableModule, loadOptions: LoadModuleOptions = {}): Promise<void> {
     if (recovery) throw new Error('The kernel is in recovery');
     const manifest = validateManifest(module.manifest);
     validateSuiteManifest(manifest);
     const { id } = manifest;
+    // Explicit manual load resets any auto-restart throttle for this module.
+    restartHistory.delete(id);
     const previous = modules.get(id);
-    if ((previous && !previous.scope.signal.aborted) || candidates.has(id)) {
+    if ((previous && previous.state !== 'waiting' && !previous.scope.signal.aborted) || candidates.has(id)) {
       throw new Error(`Module ${id} is already loaded`);
     }
-    if (previous && previous.state !== 'disposed') {
+    if (previous && previous.state !== 'disposed' && previous.state !== 'waiting') {
       // An aborted scope can still own a slot while its async cleanup runs.
       await previous.scope.dispose();
       if (recovery) throw new Error('The kernel is in recovery');
       if (modules.get(id) !== previous) throw new Error(`Module ${id} is already loaded`);
+    }
+    const whenUnavailable = loadOptions.whenUnavailable ?? 'fail';
+    if (whenUnavailable === 'wait' && manifest.origin === 'factory') {
+      const missing = missingBlockingCapabilities(manifest);
+      if (missing.length > 0) {
+        if (manifest.domain === 'sandboxed') {
+          if (!options.sandboxExecutor) throw new Error(`Sandbox executor is unavailable: ${id}`);
+          const parsed = parseSandboxPackage(module, 'factory');
+          const hash = await packageHash(packageBytes(parsed));
+          registerWaitingRecord(parsed, parsed.manifest, missing, { hash, approvedHash: hash });
+        } else {
+          if (!('activate' in module)) throw new Error('Only factory modules may use the trusted domain');
+          registerWaitingRecord(module, manifest, missing);
+        }
+        return;
+      }
     }
     if (manifest.domain === 'sandboxed') {
       if (!options.sandboxExecutor) throw new Error(`Sandbox executor is unavailable: ${id}`);
@@ -287,6 +616,7 @@ export function createKernel(options: KernelOptions = {}) {
     const bindings = capabilities.planBindings(manifest);
     bindings.assertAvailable();
     const record = register(module, manifest);
+    record.desired = true;
     const { access, context } = bind(record);
     modules.set(id, record);
     try {
@@ -297,8 +627,15 @@ export function createKernel(options: KernelOptions = {}) {
       access.checkProviders();
       capabilities.applyBindings(record.scope, bindings, access.caller);
       markActive(record);
+      restartHistory.set(id, {
+        timestamps: [],
+        seenInitial: true,
+        fingerprint: providerFingerprint(manifest, record.hash),
+      });
       access.publish();
+      await wakeWaitingModules();
     } catch (error) {
+      record.desired = false;
       if (!context.signal.aborted) {
         record.state = 'failed';
         recordError(record, errorMessage(error));
@@ -344,7 +681,7 @@ export function createKernel(options: KernelOptions = {}) {
       bindings.assertAvailable();
       validateSuiteManifest(pkg.manifest);
       const current = modules.get(id);
-      if (candidates.has(id) || (!canReplaceFactory(id) && current?.scope.manifest.origin === 'factory') ||
+      if (candidates.has(id) || (!canReplaceFactory(id) && current?.state !== 'waiting' && current?.scope.manifest.origin === 'factory') ||
         (current?.state === 'registered' && !current.scope.signal.aborted)) {
         throw new Error(`Module ${id} cannot be replaced`);
       }
@@ -428,17 +765,120 @@ export function createKernel(options: KernelOptions = {}) {
         access.checkRequirements();
         access.checkProviders();
         view.checkAvailable();
+
+        // Compute trusted blocking dependents before swapping so preflight runs before any commit/disposal.
+        let trustedDependentsInDisposeOrder: ModuleRecord[] = [];
+        if (previous && previous.state === 'active') {
+          const activeNodes = [...modules.values()]
+            .filter((record) => record.state === 'active' || record.state === 'registered')
+            .map((record) => ({
+              id: record.scope.manifest.id,
+              domain: record.scope.manifest.domain,
+              requires: record.scope.manifest.requires,
+              provides: record.scope.manifest.provides,
+            }));
+          const graph = buildDependencyGraph(activeNodes);
+          const plan = computeDeactivationOrder(graph, [id]);
+          trustedDependentsInDisposeOrder = plan.dependents
+            .map((depId) => modules.get(depId))
+            .filter(
+              (rec): rec is ModuleRecord =>
+                Boolean(rec && rec.state === 'active' && rec.scope.manifest.domain === 'trusted' && rec.module && 'activate' in rec.module),
+            );
+          if (trustedDependentsInDisposeOrder.length > 0) {
+            await runBeforeDeactivate(
+              [...trustedDependentsInDisposeOrder.map((rec) => rec.scope.manifest.id), id],
+              'swap',
+            );
+          }
+        }
+
+        // Snapshot trusted dependents before tearing down old provider.
+        const dependentSnapshots = new Map<string, { module: KernelModule; manifest: ModuleManifest; snapshot?: unknown; hadSnapshot: boolean; prevVersion: string }>();
+        for (const dep of trustedDependentsInDisposeOrder) {
+          const depMod = dep.module as KernelModule;
+          const hadSnapshot = typeof depMod.snapshotState === 'function';
+          dependentSnapshots.set(dep.scope.manifest.id, {
+            module: depMod,
+            manifest: dep.scope.manifest,
+            snapshot: hadSnapshot ? depMod.snapshotState!() : undefined,
+            hadSnapshot,
+            prevVersion: dep.scope.manifest.version,
+          });
+        }
+
+        // Dispose trusted blocking dependents in reverse topological order before replacing provider.
+        for (const dep of trustedDependentsInDisposeOrder) {
+          await dispose(dep);
+          dep.state = 'disposed';
+        }
+
         capabilities.applyBindings(candidate.scope, bindings, access.caller);
         clearBootGuard();
         save?.();
         view.commit();
         signal?.removeEventListener('abort', cancel);
         markActive(candidate);
+        candidate.desired = true;
+        if (hash) candidate.approvedHash = hash;
+        if (bindings.descriptions.length) candidate.approvedBindings = [...bindings.descriptions];
         modules.set(id, candidate);
         access.publish();
-        if (previous) await dispose(previous);
+        if (previous && previous.state !== 'waiting') await dispose(previous);
         release();
-        return { ok: true, migrated };
+
+        // Restart trusted blocking dependents in topological order against the new provider.
+        const dependentOutcomes: SwapDependentOutcome[] = [];
+        for (const dep of [...trustedDependentsInDisposeOrder].reverse()) {
+          const depId = dep.scope.manifest.id;
+          const saved = dependentSnapshots.get(depId)!;
+          const nextDep = register(saved.module, saved.manifest);
+          nextDep.desired = true;
+          const depBindings = capabilities.planBindings(saved.manifest);
+          const { access: depAccess, context: depCtx } = bind(nextDep);
+          modules.set(depId, nextDep);
+          try {
+            depBindings.assertAvailable();
+            depAccess.checkRequirements();
+            await saved.module.activate(depCtx);
+            depCtx.signal.throwIfAborted();
+            depAccess.checkRequirements();
+            depAccess.checkProviders();
+            let depMigrated = false;
+            if (saved.hadSnapshot && saved.module.migrate) {
+              await saved.module.migrate(saved.snapshot, saved.prevVersion);
+              depMigrated = true;
+            }
+            capabilities.applyBindings(nextDep.scope, depBindings, depAccess.caller);
+            markActive(nextDep);
+            depAccess.publish();
+            dependentOutcomes.push({
+              id: depId,
+              status: depMigrated ? 'restarted' : 'cold-restarted',
+              migrated: depMigrated,
+            });
+          } catch (error) {
+            const message = errorMessage(error);
+            nextDep.desired = false;
+            if (!depCtx.signal.aborted) {
+              nextDep.state = 'failed';
+              recordError(nextDep, message);
+            }
+            await dispose(nextDep);
+            dependentOutcomes.push({
+              id: depId,
+              status: 'failed',
+              error: message,
+            });
+          }
+        }
+
+        await wakeWaitingModules();
+        return {
+          ok: true,
+          migrated,
+          ...(dependentOutcomes.length > 0 ? { dependents: dependentOutcomes } : {}),
+        };
       } catch (error) {
         return rollback(error);
       }
@@ -595,15 +1035,120 @@ export function createKernel(options: KernelOptions = {}) {
     }
   }
 
-  async function unload(id: string): Promise<void> {
-    if (id === AGENT_SUITE_ID) await activeTurn?.session.finish(false);
-    const current = modules.get(id);
-    const candidate = candidates.get(id);
-    await Promise.all([
-      current && current.state !== 'disposed' && dispose(current),
-      candidate && candidate !== current && dispose(candidate),
-    ]);
-    if (current) current.state = 'disposed';
+  async function runBeforeDeactivate(
+    ids: readonly string[],
+    reason: DeactivationReason,
+  ): Promise<void> {
+    if (reason === 'recovery' || !ids.length || !beforeDeactivateHooks.size) return;
+    for (const hook of [...beforeDeactivateHooks]) {
+      const verdict = await hook(ids, reason);
+      if (verdict === false) {
+        throw new Error(`Deactivation of [${ids.join(', ')}] was vetoed`);
+      }
+      if (verdict && typeof verdict === 'object' && verdict.allow === false) {
+        throw new Error(verdict.reason || `Deactivation of [${ids.join(', ')}] was vetoed`);
+      }
+    }
+  }
+
+  async function unload(id: string, unloadOptions: UnloadModuleOptions = {}): Promise<void> {
+    const reason: DeactivationReason = unloadOptions.reason ?? 'unload';
+    if (reason === 'recovery') {
+      if (id === AGENT_SUITE_ID) await activeTurn?.session.finish(false);
+      const current = modules.get(id);
+      const candidate = candidates.get(id);
+      if (current) {
+        current.desired = false;
+        current.missing = undefined;
+        current.waitingReason = undefined;
+        current.needsReapproval = undefined;
+      }
+      await Promise.all([
+        current && current.state !== 'disposed' && dispose(current),
+        candidate && candidate !== current && dispose(candidate),
+      ]);
+      if (current) current.state = 'disposed';
+      return;
+    }
+
+    return serializeLifecycle(async () => {
+      const current = modules.get(id);
+      const candidate = candidates.get(id);
+      if (!current && !candidate) return;
+
+      const activeNodes = [...modules.values()]
+        .filter((record) => record.state === 'active' || record.state === 'registered')
+        .map((record) => ({
+          id: record.scope.manifest.id,
+          domain: record.scope.manifest.domain,
+          requires: record.scope.manifest.requires,
+          provides: record.scope.manifest.provides,
+        }));
+      const graph = buildDependencyGraph(activeNodes);
+      const plan =
+        current && (current.state === 'active' || current.state === 'registered')
+          ? computeDeactivationOrder(graph, [id])
+          : { order: [id], targets: [id], dependents: [] };
+
+      // Vetoable preflight runs once for the entire affected closure before any disposal begins.
+      await runBeforeDeactivate(plan.order, reason);
+
+      if (plan.order.includes(AGENT_SUITE_ID)) {
+        await activeTurn?.session.finish(false);
+      }
+
+      const movedToWaiting: ModuleRecord[] = [];
+      for (const affectedId of plan.order) {
+        const record = modules.get(affectedId);
+        const pendingCandidate = candidates.get(affectedId);
+        const isTarget = affectedId === id;
+
+        if (!isTarget && record && record.state !== 'disposed') {
+          const savedModule = record.module;
+          const savedManifest = record.scope.manifest;
+          const savedDesired = record.desired !== false;
+          const savedHash = record.hash;
+          const savedApprovedHash = record.approvedHash;
+          const savedApprovedBindings = record.approvedBindings;
+          await Promise.all([
+            dispose(record),
+            pendingCandidate && pendingCandidate !== record && dispose(pendingCandidate),
+          ]);
+          if (savedDesired && savedModule) {
+            const waiting = registerWaitingRecord(savedModule, savedManifest, [], {
+              hash: savedHash,
+              approvedHash: savedApprovedHash,
+              approvedBindings: savedApprovedBindings,
+            });
+            movedToWaiting.push(waiting);
+          } else {
+            record.desired = false;
+            record.state = 'disposed';
+          }
+          continue;
+        }
+
+        if (record) {
+          record.desired = false;
+          record.missing = undefined;
+          record.waitingReason = undefined;
+          record.needsReapproval = undefined;
+        }
+        await Promise.all([
+          record && record.state !== 'disposed' && dispose(record),
+          pendingCandidate && pendingCandidate !== record && dispose(pendingCandidate),
+        ]);
+        if (record) record.state = 'disposed';
+      }
+
+      // Refresh missing capabilities on all waiting dependents after target capabilities are withdrawn.
+      for (const waiting of movedToWaiting) {
+        const missing = missingBlockingCapabilities(waiting.scope.manifest);
+        waiting.missing = missing;
+        waiting.waitingReason =
+          missing.length > 0 ? `Waiting for capabilities: ${missing.join(', ')}` : 'Waiting for dependencies';
+      }
+    });
   }
 
   async function exitTakeover() {
@@ -616,12 +1161,17 @@ export function createKernel(options: KernelOptions = {}) {
 
   function inspect(): KernelInspection {
     return {
-      modules: [...modules.values()].map(({ scope, state, activatedAt, lastError }) => ({
-        manifest: scope.manifest,
-        state,
-        ...(activatedAt !== undefined && { activatedAt }),
-        ...(lastError !== undefined && { lastError }),
-      })),
+      modules: [...modules.values()].map(
+        ({ scope, state, activatedAt, lastError, missing, waitingReason, needsReapproval }) => ({
+          manifest: scope.manifest,
+          state,
+          ...(activatedAt !== undefined && { activatedAt }),
+          ...(lastError !== undefined && { lastError }),
+          ...(missing?.length ? { missing: [...missing] } : {}),
+          ...(waitingReason !== undefined && { waitingReason }),
+          ...(needsReapproval ? { needsReapproval: true } : {}),
+        }),
+      ),
       capabilities: capabilities.inspect(),
       bindings: capabilities.inspectBindings(),
       surfaces: surfaces.inspect(),
@@ -640,7 +1190,7 @@ export function createKernel(options: KernelOptions = {}) {
     const host = surfaces.root.host;
     recovery ??= Promise.resolve().then(async () => {
       const ids = new Set([...modules.keys(), ...candidates.keys()]);
-      await Promise.all([...ids].map(unload));
+      await Promise.all([...ids].map(id => unload(id, { reason: 'recovery' })));
       signal?.throwIfAborted();
       renderRecovery(host, errorMessage(reason),
         recentErrors.slice(-5).map(({ moduleId, message }) => `${moduleId}: ${message}`),
@@ -649,11 +1199,18 @@ export function createKernel(options: KernelOptions = {}) {
     return recovery;
   }
 
-  return { attachRoot: (host: HTMLElement) => surfaces.root.attach(host), load, swap, unload, inspect, inspectSummary, enterRecovery,
+  function onBeforeDeactivate(hook: BeforeDeactivateHook): Disposer {
+    beforeDeactivateHooks.add(hook);
+    return () => {
+      beforeDeactivateHooks.delete(hook);
+    };
+  }
+
+  return { attachRoot: (host: HTMLElement) => surfaces.root.attach(host), load, swap, unload, onBeforeDeactivate, inspect, inspectSummary, enterRecovery,
     enableFactorySeed: manager.enableFactorySeed,
     async disableFactorySeed(id: string) {
       if (id === AGENT_SUITE_ID || !seeds.has(id)) throw new Error('Unknown optional factory seed');
-      await manager.disableFactorySeed(id, () => unload(id));
+      await manager.disableFactorySeed(id, () => unload(id, { reason: 'disable' }));
     },
     stage: manager.stage, install: manager.install, rollback: manager.rollback, restoreAfterBoot, exitTakeover,
     harness, rollbackAgentSuite, restoreFactoryAgent: () => loadFactoryAgent(true) };

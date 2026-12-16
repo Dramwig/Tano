@@ -36,6 +36,12 @@ export {
   isValidDistroDigest,
   sha256HexBytes,
 } from './sandbox-loader';
+import {
+  composeDistro,
+  DISTRO_OVERLAY_VERSION,
+  type ComposedDistro,
+  type DistroOverlay,
+} from './distro-overlay';
 import { version } from '../../../package.json';
 import { featureChannel } from '../../features';
 import type {
@@ -121,17 +127,21 @@ function appearanceModule(
 const cap = FACTORY_CAPABILITY_NAMES;
 
 /**
- * Official Tano document workbench distribution manifest delivered with Core.
- * Contains both factory trusted modules and factory sandboxed modules under one source of truth.
- * Removing any non-shell entry prevents that module from loading without breaking the shell.
+ * Workspace-less base distribution manifest (L0 + L1 only, ADR 0003 D1/W3/D11):
+ * root manifest with zero file-workspace or document modules.
  */
-export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifest({
+export const tanoBaseDistroManifest: DistroManifest = validateDistroManifest({
   manifestVersion: DISTRO_MANIFEST_VERSION,
-  id: 'tano.document-workbench',
-  name: 'Tano Document Workbench',
+  id: 'tano.base-workbench',
+  name: 'Tano Base Workbench (Workspace-less)',
   version,
   shell: ['tano.workbench'],
-  modules: [
+  modules: [],
+});
+
+export const tanoBaseDistroComposed: ComposedDistro = composeDistro(tanoBaseDistroManifest, []);
+
+const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
     // ---- Factory Trusted Modules ----
     {
       id: 'tano.workspace',
@@ -793,8 +803,34 @@ export const tanoWorkbenchDistroManifest: DistroManifest = validateDistroManifes
       () => import('../../plugins/material-icon-theme/bundle.tano-plugin.json')),
     appearanceModule('vscode-icons', vscodeIconsManifest as PluginManifest, 185,
       () => import('../../plugins/vscode-icons/bundle.tano-plugin.json')),
-  ],
+];
+
+/**
+ * Product overlay defining the official Tano Document Workbench on top of `tano.base-workbench`
+ * (ADR 0003 D11 / W35-13).
+ */
+export const tanoWorkbenchDistroOverlay: DistroOverlay = Object.freeze({
+  overlayVersion: DISTRO_OVERLAY_VERSION,
+  id: 'tano.document-workbench',
+  layer: 'product',
+  extends: tanoBaseDistroManifest.id,
+  name: 'Tano Document Workbench',
+  version,
+  operations: Object.freeze(
+    tanoWorkbenchDistroModules.map((entry) => Object.freeze({ op: 'add' as const, entry })),
+  ),
 });
+
+export const tanoWorkbenchDistroComposed: ComposedDistro = composeDistro(
+  tanoBaseDistroManifest,
+  [tanoWorkbenchDistroOverlay],
+);
+
+/**
+ * Official Tano document workbench distribution manifest delivered with Core.
+ * Composed from `tano.base-workbench` + `tanoWorkbenchDistroOverlay`.
+ */
+export const tanoWorkbenchDistroManifest: DistroManifest = tanoWorkbenchDistroComposed.manifest;
 
 /** Returns all factory sandboxed entries declared in the distribution manifest. */
 export function listDistroSandboxModules(
@@ -858,32 +894,30 @@ export function findDistroSandboxModule(
 }
 
 /**
- * Minimal dev-channel distribution: loads only the workbench shell and Markdown editor
- * to verify shell business-domain independence.
+ * Minimal dev-channel distribution overlay: loads only the workbench shell and Markdown editor
+ * on top of `tano.base-workbench` (ADR 0003 D11 / W35-13).
  */
-export const tanoMinimalDistroManifest: DistroManifest = validateDistroManifest({
-  manifestVersion: DISTRO_MANIFEST_VERSION,
+export const tanoMinimalDistroOverlay: DistroOverlay = Object.freeze({
+  overlayVersion: DISTRO_OVERLAY_VERSION,
   id: 'tano.minimal-workbench',
+  layer: 'product',
+  extends: tanoBaseDistroManifest.id,
   name: 'Tano Minimal Workbench (Shell + Editor)',
   version,
-  shell: ['tano.workbench'],
-  modules: [
-    tanoWorkbenchDistroManifest.modules.find((entry) => entry.id === 'tano.editor.markdown')!,
-  ],
+  operations: Object.freeze([
+    Object.freeze({
+      op: 'add' as const,
+      entry: tanoWorkbenchDistroManifest.modules.find((entry) => entry.id === 'tano.editor.markdown')!,
+    }),
+  ]),
 });
 
-/**
- * Workspace-less base distribution manifest (L0 + L1 only, ADR 0003 D1/W3):
- * boots the workbench shell with zero file-workspace or document modules.
- */
-export const tanoBaseDistroManifest: DistroManifest = validateDistroManifest({
-  manifestVersion: DISTRO_MANIFEST_VERSION,
-  id: 'tano.base-workbench',
-  name: 'Tano Base Workbench (Workspace-less)',
-  version,
-  shell: ['tano.workbench'],
-  modules: [],
-});
+export const tanoMinimalDistroComposed: ComposedDistro = composeDistro(
+  tanoBaseDistroManifest,
+  [tanoMinimalDistroOverlay],
+);
+
+export const tanoMinimalDistroManifest: DistroManifest = tanoMinimalDistroComposed.manifest;
 
 /**
  * On-demand dynamic module loaders indexed by kernel module ID.

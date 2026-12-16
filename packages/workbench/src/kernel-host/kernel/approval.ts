@@ -35,6 +35,12 @@ export const createApprovalPresenter = (doc = document) => createPresenter({
     if (request.manifest.requires?.some(cap => cap.name === 'workspace.write')) {
       notes.push('批准后，模块可在接管期间对当前工作区执行条件写入。');
     }
+    const intercepts = (request.manifest.requires ?? []).flatMap(cap =>
+      (cap.intercepts ?? []).map(event => `${cap.name}:${event}`),
+    );
+    if (intercepts.length > 0) {
+      notes.push(`此模块申请拦截决策事件：${intercepts.join('、')}。`);
+    }
     return notes.length ? notes.join(' ') : undefined;
   },
 });

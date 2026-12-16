@@ -27,20 +27,28 @@ export function validateManifest(manifest: ModuleManifest): ModuleManifest {
   const { requires } = manifest;
   if (requires !== undefined) {
     if (!Array.isArray(requires) || [...requires].some(requirement => !requirement ||
-      (requirement.optional !== undefined && typeof requirement.optional !== 'boolean'))) {
+      (requirement.optional !== undefined && typeof requirement.optional !== 'boolean') ||
+      (requirement.apiVersion !== undefined && (!Number.isInteger(requirement.apiVersion) || requirement.apiVersion < 1)))) {
       throw new Error('Invalid manifest requires: expected capability requirements');
     }
     copyNames(requires.map(requirement => requirement.name), 'requires');
+    for (const requirement of requires) {
+      if (requirement.intercepts !== undefined) {
+        copyNames(requirement.intercepts, `requires[${requirement.name}].intercepts`);
+      }
+    }
   }
   const provides = copyNames(manifest.provides, 'provides');
   const surfaces = copyNames(manifest.surfaces, 'surfaces');
   return Object.freeze({
     id, version, abi, origin, domain,
     ...(requires && { requires: Object.freeze(requires.map(requirement => {
-      const { name, optional } = requirement;
+      const { name, optional, apiVersion, intercepts } = requirement;
       return Object.freeze({
         name,
         ...(optional !== undefined && { optional }),
+        ...(apiVersion !== undefined && { apiVersion }),
+        ...(intercepts !== undefined && { intercepts: Object.freeze([...intercepts]) }),
         ...(Object.hasOwn(requirement, 'config') && { config: copyCapabilityConfig(requirement.config) }),
       });
     })) }),

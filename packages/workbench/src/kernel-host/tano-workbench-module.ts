@@ -61,7 +61,7 @@ export function createTanoWorkbenchModule(deps: WorkbenchModuleDependencies): Ke
       if (deps.contributions) {
         const { registry, context } = deps.contributions;
         ctx.onDispose(registry.register({ id: shellContribution.id, contributions: shellContribution.create(context)! }));
-        provideFactoryContributionCapabilities(ctx, registry);
+        provideFactoryContributionCapabilities(ctx, registry, deps.pinia);
         deps.sandboxWorkbench?.provide(ctx, registry, context.store);
       }
       if (deps.sandboxWorkbench) {

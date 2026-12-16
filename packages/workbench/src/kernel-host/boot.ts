@@ -13,6 +13,7 @@ import { nextTick, watch, type Component } from 'vue';
 import { isFeatureEnabled } from '../features';
 import type { WorkbenchKernelBridge } from '../runtime';
 import { useWorkbenchContributions, type FactoryContributionContext } from '../shell/contributions';
+import { createBufferDeactivationPreflight } from '../shell/contracts/buffers';
 import { useWorkbenchStore } from '../shell/contracts/workbench-store';
 import { resolveDefaultDistroManifest, resolveDistroPlatform } from './factory/distro-manifest';
 import {
@@ -112,6 +113,12 @@ export async function bootKernelWorkbench(
     ...(sandbox && { kernel: sandbox.bridge }),
   });
   const registry = useWorkbenchContributions(pinia);
+  const detachBufferPreflight = kernel.onBeforeDeactivate(
+    createBufferDeactivationPreflight((affectedIds) => {
+      if (!affectedIds.includes('tano.workspace')) return [];
+      return registry.entries('buffers');
+    }),
+  );
   // Declarative `editor.input-rules` rules bound before the sandbox worker starts, keyed by module ID.
   // The sandbox module adopts the binding when it activates so unloading it still withdraws the rules.
   const preboundInputRules = new Map<string, () => void>();
@@ -216,6 +223,7 @@ export async function bootKernelWorkbench(
     sandbox?.setWorkspaceApprovalGate(undefined);
     await workspaceModules?.dispose();
     clearEnable();
+    detachBufferPreflight();
     detachModuleController();
     await modules.stop();
     await kernel.unload(workbench.manifest.id);

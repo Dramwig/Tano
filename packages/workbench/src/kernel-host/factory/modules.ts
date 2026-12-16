@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
+  buildDependencyGraph,
   KERNEL_ABI_VERSION,
   type CapabilityRequirement,
   type ExecutionDomain,
   type ModuleContext,
   type ModuleOrigin,
+  type ModuleState,
   type createKernel,
 } from '@tano/kernel';
 import {
@@ -18,8 +20,10 @@ import {
   type DistroModuleEntry,
   type LoadedDistroSandboxPackage,
 } from './distro-manifest-schema';
+import type { Pinia } from 'pinia';
 import { version } from '../../../package.json';
 import { isFeatureEnabled as defaultIsFeatureEnabled } from '../../features';
+import { useTrustedAssistantTools } from '../../shell/contributions/assistant-tools';
 import type {
   FactoryCapabilityContext,
   FactoryContributionContext,
@@ -80,10 +84,27 @@ function createScopedHandle<K extends ContributionPoint>(
 export function provideFactoryContributionCapabilities(
   ctx: ModuleContext,
   registry: WorkbenchContributionRegistry,
+  pinia?: Pinia,
 ) {
   for (const point of Object.keys(FACTORY_CAPABILITY_NAMES) as ContributionPoint[]) {
     const name = FACTORY_CAPABILITY_NAMES[point];
-    ctx.provide(name, createScopedHandle(registry, point));
+    ctx.provide(
+      name,
+      createScopedHandle(registry, point),
+      point === 'agentTools'
+        ? {
+            events: [
+              { name: 'before-execute', mode: 'bail', deadlineMs: 250, onTimeout: 'pass' },
+            ],
+          }
+        : undefined,
+    );
+  }
+  if (pinia) {
+    const detach = useTrustedAssistantTools(pinia).setBeforeExecuteDispatcher((payload) =>
+      ctx.dispatchCapabilityEvent(FACTORY_CAPABILITY_NAMES.agentTools, 'before-execute', payload),
+    );
+    ctx.onDispose(detach);
   }
 }
 
@@ -115,12 +136,22 @@ export interface FactoryModuleLoaderOptions {
   enableKernelSandbox?: boolean;
   /** Convenience override for unit tests passing inline definitions directly. */
   definitions?: readonly FactoryContributionDefinition[];
+  /** Optional callback fired once the first startup round settles (without waiting for unavailable capabilities). */
+  onSettled?: () => void;
   onError(id: string, error: unknown): void;
 }
+
+export type FactoryModuleInactiveReason =
+  | 'platform-filtered'
+  | 'user-disabled'
+  | 'no-provider'
+  | 'needs-reapproval'
+  | 'failed';
 
 export interface ListedFactoryModule {
   readonly id: string;
   readonly active: boolean;
+  readonly state?: ModuleState | 'disabled' | 'filtered';
   readonly domain: ExecutionDomain;
   readonly origin: ModuleOrigin;
   readonly enabledByDefault: boolean;
@@ -128,6 +159,12 @@ export interface ListedFactoryModule {
   readonly name?: string;
   readonly description?: string;
   readonly system?: boolean;
+  readonly missing?: readonly string[];
+  readonly possibleProviders?: Readonly<Record<string, readonly string[]>>;
+  readonly waitingReason?: string;
+  readonly needsReapproval?: boolean;
+  readonly lastError?: string;
+  readonly inactiveReason?: FactoryModuleInactiveReason;
 }
 
 interface ResolvedFactoryTarget {
@@ -163,7 +200,8 @@ function mergeRequires(
 }
 
 export function createFactoryModuleLoader(
-  kernel: Pick<ReturnType<typeof createKernel>, 'load' | 'unload'>,
+  kernel: Pick<ReturnType<typeof createKernel>, 'load' | 'unload'> &
+    Partial<Pick<ReturnType<typeof createKernel>, 'inspect'>>,
   registry: WorkbenchContributionRegistry,
   context: FactoryContributionContext,
   options: FactoryModuleLoaderOptions,
@@ -258,6 +296,8 @@ export function createFactoryModuleLoader(
       capability: ctx.capability,
       optionalCapability: ctx.optionalCapability,
       emitCapabilityEvent: ctx.emitCapabilityEvent,
+      onCapabilityEvent: ctx.onCapabilityEvent,
+      dispatchCapabilityEvent: ctx.dispatchCapabilityEvent,
       mount: ctx.mount,
       onDispose: ctx.onDispose,
       log: ctx.log,
@@ -457,7 +497,7 @@ export function createFactoryModuleLoader(
             throw error;
           }
         },
-      });
+      }, { whenUnavailable: 'wait' });
     } catch (error) {
       if (createdContributions) {
         registry.rememberUnavailable({ id: definition.id, contributions: createdContributions });
@@ -515,25 +555,71 @@ export function createFactoryModuleLoader(
     return true;
   };
 
+  const possibleProvidersByCap = new Map<string, string[]>();
+  for (const target of targets.values()) {
+    for (const cap of target.entry.provides ?? []) {
+      const list = possibleProvidersByCap.get(cap) ?? [];
+      if (!list.includes(target.entry.id)) list.push(target.entry.id);
+      possibleProvidersByCap.set(cap, list);
+    }
+  }
+
+  let settled = false;
+  const settledListeners = new Set<() => void>();
+  const markSettled = () => {
+    if (settled) return;
+    settled = true;
+    options.onSettled?.();
+    for (const fn of settledListeners) fn();
+    settledListeners.clear();
+  };
+
   return {
     capabilityBridge,
+    get settled() {
+      return settled;
+    },
+    onSettled(listener: () => void) {
+      if (settled) {
+        listener();
+        return () => {};
+      }
+      settledListeners.add(listener);
+      return () => {
+        settledListeners.delete(listener);
+      };
+    },
     async start(signal?: AbortSignal) {
-      // Prefetch every startup module chunk in parallel; activation below stays serial and ordered
-      // (ADR 0002 D5: parallel chunk prefetch on the factory core path).
+      // Prefetch every startup module chunk in parallel; activation below stays serial and
+      // follows topological dependency order (ADR 0002 D5 + ADR 0003 D9).
+      const enabledTargets: ResolvedFactoryTarget[] = [];
       for (const target of targets.values()) {
-        if (target.domain === 'trusted' && shouldEnableOnStart(target)) {
+        if (!shouldEnableOnStart(target)) continue;
+        enabledTargets.push(target);
+        if (target.domain === 'trusted') {
           void target.loadDefinition?.().catch(() => {});
         }
       }
-      for (const [id, target] of targets.entries()) {
+      const graph = buildDependencyGraph(
+        enabledTargets.map((target) => ({
+          id: target.entry.id,
+          domain: target.domain,
+          requires: (target.entry.requires ?? []).map(normalizeDistroRequirement),
+          provides: target.entry.provides,
+        })),
+      );
+      const orderedIds = graph.topologicalOrder.length
+        ? graph.topologicalOrder
+        : enabledTargets.map((target) => target.entry.id);
+      for (const id of orderedIds) {
         signal?.throwIfAborted();
-        if (!shouldEnableOnStart(target)) continue;
         try {
           await serialize(() => load(id));
         } catch (error) {
           options.onError(id, error);
         }
       }
+      markSettled();
     },
     load: (id: string) => serialize(() => load(id)),
     unload: (id: string) => serialize(() => unload(id)),
@@ -541,17 +627,48 @@ export function createFactoryModuleLoader(
       for (const id of [...active.keys()].reverse()) await serialize(() => unload(id));
       detachBridge?.();
     },
-    list: (): ListedFactoryModule[] =>
-      [...targets.values()].map(({ entry, domain }) => ({
-        id: entry.id,
-        active: active.has(entry.id),
-        domain,
-        origin: entry.origin ?? 'factory',
-        enabledByDefault: distroEntryEnabledByDefault(entry),
-        ...(entry.groupId !== undefined && { groupId: entry.groupId }),
-        ...(entry.name !== undefined && { name: entry.name }),
-        ...(entry.description !== undefined && { description: entry.description }),
-        ...(entry.sandboxLoader?.system !== undefined && { system: entry.sandboxLoader.system }),
-      })),
+    list: (): ListedFactoryModule[] => {
+      const inspected = new Map(
+        (kernel.inspect?.().modules ?? []).map((entry) => [entry.manifest.id, entry]),
+      );
+      return [...targets.values()].map((target) => {
+        const { entry, domain } = target;
+        const runtime = inspected.get(entry.id);
+        const isActive = runtime ? runtime.state === 'active' : active.has(entry.id);
+        const state: ListedFactoryModule['state'] =
+          runtime?.state ?? (active.has(entry.id) ? 'active' : 'disabled');
+        const missing = runtime?.missing;
+        const possibleProviders = missing?.length
+          ? Object.fromEntries(
+              missing.map((cap) => [cap, [...(possibleProvidersByCap.get(cap) ?? [])]]),
+            )
+          : undefined;
+        let inactiveReason: FactoryModuleInactiveReason | undefined;
+        if (!isActive) {
+          if (runtime?.needsReapproval) inactiveReason = 'needs-reapproval';
+          else if (runtime?.state === 'waiting') inactiveReason = 'no-provider';
+          else if (runtime?.state === 'failed') inactiveReason = 'failed';
+          else if (!shouldEnableOnStart(target)) inactiveReason = 'user-disabled';
+        }
+        return {
+          id: entry.id,
+          active: isActive,
+          state,
+          domain,
+          origin: entry.origin ?? 'factory',
+          enabledByDefault: distroEntryEnabledByDefault(entry),
+          ...(entry.groupId !== undefined && { groupId: entry.groupId }),
+          ...(entry.name !== undefined && { name: entry.name }),
+          ...(entry.description !== undefined && { description: entry.description }),
+          ...(entry.sandboxLoader?.system !== undefined && { system: entry.sandboxLoader.system }),
+          ...(missing?.length ? { missing } : {}),
+          ...(possibleProviders ? { possibleProviders } : {}),
+          ...(runtime?.waitingReason !== undefined && { waitingReason: runtime.waitingReason }),
+          ...(runtime?.needsReapproval ? { needsReapproval: true } : {}),
+          ...(runtime?.lastError !== undefined && { lastError: runtime.lastError }),
+          ...(inactiveReason !== undefined && { inactiveReason }),
+        };
+      });
+    },
   };
 }

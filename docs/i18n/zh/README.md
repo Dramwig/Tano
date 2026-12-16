@@ -21,6 +21,8 @@ Tano 是一个以真实文件为内容源、让人与 Agent 在同一页工作�
 | --- | --- |
 | [Workspace Contract v1](../../architecture/workspace-contract.md) | File、Object、View、稳定身份、来源和冲突规则 |
 | [产品方向：File-Native Workspace](../../architecture/product-strategy.md) | 产品定位、竞争边界、当前状态和交付顺序 |
+| [ADR 0003：通用工作台底座](../../architecture/workbench-platform.md) | 分层、可选工作区与发行版契约 |
+| [W3.5 执行计划](../../development/workbench-module-composition.md) | 动态模块依赖、能力事件与发行版组合的逐项实施和验收 |
 | [Cloud Extension API (EN)](../../architecture/cloud-extension.md) | 可选云端扩展契约与双仓库边界 |
 | [Git 与版本历史](../../architecture/git.md) | 本地 Git 查看与云端历史边界 |
 | [工作区同步与 Git 后端](../../architecture/git-sync.md) | 工作区同步架构与 Git 后端 |

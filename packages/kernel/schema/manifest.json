@@ -52,6 +52,18 @@
           "optional": {
             "type": "boolean"
           },
+          "apiVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "intercepts": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
           "config": {}
         }
       }

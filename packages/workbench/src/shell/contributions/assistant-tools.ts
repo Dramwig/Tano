@@ -39,17 +39,50 @@ export interface TrustedAssistantToolsProvider {
   ): Promise<{ before: string; after: string; hash: string; fileId: string }>;
 }
 
+export interface AgentToolBeforeExecutePayload {
+  readonly toolName: string;
+  readonly providerId: string;
+  readonly namespace: string;
+  readonly workspaceId: string;
+  readonly readOnly: boolean;
+  readonly args: Record<string, unknown>;
+}
+
+export interface AgentToolBeforeExecuteVerdict {
+  readonly deny: string;
+}
+
+export type AgentToolBeforeExecuteDispatcher = (
+  payload: AgentToolBeforeExecutePayload,
+) => Promise<unknown>;
+
 export interface TrustedAssistantToolsRegistry {
   register(provider: TrustedAssistantToolsProvider): () => void;
   list(): readonly TrustedAssistantToolsProvider[];
   findByNamespace(namespace: string): TrustedAssistantToolsProvider | undefined;
   resolveToolLabel(name: string): string | undefined;
+  /** Binds the kernel `workbench.agent-tools:before-execute` bail dispatcher (ADR 0003 W35-11). */
+  setBeforeExecuteDispatcher(dispatcher?: AgentToolBeforeExecuteDispatcher): () => void;
+  /** Executes a trusted tool after consulting any approved `before-execute` bail subscribers. */
+  executeToolWithGate(
+    provider: TrustedAssistantToolsProvider,
+    name: string,
+    args: Record<string, unknown>,
+    context: TrustedAssistantToolExecutionContext,
+  ): Promise<TrustedAssistantToolOutcome>;
+}
+
+function parseDenyVerdict(value: unknown): string | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const deny = (value as { deny?: unknown }).deny;
+  return typeof deny === 'string' && deny.trim().length > 0 ? deny.trim() : undefined;
 }
 
 export function createTrustedAssistantToolsRegistry(
   getContributedProviders?: () => readonly TrustedAssistantToolsProvider[],
 ): TrustedAssistantToolsRegistry {
   const providers = new Map<string, TrustedAssistantToolsProvider>();
+  let beforeExecuteDispatcher: AgentToolBeforeExecuteDispatcher | undefined;
 
   const allProviders = (): readonly TrustedAssistantToolsProvider[] => {
     const merged = new Map<string, TrustedAssistantToolsProvider>();
@@ -86,6 +119,34 @@ export function createTrustedAssistantToolsRegistry(
         if (label) return label;
       }
       return undefined;
+    },
+    setBeforeExecuteDispatcher(dispatcher) {
+      beforeExecuteDispatcher = dispatcher;
+      return () => {
+        if (beforeExecuteDispatcher === dispatcher) {
+          beforeExecuteDispatcher = undefined;
+        }
+      };
+    },
+    async executeToolWithGate(provider, name, args, context) {
+      if (beforeExecuteDispatcher) {
+        const verdict = await beforeExecuteDispatcher({
+          toolName: name,
+          providerId: provider.id,
+          namespace: provider.namespace,
+          workspaceId: context.workspaceId,
+          readOnly: context.readOnly,
+          args,
+        });
+        const denyReason = parseDenyVerdict(verdict);
+        if (denyReason) {
+          return {
+            kind: 'result',
+            data: { ok: false, denied: true, reason: denyReason },
+          };
+        }
+      }
+      return provider.executeTool(name, args, context);
     },
   };
 }

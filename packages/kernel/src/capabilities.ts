@@ -2,11 +2,69 @@
 import type { ModuleScope } from './scope.js';
 import { planCapabilityBindings, type BindingProvider, type CapabilityBindingPlan } from './modules/capability-bindings.js';
 import { createStorageCapability, STORAGE_CAPABILITY, type StorageDriver } from './storage.js';
-import { isSandboxMethod } from './sandbox/index.js';
-import type { CapabilityBinding, CapabilityCaller, CapabilityEffects, Disposer, ModuleManifest } from './types.js';
-import { MODULES_CAPABILITY } from './modules/index.js';
+import { isSandboxMethod, SANDBOX_LIMITS } from './sandbox/index.js';
+import type {
+  CapabilityBinding,
+  CapabilityCaller,
+  CapabilityEffects,
+  CapabilityEventDeclaration,
+  CapabilityEventHandler,
+  CapabilityEventMode,
+  CapabilityEventTimeoutPolicy,
+  Disposer,
+  ModuleManifest,
+} from './types.js';
+import { MODULES_CAPABILITY, type KernelNotice, type StageIssue } from './modules/index.js';
 
 const STAGED = Object.freeze({ ok: false, reason: 'staged' } as const);
+const DEFAULT_BAIL_DEADLINE_MS = 250;
+const MAX_BAIL_DEADLINE_MS = 2_000;
+const MAX_CONSECUTIVE_TIMEOUTS = 3;
+const UTF8 = new TextEncoder();
+
+interface NormalizedEventDeclaration {
+  readonly name: string;
+  readonly mode: CapabilityEventMode;
+  readonly deadlineMs: number;
+  readonly onTimeout: CapabilityEventTimeoutPolicy;
+}
+
+function normalizeEventDeclarations(
+  raw: readonly (string | CapabilityEventDeclaration)[] | undefined,
+): ReadonlyMap<string, NormalizedEventDeclaration> | undefined {
+  if (!raw) return undefined;
+  const map = new Map<string, NormalizedEventDeclaration>();
+  for (const item of raw) {
+    if (typeof item === 'string') {
+      map.set(item, {
+        name: item,
+        mode: 'notify',
+        deadlineMs: DEFAULT_BAIL_DEADLINE_MS,
+        onTimeout: 'pass',
+      });
+    } else {
+      const mode: CapabilityEventMode = item.mode ?? 'notify';
+      const rawDeadline = item.deadlineMs ?? DEFAULT_BAIL_DEADLINE_MS;
+      const deadlineMs = Math.min(MAX_BAIL_DEADLINE_MS, Math.max(1, Math.floor(rawDeadline)));
+      map.set(item.name, {
+        name: item.name,
+        mode,
+        deadlineMs,
+        onTimeout: item.onTimeout ?? 'pass',
+      });
+    }
+  }
+  return map;
+}
+
+function checkSerializedSize(value: unknown): boolean {
+  if (value === undefined) return true;
+  try {
+    return UTF8.encode(JSON.stringify(value)).length <= SANDBOX_LIMITS.messageBytes;
+  } catch {
+    return false;
+  }
+}
 
 interface Provider {
   scope?: ModuleScope;
@@ -17,7 +75,8 @@ interface Provider {
   binding?: CapabilityBinding;
   contextual?: ReadonlySet<string>;
   interactive?: ReadonlySet<string>;
-  events?: ReadonlySet<string>;
+  apiVersion: number;
+  events?: ReadonlyMap<string, NormalizedEventDeclaration>;
   documentation?: CapabilityEffects['documentation'];
 }
 
@@ -26,6 +85,9 @@ interface EventSubscription {
   readonly capability: string;
   readonly event: string;
   readonly deliver: (payload: unknown) => void;
+  readonly handler?: CapabilityEventHandler;
+  readonly dispatchSandbox?: (payload: unknown, deadlineMs: number) => Promise<unknown>;
+  consecutiveTimeouts: number;
 }
 
 export interface ScopedCapability extends Provider {
@@ -47,11 +109,57 @@ export class CapabilityTable {
   constructor(
     storage: StorageDriver | undefined,
     private readonly onWithdraw: (name: string, providerId: string) => void,
+    private readonly onNotice?: (notice: KernelNotice) => void,
   ) {
     if (storage) this.#providers.set(STORAGE_CAPABILITY, {
-      value: createStorageCapability(storage), reads: new Set(['read']),
+      value: createStorageCapability(storage), reads: new Set(['read']), apiVersion: 1,
       documentation: { description: 'Read and conditionally write host-managed storage.' },
     });
+  }
+
+  validateRequirements(manifest: ModuleManifest): StageIssue[] {
+    const issues: StageIssue[] = [];
+    for (const [index, req] of (manifest.requires ?? []).entries()) {
+      const provider = this.#resolve(req.name);
+      if (!provider) continue;
+      const requiredVersion = req.apiVersion ?? 1;
+      if (requiredVersion !== provider.apiVersion) {
+        issues.push({
+          code: 'incompatible_capability_version',
+          location: `manifest.requires[${index}].apiVersion`,
+          message: `Capability "${req.name}" provides apiVersion ${provider.apiVersion}, but ${manifest.id} requires ${requiredVersion}`,
+        });
+      }
+      for (const eventName of req.intercepts ?? []) {
+        const decl = provider.events?.get(eventName);
+        if (!decl) {
+          issues.push({
+            code: 'unknown_intercept_event',
+            location: `manifest.requires[${index}].intercepts`,
+            message: `Capability "${req.name}" does not declare event "${eventName}"`,
+          });
+          continue;
+        }
+        if (decl.mode === 'notify') {
+          issues.push({
+            code: 'non_interceptable_event',
+            location: `manifest.requires[${index}].intercepts`,
+            message: `Event "${req.name}:${eventName}" is notify-only and cannot be intercepted`,
+          });
+        } else if (decl.mode === 'waterfall' && manifest.domain === 'sandboxed') {
+          issues.push({
+            code: 'sandbox_waterfall_disallowed',
+            location: `manifest.requires[${index}].intercepts`,
+            message: `Sandboxed module ${manifest.id} cannot intercept waterfall event "${req.name}:${eventName}"`,
+          });
+        }
+      }
+    }
+    return issues;
+  }
+
+  has(name: string): boolean {
+    return Boolean(this.#resolve(name));
   }
 
   inspect(): Record<string, string> {
@@ -185,24 +293,194 @@ export class CapabilityTable {
       this.onWithdraw(name, provider.scope!.manifest.id);
     };
 
-    const subscribe = (name: string, event: string, deliver: (payload: unknown) => void): Disposer => {
+    const subscribe = (
+      name: string,
+      event: string,
+      deliver: (payload: unknown) => void,
+      dispatchSandbox?: (payload: unknown, deadlineMs: number) => Promise<unknown>,
+      handler?: CapabilityEventHandler,
+    ): Disposer => {
       if (typeof event !== 'string' || !event || event.length > 128) {
         throw new Error('Invalid capability event name');
       }
       const provider = requireProvider(name);
-      if (provider.events && !provider.events.has(event)) {
+      const req = requires.find(requirement => requirement.name === name);
+      const requiredVersion = req?.apiVersion ?? 1;
+      if (requiredVersion !== provider.apiVersion) {
+        throw new Error(
+          `Capability "${name}" provides apiVersion ${provider.apiVersion}, but ${id} requires ${requiredVersion}`,
+        );
+      }
+      const decl = provider.events?.get(event);
+      if (provider.events && !decl) {
         throw new Error(`Capability "${name}" does not declare event "${event}"`);
       }
-      for (const existing of this.#subscriptions) {
-        if (existing.scope === scope && existing.capability === name && existing.event === event) {
-          return () => { this.#subscriptions.delete(existing); };
+      if (decl && (decl.mode === 'bail' || decl.mode === 'waterfall')) {
+        if (!req?.intercepts?.includes(event)) {
+          throw new Error(`${id} did not declare intercept permission for "${name}:${event}"`);
+        }
+        if (decl.mode === 'waterfall' && scope.manifest.domain === 'sandboxed') {
+          throw new Error(`Sandboxed module ${id} cannot subscribe to waterfall event "${name}:${event}"`);
         }
       }
-      const entry: EventSubscription = { scope, capability: name, event, deliver };
+      if (!handler) {
+        for (const existing of this.#subscriptions) {
+          if (existing.scope === scope && existing.capability === name && existing.event === event && !existing.handler) {
+            return () => { this.#subscriptions.delete(existing); };
+          }
+        }
+      }
+      const entry: EventSubscription = {
+        scope,
+        capability: name,
+        event,
+        deliver,
+        ...(handler ? { handler } : {}),
+        ...(dispatchSandbox ? { dispatchSandbox } : {}),
+        consecutiveTimeouts: 0,
+      };
       this.#subscriptions.add(entry);
       const dispose: Disposer = () => { this.#subscriptions.delete(entry); };
       scope.addCleanup(dispose);
       return dispose;
+    };
+
+    const onCapabilityEvent = <T = unknown, R = unknown>(
+      name: string,
+      event: string,
+      handler: CapabilityEventHandler<T, R>,
+    ): Disposer =>
+      subscribe(
+        name,
+        event,
+        payload => { void handler(payload as T); },
+        undefined,
+        handler as CapabilityEventHandler,
+      );
+
+    const dispatchCapabilityEvent = async <T = unknown, R = unknown>(
+      name: string,
+      event: string,
+      payload: T,
+    ): Promise<R | undefined> => {
+      scope.signal.throwIfAborted();
+      const provider = registered.get(name);
+      if (!provider || this.#providers.get(name) !== provider) {
+        throw new Error(`${id} is not the active provider of capability "${name}"`);
+      }
+      const decl = provider.events?.get(event);
+      if (!decl) {
+        throw new Error(`Capability "${name}" does not declare event "${event}"`);
+      }
+      const activeSubs = [...this.#subscriptions].filter(sub => {
+        if (sub.capability !== name || sub.event !== event) return false;
+        if (sub.scope.signal.aborted) {
+          this.#subscriptions.delete(sub);
+          return false;
+        }
+        return true;
+      });
+      if (decl.mode === 'notify') {
+        emitCapabilityEvent(name, event, payload);
+        return undefined;
+      }
+
+      if (decl.mode === 'waterfall') {
+        const trustedSubs = activeSubs.filter(
+          sub => sub.scope.manifest.domain === 'trusted' && typeof sub.handler === 'function',
+        );
+        const invokeAt = async (index: number, currentPayload: T): Promise<R | undefined> => {
+          if (index >= trustedSubs.length) return currentPayload as unknown as R;
+          const sub = trustedSubs[index];
+          if (sub.scope.signal.aborted || !this.#subscriptions.has(sub)) {
+            return invokeAt(index + 1, currentPayload);
+          }
+          let nextCalled = false;
+          const next = async (overridePayload?: T): Promise<R | undefined> => {
+            if (nextCalled) throw new Error(`Waterfall next() called multiple times in ${sub.scope.manifest.id}`);
+            nextCalled = true;
+            return invokeAt(index + 1, overridePayload !== undefined ? overridePayload : currentPayload);
+          };
+          return (await sub.handler!(currentPayload, next as (nextPayload?: unknown) => Promise<unknown>)) as R | undefined;
+        };
+        return invokeAt(0, payload);
+      }
+
+      // mode === 'bail': trusted first, then sandboxed, preserving subscription order within each domain.
+      const ordered = [
+        ...activeSubs.filter(sub => sub.scope.manifest.domain === 'trusted'),
+        ...activeSubs.filter(sub => sub.scope.manifest.domain === 'sandboxed'),
+      ];
+      const handleFailure = (sub: EventSubscription, timedOut: boolean): { bail: boolean; value?: R } => {
+        if (timedOut && sub.scope.manifest.domain === 'sandboxed') {
+          sub.consecutiveTimeouts += 1;
+          if (sub.consecutiveTimeouts >= MAX_CONSECUTIVE_TIMEOUTS) {
+            this.#subscriptions.delete(sub);
+            this.onNotice?.({
+              kind: 'sandbox-failure',
+              id: sub.scope.manifest.id,
+              message: `已自动退订 ${sub.scope.manifest.id} 对 ${name}:${event} 的拦截订阅（连续超时 ${MAX_CONSECUTIVE_TIMEOUTS} 次）`,
+            });
+          }
+        }
+        if (decl.onTimeout !== 'pass') {
+          return { bail: true, value: decl.onTimeout.bail as R };
+        }
+        return { bail: false };
+      };
+
+      for (const sub of ordered) {
+        if (sub.scope.signal.aborted || !this.#subscriptions.has(sub)) continue;
+        if (sub.scope.manifest.domain === 'trusted') {
+          if (!sub.handler) continue;
+          try {
+            const result = await sub.handler(payload);
+            if (result !== undefined) return result as R;
+          } catch {
+            const verdict = handleFailure(sub, false);
+            if (verdict.bail) return verdict.value;
+          }
+          continue;
+        }
+
+        // Sandboxed bail subscriber
+        if (!sub.dispatchSandbox) {
+          const verdict = handleFailure(sub, false);
+          if (verdict.bail) return verdict.value;
+          continue;
+        }
+        if (!checkSerializedSize(payload)) {
+          const verdict = handleFailure(sub, false);
+          if (verdict.bail) return verdict.value;
+          continue;
+        }
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let timedOut = false;
+        try {
+          const reply = await Promise.race([
+            sub.dispatchSandbox(payload, decl.deadlineMs),
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(() => {
+                timedOut = true;
+                reject(new Error(`Capability event bail timed out (${decl.deadlineMs}ms)`));
+              }, decl.deadlineMs);
+            }),
+          ]);
+          clearTimeout(timer);
+          if (!checkSerializedSize(reply)) {
+            const verdict = handleFailure(sub, false);
+            if (verdict.bail) return verdict.value;
+            continue;
+          }
+          sub.consecutiveTimeouts = 0;
+          if (reply !== undefined) return reply as R;
+        } catch {
+          clearTimeout(timer);
+          const verdict = handleFailure(sub, timedOut);
+          if (verdict.bail) return verdict.value;
+        }
+      }
+      return undefined;
     };
 
     const unsubscribe = (name: string, event: string) => {
@@ -245,6 +523,8 @@ export class CapabilityTable {
       subscribe,
       unsubscribe,
       emitCapabilityEvent,
+      onCapabilityEvent,
+      dispatchCapabilityEvent,
       provide: <T>(name: string, value: T, effects?: CapabilityEffects) => {
         scope.signal.throwIfAborted();
         if (!provides.includes(name)) throw new Error(`${id} did not declare provided capability "${name}"`);
@@ -256,13 +536,18 @@ export class CapabilityTable {
         const reads = effects?.reads ? new Set(effects.reads) : undefined;
         for (const method of effects?.writes ?? []) reads?.delete(method);
         const factory = scope.manifest.domain === 'trusted' && methodOf(value, 'forCaller');
+        const apiVersion = effects?.apiVersion ?? 1;
+        if (!Number.isInteger(apiVersion) || apiVersion < 1) {
+          throw new Error(`Invalid capability apiVersion for "${name}"`);
+        }
         const provider: Provider = {
           createHandle: factory ? caller => Reflect.apply(factory, value, [caller]) : undefined,
           writes: effects?.writes,
           scope, value, reads, binding: effects?.binding,
           contextual: effects?.contextual && new Set(effects.contextual),
           interactive: effects?.interactive && new Set(effects.interactive.filter(isSandboxMethod)),
-          events: effects?.events ? new Set(effects.events) : undefined,
+          apiVersion,
+          events: normalizeEventDeclarations(effects?.events),
           documentation: effects?.documentation,
         };
         registered.set(name, provider);
@@ -275,8 +560,14 @@ export class CapabilityTable {
         });
       },
       checkRequirements() {
-        for (const { name, optional } of requires) {
-          if (!optional && !resolve(name)) throw new Error(`Missing required capability "${name}" for ${id}`);
+        for (const { name, optional, apiVersion } of requires) {
+          const provider = resolve(name);
+          if (!optional && !provider) throw new Error(`Missing required capability "${name}" for ${id}`);
+          if (provider && apiVersion !== undefined && apiVersion !== provider.apiVersion) {
+            throw new Error(
+              `Capability "${name}" provides apiVersion ${provider.apiVersion}, but ${id} requires ${apiVersion}`,
+            );
+          }
         }
       },
       checkProviders() {

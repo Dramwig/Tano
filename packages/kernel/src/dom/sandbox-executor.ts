@@ -7,7 +7,7 @@ import { createKernelWorkerPrelude } from '../sandbox-glue/worker-prelude.js';
 import { createPackagePackets } from './package-packets.mjs';
 
 const levels = new Set<unknown>(['debug', 'info', 'warn', 'error']);
-type ResponseType = 'pong' | 'invoked';
+type ResponseType = 'pong' | 'invoked' | 'capability-event-reply';
 
 function callFrom(value: unknown): SandboxCall {
   if (!isRecord(value) || typeof value.name !== 'string') throw new Error('Invalid kernel request');
@@ -155,14 +155,17 @@ export function createSandboxExecutor(options: {
               ui?.update(parseFrameJson(message.payload, SANDBOX_LIMITS.uiMessageBytes));
               break;
             case 'pong':
-            case 'invoked': {
+            case 'invoked':
+            case 'capability-event-reply': {
               if (typeof message.id !== 'string') break;
               const entry = pending.get(message.id);
               if (!entry || entry.response !== message.type) break;
               clearTimeout(entry.timer);
               pending.delete(message.id);
               if (typeof message.error === 'string') entry.reject(new Error(message.error));
-              else entry.resolve(message.result);
+              else if (message.type === 'capability-event-reply') {
+                entry.resolve(message.hasResult ? message.result : undefined);
+              } else entry.resolve(message.result);
               break;
             }
             case 'call': {
@@ -203,6 +206,9 @@ export function createSandboxExecutor(options: {
         async probe() { return ui?.probe?.(SANDBOX_LIMITS.probeMs); },
         emitEvent(name, payload) { send({ type: 'event', name, payload }); },
         emitCapabilityEvent(capability, event, payload) { send({ type: 'capability-event', capability, event, payload }); },
+        dispatchCapabilityEvent(capability, event, payload, deadlineMs) {
+          return request('capability-event-reply', { type: 'capability-event-dispatch', capability, event, payload }, deadlineMs);
+        },
         terminate: () => close(false),
         dispose: () => close(true),
       };

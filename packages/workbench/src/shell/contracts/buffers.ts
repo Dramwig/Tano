@@ -142,3 +142,61 @@ export async function flushWorkbenchBuffers(
     cancelled,
   };
 }
+
+export interface BufferDeactivationPreflightOptions {
+  confirmFlush?: (
+    dirtyBuffers: readonly BufferDescriptor[],
+    moduleIds: readonly string[],
+  ) => Promise<boolean> | boolean;
+}
+
+/**
+ * Builds a kernel `beforeDeactivate` preflight hook backed by L1 buffer providers (ADR 0003 W35-04).
+ * Separates dirty/conflict checking and saving from unloading file handlers so a veto leaves
+ * all modules and contributions untouched.
+ */
+export function createBufferDeactivationPreflight(
+  getProvidersForModules: (moduleIds: readonly string[]) => readonly BufferProviderContribution[],
+  options: BufferDeactivationPreflightOptions = {},
+): (
+  moduleIds: readonly string[],
+) => Promise<{ readonly allow: true } | { readonly allow: false; readonly reason: string }> {
+  return async (moduleIds) => {
+    const providers = getProvidersForModules(moduleIds);
+    if (!providers.length) return { allow: true };
+
+    const allBuffers = listWorkbenchBuffers(providers);
+    const unresolvedConflicts = allBuffers.filter((item) => item.conflict);
+    if (unresolvedConflicts.length > 0) {
+      const names = unresolvedConflicts.map((item) => item.title || item.uri).join('、');
+      return {
+        allow: false,
+        reason: `存在尚未解决的冲突文档（${names}），已中止停用。`,
+      };
+    }
+
+    const dirtyBuffers = allBuffers.filter((item) => item.dirty);
+    if (dirtyBuffers.length > 0 && options.confirmFlush) {
+      const confirmed = await options.confirmFlush(dirtyBuffers, moduleIds);
+      if (!confirmed) {
+        return { allow: false, reason: '用户取消了保存，已保持所有模块运行。' };
+      }
+    }
+
+    const outcome = await flushWorkbenchBuffers(providers);
+    if (!outcome.allow) {
+      if (outcome.cancelled.length > 0) {
+        return { allow: false, reason: '用户取消了保存，已保持所有模块运行。' };
+      }
+      if (outcome.conflicts.length > 0) {
+        return { allow: false, reason: outcome.conflicts[0].summary };
+      }
+      return {
+        allow: false,
+        reason: outcome.failures[0]?.reason ?? '保存未完成，已中止停用。',
+      };
+    }
+
+    return { allow: true };
+  };
+}

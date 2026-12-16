@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import {
+  createBufferDeactivationPreflight,
   describeWorkbenchBufferConflict,
   flushWorkbenchBuffers,
   hasDirtyWorkbenchBuffer,
@@ -62,5 +63,51 @@ describe('workbench.buffers contract', () => {
     const outcome = await flushWorkbenchBuffers([broken]);
     expect(outcome.allow).toBe(false);
     expect(outcome.failures).toEqual([{ providerId: 'broken.provider', reason: 'Disk full' }]);
+  });
+
+  it('vetoes deactivation on user cancel, unresolved conflict, or save failure and allows clean save (W35-04)', async () => {
+    let dirty = true;
+    let conflict = false;
+    let flushMode: 'saved' | 'cancelled' | 'failed' = 'saved';
+    const provider: BufferProviderContribution = {
+      id: 'workspace.buffers',
+      schemes: ['file'],
+      list: () => [{ id: 'd1', uri: 'file:d1', title: 'Draft.md', dirty, conflict }],
+      isDirty: () => dirty,
+      flush: async () => {
+        if (flushMode === 'saved') {
+          dirty = false;
+          return { status: 'saved' };
+        }
+        if (flushMode === 'cancelled') return { status: 'cancelled' };
+        return { status: 'failed', reason: 'EACCES' };
+      },
+    };
+
+    // 1. User cancels confirmation
+    const cancelPreflight = createBufferDeactivationPreflight(() => [provider], {
+      confirmFlush: () => false,
+    });
+    expect(await cancelPreflight(['tano.workspace'])).toMatchObject({ allow: false });
+    expect(dirty).toBe(true);
+
+    // 2. Unresolved conflict vetoes even before flush
+    conflict = true;
+    const conflictPreflight = createBufferDeactivationPreflight(() => [provider]);
+    expect(await conflictPreflight(['tano.workspace'])).toMatchObject({ allow: false });
+    conflict = false;
+
+    // 3. Save failure vetoes
+    flushMode = 'failed';
+    const failPreflight = createBufferDeactivationPreflight(() => [provider]);
+    expect(await failPreflight(['tano.workspace'])).toEqual({ allow: false, reason: 'EACCES' });
+
+    // 4. Clean save allows deactivation
+    flushMode = 'saved';
+    const okPreflight = createBufferDeactivationPreflight(() => [provider], {
+      confirmFlush: () => true,
+    });
+    expect(await okPreflight(['tano.workspace'])).toEqual({ allow: true });
+    expect(dirty).toBe(false);
   });
 });

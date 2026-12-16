@@ -10,6 +10,7 @@ export interface FactoryModulesController {
   readonly version: Ref<number>;
   list(): readonly ListedFactoryModule[];
   setEnabled(id: string, enabled: boolean): Promise<void>;
+  retry?(id: string): Promise<void>;
 }
 
 function getStorage(storage?: Pick<Storage, 'getItem' | 'setItem'>): Pick<Storage, 'getItem' | 'setItem'> | undefined {
@@ -82,6 +83,10 @@ export function createFactoryModulesController(options: {
         await options.unload(id);
       }
       writeTrustedModulePreference(id, enabled, options.storage);
+      version.value++;
+    },
+    async retry(id: string) {
+      await options.load(id);
       version.value++;
     },
   };

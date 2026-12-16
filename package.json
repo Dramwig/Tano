@@ -44,6 +44,7 @@
     "plugin:charts": "node scripts/build/build-charts.mjs",
     "distro:digests": "node scripts/build/distro-digests.mjs",
     "distro:digests:check": "node scripts/build/distro-digests.mjs --check",
+    "distro:dump": "node scripts/distro/dump-distro.mjs",
     "test:native": "node scripts/dev/test-native.mjs",
     "check": "npm run features:check && npm run version:check && npm run demo:check && npm run emoji:check && npm run typecheck && npm test && npm run build && npm run mcp:build && npm run docs:check && npm run distro:digests:check && npm run boundary:check && npm run structure:check && npm run appearance:check",
     "mcp:build": "npm run build -w @tano/mcp",

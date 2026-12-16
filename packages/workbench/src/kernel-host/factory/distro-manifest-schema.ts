@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ExecutionDomain, ModuleOrigin } from '@tano/kernel';
+import { buildDependencyGraph, type ExecutionDomain, type ModuleOrigin } from '@tano/kernel';
 import {
   isValidDistroDigest,
   type DistroSandboxPackageFormat,
@@ -272,6 +272,27 @@ export function validateDistroManifest(manifest: DistroManifest): DistroManifest
         ...(entry.optional !== undefined && { optional: entry.optional }),
         ...(entry.sandboxLoader !== undefined && { sandboxLoader: entry.sandboxLoader }),
       }),
+    );
+  }
+
+  const graph = buildDependencyGraph(
+    normalizedModules.map((entry) => ({
+      id: entry.id,
+      domain: entry.domain ?? 'trusted',
+      requires: (entry.requires ?? []).map(normalizeDistroRequirement),
+      provides: entry.provides,
+    })),
+  );
+  if (graph.duplicateProviders.length > 0) {
+    const conflict = graph.duplicateProviders[0];
+    throw new Error(
+      `Duplicate capability provider in distribution ${manifest.id}: "${conflict.capability}" provided by ${conflict.providers.join(', ')}`,
+    );
+  }
+  if (graph.cycles.length > 0) {
+    const cycle = graph.cycles[0];
+    throw new Error(
+      `Blocking dependency cycle in distribution ${manifest.id}: ${cycle.path}`,
     );
   }
 

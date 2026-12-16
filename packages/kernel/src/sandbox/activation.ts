@@ -13,7 +13,12 @@ export function activateSandbox(
   onFailure: (error: unknown) => void,
   interactive: Readonly<Record<string, readonly string[]>> = {},
   subscriptions?: {
-    subscribe: (name: string, event: string, deliver: (payload: unknown) => void) => void;
+    subscribe: (
+      name: string,
+      event: string,
+      deliver: (payload: unknown) => void,
+      dispatch?: (payload: unknown, deadlineMs: number) => Promise<unknown>,
+    ) => void;
     unsubscribe: (name: string, event: string) => void;
   },
 ) {
@@ -47,11 +52,21 @@ export function activateSandbox(
       if (request.kind === 'capability') return callCapability(request.name, request.method, request.args);
       if (request.kind === 'subscribe') {
         if (!subscriptions) throw new Error('Capability event subscriptions are unavailable');
-        subscriptions.subscribe(request.name, request.event, payload => {
-          if (!terminated && !scope.signal.aborted) {
-            sandbox.emitCapabilityEvent?.(request.name, request.event, payload);
-          }
-        });
+        subscriptions.subscribe(
+          request.name,
+          request.event,
+          payload => {
+            if (!terminated && !scope.signal.aborted) {
+              sandbox.emitCapabilityEvent?.(request.name, request.event, payload);
+            }
+          },
+          sandbox.dispatchCapabilityEvent
+            ? async (payload, deadlineMs) => {
+                if (terminated || scope.signal.aborted) return undefined;
+                return sandbox.dispatchCapabilityEvent!(request.name, request.event, payload, deadlineMs);
+              }
+            : undefined,
+        );
         return null;
       }
       if (request.kind === 'unsubscribe') {
