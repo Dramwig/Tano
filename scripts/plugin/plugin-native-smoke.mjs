@@ -128,7 +128,9 @@ try {
   await page.locator('.plugin-center:not(.plugin-center-sidebar)').getByRole('button', { name: '查看GitHub 议题导入详情', exact: true }).press('Enter');
   await expect(page.locator('.plugin-detail-page')).toBeVisible();
   await page.locator('.plugin-detail-page').getByRole('button', { name: '权限', exact: true }).click();
-  await page.getByRole('button', { name: '授权此版本运行', exact: true }).click();
+  // The importer now ships with the distro. Its service connection still needs explicit authorization.
+  await expect(page.locator('.plugin-detail-page')).toContainText('随应用提供，无需单独授权');
+  await expect(page.getByRole('button', { name: '授权此版本运行', exact: true })).toHaveCount(0);
   await closePluginDetails(page);
   const connection = page.locator('details[aria-label="插件服务连接"]');
   const expandConnections = async () => {
