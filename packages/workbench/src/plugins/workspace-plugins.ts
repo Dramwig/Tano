@@ -20,7 +20,7 @@ import { factorySandboxPlugin } from './system';
 import {
   distroEntryEnabledByDefault,
   findDistroSandboxModule,
-} from '../kernel-host/factory/distro-manifest';
+} from '../kernel-host/factory/distro-manifest-schema';
 import {
   migrateFactorySandboxModulesForWorkspace,
   readFactorySandboxStates,

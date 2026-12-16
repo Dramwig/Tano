@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { isFeatureEnabled } from '../../features';
 import {
+  getDefaultDistroManifest,
+  getDefaultFactoryModuleLoaders,
   resolveDistroModules,
   resolveDistroPlatform,
-  tanoFactoryModuleLoaders,
-  tanoWorkbenchDistroManifest,
   type DistroManifest,
-} from '../../kernel-host/factory/distro-manifest';
+} from '../../kernel-host/factory/distro-manifest-schema';
 import type { WorkbenchContributionRegistry } from './registry';
 import { shellContribution } from './shell-contribution';
 import type { FactoryContributionContext } from './types';
@@ -22,7 +22,7 @@ const bootstrapped = new WeakMap<WorkbenchContributionRegistry, Promise<void>>()
 export function registerFactoryContributions(
   registry: WorkbenchContributionRegistry,
   context: FactoryContributionContext,
-  manifest: DistroManifest = tanoWorkbenchDistroManifest,
+  manifest: DistroManifest = getDefaultDistroManifest(),
 ): Promise<void> {
   const existing = bootstrapped.get(registry);
   if (existing) return existing;
@@ -47,7 +47,7 @@ export function registerFactoryContributions(
 
   const task = (async () => {
     for (const entry of resolved) {
-      const load = tanoFactoryModuleLoaders[entry.id];
+      const load = getDefaultFactoryModuleLoaders()[entry.id];
       if (!load) continue;
       const group = await load();
       const contributions = group.create(context);

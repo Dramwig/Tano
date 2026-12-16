@@ -5,7 +5,7 @@ import {
   findDistroSandboxModule,
   listDistroPluginV2Modules,
   listDistroSystemPluginIds,
-} from '../kernel-host/factory/distro-manifest';
+} from '../kernel-host/factory/distro-manifest-schema';
 
 /**
  * Factory sandboxed system plugin IDs derived directly from `tanoWorkbenchDistroManifest`.

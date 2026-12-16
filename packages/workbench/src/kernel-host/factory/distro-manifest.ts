@@ -2,7 +2,19 @@
 import type { PluginManifest } from '@tano/protocol';
 import {
   DISTRO_MANIFEST_VERSION,
+  FACTORY_CAPABILITY_NAMES,
   distroEntryDomain,
+  findDistroSandboxModule,
+  getDefaultDistroManifest,
+  getDefaultFactoryModuleLoaders,
+  listDistroPluginV2Modules,
+  listDistroSandboxModules,
+  listDistroSystemPluginIds,
+  listDistroTrustedModules,
+  registerDefaultDistro,
+  resolveDefaultDistroManifest,
+  resolveDistroPlatform,
+  tanoBaseDistroManifest,
   validateDistroManifest,
   type DistroManifest,
   type DistroModuleEntry,
@@ -16,10 +28,22 @@ import {
 export {
   CAPABILITY_NAME_RE,
   DISTRO_MANIFEST_VERSION,
+  FACTORY_CAPABILITY_NAMES,
   distroEntryDomain,
   distroEntryEnabledByDefault,
+  findDistroSandboxModule,
+  getDefaultDistroManifest,
+  getDefaultFactoryModuleLoaders,
+  listDistroPluginV2Modules,
+  listDistroSandboxModules,
+  listDistroSystemPluginIds,
+  listDistroTrustedModules,
   normalizeDistroRequirement,
+  registerDefaultDistro,
+  resolveDefaultDistroManifest,
   resolveDistroModules,
+  resolveDistroPlatform,
+  tanoBaseDistroManifest,
   validateDistroManifest,
   type DistroCapabilityRequirement,
   type DistroManifest,
@@ -28,7 +52,9 @@ export {
   type DistroResolutionEnv,
   type DistroSandboxPackageFormat,
   type DistroSandboxPackageLoader,
+  type FactoryModuleLoaders,
   type LoadedDistroSandboxPackage,
+  type RegisteredDefaultDistro,
 } from './distro-manifest-schema';
 export {
   createKernelDistroSandboxLoader,
@@ -46,7 +72,6 @@ import { version } from '../../../package.json';
 import { featureChannel } from '../../features';
 import type {
   FactoryContributionDefinition,
-  WorkbenchContributions,
 } from '../../shell/contributions/types';
 import chartsManifest from '../../plugins/charts/manifest.json';
 import kanbanManifest from '../../plugins/kanban/manifest.json';
@@ -77,34 +102,6 @@ import pinnedDigests from './distro-digests.json';
 /** Build-time pinned SHA-256 digests; a bundle that drifts from its pin refuses to load. */
 const pinned = (id: keyof typeof pinnedDigests.digests): string => pinnedDigests.digests[id];
 
-export const FACTORY_CAPABILITY_NAMES = {
-  tabViews: 'workbench.factory.tab-views',
-  fileHandlers: 'workbench.factory.file-handlers',
-  resources: 'workbench.resources',
-  buffers: 'workbench.buffers',
-  sidebarItems: 'workbench.factory.sidebar-items',
-  headerItems: 'workbench.factory.header-items',
-  topbarItems: 'workbench.factory.topbar-items',
-  viewToolbarItems: 'workbench.view-toolbar',
-  viewStatusItems: 'workbench.view-status',
-  viewActionItems: 'workbench.view-actions',
-  agentTools: 'workbench.agent-tools',
-  documentToolItems: 'workbench.factory.document-tools',
-  commands: 'workbench.factory.commands',
-  commandSources: 'workbench.factory.command-sources',
-  settingsPages: 'workbench.factory.settings-pages',
-  settingSections: 'workbench.factory.setting-sections',
-  settings: 'workbench.factory.settings',
-  regions: 'workbench.factory.regions',
-  services: 'workbench.factory.services',
-  uiTreeProviders: 'workbench.factory.ui-tree',
-} as const satisfies Record<keyof WorkbenchContributions, string>;
-
-export function resolveDistroPlatform(native: boolean, mobile: boolean): DistroPlatform {
-  if (mobile) return 'mobile';
-  return native ? 'desktop' : 'web';
-}
-
 function appearanceModule(
   id: keyof typeof pinnedDigests.digests,
   preview: PluginManifest,
@@ -125,19 +122,6 @@ function appearanceModule(
 }
 
 const cap = FACTORY_CAPABILITY_NAMES;
-
-/**
- * Workspace-less base distribution manifest (L0 + L1 only, ADR 0003 D1/W3/D11):
- * root manifest with zero file-workspace or document modules.
- */
-export const tanoBaseDistroManifest: DistroManifest = validateDistroManifest({
-  manifestVersion: DISTRO_MANIFEST_VERSION,
-  id: 'tano.base-workbench',
-  name: 'Tano Base Workbench (Workspace-less)',
-  version,
-  shell: ['tano.workbench'],
-  modules: [],
-});
 
 export const tanoBaseDistroComposed: ComposedDistro = composeDistro(tanoBaseDistroManifest, []);
 
@@ -832,67 +816,6 @@ export const tanoWorkbenchDistroComposed: ComposedDistro = composeDistro(
  */
 export const tanoWorkbenchDistroManifest: DistroManifest = tanoWorkbenchDistroComposed.manifest;
 
-/** Returns all factory sandboxed entries declared in the distribution manifest. */
-export function listDistroSandboxModules(
-  manifest: DistroManifest = tanoWorkbenchDistroManifest,
-  env?: DistroResolutionEnv,
-): readonly DistroModuleEntry[] {
-  const entries = env
-    ? manifest.modules.filter((entry) => {
-        if (entry.platforms && !entry.platforms.includes(env.platform)) return false;
-        if (entry.localWorkspaceOnly && env.onlineWorkspace) return false;
-        if (entry.feature && env.isFeatureEnabled && !env.isFeatureEnabled(entry.feature)) return false;
-        return true;
-      })
-    : manifest.modules;
-  return entries.filter((entry) => distroEntryDomain(entry) === 'sandboxed');
-}
-
-/** Returns all factory trusted entries declared in the distribution manifest. */
-export function listDistroTrustedModules(
-  manifest: DistroManifest = tanoWorkbenchDistroManifest,
-  env?: DistroResolutionEnv,
-): readonly DistroModuleEntry[] {
-  const entries = env
-    ? manifest.modules.filter((entry) => {
-        if (entry.platforms && !entry.platforms.includes(env.platform)) return false;
-        if (entry.localWorkspaceOnly && env.onlineWorkspace) return false;
-        if (entry.feature && env.isFeatureEnabled && !env.isFeatureEnabled(entry.feature)) return false;
-        return true;
-      })
-    : manifest.modules;
-  return entries.filter((entry) => distroEntryDomain(entry) === 'trusted');
-}
-
-/** Returns factory sandboxed Plugin V2 entries (e.g. word-preview, presentation-preview, excalidraw). */
-export function listDistroPluginV2Modules(
-  manifest: DistroManifest = tanoWorkbenchDistroManifest,
-  env?: DistroResolutionEnv,
-): readonly DistroModuleEntry[] {
-  return listDistroSandboxModules(manifest, env).filter(
-    (entry) => entry.sandboxLoader?.format === 'plugin-v2',
-  );
-}
-
-/** Returns IDs of system factory sandboxed plugins (default enabled, toggleable, cannot uninstall). */
-export function listDistroSystemPluginIds(
-  manifest: DistroManifest = tanoWorkbenchDistroManifest,
-): readonly string[] {
-  return listDistroPluginV2Modules(manifest)
-    .filter((entry) => Boolean(entry.sandboxLoader?.system))
-    .map((entry) => entry.id);
-}
-
-/** Finds a factory sandboxed entry by module ID. */
-export function findDistroSandboxModule(
-  id: string,
-  manifest: DistroManifest = tanoWorkbenchDistroManifest,
-): DistroModuleEntry | undefined {
-  return manifest.modules.find(
-    (entry) => entry.id === id && distroEntryDomain(entry) === 'sandboxed',
-  );
-}
-
 /**
  * Minimal dev-channel distribution overlay: loads only the workbench shell and Markdown editor
  * on top of `tano.base-workbench` (ADR 0003 D11 / W35-13).
@@ -964,7 +887,7 @@ export const tanoFactoryModuleLoaders: Readonly<
     import('../../ui-tree/inspector/contribution').then((m) => m.uiTreeInspectorContribution),
 });
 
-export function resolveDefaultDistroManifest(): DistroManifest {
+function resolveTanoDistroManifest(): DistroManifest {
   if (featureChannel === 'dev') {
     const queryDistro =
       typeof window !== 'undefined'
@@ -977,3 +900,9 @@ export function resolveDefaultDistroManifest(): DistroManifest {
   }
   return tanoWorkbenchDistroManifest;
 }
+
+registerDefaultDistro({
+  manifest: tanoWorkbenchDistroManifest,
+  moduleLoaders: tanoFactoryModuleLoaders,
+  resolveManifest: resolveTanoDistroManifest,
+});

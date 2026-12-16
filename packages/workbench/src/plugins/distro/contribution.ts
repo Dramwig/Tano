@@ -35,7 +35,7 @@ export const pluginsContribution: FactoryContributionDefinition = {
           breadcrumbPages() {
             const pages = store.marketplaceBreadcrumb;
             if (!pages.length) return [{ id: 'market', label: t('市场'), icon: Store, current: true }];
-            return pages.map((page, index) => index === 0 ? { ...page, icon: Store } : page);
+            return pages.map((page: Record<string, unknown>, index: number) => index === 0 ? { ...page, icon: Store } : page);
           },
         },
       },
@@ -232,5 +232,5 @@ export const pluginsContribution: FactoryContributionDefinition = {
       },
     }],
   }),
-  activate: ({ store }) => store.attachPluginsRuntime((deps) => createWorkspacePluginsState(deps)),
+  activate: ({ store }) => store.attachPluginsRuntime(createWorkspacePluginsState),
 };

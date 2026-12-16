@@ -3,6 +3,7 @@ import type { CapabilityCaller, ModuleContext, SandboxExecutor, SandboxInstance,
 import { createConversationSession, createConversationChrome, registerConversationChrome,
   sampleConversation, sampleUser, sampleReply } from '../../assistant/conversation';
 import type { Pinia } from 'pinia';
+import { registerDefaultConversationFactory } from '../kernel/client-kernel';
 import { createOverlayLayout, createViewOverlay } from './overlay';
 
 const id = 'agent.chat';
@@ -122,3 +123,5 @@ export function createClientConversation(doc: Document, enable: () => Promise<vo
   }
   return { wrapExecutor, provide };
 }
+
+registerDefaultConversationFactory(createClientConversation);

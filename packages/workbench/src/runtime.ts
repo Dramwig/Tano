@@ -183,7 +183,7 @@ export interface WorkbenchExtensions {
    * Optional server compatibility verdict. The About page merges it with the
    * native updater into a single "Version & updates" status.
    */
-  updateAdvisory?: import('./updates/update-view').UpdateAdvisorySource;
+  updateAdvisory?: import('./shell/contracts/updates').UpdateAdvisorySource;
   historyView?: Component;
   readonly historyEnabled?: boolean;
   refresh(): Promise<unknown>;

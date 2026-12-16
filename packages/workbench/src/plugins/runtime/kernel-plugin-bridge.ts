@@ -25,13 +25,13 @@ import {
   type CapabilityBridge,
 } from '../../kernel-host/factory/capability-bridge';
 import { pluginApplicationStorage } from '../catalog/packages';
-import { distroEntryDomain, tanoWorkbenchDistroManifest } from '../../kernel-host/factory/distro-manifest';
+import { distroEntryDomain, getDefaultDistroManifest } from '../../kernel-host/factory/distro-manifest-schema';
 
 const TANO_SERVICE_PREFIX = 'tano.service.';
 
 /** Finds a factory trusted module declaring the capability, even while it is not loaded. */
 function findFactoryTrustedProvider(targetId: string, serviceName: string) {
-  for (const entry of tanoWorkbenchDistroManifest.modules) {
+  for (const entry of getDefaultDistroManifest().modules) {
     if (distroEntryDomain(entry) !== 'trusted') continue;
     for (const capability of entry.provides ?? []) {
       if ((entry.id === targetId && capability === serviceName) || capability === `${targetId}.${serviceName}`) {

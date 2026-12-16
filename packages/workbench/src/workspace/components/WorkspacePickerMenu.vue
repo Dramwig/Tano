@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { inject, onBeforeUnmount, ref, toRefs, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, toRefs, watch } from 'vue';
+import { getActivePinia } from 'pinia';
 import {
   ArrowDownToLine,
   Check,
@@ -21,7 +22,6 @@ import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import { mobile } from '../../platform/platform';
-import { useSshStore } from '../../ssh/store';
 import { useWorkbenchContributions } from '../../shell/contributions/registry';
 import OpenWorkspaceIcon from '../../shell/components/sidebar/OpenWorkspaceIcon.vue';
 import WorkspaceMenuLayout from '../../shell/components/sidebar/WorkspaceMenuLayout.vue';
@@ -60,7 +60,7 @@ const {
 const { shortcutHint } = toRefs(prefs);
 const { workspaceDropdownContextMenu, openWorkspaceEntryContextMenu } = toRefs(treeMenus);
 const { commandPaletteOpened, recyclePanel } = toRefs(modals);
-const ssh = useSshStore();
+const ssh = computed(() => (getActivePinia() as { _s?: Map<string, unknown> } | undefined)?._s?.get('ssh') as { available?: boolean; openConnectModal?: () => void } | undefined);
 const contributions = useWorkbenchContributions();
 const sshEnabled = isFeatureEnabled('sshRemoteWorkspace');
 const syncArbitrator = useWorkspaceSyncArbitrator();
@@ -319,7 +319,7 @@ const visibleRecent = () =>
                   store.isDemo ? t('最近工作空间') : t('本地工作区')
                 }}</span>
                 <button
-                  v-if="!store.isDemo && !mobile && ssh.available"
+                  v-if="!store.isDemo && !mobile && ssh?.available"
                   ref="sourceTrigger"
                   type="button"
                   class="workspace-recent-open"
@@ -377,7 +377,7 @@ const visibleRecent = () =>
                     @click="
                       sourceMenu = false;
                       workspaceMenu = false;
-                      ssh.openConnectModal();
+                      ssh?.openConnectModal?.();
                     "
                   >
                     <Server :size="14" /><span>{{ t('连接 SSH 服务器…') }}</span>

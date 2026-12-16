@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-import { watch } from 'vue';
+import { defineAsyncComponent, watch } from 'vue';
 import { EDITOR_INPUT_RULES_CAPABILITY, parsePluginInputRules } from '@tano/protocol';
 import { appearanceText } from '../../appearance/frontmatter-text';
 import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import { useWorkbenchContributions, type FactoryContributionDefinition } from '../../shell/contributions';
+import { loadingComponent } from '../../shell/loading-component';
 import { createDocumentOutlineProvider } from '../../ui-tree/providers/document-provider';
 import DocumentInspector from '../components/DocumentInspector.vue';
 import DocumentLoading from '../components/DocumentLoading.vue';
@@ -27,6 +28,15 @@ import {
 import MarkdownEditorTopbarTools from './MarkdownEditorTopbarTools.vue';
 import MarkdownPane from './MarkdownPane.vue';
 import { createMarkdownSettingsContributions } from './settings';
+
+const CapabilityExample = defineAsyncComponent(() => import('../../workspace/components/CapabilityExample.vue'));
+const BlockExample = defineAsyncComponent(() => import('../../settings/components/examples/BlockExample.vue'));
+const SettingExample = defineAsyncComponent(() => import('../../settings/components/examples/SettingExample.vue'));
+const DiffDialog = defineAsyncComponent(() => import('../components/review/DiffDialog.vue'));
+const DocumentHistoryPanel = loadingComponent(
+  () => import('../components/review/DocumentHistoryPanel.vue'),
+  'document',
+);
 
 export const markdownEditorContribution: FactoryContributionDefinition = {
   id: 'editor.markdown',
@@ -71,6 +81,11 @@ export const markdownEditorContribution: FactoryContributionDefinition = {
       { id: 'document-loading', component: DocumentLoading },
       { id: 'empty-editor', component: EmptyEditor },
       { id: 'editor-tools', component: MarkdownEditorTopbarTools },
+      { id: 'capability-example', component: CapabilityExample },
+      { id: 'block-example', component: BlockExample },
+      { id: 'setting-example', component: SettingExample },
+      { id: 'diff-dialog', component: DiffDialog },
+      { id: 'document-history-panel', component: DocumentHistoryPanel },
     ],
     viewToolbarItems: [
       { id: 'markdown-reveal', get label() { return t('光标展开源码'); } },

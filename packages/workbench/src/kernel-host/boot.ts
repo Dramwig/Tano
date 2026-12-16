@@ -3,7 +3,9 @@ import { createKernel, parseSandboxPackage, type Disposer, type ModuleOrigin, ty
 import {
   distroEntryDomain,
   distroEntryEnabledByDefault,
+  resolveDefaultDistroManifest,
   resolveDistroModules,
+  resolveDistroPlatform,
   type DistroManifest,
 } from './factory/distro-manifest-schema';
 import type { WindowControls } from '@tano/kernel/dom';
@@ -15,7 +17,6 @@ import type { WorkbenchKernelBridge } from '../runtime';
 import { useWorkbenchContributions, type FactoryContributionContext } from '../shell/contributions';
 import { createBufferDeactivationPreflight } from '../shell/contracts/buffers';
 import { useWorkbenchStore } from '../shell/contracts/workbench-store';
-import { resolveDefaultDistroManifest, resolveDistroPlatform } from './factory/distro-manifest';
 import {
   createFactoryModulesController,
   isTrustedDistroModuleEnabled,
@@ -309,8 +310,8 @@ export async function bootKernelWorkbench(
           const ws = store.workspace;
           if (!ws) return '';
           const moduleFiles = ws.files
-            .filter((entry) => entry.kind === 'file' && (entry.path.startsWith('.tano/modules/') || entry.path === '.tano/plugins.tano.json'))
-            .map((entry) => `${entry.path}:${entry.contentHash ?? entry.modified ?? ''}`)
+            .filter((entry: { kind: string; path: string }) => entry.kind === 'file' && (entry.path.startsWith('.tano/modules/') || entry.path === '.tano/plugins.tano.json'))
+            .map((entry: { path: string; contentHash?: string; modified?: number }) => `${entry.path}:${entry.contentHash ?? entry.modified ?? ''}`)
             .sort()
             .join('|');
           return `${ws.id}::${moduleFiles}`;

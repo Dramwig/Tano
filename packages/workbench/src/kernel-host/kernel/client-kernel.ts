@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { AGENT_SUITE_ID, createKernel, type ModuleApproval, type RecoveryCopy, type SandboxedModulePackage } from '@tano/kernel';
+import { AGENT_SUITE_ID, createKernel, type ModuleApproval, type ModuleContext, type RecoveryCopy, type SandboxExecutor, type SandboxedModulePackage } from '@tano/kernel';
 import type { WindowControls } from '@tano/kernel/dom';
 import type { Workspace, WorkspaceAdapter } from '@tano/protocol';
 import { t } from '../../i18n/i18n';
@@ -8,8 +8,33 @@ import type { WorkbenchKernelBridge } from '../../runtime';
 import type { OpenDocument } from '../../shell/contracts/workbench-session';
 import { useWorkbenchStore } from '../../shell/contracts/workbench-store';
 import { factoryAgentSuite } from '../agent-suite';
-import { createClientConversation } from '../sandbox-workbench/conversation';
 import { createSandboxWorkbench } from '../sandbox-workbench';
+
+export interface ClientConversationHost {
+  wrapExecutor(executor: SandboxExecutor): SandboxExecutor;
+  provide(ctx: ModuleContext, pinia: Pinia): void;
+  dispose?(): void;
+}
+
+export type ClientConversationFactory = (
+  doc: Document,
+  enable: () => Promise<void>,
+  restore: () => Promise<void>,
+) => ClientConversationHost;
+
+let defaultConversationFactory: ClientConversationFactory | undefined;
+
+export function registerDefaultConversationFactory(factory: ClientConversationFactory): void {
+  defaultConversationFactory = factory;
+}
+
+function createNoopConversation(): ClientConversationHost {
+  return {
+    wrapExecutor: (executor) => executor,
+    provide: () => {},
+    dispose: () => {},
+  };
+}
 import { createApprovalPresenter } from './approval';
 import { checkSandboxModule } from './preflight';
 import { createKernelRepository } from './repository';
@@ -28,7 +53,7 @@ export function createClientKernel(
   });
   const chrome = createKernelHostChrome(document, restoreAgent);
   const workbenchContributions = createSandboxWorkbench(document);
-  const conversation = createClientConversation(document, async () => {
+  const conversation = (defaultConversationFactory ?? createNoopConversation)(document, async () => {
     const result = await kernel.enableFactorySeed('agent.chat');
     if (!result.ok) throw new Error(result.error);
   }, () => kernel.disableFactorySeed('agent.chat'));

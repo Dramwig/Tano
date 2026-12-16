@@ -5,7 +5,7 @@ import {
   listDistroPluginV2Modules,
   type DistroManifest,
   type DistroModuleEntry,
-} from '../../kernel-host/factory/distro-manifest';
+} from '../../kernel-host/factory/distro-manifest-schema';
 import type { PluginStorage } from '../runtime/cache-storage';
 import type { PluginKernelTrustManager } from './authorization-migration';
 

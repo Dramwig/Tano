@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { bundledObjectPlugins, type PluginManifest, type PluginPackage } from '@tano/protocol';
-import { listDistroPluginV2Modules } from '../../kernel-host/factory/distro-manifest';
+import { listDistroPluginV2Modules } from '../../kernel-host/factory/distro-manifest-schema';
 
 /** Catalog metadata is separate from the portable plugin manifest. */
 export interface PluginCatalogEntry {

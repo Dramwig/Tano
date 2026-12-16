@@ -35,7 +35,7 @@ import {
   isDataTablePath,
 } from '@tano/protocol';
 import { demoFiles } from './demo/demo';
-import { isAssistantFile, validAssistantDestination } from '../assistant/context/files';
+import { isAssistantFile, validAssistantDestination } from '@tano/protocol/assistant-files';
 
 import { mobile, native } from '../platform/platform';
 export { native };

@@ -5,7 +5,7 @@ const { window, document } = useWindowContext();
 import { isElement, isNode } from '@tano/editor/dom-realm';
 import ShortcutHint from '@tano/editor/shortcut-hint';
 import { getActivePinia } from 'pinia';
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { shortcutLabel } from '../navigation/shortcuts';
 import { featureDefinitions } from '@tano/editor/runtime';
 import type { DocumentFeature } from '@tano/editor/runtime';
@@ -16,8 +16,12 @@ import { useWorkbenchContributions } from '../contributions/registry';
 const capabilityExampleComponent = computed(() =>
   getActivePinia() ? useWorkbenchContributions().get('regions', 'capability-example')?.component : undefined,
 );
-const BlockExample = defineAsyncComponent(() => import('../../settings/components/examples/BlockExample.vue'));
-const SettingExample = defineAsyncComponent(() => import('../../settings/components/examples/SettingExample.vue'));
+const blockExampleComponent = computed(() =>
+  getActivePinia() ? useWorkbenchContributions().get('regions', 'block-example')?.component : undefined,
+);
+const settingExampleComponent = computed(() =>
+  getActivePinia() ? useWorkbenchContributions().get('regions', 'setting-example')?.component : undefined,
+);
 
 // Mount once per workbench. Delegation also covers menus teleported to body.
 // Controls opt in with data-tooltip and optional data-tooltip-shortcut (Mod+I).
@@ -249,13 +253,24 @@ onBeforeUnmount(() => {
       @mousedown="(blockExample || settingExample) && $event.preventDefault()">
       <span v-if="!example && !blockExample && !settingExample">{{ label }}</span>
       <span v-if="shortcut" class="app-tooltip-shortcut"><ShortcutHint :label="shortcut" /></span>
-      <SettingExample v-if="settingExample" :key="settingExample" :setting="settingExample" />
+      <component
+        :is="settingExampleComponent"
+        v-if="settingExample && settingExampleComponent"
+        :key="settingExample"
+        :setting="settingExample"
+      />
       <component
         :is="capabilityExampleComponent"
         v-else-if="example && capabilityExampleComponent"
         :feature="example"
       />
-      <BlockExample v-else-if="blockExample" :command="blockExample" :value="blockValue" :label="label" />
+      <component
+        :is="blockExampleComponent"
+        v-else-if="blockExample && blockExampleComponent"
+        :command="blockExample"
+        :value="blockValue"
+        :label="label"
+      />
     </div>
   </Teleport>
 </template>

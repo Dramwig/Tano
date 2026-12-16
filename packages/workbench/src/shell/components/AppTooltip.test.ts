@@ -2,6 +2,8 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, type App } from 'vue';
+import BlockExample from '../../settings/components/examples/BlockExample.vue';
+import SettingExample from '../../settings/components/examples/SettingExample.vue';
 import CapabilityExample from '../../workspace/components/CapabilityExample.vue';
 import { useWorkbenchContributions } from '../contributions/registry';
 import AppTooltip from './AppTooltip.vue';
@@ -87,8 +89,10 @@ beforeEach(() => {
   document.body.append(root, button);
   const pinia = createPinia();
   setActivePinia(pinia);
-  useWorkbenchContributions(pinia).registerPoint('workspace', 'regions', [
+  useWorkbenchContributions(pinia).registerPoint('editor.markdown', 'regions', [
     { id: 'capability-example', component: CapabilityExample },
+    { id: 'block-example', component: BlockExample },
+    { id: 'setting-example', component: SettingExample },
   ]);
   app = createApp(AppTooltip);
   app.use(pinia);

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-import { defineAsyncComponent } from 'vue';
 import type { FileEntry } from '@tano/protocol';
 import { documentDirty } from '../../documents/document-session';
 import DocumentFileIcon from '../../documents/components/DocumentFileIcon.vue';
@@ -14,20 +13,13 @@ import {
   type FactoryContributionDefinition,
   type PaneContentContext,
 } from '../../shell/contributions';
-import { loadingComponent } from '../../shell/loading-component';
+import { useWorkspaceStore } from '../../stores/workspace';
 import { createSidebarFilesProvider } from '../../ui-tree/providers/sidebar-files-provider';
 import CapabilitySyntax from '../components/CapabilitySyntax.vue';
 import WorkspaceDeletionSettings from '../components/WorkspaceDeletionSettings.vue';
 import WorkspaceGeneralSettings from '../components/WorkspaceGeneralSettings.vue';
 import WorkspaceIcon from '../components/WorkspaceIcon.vue';
 import WorkspacePickerMenu from '../components/WorkspacePickerMenu.vue';
-
-const CapabilityExample = defineAsyncComponent(() => import('../components/CapabilityExample.vue'));
-const DiffDialog = defineAsyncComponent(() => import('../../documents/components/review/DiffDialog.vue'));
-const DocumentHistoryPanel = loadingComponent(
-  () => import('../../documents/components/review/DocumentHistoryPanel.vue'),
-  'document',
-);
 
 export const WORKSPACE_CAPABILITY_NAMES = {
   session: 'workspace.session',
@@ -38,7 +30,7 @@ export const WORKSPACE_CAPABILITY_NAMES = {
   search: 'workspace.search',
 } as const;
 
-export const workspaceContribution: FactoryContributionDefinition = {
+export const workspaceContribution: FactoryContributionDefinition<ReturnType<typeof useWorkspaceStore>> = {
   id: 'workspace',
   provides: Object.values(WORKSPACE_CAPABILITY_NAMES),
   create: ({ store }) => ({
@@ -99,12 +91,9 @@ export const workspaceContribution: FactoryContributionDefinition = {
       { id: 'workspace-general-settings', component: WorkspaceGeneralSettings },
       { id: 'workspace-deletion-settings', component: WorkspaceDeletionSettings },
       { id: 'capability-syntax', component: CapabilitySyntax },
-      { id: 'capability-example', component: CapabilityExample },
       { id: 'workspace-icon', component: WorkspaceIcon },
       { id: 'resource-icon', component: ResourceIcon },
       { id: 'document-file-icon', component: DocumentFileIcon },
-      { id: 'diff-dialog', component: DiffDialog },
-      { id: 'document-history-panel', component: DocumentHistoryPanel },
     ],
     uiTreeProviders: [
       {

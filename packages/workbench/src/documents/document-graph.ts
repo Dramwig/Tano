@@ -7,7 +7,7 @@ import {
 } from '@tano/protocol';
 import type { FileEntry, WorkspaceRelation } from '@tano/protocol';
 import type { DocumentLink } from '@tano/editor/document-links';
-import { resolveWikiLink } from '../objects/wiki-links';
+import { resolveWikiLink } from '@tano/editor/content-references';
 
 export const GRAPH_TAB_ID = 'view:graph';
 export interface GraphNode {

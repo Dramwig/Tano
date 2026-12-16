@@ -111,9 +111,7 @@ export const assistantContribution: FactoryContributionDefinition = {
         })
         .catch(() => {});
     }
-    const detachBridge = store.attachAssistantBridge((deps) =>
-      createWorkspaceAssistantBridge(deps),
-    );
+    const detachBridge = store.attachAssistantBridge(createWorkspaceAssistantBridge);
     return () => {
       disposed = true;
       stopLiveBridge?.();

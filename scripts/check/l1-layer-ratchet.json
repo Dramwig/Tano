@@ -69,12 +69,6 @@
     "shell/components/toolbar/EditorToolbar.vue": [
       "documents/components/menus/TextStyleMenu"
     ],
-    "shell/contributions/types.ts": [
-      "stores/workspace"
-    ],
-    "shell/loading-component.ts": [
-      "files/components/PreviewSkeleton"
-    ],
     "shell/use-workbench.ts": [
       "stores/workspace"
     ]

@@ -179,10 +179,10 @@ export function attachPlansPeriodicBridge(
           store.report(reason);
           return { opened: false, path: result.path, conflict: Boolean(result.conflict), reason };
         }
-        let file = store.workspace?.files.find((entry) => entry.kind === 'file' && entry.id === result.fileId);
+        let file = store.workspace?.files.find((entry: { kind: string; id: string }) => entry.kind === 'file' && entry.id === result.fileId);
         if (!file && typeof store.refresh === 'function') {
           await store.refresh();
-          file = store.workspace?.files.find((entry) => entry.kind === 'file' && entry.id === result.fileId);
+          file = store.workspace?.files.find((entry: { kind: string; id: string }) => entry.kind === 'file' && entry.id === result.fileId);
         }
         if (file) {
           await store.openFile(file);

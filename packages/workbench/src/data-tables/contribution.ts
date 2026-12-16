@@ -74,7 +74,7 @@ export const dataTablesContribution: FactoryContributionDefinition = {
     }],
   }),
   activate: ({ pinia, store }, moduleCtx) => {
-    const detachController = store.attachDataTables((ctx) => createDataTableController(ctx));
+    const detachController = store.attachDataTables(createDataTableController);
     const runtime = useWorkbenchRuntime(pinia);
     const { queryCapability, listCapability } = createDataTablesCapabilities(
       createStoreDataTableCapabilitiesHost(

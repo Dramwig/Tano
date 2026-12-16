@@ -40,10 +40,10 @@ import {
 } from './capability-bridge';
 import {
   FACTORY_CAPABILITY_NAMES,
+  getDefaultDistroManifest,
+  getDefaultFactoryModuleLoaders,
   resolveDistroPlatform,
-  tanoFactoryModuleLoaders,
-  tanoWorkbenchDistroManifest,
-} from './distro-manifest';
+} from './distro-manifest-schema';
 
 type ContributionPoint = keyof WorkbenchContributions;
 
@@ -238,9 +238,9 @@ export function createFactoryModuleLoader(
       });
     }
   } else {
-    const manifest = validateDistroManifest(options.manifest ?? tanoWorkbenchDistroManifest);
+    const manifest = validateDistroManifest(options.manifest ?? getDefaultDistroManifest());
     manifestVersion = manifest.version;
-    const loaders = options.loaders ?? tanoFactoryModuleLoaders;
+    const loaders = options.loaders ?? getDefaultFactoryModuleLoaders();
     const platform = resolveDistroPlatform(context.native, context.mobile);
     const resolved = resolveDistroModules(manifest, {
       platform,

@@ -5,10 +5,10 @@ import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import {
   distroEntryDomain,
+  getDefaultDistroManifest,
   listDistroTrustedModules,
   resolveDistroPlatform,
-  tanoWorkbenchDistroManifest,
-} from '../../kernel-host/factory/distro-manifest';
+} from '../../kernel-host/factory/distro-manifest-schema';
 import {
   isTrustedDistroModuleEnabled,
   resolveFactoryModulesController,
@@ -48,7 +48,7 @@ const modules = computed(() => {
         active: item.active,
       }));
   }
-  return listDistroTrustedModules(tanoWorkbenchDistroManifest, {
+  return listDistroTrustedModules(getDefaultDistroManifest(), {
     platform: platform.value,
     isFeatureEnabled: (feature) => isFeatureEnabled(feature as never),
   })

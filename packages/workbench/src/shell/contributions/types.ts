@@ -14,6 +14,7 @@ import type {
   FileEntry,
   PluginJson,
   ReferenceTarget,
+  Workspace,
 } from '@tano/protocol';
 import type { Component, ObjectDirective, Ref, ShallowRef } from 'vue';
 import type { AttachmentService } from '../contracts/attachments';
@@ -51,7 +52,6 @@ import type { SettingsPage, WorkbenchView, WorkbenchViewTab } from '../../runtim
 import type { SettingsSnapshot } from '../../settings/settings-window';
 import type { SettingsSectionDefinition, TrustedSettingDefinition } from '../../settings/registry';
 import type { DocumentTab, ObjectRecord, OpenDocument } from '../contracts/workbench-session';
-import type { useWorkspaceStore } from '../../stores/workspace';
 import type { UiTreeSubtreeProvider } from '../../ui-tree/registry';
 import type { WorkbenchUiTreeBindingDeps } from '../../ui-tree/workbench-binding';
 import type { TrustedAssistantToolsProvider } from './assistant-tools';
@@ -510,24 +510,26 @@ export interface FactoryConversationProvider {
   provide(ctx: ModuleContext, pinia: Pinia): void;
 }
 
-export interface FactoryContributionContext {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export interface FactoryContributionContext<TStore = any> {
   pinia: Pinia;
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: TStore;
   native: boolean;
   mobile: boolean;
   /** Optional host-provided conversation capability binder for sandbox chat views. */
   conversation?: FactoryConversationProvider;
 }
 
-export interface FactoryContributionDefinition {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export interface FactoryContributionDefinition<TStore = any> {
   id: string;
   /** Capability names this trusted module provides (registered inside `activate` via `moduleCtx.provide`). */
   provides?: readonly string[];
   /** Additional capability requirements (including optional sandbox services `tano.service.<id>.<name>`). */
   requires?: readonly (string | { readonly name: string; readonly optional?: boolean })[];
-  create(context: FactoryContributionContext): WorkbenchContributionGroup['contributions'] | undefined;
+  create(context: FactoryContributionContext<TStore>): WorkbenchContributionGroup['contributions'] | undefined;
   activate?(
-    context: FactoryContributionContext,
+    context: FactoryContributionContext<TStore>,
     moduleCtx?: FactoryCapabilityContext,
   ): void | (() => void | Promise<void>);
 }

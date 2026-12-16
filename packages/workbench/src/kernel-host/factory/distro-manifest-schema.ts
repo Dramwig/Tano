@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { buildDependencyGraph, type ExecutionDomain, type ModuleOrigin } from '@tano/kernel';
+import { version } from '../../../package.json';
+import type { FactoryContributionDefinition, WorkbenchContributions } from '../../shell/contributions/types';
 import {
   isValidDistroDigest,
   type DistroSandboxPackageFormat,
@@ -325,4 +327,136 @@ export function resolveDistroModules(
       return leftOrder !== rightOrder ? leftOrder - rightOrder : left.index - right.index;
     })
     .map(({ entry }) => entry);
+}
+
+export const FACTORY_CAPABILITY_NAMES = {
+  tabViews: 'workbench.factory.tab-views',
+  fileHandlers: 'workbench.factory.file-handlers',
+  resources: 'workbench.resources',
+  buffers: 'workbench.buffers',
+  sidebarItems: 'workbench.factory.sidebar-items',
+  headerItems: 'workbench.factory.header-items',
+  topbarItems: 'workbench.factory.topbar-items',
+  viewToolbarItems: 'workbench.view-toolbar',
+  viewStatusItems: 'workbench.view-status',
+  viewActionItems: 'workbench.view-actions',
+  agentTools: 'workbench.agent-tools',
+  documentToolItems: 'workbench.factory.document-tools',
+  commands: 'workbench.factory.commands',
+  commandSources: 'workbench.factory.command-sources',
+  settingsPages: 'workbench.factory.settings-pages',
+  settingSections: 'workbench.factory.setting-sections',
+  settings: 'workbench.factory.settings',
+  regions: 'workbench.factory.regions',
+  services: 'workbench.factory.services',
+  uiTreeProviders: 'workbench.factory.ui-tree',
+} as const satisfies Record<keyof WorkbenchContributions, string>;
+
+export function resolveDistroPlatform(native: boolean, mobile: boolean): DistroPlatform {
+  if (mobile) return 'mobile';
+  return native ? 'desktop' : 'web';
+}
+
+/**
+ * Workspace-less base distribution manifest (L0 + L1 only, ADR 0003 D1/W3/D11):
+ * root manifest with zero file-workspace or document modules.
+ */
+export const tanoBaseDistroManifest: DistroManifest = validateDistroManifest({
+  manifestVersion: DISTRO_MANIFEST_VERSION,
+  id: 'tano.base-workbench',
+  name: 'Tano Base Workbench (Workspace-less)',
+  version,
+  shell: ['tano.workbench'],
+  modules: [],
+});
+
+export type FactoryModuleLoaders = Readonly<
+  Record<string, () => Promise<FactoryContributionDefinition>>
+>;
+
+export interface RegisteredDefaultDistro {
+  manifest: DistroManifest;
+  moduleLoaders: FactoryModuleLoaders;
+  resolveManifest?: () => DistroManifest;
+}
+
+let registeredDefaultDistro: RegisteredDefaultDistro | undefined;
+
+export function registerDefaultDistro(distro: RegisteredDefaultDistro): void {
+  registeredDefaultDistro = distro;
+}
+
+export function getDefaultDistroManifest(): DistroManifest {
+  return registeredDefaultDistro?.manifest ?? tanoBaseDistroManifest;
+}
+
+export function getDefaultFactoryModuleLoaders(): FactoryModuleLoaders {
+  return registeredDefaultDistro?.moduleLoaders ?? {};
+}
+
+export function resolveDefaultDistroManifest(): DistroManifest {
+  return registeredDefaultDistro?.resolveManifest
+    ? registeredDefaultDistro.resolveManifest()
+    : getDefaultDistroManifest();
+}
+
+/** Returns all factory sandboxed entries declared in the distribution manifest. */
+export function listDistroSandboxModules(
+  manifest: DistroManifest = getDefaultDistroManifest(),
+  env?: DistroResolutionEnv,
+): readonly DistroModuleEntry[] {
+  const entries = env
+    ? manifest.modules.filter((entry) => {
+        if (entry.platforms && !entry.platforms.includes(env.platform)) return false;
+        if (entry.localWorkspaceOnly && env.onlineWorkspace) return false;
+        if (entry.feature && env.isFeatureEnabled && !env.isFeatureEnabled(entry.feature)) return false;
+        return true;
+      })
+    : manifest.modules;
+  return entries.filter((entry) => distroEntryDomain(entry) === 'sandboxed');
+}
+
+/** Returns all factory trusted entries declared in the distribution manifest. */
+export function listDistroTrustedModules(
+  manifest: DistroManifest = getDefaultDistroManifest(),
+  env?: DistroResolutionEnv,
+): readonly DistroModuleEntry[] {
+  const entries = env
+    ? manifest.modules.filter((entry) => {
+        if (entry.platforms && !entry.platforms.includes(env.platform)) return false;
+        if (entry.localWorkspaceOnly && env.onlineWorkspace) return false;
+        if (entry.feature && env.isFeatureEnabled && !env.isFeatureEnabled(entry.feature)) return false;
+        return true;
+      })
+    : manifest.modules;
+  return entries.filter((entry) => distroEntryDomain(entry) === 'trusted');
+}
+
+/** Returns factory sandboxed Plugin V2 entries (e.g. word-preview, presentation-preview, excalidraw). */
+export function listDistroPluginV2Modules(
+  manifest: DistroManifest = getDefaultDistroManifest(),
+  env?: DistroResolutionEnv,
+): readonly DistroModuleEntry[] {
+  return listDistroSandboxModules(manifest, env).filter(
+    (entry) => entry.sandboxLoader?.format === 'plugin-v2',
+  );
+}
+
+/** Returns IDs of system factory sandboxed plugins (default enabled, toggleable, cannot uninstall). */
+export function listDistroSystemPluginIds(
+  manifest: DistroManifest = getDefaultDistroManifest(),
+): readonly string[] {
+  return listDistroPluginV2Modules(manifest)
+    .filter((entry) => Boolean(entry.sandboxLoader?.system))
+    .map((entry) => entry.id);
+}
+
+/** Finds a factory sandboxed entry by module ID. */
+export function findDistroSandboxModule(
+  id: string,
+  manifest: DistroManifest = getDefaultDistroManifest(),
+): DistroModuleEntry | undefined {
+  return manifest.modules.find(
+    (entry) => entry.id === id && distroEntryDomain(entry) === 'sandboxed',
+  );
 }
