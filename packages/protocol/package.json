@@ -18,6 +18,7 @@
     "./assistant-structures": "./src/domain/assistant/assistant-structures.ts",
     "./assistant-tasks": "./src/domain/assistant/assistant-tasks.ts",
     "./distro": "./src/modules/distro.ts",
+    "./execution": "./src/execution/index.ts",
     "./features": "./src/features.ts",
     "./frontmatter": "./src/files/frontmatter.ts",
     "./markdown-file-metadata": "./src/files/markdown-file-metadata.ts",
