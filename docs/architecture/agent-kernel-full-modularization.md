@@ -6,7 +6,7 @@
 | --- | --- |
 | 状态 | 进行中（2026-12-15 核实；M1–M6b、F0、第一方模块 M1–M3 与 P1–P3/P5/P6、宿主缺口 G1–G5 均已落地：外壳含 `composables/` 全隔离、客户端单一内核启动路径、插件与模块单一运行态、出厂受信与沙箱模块统一发行版清单、通用模块 `provides` 及受信 ↔ 沙箱能力桥；`tano.ui-tree-inspector` 已拆出，浏览器端冷启动已取证；剩余桌面端冷启动取证、兼容代理移除与 M7 `agentKernel` 开关移除） |
 | 范围 | 公共 Core（`Tano`）；`Tano-cloud` 作为消费方与协作适配方遵循本契约 |
-| 关系 | 延伸 [ADR 0001：Agent-Native 软件内核](agent-native-kernel.md)，细化并取代其与全插件化目标冲突的过渡表述；后续“通用工作台底座”方向见 [ADR 0003](workbench-platform.md)（提议） |
+| 关系 | 延伸 [ADR 0001：Agent-Native 软件内核](agent-native-kernel.md)，细化并取代其与全插件化目标冲突的过渡表述；后续“通用工作台底座”方向见 [ADR 0003](workbench-platform.md)（已接受） |
 
 ## 背景
 
