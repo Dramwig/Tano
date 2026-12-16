@@ -22,6 +22,7 @@ export function createTanoWorkerCompatSource(
     .map((req) => req.name)
     .filter(
       (name) =>
+        name === 'tano.runtime' ||
         name === 'tano.documents.read' ||
         name === 'tano.objects.read' ||
         name === 'tano.relations.read',
@@ -150,7 +151,7 @@ const __tanoCompat = (() => {
       read: fileId => callCap('tano.documents.read', 'read', { fileId }),
       write: (fileId, content, baseHash) => callCap('tano.documents.write', 'write', { fileId, content, baseHash }),
       edit: (fileId, edits, baseHash) => callCap('tano.documents.write', 'edit', { fileId, edits, baseHash }),
-      create: (path, content) => callCap('tano.documents.write', 'create', { path, content }),
+      create: (path, content, options) => callCap('tano.documents.write', 'create', options === undefined ? { path, content } : { path, content, options }),
       move: (fileId, destination, baseHash) => callCap('tano.documents.move', 'move', { fileId, destination, baseHash }),
       trash: (fileId, baseHash) => callCap('tano.documents.trash', 'trash', { fileId, baseHash }),
       open: fileId => callCap('tano.documents.read', 'open', { fileId }),
@@ -292,12 +293,17 @@ const __tanoCompat = (() => {
     if (kind === 'ui-tree-provide') {
       const provider = uiTreeProviders.get(name);
       if (!provider) throw new Error('插件视图 UI 树提供者尚未注册');
-      return await provider.provideChildren();
+      return await provider.provideChildren(payload?.context);
     }
     if (kind === 'ui-tree-act') {
       const provider = uiTreeProviders.get(name);
       if (!provider || typeof provider.executeAction !== 'function') throw new Error('插件视图 UI 树提供者未实现 executeAction');
-      return await provider.executeAction(payload?.nodeId ?? '', payload?.action ?? '', payload?.args ?? {});
+      return await provider.executeAction(
+        payload?.nodeId ?? '',
+        payload?.action ?? '',
+        payload?.args ?? {},
+        payload?.context,
+      );
     }
     const handler = kind === 'command' ? commands.get(name) : kind === 'message' ? viewMessages.get(name) : actions.get(name);
     if (!handler) throw new Error('插件处理函数尚未注册');

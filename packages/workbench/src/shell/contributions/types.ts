@@ -1,14 +1,50 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Pinia } from 'pinia';
 import type {
+  CapabilityEffects,
+  CapabilityHandleFactory,
+  ModuleContext,
+} from '@tano/kernel';
+import type {
   AssistantSource,
   AssistantTranscriptionRequest,
   CommentKind,
   CommentThread,
   FileEntry,
+  PluginJson,
   ReferenceTarget,
 } from '@tano/protocol';
 import type { Component, ObjectDirective, Ref, ShallowRef } from 'vue';
+import type {
+  BufferConflictDescription,
+  BufferDescriptor,
+  BufferFlushResult,
+  BufferProviderContribution,
+} from '../contracts/buffers';
+import type { ResourceSchemeContribution } from '../contracts/resources';
+
+export type {
+  BufferConflictDescription,
+  BufferDescriptor,
+  BufferFlushResult,
+  BufferProviderContribution,
+  ResourceSchemeContribution,
+};
+
+export interface ViewSlotContribution {
+  readonly id: string;
+  readonly component: Component;
+  readonly order?: number;
+  matches?(context: PaneContentContext): boolean;
+}
+
+export interface AgentToolContribution {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly parameters?: Record<string, unknown>;
+  execute(input: Record<string, unknown>): Promise<unknown> | unknown;
+}
 import type { SettingsPage, WorkbenchView, WorkbenchViewTab } from '../../runtime';
 import type { SettingsSnapshot } from '../../settings/settings-window';
 import type { SettingsSectionDefinition, TrustedSettingDefinition } from '../../settings/registry';
@@ -16,6 +52,7 @@ import type { DocumentTab, ObjectRecord, OpenDocument } from '../../stores/works
 import type { useWorkspaceStore } from '../../stores/workspace';
 import type { UiTreeSubtreeProvider } from '../../ui-tree/registry';
 import type { WorkbenchUiTreeBindingDeps } from '../../ui-tree/workbench-binding';
+import type { TrustedAssistantToolsProvider } from './assistant-tools';
 import type { WorkbenchContributionRegistry } from './registry';
 import type { WorkbenchCommandsDeps } from '../navigation/use-workbench-commands';
 import type { WorkbenchCommand } from '../navigation/command-palette';
@@ -308,19 +345,89 @@ export interface WorkbenchAssistantService {
   preloadPanel(): Promise<void>;
 }
 
-export type WorkbenchServiceContribution =
+export interface WorkbenchTemplatesService {
+  readonly id: 'templates';
+  readonly libraryComponent: Component;
+  readonly thumbnailComponent: Component;
+  orderedBuiltinTemplates(): readonly unknown[];
+  filterTemplates(templates: readonly unknown[], category: string, query: string): readonly unknown[];
+  templateInfo(template: unknown): { category: string; description: string; tone: string };
+  templateStructureLabel(template: unknown): string;
+  documentStarter(kind: 'meeting' | 'weekly' | 'todo', workspaceName: string): string;
+  templateStarterBody(content: string): string;
+  list(request?: { source?: 'all' | 'builtin' | 'workspace'; shape?: 'page' | 'pages' | 'folder' }): Promise<{
+    templates: Array<{
+      id: string;
+      name: string;
+      shape: 'page' | 'pages' | 'folder';
+      source: 'builtin' | 'workspace';
+      variables: string[];
+    }>;
+  }>;
+  render(request: {
+    templateId?: string;
+    content?: string;
+    variables?: Record<string, string>;
+    weekStart?: 'monday' | 'sunday';
+    now?: string;
+  }): Promise<{
+    content: string;
+    templateId?: string;
+    variables: string[];
+    unresolved: string[];
+  }>;
+  registerVariableProvider(provider: {
+    readonly id: string;
+    readonly names?: readonly string[];
+    resolve(
+      name: string,
+      arg: string | undefined,
+      context: {
+        readonly date: Date;
+        readonly now: Date;
+        readonly weekStart: 'monday' | 'sunday';
+        readonly variables: Readonly<Record<string, string>>;
+        readonly templateId?: string;
+      },
+    ): string | undefined | Promise<string | undefined>;
+  }): () => void;
+  listVariableProviders(): readonly string[];
+}
+
+export interface WorkbenchCustomService {
+  readonly id: string;
+  readonly [key: string]: unknown;
+}
+
+export type KnownWorkbenchServiceContribution =
   | WorkbenchUpdatesService
   | WorkbenchSuggestionsService
   | WorkbenchPlansService
   | WorkbenchPluginsService
-  | WorkbenchAssistantService;
+  | WorkbenchAssistantService
+  | WorkbenchTemplatesService;
+
+export type WorkbenchServiceContribution =
+  | KnownWorkbenchServiceContribution
+  | WorkbenchCustomService;
 
 export interface WorkbenchContributions {
   tabViews: TabViewContribution;
   fileHandlers: FileHandlerContribution;
+  resources: ResourceSchemeContribution;
+  buffers: BufferProviderContribution;
   sidebarItems: NavigationItem;
   headerItems: NavigationItem;
   topbarItems: TopbarItem;
+  /** General view toolbar slot (`workbench.view-toolbar`), superseding `documentToolItems`. */
+  viewToolbarItems: NavigationItem;
+  /** General pane view status slot (`workbench.view-status`). */
+  viewStatusItems: ViewSlotContribution;
+  /** General pane view action menu slot (`workbench.view-actions`). */
+  viewActionItems: ViewSlotContribution;
+  /** General agent tool contributions (`workbench.agent-tools`). */
+  agentTools: AgentToolContribution | TrustedAssistantToolsProvider;
+  /** @deprecated Use `viewToolbarItems` (`workbench.view-toolbar`). */
   documentToolItems: NavigationItem;
   commands: CommandContribution;
   commandSources: CommandSource;
@@ -339,15 +446,68 @@ export interface WorkbenchContributionGroup {
   contributions: { [K in keyof WorkbenchContributions]?: readonly WorkbenchContributions[K][] };
 }
 
+export interface FactoryCapabilitySandboxExposure {
+  readonly enabled: true;
+  readonly approvalSummary: string;
+  readonly parameters?: Record<string, unknown>;
+  readonly returns?: Record<string, unknown>;
+  invoke(
+    payload: PluginJson,
+    caller: { readonly moduleId: string; readonly origin: string; readonly pathScopes?: readonly string[] },
+  ): Promise<PluginJson | void> | PluginJson | void;
+}
+
+export interface FactoryCapabilityEffects extends CapabilityEffects {
+  /**
+   * Optional opt-in exposure to sandboxed modules (`usesServices`).
+   * Capabilities are closed to sandboxed modules by default.
+   */
+  readonly sandbox?: FactoryCapabilitySandboxExposure;
+}
+
+export interface FactoryCapabilityContext extends Omit<ModuleContext, 'provide'> {
+  provide<T>(
+    name: string,
+    impl: CapabilityHandleFactory<T> | T,
+    effects?: FactoryCapabilityEffects,
+  ): void;
+  /** Calls a sandboxed Plugin V2 service declared in `requires` (with timeout & payload size bounds). */
+  callSandboxService<T = PluginJson>(
+    targetModuleId: string,
+    serviceName: string,
+    payload?: PluginJson,
+    options?: { readonly timeoutMs?: number; readonly maxPayloadBytes?: number },
+  ): Promise<T>;
+  /** Returns whether a sandboxed Plugin V2 service is currently available. */
+  isSandboxServiceAvailable(targetModuleId: string, serviceName: string): boolean;
+  /** Lists currently available sandbox module IDs providing `serviceName`. */
+  listSandboxServiceProviders?(serviceName: string): readonly string[];
+  /** Subscribes to availability changes for sandbox service providers. */
+  onSandboxServiceProvidersChanged?(listener: () => void): () => void;
+}
+
+export interface FactoryConversationProvider {
+  provide(ctx: ModuleContext, pinia: Pinia): void;
+}
+
 export interface FactoryContributionContext {
   pinia: Pinia;
   store: ReturnType<typeof useWorkspaceStore>;
   native: boolean;
   mobile: boolean;
+  /** Optional host-provided conversation capability binder for sandbox chat views. */
+  conversation?: FactoryConversationProvider;
 }
 
 export interface FactoryContributionDefinition {
   id: string;
+  /** Capability names this trusted module provides (registered inside `activate` via `moduleCtx.provide`). */
+  provides?: readonly string[];
+  /** Additional capability requirements (including optional sandbox services `tano.service.<id>.<name>`). */
+  requires?: readonly (string | { readonly name: string; readonly optional?: boolean })[];
   create(context: FactoryContributionContext): WorkbenchContributionGroup['contributions'] | undefined;
-  activate?(context: FactoryContributionContext): void | (() => void | Promise<void>);
+  activate?(
+    context: FactoryContributionContext,
+    moduleCtx?: FactoryCapabilityContext,
+  ): void | (() => void | Promise<void>);
 }

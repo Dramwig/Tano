@@ -16,7 +16,17 @@ import type { PluginManifest, PluginMode, PluginPackage, Workspace, WorkspaceAda
 import { canManageWorkspacePlugins, loadPluginPolicy, savePluginRule, saveWorkspacePersonalPluginPolicy } from './catalog/policy';
 import type { PluginPolicySnapshot } from './catalog/policy';
 import { PluginPackageCache, type PluginPackageRepository } from './catalog/packages';
-import { systemPlugin } from './system';
+import { factorySandboxPlugin } from './system';
+import {
+  distroEntryEnabledByDefault,
+  findDistroSandboxModule,
+} from '../kernel-host/factory/distro-manifest';
+import {
+  migrateFactorySandboxModulesForWorkspace,
+  readFactorySandboxStates,
+  setFactorySandboxModuleEnabled,
+  writeFactorySandboxStates,
+} from './kernel/factory-sandbox-migration';
 import {
   installUserPlugin,
   readUserPlugins,
@@ -48,6 +58,8 @@ export interface MarketplaceBreadcrumbPage {
 export interface InstalledObjectPlugin {
   /** Product-owned registration; never copied from untrusted package metadata. */
   system?: boolean;
+  /** True when backed by a factory sandboxed entry in `tanoWorkbenchDistroManifest`. */
+  factory?: boolean;
   /** Where the active plugin installation originates. */
   scope?: PluginInstallScope;
   /** True when a workspace rule shadows a user-scoped plugin with the same ID. */
@@ -90,12 +102,15 @@ export class WorkspacePluginHost {
   private readonly trustManager: PluginKernelTrustManager;
   private shared: PluginPolicySnapshot | null = null;
   private workspaceId = '';
+  private factoryIds: readonly string[];
   constructor(
     private registry = objectTypeRegistry,
     storage?: Pick<Storage, 'getItem' | 'setItem'>,
     private principal = 'device',
     private systemIds: readonly string[] = [],
+    factoryIds?: readonly string[],
   ) {
+    this.factoryIds = factoryIds ? [...new Set([...systemIds, ...factoryIds])] : [...systemIds];
     const memory = new Map<string, string>();
     this.storage =
       storage ??
@@ -219,7 +234,9 @@ export class WorkspacePluginHost {
     expectedAuthorization?: string,
     options?: { allWorkspaces?: boolean },
   ) {
-    if (this.systemIds.includes(id)) throw new Error('系统插件无需单独授权，请使用启用或停用');
+    if (this.systemIds.includes(id) || this.factoryIds.includes(id)) {
+      throw new Error('系统插件无需单独授权，请使用启用或停用');
+    }
     if (workspace !== this.workspaceId) throw new Error('工作区已切换');
     const rule = this.shared?.policy.plugins.find(row => row.manifest.id === id);
     if (rule) {
@@ -262,6 +279,11 @@ export class WorkspacePluginHost {
     }
   }
   private lastResolvedUserManifests = new Map<string, PluginManifest>();
+  /** Shared workspace rule governing a non-system factory sandboxed module, if any. */
+  private factoryWorkspaceRule(id: string): WorkspacePluginRule | undefined {
+    if (!this.shared?.snapshot || this.systemIds.includes(id)) return undefined;
+    return this.shared.policy.plugins.find(row => row.manifest.id === id);
+  }
   personalCodePluginPolicy(): WorkspacePersonalPluginPolicy {
     return this.shared?.policy.personalCodePlugins ?? 'allow';
   }
@@ -290,10 +312,32 @@ export class WorkspacePluginHost {
       })),
     });
 
+    // One-time idempotent migration for factory sandboxed modules (Word preview, Presentation
+    // preview, Excalidraw) from pre-F0 preferences / workspace rules / user plugins.
+    const factoryMigration = this.factoryIds.length
+      ? migrateFactorySandboxModulesForWorkspace({
+          storage: this.storage,
+          principal: this.principal,
+          workspaceId: workspace.id,
+          policy: shared.snapshot ? shared.policy : null,
+          userPlugins: resolvedUserPlugins.map(({ record, pkg }) => ({
+            id: record.id,
+            enabled: record.enabled,
+            integrity: record.integrity,
+            authorizedIntegrity: record.authorizedIntegrity,
+            settings: record.settings,
+            manifest: pkg.manifest,
+          })),
+          trustManager: this.trustManager,
+        })
+      : { alreadyMigrated: true, migratedIds: [], states: {} };
+    const factoryStates = factoryMigration.states;
+    const factoryIdSet = new Set(this.factoryIds);
+
     const plugins: InstalledObjectPlugin[] = shared.snapshot
       ? await Promise.all(
           shared.policy.plugins
-            .filter(rule => !retiredSystemPlugin(rule.manifest.id) && !this.systemIds.includes(rule.manifest.id))
+            .filter(rule => !retiredSystemPlugin(rule.manifest.id) && !factoryIdSet.has(rule.manifest.id))
             .map(async rule => {
               let manifest = rule.manifest;
               if (rule.manifest.appearance?.iconRefs?.length && rule.integrity) {
@@ -318,12 +362,12 @@ export class WorkspacePluginHost {
             }),
         )
       : this.read(workspace.id)
-          .filter(item => !retiredSystemPlugin(item.manifest.id) && !this.systemIds.includes(item.manifest.id))
+          .filter(item => !retiredSystemPlugin(item.manifest.id) && !factoryIdSet.has(item.manifest.id))
           .map(item => ({ ...item, scope: 'workspace' as const }));
     const workspaceById = new Map(plugins.map(item => [item.manifest.id, item]));
     const canUseGlobalAuth = canManageWorkspacePlugins(adapter, workspace) && personalPolicy === 'allow';
     for (const { record, pkg } of resolvedUserPlugins) {
-      if (retiredSystemPlugin(record.id) || this.systemIds.includes(record.id)) continue;
+      if (retiredSystemPlugin(record.id) || factoryIdSet.has(record.id)) continue;
       const shadowed = workspaceById.get(record.id);
       if (shadowed) {
         // Workspace rules (including mode: 'disabled') always take precedence over user-scope plugins.
@@ -366,15 +410,53 @@ export class WorkspacePluginHost {
         },
       });
     }
-    for (const id of this.systemIds) {
-      const { pkg, integrity } = await systemPlugin(id);
+    for (const id of this.factoryIds) {
+      const isSystem = this.systemIds.includes(id);
+      const saved = factoryStates[id];
+      // Non-system factory modules (e.g. Excalidraw) stay governed by the shared workspace rule:
+      // required / disabled are enforced for every member and shared settings and path scopes
+      // come from `.tano/plugins.tano.json`. The rule's manifest and digest are ignored because
+      // the code always comes from the application's own distro bundle.
+      const governing = isSystem ? undefined : this.factoryWorkspaceRule(id);
+      const distroEntry = findDistroSandboxModule(id);
+      const defaultEnabled = distroEntry ? distroEntryEnabledByDefault(distroEntry) : false;
+      // A workspace can already have the F0 marker when a formerly imported theme ships.
+      // Preserve only the old selection, never user-supplied bytes or authorization.
+      const preview = distroEntry?.sandboxLoader?.pluginManifest;
+      const previous = !saved && preview?.manifestVersion === 1 && preview.appearance
+        ? governing
+          ? preferences[id]?.enabled
+          : resolvedUserPlugins.find(({ record, pkg }) =>
+              record.id === id && pkg.manifest.manifestVersion === 1 && pkg.manifest.appearance,
+            )?.record.enabled
+        : undefined;
+      const enabled = isSystem
+        ? (saved?.enabled ?? preferences[id]?.enabled ?? true)
+        : governing?.mode === 'required'
+          ? true
+          : governing?.mode === 'disabled'
+            ? false
+            : (saved?.enabled ?? previous ?? (governing ? governing.mode === 'recommended' : defaultEnabled));
+      // On-demand factory sandboxed modules remain lazy when disabled and not governed by a
+      // workspace rule, so cold startup never parses their multi-megabyte bundles.
+      if (!isSystem && !enabled && !governing) continue;
+      const { pkg, integrity } = await factorySandboxPlugin(id);
+      const pathScopes = governing?.pathScopes?.length ? [...governing.pathScopes] : undefined;
       plugins.push({
-        manifest: pkg.manifest,
-        system: true,
+        manifest: hydratePluginPackageAssets(pkg.manifest, pkg),
+        factory: true,
+        ...(isSystem ? { system: true } : {}),
         scope: 'system',
-        enabled: preferences[id]?.enabled ?? true,
+        enabled,
         authorized: true,
-        rule: { manifest: pkg.manifest, integrity, mode: 'recommended', settings: {} },
+        ...(pathScopes ? { pathScopes } : {}),
+        rule: {
+          manifest: pkg.manifest,
+          integrity,
+          mode: isSystem ? 'recommended' : (governing?.mode ?? 'optional'),
+          settings: governing ? governing.settings : (saved?.settings ?? {}),
+          ...(pathScopes ? { pathScopes } : {}),
+        },
       });
     }
     this.validate(plugins);
@@ -393,8 +475,53 @@ export class WorkspacePluginHost {
     const id = 'install' in change ? change.install.id : 'uninstall' in change ? change.uninstall : change.id;
     if (this.systemIds.includes(id)) {
       assertCurrent();
-      if ('enabled' in change) { this.setPreference(workspace.id, id, { enabled: change.enabled }); return; }
+      if ('enabled' in change) {
+        setFactorySandboxModuleEnabled(this.storage, this.principal, workspace.id, id, change.enabled);
+        this.setPreference(workspace.id, id, { enabled: change.enabled });
+        return;
+      }
       throw new Error('系统插件随应用更新，不能导入替换或卸载');
+    }
+    if (this.factoryIds.includes(id)) {
+      assertCurrent();
+      const governing = this.factoryWorkspaceRule(id);
+      if ('mode' in change) {
+        // Administrators govern built-in modules with the same shared rule as other plugins.
+        if (!canManageWorkspacePlugins(adapter, workspace)) throw new Error('仅工作区管理员可以修改插件规则');
+        const { pkg, integrity } = await factorySandboxPlugin(id);
+        assertCurrent();
+        const nextScopes =
+          change.pathScopes === undefined ? governing?.pathScopes : parsePluginPathScopes(change.pathScopes);
+        const desired: WorkspacePluginRule = {
+          manifest: pkg.manifest,
+          integrity,
+          mode: change.mode,
+          settings: parsePluginSettings(change.settings),
+          ...(nextScopes?.length ? { pathScopes: nextScopes } : {}),
+        };
+        const base = this.shared.snapshot ? this.shared : { ...this.shared, policy: { version: 1 as const,
+          plugins: this.read(workspace.id).map(row => ({ manifest: row.manifest, mode: (row.enabled ? 'recommended' : 'optional') as PluginMode, settings: {} })) } };
+        this.shared = await savePluginRule(adapter, base, id, desired, assertCurrent);
+        return;
+      }
+      const locked = governing?.mode === 'required' || governing?.mode === 'disabled';
+      if ('enabled' in change || 'install' in change || 'uninstall' in change) {
+        if (locked) throw new Error('此插件由工作区管理员统一控制');
+        const enabled = 'enabled' in change ? change.enabled : 'install' in change;
+        setFactorySandboxModuleEnabled(this.storage, this.principal, workspace.id, id, enabled);
+        return;
+      }
+      if ('settings' in change) {
+        if (governing) throw new Error('此插件的设置由工作区规则统一管理');
+        const states = readFactorySandboxStates(this.storage, this.principal, workspace.id);
+        states[id] = {
+          ...(states[id] ?? { enabled: true }),
+          settings: parsePluginSettings(change.settings),
+        };
+        writeFactorySandboxStates(this.storage, this.principal, workspace.id, states);
+        return;
+      }
+      throw new Error('内置模块随应用更新，请直接启用或停用');
     }
     if (retiredSystemPlugin(id) && !('uninstall' in change)) throw new Error(retiredMessage);
     const rule = this.shared.policy.plugins.find(row => row.manifest.id === id);

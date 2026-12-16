@@ -1,4 +1,5 @@
 import { afterEach, expect, vi } from 'vitest';
+import type { ExternalBlockRenderer } from '../plugins/external-decorations';
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { BlockRangeSelection } from '../plugins/blocks/block-selection';
@@ -60,6 +61,7 @@ export async function mount(
   const showDocumentProperties = ref(initialShowDocumentProperties);
   const capabilities = ref(structuredClone(initialCapabilities));
   const preferences = ref({ ...initialPreferences });
+  const blockRenderers = ref<ExternalBlockRenderer[]>([]);
   const errors: string[] = [];
   const openedWikiLinks: string[] = [];
   const openedLinks: string[] = [];
@@ -82,6 +84,7 @@ export async function mount(
             showDocumentProperties: showDocumentProperties.value,
             capabilities: capabilities.value,
             preferences: preferences.value,
+            blockRenderers: blockRenderers.value,
             resolveImage: (reference) =>
               reference.startsWith('assets/') ? `https://example.test/${reference}` : null,
             importFile: importer,
@@ -120,6 +123,7 @@ export async function mount(
     showDocumentProperties,
     capabilities,
     preferences,
+    blockRenderers,
     selectionChangeCount: () => selectionChanges,
     blankBlockAiCount: () => blankBlockAi,
   };

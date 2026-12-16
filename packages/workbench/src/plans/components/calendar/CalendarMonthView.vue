@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Circle, CircleCheck, Flag, Plus } from 'lucide-vue-next';
+import { Circle, CircleCheck, FileText, Flag, Plus } from 'lucide-vue-next';
 import { t, uiLocale } from '../../../i18n/i18n';
 import {
   isCheckableEvent,
@@ -21,6 +21,7 @@ const props = defineProps<{
   today: string;
   weekdays: readonly string[];
   canCreate: boolean;
+  canOpenDailyNote?: boolean;
   dayPopoverKey?: string;
   dayPopoverId: string;
   interactions: CalendarInteractions;
@@ -31,6 +32,7 @@ const emit = defineEmits<{
   'select-event': [id: string];
   'open-day-popover': [day: Date, event: MouseEvent];
   'open-quick-create': [planDate: PlanDateValue, checkable?: boolean];
+  'open-daily-note': [day: Date];
 }>();
 
 const weekKey = localDayKey;
@@ -105,6 +107,15 @@ function weekCells(week: Date, rendered: boolean): CellDayView[] {
               :aria-label="t('为 {0} 添加事件', [cell.key])"
               @click.stop="emit('open-quick-create', { date: cell.key, time: '', end: '' }, false)"
             ><Plus :size="12" aria-hidden="true" /></button>
+            <button
+              v-if="canOpenDailyNote"
+              type="button"
+              class="calendar-month-note"
+              :data-autp-id="`calendar-open-daily-note-${cell.key}`"
+              :title="t('打开当天笔记')"
+              :aria-label="t('打开 {0} 当天笔记', [cell.key])"
+              @click.stop="emit('open-daily-note', cell.day)"
+            ><FileText :size="12" aria-hidden="true" /></button>
             <button
               type="button"
               class="calendar-month-date"
@@ -197,12 +208,12 @@ function weekCells(week: Date, rendered: boolean): CellDayView[] {
   gap: 4px;
   margin-bottom: 3px;
 }
-.calendar-month-add {
+.calendar-month-add,
+.calendar-month-note {
   display: grid;
   place-items: center;
   width: 22px;
   height: 22px;
-  margin-right: auto;
   border-radius: 6px;
   color: var(--muted);
   opacity: 0;
@@ -213,9 +224,13 @@ function weekCells(week: Date, rendered: boolean): CellDayView[] {
     background-color var(--motion-quick) var(--ease-standard),
     color var(--motion-quick) var(--ease-standard);
 }
+.calendar-month-cell-header > button:first-child:not(.calendar-month-date) { margin-right: auto; }
 .calendar-month-cell:hover .calendar-month-add,
-.calendar-month-add:focus-visible { opacity: 1; scale: 1; }
-.calendar-month-add:hover { background: var(--hover); color: var(--text); }
+.calendar-month-add:focus-visible,
+.calendar-month-cell:hover .calendar-month-note,
+.calendar-month-note:focus-visible { opacity: 1; scale: 1; }
+.calendar-month-add:hover,
+.calendar-month-note:hover { background: var(--hover); color: var(--text); }
 .calendar-month-date {
   display: grid;
   place-items: center;

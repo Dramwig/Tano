@@ -3,6 +3,7 @@ import type { NodeViewConstructor } from '@milkdown/kit/prose/view';
 import { watch } from 'vue';
 import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state';
 import { resourceView } from './resource-views';
+import type { ExternalBlockRenderer } from '../plugins/external-decorations';
 import { columnsView } from './columns-view';
 import { resizeHeight, settleHeight } from '../primitives/motion';
 
@@ -44,10 +45,12 @@ export function enhancedViews(
   open: (url: string) => void,
   resolve: (url: string) => string | null,
   revision: () => string | undefined = () => undefined,
+  hostRenderers: () => readonly ExternalBlockRenderer[] = () => [],
 ): Record<string, NodeViewConstructor> {
   const views: Record<string, NodeViewConstructor> = {};
   views.tano_file = resourceView('file', readonly, open, resolve, revision);
-  views.tano_embed = resourceView('embed', readonly, open, resolve, revision);
+  views.tano_embed = resourceView('embed', readonly, open, resolve, revision, hostRenderers);
+  views.tano_button = resourceView('button', readonly, open, resolve, revision, hostRenderers);
   views.tano_columns = columnsView(readonly);
   for (const kind of ['toggle', 'panel', 'tabs']) {
     views[`tano_${kind}`] = (node, view, getPos) => {

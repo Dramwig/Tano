@@ -2,6 +2,8 @@
 
 主题贡献、稳定样式变量、独立配色/图标选择及隔离页面同步见 [主题插件](theme-plugins.md)。
 
+> **定位**：本 SDK 是沙箱域模块的作者接口。需要同步执行、宿主编辑器实例、原生能力或 `.tano/` 契约数据的功能应设计为受信域出厂模块，而不是要求扩大本 SDK 或判定为“只能留在内核”。判断规则见 [第一方模块开发提示词](first-party-plugin-prompts.md) 的「架构前提」与 [ADR 0002](../architecture/agent-kernel-full-modularization.md)。
+
 本文覆盖 [SDK 类型定义](../../packages/workbench/src/plugins/plugin-sdk.ts) 的全部公开方法。清单、运行限制和示例见 [插件开发](plugins.md)。SDK 只导入类型，运行时对象由宿主传给 `activate(tano)`。
 
 > **单一内核运行态兼容性说明**：所有 Plugin V2 插件均在底层自动转译为 `@tano/kernel` 沙箱模块并经 `tano-sdk-capabilities` 能力句柄执行与审批。**对插件作者暴露的 `tano.*` API 形状、消息语义与结构化错误码完全不变**，已发布的 v1 JSON / v2 ZIP 插件包无需重新打包即可直接运行。
@@ -70,7 +72,7 @@ npm run plugin -- verify ./artifacts/my-vue-plugin/my-vue-plugin-1.0.0.tano-plug
 可执行清单支持 `settingsSchema`（`string` / `number` / `boolean` / `select` / `text` / `string-list`（最多 50 项）/ `color`（`#rrggbb`）字段数组，最多 30 项；不支持 `custom`）及可选 `settingsSections`（最多 15 项分组）。每个字段可声明可选 `scope`（`device` / `user` / `workspace`，省略时用户级插件默认 `user`、工作区级插件默认 `workspace`；**注意：用户级安装的插件暂不支持写入工作区规则，其声明的 `scope: "workspace"` 字段本期统一按 `user` 存储**）、`section`、`order`、`keywords`、`step`、`placeholder`、`enabledWhen`（只能引用本插件已声明的其他字段）。
 - **界面渲染（dev 门控）**：在 `dev` 通道启用 `settingsRegistry` 后，宿主在设置面板「功能模块」页中统一渲染声明式表单、提供全局搜索与作用域标示；在 `stable` 通道下仍于插件中心插件详情页渲染表单。
 - **向后兼容与版本要求**：旧版宿主的清单校验使用 `additionalProperties: false`，若插件在清单中使用了 `scope`、`section`、`order`、`keywords`、`step`、`placeholder`、`enabledWhen`、`settingsSections`、`views[].searchTerms` 或新增字段类型（`text` / `string-list` / `color`），**在旧版宿主上会安装失败**。使用这些新字段的插件应声明 `engines.tano` 的最低版本，并在运行时通过 `hostInfo().capabilities.includes('settings.sdk')` 检测 `tano.settings.*` 支持情况。未调用 `tano.settings.onDidChange` 的旧插件在设置修改后仍会沿用自动重启行为以重新读取 `tano.context().settings`；调用过 `onDidChange` 的插件将改为接收增量变更通知而不重启。
-- **安全约束**：设置值均以明文存储，`workspace` 作用域会随工作区文件同步/提交，**请勿在设置项中存放 API Key 或密钥**（需要凭据请使用凭据代理 `connections` 或设置视图独立存储）。支持 `activationEvents`（`onStartup` / `onCommand:<id>` / `onView:<id>` / `onFile:<ext>`），省略时默认启动激活，声明按需事件时宿主保持待唤醒态并在首次触发命令、视图或文件打开器时懒加载实例（修改设置不会唤醒待唤醒态插件）。
+- **安全约束**：设置值均以明文存储，`workspace` 作用域会随工作区文件同步/提交，**请勿在设置项中存放 API Key 或密钥**（需要凭据请使用凭据代理 `connections` 或设置视图独立存储）。支持 `activationEvents`（`onStartup` / `onCommand:<id>` / `onView:<id>` / `onFile:<ext>` / `onCodeBlock:<lang>` / `onSlashCommand:<id>` / `onAssistantTool:<name>` / `onAssistantContext:<id>` / `onService:<name>`），省略时默认启动激活；声明按需事件时宿主保持待唤醒态，根据清单静态登记命令、斜杠菜单项与代码块渲染器占位，并在首次触发命令、斜杠命令、视图、文件打开器、对应语言代码块或助手/服务调用时懒加载实例（唤醒期间代码块显示加载占位，不白屏、不改动源码；修改设置不会唤醒待唤醒态插件）。
 
 `PluginJson` 只能为普通 JSON 值；不要传 Vue Proxy、函数、循环引用、DOM、Map、BigInt 或凭据。包上限 4 MiB、本机状态 256 KiB、共享设置 32 KiB；日志最多 100 条。启动超时 15 秒，前台交互超时 30 秒，超时实例停止。具体约束见 [宿主](../../packages/workbench/src/plugins/host.ts) 和 [格式协议](../../packages/protocol/src/plugins/extensions.ts)。
 
@@ -99,14 +101,14 @@ npm run plugin -- verify ./artifacts/my-vue-plugin/my-vue-plugin-1.0.0.tano-plug
 | `documents.read(fileId)` | `{ id, path, content, hash }` | `documents.read` |
 | `documents.write(fileId, content, baseHash)` | `{ id, hash, status: 'applied' \| 'saved' }` | `documents.write`，先读取基线 |
 | `documents.edit(fileId, edits, baseHash)` | 同 write，单文档编辑事务 | `documents.write`，先读取基线 |
-| `documents.create(path, content)` | `{ id, path }` | `documents.write` |
+| `documents.create(path, content, options?)` | `{ id, path }`；`options` 可选 `{ createParents?: boolean }`（默认 `false`） | `documents.write` |
 | `documents.move(fileId, destination, baseHash)` | `{ id, path }` | `documents.move`，先读基线，保留文件 ID，源与目标均须满足目录范围 |
 | `documents.trash(fileId, baseHash)` | `{ id, path, trashed: true }` | `documents.trash`，先读基线，移入可恢复回收站（不提供不可逆硬删除） |
 | `documents.open(fileId)` | `void` | `documents.read`，服务器不提供 |
 | `attachments.read(fileId, offset?, revision?)` | 分块 Base64 快照 | `attachments.read` |
 | `attachments.write({ name, contentBase64, documentPath?, mimeType? })` | `{ path, name, image, url }` | `attachments.write`，单次上限 400 KiB，仅限安全附件白名单后缀 |
 
-管理员或用户可在插件「设置」页为代码插件配置 `pathScopes`（目录前缀白名单，如 `日报/`、`论文/`，最多 20 项）；配置后，文档枚举/搜索/读写/移动/移入回收站、活动编辑器读取/插入与附件读写均严格收敛在授权目录内。此外，团队工作区管理员可在 `.tano/plugins.tano.json` 配置 `personalCodePlugins`（`allow` / `read-only` / `block`），控制用户的全局个人代码插件对当前工作区的访问等级（纯外观主题插件不受影响）。
+管理员或用户可在插件「设置」页为代码插件配置 `pathScopes`（目录前缀白名单，如 `日报/`、`论文/`，最多 20 项）；配置后，文档枚举/搜索/读写/移动/移入回收站、活动编辑器读取/插入与附件读写均严格收敛在授权目录内。调用 `documents.create(path, content, { createParents: true })` 时，宿主在同一次操作中创建缺失的父目录，但须满足与现有 `create` 相同的路径校验：禁止创建 `.tano/` 下或工作区外目录、不跟随符号链接、父目录深度上限 **16** 级、每个需新建的父目录均须落在 `pathScopes` 内且不能与已有文件同名；若当前宿主适配器明确不支持自动创建父目录，则返回结构化错误码 `UNAVAILABLE`。此外，团队工作区管理员可在 `.tano/plugins.tano.json` 配置 `personalCodePlugins`（`allow` / `read-only` / `block`），控制用户的全局个人代码插件对当前工作区的访问等级（纯外观主题插件不受影响）。
 | `documents.frontmatter.read(fileId)` | `{ id, hasFrontmatter, data, hash }` | `documents.read`，同时记录写入基线 |
 | `documents.frontmatter.update(fileId, patch, baseHash)` | `{ id, hash, data, status }` | `documents.write`，`patch` 为 `{ set?, remove? }`，富文本打开态安全更新属性 |
 | `editor.active()` | `{ fileId, path, mode, readOnly, selection, selectedText, blockType?, hash } \| null` | `documents.read`，读取当前活动编辑器选区与上下文 |
@@ -115,9 +117,48 @@ npm run plugin -- verify ./artifacts/my-vue-plugin/my-vue-plugin-1.0.0.tano-plug
 | `editor.setDecorations(fileId, items)` | `void` | `documents.read`，声明式行内高亮与行尾徽章（每文档最多 200 项，单插件最多 20 篇文档，可绑定已声明命令） |
 | `editor.clearDecorations(fileId?)` | `void` | `documents.read`，清除指定或全部文档的插件装饰；停用时自动清空 |
 
-清单还支持 `slashCommands`（最多 20 项，每项 `{ id, label, command, description?, keywords? }`，`command` 须已在 `commands` 中声明）；用户在富文本空段落输入 `/` 搜索并选中时，宿主先删除 `/query` 文本再调用对应命令并传入 `{ workspaceId, fileId, source: 'slash' }`。
+清单还支持 `slashCommands`（最多 20 项，每项 `{ id, label, command, description?, keywords? }`，`command` 须已在 `commands` 中声明）；用户在富文本空段落输入 `/` 搜索并选中时，宿主先删除 `/query` 文本再调用对应命令并传入 `{ workspaceId, fileId, source: 'slash' }`。支持 `activationEvents: ["onSlashCommand:<id>"]` 静态登记斜杠菜单项并在用户首次选中时按需唤醒插件。
 
-清单支持 `codeBlockRenderers`（需 `ui` 权限，最多 10 项，每项 `{ languages, view, label?, height? }`，不可覆盖保留语言 `mermaid`），对应 `pkg.ui[view]` 在文档流中复用双层沙箱 iframe 渲染指定围栏代码块。界面通过 `tanoView.onState` 接收 `{ kind: 'codeBlock', fileId, language, source, readonly }`；发送 `{ type: 'codeBlock.updateSource', source }` 可在非只读时单步可撤销回写代码块源码，其余消息照常路由至 Worker 的 `views.onMessage(view, handler)`。
+### 输入规则（`inputRules`）
+
+`tano.editor.markdown` 提供声明式能力 `editor.input-rules`（当前由 `dev` 特性开关 `editorInputRules` 门控）。模块不需要在按键路径上运行代码：只需在 Plugin V2 清单声明 `inputRules`（或在 `@tano/kernel` 模块的 `requires` 中绑定 `editor.input-rules`），编辑器即会在富文本与源码模式的按键、合成提交路径上同步执行映射，保留撤销合并、只读与代码/公式/行内代码/链接上下文保护。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | `string` | 必填，模块内唯一规则标识（`pluginKey`：`^[a-z][a-z0-9.-]{0,79}$`） |
+| `label` | `string` | 必填，规则显示名称（1–80 字符），用于自动生成设置项 |
+| `input` | `string` | 必填，字面触发文本（1–8 字符，不含控制字符或换行，不支持正则） |
+| `output` | `string` | 必填，字面替换文本（1–8 字符，不含换行） |
+| `scope` | `'anywhere' \| 'lineStart' \| 'emptyBlock'` | 必填，生效范围；`lineStart` 尾部空格自动兼容全角空格 `　` |
+| `editors` | `('rich' \| 'source')[]` | 可选，限定富文本或源码模式，省略时两者均生效 |
+| `pairWith` | `string` | 可选，引用同模块另一条规则 `id`（用于成对括号共用设置开关或闭合配对） |
+| `requireOpenPair` | `boolean` | 可选，配合 `pairWith` 使用，仅在光标前存在未闭合的配对起始输出时触发（如 `】】 → ]]`） |
+| `linePrefix` | `'digits'` | 可选，仅用于 `lineStart`，要求行首与 `input` 之间为 1–9 位数字（如 `1。 → 1. `） |
+| `displayInput` / `displayOutput` | `string` | 可选，设置页中展示的示例输入/输出（最多 24 字符） |
+| `defaultEnabled` | `boolean` | 可选，默认开关状态（省略时为 `true`） |
+| `group` | `string` | 可选，设置页分组标题（最多 40 字符）；宿主按 `group` 自动生成分组开关 |
+
+约束与冲突规则：
+- 单模块最多声明 **64** 条规则；不支持正则表达式，所有 `input` 均按字面匹配；`output` 禁止换行。
+- Plugin V2 清单中的 `inputRules` 会自动映射为可选内核能力依赖 `{ name: "editor.input-rules", optional: true, config: { rules } }`，不要求额外运行权限；卸载 `tano.editor.markdown` 时模块不会报错。
+- **跨模块冲突**：当两个及以上已启用模块声明了相同 `input` 且 `scope` 与 `editors` 存在重叠时，冲突规则**全部暂停触发**，并在模块详情页与设置项中显示冲突原因；停用任一方规则或模块后立即恢复。
+- 出厂沙箱模块 `tano.editor.chinese-input` 即以该机制声明中文标点与语法快捷输入规则，可由用户在市场中启停或由 `agent.suite` 读取、改写并热替换。
+
+```json
+"inputRules": [
+  {
+    "id": "arrow-right",
+    "label": "右箭头映射",
+    "input": "->",
+    "output": "→",
+    "scope": "anywhere",
+    "defaultEnabled": true,
+    "group": "常用符号"
+  }
+]
+```
+
+清单支持 `codeBlockRenderers`（需 `ui` 权限，最多 10 项，每项 `{ languages, view, label?, height? }`，不可覆盖保留语言 `mermaid`），对应 `pkg.ui[view]` 在文档流中复用双层沙箱 iframe 渲染指定围栏代码块。界面通过 `tanoView.onState` 接收 `{ kind: 'codeBlock', fileId, language, source, readonly }`；发送 `{ type: 'codeBlock.updateSource', source }` 可在非只读时单步可撤销回写代码块源码，其余消息照常路由至 Worker 的 `views.onMessage(view, handler)`。支持 `activationEvents: ["onCodeBlock:<lang>"]` 按需唤醒：文档首次渲染该语言代码块前插件保持待唤醒态，出现对应代码块时宿主显示加载占位并唤醒实例，就绪后自动切换为沙箱视图；停用、热替换或激活失败时受影响语言的代码块立即重绘（或回退为普通代码块），不改动源码与撤销栈。
 
 Entry 为 `{ id,name,path,readOnly }`；SearchHit 另有 `snippet,offset,hash`。搜索 hash 不能作为写入基线。内部 `.tano` 文件不属于文档 API。
 
@@ -175,6 +216,7 @@ await tano.documents.edit(fileId, [{ from: document.content.length,
 | `views.renderCustom(id, state)` | Promise<void> | 需 ui 权限及包内界面，推送 JSON 状态 |
 | `views.setHeader(id, header)` | Promise<void> | 需 ui 权限，为声明的视图设置面包屑标题和右侧操作；不占用内容区域 |
 | `views.onMessage(id, handler)` | 取消订阅函数 | 接收页面的 JSON，必须验证消息输入 |
+| `views.registerUiTreeProvider(id, provider)` | 取消注册函数 | AUTP Level 2 通道：向宿主上报沙箱视图的语义节点树与动作 |
 | `ui.pick(options)` | `Promise<string \| null>` | 宿主托管可搜索选择框（1–200 项），取消返回 `null`，无需 `ui` 权限 |
 | `ui.prompt(options)` | `Promise<string \| null>` | 宿主托管文本输入框，取消返回 `null`，无需 `ui` 权限 |
 | `ui.confirm(options)` | `Promise<boolean>` | 宿主托管确认框（支持 `danger` 危险按钮样式），无需 `ui` 权限 |
@@ -192,11 +234,23 @@ UI 没有文档、网络、本机存储或 Tauri API；Worker 读取后推送。
 
 读取所选文件前，宿主先发送 `{ type:'header-file-start', action, name, transferId }`，插件可立即展示加载骨架。读取或传输失败时发送 `{ type:'header-file-error', transferId, error }`；插件应按 `transferId` 结束对应加载状态，忽略过期传输的错误。
 
+### 沙箱界面的 AUTP 可见性（Level 2 UI 树提供者）
+
+沙箱插件界面运行在双层不透明源（opaque-origin）隔离 `iframe` 中，宿主的 AUTP Level 0 DOM 编译器**不会也不尝试穿透**沙箱 `iframe` 内部 DOM。**Level 2（`tano.views.registerUiTreeProvider(viewId, provider)`）是沙箱界面对 Agent 暴露语义节点与动作的唯一通道：沙箱界面要让 Agent 可见和可操作，必须在 Worker 中为对应视图注册 UI 树提供者。**
+
+- **宿主挂载位置**：宿主按视图实际位置自动把 Level 2 子树挂载到工作台语义树中，供 `ui.inspect`、`ui.query` 与 `ui.act` 聚合消费：
+  - `tab`（插件标签页 `plugin_tab`）
+  - `sidebar`（插件自定义侧栏 `sidebar:plugin:*`）
+  - `documentSidebar`、`documentHeader`、`documentFooter`（当前活动文档标签页 `document_tab` 下的对应插件槽位）
+  - `codeBlock`（文档流中的每个代码块实例，按 `fileId` + 代码块序号/偏移独立挂载，同一文档中的多个同语言代码块互不串扰）
+- **上下文与动作路由**：`provideChildren(context?)` 与 `executeAction(nodeId, action, args, context?)` 会收到宿主传入的挂载上下文（`location`；文档槽位附带 `fileId`；代码块实例额外附带 `fileId`、`blockIndex`、`from`、`to`、`contentFrom`、`contentTo`、`language`、`source`、`readonly`）。`ui.act` 会把动作按命名空间精确路由回对应的插件实例与代码块位置。
+- **安全边界与同步撤回**：宿主强制重写节点 ID 命名空间与 `plugin:` 类型前缀，并为所有插件节点标注 `untrustedSource: pluginId`。所有非 `read` 风险动作由宿主自动提升至至少 `confirm`，`destructive` 风险原样保留；宿主对同一运行实例维护风险单调下界并执行确认门控，插件无法自行降级风险。插件停用、热替换、切换文档或代码块被删除时，对应子树与动作路由会同步撤回，不留悬空节点。
+
 ## 事件和自动化
 
 `events.subscribe(handler, { types?,ids? }?)` 返回取消函数。底层复用 `@tano/kernel` 的能力门控事件投递（`kernel.events.subscribe`），宿主仅向已获批对应读能力（`tano.documents.read` / `tano.objects.read` / `tano.relations.read`）的模块实例派发事件，并在模块停用、重载或能力撤回时自动清理订阅。事件为 workspace.changed（可带 fileId）或 documents.changed/objects.changed/relations.changed（`changes:[{id,kind}]`，kind 为 created/updated/deleted）。变化合并 150 ms，超过 100 项发送 reset:true，应重新查询。资源事件需要对应读权限；收到事件不代表永久获得该 ID 的访问权限。
 
-后台入口是 `automation.ts` 的默认异步函数 `(tano: TanoAutomationApi, execution)`。仅提供 context、除 open 外的文档方法、对象、关系、网络和连接；没有 UI、命令、通知、storage、native 或 events。execution 含 runId/automationId/trigger/scheduledAt/payload/webhook?；trigger 为 manual/schedule/webhook。webhook 是不可信外部 JSON；任务参数和权限由宿主管理，导入不自动启用。未知执行结果不得自动重复副作用。
+后台入口是 `automation.ts` 的默认异步函数 `(tano: TanoAutomationApi, execution)`。仅提供 context、除 open 外的文档方法（`documents.create` 同样支持可选 `{ createParents?: boolean }`）、对象、关系、网络和连接；没有 UI、命令、通知、storage、native 或 events。execution 含 runId/automationId/trigger/scheduledAt/payload/webhook?；trigger 为 manual/schedule/webhook。webhook 是不可信外部 JSON；任务参数和权限由宿主管理，导入不自动启用。未知执行结果不得自动重复副作用。
 
 ## 同页助手双向协议与宿主 AI
 

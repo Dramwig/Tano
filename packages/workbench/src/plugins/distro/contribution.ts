@@ -3,7 +3,10 @@ import { Puzzle, Store } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
 import type { ShortcutBindings } from '../../shell/navigation/shortcuts';
 import type { FactoryContributionDefinition } from '../../shell/contributions/types';
-import { createPluginViewUiProvider } from '../../ui-tree/providers/plugin-provider';
+import {
+  createPluginViewUiProvider,
+  extractMarkdownCodeBlocks,
+} from '../../ui-tree/providers/plugin-provider';
 import PluginExplorer from '../components/PluginExplorer.vue';
 import PluginIcon from '../components/PluginIcon.vue';
 import PluginMenu from '../components/PluginMenu.vue';
@@ -77,41 +80,156 @@ export const pluginsContribution: FactoryContributionDefinition = {
     }],
     uiTreeProviders: [{
       id: 'plugin-view',
-      create: deps => createPluginViewUiProvider({
-        getPluginView: (tabId) => {
-          const tab = deps.store.tabs.find(t => t.id === tabId);
-          const pv = tab?.pluginView;
-          if (!pv) return undefined;
-          const runtime = deps.store.pluginRuntime?.find(r => r.id === pv.pluginId);
-          const viewState = runtime?.views.find(v => v.id === pv.id);
+      create: deps => {
+        const isCustomViewVisible = (custom: { state: unknown } | undefined): boolean => {
+          if (!custom || custom.state === null) return false;
+          if (typeof custom.state === 'object' && !Array.isArray(custom.state)) {
+            return (custom.state as Record<string, unknown>).visible !== false;
+          }
+          return true;
+        };
+
+        const parsePluginViewKey = (viewKey: string): { pluginId: string; viewId: string } | undefined => {
+          if (!viewKey.startsWith('plugin:')) return undefined;
+          const rest = viewKey.slice('plugin:'.length);
+          const sep = rest.indexOf(':');
+          if (sep <= 0 || sep >= rest.length - 1) return undefined;
+          return { pluginId: rest.slice(0, sep), viewId: rest.slice(sep + 1) };
+        };
+
+        const resolveViewSnapshot = (
+          pluginId: string,
+          viewId: string,
+          label?: string,
+          location?: 'tab' | 'sidebar' | 'documentSidebar' | 'documentHeader' | 'documentFooter',
+        ) => {
+          const runtime = deps.store.pluginRuntime?.find(r => r.id === pluginId);
+          if (!runtime) return undefined;
+          const viewState = runtime.views.find(v => v.id === viewId);
+          const visible =
+            location === 'documentHeader' || location === 'documentFooter'
+              ? viewState?.custom !== undefined
+                ? isCustomViewVisible(viewState.custom)
+                : Boolean(viewState?.tree || viewState?.hasUiTreeProvider)
+              : undefined;
           return {
-            pluginId: pv.pluginId,
-            viewId: pv.id,
-            instanceId: runtime?.instanceId ?? '',
-            status: runtime?.status ?? 'idle',
+            pluginId,
+            viewId,
+            instanceId: runtime.instanceId,
+            status: runtime.status,
+            ...(label ? { label } : {}),
+            ...(location ? { location } : {}),
             tree: viewState?.tree,
             hasUiTreeProvider: viewState?.hasUiTreeProvider,
+            ...(visible !== undefined ? { visible } : {}),
           };
-        },
-        queryCustomUiTree: (pluginId, viewId) =>
-          deps.store.queryPluginUiTree ? deps.store.queryPluginUiTree(pluginId, viewId) : Promise.resolve([]),
-        executeCustomUiTreeAction: (pluginId, viewId, nodeId, action, args) =>
-          deps.store.executePluginUiTreeAction
-            ? deps.store.executePluginUiTreeAction(pluginId, viewId, nodeId, action, args)
-            : Promise.reject(new Error('当前工作台未启用插件自定义 UI 树执行器')),
-        triggerPluginAction: async (pluginId, instanceId, viewId, action, values) => {
-          const workspaceId = deps.store.workspace?.id;
-          if (!workspaceId) return;
-          await deps.store.interactWithPlugin?.({
-            workspaceId,
-            pluginId,
-            instanceId,
-            kind: 'action',
-            name: viewId,
-            payload: { action, values: values ?? {} },
-          });
-        },
-      }),
+        };
+
+        return createPluginViewUiProvider({
+          getPluginView: (tabId) => {
+            const tab = deps.store.tabs.find(t => t.id === tabId);
+            const pv = tab?.pluginView;
+            if (!pv) return undefined;
+            return resolveViewSnapshot(pv.pluginId, pv.id, pv.label, 'tab');
+          },
+          getSidebarPluginView: (viewKey) => {
+            const declared = deps.store.pluginViews?.find(
+              v => v.location === 'sidebar' && v.key === viewKey,
+            );
+            if (!declared) return undefined;
+            const parsed =
+              declared.pluginId && declared.id
+                ? { pluginId: declared.pluginId, viewId: declared.id }
+                : parsePluginViewKey(declared.key);
+            if (!parsed) return undefined;
+            return resolveViewSnapshot(parsed.pluginId, parsed.viewId, declared.label, 'sidebar');
+          },
+          getDocumentSlotViews: (tabId, location, options) => {
+            const isActiveDoc = deps.store.activeId === tabId && options?.active !== false;
+            if (!isActiveDoc) return [];
+            const views = (deps.store.pluginViews ?? []).filter(v => v.location === location);
+            const out = [];
+            for (const view of views) {
+              if (location === 'documentSidebar' && deps.store.activeDocumentPluginSidebar !== view.key) {
+                continue;
+              }
+              const parsed =
+                view.pluginId && view.id
+                  ? { pluginId: view.pluginId, viewId: view.id }
+                  : parsePluginViewKey(view.key);
+              if (!parsed) continue;
+              const snap = resolveViewSnapshot(parsed.pluginId, parsed.viewId, view.label, location);
+              if (snap && snap.status === 'running' && snap.visible !== false) {
+                out.push(snap);
+              }
+            }
+            return out;
+          },
+          getDocumentCodeBlocks: (tabId, options) => {
+            if (options?.sourceMode || deps.paneSource(tabId)) return [];
+            const renderers = deps.store.pluginCodeBlockRenderers ?? [];
+            if (!renderers.length) return [];
+            const tab = deps.store.tabs.find(t => t.id === tabId);
+            const content = tab?.document?.content;
+            if (!content) return [];
+            const readonly = deps.paneReadonly
+              ? deps.paneReadonly(tabId)
+              : Boolean(deps.store.workspace?.readOnly);
+            const blocks = extractMarkdownCodeBlocks(content);
+            const out = [];
+            for (const block of blocks) {
+              if (!block.language || block.language === 'mermaid') continue;
+              const renderer = renderers.find(item => item.languages.includes(block.language));
+              if (!renderer) continue;
+              const runtime = deps.store.pluginRuntime?.find(
+                r => r.id === renderer.pluginId && r.instanceId === renderer.instanceId,
+              );
+              if (!runtime || runtime.status !== 'running') continue;
+              const viewState = runtime.views.find(v => v.id === renderer.view);
+              out.push({
+                pluginId: renderer.pluginId,
+                viewId: renderer.view,
+                instanceId: runtime.instanceId,
+                status: runtime.status,
+                label: renderer.label || renderer.pluginName,
+                fileId: tabId,
+                blockIndex: block.blockIndex,
+                from: block.from,
+                to: block.to,
+                contentFrom: block.contentFrom,
+                contentTo: block.contentTo,
+                line: block.line,
+                language: block.language,
+                source: block.source,
+                readonly,
+                hasUiTreeProvider: viewState?.hasUiTreeProvider,
+                tree: viewState?.tree,
+              });
+            }
+            return out;
+          },
+          queryCustomUiTree: (pluginId, viewId, context) =>
+            deps.store.queryPluginUiTree
+              ? deps.store.queryPluginUiTree(pluginId, viewId, context)
+              : Promise.resolve([]),
+          executeCustomUiTreeAction: (pluginId, viewId, nodeId, action, args, context) =>
+            deps.store.executePluginUiTreeAction
+              ? deps.store.executePluginUiTreeAction(pluginId, viewId, nodeId, action, args, context)
+              : Promise.reject(new Error('当前工作台未启用插件自定义 UI 树执行器')),
+          triggerPluginAction: async (pluginId, instanceId, viewId, action, values) => {
+            const workspaceId = deps.store.workspace?.id;
+            if (!workspaceId) return;
+            await deps.store.interactWithPlugin?.({
+              workspaceId,
+              pluginId,
+              instanceId,
+              kind: 'action',
+              name: viewId,
+              payload: { action, values: values ?? {} },
+            });
+          },
+        });
+      },
     }],
   }),
   activate: ({ store }) => store.attachPluginsRuntime((deps) => createWorkspacePluginsState(deps)),

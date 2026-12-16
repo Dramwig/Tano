@@ -1034,3 +1034,15 @@
 .tano-prose p {
   margin: 4px 0;
 }
+/* Host-rendered content (live data table views, action buttons) owns its own chrome. */
+.tano-resource[data-resource-state='host'] > .tano-embed-preview {
+  padding: 0;
+  color: var(--text);
+  font-size: inherit;
+}
+.tano-host-block {
+  min-width: 0;
+}
+.tano-prose .tano-button.tano-resource {
+  margin: 4px 0;
+}

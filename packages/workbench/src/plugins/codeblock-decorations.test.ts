@@ -10,7 +10,11 @@ import {
 } from '@tano/protocol';
 import { PluginExecutionHost, type PluginRuntimeState } from './host';
 import { PluginPackageCache } from './catalog/packages';
-import { pluginWorkbenchCodeBlockRenderers, pluginWorkbenchDecorations } from './workbench';
+import {
+  pluginWorkbenchCodeBlockRenderers,
+  pluginWorkbenchDecorations,
+  pluginWorkbenchSlashCommands,
+} from './workbench';
 import type { InstalledObjectPlugin } from './workspace-plugins';
 
 function createMemoryStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
@@ -238,6 +242,183 @@ describe('Phase 1.3 runtime codeBlockRenderers and decorations', () => {
       decorations: [{ from: 0, to: 3 }],
     });
     expect(result.code).toBe('PERMISSION_DENIED');
+    host.dispose();
+  });
+
+  it('statically registers lazy onCodeBlock and onSlashCommand entries without activating until triggered', async () => {
+    const manifest = makePhase13Manifest({
+      commands: [{ id: 'insert-chart', label: '插入图表' }],
+      slashCommands: [
+        {
+          id: 'insert-chart',
+          label: '图表',
+          command: 'insert-chart',
+          keywords: ['chart'],
+        },
+      ],
+      activationEvents: ['onCodeBlock:chart', 'onSlashCommand:insert-chart'],
+    });
+    const storage = createMemoryStorage();
+    const pkg: PluginPackage = parsePluginPackage(
+      JSON.stringify({
+        packageVersion: 1,
+        manifest,
+        source: 'export function activate() {}',
+        ui: { 'chart-card': chartUiBundle },
+      }),
+    );
+    const integrity = await new PluginPackageCache(storage).put(pkg);
+    let lastStates: PluginRuntimeState[] = [];
+    let sandboxStarted = 0;
+    let releaseReady: (() => void) | undefined;
+    const host = new PluginExecutionHost(
+      { call: vi.fn(async () => null) },
+      (states) => {
+        lastStates = states;
+      },
+      {},
+      storage,
+      (_source, receive) => {
+        sandboxStarted++;
+        releaseReady = () => receive({ type: 'ready' });
+        return { send: () => {}, dispose: () => {} };
+      },
+    );
+    const installed: InstalledObjectPlugin = {
+      manifest,
+      enabled: true,
+      authorized: true,
+      scope: 'workspace',
+      rule: { manifest, mode: 'recommended', integrity, settings: {} },
+    };
+
+    host.sync(sampleWorkspace, [installed]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    // Plugin stays idle without starting sandbox
+    expect(sandboxStarted).toBe(0);
+    expect(lastStates[0]?.status).toBe('idle');
+
+    // Only declared onCodeBlock languages are registered statically as placeholders
+    const idleRenderers = pluginWorkbenchCodeBlockRenderers([installed], lastStates);
+    expect(idleRenderers).toHaveLength(1);
+    expect(idleRenderers[0]!.languages).toEqual(['chart']);
+    expect(idleRenderers[0]!.bundle).toBeUndefined();
+    expect(idleRenderers[0]!.status).toBe('idle');
+
+    // Declared onSlashCommand is statically exposed while idle
+    const idleSlash = pluginWorkbenchSlashCommands([installed], lastStates);
+    expect(idleSlash).toHaveLength(1);
+    expect(idleSlash[0]!.id).toBe('insert-chart');
+
+    // Triggering activation transitions to loading while keeping placeholder + slash command
+    const activating = host.ensureActivated('chart-blocks');
+    await vi.waitFor(() => expect(sandboxStarted).toBe(1));
+    expect(lastStates[0]?.status).toBe('loading');
+    const loadingRenderers = pluginWorkbenchCodeBlockRenderers([installed], lastStates);
+    expect(loadingRenderers).toHaveLength(1);
+    expect(loadingRenderers[0]!.bundle).toBeUndefined();
+    expect(loadingRenderers[0]!.status).toBe('loading');
+    expect(pluginWorkbenchSlashCommands([installed], lastStates)).toHaveLength(1);
+
+    // Completing activation promotes renderer with UI bundle and all declared languages
+    releaseReady!();
+    await activating;
+    expect(lastStates[0]?.status).toBe('running');
+    const runningRenderers = pluginWorkbenchCodeBlockRenderers([installed], lastStates);
+    expect(runningRenderers).toHaveLength(1);
+    expect(runningRenderers[0]!.languages).toEqual(['chart', 'tano-chart']);
+    expect(runningRenderers[0]!.bundle).toEqual(chartUiBundle);
+    expect(runningRenderers[0]!.status).toBe('running');
+
+    host.dispose();
+    expect(pluginWorkbenchCodeBlockRenderers([installed], lastStates)).toEqual([]);
+    expect(pluginWorkbenchSlashCommands([installed], lastStates)).toEqual([]);
+  });
+
+  it('wakes a lazy onSlashCommand plugin on first slash command invocation', async () => {
+    const manifest = makePhase13Manifest({
+      commands: [{ id: 'insert-chart', label: '插入图表' }],
+      slashCommands: [
+        {
+          id: 'insert-chart',
+          label: '图表',
+          command: 'insert-chart',
+          keywords: ['chart'],
+        },
+      ],
+      activationEvents: ['onSlashCommand:insert-chart'],
+    });
+    const storage = createMemoryStorage();
+    const pkg: PluginPackage = parsePluginPackage(
+      JSON.stringify({
+        packageVersion: 1,
+        manifest,
+        source: 'export function activate() {}',
+        ui: { 'chart-card': chartUiBundle },
+      }),
+    );
+    const integrity = await new PluginPackageCache(storage).put(pkg);
+    let lastStates: PluginRuntimeState[] = [];
+    let sandboxStarted = 0;
+    const dispatched: unknown[] = [];
+    const host = new PluginExecutionHost(
+      { call: vi.fn(async () => null) },
+      (states) => {
+        lastStates = states;
+      },
+      {},
+      storage,
+      (_source, receive) => {
+        sandboxStarted++;
+        queueMicrotask(() => receive({ type: 'ready' }));
+        return {
+          send: (msg) => {
+            dispatched.push(msg);
+            const record = msg as { type?: string; id?: number };
+            if (record.type === 'invoke' && typeof record.id === 'number') {
+              queueMicrotask(() => receive({ type: 'invoked', id: record.id }));
+            }
+          },
+          dispose: () => {},
+        };
+      },
+    );
+    const installed: InstalledObjectPlugin = {
+      manifest,
+      enabled: true,
+      authorized: true,
+      scope: 'workspace',
+      rule: { manifest, mode: 'recommended', integrity, settings: {} },
+    };
+
+    host.sync(sampleWorkspace, [installed]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(sandboxStarted).toBe(0);
+    expect(lastStates[0]?.status).toBe('idle');
+    // Without onCodeBlock, code block renderer placeholder is NOT statically exposed
+    expect(pluginWorkbenchCodeBlockRenderers([installed], lastStates)).toEqual([]);
+    // With onSlashCommand, slash command IS statically exposed
+    const slash = pluginWorkbenchSlashCommands([installed], lastStates);
+    expect(slash).toHaveLength(1);
+
+    await host.invoke(
+      'chart-blocks',
+      'command',
+      slash[0]!.command,
+      { workspaceId: sampleWorkspace.id, fileId: 'doc-1', source: 'slash' },
+      slash[0]!.instanceId,
+    );
+    expect(sandboxStarted).toBe(1);
+    expect(lastStates[0]?.status).toBe('running');
+    expect(dispatched).toContainEqual(
+      expect.objectContaining({
+        type: 'invoke',
+        kind: 'command',
+        name: 'insert-chart',
+        payload: { workspaceId: sampleWorkspace.id, fileId: 'doc-1', source: 'slash' },
+      }),
+    );
     host.dispose();
   });
 });

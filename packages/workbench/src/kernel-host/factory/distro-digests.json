@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "digests": {
+    "charts": "f3f36fadda4b9dcf9277d3cd55d04360fb049ebd2a0edb6ea5eafacb1bb45d87",
+    "daily-report": "4bed2d74ac0af8390409793ad16ab598d285b0f315281df73c7fb6ec4e71911e",
+    "excalidraw": "f0a504722e7f9285e6ef7758ab312c845daed445f31cc8b5b1b4c9bfdced9cfd",
+    "github-importer": "58682c6f81987f3ebbccf2463ee4e7103d92970a56a1d191e60fcaae2f7c4aa2",
+    "import-source-accounts": "a462a63da6f7d419dadcdffe050e71a977a0c60f273b9f7e7901328423193591",
+    "import-source-documents": "ef709f954fccedc2b9579c71e68d8b3035aed45ba3a9f31001f6c3893d8ab09d",
+    "import-source-evernote": "914424056596d3be92055fbac5e1ebbd71736f9410073ac3584f18a35839a5d4",
+    "import-source-markdown": "45f1242f965660f586d3e881a54120834dfb0d15bc828236e7e0d23c8dde1ecb",
+    "import-source-siyuan": "b34725d196191fe9159ef04c54b2280ceab60357d53f26d07c75f2460d831ec6",
+    "kanban": "bdb4d2179eb02d848c3c57e9c1cd48b40003b2aef21356433f31514a444d1c56",
+    "material-icon-theme": "49b3bbf8c4842595a08188df8ab7eb31adb97b19b43aa70aa7213a62321352bd",
+    "mind-map": "466caa970a2a62518dd6ec79ec7844a5cba389f94d92135cad1c6473274fff43",
+    "periodic-notes": "6228c1c022fb0e7cf5e955bf3a412278a905d6d43907f75bb440b233ab42c3ba",
+    "presentation-preview": "f68910086830c18ed4993c2f995ea50b8cdb6354ca75c5872b5c8120b9ad17c2",
+    "task-insights": "32abc4d8003368ce3e12380b26126b3f62eaf706f6106ccb9998d56d759ec436",
+    "theme-contrast": "39036d25faa342e37d89021ee09aeaa8ff2d01bcd6f6e9ad82655c8c16c87c7e",
+    "theme-layouts": "39c97e3ac17d35913607521f07724051f0bd54fc2a84138fb5c370104ef5309b",
+    "theme-paper": "d2a5192cbd09c2d99adac2fe490e28466d0fa4ae82adb87ad183d386c49964a1",
+    "theme-tide": "ee0eb698fec45a2c623a546f25d3d28a38434f21a24e2369f1c5b2c647d30ff0",
+    "typeset": "b9e7d671c5d186df5232c1562a588ec8d8a7b2f6ff59b9589ceabd00198f75bb",
+    "vscode-icons": "6104c3ae9acf31f484ed226a235ee0a42032e09fe22580522b5747f53a53d617",
+    "word-preview": "8a6fa94ff47f240c5c7c5e5a3e2d11c6f036c79516026f607bb1af4faaa2d088",
+    "zotero-citations": "c4e97346bdb0a6bd6d0bb96c24a4c83b6ef4d14bc2ebc5b19141983decc79255",
+    "agent.chat": "3eb6e0f3ce4ac9b17534e795c3a3dd001c31cd3359a04f125bd5e47087c22edc",
+    "agent.suite": "5a23b60c036b7f20713e23feb2b3aadfccaadc4a0e0d90e1495f0ec74ce2e4d4",
+    "tano.editor.chinese-input": "654045fdb6d723927fe89763d839cccc939e27f1888cf86e5602573e50cc4346"
+  }
+}

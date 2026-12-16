@@ -119,6 +119,22 @@ export function checkPluginCompatibility(
   return { compatible: true };
 }
 
+export function parsePluginDocumentCreateOptions(value: unknown): { createParents: boolean } {
+  if (value === undefined) return { createParents: false };
+  if (!isPlainRecord(value)) {
+    throw new PluginError('INVALID_ARGUMENT', '创建文档选项无效：options 必须为对象');
+  }
+  for (const key of Object.keys(value)) {
+    if (key !== 'createParents') {
+      throw new PluginError('INVALID_ARGUMENT', `创建文档选项不支持字段：${key}`);
+    }
+  }
+  if (value.createParents !== undefined && typeof value.createParents !== 'boolean') {
+    throw new PluginError('INVALID_ARGUMENT', '创建文档选项无效：createParents 必须为布尔值');
+  }
+  return { createParents: value.createParents === true };
+}
+
 export function classifyPluginError(error: unknown): {
   code: PluginErrorCode;
   message: string;
@@ -131,7 +147,7 @@ export function classifyPluginError(error: unknown): {
   const message = raw.replace(/^Error:\s*/, '') || '插件调用失败';
   if (/已停止|已失效|工作区已切换|已关闭/.test(message))
     return { code: 'INSTANCE_STOPPED', message, retryable: false };
-  if (/没有\s+[a-z.]+\s+权限|未经授权|未在插件清单中声明|未授权/.test(message))
+  if (/没有\s+[a-z.]+\s+权限|未经授权|未在插件清单中声明|未授权|授权目录范围|符号链接|离开工作空间/.test(message))
     return { code: 'PERMISSION_DENIED', message, retryable: false };
   if (/只读|阅读权限/.test(message))
     return { code: 'READ_ONLY', message, retryable: false };
@@ -141,15 +157,19 @@ export function classifyPluginError(error: unknown): {
     return { code: 'STALE_BASELINE', message, retryable: true };
   if (/冲突|重叠修改|已保存在|发生变化/.test(message))
     return { code: 'CONFLICT', message, retryable: true };
+  if (/已经存在|已存在|不是文件夹/.test(message))
+    return { code: 'CONFLICT', message, retryable: false };
   if (/不存在|不可访问/.test(message))
     return { code: 'NOT_FOUND', message, retryable: false };
   if (/超时/.test(message))
     return { code: 'TIMEOUT', message, retryable: true };
   if (/速率|过多/.test(message))
     return { code: 'RATE_LIMITED', message, retryable: true };
+  if (/目录层级/.test(message))
+    return { code: 'INVALID_ARGUMENT', message, retryable: false };
   if (/超过|过大|空间不足|限额/.test(message))
     return { code: 'QUOTA_EXCEEDED', message, retryable: false };
-  if (/尚未提供|不可用|不支持此|已关闭/.test(message))
+  if (/尚未提供|不可用|不支持此|不支持自动创建父目录|已关闭/.test(message))
     return { code: 'UNAVAILABLE', message, retryable: false };
   if (/无效|必须|不能|格式/.test(message))
     return { code: 'INVALID_ARGUMENT', message, retryable: false };

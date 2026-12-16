@@ -2,7 +2,12 @@ import { nativeInvoke as invoke } from '../platform/native-bridge';
 import { parsePluginConnectionInput, parsePluginConnectionRequest, pluginConnectionOrigin, type PluginConnectionProvider, type PluginConnection, type PluginOAuthFlow, type PluginOAuthProvider, type PluginOAuthStatus } from '@tano/protocol';
 import type { PluginNativeContext, PluginRuntimeServices } from './host';
 
-/** Install only for a desktop NativeAdapter; an online workspace never inherits a local root. */
+/**
+ * @deprecated Read-only `git.status`, `git.diff`, and `git.log` queries are now provided by the
+ * `tano.git` factory module via the sandbox-exposed `git.query` capability. Legacy sandbox
+ * `native.invoke('git.*')` calls automatically route through `git.query` when `tano.git` is active.
+ * Kept exported for backwards compatibility with downstream hosts and standalone tests.
+ */
 export function createNativePluginServices(): NonNullable<PluginRuntimeServices['native']> {
   async function request(command: string, args: unknown, context: PluginNativeContext) {
     context.signal.throwIfAborted();

@@ -57,6 +57,12 @@ export function usePluginActions(
   ) {
     if (store.workspace?.id !== workspace || error.value) return;
     const installed = store.installedPlugins.find((item) => item.manifest.id === manifest.id);
+    if (installed && installed.manifest.manifestVersion === 2 && installed.factory && installed.authorized) {
+      if (store.workspace?.id === workspace) {
+        status.value = t('{0} 已安装并自动授权运行', [manifest.name]);
+      }
+      return;
+    }
     if (
       installed &&
       installed.manifest.manifestVersion === 2 &&

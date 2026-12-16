@@ -1,10 +1,11 @@
 import { setSurfaceVisible } from '../primitives/surface-motion';
 import type { NodeViewConstructor } from '@milkdown/kit/prose/view';
-import { Ellipsis, ExternalLink, FileUp, Image as ImageIcon } from 'lucide-vue-next';
+import { Ellipsis, ExternalLink, FileUp, Image as ImageIcon, MousePointerClick } from 'lucide-vue-next';
 import { h, render as renderIcon, watch, type Component } from 'vue';
 import { safeResourceUrl } from '../markdown/enhanced-markdown';
 import { activateEditorPanel, announceEditorPanel, createEditorPanel, onOtherEditorPanel } from '../core/editor-panel';
 import { positionAnchoredPanel, type PanelSide } from '../core/layout/panel-position';
+import type { ExternalBlockContext, ExternalBlockRenderer } from '../plugins/external-decorations';
 
 function resourceName(reference: string) {
   const name = reference.split(/[?#]/)[0]!.split('/').pop() || reference;
@@ -13,11 +14,12 @@ function resourceName(reference: string) {
 
 /** Resource contents stay in Markdown; the edit panel and media state stay in the view. */
 export function resourceView(
-  kind: 'file' | 'embed',
+  kind: 'file' | 'embed' | 'button',
   readonly: () => boolean,
   open: (url: string) => void,
   resolve: (url: string) => string | null,
   revision: () => string | undefined,
+  hostRenderers: () => readonly ExternalBlockRenderer[] = () => [],
 ): NodeViewConstructor {
   return (node, view, getPos) => {
     const document = view.dom.ownerDocument;
@@ -27,6 +29,10 @@ export function resourceView(
     let failed = false;
     let panelSide: PanelSide | undefined;
     let stopPositioning: (() => void) | undefined;
+    let hosted: { renderer: ExternalBlockRenderer; url: string; mount: ReturnType<ExternalBlockRenderer['mount']> } | undefined;
+    const labels = kind === 'button'
+      ? { name: '按钮文字', url: '目标数据表', edit: '编辑按钮' }
+      : { name: '附件名称', url: '附件地址', edit: '编辑附件' };
     const dom = document.createElement('section');
     dom.className = `tano-enhanced tano-${kind} tano-resource`;
     dom.contentEditable = 'false';
@@ -48,7 +54,7 @@ export function resourceView(
     name.className = 'tano-resource-name';
     const meta = document.createElement('small');
     meta.className = 'tano-resource-meta';
-    row.append(icon(kind === 'embed' ? ImageIcon : FileUp), name, meta);
+    row.append(icon(kind === 'embed' ? ImageIcon : kind === 'button' ? MousePointerClick : FileUp), name, meta);
     const preview = document.createElement('div');
     preview.className = 'tano-embed-preview';
     const actions = document.createElement('div');
@@ -60,11 +66,11 @@ export function resourceView(
     openButton.append(icon(ExternalLink));
     const editButton = document.createElement('button');
     editButton.type = 'button';
-    editButton.setAttribute('aria-label', '编辑附件');
-    editButton.title = '编辑附件';
+    editButton.setAttribute('aria-label', labels.edit);
+    editButton.title = labels.edit;
     editButton.append(icon(Ellipsis));
     actions.append(openButton, editButton);
-    const panel = createEditorPanel('div', 'tano-resource-editor-panel', '编辑附件', document);
+    const panel = createEditorPanel('div', 'tano-resource-editor-panel', labels.edit, document);
     const field = (labelText: string) => {
       const label = document.createElement('label');
       const caption = document.createElement('span');
@@ -76,8 +82,8 @@ export function resourceView(
       panel.append(label);
       return input;
     };
-    const title = field('附件名称');
-    const url = field('附件地址');
+    const title = field(labels.name);
+    const url = field(labels.url);
     url.placeholder = 'HTTPS 地址或工作空间内的相对路径';
     const error = document.createElement('p');
     error.className = 'tano-resource-error';
@@ -165,9 +171,51 @@ export function resourceView(
       if (readonly()) openResource(); else openPanel();
     };
 
+    function disposeHost() {
+      if (!hosted) return;
+      hosted.mount.dispose();
+      hosted = undefined;
+      preview.replaceChildren();
+    }
+    /** Host-rendered blocks (live data table views, action buttons) replace the resource row. */
+    function renderHost(reference: string): boolean {
+      const target = { kind: kind as 'embed' | 'button', url: reference };
+      const renderer = kind !== 'file' && safeResourceUrl(reference)
+        ? hostRenderers().find((item) => item.matches(target)) : undefined;
+      if (!renderer) {
+        if (hosted) { disposeHost(); mediaKey = ''; }
+        return false;
+      }
+      const context: ExternalBlockContext = {
+        ...target, title: String(current.attrs.title ?? ''), readonly: readonly(), editLink: openPanel,
+      };
+      if (hosted?.renderer === renderer && hosted.url === reference) hosted.mount.update(context);
+      else {
+        disposeHost();
+        mediaKey = '';
+        const container = document.createElement('div');
+        container.className = 'tano-host-block';
+        preview.append(container);
+        hosted = { renderer, url: reference, mount: renderer.mount(container, context) };
+      }
+      dom.dataset.title = context.title;
+      dom.dataset.url = reference;
+      dom.dataset.resourceState = 'host';
+      row.hidden = true;
+      preview.hidden = false;
+      actions.hidden = true;
+      title.readOnly = url.readOnly = readonly();
+      if (document.activeElement !== title) title.value = context.title;
+      if (document.activeElement !== url) url.value = reference;
+      if (editing) positionPanel();
+      if (dom.isConnected) dom.dispatchEvent(new Event('tano-block-layout', { bubbles: true }));
+      return true;
+    }
+
     function render() {
       if (readonly() && editing) closePanel();
       const reference = String(current.attrs.url ?? '');
+      if (renderHost(reference)) return;
       const label = String(current.attrs.title ?? '') || resourceName(reference);
       const safe = safeResourceUrl(reference);
       const resolved = kind === 'embed' && safe ? resolve(reference) : null;
@@ -207,7 +255,7 @@ export function resourceView(
       dom.dataset.title = String(current.attrs.title ?? '');
       dom.dataset.url = reference;
       dom.dataset.resourceState = hasPreview ? 'preview' : !safe || unavailable ? 'placeholder' : 'file';
-      name.textContent = !safe ? (kind === 'embed' ? '添加图片或嵌入链接' : '添加文件或嵌入链接')
+      name.textContent = !safe ? (kind === 'embed' ? '添加图片或嵌入链接' : kind === 'button' ? '设置按钮的目标数据表' : '添加文件或嵌入链接')
         : unavailable ? `${type === 'image' ? '图片' : '音视频'}暂不可用 · ${label}` : label;
       const extension = /\.([a-z0-9]{1,8})(?:[?#]|$)/i.exec(reference)?.[1]?.toUpperCase() ?? '';
       meta.textContent = safe && !unavailable && !label.toUpperCase().endsWith(`.${extension}`) ? extension : '';
@@ -235,7 +283,7 @@ export function resourceView(
       if (dom.isConnected) dom.dispatchEvent(new Event('tano-block-layout', { bubbles: true }));
     }
     const stopOther = onOtherEditorPanel(view.dom, dom, () => closePanel());
-    const stopWatch = watch(() => [readonly(), revision()], render);
+    const stopWatch = watch(() => [readonly(), revision(), hostRenderers()], render);
     render();
     return {
       dom,
@@ -249,6 +297,7 @@ export function resourceView(
       ignoreMutation: (mutation) => mutation.type !== 'selection',
       destroy() {
         closePanel();
+        disposeHost();
         stopOther();
         stopWatch();
         for (const holder of icons) renderIcon(null, holder);

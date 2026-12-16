@@ -21,6 +21,10 @@ export const shellContribution: FactoryContributionDefinition = {
   id: 'shell',
   create: () => ({
     tabViews: [{ id: SETTINGS_TAB_ID, component: SettingsPane, tab: settingsTabView }],
+    resources: [
+      { id: 'view', scheme: 'view', label: '视图' },
+      { id: 'blank', scheme: 'blank', label: '空白标签页' },
+    ],
     headerItems: [
       { id: 'search', get label() { return t('查找文档'); }, component: SearchHeaderItem },
     ],

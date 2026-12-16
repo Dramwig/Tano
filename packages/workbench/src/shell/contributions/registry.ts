@@ -1,12 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getActivePinia, type Pinia } from 'pinia';
 import { readonly, shallowRef } from 'vue';
+import {
+  describeWorkbenchBufferConflict,
+  flushWorkbenchBuffers,
+  hasDirtyWorkbenchBuffer,
+  listWorkbenchBuffers,
+} from '../contracts/buffers';
+import { resolveResourceUri } from '../contracts/resources';
 import type {
+  BufferProviderContribution,
   FileHandlerContribution,
+  KnownWorkbenchServiceContribution,
   PaneContentContext,
   WorkbenchContributionGroup,
   WorkbenchContributions,
-  WorkbenchServiceContribution,
+  WorkbenchCustomService,
 } from './types';
 
 type ContributionPoint = keyof WorkbenchContributions;
@@ -85,10 +94,12 @@ export function createWorkbenchContributionRegistry() {
     return entries(point).find(item => contributionItemId(item) === id);
   }
 
-  function service<Id extends WorkbenchServiceContribution['id']>(
+  function service<Id extends KnownWorkbenchServiceContribution['id']>(
     id: Id,
-  ): Extract<WorkbenchServiceContribution, { id: Id }> | undefined {
-    return get('services', id) as Extract<WorkbenchServiceContribution, { id: Id }> | undefined;
+  ): Extract<KnownWorkbenchServiceContribution, { id: Id }> | undefined;
+  function service<T extends WorkbenchCustomService = WorkbenchCustomService>(id: string): T | undefined;
+  function service(id: string) {
+    return get('services', id);
   }
 
   function register(group: WorkbenchContributionGroup, replace = false): () => Promise<void> {
@@ -234,6 +245,18 @@ export function createWorkbenchContributionRegistry() {
             .finally(() => {
               withdrawing = undefined;
             });
+        } else if (point === 'buffers') {
+          withdrawing = Promise.resolve()
+            .then(async () => {
+              const outcome = await flushWorkbenchBuffers(addition as readonly BufferProviderContribution[]);
+              if (!outcome.allow) {
+                throw new Error('请先处理未保存的修改或冲突');
+              }
+              remove();
+            })
+            .finally(() => {
+              withdrawing = undefined;
+            });
         } else {
           remove();
           return Promise.resolve();
@@ -266,8 +289,33 @@ export function createWorkbenchContributionRegistry() {
     return best;
   }
 
+  function resolveResource(uri: string) {
+    return resolveResourceUri(entries('resources'), uri);
+  }
+
+  function listBuffers(uri?: string) {
+    return listWorkbenchBuffers(entries('buffers'), uri);
+  }
+
+  function isBufferDirty(uri?: string) {
+    return hasDirtyWorkbenchBuffer(entries('buffers'), uri);
+  }
+
+  function flushBuffers(uri?: string) {
+    return flushWorkbenchBuffers(entries('buffers'), uri);
+  }
+
+  function describeBufferConflict(uri: string) {
+    return describeWorkbenchBufferConflict(entries('buffers'), uri);
+  }
+
+  function viewToolbarItems() {
+    return [...entries('viewToolbarItems'), ...entries('documentToolItems')];
+  }
+
   return {
     entries, get, service, register, registerPoint, resolveTabView, resolveFileHandler, setFileHandlerFlush, setGroupOrder,
+    resolveResource, listBuffers, isBufferDirty, flushBuffers, describeBufferConflict, viewToolbarItems,
     unavailableTabOwner, unavailableFileOwner, rememberUnavailable, isGroupUnavailable,
     enableGroup: readonly(enableGroup), setEnableGroup,
   };

@@ -2,6 +2,8 @@
 
 > **愿景定位**：让 Tano 的插件自由度超越 **Obsidian** 与 **VS Code**，同时不重蹈 Obsidian 的“无隔离/易碎”与 VS Code 的“锁死壳层/无协作自动化”覆辙；并与 **同页助手（Tano Assistant）** 深度融合，让每个用户都能通过对话**本地改造软件、制作专属插件、并一键投稿经平台审核上架社区**。
 >
+> **与内核架构的关系**：本蓝图早于 [ADR 0001](../architecture/agent-native-kernel.md) 与 [ADR 0002](../architecture/agent-kernel-full-modularization.md)。两者冲突时以 ADR 为准。本文的信任层级对应内核的两个维度：Tier 0–2 都是沙箱域模块（Tier 2 只是可用的壳层槽位更多，仍在隔离渲染边界内）；Tier 3 对应受信域，即桌面端经用户显式提升、按内容哈希锁定的模块。出厂模块可以按需求选择任一执行域；“系统功能”指来源为 `factory` 的模块，而非内核本身。
+>
 > 本文档为长期架构蓝图。现有已实现协议与运行约束见 [插件开发与工作区管理](plugins.md)、[插件 API 参考](plugin-api.md)、[主题插件](theme-plugins.md) 与 [插件目录与发布](plugin-catalog.md)。
 
 ---

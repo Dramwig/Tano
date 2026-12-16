@@ -1,0 +1,440 @@
+{
+  "manifestVersion": 2,
+  "apiVersion": 1,
+  "id": "zotero-citations",
+  "name": "文献引用",
+  "version": "1.0.0",
+  "description": "连接 Zotero 在线库或本地 BibTeX / CSL-JSON 文献库，支持模糊搜索插入 Pandoc 引用、侧栏查看、GB/T 7714-2015 与 APA 7 参考文献生成，并向助手与其他模块提供 citations.lookup / citations.format 能力。",
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": [
+    "desktop-local",
+    "desktop-online",
+    "web",
+    "mobile"
+  ],
+  "objectTypes": [],
+  "relationTypes": [],
+  "permissions": [
+    "documents.read",
+    "documents.write",
+    "attachments.read",
+    "attachments.write",
+    "objects.read",
+    "objects.write",
+    "storage",
+    "connections",
+    "ui"
+  ],
+  "networkOrigins": [
+    "https://api.zotero.org"
+  ],
+  "nativeCommands": [],
+  "commands": [
+    {
+      "id": "insert-citation",
+      "label": "插入引用",
+      "shortcut": "Mod+Shift+K",
+      "menus": [
+        "document"
+      ]
+    },
+    {
+      "id": "generate-bibliography",
+      "label": "生成参考文献",
+      "menus": [
+        "document"
+      ]
+    },
+    {
+      "id": "create-paper-object",
+      "label": "为此文献创建论文对象",
+      "menus": [
+        "document"
+      ]
+    },
+    {
+      "id": "open-library",
+      "label": "打开文献库",
+      "menus": [
+        "workspace"
+      ]
+    },
+    {
+      "id": "sync-zotero",
+      "label": "同步 Zotero 在线库",
+      "menus": [
+        "workspace"
+      ]
+    },
+    {
+      "id": "reload-library",
+      "label": "重新加载文献库"
+    }
+  ],
+  "slashCommands": [
+    {
+      "id": "cite",
+      "label": "引用",
+      "command": "insert-citation",
+      "description": "模糊搜索文献库并插入 Pandoc 引用 [@citekey]",
+      "keywords": [
+        "cite",
+        "citation",
+        "zotero",
+        "bibtex",
+        "文献",
+        "引用"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "citations",
+      "label": "引用",
+      "location": "documentSidebar"
+    },
+    {
+      "id": "library",
+      "label": "文献库",
+      "location": "tab",
+      "layout": "fill"
+    }
+  ],
+  "fileHandlers": [
+    {
+      "extensions": [
+        ".bib"
+      ],
+      "mode": "preview",
+      "view": "library",
+      "command": "open-library"
+    }
+  ],
+  "services": [
+    {
+      "name": "citations.lookup",
+      "description": "按 citekey、DOI 或关键词查询文献元数据（CSL-JSON）。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "citekey": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "精确匹配的 citekey"
+          },
+          "doi": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "精确匹配的 DOI（可带 https://doi.org/ 前缀）"
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "按标题、作者、年份或 citekey 模糊检索"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "最大返回条数，默认 20"
+          }
+        },
+        "additionalProperties": false
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "citations.format",
+      "description": "把 CSL-JSON 文献列表按 GB/T 7714-2015 或 APA 7 样式格式化为参考文献文本。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "object"
+            },
+            "description": "CSL-JSON 文献条目列表"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "gb-t-7714-2015",
+              "apa-7"
+            ],
+            "description": "引文样式，默认 gb-t-7714-2015"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "appearance",
+              "author"
+            ],
+            "description": "排序方式：按输入顺序或按作者字母排序"
+          },
+          "numbered": {
+            "type": "boolean",
+            "description": "GB/T 7714-2015 是否输出 [1] 顺序编号，默认 true"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "style": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "style",
+          "text",
+          "entries"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "assistantTools": [
+    {
+      "name": "search_citations",
+      "label": "检索文献库",
+      "description": "按 citekey、DOI 或关键词在已加载的文献库中搜索文献元数据（CSL-JSON）。",
+      "effect": "read",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "标题、作者、年份或 citekey 关键词"
+          },
+          "citekey": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "精确 citekey"
+          },
+          "doi": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "DOI 标识"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回条数上限，默认 10"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "insert_citation",
+      "label": "插入文献引用",
+      "description": "向当前活动编辑器或指定 Markdown 文档插入 Pandoc 引用语法 [@citekey] 或多条引用 [@a; @b]。",
+      "effect": "write",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "citekeys": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "description": "要插入的一个或多个 citekey（无需包含 @）"
+          },
+          "fileId": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "可选目标文档 ID；省略时插入到当前活动编辑器光标处"
+          }
+        },
+        "required": [
+          "citekeys"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "assistantContextProviders": [
+    {
+      "id": "literature",
+      "label": "文献",
+      "description": "当前文档已引用的文献元数据摘要与未解析 citekey 提示",
+      "maxBytes": 12000
+    }
+  ],
+  "settingsSections": [
+    {
+      "id": "source",
+      "label": "文献来源",
+      "description": "配置工作区内的 BibTeX（.bib）或 CSL-JSON（.json）文件路径。",
+      "order": 1
+    },
+    {
+      "id": "zotero",
+      "label": "Zotero 在线库",
+      "description": "配置非密钥的库标识；API Key 请前往「服务连接与凭据」填写。",
+      "order": 2
+    },
+    {
+      "id": "format",
+      "label": "引用与参考文献样式",
+      "order": 3
+    }
+  ],
+  "settingsSchema": [
+    {
+      "key": "library.path",
+      "label": "工作区文献文件路径",
+      "description": "工作区内的 .bib 或 .json 相对路径（如 references/library.bib）。打开对应 .bib 文件后将自动绑定并分块读取。",
+      "type": "string",
+      "placeholder": "references/library.bib",
+      "scope": "workspace",
+      "section": "source",
+      "order": 1,
+      "keywords": "bib csl json 文献库 路径"
+    },
+    {
+      "key": "zotero.library-type",
+      "label": "Zotero 库类型",
+      "type": "select",
+      "default": "users",
+      "options": [
+        {
+          "value": "users",
+          "label": "个人文献库（users）"
+        },
+        {
+          "value": "groups",
+          "label": "群组文献库（groups）"
+        }
+      ],
+      "scope": "user",
+      "section": "zotero",
+      "order": 1,
+      "keywords": "zotero user group 库"
+    },
+    {
+      "key": "zotero.library-id",
+      "label": "Zotero 用户 ID 或群组 ID",
+      "description": "非密钥标识，纯数字。API Key 请在插件中心「服务连接与凭据」中以 Bearer 方式为 https://api.zotero.org 配置。",
+      "type": "string",
+      "placeholder": "例如 1234567",
+      "scope": "user",
+      "section": "zotero",
+      "order": 2,
+      "keywords": "zotero userid groupid api"
+    },
+    {
+      "key": "zotero.collection-key",
+      "label": "Zotero 集合 Key（可选）",
+      "description": "留空同步整个文献库；填写集合 Key 仅同步该集合的顶层条目。",
+      "type": "string",
+      "placeholder": "例如 AB12CD34",
+      "scope": "workspace",
+      "section": "zotero",
+      "order": 3,
+      "keywords": "zotero collection 集合"
+    },
+    {
+      "key": "format.default-style",
+      "label": "默认参考文献样式",
+      "type": "select",
+      "default": "gb-t-7714-2015",
+      "options": [
+        {
+          "value": "gb-t-7714-2015",
+          "label": "GB/T 7714-2015（顺序编码制）"
+        },
+        {
+          "value": "apa-7",
+          "label": "APA 7"
+        }
+      ],
+      "scope": "workspace",
+      "section": "format",
+      "order": 1,
+      "keywords": "gbt 7714 apa 样式 参考文献"
+    },
+    {
+      "key": "format.enable-decorations",
+      "label": "标记无法解析的引用",
+      "description": "在编辑器中为文献库里找不到的 [@citekey] 添加警示下划线与提示。",
+      "type": "boolean",
+      "default": true,
+      "scope": "user",
+      "section": "format",
+      "order": 2,
+      "keywords": "decoration 下划线 缺失 引用"
+    }
+  ],
+  "activationEvents": [
+    "onCommand:insert-citation",
+    "onCommand:generate-bibliography",
+    "onCommand:create-paper-object",
+    "onCommand:open-library",
+    "onCommand:sync-zotero",
+    "onCommand:reload-library",
+    "onView:citations",
+    "onView:library",
+    "onFile:.bib",
+    "onAssistantTool:search_citations",
+    "onAssistantTool:insert_citation",
+    "onAssistantContext:literature",
+    "onService:citations.lookup",
+    "onService:citations.format"
+  ]
+}

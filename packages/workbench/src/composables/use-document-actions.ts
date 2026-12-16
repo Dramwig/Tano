@@ -24,7 +24,7 @@ import {
   type AttachmentService,
 } from '../files/attachments';
 import type { DocumentExportFormat, DocumentExportOptions } from '../documents/io/document-export';
-import { documentStarter, templateStarterBody } from '../documents/document-starters';
+import { useWorkbenchContributions } from '../shell/contributions/registry';
 import { documentStatusItems, type DocumentSyncStatus } from '../documents/document-status';
 import { recordHelpCompleted } from '../help/help-checklist';
 import { t } from '../i18n/i18n';
@@ -673,17 +673,26 @@ export function useDocumentActions(deps: DocumentActionsDeps) {
     recordHelpCompleted('use-template');
   }
 
+  const contributions = useWorkbenchContributions();
+
   function quickInitialize(paneId: string, fileId: string, kind: 'meeting' | 'weekly' | 'todo') {
     const doc = store.documentForTab(fileId);
     if (!doc) return;
+    const templatesService = contributions.service('templates');
+    if (kind !== 'todo' && !templatesService) return;
+    const content = templatesService
+      ? templatesService.documentStarter(kind, workspace.value?.name ?? '')
+      : '## 待办事项\n\n- [ ] 第一项待办\n- [ ] 第二项待办\n\n## 备注\n\n';
     try {
-      initializeDocument(paneId, fileId, documentStarter(kind, workspace.value?.name ?? ''), doc.content);
+      initializeDocument(paneId, fileId, content, doc.content);
     } catch (reason) {
       store.report(reason);
     }
   }
 
   function chooseInitialTemplate(paneId: string, fileId: string) {
+    const templatesService = contributions.service('templates');
+    if (!templatesService) return;
     const doc = store.documentForTab(fileId);
     if (!doc) return;
     store.focusPane(paneId);
@@ -703,7 +712,7 @@ export function useDocumentActions(deps: DocumentActionsDeps) {
         if (!entry) throw new Error(t('文档内容或编辑状态已变化，请回到空白文档后重试。现有内容已保留。'));
         store.focusPane(paneId);
         await store.openFile(entry);
-        const body = templateStarterBody(content);
+        const body = templatesService.templateStarterBody(content);
         const deadline = Date.now() + 3000;
         while (Date.now() < deadline) {
           await nextTick();

@@ -221,7 +221,7 @@ test('plugin explorer opens detail pages and restores independent sidebar views'
  await page.goto(process.env.TANO_NAV_TEST_URL || 'http://127.0.0.1:43845');
  await selectView(page, '插件');
  const explorer = page.locator('.plugin-explorer');
- await expect(explorer.getByRole('button', { name: '已安装 2', exact: true })).toBeVisible();
+ await expect(explorer.getByRole('button', { name: /^已安装 \d+$/, exact: true })).toBeVisible();
  await expect(explorer.locator('nav')).toHaveCount(0);
  await explorer.locator('.main').first().click();
  await expect(page.locator('.plugin-detail-page')).toContainText('系统插件');
@@ -232,24 +232,35 @@ test('plugin explorer opens detail pages and restores independent sidebar views'
  await expect(page.locator('.plugin-detail-page')).toContainText('系统插件');
  await explorer.getByLabel('更多操作', { exact:true }).click();
  await explorer.getByRole('button', { name:'导入插件…', exact:true }).click();
- const { canonical } = await buildPlugin('examples/plugins/kanban');
- await page.getByRole('textbox', { name:'插件 JSON 清单' }).fill(canonical);
+ // Import a distinct workspace package so the factory kanban cannot satisfy this test.
+ const { pkg } = await buildPlugin('examples/plugins/kanban');
+ const fixtureId = 'fixture-kanban';
+ pkg.manifest.id = fixtureId;
+ pkg.manifest.name = '导航测试看板';
+ await page.getByRole('textbox', { name:'插件 JSON 清单' }).fill(JSON.stringify(pkg));
  await page.getByRole('button', { name:'检查清单', exact:true }).click();
  await page.getByRole('button', { name:'安装此插件', exact:true }).click();
- await explorer.getByRole('button', { name:/^任务看板 / }).click();
+ await explorer.getByRole('button', { name:/^导航测试看板 / }).click();
  await page.locator('.plugin-detail-page').getByRole('button', { name:'权限', exact:true }).click();
+ const installation = () => page.evaluate(id => {
+   const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+   const plugin = store.installedPlugins.find(item => item.manifest.id === id);
+   return { scope: plugin.scope, authorized: plugin.authorized };
+ }, fixtureId);
+ expect(await installation()).toEqual({ scope: 'workspace', authorized: false });
  await page.getByRole('button', { name:'授权此版本运行', exact:true }).click();
+ await expect.poll(installation).toEqual({ scope: 'workspace', authorized: true });
  await selectView(page, '任务看板');
- await expect(page.getByRole('region', { name:'任务看板 · 任务看板', exact:true })).toBeVisible();
+ await expect(page.getByRole('region', { name:'导航测试看板 · 任务看板', exact:true })).toBeVisible();
  await page.reload();
  await expect(selectedView(page, '任务看板')).toBeVisible();
  await page.evaluate(async () => { const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace'); await store.updateWorkspaceSettings(store.workspace.id, { key:'showPlugins', value:false, previous:true }); });
  await expect(viewTabs(page).getByRole('tab', { name:'插件', exact:true })).toHaveCount(0);
  await expect(viewTabs(page).getByRole('tab', { name:'任务看板', exact:true })).toBeVisible();
- await page.evaluate(async () => {
+ await page.evaluate(async id => {
  const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
- await store.changePlugin({ uninstall:'kanban' }, store.workspace.id);
- });
+ await store.changePlugin({ uninstall: id }, store.workspace.id);
+ }, fixtureId);
  await expect(selectedView(page, '文件')).toBeVisible();
  await expect(page.locator('.plugin-detail-page')).toHaveCount(0);
 });

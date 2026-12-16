@@ -221,12 +221,51 @@ pub(crate) async fn reserve_reference_id(
     .map_err(|e| format!("预留身份任务失败：{e}"))?
 }
 
+pub(crate) fn create_local_document(
+    root: &Path,
+    workspace_id: &str,
+    cache: &Path,
+    path: &str,
+    content: &str,
+    create_parents: bool,
+) -> Result<(), String> {
+    let is_data = storage::is_workspace_data_path(path);
+    if create_parents && (path == ".tano" || path.starts_with(".tano/")) {
+        return Err(crate::error::NativeError::InvalidPath(
+            "不能在 .tano 内部目录下自动创建文件夹",
+        )
+        .into());
+    }
+    let is_code = !is_data && storage::is_editable_code_path(Path::new(path));
+    storage::validate_create_input(Path::new(path), content, is_code)?;
+    let target = if is_data {
+        storage::ensure_file_parent(root, path)?
+    } else if create_parents {
+        storage::ensure_user_file_parent(root, path)?
+    } else {
+        storage::resolve(root, path, false)?
+    };
+    identity_manifest::begin_create(root, workspace_id, cache, path, content.as_bytes())?;
+    let write_res = if is_code {
+        storage::create_code(&target, content)
+    } else {
+        storage::create(&target, content)
+    };
+    if let Err(error) = write_res {
+        let _ = identity_manifest::recover_mutation(root, workspace_id, cache);
+        return Err(error);
+    }
+    identity_manifest::recover_mutation(root, workspace_id, cache)
+}
+
 #[tauri::command]
 pub(crate) async fn create_document(
     path: String,
     content: String,
+    create_parents: Option<bool>,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
+    let create_parents = create_parents.unwrap_or(false);
     #[cfg(desktop)]
     if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
         return crate::ssh::storage::remote_create_document(
@@ -235,30 +274,14 @@ pub(crate) async fn create_document(
             &remote.id,
             &path,
             &content,
+            create_parents,
         )
         .await;
     }
     tauri::async_runtime::spawn_blocking(move || {
         with_session(app.state::<AppState>(), |s| {
-            let target = if storage::is_workspace_data_path(&path) {
-                storage::ensure_file_parent(&s.root, &path)?
-            } else {
-                storage::resolve(&s.root, &path, false)?
-            };
             let cache = cache_path(&app)?;
-            identity_manifest::begin_create(&s.root, &s.id, &cache, &path, content.as_bytes())?;
-            let write_res = if !storage::is_workspace_data_path(&path)
-                && storage::is_editable_code_path(Path::new(&path))
-            {
-                storage::create_code(&target, &content)
-            } else {
-                storage::create(&target, &content)
-            };
-            if let Err(error) = write_res {
-                let _ = identity_manifest::recover_mutation(&s.root, &s.id, &cache);
-                return Err(error);
-            }
-            identity_manifest::recover_mutation(&s.root, &s.id, &cache)
+            create_local_document(&s.root, &s.id, &cache, &path, &content, create_parents)
         })
     })
     .await

@@ -5,16 +5,22 @@ import type { PluginManifest } from '@tano/protocol';
 import type { PluginInstallScope } from '../../workspace-plugins';
 import PluginIcon from '../PluginIcon.vue';
 
-defineProps<{
-  plugin: PluginManifest;
-  installed?: boolean;
-  enabled?: boolean;
-  scope?: PluginInstallScope;
-  showState?: boolean;
-  busy?: boolean;
-  pending?: boolean;
-}>();
-const emit = defineEmits<{ details: []; install: [] }>();
+withDefaults(
+  defineProps<{
+    plugin: PluginManifest;
+    installed?: boolean;
+    enabled?: boolean;
+    scope?: PluginInstallScope;
+    showState?: boolean;
+    factoryToggle?: boolean;
+    toggleDisabled?: boolean;
+    clickable?: boolean;
+    busy?: boolean;
+    pending?: boolean;
+  }>(),
+  { clickable: true },
+);
+const emit = defineEmits<{ details: []; install: []; toggle: [enabled: boolean] }>();
 </script>
 
 <template>
@@ -24,7 +30,12 @@ const emit = defineEmits<{ details: []; install: [] }>();
     :aria-label="plugin.name"
   >
     <!-- The main button stretches over the whole card (see ::before) so the entire card opens details. -->
-    <button class="entry-main" :aria-label="t('查看{0}详情', [plugin.name])" @click="emit('details')">
+    <button
+      v-if="clickable"
+      class="entry-main"
+      :aria-label="t('查看{0}详情', [plugin.name])"
+      @click="emit('details')"
+    >
       <PluginIcon :id="plugin.id" compact />
       <span class="entry-copy">
         <span class="entry-title">
@@ -34,33 +45,59 @@ const emit = defineEmits<{ details: []; install: [] }>();
         <span class="entry-description" :title="plugin.description">{{ plugin.description }}</span>
       </span>
     </button>
+    <div v-else class="entry-main entry-main-static">
+      <PluginIcon :id="plugin.id" compact />
+      <span class="entry-copy">
+        <span class="entry-title">
+          <strong :title="plugin.name">{{ plugin.name }}</strong>
+        </span>
+        <span class="entry-description" :title="plugin.description">{{ plugin.description }}</span>
+      </span>
+    </div>
     <div class="entry-side">
-      <span v-if="showState && installed" class="entry-state" :class="{ enabled }">{{
-        enabled ? t('已启用') : t('已停用')
-      }}</span>
-      <span v-else-if="installed" class="entry-installed"><Check :size="13" :stroke-width="2" />{{ t('已安装') }}</span>
-      <button
-        v-if="installed"
-        type="button"
-        class="entry-action"
-        :aria-label="t('管理{0}', [plugin.name])"
-        :data-tooltip="t('管理{0}', [plugin.name])"
-        @click="emit('details')"
-      >
-        <MoreHorizontal :size="17" :stroke-width="1.7" />
-      </button>
-      <button
-        v-else
-        type="button"
-        class="entry-install"
-        :class="{ pending }"
-        :disabled="busy"
-        :aria-label="`${pending ? t('正在安装') : t('安装')}${plugin.name}`"
-        @click="emit('install')"
-      >
-        <LoaderCircle v-if="pending" class="entry-spinner" :size="13" aria-hidden="true" />
-        <span>{{ pending ? t('正在安装') : t('安装') }}</span>
-      </button>
+      <template v-if="factoryToggle">
+        <button
+          type="button"
+          class="entry-switch"
+          :class="{ on: Boolean(enabled) }"
+          role="switch"
+          :aria-checked="Boolean(enabled)"
+          :aria-label="t(enabled ? '停用{0}' : '启用{0}', [plugin.name])"
+          :data-autp-id="`market-builtin-toggle-${plugin.id}`"
+          :disabled="busy || toggleDisabled"
+          @click="emit('toggle', !enabled)"
+        >
+          <span />
+        </button>
+      </template>
+      <template v-else>
+        <span v-if="showState && installed" class="entry-state" :class="{ enabled }">{{
+          enabled ? t('已启用') : t('已停用')
+        }}</span>
+        <span v-else-if="installed" class="entry-installed"><Check :size="13" :stroke-width="2" />{{ t('已安装') }}</span>
+        <button
+          v-if="installed"
+          type="button"
+          class="entry-action"
+          :aria-label="t('管理{0}', [plugin.name])"
+          :data-tooltip="t('管理{0}', [plugin.name])"
+          @click="emit('details')"
+        >
+          <MoreHorizontal :size="17" :stroke-width="1.7" />
+        </button>
+        <button
+          v-else
+          type="button"
+          class="entry-install"
+          :class="{ pending }"
+          :disabled="busy"
+          :aria-label="`${pending ? t('正在安装') : t('安装')}${plugin.name}`"
+          @click="emit('install')"
+        >
+          <LoaderCircle v-if="pending" class="entry-spinner" :size="13" aria-hidden="true" />
+          <span>{{ pending ? t('正在安装') : t('安装') }}</span>
+        </button>
+      </template>
     </div>
   </article>
 </template>
@@ -230,6 +267,37 @@ const emit = defineEmits<{ details: []; install: [] }>();
 }
 .entry-state.enabled::before {
   background: var(--brand-green);
+}
+.entry-main-static::before {
+  display: none;
+}
+.entry-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--switch-off);
+  transition: background var(--motion-quick) var(--ease-standard);
+}
+.entry-switch.on {
+  background: var(--brand-green);
+}
+.entry-switch span {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--paper);
+  transition: transform var(--motion-quick) var(--ease-standard);
+}
+.entry-switch.on span {
+  transform: translateX(14px);
+}
+.entry-switch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .entry-spinner {
   animation: plugin-loading 1s linear infinite;

@@ -28,6 +28,7 @@ import { useInlineAssistant, type InlineAssistantDeps } from './use-inline-assis
 
 export const assistantContribution: FactoryContributionDefinition = {
   id: 'assistant',
+  provides: ['assistant.session', 'assistant.conversation'],
   create: ({ pinia }) => {
     const getAssistant = () => useAssistantStore(pinia);
     return {
@@ -91,7 +92,10 @@ export const assistantContribution: FactoryContributionDefinition = {
       }],
     };
   },
-  activate: ({ pinia, store }) => {
+  activate: ({ pinia, store, conversation }, moduleCtx) => {
+    if (conversation && moduleCtx) {
+      conversation.provide(moduleCtx, pinia);
+    }
     const detachBridge = store.attachAssistantBridge((deps) =>
       createWorkspaceAssistantBridge(deps),
     );

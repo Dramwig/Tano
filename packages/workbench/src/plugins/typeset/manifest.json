@@ -1,0 +1,401 @@
+{
+  "manifestVersion": 2,
+  "apiVersion": 1,
+  "id": "typeset",
+  "name": "中文排版整理",
+  "version": "1.0.0",
+  "description": "按可配置规则整理 Markdown 中文排版，支持当前文档、选区与文件夹批量预览，并提供可复用的 typeset.format 能力。",
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": [
+    "web",
+    "desktop-local",
+    "desktop-online",
+    "mobile"
+  ],
+  "objectTypes": [],
+  "relationTypes": [],
+  "permissions": [
+    "documents.read",
+    "documents.write",
+    "ui"
+  ],
+  "networkOrigins": [],
+  "nativeCommands": [],
+  "commands": [
+    {
+      "id": "format-document",
+      "label": "整理当前文档",
+      "shortcut": "Alt+Shift+F",
+      "menus": [
+        "document",
+        "file"
+      ]
+    },
+    {
+      "id": "format-selection",
+      "label": "整理选区",
+      "menus": [
+        "document"
+      ]
+    },
+    {
+      "id": "format-folder",
+      "label": "整理文件夹"
+    },
+    {
+      "id": "toggle-lint",
+      "label": "切换排版检查模式",
+      "menus": [
+        "document"
+      ]
+    },
+    {
+      "id": "fix-issue",
+      "label": "修复此处排版问题"
+    }
+  ],
+  "views": [
+    {
+      "id": "batch-preview",
+      "label": "排版批量预览",
+      "location": "tab",
+      "layout": "fill"
+    }
+  ],
+  "services": [
+    {
+      "name": "format",
+      "description": "纯函数 Markdown 中文排版整理，返回整理后文本与 UTF-16 修改列表。",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "rules": {
+            "type": [
+              "object",
+              "array"
+            ]
+          },
+          "range": {
+            "type": "object",
+            "required": [
+              "from",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "type": "number"
+              },
+              "to": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      },
+      "returns": {
+        "type": "object",
+        "required": [
+          "text",
+          "changes"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "from",
+                "to",
+                "rule"
+              ],
+              "properties": {
+                "from": {
+                  "type": "number"
+                },
+                "to": {
+                  "type": "number"
+                },
+                "rule": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "usesServices": [
+    {
+      "pluginId": "editor",
+      "service": "input-rules",
+      "optional": true
+    }
+  ],
+  "assistantTools": [
+    {
+      "name": "format_text",
+      "label": "预览整理文本排版",
+      "description": "按当前中文排版规则整理一段 Markdown 文本并返回结果与修改统计，不写入任何文档。",
+      "effect": "read",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "待整理的 Markdown 文本"
+          },
+          "rules": {
+            "type": [
+              "object",
+              "array"
+            ],
+            "description": "可选：覆盖单条规则开关，如 {\"cjk-spacing\": true}"
+          },
+          "range": {
+            "type": "object",
+            "description": "可选：仅整理指定 UTF-16 范围 { from, to }",
+            "properties": {
+              "from": {
+                "type": "number"
+              },
+              "to": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "format_document",
+      "label": "整理文档中文排版",
+      "description": "按当前排版规则整理指定或当前打开的 Markdown 文档，经用户提案确认后按基线写入。",
+      "effect": "write",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "description": "目标文档短 ID；省略时整理当前活动文档"
+          },
+          "rules": {
+            "type": [
+              "object",
+              "array"
+            ],
+            "description": "可选：覆盖单条规则开关"
+          }
+        }
+      }
+    }
+  ],
+  "settingsSections": [
+    {
+      "id": "rules",
+      "label": "排版规则",
+      "description": "每条规则可单独开关，自动跳过代码块、行内代码、公式、链接 URL、HTML 块与 Wiki 链接目标。",
+      "order": 10
+    },
+    {
+      "id": "scope",
+      "label": "范围与白名单",
+      "description": "配置批量整理忽略的文件夹前缀以及专有名词保护列表。",
+      "order": 20
+    }
+  ],
+  "settingsSchema": [
+    {
+      "key": "rule.cjk-spacing",
+      "label": "中英文与数字间距",
+      "description": "在汉字与拉丁字母、数字及行内公式/引用之间添加空格，与编辑器自动间距判定一致。",
+      "type": "boolean",
+      "default": true,
+      "scope": "user",
+      "section": "rules",
+      "order": 10,
+      "keywords": "空格 间距 中英混排 pangu"
+    },
+    {
+      "key": "rule.cjk-punctuation",
+      "label": "中文语境全角标点",
+      "description": "中文语境统一使用全角标点，英文语境保留半角，不改动小数点、时间冒号与文件后缀。",
+      "type": "boolean",
+      "default": true,
+      "scope": "user",
+      "section": "rules",
+      "order": 20,
+      "keywords": "标点 全角 半角 逗号 句号 括号"
+    },
+    {
+      "key": "rule.dedupe-punctuation",
+      "label": "去除重复标点",
+      "description": "合并连续重复的标点符号（自动保留 ……、—— 与英文省略号 ...）。",
+      "type": "boolean",
+      "default": true,
+      "scope": "user",
+      "section": "rules",
+      "order": 30,
+      "keywords": "重复标点 去重 叹号 问号"
+    },
+    {
+      "key": "keep-repeated-punctuation",
+      "label": "允许重复的标点字符",
+      "description": "填入希望保留连续重复的标点字符，例如 ！？",
+      "type": "string",
+      "default": "",
+      "placeholder": "例如：！？",
+      "scope": "user",
+      "section": "rules",
+      "order": 35,
+      "keywords": "保留 重复标点 叹号 问号",
+      "enabledWhen": {
+        "key": "rule.dedupe-punctuation",
+        "equals": true
+      }
+    },
+    {
+      "key": "rule.fullwidth-spacing",
+      "label": "去除全角字符间多余空格",
+      "description": "移除汉字之间以及全角标点两侧的多余半角空格。",
+      "type": "boolean",
+      "default": true,
+      "scope": "user",
+      "section": "rules",
+      "order": 40,
+      "keywords": "全角 空格 清理"
+    },
+    {
+      "key": "rule.whitespace-cleanup",
+      "label": "清理行尾空格与连续空行",
+      "description": "去除行尾空白、压缩连续空行为单个空行，并在文件末尾保留一个换行。",
+      "type": "boolean",
+      "default": true,
+      "scope": "user",
+      "section": "rules",
+      "order": 50,
+      "keywords": "行尾空格 空行 末尾换行"
+    },
+    {
+      "key": "rule.heading-blank-lines",
+      "label": "标题前后各保留一个空行",
+      "description": "确保 Markdown 标题上下各有一个空行分隔正文。",
+      "type": "boolean",
+      "default": true,
+      "scope": "user",
+      "section": "rules",
+      "order": 60,
+      "keywords": "标题 空行 heading"
+    },
+    {
+      "key": "rule.unordered-list-marker",
+      "label": "统一无序列表标记",
+      "description": "将正文中的无序列表符号统一为指定标记。",
+      "type": "boolean",
+      "default": false,
+      "scope": "user",
+      "section": "rules",
+      "order": 70,
+      "keywords": "无序列表 列表标记"
+    },
+    {
+      "key": "unordered-list-marker",
+      "label": "无序列表目标标记",
+      "type": "select",
+      "default": "-",
+      "options": [
+        {
+          "value": "-",
+          "label": "短横线 (-)"
+        },
+        {
+          "value": "*",
+          "label": "星号 (*)"
+        },
+        {
+          "value": "+",
+          "label": "加号 (+)"
+        }
+      ],
+      "scope": "user",
+      "section": "rules",
+      "order": 75,
+      "keywords": "无序列表 符号",
+      "enabledWhen": {
+        "key": "rule.unordered-list-marker",
+        "equals": true
+      }
+    },
+    {
+      "key": "rule.sort-frontmatter-keys",
+      "label": "排序 Frontmatter 键名",
+      "description": "按字母顺序排列 YAML Frontmatter 顶层键名，原样保留所有键值与格式。",
+      "type": "boolean",
+      "default": false,
+      "scope": "user",
+      "section": "rules",
+      "order": 80,
+      "keywords": "frontmatter yaml 属性 排序"
+    },
+    {
+      "key": "ignored-folder-prefixes",
+      "label": "忽略的文件夹前缀",
+      "description": "批量整理文件夹时跳过这些路径前缀下的文档，例如 归档/ 或 drafts/。",
+      "type": "string-list",
+      "default": [],
+      "placeholder": "例如：归档/",
+      "scope": "workspace",
+      "section": "scope",
+      "order": 10,
+      "keywords": "忽略 文件夹 前缀 排除"
+    },
+    {
+      "key": "proper-noun-whitelist",
+      "label": "专有名词白名单",
+      "description": "保持原有大小写与标点不被改写的专有名词，例如 iPhone、GitHub、Node.js。",
+      "type": "string-list",
+      "default": [
+        "iPhone",
+        "iPad",
+        "macOS",
+        "iOS",
+        "GitHub",
+        "TypeScript",
+        "JavaScript",
+        "Node.js",
+        "Next.js",
+        "Vue.js"
+      ],
+      "placeholder": "例如：GitHub",
+      "scope": "user",
+      "section": "scope",
+      "order": 20,
+      "keywords": "白名单 专有名词 iPhone GitHub"
+    }
+  ],
+  "activationEvents": [
+    "onCommand:format-document",
+    "onCommand:format-selection",
+    "onCommand:format-folder",
+    "onCommand:toggle-lint",
+    "onCommand:fix-issue",
+    "onView:batch-preview",
+    "onService:format",
+    "onAssistantTool:format_text",
+    "onAssistantTool:format_document"
+  ]
+}

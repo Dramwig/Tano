@@ -268,6 +268,13 @@ export function createKernel(options: KernelOptions = {}) {
     }
     if (manifest.domain === 'sandboxed') {
       if (!options.sandboxExecutor) throw new Error(`Sandbox executor is unavailable: ${id}`);
+      if (manifest.origin === 'factory') {
+        const { pkg, hash, report, bindings } = await manager.prepare(module, 'factory');
+        if (report.errors.length) throw new Error(report.errors[0].message);
+        const applied = await applySandbox(pkg, hash, () => {}, bindings, undefined, false);
+        if (!applied.ok) throw new Error(applied.error);
+        return;
+      }
       const draft = await manager.stage(module);
       if (!draft.ok) throw new Error(draft.error);
       const installed = await manager.install(draft.draftId);

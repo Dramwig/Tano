@@ -447,5 +447,20 @@ describe('Phase 1.1 workbench UI components', () => {
     await nextTick();
     expect(root.querySelector('.plugin-document-slot')).not.toBeNull();
     expect(root.textContent).toContain('共 1,240 字 · 预计阅读 4 分钟');
+
+    // Custom documentHeader hides when state becomes null (e.g. switching to a non-periodic document).
+    runtimes.value = [
+      {
+        id: 'word-counter',
+        instanceId: 'i1',
+        name: '字数与工具条',
+        status: 'running',
+        message: '',
+        commands: [],
+        views: [{ ...view, custom: { bundle: { html: '', css: '', source: '' }, state: null } }],
+      },
+    ];
+    await nextTick();
+    expect(root.querySelector('.plugin-document-slot')).toBeNull();
   });
 });

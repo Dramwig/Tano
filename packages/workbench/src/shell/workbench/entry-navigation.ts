@@ -16,11 +16,12 @@ import type { AttachmentStatusUpdate } from '../../files/attachment-status';
 import type { AttachmentService } from '../../files/attachments';
 import { t } from '../../i18n/i18n';
 import type { useWorkspaceStore } from '../../stores/workspace';
-import { PLUGINS_TAB_ID, type MarketplaceSection } from '../../stores/workspace-plugins-port';
+import { PLUGINS_TAB_ID, type MarketplaceSection } from '../../stores/ports/workspace-plugins-port';
 import type { ObjectRecord } from '../../stores/workspace-types';
 import type { WindowContext } from '../../windows/context';
 import type { useAuxiliaryWindows } from '../../windows/manager';
 import type { WorkbenchPlansService } from '../contributions/types';
+import { useWorkbenchContributions } from '../contributions/registry';
 
 export interface WorkbenchEntryNavigationDeps {
   store: ReturnType<typeof useWorkspaceStore>;
@@ -65,6 +66,7 @@ export function useWorkbenchEntryNavigation(deps: WorkbenchEntryNavigationDeps) 
     closeWorkspaceEntryContextMenu,
   } = deps;
   const { workspace } = storeToRefs(store);
+  const contributions = useWorkbenchContributions();
 
   const objectDetail = shallowRef<{ record?: ObjectRecord; initialType?: string }>();
   const planArchiveOpen = ref(false);
@@ -129,6 +131,7 @@ export function useWorkbenchEntryNavigation(deps: WorkbenchEntryNavigationDeps) 
     void store.openPluginsTab({ section, newTab: options?.newTab });
   }
   function openTemplateLibrary(options?: { newTab?: boolean }) {
+    if (!contributions.service('templates')) return;
     openMarketplace('templates', options);
   }
   function dismissTemplateInitialization(returnToDocument = true) {
@@ -303,7 +306,7 @@ export function useWorkbenchEntryNavigation(deps: WorkbenchEntryNavigationDeps) 
   }
 
   function openUiTreeInspector() {
-    if (!native || mobile || !isFeatureEnabled('workbenchUiTree')) return;
+    if (!native || mobile || !contributions.get('regions', 'ui-tree-inspector-window')) return;
     void auxiliaryWindows
       .open('ui-tree-devtools', 'devtools', 'AUTP UI Tree Inspector — Tano / 同页')
       .catch(store.report);

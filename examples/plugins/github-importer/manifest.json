@@ -1,15 +1,171 @@
 {
+  "$schema": "../../../packages/protocol/manifest.schema.json",
   "manifestVersion": 2,
   "apiVersion": 1,
   "id": "github-importer",
   "name": "GitHub 议题导入",
-  "version": "1.0.0",
-  "description": "通过自己的 GitHub 服务连接预览议题，并明确确认后保存为工作区 Markdown。",
+  "version": "1.1.0",
+  "description": "从 GitHub 连接预览议题并确认保存，或在导入向导中转换议题 JSON。浏览器演示仅支持文件。",
   "objectTypes": [],
   "relationTypes": [],
-  "permissions": ["connections", "documents.read", "documents.write"],
-  "networkOrigins": ["https://api.github.com"],
+  "permissions": [
+    "connections",
+    "documents.read",
+    "documents.write"
+  ],
+  "networkOrigins": [
+    "https://api.github.com"
+  ],
   "nativeCommands": [],
-  "commands": [{ "id": "open", "label": "导入 GitHub 议题", "menus": ["workspace"] }],
-  "views": [{ "id": "import", "label": "GitHub 议题导入", "location": "tab" }]
+  "commands": [
+    {
+      "id": "open",
+      "label": "导入 GitHub 议题",
+      "menus": [
+        "workspace"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "import",
+      "label": "GitHub 议题导入",
+      "location": "tab"
+    }
+  ],
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": [
+    "web",
+    "desktop-local",
+    "desktop-online"
+  ],
+  "services": [
+    {
+      "name": "import.source",
+      "description": "发现或转换 GitHub 议题 JSON 文件，不读取连接、不写入文件。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "describe",
+              "convert"
+            ]
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object",
+            "properties": {
+              "sessionId": {
+                "type": "string"
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "inlineText": {
+                      "type": "string"
+                    },
+                    "handle": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {}
+            }
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {}
+            }
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {}
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {}
+            }
+          }
+        }
+      }
+    }
+  ],
+  "assistantTools": [
+    {
+      "name": "preview_issue",
+      "label": "读取并预览 GitHub 议题",
+      "effect": "external",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "number"
+        ]
+      },
+      "description": "通过服务连接获取议题并打开预览，保存需另行确认。"
+    }
+  ],
+  "assistantContextProviders": [
+    {
+      "id": "issue",
+      "label": "GitHub 议题导入",
+      "description": "查看GitHub 议题导入摘要",
+      "maxBytes": 16000
+    }
+  ],
+  "activationEvents": [
+    "onCommand:open",
+    "onView:import",
+    "onService:import.source",
+    "onAssistantTool:preview_issue",
+    "onAssistantContext:issue"
+  ],
+  "usesServices": [
+    {
+      "pluginId": "import",
+      "service": "pipeline",
+      "optional": true
+    }
+  ]
 }

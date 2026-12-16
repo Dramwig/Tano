@@ -3,6 +3,7 @@ import {
   isDataTableFilePath,
   isWorkspaceInternalPath,
   matchPluginFileExtension,
+  type ExecutablePluginManifest,
   type PluginCodeBlockRendererDefinition,
   type PluginCommandDefinition,
   type PluginEditorDecoration,
@@ -33,7 +34,12 @@ export interface PluginWorkbenchSlashCommand extends PluginSlashCommandDefinitio
   key: string; pluginId: string; pluginName: string; instanceId: string;
 }
 export interface PluginWorkbenchCodeBlockRenderer extends PluginCodeBlockRendererDefinition {
-  key: string; pluginId: string; pluginName: string; instanceId: string; bundle: PluginUiBundle;
+  key: string;
+  pluginId: string;
+  pluginName: string;
+  instanceId: string;
+  bundle?: PluginUiBundle;
+  status?: 'idle' | 'loading' | 'running';
 }
 export interface PluginWorkbenchDecoration extends PluginEditorDecoration {
   key: string; pluginId: string; pluginName: string; instanceId: string;
@@ -72,21 +78,42 @@ export function pluginWorkbenchStatusBarItems(states: PluginRuntimeState[]): Plu
       left.id.localeCompare(right.id),
     );
 }
+function hasLazyActivationEvents(manifest: ExecutablePluginManifest): boolean {
+  return Boolean(manifest.activationEvents?.length && !manifest.activationEvents.includes('onStartup'));
+}
 export function pluginWorkbenchSlashCommands(
   installations: InstalledObjectPlugin[],
   states: PluginRuntimeState[],
 ): PluginWorkbenchSlashCommand[] {
   const active = new Map(
-    states.filter(state => state.status === 'running' || state.status === 'idle').map(state => [state.id, state]),
+    states
+      .filter(state => state.status === 'running' || state.status === 'idle' || state.status === 'loading')
+      .map(state => [state.id, state]),
   );
-  return installations.flatMap(item => {
+  return installations.flatMap<PluginWorkbenchSlashCommand>(item => {
     const { manifest } = item;
     if (!item.enabled || manifest.manifestVersion !== 2 || !manifest.slashCommands?.length) return [];
     const runtime = active.get(manifest.id);
     if (!runtime) return [];
-    const registered = new Set(runtime.commands.map(command => command.id));
+    if (runtime.status === 'running') {
+      const registered = new Set(runtime.commands.map(command => command.id));
+      return manifest.slashCommands
+        .filter(slash => registered.has(slash.command))
+        .map(slash => ({
+          ...slash,
+          key: `plugin:${manifest.id}:slash:${slash.id}`,
+          pluginId: manifest.id,
+          pluginName: manifest.name,
+          instanceId: runtime.instanceId,
+        }));
+    }
+    if (!hasLazyActivationEvents(manifest)) return [];
+    const events = new Set(manifest.activationEvents);
     return manifest.slashCommands
-      .filter(slash => registered.has(slash.command))
+      .filter(
+        slash =>
+          events.has(`onSlashCommand:${slash.id}`) || events.has(`onCommand:${slash.command}`),
+      )
       .map(slash => ({
         ...slash,
         key: `plugin:${manifest.id}:slash:${slash.id}`,
@@ -100,23 +127,50 @@ export function pluginWorkbenchCodeBlockRenderers(
   installations: InstalledObjectPlugin[],
   states: PluginRuntimeState[],
 ): PluginWorkbenchCodeBlockRenderer[] {
-  const running = new Map(states.filter(state => state.status === 'running').map(state => [state.id, state]));
-  return installations.flatMap(item => {
+  const active = new Map(
+    states
+      .filter(state => state.status === 'running' || state.status === 'idle' || state.status === 'loading')
+      .map(state => [state.id, state]),
+  );
+  return installations.flatMap<PluginWorkbenchCodeBlockRenderer>(item => {
     const { manifest } = item;
     if (!item.enabled || manifest.manifestVersion !== 2 || !manifest.codeBlockRenderers?.length) return [];
-    const runtime = running.get(manifest.id);
-    if (!runtime?.uiBundles) return [];
+    const runtime = active.get(manifest.id);
+    if (!runtime) return [];
+    if (runtime.status === 'running') {
+      if (!runtime.uiBundles) return [];
+      return manifest.codeBlockRenderers.flatMap(renderer => {
+        const bundle = Object.hasOwn(runtime.uiBundles!, renderer.view)
+          ? runtime.uiBundles![renderer.view]
+          : undefined;
+        if (!bundle) return [];
+        return [
+          {
+            ...renderer,
+            key: `plugin:${manifest.id}:codeblock:${renderer.view}`,
+            pluginId: manifest.id,
+            pluginName: manifest.name,
+            instanceId: runtime.instanceId,
+            bundle,
+            status: 'running' as const,
+          },
+        ];
+      });
+    }
+    if (!hasLazyActivationEvents(manifest)) return [];
+    const events = new Set(manifest.activationEvents);
     return manifest.codeBlockRenderers.flatMap(renderer => {
-      const bundle = Object.hasOwn(runtime.uiBundles!, renderer.view) ? runtime.uiBundles![renderer.view] : undefined;
-      if (!bundle) return [];
+      const languages = renderer.languages.filter(lang => events.has(`onCodeBlock:${lang}`));
+      if (!languages.length) return [];
       return [
         {
           ...renderer,
+          languages,
           key: `plugin:${manifest.id}:codeblock:${renderer.view}`,
           pluginId: manifest.id,
           pluginName: manifest.name,
           instanceId: runtime.instanceId,
-          bundle,
+          status: runtime.status as 'idle' | 'loading',
         },
       ];
     });
@@ -144,7 +198,7 @@ export function pluginWorkbenchFileHandlers(
   states: PluginRuntimeState[],
 ): PluginWorkbenchFileHandler[] {
   const active = new Map(states.filter(state => state.status === 'running' || state.status === 'idle').map(state => [state.id, state]));
-  return installations.flatMap(item => {
+  return installations.flatMap<PluginWorkbenchFileHandler>(item => {
     const { manifest } = item;
     if (!item.enabled || manifest.manifestVersion !== 2 || !manifest.fileHandlers?.length) return [];
     const runtime = active.get(manifest.id);

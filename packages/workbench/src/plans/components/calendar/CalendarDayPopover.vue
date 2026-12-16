@@ -6,7 +6,7 @@ import { isNode } from '@tano/editor/dom-realm';
 import { vSurfaceMotion } from '@tano/editor/surface-motion';
 import { t, uiLocale } from '../../../i18n/i18n';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { Circle, CircleCheck, Flag, X } from 'lucide-vue-next';
+import { Circle, CircleCheck, FileText, Flag, X } from 'lucide-vue-next';
 import { isPlanCompletionLocked } from '@tano/protocol';
 import { hasEventTime, isCheckableEvent, isEventCompleted, isEventOverdue, localDayKey } from '../../calendar';
 import type { CalendarDayEntry } from '../../calendar';
@@ -20,12 +20,14 @@ const props = defineProps<{
   records: ObjectRecord[];
   entries?: CalendarDayEntry[];
   canEdit?: (record: ObjectRecord) => boolean;
+  canOpenDailyNote?: boolean;
   pending?: readonly string[];
 }>();
 const emit = defineEmits<{
   close: [];
   'select-event': [id: string];
   'toggle-complete': [record: ObjectRecord];
+  'open-daily-note': [date: Date];
 }>();
 const panel = ref<HTMLElement>();
 const position = ref({ left: '0px', top: '0px' });
@@ -147,6 +149,17 @@ watch(() => props.date, focusPanel);
           <span>{{ date.toLocaleDateString(uiLocale, { month: 'short', weekday: 'short' }) }}</span>
           <small>{{ items.length ? t('{0} 项活动', [items.length]) : t('当天活动') }}</small>
         </div>
+        <button
+          v-if="canOpenDailyNote"
+          type="button"
+          class="calendar-day-popover-note"
+          data-autp-id="calendar-open-daily-note"
+          :title="t('打开当天笔记')"
+          :aria-label="t('打开 {0} 当天笔记', [localDayKey(date)])"
+          @click="close(); emit('open-daily-note', date)"
+        >
+          <FileText :size="15" aria-hidden="true" />
+        </button>
         <button type="button" class="calendar-day-popover-close" :aria-label="t('关闭当天活动')" @click="close(true)">
           <X :size="17" aria-hidden="true" />
         </button>
@@ -234,7 +247,8 @@ watch(() => props.date, focusPanel);
 .calendar-day-popover-heading > div { flex: 1; min-width: 0; }
 .calendar-day-popover-heading span { display: block; font-size: 13px; font-weight: 500; }
 .calendar-day-popover-heading small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
-.calendar-day-popover-close {
+.calendar-day-popover-close,
+.calendar-day-popover-note {
   flex-shrink: 0;
   display: grid;
   place-items: center;
@@ -243,7 +257,8 @@ watch(() => props.date, focusPanel);
   border-radius: 7px;
   color: var(--muted);
 }
-.calendar-day-popover-close:hover { background: var(--hover); color: var(--text); }
+.calendar-day-popover-close:hover,
+.calendar-day-popover-note:hover { background: var(--hover); color: var(--text); }
 .calendar-day-popover-empty { margin: 16px 6px 6px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .calendar-day-popover-events {
   min-height: 0;

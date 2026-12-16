@@ -20,7 +20,27 @@ import {
   type PluginPackage,
 } from '@tano/protocol';
 import { createApprovalPresenter } from '../../kernel-host/kernel/approval';
+import {
+  resolveWorkbenchCapabilityBridge,
+  type CapabilityBridge,
+} from '../../kernel-host/factory/capability-bridge';
 import { pluginApplicationStorage } from '../catalog/packages';
+import { distroEntryDomain, tanoWorkbenchDistroManifest } from '../../kernel-host/factory/distro-manifest';
+
+const TANO_SERVICE_PREFIX = 'tano.service.';
+
+/** Finds a factory trusted module declaring the capability, even while it is not loaded. */
+function findFactoryTrustedProvider(targetId: string, serviceName: string) {
+  for (const entry of tanoWorkbenchDistroManifest.modules) {
+    if (distroEntryDomain(entry) !== 'trusted') continue;
+    for (const capability of entry.provides ?? []) {
+      if ((entry.id === targetId && capability === serviceName) || capability === `${targetId}.${serviceName}`) {
+        return { moduleId: entry.id, capability };
+      }
+    }
+  }
+  return undefined;
+}
 import {
   TANO_RUNTIME_CAPABILITY,
   TANO_WORKSPACE_WRITE_EFFECT_CAPABILITY,
@@ -192,16 +212,63 @@ export async function buildKernelApprovalRequestForPlugin(
     pathScopes?: readonly string[];
     diff?: string;
     warnings?: readonly StageIssue[];
+    capabilityBridge?: CapabilityBridge;
   },
 ): Promise<ModuleApproval> {
   const { pkg, bytes, hash } = await convertPluginToKernelSandboxPackage(legacyPkg, {
     origin: options?.origin ?? 'user',
     pathScopes: options?.pathScopes,
   });
+  const bridge = options?.capabilityBridge ?? resolveWorkbenchCapabilityBridge();
+  const usesServices = legacyPkg.manifest.manifestVersion === 2 ? (legacyPkg.manifest.usesServices ?? []) : [];
+  const trustedServiceSummaries = new Map<string, string>();
+  const extraWarnings: StageIssue[] = [...(options?.warnings ?? [])];
+
+  if (bridge && usesServices.length > 0) {
+    for (const dep of usesServices) {
+      const info = bridge.describeForApproval(dep.pluginId, dep.service);
+      if (!info) continue;
+      const key = `${dep.pluginId}.${dep.service}`;
+      if (info.exposed) {
+        trustedServiceSummaries.set(
+          key,
+          `调用受信模块能力 ${info.capabilityName}（${info.providerModuleId}）：${info.approvalSummary}${dep.optional ? '（可选）' : ''}`,
+        );
+      } else {
+        trustedServiceSummaries.set(
+          key,
+          `请求调用未对沙箱开放的受信能力 ${info.capabilityName}（运行时将被拒绝）`,
+        );
+        extraWarnings.push({
+          code: 'UNEXPOSED_TRUSTED_CAPABILITY',
+          location: 'manifest.usesServices',
+          message: `受信模块能力 ${info.capabilityName} 未对沙箱开放，调用将被拒绝。`,
+        });
+      }
+    }
+  }
+
+  // Service requirements are described here from the structured `usesServices` declaration
+  // instead of rewriting generic summary text, so wording changes cannot desync the two.
+  const requires = (pkg.manifest.requires ?? []).filter((req) => req.name !== TANO_RUNTIME_CAPABILITY);
+  const serviceRequires = requires.filter((req) => req.name.startsWith(TANO_SERVICE_PREFIX));
   const summary = summarizeUnifiedModuleManifest({
     ...pkg.manifest,
-    requires: (pkg.manifest.requires ?? []).filter((req) => req.name !== TANO_RUNTIME_CAPABILITY),
+    requires: requires.filter((req) => !req.name.startsWith(TANO_SERVICE_PREFIX)),
   });
+  const serviceLines = serviceRequires.map((req) => {
+    const key = req.name.slice(TANO_SERVICE_PREFIX.length);
+    const optional = Boolean(req.optional) || usesServices.some((dep) => `${dep.pluginId}.${dep.service}` === key && dep.optional);
+    const trusted = trustedServiceSummaries.get(key);
+    if (trusted) return trusted;
+    const dep = usesServices.find((item) => `${item.pluginId}.${item.service}` === key);
+    const factoryProvider = dep ? findFactoryTrustedProvider(dep.pluginId, dep.service) : undefined;
+    if (factoryProvider) {
+      return `调用受信模块能力 ${factoryProvider.capability}（${factoryProvider.moduleId}，当前未加载，启用后按其开放范围校验）${optional ? '（可选）' : ''}`;
+    }
+    return `调用模块服务 ${key}${optional ? '（可选）' : ''}`;
+  });
+  const bindings = [...summary.capabilitySummaries, ...serviceLines];
   return {
     operation: options?.operation ?? 'install',
     manifest: pkg.manifest,
@@ -211,9 +278,9 @@ export async function buildKernelApprovalRequestForPlugin(
     diff: options?.diff ?? '',
     report: {
       errors: [],
-      warnings: [...(options?.warnings ?? [])],
+      warnings: extraWarnings,
     },
-    bindings: summary.capabilitySummaries,
+    bindings,
   };
 }
 

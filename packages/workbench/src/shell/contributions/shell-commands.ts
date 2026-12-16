@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed } from 'vue';
 import { storeToRefs, type Pinia } from 'pinia';
-import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import { mobile } from '../../platform/platform';
 import { native } from '../../workspace/adapter';
@@ -42,7 +41,6 @@ export function createShellCommands(
     createNewEntry,
     detachTab,
     openImport,
-    openTemplateLibrary,
     exportDocument,
     printActiveDocument,
     openPaneSearch,
@@ -168,24 +166,6 @@ export function createShellCommands(
         run: () => createNewEntry('folder'),
       },
       ...fileCommands.value,
-      {
-        id: 'workbench.import',
-        category: t('文档'),
-        get label() {
-          return t('导入文档');
-        },
-        available: writableWorkspace,
-        run: openImport,
-      },
-      {
-        id: 'workbench.templates',
-        category: t('文档'),
-        get label() {
-          return t('文档模板');
-        },
-        available: writableWorkspace,
-        run: openTemplateLibrary,
-      },
       ...(['markdown', 'docx', 'pdf', 'html', 'png'] as const).map((format) => ({
         id: `workbench.export.${format}`,
         category: t('导出'),
@@ -391,19 +371,6 @@ export function createShellCommands(
         },
         run: () => openSettings('about'),
       },
-      ...(isFeatureEnabled('workbenchUiTree') && native && !mobile && deps.openUiTreeInspector
-        ? [
-            {
-              id: 'workbench.ui-tree-inspector',
-              category: t('开发者'),
-              get label() {
-                return t('打开语义化 UI 树检查器 (AUTP DevTools)');
-              },
-              keywords: 'autp ui tree devtools inspector 语义树 工作台树',
-              run: () => deps.openUiTreeInspector?.(),
-            },
-          ]
-        : []),
     ];
   });
 

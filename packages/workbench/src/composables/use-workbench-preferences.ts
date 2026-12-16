@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted, provide, ref, watch, type Ref } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, provide, ref, watch, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
 import { installInteractionMotion } from '@tano/editor/motion';
 import { installOverlayScrollbars } from '@tano/editor/overlay-scrollbar';
@@ -10,7 +10,9 @@ import {
   normalizeSelectionWrapping,
   type EditorPreferences,
 } from '@tano/editor/runtime';
+import { appearanceOverridesKey } from '../appearance/module-overrides';
 import { AppearanceController } from '../appearance/appearance';
+import { effectivePageWidth, withPageWidth } from '../documents/page-width';
 import {
   parseSplitFontSettings,
   parseVisualFontChoice,
@@ -334,10 +336,11 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
     },
   );
   const appearance = appearanceController.state;
+  const overrides = inject(appearanceOverridesKey, null);
   watch(
-    [() => store.workspace?.id ?? '', () => store.installedPlugins, () => store.installedPluginWorkspace],
+    [() => store.workspace?.id ?? '', () => store.installedPlugins, () => store.installedPluginWorkspace, () => overrides?.current.value],
     ([id, installed, loadedFor]) => {
-      appearanceController.sync(id, id === loadedFor ? installed : []);
+      appearanceController.sync(id, id === loadedFor ? (overrides?.apply(installed) ?? installed) : []);
     },
     { immediate: true, deep: true },
   );
@@ -507,21 +510,30 @@ export function useWorkbenchPreferences(deps: WorkbenchPreferencesDeps) {
   const showDocumentDiscussion = ref(readPreference('showDocumentDiscussion', true));
   watch(showDocumentDiscussion, (value) => savePreference('showDocumentDiscussion', value));
 
-  const limitPageWidth = computed(() => {
+  // Page width lives in the page's YAML (`width: full`); see documents/page-width.ts.
+  // Legacy `.tano` pageWidthLimits are read only, as a fallback for pages without the property.
+  const legacyFullWidth = computed(() => {
     const documentId = active.value?.id;
-    return !documentId || store.capabilities.pageWidthLimits[documentId] !== false;
+    return !!documentId && store.capabilities.pageWidthLimits[documentId] === false;
   });
-  const pageWidthWritable = computed(
-    () =>
-      !!workspace.value &&
-      !workspace.value.readOnly &&
-      !active.value?.missing &&
-      !store.capabilityError,
+  const limitPageWidth = computed(
+    () => !active.value || effectivePageWidth(active.value.content, legacyFullWidth.value) === 'normal',
   );
+  const pageWidthWritable = computed(() => {
+    const doc = active.value;
+    const entry = doc && workspace.value?.files.find((file) => file.id === doc.id);
+    return !!doc && !!workspace.value && !workspace.value.readOnly && !entry?.readOnly
+      && !doc.missing && !doc.conflict && !doc.error;
+  });
   function setLimitPageWidth(value: boolean) {
     const doc = active.value;
     if (!doc || !pageWidthWritable.value) return;
-    void store.updateCapabilities({ pageWidth: { documentId: doc.id, limited: value } });
+    try {
+      const next = withPageWidth(doc.content, value ? 'normal' : 'full', legacyFullWidth.value);
+      if (next !== doc.content) store.editDocument(doc.id, next);
+    } catch (error) {
+      store.report(error instanceof Error ? error : new Error(String(error)));
+    }
   }
 
   try {

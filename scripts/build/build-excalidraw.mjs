@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 import { verifyPlugin } from '../plugin/plugin-build.mjs';
+import { updateDistroDigests } from './distro-digests.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const folder = join(root, 'examples/plugins/excalidraw');
@@ -68,4 +69,5 @@ const result = await verifyPlugin(JSON.stringify(pkg));
 await mkdir(destination, { recursive: true });
 await writeFile(join(destination, 'bundle.tano-plugin.json'), result.canonical + '\n');
 await writeFile(join(destination, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+await updateDistroDigests();
 console.log(`Excalidraw ${manifest.version}: ${Buffer.byteLength(result.canonical)} bytes, SHA-256 ${result.integrity}`);

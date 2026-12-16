@@ -38,6 +38,10 @@ import {
   resolveWorkbenchSettingsService,
   SETTINGS_TOOL_NAMES,
 } from '../../settings/registry';
+import {
+  resolveTrustedAssistantTools,
+  type TrustedAssistantToolsProvider,
+} from '../../shell/contributions/assistant-tools';
 import type { useWorkspaceStore } from '../../stores/workspace';
 
 const PLUGIN_OPS_TOOL_NAMES = new Set([
@@ -259,7 +263,7 @@ export function buildAssistantPluginBridge(options: {
       ? resolveWorkbenchUiTreeHost()
       : undefined;
   const eagerUiTreeTools: NonNullable<AssistantRequest['tools']> = [];
-  const kernel = !inline && !background && isFeatureEnabled('agentKernel') ? runtime.kernel : undefined;
+  const kernel = !inline && !background ? runtime.kernel : undefined;
   const kernelTools = kernel && kernelToolGroup(kernel, kernelHarness, workspaceReadOnly);
   const kernelToolNames = new Set(kernelTools?.group.tools.map(tool => tool.function.name));
   if (kernelTools) deferredToolGroups.push(kernelTools.group);
@@ -288,6 +292,22 @@ export function buildAssistantPluginBridge(options: {
       summary: '工作台设置：搜索当前生效的配置项，或在审批后修改工作台与模块设置',
       tools: buildSettingsAssistantTools(),
     });
+  }
+  const trustedModuleToolMap = new Map<string, TrustedAssistantToolsProvider>();
+  const trustedToolsRegistry = !inline && !background ? resolveTrustedAssistantTools() : undefined;
+  if (trustedToolsRegistry) {
+    for (const provider of trustedToolsRegistry.list()) {
+      const moduleTools = provider.listTools({ workspaceReadOnly, inline, background });
+      if (!moduleTools.length) continue;
+      deferredToolGroups.push({
+        id: provider.id,
+        summary: provider.summary,
+        tools: moduleTools,
+      });
+      for (const tool of moduleTools) {
+        trustedModuleToolMap.set(tool.function.name, provider);
+      }
+    }
   }
   if (nativeDesktop) {
     deferredToolGroups.push({
@@ -396,6 +416,7 @@ export function buildAssistantPluginBridge(options: {
           (useUnifiedFiles && UNIFIED_FILE_TOOL_NAMES.has(name)) ||
           (!!uiTreeHost && UI_TREE_TOOL_NAMES.has(name)) ||
           (!!settingsService && SETTINGS_TOOL_NAMES.has(name)) ||
+          trustedModuleToolMap.has(name) ||
           kernelToolNames.has(name) ||
           (nativeDesktop && name === 'web_fetch') ||
           (!inline && !background && ['memory_recall', 'memory_store', 'memory_trace', 'memory_forget'].includes(name)) ||
@@ -516,6 +537,15 @@ export function buildAssistantPluginBridge(options: {
               workspaceId: expected.id,
               runId,
               readOnly: workspaceReadOnly,
+            });
+          }
+          const trustedProvider = trustedModuleToolMap.get(call.function.name);
+          if (trustedProvider) {
+            return await trustedProvider.executeTool(call.function.name, args, {
+              workspaceId: expected.id,
+              runId,
+              readOnly: workspaceReadOnly,
+              signal,
             });
           }
           if (call.function.name === 'inspect_plugins') {

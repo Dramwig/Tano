@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { Puzzle, Search, X } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
-import type { PluginUiDialogRequest, PluginUiToastItem } from '../../stores/workspace-plugins-port';
+import type { PluginUiDialogRequest, PluginUiToastItem } from '../../stores/ports/workspace-plugins-port';
 
 const props = defineProps<{
   dialog: PluginUiDialogRequest | null;

@@ -221,7 +221,11 @@ export function buildSettingsNavGroups(
     if (!pages.length) continue;
 
     if (groupId === 'modules') {
-      pages.sort((a, b) => a.label.localeCompare(b.label, 'zh-CN'));
+      pages.sort((a, b) => {
+        if (a.id === 'modules.manage') return -1;
+        if (b.id === 'modules.manage') return 1;
+        return a.label.localeCompare(b.label, 'zh-CN');
+      });
     } else {
       pages.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
     }

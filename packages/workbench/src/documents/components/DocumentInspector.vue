@@ -2,7 +2,7 @@
 import { computed, inject, toRefs } from 'vue';
 import { List, ListTree, Pin, Puzzle, Search, X } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
-import { vOutlineMotion } from '../outline-motion';
+import { vOutlineMotion } from '../outline/outline-motion';
 import { workbenchDocumentsKey, workbenchShellKey } from '../../shell/workbench-context';
 import PluginSurface from '../../plugins/components/views/PluginSurface.vue';
 import DocumentOutline from './DocumentOutline.vue';

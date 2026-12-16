@@ -8,15 +8,23 @@ import { DemoAdapter } from '../../../workspace/adapter';
 import { configureWorkbench } from '../../../runtime';
 import { createWorkspaceObjectsRuntime } from '../../../objects/runtime';
 import { createWorkspacePluginsState } from '../../runtime/workspace-plugins-state';
+import { templatesContribution } from '../../../templates/contribution';
+import { useWorkbenchContributions } from '../../../shell/contributions/registry';
 import { useWorkspaceStore } from '../../../stores/workspace';
 import PluginInstaller from './PluginInstaller.vue';
 import PluginDetailPage from './PluginDetailPage.vue';
-import { bundledPluginCatalog, type PluginCatalogEntry } from '../../catalog/plugin-catalog';
+import {
+  bundledObjectPluginCatalog,
+  bundledPluginCatalog,
+  type PluginCatalogEntry,
+} from '../../catalog/plugin-catalog';
+import { listDistroSandboxModules, tanoWorkbenchDistroManifest } from '../../../kernel-host/factory/distro-manifest';
 
 let app: App;
 let root: HTMLElement;
 let store: ReturnType<typeof useWorkspaceStore>;
 let pinia: ReturnType<typeof createPinia>;
+let detachTemplates: (() => void | Promise<void>) | void;
 const showModal = HTMLDialogElement.prototype.showModal;
 const close = HTMLDialogElement.prototype.close;
 const catalogOverride = shallowRef<readonly PluginCatalogEntry[]>();
@@ -45,6 +53,12 @@ beforeEach(async () => {
   store = useWorkspaceStore();
   store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
   store.attachPluginsRuntime(createWorkspacePluginsState);
+  const contributions = useWorkbenchContributions(pinia);
+  const templateContributions = templatesContribution.create({ pinia, store, native: false, mobile: false });
+  if (templateContributions) {
+    contributions.register({ id: templatesContribution.id, contributions: templateContributions });
+  }
+  detachTemplates = templatesContribution.activate?.({ pinia, store, native: false, mobile: false });
   await store.openWorkspace();
   root = document.createElement('div');
   document.body.append(root);
@@ -77,6 +91,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   app.unmount();
+  void detachTemplates?.();
+  detachTemplates = undefined;
   store.dispose();
   disposePinia(pinia);
   root.remove();
@@ -100,7 +116,7 @@ it('loads a bundled code package on installation and keeps failed downloads retr
   expect(loadPackage).not.toHaveBeenCalled();
   button('安装按需白板').click();
   await vi.waitFor(() => expect(document.body.textContent).toContain('package unavailable'));
-  expect(store.installedPlugins.filter(plugin => !plugin.system)).toHaveLength(0);
+  expect(store.installedPlugins.filter(plugin => !plugin.factory)).toHaveLength(0);
   expect(button('安装按需白板').disabled).toBe(false);
   button('安装按需白板').click();
   await vi.waitFor(() => expect(store.installedPlugins[0]?.manifest.id).toBe('lazy-drawing'));
@@ -152,8 +168,10 @@ it('gates developer tools behind developerMode, keeps customize user-facing, and
 });
 
 it('installs a plugin and preserves its objects when disabled and re-enabled', async () => {
+  button('插件').click();
+  await nextTick();
   button('安装研究工作台').click();
-  await vi.waitFor(() => expect(store.installedPlugins.filter(plugin => !plugin.system)).toHaveLength(1));
+  await vi.waitFor(() => expect(store.installedPlugins.filter(plugin => !plugin.factory)).toHaveLength(1));
   const paper = await store.createObject({
     type: 'research.paper',
     name: '论文',
@@ -177,7 +195,7 @@ it('installs a plugin and preserves its objects when disabled and re-enabled', a
   expect(store.referenceTargets.some((item) => item.id === paper.object.id)).toBe(true);
 
   button('卸载插件').click();
-  await vi.waitFor(() => expect(store.installedPlugins.filter(plugin => !plugin.system)).toHaveLength(0));
+  await vi.waitFor(() => expect(store.installedPlugins.filter(plugin => !plugin.factory)).toHaveLength(0));
   expect(store.objects).toHaveLength(1);
   expect(document.body.textContent).toContain('演示文稿预览');
 });
@@ -189,8 +207,9 @@ it('combines category and object-type search and resets an empty result', async 
   category.value = 'reading';
   category.dispatchEvent(new Event('change'));
   await nextTick();
-  expect(document.querySelectorAll('.plugin-entry')).toHaveLength(1);
-  expect(document.querySelector('.plugin-entry')?.textContent).toContain('阅读书架');
+  const reading = bundledPluginCatalog.filter(entry => entry.category.id === 'reading');
+  expect(document.querySelectorAll('.plugin-entry')).toHaveLength(reading.length);
+  expect(button('安装阅读书架')).toBeDefined();
   const search = document.querySelector<HTMLInputElement>('input[type="search"]')!;
   search.value = '  RESEARCH.PAPER  ';
   search.dispatchEvent(new Event('input'));
@@ -206,8 +225,48 @@ it('combines category and object-type search and resets an empty result', async 
   await nextTick();
   button('重置筛选').click();
   await nextTick();
-  expect(document.querySelectorAll('.plugin-entry')).toHaveLength(bundledPluginCatalog.length);
+  const expectedCount =
+    listDistroSandboxModules(tanoWorkbenchDistroManifest, { platform: 'web' }).length +
+    bundledObjectPluginCatalog.length;
+  expect(document.querySelectorAll('.plugin-entry')).toHaveLength(expectedCount);
   expect(search.value).toBe('');
+});
+
+it('reads factory sandboxed modules from distro manifest in 内置插件 with working enable switches', async () => {
+  button('插件').click();
+  await nextTick();
+  const builtinSection = document.querySelector<HTMLElement>('[aria-label="内置插件"]');
+  expect(builtinSection).not.toBeNull();
+  const switches = builtinSection!.querySelectorAll<HTMLButtonElement>('[role="switch"]');
+  expect(switches.length).toBeGreaterThanOrEqual(4);
+
+  const wordSwitch = builtinSection!.querySelector<HTMLButtonElement>(
+    '[data-autp-id="market-builtin-toggle-word-preview"]',
+  )!;
+  const excalidrawSwitch = builtinSection!.querySelector<HTMLButtonElement>(
+    '[data-autp-id="market-builtin-toggle-excalidraw"]',
+  )!;
+  const agentChatSwitch = builtinSection!.querySelector<HTMLButtonElement>(
+    '[data-autp-id="market-builtin-toggle-agent.chat"]',
+  )!;
+
+  expect(wordSwitch.getAttribute('aria-checked')).toBe('true');
+  expect(excalidrawSwitch.getAttribute('aria-checked')).toBe('false');
+  expect(agentChatSwitch.getAttribute('aria-checked')).toBe('false');
+
+  // Toggle Excalidraw ON directly via built-in switch (no untrusted install/approval prompt)
+  excalidrawSwitch.click();
+  await vi.waitFor(() =>
+    expect(store.installedPlugins.find((p) => p.manifest.id === 'excalidraw')?.enabled).toBe(true),
+  );
+  expect(excalidrawSwitch.getAttribute('aria-checked')).toBe('true');
+
+  // Toggle Excalidraw OFF
+  excalidrawSwitch.click();
+  await vi.waitFor(() =>
+    expect(store.installedPlugins.find((p) => p.manifest.id === 'excalidraw')).toBeUndefined(),
+  );
+  expect(excalidrawSwitch.getAttribute('aria-checked')).toBe('false');
 });
 
 it('does not offer the retired Git plugin for installation', () => {
@@ -216,6 +275,8 @@ it('does not offer the retired Git plugin for installation', () => {
 });
 
 it('opens details, installs there, and shows the installed manifest version', async () => {
+  button('插件').click();
+  await nextTick();
   button('查看研究工作台详情').click();
   await vi.waitFor(() => expect(document.querySelector('.plugin-detail-page')).not.toBeNull());
   const dialog = document.querySelector('.plugin-detail-page')!;
@@ -272,6 +333,8 @@ it('validates imports and invalidates a preview after editing before installatio
 
 it('keeps a failed install actionable and reports the error in its dialog', async () => {
   vi.spyOn(store, 'changePlugin').mockRejectedValueOnce(new Error('安装记录已在另一窗口改变'));
+  button('插件').click();
+  await nextTick();
   button('查看研究工作台详情').click();
   await vi.waitFor(() => expect(document.querySelector('.plugin-detail-page')).not.toBeNull());
   const install = document.querySelector<HTMLButtonElement>('.plugin-detail-page .pc-primary')!;
@@ -280,7 +343,7 @@ it('keeps a failed install actionable and reports the error in its dialog', asyn
     expect(document.querySelector('.plugin-detail-page [role="alert"]')?.textContent).toContain('另一窗口'),
   );
   expect(install.disabled).toBe(false);
-  expect(store.installedPlugins.filter(plugin => !plugin.system)).toHaveLength(0);
+  expect(store.installedPlugins.filter(plugin => !plugin.factory)).toHaveLength(0);
 });
 
 it('clears an earlier preview when a newly selected file cannot be imported', async () => {

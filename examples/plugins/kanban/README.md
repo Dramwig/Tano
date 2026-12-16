@@ -1,21 +1,26 @@
-# Vue 任务看板插件
+# 任务看板
 
-此示例使用 Vue 的预编译运行时、HTML 拖拽和可用键盘操作的状态菜单。Worker 通过 Tano SDK 读写工作区 `event` 对象；卡片不是本机缓存中的另一份任务数据。
+## 给用户
 
-在 Tano 仓库安装依赖后，从仓库根目录执行：
+在「市场 → 插件 → 内置插件」启用「任务看板」。
 
-```powershell
-npm run plugin -- pack examples/plugins/kanban artifacts/kanban.tano-plugin.json
-npm run plugin -- verify artifacts/kanban.tano-plugin.json
+从侧栏或命令「打开任务看板」进入，输入任务名称后按回车。拖放或用卡片的状态菜单换列。显示未归档任务，最多 100 张，超出时请在计划中查看。紧凑显示与默认列可在插件设置中调整。
+
+objects.read 查询和复核任务，objects.write 创建和移动，ui 渲染侧栏。停用撤下侧栏，任务保留，重新启用后重读。
+
+### 已知限制
+
+侧栏切换器不会触发 onView，因此启用后随工作区启动。计划的 plans.agenda 只读且限日期，不能覆盖无日期任务或写入。审阅锁和外部冲突不会自动重试。
+
+## 给开发者
+
+requires 为上述 SDK 权限，无跨模块依赖。provides 为 `tano.service.kanban.lane`，传入 type 与 properties 返回 lane。使用 @tano/protocol 的计划判定和完成校验。读取旧 task 与可完成 event，创建 event。优先识别 status，兼容旧 kanbanLane。助手 create_task、move_task 需确认，@board 返回当前卡片摘要。AUTP 提供刷新、新建和移动。
+
+接口的 JSON Schema 见 [manifest.json](manifest.json)。agent.suite 可签出沙箱副本，修改 Worker 后预检、审批并热替换。观察期失败时保留旧版。源文件改动后在仓库根目录执行以下命令。
+
+```sh
+npm run plugin:kanban
+npm run distro:digests
+npx vitest run examples/plugins/kanban/
+npm run typecheck:plugins
 ```
-
-在插件中心导入生成的 JSON，查看权限并授权，随后通过「侧栏切换器 → 任务看板」打开。创建任务、拖拽换列或用状态下拉框移动，再刷新页面，状态仍从工作区对象读取。
-
-- `manifest.json` 声明 `objects.read`、`objects.write` 和 `ui` 权限。
-- `main.ts` 是 Worker 入口，读取基线摘要后再更新对象，冲突处理由宿主负责。
-- `ui/board.ts` 是 Vue 界面入口，只能通过消息请求 Worker 操作。
-- `ui/style.css` 随脚本打包，样式不影响宿主页面。
-
-示例显示最多 100 项未归档事件任务，不直接支持旧版 `task` 类型。已完成状态使用 `completed` 属性，中间列保存在 `kanbanLane` 属性。关闭插件不会删除任务；存在交付审阅要求的任务仍遵守宿主的完成校验。
-
-独立开发插件时，应在自己的项目中安装 Vue 和 SDK 类型依赖。也可以将界面改成 React、其他浏览器组件库或原生 DOM；所有运行代码须随包提供。完整协议见[插件开发文档](../../../docs/plugins/plugins.md)。

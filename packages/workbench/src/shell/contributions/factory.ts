@@ -41,6 +41,7 @@ export function registerFactoryContributions(
   const platform = resolveDistroPlatform(context.native, context.mobile);
   const resolved = resolveDistroModules(manifest, {
     platform,
+    onlineWorkspace: Boolean(context.store?.isWeb),
     isFeatureEnabled: (feature) => isFeatureEnabled(feature as never),
   });
 

@@ -1,0 +1,335 @@
+{
+  "$comment": "ADR 0003 W1 ratchet (only-shrink whitelist): existing L1 -> L2/L3 imports in packages/workbench/src. Remove entries as W2/W3 decouple them; never add new entries.",
+  "entries": {
+    "App.vue": [
+      "files/components/FileMetadataPanel"
+    ],
+    "appearance/appearance.ts": [
+      "file-icons/registry",
+      "plugins/workspace-plugins"
+    ],
+    "composables/tabs/use-desktop-tab-drag.ts": [
+      "stores/workspace"
+    ],
+    "composables/tabs/use-desktop-tab-layout.ts": [
+      "stores/workspace"
+    ],
+    "composables/tabs/use-desktop-tab-menu.ts": [
+      "stores/workspace"
+    ],
+    "composables/use-document-actions.ts": [
+      "documents/document-status",
+      "documents/io/document-export",
+      "documents/io/document-print",
+      "documents/io/native-document-export",
+      "documents/source-selection",
+      "files/attachments",
+      "stores/workspace",
+      "workspace/adapter"
+    ],
+    "composables/use-file-tree-controller.ts": [
+      "documents/document-appearance",
+      "files/attachments",
+      "files/components/FileTree",
+      "files/file-drag-image",
+      "files/file-move",
+      "files/file-selection",
+      "files/file-tree-model",
+      "files/folder-conversion",
+      "files/folder-home",
+      "stores/workspace"
+    ],
+    "composables/use-inline-assistant.ts": [
+      "stores/workspace"
+    ],
+    "composables/use-workbench-calendar.ts": [
+      "stores/workspace"
+    ],
+    "composables/use-workbench-help.ts": [
+      "documents/document-graph",
+      "stores/workspace"
+    ],
+    "composables/use-workbench-history.ts": [
+      "stores/workspace",
+      "workspace/adapter"
+    ],
+    "composables/use-workbench-lifecycle.ts": [
+      "stores/workspace",
+      "workspace/adapter"
+    ],
+    "composables/use-workbench-modals.ts": [
+      "documents/io/document-export",
+      "documents/io/native-document-export",
+      "files/attachments",
+      "files/file-selection",
+      "stores/workspace",
+      "workspace/adapter",
+      "workspace/workspace-export",
+      "workspace/workspace-search"
+    ],
+    "composables/use-workbench-outline.ts": [
+      "documents/outline/heading-viewport",
+      "documents/outline/outline-tree",
+      "stores/workspace"
+    ],
+    "composables/use-workbench-preferences.ts": [
+      "documents/page-width",
+      "file-icons/registry",
+      "stores/workspace"
+    ],
+    "composables/use-workbench-settings.ts": [
+      "stores/workspace",
+      "workspace/adapter"
+    ],
+    "composables/use-workbench-shortcuts.ts": [
+      "documents/io/document-export",
+      "files/components/FileTree",
+      "stores/workspace"
+    ],
+    "composables/use-workbench-views.ts": [
+      "files/attachments",
+      "stores/workspace"
+    ],
+    "help/help-checklist.ts": [
+      "objects/content-references"
+    ],
+    "kernel-host/agent-suite/index.ts": [
+      "kernel/tool-definitions"
+    ],
+    "kernel-host/boot.ts": [
+      "documents/editor/chinese-input-module",
+      "documents/editor/input-rules",
+      "stores/workspace"
+    ],
+    "kernel-host/factory/modules.ts": [
+      "plugins/runtime/kernel-plugin-bridge"
+    ],
+    "kernel-host/index.ts": [
+      "plugins/runtime/kernel-plugin-bridge"
+    ],
+    "kernel-host/kernel/client-kernel.ts": [
+      "stores/workspace"
+    ],
+    "kernel-host/kernel/plugin-trial-compat.ts": [
+      "plugins/kernel/capability-map",
+      "plugins/kernel/tano-worker-shim"
+    ],
+    "kernel-host/kernel/repository.ts": [
+      "plugins/catalog/packages"
+    ],
+    "kernel-host/sandbox-workbench/conversation.ts": [
+      "assistant/conversation"
+    ],
+    "kernel-host/workspace-modules/trust-store.ts": [
+      "plugins/catalog/packages"
+    ],
+    "runtime.ts": [
+      "assistant/agents/live-bridge",
+      "documents/document-status",
+      "files/attachments",
+      "import/account/types",
+      "import/workspace-import",
+      "objects/workspace-objects",
+      "plugins/host",
+      "workspace/workspace-comments"
+    ],
+    "settings/components/examples/BlockExample.vue": [
+      "files/preview-samples"
+    ],
+    "settings/components/examples/RenderedExample.vue": [
+      "documents/components/menus/CalloutIconPicker",
+      "files/preview-samples"
+    ],
+    "settings/components/examples/SettingExample.vue": [
+      "assistant/components/InlineAssistantInput",
+      "documents/components/DocumentOutline",
+      "documents/components/DocumentTitle",
+      "documents/components/review/CommentConversation",
+      "documents/components/review/DocumentDiscussionHeader",
+      "files/preview-samples"
+    ],
+    "settings/components/settings-context.ts": [
+      "plugins/workbench",
+      "workspace/workspace-capabilities",
+      "workspace/workspace-settings"
+    ],
+    "settings/components/SettingsAboutPage.vue": [
+      "files/attachments",
+      "updates/components/UpdatePanel",
+      "updates/update-view"
+    ],
+    "settings/components/SettingsAppearancePage.vue": [
+      "plans/calendar-preferences"
+    ],
+    "settings/components/SettingsDocumentsPage.vue": [
+      "workspace/components/CapabilitySyntax"
+    ],
+    "settings/components/SettingsPanel.vue": [
+      "documents/editor/settings",
+      "plans/distro/settings",
+      "workspace/components/WorkspaceIcon",
+      "workspace/workspace-capabilities",
+      "workspace/workspace-settings"
+    ],
+    "settings/components/SettingsWorkspacePage.vue": [
+      "workspace/components/WorkspaceDeletionSettings",
+      "workspace/components/WorkspaceGeneralSettings"
+    ],
+    "settings/components/WorkbenchSettings.vue": [
+      "workspace/adapter"
+    ],
+    "settings/registry/builtin/modules-and-workspace.ts": [
+      "workspace/workspace-settings"
+    ],
+    "settings/registry/builtin/workbench-bindings.ts": [
+      "workspace/workspace-settings"
+    ],
+    "settings/settings-pages.ts": [
+      "assistant/components/settings/AssistantSettings",
+      "plugins/components/views/PluginSurface",
+      "ssh/components/SettingsSshPage"
+    ],
+    "settings/settings-window.ts": [
+      "plugins/workbench",
+      "updates/controller",
+      "workspace/workspace-settings"
+    ],
+    "shell/components/AppMenu.vue": [
+      "stores/workspace"
+    ],
+    "shell/components/AppTooltip.vue": [
+      "workspace/components/CapabilityExample"
+    ],
+    "shell/components/CommandPalette.vue": [
+      "stores/workspace"
+    ],
+    "shell/components/MobileRecycle.vue": [
+      "stores/workspace"
+    ],
+    "shell/components/sidebar/WorkbenchSidebar.vue": [
+      "files/attachments",
+      "files/components/FileTree",
+      "workspace/components/WorkspacePickerMenu"
+    ],
+    "shell/components/sidebar/WorkspaceBreadcrumb.vue": [
+      "documents/components/DocumentFileIcon",
+      "files/components/ResourceIcon",
+      "files/folder-home",
+      "workspace/components/WorkspaceIcon"
+    ],
+    "shell/components/sidebar/WorkspaceViewSwitcher.vue": [
+      "stores/workspace"
+    ],
+    "shell/components/toolbar/EditorToolbar.vue": [
+      "documents/components/menus/TextStyleMenu"
+    ],
+    "shell/components/toolbar/PaneTopbar.vue": [
+      "stores/workspace-types"
+    ],
+    "shell/components/WorkbenchPanes.vue": [
+      "stores/workspace-types"
+    ],
+    "shell/components/WorkspacePanes.vue": [
+      "documents/document-appearance",
+      "files/components/ResourceIcon",
+      "stores/workspace",
+      "workspace/components/WorkspaceIcon"
+    ],
+    "shell/contributions/ContributedFileView.vue": [
+      "stores/workspace-types"
+    ],
+    "shell/contributions/ContributedPaneViews.vue": [
+      "stores/workspace-types"
+    ],
+    "shell/contributions/shell-commands.ts": [
+      "workspace/adapter"
+    ],
+    "shell/contributions/types.ts": [
+      "stores/workspace",
+      "stores/workspace-types"
+    ],
+    "shell/loading-component.ts": [
+      "files/components/PreviewSkeleton"
+    ],
+    "shell/navigation/use-surface-dismissal.ts": [
+      "stores/workspace"
+    ],
+    "shell/navigation/use-workbench-commands.ts": [
+      "documents/io/document-export",
+      "stores/workspace"
+    ],
+    "shell/navigation/use-workbench-keybindings.ts": [
+      "files/components/FileTree",
+      "stores/workspace"
+    ],
+    "shell/use-workbench.ts": [
+      "documents/document-appearance",
+      "documents/document-favicon",
+      "files/attachments",
+      "stores/workspace",
+      "workspace/adapter"
+    ],
+    "shell/workbench-async-components.ts": [
+      "documents/components/review/DiffDialog",
+      "documents/components/review/DocumentComments",
+      "documents/components/review/DocumentHistoryPanel",
+      "documents/editor/async-components"
+    ],
+    "shell/workbench/bind-interactions.ts": [
+      "stores/workspace"
+    ],
+    "shell/workbench/build-contexts.ts": [
+      "files/attachments",
+      "files/components/FileTree",
+      "stores/workspace"
+    ],
+    "shell/workbench/entry-navigation.ts": [
+      "files/attachment-status",
+      "files/attachments",
+      "stores/workspace",
+      "stores/workspace-types"
+    ],
+    "shell/workbench/service-bridges.ts": [
+      "stores/workspace"
+    ],
+    "shell/workbench/ui-tree-host.ts": [
+      "stores/workspace",
+      "stores/workspace-types"
+    ],
+    "stores/ports/workspace-assistant-port.ts": [
+      "documents/document-index",
+      "documents/document-session",
+      "stores/workspace-types",
+      "workspace/object-record",
+      "workspace/workspace-suggestions"
+    ],
+    "stores/ports/workspace-plugins-port.ts": [
+      "documents/document-index",
+      "documents/document-session",
+      "workspace/object-record"
+    ],
+    "tabs/components/DesktopTabs.vue": [
+      "documents/document-appearance",
+      "files/components/ResourceIcon",
+      "plugins/components/PluginIcon",
+      "stores/workspace",
+      "workspace/components/WorkspaceIcon"
+    ],
+    "tabs/components/NewTabPicker.vue": [
+      "data-tables/data-tables",
+      "stores/workspace"
+    ],
+    "tabs/tab-label.ts": [
+      "stores/workspace"
+    ],
+    "ui-tree/workbench-binding.ts": [
+      "stores/workspace-types"
+    ],
+    "windows/manager.ts": [
+      "stores/workspace"
+    ],
+    "windows/use-window-event-bridge.ts": [
+      "stores/workspace"
+    ]
+  }
+}

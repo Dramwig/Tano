@@ -8,7 +8,7 @@ import {
   type WorkspaceLayout,
 } from '@tano/protocol';
 import { CALENDAR_TAB_ID } from './workspace-types';
-import { isTableTab, tableFileId, tableTabId, type WorkspaceDataTableHost } from './workspace-data-table-port';
+import { isTableTab, tableFileId, tableTabId, type WorkspaceDataTableHost } from './ports/workspace-data-table-port';
 import { GRAPH_TAB_ID } from '../documents/document-graph';
 import type { useDocumentIndex } from '../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
@@ -29,7 +29,7 @@ import {
   PLUGINS_TAB_ID,
   type InstalledObjectPlugin,
   type PluginWorkbenchView,
-} from './workspace-plugins-port';
+} from './ports/workspace-plugins-port';
 import type { DocumentTab } from './workspace-types';
 
 export interface WorkspaceTabsLayoutDeps {

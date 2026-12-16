@@ -1,5 +1,7 @@
+import { getActivePinia } from 'pinia';
 import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import {
+  isDataTableFilePath,
   isMarkdown,
   isWorkspaceInternalPath,
   parsePluginConnectionInput,
@@ -42,8 +44,12 @@ import {
   type PluginInteraction,
 } from '../workbench';
 import { useWorkbenchContributions } from '../../shell/contributions/registry';
+import { isFeatureEnabled } from '../../features';
+import { resolveEditorInputRulesRegistry } from '../../documents/editor/input-rules';
+import { listDistroSandboxModules, tanoWorkbenchDistroManifest } from '../../kernel-host/factory/distro-manifest';
+import { resolveWorkbenchCapabilityBridge } from '../../kernel-host/factory/capability-bridge';
 import { resolveOverlayExtension, type WorkbenchOverlaySnapshot } from '../../runtime';
-import type { WorkspacePluginsStateDeps, WorkspacePluginsStatePort } from '../../stores/workspace-plugins-port';
+import type { WorkspacePluginsStateDeps, WorkspacePluginsStatePort } from '../../stores/ports/workspace-plugins-port';
 import { WorkspacePluginRuntime } from '../workspace-plugin-runtime';
 import type { PluginChange } from '../workspace-plugins';
 import {
@@ -62,6 +68,7 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     fileRegistry,
     documents,
     documentIndex,
+    dataTableRecords,
     capabilities,
     objects,
     relations,
@@ -219,6 +226,7 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
   };
   const pluginHostSettingsBridge = createPluginHostSettingsBridge(pluginSettingsBridgeDeps);
 
+  const activePinia = getActivePinia();
   const pluginServices = new WorkspacePluginRuntime({
     adapter,
     services: {
@@ -226,6 +234,9 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
       host: pluginHostEnvironment,
       hostMode: adapter.mode === 'demo' ? 'demo' : adapter.mode === 'web' ? 'web' : 'local',
       settings: pluginHostSettingsBridge,
+      capabilityBridge: runtime.plugins?.capabilityBridge,
+      getCapabilityBridge: () =>
+        runtime.plugins?.capabilityBridge ?? resolveWorkbenchCapabilityBridge(activePinia),
     },
     serial,
     refresh: refreshObjects,
@@ -273,7 +284,33 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     );
   }
   watch([pluginsEnabled, installedPlugins], syncPluginSettingsContributions, { immediate: true });
+
+  const pluginInputRuleDisposers = new Map<string, () => void>();
+  function clearPluginInputRules() {
+    for (const dispose of pluginInputRuleDisposers.values()) dispose();
+    pluginInputRuleDisposers.clear();
+  }
+  function syncPluginInputRules() {
+    clearPluginInputRules();
+    if (!pluginsEnabled.value || !isFeatureEnabled('editorInputRules')) return;
+    const registry = resolveEditorInputRulesRegistry();
+    if (!registry) return;
+    for (const item of installedPlugins.value) {
+      if (!item.enabled || item.manifest.manifestVersion !== 2 || !item.manifest.inputRules?.length) {
+        continue;
+      }
+      const dispose = registry.registerProvider({
+        moduleId: item.manifest.id,
+        moduleName: item.manifest.name,
+        origin: item.system || item.factory ? 'factory' : item.scope === 'user' ? 'user' : 'workspace',
+        rules: item.manifest.inputRules,
+      });
+      pluginInputRuleDisposers.set(item.manifest.id, dispose);
+    }
+  }
+  watch([pluginsEnabled, installedPlugins], syncPluginInputRules, { immediate: true });
   onScopeDispose(() => {
+    clearPluginInputRules();
     void withdrawPluginSettings?.().catch(() => {});
     pluginServices.dispose();
   });
@@ -394,10 +431,29 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
         relations.value.map(
           (relation) => [relation.id, JSON.stringify(relation)] as [string, string],
         ),
+        workspace.value?.files
+          .filter(
+            (file) =>
+              file.kind === 'file' && isDataTableFilePath(file.path) && !isWorkspaceInternalPath(file.path),
+          )
+          .map((file) => {
+            const record = dataTableRecords?.value.find((item) => item.fileId === file.id);
+            return [
+              file.id,
+              JSON.stringify([
+                file.path,
+                file.size,
+                file.modified,
+                record?.snapshot.hash ?? '',
+                record ? JSON.stringify(record.draft) : '',
+              ]),
+            ] as [string, string];
+          }) ?? [],
       ] as const,
   );
   let pluginEventScope: string | undefined;
   let pluginPrevious = [
+    new Map<string, string>(),
     new Map<string, string>(),
     new Map<string, string>(),
     new Map<string, string>(),
@@ -425,6 +481,14 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
             changed = true;
             pluginExecutor.notify(event);
           }
+        }
+        const prevTables = pluginPrevious[3]!;
+        const nextTables = next[3]!;
+        if (
+          prevTables.size !== nextTables.size ||
+          [...nextTables.entries()].some(([id, stamp]) => prevTables.get(id) !== stamp)
+        ) {
+          changed = true;
         }
         pluginPrevious = next;
         if (changed) pluginExecutor.notify({ type: 'workspace.changed' });
@@ -541,9 +605,13 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     });
   }
 
-  function queryPluginUiTree(pluginId: string, viewId: string) {
+  function queryPluginUiTree(
+    pluginId: string,
+    viewId: string,
+    context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
+  ) {
     if (!workspace.value) return Promise.resolve([]);
-    return pluginExecutor.queryPluginUiTree(pluginId, viewId);
+    return pluginExecutor.queryPluginUiTree(pluginId, viewId, context);
   }
 
   function executePluginUiTreeAction(
@@ -552,9 +620,16 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     nodeId: string,
     action: string,
     args: Record<string, unknown>,
+    context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
   ) {
     if (!workspace.value) return Promise.reject(new Error('请先打开工作区'));
-    return pluginExecutor.executePluginUiTreeAction(pluginId, viewId, nodeId, action, args);
+    return pluginExecutor.executePluginUiTreeAction(pluginId, viewId, nodeId, action, args, context);
+  }
+
+  function ensurePluginActivated(pluginId: string) {
+    if (!pluginsEnabled.value) return Promise.reject(new Error(t('该模块已停用')));
+    if (!workspace.value) return Promise.reject(new Error('请先打开工作区'));
+    return pluginExecutor.ensureActivated(pluginId);
   }
 
   function interactWithPlugin(interaction: PluginInteraction) {
@@ -706,6 +781,7 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     pluginError,
     refreshPlugins,
     openPluginView,
+    ensurePluginActivated,
     interactWithPlugin,
     invokePluginAssistantTool,
     queryPluginAssistantContext,
@@ -745,9 +821,29 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     resolveFileHandler: (path: string, mode) =>
       resolvePluginFileHandler(path, mode, pluginFileHandlers.value),
     isPreviewTab: (tabId: string) => isPluginPreviewTab(tabId, installedPlugins.value),
-    findCatalogManifest: (tabId: string) =>
-      bundledPluginCatalog.find((item) => `plugin:${item.manifest.id}` === tabId)?.manifest,
-    catalogDetailTabIds: () => bundledPluginCatalog.map((item) => `plugin:${item.manifest.id}`),
+    findCatalogManifest: (tabId: string) => {
+      const fromCatalog = bundledPluginCatalog.find((item) => `plugin:${item.manifest.id}` === tabId)?.manifest;
+      if (fromCatalog) return fromCatalog;
+      const seed = listDistroSandboxModules(tanoWorkbenchDistroManifest).find(
+        (entry) => entry.sandboxLoader?.format === 'kernel-sandbox' && `plugin:${entry.id}` === tabId,
+      );
+      if (!seed) return undefined;
+      return {
+        manifestVersion: 1 as const,
+        id: seed.id,
+        name: seed.name ?? seed.id,
+        version: seed.version ?? tanoWorkbenchDistroManifest.version,
+        description: seed.description ?? '',
+        objectTypes: [],
+        relationTypes: [],
+      };
+    },
+    catalogDetailTabIds: () => [
+      ...bundledPluginCatalog.map((item) => `plugin:${item.manifest.id}`),
+      ...listDistroSandboxModules(tanoWorkbenchDistroManifest)
+        .filter((entry) => entry.sandboxLoader?.format === 'kernel-sandbox')
+        .map((entry) => `plugin:${entry.id}`),
+    ],
     disposeExecutor: () => pluginExecutor.dispose(),
     disposeHostAndExecutor: () => {
       pluginHost.dispose();

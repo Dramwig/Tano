@@ -8,6 +8,7 @@ export {
 import { t, uiLocale } from '../i18n/i18n';
 import { kernelToolLabel } from '../kernel/assistant-tools';
 import { resolveAssistantExtension, useWorkbenchRuntime } from '../runtime';
+import { resolveTrustedAssistantTools } from '../shell/contributions/assistant-tools';
 import { assistantCopy } from './language';
 
 export function assistantToolLabel(name: string) {
@@ -41,6 +42,8 @@ export function assistantToolLabel(name: string) {
   if (kernelLabel) return t(kernelLabel);
   if (name.startsWith('mcp__')) return t('调用外部 MCP 工具');
   try {
+    const trustedLabel = resolveTrustedAssistantTools()?.resolveToolLabel(name);
+    if (trustedLabel) return t(trustedLabel);
     const customLabel = resolveAssistantExtension(useWorkbenchRuntime())?.toolLabel?.(name);
     if (customLabel) return customLabel;
   } catch {

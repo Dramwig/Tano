@@ -1975,6 +1975,16 @@ function startNewSession() {
   assistant.newSession(); closePopover(); notice.value = '';
   void nextTick(() => composerEditor.value?.focus());
 }
+// Keep the selected context inline so draft synchronization preserves it when the instruction changes.
+function setStarterPrompt(prompt: string) {
+  const index = composerReferenceIndex.value;
+  const present = new Set(findInlineReferences(prompt, index).map(({ target }) => target.token));
+  const retained = new Set(findInlineReferences(assistant.prompt, index)
+    .filter(({ target }) => target.attaches && !present.has(target.token))
+    .map(({ target }) => target.token));
+  assistant.setBuiltInPrompt(appendInlineReferences(prompt, [...retained]));
+  void nextTick(() => composerEditor.value?.focus());
+}
 function preparePrompt(starter: WelcomeStarter) {
   closePopover();
   const prompt = starter.prompt;
@@ -1990,8 +2000,7 @@ function preparePrompt(starter: WelcomeStarter) {
       if (attachment) void assistant.attachWorkspaceFile(attachment);
     }
   }
-  assistant.setBuiltInPrompt(prompt);
-  void nextTick(() => composerEditor.value?.focus());
+  setStarterPrompt(prompt);
 }
 function prepareExtensionPrompt(starter: WorkbenchAssistantStarter) {
   closePopover();
@@ -2002,8 +2011,7 @@ function prepareExtensionPrompt(starter: WorkbenchAssistantStarter) {
       assistant.files.push(fileId);
     }
   }
-  assistant.setBuiltInPrompt(starter.prompt);
-  void nextTick(() => composerEditor.value?.focus());
+  setStarterPrompt(starter.prompt);
 }
 async function handleProposalFollowUp(payload: { prompt: string; autoSend?: boolean }) {
   if (!payload.prompt.trim()) return;

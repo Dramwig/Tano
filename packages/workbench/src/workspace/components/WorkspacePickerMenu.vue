@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, toRefs } from 'vue';
+import { inject, onBeforeUnmount, ref, toRefs, watch } from 'vue';
 import {
   ArrowDownToLine,
   Check,
@@ -8,6 +8,7 @@ import {
   CircleHelp,
   FolderOpen,
   FolderPlus,
+  GitBranch,
   House,
   Search,
   Server,
@@ -21,9 +22,10 @@ import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import { mobile } from '../../platform/platform';
 import { useSshStore } from '../../ssh/store';
-import PluginMenu from '../../plugins/components/PluginMenu.vue';
+import { useWorkbenchContributions } from '../../shell/contributions/registry';
 import OpenWorkspaceIcon from '../../shell/components/sidebar/OpenWorkspaceIcon.vue';
 import WorkspaceMenuLayout from '../../shell/components/sidebar/WorkspaceMenuLayout.vue';
+import { useWorkspaceSyncArbitrator } from '../../shell/sync-backend';
 import {
   workbenchModalsKey,
   workbenchPrefsKey,
@@ -59,7 +61,40 @@ const { shortcutHint } = toRefs(prefs);
 const { workspaceDropdownContextMenu, openWorkspaceEntryContextMenu } = toRefs(treeMenus);
 const { commandPaletteOpened, recyclePanel } = toRefs(modals);
 const ssh = useSshStore();
+const contributions = useWorkbenchContributions();
 const sshEnabled = isFeatureEnabled('sshRemoteWorkspace');
+const syncArbitrator = useWorkspaceSyncArbitrator();
+// Folder button doubles as "open local folder / connect SSH" when SSH is available,
+// so the recent list only ever shows real workspaces.
+const sourceMenu = ref(false);
+const sourceTrigger = ref<HTMLButtonElement>();
+const sourcePosition = ref<{ left: string; top: string }>();
+function toggleSourceMenu() {
+  if (sourceMenu.value) {
+    sourceMenu.value = false;
+    return;
+  }
+  const rect = sourceTrigger.value?.getBoundingClientRect();
+  if (!rect) return;
+  sourcePosition.value = {
+    left: `${Math.max(8, rect.right - 200)}px`,
+    top: `${rect.bottom + 4}px`,
+  };
+  sourceMenu.value = true;
+}
+function sourceOutside(event: PointerEvent) {
+  const target = event.target as Element | null;
+  if (target?.closest('.workspace-open-menu') || sourceTrigger.value?.contains(target)) return;
+  sourceMenu.value = false;
+}
+watch(workspaceMenu, (open) => {
+  if (!open) sourceMenu.value = false;
+});
+watch(sourceMenu, (open) => {
+  if (open) window.addEventListener('pointerdown', sourceOutside, true);
+  else window.removeEventListener('pointerdown', sourceOutside, true);
+});
+onBeforeUnmount(() => window.removeEventListener('pointerdown', sourceOutside, true));
 const visibleRecent = () =>
   sshEnabled
     ? store.value.recent.slice(0, 8)
@@ -126,7 +161,6 @@ const visibleRecent = () =>
         <Check v-if="navigationContext === 'home'" :size="15" />
       </button>
       <div class="menu-divider" />
-      <PluginMenu location="workspace" @selected="workspaceMenu = false" />
       <component
         :is="extensions.regions['workspace-menu-layout'] ?? WorkspaceMenuLayout"
         :navigation-context="navigationContext"
@@ -156,8 +190,21 @@ const visibleRecent = () =>
             :actions="extensionActions"
           />
           <button
-            v-if="workspace"
+            v-if="workspace && syncArbitrator.hasAvailableBackend(workspace.id)"
             role="menuitem"
+            data-autp-id="workspace-menu.git-sync"
+            :disabled="busy"
+            @click="
+              workspaceMenu = false;
+              syncArbitrator.openPanel(workspace.id);
+            "
+          >
+            <GitBranch :size="16" />{{ t('Git 与同步') }}
+          </button>
+          <button
+            v-if="workspace && contributions.get('regions', 'import-panel')"
+            role="menuitem"
+            data-autp-id="workspace-menu-import"
             :disabled="workspace.readOnly || busy"
             @click="openImport"
           >
@@ -272,7 +319,21 @@ const visibleRecent = () =>
                   store.isDemo ? t('最近工作空间') : t('本地工作区')
                 }}</span>
                 <button
-                  v-if="!store.isDemo && !mobile"
+                  v-if="!store.isDemo && !mobile && ssh.available"
+                  ref="sourceTrigger"
+                  type="button"
+                  class="workspace-recent-open"
+                  :aria-label="t('打开或连接工作区')"
+                  :data-tooltip="t('打开或连接工作区')"
+                  aria-haspopup="menu"
+                  :aria-expanded="sourceMenu"
+                  :disabled="busy"
+                  @click="toggleSourceMenu"
+                >
+                  <OpenWorkspaceIcon :size="16" />
+                </button>
+                <button
+                  v-else-if="!store.isDemo && !mobile"
                   type="button"
                   class="workspace-recent-open"
                   :aria-label="t('打开新的本地文件夹')"
@@ -286,18 +347,43 @@ const visibleRecent = () =>
                   <OpenWorkspaceIcon :size="16" />
                 </button>
               </div>
-              <button
-                v-if="ssh.available"
-                type="button"
-                class="context-menu-item"
-                :disabled="busy"
-                @click="
-                  workspaceMenu = false;
-                  ssh.openConnectModal();
-                "
-              >
-                <Server :size="16" /><span class="recent-name">{{ t('连接 SSH 服务器…') }}</span>
-              </button>
+              <Teleport to="body">
+                <div
+                  v-if="sourceMenu"
+                  v-surface-motion="'WorkspacePickerMenu:source'"
+                  class="dropdown compact-action-menu workspace-open-menu"
+                  data-surface-role="popover"
+                  role="menu"
+                  :aria-label="t('打开或连接工作区')"
+                  :style="sourcePosition"
+                  @keydown.esc.stop.prevent="sourceMenu = false"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    :disabled="busy"
+                    @click="
+                      sourceMenu = false;
+                      workspaceMenu = false;
+                      store.openWorkspace();
+                    "
+                  >
+                    <FolderOpen :size="14" /><span>{{ t('打开本地文件夹…') }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    :disabled="busy"
+                    @click="
+                      sourceMenu = false;
+                      workspaceMenu = false;
+                      ssh.openConnectModal();
+                    "
+                  >
+                    <Server :size="14" /><span>{{ t('连接 SSH 服务器…') }}</span>
+                  </button>
+                </div>
+              </Teleport>
               <button
                 class="context-menu-item"
                 v-for="item in visibleRecent()"

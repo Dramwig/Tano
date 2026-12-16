@@ -23,8 +23,6 @@ import {
 import { useWorkbenchContributions } from '../../contributions/registry';
 import ButtonVisibilityGroup from './ButtonVisibilityGroup.vue';
 import WorkspaceBreadcrumb from '../sidebar/WorkspaceBreadcrumb.vue';
-import DocumentStatus from '../../../documents/components/DocumentStatus.vue';
-import DocumentActionMenu from '../../../documents/components/menus/DocumentActionMenu.vue';
 
 const props = defineProps<{
   pane: WorkspacePane;
@@ -84,6 +82,10 @@ const topbar = computed(() => activeTabView.value?.topbar);
 const renderedItems = computed(() => contributions.entries('topbarItems').filter(item =>
   item.component && (item.matches?.(paneContext.value) ?? true),
 ));
+const viewStatusComponent = computed(() => contributions.get('viewStatusItems', 'document-status')?.component);
+const viewActionComponents = computed(() =>
+  contributions.entries('viewActionItems').filter(item => item.matches?.(paneContext.value) ?? true),
+);
 </script>
 
 <template>
@@ -169,13 +171,15 @@ const renderedItems = computed(() => contributions.entries('topbarItems').filter
       @context-menu="(target, event) => { store.focusPane(pane.id); closeButtonVisibilityMenus(); openBreadcrumbContextMenu(target, event); }"
     >
       <template #status>
-        <DocumentStatus
-          v-if="tab?.pluginView && isVisible('document-status')"
+        <component
+          :is="viewStatusComponent"
+          v-if="viewStatusComponent && tab?.pluginView && isVisible('document-status')"
           :document-key="`${workspace?.id}:${tab.pluginView.pluginId}:${tab.pluginView.id}:${contributions.service('plugins')?.getViewHeaderTitle(store.pluginRuntime, tab.pluginView)}`"
           :items="contributions.service('plugins')?.getPreviewStatus(store.pluginRuntime, tab.pluginView) ?? []"
         />
-        <DocumentStatus
-          v-if="active && isVisible('document-status')"
+        <component
+          :is="viewStatusComponent"
+          v-if="viewStatusComponent && active && isVisible('document-status')"
           :document-key="`${workspace?.id}:${active.id}`"
           :items="paneDocumentStatus(active)"
         >
@@ -184,9 +188,10 @@ const renderedItems = computed(() => contributions.entries('topbarItems').filter
             v-if="pane.id === store.activePaneId && extensions.regions['document-status-details']"
             :actions="extensionActions"
           />
-        </DocumentStatus>
-        <DocumentStatus
-          v-else-if="tab?.attachment && isVisible('document-status')"
+        </component>
+        <component
+          :is="viewStatusComponent"
+          v-else-if="viewStatusComponent && tab?.attachment && isVisible('document-status')"
           :document-key="`${workspace?.id}:${tab.attachment.id}`"
           :items="attachmentStatus(pane.id, tab.attachment)"
         >
@@ -197,7 +202,7 @@ const renderedItems = computed(() => contributions.entries('topbarItems').filter
           >
             {{ t('重试') }}
           </button>
-        </DocumentStatus>
+        </component>
       </template>
       <template v-if="tab?.pluginDetail">
         <Puzzle :size="14" /><span class="breadcrumb-current">{{ tab.pluginDetail.name }}</span>
@@ -213,8 +218,9 @@ const renderedItems = computed(() => contributions.entries('topbarItems').filter
         <component :is="activeTabView.tab.icon" :size="14" /><span class="breadcrumb-current">{{ activeTabView.tab.label }}</span>
       </template>
     </WorkspaceBreadcrumb>
-    <DocumentStatus
-      v-if="(active || tab?.attachment) && !isVisible('breadcrumb') && isVisible('document-status')"
+    <component
+      :is="viewStatusComponent"
+      v-if="viewStatusComponent && (active || tab?.attachment) && !isVisible('breadcrumb') && isVisible('document-status')"
       :document-key="`${workspace?.id}:${active?.id ?? tab?.attachment?.id}`"
       :items="active ? paneDocumentStatus(active) : attachmentStatus(pane.id, tab?.attachment)"
     >
@@ -230,7 +236,7 @@ const renderedItems = computed(() => contributions.entries('topbarItems').filter
       >
         {{ t('重试') }}
       </button>
-    </DocumentStatus>
+    </component>
     <component
       v-for="item in renderedItems.filter(item => item.section === 'leading')"
       :key="item.id"
@@ -308,7 +314,10 @@ const renderedItems = computed(() => contributions.entries('topbarItems').filter
           :active="active"
           :is-visible="isVisible"
         />
-        <DocumentActionMenu
+        <component
+          v-for="action in viewActionComponents"
+          :key="action.id"
+          :is="action.component"
           :pane-id="pane.id"
           :pane-active-id="pane.activeId"
           :active="active"

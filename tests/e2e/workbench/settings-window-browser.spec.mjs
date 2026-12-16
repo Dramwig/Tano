@@ -1,13 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { useLegacySettingsPanel } from './legacy-settings-fixture.mjs';
 
 const auxiliaryModule = '/@fs/' + fileURLToPath(
   new URL('../../../packages/workbench/src/windows/aux-window.ts', import.meta.url),
 ).replaceAll('\\', '/');
 
 async function openWithDesktopSettings(page) {
-  await useLegacySettingsPanel(page);
   await page.addInitScript(() => {
     if (window.top === window) localStorage.setItem('tano.preference.locale', 'zh-CN');
   });
@@ -27,7 +25,7 @@ async function openWithDesktopSettings(page) {
     await route.fulfill({ response, body });
   });
   await page.goto('http://127.0.0.1:43845');
-  await expect(page.locator('.ProseMirror').first()).toBeVisible();
+  await expect(page.locator('.workspace-layout')).toBeVisible();
   await page.evaluate(() => {
     let component = document.querySelector('.workspace-layout').__vueParentComponent;
     while (component && !component.type.__file?.endsWith('/App.vue')) component = component.parent;
@@ -94,7 +92,7 @@ for (const { scenario, withWorkspace, width } of [
   };
   await openSettings();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: '编辑器', exact: true }).click();
+  await dialog.locator('[data-settings-nav="editor"]').click();
   await dialog.getByRole('button', { name: '作为标签页打开', exact: true }).click();
 
   const tab = page.getByRole('tab', { name: '设置', exact: true });
@@ -102,8 +100,12 @@ for (const { scenario, withWorkspace, width } of [
   await expect(dialog).toHaveCount(0);
   await expect(tab).toHaveAttribute('aria-selected', 'true');
   await expect(settings.getByRole('heading', { name: '编辑器', exact: true }).first()).toBeVisible();
-  await expect(settings.locator('.settings-nav-foot')).toContainText('个人偏好 · 当前设备');
-  await expect(settings.getByRole('button', { name: '基本设置', exact: true })).toHaveCount(0);
+  await expect(settings.locator('[data-settings-nav="editor"]')).toHaveAttribute('aria-current', 'page');
+  await expect(settings.locator('[data-settings-group="workspace"]')).toHaveCount(0);
+  await settings.locator('[data-settings-nav="general"]').click();
+  const device = settings.locator('[data-settings-key="general.locale"] .settings-scope-badge');
+  await expect(device).toHaveText('本设备');
+  await expect(device).toHaveAttribute('title', '仅保存在这台设备，不随账号或工作区同步');
   if (withWorkspace) {
     await page.locator('.desktop-tab-switch').getByText(/00-从这里开始/).click();
     await openSettings();

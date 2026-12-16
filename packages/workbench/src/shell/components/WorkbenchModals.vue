@@ -8,7 +8,6 @@ import WindowScope from '../../windows/WindowScope.vue';
 import {
   DiffDialog,
   DocumentHistoryPanel,
-  ImportPanel,
   MobileRecycle,
 } from '../workbench-async-components';
 import { t } from '../../i18n/i18n';
@@ -96,7 +95,7 @@ const hasOpenModal = computed(() =>
     settingsPanel.value ||
     commandPaletteOpened.value ||
     modal.value ||
-    (importPanel.value && workspace.value) ||
+    (importPanel.value && workspace.value && Boolean(contributions.get('regions', 'import-panel'))) ||
     (mobile && recyclePanel.value && workspace.value) ||
     (agentPanel.value && workspace.value) ||
     selectedDiff.value ||
@@ -129,13 +128,9 @@ watch(
 <template>
   <Teleport :to="modalWindow.overlays">
     <WindowScope :key="modalWindow.id" :context="modalWindow">
-      <ImportPanel
-        v-if="importPanel && workspace"
-        :key="workspace.id"
-        :attachments="attachments"
-        :records="importRecords"
-        @close="importPanel = false"
-        @completed="importRecords.unshift($event)"
+      <component
+        :is="contributions.get('regions', 'import-panel')?.component"
+        v-if="importPanel && workspace && contributions.get('regions', 'import-panel')"
       />
       <component
         :is="extensions.regions['sync-dialog']"
@@ -229,6 +224,10 @@ watch(
       <component
         :is="contributions.get('regions', 'ssh-modals')?.component"
         v-if="contributions.get('regions', 'ssh-modals')"
+      />
+      <component
+        :is="contributions.get('regions', 'git-modals')?.component"
+        v-if="contributions.get('regions', 'git-modals')"
       />
       <WorkbenchSettings v-if="settingsPanel" />
 

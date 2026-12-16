@@ -192,7 +192,6 @@ const { historyPage, historyPanel, removeDocument } = toRefs(modals);
         class="page-toggle-menu-item"
         role="switch"
         :aria-checked="!limitPageWidth"
-        :aria-busy="store.capabilitySaving || undefined"
         :disabled="!pageWidthWritable"
         :data-tooltip="t('切换页面内容宽度')"
         @click="setLimitPageWidth(!limitPageWidth)"

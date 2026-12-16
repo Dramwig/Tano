@@ -10,6 +10,10 @@ import { defaultWorkspaceSettings } from '../../workspace/workspace-settings';
 import type { SettingsPageContext } from '../../runtime';
 import { createPlanSettingsContributions } from '../../plans/distro/settings';
 import { useWorkbenchContributions } from '../../shell/contributions';
+import {
+  createFactoryModulesController,
+  registerFactoryModulesController,
+} from '../../kernel-host/factory/module-controller';
 
 const featureState = vi.hoisted(() => ({ settingsRegistry: true }));
 
@@ -417,6 +421,80 @@ describe('SettingsShell (P2 settingsRegistry)', () => {
     expect(el.querySelector('#settings-title')?.textContent?.trim()).toBe('快捷键');
     const filterInput = el.querySelector<HTMLInputElement>('.settings-shortcut-filter input');
     expect(filterInput?.value).toBe('日历与计划');
+  });
+
+  it('lists factory trusted modules under 功能模块 -> 模块管理 and toggles them via FactoryModulesController', async () => {
+    const pinia = createPinia();
+    const active = new Set(['tano.editor.markdown', 'tano.graph']);
+    const loaded: string[] = [];
+    const unloaded: string[] = [];
+    const controller = createFactoryModulesController({
+      list: () => [
+        {
+          id: 'tano.editor.markdown',
+          name: 'Markdown 编辑器',
+          description: '可视化与源码编辑',
+          domain: 'trusted',
+          origin: 'factory',
+          enabledByDefault: true,
+          active: active.has('tano.editor.markdown'),
+        },
+        {
+          id: 'tano.graph',
+          name: '关系图谱',
+          description: '双向引用关系图',
+          domain: 'trusted',
+          origin: 'factory',
+          enabledByDefault: true,
+          active: active.has('tano.graph'),
+        },
+        {
+          id: 'word-preview',
+          name: 'Word 文档预览',
+          domain: 'sandboxed',
+          origin: 'factory',
+          enabledByDefault: true,
+          active: true,
+        },
+      ],
+      load: async (id) => {
+        active.add(id);
+        loaded.push(id);
+      },
+      unload: async (id) => {
+        active.delete(id);
+        unloaded.push(id);
+      },
+    });
+    const detach = registerFactoryModulesController(pinia, controller);
+    try {
+      const { root: el } = mountPanel({ pinia, initialPage: 'modules.manage' });
+      await nextTick();
+      expect(el.querySelector('[data-settings-nav="modules.manage"]')).not.toBeNull();
+      expect(el.querySelector('[data-autp-id="settings-module-toggle-tano.editor.markdown"]')).not.toBeNull();
+      // Sandboxed modules are shown in Market, not Settings trusted modules list
+      expect(el.querySelector('[data-autp-id="settings-module-toggle-word-preview"]')).toBeNull();
+
+      const graphToggle = el.querySelector<HTMLButtonElement>(
+        '[data-autp-id="settings-module-toggle-tano.graph"]',
+      )!;
+      expect(graphToggle.getAttribute('aria-checked')).toBe('true');
+      graphToggle.click();
+      await vi.waitFor(() => {
+        expect(unloaded).toEqual(['tano.graph']);
+        expect(graphToggle.disabled).toBe(false);
+        expect(graphToggle.getAttribute('aria-checked')).toBe('false');
+      });
+
+      graphToggle.click();
+      await vi.waitFor(() => {
+        expect(loaded).toEqual(['tano.graph']);
+        expect(graphToggle.disabled).toBe(false);
+        expect(graphToggle.getAttribute('aria-checked')).toBe('true');
+      });
+    } finally {
+      detach();
+    }
   });
 
   it('searches registry settings, navigates to target page, and highlights matching row', async () => {

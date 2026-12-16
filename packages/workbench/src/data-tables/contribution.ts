@@ -1,15 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
-import { isDataTableFilePath } from '@tano/protocol';
+import { isDataTableFilePath, type PluginJson } from '@tano/protocol';
 import { t } from '../i18n/i18n';
+import { useWorkbenchRuntime } from '../runtime';
+import { useTrustedAssistantTools } from '../shell/contributions/assistant-tools';
 import { createDataTableUiProvider } from '../ui-tree/providers/table-provider';
 import type { FactoryContributionDefinition } from '../shell/contributions/types';
+import { createDataTablesAssistantToolsProvider } from './assistant-tools';
 import DataTablePane from './components/DataTablePane.vue';
 import DataTableToolbarHost from './components/DataTableToolbarHost.vue';
 import { createDataTableController } from './data-table-controller';
 import { getActiveTableViewId, isTableTab, setActiveTableViewId, tableFileId } from './data-tables';
+import {
+  createDataTablesCapabilities,
+  createStoreDataTableCapabilitiesHost,
+  DATA_TABLE_LIST_SANDBOX_SCHEMA,
+  DATA_TABLE_QUERY_SANDBOX_MAX_BYTES,
+  DATA_TABLE_QUERY_SANDBOX_SCHEMA,
+  DATA_TABLES_LIST_APPROVAL_SUMMARY,
+  DATA_TABLES_LIST_CAPABILITY,
+  DATA_TABLES_QUERY_APPROVAL_SUMMARY,
+  DATA_TABLES_QUERY_CAPABILITY,
+  parseDataTableListPayload,
+  parseDataTableQueryPayload,
+} from './query-service';
 
 export const dataTablesContribution: FactoryContributionDefinition = {
   id: 'data-tables',
+  provides: [DATA_TABLES_QUERY_CAPABILITY, DATA_TABLES_LIST_CAPABILITY],
   create: () => ({
     fileHandlers: [{
       id: 'data-tables',
@@ -56,5 +73,61 @@ export const dataTablesContribution: FactoryContributionDefinition = {
       }),
     }],
   }),
-  activate: ({ store }) => store.attachDataTables((ctx) => createDataTableController(ctx)),
+  activate: ({ pinia, store }, moduleCtx) => {
+    const detachController = store.attachDataTables((ctx) => createDataTableController(ctx));
+    const runtime = useWorkbenchRuntime(pinia);
+    const { queryCapability, listCapability } = createDataTablesCapabilities(
+      createStoreDataTableCapabilitiesHost(
+        () => store.workspace,
+        () => store.dataTableRecords,
+        runtime.adapter,
+      ),
+    );
+
+    moduleCtx?.provide(DATA_TABLES_QUERY_CAPABILITY, queryCapability, {
+      sandbox: {
+        enabled: true,
+        approvalSummary: DATA_TABLES_QUERY_APPROVAL_SUMMARY,
+        parameters: DATA_TABLE_QUERY_SANDBOX_SCHEMA,
+        invoke: async (payload, caller) => {
+          const request = parseDataTableQueryPayload(payload);
+          const response = await queryCapability.query(request, {
+            pathScopes: caller.pathScopes,
+            maxBytes: DATA_TABLE_QUERY_SANDBOX_MAX_BYTES,
+          });
+          return response as unknown as PluginJson;
+        },
+      },
+    });
+
+    moduleCtx?.provide(DATA_TABLES_LIST_CAPABILITY, listCapability, {
+      sandbox: {
+        enabled: true,
+        approvalSummary: DATA_TABLES_LIST_APPROVAL_SUMMARY,
+        parameters: DATA_TABLE_LIST_SANDBOX_SCHEMA,
+        invoke: async (payload, caller) => {
+          const request = parseDataTableListPayload(payload);
+          const response = await listCapability.list(request, {
+            pathScopes: caller.pathScopes,
+            maxBytes: DATA_TABLE_QUERY_SANDBOX_MAX_BYTES,
+          });
+          return response as unknown as PluginJson;
+        },
+      },
+    });
+
+    const assistantTools = useTrustedAssistantTools(pinia);
+    const unregisterAssistantTools = assistantTools.register(
+      createDataTablesAssistantToolsProvider({
+        hasWorkspace: () => Boolean(store.workspace),
+        queryCapability,
+        listCapability,
+      }),
+    );
+
+    return async () => {
+      unregisterAssistantTools();
+      await detachController();
+    };
+  },
 };

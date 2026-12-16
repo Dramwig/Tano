@@ -80,7 +80,7 @@ const groups = computed<Group[]>(() => [
   {
     id: 'file', label: t('文件'),
     rows: rows([
-      'workbench.new', 'workbench.folder', 'workbench.new-window', null,
+      'workbench.new', 'workbench.new-from-template', 'workbench.folder', 'workbench.new-window', null,
       'workbench.open', 'workbench.open-folder', 'workbench.ssh-connect', null,
       ...recentRows.value, null,
       'workbench.save', 'workbench.saveAs', null,

@@ -6,6 +6,8 @@ import extensionIcon from '../../assets/plugins/extension.svg';
 import presentationIcon from '../../assets/plugins/presentation-preview.svg';
 import wordIcon from '../../assets/plugins/word-preview.svg';
 import excalidrawIcon from '../../assets/plugins/excalidraw.svg';
+import mindMapIcon from '../../assets/plugins/mind-map.svg';
+import periodicNotesIcon from '../../assets/plugins/periodic-notes.svg';
 
 const props = defineProps<{ id: string; compact?: boolean; size?: number }>();
 const icons = new Map([
@@ -14,6 +16,8 @@ const icons = new Map([
   ['presentation-preview', presentationIcon],
   ['word-preview', wordIcon],
   ['excalidraw', excalidrawIcon],
+  ['mind-map', mindMapIcon],
+  ['periodic-notes', periodicNotesIcon],
 ]);
 const icon = computed(() => icons.get(props.id) ?? extensionIcon);
 </script>

@@ -2,10 +2,8 @@
 import { getActivePinia } from 'pinia';
 import { onScopeDispose, watch, type Ref } from 'vue';
 import type { DataTable, FileEntry, PluginViewNode, WorkspaceLayout } from '@tano/protocol';
-import { ASSISTANT_TAB_ID } from '../assistant/context/navigation';
-import { documentDirty } from '../documents/document-session';
+import type { PluginUiTreeContext } from '@tano/protocol/plugin-sdk';
 import { isFeatureEnabled } from '../features';
-import { MAIL_TAB_ID } from '../mail/types';
 import { registerWorkbenchUiTreeHost } from '../runtime';
 import { SETTINGS_TAB_ID } from '../settings/settings-tab';
 import { useWorkbenchContributions } from '../shell/contributions/registry';
@@ -66,6 +64,7 @@ export interface WorkbenchUiTreeBindingDeps {
   workbenchCommands: Ref<WorkbenchCommand[]>;
   paneSource: (tabId: string) => boolean;
   setPaneSource: (tabId: string, source: boolean) => void;
+  paneReadonly?: (tabId: string) => boolean;
   jumpToHeading?: (index: number) => void;
   getModals: () => WorkbenchUiModalSnapshot[];
   closeModal: (modalId: string) => void;
@@ -75,21 +74,38 @@ export interface WorkbenchUiTreeBindingDeps {
     activeId: string;
     layout: WorkspaceLayout;
     tabs: readonly DocumentTab[];
-    pluginViews?: readonly { key: string; label: string; location?: string }[];
+    pluginViews?: readonly { key: string; label: string; location?: string; pluginId?: string; id?: string }[];
+    pluginCodeBlockRenderers?: readonly {
+      key: string;
+      pluginId: string;
+      pluginName: string;
+      instanceId: string;
+      languages: readonly string[];
+      view: string;
+      label?: string;
+    }[];
+    activePluginSidebar?: string;
+    activeDocumentPluginSidebar?: string;
     dataTableRecords?: readonly { fileId?: string; draft: DataTable }[];
     pluginRuntime?: readonly {
       id: string;
       instanceId: string;
       status: string;
-      views: readonly { id: string; tree?: PluginViewNode; hasUiTreeProvider?: boolean }[];
+      views: readonly {
+        id: string;
+        tree?: PluginViewNode;
+        hasUiTreeProvider?: boolean;
+        custom?: { state: unknown };
+      }[];
     }[];
-    queryPluginUiTree?: (pluginId: string, viewId: string) => Promise<unknown[]>;
+    queryPluginUiTree?: (pluginId: string, viewId: string, context?: PluginUiTreeContext) => Promise<unknown[]>;
     executePluginUiTreeAction?: (
       pluginId: string,
       viewId: string,
       nodeId: string,
       action: string,
       args: Record<string, unknown>,
+      context?: PluginUiTreeContext,
     ) => Promise<{ message?: string }>;
     interactWithPlugin?: (interaction: {
       workspaceId: string;
@@ -109,16 +125,23 @@ export interface WorkbenchUiTreeBindingDeps {
   };
 }
 
-function toTabSnapshot(tab: DocumentTab, activeId: string, sourceMode: boolean): WorkbenchUiTabSnapshot {
+function toTabSnapshot(
+  tab: DocumentTab,
+  activeId: string,
+  sourceMode: boolean,
+  isBufferDirty?: (uri: string) => boolean,
+): WorkbenchUiTabSnapshot {
   const isActive = tab.id === activeId;
   if (tab.document) {
     const fileName = tab.document.path.split('/').pop() || tab.document.path || tab.id;
+    const dirty = isBufferDirty?.(`file:${tab.document.id}`)
+      ?? (!!tab.document.creating || tab.document.content !== tab.document.base.content);
     return {
       id: tab.id,
       label: fileName,
       kind: 'document',
       path: tab.document.path,
-      dirty: documentDirty(tab.document),
+      dirty,
       sourceMode,
       active: isActive,
     };
@@ -144,7 +167,7 @@ function toTabSnapshot(tab: DocumentTab, activeId: string, sourceMode: boolean):
   if (tab.calendar) {
     return { id: tab.id, label: '计划', kind: 'calendar', active: isActive };
   }
-  if (tab.id === MAIL_TAB_ID) {
+  if (tab.id === 'view:mail') {
     return { id: tab.id, label: '邮箱', kind: 'mail', active: isActive };
   }
   if (tab.graph) {
@@ -171,7 +194,7 @@ function toTabSnapshot(tab: DocumentTab, activeId: string, sourceMode: boolean):
   if (tab.id === SETTINGS_TAB_ID) {
     return { id: tab.id, label: '设置', kind: 'settings', active: isActive };
   }
-  if (tab.id === ASSISTANT_TAB_ID) {
+  if (tab.id === 'view:assistant') {
     return { id: tab.id, label: 'Tano 助手', kind: 'assistant', active: isActive };
   }
   if (tab.blank) {
@@ -198,10 +221,12 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
       const context = deps.navigationContext.value;
       const activeSection = context === 'home' ? deps.sidebarView.value : deps.workspaceView.value;
       const tabMap = new Map<string, WorkbenchUiTabSnapshot>();
+      const hasBuffers = contributions.entries('buffers').length > 0;
+      const isBufferDirty = hasBuffers ? (uri: string) => contributions.isBufferDirty(uri) : undefined;
       for (const tab of deps.store.tabs) {
         tabMap.set(
           tab.id,
-          toTabSnapshot(tab, deps.store.activeId, deps.paneSource(tab.id)),
+          toTabSnapshot(tab, deps.store.activeId, deps.paneSource(tab.id), isBufferDirty),
         );
       }
 
@@ -224,7 +249,7 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
           ? [
               { id: 'plan', label: '计划', active: activeSection === 'plan' },
               ...(deps.mailEnabled?.()
-                ? [{ id: MAIL_TAB_ID, label: '邮箱', active: activeSection === MAIL_TAB_ID }]
+                ? [{ id: 'view:mail', label: '邮箱', active: activeSection === 'view:mail' }]
                 : []),
               ...extSidebars,
             ]
@@ -286,7 +311,7 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
     },
     selectSidebarSection(section) {
       if (deps.navigationContext.value === 'home' && deps.selectModule) {
-        if (section === MAIL_TAB_ID && deps.openMail) deps.openMail();
+        if (section === 'view:mail' && deps.openMail) deps.openMail();
         else deps.selectModule(section);
       } else {
         deps.selectWorkspaceView(section);
@@ -367,6 +392,26 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
       onCleanup(() => removeProviders.forEach(remove => remove()));
     },
     { immediate: true, flush: 'sync' },
+  ));
+  // Bump AUTP revision whenever plugin runtime, slots, code block renderers, or active document content changes
+  // so stale refs/revisions are invalidated immediately upon deactivate, hot-swap, doc switch, or block deletion.
+  disposers.push(watch(
+    () => {
+      const activeDoc = deps.store.tabs.find(tab => tab.id === deps.store.activeId)?.document;
+      const runtimeSig = (deps.store.pluginRuntime ?? [])
+        .map(rt =>
+          `${rt.id}:${rt.instanceId}:${rt.status}:${rt.views.map(v => `${v.id}:${v.hasUiTreeProvider ? 1 : 0}:${v.tree ? 1 : 0}:${v.custom ? 1 : 0}`).join(',')}`,
+        )
+        .join('|');
+      const blockSig = (deps.store.pluginCodeBlockRenderers ?? [])
+        .map(r => `${r.key}:${r.instanceId}`)
+        .join('|');
+      return `${deps.store.activeId}|${deps.store.activePluginSidebar ?? ''}|${deps.store.activeDocumentPluginSidebar ?? ''}|${runtimeSig}|${blockSig}|${activeDoc?.content.length ?? -1}`;
+    },
+    () => {
+      host.bumpRevision();
+    },
+    { flush: 'sync' },
   ));
 
   const unregister = registerWorkbenchUiTreeHost(pinia, host);

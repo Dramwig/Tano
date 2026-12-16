@@ -2,9 +2,12 @@
 import { KERNEL_ABI_VERSION, type Disposer, type KernelModule } from '@tano/kernel';
 import { TANO_DECLARATIVE_CAPABILITIES } from '@tano/protocol';
 import { shellContribution, type FactoryContributionContext, type WorkbenchContributionRegistry } from '../shell/contributions';
+import { useWorkbenchRuntime } from '../runtime';
+import { useWorkspaceSyncArbitrator } from '../shell/sync-backend';
 import { bindKernelModuleSettings } from '../settings/registry';
 import { factoryCapabilityNames, provideFactoryContributionCapabilities } from './factory/modules';
 import type { Pinia } from 'pinia';
+import { appearanceOverridesKey, createAppearanceOverrides } from '../appearance/module-overrides';
 import { createApp, type Component } from 'vue';
 import { version } from '../../package.json';
 import { provideTanoSdkCapabilities, tanoSdkCapabilityNames } from './kernel/tano-sdk-capabilities';
@@ -39,10 +42,21 @@ export function createTanoWorkbenchModule(deps: WorkbenchModuleDependencies): Ke
       origin: 'factory',
       domain: 'trusted',
       surfaces: ['root'],
+      requires: [{ name: 'sync.backend', optional: true }],
       ...(provides.length && { provides }),
     },
     activate(ctx) {
+      const appearances = createAppearanceOverrides();
       ctx.onDispose(deps.startTitleEffect());
+      try {
+        const runtime = useWorkbenchRuntime(deps.pinia);
+        const arbitrator = useWorkspaceSyncArbitrator(deps.pinia);
+        ctx.onDispose(
+          arbitrator.setCollaborationChecker(() => Boolean(runtime.extensions?.().editing.active)),
+        );
+      } catch {
+        // Standalone test harnesses without configureWorkbench skip collaboration wiring.
+      }
       if (deps.workspaceSource) provideWorkspaceCapabilities(ctx, deps.workspaceSource);
       if (deps.contributions) {
         const { registry, context } = deps.contributions;
@@ -58,6 +72,9 @@ export function createTanoWorkbenchModule(deps: WorkbenchModuleDependencies): Ke
           contributionRegistry
             ? {
                 onBind: (capability, moduleId, config) => {
+                  if (capability === TANO_DECLARATIVE_CAPABILITIES.appearance) {
+                    return appearances.bind(moduleId, config);
+                  }
                   if (capability !== TANO_DECLARATIVE_CAPABILITIES.settingsSchema) return undefined;
                   const handle = bindKernelModuleSettings(contributionRegistry, moduleId, config, {
                     isWorkspaceWritable: () =>
@@ -76,6 +93,7 @@ export function createTanoWorkbenchModule(deps: WorkbenchModuleDependencies): Ke
       const app = deps.desktopFrame
         ? createApp(deps.desktopFrame, { view: deps.view })
         : createApp(deps.view);
+      app.provide(appearanceOverridesKey, appearances);
       app.use(deps.pinia);
       ctx.mount('root', host => {
         // The kernel owns the mount element. Preserve the previous layout box

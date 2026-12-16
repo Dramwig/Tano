@@ -25,9 +25,14 @@ it('keeps the factory and platform ownership of the existing workbench entries',
   const { registry, context } = make(false, false);
   await registerFactoryContributions(registry, context);
 
-  expect(tanoWorkbenchDistroManifest.modules.map(entry => entry.groupId)).toEqual([
-    'editor.markdown', 'plans', 'mail', 'graph', 'assistant', 'plugins',
-    'data-tables', 'folder-home', 'attachments', 'objects', 'ssh', 'updates', 'suggestions',
+  expect(
+    tanoWorkbenchDistroManifest.modules
+      .filter(entry => (entry.domain ?? 'trusted') === 'trusted')
+      .map(entry => entry.groupId),
+  ).toEqual([
+    'editor.markdown', 'plans', 'mail', 'graph', 'assistant', 'templates', 'plugins',
+    'data-tables', 'folder-home', 'attachments', 'objects', 'ssh', 'git', 'updates', 'suggestions', 'import',
+    'ui-tree-inspector',
   ]);
   expect(registry.entries('tabViews').map(view => view.id)).toEqual([
     'view:settings', 'view:calendar', 'view:graph', 'view:assistant', 'view:plugins', 'plugin-view',

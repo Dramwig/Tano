@@ -1,0 +1,28 @@
+{
+  "manifestVersion": 1,
+  "id": "vscode-icons",
+  "name": "vscode-icons 文件图标",
+  "version": "1.1.0",
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": [
+    "desktop-local",
+    "desktop-online",
+    "web",
+    "mobile"
+  ],
+  "description": "vscode-icons 13.0.0 的同页独立适配版（非官方）。经典彩色文件与文件夹图标，支持展开与深浅色变体，离线可用，无脚本权限。图标：CC BY-SA 4.0，品牌图标保留各自权利；同页适配代码：Apache-2.0。",
+  "objectTypes": [],
+  "relationTypes": [],
+  "appearance": {
+    "version": 2,
+    "iconRefs": [
+      {
+        "id": "classic",
+        "label": "vscode-icons",
+        "notice": "vscode-icons 13.0.0\nCopyright The vscode-icons Contributors\nSource: https://github.com/vscode-icons/vscode-icons/tree/866d4f48701ba71e39d309e9e519bcf2eaf1c3e2\n\nArtwork license: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).\nhttps://creativecommons.org/licenses/by-sa/4.0/\nhttps://creativecommons.org/licenses/by-sa/4.0/legalcode\nChanges by Tano: converted SVG artwork into transparent 32x32 PNGs with a 32-color palette (no dithering); adapted file associations for Tano. These artwork adaptations remain CC BY-SA 4.0.\nBranded icons retain their respective copyright licenses and trademarks, as stated by upstream. No affiliation or endorsement is implied.\nThe separately licensed LSPosed/xposed artwork is omitted; its associations use the generic file fallback.\n\nUpstream source code license:\nThe MIT License (MIT)\n\nCopyright (c) 2016 Roberto Huertas\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+      }
+    ]
+  }
+}

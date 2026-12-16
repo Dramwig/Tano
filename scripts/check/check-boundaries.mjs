@@ -263,10 +263,15 @@ for (const file of walk(hello)) {
 // 3. Workbench stores static import cycle guard (both runtime and type-only imports).
 const storesDir = path.join(root, 'packages/workbench/src/stores');
 if (fs.existsSync(storesDir)) {
-  const storeFiles = fs
-    .readdirSync(storesDir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith('.ts') && !/\.(test|spec)\.ts$/.test(entry.name))
-    .map((entry) => path.join(storesDir, entry.name));
+  // Shell ports live in stores/ports/; they are part of the same acyclic store graph.
+  const storeFiles = [storesDir, path.join(storesDir, 'ports')]
+    .filter((dir) => fs.existsSync(dir))
+    .flatMap((dir) =>
+      fs
+        .readdirSync(dir, { withFileTypes: true })
+        .filter((entry) => entry.isFile() && entry.name.endsWith('.ts') && !/\.(test|spec)\.ts$/.test(entry.name))
+        .map((entry) => path.join(dir, entry.name)),
+    );
   const storeFileSet = new Set(storeFiles);
   const storeGraph = new Map();
   for (const f of storeFiles) {
@@ -316,6 +321,8 @@ const workbenchSrcDir = path.join(root, 'packages/workbench/src');
 const shellForbiddenBusinessDirs = new Set([
   'assistant',
   'data-tables',
+  'git',
+  'import',
   'mail',
   'objects',
   'plan-sync',
@@ -323,6 +330,7 @@ const shellForbiddenBusinessDirs = new Set([
   'plugins',
   'ssh',
   'suggestions',
+  'templates',
   'updates',
 ]);
 const shellForbiddenBusinessStores = new Set([
@@ -339,12 +347,14 @@ if (fs.existsSync(workbenchSrcDir)) {
     path.join(workbenchSrcDir, 'App.vue'),
     ...walk(path.join(workbenchSrcDir, 'shell')),
     ...walk(path.join(workbenchSrcDir, 'composables')),
-    ...(fs.existsSync(storesDir)
-      ? fs
-          .readdirSync(storesDir, { withFileTypes: true })
+    ...[storesDir, path.join(storesDir, 'ports')]
+      .filter((dir) => fs.existsSync(dir))
+      .flatMap((dir) =>
+        fs
+          .readdirSync(dir, { withFileTypes: true })
           .filter((entry) => entry.isFile() && entry.name.startsWith('workspace') && entry.name.endsWith('.ts'))
-          .map((entry) => path.join(storesDir, entry.name))
-      : []),
+          .map((entry) => path.join(dir, entry.name)),
+      ),
   ].filter(
     (f) => fs.existsSync(f) && /\.(ts|vue|mjs)$/.test(f) && !/\.(test|spec)(\.[^/\\]+)?\.(ts|vue|mjs)$/.test(f),
   );
@@ -367,6 +377,29 @@ if (fs.existsSync(workbenchSrcDir)) {
       } else {
         failures.push(
           `packages/workbench/src/${sourceRel}: disallowed shell-to-business import ${targetRel} (route through workbench contributions or kernel capability)`,
+        );
+      }
+    }
+  }
+
+  // `tano.ui-tree-inspector` (ADR 0002 D2): only the module itself and the distro loader may
+  // reach the inspector window; the shell, windows and tabs read its contributed region instead.
+  const inspectorTargets = ['ui-tree/inspector', 'ui-tree/components/UiTreeInspectorWindow'];
+  const inspectorImporters = new Set(['kernel-host/factory/distro-manifest.ts']);
+  for (const f of walk(workbenchSrcDir)) {
+    if (!/\.(ts|vue|mjs)$/.test(f) || /\.(test|spec)(\.[^/\\]+)?\.(ts|vue|mjs)$/.test(f)) continue;
+    const sourceRel = path.relative(workbenchSrcDir, f).replaceAll('\\', '/');
+    if (sourceRel.startsWith('ui-tree/inspector/') || inspectorImporters.has(sourceRel)) continue;
+    const text = fs.readFileSync(f, 'utf8');
+    for (const { specifier } of collectModuleSpecifiers(f, text)) {
+      if (!specifier.startsWith('.')) continue;
+      const targetRel = path
+        .relative(workbenchSrcDir, path.resolve(path.dirname(f), specifier))
+        .replaceAll('\\', '/')
+        .replace(/\.(ts|vue|mjs)$/, '');
+      if (inspectorTargets.some((target) => targetRel === target || targetRel.startsWith(`${target}/`))) {
+        failures.push(
+          `packages/workbench/src/${sourceRel}: disallowed import ${targetRel} (the AUTP inspector belongs to tano.ui-tree-inspector; read its contributed region)`,
         );
       }
     }
@@ -406,5 +439,108 @@ if (fs.existsSync(pluginsSrcDir)) {
   }
 }
 
+// 6. Workbench L1-to-L2/L3 isolation guard (ADR 0003 / W1 — only-shrink ratchet).
+// L1 workbench base files must not add new imports into L2/L3 directories or workspace/business stores.
+// Existing couplings are tracked in scripts/check/l1-layer-ratchet.json and must shrink to zero by W3.
+const l1RatchetPath = path.join(root, 'scripts/check/l1-layer-ratchet.json');
+if (fs.existsSync(workbenchSrcDir) && fs.existsSync(l1RatchetPath)) {
+  const l1Dirs = new Set([
+    'appearance',
+    'composables',
+    'fonts',
+    'help',
+    'i18n',
+    'kernel-host',
+    'platform',
+    'settings',
+    'shell',
+    'styles',
+    'tabs',
+    'ui-tree',
+    'windows',
+  ]);
+  const l1RootFiles = new Set(['App.vue', 'runtime.ts', 'features.ts']);
+  const l1ForbiddenTopDirs = new Set([
+    'documents',
+    'files',
+    'workspace',
+    'assistant',
+    'file-icons',
+    'objects',
+    'data-tables',
+    'git',
+    'import',
+    'mail',
+    'office-preview',
+    'plan-sync',
+    'plans',
+    'plugins',
+    'ssh',
+    'suggestions',
+    'templates',
+    'updates',
+  ]);
+  const isL1ForbiddenTarget = (targetRel) => {
+    const top = targetRel.split('/')[0];
+    if (l1ForbiddenTopDirs.has(top)) return true;
+    if (/^stores\/workspace/.test(targetRel)) return true;
+    if (shellForbiddenBusinessStores.has(targetRel)) return true;
+    if (targetRel === 'kernel/assistant-tools' || targetRel === 'kernel/tool-definitions') return true;
+    return false;
+  };
+
+  const l1RatchetJson = JSON.parse(fs.readFileSync(l1RatchetPath, 'utf8'));
+  const l1RatchetEntries = new Map(Object.entries(l1RatchetJson.entries ?? {}));
+  const seenL1RatchetEdges = new Set();
+
+  for (const f of walk(workbenchSrcDir)) {
+    if (!/\.(ts|vue|mjs)$/.test(f) || /\.(test|spec)(\.[^/\\]+)?\.(ts|vue|mjs)$/.test(f)) continue;
+    const sourceRel = path.relative(workbenchSrcDir, f).replaceAll('\\', '/');
+    const top = sourceRel.split('/')[0];
+    const isL1 =
+      l1RootFiles.has(sourceRel) ||
+      l1Dirs.has(top) ||
+      sourceRel.startsWith('stores/ports/') ||
+      sourceRel === 'kernel/bridge.ts' ||
+      sourceRel === 'kernel/AgentSuiteNotices.vue';
+    if (!isL1) continue;
+    if (sourceRel.startsWith('kernel-host/factory/distro-manifest') || sourceRel.startsWith('ui-tree/inspector/')) {
+      continue;
+    }
+
+    const allowedTargets = new Set(l1RatchetEntries.get(sourceRel) ?? []);
+    const text = fs.readFileSync(f, 'utf8');
+    for (const { specifier } of collectModuleSpecifiers(f, text)) {
+      if (!specifier.startsWith('.')) continue;
+      const targetRel = path
+        .relative(workbenchSrcDir, path.resolve(path.dirname(f), specifier))
+        .replaceAll('\\', '/')
+        .replace(/\.(ts|vue|mjs)$/, '');
+      if (!isL1ForbiddenTarget(targetRel)) continue;
+      if (allowedTargets.has(targetRel)) {
+        seenL1RatchetEdges.add(`${sourceRel} -> ${targetRel}`);
+      } else {
+        failures.push(
+          `packages/workbench/src/${sourceRel}: disallowed L1-to-L2/L3 import ${targetRel} (ADR 0003 W1; route through workbench capabilities or contributions)`,
+        );
+      }
+    }
+  }
+
+  for (const [sourceRel, targets] of l1RatchetEntries) {
+    if (!Array.isArray(targets) || targets.length === 0) {
+      failures.push(`scripts/check/l1-layer-ratchet.json: empty ratchet entry for ${sourceRel}; remove it`);
+      continue;
+    }
+    for (const targetRel of targets) {
+      if (!seenL1RatchetEdges.has(`${sourceRel} -> ${targetRel}`)) {
+        failures.push(
+          `scripts/check/l1-layer-ratchet.json: stale entry (${sourceRel} -> ${targetRel}); remove it to tighten ADR 0003 W1 isolation`,
+        );
+      }
+    }
+  }
+}
+
 if (failures.length) throw new Error([...new Set(failures)].join('\n'));
-console.log('Public, DAG, zero-dependency kernel, explicit-exports, phantom-dependency, store-acyclic, shell-isolation, plugin-sandbox-unification, and protocol-barrel boundaries verified.');
+console.log('Public, DAG, zero-dependency kernel, explicit-exports, phantom-dependency, store-acyclic, shell-isolation, plugin-sandbox-unification, l1-layer-isolation, and protocol-barrel boundaries verified.');

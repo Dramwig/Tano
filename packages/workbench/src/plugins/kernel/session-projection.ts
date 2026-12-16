@@ -24,6 +24,7 @@ import type {
   ModuleVersion,
   SandboxExecutor,
 } from '@tano/kernel';
+import type { CapabilityBridge } from '../../kernel-host/factory/capability-bridge';
 import type { InstalledObjectPlugin } from '../workspace-plugins';
 import type { PluginCatalogProvider } from '../catalog/catalog';
 import type { PluginPackageRepository } from '../catalog/packages';
@@ -56,6 +57,10 @@ export interface PluginRuntimeServices {
   approve?: ApprovalPresenter;
   /** Host runtime mode ('local' | 'web' | 'demo') used for workspace settings permission checks. */
   hostMode?: 'demo' | 'web' | 'local';
+  /** Optional trusted <-> sandbox capability bridge bound to the workbench kernel host. */
+  capabilityBridge?: CapabilityBridge;
+  /** Lazy getter resolving the workbench capability bridge when created after the workspace store. */
+  getCapabilityBridge?: () => CapabilityBridge | undefined;
 }
 
 export interface PluginNativeContext {
@@ -163,7 +168,12 @@ export function resolveHostCapabilities(services: PluginRuntimeServices): string
     ...(services.connections ? ['connections'] : []),
     ...(services.connections?.oauth ? ['oauth'] : []),
     ...(services.automations ? ['automations'] : []),
-    ...Object.keys(services.native ?? {}).map((command) => `native:${command}`),
+    ...new Set([
+      ...Object.keys(services.native ?? {}).map((command) => `native:${command}`),
+      ...(services.capabilityBridge?.isTrustedCapabilityAvailableForSandbox('git', 'query')
+        ? ['native:git.status', 'native:git.diff', 'native:git.log']
+        : []),
+    ]),
   ];
 }
 

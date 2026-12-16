@@ -12,10 +12,10 @@ import {
   type WorkspaceSession,
 } from '@tano/protocol';
 import { isFeatureEnabled } from '../features';
-import type { WorkspaceAssistantHost } from './workspace-assistant-port';
-import type { WorkspaceDataTableHost } from './workspace-data-table-port';
+import type { WorkspaceAssistantHost } from './ports/workspace-assistant-port';
+import type { WorkspaceDataTableHost } from './ports/workspace-data-table-port';
 import type { OpenDocument } from '../documents/document-session';
-import type { InstalledObjectPlugin, WorkspacePluginsHost } from './workspace-plugins-port';
+import type { InstalledObjectPlugin, WorkspacePluginsHost } from './ports/workspace-plugins-port';
 import { layoutDirty } from '../workspace/workspace-document-layout';
 import type { WorkspaceLifecycle } from '../workspace/workspace-lifecycle';
 import { readStartupWorkspace, rememberStartupWorkspace } from '../workspace/workspace-startup';

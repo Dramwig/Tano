@@ -1,9 +1,9 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue';
 import { isElement, isHTMLElement, ownerWindow } from '@tano/editor/dom-realm';
 import { headings } from '@tano/markdown';
-import { HeadingViewport } from '../documents/heading-viewport';
+import { HeadingViewport } from '../documents/outline/heading-viewport';
 import { recordHelpCompleted } from '../help/help-checklist';
-import { focusedOutlineIndices } from '../documents/outline-tree';
+import { focusedOutlineIndices } from '../documents/outline/outline-tree';
 import type { OpenDocument } from '../stores/workspace';
 import type { WindowContext } from '../windows/context';
 import type { SourceEditor } from '../shell/workbench-async-components';

@@ -22,6 +22,7 @@ import {
   SETTINGS_EXTENSION_NAMESPACE,
   SETTINGS_SET_ACTION,
 } from '../../settings/registry';
+import { resolveTrustedAssistantTools } from '../../shell/contributions/assistant-tools';
 import { resolveWorkbenchUiTreeHost } from '../../runtime';
 import type { AssistantExecutionResult } from '../execution';
 import { assistantCopy, formatAssistantText } from '../language';
@@ -195,6 +196,22 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
           submitting = true;
           const settingsApplied = await applySettingsProposal(settingsSvc, extAction.payload);
           proposal.applied = settingsApplied;
+          proposal.status = 'applied';
+          proposal.error = undefined;
+          await persist(target);
+          return;
+        }
+        const trustedToolProvider = resolveTrustedAssistantTools()?.findByNamespace(extAction.namespace);
+        if (trustedToolProvider?.applyProposal) {
+          proposal.status = 'applying';
+          await persist(target);
+          submitting = true;
+          const trustedApplied = await trustedToolProvider.applyProposal(
+            extAction.action,
+            extAction.payload,
+            proposal,
+          );
+          proposal.applied = trustedApplied;
           proposal.status = 'applied';
           proposal.error = undefined;
           await persist(target);

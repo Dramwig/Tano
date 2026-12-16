@@ -17,6 +17,11 @@ import PlanConnectionsHost from './PlanConnectionsHost.vue';
 import PlanNavigation from './PlanNavigation.vue';
 import PlanSidebar from './PlanSidebar.vue';
 import { createPlanSettingsContributions } from './settings';
+import {
+  PERIODIC_RESOLVE_CAPABILITY,
+  PLANS_AGENDA_CAPABILITY,
+  attachPlansPeriodicBridge,
+} from './periodic-bridge';
 
 const PlanArchiveDialog = defineAsyncComponent(
   () => import('../components/PlanArchiveDialog.vue'),
@@ -32,6 +37,8 @@ const calendarTab = ({ tabId }: PaneContentContext) => tabId === CALENDAR_TAB_ID
 
 export const plansContribution: FactoryContributionDefinition = {
   id: 'plans',
+  provides: [PLANS_AGENDA_CAPABILITY],
+  requires: [{ name: PERIODIC_RESOLVE_CAPABILITY, optional: true }],
   create: ({ pinia, store }) => {
     const plans = () => usePlanStore(pinia);
     const planSync = () => usePlanSyncStore(pinia);
@@ -113,11 +120,12 @@ export const plansContribution: FactoryContributionDefinition = {
       }],
     };
   },
-  activate: ({ pinia, store }) => {
+  activate: ({ pinia, store }, moduleCtx) => {
     const plans = usePlanStore(pinia);
     const planSync = usePlanSyncStore(pinia);
     plans.startBackground();
     planSync.startBackground();
+    const detachPeriodicBridge = attachPlansPeriodicBridge({ pinia, store }, plans, moduleCtx);
     const reminderScheduler = new LocalReminderScheduler({
       onRemind: (item) => {
         store.report(t('日程提醒：{0}', [item.record.object.name]));
@@ -137,6 +145,7 @@ export const plansContribution: FactoryContributionDefinition = {
     });
     return () => {
       clearInterval(reminderTimer);
+      detachPeriodicBridge();
       detachRepeat();
       planSync.dispose();
       plans.dispose();

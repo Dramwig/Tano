@@ -2,10 +2,19 @@
   "manifestVersion": 1,
   "id": "theme-contrast",
   "name": "明晰主题",
-  "version": "1.0.0",
-  "description": "明晰主题：独立配色、图标与形态，可应用预设或自由混搭。",
+  "version": "1.1.0",
+  "description": "黑白高对比配色，可搭配直角控件和明晰图标。",
   "objectTypes": [],
   "relationTypes": [],
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": [
+    "desktop-local",
+    "desktop-online",
+    "web",
+    "mobile"
+  ],
   "appearance": {
     "version": 2,
     "colors": [
@@ -113,7 +122,7 @@
             ]
           },
           "folder": {
-            "color": "accent",
+            "color": "syntax-blue",
             "silhouette": "none",
             "paths": [
               "M1 5h7l3 3h8v10H1z"
@@ -133,6 +142,13 @@
             "paths": [
               "M7 5l-5 5l5 5 M13 5l5 5l-5 5"
             ]
+          },
+          "table": {
+            "color": "syntax-blue",
+            "silhouette": "none",
+            "paths": [
+              "M3 4h14v12H3z M3 8h14 M3 12h14 M8 8v8"
+            ]
           }
         },
         "file": "note",
@@ -141,7 +157,55 @@
         "fileExtensions": {
           "ts": "code",
           "js": "code",
-          "json": "code"
+          "json": "code",
+          "mjs": "code",
+          "cjs": "code",
+          "d.ts": "code",
+          "jsx": "code",
+          "tsx": "code",
+          "vue": "code",
+          "py": "code",
+          "rs": "code",
+          "go": "code",
+          "java": "code",
+          "c": "code",
+          "h": "code",
+          "cpp": "code",
+          "cs": "code",
+          "swift": "code",
+          "kt": "code",
+          "rb": "code",
+          "php": "code",
+          "jsonc": "code",
+          "yaml": "code",
+          "yml": "code",
+          "toml": "code",
+          "ini": "code",
+          "env": "code",
+          "html": "code",
+          "htm": "code",
+          "xml": "code",
+          "css": "code",
+          "scss": "code",
+          "less": "code",
+          "sh": "code",
+          "bash": "code",
+          "ps1": "code",
+          "bat": "code",
+          "cmd": "code",
+          "sql": "code",
+          "table.json": "table",
+          "csv": "table",
+          "tsv": "table",
+          "xls": "table",
+          "xlsx": "table",
+          "ods": "table"
+        },
+        "fileNames": {
+          "dockerfile": "code",
+          "makefile": "code",
+          ".gitignore": "code",
+          ".env": "code"
         }
       }
     ],
@@ -160,18 +224,13 @@
         "id": "contrast",
         "label": "直角紧凑",
         "tokens": {
-          "font-ui": "'Segoe UI', 'Microsoft YaHei UI', sans-serif",
-          "font-prose": "'Segoe UI', 'Microsoft YaHei UI', sans-serif",
-          "font-mono": "'Cascadia Code', Consolas, monospace",
           "radius-control": "0px",
           "radius-card": "0px",
           "radius-dialog": "0px",
           "space-control-x": "10px",
           "space-control-y": "7px",
           "space-panel": "20px",
-          "space-row-gap": "8px",
-          "overlay-shadow": "none",
-          "dialog-shadow": "none"
+          "space-row-gap": "8px"
         }
       }
     ]

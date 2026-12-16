@@ -16,6 +16,7 @@ import { demoAssistantTransport } from '../assistant/transport';
 import { helpChecklistKey, readHelpCompleted, recordHelpCompleted } from './help-checklist';
 import { markdownMilestones } from './help-milestones';
 import * as documentLinks from '@tano/editor/document-links';
+import { loadTemplates, saveTemplate, writeTemplateFiles } from '../templates/workspace-templates';
 
 let pinia: ReturnType<typeof createPinia>;
 let adapter: DemoAdapter;
@@ -38,6 +39,7 @@ async function workspace() {
   const store = useWorkspaceStore();
   store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
   store.attachAssistantBridge(createWorkspaceAssistantBridge);
+  store.attachTemplatesRuntime({ loadTemplates, saveTemplate, writeTemplateFiles });
   await store.openWorkspace();
   const file = (path: string) => store.workspace!.files.find(item => item.path === path)!;
   return { store, file };

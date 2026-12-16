@@ -15,7 +15,7 @@ import { useWorkbenchContributions } from '../contributions/registry';
 import ResourceIcon from '../../files/components/ResourceIcon.vue';
 import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import { useWorkspaceStore } from '../../stores/workspace';
-import { ASSISTANT_TAB_ID } from '../../stores/workspace-assistant-port';
+import { ASSISTANT_TAB_ID } from '../../stores/ports/workspace-assistant-port';
 import { useWindowContext } from '../../windows/context';
 
 const props = withDefaults(defineProps<{ compact?: boolean; tabsEnabled?: boolean; loading?: boolean; covered?: boolean }>(), {

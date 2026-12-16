@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
+  Blocks,
   FolderCog,
   Info,
   Keyboard,
   Sparkles,
   Terminal,
 } from 'lucide-vue-next';
+import SettingsModulesPage from '../../components/SettingsModulesPage.vue';
 import { isFeatureEnabled } from '../../../features';
 import { shortcutDefinitions, shortcutPreferenceKey, type ShortcutBindings } from '../../../shell/navigation/shortcuts';
 import {
@@ -39,6 +41,17 @@ export function createModulesAndWorkspaceSections(
       icon: Keyboard,
       order: 10,
       legacyPage: 'shortcuts',
+    },
+    {
+      id: 'modules.manage',
+      group: 'modules',
+      label: '模块管理',
+      description: '启用或停用随应用出厂的功能模块。',
+      keywords: 'modules factory toggle 功能模块 模块管理 开关',
+      icon: Blocks,
+      order: 0,
+      owner: { kind: 'builtin', id: 'tano.workbench', name: '功能模块' },
+      component: SettingsModulesPage,
     },
     {
       id: 'module.assistant',

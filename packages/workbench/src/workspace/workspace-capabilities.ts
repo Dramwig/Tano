@@ -1,4 +1,3 @@
-import { isShortId } from '@tano/protocol';
 import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano/protocol';
 import { capabilityPath, defaultCapabilities, parseCapabilities } from '@tano/editor/runtime';
 import type { WorkspaceCapabilities } from '@tano/editor/runtime';
@@ -8,8 +7,8 @@ export type CapabilityPatch =
   | { markdownDialect: WorkspaceCapabilities['markdownDialect'] }
   | { mathRecognition: WorkspaceCapabilities['mathRecognition'] }
   | { mathSyntax: WorkspaceCapabilities['mathSyntax'] }
-  | { bulletListMarker: WorkspaceCapabilities['bulletListMarker'] }
-  | { pageWidth: { documentId: string; limited: boolean } };
+  | { bulletListMarker: WorkspaceCapabilities['bulletListMarker'] };
+// Page width is a page property (YAML `width`); legacy `pageWidthLimits` are preserved, never written.
 
 export async function loadCapabilities(adapter: WorkspaceAdapter, workspace: Workspace) {
   if (!workspace.files.some((file) => file.kind === 'file' && file.path === capabilityPath))
@@ -24,19 +23,15 @@ export async function saveCapabilityPatch(
   base: FileSnapshot | null,
   patch: CapabilityPatch,
 ) {
-  if ('pageWidth' in patch && !isShortId(patch.pageWidth.documentId))
-    throw new Error('无效的文档 ID');
   const original = base ? parseCapabilities(base.content) : defaultCapabilities;
   const field = (policy: WorkspaceCapabilities) => {
     if ('feature' in patch) return policy.features[patch.feature];
-    if ('pageWidth' in patch) return policy.pageWidthLimits[patch.pageWidth.documentId] ?? true;
     if ('mathRecognition' in patch) return policy.mathRecognition;
     if ('mathSyntax' in patch) return policy.mathSyntax;
     if ('bulletListMarker' in patch) return policy.bulletListMarker;
     return policy.markdownDialect;
   };
   const desired = 'feature' in patch ? patch.enabled
-    : 'pageWidth' in patch ? patch.pageWidth.limited
     : 'mathRecognition' in patch ? patch.mathRecognition
     : 'mathSyntax' in patch ? patch.mathSyntax
     : 'bulletListMarker' in patch ? patch.bulletListMarker
@@ -55,10 +50,7 @@ export async function saveCapabilityPatch(
       pageWidthLimits: { ...raw.pageWidthLimits, ...policy.pageWidthLimits },
     };
     if ('feature' in patch) next.features[patch.feature] = patch.enabled;
-    else if ('pageWidth' in patch) {
-      if (patch.pageWidth.limited) delete next.pageWidthLimits[patch.pageWidth.documentId];
-      else next.pageWidthLimits[patch.pageWidth.documentId] = false;
-    } else Object.assign(next, patch);
+    else Object.assign(next, patch);
     const content = JSON.stringify(next, null, 2) + '\n';
     if (current) {
       const result = await adapter.write(capabilityPath, content, current.hash);

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Circle, CircleCheck, Flag } from 'lucide-vue-next';
+import { Circle, CircleCheck, FileText, Flag } from 'lucide-vue-next';
 import { t, uiLocale } from '../../../i18n/i18n';
 import {
   isCheckableEvent,
@@ -20,11 +20,13 @@ const props = defineProps<{
   viewportHeight: number;
   today: string;
   weekdays: readonly string[];
+  canOpenDailyNote?: boolean;
   interactions: CalendarInteractions;
 }>();
 
 const emit = defineEmits<{
   'select-event': [id: string];
+  'open-daily-note': [day: Date];
 }>();
 
 const DAY_HEADER_HEIGHT = 48;
@@ -149,6 +151,18 @@ const visibleWindow = computed(() => {
             <strong :data-zoom-num="item.dayKey">{{ item.day.getDate() }}</strong>
             <span>{{ item.day.toLocaleDateString(uiLocale, { month: 'short' }) }} · {{ uiLocale === 'zh-CN' ? t('周') : '' }}{{ weekday(item.day) }}</span>
           </time>
+          <button
+            v-if="canOpenDailyNote"
+            type="button"
+            class="calendar-agenda-note"
+            :data-autp-id="`calendar-open-daily-note-${item.dayKey}`"
+            :title="t('打开当天笔记')"
+            :aria-label="t('打开 {0} 当天笔记', [item.dayKey])"
+            @click="emit('open-daily-note', item.day)"
+          >
+            <FileText :size="13" aria-hidden="true" />
+            <span>{{ t('打开当天笔记') }}</span>
+          </button>
         </div>
         <div
           v-else
@@ -224,6 +238,18 @@ const visibleWindow = computed(() => {
 }
 .calendar-agenda-date.today strong { color: var(--on-accent, white); background: var(--green-fill); font-size: 14px; }
 .calendar-agenda-date.today span { color: var(--text); }
+.calendar-agenda-note {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  transition: background-color var(--motion-quick) var(--ease-standard), color var(--motion-quick) var(--ease-standard);
+}
+.calendar-agenda-note:hover { background: var(--hover); color: var(--text); }
 .calendar-agenda-events { flex: 1; min-width: 0; }
 .calendar-agenda-row {
   display: flex;

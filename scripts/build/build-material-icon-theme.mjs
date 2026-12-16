@@ -5,10 +5,11 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { protocol, verifyPlugin } from '../plugin/plugin-build.mjs';
+import { buildAppearance } from './build-appearance.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const version = '5.40.0';
+const repository = 'https://github.com/material-extensions/vscode-material-icon-theme';
 const url = `https://registry.npmjs.org/material-icon-theme/-/material-icon-theme-${version}.tgz`;
 const integrity = 'IrvgusbwtqxhUtVgUy0nToJcfN7CYVRdbBxKMfbo0vab9flVBHA5INZ9UiE5SgRj+PM6opCl5nn5TZdpm2UaxA==';
 const target = join(root, 'examples/plugins/material-icon-theme');
@@ -27,6 +28,9 @@ try {
   const source = join(temporary, 'package');
   const upstream = JSON.parse(await readFile(join(source, 'dist/material-icons.json'), 'utf8'));
   const license = await readFile(join(source, 'LICENSE'), 'utf8');
+  if (!license.includes('Copyright (c) 2025 Material Extensions') || !license.includes('The MIT License')) {
+    throw new Error('Review the upstream Material license before rebuilding');
+  }
   const icons = {}, images = new Map(), pairs = new Map();
   const image = async name => {
     if (!images.has(name)) {
@@ -48,7 +52,7 @@ try {
     }
     return pairs.get(key);
   };
-  const theme = { id: 'material', label: 'Material Icon Theme', notice: `Material Icon Theme ${version}\n${url}\n\n${license}`, icons };
+  const theme = { id: 'material', label: 'Material Icon Theme', notice: `Material Icon Theme ${version}\n${repository}/tree/v${version}\n${url}\n\n${license}`, icons };
   for (const field of ['file', 'folder', 'folderExpanded']) theme[field] = await reference(upstream[field]);
   for (const field of ['fileNames', 'fileExtensions', 'folderNames', 'folderNamesExpanded']) {
     theme[field] = {};
@@ -61,17 +65,22 @@ try {
       theme[field][normalized] = id;
     }
   }
-  const { externalizeHeavyIconAssets, parsePluginPackage } = await protocol();
-  const manifest = { manifestVersion: 1, id: 'material-icon-theme', name: 'Material 文件图标', version: '1.0.0',
+  // Fill host associations without replacing upstream matches.
+  const ext = theme.fileExtensions;
+  ext['table.json'] ??= ext.csv;
+  ext['tar.gz'] ??= ext.gz;
+  theme.fileNames['.env'] ??= ext.env;
+  theme.fileNames['readme.markdown'] ??= theme.fileNames['readme.md'] ?? ext.md;
+  const manifest = { manifestVersion: 1, id: 'material-icon-theme', name: 'Material 文件图标', version: '1.1.0',
+    engines: { tano: '>=0.20.0' }, platforms: ['desktop-local', 'desktop-online', 'web', 'mobile'],
     description: `Material Icon Theme ${version} 的同页独立适配版（非官方）。彩色文件与目录图标，支持目录展开和深浅色变体；离线可用，无脚本权限。原作：Material Extensions，MIT。`,
     objectTypes: [], relationTypes: [], appearance: { version: 2, icons: [theme] } };
-  const pkg = externalizeHeavyIconAssets(parsePluginPackage(JSON.stringify({ packageVersion: 1, manifest })));
-  const { canonical, integrity: digest } = await verifyPlugin(JSON.stringify(pkg));
   await mkdir(target, { recursive: true });
   await writeFile(join(target, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  await writeFile(join(target, 'material-icon-theme-1.0.0.tano-plugin.json'), canonical + '\n');
+  const { canonical, integrity: digest } = await buildAppearance('material-icon-theme');
   await writeFile(join(target, 'LICENSE'), license);
-  await writeFile(join(target, 'upstream.json'), JSON.stringify({ version, url, integrity: `sha512-${integrity}`,
+  await writeFile(join(target, 'THIRD_PARTY_NOTICES.txt'), theme.notice + '\n');
+  await writeFile(join(target, 'upstream.json'), JSON.stringify({ version, repository, url, integrity: `sha512-${integrity}`,
     rendering: '64×64 PNG, 64-color palette', icons: Object.keys(icons).length,
     associations: Object.fromEntries(['fileNames', 'fileExtensions', 'folderNames', 'folderNamesExpanded'].map(field => [field, Object.keys(theme[field]).length])),
     bytes: Buffer.byteLength(canonical), sha256: digest }, null, 2) + '\n');

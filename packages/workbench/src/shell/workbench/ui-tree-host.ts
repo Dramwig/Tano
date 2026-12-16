@@ -199,6 +199,10 @@ export function bindWorkbenchShellUiTree(deps: WorkbenchUiTreeHostDeps) {
     workbenchCommands,
     paneSource: docs.paneSource,
     setPaneSource: docs.setPaneSource,
+    paneReadonly: (tabId) => {
+      const doc = store.tabs.find((tab) => tab.id === tabId)?.document;
+      return doc ? docs.paneReadonly(doc) : false;
+    },
     jumpToHeading: outlineCtrl.jumpToHeading,
     getModals: () => {
       const list: { id: string; label: string }[] = [];

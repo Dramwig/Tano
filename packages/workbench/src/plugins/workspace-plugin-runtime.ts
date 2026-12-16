@@ -5,7 +5,7 @@ import { PluginDevelopmentRunner, type PluginDevelopmentState } from './catalog/
 import { PluginPackageCache } from './catalog/packages';
 import { canManageWorkspacePlugins } from './catalog/policy';
 import { verifyCatalogPackage } from './catalog/catalog';
-import { systemPluginIds } from './system';
+import { factorySandboxPluginIds, systemPluginIds } from './system';
 
 export interface WorkspacePluginRuntimeHost {
   adapter: WorkspaceAdapter;
@@ -28,7 +28,13 @@ export class WorkspacePluginRuntime {
   readonly developer: PluginDevelopmentRunner;
   private developmentState: PluginDevelopmentState = { pluginId: '', active: false, message: '' };
   constructor(private readonly host: WorkspacePluginRuntimeHost) {
-    this.policy = new WorkspacePluginHost(objectTypeRegistry, undefined, host.services?.principal, systemPluginIds);
+    this.policy = new WorkspacePluginHost(
+      objectTypeRegistry,
+      undefined,
+      host.services?.principal,
+      systemPluginIds,
+      factorySandboxPluginIds,
+    );
     this.executor = new PluginExecutionHost({ call: host.call }, host.changed, host.services);
     this.developer = new PluginDevelopmentRunner({
       snapshot: (id) => {
