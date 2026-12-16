@@ -7,6 +7,7 @@ import {
   workspacePluginPath,
   type PluginPackage,
 } from '@tano.page/protocol';
+import '../../kernel-host/factory/distro-manifest';
 import { DemoAdapter } from '../../workspace/adapter';
 import { WorkspacePluginHost } from '../workspace-plugins';
 import { factorySandboxPlugin, factorySandboxPluginIds, systemPluginIds } from '../system';
@@ -60,8 +61,8 @@ describe('factory sandbox module upgrade migration (F0)', () => {
       new ObjectTypeRegistry(),
       localStorage,
       'device',
-      systemPluginIds,
-      factorySandboxPluginIds,
+      systemPluginIds(),
+      factorySandboxPluginIds(),
     );
 
     // First load triggers one-time migration
@@ -119,7 +120,7 @@ describe('factory sandbox module upgrade migration (F0)', () => {
         plugins: [{ manifest: excalidrawPkg.manifest, integrity: excalidrawIntegrity, mode, settings }],
       });
     const newHost = () =>
-      new WorkspacePluginHost(new ObjectTypeRegistry(), localStorage, 'device', systemPluginIds, factorySandboxPluginIds);
+      new WorkspacePluginHost(new ObjectTypeRegistry(), localStorage, 'device', systemPluginIds(), factorySandboxPluginIds());
 
     // A member joining after the upgrade (no legacy local state) still gets a required module.
     const requiredAdapter = new DemoAdapter({ files: { [workspacePluginPath]: policyFor('required', { theme: 'dark' }) } });
@@ -202,8 +203,8 @@ describe('factory sandbox module upgrade migration (F0)', () => {
       new ObjectTypeRegistry(),
       localStorage,
       'device',
-      systemPluginIds,
-      factorySandboxPluginIds,
+      systemPluginIds(),
+      factorySandboxPluginIds(),
     );
 
     const installed = await host.loadWorkspace(adapter, workspace);
@@ -231,8 +232,8 @@ describe('factory sandbox module upgrade migration (F0)', () => {
       new ObjectTypeRegistry(),
       localStorage,
       'device',
-      systemPluginIds,
-      factorySandboxPluginIds,
+      systemPluginIds(),
+      factorySandboxPluginIds(),
     );
     const freshInstalled = await freshHost.loadWorkspace(adapter, workspace);
     expect(freshInstalled.find((item) => item.manifest.id === 'word-preview')?.enabled).toBe(true);

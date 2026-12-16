@@ -32,8 +32,8 @@ export class WorkspacePluginRuntime {
       objectTypeRegistry,
       undefined,
       host.services?.principal,
-      systemPluginIds,
-      factorySandboxPluginIds,
+      systemPluginIds(),
+      factorySandboxPluginIds(),
     );
     this.executor = new PluginExecutionHost({ call: host.call }, host.changed, host.services);
     this.developer = new PluginDevelopmentRunner({

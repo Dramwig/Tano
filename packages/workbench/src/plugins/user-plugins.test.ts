@@ -7,6 +7,7 @@ import {
   type PluginManifest,
   type PluginPackage,
 } from '@tano.page/protocol';
+import '../kernel-host/factory/distro-manifest';
 import { DemoAdapter } from '../workspace/adapter';
 import { documentOverviewPlugin } from './example';
 import { WorkspacePluginHost } from './workspace-plugins';
@@ -48,7 +49,7 @@ beforeEach(() => localStorage.clear());
 
 it('installs declarative user-scope plugins without writing .tano/plugins.tano.json and keeps them across workspaces', async () => {
   const storage = createMemoryStorage();
-  const host = new WorkspacePluginHost(new ObjectTypeRegistry(), storage, 'user-a', systemPluginIds);
+  const host = new WorkspacePluginHost(new ObjectTypeRegistry(), storage, 'user-a', systemPluginIds());
 
   const adapterA = new DemoAdapter({ files: { 'a.md': '# A\n' }, storageKey: 'demo-a-1', workspaceId: 'ws-a' });
   const workspaceA = { ...(await adapterA.open()), readOnly: true };
@@ -101,7 +102,7 @@ it('installs declarative user-scope plugins without writing .tano/plugins.tano.j
 
 it('prioritizes workspace rules (including disabled) over user-scope plugins of the same ID, and restores user copy elsewhere', async () => {
   const storage = createMemoryStorage();
-  const host = new WorkspacePluginHost(new ObjectTypeRegistry(), storage, 'user-a', systemPluginIds);
+  const host = new WorkspacePluginHost(new ObjectTypeRegistry(), storage, 'user-a', systemPluginIds());
 
   const adapterA = new DemoAdapter({ files: { 'a.md': '# A\n' }, storageKey: 'demo-a-2', workspaceId: 'ws-a' });
   const workspaceA = await adapterA.open();
@@ -146,7 +147,7 @@ it('prioritizes workspace rules (including disabled) over user-scope plugins of 
 
 it('enforces exact-integrity authorization for v2 user plugins and isolates shared non-admin workspaces from global auto-auth', async () => {
   const storage = createMemoryStorage();
-  const host = new WorkspacePluginHost(new ObjectTypeRegistry(), storage, 'user-a', systemPluginIds);
+  const host = new WorkspacePluginHost(new ObjectTypeRegistry(), storage, 'user-a', systemPluginIds());
 
   const adapterOwned1 = new DemoAdapter({ files: { 'a.md': '# A\n' }, storageKey: 'demo-o-1', workspaceId: 'ws-owned-1' });
   const owned1 = await adapterOwned1.open();
@@ -212,7 +213,7 @@ it('enforces exact-integrity authorization for v2 user plugins and isolates shar
 
 it('rejects workspace-bound capabilities (connections, native, automations) from user scope', async () => {
   const storage = createMemoryStorage();
-  const host = new WorkspacePluginHost(new ObjectTypeRegistry(), storage, 'user-a', systemPluginIds);
+  const host = new WorkspacePluginHost(new ObjectTypeRegistry(), storage, 'user-a', systemPluginIds());
   const adapter = new DemoAdapter({ files: {} });
   const workspace = await adapter.open();
   await host.loadWorkspace(adapter, workspace);

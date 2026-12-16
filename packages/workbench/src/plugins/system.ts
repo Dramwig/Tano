@@ -11,12 +11,15 @@ import {
  * Factory sandboxed system plugin IDs derived directly from `tanoWorkbenchDistroManifest`.
  * Never supplied by a workspace manifest or external catalog.
  */
-export const systemPluginIds: readonly string[] = Object.freeze(listDistroSystemPluginIds());
+// A distro can register after this module is evaluated. Resolve IDs at host creation.
+export function systemPluginIds(): readonly string[] {
+  return listDistroSystemPluginIds();
+}
 
 /** All factory sandboxed Plugin V2 module IDs derived from `tanoWorkbenchDistroManifest`. */
-export const factorySandboxPluginIds: readonly string[] = Object.freeze(
-  listDistroPluginV2Modules().map((entry) => entry.id),
-);
+export function factorySandboxPluginIds(): readonly string[] {
+  return listDistroPluginV2Modules().map((entry) => entry.id);
+}
 
 export function isFactorySandboxPluginId(id: string): boolean {
   return Boolean(findDistroSandboxModule(id)?.sandboxLoader?.format === 'plugin-v2');

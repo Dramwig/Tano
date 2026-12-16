@@ -8,19 +8,20 @@ import type { LegacyMockPluginSandboxFactory as PluginSandboxFactory } from './k
 import { resolveSystemPlugin, systemPlugin, systemPluginIds } from './system';
 
 beforeEach(() => localStorage.clear());
-const policy = () => new WorkspacePluginHost(new ObjectTypeRegistry(), localStorage, 'device', systemPluginIds);
+const policy = () => new WorkspacePluginHost(new ObjectTypeRegistry(), localStorage, 'device', systemPluginIds());
 it.each([false, true])('loads the system plugin by default without changing workspace content (existing policy: %s)', async existing => {
   const content = JSON.stringify({ version: 1, plugins: [] });
   const adapter = new DemoAdapter({ files: existing ? { [workspacePluginPath]: content } : {} });
   const workspace = await adapter.open(), create = vi.spyOn(adapter, 'create'), write = vi.spyOn(adapter, 'write');
   const host = policy();
   const installed = await host.loadWorkspace(adapter, workspace);
-  expect(installed).toHaveLength(systemPluginIds.length);
-  for (const id of systemPluginIds) expect(installed.find(plugin => plugin.manifest.id === id)).toMatchObject({ system: true, enabled: true, authorized: true });
+  expect(systemPluginIds()).toEqual(expect.arrayContaining(['presentation-preview', 'word-preview']));
+  expect(installed).toHaveLength(systemPluginIds().length);
+  for (const id of systemPluginIds()) expect(installed.find(plugin => plugin.manifest.id === id)).toMatchObject({ system: true, enabled: true, authorized: true });
   expect(create).not.toHaveBeenCalled(); expect(write).not.toHaveBeenCalled();
   host.dispose();
 });
-it.each(systemPluginIds)('keeps %s device preferences and protects product-owned code in read-only workspaces', async id => {
+it.each(systemPluginIds())('keeps %s device preferences and protects product-owned code in read-only workspaces', async id => {
   const adapter = new DemoAdapter({ files: {} });
   const workspace = { ...await adapter.open(), readOnly: true };
   let host = policy(); await host.loadWorkspace(adapter, workspace);
