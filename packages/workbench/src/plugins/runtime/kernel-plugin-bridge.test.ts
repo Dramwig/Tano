@@ -76,6 +76,7 @@ function createTestKernel() {
 function loadTaskInsightsPluginPackage(): PluginPackage {
   const root = path.resolve(process.cwd(), 'examples/plugins/task-insights');
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+  delete manifest.$schema;
   return parsePluginPackage(
     JSON.stringify({
       packageVersion: 1,
