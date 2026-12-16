@@ -2,9 +2,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, ref } from 'vue';
 import type { App } from 'vue';
-import type { FileEntry } from '@tano/protocol';
+import type { FileEntry } from '@tano.page/protocol';
 import WorkspaceSidebar from './WorkspaceSidebar.vue';
-import FileTree from '../../../files/components/FileTree.vue';
+import FileTree from '@tano.page/workspace/files/components/FileTree.vue';
 
 let app: App | undefined;
 let root: HTMLElement;

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { canonicalPluginJson, parsePluginPackage, type PluginCatalogRelease } from '@tano/protocol';
-import { DemoAdapter } from '../../workspace/adapter';
+import { canonicalPluginJson, parsePluginPackage, type PluginCatalogRelease } from '@tano.page/protocol';
+import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { configureWorkbench } from '../../runtime';
-import { useWorkspaceStore } from '../../stores/workspace';
-import { createWorkspacePluginsState } from '../runtime/workspace-plugins-state';
+import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { createWorkspacePluginsState } from '@tano.page/distro-docs/plugins/runtime/workspace-plugins-state';
 import { documentOverviewPlugin } from '../example';
 import { pluginIntegrity } from './packages';
 import type { PluginCatalogProvider } from './catalog';

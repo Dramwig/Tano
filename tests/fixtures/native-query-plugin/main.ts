@@ -1,4 +1,4 @@
-import type { PluginGitStatus, PluginGitDiff, PluginGitLog, TanoPluginApi } from '@tano/workbench/plugin-sdk';
+import type { PluginGitStatus, PluginGitDiff, PluginGitLog, TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 
 export default async function activate(tano: TanoPluginApi) {
   let status: PluginGitStatus = { branch: null, detached: false, entries: [] };

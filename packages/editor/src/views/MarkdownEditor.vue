@@ -34,7 +34,7 @@ import {
   type ReferenceTarget,
   type SuggestionDecorations,
   type TableLayout,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { useEditorWindow } from '../primitives/dom-context';
 import { isElement } from '../primitives/dom-realm';
 import { blockMotion, blockMotionKey } from '../plugins/blocks/block-motion';
@@ -55,7 +55,13 @@ import { expandBlockSelection } from '../plugins/blocks/block-selection';
 import { emptyBlockDeletion } from '../plugins/empty-block';
 import { slashCommands, type ExternalSlashCommand, type SlashTranslate } from '../plugins/slash-commands';
 import {
+  codeBlockRendererByLanguage,
+  codeBlockRendererSyncKey,
+  createCodeBlockRendererSyncPlugin,
   createExternalDecorationsPlugin,
+  diffCodeBlockRendererLanguages,
+  docHasCodeBlockLanguages,
+  type ExternalBlockRenderer,
   type ExternalCodeBlockRenderer,
   type ExternalEditorDecoration,
 } from '../plugins/external-decorations';
@@ -68,6 +74,7 @@ import {
   defaultCapabilities,
   defaultEditorPreferences,
   normalizeCopyFormat,
+  type ActiveEditorInputRule,
   type EditorPreferences,
   type WorkspaceCapabilities,
 } from '../core/runtime';
@@ -129,6 +136,10 @@ const props = withDefaults(
     slashCommands?: readonly ExternalSlashCommand[];
     decorations?: readonly ExternalEditorDecoration[];
     codeBlockRenderers?: readonly ExternalCodeBlockRenderer[];
+    /** Live host content for embeds/buttons that target host-owned files such as data tables. */
+    blockRenderers?: readonly ExternalBlockRenderer[];
+    /** Active declarative input rules provided by enabled editor.input-rules modules. */
+    inputRules?: readonly ActiveEditorInputRule[];
   }>(),
   { revealMarkdown: true, showDocumentProperties: true },
 );
@@ -315,6 +326,7 @@ const chineseInput = createChineseInputController({
   isDisposed: () => disposed,
   preferences,
   policy,
+  inputRules: () => props.inputRules,
   canSpaceTextInput,
   wrapSelectedInlineSource: inlineSource.wrapSelectedInlineSource,
   insertEmptyCodeSourceText: inlineSource.insertEmptyCodeSourceText,
@@ -386,6 +398,25 @@ const externalDecorations = createExternalDecorationsPlugin({
   getMarkdown: () => lastValue,
   getFrontmatterPrefix: () => frontmatter.prefix,
 });
+const codeBlockRendererSync = createCodeBlockRendererSyncPlugin();
+let previousCodeBlockRenderers = codeBlockRendererByLanguage(props.codeBlockRenderers);
+
+function syncCodeBlockRenderers(nextRenderers: readonly ExternalCodeBlockRenderer[] | undefined) {
+  const nextMap = codeBlockRendererByLanguage(nextRenderers);
+  const affected = diffCodeBlockRendererLanguages(previousCodeBlockRenderers, nextMap);
+  previousCodeBlockRenderers = nextMap;
+  if (!affected.size || !editor || disposed) return;
+  editor.action((ctx) => {
+    const view = ctx.get(editorViewCtx);
+    if (!docHasCodeBlockLanguages(view.state.doc, affected)) return;
+    view.dispatch(
+      view.state.tr
+        .setMeta(codeBlockRendererSyncKey, affected)
+        .setMeta('addToHistory', false)
+        .setMeta(blockMotionKey, false),
+    );
+  });
+}
 
 const clipboardPlugin = $prose(
   (ctx) =>
@@ -832,6 +863,7 @@ const changeBridge = $prose(
           referenceTargets: () => props.referenceTargets ?? [],
           renderMermaid,
           codeBlockRenderers: () => props.codeBlockRenderers ?? [],
+          blockRenderers: () => props.blockRenderers ?? [],
           getLocalSource: inlineSource.getLocalSource,
           activateReferenceSource: inlineSource.activateReferenceSource,
           onOpenReference: (identity) => emit('openReference', identity),
@@ -962,7 +994,7 @@ onMounted(async () => {
       .use(
         $prose(() =>
           slashCommands({
-            chineseSlash: () => chineseInput.chineseInputSettings().slashCommand,
+            chineseSlash: () => chineseInput.hasSlashRule(),
             translate: props.translate,
             readonly: () => !!props.readonly,
             features: () => policy().features,
@@ -977,6 +1009,7 @@ onMounted(async () => {
       .use(commentMarks)
       .use(referenceFlash)
       .use(externalDecorations)
+      .use(codeBlockRendererSync)
       .use($prose(richViewport))
       .use($prose(gapCursor))
       .use($prose(visualAnchorPlugin))
@@ -1005,12 +1038,14 @@ onMounted(async () => {
       )
       .use($prose(() => suggestionMarks(() => props.suggestionMarks)))
       .use($prose(() => pageSearchPlugin(() => emit('searchChange'))));
+    previousCodeBlockRenderers = codeBlockRendererByLanguage(props.codeBlockRenderers);
     editor = await instance.create();
     if (disposed) {
       bridgeView?.destroy();
       await editor.destroy();
       return;
     }
+    syncCodeBlockRenderers(props.codeBlockRenderers);
     if (bridgeView) linkPanel.bindOtherPanelListener(bridgeView.dom);
     if (props.extension) {
       unbindExtension = editor.action((ctx) =>
@@ -1194,11 +1229,8 @@ watch(
 );
 watch(
   () => props.codeBlockRenderers,
-  () => {
-    editor?.action((ctx) => {
-      const view = ctx.get(editorViewCtx);
-      view.dispatch(view.state.tr.setMeta('addToHistory', false));
-    });
+  (nextRenderers) => {
+    syncCodeBlockRenderers(nextRenderers);
   },
 );
 watch(

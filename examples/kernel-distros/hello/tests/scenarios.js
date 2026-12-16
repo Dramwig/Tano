@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ready } from '../boot.js';
 import { buttonModule, focusModule } from '../samples.js';
-import { checkExecutor, conformanceCases } from '@tano/kernel/testing';
-import { createKernelRepository, createSandboxExecutor } from '@tano/kernel/dom';
+import { checkExecutor, conformanceCases } from '@tano.page/kernel/testing';
+import { createKernelRepository, createSandboxExecutor } from '@tano.page/kernel/dom';
 
 const assert = (ok, error) => { if (!ok) throw new Error(error); };
 async function until(read) {

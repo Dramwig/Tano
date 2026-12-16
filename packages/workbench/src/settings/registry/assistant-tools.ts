@@ -4,7 +4,7 @@ import {
   validateSettingValue,
   type AssistantProposal,
   type AssistantRequest,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { uiSearchText } from '../../i18n/i18n';
 import type { SettingsService, SettingWriteTarget } from './types';
 

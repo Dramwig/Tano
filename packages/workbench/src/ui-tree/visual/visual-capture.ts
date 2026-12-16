@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { pluginRecord, type AssistantMediaAttachment } from '@tano/protocol';
+import { pluginRecord, type AssistantMediaAttachment } from '@tano.page/protocol';
 
 export type CaptureComponentRegion =
   | 'sidebar'

@@ -9,8 +9,8 @@ import {
   Search,
   X,
 } from 'lucide-vue-next';
-import type { SettingPlatform } from '@tano/protocol';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import type { SettingPlatform } from '@tano.page/protocol';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import type { AppearanceSelection } from '../../appearance/appearance';
 import {
   sanitizeCustomFontName,
@@ -641,6 +641,8 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
               :mode="panelProps.mode"
               :workspace="panelProps.workspace"
               :active-file="panelProps.activeFile"
+              :native="panelProps.native"
+              :mobile="panelProps.mobile"
             />
           </div>
 

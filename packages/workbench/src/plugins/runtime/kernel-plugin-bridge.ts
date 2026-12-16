@@ -11,16 +11,36 @@ import {
   type SandboxUiBundle,
   type SandboxedModulePackage,
   type StageIssue,
-} from '@tano/kernel';
-import { createKernelRepository } from '@tano/kernel/dom';
+} from '@tano.page/kernel';
+import { createKernelRepository } from '@tano.page/kernel/dom';
 import {
   convertPluginPackageToKernelPackage,
   summarizeUnifiedModuleManifest,
   type ConvertPluginToKernelOptions,
   type PluginPackage,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { createApprovalPresenter } from '../../kernel-host/kernel/approval';
+import {
+  resolveWorkbenchCapabilityBridge,
+  type CapabilityBridge,
+} from '../../kernel-host/factory/capability-bridge';
 import { pluginApplicationStorage } from '../catalog/packages';
+import { distroEntryDomain, getDefaultDistroManifest } from '../../kernel-host/factory/distro-manifest-schema';
+
+const TANO_SERVICE_PREFIX = 'tano.service.';
+
+/** Finds a factory trusted module declaring the capability, even while it is not loaded. */
+function findFactoryTrustedProvider(targetId: string, serviceName: string) {
+  for (const entry of getDefaultDistroManifest().modules) {
+    if (distroEntryDomain(entry) !== 'trusted') continue;
+    for (const capability of entry.provides ?? []) {
+      if ((entry.id === targetId && capability === serviceName) || capability === `${targetId}.${serviceName}`) {
+        return { moduleId: entry.id, capability };
+      }
+    }
+  }
+  return undefined;
+}
 import {
   TANO_RUNTIME_CAPABILITY,
   TANO_WORKSPACE_WRITE_EFFECT_CAPABILITY,
@@ -44,7 +64,7 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 }
 
 /**
- * Converts a Plugin V1/V2 package into a validated `@tano/kernel` ABI 1 `SandboxedModulePackage`.
+ * Converts a Plugin V1/V2 package into a validated `@tano.page/kernel` ABI 1 `SandboxedModulePackage`.
  * For heavy offline plugins (such as Excalidraw ~3.7 MB or Word/Presentation previews) whose
  * inline UI or worker payloads exceed `SANDBOX_LIMITS.sourceBytes`, oversized bundles are
  * automatically externalized into content-addressed `assets` descriptors with thin bootstrap stubs,
@@ -181,7 +201,7 @@ export async function convertPluginToKernelSandboxPackage(
 }
 
 /**
- * Builds a standard `@tano/kernel` `ModuleApproval` request from a Plugin V1/V2 package so
+ * Builds a standard `@tano.page/kernel` `ModuleApproval` request from a Plugin V1/V2 package so
  * plugin installs, updates, and rollbacks share the exact same kernel approval UI.
  */
 export async function buildKernelApprovalRequestForPlugin(
@@ -192,16 +212,63 @@ export async function buildKernelApprovalRequestForPlugin(
     pathScopes?: readonly string[];
     diff?: string;
     warnings?: readonly StageIssue[];
+    capabilityBridge?: CapabilityBridge;
   },
 ): Promise<ModuleApproval> {
   const { pkg, bytes, hash } = await convertPluginToKernelSandboxPackage(legacyPkg, {
     origin: options?.origin ?? 'user',
     pathScopes: options?.pathScopes,
   });
+  const bridge = options?.capabilityBridge ?? resolveWorkbenchCapabilityBridge();
+  const usesServices = legacyPkg.manifest.manifestVersion === 2 ? (legacyPkg.manifest.usesServices ?? []) : [];
+  const trustedServiceSummaries = new Map<string, string>();
+  const extraWarnings: StageIssue[] = [...(options?.warnings ?? [])];
+
+  if (bridge && usesServices.length > 0) {
+    for (const dep of usesServices) {
+      const info = bridge.describeForApproval(dep.pluginId, dep.service);
+      if (!info) continue;
+      const key = `${dep.pluginId}.${dep.service}`;
+      if (info.exposed) {
+        trustedServiceSummaries.set(
+          key,
+          `调用受信模块能力 ${info.capabilityName}（${info.providerModuleId}）：${info.approvalSummary}${dep.optional ? '（可选）' : ''}`,
+        );
+      } else {
+        trustedServiceSummaries.set(
+          key,
+          `请求调用未对沙箱开放的受信能力 ${info.capabilityName}（运行时将被拒绝）`,
+        );
+        extraWarnings.push({
+          code: 'UNEXPOSED_TRUSTED_CAPABILITY',
+          location: 'manifest.usesServices',
+          message: `受信模块能力 ${info.capabilityName} 未对沙箱开放，调用将被拒绝。`,
+        });
+      }
+    }
+  }
+
+  // Service requirements are described here from the structured `usesServices` declaration
+  // instead of rewriting generic summary text, so wording changes cannot desync the two.
+  const requires = (pkg.manifest.requires ?? []).filter((req) => req.name !== TANO_RUNTIME_CAPABILITY);
+  const serviceRequires = requires.filter((req) => req.name.startsWith(TANO_SERVICE_PREFIX));
   const summary = summarizeUnifiedModuleManifest({
     ...pkg.manifest,
-    requires: (pkg.manifest.requires ?? []).filter((req) => req.name !== TANO_RUNTIME_CAPABILITY),
+    requires: requires.filter((req) => !req.name.startsWith(TANO_SERVICE_PREFIX)),
   });
+  const serviceLines = serviceRequires.map((req) => {
+    const key = req.name.slice(TANO_SERVICE_PREFIX.length);
+    const optional = Boolean(req.optional) || usesServices.some((dep) => `${dep.pluginId}.${dep.service}` === key && dep.optional);
+    const trusted = trustedServiceSummaries.get(key);
+    if (trusted) return trusted;
+    const dep = usesServices.find((item) => `${item.pluginId}.${item.service}` === key);
+    const factoryProvider = dep ? findFactoryTrustedProvider(dep.pluginId, dep.service) : undefined;
+    if (factoryProvider) {
+      return `调用受信模块能力 ${factoryProvider.capability}（${factoryProvider.moduleId}，当前未加载，启用后按其开放范围校验）${optional ? '（可选）' : ''}`;
+    }
+    return `调用模块服务 ${key}${optional ? '（可选）' : ''}`;
+  });
+  const bindings = [...summary.capabilitySummaries, ...serviceLines];
   return {
     operation: options?.operation ?? 'install',
     manifest: pkg.manifest,
@@ -211,14 +278,14 @@ export async function buildKernelApprovalRequestForPlugin(
     diff: options?.diff ?? '',
     report: {
       errors: [],
-      warnings: [...(options?.warnings ?? [])],
+      warnings: extraWarnings,
     },
-    bindings: summary.capabilitySummaries,
+    bindings,
   };
 }
 
 /**
- * Presents a Plugin V1/V2 approval request through the unified `@tano/kernel` approval presenter.
+ * Presents a Plugin V1/V2 approval request through the unified `@tano.page/kernel` approval presenter.
  */
 export async function requestKernelPluginApproval(
   legacyPkg: PluginPackage,
@@ -238,7 +305,7 @@ export async function requestKernelPluginApproval(
 }
 
 /**
- * Shares `@tano/kernel/dom`'s boot guard (`tano.kernel.boot.v1`) so plugins and kernel modules
+ * Shares `@tano.page/kernel/dom`'s boot guard (`tano.kernel.boot.v1`) so plugins and kernel modules
  * use a single startup crash-protection ledger.
  */
 export function createUnifiedPluginBootGuard(

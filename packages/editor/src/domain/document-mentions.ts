@@ -1,5 +1,5 @@
-import { mentionIdFromTitle, parseReferenceUrl } from '@tano/protocol';
-import type { MentionEvent } from '@tano/protocol';
+import { mentionIdFromTitle, parseReferenceUrl } from '@tano.page/protocol';
+import type { MentionEvent } from '@tano.page/protocol';
 import type { Nodes } from 'mdast';
 import { parseDocumentMarkdown } from '../core/document-links';
 

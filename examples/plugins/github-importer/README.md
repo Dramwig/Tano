@@ -1,17 +1,28 @@
-# GitHub 议题导入插件
+# GitHub 议题导入
 
-使用自己的服务连接读取一个 GitHub 议题，预览后创建普通 Markdown 文件。密钥由宿主保管，插件不接收密钥。支持已配置 API Key 代理的在线工作区，以及已接入系统凭据库的桌面本地工作区。
+## 给用户
 
-```powershell
-npm run plugin -- pack examples/plugins/github-importer artifacts/github-importer.tano-plugin.json
-npm run plugin -- verify artifacts/github-importer.tano-plugin.json
+在「市场 → 插件 → 内置插件」启用「GitHub 议题导入」。
+
+本地桌面或在线工作区在「服务连接与凭据」为本模块配置 https://api.github.com，使用 Authorization Bearer、GET 和 /repos/ 路径。打开「导入 GitHub 议题」，输入 owner/repository 和正整数编号，读取并核对预览，点击「确认创建 Markdown」。同名文件不会被覆盖。
+
+浏览器演示可在工作区导入向导选择「GitHub 议题文件」，导入单个 GitHub API 议题响应（文件名以 .github-issue.json 结尾）。确认前不写入。
+
+connections 仅用于用户发起的 GitHub 请求，密钥由宿主保管。documents.write 新建，documents.read 打开结果。停用撤下来源与预览，已导入的文档保留，重新启用需重新预览。
+
+### 已知限制
+
+演示不提供真实凭据代理。向导接收含 html_url、number、title、body 的单个 JSON，最多 24 KiB。连接模式正文最多 100,000 个 UTF-16 单元。均不下载评论、附件或拉取请求。外部 Markdown 应按不可信内容核对。
+
+## 给开发者
+
+requires 为上述权限及可选 import.pipeline（读取文件句柄）。provides 为 `tano.service.github-importer.import.source`，支持 describe 和 convert。M3 扩展入口使用文件选择器，连接预览继续在宿主表单中进行。助手 preview_issue 标记 external，@issue 仅返回预览标题与路径；保存留给用户明确确认。
+
+接口的 JSON Schema 见 [manifest.json](manifest.json)。agent.suite 可签出沙箱副本，修改 Worker 后预检、审批并热替换。观察期失败时保留旧版。源文件改动后在仓库根目录执行以下命令。
+
+```sh
+npm run plugin:github-importer
+npm run distro:digests
+npx vitest run examples/plugins/github-importer/
+npm run typecheck:plugins
 ```
-
-1. 导入、启用并授权插件。在「服务连接与凭据」中选择它和 `https://api.github.com`。
-2. 认证方式选择 `Authorization: Bearer`，允许方法只选 `GET`，路径前缀设为 `/repos/`，输入有目标仓库访问权限的个人访问令牌。
-3. 打开「GitHub 议题导入」，填写 `owner/repository` 和议题编号，点击「读取并预览」。
-4. 核对后点击「确认创建 Markdown」。文件创建在工作区根目录，是用户导入的内容；已有同名文件不会覆盖。导入不包含评论或附件下载。
-
-插件不会向 GitHub 写入数据，不会自动重试，不执行后台同步。导入内容来自第三方，应按普通外部文档处理。浏览器演示未配置持久凭据代理，不能用于真实连接。OAuth 尚未接入；此示例使用 API Key/个人访问令牌。
-
-测试使用合成令牌和模拟议题响应；真实账户令牌需由用户自行在连接界面输入。完整接口见[插件开发文档](../../../docs/plugins/plugins.md)。

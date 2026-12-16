@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { richClipboardHtml } from './rich-clipboard';
-import type { ReferenceTarget } from '@tano/protocol';
+import type { ReferenceTarget } from '@tano.page/protocol';
 
 const targets: ReferenceTarget[] = [
   { workspace: 'test', type: 'person', id: 'e82f91', name: '测试人物', path: '' },

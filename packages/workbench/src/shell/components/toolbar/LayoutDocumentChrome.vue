@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { basename, type LayoutThemeDefinition } from '@tano/protocol';
+import { basename, type LayoutThemeDefinition } from '@tano.page/protocol';
 
 const props = defineProps<{
   layout?: LayoutThemeDefinition;

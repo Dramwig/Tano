@@ -1,4 +1,4 @@
-import { appearanceVersion, themeTokenNames, themeColorTokens, themeRadiusTokens, themeSpaceTokens, type ColorThemeDefinition, type ThemeTokens, type ShapeTokens, type LayoutThemeDefinition, type ShapeThemeDefinition } from '@tano/protocol';
+import { appearanceVersion, themeTokenNames, themeColorTokens, themeRadiusTokens, themeSpaceTokens, type ColorThemeDefinition, type ThemeTokens, type ShapeTokens, type LayoutThemeDefinition, type ShapeThemeDefinition } from '@tano.page/protocol';
 // Legacy v2 shapes may declare fonts or shadows. Accept the package for schema compatibility,
 // but keep typography under font settings and shadows under material rather than component shape.
 const componentShapeTokens = [...themeRadiusTokens, ...themeSpaceTokens];

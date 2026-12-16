@@ -4,11 +4,14 @@ import type { EditorView } from '@milkdown/kit/prose/view';
 import { isElement } from '../primitives/dom-realm';
 import { completeProseSpacing, markTextSpacingInput } from '../core/clipboard/auto-spacing';
 import {
-  chineseSyntaxEdit,
-  mapChineseInput,
-  mappedChineseBeforeInput,
-  mappedChineseInputKey,
+  chinesePreferencesToInputRules,
+  hasSlashInputRule,
+  mappedInputRuleBeforeInput,
+  mappedInputRuleKey,
+  mapTextWithInputRules,
+  matchInputRuleEdit,
   normalizeChineseInput,
+  type ActiveEditorInputRule,
   type EditorPreferences,
   type WorkspaceCapabilities,
 } from '../core/runtime';
@@ -18,6 +21,12 @@ export interface ChineseInputControllerOptions {
   isDisposed: () => boolean;
   preferences: () => EditorPreferences;
   policy: () => WorkspaceCapabilities;
+  /**
+   * Returns active declarative input rules from enabled modules.
+   * When omitted or returning `undefined`, falls back to legacy `preferences().chineseInput`.
+   * When returning an array (including `[]`), rules are sourced exclusively from that array.
+   */
+  inputRules?: () => readonly ActiveEditorInputRule[] | undefined;
   canSpaceTextInput: (view: EditorView) => boolean;
   wrapSelectedInlineSource: (
     ctx: Ctx,
@@ -49,6 +58,7 @@ export function createChineseInputController(options: ChineseInputControllerOpti
     isDisposed,
     preferences,
     policy,
+    inputRules,
     canSpaceTextInput,
     wrapSelectedInlineSource,
     insertEmptyCodeSourceText,
@@ -63,8 +73,18 @@ export function createChineseInputController(options: ChineseInputControllerOpti
     return normalizeChineseInput(preferences().chineseInput, preferences().selectionWrapping);
   }
 
+  function activeInputRules(): readonly ActiveEditorInputRule[] {
+    const provided = inputRules?.();
+    if (provided !== undefined) return provided;
+    return chinesePreferencesToInputRules(preferences().chineseInput, preferences().selectionWrapping);
+  }
+
   function mappedChineseInput(text: string) {
-    return mapChineseInput(text, chineseInputSettings());
+    return mapTextWithInputRules(text, activeInputRules(), 'rich');
+  }
+
+  function hasSlashRule() {
+    return hasSlashInputRule(activeInputRules(), 'rich');
   }
 
   function insertChineseSyntax(
@@ -88,19 +108,25 @@ export function createChineseInputController(options: ChineseInputControllerOpti
       !resolved.parent.isTextblock ||
       resolved.parent.type.spec.code ||
       /math|tano_live_source/.test(resolved.parent.type.name) ||
-      resolved.marks().some((m) => m.type.spec.code)
+      resolved.marks().some((m) => m.type.spec.code || m.type.name === 'link')
     ) {
       return false;
     }
     const before = resolved.parent.textBetween(0, resolved.parentOffset, '', '\ufffc');
-    const edit = chineseSyntaxEdit(before, text, chineseInputSettings(), 'visual');
+    const edit = matchInputRuleEdit(before, text, activeInputRules(), 'rich');
     if (!edit) return false;
     const start = from - edit.deleteBefore;
     const prefix = edit.insert.slice(0, -1);
     const tail = edit.insert.slice(-1);
     replayingChineseSyntax = true;
     try {
-      view.dispatch(closeHistory(view.state.tr).insertText(prefix, start, committed ? to : from));
+      const baseTr = committed ? view.state.tr : closeHistory(view.state.tr);
+      const targetTo = committed ? to : from;
+      if (prefix.length > 0 || start !== targetTo) {
+        view.dispatch(baseTr.insertText(prefix, start, targetTo));
+      } else if (!committed) {
+        view.dispatch(baseTr);
+      }
       const pos = start + prefix.length;
       const handled = view.someProp('handleTextInput', (handler) =>
         handler(view, pos, pos, tail, () => view.state.tr.insertText(tail, pos)),
@@ -156,7 +182,7 @@ export function createChineseInputController(options: ChineseInputControllerOpti
       event.preventDefault();
       return true;
     }
-    const mapped = mappedChineseBeforeInput(event, chineseInputSettings());
+    const mapped = mappedInputRuleBeforeInput(event, activeInputRules(), 'rich');
     if (mapped === null) return false;
     const ranges = event.getTargetRanges?.() ?? [];
     if (ranges.length > 1) return false;
@@ -177,7 +203,7 @@ export function createChineseInputController(options: ChineseInputControllerOpti
 
   function handleChineseKeyDown(ctx: Ctx, view: EditorView, event: KeyboardEvent) {
     const mapped =
-      chineseInputEventTarget(event) && mappedChineseInputKey(event, chineseInputSettings());
+      chineseInputEventTarget(event) && mappedInputRuleKey(event, activeInputRules(), 'rich');
     if (
       mapped &&
       insertMappedChineseInput(ctx, view, view.state.selection.from, view.state.selection.to, mapped)
@@ -236,6 +262,7 @@ export function createChineseInputController(options: ChineseInputControllerOpti
 
   return {
     chineseInputSettings,
+    hasSlashRule,
     insertChineseInput,
     beforeChineseInput,
     handleChineseKeyDown,

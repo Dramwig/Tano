@@ -3,12 +3,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
-import { workspaceEmojiGroups, workspaceBuiltinIconGroups } from '../../packages/workbench/src/workspace/icons/workspace-icons.ts';
-import { workspaceEmojiCodepoint } from '../../packages/workbench/src/workspace/icons/workspace-emoji-codepoint.ts';
+import { workspaceEmojiGroups, workspaceBuiltinIconGroups } from '../../packages/workspace/src/workspace/icons/workspace-icons.ts';
+import { workspaceEmojiCodepoint } from '../../packages/workspace/src/workspace/icons/workspace-emoji-codepoint.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const sourceDir = join(root, 'packages/workbench/assets-src/twemoji');
-const target = join(root, 'packages/workbench/src/assets/emoji/twemoji');
+const sourceDir = join(root, 'packages/workspace/assets-src/twemoji');
+const target = join(root, 'packages/workspace/src/assets/emoji/twemoji');
 const sourceManifest = await readFile(join(sourceDir, 'manifest.json'));
 const source = JSON.parse(sourceManifest);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');

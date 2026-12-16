@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from 'vue';
-import type { AttachmentService } from '../files/attachments';
+import type { AttachmentService } from '../shell/contracts/attachments';
 import { t } from '../i18n/i18n';
 import type { WorkbenchExtensions } from '../runtime';
 import type { SettingsPageId } from '../settings/settings-window';
@@ -9,14 +9,14 @@ import {
   type WorkspaceSidebarView,
 } from '../shell/navigation/workbench-navigation';
 import type { WorkbenchPlansService } from '../shell/contributions/types';
-import type { useWorkspaceStore } from '../stores/workspace';
+import type { WorkbenchViewsStorePort } from '../shell/contracts/workbench-store';
 import { useWorkbenchCalendar } from './use-workbench-calendar';
 import { useWorkbenchContributions } from '../shell/contributions/registry';
 import { settingsTabView } from '../shell/contributions/shell-contribution';
 import type { NavigationItem } from '../shell/contributions/types';
 
 export interface WorkbenchViewsDeps {
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: WorkbenchViewsStorePort;
   plans: WorkbenchPlansService;
   extensions: WorkbenchExtensions;
   attachments?: AttachmentService;
@@ -240,7 +240,7 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
     { id: 'folder', get label() { return t('新建文件夹'); } },
   ]);
 
-  const documentToolItems = computed(() => contributions.entries('documentToolItems'));
+  const documentToolItems = computed(() => contributions.viewToolbarItems());
 
   const topbarItems = computed(() => contributions.entries('topbarItems'));
 

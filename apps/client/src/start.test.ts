@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest';
-import { localePreferenceKey } from '@tano/workbench/locale';
+import { localePreferenceKey } from '@tano.page/workbench/locale';
 
 const app = vi.hoisted(() => ({
   mount: vi.fn(),
@@ -24,17 +24,17 @@ vi.mock('vue', async importOriginal => ({
   nextTick: app.tick,
 }));
 vi.mock('pinia', () => ({ createPinia: () => ({}) }));
-vi.mock('@tano/workbench/runtime', () => ({
+vi.mock('@tano.page/workbench/runtime', () => ({
   configureWorkbench: () => ({}), createLocalExtensions: () => ({}),
 }));
-vi.mock('@tano/workbench/distro', () => ({
+vi.mock('@tano.page/workbench/distro', () => ({
   shellContribution: { id: 'shell', create: () => ({}) },
   useWorkbenchContributions: () => ({
     register: () => () => {},
     setEnableGroup: () => () => {},
   }),
 }));
-vi.mock('../../../packages/workbench/src/kernel-host/sandbox-workbench/conversation', () => ({
+vi.mock('../../../packages/distro-docs/src/kernel-host/sandbox-workbench/conversation', () => ({
   createClientConversation: () => ({ wrapExecutor: (executor: unknown) => executor, provide() {} }),
 }));
 vi.mock('../../../packages/workbench/src/kernel-host/factory/modules', () => ({
@@ -48,24 +48,85 @@ vi.mock('../../../packages/workbench/src/kernel-host/factory/modules', () => ({
     unload: async () => {},
   }),
 }));
-vi.mock('@tano/workbench/stores/workspace', () => ({
+vi.mock('@tano.page/workspace/stores/workspace', () => ({
   useWorkspaceStore: () => ({ workspace: null, documents: [] }),
 }));
-vi.mock('@tano/workbench/adapter', () => ({ native: true, NativeAdapter: class {} }));
-vi.mock('@tano/workbench/platform', () => ({ mobile: false, initializePlatform: app.platform }));
+vi.mock('@tano.page/workspace/adapter', () => ({ native: true, NativeAdapter: class {} }));
+vi.mock('@tano.page/workbench/platform', () => ({ mobile: false, initializePlatform: app.platform }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: app.windowLabel }) }));
-vi.mock('@tano/workbench/styles.css', () => ({}));
-vi.mock('@tano/workbench/features', () => ({ isFeatureEnabled: app.feature, featureChannel: 'stable' }));
-vi.mock('@tano/workbench/settings-window', () => ({ settingsWindowRequest: () => undefined }));
-vi.mock('@tano/workbench/print-window', () => ({ startDocumentPrintWindow: app.print }));
-vi.mock('@tano/workbench/plugins/catalog', () => ({ HttpPluginCatalog: class {} }));
-vi.mock('@tano/workbench/plugins/native', () => ({
+vi.mock('@tano.page/workbench/styles.css', () => ({}));
+vi.mock('@tano.page/workbench/features', () => ({ isFeatureEnabled: app.feature, featureChannel: 'stable' }));
+vi.mock('@tano.page/workbench/settings-window', () => ({ settingsWindowRequest: () => undefined }));
+vi.mock('@tano.page/distro-docs/print-window', () => ({ startDocumentPrintWindow: app.print }));
+vi.mock('@tano.page/workbench/plugins/catalog', () => ({ HttpPluginCatalog: class {} }));
+vi.mock('@tano.page/workbench/distro/plugin-host', () => ({
   createNativePluginServices: () => ({}), createNativePluginConnections: () => ({}),
 }));
-vi.mock('@tano/workbench', () => ({ default: { name: 'Workbench' } }));
+// `start()` orchestration tests should not load the real agent.chat seed. Vitest's
+// CSS `?raw` transform intentionally returns an empty string, which cannot match
+// the production digest; kernel boot has its own integrity tests.
+vi.mock('@tano.page/distro-docs/kernel-host', () => ({
+  bootKernelWorkbench: async (options: {
+    root: HTMLElement;
+    view: unknown;
+    desktopFrame?: unknown;
+    configurePinia: (options: unknown) => unknown;
+    startTitleEffect: () => unknown;
+    signal?: AbortSignal;
+  }) => {
+    const { createApp } = await import('vue');
+    const loader = {
+      start: app.factoryStart,
+      stop: app.factoryStop,
+      list: () => [],
+      load: async () => {},
+      unload: async () => {},
+    } as {
+      start: () => Promise<void>;
+      stop: () => Promise<void>;
+      list: () => unknown[];
+      load: (id: string) => Promise<void>;
+      unload: (id: string) => Promise<void>;
+    };
+    await loader.start();
+    options.startTitleEffect();
+    const host = document.createElement('div');
+    host.style.display = 'contents';
+    options.root.replaceChildren(host);
+    const instance = options.desktopFrame
+      ? createApp(options.desktopFrame as any, { view: options.view as any }).use(options.configurePinia({}) as any)
+      : createApp(options.view as any).use(options.configurePinia({}) as any);
+    let disposed = false;
+    const unload = async () => {
+      if (disposed) return;
+      disposed = true;
+      instance.unmount();
+      await loader.stop();
+    };
+    options.signal?.addEventListener('abort', () => { void unload(); }, { once: true });
+    try {
+      instance.mount(host);
+    } catch (error) {
+      const english = localStorage.getItem(localePreferenceKey) === 'en-US';
+      options.root.innerHTML = `<h1>${english ? 'Unable to open Tano' : '无法打开同页'}</h1><pre>${String(error instanceof Error ? error.message : error)}</pre><button>${english ? 'Reload' : '重新启动'}</button><button>${english ? 'Restore factory Agent' : '恢复出厂 Agent'}</button><button>${english ? 'Restore factory conversation view' : '恢复出厂对话界面'}</button><button>${english ? 'Copy error details' : '复制错误信息'}</button>`;
+      return { recovered: true, unload, listModules: loader.list, loadModule: loader.load, unloadModule: loader.unload };
+    }
+    const { nextTick } = await import('vue');
+    await nextTick();
+    options.signal?.throwIfAborted();
+    return {
+      recovered: false,
+      unload,
+      listModules: loader.list,
+      loadModule: loader.load,
+      unloadModule: loader.unload,
+    };
+  },
+}));
+vi.mock('@tano.page/distro-docs', () => ({ default: { name: 'Workbench' } }));
 vi.mock('./WorkspaceShell.vue', () => ({ default: { name: 'WorkspaceShell' } }));
 vi.mock('./StandaloneFile.vue', () => ({ default: { name: 'StandaloneFile' } }));
-vi.mock('@tano/workbench/desktop-window', () => ({ default: {} }));
+vi.mock('@tano.page/workbench/desktop-window', () => ({ default: {} }));
 
 beforeEach(() => {
   document.body.innerHTML = '<div id="app"><main id="tano-startup">Loading</main></div>';

@@ -8,7 +8,7 @@ Build an application from trusted factory modules and replaceable sandbox module
 The public package name is `@tano.page/kernel`. For the import spelling used by the example, install it as an alias. During release preparation, use the locally exported archive.
 
 ```sh
-npm install @tano/kernel@npm:@tano.page/kernel
+npm install @tano.page/kernel@npm:@tano.page/kernel
 # For an unpublished development build:
 npm install /absolute/path/to/tano-kernel-VERSION-HASH.tgz
 ```
@@ -16,10 +16,10 @@ npm install /absolute/path/to/tano-kernel-VERSION-HASH.tgz
 A browser host needs a root element and reference adapters. Run on localhost or HTTPS for Web Crypto.
 
 ```js
-import { createKernel } from '@tano/kernel';
+import { createKernel } from '@tano.page/kernel';
 import {
   createApprovalPresenter, createKernelRepository, createSandboxExecutor, createTakeoverBar,
-} from '@tano/kernel/dom';
+} from '@tano.page/kernel/dom';
 
 const runtime = createKernel({
   ...createKernelRepository(),

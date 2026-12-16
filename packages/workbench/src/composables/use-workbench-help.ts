@@ -1,22 +1,23 @@
 import { computed, type Ref } from 'vue';
-import { storeToRefs } from 'pinia';
 import {
   isDataTableFilePath,
   isMarkdown,
   isWorkspaceInternalPath,
   type WorkspaceAdapter,
-} from '@tano/protocol';
-import { ASSISTANT_TAB_ID } from '../stores/workspace-assistant-port';
+} from '@tano.page/protocol';
+import { ASSISTANT_TAB_ID } from '../stores/ports/workspace-assistant-port';
 import { CALENDAR_TAB_ID, isTableTab, PLUGINS_TAB_ID } from '../shell/navigation/view-tabs';
-import { GRAPH_TAB_ID } from '../documents/document-graph';
+import type { WorkbenchHelpStorePort } from '../shell/contracts/workbench-store';
 import type { HelpAvailability, HelpContext } from '../help/help-content';
 import type { WorkbenchExtensions } from '../runtime';
 import { SETTINGS_TAB_ID } from '../settings/settings-tab';
 import type { WorkbenchAssistantHandle, WorkbenchPlansService } from '../shell/contributions/types';
-import type { useWorkspaceStore } from '../stores/workspace';
+import { useWorkbenchContributions } from '../shell/contributions/registry';
+
+const GRAPH_TAB_ID = 'view:graph';
 
 export interface WorkbenchHelpDeps {
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: WorkbenchHelpStorePort;
   assistant: WorkbenchAssistantHandle;
   plans: WorkbenchPlansService;
   workspaceAdapter: WorkspaceAdapter;
@@ -79,7 +80,12 @@ export function useWorkbenchHelp(deps: WorkbenchHelpDeps) {
     draggedEntry,
     updateLock,
   } = deps;
-  const { workspace, active, activeId, fatal, busy } = storeToRefs(store);
+  const workspace = computed(() => store.workspace);
+  const active = computed(() => store.active);
+  const activeId = computed(() => store.activeId);
+  const fatal = computed(() => store.fatal);
+  const busy = computed(() => store.busy);
+  const contributions = useWorkbenchContributions();
 
   const noteCount = computed(
     () =>
@@ -109,7 +115,7 @@ export function useWorkbenchHelp(deps: WorkbenchHelpDeps) {
     'workspace-write': !!workspace.value && !workspace.value.readOnly,
     plans: plans.personalWritable || plans.workspaceWritable,
     comments: !!active.value && !editorReadonly.value,
-    templates: !!workspace.value && !workspace.value.readOnly,
+    templates: !!workspace.value && !workspace.value.readOnly && !!contributions.service('templates'),
     import: !!workspace.value && !workspace.value.readOnly,
     duplicate: !!workspace.value && !workspace.value.readOnly && !!workspaceAdapter.duplicate,
     'folder-home': !!workspace.value && !!store.workspaceSettings.folderHomeFileName,

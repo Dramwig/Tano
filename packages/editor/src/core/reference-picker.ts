@@ -8,12 +8,12 @@ import {
   referenceTypeLabel,
   referenceUrl,
   isAgentPerson,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { h, render as renderIcon, type Component } from 'vue';
 import { animate } from 'motion/mini';
 import { springEasing } from '../primitives/motion';
 import { Bot, Box, CalendarDays, FileText, Paperclip, UserRound } from 'lucide-vue-next';
-import type { ReferenceTarget } from '@tano/protocol';
+import type { ReferenceTarget } from '@tano.page/protocol';
 import { selectedBlocks } from './document-model';
 
 const pickerCategories = [

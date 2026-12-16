@@ -20,7 +20,7 @@ pub(crate) async fn import_attachment(
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(content)
         .map_err(|_| NativeError::InvalidEncoding("附件编码无效"))?;
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_workspace_session(&workspace_id, &app.state::<AppState>())?
     {
         return crate::ssh::storage::remote_import_attachment(
@@ -55,7 +55,7 @@ pub(crate) async fn read_attachment<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
 ) -> Result<String, String> {
     use base64::Engine;
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_workspace_session(&workspace_id, &app.state::<AppState>())?
     {
         let bytes = crate::ssh::storage::remote_read_attachment(
@@ -84,7 +84,7 @@ pub(crate) async fn export_attachment(
     destination: String,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_workspace_session(&workspace_id, &app.state::<AppState>())?
     {
         let bytes = crate::ssh::storage::remote_read_attachment(
@@ -121,7 +121,7 @@ pub(crate) async fn write_spreadsheet(
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(content)
         .map_err(|_| NativeError::InvalidEncoding("附件编码无效"))?;
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_workspace_session(&workspace_id, &app.state::<AppState>())?
     {
         let backups = app_data(&app)?

@@ -7,23 +7,90 @@ export {
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
   type FactoryModuleLoaderOptions,
+  type FactorySandboxPluginBridge,
+  type ListedFactoryModule,
   type ScopedContributionHandle,
 } from './factory/modules';
 export {
+  CAPABILITY_BRIDGE_DEFAULT_TIMEOUT_MS,
+  CAPABILITY_BRIDGE_MAX_PAYLOAD_BYTES,
+  CAPABILITY_BRIDGE_MAX_TIMEOUT_MS,
+  CapabilityBridgeError,
+  createCapabilityBridge,
+  registerWorkbenchCapabilityBridge,
+  resolveWorkbenchCapabilityBridge,
+  type CapabilityApprovalDescriptor,
+  type CapabilityBridge,
+  type CapabilityBridgeErrorCode,
+  type RegisteredTrustedCapability,
+  type SandboxServiceCallOptions,
+  type SandboxServiceDispatcher,
+  type TrustedCapabilitySandboxCaller,
+  type TrustedCapabilitySandboxExposure,
+} from './factory/capability-bridge';
+export {
+  createFactoryModulesController,
+  isTrustedDistroModuleEnabled,
+  readTrustedModulePreferences,
+  registerFactoryModulesController,
+  resolveFactoryModulesController,
+  writeTrustedModulePreference,
+  type FactoryModulesController,
+} from './factory/module-controller';
+export {
+  CAPABILITY_NAME_RE,
   DISTRO_MANIFEST_VERSION,
   FACTORY_CAPABILITY_NAMES,
+  distroEntryDomain,
+  distroEntryEnabledByDefault,
+  findDistroSandboxModule,
+  getDefaultDistroManifest,
+  getDefaultFactoryModuleLoaders,
+  listDistroPluginV2Modules,
+  listDistroSandboxModules,
+  listDistroSystemPluginIds,
+  listDistroTrustedModules,
+  normalizeDistroRequirement,
+  registerDefaultDistro,
   resolveDefaultDistroManifest,
   resolveDistroModules,
   resolveDistroPlatform,
-  tanoFactoryModuleLoaders,
-  tanoMinimalDistroManifest,
-  tanoWorkbenchDistroManifest,
+  tanoBaseDistroManifest,
   validateDistroManifest,
+  type DistroCapabilityRequirement,
   type DistroManifest,
   type DistroModuleEntry,
   type DistroPlatform,
   type DistroResolutionEnv,
-} from './factory/distro-manifest';
+  type DistroSandboxPackageFormat,
+  type DistroSandboxPackageLoader,
+  type FactoryModuleLoaders,
+  type LoadedDistroSandboxPackage,
+  type RegisteredDefaultDistro,
+} from './factory/distro-manifest-schema';
+export {
+  createKernelDistroSandboxLoader,
+  createPluginV2DistroSandboxLoader,
+  isValidDistroDigest,
+  sha256HexBytes,
+} from './factory/sandbox-loader';
+export {
+  composeDistro,
+  DISTRO_OVERLAY_VERSION,
+  type ComposedDistro,
+  type ComposeDistroOptions,
+  type DistroFieldProvenance,
+  type DistroModuleProvenance,
+  type DistroOverlay,
+  type DistroOverlayLayer,
+  type DistroOverlayOperation,
+  type DistroProvenance,
+} from './factory/distro-overlay';
+export {
+  describeWorkbenchDistro,
+  type DescribedDistroModule,
+  type DescribedWorkbenchDistro,
+} from './factory/distro-describe';
 export { createClientKernel } from './kernel/client-kernel';
 export { clientSandboxExecutor } from './kernel/sandbox-executor';
 export {
@@ -60,6 +127,4 @@ export {
   type UnifiedConvertedPluginPackage,
 } from '../plugins/runtime/kernel-plugin-bridge';
 export { factoryAgentSuite } from './agent-suite';
-export { factoryAgentChat } from './agent-chat';
 export { createSandboxWorkbench, sandboxWorkbenchCapabilities } from './sandbox-workbench';
-export { createClientConversation, type ClientConversation } from './sandbox-workbench/conversation';

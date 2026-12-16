@@ -18,9 +18,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { isMarkdown, validatePath, validateStoragePath, parseAssistantSession, fileHandlers, parseObject, parseRelations, parseDataTable, isDataTableFilePath, validateObjectProperties, defaultObjectViewQuery, viewEngine, dataEvaluator, dataViewRows, AGENT_GATEWAY_VERSION, parseFileMetadata, emptyFileMetadata, queryFileDatabase, defaultFileDatabaseQuery, SchemaRegistry, parsePluginPolicy, workspacePluginPath, legacyWorkspacePluginPolicyLimit } from '@tano/protocol';
-import { markdownFileMetadata } from '@tano/protocol/markdown-file-metadata';
-import type { AgentGatewayPolicy, GatewayBatch, ObjectViewQuery, AssistantProposal, FileDatabaseQuery } from '@tano/protocol';
+import { isMarkdown, validatePath, validateStoragePath, parseAssistantSession, fileHandlers, parseObject, parseRelations, parseDataTable, isDataTableFilePath, validateObjectProperties, defaultObjectViewQuery, viewEngine, dataEvaluator, dataViewRows, AGENT_GATEWAY_VERSION, parseFileMetadata, emptyFileMetadata, queryFileDatabase, defaultFileDatabaseQuery, SchemaRegistry, parsePluginPolicy, workspacePluginPath, legacyWorkspacePluginPolicyLimit } from '@tano.page/protocol';
+import { markdownFileMetadata } from '@tano.page/protocol/markdown-file-metadata';
+import type { AgentGatewayPolicy, GatewayBatch, ObjectViewQuery, AssistantProposal, FileDatabaseQuery } from '@tano.page/protocol';
 
 const maxBytes = 8 * 1024 ** 2;
 const previewBytes = 512 * 1024;

@@ -7,15 +7,15 @@ import {
   type SandboxExecutor,
   type SandboxHost,
   type SandboxInstance,
-} from '@tano/kernel';
-import { createKernelWorkerPrelude, createPackagePackets } from '@tano/kernel/sandbox-glue';
-import type { ExecutablePluginManifest, PluginPackage, Workspace } from '@tano/protocol';
+} from '@tano.page/kernel';
+import { createKernelWorkerPrelude, createPackagePackets } from '@tano.page/kernel/sandbox-glue';
+import type { ExecutablePluginManifest, PluginPackage, Workspace } from '@tano.page/protocol';
 import { PluginPackageCache } from '../catalog/packages';
 import { PluginExecutionHost, type PluginRuntimeState } from '../host';
 import { PLUGIN_SANDBOX_LIMITS } from './plugin-sandbox-executor';
 
 /**
- * In-process `@tano/kernel` `SandboxExecutor` that executes the REAL `createKernelWorkerPrelude`
+ * In-process `@tano.page/kernel` `SandboxExecutor` that executes the REAL `createKernelWorkerPrelude`
  * and `createTanoWorkerCompatSource` (injected by `createManagedPluginSandboxController`) without
  * needing a real browser WebWorker. Exercises the exact wire protocol, `globalThis.kernel`,
  * `globalThis.tano`, structured `TanoPluginError`, `tano.settings.onDidChange`, and `onDeactivate`.
@@ -180,8 +180,8 @@ function createInProcessRealKernelExecutor(): SandboxExecutor {
   };
 }
 
-describe('Real @tano/kernel worker prelude + tano-worker-shim integration', () => {
-  it('routes unmodified Plugin V2 tano.* calls through @tano/kernel capabilities, enforces permissions with TanoPluginError, and delivers settings.changed events', async () => {
+describe('Real @tano.page/kernel worker prelude + tano-worker-shim integration', () => {
+  it('routes unmodified Plugin V2 tano.* calls through @tano.page/kernel capabilities, enforces permissions with TanoPluginError, and delivers settings.changed events', async () => {
     const storageMap = new Map<string, string>();
     const storage = {
       getItem: (k: string) => storageMap.get(k) ?? null,
@@ -195,7 +195,7 @@ describe('Real @tano/kernel worker prelude + tano-worker-shim integration', () =
       id: 'shim-e2e',
       name: 'Shim E2E',
       version: '1.0.0',
-      description: 'Tests unmodified Plugin V2 source running on @tano/kernel prelude + shim',
+      description: 'Tests unmodified Plugin V2 source running on @tano.page/kernel prelude + shim',
       objectTypes: [],
       relationTypes: [],
       permissions: ['documents.read', 'storage'],
@@ -284,6 +284,85 @@ describe('Real @tano/kernel worker prelude + tano-worker-shim integration', () =
     host.notify({ type: 'documents.changed', changes: [{ id: 'd1', kind: 'updated' }] });
     await vi.waitFor(() => expect(states[0]?.message).toBe('events:["documents.changed"]'));
 
+    host.dispose();
+  });
+
+  it('forwards optional createParents options in tano.documents.create through the kernel capability', async () => {
+    const storageMap = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => storageMap.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        storageMap.set(k, v);
+      },
+    };
+    const manifest: ExecutablePluginManifest = {
+      manifestVersion: 2,
+      apiVersion: 1,
+      id: 'shim-create-parents',
+      name: '自动建目录测试',
+      version: '1.0.0',
+      description: '验证 documents.create options 透传',
+      objectTypes: [],
+      relationTypes: [],
+      permissions: ['documents.write'],
+      networkOrigins: [],
+      nativeCommands: [],
+      commands: [{ id: 'run', label: '运行', menus: ['workspace'] }],
+      views: [],
+    };
+    const pkg: PluginPackage = {
+      packageVersion: 1,
+      manifest,
+      source: `
+        await tano.commands.register('run', async () => {
+          await tano.documents.create('a.md', 'plain');
+          await tano.documents.create('日记/2026/a.md', 'nested', { createParents: true });
+        });
+      `,
+    };
+    const integrity = await new PluginPackageCache(storage).put(pkg);
+    const accessCall = vi.fn(async (_method: string, params: Record<string, unknown>) => ({
+      id: 'd1',
+      path: String(params.path ?? ''),
+    }));
+
+    let states: PluginRuntimeState[] = [];
+    const host = new PluginExecutionHost(
+      { call: accessCall },
+      (next) => {
+        states = next;
+      },
+      { host: { coreVersion: '0.20.0', platform: 'web' } },
+      storage,
+      createInProcessRealKernelExecutor(),
+    );
+
+    const workspace: Workspace = { id: 'ws-create-parents', name: 'WS', path: '/ws', files: [] };
+    host.sync(workspace, [
+      {
+        manifest,
+        enabled: true,
+        authorized: true,
+        scope: 'workspace',
+        rule: { manifest, integrity, mode: 'recommended', settings: {} },
+      },
+    ]);
+
+    await vi.waitFor(() => expect(states[0]?.status).toBe('running'));
+    await host.invoke('shim-create-parents', 'command', 'run', {});
+
+    expect(accessCall).toHaveBeenNthCalledWith(
+      1,
+      'documents.create',
+      { path: 'a.md', content: 'plain' },
+      expect.any(Function),
+    );
+    expect(accessCall).toHaveBeenNthCalledWith(
+      2,
+      'documents.create',
+      { path: '日记/2026/a.md', content: 'nested', options: { createParents: true } },
+      expect.any(Function),
+    );
     host.dispose();
   });
 });

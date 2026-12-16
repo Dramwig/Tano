@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
-import type { WorkspaceLayout } from '@tano/protocol';
-import { buildAssistantPluginBridge } from '../assistant/agents/plugin-bridge-builder';
+import type { WorkspaceLayout } from '@tano.page/protocol';
+import { buildAssistantPluginBridge } from '@tano.page/distro-docs/assistant/agents/plugin-bridge-builder';
 import { registerWorkbenchUiTreeCaptureHandler, registerWorkbenchUiTreeHost } from '../runtime';
 import {
   createWorkbenchShellProvider,

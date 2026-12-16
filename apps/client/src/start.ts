@@ -1,15 +1,15 @@
 import { watchEffect } from 'vue';
 import { createPinia } from 'pinia';
-import { initializeLocaleSync, initializeUiLocale, t, uiLocale } from '@tano/workbench/i18n';
-import { configureWorkbench, createLocalExtensions } from '@tano/workbench/runtime';
-import { NativeAdapter, native } from '@tano/workbench/adapter';
-import { markdownDemoLocaleFromPath } from '@tano/workbench/markdown-demo-routes';
-import { initializePlatform, mobile } from '@tano/workbench/platform';
-import '@tano/workbench/styles.css';
-import { HttpPluginCatalog } from '@tano/workbench/plugins/catalog';
-import { createNativePluginConnections, createNativePluginServices } from '@tano/workbench/plugins/native';
+import { initializeLocaleSync, initializeUiLocale, t, uiLocale } from '@tano.page/workbench/i18n';
+import { configureWorkbench, createLocalExtensions } from '@tano.page/workbench/runtime';
+import { NativeAdapter, native } from '@tano.page/workspace/adapter';
+import { markdownDemoLocaleFromPath } from '@tano.page/workspace/markdown-demo-routes';
+import { initializePlatform, mobile } from '@tano.page/workbench/platform';
+import '@tano.page/workbench/styles.css';
+import { HttpPluginCatalog } from '@tano.page/workbench/plugins/catalog';
+import { createNativePluginConnections } from '@tano.page/workbench/distro/plugin-host';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { startDocumentPrintWindow } from '@tano/workbench/print-window';
+import { startDocumentPrintWindow } from '@tano.page/distro-docs/print-window';
 import { showWatchdogRecovery, startMainWebviewHeartbeat } from './distro/watchdog';
 
 export async function start(signal?: AbortSignal) {
@@ -27,13 +27,13 @@ export async function start(signal?: AbortSignal) {
   const standalone = windowLabel.startsWith('file-');
   const [view, desktopFrame, storage] = await Promise.all([
     standalone ? import('./StandaloneFile.vue')
-      : windowLabel === 'main' ? import('./WorkspaceShell.vue') : import('@tano/workbench'),
+      : windowLabel === 'main' ? import('./WorkspaceShell.vue') : import('@tano.page/distro-docs'),
     native
-      ? import('@tano/workbench/desktop-window')
+      ? import('@tano.page/workbench/desktop-window')
       : null,
     native
       ? { adapter: new NativeAdapter() }
-      : import('@tano/workbench/markdown-demo').then(({ createMarkdownDemo }) =>
+      : import('@tano.page/workspace/markdown-demo').then(({ createMarkdownDemo }) =>
         createMarkdownDemo(markdownDemoLocaleFromPath(window.location.pathname) ?? 'zh-cn')),
   ]);
   // A timed-out startup must not replace the recovery UI when imports finish late.
@@ -42,7 +42,7 @@ export async function start(signal?: AbortSignal) {
   const extensions = createLocalExtensions();
   const catalogUrl = import.meta.env.VITE_TANO_PLUGIN_CATALOG_URL?.trim();
   const plugins = { ...(catalogUrl ? { catalog: new HttpPluginCatalog(catalogUrl) } : {}),
-    ...(native && !mobile ? { native: createNativePluginServices(), connections: createNativePluginConnections() } : {}) };
+    ...(native && !mobile ? { connections: createNativePluginConnections() } : {}) };
   const runtime = { ...storage, native, mobile, plugins, extensions: () => extensions };
   const startTitleEffect = () => watchEffect(() => {
     document.documentElement.lang = uiLocale.value;
@@ -50,7 +50,7 @@ export async function start(signal?: AbortSignal) {
       ? t('Tano / 同页 — 本地工作区')
       : locale === 'en-us' ? 'Tano — English Markdown demo' : 'Tano / 同页 — 中文 Markdown 演示';
   });
-  const { bootKernelWorkbench } = await import('@tano/workbench/kernel-host');
+  const { bootKernelWorkbench } = await import('@tano.page/distro-docs/kernel-host');
   signal?.throwIfAborted();
   const root = document.getElementById('app');
   if (!root) throw new Error('找不到工作台根元素');

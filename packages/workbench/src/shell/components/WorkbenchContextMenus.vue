@@ -18,6 +18,7 @@ import {
   FolderSearch,
   FolderTree,
   House,
+  LayoutTemplate,
   Link,
   PanelLeftOpen,
   PanelsTopLeft,
@@ -27,9 +28,9 @@ import {
   TextCursorInput,
   Trash2,
 } from 'lucide-vue-next';
-import ShortcutHint from '@tano/editor/shortcut-hint';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
-import { isDataTableFilePath, isMarkdown, isWorkspaceInternalPath } from '@tano/protocol';
+import ShortcutHint from '@tano.page/editor/shortcut-hint';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
+import { isDataTableFilePath, isMarkdown, isWorkspaceInternalPath } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 import { mobile } from '../../platform/platform';
 import {
@@ -452,6 +453,14 @@ const {
         <FilePlus2 :size="15" />{{ t('新建文档') }}
       </button>
       <button
+        v-if="!directoryContextMenu.parent && contributions.service('templates')"
+        role="menuitem"
+        :disabled="!workspace || workspace.readOnly || busy"
+        @click="directoryContextAction('template')"
+      >
+        <LayoutTemplate :size="15" />{{ t('从模板新建') }}
+      </button>
+      <button
         role="menuitem"
         :disabled="!workspace || workspace.readOnly || busy"
         @click="directoryContextAction('folder')"
@@ -467,7 +476,7 @@ const {
         <Table2 :size="15" />{{ t('新建数据表') }}
       </button>
       <button
-        v-if="!directoryContextMenu.parent"
+        v-if="!directoryContextMenu.parent && contributions.get('regions', 'import-panel')"
         role="menuitem"
         :disabled="!workspace || workspace.readOnly || busy"
         @click="directoryContextAction('import')"

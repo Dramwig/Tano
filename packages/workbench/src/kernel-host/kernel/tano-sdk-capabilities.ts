@@ -7,7 +7,7 @@ import type {
   ModuleContext,
   ModuleManifest,
   StageReport,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import {
   TANO_DECLARATIVE_CAPABILITIES,
   TANO_EXTRA_RUNTIME_CAPABILITIES,
@@ -19,7 +19,7 @@ import {
   pluginKey,
   pluginRecord,
   pluginText,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 
 export const TANO_RUNTIME_BASE_CAPABILITY = 'tano.runtime' as const;
 
@@ -152,7 +152,7 @@ export function provideTanoSdkCapabilities(ctx: ModuleContext, handlers?: TanoSd
   // 0. Base unprivileged runtime capability shared by Plugin V2 / Tano sandboxed modules
   const runtimeImpl = handlers?.runtimeMethods?.[TANO_RUNTIME_BASE_CAPABILITY] ?? {};
   const runtimeEffects = handlers?.runtimeEffects?.[TANO_RUNTIME_BASE_CAPABILITY];
-  const runtimeEvents = runtimeEffects?.events ?? ['settings.changed'];
+  const runtimeEvents = runtimeEffects?.events ?? ['settings.changed', 'changed'];
   ctx.provide(TANO_RUNTIME_BASE_CAPABILITY, runtimeImpl, {
     ...(runtimeEffects?.reads?.length ? { reads: runtimeEffects.reads } : {}),
     ...(runtimeEffects?.writes?.length ? { writes: runtimeEffects.writes } : {}),

@@ -78,6 +78,13 @@ export interface SandboxInstance {
   probe(): Promise<SandboxProbe | undefined>;
   emitEvent?(name: string, payload: unknown): void;
   emitCapabilityEvent?(capability: string, event: string, payload: unknown): void;
+  /** Dispatches a cross-domain `bail` capability event with a bounded deadline and returns the subscriber's reply. */
+  dispatchCapabilityEvent?(
+    capability: string,
+    event: string,
+    payload: unknown,
+    deadlineMs: number,
+  ): Promise<unknown>;
   terminate(): void;
   /** Executors can offer a bounded graceful shutdown for healthy modules. */
   dispose?(): void | Promise<void>;

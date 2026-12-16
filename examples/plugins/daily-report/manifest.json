@@ -1,16 +1,141 @@
 {
+  "$schema": "../../../packages/protocol/manifest.schema.json",
   "manifestVersion": 2,
   "apiVersion": 1,
   "id": "daily-report",
   "name": "工作区日报",
-  "version": "1.0.0",
-  "description": "在后台将任务进展和最近更新文档保存为新的 Markdown 日报。",
+  "version": "1.1.0",
+  "description": "预览任务进度与最近文档，生成 Markdown 日报。定时保存仅支持已授权的在线工作区。",
   "objectTypes": [],
   "relationTypes": [],
-  "permissions": ["documents.read", "documents.write", "objects.read"],
+  "permissions": [
+    "documents.read",
+    "documents.write",
+    "objects.read"
+  ],
   "networkOrigins": [],
   "nativeCommands": [],
-  "commands": [],
-  "views": [],
-  "automations": [{ "id": "daily", "label": "生成工作区日报" }]
+  "commands": [
+    {
+      "id": "open",
+      "label": "预览工作区日报",
+      "menus": [
+        "workspace"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "report",
+      "label": "日报预览",
+      "location": "tab"
+    }
+  ],
+  "automations": [
+    {
+      "id": "daily",
+      "label": "生成工作区日报"
+    }
+  ],
+  "settingsSchema": [
+    {
+      "key": "folder",
+      "type": "string",
+      "label": "日报目录",
+      "default": "日报",
+      "scope": "workspace"
+    }
+  ],
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": [
+    "web",
+    "desktop-local",
+    "desktop-online"
+  ],
+  "services": [
+    {
+      "name": "format",
+      "description": "将 UTC 时间、任务及文档短 ID 格式化为 Markdown 日报。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "scheduledAt": {
+            "type": "string"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "completed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "completed"
+              ]
+            }
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "scheduledAt",
+          "tasks",
+          "documents"
+        ]
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "markdown": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "markdown"
+        ]
+      }
+    }
+  ],
+  "assistantTools": [
+    {
+      "name": "generate_report",
+      "label": "生成工作区日报草稿",
+      "effect": "read",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      },
+      "description": "读取任务和最近文档的引用，生成 Markdown，不保存文件。"
+    }
+  ],
+  "assistantContextProviders": [
+    {
+      "id": "daily",
+      "label": "工作区日报",
+      "description": "查看工作区日报摘要",
+      "maxBytes": 16000
+    }
+  ],
+  "activationEvents": [
+    "onCommand:open",
+    "onView:report",
+    "onService:format",
+    "onAssistantTool:generate_report",
+    "onAssistantContext:daily"
+  ]
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { RecoveryCopy } from '@tano/kernel';
+import type { RecoveryCopy } from '@tano.page/kernel';
 import { startupCopy } from '../shell/startup-copy';
 
 type UiLocale = Parameters<typeof startupCopy>[0];

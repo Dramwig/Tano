@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import '../../styles/desktop-tabs.css';
 import { computed, inject, nextTick, ref } from 'vue';
+import { getActivePinia } from 'pinia';
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,27 +18,25 @@ import {
   X,
   XCircle,
 } from 'lucide-vue-next';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
-import { isHTMLElement } from '@tano/editor/dom-realm';
-import { basename } from '@tano/protocol';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
+import { isHTMLElement } from '@tano.page/editor/dom-realm';
+import { basename } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 import { documentTabLabel } from '../tab-label';
 import { settlingTab } from '../tab-settle';
 import { mobile, nativeOs } from '../../platform/platform';
-import { useWorkspaceStore, type DocumentTab } from '../../stores/workspace';
-import { appearanceText } from '../../documents/document-appearance';
+import type { DocumentTab } from '../../shell/contracts/workbench-session';
+import { useWorkbenchStore, type DesktopTabsStorePort } from '../../shell/contracts/workbench-store';
+import { appearanceText } from '../../appearance/frontmatter-text';
 import { useWindowContext } from '../../windows/context';
 import type { DetachedDropPoint } from '../../windows/position';
-import { isFeatureEnabled } from '../../features';
+import { useWorkbenchContributions } from '../../shell/contributions/registry';
 import { workbenchPrefsKey, workbenchShellKey } from '../../shell/workbench-context';
 import { useDesktopTabLayout } from '../../composables/tabs/use-desktop-tab-layout';
 import { useDesktopTabDrag } from '../../composables/tabs/use-desktop-tab-drag';
 import { useDesktopTabMenu } from '../../composables/tabs/use-desktop-tab-menu';
-import PluginIcon from '../../plugins/components/PluginIcon.vue';
 import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
 import ButtonVisibilityGroup from '../../shell/components/toolbar/ButtonVisibilityGroup.vue';
-import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
-import ResourceIcon from '../../files/components/ResourceIcon.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -61,14 +60,22 @@ const emit = defineEmits<{
   'files-dropped': [];
 }>();
 
-const store = useWorkspaceStore();
+const store = useWorkbenchStore<DesktopTabsStorePort>();
 const workbenchPrefs = inject(workbenchPrefsKey, null);
 const workbenchShell = inject(workbenchShellKey, null);
 const canOpenDevtools = computed(
   () => !!nativeOs && !mobile && (props.developerMode ?? workbenchPrefs?.developerMode === true),
 );
+const activePinia = getActivePinia();
+const contributions = activePinia ? useWorkbenchContributions(activePinia) : undefined;
+const pluginIconComponent = computed(() => contributions?.service('plugins')?.iconComponent ?? Puzzle);
+const workspaceIconComponent = computed(() => contributions?.get('regions', 'workspace-icon')?.component);
+const resourceIconComponent = computed(() => contributions?.get('regions', 'resource-icon')?.component);
+// The inspector window is contributed by the optional `tano.ui-tree-inspector` module.
 const canOpenUiTree = computed(
-  () => canOpenDevtools.value && isFeatureEnabled('workbenchUiTree') && !!workbenchShell?.openUiTreeInspector,
+  () => canOpenDevtools.value
+    && !!contributions?.get('regions', 'ui-tree-inspector-window')
+    && !!workbenchShell?.openUiTreeInspector,
 );
 const windowContext = useWindowContext();
 
@@ -370,18 +377,18 @@ async function onTabKeydown(event: KeyboardEvent) {
           @click="selectTab(doc.id)"
         >
           <Bot v-if="assistantTab?.id === doc.id" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-          <ResourceIcon v-else-if="doc.directory" :path="doc.path" kind="directory" class="desktop-tab-icon" :size="15" />
+          <component :is="resourceIconComponent" v-else-if="doc.directory && resourceIconComponent" :path="doc.path" kind="directory" class="desktop-tab-icon" :size="15" />
           <GitFork v-else-if="doc.graph" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
           <Puzzle v-else-if="doc.plugins" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
           <CalendarDays v-else-if="doc.calendar" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-          <PluginIcon v-else-if="doc.pluginDetail" :id="doc.pluginDetail.id" :size="15" class="desktop-tab-icon" />
+          <component :is="pluginIconComponent" v-else-if="doc.pluginDetail" :id="doc.pluginDetail.id" :size="15" class="desktop-tab-icon" />
           <Puzzle v-else-if="doc.pluginView" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
           <component :is="doc.view.icon" v-else-if="doc.view" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
           <span v-else-if="!doc.blank && documentIcons[doc.id]" class="desktop-tab-icon desktop-tab-document-icon" aria-hidden="true">
-            <WorkspaceIcon :icon="documentIcons[doc.id]" :size="15" />
+            <component :is="workspaceIconComponent" v-if="workspaceIconComponent" :icon="documentIcons[doc.id]" :size="15" />
           </span>
           <FilePlus2 v-else-if="doc.blank" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-          <ResourceIcon v-else :path="doc.path" class="desktop-tab-icon" :size="15" />
+          <component :is="resourceIconComponent" v-else-if="resourceIconComponent" :path="doc.path" class="desktop-tab-icon" :size="15" />
           <span class="desktop-tab-label">{{ tabLabel(doc) }}</span>
           <span
             v-if="doc.dataTable?.dirty || doc.document && store.dirty(doc.document)"
@@ -521,9 +528,9 @@ async function onTabKeydown(event: KeyboardEvent) {
     >
       <FilePlus2 v-if="paneTabs.find(tab => tab.id === dragPreview?.id)?.blank" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
       <span v-else-if="documentIcons[dragPreview.id]" class="desktop-tab-icon desktop-tab-document-icon">
-        <WorkspaceIcon :icon="documentIcons[dragPreview.id]" :size="15" />
+        <component :is="workspaceIconComponent" v-if="workspaceIconComponent" :icon="documentIcons[dragPreview.id]" :size="15" />
       </span>
-      <ResourceIcon v-else :path="dragPreview.path" :kind="paneTabs.find(tab => tab.id === dragPreview?.id)?.directory ? 'directory' : 'file'" class="desktop-tab-icon" :size="15" />
+      <component :is="resourceIconComponent" v-else-if="resourceIconComponent" :path="dragPreview.path" :kind="paneTabs.find(tab => tab.id === dragPreview?.id)?.directory ? 'directory' : 'file'" class="desktop-tab-icon" :size="15" />
       <span class="desktop-tab-label">{{ paneTabs.find(tab => tab.id === dragPreview?.id) ? tabLabel(paneTabs.find(tab => tab.id === dragPreview?.id)!) : title(dragPreview.path) }}</span>
       <span v-if="dragPreview.dirty" class="desktop-tab-dirty" />
     </div>

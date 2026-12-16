@@ -2,11 +2,11 @@
 import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 
-import { isNode } from '@tano/editor/dom-realm';
+import { isNode } from '@tano.page/editor/dom-realm';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { ChevronDown, LayoutGrid } from 'lucide-vue-next';
-import { canAnimate, MOTION_DURATION, spring } from '@tano/editor/motion';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { canAnimate, MOTION_DURATION, spring } from '@tano.page/editor/motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import type { AppearancePreset, AppearanceSelection, AppearanceSnapshot } from '../appearance';
 import { t } from '../../i18n/i18n';
 import ThemePresetCard from './ThemePresetCard.vue';

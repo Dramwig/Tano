@@ -78,7 +78,11 @@ it('commits the candidate DOM and capabilities after migration and observation',
   expect(current.snapshotState).toHaveBeenCalledOnce();
   expect(next.migrate).toHaveBeenCalledOnce();
   await vi.advanceTimersByTimeAsync(1);
-  await expect(swapping).resolves.toEqual({ ok: true, migrated: true });
+  await expect(swapping).resolves.toEqual({
+    ok: true,
+    migrated: true,
+    dependents: [{ id: 'consumer', status: 'cold-restarted', migrated: false }],
+  });
 
   expect(root.firstElementChild).toBe(newMount);
   expect(root.textContent).toBe('new DOM');

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { AssistantMediaAttachment, AssistantProposal, AssistantRequest } from '@tano/protocol';
-import type { UiActRequest, UiActResponse } from '@tano/protocol/ui-tree';
+import type { AssistantMediaAttachment, AssistantProposal, AssistantRequest } from '@tano.page/protocol';
+import type { UiActRequest, UiActResponse } from '@tano.page/protocol/ui-tree';
 import type { UiTreeHostLike } from './registry';
 
 export const UI_TREE_EXTENSION_NAMESPACE = 'ui-tree';

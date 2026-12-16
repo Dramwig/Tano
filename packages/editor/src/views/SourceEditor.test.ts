@@ -66,7 +66,7 @@ it('changes page width without rebuilding source decorations', async () => {
 });
 
 it('keeps mapped syntax marks equal to a full parse after local and distant edits', async () => {
-  const { sourceStyleRanges } = await import('@tano/editor/source-highlight');
+  const { sourceStyleRanges } = await import('@tano.page/editor/source-highlight');
   const { view, value } = await mountSource('## Heading\n\n' + 'ordinary **bold** ==highlight==\n\n'.repeat(60));
   const marks = () => {
     const ranges: { from: number; to: number; style: string }[] = [];
@@ -625,7 +625,7 @@ it('tracks generated closers across typing and never skips manual closers', asyn
 });
 
 it.each([false, true])('does not reparse 1000 lines for ordinary typing (bracket pairs: %s)', async bracketPairs => {
- const highlight = await import('@tano/editor/source-highlight');
+ const highlight = await import('@tano.page/editor/source-highlight');
  const {view,value,preferences} = await mountSource(Array.from({length:1000}, (_,i)=>`ordinary line ${i}`).join('\n'));
  preferences.value = {...preferences.value, markdownAutocomplete:{listContinuation:true,fenceClosing:true,bracketPairs}} as typeof preferences.value;
  await nextTick();

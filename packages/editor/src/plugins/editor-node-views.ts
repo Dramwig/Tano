@@ -6,7 +6,7 @@ import {
   defaultTableColumnWidth,
   type ReferenceIdentity,
   type ReferenceTarget,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { setSurfaceVisible } from '../primitives/surface-motion';
 import { renderHtml } from '../views/previews/html-render';
 import { mathView } from '../markdown/extensions/math';
@@ -21,7 +21,7 @@ import { activateEditorPanel, announceEditorPanel, createEditorPanel, onOtherEdi
 import type { createMermaidRenderer } from '../views/previews/mermaid-preview';
 import type { EditorPreferences, WorkspaceCapabilities } from '../core/runtime';
 import type { LocalSourceState } from './source/inline-source-controller';
-import type { ExternalCodeBlockRenderer } from './external-decorations';
+import type { ExternalBlockRenderer, ExternalCodeBlockRenderer } from './external-decorations';
 import { unavailableImageLabel } from './editor-clipboard';
 
 export interface EditorNodeViewsOptions {
@@ -37,6 +37,7 @@ export interface EditorNodeViewsOptions {
   referenceTargets: () => readonly ReferenceTarget[];
   renderMermaid: ReturnType<typeof createMermaidRenderer>;
   codeBlockRenderers?: () => readonly ExternalCodeBlockRenderer[];
+  blockRenderers?: () => readonly ExternalBlockRenderer[];
   getLocalSource: () => LocalSourceState | undefined;
   activateReferenceSource: (view: EditorView, pos: number, event?: MouseEvent) => void;
   onOpenReference: (identity: ReferenceIdentity) => void;
@@ -58,6 +59,7 @@ export function buildEditorNodeViews(options: EditorNodeViewsOptions) {
     referenceTargets,
     renderMermaid,
     codeBlockRenderers,
+    blockRenderers,
     getLocalSource,
     activateReferenceSource,
     onOpenReference,
@@ -84,6 +86,7 @@ export function buildEditorNodeViews(options: EditorNodeViewsOptions) {
             return resolver?.(url) ?? (!resolver && /^https?:\/\//i.test(url) ? url : null);
           },
           resourceRevision,
+          blockRenderers,
         ),
         html(node) {
           const wrapper = document.createElement('span');

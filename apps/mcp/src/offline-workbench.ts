@@ -9,7 +9,7 @@ import {
   pluginPackageLimit,
   type PluginPackage,
   type PluginUiBundle,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 
 export interface OfflineProposalRecord {
   proposalId: string;

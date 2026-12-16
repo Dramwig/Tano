@@ -1,7 +1,7 @@
 import {
   assistantCatalog as protocolAssistantCatalog,
   type AssistantCopy,
-} from '@tano/protocol/assistant-language';
+} from '@tano.page/protocol/assistant-language';
 import { localeDefinition, type UiLocale } from './locale-registry';
 import type { PluralCatalog } from './plurals';
 

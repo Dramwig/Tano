@@ -1,4 +1,4 @@
-export type { FileIconDefinition, FileIconTheme } from '@tano/protocol';
+export type { FileIconDefinition, FileIconTheme } from '@tano.page/protocol';
 
 export interface FileIconResource {
   path: string;

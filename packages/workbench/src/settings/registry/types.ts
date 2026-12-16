@@ -4,7 +4,7 @@ import type {
   SettingDefinition,
   SettingScope,
   SettingsGroupId,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import type { SettingsPageContext } from '../../runtime';
 
 export type SettingsOwnerKind = 'builtin' | 'cloud' | 'plugin' | 'kernel-module';
@@ -59,6 +59,8 @@ export interface SettingBacking {
 }
 
 export interface TrustedSettingDefinition extends SettingDefinition {
+  /** Markdown capability illustrated on hover or keyboard focus. */
+  capabilityExample?: string;
   component?: Component;
   isVisible?: (ctx: SettingsPageContext) => boolean;
   /** Optional live-read/write backing adapter (bypasses default storage layers) */

@@ -1,0 +1,51 @@
+{
+  "manifestVersion": 1,
+  "id": "theme-layouts",
+  "name": "页面风格集",
+  "version": "1.0.0",
+  "description": "宽松卡片岛与窄版纸感两种布局，保留当前配色、图标和形态。",
+  "objectTypes": [],
+  "relationTypes": [],
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": [
+    "desktop-local",
+    "desktop-online",
+    "web",
+    "mobile"
+  ],
+  "appearance": {
+    "version": 2,
+    "layouts": [
+      {
+        "id": "islands",
+        "label": "宽松卡片岛",
+        "structure": "islands",
+        "surface": "flat",
+        "gap": 24,
+        "pageWidth": 1040
+      },
+      {
+        "id": "paper",
+        "label": "窄版纸感",
+        "structure": "document",
+        "surface": "paper",
+        "gap": 24,
+        "pageWidth": 760
+      }
+    ],
+    "presets": [
+      {
+        "id": "islands",
+        "label": "宽松卡片岛",
+        "layout": "islands"
+      },
+      {
+        "id": "paper",
+        "label": "窄版纸感",
+        "layout": "paper"
+      }
+    ]
+  }
+}

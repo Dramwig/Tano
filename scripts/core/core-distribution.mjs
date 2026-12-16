@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createHash } from 'node:crypto';
 
-export const corePackages = ['kernel', 'protocol', 'markdown', 'editor', 'workbench', 'mcp'];
+export const corePackages = ['kernel', 'protocol', 'markdown', 'editor', 'workbench', 'workspace', 'distro-docs', 'mcp'];
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 export const integrity = bytes => `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
 
@@ -16,7 +16,7 @@ export function distributionConfig(config) {
 
 // Keep public import names stable even when the publishing account has another scope.
 export function publishPackage(pkg, config, sourceCommit) {
-  const expected = new Set(corePackages.map(name => `@tano/${name}`));
+  const expected = new Set(corePackages.map(name => `@tano.page/${name}`));
   if (!expected.has(pkg.name)) throw new Error(`Unexpected Core package: ${pkg.name}`);
   const publishedName = `${config.npmScope}/${pkg.name.split('/')[1]}`;
   const result = structuredClone(pkg);
@@ -40,10 +40,11 @@ export function publishPackage(pkg, config, sourceCommit) {
 export function publicationAllowed(manifest, evidence) {
   if (manifest.format !== 2 || manifest.packages?.length !== corePackages.length ||
       JSON.stringify(manifest.packages.map(p => p.name).sort()) !==
-        JSON.stringify(corePackages.map(name => `@tano/${name}`).sort()) ||
+        JSON.stringify(corePackages.map(name => `@tano.page/${name}`).sort()) ||
       manifest.packages.some(p => p.version !== manifest.version || !/^@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/.test(p.publishedName ?? '')) ||
+      manifest.host?.name !== 'tano-host' || manifest.host.version !== manifest.version ||
       manifest.native?.name !== 'tano-native' || manifest.native.version !== manifest.version)
-    throw new Error('Publication requires exactly six npm packages and one matching native crate');
+    throw new Error(`Publication requires exactly ${corePackages.length} npm packages and matching host and native crates`);
   const registry = new URL(manifest.npmRegistry);
   if (registry.protocol !== 'https:' || registry.username || registry.password || registry.search || registry.hash)
     throw new Error('Invalid npm publication registry');

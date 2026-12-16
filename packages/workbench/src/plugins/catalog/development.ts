@@ -1,5 +1,5 @@
-import { canonicalPluginJson, parsePluginPackage } from '@tano/protocol';
-import type { ExecutablePluginManifest, PluginPackage } from '@tano/protocol';
+import { canonicalPluginJson, parsePluginPackage } from '@tano.page/protocol';
+import type { ExecutablePluginManifest, PluginPackage } from '@tano.page/protocol';
 import { pluginIntegrity, readPluginResponse } from './packages';
 export interface PluginDevelopmentState { pluginId: string; active: boolean; message: string; updatedAt?: string }
 export interface DevelopmentSnapshot { workspaceId: string; integrity: string; manifest: ExecutablePluginManifest; authorized: boolean; enabled: boolean; canManage: boolean }

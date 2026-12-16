@@ -10,6 +10,9 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const ignored = /(?:\.test\.[cm]?[jt]s$|(?:^|[/\\])(?:locales|assets|node_modules)(?:[/\\]|$))/;
 
 export function inspectUiSource(code, file = 'source.vue') {
+  // Registry labels are translated at render time. Tool schemas describe arguments to the model.
+  const path = file.replaceAll('\\', '/');
+  const settings = /(?:^|\/)settings\/registry\/(?!assistant-tools\.ts$)|(?:^|\/)(?:workbench|workspace|distro-docs)\/src\/.+\/settings\.ts$/.test(path);
   const issues = [], keys = new Set(), literals = new Set();
   function inspectExpression(code, template = false, offset = 0) {
     const source = ts.createSourceFile('ui.ts', code, ts.ScriptTarget.Latest, true);
@@ -23,6 +26,12 @@ export function inspectUiSource(code, file = 'source.vue') {
       }
     }
     function visit(node, translated = false) {
+      if (settings && ts.isPropertyAssignment(node) &&
+          (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
+          ['label', 'defaultLabel', 'title', 'description', 'placeholder'].includes(node.name.text) &&
+          ts.isStringLiteralLike(node.initializer) && han.test(node.initializer.text)) {
+        keys.add(node.initializer.text);
+      }
       if (ts.isStringLiteralLike(node)) {
         literals.add(node.text);
         if (template && !translated && han.test(node.text)) issues.push({ kind: 'template', text: node.text, offset: offset + node.getStart(source) });
@@ -83,7 +92,7 @@ export function auditI18n() {
       }
     }
   }
-  for (const directory of ['packages/workbench/src', 'apps/client/src']) walk(resolve(root, directory));
+  for (const directory of ['packages/workbench/src', 'packages/workspace/src', 'packages/distro-docs/src', 'apps/client/src']) walk(resolve(root, directory));
   // Include shared labels and generated UI data when reporting possible dead keys.
   for (const directory of ['packages/editor/src', 'packages/protocol/src']) walk(resolve(root, directory));
   const english = JSON.parse(readFileSync(resolve(root, 'packages/workbench/src/i18n/locales/en-US.json'), 'utf8'));

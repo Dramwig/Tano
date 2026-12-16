@@ -1,15 +1,14 @@
 import { getActivePinia } from 'pinia';
 import type { Pinia } from 'pinia';
 import type { Component } from 'vue';
-import type { WorkspaceAdapter, AssistantTransport, WorkspaceObject, Workspace, FileEntry, SettingsGroupId } from '@tano/protocol';
-import type { EditorExtension } from '@tano/editor/extension';
-import type { ObjectStorage } from './objects/workspace-objects';
-import type { CommentAuthor } from './workspace/workspace-comments';
-import type { AttachmentService } from './files/attachments';
+import type { WorkspaceAdapter, AssistantTransport, WorkspaceObject, Workspace, FileEntry, SettingsGroupId } from '@tano.page/protocol';
+import type { EditorExtension } from '@tano.page/editor/extension';
+import type { CommentAuthor } from '@tano.page/protocol/workspace-comments';
+import type { AttachmentService, DocumentSyncStatus } from './shell/contracts/attachments';
+import type { ImportAccountHost, ObjectStorage } from './shell/contracts/workbench-session';
 import type { SettingsPageId } from './settings/settings-window';
-import type { PluginRuntimeServices } from './plugins/host';
-import type { ImportAccountHost } from './account-import/types';
-import type { DocumentSyncStatus } from './documents/document-status';
+import type { PluginRuntimeServices } from './stores/ports/workspace-plugins-port';
+import type { WorkspaceImportWriter } from './stores/ports/workspace-import-port';
 import type { WorkbenchKernelBridge } from './kernel/bridge';
 
 export type { WorkbenchKernelBridge } from './kernel/bridge';
@@ -105,8 +104,8 @@ export interface WorkbenchAssistantToolExecutionContext {
   signal: AbortSignal;
 }
 export type WorkbenchAssistantToolExecutionResult =
-  | { kind: 'result'; data: unknown; attachments?: import('@tano/protocol').AssistantMediaAttachment[] }
-  | { kind: 'proposal'; proposal: import('@tano/protocol').AssistantProposal };
+  | { kind: 'result'; data: unknown; attachments?: import('@tano.page/protocol').AssistantMediaAttachment[] }
+  | { kind: 'proposal'; proposal: import('@tano.page/protocol').AssistantProposal };
 export interface WorkbenchAssistantStarter {
   id: string;
   label: string;
@@ -133,7 +132,7 @@ export interface WorkbenchAssistantExtension {
     workspaceReadOnly: boolean;
     inline: boolean;
     background: boolean;
-  }): NonNullable<import('@tano/protocol').AssistantRequest['tools']>;
+  }): NonNullable<import('@tano.page/protocol').AssistantRequest['tools']>;
   toolLabel?(name: string): string | undefined;
   promptHints?(context: { workspaceReadOnly: boolean }): string[];
   executeTool(
@@ -142,13 +141,13 @@ export interface WorkbenchAssistantExtension {
     context: WorkbenchAssistantToolExecutionContext,
   ): Promise<WorkbenchAssistantToolExecutionResult | undefined>;
   applyProposal?(
-    proposal: import('@tano/protocol').AssistantProposal,
+    proposal: import('@tano.page/protocol').AssistantProposal,
     parsedArgs: Record<string, unknown>,
   ): Promise<{ before?: string; after: string; hash: string; fileId: string; undoSnapshot?: string } | undefined>;
-  canUndoProposal?(proposal: import('@tano/protocol').AssistantProposal): boolean;
-  undoProposal?(proposal: import('@tano/protocol').AssistantProposal): Promise<boolean>;
+  canUndoProposal?(proposal: import('@tano.page/protocol').AssistantProposal): boolean;
+  undoProposal?(proposal: import('@tano.page/protocol').AssistantProposal): Promise<boolean>;
   proposalCard?(
-    proposal: import('@tano/protocol').AssistantProposal,
+    proposal: import('@tano.page/protocol').AssistantProposal,
   ): WorkbenchAssistantProposalCardDescriptor | undefined;
   starters?(context: { demo: boolean }): readonly WorkbenchAssistantStarter[];
   capabilitySummary?(context: {
@@ -184,7 +183,7 @@ export interface WorkbenchExtensions {
    * Optional server compatibility verdict. The About page merges it with the
    * native updater into a single "Version & updates" status.
    */
-  updateAdvisory?: import('./updates/update-view').UpdateAdvisorySource;
+  updateAdvisory?: import('./shell/contracts/updates').UpdateAdvisorySource;
   historyView?: Component;
   readonly historyEnabled?: boolean;
   refresh(): Promise<unknown>;
@@ -207,6 +206,8 @@ export interface WorkbenchRuntime {
   plugins?: PluginRuntimeServices;
   /** Optional account-import backend; desktop uses its native credential boundary by default. */
   accountImports?: ImportAccountHost;
+  /** Optional lazy workspace import writer fallback used when `tano.import` is not loaded via kernel (e.g. unit tests). */
+  importWriter?: WorkspaceImportWriter;
   native: boolean;
   mobile: boolean;
   /** Optional stateless overlay hook available before workspace store initialization. */
@@ -293,13 +294,8 @@ export function resolveWorkbenchUiTreeHost(
 }
 export function configureWorkbench(pinia: Pinia, runtime: WorkbenchRuntime) {
   if (runtimes.has(pinia)) throw new Error('工作台实例已配置；切换存储请创建新实例');
-  runtimes.set(pinia, runtime);
+  runtimes.set(pinia, { ...runtime });
   if (runtime.documentCoverBaseUrl) customCoverBaseUrlCount++;
-  if (runtime.native && !runtime.mobile) {
-    void import('./assistant/agents/live-bridge')
-      .then(mod => mod.startDesktopLiveBridge(pinia))
-      .catch(() => {});
-  }
   return pinia;
 }
 export function configureWorkbenchWithCloudExtension(

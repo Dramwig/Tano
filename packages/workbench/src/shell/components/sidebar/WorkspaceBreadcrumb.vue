@@ -2,25 +2,25 @@
 import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 
-import { isKeyboardEvent } from '@tano/editor/dom-realm';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { isKeyboardEvent } from '@tano.page/editor/dom-realm';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../../i18n/i18n';
 import LoadingSkeleton from '../LoadingSkeleton.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type Component, type ObjectDirective } from 'vue';
 import { getActivePinia } from 'pinia';
 import { Check, ChevronRight } from 'lucide-vue-next';
-import WorkspaceIcon from '../../../workspace/components/WorkspaceIcon.vue';
-import ResourceIcon from '../../../files/components/ResourceIcon.vue';
-import { indexFolderHomes, type FolderHomeFileName } from '../../../files/folder-home';
-import { basename, isMarkdown, isDataTableFilePath, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano/protocol';
+import { indexFolderHomes, type FolderHomeFileName } from '../../contracts/workspace-settings';
+import { basename, isMarkdown, isDataTableFilePath, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano.page/protocol';
 import { useWorkbenchContributions } from '../../contributions/registry';
 import type { WorkbenchButterflyPerch } from '../../contributions/types';
 import type { BreadcrumbContextTarget } from '../../navigation/breadcrumb-context';
-import DocumentFileIcon from '../../../documents/components/DocumentFileIcon.vue';
 
 const NOOP_PERCH_DIRECTIVE: ObjectDirective<HTMLElement, WorkbenchButterflyPerch | undefined> = {};
 const contributions = getActivePinia() ? useWorkbenchContributions() : undefined;
 const vButterflyPerch = contributions?.service('assistant')?.createPerchDirective() ?? NOOP_PERCH_DIRECTIVE;
+const workspaceIconComponent = computed(() => contributions?.get('regions', 'workspace-icon')?.component);
+const resourceIconComponent = computed(() => contributions?.get('regions', 'resource-icon')?.component);
+const documentFileIconComponent = computed(() => contributions?.get('regions', 'document-file-icon')?.component);
 
 const props = defineProps<{
   loading?: boolean;
@@ -243,7 +243,7 @@ onBeforeUnmount(() => {
       @click="close(); emit('openDirectory', '')"
       @contextmenu="openWorkspaceContext"
       @keydown="workspaceKeydown">
-      <span class="breadcrumb-workspace-icon" aria-hidden="true"><WorkspaceIcon :icon="workspaceIcon" :mode="workspaceMode" :size="14" /></span>
+      <span class="breadcrumb-workspace-icon" aria-hidden="true"><component :is="workspaceIconComponent" v-if="workspaceIconComponent" :icon="workspaceIcon" :mode="workspaceMode" :size="14" /></span>
       <span class="breadcrumb-workspace-label">{{ workspaceName }}</span>
     </button>
       <button v-if="!loading && !hideWorkspace" type="button" class="breadcrumb-separator breadcrumb-menu-trigger"
@@ -273,17 +273,19 @@ onBeforeUnmount(() => {
         @click="activatePart(part)"
         @contextmenu="openPartContext(part, $event)"
         @keydown="partKeydown(part, $event)">
-        <DocumentFileIcon
-          v-if="part.home" :file="part.home" :icon="documentIcons?.[part.home.id]" :load="loadDocumentIcon"
+        <component
+          :is="documentFileIconComponent"
+          v-if="part.home && documentFileIconComponent" :file="part.home" :icon="documentIcons?.[part.home.id]" :load="loadDocumentIcon"
           :resource="{ path: part.path, kind: 'directory', folderHome: true, expanded: true }"
         />
-        <DocumentFileIcon
-          v-else-if="part.current && currentFile && (isMarkdown(part.path) || isDataTableFilePath(part.path))"
+        <component
+          :is="documentFileIconComponent"
+          v-else-if="part.current && currentFile && (isMarkdown(part.path) || isDataTableFilePath(part.path)) && documentFileIconComponent"
           :key="`${workspaceId}:${currentFile.id}`"
           :file="currentFile" :icon="documentIcons?.[currentFile.id]"
           :load="isMarkdown(part.path) ? loadDocumentIcon : undefined"
         />
-        <ResourceIcon v-else :path="part.path" :kind="part.directory ? 'directory' : 'file'" :expanded="true" :size="14" />
+        <component :is="resourceIconComponent" v-else-if="resourceIconComponent" :path="part.path" :kind="part.directory ? 'directory' : 'file'" :expanded="true" :size="14" />
         <span>{{ !part.home && part.current && (isMarkdown(part.path) || isDataTableFilePath(part.path)) ? part.name.replace(/(\.table\.json|\.(md|markdown))$/i, '') : part.name }}</span>
       </button>
       <button v-if="part.directory" type="button" class="breadcrumb-separator breadcrumb-menu-trigger"
@@ -305,12 +307,13 @@ onBeforeUnmount(() => {
           :data-tooltip="entry.name" :aria-current="entry.path === path ? 'page' : undefined"
           @click="choose(entry)"
           @contextmenu="openMenuEntryContext(entry, $event)">
-          <DocumentFileIcon
-            v-if="entry.kind === 'file' && (isMarkdown(entry.path) || isDataTableFilePath(entry.path))"
+          <component
+            :is="documentFileIconComponent"
+            v-if="entry.kind === 'file' && (isMarkdown(entry.path) || isDataTableFilePath(entry.path)) && documentFileIconComponent"
             :file="entry" :icon="documentIcons?.[entry.id]"
             :load="isMarkdown(entry.path) ? loadDocumentIcon : undefined"
           />
-          <ResourceIcon v-else :path="entry.path" :name="entry.name" :kind="entry.kind" :expanded="true" :size="17" />
+          <component :is="resourceIconComponent" v-else-if="resourceIconComponent" :path="entry.path" :name="entry.name" :kind="entry.kind" :expanded="true" :size="17" />
           <span>{{ fileLabel(entry) }}</span>
           <Check v-if="entry.kind === 'file' && entry.path === path" :size="14" class="breadcrumb-menu-trailing" />
         </button>

@@ -1,8 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 import { SANDBOX_LIMITS, type SandboxExecutor, type SandboxedModulePackage } from '../sandbox/index.js';
 
-export type ConformanceCase = 'lifecycle' | 'message-size' | 'message-rate' | 'navigation' | 'capability-events';
-export const conformanceCases: readonly ConformanceCase[] = ['lifecycle', 'message-size', 'message-rate', 'navigation', 'capability-events'];
+export type ConformanceCase =
+  | 'lifecycle'
+  | 'message-size'
+  | 'message-rate'
+  | 'navigation'
+  | 'capability-events'
+  | 'capability-event-bail';
+export const conformanceCases: readonly ConformanceCase[] = [
+  'lifecycle',
+  'message-size',
+  'message-rate',
+  'navigation',
+  'capability-events',
+  'capability-event-bail',
+];
 
 /** Run each case in a connected, visible DOM container reserved for this test. */
 export async function checkExecutor(executor: SandboxExecutor, container: HTMLElement, scenario: ConformanceCase) {
@@ -20,6 +33,15 @@ export async function checkExecutor(executor: SandboxExecutor, container: HTMLEl
       await kernel.provide('echo', {
         received: () => received,
         unsubscribe: () => { unsub(); return true; },
+      });
+    `,
+    'capability-event-bail': `
+      kernel.events.subscribe('peer', 'before-execute', payload => {
+        if (payload && payload.action === 'deny') return { deny: 'blocked-by-worker' };
+        if (payload && payload.action === 'zero') return 0;
+        if (payload && payload.action === 'false') return false;
+        if (payload && payload.action === 'null') return null;
+        return undefined;
       });
     `,
   }[scenario];
@@ -61,6 +83,28 @@ export async function checkExecutor(executor: SandboxExecutor, container: HTMLEl
       instance.emitCapabilityEvent?.('peer', 'changed', { seq: 2 });
       const second = await instance.call('echo', 'received', []) as Array<{ seq: number }>;
       if (second.length !== 1) throw new Error('Unsubscribed capability event still delivered');
+      return;
+    }
+    if (scenario === 'capability-event-bail') {
+      await instance.ready;
+      const waitFor = async (predicate: () => boolean, label: string) => {
+        for (let i = 0; i < 40 && !predicate(); i++) await new Promise(r => setTimeout(r, 25));
+        if (!predicate()) throw new Error(`Missing ${label}`);
+      };
+      await waitFor(() => subscribed.includes('peer:before-execute'), 'capability bail subscribe call');
+      if (typeof instance.dispatchCapabilityEvent !== 'function') {
+        throw new Error('Executor does not implement dispatchCapabilityEvent');
+      }
+      const passReply = await instance.dispatchCapabilityEvent('peer', 'before-execute', { action: 'pass' }, 500);
+      if (passReply !== undefined) throw new Error('Expected undefined for pass-through bail reply');
+      const denyReply = await instance.dispatchCapabilityEvent('peer', 'before-execute', { action: 'deny' }, 500) as { deny?: string } | undefined;
+      if (denyReply?.deny !== 'blocked-by-worker') throw new Error('Expected structured bail deny reply');
+      const zeroReply = await instance.dispatchCapabilityEvent('peer', 'before-execute', { action: 'zero' }, 500);
+      if (zeroReply !== 0) throw new Error('Expected falsy 0 bail reply to be preserved');
+      const falseReply = await instance.dispatchCapabilityEvent('peer', 'before-execute', { action: 'false' }, 500);
+      if (falseReply !== false) throw new Error('Expected falsy false bail reply to be preserved');
+      const nullReply = await instance.dispatchCapabilityEvent('peer', 'before-execute', { action: 'null' }, 500);
+      if (nullReply !== null) throw new Error('Expected null bail reply to be preserved');
       return;
     }
     if (scenario === 'lifecycle' || scenario === 'navigation') {

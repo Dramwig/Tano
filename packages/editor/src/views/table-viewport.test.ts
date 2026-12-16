@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, ref } from 'vue';
 import { editorViewCtx } from '@milkdown/kit/core';
 import { TextSelection } from '@milkdown/kit/prose/state';
-import type { CommentAnchor } from '@tano/protocol';
+import type { CommentAnchor } from '@tano.page/protocol';
 import MarkdownEditor from './MarkdownEditor.vue';
 import { makeCommentAnchor } from '../core/layout/comment-anchors';
 

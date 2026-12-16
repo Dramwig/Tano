@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
-import { createPinia } from 'pinia';
+import { createPinia, setActivePinia } from 'pinia';
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultCapabilities, defaultEditorPreferences } from '@tano/editor/runtime';
+import { defaultCapabilities, defaultEditorPreferences } from '@tano.page/editor/runtime';
 import { builtinAppearance, builtinDefault, type AppearanceSelection, type AppearanceSnapshot } from '../../appearance/appearance';
 import type { SplitFontSettings, VisualFontChoice } from '../../appearance/editor-font';
-import { defaultWorkspaceSettings } from '../../workspace/workspace-settings';
+import { defaultWorkspaceSettings } from '@tano.page/workspace/workspace/workspace-settings';
 import type { SettingsPageContext } from '../../runtime';
-import { createPlanSettingsContributions } from '../../plans/distro/settings';
+import { createPlanSettingsContributions } from '@tano.page/distro-docs/plans/distro/settings';
 import { useWorkbenchContributions } from '../../shell/contributions';
+import {
+  createFactoryModulesController,
+  registerFactoryModulesController,
+} from '../../kernel-host/factory/module-controller';
 
 const featureState = vi.hoisted(() => ({ settingsRegistry: true }));
 
@@ -22,11 +26,11 @@ vi.mock('../../features', async (importOriginal) => {
   };
 });
 
-vi.mock('../../updates/components/UpdatePanel.vue', () => ({
+vi.mock('@tano.page/distro-docs/updates/components/UpdatePanel.vue', () => ({
   default: { template: '<div class="update-panel-stub">应用更新</div>' },
 }));
 
-vi.mock('../../assistant/components/settings/AssistantSettings.vue', () => ({
+vi.mock('@tano.page/distro-docs/assistant/components/settings/AssistantSettings.vue', () => ({
   default: {
     template:
       '<div class="assistant-settings-stub"><div class="settings-row" data-settings-key="assistant-auto-reference-file">默认引用当前页面文件</div></div>',
@@ -34,6 +38,7 @@ vi.mock('../../assistant/components/settings/AssistantSettings.vue', () => ({
 }));
 
 import SettingsPanel from './SettingsPanel.vue';
+import AssistantSettingsStub from '@tano.page/distro-docs/assistant/components/settings/AssistantSettings.vue';
 import SettingsSectionForm from './SettingsSectionForm.vue';
 import { preloadAllSettingsPages } from '../settings-pages';
 import {
@@ -397,7 +402,10 @@ describe('SettingsShell (P2 settingsRegistry)', () => {
   });
 
   it('maps legacy page IDs cleanly and navigates module footer shortcuts link with filter', async () => {
-    const { root: el } = mountPanel({ initialPage: 'editing' });
+    const pinia = createPinia();
+    const contributions = useWorkbenchContributions(pinia);
+    contributions.register({ id: 'plans', contributions: createPlanSettingsContributions() });
+    const { root: el } = mountPanel({ initialPage: 'editing', pinia });
     await nextTick();
     expect(el.querySelector('#settings-title')?.textContent?.trim()).toBe('编辑器');
 
@@ -419,6 +427,80 @@ describe('SettingsShell (P2 settingsRegistry)', () => {
     expect(filterInput?.value).toBe('日历与计划');
   });
 
+  it('lists factory trusted modules under 功能模块 -> 模块管理 and toggles them via FactoryModulesController', async () => {
+    const pinia = createPinia();
+    const active = new Set(['tano.editor.markdown', 'tano.graph']);
+    const loaded: string[] = [];
+    const unloaded: string[] = [];
+    const controller = createFactoryModulesController({
+      list: () => [
+        {
+          id: 'tano.editor.markdown',
+          name: 'Markdown 编辑器',
+          description: '可视化与源码编辑',
+          domain: 'trusted',
+          origin: 'factory',
+          enabledByDefault: true,
+          active: active.has('tano.editor.markdown'),
+        },
+        {
+          id: 'tano.graph',
+          name: '关系图谱',
+          description: '双向引用关系图',
+          domain: 'trusted',
+          origin: 'factory',
+          enabledByDefault: true,
+          active: active.has('tano.graph'),
+        },
+        {
+          id: 'word-preview',
+          name: 'Word 文档预览',
+          domain: 'sandboxed',
+          origin: 'factory',
+          enabledByDefault: true,
+          active: true,
+        },
+      ],
+      load: async (id) => {
+        active.add(id);
+        loaded.push(id);
+      },
+      unload: async (id) => {
+        active.delete(id);
+        unloaded.push(id);
+      },
+    });
+    const detach = registerFactoryModulesController(pinia, controller);
+    try {
+      const { root: el } = mountPanel({ pinia, initialPage: 'modules.manage' });
+      await nextTick();
+      expect(el.querySelector('[data-settings-nav="modules.manage"]')).not.toBeNull();
+      expect(el.querySelector('[data-autp-id="settings-module-toggle-tano.editor.markdown"]')).not.toBeNull();
+      // Sandboxed modules are shown in Market, not Settings trusted modules list
+      expect(el.querySelector('[data-autp-id="settings-module-toggle-word-preview"]')).toBeNull();
+
+      const graphToggle = el.querySelector<HTMLButtonElement>(
+        '[data-autp-id="settings-module-toggle-tano.graph"]',
+      )!;
+      expect(graphToggle.getAttribute('aria-checked')).toBe('true');
+      graphToggle.click();
+      await vi.waitFor(() => {
+        expect(unloaded).toEqual(['tano.graph']);
+        expect(graphToggle.disabled).toBe(false);
+        expect(graphToggle.getAttribute('aria-checked')).toBe('false');
+      });
+
+      graphToggle.click();
+      await vi.waitFor(() => {
+        expect(loaded).toEqual(['tano.graph']);
+        expect(graphToggle.disabled).toBe(false);
+        expect(graphToggle.getAttribute('aria-checked')).toBe('true');
+      });
+    } finally {
+      detach();
+    }
+  });
+
   it('searches registry settings, navigates to target page, and highlights matching row', async () => {
     const { root: el } = mountPanel({ initialPage: 'general' });
     await nextTick();
@@ -436,7 +518,12 @@ describe('SettingsShell (P2 settingsRegistry)', () => {
   });
 
   it('finds the auto-reference active file setting when searching 当前笔记 and highlights its legacy row', async () => {
-    const { root: el } = mountPanel({ initialPage: 'general' });
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    useWorkbenchContributions(pinia).registerPoint('assistant', 'regions', [
+      { id: 'settings-page-assistant', component: AssistantSettingsStub },
+    ]);
+    const { root: el } = mountPanel({ initialPage: 'general', pinia });
     await nextTick();
 
     const searchInput = el.querySelector<HTMLInputElement>('.settings-search input')!;

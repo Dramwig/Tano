@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { AssistantAgentSuiteEvent, AssistantRequest } from '@tano/protocol';
+import type { AssistantAgentSuiteEvent, AssistantRequest } from '@tano.page/protocol';
 
 type StageIssue = { code: string; location: string; message: string };
 type StageReport = { errors: readonly StageIssue[]; warnings: readonly StageIssue[] };
@@ -28,4 +28,6 @@ export interface WorkbenchKernelBridge {
   exitTakeover(): Promise<KernelFailure | { ok: true; exited: boolean; id?: string }>;
   harness?(signal?: AbortSignal): WorkbenchAgentHarness | undefined;
   rollbackAgentSuite?(hash: string): Promise<InstallResult>;
+  enableFactorySeed?(id: string): Promise<InstallResult>;
+  disableFactorySeed?(id: string): Promise<void>;
 }

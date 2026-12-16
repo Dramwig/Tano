@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { InstallResult } from '@tano/kernel';
+import type { InstallResult } from '@tano.page/kernel';
 
 export function createFactoryAgentRestore(
   restore: () => Promise<InstallResult>,

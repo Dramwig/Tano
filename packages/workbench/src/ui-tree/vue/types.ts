@@ -5,7 +5,7 @@ import type {
   UiActionRisk,
   UiStatePrimitive,
   UiTreeNode,
-} from '@tano/protocol/ui-tree';
+} from '@tano.page/protocol/ui-tree';
 import type { UiTreeActionResult } from '../registry';
 
 export interface UiNodeActionDef {

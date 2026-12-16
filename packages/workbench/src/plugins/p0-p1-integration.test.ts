@@ -8,7 +8,7 @@ import {
   unpackPluginArchiveV2,
   type ExecutablePluginManifest,
   type PluginPackage,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import {
   applyOverlayToWorkspaceViews,
   isOverlaySidebarNavHidden,
@@ -24,8 +24,8 @@ import {
   type SandboxExecutor,
   type SandboxHost,
   type SandboxInstance,
-} from '@tano/kernel';
-import { createKernelWorkerPrelude, createPackagePackets } from '@tano/kernel/sandbox-glue';
+} from '@tano.page/kernel';
+import { createKernelWorkerPrelude, createPackagePackets } from '@tano.page/kernel/sandbox-glue';
 import { PLUGIN_SANDBOX_LIMITS } from './kernel/plugin-sandbox-executor';
 
 function createMemoryStorage() {

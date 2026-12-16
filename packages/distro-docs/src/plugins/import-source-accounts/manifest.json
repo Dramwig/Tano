@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../packages/protocol/manifest.schema.json",
+  "manifestVersion": 2,
+  "apiVersion": 1,
+  "id": "import-source-accounts",
+  "name": "第三方账号数据转换来源",
+  "version": "1.0.0",
+  "description": "将管线原生连接拉取的 Notion、Asana、Jira、Monday、Workflowy、Roam 等平台 JSON 数据在沙箱内纯函数转换为 Markdown。",
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": ["web", "desktop-local", "desktop-online", "mobile"],
+  "objectTypes": [],
+  "relationTypes": [],
+  "permissions": [],
+  "networkOrigins": [],
+  "nativeCommands": [],
+  "commands": [],
+  "views": [],
+  "activationEvents": [
+    "onService:import.source"
+  ],
+  "services": [
+    {
+      "name": "import.source",
+      "description": "第三方账号平台 JSON → Markdown 纯转换来源服务（认证与网络留在受信管线）。"
+    }
+  ],
+  "usesServices": [
+    {
+      "pluginId": "import",
+      "service": "pipeline",
+      "optional": true
+    }
+  ]
+}

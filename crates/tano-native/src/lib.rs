@@ -1,66 +1,79 @@
+// SPDX-License-Identifier: Apache-2.0
+#[cfg(feature = "storage")]
 #[path = "assistant/agent.rs"]
 mod agent;
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "assistant"))]
 mod assistant;
+#[cfg(feature = "storage")]
 #[path = "assistant/files.rs"]
 mod assistant_files;
 pub mod error;
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "import"))]
 mod import;
 mod ipc;
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "live-bridge"))]
 pub(crate) mod live_bridge;
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "mail"))]
 pub mod mail;
+#[cfg(feature = "plans")]
 mod plans;
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "plugins"))]
 mod plugins;
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "ssh"))]
 pub(crate) mod ssh;
+#[cfg(feature = "storage")]
 pub mod storage;
-#[cfg(test)]
+#[cfg(all(test, feature = "storage"))]
 mod tests;
-mod updates;
-mod window;
+#[cfg(feature = "storage")]
 mod workspace;
 
-// Preserve public module paths and concise internal module aliases.
+// Re-export the minimal `tano-host` runtime primitives so downstream hosts
+// (`apps/client`, `Tano-cloud`) keep stable public module paths.
+pub use tano_host::{
+    app_data, credentials, hooks, ipc as host_ipc, printing, updates, CommandModule, HostBuilder,
+    HostCapabilitiesSnapshot, HostCommandRegistry,
+};
 #[cfg(desktop)]
-pub use window::auxiliary as auxiliary_windows;
-#[cfg(desktop)]
-pub use window::tray as window_tray;
+pub use tano_host::{auxiliary_windows, window_tray};
+#[cfg(feature = "storage")]
 pub use workspace::identity_manifest;
 
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "assistant"))]
 pub(crate) use assistant::cli as assistant_cli;
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "import"))]
 pub(crate) use import::connections as import_connections;
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "plans"))]
 pub(crate) use plans::connections as plan_connections;
+#[cfg(feature = "plans")]
 pub(crate) use plans::personal as personal_plans;
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "plugins"))]
 pub(crate) use plugins::{
     connections as plugin_connections, native as plugin_native, oauth as plugin_oauth,
 };
+#[cfg(feature = "storage")]
 pub(crate) use storage::{assets, mobile as mobile_storage, search, session as session_storage};
-pub(crate) use window::printing;
-#[cfg(windows)]
-pub(crate) use window::tab_drag_preview;
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "git"))]
 pub(crate) use workspace::git as workspace_git;
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "git"))]
 pub(crate) use workspace::sync as workspace_sync;
+#[cfg(feature = "storage")]
 pub(crate) use workspace::{identity as workspace_identity, lock as workspace_lock};
 
+#[cfg(feature = "storage")]
 use error::NativeError;
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "ssh"))]
 use std::sync::Arc;
+#[cfg(feature = "storage")]
 use std::{
     path::{Path, PathBuf},
     sync::Mutex,
 };
-use tauri::{Manager, State};
+use tauri::Manager;
+#[cfg(feature = "storage")]
+use tauri::State;
 
+#[cfg(feature = "storage")]
 pub struct Session {
     pub root: PathBuf,
     pub id: String,
@@ -69,28 +82,31 @@ pub struct Session {
     pub(crate) _lock: std::fs::File,
 }
 
+#[cfg(feature = "storage")]
 pub(crate) enum ActiveSession {
     Local(Session),
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     Remote(Arc<ssh::session::RemoteSession>),
 }
 
+#[cfg(feature = "storage")]
 impl ActiveSession {
     pub(crate) fn id(&self) -> &str {
         match self {
             Self::Local(s) => &s.id,
-            #[cfg(desktop)]
+            #[cfg(all(desktop, feature = "ssh"))]
             Self::Remote(s) => &s.id,
         }
     }
 }
 
+#[cfg(feature = "storage")]
 #[derive(Default)]
 pub struct AppState {
     pub(crate) session: Mutex<Option<ActiveSession>>,
 }
 
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "ssh"))]
 pub(crate) fn remote_session(state: &AppState) -> Option<Arc<ssh::session::RemoteSession>> {
     let guard = state.session.lock().ok()?;
     match guard.as_ref()? {
@@ -99,7 +115,7 @@ pub(crate) fn remote_session(state: &AppState) -> Option<Arc<ssh::session::Remot
     }
 }
 
-#[cfg(desktop)]
+#[cfg(all(desktop, feature = "ssh"))]
 pub(crate) fn remote_workspace_session(
     workspace_id: &str,
     state: &AppState,
@@ -118,6 +134,7 @@ pub(crate) fn remote_workspace_session(
     }
 }
 
+#[cfg(feature = "storage")]
 pub(crate) fn with_session<T>(
     state: State<AppState>,
     f: impl FnOnce(&Session) -> Result<T, String>,
@@ -129,7 +146,7 @@ pub(crate) fn with_session<T>(
     let active = guard.as_ref().ok_or(NativeError::WorkspaceNotOpen)?;
     let session = match active {
         ActiveSession::Local(s) => s,
-        #[cfg(desktop)]
+        #[cfg(all(desktop, feature = "ssh"))]
         ActiveSession::Remote(_) => {
             return Err("当前打开的是 SSH 远程工作区，此操作仅支持本地工作区".into());
         }
@@ -141,6 +158,7 @@ pub(crate) fn with_session<T>(
     f(session)
 }
 
+#[cfg(feature = "storage")]
 pub(crate) fn with_session_id_for_journal<T>(
     state: State<AppState>,
     f: impl FnOnce(&str) -> Result<T, String>,
@@ -150,12 +168,14 @@ pub(crate) fn with_session_id_for_journal<T>(
     f(active.id())
 }
 
+#[cfg(feature = "storage")]
 pub fn cache_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir.join("index.sqlite"))
 }
 
+#[cfg(feature = "storage")]
 pub fn with_workspace_session<T>(
     workspace_id: &str,
     state: State<AppState>,
@@ -169,6 +189,7 @@ pub fn with_workspace_session<T>(
     })
 }
 
+#[cfg(feature = "storage")]
 pub fn with_workspace_mutating_session<T>(
     workspace_id: &str,
     state: State<AppState>,
@@ -179,6 +200,7 @@ pub fn with_workspace_mutating_session<T>(
 }
 
 /// Called under the workspace session lock before a cloud adapter applies local files.
+#[cfg(feature = "storage")]
 pub fn assert_cloud_sync_available(data: &Path, workspace_id: &str) -> Result<(), String> {
     let path = data
         .join("workspace-sync")
@@ -198,39 +220,31 @@ pub fn assert_cloud_sync_available(data: &Path, workspace_id: &str) -> Result<()
     }
 }
 
-pub fn app_data(app: &tauri::AppHandle) -> Result<PathBuf, String> {
-    let directory = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
-    Ok(directory)
-}
-
 pub fn configure(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     configure_with_commands(builder, &[], |_| false)
 }
 
-/// Compose host commands with the local command router without replacing it.
+/// Compose `tano-host` with all Cargo-enabled `tano-native` feature modules and
+/// optional application-specific host commands.
 pub fn configure_with_commands(
     builder: tauri::Builder<tauri::Wry>,
     commands: &'static [&'static str],
     extra: impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static,
 ) -> tauri::Builder<tauri::Wry> {
-    #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
-    #[cfg(desktop)]
+    #[allow(unused_mut)]
+    let mut host = ipc::register_modules(HostBuilder::new());
+
+    #[cfg(all(desktop, feature = "assistant"))]
     let builder = builder.manage(assistant::AssistantState::default());
-    #[cfg(desktop)]
-    let builder = builder.plugin(window::watchdog::plugin());
-    #[cfg(desktop)]
-    let builder = builder.manage(window::tray::TrayState::default());
-    #[cfg(desktop)]
-    let builder = builder.manage(plugin_native::PluginNativeState::default());
-    #[cfg(desktop)]
-    let builder = builder.manage(plugin_oauth::PluginOAuthState::default());
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "plugins"))]
+    let builder = builder
+        .manage(plugin_native::PluginNativeState::default())
+        .manage(plugin_oauth::PluginOAuthState::default());
+    #[cfg(all(desktop, feature = "mail"))]
     let builder = builder.manage(mail::MailState::default());
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     let builder = builder.manage(ssh::SshState::default());
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "live-bridge"))]
     let builder = builder
         .manage(live_bridge::LiveBridgeState::default())
         .plugin(
@@ -241,33 +255,59 @@ pub fn configure_with_commands(
                 })
                 .build(),
         );
-    builder
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_fs::init())
-        .manage(AppState::default())
-        .manage(updates::UpdateState::default())
-        .on_window_event(|window, event| {
-            #[cfg(desktop)]
-            if matches!(event, tauri::WindowEvent::Destroyed) {
+    #[cfg(feature = "storage")]
+    let builder = builder.manage(AppState::default());
+
+    #[cfg(all(desktop, feature = "assistant"))]
+    {
+        host = host
+            .on_window_destroyed(|window| {
                 window
                     .state::<assistant::AssistantState>()
                     .stop_window(window.label());
+            })
+            .on_main_recovery(|app| {
+                app.state::<assistant::AssistantState>().stop_window("main");
+            });
+    }
+    #[cfg(all(desktop, feature = "plugins"))]
+    {
+        host = host
+            .on_window_destroyed(|window| {
                 window
                     .state::<plugin_native::PluginNativeState>()
                     .stop_window(window.label());
-                if window.label() == "main" {
-                    window.state::<ssh::SshState>().cancel_all_prompts();
-                    window.state::<live_bridge::LiveBridgeState>().cleanup();
-                    window::tray::remove_tray(window.app_handle());
-                }
+            })
+            .on_main_recovery(|app| {
+                app.state::<plugin_native::PluginNativeState>()
+                    .stop_window("main");
+            });
+    }
+    #[cfg(all(desktop, feature = "ssh"))]
+    {
+        host = host.on_window_destroyed(|window| {
+            if window.label() == "main" {
+                window.state::<ssh::SshState>().cancel_all_prompts();
             }
-        })
-        .register_asynchronous_uri_scheme_protocol("tano-asset", |context, request, responder| {
+        });
+    }
+    #[cfg(all(desktop, feature = "live-bridge"))]
+    {
+        host = host.on_window_destroyed(|window| {
+            if window.label() == "main" {
+                window.state::<live_bridge::LiveBridgeState>().cleanup();
+            }
+        });
+    }
+
+    #[cfg(feature = "storage")]
+    let builder = builder.register_asynchronous_uri_scheme_protocol(
+        "tano-asset",
+        |context, request, responder| {
             let app = context.app_handle().clone();
-            #[cfg(desktop)]
+            #[cfg(all(desktop, feature = "ssh"))]
             let remote_opt = remote_session(&app.state::<AppState>());
-            #[cfg(desktop)]
+            #[cfg(all(desktop, feature = "ssh"))]
             if let Some(remote) = remote_opt {
                 tauri::async_runtime::spawn(async move {
                     let response = ssh::storage::remote_respond_asset(
@@ -301,6 +341,8 @@ pub fn configure_with_commands(
                 };
                 responder.respond(response);
             });
-        })
-        .invoke_handler(move |invoke| ipc::dispatch(invoke, commands, &extra))
+        },
+    );
+
+    host.configure_with_commands(builder, commands, extra)
 }

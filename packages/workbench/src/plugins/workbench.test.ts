@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
-import { parsePluginPackage, canonicalPluginJson, matchPluginFileExtension, type ExecutablePluginManifest } from '@tano/protocol';
+import { parsePluginPackage, canonicalPluginJson, matchPluginFileExtension, type ExecutablePluginManifest } from '@tano.page/protocol';
 import { documentOverviewPlugin } from './example';
 import {
   isPluginPreviewTab,

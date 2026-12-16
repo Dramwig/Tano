@@ -1,15 +1,123 @@
 {
+  "$schema": "../../../packages/protocol/manifest.schema.json",
   "manifestVersion": 2,
   "apiVersion": 1,
   "id": "task-insights",
   "name": "任务统计",
-  "version": "1.0.0",
-  "description": "使用 React 和 Chart.js 查看工作区任务统计，支持搜索、状态筛选与实时刷新。",
+  "version": "1.1.0",
+  "description": "搜索任务，按待办、进行中和已完成查看数量与明细。启用图表代码块后可查看分布图。",
   "objectTypes": [],
   "relationTypes": [],
-  "permissions": ["objects.read", "ui"],
+  "permissions": [
+    "objects.read",
+    "ui"
+  ],
   "networkOrigins": [],
   "nativeCommands": [],
-  "commands": [{ "id": "open", "label": "打开任务统计", "menus": ["workspace"] }],
-  "views": [{ "id": "dashboard", "label": "任务统计", "location": "tab" }]
+  "commands": [
+    {
+      "id": "open",
+      "label": "打开任务统计",
+      "menus": [
+        "workspace"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "dashboard",
+      "label": "任务统计",
+      "location": "tab"
+    }
+  ],
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": [
+    "web",
+    "desktop-local",
+    "desktop-online",
+    "mobile"
+  ],
+  "services": [
+    {
+      "name": "distribution",
+      "description": "把三个状态计数转换为柱形图配置",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "counts": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "counts"
+        ]
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "assistantTools": [
+    {
+      "name": "task_summary",
+      "label": "统计任务进度",
+      "effect": "read",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "includeArchived": {
+            "type": "boolean"
+          }
+        }
+      },
+      "description": "统计任务进度"
+    }
+  ],
+  "assistantContextProviders": [
+    {
+      "id": "progress",
+      "label": "任务统计",
+      "description": "查看任务统计摘要",
+      "maxBytes": 16000
+    }
+  ],
+  "activationEvents": [
+    "onCommand:open",
+    "onView:dashboard",
+    "onService:distribution",
+    "onAssistantTool:task_summary",
+    "onAssistantContext:progress"
+  ],
+  "usesServices": [
+    {
+      "pluginId": "charts",
+      "service": "render",
+      "optional": true
+    }
+  ]
 }

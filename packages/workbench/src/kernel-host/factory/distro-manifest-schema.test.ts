@@ -6,6 +6,11 @@ import {
   validateDistroManifest,
   type DistroManifest,
 } from './distro-manifest-schema';
+import {
+  createKernelDistroSandboxLoader,
+  createPluginV2DistroSandboxLoader,
+} from './sandbox-loader';
+import { KERNEL_ABI_VERSION } from '@tano.page/kernel';
 
 function baseManifest(): DistroManifest {
   return {
@@ -78,5 +83,127 @@ describe('distro-manifest', () => {
         isFeatureEnabled: () => true,
       }).map((entry) => entry.id),
     ).toEqual(['tano.first', 'tano.second', 'tano.web-only']);
+  });
+
+  it('validates domain, provides, enabledByDefault, optional requires, and sandboxLoader rules', () => {
+    const base = baseManifest();
+    const validLoader = createKernelDistroSandboxLoader({
+      id: 'sample.sandbox',
+      loadPackage: async () => ({
+        manifest: {
+          id: 'sample.sandbox',
+          version: '1.0.0',
+          abi: KERNEL_ABI_VERSION,
+          origin: 'factory',
+          domain: 'sandboxed',
+        },
+        worker: 'export default {}',
+      }),
+    });
+
+    const valid = validateDistroManifest({
+      ...base,
+      modules: [
+        {
+          id: 'tano.provider',
+          domain: 'trusted',
+          provides: ['editor.input-rules'],
+          requires: [{ name: 'tano.service.typeset.format', optional: true }],
+          enabledByDefault: true,
+        },
+        {
+          id: 'sample.sandbox',
+          origin: 'factory',
+          domain: 'sandboxed',
+          enabledByDefault: false,
+          sandboxLoader: validLoader,
+        },
+      ],
+    });
+    expect(valid.modules[0]?.provides).toEqual(['editor.input-rules']);
+    expect(valid.modules[1]?.domain).toBe('sandboxed');
+    expect(valid.modules[1]?.enabledByDefault).toBe(false);
+
+    // Sandboxed module without sandboxLoader is rejected.
+    expect(() =>
+      validateDistroManifest({
+        ...base,
+        modules: [{ id: 'sample.sandbox', domain: 'sandboxed' }],
+      }),
+    ).toThrow(/sandboxLoader/);
+
+    // Trusted module with sandboxLoader is rejected.
+    expect(() =>
+      validateDistroManifest({
+        ...base,
+        modules: [{ id: 'tano.trusted', domain: 'trusted', sandboxLoader: validLoader }],
+      }),
+    ).toThrow(/cannot declare sandboxLoader/);
+
+    // Invalid provides capability name or duplicates are rejected.
+    expect(() =>
+      validateDistroManifest({
+        ...base,
+        modules: [{ id: 'tano.bad-cap', provides: ['INVALID'] }],
+      }),
+    ).toThrow(/Invalid provides/);
+
+    expect(() =>
+      validateDistroManifest({
+        ...base,
+        modules: [{ id: 'tano.dup-cap', provides: ['demo.cap', 'demo.cap'] }],
+      }),
+    ).toThrow(/Invalid provides/);
+  });
+
+  it('lazily loads sandbox bundles, computes & locks SHA-256 digest, and rejects digest mismatch', async () => {
+    let calls = 0;
+    const samplePkg = {
+      packageVersion: 1 as const,
+      manifest: {
+        manifestVersion: 2 as const,
+        apiVersion: 1 as const,
+        id: 'demo-sandbox',
+        name: '演示沙箱',
+        version: '1.0.0',
+        description: '测试用沙箱模块',
+        objectTypes: [],
+        relationTypes: [],
+        permissions: [],
+        networkOrigins: [],
+        nativeCommands: [],
+        commands: [],
+        views: [],
+      },
+      source: 'export async function activate() {}',
+    };
+    const loader = createPluginV2DistroSandboxLoader({
+      id: 'demo-sandbox',
+      loadBundle: async () => {
+        calls++;
+        return { default: samplePkg };
+      },
+    });
+
+    expect(calls).toBe(0);
+    expect(loader.lockedDigest()).toBeUndefined();
+
+    const first = await loader.load();
+    expect(calls).toBe(1);
+    expect(first.digest).toMatch(/^[a-f0-9]{64}$/);
+    expect(loader.lockedDigest()).toBe(first.digest);
+
+    // Subsequent load uses cached/locked result without re-importing.
+    const second = await loader.load();
+    expect(calls).toBe(1);
+    expect(second.digest).toBe(first.digest);
+
+    // Pinned expectedDigest mismatch rejects.
+    const badPinned = createPluginV2DistroSandboxLoader({
+      id: 'demo-sandbox',
+      expectedDigest: '0'.repeat(64),
+      loadBundle: async () => ({ default: samplePkg }),
+    });
+    await expect(badPinned.load()).rejects.toThrow(/摘要校验失败/);
   });
 });

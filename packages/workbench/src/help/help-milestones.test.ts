@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { newMarkdownMilestones, planMilestones } from './help-milestones';
-import type { WorkspaceObject } from '@tano/protocol';
+import type { WorkspaceObject } from '@tano.page/protocol';
 
 it.each([
   ['heading', '## 一个标题'], ['bold', '**重点**'], ['italic', '*补充*'],

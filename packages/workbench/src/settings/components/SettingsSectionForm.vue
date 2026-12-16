@@ -2,8 +2,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { Plus, X } from 'lucide-vue-next';
-import { SETTING_STRING_LIST_MAX_ITEMS, type SettingPlatform } from '@tano/protocol';
+import { SETTING_STRING_LIST_MAX_ITEMS, type SettingPlatform } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
+import { settingHint } from '../setting-examples';
 import type { SettingsPageContext } from '../../runtime';
 import type {
   SettingsSectionDefinition,
@@ -69,6 +70,15 @@ const visibleDefinitions = computed(() => {
     return true;
   });
 });
+
+function rowHint(def: TrustedSettingDefinition) {
+  if (def.capabilityExample) return {
+    'data-tooltip': t(def.label),
+    'data-tooltip-example': def.capabilityExample,
+    'data-tooltip-placement': 'left',
+  };
+  return def.legacySearchId ? settingHint(def.legacySearchId) : {};
+}
 
 function readValue(def: TrustedSettingDefinition): unknown {
   void revision.value;
@@ -223,6 +233,7 @@ function removeStringListItem(def: TrustedSettingDefinition, index: number) {
           class="settings-row"
           :class="{ 'settings-row-stacked': def.type === 'text' || def.type === 'string-list' }"
           :data-settings-key="def.key"
+          v-bind="rowHint(def)"
         >
           <div class="settings-row-copy">
             <div class="settings-row-label-line">

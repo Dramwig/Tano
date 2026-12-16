@@ -10,8 +10,8 @@ import {
   type PluginPermission,
   type TanoPermissionCapabilityName,
   type WorkspacePluginPolicy,
-} from '@tano/protocol';
-import type { ApprovalPresenter } from '@tano/kernel';
+} from '@tano.page/protocol';
+import type { ApprovalPresenter } from '@tano.page/kernel';
 import {
   WORKSPACE_MODULE_TRUST_STORAGE_KEY,
   createWorkspaceModuleTrustStore,
@@ -98,7 +98,7 @@ export function migrationMarkerStorageKeyForPrincipal(principal: string): string
 }
 
 /**
- * Strictly maps legacy `manifest.permissions` to canonical `@tano/kernel` `tano.*` capabilities.
+ * Strictly maps legacy `manifest.permissions` to canonical `@tano.page/kernel` `tano.*` capabilities.
  * Returns `null` if ANY entry is unknown or malformed — uncertain authorizations are NEVER
  * migrated and NEVER silently widened; they default to unapproved until explicit kernel approval.
  */
@@ -138,7 +138,7 @@ function isValidGrantRecord(value: unknown): value is PluginKernelGrantRecord {
 
 /**
  * Evaluates whether installing or upgrading a Plugin V2 module requires showing the unified
- * `@tano/kernel` approval UI (`requestKernelPluginApproval`):
+ * `@tano.page/kernel` approval UI (`requestKernelPluginApproval`):
  *
  * - Exact `(scope, moduleId, contentHash)` already approved with `required ⊆ approved` -> no prompt.
  * - Collaborator-updated workspace plugin (`scope === 'workspace'` and `allowSelfUpgradeCarryover !== true`

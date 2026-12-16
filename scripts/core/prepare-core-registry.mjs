@@ -27,7 +27,7 @@ export async function prepareRegistry(root = repository, npmCli = process.env.np
     dirty: original.dirty, npmRegistry: config.npmRegistry, packages: [] };
   // Pack each staged package separately. Source package manifests remain private workspaces.
   for (const name of corePackages) {
-    const item = original.packages.find(item => item.name === `@tano/${name}`);
+    const item = original.packages.find(item => item.name === `@tano.page/${name}`);
     if (!item || item.version !== original.version || !/^[\w.-]+\.tgz$/.test(item.file))
       throw new Error(`Missing or invalid Core package ${name}`);
     const bytes = await readFile(join(source, item.file));
@@ -50,21 +50,26 @@ export async function prepareRegistry(root = repository, npmCli = process.env.np
       file, sha256: sha256(packedBytes), integrity: integrity(packedBytes) });
     await removeStage(stage);
   }
-  execFileSync('cargo', ['package', '--manifest-path', join(root, 'crates/tano-native/Cargo.toml'),
+  // Cargo resolves the unpublished host from the same workspace during packaging.
+  execFileSync('cargo', ['package', '--workspace', '--manifest-path', join(root, 'crates/Cargo.toml'),
     '--target-dir', join(out, 'native-target'), '--locked', '--no-verify', '--allow-dirty'],
   { cwd: root, stdio: 'inherit', windowsHide: true });
-  const nativeFile = `${config.nativePackage}-${original.version}.crate`;
-  await copyFile(join(out, 'native-target/package', nativeFile), join(out, nativeFile));
-  const nativeBytes = await readFile(join(out, nativeFile));
-  manifest.native = { name: config.nativePackage, version: original.version,
-    file: nativeFile, sha256: sha256(nativeBytes), registry: 'crates-io' };
+  for (const [key, name] of [['host', 'tano-host'], ['native', config.nativePackage]]) {
+    const file = `${name}-${original.version}.crate`;
+    await copyFile(join(out, 'native-target/package', file), join(out, file));
+    const bytes = await readFile(join(out, file));
+    const vcs = JSON.parse(execFileSync('tar', ['-xOzf', join(out, file),
+      `${name}-${original.version}/.cargo_vcs_info.json`], { encoding: 'utf8' }));
+    manifest.dirty ||= Boolean(vcs.git.dirty) || vcs.git.sha1 !== original.sourceCommit;
+    manifest[key] = { name, version: original.version, file, sha256: sha256(bytes), registry: 'crates-io' };
+  }
   // Refuse an export that changed while registry artifacts were being prepared.
   const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
   manifest.dirty ||= head !== original.sourceCommit ||
     Boolean(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim());
   const path = join(out, 'core-registry.json');
   await writeFile(path, JSON.stringify(manifest, null, 2) + '\n');
-  console.log(`Prepared six npm packages and one Rust crate: ${path}${manifest.dirty ? ' (development preview; not publishable)' : ''}`);
+  console.log(`Prepared ${corePackages.length} npm packages and two Rust crates: ${path}${manifest.dirty ? ' (development preview; not publishable)' : ''}`);
   return manifest;
 }
 

@@ -4,8 +4,8 @@ const { window, document } = useWindowContext();
 
 import { t } from '../../../i18n/i18n';
 import { computed, nextTick, ref, watch } from 'vue';
-import type { EditorSelectionContext } from '@tano/editor/document-model';
-import type { DocumentFeatures } from '@tano/editor/runtime';
+import type { EditorSelectionContext } from '@tano.page/editor/document-model';
+import type { DocumentFeatures } from '@tano.page/editor/runtime';
 import type { ToolbarMode } from '../../layout/toolbar-preference';
 import { toolbarModeLabels } from '../../layout/toolbar-preference';
 import type { ShortcutBindings } from '../../navigation/shortcuts';

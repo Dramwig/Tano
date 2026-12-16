@@ -3,9 +3,18 @@
   "id": "theme-layouts",
   "name": "页面风格集",
   "version": "1.0.0",
-  "description": "宽松卡片岛与窄版纸感两种布局；可与任意配色、图标混搭。",
+  "description": "宽松卡片岛与窄版纸感两种布局，保留当前配色、图标和形态。",
   "objectTypes": [],
   "relationTypes": [],
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": [
+    "desktop-local",
+    "desktop-online",
+    "web",
+    "mobile"
+  ],
   "appearance": {
     "version": 2,
     "layouts": [

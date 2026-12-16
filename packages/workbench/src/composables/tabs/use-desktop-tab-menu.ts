@@ -1,6 +1,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, type ComputedRef, type Ref } from 'vue';
 import { nativeInvoke as invoke } from '../../platform/native-bridge';
-import type { DocumentTab, useWorkspaceStore } from '../../stores/workspace';
+import type { DocumentTab } from '../../shell/contracts/workbench-session';
+import type { DesktopTabMenuStorePort } from '../../shell/contracts/workbench-store';
 import type { useWindowContext } from '../../windows/context';
 
 export type DesktopTabContextAction =
@@ -18,7 +19,7 @@ export type DesktopTabContextAction =
 export interface DesktopTabMenuOptions {
   paneId: () => string | undefined;
   canOpenDevtools: ComputedRef<boolean>;
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: DesktopTabMenuStorePort;
   windowContext: ReturnType<typeof useWindowContext>;
   tabList: Ref<HTMLElement | undefined>;
   blankTrack: Ref<HTMLElement | null>;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { CapabilityConfig, Disposer } from '@tano/kernel';
-import { TANO_DECLARATIVE_CAPABILITIES } from '@tano/protocol';
+import type { CapabilityConfig, Disposer } from '@tano.page/kernel';
+import { TANO_DECLARATIVE_CAPABILITIES } from '@tano.page/protocol';
 import type { PluginRuntimeState } from '../host';
 
 export interface DeclarativeContributionBindingRecord {
@@ -22,10 +22,10 @@ export interface PluginContributionBinder {
 /**
  * Binds `TANO_DECLARATIVE_CAPABILITIES` (`commands`, `views`, `codeBlockRenderers`,
  * `assistantExtensions`, `objectTypes`, `relationTypes`, `appearance`, `fileHandlers`,
- * `settingsSchema`) into the workbench plugin state projection via `@tano/kernel`
+ * `settingsSchema`) into the workbench plugin state projection via `@tano.page/kernel`
  * `CapabilityBinding.bind()` disposers.
  *
- * When a module stops, unloads, hot-reloads, or rolls back, `@tano/kernel` invokes every
+ * When a module stops, unloads, hot-reloads, or rolls back, `@tano.page/kernel` invokes every
  * returned disposer so all declarative and runtime-dynamic contributions (commands, views,
  * headers, decorations, statusBar, assistantTools, assistantContextProviders, uiBundles)
  * are deterministically withdrawn.

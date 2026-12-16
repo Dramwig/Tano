@@ -1,20 +1,13 @@
-import { canonicalPluginJson, parsePluginPackage, pluginPackageLimit } from '@tano/protocol';
-import type { PluginPackage, PluginPackageUsage, WorkspacePluginRule } from '@tano/protocol';
-import { assistantHash } from '../../assistant/context/hash';
+import { canonicalPluginJson, parsePluginPackage, pluginPackageLimit } from '@tano.page/protocol';
+import type { PluginPackage, WorkspacePluginRule } from '@tano.page/protocol';
+import { assistantHash } from '@tano.page/protocol/plugin-data';
+import { createApplicationStorage } from '../../platform/application-storage';
+import type { PluginPackageRepository } from '../../stores/ports/workspace-plugins-port';
 import { PluginCacheStorage } from '../runtime/cache-storage';
 
-export interface PluginPackageRepository {
-  load(workspaceId: string, integrity: string, signal: AbortSignal): Promise<string>;
-  publish(workspaceId: string, integrity: string, content: string): Promise<void>;
-  usage?(workspaceId: string): Promise<PluginPackageUsage>;
-  remove?(workspaceId: string, integrity: string): Promise<void>;
-}
+export type { PluginPackageRepository };
 export async function pluginIntegrity(pkg: PluginPackage) { return assistantHash(canonicalPluginJson(pkg)); }
-export function pluginApplicationStorage(): Pick<Storage, 'getItem' | 'setItem'> {
-  if (typeof localStorage !== 'undefined') return localStorage;
-  const memory = new Map<string, string>();
-  return { getItem: key => memory.get(key) ?? null, setItem: (key, value) => { memory.set(key, value); } };
-}
+export const pluginApplicationStorage = createApplicationStorage;
 
 export const PLUGIN_BINARY_ASSET_LIMIT = 1024 * 1024;
 export const PLUGIN_BINARY_ASSETS_TOTAL_LIMIT = 4 * 1024 * 1024;

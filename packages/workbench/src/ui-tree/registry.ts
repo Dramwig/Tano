@@ -21,7 +21,7 @@ import {
   type UiQueryResponse,
   type UiTreeCapabilities,
   type UiTreeNode,
-} from '@tano/protocol/ui-tree';
+} from '@tano.page/protocol/ui-tree';
 import { UiNodeLiveRegistry } from './vue/live-registry';
 import type { UiLiveRegistryLike } from './vue/types';
 
@@ -248,8 +248,12 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
         let hasMore = node.hasMore;
 
         if (mounted.length) {
-          // Only eagerly expand mounted subtree providers when explicitly inspecting that node or its subtree.
-          if (expandTargetId === node.id || (expandTargetId && expandTargetId.startsWith(`${node.id}:`))) {
+          // Expand mounted subtree providers when explicitly inspecting that node/subtree or running ui.query.
+          if (
+            expandLazyAria ||
+            expandTargetId === node.id ||
+            (expandTargetId && expandTargetId.startsWith(`${node.id}:`))
+          ) {
             for (const provider of mounted) {
               try {
                 const extra = await withTimeout(provider.provideChildren(node.id, node), PROVIDER_TIMEOUT_MS);

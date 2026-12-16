@@ -1,21 +1,22 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
-import { referenceUrl } from '@tano/protocol';
-import { DemoAdapter } from '../workspace/adapter';
-import { BrowserPersonalPlans } from '../plans/personal-plans';
+import { referenceUrl } from '@tano.page/protocol';
+import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
+import { BrowserPersonalPlans } from '@tano.page/distro-docs/plans/personal-plans';
 import { configureWorkbench } from '../runtime';
-import { createWorkspaceObjectsRuntime } from '../objects/runtime';
-import { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
-import { useWorkspaceStore } from '../stores/workspace';
-import { usePlanStore } from '../stores/plans';
-import { createDataTableController } from '../data-tables/data-table-controller';
-import { useSuggestionStore } from '../suggestions/store';
-import { useAssistantStore } from '../assistant/store';
-import { demoAssistantTransport } from '../assistant/transport';
+import { createWorkspaceObjectsRuntime } from '@tano.page/distro-docs/objects/runtime';
+import { createWorkspaceAssistantBridge } from '@tano.page/distro-docs/assistant/context/workspace-bridge';
+import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { usePlanStore } from '@tano.page/distro-docs/stores/plans';
+import { createDataTableController } from '@tano.page/distro-docs/data-tables/data-table-controller';
+import { useSuggestionStore } from '@tano.page/distro-docs/suggestions/store';
+import { useAssistantStore } from '@tano.page/distro-docs/assistant/store';
+import { demoAssistantTransport } from '@tano.page/distro-docs/assistant/transport';
 import { helpChecklistKey, readHelpCompleted, recordHelpCompleted } from './help-checklist';
 import { markdownMilestones } from './help-milestones';
-import * as documentLinks from '@tano/editor/document-links';
+import * as documentLinks from '@tano.page/editor/document-links';
+import { loadTemplates, saveTemplate, writeTemplateFiles } from '@tano.page/distro-docs/templates/workspace-templates';
 
 let pinia: ReturnType<typeof createPinia>;
 let adapter: DemoAdapter;
@@ -38,6 +39,7 @@ async function workspace() {
   const store = useWorkspaceStore();
   store.attachObjectsRuntime(createWorkspaceObjectsRuntime());
   store.attachAssistantBridge(createWorkspaceAssistantBridge);
+  store.attachTemplatesRuntime({ loadTemplates, saveTemplate, writeTemplateFiles });
   await store.openWorkspace();
   const file = (path: string) => store.workspace!.files.find(item => item.path === path)!;
   return { store, file };

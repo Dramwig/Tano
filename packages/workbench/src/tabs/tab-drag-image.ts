@@ -1,4 +1,4 @@
-import { ownerWindow } from '@tano/editor/dom-realm';
+import { ownerWindow } from '@tano.page/editor/dom-realm';
 // A prepainted bitmap is independent of WebView's DOM drag-snapshot timing.
 // It is shown by the native overlay outside the window, so it must look like
 // the in-window `.desktop-tab-drag-preview` card: fully rounded, hairline

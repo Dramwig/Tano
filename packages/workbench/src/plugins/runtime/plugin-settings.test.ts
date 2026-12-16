@@ -7,7 +7,7 @@ import {
   validatePluginSettingsAgainstSchema,
   type ExecutablePluginManifest,
   type Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { PluginExecutionHost } from '../host';
 import type { LegacyMockPluginSandbox as PluginSandbox } from '../kernel/plugin-sandbox-executor';
 import type { InstalledObjectPlugin } from '../workspace-plugins';

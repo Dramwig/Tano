@@ -1,13 +1,19 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, ref } from 'vue';
+import { computed, getCurrentInstance, inject, onBeforeUnmount, ref } from 'vue';
+import { getActivePinia, type Pinia } from 'pinia';
 import { ArrowUpRight, BookOpen, Check, Copy, Github, Globe, MessageCircle, ScrollText } from 'lucide-vue-next';
-import { openExternalUrl } from '../../files/attachments';
+import { openExternalUrl } from '../../platform/native-bridge';
 import { helpDocumentationUrl } from '../../help/help-content';
 import { t, uiLocale } from '../../i18n/i18n';
+import { useWorkbenchContributions } from '../../shell/contributions/registry';
 import { useWindowContext } from '../../windows/context';
-import UpdatePanel from '../../updates/components/UpdatePanel.vue';
-import { advisoryNeedsAttention } from '../../updates/update-view';
 import { settingsPanelContextKey } from './settings-context';
+
+const activePinia =
+  (getCurrentInstance()?.appContext.config.globalProperties.$pinia as Pinia | undefined) ??
+  getActivePinia();
+const contributions = activePinia ? useWorkbenchContributions(activePinia) : undefined;
+const updatePanelComponent = computed(() => contributions?.get('regions', 'settings-update-panel')?.component);
 
 const aboutProps = defineProps<{ hideDeveloperMode?: boolean }>();
 const { window } = useWindowContext();
@@ -17,7 +23,10 @@ const { props, showDeveloperMode, developerModeDescription } = ctx;
 
 /** Only the desktop shell ships a native updater; web and mobile show server verdicts only. */
 const hasUpdater = computed(() => props.native && !props.mobile);
-const showUpdates = computed(() => hasUpdater.value || advisoryNeedsAttention(props.updateAdvisory?.current));
+const showUpdates = computed(() => {
+  const advisory = props.updateAdvisory?.current;
+  return hasUpdater.value || (!!advisory && (advisory.status !== 'supported' || !!advisory.serverOutdated));
+});
 const editionLabel = computed(() =>
   props.mode === 'demo' ? t('浏览器演示版')
     : props.mode === 'web' ? t('网页版')
@@ -110,7 +119,13 @@ onBeforeUnmount(() => clearTimeout(versionCopiedTimer));
       <h3 id="settings-about-updates">{{ t('版本与更新') }}</h3>
       <div class="settings-about-update">
         <slot name="update-panel">
-          <UpdatePanel :version="props.version" :updater="hasUpdater" :advisory="props.updateAdvisory" />
+          <component
+            :is="updatePanelComponent"
+            v-if="updatePanelComponent"
+            :version="props.version"
+            :updater="hasUpdater"
+            :advisory="props.updateAdvisory"
+          />
         </slot>
       </div>
     </section>

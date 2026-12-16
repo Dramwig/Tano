@@ -1,11 +1,11 @@
-import { objectTypeRegistry, parsePluginCatalog, parsePluginPackage, type PluginCatalogRelease, type Workspace, type WorkspaceAdapter } from '@tano/protocol';
+import { objectTypeRegistry, parsePluginCatalog, parsePluginPackage, type PluginCatalogRelease, type Workspace, type WorkspaceAdapter } from '@tano.page/protocol';
 import { WorkspacePluginHost, type InstalledObjectPlugin, type PluginChange } from './workspace-plugins';
 import { PluginExecutionHost, type PluginAccess, type PluginRuntimeServices, type PluginRuntimeState } from './host';
 import { PluginDevelopmentRunner, type PluginDevelopmentState } from './catalog/development';
 import { PluginPackageCache } from './catalog/packages';
 import { canManageWorkspacePlugins } from './catalog/policy';
 import { verifyCatalogPackage } from './catalog/catalog';
-import { systemPluginIds } from './system';
+import { factorySandboxPluginIds, systemPluginIds } from './system';
 
 export interface WorkspacePluginRuntimeHost {
   adapter: WorkspaceAdapter;
@@ -28,7 +28,13 @@ export class WorkspacePluginRuntime {
   readonly developer: PluginDevelopmentRunner;
   private developmentState: PluginDevelopmentState = { pluginId: '', active: false, message: '' };
   constructor(private readonly host: WorkspacePluginRuntimeHost) {
-    this.policy = new WorkspacePluginHost(objectTypeRegistry, undefined, host.services?.principal, systemPluginIds);
+    this.policy = new WorkspacePluginHost(
+      objectTypeRegistry,
+      undefined,
+      host.services?.principal,
+      systemPluginIds,
+      factorySandboxPluginIds,
+    );
     this.executor = new PluginExecutionHost({ call: host.call }, host.changed, host.services);
     this.developer = new PluginDevelopmentRunner({
       snapshot: (id) => {
@@ -113,7 +119,7 @@ export class WorkspacePluginRuntime {
     });
   }
   /**
-   * Evaluates and presents plugin approval through the unified `@tano/kernel` approval UI
+   * Evaluates and presents plugin approval through the unified `@tano.page/kernel` approval UI
    * (`requestKernelPluginApproval` -> `kernel-host/kernel/approval.ts`), skipping re-approval
    * for non-widening upgrades while prompting for new installs, widened capabilities, or
    * collaborator-updated workspace plugins.

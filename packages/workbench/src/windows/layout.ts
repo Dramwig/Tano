@@ -1,4 +1,4 @@
-import type { WorkspaceLayout } from '@tano/protocol';
+import type { WorkspaceLayout } from '@tano.page/protocol';
 import { dockLayout, layoutPanes, mapLayout, newPane, type PaneDrop } from '../shell/layout/pane-layout';
 
 export interface WindowLayout {

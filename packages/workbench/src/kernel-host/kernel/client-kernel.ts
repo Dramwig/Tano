@@ -1,15 +1,40 @@
 // SPDX-License-Identifier: Apache-2.0
-import { AGENT_SUITE_ID, createKernel, type ModuleApproval, type RecoveryCopy } from '@tano/kernel';
-import type { WindowControls } from '@tano/kernel/dom';
-import type { WorkspaceAdapter } from '@tano/protocol';
+import { AGENT_SUITE_ID, createKernel, type ModuleApproval, type ModuleContext, type RecoveryCopy, type SandboxExecutor, type SandboxedModulePackage } from '@tano.page/kernel';
+import type { WindowControls } from '@tano.page/kernel/dom';
+import type { Workspace, WorkspaceAdapter } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 import type { Pinia } from 'pinia';
 import type { WorkbenchKernelBridge } from '../../runtime';
-import { useWorkspaceStore } from '../../stores/workspace';
-import { factoryAgentChat } from '../agent-chat';
+import type { OpenDocument } from '../../shell/contracts/workbench-session';
+import { useWorkbenchStore } from '../../shell/contracts/workbench-store';
 import { factoryAgentSuite } from '../agent-suite';
-import { createClientConversation } from '../sandbox-workbench/conversation';
 import { createSandboxWorkbench } from '../sandbox-workbench';
+
+export interface ClientConversationHost {
+  wrapExecutor(executor: SandboxExecutor): SandboxExecutor;
+  provide(ctx: ModuleContext, pinia: Pinia): void;
+  dispose?(): void;
+}
+
+export type ClientConversationFactory = (
+  doc: Document,
+  enable: () => Promise<void>,
+  restore: () => Promise<void>,
+) => ClientConversationHost;
+
+let defaultConversationFactory: ClientConversationFactory | undefined;
+
+export function registerDefaultConversationFactory(factory: ClientConversationFactory): void {
+  defaultConversationFactory = factory;
+}
+
+function createNoopConversation(): ClientConversationHost {
+  return {
+    wrapExecutor: (executor) => executor,
+    provide: () => {},
+    dispose: () => {},
+  };
+}
 import { createApprovalPresenter } from './approval';
 import { checkSandboxModule } from './preflight';
 import { createKernelRepository } from './repository';
@@ -21,24 +46,26 @@ export function createClientKernel(
   native: boolean,
   recoveryCopy: Partial<RecoveryCopy>,
   desktopWindow?: WindowControls,
+  factorySeeds: readonly SandboxedModulePackage[] = [],
 ) {
   const restoreAgent = createFactoryAgentRestore(() => kernel.restoreFactoryAgent(), (message, succeeded) => {
     chrome.onNotice({ kind: succeeded ? 'factory-agent-restored' : 'sandbox-failure', id: AGENT_SUITE_ID, message });
   });
   const chrome = createKernelHostChrome(document, restoreAgent);
   const workbenchContributions = createSandboxWorkbench(document);
-  const conversation = createClientConversation(document, async () => {
+  const conversation = (defaultConversationFactory ?? createNoopConversation)(document, async () => {
     const result = await kernel.enableFactorySeed('agent.chat');
     if (!result.ok) throw new Error(result.error);
   }, () => kernel.disableFactorySeed('agent.chat'));
   let workspaceApprovalGate: ((request: ModuleApproval) => boolean) | undefined;
   const presentApproval = createApprovalPresenter();
+  const repository = createKernelRepository();
   const kernel = createKernel({
     recoveryCopy,
     protectedModuleIds: ['tano.workbench'],
     sandboxExecutor: conversation.wrapExecutor(workbenchContributions.wrapExecutor(clientSandboxExecutor)),
-    factoryAgentSuite, factorySeeds: [factoryAgentChat],
-    ...createKernelRepository(),
+    factoryAgentSuite, factorySeeds,
+    ...repository,
     approve: async (request, signal) => {
       if (workspaceApprovalGate?.(request)) return true;
       return presentApproval(request, signal);
@@ -54,8 +81,30 @@ export function createClientKernel(
     onTakeover: manifest => chrome.onTakeover(Boolean(manifest)),
     onNotice: chrome.onNotice,
   });
-  const { inspect, inspectSummary, stage, install, rollback, exitTakeover, harness, rollbackAgentSuite } = kernel;
-  const bridge: WorkbenchKernelBridge = { inspect, inspectSummary, stage, install, rollback, exitTakeover, harness, rollbackAgentSuite };
+  const {
+    inspect,
+    inspectSummary,
+    stage,
+    install,
+    rollback,
+    exitTakeover,
+    harness,
+    rollbackAgentSuite,
+    enableFactorySeed,
+    disableFactorySeed,
+  } = kernel;
+  const bridge: WorkbenchKernelBridge = {
+    inspect,
+    inspectSummary,
+    stage,
+    install,
+    rollback,
+    exitTakeover,
+    harness,
+    rollbackAgentSuite,
+    enableFactorySeed,
+    disableFactorySeed,
+  };
   return {
     kernel, bridge, workbenchContributions, conversation, chrome,
     setWorkspaceApprovalGate(gate: ((request: ModuleApproval) => boolean) | undefined) {
@@ -64,17 +113,32 @@ export function createClientKernel(
     workspaceSource(pinia: Pinia, adapter: WorkspaceAdapter) {
       return {
         adapter,
-        workspace: () => useWorkspaceStore(pinia).workspace,
+        workspace: () => useWorkbenchStore<{ workspace: Workspace | null }>(pinia).workspace,
         hasUnsavedChanges(id: string) {
-          const doc = useWorkspaceStore(pinia).documents.find(document => document.id === id);
+          const doc = useWorkbenchStore<{ documents: readonly OpenDocument[] }>(pinia).documents.find(
+            document => document.id === id,
+          );
           return Boolean(doc && (doc.content !== doc.base.content || doc.conflict || doc.missing));
         },
       };
     },
-    restore(factoryOnly = false) {
-      void kernel.restoreAfterBoot(factoryOnly).catch(error => chrome.onNotice({
-        kind: 'sandbox-failure', id: 'kernel', message: error instanceof Error ? error.message : String(error),
-      }));
+    hasPersistedModuleState(id: string): boolean {
+      return Boolean(
+        repository.moduleStore.isDisabled?.(id) ||
+          repository.moduleStore.selectsFactory?.(id) ||
+          repository.moduleStore.history(id).length > 0,
+      );
+    },
+    isFactorySeedDisabled(id: string): boolean {
+      return Boolean(repository.moduleStore.isDisabled?.(id));
+    },
+    restore(factoryOnly = false, onRestored?: () => void | Promise<void>) {
+      void kernel
+        .restoreAfterBoot(factoryOnly)
+        .then(() => onRestored?.())
+        .catch(error => chrome.onNotice({
+          kind: 'sandbox-failure', id: 'kernel', message: error instanceof Error ? error.message : String(error),
+        }));
     },
   };
 }

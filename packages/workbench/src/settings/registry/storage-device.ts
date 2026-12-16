@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { SettingType } from '@tano/protocol';
+import type { SettingType } from '@tano.page/protocol';
 import type {
   SettingsChangeSource,
   SettingsRegistry,

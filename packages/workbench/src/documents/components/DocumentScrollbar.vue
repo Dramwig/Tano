@@ -4,9 +4,9 @@
  * elsewhere (document panes, data tables, metadata panel) with a label and a
  * keyboard-focusable track. The bars live inside the scroll element, so this
  * component renders nothing itself. Behaviour and styling live in
- * @tano/editor/overlay-scrollbar and styles/scrollbars.css.
+ * @tano.page/editor/overlay-scrollbar and styles/scrollbars.css.
  */
-import { createOverlayScrollbar } from '@tano/editor/overlay-scrollbar';
+import { createOverlayScrollbar } from '@tano.page/editor/overlay-scrollbar';
 import { t } from '../../i18n/i18n';
 import { watch } from 'vue';
 

@@ -6,7 +6,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import sharp from 'sharp';
-import { protocol, verifyPlugin } from '../plugin/plugin-build.mjs';
+import { buildAppearance } from './build-appearance.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const version = '13.0.0', commit = '866d4f48701ba71e39d309e9e519bcf2eaf1c3e2';
@@ -96,18 +96,28 @@ try {
   // Do not carry unused alternate artwork into the installable package.
   const used = new Set([theme.file, theme.folder, theme.folderExpanded, ...['fileNames','fileExtensions','folderNames','folderNamesExpanded'].flatMap(field => Object.values(theme[field]))]);
   for (const id of Object.keys(icons)) if (!used.has(id)) delete icons[id];
-  const { externalizeHeavyIconAssets, parsePluginPackage } = await protocol();
-  const manifest = { manifestVersion: 1, id: 'vscode-icons', name: 'vscode-icons 文件图标', version: '1.0.0',
-    description: `vscode-icons ${version} 的同页独立适配版（非官方）。经典彩色文件与文件夹图标，支持展开与深浅色变体，离线可用，无脚本权限。图标：CC BY-SA 4.0，品牌图标保留各自权利；适配代码：MIT。`,
+  // Fill host associations without replacing upstream matches.
+  const ext = theme.fileExtensions;
+  ext['table.json'] ??= ext.csv;
+  ext['tar.gz'] ??= ext.gz;
+  theme.fileNames['.env'] ??= ext.env;
+  theme.fileNames['readme.markdown'] ??= theme.fileNames['readme.md'] ?? ext.md;
+  ext.rtf ??= ext.txt;
+  ext.htm ??= ext.html;
+  ext.cmd ??= ext.bat;
+  theme.fileNames['readme.md'] ??= ext.md;
+  theme.fileNames.makefile ??= ext.mk;
+  const manifest = { manifestVersion: 1, id: 'vscode-icons', name: 'vscode-icons 文件图标', version: '1.1.0',
+    engines: { tano: '>=0.20.0' }, platforms: ['desktop-local', 'desktop-online', 'web', 'mobile'],
+    description: `vscode-icons ${version} 的同页独立适配版（非官方）。经典彩色文件与文件夹图标，支持展开与深浅色变体，离线可用，无脚本权限。图标：CC BY-SA 4.0，品牌图标保留各自权利；同页适配代码：Apache-2.0。`,
     objectTypes: [], relationTypes: [], appearance: { version: 2, icons: [theme] } };
-  const pkg = externalizeHeavyIconAssets(parsePluginPackage(JSON.stringify({ packageVersion: 1, manifest })));
-  const { canonical, integrity } = await verifyPlugin(JSON.stringify(pkg));
   await mkdir(target, { recursive: true });
   await writeFile(join(target, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  await writeFile(join(target, 'vscode-icons-1.0.0.tano-plugin.json'), canonical + '\n');
+  const { canonical, integrity } = await buildAppearance('vscode-icons');
   await writeFile(join(target, 'LICENSE'), license);
-  await writeFile(join(target, 'CC-BY-SA-4.0.txt'), await readFile(join(root, 'packages/workbench/src/assets/covers/CC-BY-SA-4.0.txt'), 'utf8'));
+  await writeFile(join(target, 'CC-BY-SA-4.0.txt'), await readFile(join(root, 'packages/distro-docs/src/assets/covers/CC-BY-SA-4.0.txt'), 'utf8'));
   await writeFile(join(target, 'NOTICE.txt'), artworkNotice + '\n');
+  await writeFile(join(target, 'THIRD_PARTY_NOTICES.txt'), artworkNotice + '\n\n' + await readFile(join(target, 'CC-BY-SA-4.0.txt'), 'utf8'));
   await writeFile(join(target, 'upstream.json'), JSON.stringify({ version, commit, url, archiveSha256: archiveHash,
     rendering: `${rasterSize}×${rasterSize} PNG, ${paletteColors}-color palette, no dithering`, artworkLicense: 'CC-BY-SA-4.0; branded artwork retains its respective licenses',
     excludedArtwork: ['file_type_xposed.svg'], icons: Object.keys(icons).length,

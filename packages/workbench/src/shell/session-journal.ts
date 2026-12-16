@@ -1,4 +1,4 @@
-import type { WorkspaceSession } from '@tano/protocol';
+import type { WorkspaceSession } from '@tano.page/protocol';
 
 /**
  * Persist the first recovery snapshot immediately, then coalesce pending snapshots

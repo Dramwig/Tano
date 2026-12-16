@@ -21,6 +21,8 @@ Tano 是一个以真实文件为内容源、让人与 Agent 在同一页工作�
 | --- | --- |
 | [Workspace Contract v1](../../architecture/workspace-contract.md) | File、Object、View、稳定身份、来源和冲突规则 |
 | [产品方向：File-Native Workspace](../../architecture/product-strategy.md) | 产品定位、竞争边界、当前状态和交付顺序 |
+| [ADR 0003：通用工作台底座](../../architecture/workbench-platform.md) | 分层、可选工作区与发行版契约 |
+| [W3.5 执行计划](../../development/workbench-module-composition.md) | 动态模块依赖、能力事件与发行版组合的逐项实施和验收 |
 | [Cloud Extension API (EN)](../../architecture/cloud-extension.md) | 可选云端扩展契约与双仓库边界 |
 | [Git 与版本历史](../../architecture/git.md) | 本地 Git 查看与云端历史边界 |
 | [工作区同步与 Git 后端](../../architecture/git-sync.md) | 工作区同步架构与 Git 后端 |
@@ -41,8 +43,11 @@ Tano 是一个以真实文件为内容源、让人与 Agent 在同一页工作�
 
 ## 插件体系（`plugins/`）
 
+插件是 Plugin V2 作者格式的沙箱域模块，不是与内核并列的另一套体系。设计功能前先读 ADR 0001/0002；执行域判断规则与常见误判见第一方模块开发提示词。
+
 | 文档 | 主题 |
 | --- | --- |
+| [第一方模块开发提示词](../../plugins/first-party-plugin-prompts.md) | 模块化设计规则、反模式、现状缺口与各模块任务提示词 |
 | [插件开发与工作区管理](../../plugins/plugins.md) | 跨端插件、管理员规则、SDK 与开发工具 |
 | [插件 API v1 参考与迁移](../../plugins/plugin-api.md) | SDK 方法、Vue/React 模板、兼容性与迁移 |
 | [插件目录与发布](../../plugins/plugin-catalog.md) | 在线投稿审核、自托管目录、版本与撤回 |
@@ -74,6 +79,7 @@ Tano 是一个以真实文件为内容源、让人与 Agent 在同一页工作�
 | 文档 | 主题 |
 | --- | --- |
 | [功能开关](../../development/feature-gating.zh.md) ([EN](../../development/feature-gating.md)) | `dev`/`stable` 功能开关与生命周期 |
+| [在 Tano 上构建](../../development/building-on-tano.md) | 公开底座 API（`0.1.0`）、贡献点、发行版清单与 `create-tano-app` 模板 |
 | [分支与集成策略 (EN)](../../development/branching.md) | `--no-ff` 合并规范与分支流程 |
 | [本地验证与手动 Actions (EN)](../../development/local-validation.md) | 本地验证矩阵与缓存清理规则 |
 | [手机与平板开发 (EN)](../../development/mobile.md) | Android、iPhone/iPad、响应式布局与本机验证 |

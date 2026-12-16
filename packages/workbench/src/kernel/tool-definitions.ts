@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { AssistantRequest } from '@tano/protocol';
+import type { AssistantRequest } from '@tano.page/protocol';
 
 const noArgs = { type: 'object', additionalProperties: false, properties: {}, required: [] };
 const stringArg = (name: string, description: string) => ({

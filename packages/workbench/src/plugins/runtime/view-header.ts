@@ -1,5 +1,5 @@
-import { pluginRecord, type PluginJson } from '@tano/protocol';
-import type { PluginViewHeader } from '@tano/protocol/plugin-sdk';
+import { pluginRecord, type PluginJson } from '@tano.page/protocol';
+import type { PluginViewHeader } from '@tano.page/protocol/plugin-sdk';
 import type { PluginRuntimeState } from '../host';
 export type { PluginViewHeader };
 export function parseViewHeader(value: PluginJson): PluginViewHeader {

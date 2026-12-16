@@ -23,7 +23,7 @@ it('selects another port without stopping the existing listener and keeps Tauri 
     const config = desktopDevConfig(port);
     expect(new URL(config.build.devUrl).port).toBe(String(port));
     expect(config.build.beforeDevCommand).toContain(`--host 127.0.0.1 --port ${port}`);
-    expect(config.build.beforeDevCommand).toContain('npm run build -w @tano/mcp');
+    expect(config.build.beforeDevCommand).toContain('npm run build -w @tano.page/mcp');
   } finally {
     await new Promise((resolve, reject) =>
       listener.close((error) => (error ? reject(error) : resolve())),

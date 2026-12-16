@@ -1,4 +1,5 @@
-import type { TanoPluginApi } from '@tano/workbench/plugin-sdk';
+import { isPlanCompleted } from '@tano.page/protocol';
+import type { TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 
 export const statuses = ['待办', '进行中', '已完成'] as const;
 export type Filters = { query: string; includeArchived: boolean };
@@ -6,7 +7,7 @@ export type Summary = {
   loaded: number; total: number | null; truncated: boolean; skipped: number;
   counts: number[]; rows: { id: string; title: string; status: number }[];
 };
-export type DashboardState = Summary & Filters & { loading: boolean; error: string };
+export type DashboardState = Summary & Filters & { chart?: string; loading: boolean; error: string };
 export const emptySummary = (): Summary => ({ loaded: 0, total: null, truncated: false, skipped: 0, counts: [0, 0, 0], rows: [] });
 
 /** Keep the full count in the Worker and send only a bounded preview to the UI. */
@@ -24,7 +25,10 @@ export async function summarize(tano: Pick<TanoPluginApi, 'objects'>, filters: F
     for (const { object } of page.items) {
       if (seen.has(object.id)) throw new Error('分页结果包含重复任务，请刷新重试。');
       seen.add(object.id); result.loaded++;
-      const status = object.properties.completed === true ? 2 : object.properties.kanbanLane === 'doing' ? 1 : 0;
+      const statusName = String(object.properties.status ?? '').trim().toLowerCase();
+      const doing = statusName ? ['doing', 'in-progress', 'in_progress', '进行中'].includes(statusName)
+        : object.properties.kanbanLane === 'doing';
+      const status = isPlanCompleted(object) ? 2 : doing ? 1 : 0;
       result.counts[status]++;
       if (previews[status]++ < 20) result.rows.push({ id: object.id, title: object.name, status });
     }
@@ -36,4 +40,24 @@ export async function summarize(tano: Pick<TanoPluginApi, 'objects'>, filters: F
   }
   result.truncated = true;
   return result;
+}
+
+export function distribution(counts: unknown) {
+  if (!Array.isArray(counts) || counts.length !== 3 || !counts.every(n => Number.isSafeInteger(n) && n >= 0)) {
+    throw new Error('请提供三个非负整数');
+  }
+  return { type: 'bar', labels: [...statuses], series: [{ name: '任务数', data: counts as number[] }] };
+}
+
+export async function renderDistribution(tano: TanoPluginApi, counts: number[], theme: 'dark' | 'light') {
+  try {
+    if (!await tano.services.available('charts', 'render')) return '';
+    const { dataUrl } = await tano.services.call<{ dataUrl: string }>('charts', 'render', {
+      spec: distribution(counts), format: 'svg', width: 720, height: 260, theme,
+    });
+    // Treat the provider result as an image only. Never insert SVG markup into the view.
+    return typeof dataUrl === 'string' && /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+=*$/.test(dataUrl) ? dataUrl : '';
+  } catch {
+    return ''; // The provider may have stopped after the availability check.
+  }
 }

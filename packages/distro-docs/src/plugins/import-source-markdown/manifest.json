@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../packages/protocol/manifest.schema.json",
+  "manifestVersion": 2,
+  "apiVersion": 1,
+  "id": "import-source-markdown",
+  "name": "Markdown 与知识库导入来源",
+  "version": "1.0.0",
+  "description": "支持 Markdown 文件夹、Obsidian 仓库或 ZIP、Notion 导出 ZIP 转换为工作区文档与附件。",
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": ["web", "desktop-local", "desktop-online", "mobile"],
+  "objectTypes": [],
+  "relationTypes": [],
+  "permissions": [],
+  "networkOrigins": [],
+  "nativeCommands": [],
+  "commands": [],
+  "views": [],
+  "activationEvents": [
+    "onService:import.source"
+  ],
+  "services": [
+    {
+      "name": "import.source",
+      "description": "Markdown 文件夹、Obsidian 仓库/ZIP 与 Notion 导出 ZIP 的纯转换来源服务。"
+    }
+  ],
+  "usesServices": [
+    {
+      "pluginId": "import",
+      "service": "pipeline",
+      "optional": true
+    }
+  ]
+}

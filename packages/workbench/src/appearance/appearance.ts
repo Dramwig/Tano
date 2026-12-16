@@ -1,9 +1,14 @@
 import { shallowRef } from 'vue';
-import { parsePluginAppearance, type ColorThemeDefinition, type LayoutThemeDefinition, type ShapeThemeDefinition } from '@tano/protocol';
+import {
+  parsePluginAppearance,
+  type ColorThemeDefinition,
+  type FileIconTheme,
+  type LayoutThemeDefinition,
+  type ShapeThemeDefinition,
+} from '@tano.page/protocol';
 import { builtinColors } from './builtin-colors';
-import { FileIconRegistry } from '../file-icons/registry';
 import { applyAppearance, fixedColorMode, parseThemePreference, type ThemePreference } from './theme';
-import type { InstalledObjectPlugin } from '../plugins/workspace-plugins';
+import type { InstalledObjectPlugin } from '../stores/ports/workspace-plugins-port';
 
 export const appearanceKinds = ['color', 'icons', 'layout', 'material', 'shape'] as const;
 /** Kinds a theme plugin may set. Materials are drawn by the host, so plugins cannot contribute or reference them. */
@@ -120,6 +125,11 @@ function readChoices(value: unknown): Record<AppearanceKind, string> | undefined
   return Object.fromEntries(appearanceKinds.map(kind => [kind, typeof input[kind] === 'string' ? input[kind] : builtinDefault])) as Record<AppearanceKind, string>;
 }
 
+export interface AppearanceIconRegistry {
+  register(theme: FileIconTheme): () => void;
+  select(id: string): void;
+}
+
 /** Preferences are global per user on this device and apply across all workspaces. */
 export class AppearanceController {
   readonly state = shallowRef<AppearanceSnapshot>(initial());
@@ -129,7 +139,7 @@ export class AppearanceController {
   private layouts = new Map<string, LayoutThemeDefinition>();
   private shapes = new Map<string, ShapeThemeDefinition>();
   private memory = new Map<string, unknown>();
-  constructor(readonly registry: FileIconRegistry, private principal = 'device',
+  constructor(readonly registry: AppearanceIconRegistry, private principal = 'device',
     private storage?: AppearanceStorage,
     private apply = applyAppearance,
     private builtins: AppearanceBuiltins = builtinAppearance) {}

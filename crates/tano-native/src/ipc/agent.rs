@@ -10,7 +10,7 @@ pub(crate) async fn open_workspace_terminal(
     if cfg!(mobile) {
         return Err(NativeError::PlatformUnavailable("请在电脑端打开工作区终端").into());
     }
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_workspace_session(&workspace_id, &app.state::<AppState>())?
     {
         return crate::ssh::remote_terminal::open_remote_terminal(
@@ -37,7 +37,7 @@ pub(crate) async fn agent_setup(
             NativeError::PlatformUnavailable("本机 MCP 仅在桌面提供，请在电脑端使用").into(),
         );
     }
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_workspace_session(&workspace_id, &app.state::<AppState>())?
     {
         let (_, exists) = crate::ssh::remote_mcp::locate_local_mcp_script(&app)?;
@@ -115,7 +115,7 @@ pub(crate) async fn agent_changes(
     selected: Option<String>,
     app: tauri::AppHandle,
 ) -> Result<Vec<agent::Change>, String> {
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) = crate::remote_workspace_session(&workspace_id, &app.state::<AppState>())?
     {
         return crate::ssh::remote_mcp::read_remote_agent_changes(

@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import activate from './main';
 import { chunkSize, createMarkdown, emptyScene, sceneInMarkdown, type BoardState } from './model';
-import type { PluginDocument, PluginJson, TanoPluginApi } from '@tano/workbench/plugin-sdk';
+import type { PluginDocument, PluginJson, TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 
 async function fixture() {
   const documents = new Map<string, PluginDocument>();

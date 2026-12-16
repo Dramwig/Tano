@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from 'vitest';
-import type { WorkspaceLayout } from '@tano/protocol';
+import type { WorkspaceLayout } from '@tano.page/protocol';
 import { dockLayout } from '../shell/layout/pane-layout';
 import {
   applyUiTreeProposal,

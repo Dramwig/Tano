@@ -2,6 +2,7 @@
 import type { Pinia } from 'pinia';
 import { computed, getCurrentInstance, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import {
+  Blocks,
   BookOpen,
   Bot,
   CircleHelp,
@@ -18,15 +19,13 @@ import {
   UserRound,
   X,
 } from 'lucide-vue-next';
-import { defaultCapabilities, defaultEditorPreferences, type EditorPreferences } from '@tano/editor/runtime';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { defaultCapabilities, defaultEditorPreferences, type EditorPreferences } from '@tano.page/editor/runtime';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { isFeatureEnabled } from '../../features';
 import { glassMaterials, type AppearanceSelection } from '../../appearance/appearance';
 import { defaultSplitFontSettings, type SplitFontSettings, type VisualFontChoice } from '../../appearance/editor-font';
 import { glassWallpaper } from '../../appearance/glass-wallpaper';
 import { t, uiSearchText } from '../../i18n/i18n';
-import { createPlanSettingsContributions } from '../../plans/distro/settings';
-import { createMarkdownSettingsContributions } from '../../documents/editor/settings';
 import { useWorkbenchContributions } from '../../shell/contributions';
 import {
   adaptLegacySettingsPage,
@@ -60,11 +59,9 @@ import { defaultShortcutBindings, type ShortcutBindings } from '../../shell/navi
 import { fixedColorMode, type ThemePreference } from '../../appearance/theme';
 import type { ToolbarMode } from '../../shell/layout/toolbar-preference';
 import { useWindowContext } from '../../windows/context';
-import type { CapabilityPatch } from '../../workspace/workspace-capabilities';
-import type { WorkspaceSettingsPatch } from '../../workspace/workspace-settings';
+import type { CapabilityPatch, WorkspaceSettingsPatch } from '../../shell/contracts/workspace-settings';
 import '../../styles/settings.css';
 import ModalBackdrop from '../../shell/components/ModalBackdrop.vue';
-import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import {
   settingsPanelContextKey,
   type SettingsAction,
@@ -75,6 +72,7 @@ import {
   type SettingSearchEntry,
 } from './settings-search';
 import SettingsShell from './SettingsShell.vue';
+import SettingsModulesPage from './SettingsModulesPage.vue';
 import { vUiNode, type UiNodeDirectiveValue } from '../../ui-tree/vue';
 
 const { window, document } = useWindowContext();
@@ -198,6 +196,13 @@ const pages = [
     get terms() { return uiSearchText('键盘 快捷键 按键 组合键 热键 shortcut keybinding Ctrl Command 保存 搜索 查找 替换 侧栏 新建 默认'); },
   },
   {
+    id: 'modules',
+    get label() { return t('功能模块'); },
+    get group() { return t('个人偏好'); },
+    icon: Blocks,
+    get terms() { return uiSearchText('功能模块 模块管理 开关 出厂模块 编辑器 计划 助手 图谱 数据表 插件'); },
+  },
+  {
     id: 'assistant',
     get label() { return t('助手'); },
     get group() { return t('个人偏好'); },
@@ -247,6 +252,7 @@ const pageContext = computed(() => ({
 const activePinia =
   (getCurrentInstance()?.appContext.config.globalProperties.$pinia as Pinia | undefined) ?? null;
 const contributionRegistry = activePinia ? useWorkbenchContributions(activePinia) : undefined;
+const workspaceIconComponent = computed(() => contributionRegistry?.get('regions', 'workspace-icon')?.component);
 const workbenchService: SettingsService | undefined =
   inject(settingsServiceKey, null) ??
   (activePinia ? resolveWorkbenchSettingsService(activePinia) : undefined);
@@ -320,28 +326,6 @@ if (workbenchService) {
     }),
   );
   fallbackRegistry.registerBatch(builtinBundle, { replace: true });
-
-  // When running without Pinia / kernel factory contributions, include the module-owned declarations directly
-  // from their single source of truth so isolated panel tests still cover calendar & markdown search/render.
-  if (!contributionRegistry) {
-    const planContrib = createPlanSettingsContributions();
-    const markdownContrib = createMarkdownSettingsContributions({
-      get workspace() {
-        return props.workspace;
-      },
-      get capabilities() {
-        return rules.value;
-      },
-      updateCapabilities: (patch) => emit('capability', patch),
-    });
-    fallbackRegistry.registerBatch(
-      {
-        sections: [...planContrib.settingSections, ...markdownContrib.settingSections],
-        settings: [...planContrib.settings, ...markdownContrib.settings],
-      },
-      { replace: true },
-    );
-  }
 
   function syncExternalContributions() {
     disposeExternalContributions?.();
@@ -490,6 +474,10 @@ const scopeLabel = computed(() =>
 );
 
 function setViaService(key: string, value: unknown, fallback?: () => void) {
+  if (!settingsRegistry.getDefinition(key)) {
+    fallback?.();
+    return;
+  }
   void settingsService.set(key, value).catch(() => {
     fallback?.();
   });
@@ -829,7 +817,7 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
         </div>
         <div class="settings-nav-foot">
           <span class="settings-workspace-icon">
-            <WorkspaceIcon v-if="workspace" :icon="workspaceSettings?.icon" :mode="mode" :size="17" />
+            <component :is="workspaceIconComponent" v-if="workspace && workspaceIconComponent" :icon="workspaceSettings?.icon" :mode="mode" :size="17" />
             <House v-else :size="17" />
           </span>
           <div>
@@ -911,6 +899,9 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
         <SettingsAppearancePage v-else-if="page === 'appearance'" />
         <SettingsDocumentAppearancePage v-else-if="page === 'document-appearance'" />
         <SettingsEditingPage v-else-if="page === 'editing'" />
+        <div v-else-if="page === 'modules'" class="settings-content">
+          <SettingsModulesPage :native="native" :mobile="mobile" />
+        </div>
         <AssistantSettings v-else-if="page === 'assistant'" @changed="emit('assistant-changed')" />
         <div v-else-if="page === 'ssh'" class="settings-content">
           <div class="settings-title-line">

@@ -3,10 +3,33 @@ name = "tano-native"
 version = "0.20.1"
 edition = "2021"
 license = "Apache-2.0"
-description = "Tano local filesystem, search and desktop host core"
+description = "Tano local filesystem, search, git, mail, plans, ssh, import, and assistant native modules built on tano-host"
 include = ["src/**", "build.rs", "Cargo.toml", "LICENSE"]
 
+[features]
+default = [
+  "storage",
+  "git",
+  "mail",
+  "plans",
+  "ssh",
+  "import",
+  "assistant",
+  "plugins",
+  "live-bridge",
+]
+storage = []
+git = ["storage", "assistant"]
+mail = []
+plans = ["storage"]
+ssh = ["storage"]
+import = []
+assistant = ["storage"]
+plugins = []
+live-bridge = ["storage"]
+
 [dependencies]
+tano-host = { version = "=0.20.1", path = "../tano-host" }
 tano_protocol = { package = "tano-page-protocol", version = "0.1.0-alpha.2", path = "../../packages/rust-protocol" }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"

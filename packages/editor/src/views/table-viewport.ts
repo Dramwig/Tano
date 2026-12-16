@@ -3,7 +3,7 @@ import type { Node } from '@milkdown/kit/prose/model';
 import { Plugin, type Transaction } from '@milkdown/kit/prose/state';
 import { columnResizingPluginKey, TableMap, TableView } from '@milkdown/kit/prose/tables';
 import type { EditorView, ViewMutationRecord } from '@milkdown/kit/prose/view';
-import { defaultTableColumnWidth } from '@tano/protocol';
+import { defaultTableColumnWidth } from '@tano.page/protocol';
 import { animate } from 'motion/mini';
 import { springEasing } from '../primitives/motion';
 

@@ -1,16 +1,22 @@
 // @vitest-environment jsdom
 import type { AppearanceSnapshot, AppearanceSelection } from '../../appearance/appearance';
 import { builtinAppearance } from '../../appearance/appearance';
+import { createPinia, setActivePinia } from 'pinia';
 import { beforeAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 import type { App } from 'vue';
 import SettingsPanel from './SettingsPanel.vue';
-import { defaultCapabilities, defaultEditorPreferences, chineseInputOptions } from '@tano/editor/runtime';
-import type { EditorPreferences } from '@tano/editor/runtime';
-import type { CapabilityPatch } from '../../workspace/workspace-capabilities';
+import { useWorkbenchContributions } from '../../shell/contributions/registry';
+import CapabilitySyntax from '@tano.page/workspace/workspace/components/CapabilitySyntax.vue';
+import WorkspaceDeletionSettings from '@tano.page/workspace/workspace/components/WorkspaceDeletionSettings.vue';
+import WorkspaceGeneralSettings from '@tano.page/workspace/workspace/components/WorkspaceGeneralSettings.vue';
+import WorkspaceIcon from '@tano.page/workspace/workspace/components/WorkspaceIcon.vue';
+import { defaultCapabilities, defaultEditorPreferences, chineseInputOptions } from '@tano.page/editor/runtime';
+import type { EditorPreferences } from '@tano.page/editor/runtime';
+import type { CapabilityPatch } from '@tano.page/workspace/workspace/workspace-capabilities';
 import type { SettingsPageContext } from '../../runtime';
-import { defaultWorkspaceSettings } from '../../workspace/workspace-settings';
-import type { WorkspaceSettingsPatch } from '../../workspace/workspace-settings';
+import { defaultWorkspaceSettings } from '@tano.page/workspace/workspace/workspace-settings';
+import type { WorkspaceSettingsPatch } from '@tano.page/workspace/workspace/workspace-settings';
 import type { ToolbarMode } from '../../shell/layout/toolbar-preference';
 import type { SplitFontSettings, VisualFontChoice } from '../../appearance/editor-font';
 import { helpPreferenceKey, readHelpPreferences, useHelpPreferences } from '../../help/help-guidance';
@@ -28,7 +34,7 @@ vi.mock('../../features', async (importOriginal) => {
   };
 });
 
-vi.mock('../../updates/components/UpdatePanel.vue', () => ({
+vi.mock('@tano.page/distro-docs/updates/components/UpdatePanel.vue', () => ({
   default: { template: '<div class="update-panel-stub">应用更新</div>' },
 }));
 
@@ -184,6 +190,15 @@ beforeEach(() => {
   hostFile = ref(null);
   root = document.createElement('div');
   document.body.append(root);
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  useWorkbenchContributions(pinia).registerPoint('workspace', 'regions', [
+    { id: 'workspace-general-settings', component: WorkspaceGeneralSettings },
+    { id: 'workspace-deletion-settings', component: WorkspaceDeletionSettings },
+    { id: 'capability-syntax', component: CapabilitySyntax },
+    { id: 'workspace-icon', component: WorkspaceIcon },
+    { id: 'settings-update-panel', component: { template: '<div class="update-panel-stub">应用更新</div>' } },
+  ]);
   app = createApp(
     defineComponent(() => () =>
       h(SettingsPanel, {

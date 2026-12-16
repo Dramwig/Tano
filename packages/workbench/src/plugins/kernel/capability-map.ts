@@ -3,7 +3,7 @@ import {
   TANO_PERMISSION_TO_CAPABILITY,
   type PluginPermission,
   type TanoPermissionCapabilityName,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 
 /** Base unprivileged runtime capability shared by all Plugin V2 sandbox modules. */
 export const TANO_RUNTIME_CAPABILITY = 'tano.runtime' as const;
@@ -27,7 +27,7 @@ export type PluginRpcMethodEffect = 'read' | 'write' | 'interactive';
 export interface PluginRpcCapabilityRoute {
   /** Legacy Plugin V2 RPC method name (e.g. 'documents.frontmatter.update'). */
   readonly rpcMethod: string;
-  /** Target `@tano/kernel` capability name (e.g. 'tano.documents.write' or 'tano.runtime'). */
+  /** Target `@tano.page/kernel` capability name (e.g. 'tano.documents.write' or 'tano.runtime'). */
   readonly capability: PluginRpcCapabilityName;
   /** Valid kernel sandbox method name on that capability (`isSandboxMethod`). */
   readonly method: string;
@@ -39,7 +39,7 @@ export interface PluginRpcCapabilityRoute {
 
 /**
  * Exact 1:1 mapping of every permission-gated Plugin V2 RPC method (formerly `permissions` in
- * `plugins/host.ts`) to its equivalent `@tano/kernel` `tano.*` capability.
+ * `plugins/host.ts`) to its equivalent `@tano.page/kernel` `tano.*` capability.
  * No method may be omitted or widened relative to the legacy `permissions` table.
  */
 export const TANO_PERMISSION_GATED_RPC_ROUTES: readonly PluginRpcCapabilityRoute[] = [

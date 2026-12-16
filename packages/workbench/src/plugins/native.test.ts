@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { createNativePluginConnections, createNativePluginServices } from './native';
-import { parsePluginPackage } from '@tano/protocol';
+import { parsePluginPackage } from '@tano.page/protocol';
 import { PluginPackageCache } from './catalog/packages';
 import { PluginExecutionHost, type PluginNativeContext } from './host';
 import type { LegacyMockPluginSandboxFactory as PluginSandboxFactory } from './kernel/plugin-sandbox-executor';

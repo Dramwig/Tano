@@ -8,12 +8,12 @@ import {
   type ModuleVersion,
   type SandboxExecutor,
   type SandboxedModulePackage,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import {
   TANO_DECLARATIVE_CAPABILITIES,
   pluginManifestToKernelManifest,
   type ExecutablePluginManifest,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { provideTanoSdkCapabilities, tanoSdkCapabilityNames } from './tano-sdk-capabilities';
 
 const fakeSandboxExecutor: SandboxExecutor = {
@@ -73,7 +73,7 @@ function createTestKernel(options?: {
 afterEach(() => vi.useRealTimers());
 
 describe('provideTanoSdkCapabilities', () => {
-  it('stages, describes, binds, and disposes a full multi-view + external-assets Plugin V2 module in @tano/kernel', async () => {
+  it('stages, describes, binds, and disposes a full multi-view + external-assets Plugin V2 module in @tano.page/kernel', async () => {
     vi.useFakeTimers();
     const approvals: ModuleApproval[] = [];
     const bound: string[] = [];

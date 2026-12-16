@@ -1,0 +1,36 @@
+{
+  "$schema": "../../../packages/protocol/manifest.schema.json",
+  "manifestVersion": 2,
+  "apiVersion": 1,
+  "id": "import-source-evernote",
+  "name": "印象笔记 ENEX 导入来源",
+  "version": "1.0.0",
+  "description": "将 Evernote / 印象笔记导出的 .enex 笔记包转换为 Markdown，并通过管线句柄支持超过 400 KiB 的内嵌附件。",
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": ["web", "desktop-local", "desktop-online", "mobile"],
+  "objectTypes": [],
+  "relationTypes": [],
+  "permissions": [],
+  "networkOrigins": [],
+  "nativeCommands": [],
+  "commands": [],
+  "views": [],
+  "activationEvents": [
+    "onService:import.source"
+  ],
+  "services": [
+    {
+      "name": "import.source",
+      "description": "印象笔记 .enex 纯转换来源服务（支持大附件分块暂存句柄）。"
+    }
+  ],
+  "usesServices": [
+    {
+      "pluginId": "import",
+      "service": "pipeline",
+      "optional": true
+    }
+  ]
+}

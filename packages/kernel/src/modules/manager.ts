@@ -3,7 +3,7 @@ import { errorMessage } from '../scope.js';
 import type { BootGuardStore, SandboxedModulePackage } from '../sandbox/index.js';
 import type { ModuleManifest, ModuleOrigin, SwapResult } from '../types.js';
 import type { CapabilityBindingPlan } from './capability-bindings.js';
-import { MODULE_HISTORY_LIMIT, requestsModulePrivilege, type ApprovalPresenter, type InstallFailure, type InstallResult, type KernelNotice, type ModuleHistoryEntry, type ModuleStore, type StageCheck, type StageReport, type StageResult } from './index.js';
+import { MODULE_HISTORY_LIMIT, requestsModulePrivilege, type ApprovalPresenter, type InstallFailure, type InstallResult, type KernelNotice, type ModuleHistoryEntry, type ModuleStore, type StageCheck, type StageIssue, type StageReport, type StageResult } from './index.js';
 import { checkPackageSize, packageBytes, packageDiff, packageHash, parseSandboxPackage } from './package.js';
 
 const MAX_DRAFTS = 32;
@@ -35,6 +35,13 @@ export function createModuleManager(options: {
   bootGuard?: BootGuardStore;
   approve?: ApprovalPresenter;
   stageCheck?: StageCheck;
+  checkGraph?: (manifest: ModuleManifest) => readonly StageIssue[];
+  missingCapabilities?: (manifest: ModuleManifest) => readonly string[];
+  registerWaiting?: (
+    pkg: SandboxedModulePackage,
+    hash: string,
+    approvedBindings?: readonly string[],
+  ) => void;
   planBindings: (manifest: ModuleManifest) => CapabilityBindingPlan;
   onNotice?: (notice: KernelNotice) => void;
   currentHash: (id: string) => string | undefined;
@@ -61,9 +68,10 @@ export function createModuleManager(options: {
     const encoded = packageBytes(pkg);
     checkPackageSize(encoded.length);
     const bindings = options.planBindings(pkg.manifest);
+    const graphErrors = options.checkGraph?.(pkg.manifest) ?? [];
     const checked = await options.stageCheck?.(pkg);
     const report = {
-      errors: [...bindings.report.errors, ...(checked?.errors ?? [])],
+      errors: [...bindings.report.errors, ...graphErrors, ...(checked?.errors ?? [])],
       warnings: [...bindings.report.warnings, ...(checked?.warnings ?? [])],
     };
     return { pkg, hash: await packageHash(encoded), bytes: encoded.length, report, bindings };
@@ -199,6 +207,12 @@ export function createModuleManager(options: {
         if (options.store.selectsFactory?.(id)) {
           const seed = options.factorySource?.(id);
           if (!seed || options.currentHash(id)) continue;
+          const missing = options.missingCapabilities?.(seed.manifest) ?? [];
+          if (missing.length > 0 && options.registerWaiting) {
+            const hash = await packageHash(packageBytes(seed));
+            options.registerWaiting(seed, hash);
+            continue;
+          }
           const { pkg, hash, report, bindings } = await prepare(seed, 'factory');
           if (report.errors.length) throw new Error(report.errors[0].message);
           const result = await options.apply(pkg, hash, () => {}, bindings);
@@ -207,6 +221,20 @@ export function createModuleManager(options: {
         }
         const stored = options.store.history(id)[0];
         if (!stored || stored.pkg.manifest.origin === 'workspace' || stored.pkg.manifest.surfaces?.includes('root')) continue;
+        const missing = options.missingCapabilities?.(stored.pkg.manifest) ?? [];
+        if (missing.length > 0 && options.registerWaiting) {
+          const encoded = packageBytes(stored.pkg);
+          checkPackageSize(encoded.length);
+          const hash = await packageHash(encoded);
+          if (hash !== stored.hash || stored.pkg.manifest.id !== id) {
+            throw new Error('Stored module did not pass integrity or stage checks');
+          }
+          if (requestsModulePrivilege(stored.pkg.manifest) && stored.privileged !== true) {
+            throw new Error('Stored module requires explicit approval for kernel.modules');
+          }
+          options.registerWaiting(stored.pkg, hash);
+          continue;
+        }
         const prepared = await prepare(stored.pkg);
         if (prepared.hash !== stored.hash || prepared.pkg.manifest.id !== id || prepared.report.errors.length) {
           throw new Error('Stored module did not pass integrity or stage checks');

@@ -1,6 +1,6 @@
 /* Interaction motion layer — one spring vocabulary for the whole product.
  *
- * Curves are physically sampled springs (see @tano/editor/motion, keep the
+ * Curves are physically sampled springs (see @tano.page/editor/motion, keep the
  * strings in sync). Enter with springs, leave with quick ease-in; colour and
  * background changes cross-fade. Every rule here is low-specificity so a
  * component that defines its own motion keeps it.

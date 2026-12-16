@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getCurrentScope, onScopeDispose, readonly, ref, type Ref } from 'vue';
-import { validateSettingValue } from '@tano/protocol';
+import { validateSettingValue } from '@tano.page/protocol';
 import type { SettingsPageContext } from '../../runtime';
 import { createDeviceSettingsStorage } from './storage-device';
 import { createUserSettingsStorage, type UserSettingsStorageBundle } from './storage-user';

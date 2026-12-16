@@ -6,15 +6,19 @@ import {
   type PluginHostEnvironment,
   type PluginJson,
   type Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import {
   KERNEL_ABI_VERSION,
   createKernel,
   type BootGuardStore,
   type ModuleContext,
   type SandboxExecutor,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import workbenchPackage from '../../package.json';
+import {
+  resolveWorkbenchCapabilityBridge,
+  type CapabilityBridge,
+} from '../kernel-host/factory/capability-bridge';
 import {
   provideTanoSdkCapabilities,
   tanoSdkCapabilityNames,
@@ -22,6 +26,8 @@ import {
 import type { InstalledObjectPlugin } from './workspace-plugins';
 import { PluginPackageCache, pluginApplicationStorage } from './catalog/packages';
 import type { PluginEvent } from './plugin-sdk';
+import { afterEditorPaint } from '../kernel-host/factory/activation-policy';
+import { findDistroSandboxModule } from '../kernel-host/factory/distro-manifest-schema';
 import { resolveSystemPlugin } from './system';
 import {
   convertPluginToKernelSandboxPackage,
@@ -66,6 +72,7 @@ import {
   invokePluginAssistantTool,
   invokePluginCommandOrMessage,
   invokePluginCrossService,
+  invokePluginServiceFromTrusted,
   queryPluginAssistantContext,
   queryPluginUiTreeNodes,
   type PluginDispatchRuntime,
@@ -80,9 +87,9 @@ export type {
 };
 
 /**
- * Thin Plugin V2 lifecycle and UI-state adapter over `@tano/kernel`.
+ * Thin Plugin V2 lifecycle and UI-state adapter over `@tano.page/kernel`.
  * Execution, capability authorization, push events, and declarative contributions
- * all flow through `@tano/kernel` + `tano-sdk-capabilities`.
+ * all flow through `@tano.page/kernel` + `tano-sdk-capabilities`.
  */
 export class PluginExecutionHost {
   private workspace = '';
@@ -97,6 +104,11 @@ export class PluginExecutionHost {
   private readonly kernelReady: Promise<void>;
   private readonly dispatchRuntime: PluginDispatchRuntime;
   private providerContext?: ModuleContext;
+  private detachCapabilityBridge?: () => void;
+  private detachTrustedCapabilities?: () => void;
+  private attachedBridge?: CapabilityBridge;
+  private readonly providerListeners = new Set<() => void>();
+  private lastProviderSignature = '';
 
   constructor(
     private access: PluginAccess,
@@ -200,7 +212,10 @@ export class PluginExecutionHost {
           serviceName,
           payload,
         ),
+      getCapabilityBridge: () => this.resolveCapabilityBridge(),
     });
+
+    this.ensureCapabilityBridgeAttached();
 
     this.contributionBinder = createPluginContributionBinder({
       getState: (moduleId) => this.sessions.get(moduleId)?.state,
@@ -234,6 +249,60 @@ export class PluginExecutionHost {
     void this.kernelReady.catch(() => {});
   }
 
+  private resolveCapabilityBridge(): CapabilityBridge | undefined {
+    return (
+      this.services.capabilityBridge ??
+      this.services.getCapabilityBridge?.() ??
+      resolveWorkbenchCapabilityBridge()
+    );
+  }
+
+  private ensureCapabilityBridgeAttached() {
+    const bridge = this.resolveCapabilityBridge();
+    if (!bridge) return;
+    if (this.detachCapabilityBridge && this.attachedBridge === bridge) return;
+    this.detachCapabilityBridge?.();
+    this.detachTrustedCapabilities?.();
+    this.attachedBridge = bridge;
+    this.detachCapabilityBridge = bridge.attachSandboxDispatcher({
+      isAvailable: (targetModuleId, serviceName) => {
+        const target = this.sessions.get(targetModuleId);
+        if (!target || (target.state.status !== 'running' && target.state.status !== 'idle')) {
+          return false;
+        }
+        return Boolean(target.manifest.services?.some((item) => item.name === serviceName));
+      },
+      listProviders: (serviceName) => {
+        const providers: string[] = [];
+        for (const [id, session] of this.sessions.entries()) {
+          if (session.state.status !== 'running' && session.state.status !== 'idle') continue;
+          if (session.manifest.services?.some((item) => item.name === serviceName)) {
+            providers.push(id);
+          }
+        }
+        return providers;
+      },
+      onProvidersChanged: (listener) => {
+        this.providerListeners.add(listener);
+        return () => {
+          this.providerListeners.delete(listener);
+        };
+      },
+      invoke: (callerModuleId, targetModuleId, serviceName, payload, timeoutMs) =>
+        invokePluginServiceFromTrusted(
+          this.dispatchRuntime,
+          callerModuleId,
+          targetModuleId,
+          serviceName,
+          payload,
+          timeoutMs,
+        ),
+    });
+    this.detachTrustedCapabilities = bridge.onTrustedCapabilitiesChanged(() => {
+      this.notify({ type: 'workspace.changed' });
+    });
+  }
+
   private hasKernelCapability(pluginId: string, capability: string): boolean {
     const activeModule = this.kernel
       .inspect()
@@ -241,8 +310,30 @@ export class PluginExecutionHost {
     return Boolean(activeModule?.manifest.requires?.some((req) => req.name === capability));
   }
 
+  private computeProviderSignature(): string {
+    const parts: string[] = [];
+    for (const [id, session] of this.sessions.entries()) {
+      if (!session.manifest.services?.length) continue;
+      if (session.state.status !== 'running' && session.state.status !== 'idle') continue;
+      const names = session.manifest.services.map((item) => item.name).sort().join(',');
+      parts.push(`${id}@${session.integrity}:${names}`);
+    }
+    return parts.sort().join('|');
+  }
+
   private publish() {
     this.changed(projectPluginRuntimeStates(this.sessions, this.logs));
+    const sig = this.computeProviderSignature();
+    if (sig !== this.lastProviderSignature) {
+      this.lastProviderSignature = sig;
+      for (const listener of [...this.providerListeners]) {
+        try {
+          listener();
+        } catch {
+          // Ignore individual listener errors.
+        }
+      }
+    }
   }
 
   private log(session: PluginHostSession, level: 'info' | 'warn' | 'error', message: unknown) {
@@ -342,13 +433,22 @@ export class PluginExecutionHost {
     session.reads.clear();
   }
 
-  dispose() {
+  private clearWorkspaceState() {
     for (const session of this.sessions.values()) this.stop(session);
     this.sessions.clear();
     this.logs.clear();
     this.workspace = '';
     this.currentWorkspace = null;
     this.publish();
+  }
+
+  dispose() {
+    this.detachCapabilityBridge?.();
+    this.detachCapabilityBridge = undefined;
+    this.detachTrustedCapabilities?.();
+    this.detachTrustedCapabilities = undefined;
+    this.attachedBridge = undefined;
+    this.clearWorkspaceState();
   }
 
   invalidate(id: string) {
@@ -373,6 +473,7 @@ export class PluginExecutionHost {
       this.bootGuard.setPending(guardKey, false);
       session.state.status = 'blocked';
       session.state.message = '上次启动意外中断，已由启动保护跳过本次加载';
+      this.settleWaiters(session, new Error(session.state.message));
       this.log(session, 'warn', session.state.message);
       return;
     }
@@ -392,7 +493,7 @@ export class PluginExecutionHost {
         await this.pendingUnloads.get(pluginId);
         if (session.controller.signal.aborted) return;
 
-        const pkg = await (installation.system
+        const pkg = await (installation.system || installation.factory
           ? resolveSystemPlugin(rule)
           : new PluginPackageCache(this.storage).resolve(
               workspaceId,
@@ -528,9 +629,10 @@ export class PluginExecutionHost {
   }
 
   sync(workspace: Workspace, plugins: InstalledObjectPlugin[], safeMode = false) {
+    this.ensureCapabilityBridgeAttached();
     const scope = `${workspace.id}:${workspace.path}`;
     if (this.workspace !== scope) {
-      this.dispose();
+      this.clearWorkspaceState();
       this.workspace = scope;
     }
     this.currentWorkspace = workspace;
@@ -579,22 +681,31 @@ export class PluginExecutionHost {
         session.state.message = compatibility.reason ?? '当前运行环境不兼容此插件';
         continue;
       }
-      if (
-        manifest.nativeCommands.some(
-          (command) => !this.services.native || !Object.hasOwn(this.services.native, command),
-        )
-      ) {
+      const hasNativeCommand = (command: string) =>
+        Boolean(
+          (this.services.native && Object.hasOwn(this.services.native, command)) ||
+            ((command === 'git.status' || command === 'git.diff' || command === 'git.log') &&
+              this.resolveCapabilityBridge()?.isTrustedCapabilityAvailableForSandbox('git', 'query')),
+        );
+      if (manifest.nativeCommands.some((command) => !hasNativeCommand(command))) {
         session.state.message = '当前运行环境不提供此插件要求的本机能力';
         continue;
       }
       const lazy = !!manifest.activationEvents?.length && !manifest.activationEvents.includes('onStartup');
-      if (lazy) {
+      const phase = installation.factory && findDistroSandboxModule(manifest.id)?.activation;
+      if (lazy || phase === 'on-demand' || phase === 'after-first-paint') {
         session.state.status = 'idle';
         session.state.message = '按需激活（等待触发）';
         session.state.commands = [...manifest.commands];
         session.state.assistantTools = [...(manifest.assistantTools ?? [])];
         session.state.assistantContextProviders = [...(manifest.assistantContextProviders ?? [])];
         session.start = () => this.activateSession(session, workspace.id, installation, rule);
+        if (phase === 'after-first-paint') {
+          afterEditorPaint(session.controller.signal, () => {
+            // The dispatcher can claim the same session first. Failure is published by failSession.
+            void this.ensureActivated(manifest.id).catch(() => {});
+          });
+        }
         continue;
       }
       this.activateSession(session, workspace.id, installation, rule);
@@ -642,8 +753,12 @@ export class PluginExecutionHost {
     return queryPluginAssistantContext(this.dispatchRuntime, pluginId, providerId, query, context);
   }
 
-  queryPluginUiTree(pluginId: string, viewId: string): Promise<unknown[]> {
-    return queryPluginUiTreeNodes(this.dispatchRuntime, pluginId, viewId);
+  queryPluginUiTree(
+    pluginId: string,
+    viewId: string,
+    context?: import('@tano.page/protocol/plugin-sdk').PluginUiTreeContext,
+  ): Promise<unknown[]> {
+    return queryPluginUiTreeNodes(this.dispatchRuntime, pluginId, viewId, context);
   }
 
   executePluginUiTreeAction(
@@ -652,24 +767,35 @@ export class PluginExecutionHost {
     nodeId: string,
     action: string,
     args: Record<string, unknown>,
+    context?: import('@tano.page/protocol/plugin-sdk').PluginUiTreeContext,
   ): Promise<{ message?: string }> {
-    return executePluginUiTreeActionDispatch(this.dispatchRuntime, pluginId, viewId, nodeId, action, args);
+    return executePluginUiTreeActionDispatch(
+      this.dispatchRuntime,
+      pluginId,
+      viewId,
+      nodeId,
+      action,
+      args,
+      context,
+    );
   }
 
-  /** Returns active declarative capability bindings tracked by `@tano/kernel` for `pluginId`. */
+  /** Returns active declarative capability bindings tracked by `@tano.page/kernel` for `pluginId`. */
   activeDeclarativeBindings(pluginId: string) {
     return this.contributionBinder.listBindings(pluginId);
   }
 
   notify(event: PluginEvent) {
     const capability =
-      event.type === 'documents.changed'
-        ? 'tano.documents.read'
-        : event.type === 'objects.changed'
-          ? 'tano.objects.read'
-          : event.type === 'relations.changed'
-            ? 'tano.relations.read'
-            : undefined;
+      event.type === 'workspace.changed'
+        ? 'tano.runtime'
+        : event.type === 'documents.changed'
+          ? 'tano.documents.read'
+          : event.type === 'objects.changed'
+            ? 'tano.objects.read'
+            : event.type === 'relations.changed'
+              ? 'tano.relations.read'
+              : undefined;
     if (!capability || !this.providerContext) return;
     this.providerContext.emitCapabilityEvent(capability, 'changed', event);
   }

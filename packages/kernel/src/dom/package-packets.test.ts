@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { SANDBOX_LIMITS } from '@tano/kernel';
+import { SANDBOX_LIMITS } from '@tano.page/kernel';
 import { expect, it } from 'vitest';
 import { createPackagePackets } from './package-packets.mjs';
 

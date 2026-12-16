@@ -7,15 +7,15 @@ import {
   type SandboxHost,
   type SandboxInstance,
   type SandboxedModulePackage,
-} from '@tano/kernel';
-import { createSandboxExecutor } from '@tano/kernel/dom';
+} from '@tano.page/kernel';
+import { createSandboxExecutor } from '@tano.page/kernel/dom';
 import {
   PluginError,
   classifyPluginError,
   kernelCapabilityToPluginPermission,
   pluginRecord,
   type PluginUiBundle,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import {
   TANO_WORKSPACE_WRITE_CAPABILITIES,
   resolvePluginRpcCapability,
@@ -48,7 +48,7 @@ const EXTERNALIZED_ASSET_STUB_RE = /^\/\* externalized-asset:([^#\s]+)#([a-f0-9]
 const utf8Decoder = new TextDecoder();
 
 /**
- * Translates `@tano/kernel`'s neutral capability-denial errors into localized `PluginError`
+ * Translates `@tano.page/kernel`'s neutral capability-denial errors into localized `PluginError`
  * instances so existing Plugin V2 code and tests receive `PERMISSION_DENIED` and stable messages.
  */
 export function translateKernelCapabilityError(
@@ -123,14 +123,14 @@ export interface ManagedPluginSandboxController {
   readonly executor: SandboxExecutor;
   /** Registers externalized assets for a plugin package prior to kernel staging/activation. */
   setExternalizedAssets(moduleId: string, assets: ReadonlyMap<string, Uint8Array> | undefined): void;
-  /** Returns the live `@tano/kernel` `SandboxInstance` for an active plugin module. */
+  /** Returns the live `@tano.page/kernel` `SandboxInstance` for an active plugin module. */
   getInstance(moduleId: string): SandboxInstance | undefined;
   /** Immediately terminates the live instance (used for non-graceful timeout/failure cleanup). */
   terminateInstance(moduleId: string): void;
 }
 
 /**
- * Wraps any `@tano/kernel` `SandboxExecutor` (defaulting to `@tano/kernel/dom`'s real
+ * Wraps any `@tano.page/kernel` `SandboxExecutor` (defaulting to `@tano.page/kernel/dom`'s real
  * `createSandboxExecutor`) with:
  * - externalized worker asset hydration (`assets/worker.js`),
  * - Plugin V2 `tano.*` Worker compatibility shim (`createTanoWorkerCompatSource`),
@@ -250,10 +250,10 @@ export function createManagedPluginSandboxController(
 }
 
 /**
- * Adapts a test-only legacy `PluginSandboxFactory` mock into a full `@tano/kernel` `SandboxExecutor`.
+ * Adapts a test-only legacy `PluginSandboxFactory` mock into a full `@tano.page/kernel` `SandboxExecutor`.
  * Every `{ type: 'call', id, method, params }` message emitted by the mock is translated into a real
- * `@tano/kernel` `SandboxHost.onCall({ kind: 'capability', ... })` so mocked unit tests still exercise
- * `@tano/kernel`'s `CapabilityTable` enforcement and `provideTanoSdkCapabilities` handlers.
+ * `@tano.page/kernel` `SandboxHost.onCall({ kind: 'capability', ... })` so mocked unit tests still exercise
+ * `@tano.page/kernel`'s `CapabilityTable` enforcement and `provideTanoSdkCapabilities` handlers.
  */
 export function adaptLegacySandboxFactoryToKernelExecutor(
   factory: LegacyMockPluginSandboxFactory,
@@ -450,7 +450,7 @@ export function adaptLegacySandboxFactoryToKernelExecutor(
       }
 
       // Register the kernel dispatch capability so `kernel` tracks the provider, then resolve
-      // kernel readiness immediately so `@tano/kernel` commits `CapabilityTable` before invoking
+      // kernel readiness immediately so `@tano.page/kernel` commits `CapabilityTable` before invoking
       // `factory` inside `activate()` (ensuring immediate plugin RPCs hit a published table).
       const ready = host
         .onCall({
@@ -468,7 +468,7 @@ export function adaptLegacySandboxFactoryToKernelExecutor(
           if (name === dispatchCapability && method === 'activate') {
             if (!started) {
               started = true;
-              // Subscribe on declared read capabilities through `@tano/kernel` so `emitCapabilityEvent`
+              // Subscribe on declared read capabilities through `@tano.page/kernel` so `emitCapabilityEvent`
               // delivers domain events exclusively to authorized holders.
               for (const req of pkg.manifest.requires ?? []) {
                 if (
@@ -548,7 +548,7 @@ export function adaptLegacySandboxFactoryToKernelExecutor(
 }
 
 /**
- * Default real `@tano/kernel` sandbox executor used by `PluginExecutionHost` in production
+ * Default real `@tano.page/kernel` sandbox executor used by `PluginExecutionHost` in production
  * (never creates legacy `createPluginSandbox`).
  */
 export function createDefaultPluginKernelExecutor(options?: {

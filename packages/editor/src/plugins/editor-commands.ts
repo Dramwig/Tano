@@ -24,7 +24,7 @@ import {
 } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { callCommand } from '@milkdown/kit/utils';
-import { referenceUrl, type CommentAnchor, type ReferenceIdentity } from '@tano/protocol';
+import { referenceUrl, type CommentAnchor, type ReferenceIdentity } from '@tano.page/protocol';
 import { isHTMLElement } from '../primitives/dom-realm';
 import { completeInlineObjectSpacing } from '../core/clipboard/auto-spacing';
 import { blockCommand, blockCommandNames } from './blocks/block-commands';

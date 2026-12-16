@@ -1,4 +1,4 @@
-import { mergeMarkdown } from '@tano/markdown';
+import { mergeMarkdown } from '@tano.page/markdown';
 
 export interface Snapshot { content: string; hash: string; modified: number }
 export type WriteResult = { status: 'saved' | 'conflict'; snapshot: Snapshot } | { status: 'missing' };

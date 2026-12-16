@@ -1,0 +1,4 @@
+{
+  "$comment": "ADR 0003 W1/W4 ratchet: cleared to 0 entries after W4 physical split into @tano.page/workbench (L1), @tano.page/workspace (L2), and @tano.page/distro-docs (L3).",
+  "entries": {}
+}

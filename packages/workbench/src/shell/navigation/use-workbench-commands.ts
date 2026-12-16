@@ -1,19 +1,19 @@
 import { computed, type Ref } from 'vue';
 import { getActivePinia } from 'pinia';
-import type { EditorSelectionContext } from '@tano/editor/selection-context';
-import type { FileEntry } from '@tano/protocol';
-import type { DocumentExportFormat } from '../../documents/io/document-export';
+import type { EditorSelectionContext } from '@tano.page/editor/selection-context';
+import type { FileEntry } from '@tano.page/protocol';
+import type { DocumentExportFormat } from '../contracts/attachments';
 import { useWorkbenchContributions } from '../contributions/registry';
 import type { CommandSource, WorkbenchAssistantHandle } from '../contributions/types';
 import type { WorkbenchExtensions } from '../../runtime';
 import type { SettingsPageId } from '../../settings/settings-window';
-import type { useWorkspaceStore } from '../../stores/workspace';
+import type { WorkbenchCommandsStorePort } from '../contracts/workbench-store';
 import type { WorkbenchCommand } from './command-palette';
 import type { ShortcutBindings } from './shortcuts';
 import type { MarkdownEditor } from '../workbench-async-components';
 
 export interface WorkbenchCommandsDeps {
-  store: ReturnType<typeof useWorkspaceStore>;
+  store: WorkbenchCommandsStorePort;
   assistant: WorkbenchAssistantHandle;
   extensions: WorkbenchExtensions;
   editing: WorkbenchExtensions['editing'];
@@ -72,7 +72,7 @@ export interface WorkbenchCommandsDeps {
 export function runWorkbenchCommandOrPlugin(
   commandId: string,
   commands: readonly WorkbenchCommand[],
-  store: ReturnType<typeof useWorkspaceStore>,
+  store: Pick<WorkbenchCommandsStorePort, 'workspace' | 'active' | 'pluginCommands' | 'interactWithPlugin'>,
 ) {
   const builtin = commands.find((item) => item.id === commandId);
   if (builtin) {

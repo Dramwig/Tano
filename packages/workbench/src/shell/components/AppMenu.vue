@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import ShortcutHint from '@tano/editor/shortcut-hint';
+import ShortcutHint from '@tano.page/editor/shortcut-hint';
 import { ChevronRight } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { isRemoteWorkspacePath } from '@tano/protocol';
+import { isRemoteWorkspacePath } from '@tano.page/protocol';
 import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import { shortcutLabel } from '../navigation/shortcuts';
 import type { WorkbenchCommand } from '../navigation/command-palette';
 import { useWindowContext } from '../../windows/context';
-import { useWorkspaceStore } from '../../stores/workspace';
+import { useWorkbenchStore, type AppMenuStorePort } from '../contracts/workbench-store';
 const { window, document } = useWindowContext();
-const store = useWorkspaceStore();
+const store = useWorkbenchStore<AppMenuStorePort>();
 
 /**
  * Self-drawn application menu opened from the sidebar brand icon. It owns no
@@ -80,7 +80,7 @@ const groups = computed<Group[]>(() => [
   {
     id: 'file', label: t('文件'),
     rows: rows([
-      'workbench.new', 'workbench.folder', 'workbench.new-window', null,
+      'workbench.new', 'workbench.new-from-template', 'workbench.folder', 'workbench.new-window', null,
       'workbench.open', 'workbench.open-folder', 'workbench.ssh-connect', null,
       ...recentRows.value, null,
       'workbench.save', 'workbench.saveAs', null,

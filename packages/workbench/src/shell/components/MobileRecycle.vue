@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { uiLocale, t } from '../../i18n/i18n';
 import { onMounted, onBeforeUnmount, ref } from 'vue';
 import { nativeInvoke as invoke } from '../../platform/native-bridge';
 import { Trash2, X, RotateCcw } from 'lucide-vue-next';
-import { useWorkspaceStore } from '../../stores/workspace';
+import { useWorkbenchStore, type MobileRecycleStorePort } from '../contracts/workbench-store';
 const props = defineProps<{ workspaceId: string }>();
 const emit = defineEmits<{ close: [] }>();
-const store = useWorkspaceStore();
+const store = useWorkbenchStore<MobileRecycleStorePort>();
 const records = ref<{ id: string; path: string; deletedAt: number }[]>([]);
 const error = ref(''),
   notice = ref(''),

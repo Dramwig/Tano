@@ -44,7 +44,7 @@ jobs:
           git merge-base --is-ancestor HEAD origin/main
           test -z "$(git status --porcelain)"
           node scripts/release/version.mjs check --tag "$CORE_TAG"
-      - name: Package the six reviewed components
+      - name: Package the reviewed Core packages
         run: npm ci && npm run core:registry:prepare
       - name: Save supplied local validation evidence
         env:

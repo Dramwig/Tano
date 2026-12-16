@@ -1,4 +1,4 @@
-import type { PluginManifest, PluginPermission } from '@tano/protocol';
+import type { PluginManifest, PluginPermission } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 
 export const HIGH_RISK_PLUGIN_PERMISSIONS: ReadonlySet<PluginPermission> = new Set<PluginPermission>([

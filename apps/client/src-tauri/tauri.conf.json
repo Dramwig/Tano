@@ -10,9 +10,9 @@
     }
   },
   "build": {
-    "beforeDevCommand": "npm run build -w @tano/mcp && npm run dev -- --port 43842",
+    "beforeDevCommand": "npm run build -w @tano.page/mcp && npm run dev -- --port 43842",
     "devUrl": "http://127.0.0.1:43842",
-    "beforeBuildCommand": "npm run build -w @tano/mcp && npm run build",
+    "beforeBuildCommand": "npm run build -w @tano.page/mcp && npm run build",
     "frontendDist": "../dist"
   },
   "app": {

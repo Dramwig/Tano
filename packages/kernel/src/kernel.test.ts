@@ -181,14 +181,15 @@ it('makes optional capabilities visible as providers come and go and fails requi
 
   await kernel.unload('provider');
   expect(optional.optionalCapability('counter')).toBeUndefined();
-  expect(() => required.capability('counter')).toThrow('Missing capability "counter"');
+  expect(required.signal.aborted).toBe(true);
+  expect(() => required.capability('counter')).toThrow(/aborted/i);
   expect(kernel.inspect().modules).toEqual(expect.arrayContaining([
     expect.objectContaining({ manifest: optional.manifest, state: 'active' }),
-    expect.objectContaining({ manifest: required.manifest, state: 'failed', lastError: expect.stringContaining('withdrawn by provider') }),
+    expect.objectContaining({ manifest: required.manifest, state: 'waiting', missing: ['counter'] }),
   ]));
 });
 
-it('requires unload before reloading a failed consumer with a live scope', async () => {
+it('cleans up and moves required consumers to waiting on provider unload, then auto-reactivates on provider reload', async () => {
   const kernel = createKernel();
   const provider = moduleWith('provider', ctx => ctx.provide('counter', 1), { provides: ['counter'] });
   let signal!: AbortSignal;
@@ -201,18 +202,11 @@ it('requires unload before reloading a failed consumer with a live scope', async
   await kernel.load(provider);
   await kernel.load(consumer);
   await kernel.unload('provider');
-  expect(kernel.inspect().modules.find(record => record.manifest.id === 'consumer')?.state).toBe('failed');
-  expect(signal.aborted).toBe(false);
-
-  await kernel.load(provider);
-  await expect(kernel.load(consumer)).rejects.toThrow('Module consumer is already loaded');
-  expect(activate).toHaveBeenCalledOnce();
-  expect(cleanup).not.toHaveBeenCalled();
-
-  await kernel.unload('consumer');
+  expect(kernel.inspect().modules.find(record => record.manifest.id === 'consumer')?.state).toBe('waiting');
   expect(signal.aborted).toBe(true);
   expect(cleanup).toHaveBeenCalledOnce();
-  await kernel.load(consumer);
+
+  await kernel.load(provider);
   expect(activate).toHaveBeenCalledTimes(2);
   expect(kernel.inspect().modules.find(record => record.manifest.id === 'consumer')?.state).toBe('active');
 });

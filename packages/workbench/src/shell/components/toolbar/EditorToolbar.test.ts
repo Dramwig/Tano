@@ -4,11 +4,11 @@ import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 import type { App } from 'vue';
 import { editorViewCtx } from '@milkdown/kit/core';
 import { TextSelection } from '@milkdown/kit/prose/state';
-import MarkdownEditor from '@tano/editor';
-import { defaultSelectionContext } from '@tano/editor/document-model';
-import type { EditorSelectionContext } from '@tano/editor/document-model';
-import { defaultCapabilities, type DocumentFeatures } from '@tano/editor/runtime';
-import { createHeadlessMarkdown } from '@tano/editor/headless';
+import MarkdownEditor from '@tano.page/editor';
+import { defaultSelectionContext } from '@tano.page/editor/document-model';
+import type { EditorSelectionContext } from '@tano.page/editor/document-model';
+import { defaultCapabilities, type DocumentFeatures } from '@tano.page/editor/runtime';
+import { createHeadlessMarkdown } from '@tano.page/editor/headless';
 import EditorTools from './EditorTools.vue';
 import type { ToolbarMode } from '../../layout/toolbar-preference';
 

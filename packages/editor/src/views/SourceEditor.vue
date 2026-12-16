@@ -19,9 +19,9 @@ import {
 import { ChangeSet, Compartment, EditorState, RangeSet, StateEffect, StateField, Transaction } from '@codemirror/state';
 import { Decoration, EditorView, GutterMarker, gutterLineClass, highlightActiveLineGutter, keymap, lineNumbers, WidgetType } from '@codemirror/view';
 import type { DecorationSet } from '@codemirror/view';
-import { confirmEntryReferenceDrop, droppedEntryReferences, entryReferenceDragType, referenceMarkdown } from '@tano/protocol';
-import type { CommentAnchor, ReferenceIdentity, ReferenceTarget } from '@tano/protocol';
-import type { SuggestionDecorations } from '@tano/protocol';
+import { confirmEntryReferenceDrop, droppedEntryReferences, entryReferenceDragType, referenceMarkdown } from '@tano.page/protocol';
+import type { CommentAnchor, ReferenceIdentity, ReferenceTarget } from '@tano.page/protocol';
+import type { SuggestionDecorations } from '@tano.page/protocol';
 import type { CommentGeometry } from '../core/layout/comment-projection';
 import { mayCompleteSourceSpacing, sourceChanges, sourceSpacingPositions, type SourceHighlightChange, type SourceHighlightUpdate } from '../plugins/source/source-highlight';
 import { SourceHighlightParser } from '../plugins/source/source-highlight-parser';
@@ -29,8 +29,8 @@ import { captureModeViewport, restoreModeViewport } from '../core/editor-mode';
 import type { ModeSelection } from '../core/mode-selection';
 import { splitFrontmatter } from '../markdown/syntax';
 import { referenceInsertionPoint } from '../core/document-links';
-import { continueMarkup, closeMarkupFence, closingBracket, normalizeMarkdownAutocomplete, chineseSyntaxEdit, selectionWrap, workspaceWrapping, mapChineseInput, normalizeChineseInput, mappedChineseInputKey, mappedChineseBeforeInput } from '../core/runtime';
-import type { EditorPreferences, WorkspaceCapabilities } from '../core/runtime';
+import { continueMarkup, closeMarkupFence, closingBracket, normalizeMarkdownAutocomplete, selectionWrap, workspaceWrapping, chinesePreferencesToInputRules, matchInputRuleEdit, mapTextWithInputRules, mappedInputRuleKey, mappedInputRuleBeforeInput } from '../core/runtime';
+import type { ActiveEditorInputRule, EditorPreferences, WorkspaceCapabilities } from '../core/runtime';
 import { textSearchRanges } from '../core/search';
 
 const setPageSearch = StateEffect.define<{ query: string; index: number }>();
@@ -73,6 +73,7 @@ const props = defineProps<{
   localNative: boolean;
   commentAnchors?: readonly { id: string; anchor: CommentAnchor }[];
   suggestionMarks?: SuggestionDecorations;
+  inputRules?: readonly ActiveEditorInputRule[];
   translate?: (text: string) => string;
 }>();
 const t = (text: string) => props.translate ? props.translate(text) : text;
@@ -219,7 +220,7 @@ function fileHandler(event: Event, files: FileList | null | undefined, requireIm
 }
 
 function wrapSelectedSourceField(event: KeyboardEvent, current: EditorView) {
-  const mapped = mappedChineseInputKey(event, chineseInputSettings());
+  const mapped = mappedInputRuleKey(event, activeInputRules(), 'source');
   const { from, to } = current.state.selection.main;
   if (mapped && insertChineseInput(current, from, to, event.key)) {
     event.preventDefault();
@@ -299,19 +300,20 @@ function autocompleteKey(current: EditorView, key: 'Enter' | 'Backspace' | 'Shif
 function syntaxSource(current: EditorView, from: number, to: number, text: string, committed = false) {
  if (props.readonly || current.compositionStarted || current.composing || current.state.selection.ranges.length !== 1 || (!committed && from !== to)) return false;
  const line = current.state.doc.lineAt(from);
- const edit = chineseSyntaxEdit(current.state.sliceDoc(line.from, from), text, chineseInputSettings(), 'source');
+ const edit = matchInputRuleEdit(current.state.sliceDoc(line.from, from), text, activeInputRules(), 'source');
  if (!edit || blockedSource(current, from)) return false;
  if (!committed) current.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, userEvent: 'input.type' });
  const start = from - edit.deleteBefore;
- if (!completeSourceInput(current, start, from + text.length, edit.insert, { isolate: true }))
-  current.dispatch({ changes: { from: start, to: from + text.length, insert: edit.insert }, selection: { anchor: start + edit.insert.length }, userEvent: 'input.type', annotations: isolateHistory.of('before') });
+ if (!completeSourceInput(current, start, from + text.length, edit.insert, { isolate: !committed }))
+  current.dispatch({ changes: { from: start, to: from + text.length, insert: edit.insert }, selection: { anchor: start + edit.insert.length }, userEvent: 'input.type', ...(committed ? {} : { annotations: isolateHistory.of('before') }) });
  return true;
 }
-function chineseInputSettings() {
-  return normalizeChineseInput(props.preferences?.chineseInput, props.preferences?.selectionWrapping);
+function activeInputRules(): readonly ActiveEditorInputRule[] {
+  if (props.inputRules !== undefined) return props.inputRules;
+  return chinesePreferencesToInputRules(props.preferences?.chineseInput, props.preferences?.selectionWrapping);
 }
 function mappedChineseInput(text: string) {
-  return mapChineseInput(text, chineseInputSettings());
+  return mapTextWithInputRules(text, activeInputRules(), 'source');
 }
 function insertChineseInput(current: EditorView, from: number, to: number, text: string, committed = false) {
   if (syntaxSource(current, from, to, text, committed)) return true;
@@ -399,7 +401,7 @@ onMounted(() => {
         EditorView.inputHandler.of((current, from, to, text) => insertChineseInput(current, from, to, text)),
         EditorView.domEventHandlers({
           beforeinput: (event, current) => {
-            const mapped = mappedChineseBeforeInput(event, chineseInputSettings());
+            const mapped = mappedInputRuleBeforeInput(event, activeInputRules(), 'source');
             if (mapped === null && (!event.cancelable || event.isComposing || event.inputType !== 'insertText' || !event.data)) return false;
             const ranges = event.getTargetRanges?.() ?? [];
             if (ranges.length > 1) return false;

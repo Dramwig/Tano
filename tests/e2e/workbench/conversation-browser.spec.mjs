@@ -12,11 +12,14 @@ async function open(page) {
   await page.route('**/kernel-host/kernel/client-kernel.ts*', async route => {
     const response = await route.fetch();
     const source = await response.text();
-    const body = source.replace('const { inspect, inspectSummary,', 'window.p6Kernel = kernel; const { inspect, inspectSummary,');
-    expect(body).not.toBe(source);
+    const body = source.replace(
+      /const\s*\{\s*inspect,\s*inspectSummary,/s,
+      'window.p6Kernel = kernel; const { inspect, inspectSummary,',
+    );
+    if (body === source) throw new Error('client-kernel.ts 注入点未匹配，请同步更新 window.p6Kernel 的 e2e 钩子');
     await route.fulfill({ response, body });
   });
-  await page.route('**/packages/workbench/src/shell/use-workbench.ts*', async route => {
+  await page.route('**/packages/distro-docs/src/shell/use-workbench.ts*', async route => {
     const response = await route.fetch();
     const source = await response.text();
     await route.fulfill({ response, body: source.replace('const tabsEnabled = native && !mobile;', 'const tabsEnabled = !mobile;') });
@@ -49,7 +52,7 @@ test('factory conversation shares the live draft and restores the trusted panel'
 
 test.describe('rewritable conversation', () => {
   test.setTimeout(100000);
-  const factoryPath = '/@fs/' + fileURLToPath(new URL('../../../packages/workbench/src/kernel-host/agent-chat/index.ts', import.meta.url)).replaceAll('\\', '/');
+  const factoryPath = '/@fs/' + fileURLToPath(new URL('../../../packages/distro-docs/src/kernel-host/agent-chat/index.ts', import.meta.url)).replaceAll('\\', '/');
   async function candidate(page, edit) {
     const pkg = await page.evaluate(async path => {
       const { factoryAgentChat } = await import(path);
@@ -147,7 +150,7 @@ test.describe('rewritable conversation', () => {
   });
 
   test('records the candidate wire: reads return fixtures, send is staged, model remains idle', async ({ page }) => {
-    await page.route('**/packages/workbench/src/assistant/transport.ts*', async route => {
+    await page.route('**/packages/distro-docs/src/assistant/transport.ts*', async route => {
       const response = await route.fetch();
       const source = await response.text();
       const method = 'async request(_connectionId, request, signal, chunk) {';

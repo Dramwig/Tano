@@ -66,6 +66,7 @@ function Recycle-CacheContents([string]$Path) {
 Assert-NoBuild
 $targetRoots = @(
     'apps/client/src-tauri/target',
+    'crates/tano-host/target',
     'crates/tano-native/target',
     'packages/rust-protocol/target',
     'artifacts/windows-build-target',

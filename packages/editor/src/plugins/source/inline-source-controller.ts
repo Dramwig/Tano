@@ -16,7 +16,7 @@ import {
   resolveReference,
   type ReferenceIdentity,
   type ReferenceTarget,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { isElement, isHTMLElement, isMouseEvent } from '../../primitives/dom-realm';
 import { activeInlineSourceRange } from './inline-source-range';
 import {

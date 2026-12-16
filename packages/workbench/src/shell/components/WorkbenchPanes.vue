@@ -15,12 +15,11 @@ import {
   workbenchTreeMenusKey,
 } from '../workbench-context';
 import DesktopTabs from '../../tabs/components/DesktopTabs.vue';
-import DocumentLoading from '../../documents/components/DocumentLoading.vue';
-import EmptyEditor from '../../documents/components/EmptyEditor.vue';
+import LoadingSkeleton from './LoadingSkeleton.vue';
 import PaneTopbar from './toolbar/PaneTopbar.vue';
 import { resolveOverlayTabView } from '../navigation/overlay-mapping';
 import WorkspacePanes from './WorkspacePanes.vue';
-import type { DocumentTab, OpenDocument } from '../../stores/workspace-types';
+import type { DocumentTab, OpenDocument } from '../contracts/workbench-session';
 
 const windowContext = useWindowContext();
 const isAuxiliaryWindow = windowContext.id !== 'main';
@@ -77,10 +76,10 @@ const { showModal } = toRefs(modals);
 const compactPanes = computed(() => !isAuxiliaryWindow && mainCompactPanes.value);
 const assistantEnabled = computed(() => !!contributions.get('regions', 'assistant-panel'));
 const documentSidebarViews = computed(() =>
-  store.value.pluginViews.filter((view) => view.location === 'documentSidebar'),
+  store.value.pluginViews.filter((view: { location?: string }) => view.location === 'documentSidebar'),
 );
 const activeDocumentSidebarView = computed(() =>
-  documentSidebarViews.value.find((view) => view.key === store.value.activeDocumentPluginSidebar),
+  documentSidebarViews.value.find((view: { key: string }) => view.key === store.value.activeDocumentPluginSidebar),
 );
 
 function activeOverlayTabView(activeTabId: string) {
@@ -241,7 +240,9 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
             "
           >
             <template #loading>
-              <DocumentLoading
+              <component
+                :is="contributions.get('regions', 'document-loading')?.component ?? LoadingSkeleton"
+                variant="document"
                 :unlimited="!limitPageWidth"
                 :touch="touchLayout"
                 :style="{
@@ -255,8 +256,10 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
               class="workspace-no-tabs"
               :class="{ 'workspace-no-tabs-loading': sessionPending }"
             >
-              <DocumentLoading
+              <component
+                :is="contributions.get('regions', 'document-loading')?.component ?? LoadingSkeleton"
                 v-if="sessionPending"
+                variant="document"
                 :unlimited="!limitPageWidth"
                 :touch="touchLayout"
                 :style="{
@@ -275,14 +278,15 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
                   :workspace-id="workspace.id"
                   :runtime="
                     store.pluginRuntime.find(
-                      (runtime) => runtime.id === activeOverlayTabView(pane.activeId)!.pluginId,
+                      (runtime: { id: string }) => runtime.id === activeOverlayTabView(pane.activeId)!.pluginId,
                     )
                   "
                   :execute="store.interactWithPlugin"
                 />
               </div>
-              <EmptyEditor
-                v-else
+              <component
+                :is="contributions.get('regions', 'empty-editor')?.component"
+                v-else-if="contributions.get('regions', 'empty-editor')"
                 :create-disabled="busy || !workspace || workspace.readOnly || updateLock"
                 @create="createNewDocument"
                 @open="showModal('newTab')"

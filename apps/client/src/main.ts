@@ -1,7 +1,7 @@
-import { startupCopy } from '@tano/workbench/startup-copy';
-import { applyTheme, readThemePreference } from '@tano/workbench/theme';
-import { installInterfaceFont } from '@tano/workbench/interface-font';
-import { applyUiLocale, readUiLocale } from '@tano/workbench/locale';
+import { startupCopy } from '@tano.page/workbench/startup-copy';
+import { applyTheme, readThemePreference } from '@tano.page/workbench/theme';
+import { installInterfaceFont } from '@tano.page/workbench/interface-font';
+import { applyUiLocale, readUiLocale } from '@tano.page/workbench/locale';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { startupPaint } from './startup-paint';
 

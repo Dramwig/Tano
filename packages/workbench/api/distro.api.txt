@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: Apache-2.0
+
+// @tano.page/distro-docs/distro/icons
+connectionBrandIcons: Readonly<Record<string, string>>
+modelIcon: (model: string) => { brand: "openai" | "claude" | "codex" | "claudecode" | "gemini" | "gemma" | "deepseek" | "qwen" | "grok" | "mistral" | "meta" | "kimi" | "zhipu" | "minimax" | "doubao" | "yi" | "baichuan" | "cohere" | "hunyuan" | "wenxin"; svg: string; } | undefined
+
+// @tano.page/distro-docs/distro/runtime
+browserAgentInbox: (namespace: string) => AgentInboxStorage
+demoAssistantTransport: () => AssistantTransport
+nativeAssistantTransport: () => AssistantTransport
+
+// @tano.page/distro-docs/distro/testing
+export interface AssistantFixture {
+    setConnections(connections: readonly AssistantConnection[]): void;
+    setSessions(sessions: readonly AssistantSession[]): void;
+    setBusy(busy: boolean): void;
+    setDraft(prompt: string): void;
+    readonly draft: string;
+    readonly sessionId: string | undefined;
+}
+createAssistantFixture: (pinia: Pinia) => AssistantFixture
+
+// @tano.page/workbench/distro
+export interface AgentToolContribution {
+    readonly id: string;
+    readonly name: string;
+    readonly description: string;
+    readonly parameters?: Record<string, unknown>;
+    execute(input: Record<string, unknown>): Promise<unknown> | unknown;
+}
+export interface BufferProviderContribution {
+    readonly id: string;
+    readonly schemes?: readonly string[];
+    list(): readonly BufferDescriptor[];
+    isDirty(uri?: string): boolean;
+    flush(uri?: string): Promise<BufferFlushResult> | BufferFlushResult;
+    describeConflict?(uri: string): BufferConflictDescription | undefined;
+}
+export interface DistroDefaultLayout {
+    readonly sidebarVisible?: boolean;
+    readonly sidebarWidth?: number;
+    readonly topbarVisible?: boolean;
+    readonly tabsEnabled?: boolean;
+}
+export interface DistroFeatureDeclaration {
+    readonly enabled: boolean;
+    readonly userConfigurable?: boolean;
+    readonly note?: string;
+}
+export interface DistroManifest extends DistroManifestMetadata {
+    readonly manifestVersion: typeof DISTRO_MANIFEST_VERSION;
+    readonly id: string;
+    readonly name: string;
+    readonly version: string;
+    readonly shell: readonly string[];
+    readonly modules: readonly DistroModuleEntry[];
+}
+export interface DistroManifestMetadata {
+    readonly product?: DistroProductIdentity;
+    readonly workbenchApi?: string;
+    readonly rootView?: string;
+    readonly defaultLayout?: DistroDefaultLayout;
+    readonly features?: Readonly<Record<string, DistroFeatureDeclaration>>;
+    readonly native?: DistroNativeRequirements;
+}
+export interface DistroNativeRequirements {
+    readonly hostOnly?: boolean;
+    readonly features?: readonly string[];
+}
+export interface DistroProductIdentity {
+    readonly name: string;
+    readonly shortName?: string;
+    readonly icon?: string;
+    readonly aboutUrl?: string;
+    readonly updateChannel?: string;
+    readonly defaultLocale?: string;
+}
+export interface ObjectRecord {
+    object: WorkspaceObject;
+    path: string;
+    snapshot: FileSnapshot;
+    source?: {
+        scope: 'personal' | 'workspace';
+        id: string;
+        name: string;
+    };
+}
+export type PersonalPlanDraft = Pick<WorkspaceObject, 'type' | 'name' | 'description' | 'properties' | 'archived'>;
+export interface ResourceSchemeContribution {
+    readonly id: string;
+    readonly scheme: string;
+    readonly label?: string;
+    readonly validate?: (body: string, uri: string) => boolean;
+    readonly restorable?: boolean;
+}
+export interface ViewSlotContribution {
+    readonly id: string;
+    readonly component: Component;
+    readonly order?: number;
+    matches?(context: PaneContentContext): boolean;
+}
+WORKBENCH_API_VERSION: "0.1.0"
+export interface WorkbenchAssistantHandle {
+    readonly available: boolean;
+    readonly loading: boolean;
+    readonly busy: boolean;
+    readonly applying: boolean;
+    readonly anyBusy: boolean;
+    readonly anyApplying: boolean;
+    readonly canConfigure: boolean;
+    readonly demo: boolean;
+    opened: boolean;
+    readonly displayMode: 'sidebar' | 'floating' | 'fullscreen' | 'window';
+    readonly fullscreenTabId: string | undefined;
+    readonly fullscreenPaneId: string | undefined;
+    isFullscreenTab(id: string): boolean;
+    readonly connections: readonly Readonly<Pick<AssistantConnection, 'id' | 'name' | 'kind'>>[];
+    readonly connectionId: string;
+    readonly connection: Readonly<Pick<AssistantConnection, 'platformProvider' | 'managed'>> | undefined;
+    readonly sessions: readonly {
+        readonly id: string;
+        readonly connectionId?: string;
+    }[];
+    readonly session: {
+        readonly id: string;
+        readonly title: string;
+        readonly messages: readonly unknown[];
+        readonly connectionId?: string;
+    } | null | undefined;
+    selectConnection(id: string): Promise<void>;
+    readonly canTranscribeApi: boolean;
+    transcribeAudio(request: AssistantTranscriptionRequest, signal: AbortSignal): Promise<string>;
+    setDisplayMode(mode: 'sidebar' | 'floating' | 'fullscreen' | 'window'): void;
+    exitFullscreen(): void;
+    newSession(): void;
+    settle(): Promise<void>;
+    stop(): void;
+    setManaged(fn: (id: string) => boolean): void;
+    reloadConnections(): Promise<void>;
+}
+export interface WorkbenchAssistantService {
+    readonly id: 'assistant';
+    readonly assistant: WorkbenchAssistantHandle;
+    setupShellControllers(store: unknown): WorkbenchAssistantShellControllers;
+    createInlineController(deps: Record<string, unknown>): WorkbenchInlineAssistantController;
+    createPerchDirective(): ObjectDirective<HTMLElement, WorkbenchButterflyPerch | undefined>;
+    openPage(store: unknown, id?: string, create?: boolean): void;
+    openForDocument(documentId: string, prompt?: string): boolean;
+    preloadPanel(): Promise<void>;
+}
+export interface WorkbenchPlansService {
+    canEdit(record: ObjectRecord): boolean;
+    setCompleted(record: ObjectRecord, completed: boolean): Promise<void>;
+    createPersonal(draft: PersonalPlanDraft): Promise<ObjectRecord>;
+    id: 'plans';
+    view: WorkbenchPlanScope;
+    readonly personal: readonly ObjectRecord[];
+    readonly aggregatedExternalRecords: readonly ObjectRecord[];
+    readonly personalWritable: boolean;
+    readonly workspaceWritable: boolean;
+    recordsFor(scope: WorkbenchPlanScope): ObjectRecord[];
+    findEventByKey(key: string): ObjectRecord | undefined;
+    extractDocumentSource(record?: ObjectRecord): WorkbenchPlanDocumentSource | undefined;
+    formatCalendarPeriodTitle(date: Date, mode: WorkbenchCalendarViewMode): string;
+    shiftCalendarDate(date: Date, mode: WorkbenchCalendarViewMode, offset: number): Date;
+    createSelectionTodoSession?(text: string, source: ReferenceTarget, port: {
+        create: (draft: unknown) => Promise<ObjectRecord>;
+        insert: (record: ObjectRecord, append: boolean) => Promise<void>;
+    }, context?: {
+        workspaceName: string;
+        source: {
+            workspaceId: string;
+            fileId: string;
+            selection: {
+                text: string;
+                from?: number;
+                to?: number;
+            };
+        };
+    }): WorkbenchSelectionTodoSession;
+    readonly syncDialogOpen: boolean;
+    closeSyncDialog(): void;
+}
+isCompatibleWorkbenchApi: (requiredRange: string, current?: string) => boolean
+
+// @tano.page/workbench/distro/plugin-host
+createNativePluginConnections: () => PluginConnectionProvider
+createNativePluginServices: () => NonNullable<PluginRuntimeServices["native"]>
+
+// @tano.page/workbench/distro/plugin-trial
+export interface PluginTrialOptions {
+    readonly signal?: AbortSignal;
+    onCall(method: string, params: unknown): unknown | Promise<unknown>;
+    onLog?(level: 'debug' | 'info' | 'warn' | 'error', message: string): void;
+    onError?(error: Error): void;
+}
+export interface PluginTrialWorker {
+    activate(): Promise<void>;
+    invokeCommand(id: string, payload?: unknown): Promise<unknown>;
+    dispatch(kind: 'message' | 'action', name: string, payload?: unknown): Promise<unknown>;
+    dispose(): void;
+}
+createPluginTrialWorker: (source: string, options: PluginTrialOptions) => PluginTrialWorker

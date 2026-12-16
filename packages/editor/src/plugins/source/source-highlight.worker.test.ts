@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { sourceStyleRanges } from '@tano/editor/source-highlight';
-import { defaultCapabilities } from '@tano/editor/runtime';
+import { sourceStyleRanges } from '@tano.page/editor/source-highlight';
+import { defaultCapabilities } from '@tano.page/editor/runtime';
 import type { SourceHighlightWorkerRequest } from './source-highlight-parser';
 
 afterEach(() => vi.unstubAllGlobals());

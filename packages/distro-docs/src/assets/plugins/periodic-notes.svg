@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="pn-bg" x1="64" y1="0" x2="64" y2="128" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3B9B82" />
+      <stop offset="1" stop-color="#226C5B" />
+    </linearGradient>
+    <radialGradient
+      id="pn-light"
+      cx="0"
+      cy="0"
+      r="1"
+      gradientTransform="translate(24 4) rotate(60) scale(112)"
+      gradientUnits="userSpaceOnUse"
+    >
+      <stop stop-color="#B8F0DF" stop-opacity=".42" />
+      <stop offset="1" stop-color="#B8F0DF" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="pn-card" x1="64" y1="30" x2="64" y2="100" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" />
+      <stop offset="1" stop-color="#EAF6F2" />
+    </linearGradient>
+  </defs>
+  <path
+    d="M44 0H84C116 0 128 12 128 44V84C128 116 116 128 84 128H44C12 128 0 116 0 84V44C0 12 12 0 44 0Z"
+    fill="url(#pn-bg)"
+  />
+  <path
+    d="M44 0H84C116 0 128 12 128 44V84C128 116 116 128 84 128H44C12 128 0 116 0 84V44C0 12 12 0 44 0Z"
+    fill="url(#pn-light)"
+  />
+  <rect x="26" y="34" width="76" height="68" rx="14" fill="#12453A" fill-opacity=".22" />
+  <rect x="26" y="30" width="76" height="68" rx="14" fill="url(#pn-card)" />
+  <path
+    d="M26 44C26 36.268 32.268 30 40 30H88C95.732 30 102 36.268 102 44V50H26V44Z"
+    fill="#D2EDE4"
+  />
+  <rect x="44" y="22" width="8" height="16" rx="4" fill="#E8F8F2" />
+  <rect x="76" y="22" width="8" height="16" rx="4" fill="#E8F8F2" />
+  <rect x="40" y="61" width="22" height="5" rx="2.5" fill="#2A7C68" fill-opacity=".75" />
+  <rect x="40" y="73" width="44" height="4.5" rx="2.25" fill="#7AB3A2" fill-opacity=".7" />
+  <rect x="40" y="83" width="32" height="4.5" rx="2.25" fill="#7AB3A2" fill-opacity=".5" />
+  <circle cx="82" cy="64" r="6" fill="#328F77" />
+  <path
+    d="M44 .75H84C115.5.75 127.25 12.5 127.25 44V84C127.25 115.5 115.5 127.25 84 127.25H44C12.5 127.25.75 115.5.75 84V44C.75 12.5 12.5.75 44 .75Z"
+    stroke="#FFF"
+    stroke-opacity=".22"
+    stroke-width="1.5"
+  />
+</svg>

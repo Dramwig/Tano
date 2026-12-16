@@ -7,7 +7,7 @@ import {
   type SettingDefinition,
 } from './index';
 
-describe('@tano/protocol settings validation', () => {
+describe('@tano.page/protocol settings validation', () => {
   it('validates boolean values', () => {
     const def: SettingDefinition = {
       key: 'editor.autoSave',

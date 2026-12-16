@@ -1,1 +1,1 @@
-export { queryPluginData, type PluginQueryContext } from '@tano/protocol/plugin-data';
+export { queryPluginData, type PluginQueryContext } from '@tano.page/protocol/plugin-data';

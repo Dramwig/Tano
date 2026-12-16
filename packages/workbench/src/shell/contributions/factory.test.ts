@@ -3,10 +3,10 @@
 import { createPinia, disposePinia } from 'pinia';
 import { afterEach, expect, it } from 'vitest';
 import { isFeatureEnabled } from '../../features';
-import { tanoWorkbenchDistroManifest } from '../../kernel-host/factory/distro-manifest';
+import { tanoWorkbenchDistroManifest } from '@tano.page/distro-docs/kernel-host/factory/distro-manifest';
 import { configureWorkbench } from '../../runtime';
-import { useWorkspaceStore } from '../../stores/workspace';
-import { DemoAdapter } from '../../workspace/adapter';
+import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { registerFactoryContributions } from './factory';
 import { useWorkbenchContributions } from './registry';
 
@@ -25,9 +25,14 @@ it('keeps the factory and platform ownership of the existing workbench entries',
   const { registry, context } = make(false, false);
   await registerFactoryContributions(registry, context);
 
-  expect(tanoWorkbenchDistroManifest.modules.map(entry => entry.groupId)).toEqual([
-    'editor.markdown', 'plans', 'mail', 'graph', 'assistant', 'plugins',
-    'data-tables', 'folder-home', 'attachments', 'objects', 'ssh', 'updates', 'suggestions',
+  expect(
+    tanoWorkbenchDistroManifest.modules
+      .filter(entry => (entry.domain ?? 'trusted') === 'trusted')
+      .map(entry => entry.groupId),
+  ).toEqual([
+    'workspace', 'editor.markdown', 'plans', 'mail', 'graph', 'assistant', 'templates', 'plugins',
+    'data-tables', 'folder-home', 'attachments', 'objects', 'ssh', 'git', 'updates', 'suggestions', 'import',
+    'ui-tree-inspector',
   ]);
   expect(registry.entries('tabViews').map(view => view.id)).toEqual([
     'view:settings', 'view:calendar', 'view:graph', 'view:assistant', 'view:plugins', 'plugin-view',

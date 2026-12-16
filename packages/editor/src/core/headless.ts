@@ -30,7 +30,7 @@ import { composeMarkdownSchemaPlugins } from '../markdown/markdown-schema-plugin
 import { splitFrontmatter, unsupportedMarkdown } from '../markdown/syntax';
 import { projectCommentText } from './layout/comment-projection';
 import { makeCommentAnchor } from './layout/comment-anchors';
-import type { CommentAnchor } from '@tano/protocol';
+import type { CommentAnchor } from '@tano.page/protocol';
 import { configureMarkdownRuntime, defaultCapabilities } from './runtime';
 import type { WorkspaceCapabilities } from './runtime';
 

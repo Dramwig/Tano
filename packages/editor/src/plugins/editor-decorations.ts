@@ -5,7 +5,7 @@ import type { Node } from '@milkdown/kit/prose/model';
 import { Plugin, PluginKey, type EditorState } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import { $prose } from '@milkdown/kit/utils';
-import type { CommentAnchor } from '@tano/protocol';
+import type { CommentAnchor } from '@tano.page/protocol';
 import { createDocumentDecorations } from './document-decorations';
 import { blockType, featureLevel } from '../core/document-model';
 import { calloutMarker } from '../markdown/extensions/callout';

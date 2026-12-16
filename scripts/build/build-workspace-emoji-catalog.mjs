@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const target = join(root, 'packages/workbench/src/assets/emoji/emojibase');
+const target = join(root, 'packages/workspace/src/assets/emoji/emojibase');
 const inputs = {};
 for (const name of ['package.json', 'zh/data.json', 'en/data.json', 'LICENSE']) {
   inputs[name] = await readFile(fileURLToPath(import.meta.resolve(`emojibase-data/${name}`)));

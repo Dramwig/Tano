@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { AgentGatewayClient, defaultObjectViewQuery, defaultFileDatabaseQuery } from '@tano/protocol';
+import { AgentGatewayClient, defaultObjectViewQuery, defaultFileDatabaseQuery } from '@tano.page/protocol';
 import { AgentWorkspace, hash } from './workspace';
 import { createAgentServer } from './server';
 

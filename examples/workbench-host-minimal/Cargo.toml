@@ -1,0 +1,11 @@
+[package]
+name = "tano-host-minimal-example"
+version = "0.20.1"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+description = "Minimal desktop host linking only tano-host (no tano-native)"
+
+[dependencies]
+tano-host = { path = "../../crates/tano-host" }
+tauri = { version = "2", features = [] }

@@ -11,14 +11,14 @@ import {
   type ExecutablePluginManifest,
   type PluginPackage,
   type Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { PluginExecutionHost, type PluginRuntimeState } from './host';
 import { PluginPackageCache } from './catalog/packages';
 import { pluginWorkbenchStatusBarItems } from './workbench';
 import type { InstalledObjectPlugin } from './workspace-plugins';
-import PluginUiDialog from './components/PluginUiDialog.vue';
-import PluginStatusBar from './components/views/PluginStatusBar.vue';
-import PluginDocumentSlot from './components/views/PluginDocumentSlot.vue';
+import PluginUiDialog from '@tano.page/distro-docs/plugins/components/PluginUiDialog.vue';
+import PluginStatusBar from '@tano.page/distro-docs/plugins/components/views/PluginStatusBar.vue';
+import PluginDocumentSlot from '@tano.page/distro-docs/plugins/components/views/PluginDocumentSlot.vue';
 
 function createMemoryStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   const data = new Map<string, string>();
@@ -447,5 +447,20 @@ describe('Phase 1.1 workbench UI components', () => {
     await nextTick();
     expect(root.querySelector('.plugin-document-slot')).not.toBeNull();
     expect(root.textContent).toContain('共 1,240 字 · 预计阅读 4 分钟');
+
+    // Custom documentHeader hides when state becomes null (e.g. switching to a non-periodic document).
+    runtimes.value = [
+      {
+        id: 'word-counter',
+        instanceId: 'i1',
+        name: '字数与工具条',
+        status: 'running',
+        message: '',
+        commands: [],
+        views: [{ ...view, custom: { bundle: { html: '', css: '', source: '' }, state: null } }],
+      },
+    ];
+    await nextTick();
+    expect(root.querySelector('.plugin-document-slot')).toBeNull();
   });
 });

@@ -3,7 +3,7 @@ import { TextSelection } from '@milkdown/kit/prose/state';
 import type { EditorState, Transaction } from '@milkdown/kit/prose/state';
 import { CellSelection, TableMap, moveTableColumn, moveTableRow } from '@milkdown/kit/prose/tables';
 import { closeHistory } from '@milkdown/kit/prose/history';
-import type { TableColor } from '@tano/protocol';
+import type { TableColor } from '@tano.page/protocol';
 
 export type TableAxis = 'row' | 'column';
 export interface TableTarget { pos: number; axis: TableAxis; index: number }

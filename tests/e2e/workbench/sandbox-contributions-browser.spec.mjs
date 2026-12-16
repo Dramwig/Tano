@@ -17,11 +17,14 @@ async function prepare(page) {
   await page.route('**/kernel-host/kernel/client-kernel.ts*', async route => {
     const response = await route.fetch();
     const script = await response.text();
-    const body = script.replace('const { inspect, inspectSummary,', 'window.p4SandboxKernel = kernel; const { inspect, inspectSummary,');
-    expect(body).not.toBe(script);
+    const body = script.replace(
+      /const\s*\{\s*inspect,\s*inspectSummary,/s,
+      'window.p4SandboxKernel = kernel; const { inspect, inspectSummary,',
+    );
+    if (body === script) throw new Error('client-kernel.ts 注入点未匹配，请同步更新 window.p4SandboxKernel 的 e2e 钩子');
     await route.fulfill({ response, body });
   });
-  await page.route('**/packages/workbench/src/shell/use-workbench.ts*', async route => {
+  await page.route('**/packages/distro-docs/src/shell/use-workbench.ts*', async route => {
     const response = await route.fetch();
     const script = await response.text();
     const body = script.replace('const tabsEnabled = native && !mobile;', 'const tabsEnabled = !mobile;');

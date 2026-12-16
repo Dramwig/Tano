@@ -61,3 +61,12 @@ OAuth 返回的令牌仅保留在原生进程内存。手动输入的 API 令牌
 导入范围是当前有权读取的正文与列表。评论、历史版本、附件原文件不迁移，外链可能过期；部分平台排版、宏和富文本会简化。Asana 不递归读取子任务；Quip 不覆盖仅通过聊天分享的文档；Notion 子页面可单独选择。
 
 本地模拟接口测试覆盖各平台转换、分页、错误、取消及原生读取限制。OAuth 应用尚未创建时，不能验证真实账号授权、生产审核和实际数据保真度；需配置应用后用测试账号完成这些验收。
+
+## 模块化管线与来源扩展（`tano.import`）
+
+导入系统按内核模块化架构拆分为受信管线与沙箱来源模块：
+
+- **受信管线（`tano.import`）**：拥有导入向导界面、预览、用户确认、工作区落盘、同名冲突保护、最大 50 MiB 大附件写入，以及 OAuth 1.0a / OAuth 2.0 / Thrift 原生连接。管线提供 `import.pipeline` 能力（对沙箱开放预览与会话内临时文件句柄读写，但不允许沙箱绕过用户确认直接落盘），并向助手提供 `preview_import`（读）与 `run_import`（写提案，需用户确认）工具。
+- **沙箱来源模块（`import.source`）**：纯转换函数，不直接写工作区，通过管线的会话句柄或分块暂存处理超过 400 KiB 的附件。出厂沙箱来源包括 `import-source-markdown`、`import-source-evernote`、`import-source-documents`、`import-source-accounts`，以及仅使用公开 Plugin V2 能力实现的社区样板 [`import-source-siyuan`](../../examples/plugins/import-source-siyuan/README.md)（支持思源笔记 `.sy.zip` / `.sy`）。
+- **可选排版联动**：当排版整理模块（`typeset.format`）已启用时，预览页显示“导入后整理排版”开关；提供者缺席时自动隐藏该选项。
+- **卸载与降级**：在设置中停用或卸载 `tano.import` 会隐藏导入入口并释放工具与能力，各来源模块保持未激活且不报错；停用单个来源模块仅影响对应来源。

@@ -20,9 +20,11 @@ async function fixture() {
   const manifest = { format: 2, version: '0.8.2', dirty: false, sourceCommit: 'a'.repeat(40), npmRegistry: 'https://registry.npmjs.org/', packages: [] };
   for (const name of corePackages) {
     const bytes = Buffer.from(name), file = `${name}.tgz`; await writeFile(join(out, file), bytes);
-    manifest.packages.push({ name: `@tano/${name}`, publishedName: `@tano.page/${name}`, version: manifest.version,
+    manifest.packages.push({ name: `@tano.page/${name}`, publishedName: `@tano.page/${name}`, version: manifest.version,
       file, sha256: sha256(bytes), integrity: integrity(bytes) });
   }
+  await writeFile(join(out, 'host.crate'), 'host');
+  manifest.host = { name: 'tano-host', version: manifest.version, file: 'host.crate', sha256: sha256('host') };
   const bytes = Buffer.from('native'); await writeFile(join(out, 'native.crate'), bytes);
   manifest.native = { name: 'tano-native', version: manifest.version, file: 'native.crate', sha256: sha256(bytes) };
   const manifestBytes = JSON.stringify(manifest);
@@ -42,7 +44,7 @@ it('keeps the dry run offline and previews the same Core distribution', async ()
   const run = vi.fn();
   const loadAuth = vi.fn();
   await expect(publishCore({ ...f, npmCli: '/npm.js', run, loadAuth })).resolves.toEqual(f.manifest);
-  expect(run).toHaveBeenCalledTimes(6);
+  expect(run).toHaveBeenCalledTimes(corePackages.length);
   for (const [, args] of run.mock.calls) expect(args).toEqual(expect.arrayContaining(['publish', '--dry-run']));
   expect(f.fetchImpl).not.toHaveBeenCalled();
   expect(loadAuth).not.toHaveBeenCalled();
@@ -53,15 +55,15 @@ it('retries a partial publication by skipping only identical existing versions',
     if (command === 'git') return args[0] === 'rev-parse' ? f.manifest.sourceCommit : '';
     if (args[1] === 'view') {
       const item = f.manifest.packages.find(p => args[2].startsWith(p.publishedName + '@'));
-      if (item.name === '@tano/protocol') return JSON.stringify({ dist: { integrity: item.integrity }, tanoCore: { sourceCommit: f.manifest.sourceCommit } });
+      if (item.name === '@tano.page/protocol') return JSON.stringify({ dist: { integrity: item.integrity }, tanoCore: { sourceCommit: f.manifest.sourceCommit } });
       const error = new Error('missing'); error.stderr = 'E404'; throw error;
     }
     if (args[1] === 'publish') published.push(args[2]);
     return 'dramwig';
   };
   await publishCore({ ...f, apply: true, npmCli: '/npm.js', run,
-    fetchImpl: async url => url === protocolUrl ? new Response() : Response.json({ version: { checksum: f.manifest.native.sha256 } }) });
-  expect(published).toHaveLength(5);
+    fetchImpl: async url => url === protocolUrl ? new Response() : Response.json({ version: { checksum: url.includes('tano-host') ? f.manifest.host.sha256 : f.manifest.native.sha256 } }) });
+  expect(published).toHaveLength(corePackages.length - 1);
   expect(published.some(path => path.endsWith('protocol.tgz'))).toBe(false);
 });
 it('rejects a version collision before any remote writes', async () => {
@@ -86,6 +88,7 @@ it('blocks all uploads when the Rust protocol dependency version is missing on c
   await expect(publishCore({ ...f, apply: true, npmCli: '/npm.js', run, fetchImpl }))
     .rejects.toThrow(`Publish tano-page-protocol@${protocolVersion} to crates.io before publishing Core`);
   expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
+    `https://crates.io/api/v1/crates/tano-host/${f.manifest.version}`,
     `https://crates.io/api/v1/crates/tano-native/${f.manifest.version}`,
     protocolUrl,
   ]);
@@ -129,6 +132,7 @@ it('publishes the complete set without passing the npm token to Cargo or enablin
         expect(options.env).toBeUndefined();
         if (args[0] === 'package') {
           mkdirSync(join(f.out, 'native-target/package'), { recursive: true });
+          writeFileSync(join(f.out, 'native-target/package/host.crate'), 'host');
           writeFileSync(join(f.out, 'native-target/package/native.crate'), 'native');
         }
         return '';
@@ -140,7 +144,7 @@ it('publishes the complete set without passing the npm token to Cargo or enablin
       return 'dramwig';
     },
   });
-  expect(commands.filter(c => c.args[1] === 'publish')).toHaveLength(6);
-  expect(commands.some(c => c.command === 'cargo' && c.args[0] === 'publish')).toBe(true);
+  expect(commands.filter(c => c.args[1] === 'publish')).toHaveLength(corePackages.length);
+  expect(commands.filter(c => c.command === 'cargo' && c.args[0] === 'publish').map(c => c.args[2])).toEqual(['tano-host', 'tano-native']);
   expect(disposed).toBe(true);
 });

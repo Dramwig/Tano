@@ -1,14 +1,20 @@
 <script setup lang="ts">
-import { inject } from 'vue';
+import { computed, inject } from 'vue';
+import { getActivePinia } from 'pinia';
 import { BookOpen, Bot, ExternalLink, FolderOpen, History, Trash2 } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
-import WorkspaceDeletionSettings from '../../workspace/components/WorkspaceDeletionSettings.vue';
-import WorkspaceGeneralSettings from '../../workspace/components/WorkspaceGeneralSettings.vue';
+import { useWorkbenchContributions } from '../../shell/contributions/registry';
 import { settingsPanelContextKey } from './settings-context';
 
 const ctx = inject(settingsPanelContextKey);
 if (!ctx) throw new Error('Settings panel context is required');
 const { props, scopeLabel } = ctx;
+const generalSettingsComponent = computed(() =>
+  getActivePinia() ? useWorkbenchContributions().get('regions', 'workspace-general-settings')?.component : undefined,
+);
+const deletionSettingsComponent = computed(() =>
+  getActivePinia() ? useWorkbenchContributions().get('regions', 'workspace-deletion-settings')?.component : undefined,
+);
 </script>
 
 <template>
@@ -20,7 +26,9 @@ const { props, scopeLabel } = ctx;
       </div>
     </div>
     <p class="settings-lead">{{ t('管理工作区名称、图标、默认页面、页面标题来源、侧栏与内容导出。') }}</p>
-    <WorkspaceGeneralSettings
+    <component
+      :is="generalSettingsComponent"
+      v-if="generalSettingsComponent"
       :key="props.workspace?.id"
       :workspace="props.workspace"
       :settings="props.workspaceSettings"
@@ -30,7 +38,7 @@ const { props, scopeLabel } = ctx;
       :error="props.workspaceSettingsError"
       :exporting="props.workspaceExporting || props.workspaceDeleting"
       :export-error="props.workspaceExportError"
-      @change="(id, patch) => ctx.emitWorkspaceSetting(id, patch)"
+      @change="(id: string, patch: unknown) => ctx.emitWorkspaceSetting(id, patch as never)"
       @reload="ctx.emitWorkspaceSettingsReload()"
       @export="ctx.emitWorkspaceExport($event)"
     >
@@ -67,9 +75,10 @@ const { props, scopeLabel } = ctx;
         </div>
       </template>
       <template #members-export><slot name="workspace-members-export" /></template>
-    </WorkspaceGeneralSettings>
-    <WorkspaceDeletionSettings
-      v-if="props.mode !== 'demo' && props.workspaceDeletionSupported"
+    </component>
+    <component
+      :is="deletionSettingsComponent"
+      v-if="deletionSettingsComponent && props.mode !== 'demo' && props.workspaceDeletionSupported"
       :key="props.workspace?.id"
       :workspace="props.workspace"
       :mode="props.mode"

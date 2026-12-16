@@ -29,6 +29,8 @@ export const TANO_PERMISSION_TO_CAPABILITY = {
 
 export type TanoPermissionCapabilityName = (typeof TANO_PERMISSION_TO_CAPABILITY)[PluginPermission];
 
+export const EDITOR_INPUT_RULES_CAPABILITY = 'editor.input-rules' as const;
+
 export const TANO_EXTRA_RUNTIME_CAPABILITIES = {
   automations: 'tano.automations',
 } as const;
@@ -210,7 +212,7 @@ const DESCRIPTOR_BY_CAPABILITY = new Map<string, TanoSdkCapabilityDescriptor>(
   TANO_SDK_CAPABILITY_DESCRIPTORS.map((descriptor) => [descriptor.capability, descriptor]),
 );
 
-/** Structural match for `@tano/kernel` CapabilityRequirement without coupling protocol to kernel. */
+/** Structural match for `@tano.page/kernel` CapabilityRequirement without coupling protocol to kernel. */
 export interface KernelCapabilityRequirement {
   name: string;
   optional?: boolean;
@@ -352,6 +354,13 @@ export function pluginManifestToKernelRequirements(
       config: { fields: manifest.settingsSchema },
     });
   }
+  if (manifest.inputRules?.length) {
+    requires.push({
+      name: EDITOR_INPUT_RULES_CAPABILITY,
+      optional: true,
+      config: { rules: manifest.inputRules },
+    });
+  }
 
   // 4. Server automations (cloud capability)
   if (manifest.automations?.length) {
@@ -453,6 +462,11 @@ export function summarizeTanoCapabilities(requires: readonly KernelCapabilityReq
       case TANO_DECLARATIVE_CAPABILITIES.settingsSchema:
         summaries.push('声明模块设置表单项');
         break;
+      case EDITOR_INPUT_RULES_CAPABILITY: {
+        const count = Array.isArray(cfg?.rules) ? cfg.rules.length : 0;
+        summaries.push(`注册 ${count} 条编辑器输入规则（纯声明式数据）`);
+        break;
+      }
       default:
         if (req.name.startsWith('tano.service.')) {
           summaries.push(`调用模块服务 ${req.name.slice('tano.service.'.length)}${req.optional ? '（可选）' : ''}`);

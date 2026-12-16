@@ -16,54 +16,28 @@ import {
   type PluginViewDefinition,
   type PluginViewNode,
   type Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import type {
   ApprovalPresenter,
   ModuleManifest,
   ModuleStore,
   ModuleVersion,
   SandboxExecutor,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
+import type {
+  PluginNativeContext,
+  PluginRuntimeServices,
+  PluginSettingsRuntimeBridge,
+} from '../../stores/ports/workspace-plugins-port';
 import type { InstalledObjectPlugin } from '../workspace-plugins';
-import type { PluginCatalogProvider } from '../catalog/catalog';
-import type { PluginPackageRepository } from '../catalog/packages';
 import type { PluginViewHeader } from '../runtime/view-header';
 import type { PluginKernelSessionView } from './plugin-rpc-capabilities';
 
-export interface PluginSettingsRuntimeBridge {
-  get(pluginId: string, schema?: readonly PluginSettingField[], key?: string): unknown;
-  set(
-    pluginId: string,
-    schema: readonly PluginSettingField[] | undefined,
-    key: string,
-    value: unknown,
-  ): Promise<void>;
-}
-
-export interface PluginRuntimeServices {
-  principal?: string;
-  host?: PluginHostEnvironment;
-  repository?: PluginPackageRepository;
-  catalog?: PluginCatalogProvider;
-  connections?: PluginConnectionProvider;
-  /** Owner-facing host administration. Never exposed to executable plugin code. */
-  automations?: PluginAutomationProvider;
-  /** Trusted host integrations, explicitly named in a package and device authorization. */
-  native?: Record<string, (args: unknown, context: PluginNativeContext) => Promise<unknown>>;
-  /** Optional host settings service bridge for scope-aware tano.settings.* RPCs. */
-  settings?: PluginSettingsRuntimeBridge;
-  /** Optional unified kernel approval presenter (defaults to `createApprovalPresenter`). */
-  approve?: ApprovalPresenter;
-  /** Host runtime mode ('local' | 'web' | 'demo') used for workspace settings permission checks. */
-  hostMode?: 'demo' | 'web' | 'local';
-}
-
-export interface PluginNativeContext {
-  workspaceId: string;
-  pluginId: string;
-  integrity: string;
-  signal: AbortSignal;
-}
+export type {
+  PluginNativeContext,
+  PluginRuntimeServices,
+  PluginSettingsRuntimeBridge,
+};
 
 export interface PluginRuntimeState {
   id: string;
@@ -71,6 +45,8 @@ export interface PluginRuntimeState {
   name: string;
   status: 'idle' | 'loading' | 'running' | 'blocked' | 'error';
   message: string;
+  /** Host projection only, never sent into a plugin. */
+  pendingFactoryCommands?: boolean;
   commands: PluginCommandDefinition[];
   views: (PluginViewDefinition & {
     header?: PluginViewHeader;
@@ -163,7 +139,12 @@ export function resolveHostCapabilities(services: PluginRuntimeServices): string
     ...(services.connections ? ['connections'] : []),
     ...(services.connections?.oauth ? ['oauth'] : []),
     ...(services.automations ? ['automations'] : []),
-    ...Object.keys(services.native ?? {}).map((command) => `native:${command}`),
+    ...new Set([
+      ...Object.keys(services.native ?? {}).map((command) => `native:${command}`),
+      ...(services.capabilityBridge?.isTrustedCapabilityAvailableForSandbox('git', 'query')
+        ? ['native:git.status', 'native:git.diff', 'native:git.log']
+        : []),
+    ]),
   ];
 }
 
@@ -208,7 +189,11 @@ export function projectPluginRuntimeStates(
   return [...sessions.values()].map((session) => ({
     ...session.state,
     logs: [...(logs.get(session.manifest.id) ?? [])],
-    commands: [...session.state.commands],
+    // Keep preview file handlers and commands discoverable while the dispatcher
+    // waits for a deferred system session. Live registrations stay authoritative.
+    pendingFactoryCommands: session.system && session.state.status === 'loading',
+    commands: session.system && session.state.status === 'loading'
+      ? [...session.manifest.commands] : [...session.state.commands],
     views: [...session.state.views],
     assistantTools: [...(session.state.assistantTools ?? [])],
     assistantContextProviders: [...(session.state.assistantContextProviders ?? [])],

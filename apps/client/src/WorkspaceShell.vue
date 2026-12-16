@@ -2,8 +2,8 @@
 import { onBeforeUnmount, watch } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import Workbench from '@tano/workbench';
-import { useWorkspaceStore } from '@tano/workbench/stores/workspace';
+import Workbench from '@tano.page/distro-docs';
+import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 
 
 interface Request { path?: string; error?: string }

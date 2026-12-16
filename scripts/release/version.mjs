@@ -5,13 +5,23 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const helloManifest = 'examples/kernel-distros/hello/package.json';
+const exampleDistroManifests = [
+  ['examples/create-tano-app/package.json', ['@tano.page/kernel', '@tano.page/protocol', '@tano.page/workbench']],
+  ['examples/workbench-distros/board/package.json', ['@tano.page/kernel', '@tano.page/protocol', '@tano.page/workbench']],
+  [
+    'examples/workbench-distros/csv-viewer/package.json',
+    ['@tano.page/kernel', '@tano.page/protocol', '@tano.page/workbench', '@tano.page/workspace'],
+  ],
+];
+const hostDependency = /^(tano-host\s*=\s*\{[^}\r\n]*?\bversion\s*=\s*")([^"]+)"/m;
 const cargoPackages = [
   ['apps/client/src-tauri/Cargo.toml', 'tano'],
+  ['crates/tano-host/Cargo.toml', 'tano-host'],
   ['crates/tano-native/Cargo.toml', 'tano-native'],
 ];
 const cargoLocks = [
-  ['apps/client/src-tauri/Cargo.lock', ['tano', 'tano-native']],
-  ['crates/tano-native/Cargo.lock', ['tano-native']],
+  ['apps/client/src-tauri/Cargo.lock', ['tano', 'tano-host', 'tano-native']],
+  ['crates/Cargo.lock', ['tano-host', 'tano-native']],
 ];
 
 function read(root, path) {
@@ -95,8 +105,17 @@ function inventory(root) {
 export function checkVersions(root = repository, tag) {
   const { version, packages, names } = inventory(root);
   const errors = [];
-  if (existsSync(join(root, helloManifest)) && json(root, helloManifest).dependencies['@tano/kernel'] !== `npm:@tano.page/kernel@${version}`)
-    errors.push(`${helloManifest}: kernel alias must pin Core ${version}`);
+  if (existsSync(join(root, helloManifest)) && json(root, helloManifest).dependencies['@tano.page/kernel'] !== version)
+    errors.push(`${helloManifest}: kernel dependency must pin Core ${version}`);
+  for (const [manifestFile, deps] of exampleDistroManifests) {
+    if (!existsSync(join(root, manifestFile))) continue;
+    const example = json(root, manifestFile);
+    for (const dep of deps) {
+      if (example.dependencies?.[dep] !== version) {
+        errors.push(`${manifestFile}: ${dep} must pin Core ${version}`);
+      }
+    }
+  }
   if (tag && (tag !== `core-v${version}` || !/^core-v\d+\.\d+\.\d+$/.test(tag)))
     errors.push(`Tag ${tag} must equal stable Core version core-v${version}`);
   for (const [path, pkg] of packages) {
@@ -123,7 +142,10 @@ export function checkVersions(root = repository, tag) {
   const tauri = json(root, 'apps/client/src-tauri/tauri.conf.json');
   if (tauri.version !== version) errors.push(`tauri.conf.json: ${tauri.version} (expected ${version})`);
   for (const [path, name] of cargoPackages) {
-    const actual = tomlVersion(read(root, path), 'package', name, path);
+    const content = read(root, path);
+    if (name === 'tano-native' && hostDependency.exec(content)?.[2] !== `=${version}`)
+      errors.push(`${path}: tano-host must pin =${version}`);
+    const actual = tomlVersion(content, 'package', name, path);
     if (actual !== version) errors.push(`${path}: ${actual} (expected ${version})`);
   }
   for (const [path, packageNames] of cargoLocks) {
@@ -144,8 +166,16 @@ export function setVersions(root, version) {
   const updated = new Map();
   if (existsSync(join(root, helloManifest))) {
     const example = json(root, helloManifest);
-    example.dependencies['@tano/kernel'] = `npm:@tano.page/kernel@${version}`;
+    example.dependencies['@tano.page/kernel'] = version;
     changes.set(helloManifest, formatJson(example, read(root, helloManifest)));
+  }
+  for (const [manifestFile, deps] of exampleDistroManifests) {
+    if (!existsSync(join(root, manifestFile))) continue;
+    const example = json(root, manifestFile);
+    for (const dep of deps) {
+      if (example.dependencies?.[dep]) example.dependencies[dep] = version;
+    }
+    changes.set(manifestFile, formatJson(example, read(root, manifestFile)));
   }
   for (const [path, pkg] of packages) {
     const file = path ? `${path}/package.json` : 'package.json';
@@ -175,8 +205,10 @@ export function setVersions(root, version) {
   const tauri = json(root, tauriPath);
   tauri.version = version;
   changes.set(tauriPath, formatJson(tauri, read(root, tauriPath)));
-  for (const [path, name] of cargoPackages)
-    changes.set(path, updateToml(read(root, path), 'package', name, path, version));
+  for (const [path, name] of cargoPackages) {
+    const content = updateToml(read(root, path), 'package', name, path, version);
+    changes.set(path, name === 'tano-native' ? content.replace(hostDependency, `$1=${version}"`) : content);
+  }
   for (const [path, packageNames] of cargoLocks) {
     let content = read(root, path);
     for (const name of packageNames)

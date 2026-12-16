@@ -1,5 +1,5 @@
 /**
- * Single Tauri IPC / Window / Event / Dialog gateway for `@tano/workbench`.
+ * Single Tauri IPC / Window / Event / Dialog gateway for `@tano.page/workbench`.
  * All workbench modules must call native APIs through this bridge rather than
  * importing `@tauri-apps/*` directly.
  */
@@ -18,6 +18,86 @@ export type { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 export type { Window as NativeWindow, WindowOptions } from '@tauri-apps/api/window';
 export type { OpenDialogOptions, SaveDialogOptions } from '@tauri-apps/plugin-dialog';
 
+export const NATIVE_CAPABILITY_ABSENT_PREFIX = '[tano-host:capability-absent]';
+
+export interface NativeHostCapabilities {
+  readonly hostVersion: string;
+  readonly platform: string;
+  readonly mobile: boolean;
+  readonly modules: readonly string[];
+  readonly capabilities: readonly string[];
+  readonly commands: readonly string[];
+}
+
+let cachedHostCapabilities: Promise<NativeHostCapabilities | null> | undefined;
+
+export function resetNativeHostCapabilitiesCache(): void {
+  cachedHostCapabilities = undefined;
+}
+
+export function isNativeCapabilityAbsentError(error: unknown): boolean {
+  const message =
+    typeof error === 'string'
+      ? error
+      : error instanceof Error
+        ? error.message
+        : String(error ?? '');
+  return (
+    message.includes(NATIVE_CAPABILITY_ABSENT_PREFIX) ||
+    /^Command .+ not found$/i.test(message.trim())
+  );
+}
+
+/**
+ * Queries the running `tano-host` for linked native modules, capabilities, and commands.
+ * Returns `null` in browser runtimes or when the host does not expose `host_capabilities`.
+ */
+export function getNativeHostCapabilities(
+  forceRefresh = false,
+): Promise<NativeHostCapabilities | null> {
+  if (!isNativeRuntime()) return Promise.resolve(null);
+  if (forceRefresh || !cachedHostCapabilities) {
+    cachedHostCapabilities = tauriCore
+      .invoke<NativeHostCapabilities>('host_capabilities')
+      .catch((error) => {
+        if (isNativeCapabilityAbsentError(error)) return null;
+        return null;
+      });
+  }
+  return cachedHostCapabilities;
+}
+
+export async function hasNativeCapability(capability: string): Promise<boolean> {
+  const caps = await getNativeHostCapabilities();
+  return Boolean(caps?.capabilities.includes(capability));
+}
+
+export async function hasNativeCommand(command: string): Promise<boolean> {
+  const caps = await getNativeHostCapabilities();
+  return Boolean(caps?.commands.includes(command));
+}
+
+/**
+ * Invokes an optional native command; if the command is not linked into the
+ * current host binary, returns `{ available: false }` instead of throwing.
+ */
+export async function nativeInvokeOptional<T>(
+  command: string,
+  args?: tauriCore.InvokeArgs,
+  options?: tauriCore.InvokeOptions,
+): Promise<{ available: true; value: T } | { available: false }> {
+  if (!isNativeRuntime()) return { available: false };
+  try {
+    const value = await tauriCore.invoke<T>(command, args, options);
+    return { available: true, value };
+  } catch (error) {
+    if (isNativeCapabilityAbsentError(error)) {
+      return { available: false };
+    }
+    throw error;
+  }
+}
+
 export function isNativeRuntime(): boolean {
   return tauriCore.isTauri();
 }
@@ -26,6 +106,10 @@ export function nativeInvoke<T>(
   ...args: Parameters<typeof tauriCore.invoke>
 ): Promise<T> {
   return tauriCore.invoke<T>(...args);
+}
+
+export async function openExternalUrl(url: string): Promise<void> {
+  await tauriCore.invoke('open_external_url', { url });
 }
 
 export function nativeConvertFileSrc(

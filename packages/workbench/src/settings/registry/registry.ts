@@ -4,7 +4,7 @@ import {
   SETTINGS_GROUP_IDS,
   validateSettingDefinition,
   type SettingsGroupId,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 import type { SettingsPage } from '../../runtime';
 import type {

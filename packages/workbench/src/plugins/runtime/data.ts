@@ -6,4 +6,4 @@ export {
   pluginQueryOptions,
   queryBoolean,
   queryText,
-} from '@tano/protocol/plugin-data';
+} from '@tano.page/protocol/plugin-data';

@@ -50,6 +50,32 @@ export interface PluginSlashCommandDefinition {
   description?: string;
   keywords?: string[];
 }
+export const pluginInputRuleLimit = 64;
+export const pluginInputRuleScopes = ['anywhere', 'lineStart', 'emptyBlock'] as const;
+export type PluginInputRuleScope = typeof pluginInputRuleScopes[number];
+export const pluginInputRuleEditors = ['rich', 'source'] as const;
+export type PluginInputRuleEditor = typeof pluginInputRuleEditors[number];
+export const pluginInputRuleLinePrefixes = ['digits'] as const;
+export type PluginInputRuleLinePrefix = typeof pluginInputRuleLinePrefixes[number];
+export interface PluginInputRuleDefinition {
+  id: string;
+  label: string;
+  input: string;
+  output: string;
+  scope: PluginInputRuleScope;
+  editors?: PluginInputRuleEditor[];
+  /** Optional companion rule ID in the same module (e.g. closing bracket paired with opening bracket). */
+  pairWith?: string;
+  /** When true with `pairWith`, only triggers when the paired rule's output is unclosed before the cursor. */
+  requireOpenPair?: boolean;
+  /** Optional fixed prefix requirement for `lineStart` rules (e.g. `'digits'` for ordered list markers). */
+  linePrefix?: PluginInputRuleLinePrefix;
+  /** Optional display example shown in settings UI when different from raw input/output. */
+  displayInput?: string;
+  displayOutput?: string;
+  defaultEnabled?: boolean;
+  group?: string;
+}
 export interface PluginActiveEditorSnapshot {
   fileId: string;
   path: string;
@@ -250,6 +276,8 @@ export type PluginActivationEvent =
   | `onCommand:${string}`
   | `onView:${string}`
   | `onFile:${string}`
+  | `onCodeBlock:${string}`
+  | `onSlashCommand:${string}`
   | `onAssistantTool:${string}`
   | `onAssistantContext:${string}`
   | `onService:${string}`;
@@ -263,6 +291,8 @@ export interface ExecutablePluginManifest extends Omit<ObjectPluginManifest, 'ma
   commands: PluginCommandDefinition[];
   /** Optional editor `/` slash menu entries routing to declared commands. */
   slashCommands?: PluginSlashCommandDefinition[];
+  /** Optional declarative editor input mapping rules executed synchronously by the editor. */
+  inputRules?: PluginInputRuleDefinition[];
   views: PluginViewDefinition[];
   /** Optional fenced code block languages rendered via isolated sandboxed UI views. */
   codeBlockRenderers?: PluginCodeBlockRendererDefinition[];
@@ -339,11 +369,129 @@ export function parsePluginSettings(value: unknown): Record<string, unknown> {
   if (serialized.length > 32 * 1024) throw new Error('插件设置不能超过 32 KB');
   return JSON.parse(serialized);
 }
+export function parsePluginInputRules(value: unknown): PluginInputRuleDefinition[] {
+  if (!Array.isArray(value) || !value.length || value.length > pluginInputRuleLimit) {
+    throw new Error(`插件输入规则必须为 1 至 ${pluginInputRuleLimit} 条`);
+  }
+  const seenIds = new Set<string>();
+  const rules: PluginInputRuleDefinition[] = value.map((item: unknown): PluginInputRuleDefinition => {
+    keys(item, [
+      'id',
+      'label',
+      'input',
+      'output',
+      'scope',
+      'editors',
+      'pairWith',
+      'requireOpenPair',
+      'linePrefix',
+      'displayInput',
+      'displayOutput',
+      'defaultEnabled',
+      'group',
+    ]);
+    const row = item as Record<string, unknown>;
+    if (!pluginKey(row.id) || seenIds.has(row.id)) {
+      throw new Error('输入规则 ID 重复或无效');
+    }
+    if (!pluginText(row.label, 80)) {
+      throw new Error('输入规则名称无效');
+    }
+    if (
+      typeof row.input !== 'string' ||
+      /[\r\n\u0000-\u001f\u007f]/.test(row.input) ||
+      [...row.input].length < 1 ||
+      [...row.input].length > 8
+    ) {
+      throw new Error('输入规则 input 必须为 1 至 8 个不含控制字符或换行的字符');
+    }
+    if (
+      typeof row.output !== 'string' ||
+      /[\r\n\u0000-\u001f\u007f]/.test(row.output) ||
+      [...row.output].length < 1 ||
+      [...row.output].length > 8
+    ) {
+      throw new Error('输入规则 output 必须为 1 至 8 个不含换行的字符');
+    }
+    if (typeof row.scope !== 'string' || !pluginInputRuleScopes.includes(row.scope as PluginInputRuleScope)) {
+      throw new Error('输入规则 scope 无效');
+    }
+    let editors: PluginInputRuleEditor[] | undefined;
+    if (row.editors !== undefined) {
+      if (
+        !Array.isArray(row.editors) ||
+        !row.editors.length ||
+        row.editors.length > pluginInputRuleEditors.length ||
+        row.editors.some((ed) => typeof ed !== 'string' || !pluginInputRuleEditors.includes(ed as PluginInputRuleEditor)) ||
+        new Set(row.editors).size !== row.editors.length
+      ) {
+        throw new Error('输入规则 editors 无效');
+      }
+      editors = [...(row.editors as PluginInputRuleEditor[])];
+    }
+    if (row.pairWith !== undefined && !pluginKey(row.pairWith)) {
+      throw new Error('输入规则 pairWith 必须是有效的规则 ID');
+    }
+    if (row.requireOpenPair !== undefined && typeof row.requireOpenPair !== 'boolean') {
+      throw new Error('输入规则 requireOpenPair 必须为布尔值');
+    }
+    if (row.requireOpenPair === true && row.pairWith === undefined) {
+      throw new Error('输入规则启用 requireOpenPair 时必须指定 pairWith');
+    }
+    if (row.linePrefix !== undefined) {
+      if (
+        typeof row.linePrefix !== 'string' ||
+        !pluginInputRuleLinePrefixes.includes(row.linePrefix as PluginInputRuleLinePrefix)
+      ) {
+        throw new Error('输入规则 linePrefix 无效');
+      }
+      if (row.scope !== 'lineStart') {
+        throw new Error('输入规则 linePrefix 仅允许用于 lineStart 范围');
+      }
+    }
+    if (row.displayInput !== undefined && !pluginText(row.displayInput, 24)) {
+      throw new Error('输入规则 displayInput 无效');
+    }
+    if (row.displayOutput !== undefined && !pluginText(row.displayOutput, 24)) {
+      throw new Error('输入规则 displayOutput 无效');
+    }
+    if (row.defaultEnabled !== undefined && typeof row.defaultEnabled !== 'boolean') {
+      throw new Error('输入规则 defaultEnabled 必须为布尔值');
+    }
+    if (row.group !== undefined && !pluginText(row.group, 40)) {
+      throw new Error('输入规则 group 无效');
+    }
+    seenIds.add(row.id);
+    return {
+      id: row.id,
+      label: row.label,
+      input: row.input,
+      output: row.output,
+      scope: row.scope as PluginInputRuleScope,
+      ...(editors ? { editors } : {}),
+      ...(typeof row.pairWith === 'string' ? { pairWith: row.pairWith } : {}),
+      ...(row.requireOpenPair !== undefined ? { requireOpenPair: row.requireOpenPair } : {}),
+      ...(typeof row.linePrefix === 'string' ? { linePrefix: row.linePrefix as PluginInputRuleLinePrefix } : {}),
+      ...(typeof row.displayInput === 'string' ? { displayInput: row.displayInput } : {}),
+      ...(typeof row.displayOutput === 'string' ? { displayOutput: row.displayOutput } : {}),
+      ...(row.defaultEnabled !== undefined ? { defaultEnabled: row.defaultEnabled } : {}),
+      ...(typeof row.group === 'string' ? { group: row.group } : {}),
+    };
+  });
+  for (const rule of rules) {
+    if (rule.pairWith !== undefined) {
+      if (rule.pairWith === rule.id || !seenIds.has(rule.pairWith)) {
+        throw new Error(`输入规则「${rule.id}」的 pairWith 必须引用同一模块中的其他规则 ID`);
+      }
+    }
+  }
+  return rules;
+}
 export function parsePluginManifest(value: unknown): PluginManifest {
   if (!pluginRecord(value)) throw new Error('插件清单无效');
   if (value.manifestVersion === 1) return parseObjectPlugin(JSON.stringify(value));
   keys(value, ['manifestVersion', 'apiVersion', 'id', 'name', 'version', 'description', 'objectTypes',
-    'relationTypes', 'permissions', 'networkOrigins', 'nativeCommands', 'commands', 'slashCommands', 'views',
+    'relationTypes', 'permissions', 'networkOrigins', 'nativeCommands', 'commands', 'slashCommands', 'inputRules', 'views',
     'codeBlockRenderers', 'fileHandlers', 'assistantToolGroups', 'assistantTools', 'assistantContextProviders', 'assistantSkills', 'memoryProvider', 'services', 'usesServices',
     'settingsSchema', 'settingsSections', 'activationEvents', 'automations', 'appearance', 'engines', 'platforms']);
   if (value.manifestVersion !== 2 || value.apiVersion !== 1) throw new Error('不支持此插件 API 版本');
@@ -425,6 +573,10 @@ export function parsePluginManifest(value: unknown): PluginManifest {
         ...(keywords?.length ? { keywords } : {}),
       };
     });
+  }
+  let inputRules: PluginInputRuleDefinition[] | undefined;
+  if (value.inputRules !== undefined) {
+    inputRules = parsePluginInputRules(value.inputRules);
   }
   const views = contributions(value.views ?? [], 10, 'view');
   let codeBlockRenderers: PluginCodeBlockRendererDefinition[] | undefined;
@@ -876,6 +1028,8 @@ export function parsePluginManifest(value: unknown): PluginManifest {
     if (!Array.isArray(value.activationEvents) || !value.activationEvents.length || value.activationEvents.length > 20)
       throw new Error('插件激活事件数量无效');
     const declaredExtensions = new Set((fileHandlers ?? []).flatMap(handler => handler.extensions));
+    const declaredCodeBlockLanguages = new Set((codeBlockRenderers ?? []).flatMap(renderer => renderer.languages));
+    const declaredSlashCommands = new Set((slashCommands ?? []).map(slash => slash.id));
     const declaredTools = new Set((assistantTools ?? []).map(tool => tool.name));
     const declaredProviders = new Set((assistantContextProviders ?? []).map(provider => provider.id));
     const declaredServices = new Set((services ?? []).map(service => service.name));
@@ -885,6 +1039,8 @@ export function parsePluginManifest(value: unknown): PluginManifest {
       if (item.startsWith('onCommand:')) return commands.some(command => command.id === item.slice('onCommand:'.length));
       if (item.startsWith('onView:')) return views.some(view => view.id === item.slice('onView:'.length));
       if (item.startsWith('onFile:')) return declaredExtensions.has(item.slice('onFile:'.length));
+      if (item.startsWith('onCodeBlock:')) return declaredCodeBlockLanguages.has(item.slice('onCodeBlock:'.length));
+      if (item.startsWith('onSlashCommand:')) return declaredSlashCommands.has(item.slice('onSlashCommand:'.length));
       if (item.startsWith('onAssistantTool:')) return declaredTools.has(item.slice('onAssistantTool:'.length));
       if (item.startsWith('onAssistantContext:')) return declaredProviders.has(item.slice('onAssistantContext:'.length));
       if (item.startsWith('onService:')) return declaredServices.has(item.slice('onService:'.length));
@@ -904,6 +1060,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
   return { ...base, manifestVersion: 2, apiVersion: 1, permissions, networkOrigins, nativeCommands,
     commands,
     ...(slashCommands ? { slashCommands } : {}),
+    ...(inputRules ? { inputRules } : {}),
     views,
     ...(codeBlockRenderers ? { codeBlockRenderers } : {}),
     ...(fileHandlers ? { fileHandlers } : {}),

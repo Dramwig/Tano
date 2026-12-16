@@ -5,8 +5,9 @@ import {
   parsePluginPackage,
   type ExecutablePluginManifest,
   type Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { PluginExecutionHost } from './host';
+import { createCapabilityBridge } from '../kernel-host/factory/capability-bridge';
 import { PluginPackageCache } from './catalog/packages';
 import type { InstalledObjectPlugin } from './workspace-plugins';
 
@@ -189,6 +190,153 @@ describe('Phase 4 cross-plugin stateless services RPC', () => {
     });
     expect(undeclared.error).toContain('usesServices');
 
+    host.dispose();
+  });
+
+  it('bridges PluginExecutionHost services.call <-> trusted CapabilityBridge in both directions', async () => {
+    const storage = createMemoryStorage();
+    const cache = new PluginPackageCache(storage);
+    const bridge = createCapabilityBridge();
+
+    const unregisterExposed = bridge.registerTrustedCapability('tano.editor.markdown', 'editor.input-rules', {
+      enabled: true,
+      approvalSummary: '只读读取编辑器输入规则',
+      invoke: async (_payload, caller) => ({
+        caller: caller.moduleId,
+        pathScopes: caller.pathScopes ? [...caller.pathScopes] : null,
+        rules: [{ input: '》', output: '> ' }],
+      }),
+    });
+    const unregisterPrivate = bridge.registerTrustedCapability('tano.editor.markdown', 'editor.internal-buffer');
+
+    const pluginManifest = parsePluginManifest({
+      manifestVersion: 2,
+      apiVersion: 1,
+      id: 'typeset-bridge-demo',
+      name: '排版桥测试',
+      version: '1.0.0',
+      description: '测试双向能力桥',
+      objectTypes: [],
+      relationTypes: [],
+      permissions: [],
+      networkOrigins: [],
+      nativeCommands: [],
+      commands: [],
+      views: [],
+      services: [{ name: 'format', description: '整理文本' }],
+      usesServices: [
+        { pluginId: 'editor', service: 'input-rules', optional: true },
+        { pluginId: 'editor', service: 'internal-buffer', optional: true },
+      ],
+    }) as ExecutablePluginManifest;
+    const pkg = parsePluginPackage(
+      JSON.stringify({ packageVersion: 1, manifest: pluginManifest, source: '// typeset-bridge' }),
+    );
+    const integrity = await cache.put(pkg);
+
+    let onPluginMessage: ((msg: unknown) => void) | undefined;
+    const sentToPlugin: unknown[] = [];
+
+    const host = new PluginExecutionHost(
+      { call: vi.fn(async () => null) },
+      () => {},
+      { capabilityBridge: bridge },
+      storage,
+      (_source, receive) => {
+        onPluginMessage = receive;
+        queueMicrotask(() => receive({ type: 'ready' }));
+        return {
+          send(message: unknown) {
+            sentToPlugin.push(message);
+            const msg = message as {
+              type?: string;
+              id?: number;
+              kind?: string;
+              name?: string;
+              payload?: { args?: { text?: string }; callerPluginId?: string };
+            };
+            if (msg.type === 'invoke' && msg.kind === 'service' && msg.name === 'format') {
+              receive({
+                type: 'invoked',
+                id: msg.id,
+                result: { formatted: `[${msg.payload?.callerPluginId}] ${(msg.payload?.args?.text ?? '').trim()}` },
+              });
+            }
+          },
+          dispose: () => {},
+        };
+      },
+    );
+
+    const workspace: Workspace = {
+      id: 'ws-bridge-1',
+      name: 'Bridge Workspace',
+      path: '/bridge',
+      readOnly: false,
+      files: [],
+    };
+    const installation: InstalledObjectPlugin = {
+      manifest: pluginManifest,
+      enabled: true,
+      authorized: true,
+      scope: 'workspace',
+      pathScopes: ['docs/'],
+      rule: { manifest: pluginManifest, integrity, mode: 'recommended', settings: {}, pathScopes: ['docs/'] },
+    };
+    host.sync(workspace, [installation]);
+    await vi.waitFor(() => expect(onPluginMessage).toBeDefined());
+
+    let rpcSeq = 1;
+    const rpc = async (method: string, params: Record<string, unknown>) => {
+      const id = rpcSeq++;
+      onPluginMessage!({ type: 'call', id, method, params });
+      await vi.waitFor(() =>
+        expect(
+          sentToPlugin.some(
+            (msg) => (msg as { id?: number; type?: string }).id === id && (msg as { type?: string }).type === 'result',
+          ),
+        ).toBe(true),
+      );
+      return sentToPlugin.find(
+        (msg) => (msg as { id?: number; type?: string }).id === id && (msg as { type?: string }).type === 'result',
+      ) as { result?: unknown; error?: string };
+    };
+
+    // 1. Sandboxed -> Trusted (exposed) succeeds
+    expect((await rpc('services.available', { pluginId: 'editor', service: 'input-rules' })).result).toBe(true);
+    const exposedRes = await rpc('services.call', {
+      pluginId: 'editor',
+      service: 'input-rules',
+      payload: {},
+    });
+    expect(exposedRes.error).toBeUndefined();
+    expect(exposedRes.result).toEqual({
+      caller: 'typeset-bridge-demo',
+      pathScopes: ['docs/'],
+      rules: [{ input: '》', output: '> ' }],
+    });
+
+    // 2. Sandboxed -> Trusted (unexposed) is denied by default
+    expect((await rpc('services.available', { pluginId: 'editor', service: 'internal-buffer' })).result).toBe(false);
+    const unexposedRes = await rpc('services.call', {
+      pluginId: 'editor',
+      service: 'internal-buffer',
+      payload: {},
+    });
+    expect(unexposedRes.error).toContain('未对沙箱模块开放');
+
+    // 3. Trusted -> Sandboxed succeeds via CapabilityBridge
+    const fromTrusted = await bridge.callSandboxService(
+      'tano.import',
+      ['tano.service.typeset-bridge-demo.format'],
+      'typeset-bridge-demo',
+      'format',
+      { text: '  hello bridge  ' },
+    );
+    expect(fromTrusted).toEqual({ formatted: '[tano.import] hello bridge' });
+
+    unregisterExposed();
+    unregisterPrivate();
     host.dispose();
   });
 });

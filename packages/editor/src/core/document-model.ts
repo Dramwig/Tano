@@ -26,6 +26,7 @@ export function blockType(node: Node): BlockType {
     case 'tano_file':
       return 'FileBlock';
     case 'tano_embed':
+    case 'tano_button':
       return 'Embed';
     case 'doc':
       return 'Document';

@@ -1,0 +1,1015 @@
+{
+  "schema": "w35-distro-baseline.v1",
+  "loaderIds": [
+    "tano.workspace",
+    "tano.editor.markdown",
+    "tano.plans",
+    "tano.mail",
+    "tano.graph",
+    "tano.assistant",
+    "tano.templates",
+    "tano.plugins",
+    "tano.data-tables",
+    "tano.folder-home",
+    "tano.attachments",
+    "tano.objects",
+    "tano.ssh",
+    "tano.git",
+    "tano.updates",
+    "tano.suggestions",
+    "tano.import",
+    "tano.ui-tree-inspector"
+  ],
+  "manifests": {
+    "workbench": {
+      "manifestVersion": 1,
+      "id": "tano.document-workbench",
+      "name": "Tano Document Workbench",
+      "shell": [
+        "tano.workbench"
+      ],
+      "modules": [
+        {
+          "id": "tano.workspace",
+          "groupId": "workspace",
+          "name": "文件工作区",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 5,
+          "enabledByDefault": true,
+          "requires": [
+            "workbench.resources",
+            "workbench.buffers",
+            "workbench.factory.header-items",
+            "workbench.factory.topbar-items",
+            "workbench.factory.regions",
+            "workbench.factory.services",
+            "workbench.factory.ui-tree"
+          ],
+          "provides": [
+            "workspace.session",
+            "workspace.file-navigation",
+            "workspace.buffers",
+            "workspace.file-handlers",
+            "workspace.trust",
+            "workspace.search"
+          ]
+        },
+        {
+          "id": "tano.editor.markdown",
+          "groupId": "editor.markdown",
+          "name": "Markdown 编辑器",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 10,
+          "enabledByDefault": true,
+          "requires": [
+            "workbench.factory.file-handlers",
+            "workbench.factory.regions",
+            "workbench.factory.services",
+            "workbench.view-toolbar",
+            "workbench.view-status",
+            "workbench.view-actions",
+            "workbench.factory.command-sources",
+            "workbench.factory.ui-tree",
+            "workbench.factory.setting-sections",
+            "workbench.factory.settings"
+          ],
+          "provides": [
+            "editor.input-rules"
+          ]
+        },
+        {
+          "id": "tano.plans",
+          "groupId": "plans",
+          "name": "日历与计划",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 20,
+          "enabledByDefault": true,
+          "requires": [
+            "workbench.factory.tab-views",
+            "workbench.factory.topbar-items",
+            "workbench.factory.sidebar-items",
+            "workbench.factory.regions",
+            "workbench.factory.services",
+            "workbench.factory.commands",
+            "workbench.factory.setting-sections",
+            "workbench.factory.settings",
+            {
+              "name": "tano.service.periodic-notes.resolve",
+              "optional": true
+            }
+          ],
+          "provides": [
+            "plans.agenda"
+          ]
+        },
+        {
+          "id": "tano.mail",
+          "groupId": "mail",
+          "name": "邮箱",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 30,
+          "enabledByDefault": true,
+          "platforms": [
+            "desktop"
+          ],
+          "feature": "desktopMailClient",
+          "requires": [
+            "workbench.factory.tab-views",
+            "workbench.factory.sidebar-items"
+          ],
+          "provides": []
+        },
+        {
+          "id": "tano.graph",
+          "groupId": "graph",
+          "name": "关系图谱",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 40,
+          "enabledByDefault": true,
+          "requires": [
+            "workbench.factory.tab-views",
+            "workbench.factory.topbar-items",
+            "workbench.factory.header-items",
+            "workbench.factory.commands"
+          ],
+          "provides": []
+        },
+        {
+          "id": "tano.assistant",
+          "groupId": "assistant",
+          "name": "同页助手",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 50,
+          "enabledByDefault": true,
+          "requires": [
+            "workbench.factory.tab-views",
+            "workbench.factory.sidebar-items",
+            "workbench.factory.regions",
+            "workbench.factory.services",
+            "workbench.factory.commands"
+          ],
+          "provides": [
+            "assistant.session",
+            "assistant.conversation"
+          ]
+        },
+        {
+          "id": "tano.templates",
+          "groupId": "templates",
+          "name": "文档模板",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 55,
+          "enabledByDefault": true,
+          "requires": [
+            "workbench.factory.commands",
+            "workbench.factory.services"
+          ],
+          "provides": [
+            "templates.list",
+            "templates.render",
+            "templates.manage"
+          ]
+        },
+        {
+          "id": "tano.plugins",
+          "groupId": "plugins",
+          "name": "插件与市场",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 60,
+          "enabledByDefault": true,
+          "requires": [
+            "workbench.factory.tab-views",
+            "workbench.factory.sidebar-items",
+            "workbench.factory.regions",
+            "workbench.factory.services",
+            "workbench.factory.commands",
+            "workbench.factory.ui-tree"
+          ],
+          "provides": []
+        },
+        {
+          "id": "tano.data-tables",
+          "groupId": "data-tables",
+          "name": "数据表",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 70,
+          "enabledByDefault": true,
+          "requires": [
+            "workbench.factory.file-handlers",
+            "workbench.factory.topbar-items",
+            "workbench.factory.commands",
+            "workbench.factory.ui-tree"
+          ],
+          "provides": [
+            "data-tables.query",
+            "data-tables.list"
+          ]
+        },
+        {
+          "id": "tano.folder-home",
+          "groupId": "folder-home",
+          "name": "文件夹首页",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 80,
+          "enabledByDefault": true,
+          "requires": [
+            "workbench.factory.file-handlers"
+          ],
+          "provides": []
+        },
+        {
+          "id": "tano.attachments",
+          "groupId": "attachments",
+          "name": "附件预览",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 90,
+          "enabledByDefault": true,
+          "requires": [
+            "workbench.factory.file-handlers"
+          ],
+          "provides": []
+        },
+        {
+          "id": "tano.objects",
+          "groupId": "objects",
+          "name": "对象与关系",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 100,
+          "enabledByDefault": true,
+          "requires": [
+            "workbench.factory.regions"
+          ],
+          "provides": []
+        },
+        {
+          "id": "tano.ssh",
+          "groupId": "ssh",
+          "name": "SSH 远程",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 110,
+          "enabledByDefault": true,
+          "platforms": [
+            "desktop"
+          ],
+          "feature": "sshRemoteWorkspace",
+          "requires": [
+            "workbench.factory.topbar-items",
+            "workbench.factory.regions",
+            "workbench.factory.commands"
+          ],
+          "provides": []
+        },
+        {
+          "id": "tano.git",
+          "groupId": "git",
+          "name": "Git 与同步",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 115,
+          "enabledByDefault": true,
+          "platforms": [
+            "desktop"
+          ],
+          "feature": "desktopGitSync",
+          "localWorkspaceOnly": true,
+          "requires": [
+            "workbench.factory.topbar-items",
+            "workbench.factory.regions",
+            "workbench.factory.commands",
+            "workbench.factory.ui-tree"
+          ],
+          "provides": [
+            "git.query",
+            "sync.backend"
+          ]
+        },
+        {
+          "id": "tano.updates",
+          "groupId": "updates",
+          "name": "应用更新",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 120,
+          "enabledByDefault": true,
+          "platforms": [
+            "desktop"
+          ],
+          "requires": [
+            "workbench.factory.regions",
+            "workbench.factory.services",
+            "workbench.factory.commands"
+          ],
+          "provides": []
+        },
+        {
+          "id": "tano.suggestions",
+          "groupId": "suggestions",
+          "name": "修订建议",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 130,
+          "enabledByDefault": true,
+          "requires": [
+            "workbench.factory.services",
+            "workbench.factory.topbar-items"
+          ],
+          "provides": []
+        },
+        {
+          "id": "tano.import",
+          "groupId": "import",
+          "name": "导入管线",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 135,
+          "enabledByDefault": true,
+          "requires": [
+            "workbench.factory.regions",
+            "workbench.factory.commands",
+            "workbench.factory.services",
+            {
+              "name": "tano.service.typeset.format",
+              "optional": true
+            },
+            {
+              "name": "import.source",
+              "optional": true
+            }
+          ],
+          "provides": [
+            "import.pipeline"
+          ]
+        },
+        {
+          "id": "tano.ui-tree-inspector",
+          "groupId": "ui-tree-inspector",
+          "name": "AUTP 检查器",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 138,
+          "enabledByDefault": true,
+          "platforms": [
+            "desktop"
+          ],
+          "feature": "workbenchUiTree",
+          "requires": [
+            "workbench.factory.regions",
+            "workbench.factory.commands"
+          ],
+          "provides": []
+        },
+        {
+          "id": "tano.editor.chinese-input",
+          "name": "中文输入优化",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 15,
+          "enabledByDefault": true,
+          "feature": "editorInputRules",
+          "requires": [
+            {
+              "name": "editor.input-rules",
+              "optional": true
+            }
+          ],
+          "provides": [],
+          "sandboxLoader": {
+            "format": "kernel-sandbox",
+            "expectedDigest": "654045fdb6d723927fe89763d839cccc939e27f1888cf86e5602573e50cc4346",
+            "hasPluginManifest": false
+          }
+        },
+        {
+          "id": "presentation-preview",
+          "name": "演示文稿预览",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 140,
+          "enabledByDefault": true,
+          "requires": [],
+          "provides": [],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "f68910086830c18ed4993c2f995ea50b8cdb6354ca75c5872b5c8120b9ad17c2",
+            "system": true,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "word-preview",
+          "name": "Word 文档预览",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 150,
+          "enabledByDefault": true,
+          "requires": [],
+          "provides": [],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "8a6fa94ff47f240c5c7c5e5a3e2d11c6f036c79516026f607bb1af4faaa2d088",
+            "system": true,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "import-source-markdown",
+          "name": "Markdown 与知识库导入来源",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 152,
+          "enabledByDefault": true,
+          "requires": [
+            {
+              "name": "import.pipeline",
+              "optional": true
+            }
+          ],
+          "provides": [
+            "tano.service.import-source-markdown.import.source"
+          ],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "45f1242f965660f586d3e881a54120834dfb0d15bc828236e7e0d23c8dde1ecb",
+            "system": true,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "import-source-evernote",
+          "name": "印象笔记 ENEX 导入来源",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 153,
+          "enabledByDefault": true,
+          "requires": [
+            {
+              "name": "import.pipeline",
+              "optional": true
+            }
+          ],
+          "provides": [
+            "tano.service.import-source-evernote.import.source"
+          ],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "914424056596d3be92055fbac5e1ebbd71736f9410073ac3584f18a35839a5d4",
+            "system": true,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "import-source-documents",
+          "name": "文档与表格导入来源",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 154,
+          "enabledByDefault": true,
+          "requires": [
+            {
+              "name": "import.pipeline",
+              "optional": true
+            }
+          ],
+          "provides": [
+            "tano.service.import-source-documents.import.source"
+          ],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "ef709f954fccedc2b9579c71e68d8b3035aed45ba3a9f31001f6c3893d8ab09d",
+            "system": true,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "import-source-accounts",
+          "name": "第三方账号数据转换来源",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 155,
+          "enabledByDefault": true,
+          "requires": [
+            {
+              "name": "import.pipeline",
+              "optional": true
+            }
+          ],
+          "provides": [
+            "tano.service.import-source-accounts.import.source"
+          ],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "a462a63da6f7d419dadcdffe050e71a977a0c60f273b9f7e7901328423193591",
+            "system": true,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "import-source-siyuan",
+          "name": "思源笔记导入来源",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 156,
+          "enabledByDefault": true,
+          "requires": [
+            {
+              "name": "import.pipeline",
+              "optional": true
+            }
+          ],
+          "provides": [
+            "tano.service.import-source-siyuan.import.source"
+          ],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "b34725d196191fe9159ef04c54b2280ceab60357d53f26d07c75f2460d831ec6",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "excalidraw",
+          "name": "Excalidraw",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 160,
+          "enabledByDefault": false,
+          "requires": [],
+          "provides": [],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "f0a504722e7f9285e6ef7758ab312c845daed445f31cc8b5b1b4c9bfdced9cfd",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "typeset",
+          "name": "中文排版整理",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 165,
+          "enabledByDefault": false,
+          "requires": [
+            {
+              "name": "editor.input-rules",
+              "optional": true
+            }
+          ],
+          "provides": [
+            "tano.service.typeset.format"
+          ],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "b9e7d671c5d186df5232c1562a588ec8d8a7b2f6ff59b9589ceabd00198f75bb",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "mind-map",
+          "name": "思维导图",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 166,
+          "enabledByDefault": false,
+          "requires": [],
+          "provides": [
+            "tano.service.mind-map.render"
+          ],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "466caa970a2a62518dd6ec79ec7844a5cba389f94d92135cad1c6473274fff43",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "periodic-notes",
+          "name": "周期笔记",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 168,
+          "enabledByDefault": false,
+          "requires": [
+            {
+              "name": "plans.agenda",
+              "optional": true
+            },
+            {
+              "name": "templates.list",
+              "optional": true
+            },
+            {
+              "name": "templates.render",
+              "optional": true
+            }
+          ],
+          "provides": [
+            "tano.service.periodic-notes.resolve",
+            "tano.service.periodic-notes.capture"
+          ],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "6228c1c022fb0e7cf5e955bf3a412278a905d6d43907f75bb440b233ab42c3ba",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "charts",
+          "name": "图表代码块",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 169,
+          "enabledByDefault": false,
+          "requires": [
+            {
+              "name": "tano.objects.read",
+              "optional": true
+            },
+            {
+              "name": "data-tables.query",
+              "optional": true
+            },
+            {
+              "name": "data-tables.list",
+              "optional": true
+            }
+          ],
+          "provides": [
+            "tano.service.charts.render"
+          ],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "f3f36fadda4b9dcf9277d3cd55d04360fb049ebd2a0edb6ea5eafacb1bb45d87",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "zotero-citations",
+          "name": "文献引用",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 169,
+          "enabledByDefault": false,
+          "requires": [],
+          "provides": [
+            "tano.service.zotero-citations.citations.lookup",
+            "tano.service.zotero-citations.citations.format"
+          ],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "c4e97346bdb0a6bd6d0bb96c24a4c83b6ef4d14bc2ebc5b19141983decc79255",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "kanban",
+          "name": "任务看板",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 171,
+          "optional": true,
+          "enabledByDefault": false,
+          "platforms": [
+            "desktop",
+            "web",
+            "mobile"
+          ],
+          "requires": [],
+          "provides": [
+            "tano.service.kanban.lane"
+          ],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "bdb4d2179eb02d848c3c57e9c1cd48b40003b2aef21356433f31514a444d1c56",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "task-insights",
+          "name": "任务统计",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 172,
+          "optional": true,
+          "enabledByDefault": false,
+          "platforms": [
+            "desktop",
+            "web",
+            "mobile"
+          ],
+          "requires": [
+            {
+              "name": "tano.service.charts.render",
+              "optional": true
+            }
+          ],
+          "provides": [
+            "tano.service.task-insights.distribution"
+          ],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "32abc4d8003368ce3e12380b26126b3f62eaf706f6106ccb9998d56d759ec436",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "github-importer",
+          "name": "GitHub 议题导入",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 173,
+          "optional": true,
+          "enabledByDefault": false,
+          "platforms": [
+            "desktop",
+            "web"
+          ],
+          "requires": [
+            {
+              "name": "import.pipeline",
+              "optional": true
+            }
+          ],
+          "provides": [
+            "tano.service.github-importer.import.source"
+          ],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "58682c6f81987f3ebbccf2463ee4e7103d92970a56a1d191e60fcaae2f7c4aa2",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "daily-report",
+          "name": "工作区日报",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 174,
+          "optional": true,
+          "enabledByDefault": false,
+          "platforms": [
+            "desktop",
+            "web"
+          ],
+          "requires": [],
+          "provides": [
+            "tano.service.daily-report.format"
+          ],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "4bed2d74ac0af8390409793ad16ab598d285b0f315281df73c7fb6ec4e71911e",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "agent.chat",
+          "name": "可改写对话界面",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 170,
+          "enabledByDefault": false,
+          "platforms": [
+            "desktop",
+            "web"
+          ],
+          "requires": [
+            "assistant.session",
+            "assistant.conversation"
+          ],
+          "provides": [],
+          "sandboxLoader": {
+            "format": "kernel-sandbox",
+            "expectedDigest": "3eb6e0f3ce4ac9b17534e795c3a3dd001c31cd3359a04f125bd5e47087c22edc",
+            "hasPluginManifest": false
+          }
+        },
+        {
+          "id": "theme-paper",
+          "name": "纸页主题",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 180,
+          "optional": true,
+          "enabledByDefault": false,
+          "platforms": [
+            "desktop",
+            "web",
+            "mobile"
+          ],
+          "requires": [
+            {
+              "name": "tano.appearance.theme",
+              "optional": true
+            }
+          ],
+          "provides": [],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "d2a5192cbd09c2d99adac2fe490e28466d0fa4ae82adb87ad183d386c49964a1",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "theme-tide",
+          "name": "潮汐主题",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 181,
+          "optional": true,
+          "enabledByDefault": false,
+          "platforms": [
+            "desktop",
+            "web",
+            "mobile"
+          ],
+          "requires": [
+            {
+              "name": "tano.appearance.theme",
+              "optional": true
+            }
+          ],
+          "provides": [],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "ee0eb698fec45a2c623a546f25d3d28a38434f21a24e2369f1c5b2c647d30ff0",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "theme-contrast",
+          "name": "明晰主题",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 182,
+          "optional": true,
+          "enabledByDefault": false,
+          "platforms": [
+            "desktop",
+            "web",
+            "mobile"
+          ],
+          "requires": [
+            {
+              "name": "tano.appearance.theme",
+              "optional": true
+            }
+          ],
+          "provides": [],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "39036d25faa342e37d89021ee09aeaa8ff2d01bcd6f6e9ad82655c8c16c87c7e",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "theme-layouts",
+          "name": "页面风格集",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 183,
+          "optional": true,
+          "enabledByDefault": false,
+          "platforms": [
+            "desktop",
+            "web",
+            "mobile"
+          ],
+          "requires": [
+            {
+              "name": "tano.appearance.theme",
+              "optional": true
+            }
+          ],
+          "provides": [],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "39c97e3ac17d35913607521f07724051f0bd54fc2a84138fb5c370104ef5309b",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "material-icon-theme",
+          "name": "Material 文件图标",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 184,
+          "optional": true,
+          "enabledByDefault": false,
+          "platforms": [
+            "desktop",
+            "web",
+            "mobile"
+          ],
+          "requires": [
+            {
+              "name": "tano.appearance.theme",
+              "optional": true
+            }
+          ],
+          "provides": [],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "49b3bbf8c4842595a08188df8ab7eb31adb97b19b43aa70aa7213a62321352bd",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        },
+        {
+          "id": "vscode-icons",
+          "name": "vscode-icons 文件图标",
+          "origin": "factory",
+          "domain": "sandboxed",
+          "order": 185,
+          "optional": true,
+          "enabledByDefault": false,
+          "platforms": [
+            "desktop",
+            "web",
+            "mobile"
+          ],
+          "requires": [
+            {
+              "name": "tano.appearance.theme",
+              "optional": true
+            }
+          ],
+          "provides": [],
+          "sandboxLoader": {
+            "format": "plugin-v2",
+            "expectedDigest": "6104c3ae9acf31f484ed226a235ee0a42032e09fe22580522b5747f53a53d617",
+            "system": false,
+            "hasPluginManifest": true
+          }
+        }
+      ]
+    },
+    "minimal": {
+      "manifestVersion": 1,
+      "id": "tano.minimal-workbench",
+      "name": "Tano Minimal Workbench (Shell + Editor)",
+      "shell": [
+        "tano.workbench"
+      ],
+      "modules": [
+        {
+          "id": "tano.editor.markdown",
+          "groupId": "editor.markdown",
+          "name": "Markdown 编辑器",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 10,
+          "enabledByDefault": true,
+          "requires": [
+            "workbench.factory.file-handlers",
+            "workbench.factory.regions",
+            "workbench.factory.services",
+            "workbench.view-toolbar",
+            "workbench.view-status",
+            "workbench.view-actions",
+            "workbench.factory.command-sources",
+            "workbench.factory.ui-tree",
+            "workbench.factory.setting-sections",
+            "workbench.factory.settings"
+          ],
+          "provides": [
+            "editor.input-rules"
+          ]
+        }
+      ]
+    },
+    "base": {
+      "manifestVersion": 1,
+      "id": "tano.base-workbench",
+      "name": "Tano Base Workbench (Workspace-less)",
+      "shell": [
+        "tano.workbench"
+      ],
+      "modules": []
+    }
+  }
+}

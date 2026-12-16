@@ -137,6 +137,27 @@ async fn ensure_remote_parent_dirs(
     let data_path = is_workspace_data_path(relative);
     storage::validate_relative_path(relative, data_path)?;
     let parts: Vec<&str> = relative.split('/').collect();
+    // Pre-flight check all existing prefixes before creating any directory on the remote host.
+    for count in 1..=parts.len() {
+        let prefix_rel = parts[..count].join("/");
+        let prefix_abs = join_remote_posix(root, &prefix_rel).map_err(|e| e.to_string())?;
+        match transport
+            .lstat(&prefix_abs)
+            .await
+            .map_err(|e| e.to_string())?
+        {
+            Some(stat) if stat.is_symlink => {
+                return Err(
+                    NativeError::SymlinkEscape("为保护工作空间，不跟随远端符号链接").into(),
+                );
+            }
+            Some(stat) if count < parts.len() && !stat.is_dir => {
+                return Err(NativeError::InvalidPath("远端目标父路径不是文件夹").into());
+            }
+            Some(_) => {}
+            None => break,
+        }
+    }
     for count in 1..parts.len() {
         let parent_rel = parts[..count].join("/");
         let parent_abs = ensure_no_symlink_chain(transport, root, &parent_rel).await?;
@@ -155,10 +176,43 @@ async fn ensure_remote_parent_dirs(
                 return Err(NativeError::InvalidPath("远端目标父路径不是文件夹").into());
             }
             None => {
-                transport
-                    .mkdir(&parent_abs)
-                    .await
-                    .map_err(|e| e.to_string())?;
+                if let Err(err) = transport.mkdir(&parent_abs).await {
+                    // Handle concurrent creation races by re-checking lstat before failing.
+                    match transport
+                        .lstat(&parent_abs)
+                        .await
+                        .map_err(|e| e.to_string())?
+                    {
+                        Some(stat) if stat.is_dir && !stat.is_symlink => {}
+                        Some(stat) if stat.is_symlink => {
+                            return Err(NativeError::SymlinkEscape(
+                                "为保护工作空间，不跟随远端符号链接",
+                            )
+                            .into());
+                        }
+                        Some(_) => {
+                            return Err(NativeError::InvalidPath("远端目标父路径不是文件夹").into());
+                        }
+                        None => return Err(err.to_string()),
+                    }
+                } else {
+                    match transport
+                        .lstat(&parent_abs)
+                        .await
+                        .map_err(|e| e.to_string())?
+                    {
+                        Some(stat) if stat.is_dir && !stat.is_symlink => {}
+                        Some(stat) if stat.is_symlink => {
+                            return Err(NativeError::SymlinkEscape(
+                                "为保护工作空间，不跟随远端符号链接",
+                            )
+                            .into());
+                        }
+                        _ => {
+                            return Err(NativeError::InvalidPath("远端目标父路径不是文件夹").into());
+                        }
+                    }
+                }
             }
         }
     }
@@ -883,8 +937,12 @@ pub async fn remote_create_document(
     workspace_id: &str,
     relative: &str,
     content: &str,
+    create_parents: bool,
 ) -> Result<(), String> {
     assert_workspace_identity(transport, root, workspace_id).await?;
+    if create_parents && (relative == ".tano" || relative.starts_with(".tano/")) {
+        return Err(NativeError::InvalidPath("不能在 .tano 内部目录下自动创建文件夹").into());
+    }
     let is_code = validate_editable_relative(relative)?;
     let limit = if is_code {
         MAX_CODE_BYTES
@@ -896,8 +954,35 @@ pub async fn remote_create_document(
     }
     if is_workspace_data_path(relative) {
         let _ = ensure_remote_parent_dirs(transport, root, relative).await?;
+    } else if create_parents {
+        let parts: Vec<&str> = relative.split('/').collect();
+        if parts.len().saturating_sub(1) > storage::MAX_DOCUMENT_PARENT_DEPTH {
+            return Err(NativeError::InvalidPath("目标目录层级超过上限（最多 16 级）").into());
+        }
+        let _ = ensure_remote_parent_dirs(transport, root, relative).await?;
     } else {
         let _ = ensure_no_symlink_chain(transport, root, relative).await?;
+        if let Some((parent, _)) = relative.rsplit_once('/') {
+            let parent_abs = join_remote_posix(root, parent).map_err(|e| e.to_string())?;
+            match transport
+                .lstat(&parent_abs)
+                .await
+                .map_err(|e| e.to_string())?
+            {
+                Some(stat) if stat.is_dir && !stat.is_symlink => {}
+                Some(stat) if stat.is_symlink => {
+                    return Err(
+                        NativeError::SymlinkEscape("为保护工作空间，不跟随远端符号链接").into(),
+                    );
+                }
+                Some(_) => {
+                    return Err(NativeError::InvalidPath("远端目标父路径不是文件夹").into());
+                }
+                None => {
+                    return Err(NativeError::NotFound("目标文件夹不存在").into());
+                }
+            }
+        }
     }
     transport
         .write_atomic_checked(root, relative, content.as_bytes(), None)

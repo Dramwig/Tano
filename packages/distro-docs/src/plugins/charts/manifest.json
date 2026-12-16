@@ -1,0 +1,310 @@
+{
+  "manifestVersion": 2,
+  "apiVersion": 1,
+  "id": "charts",
+  "name": "图表代码块",
+  "version": "1.1.0",
+  "description": "在 Markdown 中使用 YAML 绘制柱状图、折线图、饼图、环形图、散点图与雷达图，支持文档表格、.table.json 数据表与工作区对象数据源、可视化编辑与 charts.render 渲染能力。",
+  "engines": {
+    "tano": ">=0.20.0"
+  },
+  "platforms": [
+    "desktop-local",
+    "desktop-online",
+    "web",
+    "mobile"
+  ],
+  "objectTypes": [],
+  "relationTypes": [],
+  "permissions": [
+    "ui",
+    "documents.read",
+    "documents.write",
+    "objects.read"
+  ],
+  "networkOrigins": [],
+  "nativeCommands": [],
+  "activationEvents": [
+    "onCodeBlock:chart",
+    "onSlashCommand:insert-chart",
+    "onCommand:insert-chart",
+    "onCommand:chart-from-table",
+    "onView:chart-block",
+    "onAssistantTool:render_chart",
+    "onAssistantTool:insert_chart",
+    "onService:render"
+  ],
+  "commands": [
+    {
+      "id": "insert-chart",
+      "label": "插入示例图表"
+    },
+    {
+      "id": "chart-from-table",
+      "label": "从光标处表格生成图表",
+      "menus": [
+        "document"
+      ]
+    }
+  ],
+  "slashCommands": [
+    {
+      "id": "insert-chart",
+      "label": "图表",
+      "command": "insert-chart",
+      "description": "插入示例 chart 图表代码块",
+      "keywords": [
+        "chart",
+        "图表",
+        "柱状图",
+        "折线图",
+        "饼图",
+        "散点图",
+        "雷达图"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "chart-block",
+      "label": "图表",
+      "location": "panel"
+    }
+  ],
+  "codeBlockRenderers": [
+    {
+      "languages": [
+        "chart"
+      ],
+      "view": "chart-block",
+      "label": "图表",
+      "height": 360
+    }
+  ],
+  "usesServices": [
+    {
+      "pluginId": "data-tables",
+      "service": "query",
+      "optional": true
+    },
+    {
+      "pluginId": "data-tables",
+      "service": "list",
+      "optional": true
+    }
+  ],
+  "services": [
+    {
+      "name": "render",
+      "description": "根据图表 spec（与 chart 代码块一致的 JSON 或 YAML）与可选数据渲染 SVG 或 PNG（base64）图表。",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "spec": {
+            "type": "object",
+            "description": "图表配置对象（type、title、labels、series、options）"
+          },
+          "yaml": {
+            "type": "string",
+            "description": "可选：YAML 格式图表配置，替代 spec"
+          },
+          "data": {
+            "type": "object",
+            "description": "可选：外部传入的 { labels, series, unit } 数据"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "svg",
+              "png"
+            ],
+            "description": "输出格式，默认 svg"
+          },
+          "width": {
+            "type": "number",
+            "description": "输出宽度（240–1200），默认 640"
+          },
+          "height": {
+            "type": "number",
+            "description": "输出高度（160–800），默认 360"
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark"
+            ],
+            "description": "配色主题，默认 light"
+          }
+        }
+      },
+      "returns": {
+        "type": "object",
+        "required": [
+          "format",
+          "mimeType",
+          "width",
+          "height",
+          "base64",
+          "dataUrl"
+        ],
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "base64": {
+            "type": "string"
+          },
+          "dataUrl": {
+            "type": "string"
+          },
+          "svg": {
+            "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "assistantTools": [
+    {
+      "name": "render_chart",
+      "label": "渲染图表图片",
+      "description": "根据图表配置（内联数据、文档表格、.table.json 数据表或工作区对象聚合）渲染 SVG 或 PNG（base64）图表图片，不修改工作区文件。",
+      "effect": "read",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "bar",
+              "line",
+              "pie",
+              "doughnut",
+              "scatter",
+              "radar"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "source": {
+            "type": "object"
+          },
+          "options": {
+            "type": "object"
+          },
+          "yaml": {
+            "type": "string"
+          },
+          "fileId": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "svg",
+              "png"
+            ]
+          },
+          "width": {
+            "type": "number"
+          },
+          "height": {
+            "type": "number"
+          },
+          "theme": {
+            "type": "string",
+            "enum": [
+              "light",
+              "dark"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "insert_chart",
+      "label": "插入图表代码块",
+      "description": "在当前活动文档光标处或指定文档末尾插入 chart YAML 代码块（需用户确认）。",
+      "effect": "write",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "bar",
+              "line",
+              "pie",
+              "doughnut",
+              "scatter",
+              "radar"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "source": {
+            "type": "object"
+          },
+          "options": {
+            "type": "object"
+          },
+          "yaml": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string",
+            "enum": [
+              "cursor",
+              "end"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

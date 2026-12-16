@@ -13,7 +13,7 @@ const installed = await realpath(resolve(process.argv[2]));
 const manifest = JSON.parse(await readFile(join(installed, 'package.json'), 'utf8'));
 const entry = join(installed, manifest.bin.tano);
 assert.equal(manifest.private, undefined);
-assert(!Object.keys(manifest.dependencies).some((name) => name.startsWith('@tano/')));
+assert(!Object.keys(manifest.dependencies).some((name) => name.startsWith('@tano/') || name.startsWith('@tano.page/')));
 for (const argument of ['--help', '--version']) {
   const result = spawnSync(process.execPath, [entry, argument], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);

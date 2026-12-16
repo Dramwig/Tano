@@ -2,8 +2,8 @@
 import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 
-import { isElement, isMouseEvent, isNode } from '@tano/editor/dom-realm';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { isElement, isMouseEvent, isNode } from '@tano.page/editor/dom-realm';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Check } from 'lucide-vue-next';
 

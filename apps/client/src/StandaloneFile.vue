@@ -3,14 +3,14 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { save as chooseSave } from '@tauri-apps/plugin-dialog';
-import MarkdownEditor from '@tano/editor';
-import AppTooltip from '@tano/workbench/app-tooltip';
-import { defaultCapabilities } from '@tano/editor/runtime';
-import { safeRemoteImage } from '@tano/protocol';
-import { t } from '@tano/workbench/i18n';
-import { matchesShortcut, readShortcutBindings, shortcutPreferenceKey } from '@tano/workbench/shortcuts';
-import DocumentPrintButton from '@tano/workbench/document-print-button';
-import SourceEditor from '@tano/editor/source-editor';
+import MarkdownEditor from '@tano.page/editor';
+import AppTooltip from '@tano.page/workbench/app-tooltip';
+import { defaultCapabilities } from '@tano.page/editor/runtime';
+import { safeRemoteImage } from '@tano.page/protocol';
+import { t } from '@tano.page/workbench/i18n';
+import { matchesShortcut, readShortcutBindings, shortcutPreferenceKey } from '@tano.page/workbench/shortcuts';
+import DocumentPrintButton from '@tano.page/distro-docs/document-print-button';
+import SourceEditor from '@tano.page/editor/source-editor';
 import { StandaloneSession, type Snapshot, type WriteResult } from './standalone-session';
 
 const session = ref<StandaloneSession>();
@@ -92,7 +92,7 @@ async function printCurrentDocument() {
   printBusy.value = true;
   error.value = '';
   try {
-    const { printDocument } = await import('@tano/workbench/document-print');
+    const { printDocument } = await import('@tano.page/distro-docs/document-print');
     await printDocument(options);
   } catch (reason) {
     error.value = t('打印失败：{0}', [reason instanceof Error ? reason.message : String(reason)]);

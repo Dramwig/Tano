@@ -1,4 +1,4 @@
-import type { PluginPackage } from '@tano/protocol';
+import type { PluginPackage } from '@tano.page/protocol';
 
 export const documentOverviewPlugin = {
   packageVersion: 1,

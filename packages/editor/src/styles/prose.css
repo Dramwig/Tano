@@ -1206,3 +1206,28 @@ div.tano-feature-source {
 .tano-prose .tano-plugin-code-block.is-editing-source .tano-plugin-code-source { display: block; }
 .tano-prose .tano-plugin-code-source pre { margin: 0; border-radius: 0; border: 0; }
 .tano-prose .tano-plugin-code-preview { width: 100%; overflow: hidden; }
+.tano-prose .tano-plugin-code-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  min-height: 120px;
+  color: var(--muted);
+  font-size: 13px;
+  user-select: none;
+}
+.tano-prose .tano-plugin-code-spinner {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--line);
+  border-top-color: var(--accent, var(--muted));
+  border-radius: 50%;
+  animation: tano-plugin-code-spin 0.8s linear infinite;
+}
+@keyframes tano-plugin-code-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tano-prose .tano-plugin-code-spinner { animation: none; }
+}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AssistantAgentSuiteEvent } from '@tano/protocol';
+import type { AssistantAgentSuiteEvent } from '@tano.page/protocol';
 import { t } from '../i18n/i18n';
 
 defineProps<{ events: AssistantAgentSuiteEvent[]; disabled: boolean }>();

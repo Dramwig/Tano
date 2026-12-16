@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h } from 'vue';
 import type { App } from 'vue';
-import { defaultSelectionContext } from '@tano/editor/document-model';
+import { defaultSelectionContext } from '@tano.page/editor/document-model';
 import SelectionToolbar from './SelectionToolbar.vue';
 import { defaultShortcutBindings } from '../../navigation/shortcuts';
 import type { ShortcutBindings } from '../../navigation/shortcuts';

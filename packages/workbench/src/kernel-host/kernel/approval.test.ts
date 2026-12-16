@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
-import { KERNEL_ABI_VERSION, type ModuleApproval } from '@tano/kernel';
+import { KERNEL_ABI_VERSION, type ModuleApproval } from '@tano.page/kernel';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApprovalPresenter } from './approval';
 import { createFactoryAgentRestore } from './restore-agent';

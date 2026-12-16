@@ -30,7 +30,7 @@ export function desktopDevConfig(port) {
   return {
     build: {
       devUrl: `http://127.0.0.1:${port}`,
-      beforeDevCommand: `npm run build -w @tano/mcp && npm run dev -- --host 127.0.0.1 --port ${port}`,
+      beforeDevCommand: `npm run build -w @tano.page/mcp && npm run dev -- --host 127.0.0.1 --port ${port}`,
     },
   };
 }

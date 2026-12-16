@@ -6,7 +6,7 @@ import {
   type PluginSettingField,
   type SettingScope,
   type Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import {
   canManageWorkspaceSettings,
   decodeSettingRawValue,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
-import { AssistantStream } from '@tano/protocol/assistant-engine';
+import { AssistantStream } from '@tano.page/protocol/assistant-engine';
 import { requestBeforeFirstTool } from './connection-retry.mjs';
 
 const encode = (s: string) => new TextEncoder().encode(s);

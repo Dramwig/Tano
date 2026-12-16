@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ModuleContext, StorageDriver } from '@tano/kernel';
-import { isMarkdown, isWorkspaceInternalPath, type Workspace, type WorkspaceAdapter } from '@tano/protocol';
+import type { ModuleContext, StorageDriver } from '@tano.page/kernel';
+import { isMarkdown, isWorkspaceInternalPath, type Workspace, type WorkspaceAdapter } from '@tano.page/protocol';
 
 export const workspaceCapabilityNames = ['workspace.files', 'workspace.write'] as const;
 

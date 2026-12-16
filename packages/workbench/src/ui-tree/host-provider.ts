@@ -11,12 +11,12 @@
  * should rely on AUTP Tier 0 (standard HTML/ARIA + `data-autp-*` attributes +
  * automatic portal discovery) or Tier 1 co-located `v-ui-node` / `useUiNode`.
  */
-import type { FileEntry, WorkspaceLayout } from '@tano/protocol';
+import type { FileEntry, WorkspaceLayout } from '@tano.page/protocol';
 import {
   UiTreeError,
   type UiActionDescriptor,
   type UiTreeNode,
-} from '@tano/protocol/ui-tree';
+} from '@tano.page/protocol/ui-tree';
 import type { WorkbenchCommand } from '../shell/navigation/command-palette';
 import type { DockSide } from '../shell/layout/pane-layout';
 import type { UiTreeRootProvider } from './registry';
@@ -826,7 +826,7 @@ export function createWorkbenchShellProvider(adapter: WorkbenchUiTreeAdapter): U
           return { message: '已打开查找文档弹窗' };
         }
         if (btnId === 'graph' && adapter.openGraph) {
-          adapter.openGraph();
+          await adapter.openGraph();
           return { message: '已打开关系图谱' };
         }
         if (btnId === 'mail' && adapter.openMail) {

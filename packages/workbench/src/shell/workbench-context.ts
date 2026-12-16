@@ -1,13 +1,28 @@
-import { provide, proxyRefs, shallowReactive, type InjectionKey, type ShallowUnwrapRef } from 'vue';
-import type { useWorkbench } from './use-workbench';
+import { provide, proxyRefs, shallowReactive, type InjectionKey } from 'vue';
+import type { Workspace } from '@tano.page/protocol';
 
-type WorkbenchBundle = ReturnType<typeof useWorkbench>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type WorkbenchContextRecord = Record<string, any>;
 
-export type WorkbenchPrefsContext = ShallowUnwrapRef<WorkbenchBundle['prefs']>;
-export type WorkbenchShellContext = ShallowUnwrapRef<WorkbenchBundle['shell']>;
-export type WorkbenchDocumentsContext = ShallowUnwrapRef<WorkbenchBundle['documents']>;
-export type WorkbenchTreeMenusContext = ShallowUnwrapRef<WorkbenchBundle['treeMenus']>;
-export type WorkbenchModalsContext = ShallowUnwrapRef<WorkbenchBundle['modals']>;
+export interface WorkbenchShellContext extends WorkbenchContextRecord {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly store: any;
+  readonly workspace: Workspace | null;
+  readonly documentToolItems: Array<{ id: string; label: string; separatorBefore?: boolean }>;
+}
+
+export interface WorkbenchBundle {
+  prefs: WorkbenchContextRecord;
+  shell: WorkbenchContextRecord;
+  documents: WorkbenchContextRecord;
+  treeMenus: WorkbenchContextRecord;
+  modals: WorkbenchContextRecord;
+}
+
+export type WorkbenchPrefsContext = WorkbenchContextRecord;
+export type WorkbenchDocumentsContext = WorkbenchContextRecord;
+export type WorkbenchTreeMenusContext = WorkbenchContextRecord;
+export type WorkbenchModalsContext = WorkbenchContextRecord;
 
 export const workbenchPrefsKey: InjectionKey<WorkbenchPrefsContext> = Symbol('tano-workbench-prefs');
 export const workbenchShellKey: InjectionKey<WorkbenchShellContext> = Symbol('tano-workbench-shell');
@@ -17,7 +32,7 @@ export const workbenchModalsKey: InjectionKey<WorkbenchModalsContext> = Symbol('
 
 export function provideWorkbenchContexts(bundle: WorkbenchBundle) {
   const prefs = shallowReactive(proxyRefs(bundle.prefs));
-  const shell = shallowReactive(proxyRefs(bundle.shell));
+  const shell = shallowReactive(proxyRefs(bundle.shell)) as WorkbenchShellContext;
   const documents = shallowReactive(proxyRefs(bundle.documents));
   const treeMenus = shallowReactive(proxyRefs(bundle.treeMenus));
   const modals = shallowReactive(proxyRefs(bundle.modals));

@@ -5,7 +5,10 @@ import type { Mark, Node } from '@milkdown/kit/prose/model';
 import type { NodeViewConstructor, MarkViewConstructor } from '@milkdown/kit/prose/view';
 import { Selection, TextSelection } from '@milkdown/kit/prose/state';
 import { closeHistory } from '@milkdown/kit/prose/history';
-import type { ExternalCodeBlockRenderer } from '../plugins/external-decorations';
+import {
+  sameExternalCodeBlockRenderer,
+  type ExternalCodeBlockRenderer,
+} from '../plugins/external-decorations';
 import { createMermaidRenderer } from './previews/mermaid-preview';
 import type { MermaidRenderer } from './previews/mermaid-preview';
 import type { WorkspaceCapabilities } from '../core/runtime';
@@ -61,6 +64,7 @@ export function sourcePresentation(node: Node, policy: WorkspaceCapabilities) {
     case 'tano_tabs':
     case 'tano_columns':
     case 'tano_file':
+    case 'tano_button':
       return !features.enhanced;
     default:
       return false;
@@ -87,6 +91,7 @@ export function runtimeViews(
     'tano_tabs',
     'tano_columns',
     'tano_file',
+    'tano_button',
   ]) {
     const original = views[name];
     result[name] = (node, view, getPos, decorations, innerDecorations) => {
@@ -152,7 +157,11 @@ export function mermaidView(
     const langKey = String(node.attrs.language ?? '').trim().toLowerCase();
     const isDiagram = langKey === 'mermaid' && enabled();
     const matchRenderer = (lang: string) =>
-      lang ? codeBlockRenderers?.().find((item) => item.languages.includes(lang)) : undefined;
+      lang
+        ? codeBlockRenderers?.().find((item) =>
+            item.languages.some((entry) => entry.trim().toLowerCase() === lang),
+          )
+        : undefined;
     const customRenderer = !isDiagram ? matchRenderer(langKey) : undefined;
     if (customRenderer) {
       const { dom: codeDom, contentDOM } = DOMSerializer.renderSpec(document, node.type.spec.toDOM!(node));
@@ -217,9 +226,7 @@ export function mermaidView(
         update(next) {
           const nextLang = String(next.attrs.language ?? '').trim().toLowerCase();
           const nextRenderer = matchRenderer(nextLang);
-          const sameRenderer =
-            nextRenderer === customRenderer ||
-            (!!nextRenderer?.id && nextRenderer.id === customRenderer.id);
+          const sameRenderer = sameExternalCodeBlockRenderer(customRenderer, nextRenderer);
           if (
             next.type !== node.type ||
             (nextLang === 'mermaid' && enabled()) ||

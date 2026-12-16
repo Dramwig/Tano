@@ -4,6 +4,8 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
+pub const MAX_DOCUMENT_PARENT_DEPTH: usize = 16;
+
 pub(crate) fn ignored_workspace_name(name: &str) -> bool {
     name.starts_with('.') || matches!(name, "node_modules" | "target" | "dist")
 }
@@ -216,6 +218,63 @@ fn resolve_path(
 /// granted only to the portable data allowlist, never config.json or other dotfiles.
 pub fn ensure_file_parent(root: &Path, relative: &str) -> Result<PathBuf, String> {
     ensure_file_parent_inner(root, relative).map_err(String::from)
+}
+
+/// Create missing non-hidden parent directories for a user document create request.
+/// Rejects `.tano/`, hidden segments, symlinks, workspace escapes, and excessive depth
+/// before creating any directory on disk.
+pub fn ensure_user_file_parent(root: &Path, relative: &str) -> Result<PathBuf, String> {
+    ensure_user_file_parent_inner(root, relative).map_err(String::from)
+}
+
+fn ensure_user_file_parent_inner(root: &Path, relative: &str) -> NativeResult<PathBuf> {
+    if relative == ".tano" || relative.starts_with(".tano/") {
+        return Err(NativeError::InvalidPath(
+            "不能在 .tano 内部目录下自动创建文件夹",
+        ));
+    }
+    validate_relative_path_inner(relative, false)?;
+    let parts: Vec<_> = relative.split('/').collect();
+    if parts.len().saturating_sub(1) > MAX_DOCUMENT_PARENT_DEPTH {
+        return Err(NativeError::InvalidPath(
+            "目标目录层级超过上限（最多 16 级）",
+        ));
+    }
+    // Pre-flight check all existing path components before creating any directory.
+    let mut probe = root.to_path_buf();
+    for (idx, part) in parts.iter().enumerate() {
+        probe.push(part);
+        if let Ok(metadata) = fs::symlink_metadata(&probe) {
+            if metadata.file_type().is_symlink() {
+                return Err(NativeError::SymlinkEscape("为保护工作空间，不跟随符号链接"));
+            }
+            let canonical = fs::canonicalize(&probe)?;
+            if !canonical.starts_with(root) {
+                return Err(NativeError::SymlinkEscape("路径不能离开工作空间"));
+            }
+            if idx + 1 < parts.len() && !metadata.is_dir() {
+                return Err(NativeError::InvalidPath("目标父路径不是文件夹"));
+            }
+        } else {
+            break;
+        }
+    }
+    for count in 1..parts.len() {
+        let parent = resolve_path(root, &parts[..count].join("/"), false, false)?;
+        if !parent.exists() {
+            match fs::create_dir(&parent) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(NativeError::Io(error)),
+            }
+        }
+        // Recheck a concurrently created directory, including its symlink status.
+        let parent = resolve_path(root, &parts[..count].join("/"), true, false)?;
+        if !parent.is_dir() {
+            return Err(NativeError::InvalidPath("目标父路径不是文件夹"));
+        }
+    }
+    resolve_path(root, relative, false, false)
 }
 
 fn ensure_file_parent_inner(root: &Path, relative: &str) -> NativeResult<PathBuf> {

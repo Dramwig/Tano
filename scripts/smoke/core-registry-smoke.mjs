@@ -51,7 +51,7 @@ const run = async (name, command, args, cwd = project) => {
 };
 try {
   const { corePackages } = await import('../core/core-distribution.mjs');
-  assert.deepEqual(manifest.packages.map(p => p.name).sort(), corePackages.map(name => '@tano/' + name).sort());
+  assert.deepEqual(manifest.packages.map(p => p.name).sort(), corePackages.map(name => '@tano.page/' + name).sort());
   const scopes = new Set(manifest.packages.map(p => p.publishedName.split('/')[0]));
   await writeFile(join(project, '.npmrc'), [...scopes].map(scope => `${scope}:registry=${origin}`).join('\n') + '\n');
   const dependencies = Object.fromEntries(manifest.packages.map(p => [p.name,
@@ -72,12 +72,16 @@ try {
   await writeFile(join(project, 'index.html'), '<div id="app"></div><script type="module" src="/main.ts"></script>');
   await writeFile(join(project, 'main.ts'), `import { createApp } from 'vue';
 import { createPinia } from 'pinia';
-import Workbench from '@tano/workbench';
-import Editor from '@tano/editor';
-import { mergeMarkdown } from '@tano/markdown';
-import * as protocol from '@tano/protocol';
-import { factoryAgentChat } from '@tano/workbench/agent-chat';
-console.log(Editor, protocol, factoryAgentChat.manifest.version, mergeMarkdown('a', 'a', 'b'));
+import Workbench from '@tano.page/distro-docs';
+import { factoryAgentChat } from '@tano.page/distro-docs/agent-chat';
+import { t } from '@tano.page/distro-docs/i18n';
+import { useWorkspaceStore } from '@tano.page/distro-docs/stores/workspace';
+import { configureWorkbench } from '@tano.page/workbench/runtime';
+import { NativeAdapter } from '@tano.page/workspace/adapter';
+import Editor from '@tano.page/editor';
+import { mergeMarkdown } from '@tano.page/markdown';
+import * as protocol from '@tano.page/protocol';
+console.log(Editor, protocol, factoryAgentChat.manifest.version, t('同页'), useWorkspaceStore, configureWorkbench, NativeAdapter, mergeMarkdown('a', 'a', 'b'));
 createApp(Workbench).use(createPinia()).mount('#app');\n`);
   // Match the actual cloud consumer: absolute public asset URLs belong to its host.
   await writeFile(join(project, 'vite.config.mjs'), "import { defineConfig } from 'vite'; import vue from '@vitejs/plugin-vue'; export default defineConfig({ plugins: [vue({ template: { transformAssetUrls: { includeAbsolute: false } } })], build: { outDir: 'dist' } });\n");
@@ -85,7 +89,7 @@ createApp(Workbench).use(createPinia()).mount('#app');\n`);
   const lifecycle = await readFile(resolve('examples/kernel-distros/hello/tests/lifecycle.mjs'), 'utf8');
   await writeFile(join(project, 'kernel-test.mjs'), lifecycle);
   await run('kernel-esm', process.execPath, ['--test', 'kernel-test.mjs']);
-  await run('mcp', process.execPath, [resolve('scripts/smoke/mcp-smoke.mjs'), join(project, 'node_modules/@tano/mcp/dist/tano-mcp.cjs')], process.cwd());
+  await run('mcp', process.execPath, [resolve('scripts/smoke/mcp-smoke.mjs'), join(project, 'node_modules/@tano.page/mcp/dist/tano-mcp.cjs')], process.cwd());
   await writeFile(join(logDirectory, 'summary.json'), JSON.stringify({ sourceCommit: manifest.sourceCommit,
     distributionSha256: createHash('sha256').update(await readFile(join(directory, 'core-registry.json'))).digest('hex'),
     passed: ['installation', 'workbench-production-build', 'mcp-roundtrip', 'kernel-esm'] }, null, 2) + '\n');

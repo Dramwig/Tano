@@ -14,7 +14,7 @@ import {
 import { markRaw, nextTick, onBeforeUnmount, shallowReactive, watch } from 'vue';
 import { createWindowContext, type WindowContext } from './context';
 import { openAuxWindow, type AuxWindow } from './aux-window';
-import type { useWorkspaceStore } from '../stores/workspace';
+import type { AuxiliaryWindowsStorePort } from '../shell/contracts/workbench-store';
 import { layoutPanes } from '../shell/layout/pane-layout';
 
 export interface AuxiliaryEntry {
@@ -27,7 +27,7 @@ export interface AuxiliaryEntry {
   destroyed: boolean;
 }
 
-export function useAuxiliaryWindows(store: ReturnType<typeof useWorkspaceStore>, prepareClose: () => Promise<boolean>, showError: (context: WindowContext) => void = () => {}) {
+export function useAuxiliaryWindows(store: AuxiliaryWindowsStorePort, prepareClose: () => Promise<boolean>, showError: (context: WindowContext) => void = () => {}) {
   const entries = shallowReactive(new Map<string, AuxiliaryEntry>());
 
   async function destroy(entry: AuxiliaryEntry) {

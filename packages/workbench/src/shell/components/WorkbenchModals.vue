@@ -3,14 +3,9 @@ import { useWorkbenchContributions } from '../contributions/registry';
 import { computed, inject, ref, toRefs, watch } from 'vue';
 import { splitNotice } from '../error-text';
 import { AlertTriangle, ArrowRight, FileText, LoaderCircle, X } from 'lucide-vue-next';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import WindowScope from '../../windows/WindowScope.vue';
-import {
-  DiffDialog,
-  DocumentHistoryPanel,
-  ImportPanel,
-  MobileRecycle,
-} from '../workbench-async-components';
+import { MobileRecycle } from '../workbench-async-components';
 import { t } from '../../i18n/i18n';
 import { mobile } from '../../platform/platform';
 import { workbenchModalsKey, workbenchShellKey } from '../workbench-context';
@@ -96,7 +91,7 @@ const hasOpenModal = computed(() =>
     settingsPanel.value ||
     commandPaletteOpened.value ||
     modal.value ||
-    (importPanel.value && workspace.value) ||
+    (importPanel.value && workspace.value && Boolean(contributions.get('regions', 'import-panel'))) ||
     (mobile && recyclePanel.value && workspace.value) ||
     (agentPanel.value && workspace.value) ||
     selectedDiff.value ||
@@ -129,13 +124,9 @@ watch(
 <template>
   <Teleport :to="modalWindow.overlays">
     <WindowScope :key="modalWindow.id" :context="modalWindow">
-      <ImportPanel
-        v-if="importPanel && workspace"
-        :key="workspace.id"
-        :attachments="attachments"
-        :records="importRecords"
-        @close="importPanel = false"
-        @completed="importRecords.unshift($event)"
+      <component
+        :is="contributions.get('regions', 'import-panel')?.component"
+        v-if="importPanel && workspace && contributions.get('regions', 'import-panel')"
       />
       <component
         :is="extensions.regions['sync-dialog']"
@@ -153,14 +144,20 @@ watch(
         :workspace-id="workspace.id"
         @close="agentPanel = false"
       />
-      <DiffDialog v-if="selectedDiff" v-bind="selectedDiff" @close="selectedDiff = undefined" />
+      <component
+        :is="contributions.get('regions', 'diff-dialog')?.component"
+        v-if="selectedDiff && contributions.get('regions', 'diff-dialog')"
+        v-bind="selectedDiff"
+        @close="selectedDiff = undefined"
+      />
       <component
         :is="extensions.regions['history-dialog']"
         v-if="extensions.regions['history-dialog']"
         :actions="extensionActions"
       />
-      <DocumentHistoryPanel
-        v-if="historyPanel && active && workspace"
+      <component
+        :is="contributions.get('regions', 'document-history-panel')?.component"
+        v-if="historyPanel && active && workspace && contributions.get('regions', 'document-history-panel')"
         :key="active.id"
         :local-id="active.id"
         :path="active.path"
@@ -229,6 +226,10 @@ watch(
       <component
         :is="contributions.get('regions', 'ssh-modals')?.component"
         v-if="contributions.get('regions', 'ssh-modals')"
+      />
+      <component
+        :is="contributions.get('regions', 'git-modals')?.component"
+        v-if="contributions.get('regions', 'git-modals')"
       />
       <WorkbenchSettings v-if="settingsPanel" />
 
