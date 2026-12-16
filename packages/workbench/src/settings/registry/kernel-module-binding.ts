@@ -45,7 +45,7 @@ export function bindKernelModuleSettings(
     isWorkspaceWritable?: () => boolean;
   },
 ): KernelModuleSettingsHandle | undefined {
-  if (!isFeatureEnabled('agentKernel') || !isFeatureEnabled('settingsRegistry')) {
+  if (!isFeatureEnabled('settingsRegistry')) {
     return undefined;
   }
   if (!pluginRecord(config) || !Array.isArray(config.fields) || !config.fields.length) {

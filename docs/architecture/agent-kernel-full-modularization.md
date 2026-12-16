@@ -4,7 +4,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | 进行中（2026-12-15 核实；M1–M6b、F0、第一方模块 M1–M3 与 P1–P3/P5/P6、宿主缺口 G1–G5 均已落地：外壳含 `composables/` 全隔离、客户端单一内核启动路径、插件与模块单一运行态、出厂受信与沙箱模块统一发行版清单、通用模块 `provides` 及受信 ↔ 沙箱能力桥；`tano.ui-tree-inspector` 已拆出，浏览器端冷启动已取证；剩余桌面端冷启动取证、兼容代理移除与 M7 `agentKernel` 开关移除） |
+| 状态 | 进行中（2026-12-16 核实；M1–M7、F0、第一方模块 M1–M3 与 P1–P3/P5/P6、宿主缺口 G1–G5 均已落地：外壳含 `composables/` 全隔离、客户端单一内核启动路径、`agentKernel` 开关移除、插件与模块单一运行态、出厂受信与沙箱模块统一发行版清单、通用模块 `provides` 及受信 ↔ 沙箱能力桥；`tano.ui-tree-inspector` 已拆出，浏览器端冷启动已取证；剩余桌面端冷启动取证与 D6 兼容代理移除） |
 | 范围 | 公共 Core（`Tano`）；`Tano-cloud` 作为消费方与协作适配方遵循本契约 |
 | 关系 | 延伸 [ADR 0001：Agent-Native 软件内核](agent-native-kernel.md)，细化并取代其与全插件化目标冲突的过渡表述；后续“通用工作台底座”方向见 [ADR 0003](workbench-platform.md)（已接受） |
 
@@ -118,7 +118,7 @@ M5（基于统一模型落地 .tano/modules/ 运行时与工作区信任）
   ▼
 M6b（已完成：Plugin V2 运行态、RPC、审批、推送事件与外壳贡献完全合流至 @tano/kernel，插件与模块单一运行态已落地）
   ▼
-M7（待 0.20.0 稳定发布满一个版本周期后移除 agentKernel 开关与静态启动分支）
+M7（已完成：已移除 `agentKernel` 开关与旧启动分支，内核路径成为唯一启动与运行态）
 ```
 
 ## 与目标形态的剩余差距（2026-12-15 核实）
@@ -127,9 +127,9 @@ M7（待 0.20.0 稳定发布满一个版本周期后移除 agentKernel 开关与
 
 1. **D5 桌面端冷启动未取证**：浏览器端已用 `npm run bench:cold-start` 取证，相对 0.20.0 回退 2–3%（见 [冷启动预算](cold-start-budget.md)）；桌面端（含 Tauri 窗口与原生存储初始化）仍需单独测量。0.20.0 相对 0.19.0 的约 35% 回退来自已发布的内核启动路径，若以 0.19.0 为基线，还需把非首屏模块推迟到首屏之后激活。
 2. **D6 兼容代理待移除**：`stores/plans.ts`、`stores/updates.ts`、`plugins/native.ts`、`kernel-host/kernel/plugin-trial-compat.ts`、`kernel-host/kernel/view-host.ts` 中的 `@deprecated` 代理，以及 `@tano/workbench/assistant/*` 等深层导出，需等 `Tano-cloud` 完成消费方迁移后，至少保留一个完整 Core 次版本周期再移除。
-3. **M7 过渡态清理**：`agentKernel` 开关与旧启动分支待 0.20.0 稳定发布满一周期后移除。
 
-以下曾列出的业务拆分缺口已收口（2026-12-15 核实）：
+以下曾列出的业务拆分与过渡缺口已收口（2026-12-16 核实）：
+- ~~M7 过渡态清理~~：`agentKernel` 功能开关已从 `packages/workbench/src/features.ts` 与全部消费方（`assistant/agents/plugin-bridge-builder.ts`、`assistant/store.ts`、`settings/registry/kernel-module-binding.ts`）移除，内核路径成为唯一运行态。
 - ~~`tano.ui-tree-inspector` 尚未拆出~~：AUTP 检查器已成为出厂受信模块 `tano.ui-tree-inspector`（`ui-tree/inspector/`，仅桌面端，受 `workbenchUiTree` 开关控制），贡献检查器命令与 `ui-tree-inspector-window` 区域；外壳、标签栏与辅助窗口只读取该区域，停用模块会撤回命令、隐藏标签栏开发者入口并关闭已打开的检查器窗口，语义树本身仍对 Agent 可见。`boundary:check` 禁止模块外直接引用检查器。
 - ~~D5 冷启动门禁缺少取证~~：浏览器端已取证，并修复了启动期等待沙箱 worker 约 1 秒的回归与受信模块 chunk 串行瀑布，见 [冷启动预算](cold-start-budget.md)。
 - ~~D2 清单之外的功能~~：Git 与同步已成为 `tano.git`（`git.query`、`sync.backend`），导入已成为 `tano.import`（`import.pipeline`）加 5 个沙箱来源模块，中文输入映射已成为声明式 `editor.input-rules` 规则模块 `tano.editor.chinese-input`，模板已成为 `tano.templates`。

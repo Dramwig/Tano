@@ -263,7 +263,7 @@ export function buildAssistantPluginBridge(options: {
       ? resolveWorkbenchUiTreeHost()
       : undefined;
   const eagerUiTreeTools: NonNullable<AssistantRequest['tools']> = [];
-  const kernel = !inline && !background && isFeatureEnabled('agentKernel') ? runtime.kernel : undefined;
+  const kernel = !inline && !background ? runtime.kernel : undefined;
   const kernelTools = kernel && kernelToolGroup(kernel, kernelHarness, workspaceReadOnly);
   const kernelToolNames = new Set(kernelTools?.group.tools.map(tool => tool.function.name));
   if (kernelTools) deferredToolGroups.push(kernelTools.group);

@@ -1109,7 +1109,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     const workflowPolicy = !inline && !background
       ? resolveWorkflowRuntimePolicy(slot.workflowMode.value, question)
       : null;
-    const kernelTurn = !inline && !background && isFeatureEnabled('agentKernel') &&
+    const kernelTurn = !inline && !background &&
       !workflowPolicy?.readOnlySandbox && !workspace.workspace?.readOnly
       ? runtime.kernel?.harness?.(abort.signal)
       : undefined;
@@ -1510,7 +1510,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     const target = session.value;
     const message = target?.messages.find(item => item.id === messageId);
     const rollback = runtime.kernel?.rollbackAgentSuite;
-    if (!target || !message || !rollback || !isFeatureEnabled('agentKernel')) return;
+    if (!target || !message || !rollback) return;
     const slot = sessionSlots.forId(target.id);
     if (slot.busy.value || slot.applying.value) return;
     sessionSlots.setApplying(target.id, true);

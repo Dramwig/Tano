@@ -12,7 +12,6 @@ export { createFeatureGate, defineFeatures, resolveFeatureChannel };
 export type { FeatureChannel, FeatureDefinition };
 
 export const features = defineFeatures({
-  agentKernel: { status: 'stable', note: 'Boot the factory workbench and run approved sandbox modules (ADR 0001).' },
   assistantClipboardAttachments: { status: 'stable', note: 'Paste local files and images into the assistant composer.' },
   codeFileEditing: { status: 'stable', note: 'In-place CodeMirror editing with three-way merge for plain-text and source code files.' },
   desktopGitSync: { status: 'stable', note: 'Desktop local Git inspection and background synchronization module (tano.git).' },
