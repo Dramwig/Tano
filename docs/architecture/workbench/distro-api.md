@@ -2,7 +2,7 @@
 
 ## 0.21.0 计划新增（尚未发布）
 
-按 [ADR 0003 D7](workbench-platform.md) 区分三种契约。`@tano.page/workbench/distro`
+按 [ADR 0003 D7](../workbench-platform.md) 区分三种契约。`@tano.page/workbench/distro`
 导出的 `WORKBENCH_API_VERSION` 为 `0.1.0`，底座契约处于实验期。至少经过自家发行版和示例一个完整周期验证后才能冻结 1.0。
 领域服务和宿主工厂随 Core 同版发布，不用底座版本推断它们是否存在。本次不改变内核 ABI、Plugin V2 作者格式或 CloudExtension v1。
 
@@ -31,7 +31,7 @@
 
 ### 维护和迁移
 
-`npm run distro:api:check` 对比[签名快照](../../packages/workbench/api/distro.api.txt)，覆盖上述服务和各子路径。审阅契约变更并更新本页后，用 `npm run distro:api:update` 同步快照。
+`npm run distro:api:check` 对比[签名快照](../../../packages/workbench/api/distro.api.txt)，覆盖上述服务和各子路径。审阅契约变更并更新本页后，用 `npm run distro:api:update` 同步快照。
 W4 将文档发行版和工作区拆包。原宿主的 `workspace.files` 保留过滤后的 Markdown 列表与读取接口，受信工作区模块用 `workspace.file-navigation` 提供文件导航，避免重复注册。
 
 Cloud 的 D6 迁移仍余 19 处。若本批 API 随 Core 0.21.0 发布且消费方在 0.21.x 完成迁移，保留整个 0.22.x 后，最早可于 0.23.0 删除旧入口。发布时间或迁移推迟时，删除窗口相应顺延。
