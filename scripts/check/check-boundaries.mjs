@@ -22,6 +22,7 @@ const forbidden = new Set([
 const workspaceDag = new Map([
   ['packages/kernel', new Set()],
   ['packages/protocol', new Set()],
+  ['packages/execution', new Set(['@tano.page/kernel', '@tano.page/protocol'])],
   ['packages/markdown', new Set(['@tano.page/protocol'])],
   ['packages/editor', new Set(['@tano.page/protocol', '@tano.page/markdown'])],
   ['packages/workbench', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/markdown', '@tano.page/editor'])],
