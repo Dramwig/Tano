@@ -1,11 +1,16 @@
 # Core package distribution
 
-Tano Core is distributed as six npm packages and one Rust crate. Public import
-names include `@tano/kernel`, `@tano/protocol`, `@tano/markdown`, `@tano/editor`, `@tano/workbench`
-and `@tano/mcp`. Registry packages use the owned `@tano.page` scope; npm aliases
-preserve the import names. `tano-native` is published to crates.io.
+Tano Core is distributed as eight npm packages under the owned `@tano.page` scope
+(`@tano.page/kernel`, `@tano.page/protocol`, `@tano.page/markdown`, `@tano.page/editor`,
+`@tano.page/workbench`, `@tano.page/workspace`, `@tano.page/distro-docs`, and `@tano.page/mcp`)
+and two Rust crates (`tano-host` and `tano-native`) published to crates.io.
+`tano-host` is the minimal desktop/mobile host shell crate; `tano-native` depends on `tano-host`
+and exposes optional domain capabilities via Cargo features, so crates.io publication must publish
+`tano-host` before `tano-native`. During the transition window, consumers such as `Tano-cloud` may
+continue using npm aliases (`@tano/workbench` -> `@tano.page/distro-docs`, etc.) via the
+compatibility proxy exports.
 
-All seven packages identify the same stable Core version and clean source commit.
+All ten packages identify the same stable Core version and clean source commit.
 The current packages distribute TypeScript/Vue sources for the consumer's
 Vue/Vite/esbuild toolchain. Install TypeScript in the consumer's build toolchain
 so Vue can resolve imported component prop types. The MCP package contains its
@@ -20,11 +25,11 @@ not automatically require another Core publication:
 | Change being delivered | Core action |
 | --- | --- |
 | Only the private cloud overlay, website, API or deployment configuration changes | Keep the existing Core version, source pin and package locks; release Product as needed |
-| Shipped shared Core code, dependencies or distribution contents change | Create a new Core version and publish all six npm packages plus the Rust crate at that same version, even if only one package changed |
+| Shipped shared Core code, dependencies or distribution contents change | Create a new Core version and publish all eight `@tano.page/*` npm packages plus both Rust crates (`tano-host`, then `tano-native`) at that same version, even if only one package changed |
 | Product adopts an already published Core version | Sync its existing registry manifest and update consumer locks; do not publish those versions again |
 | Retry the same approved release or deploy an unchanged artifact | Reuse the immutable Core packages; identical publication retries may skip existing artifacts |
 
-The release set contains six npm packages and the `tano-native` crate. Do not mix Core versions
+The release set contains eight `@tano.page/*` npm packages and two Rust crates (`tano-host`, `tano-native`). Do not mix Core versions
 or publish directly from the private Product repository. Ordinary Git commits,
 documentation edits and development builds do not trigger publication.
 
@@ -39,16 +44,22 @@ npm ci
 npm run check
 npm run test:native
 npm run mcp:smoke
+npm run core:export
+npm run template:smoke -- artifacts/core
+npm run distros:smoke -- artifacts/core
+npm run cloud:compat:smoke -- artifacts/core
 npm run core:registry:prepare
 npm run core:registry:smoke
 npm run core:publish -- --dry-run
 ```
 
 The preparation command creates `artifacts/core-registry/core-registry.json`,
-six `.tgz` archives and one `.crate`. Preparation may preview dirty development
-sources, but publication rejects them. The smoke command serves these exact
-archives from a temporary local registry, installs the six packages with their
-real npm aliases, builds a Vue workbench and exercises the shipped MCP executable.
+eight `.tgz` archives and the `.crate` archive(s) (note: `tano-native` packaging verifies against
+crates.io once `tano-host` of the matching version is published). Preparation may preview dirty
+development sources, but publication rejects them. The smoke commands serve these exact
+archives from a temporary local registry, install the packages in isolated directories,
+verify `create-tano-app`, the `board` / `csv-viewer` reference distros, the `Tano-cloud`
+dual-path compatibility/new-export builds, and exercise the shipped MCP executable.
 
 Follow [release automation](release-automation.md) for changelog review, release
 integration, local acceptance and the immutable `core-vX.Y.Z` tag. Publishing an
