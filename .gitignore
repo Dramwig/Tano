@@ -26,3 +26,5 @@ data/
 !/tests/markdown-test-workspace/.tano/objects/
 /tests/markdown-test-workspace/.tano/objects/*
 !/tests/markdown-test-workspace/.tano/objects/[a-f12]82f91.tano.json
+
+/tools/create-tano-app/templates/

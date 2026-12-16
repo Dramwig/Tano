@@ -93,6 +93,7 @@
     "./native-document-export": "./src/documents/io/native-document-export.ts",
     "./native-document-export.ts": "./src/documents/io/native-document-export.ts",
     "./objects/runtime": "./src/objects/runtime.ts",
+    "./objects/standalone": "./src/objects/standalone-objects.ts",
     "./objects/workspace-objects": "./src/objects/workspace-objects.ts",
     "./objects/workspace-relations": "./src/objects/workspace-relations.ts",
     "./plan-sync/descriptions": "./src/plan-sync/descriptions.ts",
