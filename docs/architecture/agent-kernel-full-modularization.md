@@ -69,7 +69,8 @@ ADR 0001 已落地零依赖微内核 `packages/kernel`、沙箱域执行器、�
 
 1. **声明式发行版清单**：M4 引入独立的发行版 manifest（如 `distro.manifest.json` / `DistroManifest` 类型），声明发行版 ID、版本与有序模块条目（`id`、`version`、`loader`、`origin`、`domain`、`platforms`、`featureFlag?`、`optional?`）。该格式作为宿主/发行版契约纳入 `@tano/workbench/kernel-host`（不进入零依赖微内核 ABI 1，保持内核只认识单个模块加载原语）。
 2. **能力按点句柄化**：`tano.workbench` 不再向所有出厂模块分发整张 `WorkbenchContributionRegistry` 对象，而是按贡献点提供最小注册句柄（例如 `workbench.tabViews` 仅暴露 `registerTabView`，`workbench.commands` 仅暴露 `registerCommand`），并在模块作用域销毁时自动撤回。
-3. **冷启动性能门禁**：动态导入与拓扑启动不得劣化首屏体验；M4 退出条件硬性要求桌面端与浏览器端冷启动中位数回退 **≤ 10%**（出厂核心路径支持并行预取 chunk）。
+3. **冷启动性能门禁**以 `core-v0.19.0` 为同机对照。浏览器端工作区和编辑器就绪中位数分别要求回退 **≤ 10%**。桌面端以窗口创建至编辑器就绪的逐轮差值取中位数，同样要求回退 **≤ 10%**。方法见[冷启动预算](cold-start-budget.md)。
+4. 发行版条目的 `activation` 默认为 `critical`，并行预取定义，按序激活。`after-first-paint` 在编辑器就绪后分批调度，`on-demand` 由命令、视图、恢复标签或服务调用唤起。宿主从清单提供发现入口，执行仍需等待原激活路径完成。同步输入和外观须在第一次渲染前可用。调度策略属于发行版，内核 ABI 1 不变。
 
 ### D6 · Core 对外导出与 `Tano-cloud` 兼容策略
 
@@ -130,7 +131,7 @@ ADR 0002 自身实施范围已收口，仅保留一项按周期执行的弃用�
 1. **D6 兼容代理待移除**：`stores/plans.ts`、`stores/updates.ts`、`plugins/native.ts`、`kernel-host/kernel/plugin-trial-compat.ts`、`kernel-host/kernel/view-host.ts` 中的 `@deprecated` 代理，以及 `@tano/workbench/assistant/*` 等深层导出，需等 `Tano-cloud` 完成消费方迁移后，至少保留一个完整 Core 次版本周期再移除。
 
 以下曾列出的业务拆分、性能门禁与过渡缺口已全部收口（2026-12-16 核实）：
-- ~~D5 桌面端冷启动未取证~~：已新增 `npm run bench:cold-start:desktop` 并在 Windows 11 上完成 `core-v0.20.0`、`core-v0.20.1` 与 `dev` 的交替冷启动实测；`dev` 编辑器就绪中位数为 1393 / 1320 ms，较 `0.20.0`（1592 / 1467 ms）与 `0.20.1`（1437 ms）快 3%–13%，浏览器端与桌面端均满足 ≤ 10% 回退门禁，见 [冷启动预算](cold-start-budget.md)。
+- ~~D5 桌面端冷启动未取证~~。2026-12-16 以 `core-v0.19.0` 为同机基线，`0a6ae20` 浏览器端交替 11 轮的工作区、编辑器就绪中位数分别为 409 ms（-30.8%）、615 ms（-3.8%）。Windows 本机复建 NSIS 包各 9 轮，窗口创建至编辑器就绪中位数为 1264 ms（+8.7%），仍在 10% 以内。见[冷启动预算](cold-start-budget.md)的逐轮数据及 0.20.1 对照。
 - ~~M7 过渡态清理~~：`agentKernel` 功能开关已从 `packages/workbench/src/features.ts` 与全部消费方（`assistant/agents/plugin-bridge-builder.ts`、`assistant/store.ts`、`settings/registry/kernel-module-binding.ts`）移除，内核路径成为唯一运行态。
 - ~~`tano.ui-tree-inspector` 尚未拆出~~：AUTP 检查器已成为出厂受信模块 `tano.ui-tree-inspector`（`ui-tree/inspector/`，仅桌面端，受 `workbenchUiTree` 开关控制），贡献检查器命令与 `ui-tree-inspector-window` 区域；外壳、标签栏与辅助窗口只读取该区域，停用模块会撤回命令、隐藏标签栏开发者入口并关闭已打开的检查器窗口，语义树本身仍对 Agent 可见。`boundary:check` 禁止模块外直接引用检查器。
 - ~~D5 冷启动门禁缺少取证~~：浏览器端与桌面端均已取证，并修复了启动期等待沙箱 worker 约 1 秒的回归与受信模块 chunk 串行瀑布，见 [冷启动预算](cold-start-budget.md)。
