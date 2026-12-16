@@ -439,5 +439,108 @@ if (fs.existsSync(pluginsSrcDir)) {
   }
 }
 
+// 6. Workbench L1-to-L2/L3 isolation guard (ADR 0003 / W1 — only-shrink ratchet).
+// L1 workbench base files must not add new imports into L2/L3 directories or workspace/business stores.
+// Existing couplings are tracked in scripts/check/l1-layer-ratchet.json and must shrink to zero by W3.
+const l1RatchetPath = path.join(root, 'scripts/check/l1-layer-ratchet.json');
+if (fs.existsSync(workbenchSrcDir) && fs.existsSync(l1RatchetPath)) {
+  const l1Dirs = new Set([
+    'appearance',
+    'composables',
+    'fonts',
+    'help',
+    'i18n',
+    'kernel-host',
+    'platform',
+    'settings',
+    'shell',
+    'styles',
+    'tabs',
+    'ui-tree',
+    'windows',
+  ]);
+  const l1RootFiles = new Set(['App.vue', 'runtime.ts', 'features.ts']);
+  const l1ForbiddenTopDirs = new Set([
+    'documents',
+    'files',
+    'workspace',
+    'assistant',
+    'file-icons',
+    'objects',
+    'data-tables',
+    'git',
+    'import',
+    'mail',
+    'office-preview',
+    'plan-sync',
+    'plans',
+    'plugins',
+    'ssh',
+    'suggestions',
+    'templates',
+    'updates',
+  ]);
+  const isL1ForbiddenTarget = (targetRel) => {
+    const top = targetRel.split('/')[0];
+    if (l1ForbiddenTopDirs.has(top)) return true;
+    if (/^stores\/workspace/.test(targetRel)) return true;
+    if (shellForbiddenBusinessStores.has(targetRel)) return true;
+    if (targetRel === 'kernel/assistant-tools' || targetRel === 'kernel/tool-definitions') return true;
+    return false;
+  };
+
+  const l1RatchetJson = JSON.parse(fs.readFileSync(l1RatchetPath, 'utf8'));
+  const l1RatchetEntries = new Map(Object.entries(l1RatchetJson.entries ?? {}));
+  const seenL1RatchetEdges = new Set();
+
+  for (const f of walk(workbenchSrcDir)) {
+    if (!/\.(ts|vue|mjs)$/.test(f) || /\.(test|spec)(\.[^/\\]+)?\.(ts|vue|mjs)$/.test(f)) continue;
+    const sourceRel = path.relative(workbenchSrcDir, f).replaceAll('\\', '/');
+    const top = sourceRel.split('/')[0];
+    const isL1 =
+      l1RootFiles.has(sourceRel) ||
+      l1Dirs.has(top) ||
+      sourceRel.startsWith('stores/ports/') ||
+      sourceRel === 'kernel/bridge.ts' ||
+      sourceRel === 'kernel/AgentSuiteNotices.vue';
+    if (!isL1) continue;
+    if (sourceRel.startsWith('kernel-host/factory/distro-manifest') || sourceRel.startsWith('ui-tree/inspector/')) {
+      continue;
+    }
+
+    const allowedTargets = new Set(l1RatchetEntries.get(sourceRel) ?? []);
+    const text = fs.readFileSync(f, 'utf8');
+    for (const { specifier } of collectModuleSpecifiers(f, text)) {
+      if (!specifier.startsWith('.')) continue;
+      const targetRel = path
+        .relative(workbenchSrcDir, path.resolve(path.dirname(f), specifier))
+        .replaceAll('\\', '/')
+        .replace(/\.(ts|vue|mjs)$/, '');
+      if (!isL1ForbiddenTarget(targetRel)) continue;
+      if (allowedTargets.has(targetRel)) {
+        seenL1RatchetEdges.add(`${sourceRel} -> ${targetRel}`);
+      } else {
+        failures.push(
+          `packages/workbench/src/${sourceRel}: disallowed L1-to-L2/L3 import ${targetRel} (ADR 0003 W1; route through workbench capabilities or contributions)`,
+        );
+      }
+    }
+  }
+
+  for (const [sourceRel, targets] of l1RatchetEntries) {
+    if (!Array.isArray(targets) || targets.length === 0) {
+      failures.push(`scripts/check/l1-layer-ratchet.json: empty ratchet entry for ${sourceRel}; remove it`);
+      continue;
+    }
+    for (const targetRel of targets) {
+      if (!seenL1RatchetEdges.has(`${sourceRel} -> ${targetRel}`)) {
+        failures.push(
+          `scripts/check/l1-layer-ratchet.json: stale entry (${sourceRel} -> ${targetRel}); remove it to tighten ADR 0003 W1 isolation`,
+        );
+      }
+    }
+  }
+}
+
 if (failures.length) throw new Error([...new Set(failures)].join('\n'));
-console.log('Public, DAG, zero-dependency kernel, explicit-exports, phantom-dependency, store-acyclic, shell-isolation, plugin-sandbox-unification, and protocol-barrel boundaries verified.');
+console.log('Public, DAG, zero-dependency kernel, explicit-exports, phantom-dependency, store-acyclic, shell-isolation, plugin-sandbox-unification, l1-layer-isolation, and protocol-barrel boundaries verified.');
