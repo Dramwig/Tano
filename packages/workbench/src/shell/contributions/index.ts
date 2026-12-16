@@ -54,11 +54,11 @@ export {
 } from '../../kernel-host/factory/modules';
 export {
   FACTORY_CAPABILITY_NAMES,
+  getDefaultDistroManifest,
+  getDefaultFactoryModuleLoaders,
+  registerDefaultDistro,
   resolveDefaultDistroManifest,
   resolveDistroPlatform,
-  tanoFactoryModuleLoaders,
   tanoBaseDistroManifest,
-  tanoMinimalDistroManifest,
-  tanoWorkbenchDistroManifest,
-} from '../../kernel-host/factory/distro-manifest';
+} from '../../kernel-host/factory/distro-manifest-schema';
 export { registerWorkbenchExtensionContributions } from './extension-adapter';

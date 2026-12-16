@@ -14,7 +14,7 @@ if (!check && !ids.includes(target)) throw new Error('Unknown factory plugin');
 
 for (const id of check ? ids : [target]) {
   const source = resolve(root, 'examples/plugins', id);
-  const dir = resolve(root, 'packages/workbench/src/plugins', id);
+  const dir = resolve(root, 'packages/distro-docs/src/plugins', id);
   const { canonical, integrity } = await buildPlugin(source);
   const manifest = JSON.parse(await readFile(resolve(source, 'manifest.json'), 'utf8'));
   delete manifest.$schema;

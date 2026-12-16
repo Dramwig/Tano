@@ -8,7 +8,7 @@ import { updateDistroDigests } from './distro-digests.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const folder = join(root, 'examples/plugins/excalidraw');
-const destination = join(root, 'packages/workbench/src/plugins/excalidraw');
+const destination = join(root, 'packages/distro-docs/src/plugins/excalidraw');
 const manifest = JSON.parse(await readFile(join(folder, 'manifest.json'), 'utf8'));
 const fontsRoot = join(root, 'node_modules/@excalidraw/excalidraw/dist/prod');
 const fonts = new Map();

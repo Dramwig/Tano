@@ -16,9 +16,9 @@ import { PluginExecutionHost, type PluginRuntimeState } from './host';
 import { PluginPackageCache } from './catalog/packages';
 import { pluginWorkbenchStatusBarItems } from './workbench';
 import type { InstalledObjectPlugin } from './workspace-plugins';
-import PluginUiDialog from './components/PluginUiDialog.vue';
-import PluginStatusBar from './components/views/PluginStatusBar.vue';
-import PluginDocumentSlot from './components/views/PluginDocumentSlot.vue';
+import PluginUiDialog from '@tano.page/distro-docs/plugins/components/PluginUiDialog.vue';
+import PluginStatusBar from '@tano.page/distro-docs/plugins/components/views/PluginStatusBar.vue';
+import PluginDocumentSlot from '@tano.page/distro-docs/plugins/components/views/PluginDocumentSlot.vue';
 
 function createMemoryStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   const data = new Map<string, string>();

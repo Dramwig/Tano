@@ -11,7 +11,7 @@ import {
   workspacePluginPath,
   workspacePluginPolicyLimit,
 } from '@tano.page/protocol';
-import { DemoAdapter } from '../workspace/adapter';
+import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { FileIconRegistry } from '../file-icons/registry';
 import { AppearanceController } from '../appearance/appearance';
 import { WorkspacePluginHost } from './workspace-plugins';

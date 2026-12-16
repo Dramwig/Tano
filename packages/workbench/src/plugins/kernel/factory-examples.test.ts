@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 import { expect, it, vi } from 'vitest';
 import { createKernel, KERNEL_ABI_VERSION, type ModuleVersion, type SandboxExecutor } from '@tano.page/kernel';
 import { parsePluginPackage } from '@tano.page/protocol';
-import { findDistroSandboxModule } from '../../kernel-host/factory/distro-manifest';
+import { findDistroSandboxModule } from '@tano.page/distro-docs/kernel-host/factory/distro-manifest';
 import { convertPluginToKernelSandboxPackage } from '../runtime/kernel-plugin-bridge';
 
 it.each(['kanban', 'task-insights', 'github-importer', 'daily-report'])('%s swaps an edited notification and keeps it after an observation failure', async id => {

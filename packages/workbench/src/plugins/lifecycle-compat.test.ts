@@ -12,7 +12,7 @@ import { PluginExecutionHost, type PluginRuntimeState } from './host';
 import { PluginPackageCache } from './catalog/packages';
 import type { LegacyMockPluginSandboxFactory as PluginSandboxFactory } from './kernel/plugin-sandbox-executor';
 import { documentOverviewPlugin } from './example';
-import PluginSettingsForm from './components/PluginSettingsForm.vue';
+import PluginSettingsForm from '@tano.page/distro-docs/plugins/components/PluginSettingsForm.vue';
 
 const workspace: Workspace = {
   id: 'ws-1',

@@ -12,9 +12,9 @@ import {
 } from '@tano.page/kernel';
 import { parsePluginPackage, type PluginPackage } from '@tano.page/protocol';
 import { provideTanoSdkCapabilities, tanoSdkCapabilityNames } from '../../kernel-host/kernel/tano-sdk-capabilities';
-import excalidrawBundle from '../excalidraw/bundle.tano-plugin.json';
-import presentationPreviewBundle from '../presentation-preview/bundle.tano-plugin.json';
-import wordPreviewBundle from '../word-preview/bundle.tano-plugin.json';
+import excalidrawBundle from '@tano.page/distro-docs/plugins/excalidraw/bundle.tano-plugin.json';
+import presentationPreviewBundle from '@tano.page/distro-docs/plugins/presentation-preview/bundle.tano-plugin.json';
+import wordPreviewBundle from '@tano.page/distro-docs/plugins/word-preview/bundle.tano-plugin.json';
 import {
   buildKernelApprovalRequestForPlugin,
   convertPluginToKernelSandboxPackage,

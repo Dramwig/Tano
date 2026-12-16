@@ -24,7 +24,7 @@ import { createCapabilityBridge } from '../../../packages/workbench/src/kernel-h
 import {
   findDistroSandboxModule,
   tanoWorkbenchDistroManifest,
-} from '../../../packages/workbench/src/kernel-host/factory/distro-manifest';
+} from '../../../packages/distro-docs/src/kernel-host/factory/distro-manifest';
 import {
   provideTanoSdkCapabilities,
   tanoSdkCapabilityNames,
@@ -95,7 +95,7 @@ describe('typeset distro registration, cross-module capability, and kernel stage
     });
 
     const bundleRaw = await readFile(
-      resolve(import.meta.dirname, '../../../packages/workbench/src/plugins/typeset/bundle.tano-plugin.json'),
+      resolve(import.meta.dirname, '../../../packages/distro-docs/src/plugins/typeset/bundle.tano-plugin.json'),
       'utf8',
     );
     const typesetPkg = parsePluginPackage(bundleRaw);
@@ -291,7 +291,7 @@ describe('typeset distro registration, cross-module capability, and kernel stage
 
   it('passes agent rewrite stage -> swap and rolls back a throwing candidate during observation window', async () => {
     const bundleRaw = await readFile(
-      resolve(import.meta.dirname, '../../../packages/workbench/src/plugins/typeset/bundle.tano-plugin.json'),
+      resolve(import.meta.dirname, '../../../packages/distro-docs/src/plugins/typeset/bundle.tano-plugin.json'),
       'utf8',
     );
     const v1PluginPkg = parsePluginPackage(bundleRaw);

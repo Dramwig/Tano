@@ -407,9 +407,20 @@ export interface RegisteredDefaultDistro {
 }
 
 let registeredDefaultDistro: RegisteredDefaultDistro | undefined;
+const defaultDistroListeners = new Set<() => void>();
+
+export function onDefaultDistroChanged(listener: () => void): () => void {
+  defaultDistroListeners.add(listener);
+  return () => {
+    defaultDistroListeners.delete(listener);
+  };
+}
 
 export function registerDefaultDistro(distro: RegisteredDefaultDistro): void {
   registeredDefaultDistro = distro;
+  for (const listener of defaultDistroListeners) {
+    listener();
+  }
 }
 
 export function getDefaultDistroManifest(): DistroManifest {

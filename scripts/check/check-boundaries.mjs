@@ -25,7 +25,9 @@ const workspaceDag = new Map([
   ['packages/markdown', new Set(['@tano.page/protocol'])],
   ['packages/editor', new Set(['@tano.page/protocol', '@tano.page/markdown'])],
   ['packages/workbench', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/markdown', '@tano.page/editor'])],
-  ['apps/client', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/markdown', '@tano.page/editor', '@tano.page/workbench'])],
+  ['packages/workspace', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/markdown', '@tano.page/editor', '@tano.page/workbench'])],
+  ['packages/distro-docs', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/markdown', '@tano.page/editor', '@tano.page/workbench', '@tano.page/workspace'])],
+  ['apps/client', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/markdown', '@tano.page/editor', '@tano.page/workbench', '@tano.page/workspace', '@tano.page/distro-docs'])],
   ['apps/mcp', new Set(['@tano.page/protocol'])],
 ]);
 
@@ -461,11 +463,8 @@ if (fs.existsSync(workbenchSrcDir) && fs.existsSync(l1RatchetPath)) {
   ]);
   const l1RootFiles = new Set(['App.vue', 'runtime.ts', 'features.ts']);
   const l1ForbiddenTopDirs = new Set([
-    'documents',
-    'files',
     'workspace',
     'assistant',
-    'file-icons',
     'objects',
     'data-tables',
     'git',
@@ -474,18 +473,27 @@ if (fs.existsSync(workbenchSrcDir) && fs.existsSync(l1RatchetPath)) {
     'office-preview',
     'plan-sync',
     'plans',
-    'plugins',
     'ssh',
     'suggestions',
     'templates',
     'updates',
   ]);
+  const l1AllowedHostTargets = new Set([
+    'documents/components/menus/TextStyleMenu',
+    'documents/components/DocumentScrollbar',
+    'kernel/tool-definitions',
+    'plugins/runtime/kernel-plugin-bridge',
+    'plugins/kernel/capability-map',
+    'plugins/kernel/tano-worker-shim',
+  ]);
   const isL1ForbiddenTarget = (targetRel) => {
+    if (l1AllowedHostTargets.has(targetRel)) return false;
     const top = targetRel.split('/')[0];
     if (l1ForbiddenTopDirs.has(top)) return true;
+    if (top === 'documents' || top === 'files') return true;
     if (/^stores\/workspace/.test(targetRel)) return true;
     if (shellForbiddenBusinessStores.has(targetRel)) return true;
-    if (targetRel === 'kernel/assistant-tools' || targetRel === 'kernel/tool-definitions') return true;
+    if (targetRel === 'kernel/assistant-tools') return true;
     return false;
   };
 

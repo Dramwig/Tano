@@ -8,7 +8,7 @@ import { updateDistroDigests } from './distro-digests.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const source = resolve(root, 'examples/plugins/word-preview');
-const destination = resolve(root, 'packages/workbench/src/plugins/word-preview');
+const destination = resolve(root, 'packages/distro-docs/src/plugins/word-preview');
 async function license(directory) {
   const names = ['LICENSE', 'LICENSE.txt', 'LICENSE.md', 'license', 'LICENSE-MIT', 'LICENSE.markdown'];
   let result = '';

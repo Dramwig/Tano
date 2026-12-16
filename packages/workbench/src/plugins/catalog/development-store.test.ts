@@ -2,10 +2,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { parsePluginPackage } from '@tano.page/protocol';
-import { DemoAdapter } from '../../workspace/adapter';
+import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { configureWorkbench } from '../../runtime';
-import { useWorkspaceStore } from '../../stores/workspace';
-import { createWorkspacePluginsState } from '../runtime/workspace-plugins-state';
+import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { createWorkspacePluginsState } from '@tano.page/distro-docs/plugins/runtime/workspace-plugins-state';
 import { documentOverviewPlugin } from '../example';
 import { pluginIntegrity } from './packages';
 import { WorkspacePluginHost } from '../workspace-plugins';

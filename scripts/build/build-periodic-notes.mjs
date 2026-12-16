@@ -5,7 +5,7 @@ import { updateDistroDigests } from './distro-digests.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const source = resolve(root, 'examples/plugins/periodic-notes');
-const destination = resolve(root, 'packages/workbench/src/plugins/periodic-notes');
+const destination = resolve(root, 'packages/distro-docs/src/plugins/periodic-notes');
 
 const result = await buildPlugin(source);
 await mkdir(destination, { recursive: true });

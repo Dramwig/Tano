@@ -6,7 +6,14 @@ withDefaults(defineProps<{ variant?: 'shell' | 'document' | 'editor' | 'list' | 
 </script>
 
 <template>
-  <div class="loading-skeleton" :class="`loading-skeleton-${variant}`" role="status" aria-busy="true" :aria-label="label || t('正在加载…')">
+  <div
+    class="loading-skeleton"
+    :class="`loading-skeleton-${variant}`"
+    :data-preview-kind="variant === 'spreadsheet' ? 'spreadsheet' : undefined"
+    role="status"
+    aria-busy="true"
+    :aria-label="label || t('正在加载…')"
+  >
     <div v-if="variant === 'shell'" class="loading-skeleton-shell-content" v-html="startupSkeleton" />
     <div v-else-if="variant === 'tree'" class="tano-skeleton-tree" aria-hidden="true">
       <div v-for="row in rows" :key="row" class="tano-skeleton-tree-row">

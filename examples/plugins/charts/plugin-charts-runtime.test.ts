@@ -21,7 +21,7 @@ import { factoryAgentSuite } from '../../../packages/workbench/src/kernel-host/a
 import {
   findDistroSandboxModule,
   tanoWorkbenchDistroManifest,
-} from '../../../packages/workbench/src/kernel-host/factory/distro-manifest';
+} from '../../../packages/distro-docs/src/kernel-host/factory/distro-manifest';
 import { PluginExecutionHost } from '../../../packages/workbench/src/plugins/host';
 import { PluginPackageCache } from '../../../packages/workbench/src/plugins/catalog/packages';
 import { factorySandboxPlugin } from '../../../packages/workbench/src/plugins/system';
@@ -84,7 +84,7 @@ describe('charts factory distro registration & cross-plugin charts.render capabi
     const storage = createMemoryStorage();
     const cache = new PluginPackageCache(storage);
 
-    const bundlePath = resolve(import.meta.dirname, '../../../packages/workbench/src/plugins/charts/bundle.tano-plugin.json');
+    const bundlePath = resolve(import.meta.dirname, '../../../packages/distro-docs/src/plugins/charts/bundle.tano-plugin.json');
     const chartsPkg = parsePluginPackage(await readFile(bundlePath, 'utf8'));
     const chartsManifest = chartsPkg.manifest as ExecutablePluginManifest;
 

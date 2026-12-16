@@ -3,10 +3,10 @@
 import { createPinia, disposePinia } from 'pinia';
 import { afterEach, expect, it } from 'vitest';
 import { isFeatureEnabled } from '../../features';
-import { tanoWorkbenchDistroManifest } from '../../kernel-host/factory/distro-manifest';
+import { tanoWorkbenchDistroManifest } from '@tano.page/distro-docs/kernel-host/factory/distro-manifest';
 import { configureWorkbench } from '../../runtime';
-import { useWorkspaceStore } from '../../stores/workspace';
-import { DemoAdapter } from '../../workspace/adapter';
+import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { registerFactoryContributions } from './factory';
 import { useWorkbenchContributions } from './registry';
 

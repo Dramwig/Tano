@@ -78,7 +78,7 @@
 
 ```sh
 npm run plugin:zotero-citations
-npm run plugin -- verify packages/workbench/src/plugins/zotero-citations/bundle.tano-plugin.json
+npm run plugin -- verify packages/distro-docs/src/plugins/zotero-citations/bundle.tano-plugin.json
 npm run typecheck:plugins
 npx vitest run examples/plugins/zotero-citations
 ```

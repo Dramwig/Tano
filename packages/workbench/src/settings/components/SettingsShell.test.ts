@@ -6,9 +6,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { defaultCapabilities, defaultEditorPreferences } from '@tano.page/editor/runtime';
 import { builtinAppearance, builtinDefault, type AppearanceSelection, type AppearanceSnapshot } from '../../appearance/appearance';
 import type { SplitFontSettings, VisualFontChoice } from '../../appearance/editor-font';
-import { defaultWorkspaceSettings } from '../../workspace/workspace-settings';
+import { defaultWorkspaceSettings } from '@tano.page/workspace/workspace/workspace-settings';
 import type { SettingsPageContext } from '../../runtime';
-import { createPlanSettingsContributions } from '../../plans/distro/settings';
+import { createPlanSettingsContributions } from '@tano.page/distro-docs/plans/distro/settings';
 import { useWorkbenchContributions } from '../../shell/contributions';
 import {
   createFactoryModulesController,
@@ -26,11 +26,11 @@ vi.mock('../../features', async (importOriginal) => {
   };
 });
 
-vi.mock('../../updates/components/UpdatePanel.vue', () => ({
+vi.mock('@tano.page/distro-docs/updates/components/UpdatePanel.vue', () => ({
   default: { template: '<div class="update-panel-stub">应用更新</div>' },
 }));
 
-vi.mock('../../assistant/components/settings/AssistantSettings.vue', () => ({
+vi.mock('@tano.page/distro-docs/assistant/components/settings/AssistantSettings.vue', () => ({
   default: {
     template:
       '<div class="assistant-settings-stub"><div class="settings-row" data-settings-key="assistant-auto-reference-file">默认引用当前页面文件</div></div>',
@@ -38,7 +38,7 @@ vi.mock('../../assistant/components/settings/AssistantSettings.vue', () => ({
 }));
 
 import SettingsPanel from './SettingsPanel.vue';
-import AssistantSettingsStub from '../../assistant/components/settings/AssistantSettings.vue';
+import AssistantSettingsStub from '@tano.page/distro-docs/assistant/components/settings/AssistantSettings.vue';
 import SettingsSectionForm from './SettingsSectionForm.vue';
 import { preloadAllSettingsPages } from '../settings-pages';
 import {

@@ -18,7 +18,7 @@ import {
 } from '@tano.page/protocol';
 import type { PluginUiTreeProvider, PluginViewHeader, TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 import { convertPluginToKernelSandboxPackage } from '../../../packages/workbench/src/plugins/runtime/kernel-plugin-bridge';
-import { findDistroSandboxModule } from '../../../packages/workbench/src/kernel-host/factory/distro-manifest';
+import { findDistroSandboxModule } from '../../../packages/distro-docs/src/kernel-host/factory/distro-manifest';
 import { createCapabilityBridge } from '../../../packages/workbench/src/kernel-host/factory/capability-bridge';
 import { createPluginViewUiProvider } from '../../../packages/workbench/src/ui-tree/providers/plugin-provider';
 import activate from './main';
@@ -628,7 +628,7 @@ describe('mind-map distro bundle, kernel conversion, and Agent stage -> swap / r
   it('passes Agent stage -> swap for a visible behavior change and rolls back on a faulty candidate', async () => {
     const bundlePath = resolve(
       import.meta.dirname,
-      '../../../packages/workbench/src/plugins/mind-map/bundle.tano-plugin.json',
+      '../../../packages/distro-docs/src/plugins/mind-map/bundle.tano-plugin.json',
     );
     const rawJson = await readFile(bundlePath, 'utf8');
     const parsedPkg = parsePluginPackage(rawJson);

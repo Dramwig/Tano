@@ -115,7 +115,7 @@ try {
   await writeFile(join(target, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   const { canonical, integrity } = await buildAppearance('vscode-icons');
   await writeFile(join(target, 'LICENSE'), license);
-  await writeFile(join(target, 'CC-BY-SA-4.0.txt'), await readFile(join(root, 'packages/workbench/src/assets/covers/CC-BY-SA-4.0.txt'), 'utf8'));
+  await writeFile(join(target, 'CC-BY-SA-4.0.txt'), await readFile(join(root, 'packages/distro-docs/src/assets/covers/CC-BY-SA-4.0.txt'), 'utf8'));
   await writeFile(join(target, 'NOTICE.txt'), artworkNotice + '\n');
   await writeFile(join(target, 'THIRD_PARTY_NOTICES.txt'), artworkNotice + '\n\n' + await readFile(join(target, 'CC-BY-SA-4.0.txt'), 'utf8'));
   await writeFile(join(target, 'upstream.json'), JSON.stringify({ version, commit, url, archiveSha256: archiveHash,

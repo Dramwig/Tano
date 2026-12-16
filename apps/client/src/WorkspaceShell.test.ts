@@ -16,10 +16,10 @@ vi.mock('@tauri-apps/api/core', () => ({
 vi.mock('@tauri-apps/api/event', () => ({
   listen: async (_name: string, listener: () => void) => { mock.pending = listener; return mock.unlisten; },
 }));
-vi.mock('@tano.page/workbench/stores/workspace', () => ({
+vi.mock('@tano.page/workspace/stores/workspace', () => ({
   useWorkspaceStore: () => ({ busy: false, workspace: { path: 'old' }, openWorkspace: mock.open, report: mock.report }),
 }));
-vi.mock('@tano.page/workbench', () => ({
+vi.mock('@tano.page/distro-docs', () => ({
   default: defineComponent({
     props: ['resolveInitialWorkspace'],
     emits: ['ready'],

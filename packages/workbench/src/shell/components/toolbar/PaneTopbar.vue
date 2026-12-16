@@ -251,7 +251,7 @@ const viewActionComponents = computed(() =>
         v-if="tab?.pluginView && workspace && contributions.get('regions', 'plugin-view-header')"
         :view="tab.pluginView"
         :workspace-id="workspace.id"
-        :runtime="store.pluginRuntime.find((item) => item.id === tab?.pluginView?.pluginId)"
+        :runtime="store.pluginRuntime.find((item: { id: string }) => item.id === tab?.pluginView?.pluginId)"
         :execute="store.interactWithPlugin"
       />
       <button

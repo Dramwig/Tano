@@ -13,9 +13,9 @@ if (!output) throw new Error('Set TANO_LOCALE_EVAL_OUTPUT to an external evidenc
 await mkdir(output, { recursive: true });
 const binary = resolve(root, 'apps/client/src-tauri/target/release/tano.exe');
 const bundle = await build({ stdin: { contents: `
-  export { runAssistant } from './packages/workbench/src/assistant/engine.ts';
-  export { assistantTaskPrompts } from './packages/workbench/src/assistant/language.ts';
-  export { nativeAssistantTransport } from './packages/workbench/src/assistant/transport.ts';`,
+  export { runAssistant } from './packages/distro-docs/src/assistant/engine.ts';
+  export { assistantTaskPrompts } from './packages/distro-docs/src/assistant/language.ts';
+  export { nativeAssistantTransport } from './packages/distro-docs/src/assistant/transport.ts';`,
   resolveDir: root, loader: 'ts' }, bundle: true, write: false, format: 'iife', globalName: 'TanoLocaleEval', platform: 'browser' });
 const child = spawn(binary, [], { cwd: root, windowsHide: true, stdio: 'ignore', env: { ...process.env,
   WEBVIEW2_USER_DATA_FOLDER: resolve(output, 'webview-profile'),

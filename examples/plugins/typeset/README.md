@@ -5,7 +5,7 @@
 ## 执行域与能力声明
 
 - **执行域**：沙箱域（`sandboxed`，Plugin V2 格式，不介入同步按键路径、不使用宿主编辑器实例或 `.tano/` 契约数据）。
-- **登记方式**：已登记于 `packages/workbench/src/kernel-host/factory/distro-manifest.ts`（默认关闭，用户可在市场「内置插件」中按需开启）。
+- **登记方式**：已登记于 `packages/distro-docs/src/kernel-host/factory/distro-manifest.ts`（默认关闭，用户可在市场「内置插件」中按需开启）。
 - **提供能力（`provides`）**：
   - `tano.service.typeset.format`（Plugin V2 `services` 中的 `format`）：纯函数，输入 `{ text, rules?, range? }`，输出 `{ text, changes: [{ from, to, rule }] }`（UTF-16 偏移）。
 - **依赖能力（`requires`）**：
@@ -59,7 +59,7 @@
 
 ```sh
 npm run plugin:typeset
-npm run plugin -- verify packages/workbench/src/plugins/typeset/bundle.tano-plugin.json
+npm run plugin -- verify packages/distro-docs/src/plugins/typeset/bundle.tano-plugin.json
 npm run typecheck:plugins
 npx vitest run examples/plugins/typeset
 ```

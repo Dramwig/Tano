@@ -30,7 +30,7 @@ test('real shell stays interactive while the editor module is still downloading'
 for (const desktopTabs of [false, true]) {
 test(`workspace recovery retains chrome and content origin (desktop tabs: ${desktopTabs})`, async ({ page }) => {
   // Exercise desktop layout with browser storage, without emulating native IPC.
-  if (desktopTabs) await page.route('**/packages/workbench/src/shell/use-workbench.ts*', async route => {
+  if (desktopTabs) await page.route('**/packages/distro-docs/src/shell/use-workbench.ts*', async route => {
     const response = await route.fetch();
     const body = (await response.text()).replace('const tabsEnabled = native && !mobile;', 'const tabsEnabled = true;');
     await route.fulfill({ response, body });
