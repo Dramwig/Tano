@@ -8,7 +8,7 @@ import {
   selectionWrappingOptions,
   type CopyFormat,
   type EditorPreferences,
-} from '@tano/editor/runtime';
+} from '@tano.page/editor/runtime';
 import { isFeatureEnabled } from '../../../features';
 import { toolbarPreferenceKey, type ToolbarMode } from '../../../shell/layout/toolbar-preference';
 import type { SettingsSectionDefinition, TrustedSettingDefinition } from '../types';

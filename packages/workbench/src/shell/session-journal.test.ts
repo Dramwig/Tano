@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { WorkspaceSession } from '@tano/protocol';
+import type { WorkspaceSession } from '@tano.page/protocol';
 import { SessionJournal } from './session-journal';
 
 const snapshot = (activeId: string): WorkspaceSession => ({ version: 1, activeId, documents: [] });

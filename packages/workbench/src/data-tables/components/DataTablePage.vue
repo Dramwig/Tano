@@ -23,7 +23,7 @@ import {
   Upload,
   X,
 } from 'lucide-vue-next';
-import { parentPath } from '@tano/protocol';
+import { parentPath } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 import { aggregateData, dataValueText } from '../data-tables';
 import { dataFieldIcons } from '../data-table-properties';

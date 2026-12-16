@@ -1,4 +1,4 @@
-import { canonicalPluginJson, parsePluginPolicy, workspacePluginPath } from '@tano/protocol';
+import { canonicalPluginJson, parsePluginPolicy, workspacePluginPath } from '@tano.page/protocol';
 import type {
   FileSnapshot,
   Workspace,
@@ -6,7 +6,7 @@ import type {
   WorkspacePersonalPluginPolicy,
   WorkspacePluginPolicy,
   WorkspacePluginRule,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 
 export interface PluginPolicySnapshot { snapshot: FileSnapshot | null; policy: WorkspacePluginPolicy }
 export function canManageWorkspacePlugins(adapter: WorkspaceAdapter, workspace: Workspace) {

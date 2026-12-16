@@ -2,7 +2,7 @@ import { configureWorkbench } from '../runtime';
 // @vitest-environment jsdom
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
-import { registerObjectType, relationPath, resolveReference } from '@tano/protocol';
+import { registerObjectType, relationPath, resolveReference } from '@tano.page/protocol';
 import { DemoAdapter } from '../workspace/adapter';
 const fixture = vi.hoisted(() => ({ adapter: null as unknown }));
 import { createWorkspaceObjectsRuntime } from '../objects/runtime';

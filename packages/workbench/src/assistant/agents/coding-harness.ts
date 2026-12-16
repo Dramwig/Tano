@@ -6,7 +6,7 @@ import {
   type AssistantRequest,
   type AssistantSource,
   type AssistantToolCall,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { isAssistantFile, validateAssistantContent } from '../context/files';
 import { assistantHash } from '../context/hash';
 import { extractOfficeOrPdfText, isReadableOfficeOrPdfPath } from './office-reader';

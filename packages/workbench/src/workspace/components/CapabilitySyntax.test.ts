@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createApp, h } from 'vue';
 import { expect, it } from 'vitest';
-import { featureDefinitions } from '@tano/editor/runtime';
+import { featureDefinitions } from '@tano.page/editor/runtime';
 import CapabilitySyntax from './CapabilitySyntax.vue';
 
 it('renders multiline syntax examples with SVG break icons instead of fallback-triggering Unicode arrows', () => {

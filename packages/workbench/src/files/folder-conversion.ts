@@ -1,10 +1,10 @@
 import { basename, isMarkdown, isWorkspaceInternalPath, parentPath, pathKey, relativeWorkspaceReference, resolveWorkspaceReference,
-  validatePath, type FileEntry, type FileSnapshot, type WorkspaceAdapter } from '@tano/protocol';
-import { rewriteDocumentLinks } from '@tano/editor/document-links';
-import { mergeMarkdown } from '@tano/markdown';
+  validatePath, type FileEntry, type FileSnapshot, type WorkspaceAdapter } from '@tano.page/protocol';
+import { rewriteDocumentLinks } from '@tano.page/editor/document-links';
+import { mergeMarkdown } from '@tano.page/markdown';
 import { indexFolderHomes, type FolderHomeFileName } from './folder-home';
-import { resolveWikiLink } from '@tano/editor/content-references';
-import { assistantHash } from '@tano/protocol/plugin-data';
+import { resolveWikiLink } from '@tano.page/editor/content-references';
+import { assistantHash } from '@tano.page/protocol/plugin-data';
 import { appearanceProperty, appearanceText, updateAppearance } from '../documents/document-appearance';
 
 export type FolderConversionKind = 'child' | 'flatten';

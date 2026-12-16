@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
-import { emptyAgentInbox, parseAgentInbox } from '@tano/protocol';
-import type { AssistantTransport } from '@tano/protocol';
+import { emptyAgentInbox, parseAgentInbox } from '@tano.page/protocol';
+import type { AssistantTransport } from '@tano.page/protocol';
 import { DemoAdapter } from '../../workspace/adapter';
 import { ensureAgentIdentities } from './agent-identities';
 

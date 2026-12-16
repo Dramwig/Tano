@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createSandboxExecutor } from '@tano/kernel/dom';
+import { createSandboxExecutor } from '@tano.page/kernel/dom';
 import { createKernelViewFrame } from './view-host';
 
 export const clientSandboxExecutor = createSandboxExecutor({

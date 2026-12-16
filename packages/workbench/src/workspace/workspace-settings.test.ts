@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it } from 'vitest';
 import { DemoAdapter } from './adapter';
-import { workspaceSettingsPath } from '@tano/protocol';
+import { workspaceSettingsPath } from '@tano.page/protocol';
 import { defaultWorkspaceSettings, loadWorkspaceSettings, parseWorkspaceSettings, saveWorkspaceSettingsPatch } from './workspace-settings';
 import { builtinWorkspaceIcons, workspaceEmojiGroups } from './icons/workspace-icons';
 

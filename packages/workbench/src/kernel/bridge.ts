@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { AssistantAgentSuiteEvent, AssistantRequest } from '@tano/protocol';
+import type { AssistantAgentSuiteEvent, AssistantRequest } from '@tano.page/protocol';
 
 type StageIssue = { code: string; location: string; message: string };
 type StageReport = { errors: readonly StageIssue[]; warnings: readonly StageIssue[] };

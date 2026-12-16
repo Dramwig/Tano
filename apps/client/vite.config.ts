@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 
 export default defineConfig({
   optimizeDeps: {
-    exclude: ['@tano/workbench'],
+    exclude: ['@tano.page/workbench'],
     // The dependency scanner does not crawl the excluded workbench (or the editor it
     // imports), so packages first loaded on demand were discovered only when used.
     // Vite then re-optimized and reloaded the whole page, losing in-memory state

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { isDataTableFilePath, parseDataTable } from '@tano/protocol';
+import { isDataTableFilePath, parseDataTable } from '@tano.page/protocol';
 import { allTemplateVariables, builtinTemplates, isTemplatePage, renderTemplate, templateFiles, templateShape } from './workspace-templates';
 import { filterTemplates, orderedBuiltinTemplates, previewTableContent, templateDocumentPath, templateFolderPath, templateInfo, templatePreview } from './template-catalog';
 

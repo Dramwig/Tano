@@ -39,7 +39,7 @@ describe('Local release boundaries', () => {
       version: identity.version,
       sourceCommit: identity.sourceCommit,
       dirty: false,
-      packages: corePackages.map(name => ({ name: `@tano/${name}` })),
+      packages: corePackages.map(name => ({ name: `@tano.page/${name}` })),
       native: { version: identity.version },
     };
     expect(() => validatePublishedCoreRegistry(valid, identity)).not.toThrow();

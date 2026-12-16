@@ -2,8 +2,8 @@
 import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 
-import { vSurfaceMotion, closeSurfaceDialog } from '@tano/editor/surface-motion';
-import ShortcutHint from '@tano/editor/shortcut-hint';
+import { vSurfaceMotion, closeSurfaceDialog } from '@tano.page/editor/surface-motion';
+import ShortcutHint from '@tano.page/editor/shortcut-hint';
 import { t } from '../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { X } from 'lucide-vue-next';

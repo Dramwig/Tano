@@ -1,6 +1,6 @@
 import { computed, shallowRef } from 'vue';
-import { basename } from '@tano/protocol';
-import type { FileEntry, Workspace } from '@tano/protocol';
+import { basename } from '@tano.page/protocol';
+import type { FileEntry, Workspace } from '@tano.page/protocol';
 
 export interface FileMutationPreview {
   workspaceId: string;

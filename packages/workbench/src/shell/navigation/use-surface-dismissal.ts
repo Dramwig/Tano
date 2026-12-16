@@ -1,5 +1,5 @@
 import { computed, type Ref } from 'vue';
-import type { FileEntry } from '@tano/protocol';
+import type { FileEntry } from '@tano.page/protocol';
 import type { SurfaceDismissalStorePort } from '../contracts/workbench-store';
 import type { WorkbenchAssistantHandle } from '../contributions/types';
 import { mobile } from '../../platform/platform';

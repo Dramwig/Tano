@@ -5,7 +5,7 @@ import {
   parseSkillMarkdown,
   type AssistantRequest,
   type AssistantTransport,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { runAssistant } from './engine';
 import {
   applySkillSelection,

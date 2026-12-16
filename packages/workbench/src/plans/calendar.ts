@@ -5,9 +5,9 @@ import {
   validEventDate,
   validEventTime,
   validateObjectProperties,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import type { ObjectRecord } from '../objects/workspace-objects';
-import { localDayKey } from '@tano/protocol/assistant-tasks';
+import { localDayKey } from '@tano.page/protocol/assistant-tasks';
 import { uiLocale } from '../i18n/i18n';
 
 export { CALENDAR_TAB_ID } from '../stores/workspace-types';

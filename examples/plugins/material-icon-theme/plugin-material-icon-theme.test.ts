@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { canonicalPluginJson, hydratePluginPackageAssets, parsePluginPolicy } from '@tano/protocol';
+import { canonicalPluginJson, hydratePluginPackageAssets, parsePluginPolicy } from '@tano.page/protocol';
 import { appearancePackage } from '../appearance-test-utils';
 
 const pkg = appearancePackage('material-icon-theme');

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { CapabilityCaller } from '@tano/kernel';
+import type { CapabilityCaller } from '@tano.page/kernel';
 import {
   TANO_SDK_CAPABILITY_DESCRIPTORS,
   parsePluginAiRequest,
@@ -29,8 +29,8 @@ import {
   type PluginUiBundle,
   type Workspace,
   type WorkspacePersonalPluginPolicy,
-} from '@tano/protocol';
-import { patchFrontmatterMarkdown, readFrontmatterData } from '@tano/protocol/frontmatter';
+} from '@tano.page/protocol';
+import { patchFrontmatterMarkdown, readFrontmatterData } from '@tano.page/protocol/frontmatter';
 import { canManageWorkspaceSettings } from '../../settings/registry';
 import type {
   CapabilityBridge,

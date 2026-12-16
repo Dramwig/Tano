@@ -4,7 +4,7 @@ import type {
   PluginJson,
   PluginUiTreeProvider,
   TanoPluginApi,
-} from '@tano/workbench/plugin-sdk';
+} from '@tano.page/workbench/plugin-sdk';
 import {
   CHUNK_SIZE,
   DEFAULT_MINDMAP_FILENAME,

@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import type { App } from 'vue';
-import type { WorkspaceObject } from '@tano/protocol';
+import type { WorkspaceObject } from '@tano.page/protocol';
 import type { ObjectRecord } from '../../objects/workspace-objects';
 import type { ReferenceContext } from '../../objects/content-references';
 const fixture = vi.hoisted(() => ({ store: null as unknown, plans: null as unknown }));

@@ -4,10 +4,10 @@ import {
   isWorkspaceInternalPath,
   parseReferenceUrl,
   resolveWorkspaceReference,
-} from '@tano/protocol';
-import type { FileEntry, WorkspaceRelation } from '@tano/protocol';
-import type { DocumentLink } from '@tano/editor/document-links';
-import { resolveWikiLink } from '@tano/editor/content-references';
+} from '@tano.page/protocol';
+import type { FileEntry, WorkspaceRelation } from '@tano.page/protocol';
+import type { DocumentLink } from '@tano.page/editor/document-links';
+import { resolveWikiLink } from '@tano.page/editor/content-references';
 
 export const GRAPH_TAB_ID = 'view:graph';
 export interface GraphNode {

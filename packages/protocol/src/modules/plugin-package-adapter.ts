@@ -62,7 +62,7 @@ const HIGH_RISK_CAPABILITIES = new Set([
 ]);
 
 /**
- * Automatically converts any Plugin V1 or V2 package into a canonical `@tano/kernel` ABI 1
+ * Automatically converts any Plugin V1 or V2 package into a canonical `@tano.page/kernel` ABI 1
  * `SandboxedModulePackage` shape so existing installed plugins and bundled V2 plugins
  * run seamlessly on the unified kernel module format.
  */
@@ -107,7 +107,7 @@ export function convertPluginPackageToKernelPackage(
 }
 
 /**
- * Detects whether an unknown JSON object is already a `@tano/kernel` ABI 1 sandbox package
+ * Detects whether an unknown JSON object is already a `@tano.page/kernel` ABI 1 sandbox package
  * (as opposed to a legacy Plugin V1/V2 manifest or `packageVersion: 1` bundle).
  */
 export function isKernelSandboxPackageShape(value: unknown): value is ConvertedKernelModulePackage {
@@ -127,7 +127,7 @@ export interface ParsedUnifiedPackage {
 }
 
 /**
- * Unified entry point accepting either a modern `@tano/kernel` ABI 1 module package JSON
+ * Unified entry point accepting either a modern `@tano.page/kernel` ABI 1 module package JSON
  * or a legacy Plugin V1/V2 package JSON, automatically converting legacy packages to the
  * unified kernel module representation.
  */

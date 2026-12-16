@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { applyAppearance, applyTheme, resolvedTheme } from '../appearance/theme';
 import type { TanoPluginViewApi } from './plugin-sdk';
 import { createKernelViewFrame } from '../kernel-host/kernel/view-host';
-import { viewClientSource } from '@tano/kernel/sandbox-glue';
+import { viewClientSource } from '@tano.page/kernel/sandbox-glue';
 import clientSource from '../kernel-host/kernel/tano-view-client.js?raw';
 
 afterEach(() => { applyAppearance(); vi.unstubAllGlobals(); document.body.replaceChildren(); });

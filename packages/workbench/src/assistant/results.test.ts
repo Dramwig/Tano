@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseAssistantSession, parseAssistantQuestions, parseAssistantAnswers } from '@tano/protocol';
-import type { AssistantMessage, AssistantProposal, AssistantToolResult } from '@tano/protocol';
+import { parseAssistantSession, parseAssistantQuestions, parseAssistantAnswers } from '@tano.page/protocol';
+import type { AssistantMessage, AssistantProposal, AssistantToolResult } from '@tano.page/protocol';
 import { assistantHistory, assistantMessageParts, assistantDisplayParts, assistantAnswerText, assistantToolLabel } from './results';
 import { setUiLocale, preloadUiLocale } from '../i18n/i18n';
 

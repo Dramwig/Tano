@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { splitFrontmatter } from '@tano/editor/syntax';
-import { frontmatterProperties } from '@tano/editor/frontmatter-display';
+import { splitFrontmatter } from '@tano.page/editor/syntax';
+import { frontmatterProperties } from '@tano.page/editor/frontmatter-display';
 import { t } from '../../i18n/i18n';
 import '../../styles/overlays/loading-skeleton.css';
 

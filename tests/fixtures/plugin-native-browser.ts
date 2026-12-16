@@ -1,6 +1,6 @@
 import { createApp, h, ref } from 'vue';
 import type { PluginPackage } from '../../packages/protocol/src';
-import { PluginPackageCache } from '@tano/workbench/plugins/packages';
+import { PluginPackageCache } from '@tano.page/workbench/plugins/packages';
 import { PluginExecutionHost, type PluginRuntimeState } from '../../packages/workbench/src/plugins/host';
 import { createNativePluginServices } from '../../packages/workbench/src/plugins/native';
 import PluginCustomView from '../../packages/workbench/src/plugins/components/views/PluginCustomView.vue';

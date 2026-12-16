@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { CheckCircle2, Globe, Plug, ShieldAlert } from 'lucide-vue-next';
-import type { AssistantProposal } from '@tano/protocol';
+import type { AssistantProposal } from '@tano.page/protocol';
 import { t } from '../../../i18n/i18n';
 
 const props = defineProps<{ proposal: AssistantProposal; busy?: boolean }>();

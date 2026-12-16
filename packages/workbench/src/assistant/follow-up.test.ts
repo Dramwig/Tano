@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
-import { parseObject, parseRelations, relationPath } from '@tano/protocol';
-import type { AssistantToolCall } from '@tano/protocol';
+import { parseObject, parseRelations, relationPath } from '@tano.page/protocol';
+import type { AssistantToolCall } from '@tano.page/protocol';
 import { configureWorkbench } from '../runtime';
 import { DemoAdapter } from '../workspace/adapter';
 import { createWorkspaceObjectsRuntime } from '../objects/runtime';

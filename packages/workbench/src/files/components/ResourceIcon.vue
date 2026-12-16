@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue';
-import { fileIconCssColor } from '@tano/protocol';
+import { fileIconCssColor } from '@tano.page/protocol';
 import { fileIconRegistry, fileIconRegistryKey, type FileIconResource } from '../../file-icons/registry';
 const props = withDefaults(defineProps<FileIconResource & { size?: number }>(), { size: 16 });
 const registry = inject(fileIconRegistryKey, fileIconRegistry);

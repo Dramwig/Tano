@@ -1,6 +1,6 @@
 import { Plugin } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
-import type { SuggestionDecorations } from '@tano/protocol';
+import type { SuggestionDecorations } from '@tano.page/protocol';
 import { projectCommentText, proseRangesForCommentSpans } from '../../core/layout/comment-projection';
 import { diffChars } from 'diff';
 

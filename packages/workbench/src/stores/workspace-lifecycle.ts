@@ -10,7 +10,7 @@ import {
   type Workspace,
   type WorkspaceAdapter,
   type WorkspaceSession,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { isFeatureEnabled } from '../features';
 import type { WorkspaceAssistantHost } from './ports/workspace-assistant-port';
 import type { WorkspaceDataTableHost } from './ports/workspace-data-table-port';

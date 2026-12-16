@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { FileEntry } from '@tano/protocol';
+import type { FileEntry } from '@tano.page/protocol';
 import { indexFileTree, withFileTreeDropPreview } from './file-tree-model';
 
 function entry(id: string, path: string): FileEntry {

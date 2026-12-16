@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { AssistantRequest } from '@tano/protocol';
+import type { AssistantRequest } from '@tano.page/protocol';
 import { pomodoroDemoPackage } from './pomodoro-demo';
 
 // The browser demo's scripted connection runs the same approval and sandbox

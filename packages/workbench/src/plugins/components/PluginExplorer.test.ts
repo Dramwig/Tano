@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, shallowRef } from 'vue';
-import { bundledObjectPlugins } from '@tano/protocol';
+import { bundledObjectPlugins } from '@tano.page/protocol';
 import type { App } from 'vue';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { DemoAdapter } from '../../workspace/adapter';

@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, ref, type App } from 'vue';
 import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia';
-import type { PluginPackageUsage } from '@tano/protocol';
+import type { PluginPackageUsage } from '@tano.page/protocol';
 import { DemoAdapter } from '../../../workspace/adapter';
 import { configureWorkbench } from '../../../runtime';
 import { useWorkspaceStore } from '../../../stores/workspace';

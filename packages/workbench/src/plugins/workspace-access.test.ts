@@ -7,7 +7,7 @@ import { useWorkspaceStore } from '../stores/workspace';
 import { createWorkspaceObjectsRuntime } from '../objects/runtime';
 import { createWorkspacePluginsState } from './runtime/workspace-plugins-state';
 import { documentOverviewPlugin } from './example';
-import type { PluginPackage, PluginPermission } from '@tano/protocol';
+import type { PluginPackage, PluginPermission } from '@tano.page/protocol';
 import { nextTick } from 'vue';
 
 const bridge = vi.hoisted(() => ({ receive: undefined as ((message: unknown) => void) | undefined, send: vi.fn() }));

@@ -1,5 +1,5 @@
-import { referenceMarkdown } from '@tano/protocol';
-import type { ReferenceTarget, WorkspaceObject } from '@tano/protocol';
+import { referenceMarkdown } from '@tano.page/protocol';
+import type { ReferenceTarget, WorkspaceObject } from '@tano.page/protocol';
 import type { ObjectRecord } from '../objects/workspace-objects';
 import { writePlanDate, type PlanDateValue } from './plan-date';
 

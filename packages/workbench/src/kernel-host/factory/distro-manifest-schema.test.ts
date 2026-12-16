@@ -10,7 +10,7 @@ import {
   createKernelDistroSandboxLoader,
   createPluginV2DistroSandboxLoader,
 } from './sandbox-loader';
-import { KERNEL_ABI_VERSION } from '@tano/kernel';
+import { KERNEL_ABI_VERSION } from '@tano.page/kernel';
 
 function baseManifest(): DistroManifest {
   return {

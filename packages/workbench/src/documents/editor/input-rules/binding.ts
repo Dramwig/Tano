@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { CapabilityConfig, StageReport } from '@tano/kernel';
+import type { CapabilityConfig, StageReport } from '@tano.page/kernel';
 import {
   EDITOR_INPUT_RULES_CAPABILITY,
   parsePluginInputRules,
   pluginRecord,
   pluginText,
   type PluginInputRuleDefinition,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 
 export interface ParsedEditorInputRulesConfig {
   moduleName?: string;

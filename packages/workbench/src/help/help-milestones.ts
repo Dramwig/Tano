@@ -1,6 +1,6 @@
-import { documentLinkDetails, parseDocumentMarkdown } from '@tano/editor/document-links';
-import { isActionableTask, isPlanCompleted, isPlanObject, validEventDate, validEventTime } from '@tano/protocol';
-import type { WorkspaceObject } from '@tano/protocol';
+import { documentLinkDetails, parseDocumentMarkdown } from '@tano.page/editor/document-links';
+import { isActionableTask, isPlanCompleted, isPlanObject, validEventDate, validEventTime } from '@tano.page/protocol';
+import type { WorkspaceObject } from '@tano.page/protocol';
 import type { Root, RootContent } from 'mdast';
 import type { HelpChecklistId } from './help-content';
 

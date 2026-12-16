@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createKernel, parseSandboxPackage, type Disposer, type ModuleOrigin, type SandboxedModulePackage } from '@tano/kernel';
+import { createKernel, parseSandboxPackage, type Disposer, type ModuleOrigin, type SandboxedModulePackage } from '@tano.page/kernel';
 import {
   distroEntryDomain,
   distroEntryEnabledByDefault,
@@ -8,8 +8,8 @@ import {
   resolveDistroPlatform,
   type DistroManifest,
 } from './factory/distro-manifest-schema';
-import type { WindowControls } from '@tano/kernel/dom';
-import { convertPluginPackageToKernelPackage, EDITOR_INPUT_RULES_CAPABILITY, type WorkspaceAdapter } from '@tano/protocol';
+import type { WindowControls } from '@tano.page/kernel/dom';
+import { convertPluginPackageToKernelPackage, EDITOR_INPUT_RULES_CAPABILITY, type WorkspaceAdapter } from '@tano.page/protocol';
 import type { Pinia } from 'pinia';
 import { nextTick, watch, type Component } from 'vue';
 import { isFeatureEnabled } from '../features';

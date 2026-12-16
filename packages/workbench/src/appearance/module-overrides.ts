@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { shallowRef, type InjectionKey } from 'vue';
-import { parsePluginAppearance, type PluginAppearance } from '@tano/protocol';
+import { parsePluginAppearance, type PluginAppearance } from '@tano.page/protocol';
 import type { InstalledObjectPlugin } from '../stores/ports/workspace-plugins-port';
 
 export const appearanceOverridesKey: InjectionKey<ReturnType<typeof createAppearanceOverrides>> =

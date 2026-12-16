@@ -16,7 +16,7 @@ export function distributionConfig(config) {
 
 // Keep public import names stable even when the publishing account has another scope.
 export function publishPackage(pkg, config, sourceCommit) {
-  const expected = new Set(corePackages.map(name => `@tano/${name}`));
+  const expected = new Set(corePackages.map(name => `@tano.page/${name}`));
   if (!expected.has(pkg.name)) throw new Error(`Unexpected Core package: ${pkg.name}`);
   const publishedName = `${config.npmScope}/${pkg.name.split('/')[1]}`;
   const result = structuredClone(pkg);
@@ -40,7 +40,7 @@ export function publishPackage(pkg, config, sourceCommit) {
 export function publicationAllowed(manifest, evidence) {
   if (manifest.format !== 2 || manifest.packages?.length !== corePackages.length ||
       JSON.stringify(manifest.packages.map(p => p.name).sort()) !==
-        JSON.stringify(corePackages.map(name => `@tano/${name}`).sort()) ||
+        JSON.stringify(corePackages.map(name => `@tano.page/${name}`).sort()) ||
       manifest.packages.some(p => p.version !== manifest.version || !/^@[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*$/.test(p.publishedName ?? '')) ||
       manifest.native?.name !== 'tano-native' || manifest.native.version !== manifest.version)
     throw new Error('Publication requires exactly six npm packages and one matching native crate');

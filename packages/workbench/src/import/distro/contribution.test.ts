@@ -8,7 +8,7 @@ import {
   type SandboxHost,
   type SandboxInstance,
   type SandboxedModulePackage,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import { createMemoryModuleStore } from '../../plugins/kernel/session-projection';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';

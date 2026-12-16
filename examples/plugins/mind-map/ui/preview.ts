@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { PluginJson, PluginResolvedTheme, TanoPluginViewApi } from '@tano/workbench/plugin-sdk';
+import type { PluginJson, PluginResolvedTheme, TanoPluginViewApi } from '@tano.page/workbench/plugin-sdk';
 import { MindMapCanvas } from '../canvas';
 import { normalizeLayout, normalizeTheme, parseOutlineToTree, type MindMapLayout, type MindMapTheme } from '../model';
 import '../canvas.css';

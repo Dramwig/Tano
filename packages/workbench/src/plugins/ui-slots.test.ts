@@ -11,7 +11,7 @@ import {
   type ExecutablePluginManifest,
   type PluginPackage,
   type Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { PluginExecutionHost, type PluginRuntimeState } from './host';
 import { PluginPackageCache } from './catalog/packages';
 import { pluginWorkbenchStatusBarItems } from './workbench';

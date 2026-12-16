@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '../../../i18n/i18n';
 import { computed, ref, watch } from 'vue';
-import type { PluginViewNode as ViewNode } from '@tano/protocol';
+import type { PluginViewNode as ViewNode } from '@tano.page/protocol';
 import type { PluginRuntimeState } from '../../host';
 import type { PluginInteraction, PluginWorkbenchView } from '../../workbench';
 import { vScrollFade } from '../../../shell/layout/scroll-fade';

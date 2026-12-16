@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createKernel, STORAGE_CAPABILITY } from '@tano/kernel';
+import { createKernel, STORAGE_CAPABILITY } from '@tano.page/kernel';
 
 test('headless module lifecycle with a conditional write', async () => {
   let value = 'seed', hash = 'v1';

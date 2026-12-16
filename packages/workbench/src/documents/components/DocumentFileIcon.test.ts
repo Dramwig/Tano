@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import type { App } from 'vue';
-import type { FileEntry } from '@tano/protocol';
+import type { FileEntry } from '@tano.page/protocol';
 import DocumentFileIcon from './DocumentFileIcon.vue';
 
 let app: App;

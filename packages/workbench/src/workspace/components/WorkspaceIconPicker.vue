@@ -2,8 +2,8 @@
 import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 const getComputedStyle = (element: Element, pseudo?: string | null) => window.getComputedStyle(element, pseudo);
-import { isButtonElement, isNode } from '@tano/editor/dom-realm';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { isButtonElement, isNode } from '@tano.page/editor/dom-realm';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t, uiIconLabel } from '../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { Search, Upload } from 'lucide-vue-next';

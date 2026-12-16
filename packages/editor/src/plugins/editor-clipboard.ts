@@ -2,7 +2,7 @@ import { editorViewCtx, serializerCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
 import { DOMSerializer, type Fragment } from '@milkdown/kit/prose/model';
 import type { EditorView } from '@milkdown/kit/prose/view';
-import { parseReferenceUrl, resolveReference, type ReferenceTarget } from '@tano/protocol';
+import { parseReferenceUrl, resolveReference, type ReferenceTarget } from '@tano.page/protocol';
 import { destinationClipboardHTML, selectedFormulaMathML, tableTSV } from '../core/clipboard/clipboard-formats';
 import { normalizeCopyFormat, type CopyFormat, type EditorPreferences } from '../core/runtime';
 

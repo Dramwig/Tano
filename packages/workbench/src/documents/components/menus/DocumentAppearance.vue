@@ -2,12 +2,12 @@
 import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 
-import { isNode } from '@tano/editor/dom-realm';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { isNode } from '@tano.page/editor/dom-realm';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { ImagePlus, Link, MessageSquare, Smile, Upload } from 'lucide-vue-next';
-import { safeRemoteImage } from '@tano/protocol';
+import { safeRemoteImage } from '@tano.page/protocol';
 import WorkspaceIconPicker from '../../../workspace/components/WorkspaceIconPicker.vue';
 import WorkspaceIcon from '../../../workspace/components/WorkspaceIcon.vue';
 import { iconImage } from '../../../workspace/icons/icon-image';

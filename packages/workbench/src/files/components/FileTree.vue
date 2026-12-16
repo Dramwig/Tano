@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '../../i18n/i18n';
 import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch, type ComputedRef, type Ref } from 'vue';
-import { captureList } from '@tano/editor/motion';
+import { captureList } from '@tano.page/editor/motion';
 import { DROP_PLACEHOLDER_PREFIX, flattenFileTree, indexFileTree, isDropPlaceholderId, withFileTreeDropPreview } from '../file-tree-model';
 import { warmFileDragIcon } from '../file-drag-image';
 import { indexFolderHomes, type FolderHomeFileName } from '../folder-home';
@@ -16,7 +16,7 @@ import {
   isMarkdown,
   parentPath,
   type FileEntry,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import FileTreeRename from './FileTreeRename.vue';
 import DocumentFileIcon from '../../documents/components/DocumentFileIcon.vue';
 import ResourceIcon from './ResourceIcon.vue';

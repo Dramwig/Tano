@@ -5,9 +5,9 @@ import {
   pluginRecord,
   validateAgainstPluginJsonSchema,
   type PluginJson,
-} from '@tano/protocol';
-import type { PluginUiTreeContext } from '@tano/protocol/plugin-sdk';
-import type { SandboxInstance } from '@tano/kernel';
+} from '@tano.page/protocol';
+import type { PluginUiTreeContext } from '@tano.page/protocol/plugin-sdk';
+import type { SandboxInstance } from '@tano.page/kernel';
 import {
   TANO_WORKSPACE_WRITE_EFFECT_CAPABILITY,
   tanoPluginDispatchCapability,

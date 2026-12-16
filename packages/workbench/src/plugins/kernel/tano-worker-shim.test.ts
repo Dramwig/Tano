@@ -7,15 +7,15 @@ import {
   type SandboxExecutor,
   type SandboxHost,
   type SandboxInstance,
-} from '@tano/kernel';
-import { createKernelWorkerPrelude, createPackagePackets } from '@tano/kernel/sandbox-glue';
-import type { ExecutablePluginManifest, PluginPackage, Workspace } from '@tano/protocol';
+} from '@tano.page/kernel';
+import { createKernelWorkerPrelude, createPackagePackets } from '@tano.page/kernel/sandbox-glue';
+import type { ExecutablePluginManifest, PluginPackage, Workspace } from '@tano.page/protocol';
 import { PluginPackageCache } from '../catalog/packages';
 import { PluginExecutionHost, type PluginRuntimeState } from '../host';
 import { PLUGIN_SANDBOX_LIMITS } from './plugin-sandbox-executor';
 
 /**
- * In-process `@tano/kernel` `SandboxExecutor` that executes the REAL `createKernelWorkerPrelude`
+ * In-process `@tano.page/kernel` `SandboxExecutor` that executes the REAL `createKernelWorkerPrelude`
  * and `createTanoWorkerCompatSource` (injected by `createManagedPluginSandboxController`) without
  * needing a real browser WebWorker. Exercises the exact wire protocol, `globalThis.kernel`,
  * `globalThis.tano`, structured `TanoPluginError`, `tano.settings.onDidChange`, and `onDeactivate`.
@@ -180,8 +180,8 @@ function createInProcessRealKernelExecutor(): SandboxExecutor {
   };
 }
 
-describe('Real @tano/kernel worker prelude + tano-worker-shim integration', () => {
-  it('routes unmodified Plugin V2 tano.* calls through @tano/kernel capabilities, enforces permissions with TanoPluginError, and delivers settings.changed events', async () => {
+describe('Real @tano.page/kernel worker prelude + tano-worker-shim integration', () => {
+  it('routes unmodified Plugin V2 tano.* calls through @tano.page/kernel capabilities, enforces permissions with TanoPluginError, and delivers settings.changed events', async () => {
     const storageMap = new Map<string, string>();
     const storage = {
       getItem: (k: string) => storageMap.get(k) ?? null,
@@ -195,7 +195,7 @@ describe('Real @tano/kernel worker prelude + tano-worker-shim integration', () =
       id: 'shim-e2e',
       name: 'Shim E2E',
       version: '1.0.0',
-      description: 'Tests unmodified Plugin V2 source running on @tano/kernel prelude + shim',
+      description: 'Tests unmodified Plugin V2 source running on @tano.page/kernel prelude + shim',
       objectTypes: [],
       relationTypes: [],
       permissions: ['documents.read', 'storage'],

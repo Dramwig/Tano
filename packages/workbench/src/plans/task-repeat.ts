@@ -1,6 +1,6 @@
 import ICAL from 'ical.js';
-import { isPlanCompleted, parseTaskRepeat, referenceKey, validateObjectProperties, validEventDate, withPlanCompleted } from '@tano/protocol';
-import type { WorkspaceObject, WorkspaceRelation } from '@tano/protocol';
+import { isPlanCompleted, parseTaskRepeat, referenceKey, validateObjectProperties, validEventDate, withPlanCompleted } from '@tano.page/protocol';
+import type { WorkspaceObject, WorkspaceRelation } from '@tano.page/protocol';
 import type { ObjectRecord } from '../objects/workspace-objects';
 import { assistantHash } from '../assistant/context/hash';
 

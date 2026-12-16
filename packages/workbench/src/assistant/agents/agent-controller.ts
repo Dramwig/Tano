@@ -1,6 +1,6 @@
 import { onScopeDispose, ref, watch } from 'vue';
-import { commentMentionEvents, isAgentPerson, parseCommentFile, isAssistantModelId } from '@tano/protocol';
-import type { AgentBinding, AgentInbox, AgentTask, AssistantSession } from '@tano/protocol';
+import { commentMentionEvents, isAgentPerson, parseCommentFile, isAssistantModelId } from '@tano.page/protocol';
+import type { AgentBinding, AgentInbox, AgentTask, AssistantSession } from '@tano.page/protocol';
 import { useWorkbenchRuntime } from '../../runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { nativeAssistantTransport, demoAssistantTransport } from '../transport';
@@ -18,7 +18,7 @@ export function useAgentInboxController() {
   const transport = runtime.assistant ?? (runtime.native && !runtime.mobile && runtime.adapter.mode === 'desktop'
     ? nativeAssistantTransport() : runtime.adapter.mode === 'demo' ? demoAssistantTransport() : undefined);
   const error = ref('');
-  const tasks = ref<import('@tano/protocol').AgentTask[]>([]);
+  const tasks = ref<import('@tano.page/protocol').AgentTask[]>([]);
   const bindings = ref<AgentBinding[]>([]);
   let hostedState: AgentInbox | undefined;
   const cancelTask = async (id: string) => {

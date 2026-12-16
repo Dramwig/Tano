@@ -10,7 +10,7 @@ import {
   type PluginOAuthInput,
   type Workspace,
   type WorkspacePersonalPluginPolicy,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import workbenchPackage from '../../../package.json';
 import { t } from '../../i18n/i18n';
 import { PluginAttachmentReader } from './attachment-reader';
@@ -608,7 +608,7 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
   function queryPluginUiTree(
     pluginId: string,
     viewId: string,
-    context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
+    context?: import('@tano.page/protocol/plugin-sdk').PluginUiTreeContext,
   ) {
     if (!workspace.value) return Promise.resolve([]);
     return pluginExecutor.queryPluginUiTree(pluginId, viewId, context);
@@ -620,7 +620,7 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     nodeId: string,
     action: string,
     args: Record<string, unknown>,
-    context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
+    context?: import('@tano.page/protocol/plugin-sdk').PluginUiTreeContext,
   ) {
     if (!workspace.value) return Promise.reject(new Error('请先打开工作区'));
     return pluginExecutor.executePluginUiTreeAction(pluginId, viewId, nodeId, action, args, context);

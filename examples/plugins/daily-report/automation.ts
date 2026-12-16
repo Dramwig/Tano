@@ -1,4 +1,4 @@
-import type { PluginAutomationExecution, TanoAutomationApi } from '@tano/workbench/plugin-sdk';
+import type { PluginAutomationExecution, TanoAutomationApi } from '@tano.page/workbench/plugin-sdk';
 import { generateReport } from './model';
 
 export default async function run(tano: TanoAutomationApi, execution: PluginAutomationExecution) {

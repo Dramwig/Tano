@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref, shallowRef, type Ref } from 'vue';
-import { contentReferences, referenceContext } from '@tano/editor/content-references';
-import type { WorkspaceCapabilities } from '@tano/editor/runtime';
+import { contentReferences, referenceContext } from '@tano.page/editor/content-references';
+import type { WorkspaceCapabilities } from '@tano.page/editor/runtime';
 import {
   assetTargets,
   coreRelationTypes,
@@ -24,7 +24,7 @@ import {
   type WorkspaceAdapter,
   type WorkspaceObject,
   type WorkspaceRelation,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import type { useDocumentIndex } from '../documents/document-index';
 import type { OpenDocument } from '../documents/document-session';
 import {

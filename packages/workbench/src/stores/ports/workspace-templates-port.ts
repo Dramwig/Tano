@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano/protocol';
+import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano.page/protocol';
 
 export type WorkspaceTemplateShape = 'page' | 'pages' | 'folder';
 

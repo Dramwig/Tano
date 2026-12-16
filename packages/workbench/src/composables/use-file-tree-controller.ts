@@ -1,6 +1,6 @@
 import { computed, nextTick, ref, watch, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
-import { isMouseEvent } from '@tano/editor/dom-realm';
+import { isMouseEvent } from '@tano.page/editor/dom-realm';
 import {
   basename,
   isDataTableFilePath,
@@ -11,7 +11,7 @@ import {
   type FileEntry,
   type RecentWorkspace,
   type WorkspaceAdapter,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { openWorkspaceEntry, workspaceEntryPath, type AttachmentService } from '../files/attachments';
 import type FileTree from '../files/components/FileTree.vue';
 import { tableFileId } from '../shell/navigation/view-tabs';

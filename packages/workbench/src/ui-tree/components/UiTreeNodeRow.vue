@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ChevronRight } from 'lucide-vue-next';
-import type { UiTreeNode } from '@tano/protocol/ui-tree';
+import type { UiTreeNode } from '@tano.page/protocol/ui-tree';
 import { t } from '../../i18n/i18n';
 
 /** One flat row of the semantic tree (the list itself is flattened by the inspector). */

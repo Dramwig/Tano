@@ -1,4 +1,4 @@
-import type { FileEntry } from '@tano/protocol';
+import type { FileEntry } from '@tano.page/protocol';
 
 export type BreadcrumbContextTarget =
   | { kind: 'workspace'; current: boolean }

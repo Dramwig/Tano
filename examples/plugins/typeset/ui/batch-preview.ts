@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { PluginJson, TanoPluginViewApi } from '@tano/workbench/plugin-sdk';
+import type { PluginJson, TanoPluginViewApi } from '@tano.page/workbench/plugin-sdk';
 import { emptyBatchState, type BatchFilePreviewItem, type BatchOutcomeItem, type BatchPreviewState } from '../batch-types';
 import { RULE_LABEL_BY_ID, type TypesetRuleId } from '../model';
 

@@ -21,7 +21,7 @@ import {
   Sparkles,
   Eye,
 } from 'lucide-vue-next';
-import type { AssistantCopy } from '@tano/protocol/assistant-language';
+import type { AssistantCopy } from '@tano.page/protocol/assistant-language';
 
 /**
  * What the composer currently carries. The welcome screen adapts its heading

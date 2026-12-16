@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from 'vitest';
-import type { PluginDocument, PluginEditorDecoration, PluginJson, TanoPluginApi } from '@tano/workbench/plugin-sdk';
+import type { PluginDocument, PluginEditorDecoration, PluginJson, TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 import activate from './main';
 import {
   applyEditsToText,

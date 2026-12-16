@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { KernelInspection } from '@tano/kernel';
+import type { KernelInspection } from '@tano.page/kernel';
 import { distroEntryDomain, distroEntryEnabledByDefault, type DistroManifest } from './distro-manifest-schema';
 import type { DistroModuleProvenance, DistroProvenance } from './distro-overlay';
 import type { FactoryModuleInactiveReason, ListedFactoryModule } from './modules';

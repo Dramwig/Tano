@@ -3,7 +3,7 @@ import { useWorkbenchContributions } from '../contributions/registry';
 import { computed, inject, ref, toRefs, watch } from 'vue';
 import { splitNotice } from '../error-text';
 import { AlertTriangle, ArrowRight, FileText, LoaderCircle, X } from 'lucide-vue-next';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import WindowScope from '../../windows/WindowScope.vue';
 import { MobileRecycle } from '../workbench-async-components';
 import { t } from '../../i18n/i18n';

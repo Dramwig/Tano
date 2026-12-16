@@ -4,7 +4,7 @@ import {
   isMarkdown,
   isWorkspaceInternalPath,
   type WorkspaceAdapter,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { ASSISTANT_TAB_ID } from '../stores/ports/workspace-assistant-port';
 import { CALENDAR_TAB_ID, isTableTab, PLUGINS_TAB_ID } from '../shell/navigation/view-tabs';
 import type { WorkbenchHelpStorePort } from '../shell/contracts/workbench-store';

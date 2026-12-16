@@ -6,7 +6,7 @@ import type {
   PluginJson,
   PluginObjectSnapshot,
   TanoPluginApi,
-} from '@tano/workbench/plugin-sdk';
+} from '@tano.page/workbench/plugin-sdk';
 import activate from './main';
 import {
   aggregateDataTableRows,

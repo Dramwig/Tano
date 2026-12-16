@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { PluginResolvedTheme } from '@tano/workbench/plugin-sdk';
+import type { PluginResolvedTheme } from '@tano.page/workbench/plugin-sdk';
 import { computeMindMapLayout, type LayoutNode, type MindMapLayoutResult } from './layout';
 import {
   addChildNode,

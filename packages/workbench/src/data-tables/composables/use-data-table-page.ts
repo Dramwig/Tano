@@ -7,8 +7,8 @@ import type {
   DataTable,
   DataValue,
   DataView,
-} from '@tano/protocol';
-import { dataTableName, safeRemoteImage, validDataValue } from '@tano/protocol';
+} from '@tano.page/protocol';
+import { dataTableName, safeRemoteImage, validDataValue } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 import { useWorkspaceStore, type OpenDocument } from '../../stores/workspace';
 import {

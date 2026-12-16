@@ -9,7 +9,7 @@ import {
   type FileSnapshot,
   type Workspace,
   type WorkspaceAdapter,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { isTableTab, tableFileId, tableTabId, type WorkspaceDataTableHost } from './ports/workspace-data-table-port';
 import type {
   WorkspaceImportPrepared,

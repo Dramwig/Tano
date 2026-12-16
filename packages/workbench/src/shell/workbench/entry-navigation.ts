@@ -9,7 +9,7 @@ import {
   resolveReference,
   type FileEntry,
   type ReferenceIdentity,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { isFeatureEnabled } from '../../features';
 import type { AttachmentService, AttachmentStatusUpdate } from '../contracts/attachments';
 import { t } from '../../i18n/i18n';

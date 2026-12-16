@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ASSISTANT_PROTOCOL_VERSION } from '@tano/protocol';
+import { ASSISTANT_PROTOCOL_VERSION } from '@tano.page/protocol';
 import { demoAssistantTransport, nativeAssistantTransport } from './transport';
 import { AssistantStream, runAssistant } from './engine';
 

@@ -1,5 +1,5 @@
 import { ref, watch, type WatchSource } from 'vue';
-import type { SearchHit } from '@tano/protocol';
+import type { SearchHit } from '@tano.page/protocol';
 
 export interface WorkspaceSearchHost {
   query: WatchSource<string>;

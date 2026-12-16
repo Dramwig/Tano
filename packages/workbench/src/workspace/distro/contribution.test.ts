@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
-import { createKernel, KERNEL_ABI_VERSION } from '@tano/kernel';
+import { createKernel, KERNEL_ABI_VERSION } from '@tano.page/kernel';
 import { createPinia, disposePinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {

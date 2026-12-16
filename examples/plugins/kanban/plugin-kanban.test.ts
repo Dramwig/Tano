@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { TanoPluginApi, PluginJson } from '@tano/workbench/plugin-sdk';
+import type { TanoPluginApi, PluginJson } from '@tano.page/workbench/plugin-sdk';
 import { laneOf, moveTask, newTask } from './model';
 import activate from './main';
 

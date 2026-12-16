@@ -9,7 +9,7 @@ import {
   PanelLeftOpen,
   Puzzle,
 } from 'lucide-vue-next';
-import type { WorkspacePane } from '@tano/protocol';
+import type { WorkspacePane } from '@tano.page/protocol';
 import { t } from '../../../i18n/i18n';
 import { mobile } from '../../../platform/platform';
 import type { DocumentTab, OpenDocument } from '../../contracts/workbench-session';

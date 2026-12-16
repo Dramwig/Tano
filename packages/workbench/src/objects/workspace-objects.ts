@@ -4,9 +4,9 @@ import {
   parseObject,
   objectTypeRegistry,
   validateObjectProperties,
-} from '@tano/protocol';
-import type { BatchReadItem, FileSnapshot, Workspace, WorkspaceAdapter, WorkspaceObject } from '@tano/protocol';
-import { mergeObject } from '@tano/editor/workspace-objects';
+} from '@tano.page/protocol';
+import type { BatchReadItem, FileSnapshot, Workspace, WorkspaceAdapter, WorkspaceObject } from '@tano.page/protocol';
+import { mergeObject } from '@tano.page/editor/workspace-objects';
 import type { ObjectRecord, ObjectStorage } from '../shell/contracts/workbench-session';
 
 export type { ObjectRecord, ObjectStorage };

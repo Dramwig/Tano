@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { CornerDownLeft } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
-import type { DocumentFeature } from '@tano/editor/runtime';
+import type { DocumentFeature } from '@tano.page/editor/runtime';
 
 const props = defineProps<{ feature: DocumentFeature }>();
 const source = computed(() => {

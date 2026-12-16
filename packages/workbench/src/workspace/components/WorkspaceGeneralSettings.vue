@@ -2,7 +2,7 @@
 import { t } from '../../i18n/i18n';
 import { computed, ref, watch } from 'vue';
 import { Check, Copy, Download } from 'lucide-vue-next';
-import type { Workspace } from '@tano/protocol';
+import type { Workspace } from '@tano.page/protocol';
 import { defaultWorkspaceSettings } from '../workspace-settings';
 import type { WorkspaceSettings, WorkspaceSettingsPatch } from '../workspace-settings';
 import type { PageTitleSource } from '../../shell/navigation/page-title-source';

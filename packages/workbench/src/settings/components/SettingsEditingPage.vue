@@ -11,7 +11,7 @@ import {
   normalizeSelectionWrapping,
   selectionWrappingOptions,
   type EditorPreferences,
-} from '@tano/editor/runtime';
+} from '@tano.page/editor/runtime';
 import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import { settingHint } from '../setting-examples';

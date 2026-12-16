@@ -6,7 +6,7 @@ import type { Nodes } from 'mdast';
 import { remarkMathSyntax } from '../markdown/extensions/math-markdown';
 import { parseWikiLink } from '../markdown/extensions/wiki-link-markdown';
 import { splitFrontmatter } from '../markdown/syntax';
-import { parseReferenceUrl } from '@tano/protocol';
+import { parseReferenceUrl } from '@tano.page/protocol';
 
 export interface DocumentLink {
   kind: 'markdown' | 'wiki';

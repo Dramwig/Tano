@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '../../i18n/i18n';
 import { computed } from 'vue';
-import type { PluginMenuLocation } from '@tano/protocol';
+import type { PluginMenuLocation } from '@tano.page/protocol';
 import { useWorkspaceStore } from '../../stores/workspace';
 const props = defineProps<{ location: PluginMenuLocation; fileId?: string }>();
 const emit = defineEmits<{ selected: [] }>();

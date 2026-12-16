@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { locateSuggestion, projectSuggestions, proposalSuggestions, suggestEdit } from './document-suggestions';
 import { mergeSuggestions } from '../workspace/workspace-suggestions';
-import { parseSuggestionFile } from '@tano/protocol';
-import type { CommentMessage, DocumentSuggestion, SuggestionFile } from '@tano/protocol';
+import { parseSuggestionFile } from '@tano.page/protocol';
+import type { CommentMessage, DocumentSuggestion, SuggestionFile } from '@tano.page/protocol';
 
 const author = { id: 'human', name: '用户' };
 const records = (base: string, next: string) => suggestEdit(base, [], next, author);

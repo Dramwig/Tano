@@ -1,7 +1,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
-import type { EditorSelectionContext } from '@tano/editor/selection-context';
-import { documentLinks, referenceInsertionPoint } from '@tano/editor/document-links';
+import type { EditorSelectionContext } from '@tano.page/editor/selection-context';
+import { documentLinks, referenceInsertionPoint } from '@tano.page/editor/document-links';
 import {
   basename,
   referenceMarkdown,
@@ -10,7 +10,7 @@ import {
   type CommentKind,
   type CommentThread,
   type ReferenceTarget,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { createButterflyIdleTrigger } from '../butterfly/butterfly-idle';
 import { inlineAssistantResult } from '../context/inline-result';
 import { assistantDiscussionPrompt } from '../language';

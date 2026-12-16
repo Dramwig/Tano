@@ -8,7 +8,7 @@ import {
   type ModuleOrigin,
   type ModuleState,
   type createKernel,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import {
   distroEntryDomain,
   distroEntryEnabledByDefault,

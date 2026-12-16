@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
-import type { AssistantProposal } from '@tano/protocol';
-import { parseAssistantSession } from '@tano/protocol';
+import type { AssistantProposal } from '@tano.page/protocol';
+import { parseAssistantSession } from '@tano.page/protocol';
 import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench } from '../runtime';
 import { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';

@@ -6,7 +6,7 @@ import {
   resolveFeatureChannel,
   type FeatureChannel,
   type FeatureDefinition,
-} from '@tano/protocol/features';
+} from '@tano.page/protocol/features';
 
 export { createFeatureGate, defineFeatures, resolveFeatureChannel };
 export type { FeatureChannel, FeatureDefinition };

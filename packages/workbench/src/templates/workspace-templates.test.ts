@@ -2,7 +2,7 @@
 import { expect, it, vi } from 'vitest';
 import { DemoAdapter } from '../workspace/adapter';
 import { builtinTemplates, loadTemplates, materializeTemplate, nameTemplate, renderTemplate, saveTemplate, templateEntryPath, templateVariables, writeTemplateFiles } from './workspace-templates';
-import { documentTargets, parseDataTable } from '@tano/protocol';
+import { documentTargets, parseDataTable } from '@tano.page/protocol';
 
 it('creates a page with nested sub-pages under a fresh folder, following the folder home setting', async () => {
   // The demo adapter requires Web Locks once data tables exist.

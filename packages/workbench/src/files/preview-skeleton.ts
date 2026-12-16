@@ -1,4 +1,4 @@
-import { fileHandlers } from '@tano/protocol';
+import { fileHandlers } from '@tano.page/protocol';
 
 export type PreviewSkeletonKind = 'pdf' | 'word' | 'spreadsheet' | 'presentation' | 'image' | 'video' | 'audio' | 'code' | 'text';
 export function previewSkeletonKind(path: string): PreviewSkeletonKind {

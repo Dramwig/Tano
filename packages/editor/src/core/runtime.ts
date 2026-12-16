@@ -1,7 +1,7 @@
 import type { MarkdownAutocompletePreferences } from '../plugins/source/markdown-autocomplete';
 export * from '../plugins/source/markdown-autocomplete';
 import type { Ctx } from '@milkdown/kit/ctx';
-import { isShortId } from '@tano/protocol';
+import { isShortId } from '@tano.page/protocol';
 import type { SelectionWrappingPreferences } from './layout/selection-wrapping';
 import type { ChineseInputPreferences } from './clipboard/chinese-input';
 export { chineseSyntaxEdit, chineseSyntaxOptions, chineseInputOptions, defaultChineseInput, normalizeChineseInput, mapChineseInput, mappedChineseInputKey, mappedChineseBeforeInput } from './clipboard/chinese-input';
@@ -27,7 +27,7 @@ export type {
 } from './clipboard/input-rules';
 export { selectionWrap, selectionWrappingOptions, defaultSelectionWrapping, normalizeSelectionWrapping } from './layout/selection-wrapping';
 export type { SelectionWrappingPreferences } from './layout/selection-wrapping';
-export { workspaceCapabilityPath as capabilityPath } from '@tano/protocol';
+export { workspaceCapabilityPath as capabilityPath } from '@tano.page/protocol';
 
 export const featureDefinitions = [
   { key: 'objectReferences', label: '工作区对象与引用' },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { coreRelationTypes } from '@tano/protocol';
-import type { AssistantToolCall } from '@tano/protocol';
+import { coreRelationTypes } from '@tano.page/protocol';
+import type { AssistantToolCall } from '@tano.page/protocol';
 import { structureProposal } from './structures';
 
 const context = { workspaceId: 'workspace', runId: 'run', id: 'e00001', relationContent: '', relationTypes: coreRelationTypes,

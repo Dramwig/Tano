@@ -7,16 +7,16 @@ import {
   KERNEL_ABI_VERSION,
   type SandboxedModulePackage,
   type SandboxExecutor,
-} from '@tano/kernel';
-import { createKernelRepository } from '@tano/kernel/dom';
+} from '@tano.page/kernel';
+import { createKernelRepository } from '@tano.page/kernel/dom';
 import {
   parsePluginPackage,
   type ExecutablePluginManifest,
   type PluginDocument,
   type PluginEvent,
   type PluginJson,
-} from '@tano/protocol';
-import type { PluginUiTreeProvider, PluginViewHeader, TanoPluginApi } from '@tano/workbench/plugin-sdk';
+} from '@tano.page/protocol';
+import type { PluginUiTreeProvider, PluginViewHeader, TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 import { convertPluginToKernelSandboxPackage } from '../../../packages/workbench/src/plugins/runtime/kernel-plugin-bridge';
 import { findDistroSandboxModule } from '../../../packages/workbench/src/kernel-host/factory/distro-manifest';
 import { createCapabilityBridge } from '../../../packages/workbench/src/kernel-host/factory/capability-bridge';

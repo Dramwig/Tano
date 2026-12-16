@@ -6,15 +6,15 @@ import {
   KERNEL_ABI_VERSION,
   type ModuleVersion,
   type SandboxExecutor,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import {
   defaultCapabilities,
   defaultEditorPreferences,
   mapTextWithInputRules,
   matchInputRuleEdit,
   type EditorPreferences,
-} from '@tano/editor/runtime';
-import MarkdownEditor from '@tano/editor';
+} from '@tano.page/editor/runtime';
+import MarkdownEditor from '@tano.page/editor';
 import { createPinia, setActivePinia } from 'pinia';
 import { createApp, h, nextTick, ref } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';

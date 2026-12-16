@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed } from 'vue';
 import type { Pinia } from 'pinia';
-import { defaultSelectionContext } from '@tano/editor/selection-context';
+import { defaultSelectionContext } from '@tano.page/editor/selection-context';
 import { t } from '../../i18n/i18n';
 import { editorPaletteCommands, type WorkbenchCommand } from '../../shell/navigation/command-palette';
 import type { WorkbenchCommandsDeps } from '../../shell/navigation/use-workbench-commands';

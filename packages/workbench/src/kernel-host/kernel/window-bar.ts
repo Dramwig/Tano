@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { KernelNotice } from '@tano/kernel';
-import { createTakeoverBar as createBar, type WindowControls } from '@tano/kernel/dom';
+import type { KernelNotice } from '@tano.page/kernel';
+import { createTakeoverBar as createBar, type WindowControls } from '@tano.page/kernel/dom';
 
 const copy = {
   bar: '内核窗口栏',

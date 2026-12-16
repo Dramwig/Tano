@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { validateObjectProperties } from '@tano/protocol';
+import { validateObjectProperties } from '@tano.page/protocol';
 import { readPlanDate, writePlanDate } from './plan-date';
 
 it('round-trips a day or a precise time without adding a duration or losing completion', () => {

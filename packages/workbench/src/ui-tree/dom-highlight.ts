@@ -10,7 +10,7 @@
  * (`[data-pane-id]`, `.desktop-tab[data-id]`, `aside.sidebar`, …) and never
  * touches the semantic tree host itself.
  */
-import type { UiTreeNode } from '@tano/protocol/ui-tree';
+import type { UiTreeNode } from '@tano.page/protocol/ui-tree';
 
 /** Same normalisation `host-provider.ts` applies when deriving node IDs. */
 function safeId(raw: string): string {

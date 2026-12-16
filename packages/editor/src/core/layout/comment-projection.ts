@@ -1,6 +1,6 @@
 import type { Node } from '@milkdown/kit/prose/model';
 import type { Selection } from '@milkdown/kit/prose/state';
-import type { CommentSpan } from '@tano/protocol';
+import type { CommentSpan } from '@tano.page/protocol';
 
 export interface ProjectionSegment {
   from: number;

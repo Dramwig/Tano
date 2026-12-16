@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { unzip } from 'fflate';
-import { basename, parentPath } from '@tano/protocol';
+import { basename, parentPath } from '@tano.page/protocol';
 import { importLimits } from './document-import';
 import type { ImportBlobDescriptor } from './types';
 

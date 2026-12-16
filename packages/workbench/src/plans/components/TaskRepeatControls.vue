@@ -2,8 +2,8 @@
 import { t } from '../../i18n/i18n';
 import { computed, ref, useId } from 'vue';
 import { CalendarPlus, Repeat2 } from 'lucide-vue-next';
-import { isActionableTask, isPlanCompleted, parseTaskRepeat, validEventDate, validEventTime } from '@tano/protocol';
-import type { TaskRepeatMode, WorkspaceObject } from '@tano/protocol';
+import { isActionableTask, isPlanCompleted, parseTaskRepeat, validEventDate, validEventTime } from '@tano.page/protocol';
+import type { TaskRepeatMode, WorkspaceObject } from '@tano.page/protocol';
 import type { ObjectRecord } from '../../objects/workspace-objects';
 import type { RepeatPreview } from '../task-repeat';
 import { localDayKey } from '../calendar';

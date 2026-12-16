@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ref, shallowRef, type Ref } from 'vue';
-import type { EditorSelectionContext } from '@tano/editor/selection-context';
+import type { EditorSelectionContext } from '@tano.page/editor/selection-context';
 import type { WorkbenchExtensions } from '../runtime';
 import { useWorkbenchContributions } from '../shell/contributions/registry';
 import type {

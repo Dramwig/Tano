@@ -1,11 +1,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type ComputedRef, type Ref } from 'vue';
-import { isMarkdown, isDataTableFilePath, entryReferenceDragType } from '@tano/protocol';
+import { isMarkdown, isDataTableFilePath, entryReferenceDragType } from '@tano.page/protocol';
 import {
   nativeCursorPosition as cursorPosition,
   nativeInvoke as invoke,
 } from '../../platform/native-bridge';
 import { startDragWheelScroll } from '../../platform/drag-wheel-scroll';
-import { isNode } from '@tano/editor/dom-realm';
+import { isNode } from '@tano.page/editor/dom-realm';
 import type { DetachedDropPoint } from '../../windows/position';
 import {
   NEAR_TAB_STRIP_BELOW,

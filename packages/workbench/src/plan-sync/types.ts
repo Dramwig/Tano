@@ -1,4 +1,4 @@
-import { isPlanCompleted } from '@tano/protocol';
+import { isPlanCompleted } from '@tano.page/protocol';
 import type { ObjectRecord } from '../objects/workspace-objects';
 export type SyncKind = 'calendar' | 'todo';
 export type ProviderId =

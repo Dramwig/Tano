@@ -4,7 +4,7 @@ import type {
   SettingDefinition,
   SettingScope,
   SettingsGroupId,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import type { SettingsPageContext } from '../../runtime';
 
 export type SettingsOwnerKind = 'builtin' | 'cloud' | 'plugin' | 'kernel-module';

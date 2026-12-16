@@ -2,7 +2,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import { DemoAdapter } from './adapter';
 import { loadCapabilities, saveCapabilityPatch } from './workspace-capabilities';
-import { capabilityPath, defaultCapabilities } from '@tano/editor/runtime';
+import { capabilityPath, defaultCapabilities } from '@tano.page/editor/runtime';
 
 beforeEach(() => localStorage.clear());
 it.each(['superscript', 'subscript', 'underline', 'highlight', 'inlineComment'] as const)(
@@ -103,7 +103,7 @@ it('handles a racing creator and rejects invalid feature types', async () => {
 });
 
 it('defaults legacy math recognition and merges only independent changes', async () => {
-  const { parseCapabilities } = await import('@tano/editor/runtime');
+  const { parseCapabilities } = await import('@tano.page/editor/runtime');
   expect(parseCapabilities('{}').mathRecognition).toBe('all');
   expect(() => parseCapabilities('{"mathRecognition":"invalid"}')).toThrow('公式识别语法');
   const adapter = new DemoAdapter();

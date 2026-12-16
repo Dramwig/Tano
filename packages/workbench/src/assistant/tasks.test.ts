@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import type { ReferenceTarget, WorkspaceRelation } from '@tano/protocol';
-import { referenceKey } from '@tano/protocol';
+import type { ReferenceTarget, WorkspaceRelation } from '@tano.page/protocol';
+import { referenceKey } from '@tano.page/protocol';
 import { contentReferences } from '../objects/content-references';
 import { parseTaskQuery, possibleDuplicateTasks, queryTasks } from './tasks';
 

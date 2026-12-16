@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
-import type { Workspace, WorkspaceAdapter } from '@tano/protocol';
+import type { Workspace, WorkspaceAdapter } from '@tano.page/protocol';
 import { workspaceArchive } from './workspace-export';
 
 const paths = ['项目/文档.md', '附件/图片.png', '.tano/settings.tano.json', '.tano/config.json'];

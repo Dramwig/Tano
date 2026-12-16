@@ -11,7 +11,7 @@ import {
   entryReferenceDragType,
   referenceUrl,
   type ReferenceTarget,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { commandEnabled } from '../core/document-model';
 import type { WorkspaceCapabilities } from '../core/runtime';
 import { containsEmbeddedImage } from './editor-clipboard';

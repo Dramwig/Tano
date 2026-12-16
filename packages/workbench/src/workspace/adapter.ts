@@ -16,7 +16,7 @@ import type {
   RecentWorkspace,
   WorkspaceSession,
   SearchHit,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import {
   MAX_DOCUMENT_PARENT_DEPTH,
   ancestorPaths,
@@ -33,9 +33,9 @@ import {
   parseObject,
   parseDataTable,
   isDataTablePath,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { demoFiles } from './demo/demo';
-import { isAssistantFile, validAssistantDestination } from '@tano/protocol/assistant-files';
+import { isAssistantFile, validAssistantDestination } from '@tano.page/protocol/assistant-files';
 
 import { mobile, native } from '../platform/platform';
 export { native };

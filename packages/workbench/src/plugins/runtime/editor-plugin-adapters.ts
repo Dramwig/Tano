@@ -3,12 +3,12 @@ import {
   pluginRecord,
   type PluginJson,
   type Workspace,
-} from '@tano/protocol';
-import type { ExternalSlashCommand } from '@tano/editor/slash-commands';
+} from '@tano.page/protocol';
+import type { ExternalSlashCommand } from '@tano.page/editor/slash-commands';
 import type {
   ExternalCodeBlockRenderer,
   ExternalEditorDecoration,
-} from '@tano/editor/external-decorations';
+} from '@tano.page/editor/external-decorations';
 import { createKernelViewFrame } from '../../kernel-host/kernel/view-host';
 import type { useWorkspaceStore } from '../../stores/workspace';
 

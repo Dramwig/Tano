@@ -1,6 +1,6 @@
 import type { Ref } from 'vue';
-import type { WorkspaceCapabilities } from '@tano/editor/runtime';
-import { mergeMarkdown } from '@tano/markdown';
+import type { WorkspaceCapabilities } from '@tano.page/editor/runtime';
+import { mergeMarkdown } from '@tano.page/markdown';
 import {
   MAX_DOCUMENT_PARENT_DEPTH,
   PluginError,
@@ -30,7 +30,7 @@ import {
   type Workspace,
   type WorkspaceAdapter,
   type WorkspaceRelation,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { assistantHash } from '../../assistant/context/hash';
 import type { useDocumentIndex } from '../../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../../documents/document-session';

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { CapabilityConfig, ModuleManifest, SandboxedModulePackage, StageReport } from '@tano/kernel';
+import type { CapabilityConfig, ModuleManifest, SandboxedModulePackage, StageReport } from '@tano.page/kernel';
 import { CalendarDays, ChartNoAxesColumn, Clock, FileText, LayoutDashboard, ListTodo, Sparkles, Timer } from 'lucide-vue-next';
 
 export const sandboxViewsCapability = 'workbench.views';

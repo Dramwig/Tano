@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
 import { webcrypto } from 'node:crypto';
-import { createKernel, KERNEL_ABI_VERSION } from '@tano/kernel';
-import type { DataTable, PluginJson } from '@tano/protocol';
+import { createKernel, KERNEL_ABI_VERSION } from '@tano.page/kernel';
+import type { DataTable, PluginJson } from '@tano.page/protocol';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {

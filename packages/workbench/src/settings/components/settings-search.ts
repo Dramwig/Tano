@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { SettingPlatform } from '@tano/protocol';
+import type { SettingPlatform } from '@tano.page/protocol';
 import { t, uiSearchText } from '../../i18n/i18n';
 import type { SettingsPageContext } from '../../runtime';
 import type { SettingsRegistry, SettingsSectionDefinition } from '../registry';

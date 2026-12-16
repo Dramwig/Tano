@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AssistantSession, AssistantTransport } from '@tano/protocol';
+import type { AssistantSession, AssistantTransport } from '@tano.page/protocol';
 import { buildForkedSession, compactSessionWithLlm } from '../context/compaction';
 import { invokeExternalMcpTool, loadExternalMcpBridge } from './mcp-client';
 

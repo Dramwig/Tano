@@ -8,14 +8,14 @@ import {
   KERNEL_ABI_VERSION,
   type KernelModule,
   type SandboxExecutor,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import {
   parsePluginManifest,
   parsePluginPackage,
   type ExecutablePluginManifest,
   type PluginJson,
   type Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { PluginExecutionHost } from '../../../packages/workbench/src/plugins/host';
 import { PluginPackageCache } from '../../../packages/workbench/src/plugins/catalog/packages';
 import { convertPluginToKernelSandboxPackage } from '../../../packages/workbench/src/plugins/runtime/kernel-plugin-bridge';
@@ -340,7 +340,7 @@ describe('typeset distro registration, cross-module capability, and kernel stage
       },
     };
 
-    const history = new Map<string, readonly import('@tano/kernel').ModuleVersion[]>();
+    const history = new Map<string, readonly import('@tano.page/kernel').ModuleVersion[]>();
     const kernel = createKernel({
       sandboxExecutor,
       sandboxObserveMs: 100,

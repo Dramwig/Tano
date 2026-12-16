@@ -1,5 +1,5 @@
-import { isDataTablePath, isLegacyDataTablePath, parseDataTable } from '@tano/protocol';
-import type { DataTable, FileSnapshot, Workspace, WorkspaceAdapter } from '@tano/protocol';
+import { isDataTablePath, isLegacyDataTablePath, parseDataTable } from '@tano.page/protocol';
+import type { DataTable, FileSnapshot, Workspace, WorkspaceAdapter } from '@tano.page/protocol';
 
 export interface DataTableRecord {
   fileId: string;
@@ -7,8 +7,8 @@ export interface DataTableRecord {
   snapshot: FileSnapshot;
   path: string;
 }
-import { mergeDataTable } from '@tano/protocol';
-export { mergeDataTable } from '@tano/protocol';
+import { mergeDataTable } from '@tano.page/protocol';
+export { mergeDataTable } from '@tano.page/protocol';
 export class DataTableConflict extends Error {
   constructor(readonly copyPath: string) {
     super(

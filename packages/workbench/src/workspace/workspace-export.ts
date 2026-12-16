@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from 'fflate';
-import { isMarkdown, isWorkspaceDataPath, isWorkspaceInternalPath } from '@tano/protocol';
-import type { Workspace, WorkspaceAdapter } from '@tano/protocol';
+import { isMarkdown, isWorkspaceDataPath, isWorkspaceInternalPath } from '@tano.page/protocol';
+import type { Workspace, WorkspaceAdapter } from '@tano.page/protocol';
 
 export async function workspaceArchive(
   workspace: Workspace,

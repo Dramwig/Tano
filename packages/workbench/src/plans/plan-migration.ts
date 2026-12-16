@@ -1,5 +1,5 @@
-import { isActionableTask, isPlanCompleted, parseTaskRepeat } from '@tano/protocol';
-import type { WorkspaceObject } from '@tano/protocol';
+import { isActionableTask, isPlanCompleted, parseTaskRepeat } from '@tano.page/protocol';
+import type { WorkspaceObject } from '@tano.page/protocol';
 import type { ObjectRecord } from '../objects/workspace-objects';
 import type { PlanScope } from '../stores/plans';
 

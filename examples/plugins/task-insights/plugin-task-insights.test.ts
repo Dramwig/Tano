@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { summarize, distribution, renderDistribution } from './model';
 import activate from './main';
-import type { PluginEvent, PluginJson, PluginObjectSnapshot, TanoPluginApi } from '@tano/workbench/plugin-sdk';
+import type { PluginEvent, PluginJson, PluginObjectSnapshot, TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 
 const task = (id: number, status = id % 3): PluginObjectSnapshot => ({ id: String(id), hash: `hash-${id}`,
   object: { version: 1, id: String(id), type: 'event', name: `任务 ${id}`, description: '', archived: false,

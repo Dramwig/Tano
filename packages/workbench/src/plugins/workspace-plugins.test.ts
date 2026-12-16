@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { bundledObjectPlugins, coreObjectTypes, ObjectTypeRegistry } from '@tano/protocol';
+import { bundledObjectPlugins, coreObjectTypes, ObjectTypeRegistry } from '@tano.page/protocol';
 import { WorkspacePluginHost } from './workspace-plugins';
 let registry: ObjectTypeRegistry, host: WorkspacePluginHost;
 beforeEach(() => {

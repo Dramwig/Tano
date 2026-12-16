@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { parseSandboxPackage } from '@tano/kernel';
+import { parseSandboxPackage } from '@tano.page/kernel';
 import manifest from './manifest.json?raw';
 import worker from './worker.js?raw';
 import html from './ui.html?raw';

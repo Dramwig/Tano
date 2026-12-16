@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive, type App } from 'vue';
-import { basename, type FileEntry } from '@tano/protocol';
+import { basename, type FileEntry } from '@tano.page/protocol';
 import FolderView from './FolderView.vue';
 import type { FolderHomeFileName } from '../folder-home';
 let app: App;

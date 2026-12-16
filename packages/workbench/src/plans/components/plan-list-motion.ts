@@ -1,6 +1,6 @@
-import { ownerWindow } from '@tano/editor/dom-realm';
+import { ownerWindow } from '@tano.page/editor/dom-realm';
 import { animate } from 'motion/mini';
-import { springEasing } from '@tano/editor/motion';
+import { springEasing } from '@tano.page/editor/motion';
 
 type Point = { x: number; y: number };
 type Layout = Point & { motion?: ReturnType<typeof animate> };

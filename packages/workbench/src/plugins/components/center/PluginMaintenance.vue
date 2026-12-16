@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { uiLocale, t } from '../../../i18n/i18n';
 import { computed, inject, ref, watch } from 'vue';
-import { pluginCacheLimit, pluginPackageLimit } from '@tano/protocol';
+import { pluginCacheLimit, pluginPackageLimit } from '@tano.page/protocol';
 import { workbenchPrefsKey } from '../../../shell/workbench-context';
 import { useWorkspaceStore } from '../../../stores/workspace';
 import { PluginPackageCache } from '../../catalog/packages';

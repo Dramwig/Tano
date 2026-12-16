@@ -2,9 +2,9 @@
 import PreviewSkeleton from './PreviewSkeleton.vue';
 import { t } from '../../i18n/i18n';
 import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue';
-import type { FileEntry } from '@tano/protocol';
-import { basename, fileHandlers, isEditableCodePath } from '@tano/protocol';
-import { codePreviewTokens } from '@tano/editor/code-preview';
+import type { FileEntry } from '@tano.page/protocol';
+import { basename, fileHandlers, isEditableCodePath } from '@tano.page/protocol';
+import { codePreviewTokens } from '@tano.page/editor/code-preview';
 import { isFeatureEnabled } from '../../features';
 import { csvPreview, verifyPreviewBytes } from '../file-preview';
 import PdfPreview from './PdfPreview.vue';

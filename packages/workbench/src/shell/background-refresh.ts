@@ -1,4 +1,4 @@
-import type { Workspace, WorkspaceAdapter } from '@tano/protocol';
+import type { Workspace, WorkspaceAdapter } from '@tano.page/protocol';
 
 const refreshes = new WeakMap<WorkspaceAdapter, Promise<Workspace>>();
 /** Share only an in-flight read. A later read (especially after a write) is fresh. */

@@ -5,7 +5,7 @@ import {
   parsePluginPackage,
   type ExecutablePluginManifest,
   type Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { PluginExecutionHost } from './host';
 import { createCapabilityBridge } from '../kernel-host/factory/capability-bridge';
 import { PluginPackageCache } from './catalog/packages';

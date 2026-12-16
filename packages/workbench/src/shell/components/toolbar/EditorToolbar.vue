@@ -2,11 +2,11 @@
 import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 const getComputedStyle = (element: Element, pseudo?: string | null) => window.getComputedStyle(element, pseudo);
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { animate } from 'motion/mini';
-import { springEasing } from '@tano/editor/motion';
+import { springEasing } from '@tano.page/editor/motion';
 import {
   Bold,
   Italic,
@@ -35,10 +35,10 @@ import {
   insertionCommands,
   wrappingCommands,
   commandEnabled,
-} from '@tano/editor/selection-context';
-import type { EditorSelectionContext } from '@tano/editor/selection-context';
-import type { DocumentFeatures } from '@tano/editor/runtime';
-import { blockIcons, headingIcons, customCalloutIcon, blockIconStrokeWidth } from '@tano/editor/block-icons';
+} from '@tano.page/editor/selection-context';
+import type { EditorSelectionContext } from '@tano.page/editor/selection-context';
+import type { DocumentFeatures } from '@tano.page/editor/runtime';
+import { blockIcons, headingIcons, customCalloutIcon, blockIconStrokeWidth } from '@tano.page/editor/block-icons';
 import TextStyleMenu from '../../../documents/components/menus/TextStyleMenu.vue';
 import { useFormattingShortcuts } from '../../navigation/use-formatting-shortcuts';
 const formattingShortcuts = useFormattingShortcuts();

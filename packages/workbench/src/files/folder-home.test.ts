@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { basename, type FileEntry } from '@tano/protocol';
+import { basename, type FileEntry } from '@tano.page/protocol';
 import { indexFolderHomes } from './folder-home';
 
 it('recognizes only the selected exact filename in real user directories', () => {

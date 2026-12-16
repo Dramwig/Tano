@@ -9,7 +9,7 @@ import {
   parsePluginPathScopes,
   parsePluginPolicy,
   type ExecutablePluginManifest,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench } from '../runtime';
 import { WorkspacePluginHost } from './workspace-plugins';

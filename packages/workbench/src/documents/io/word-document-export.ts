@@ -1,11 +1,11 @@
-import { isHTMLElement } from '@tano/editor/dom-realm';
+import { isHTMLElement } from '@tano.page/editor/dom-realm';
 import {
   AlignmentType, BorderStyle, Document, ExternalHyperlink, HeadingLevel, HighlightColor,
   ImageRun, LevelFormat, Packer, Paragraph, Table, TableCell, TableLayoutType, TableRow,
   TextRun, UnderlineType, WidthType,
 } from 'docx';
 import type { ILevelsOptions, IParagraphOptions, IRunOptions, ParagraphChild } from 'docx';
-import { basename } from '@tano/protocol';
+import { basename } from '@tano.page/protocol';
 import type { DocumentExportOptions } from './document-export';
 import { latinFontAliasPrefix } from '../../appearance/editor-font';
 

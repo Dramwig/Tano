@@ -5,7 +5,7 @@ import type {
   PluginJson,
   PluginViewNode,
   TanoPluginApi,
-} from '@tano/protocol/plugin-sdk';
+} from '@tano.page/protocol/plugin-sdk';
 import {
   PERIOD_LABELS,
   PERIOD_SETTING_PREFIX,

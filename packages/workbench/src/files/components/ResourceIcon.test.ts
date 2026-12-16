@@ -13,7 +13,7 @@ import ResourceIcon from './ResourceIcon.vue';
 
 it('renders embedded artwork and light variants without document silhouettes or labels', async () => {
   const { readFileSync } = await import('node:fs');
-  const { parsePluginPackage } = await import('@tano/protocol');
+  const { parsePluginPackage } = await import('@tano.page/protocol');
   const pkg = parsePluginPackage(readFileSync('examples/plugins/material-icon-theme/material-icon-theme-1.1.0.tano-plugin.json', 'utf8'));
   const theme = pkg.assets!.icons![0]!;
   const name = Object.keys(theme.fileNames!).find(name => theme.icons[theme.fileNames![name]!]!.lightImage)!;

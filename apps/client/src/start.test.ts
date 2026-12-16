@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest';
-import { localePreferenceKey } from '@tano/workbench/locale';
+import { localePreferenceKey } from '@tano.page/workbench/locale';
 
 const app = vi.hoisted(() => ({
   mount: vi.fn(),
@@ -24,10 +24,10 @@ vi.mock('vue', async importOriginal => ({
   nextTick: app.tick,
 }));
 vi.mock('pinia', () => ({ createPinia: () => ({}) }));
-vi.mock('@tano/workbench/runtime', () => ({
+vi.mock('@tano.page/workbench/runtime', () => ({
   configureWorkbench: () => ({}), createLocalExtensions: () => ({}),
 }));
-vi.mock('@tano/workbench/distro', () => ({
+vi.mock('@tano.page/workbench/distro', () => ({
   shellContribution: { id: 'shell', create: () => ({}) },
   useWorkbenchContributions: () => ({
     register: () => () => {},
@@ -48,24 +48,24 @@ vi.mock('../../../packages/workbench/src/kernel-host/factory/modules', () => ({
     unload: async () => {},
   }),
 }));
-vi.mock('@tano/workbench/stores/workspace', () => ({
+vi.mock('@tano.page/workbench/stores/workspace', () => ({
   useWorkspaceStore: () => ({ workspace: null, documents: [] }),
 }));
-vi.mock('@tano/workbench/adapter', () => ({ native: true, NativeAdapter: class {} }));
-vi.mock('@tano/workbench/platform', () => ({ mobile: false, initializePlatform: app.platform }));
+vi.mock('@tano.page/workbench/adapter', () => ({ native: true, NativeAdapter: class {} }));
+vi.mock('@tano.page/workbench/platform', () => ({ mobile: false, initializePlatform: app.platform }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: app.windowLabel }) }));
-vi.mock('@tano/workbench/styles.css', () => ({}));
-vi.mock('@tano/workbench/features', () => ({ isFeatureEnabled: app.feature, featureChannel: 'stable' }));
-vi.mock('@tano/workbench/settings-window', () => ({ settingsWindowRequest: () => undefined }));
-vi.mock('@tano/workbench/print-window', () => ({ startDocumentPrintWindow: app.print }));
-vi.mock('@tano/workbench/plugins/catalog', () => ({ HttpPluginCatalog: class {} }));
-vi.mock('@tano/workbench/plugins/native', () => ({
+vi.mock('@tano.page/workbench/styles.css', () => ({}));
+vi.mock('@tano.page/workbench/features', () => ({ isFeatureEnabled: app.feature, featureChannel: 'stable' }));
+vi.mock('@tano.page/workbench/settings-window', () => ({ settingsWindowRequest: () => undefined }));
+vi.mock('@tano.page/workbench/print-window', () => ({ startDocumentPrintWindow: app.print }));
+vi.mock('@tano.page/workbench/plugins/catalog', () => ({ HttpPluginCatalog: class {} }));
+vi.mock('@tano.page/workbench/plugins/native', () => ({
   createNativePluginServices: () => ({}), createNativePluginConnections: () => ({}),
 }));
 // `start()` orchestration tests should not load the real agent.chat seed. Vitest's
 // CSS `?raw` transform intentionally returns an empty string, which cannot match
 // the production digest; kernel boot has its own integrity tests.
-vi.mock('@tano/workbench/kernel-host', () => ({
+vi.mock('@tano.page/workbench/kernel-host', () => ({
   bootKernelWorkbench: async (options: {
     root: HTMLElement;
     view: unknown;
@@ -123,10 +123,10 @@ vi.mock('@tano/workbench/kernel-host', () => ({
     };
   },
 }));
-vi.mock('@tano/workbench', () => ({ default: { name: 'Workbench' } }));
+vi.mock('@tano.page/workbench', () => ({ default: { name: 'Workbench' } }));
 vi.mock('./WorkspaceShell.vue', () => ({ default: { name: 'WorkspaceShell' } }));
 vi.mock('./StandaloneFile.vue', () => ({ default: { name: 'StandaloneFile' } }));
-vi.mock('@tano/workbench/desktop-window', () => ({ default: {} }));
+vi.mock('@tano.page/workbench/desktop-window', () => ({ default: {} }));
 
 beforeEach(() => {
   document.body.innerHTML = '<div id="app"><main id="tano-startup">Loading</main></div>';

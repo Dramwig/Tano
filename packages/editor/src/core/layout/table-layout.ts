@@ -4,8 +4,8 @@ import { Plugin, PluginKey } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { columnResizingPluginKey, TableMap } from '@milkdown/kit/prose/tables';
 import { closeHistory } from '@milkdown/kit/prose/history';
-import { defaultTableColumnWidth, minimumTableColumnWidth } from '@tano/protocol';
-import type { TableColor, TableLayout } from '@tano/protocol';
+import { defaultTableColumnWidth, minimumTableColumnWidth } from '@tano.page/protocol';
+import type { TableColor, TableLayout } from '@tano.page/protocol';
 
 export const tableLayoutKey = new PluginKey('tanoTableLayout');
 

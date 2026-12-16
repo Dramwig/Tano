@@ -1,5 +1,5 @@
 import { ref, type ComputedRef } from 'vue';
-import type { DataField, DataRow, DataTable, DataView } from '@tano/protocol';
+import type { DataField, DataRow, DataTable, DataView } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 import {
   applyDataPaste,

@@ -2,8 +2,8 @@
 import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 
-import { isNode } from '@tano/editor/dom-realm';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { isNode } from '@tano.page/editor/dom-realm';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../../i18n/i18n';
 import { useWorkbenchStore, type WorkspaceViewSwitcherStorePort } from '../../contracts/workbench-store';
 import { useWorkbenchContributions } from '../../contributions/registry';

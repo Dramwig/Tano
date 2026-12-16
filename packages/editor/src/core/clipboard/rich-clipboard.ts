@@ -1,5 +1,5 @@
-import { parseReferenceUrl, referenceTypeLabel, resolveReference } from '@tano/protocol';
-import type { ReferenceTarget } from '@tano/protocol';
+import { parseReferenceUrl, referenceTypeLabel, resolveReference } from '@tano.page/protocol';
+import type { ReferenceTarget } from '@tano.page/protocol';
 
 const monospace = 'Consolas, "Courier New", monospace';
 const referenceColors: Record<string, string> = {

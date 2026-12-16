@@ -7,7 +7,7 @@ import { configureWorkbench } from '../../../runtime';
 import { loadCommentFile, saveCommentChange } from '../../../workspace/workspace-comments';
 import type { OpenDocument } from '../../../stores/workspace';
 import DocumentComments from './DocumentComments.vue';
-import { makeCommentAnchor } from '@tano/editor/comment-anchors';
+import { makeCommentAnchor } from '@tano.page/editor/comment-anchors';
 
 let app: ReturnType<typeof createApp> | undefined;
 let root: HTMLDivElement | undefined;

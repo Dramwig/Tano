@@ -3,7 +3,7 @@ import {
   pluginRecord,
   type AssistantMediaAttachment,
   type AssistantProposal,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import {
   isNativeRuntime,
   nativeInvoke,

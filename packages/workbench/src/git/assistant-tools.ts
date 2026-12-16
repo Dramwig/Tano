@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { AssistantProposal, AssistantRequest } from '@tano/protocol';
+import type { AssistantProposal, AssistantRequest } from '@tano.page/protocol';
 import type { Pinia } from 'pinia';
 import type { TrustedAssistantToolsProvider } from '../shell/contributions/assistant-tools';
 import { useWorkspaceSyncArbitrator } from '../shell/sync-backend';

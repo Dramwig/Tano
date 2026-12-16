@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lintMarkdown, parsePluginManifest, type MemoryProvider } from '@tano/protocol';
+import { lintMarkdown, parsePluginManifest, type MemoryProvider } from '@tano.page/protocol';
 import { LayeredMemoryProvider, MemoryProviderRegistry } from './memory';
 
 describe('Markdown linter (VS Code markdownlint-style)', () => {

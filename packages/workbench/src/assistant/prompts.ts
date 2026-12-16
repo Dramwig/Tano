@@ -1,1 +1,1 @@
-export * from '@tano/protocol/assistant-prompts';
+export * from '@tano.page/protocol/assistant-prompts';

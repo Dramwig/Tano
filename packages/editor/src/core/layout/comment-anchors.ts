@@ -1,5 +1,5 @@
 import { diffChars, diffLines } from 'diff';
-import type { CommentAnchor, CommentSpan } from '@tano/protocol';
+import type { CommentAnchor, CommentSpan } from '@tano.page/protocol';
 
 export function makeCommentAnchor(
   basis: CommentAnchor['basis'], text: string, spans: readonly CommentSpan[], baseHash: string,

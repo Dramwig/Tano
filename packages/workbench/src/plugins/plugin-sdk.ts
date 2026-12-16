@@ -1,1 +1,1 @@
-export * from '@tano/protocol/plugin-sdk';
+export * from '@tano.page/protocol/plugin-sdk';

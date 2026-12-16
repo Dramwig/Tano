@@ -17,7 +17,7 @@ const bootstrapped = new WeakMap<WorkbenchContributionRegistry, Promise<void>>()
  * Embedded/test fallback used only when `App.vue` is mounted outside a kernel host
  * (e.g. cloud web/mobile entry points or bare component unit tests where
  * `contributionLoading !== 'kernel'`). Desktop and browser client boots always load
- * factory modules through `@tano/kernel` via `bootKernelWorkbench` / `bootCloudDesktopKernel`.
+ * factory modules through `@tano.page/kernel` via `bootKernelWorkbench` / `bootCloudDesktopKernel`.
  */
 export function registerFactoryContributions(
   registry: WorkbenchContributionRegistry,

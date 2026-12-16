@@ -28,9 +28,9 @@ import {
   TextCursorInput,
   Trash2,
 } from 'lucide-vue-next';
-import ShortcutHint from '@tano/editor/shortcut-hint';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
-import { isDataTableFilePath, isMarkdown, isWorkspaceInternalPath } from '@tano/protocol';
+import ShortcutHint from '@tano.page/editor/shortcut-hint';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
+import { isDataTableFilePath, isMarkdown, isWorkspaceInternalPath } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 import { mobile } from '../../platform/platform';
 import {

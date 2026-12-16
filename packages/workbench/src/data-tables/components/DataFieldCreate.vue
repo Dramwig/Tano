@@ -2,13 +2,13 @@
 import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { localizedDataFieldTypes as dataFieldTypes } from '../../i18n/ui-labels';
 import { t } from '../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { CSSProperties } from 'vue';
 import { ArrowLeft, Plus, Search, X } from 'lucide-vue-next';
-import type { DataFieldType } from '@tano/protocol';
+import type { DataFieldType } from '@tano.page/protocol';
 import { dataFieldIcons } from '../data-table-properties';
 
 const props = defineProps<{

@@ -1,5 +1,5 @@
-import { isPlanCompleted } from '@tano/protocol';
-import type { TanoPluginApi } from '@tano/workbench/plugin-sdk';
+import { isPlanCompleted } from '@tano.page/protocol';
+import type { TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 
 export const statuses = ['待办', '进行中', '已完成'] as const;
 export type Filters = { query: string; includeArchived: boolean };

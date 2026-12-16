@@ -7,7 +7,7 @@ import {
   type AssistantReasoningSelection,
   type AssistantSession,
   type AssistantTransport,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { recordHelpCompleted } from '../../help/help-checklist';
 import type { useWorkspaceStore } from '../../stores/workspace';
 

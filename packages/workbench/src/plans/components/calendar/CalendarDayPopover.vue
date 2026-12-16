@@ -2,12 +2,12 @@
 import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
-import { isNode } from '@tano/editor/dom-realm';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { isNode } from '@tano.page/editor/dom-realm';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t, uiLocale } from '../../../i18n/i18n';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Circle, CircleCheck, FileText, Flag, X } from 'lucide-vue-next';
-import { isPlanCompletionLocked } from '@tano/protocol';
+import { isPlanCompletionLocked } from '@tano.page/protocol';
 import { hasEventTime, isCheckableEvent, isEventCompleted, isEventOverdue, localDayKey } from '../../calendar';
 import type { CalendarDayEntry } from '../../calendar';
 import { planKey, planSourceLabel, sourcePlanKey } from '../../personal-plans';

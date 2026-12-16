@@ -1,6 +1,6 @@
-import { emptyFileMetadata, fileMetadataPath, parseFileMetadata } from '@tano/protocol';
-import type { FileMetadata, FileSnapshot, Workspace, WorkspaceAdapter } from '@tano/protocol';
-export { markdownFileMetadata } from '@tano/protocol/markdown-file-metadata';
+import { emptyFileMetadata, fileMetadataPath, parseFileMetadata } from '@tano.page/protocol';
+import type { FileMetadata, FileSnapshot, Workspace, WorkspaceAdapter } from '@tano.page/protocol';
+export { markdownFileMetadata } from '@tano.page/protocol/markdown-file-metadata';
 export interface FileMetadataState { file: FileMetadata; base: FileSnapshot | null; referenceCount?: number }
 export async function loadFileMetadata(adapter: WorkspaceAdapter, workspace: Workspace, id: string): Promise<FileMetadataState> {
   const path = fileMetadataPath(id);

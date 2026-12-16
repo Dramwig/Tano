@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { sourceStyleRanges } from '@tano/editor/source-highlight';
+import { sourceStyleRanges } from '@tano.page/editor/source-highlight';
 import { SourceHighlightParser } from './source-highlight-parser';
 
-vi.mock('@tano/editor/source-highlight', () => {
+vi.mock('@tano.page/editor/source-highlight', () => {
   const sourceStyleRanges = vi.fn(() => ({ from: 0, to: 2, ranges: [{ from: 0, to: 2, style: 'strong' }] }));
   return { sourceStyleRanges, IncrementalSourceHighlighter: class { updatePatch = sourceStyleRanges; } };
 });

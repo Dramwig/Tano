@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { defaultSelectionContext } from '@tano/editor/document-model';
-import { defaultCapabilities } from '@tano/editor/runtime';
+import { defaultSelectionContext } from '@tano.page/editor/document-model';
+import { defaultCapabilities } from '@tano.page/editor/runtime';
 import { editorPaletteCommands, matchesCommand } from './command-palette';
 
 const options = () => ({

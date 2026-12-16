@@ -8,7 +8,7 @@ import { nativeImportHost } from '../account/native';
 import type { ImportAccount, ImportCapability, ImportProviderId, ImportResource } from '../account/types';
 import type { PreparedImport } from '../document-import';
 import { resolveWorkbenchImportService } from '../distro/assistant-tools';
-import type { PluginJson } from '@tano/protocol';
+import type { PluginJson } from '@tano.page/protocol';
 
 const props = defineProps<{ provider: { id: ImportProviderId; name: string; detail: string; icon: string; color: string; accept: string } }>();
 const emit = defineEmits<{ file: []; prepared: [result: PreparedImport, sourceCount: number] }>();

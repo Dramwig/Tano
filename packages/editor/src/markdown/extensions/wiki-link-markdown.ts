@@ -1,5 +1,5 @@
 import { transformObjectReferences } from './object-reference-markdown';
-import { parseReferenceUrl } from '@tano/protocol';
+import { parseReferenceUrl } from '@tano.page/protocol';
 import { unified } from 'unified';
 import type { Plugin } from 'unified';
 import remarkParse from 'remark-parse';

@@ -1,4 +1,4 @@
-import type { ColorThemeDefinition, ColorTokens } from '@tano/protocol';
+import type { ColorThemeDefinition, ColorTokens } from '@tano.page/protocol';
 
 /** The few values a designer chooses; the remaining contract tokens are derived consistently. */
 interface Base {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest';
-import { ObjectTypeRegistry, canonicalPluginJson, parsePluginPackage, parsePluginPolicy, pluginCacheLimit, pluginPackageLimit } from '@tano/protocol';
+import { ObjectTypeRegistry, canonicalPluginJson, parsePluginPackage, parsePluginPolicy, pluginCacheLimit, pluginPackageLimit } from '@tano.page/protocol';
 import { DemoAdapter } from '../workspace/adapter';
 import { WorkspacePluginHost } from './workspace-plugins';
 import { PluginPackageCache } from './catalog/packages';

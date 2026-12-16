@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ConversationSnapshot } from '@tano/protocol/assistant-conversation';
+import type { ConversationSnapshot } from '@tano.page/protocol/assistant-conversation';
 
 export const sampleUser = '样例用户：整理会议笔记';
 export const sampleReply = '样例助手：已整理摘要';

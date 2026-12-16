@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue';
-import type { WorkspacePane } from '@tano/protocol';
+import type { WorkspacePane } from '@tano.page/protocol';
 import { loadingComponent } from '../../shell/loading-component';
 import { workbenchShellKey } from '../../shell/workbench-context';
 import { usePlanSyncStore } from '../../plan-sync/store';

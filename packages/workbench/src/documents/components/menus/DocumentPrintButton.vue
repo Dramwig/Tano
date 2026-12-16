@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Printer } from 'lucide-vue-next';
-import ShortcutHint from '@tano/editor/shortcut-hint';
+import ShortcutHint from '@tano.page/editor/shortcut-hint';
 import { t } from '../../../i18n/i18n';
 import { shortcutAriaLabel, shortcutKeys, shortcutLabel, type ShortcutBinding } from '../../../shell/navigation/shortcuts';
 

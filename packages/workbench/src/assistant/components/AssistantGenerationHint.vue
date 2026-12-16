@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '../../i18n/i18n';
 import { computed, ref, watch } from 'vue';
-import type { AssistantConnection } from '@tano/protocol';
+import type { AssistantConnection } from '@tano.page/protocol';
 
 const props = defineProps<{ connectionKind?: AssistantConnection['kind'] }>();
 const index = ref(0);

@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Excalidraw, MainMenu, serializeAsJSON, exportToBlob } from '@excalidraw/excalidraw';
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
-import type { PluginJson, TanoPluginViewApi } from '@tano/workbench/plugin-sdk';
+import type { PluginJson, TanoPluginViewApi } from '@tano.page/workbench/plugin-sdk';
 import { chunkSize, parseScene, sceneInMarkdown, sceneLimit, type BoardState, type Scene } from '../model';
 import notices from '../THIRD_PARTY_NOTICES.txt';
 import '@excalidraw/excalidraw/index.css';

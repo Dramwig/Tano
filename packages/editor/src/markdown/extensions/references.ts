@@ -1,7 +1,7 @@
 import { $nodeSchema, $remark } from '@milkdown/kit/utils';
 import type { Nodes, Parent, Root } from 'mdast';
 import type { Plugin } from 'unified';
-import { parseReferenceUrl, referenceUrl, referenceSyntax, mentionIdFromTitle } from '@tano/protocol';
+import { parseReferenceUrl, referenceUrl, referenceSyntax, mentionIdFromTitle } from '@tano.page/protocol';
 
 interface ReferenceNode extends Parent {
   type: 'tanoReference';

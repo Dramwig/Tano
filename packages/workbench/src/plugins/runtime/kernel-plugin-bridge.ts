@@ -11,14 +11,14 @@ import {
   type SandboxUiBundle,
   type SandboxedModulePackage,
   type StageIssue,
-} from '@tano/kernel';
-import { createKernelRepository } from '@tano/kernel/dom';
+} from '@tano.page/kernel';
+import { createKernelRepository } from '@tano.page/kernel/dom';
 import {
   convertPluginPackageToKernelPackage,
   summarizeUnifiedModuleManifest,
   type ConvertPluginToKernelOptions,
   type PluginPackage,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { createApprovalPresenter } from '../../kernel-host/kernel/approval';
 import {
   resolveWorkbenchCapabilityBridge,
@@ -64,7 +64,7 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 }
 
 /**
- * Converts a Plugin V1/V2 package into a validated `@tano/kernel` ABI 1 `SandboxedModulePackage`.
+ * Converts a Plugin V1/V2 package into a validated `@tano.page/kernel` ABI 1 `SandboxedModulePackage`.
  * For heavy offline plugins (such as Excalidraw ~3.7 MB or Word/Presentation previews) whose
  * inline UI or worker payloads exceed `SANDBOX_LIMITS.sourceBytes`, oversized bundles are
  * automatically externalized into content-addressed `assets` descriptors with thin bootstrap stubs,
@@ -201,7 +201,7 @@ export async function convertPluginToKernelSandboxPackage(
 }
 
 /**
- * Builds a standard `@tano/kernel` `ModuleApproval` request from a Plugin V1/V2 package so
+ * Builds a standard `@tano.page/kernel` `ModuleApproval` request from a Plugin V1/V2 package so
  * plugin installs, updates, and rollbacks share the exact same kernel approval UI.
  */
 export async function buildKernelApprovalRequestForPlugin(
@@ -285,7 +285,7 @@ export async function buildKernelApprovalRequestForPlugin(
 }
 
 /**
- * Presents a Plugin V1/V2 approval request through the unified `@tano/kernel` approval presenter.
+ * Presents a Plugin V1/V2 approval request through the unified `@tano.page/kernel` approval presenter.
  */
 export async function requestKernelPluginApproval(
   legacyPkg: PluginPackage,
@@ -305,7 +305,7 @@ export async function requestKernelPluginApproval(
 }
 
 /**
- * Shares `@tano/kernel/dom`'s boot guard (`tano.kernel.boot.v1`) so plugins and kernel modules
+ * Shares `@tano.page/kernel/dom`'s boot guard (`tano.kernel.boot.v1`) so plugins and kernel modules
  * use a single startup crash-protection ledger.
  */
 export function createUnifiedPluginBootGuard(

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { PluginJson, TanoPluginApi, TanoPluginError } from '@tano/workbench/plugin-sdk';
+import type { PluginJson, TanoPluginApi, TanoPluginError } from '@tano.page/workbench/plugin-sdk';
 import { queryAndAggregateDataTable } from './data-table-aggregator';
 import { queryAndAggregateObjects } from './object-aggregator';
 import { renderChartArtifact, type RenderChartRequest } from './render-service';

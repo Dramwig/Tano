@@ -14,7 +14,7 @@ import {
   Wifi,
   X,
 } from 'lucide-vue-next';
-import { formatRemoteWorkspaceUri } from '@tano/protocol';
+import { formatRemoteWorkspaceUri } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { useSshStore } from '../store';

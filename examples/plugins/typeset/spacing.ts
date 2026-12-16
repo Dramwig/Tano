@@ -3,7 +3,7 @@
  * CJK-Latin/digit/object spacing primitives ported verbatim from
  * `packages/editor/src/core/clipboard/text-spacing.ts` so `typeset` spacing
  * decisions stay strictly consistent with the Tano Markdown editor without
- * deep-importing `@tano/editor/src/...`.
+ * deep-importing `@tano.page/editor/src/...`.
  */
 
 export const HAN_RE = /\p{Script=Han}/u;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it } from 'vitest';
-import { relationPath, parseRelations } from '@tano/protocol';
-import type { WorkspaceRelation } from '@tano/protocol';
+import { relationPath, parseRelations } from '@tano.page/protocol';
+import type { WorkspaceRelation } from '@tano.page/protocol';
 import { DemoAdapter } from '../workspace/adapter';
 import { loadRelations, saveRelationChange } from './workspace-relations';
 let adapter: DemoAdapter;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { animate } from 'motion/mini';
-import { springEasing } from '@tano/editor/motion';
+import { springEasing } from '@tano.page/editor/motion';
 
 /**
  * Shared expand/collapse for sidebar sections: spring height plus a short

@@ -4,7 +4,7 @@ import type {
   PluginUiPickOptions,
   PluginUiPromptOptions,
   PluginUiTone,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 
 export type PluginUiDialogRequest =
   | {

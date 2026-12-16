@@ -1,4 +1,4 @@
-import { pluginCacheLimit } from '@tano/protocol';
+import { pluginCacheLimit } from '@tano.page/protocol';
 
 export interface PluginCacheEntry { integrity: string; pluginId: string; version: string; bytes: number; savedAt: string }
 export type PluginStorage = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>;

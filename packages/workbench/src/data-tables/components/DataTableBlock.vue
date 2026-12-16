@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { Check, Link2, Plus, Table2, X } from 'lucide-vue-next';
-import type { DataRow, DataValue } from '@tano/protocol';
-import type { ExternalBlockContext } from '@tano/editor/external-decorations';
+import type { DataRow, DataValue } from '@tano.page/protocol';
+import type { ExternalBlockContext } from '@tano.page/editor/external-decorations';
 import { t } from '../../i18n/i18n';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { localDayKey } from '../../plans/calendar';

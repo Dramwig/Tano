@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { PluginJson, TanoPluginViewApi } from '@tano/workbench/plugin-sdk';
+import type { PluginJson, TanoPluginViewApi } from '@tano.page/workbench/plugin-sdk';
 import { emptySummary, statuses, type DashboardState } from '../model';
 import notices from '../THIRD_PARTY_NOTICES.txt';
 import './style.css';

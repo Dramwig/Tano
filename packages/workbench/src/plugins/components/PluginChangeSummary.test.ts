@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
 import { createApp, h } from 'vue';
-import { parsePluginManifest } from '@tano/protocol';
+import { parsePluginManifest } from '@tano.page/protocol';
 import PluginChangeSummary from './PluginChangeSummary.vue';
 it('compares permission removal and origin expansion even when the broad network permission is unchanged', () => {
   const manifest = { manifestVersion: 2, apiVersion: 1, id: 'test', name: '测试', version: '1.0.0', description: '', objectTypes: [], relationTypes: [], permissions: ['documents.write', 'network'], networkOrigins: ['https://old.example'] };

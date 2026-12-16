@@ -19,8 +19,8 @@ import {
   watch,
 } from 'vue';
 import { Focus, GitFork, Minus, Plus, Settings2, X } from 'lucide-vue-next';
-import { documentLinks } from '@tano/editor/document-links';
-import type { DocumentLink } from '@tano/editor/document-links';
+import { documentLinks } from '@tano.page/editor/document-links';
+import type { DocumentLink } from '@tano.page/editor/document-links';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { buildDocumentGraph, graphDocuments } from '../../documents/document-graph';
 import { createGraphLayout, graphPhysics, nodeRadius } from '../graph-layout';

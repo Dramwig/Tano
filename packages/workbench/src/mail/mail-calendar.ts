@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { WorkspaceObject } from '@tano/protocol';
+import type { WorkspaceObject } from '@tano.page/protocol';
 import type { ObjectRecord } from '../objects/workspace-objects';
 import { parseCalendar } from '../plan-sync/ical';
 import { itemProperties } from '../plan-sync/types';

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { PluginJson, TanoPluginViewApi } from '@tano/protocol/plugin-sdk';
+import type { PluginJson, TanoPluginViewApi } from '@tano.page/protocol/plugin-sdk';
 import type { NavLinkItem, PeriodicNavState } from '../model';
 
 function isNavState(value: PluginJson): value is PeriodicNavState & PluginJson {

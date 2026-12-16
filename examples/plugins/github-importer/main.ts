@@ -1,5 +1,5 @@
 import { importSource, issuePreview, validateTarget } from './model';
-import type { PluginViewNode, TanoPluginApi } from '@tano/workbench/plugin-sdk';
+import type { PluginViewNode, TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 
 export default async function activate(tano: TanoPluginApi) {
   let repository = '', number = '', status = '浏览器演示请在工作区导入向导中选择 GitHub 议题文件。桌面或在线工作区请先在插件中心为 api.github.com 配置服务连接，允许 GET 和 /repos/ 路径。';

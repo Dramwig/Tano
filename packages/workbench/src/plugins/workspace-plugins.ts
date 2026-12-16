@@ -11,8 +11,8 @@ import {
   externalizeHeavyIconAssets,
   hasRasterIconAssets,
   hydratePluginPackageAssets,
-} from '@tano/protocol';
-import type { PluginManifest, PluginMode, PluginPackage, Workspace, WorkspaceAdapter, WorkspacePersonalPluginPolicy, WorkspacePluginRule } from '@tano/protocol';
+} from '@tano.page/protocol';
+import type { PluginManifest, PluginMode, PluginPackage, Workspace, WorkspaceAdapter, WorkspacePersonalPluginPolicy, WorkspacePluginRule } from '@tano.page/protocol';
 import { canManageWorkspacePlugins, loadPluginPolicy, savePluginRule, saveWorkspacePersonalPluginPolicy } from './catalog/policy';
 import type { PluginPolicySnapshot } from './catalog/policy';
 import { PluginPackageCache, type PluginPackageRepository } from './catalog/packages';

@@ -1,4 +1,4 @@
-import { staggerIn } from '@tano/editor/motion';
+import { staggerIn } from '@tano.page/editor/motion';
 
 /* Sidebar view entrance — every sidebar view builds itself up the way the mail
  * sidebar does: when the user switches views, the first visible rows rise in

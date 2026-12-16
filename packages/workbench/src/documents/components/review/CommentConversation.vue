@@ -2,14 +2,14 @@
 import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 
-import { isNode } from '@tano/editor/dom-realm';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { isNode } from '@tano.page/editor/dom-realm';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t, uiLocale } from '../../../i18n/i18n';
 import './review-card.css';
 import { relativeTime } from './review-time';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Bot, Check, MoreHorizontal, Pencil, Reply, RotateCcw, Trash2, UserRound, X } from 'lucide-vue-next';
-import type { CommentMessage, CommentMention, CommentThread } from '@tano/protocol';
+import type { CommentMessage, CommentMention, CommentThread } from '@tano.page/protocol';
 import type { CommentMessageEdit, CommentMessageRemoval } from '../../../workspace/workspace-comments';
 import CommentComposer from './CommentComposer.vue';
 

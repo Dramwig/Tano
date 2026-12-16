@@ -13,7 +13,7 @@ import {
   type TableLayout,
   type Workspace,
   type WorkspaceAdapter,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { isFeatureEnabled } from '../features';
 import type { WorkspaceSettings } from '../workspace/workspace-settings';
 import type { WorkspaceAssistantHost } from './ports/workspace-assistant-port';

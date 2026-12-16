@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { defineAsyncComponent, watch } from 'vue';
-import { EDITOR_INPUT_RULES_CAPABILITY, parsePluginInputRules } from '@tano/protocol';
+import { EDITOR_INPUT_RULES_CAPABILITY, parsePluginInputRules } from '@tano.page/protocol';
 import { appearanceText } from '../../appearance/frontmatter-text';
 import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';

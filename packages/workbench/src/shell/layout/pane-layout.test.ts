@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dockLayout, dockSideAt, isNoopPaneDrop, layoutGeometry, layoutPanes, newPane, panePreviewRects, reconcileLayout, restoreLayout } from './pane-layout';
-import type { WorkspaceLayout } from '@tano/protocol';
+import type { WorkspaceLayout } from '@tano.page/protocol';
 
 describe('nested workspace layout', () => {
   it.each(['left', 'right', 'top', 'bottom'] as const)('reserves %s preview space matching a committed split inside a nested pane', side => {

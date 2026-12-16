@@ -1,4 +1,4 @@
-import type { PluginJson, TanoPluginApi } from '@tano/workbench/plugin-sdk';
+import type { PluginJson, TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 
 export function validateTarget(repository: string, number: string) {
   if (!/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_.-]{1,100}$/.test(repository)

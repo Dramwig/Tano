@@ -1,4 +1,4 @@
-import { isWorkspaceInternalPath, isMarkdown, matchesPluginPathScopes, type Workspace } from '@tano/protocol';
+import { isWorkspaceInternalPath, isMarkdown, matchesPluginPathScopes, type Workspace } from '@tano.page/protocol';
 import type { AttachmentService } from '../../files/attachments';
 
 /** One bounded snapshot per workbench. A continuation can never mix file versions or instances. */

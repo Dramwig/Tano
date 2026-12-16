@@ -1,8 +1,8 @@
 import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { nextTick, reactive } from 'vue';
-import type { AssistantProposal, AssistantSession, AssistantTransport, WorkspaceAdapter } from '@tano/protocol';
-import { parseAssistantSession } from '@tano/protocol';
+import type { AssistantProposal, AssistantSession, AssistantTransport, WorkspaceAdapter } from '@tano.page/protocol';
+import { parseAssistantSession } from '@tano.page/protocol';
 import { configureWorkbench, useWorkbenchRuntime } from '../runtime';
 import { ASSISTANT_TAB_ID } from './context/navigation';
 import { useAssistantStore, useInlineAssistantStore } from './store';

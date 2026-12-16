@@ -19,9 +19,9 @@ import {
 import { ChangeSet, Compartment, EditorState, RangeSet, StateEffect, StateField, Transaction } from '@codemirror/state';
 import { Decoration, EditorView, GutterMarker, gutterLineClass, highlightActiveLineGutter, keymap, lineNumbers, WidgetType } from '@codemirror/view';
 import type { DecorationSet } from '@codemirror/view';
-import { confirmEntryReferenceDrop, droppedEntryReferences, entryReferenceDragType, referenceMarkdown } from '@tano/protocol';
-import type { CommentAnchor, ReferenceIdentity, ReferenceTarget } from '@tano/protocol';
-import type { SuggestionDecorations } from '@tano/protocol';
+import { confirmEntryReferenceDrop, droppedEntryReferences, entryReferenceDragType, referenceMarkdown } from '@tano.page/protocol';
+import type { CommentAnchor, ReferenceIdentity, ReferenceTarget } from '@tano.page/protocol';
+import type { SuggestionDecorations } from '@tano.page/protocol';
 import type { CommentGeometry } from '../core/layout/comment-projection';
 import { mayCompleteSourceSpacing, sourceChanges, sourceSpacingPositions, type SourceHighlightChange, type SourceHighlightUpdate } from '../plugins/source/source-highlight';
 import { SourceHighlightParser } from '../plugins/source/source-highlight-parser';

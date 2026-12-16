@@ -5,7 +5,7 @@ import { loadingComponent } from '../../shell/loading-component';
 
 export const AgentPanel = loadingComponent(() => import('../components/AgentPanel.vue'));
 
-const assistantMarkdownEditorEntry = preloadableAsyncComponent(() => import('@tano/editor'));
+const assistantMarkdownEditorEntry = preloadableAsyncComponent(() => import('@tano.page/editor'));
 export const AssistantMarkdownEditor = assistantMarkdownEditorEntry.component;
 export function preloadAssistantMarkdownEditor(): Promise<void> {
   return assistantMarkdownEditorEntry.preload().then(

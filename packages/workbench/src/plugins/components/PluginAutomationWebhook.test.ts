@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive, type App } from 'vue';
-import type { PluginAutomationJob, PluginAutomationProvider } from '@tano/protocol';
+import type { PluginAutomationJob, PluginAutomationProvider } from '@tano.page/protocol';
 import PluginAutomationWebhook from './PluginAutomationWebhook.vue';
 
 let provider: NonNullable<PluginAutomationProvider['webhook']>;

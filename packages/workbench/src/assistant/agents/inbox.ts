@@ -1,1 +1,1 @@
-export { AgentTaskQueue } from '@tano/protocol/agent-inbox';
+export { AgentTaskQueue } from '@tano.page/protocol/agent-inbox';

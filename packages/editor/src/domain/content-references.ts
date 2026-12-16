@@ -1,5 +1,5 @@
-import { isMarkdown, parseReferenceUrl, referenceKey, resolveWorkspaceReference } from '@tano/protocol';
-import type { FileEntry, ReferenceIdentity, ReferenceTarget } from '@tano/protocol';
+import { isMarkdown, parseReferenceUrl, referenceKey, resolveWorkspaceReference } from '@tano.page/protocol';
+import type { FileEntry, ReferenceIdentity, ReferenceTarget } from '@tano.page/protocol';
 import { documentLinkDetails, type DocumentLinkDetail } from '../core/document-links';
 
 type WikiResolution =

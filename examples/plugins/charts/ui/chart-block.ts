@@ -20,7 +20,7 @@ import {
   Tooltip,
   type ChartConfiguration,
 } from 'chart.js';
-import type { PluginJson, PluginResolvedTheme, TanoPluginViewApi } from '@tano/workbench/plugin-sdk';
+import type { PluginJson, PluginResolvedTheme, TanoPluginViewApi } from '@tano.page/workbench/plugin-sdk';
 import {
   CHART_TYPES,
   CHART_TYPE_LABELS,

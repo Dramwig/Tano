@@ -1,6 +1,6 @@
 import { getActivePinia } from 'pinia';
 import { computed, onScopeDispose, provide, ref, watch, type Ref } from 'vue';
-import { isMarkdown, isWorkspaceInternalPath, type WorkspaceAdapter } from '@tano/protocol';
+import { isMarkdown, isWorkspaceInternalPath, type WorkspaceAdapter } from '@tano.page/protocol';
 import { version as appVersion } from '../../package.json';
 import { t } from '../i18n/i18n';
 import { mobile } from '../platform/platform';

@@ -1,6 +1,6 @@
 import { createApp, h, ref, computed } from 'vue';
 import notices from '../THIRD_PARTY_NOTICES.txt';
-import type { PluginJson, TanoPluginViewApi } from '@tano/workbench/plugin-sdk';
+import type { PluginJson, TanoPluginViewApi } from '@tano.page/workbench/plugin-sdk';
 import './style.css';
 
 type Card = { id: string; title: string; lane: string };

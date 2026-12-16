@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive, type App } from 'vue';
-import type { PluginOAuthHost, PluginOAuthInput } from '@tano/protocol';
+import type { PluginOAuthHost, PluginOAuthInput } from '@tano.page/protocol';
 import PluginOAuthConnection from './PluginOAuthConnection.vue';
 
 let store: { workspace: { id: string }; startPluginOAuth: ReturnType<typeof vi.fn> };

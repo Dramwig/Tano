@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getActivePinia, type Pinia } from 'pinia';
-import type { AssistantProposal, AssistantRequest, PluginJson } from '@tano/protocol';
+import type { AssistantProposal, AssistantRequest, PluginJson } from '@tano.page/protocol';
 import type { ImportPipelineService } from '../types';
 
 export const IMPORT_EXTENSION_NAMESPACE = 'tano.import';

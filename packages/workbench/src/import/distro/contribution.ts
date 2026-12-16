@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { defineAsyncComponent } from 'vue';
-import type { PluginJson } from '@tano/protocol';
+import type { PluginJson } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 import type { FactoryContributionDefinition } from '../../shell/contributions/types';
 import { useTrustedAssistantTools } from '../../shell/contributions/assistant-tools';

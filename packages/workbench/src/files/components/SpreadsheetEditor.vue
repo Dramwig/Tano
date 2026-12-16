@@ -2,7 +2,7 @@
 import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 const getComputedStyle = (element: Element, pseudo?: string | null) => window.getComputedStyle(element, pseudo);
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { Copy, Eraser, Pencil, Plus, Trash2 } from 'lucide-vue-next';
 import DocumentReader from '../../documents/components/DocumentReader.vue';

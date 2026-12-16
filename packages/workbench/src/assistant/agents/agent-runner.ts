@@ -1,6 +1,6 @@
 import { effectScope, watch } from 'vue';
 import { agentTaskPrompt, publishAgentTaskReply, agentReplyBody } from './agent-task-context';
-import type { AgentTask, AssistantSession, WorkspaceAdapter } from '@tano/protocol';
+import type { AgentTask, AssistantSession, WorkspaceAdapter } from '@tano.page/protocol';
 
 import { createAssistantState, type BackgroundAssistantHooks } from '../store';
 import { AssistantWaitingError } from '../engine';

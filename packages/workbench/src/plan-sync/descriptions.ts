@@ -1,6 +1,6 @@
-import { parseReferenceUrl } from '@tano/protocol';
-import { textChanges } from '@tano/markdown';
-import { documentLinkDetails, internalReferenceDefinitions } from '@tano/editor/document-links';
+import { parseReferenceUrl } from '@tano.page/protocol';
+import { textChanges } from '@tano.page/markdown';
+import { documentLinkDetails, internalReferenceDefinitions } from '@tano.page/editor/document-links';
 
 interface Projection { text: string; spans: { from: number; to: number; raw: string }[] }
 

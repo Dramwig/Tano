@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, type ComputedRef, type Ref } from 'vue';
-import { isElement } from '@tano/editor/dom-realm';
-import type { AssistantTranscriptionRequest } from '@tano/protocol';
+import { isElement } from '@tano.page/editor/dom-realm';
+import type { AssistantTranscriptionRequest } from '@tano.page/protocol';
 import {
   shortcutBindingFromEvent,
   shortcutKeys,

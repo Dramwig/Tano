@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FileEntry } from '@tano/protocol';
+import type { FileEntry } from '@tano.page/protocol';
 import { resolveWikiLink } from './wiki-links';
 
 function file(path: string): FileEntry {

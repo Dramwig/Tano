@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { parsePluginPackage } from '@tano/protocol';
+import { parsePluginPackage } from '@tano.page/protocol';
 import { DemoAdapter } from '../../workspace/adapter';
 import { configureWorkbench } from '../../runtime';
 import { useWorkspaceStore } from '../../stores/workspace';

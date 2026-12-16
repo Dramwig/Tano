@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from 'vue';
-import { defaultCapabilities, parseCapabilities } from '@tano/editor/runtime';
+import { defaultCapabilities, parseCapabilities } from '@tano.page/editor/runtime';
 import {
   isMarkdown,
   isWorkspaceInternalPath,
@@ -8,7 +8,7 @@ import {
   type RecentWorkspace,
   type Workspace,
   type WorkspaceAdapter,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import {
   loadCapabilities,
   saveCapabilityPatch,

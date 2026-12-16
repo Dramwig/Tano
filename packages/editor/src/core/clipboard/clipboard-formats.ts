@@ -1,5 +1,5 @@
 import katex from 'katex';
-import type { ReferenceTarget } from '@tano/protocol';
+import type { ReferenceTarget } from '@tano.page/protocol';
 import { richClipboardHtml } from './rich-clipboard';
 import { clipboardMathSVG } from './clipboard-math-svg';
 

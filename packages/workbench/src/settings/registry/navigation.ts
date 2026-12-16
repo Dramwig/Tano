@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Component } from 'vue';
-import type { SettingsGroupId } from '@tano/protocol';
+import type { SettingsGroupId } from '@tano.page/protocol';
 import {
   FilePenLine,
   Info,

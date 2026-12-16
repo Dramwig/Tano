@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { documentMentionEvents } from './document-mentions';
-import { createHeadlessMarkdown } from '@tano/editor/headless';
+import { createHeadlessMarkdown } from '@tano.page/editor/headless';
 
 const link = (id = 'mention-0001') => `[@审阅员](object://person/a00001 "tano:mention:${id}")`;
 it('round-trips stable mention IDs through rich Markdown and provides visible comment anchors', async () => {

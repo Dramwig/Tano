@@ -1,4 +1,4 @@
-import { isActionableTask, isPlanCompleted, withPlanStatus, type PlanObjectLike, type WorkspaceObject } from '@tano/protocol';
+import { isActionableTask, isPlanCompleted, withPlanStatus, type PlanObjectLike, type WorkspaceObject } from '@tano.page/protocol';
 
 export function laneOf(task: PlanObjectLike) {
   if (!isActionableTask(task)) throw new Error('仅支持任务');

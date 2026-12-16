@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { KERNEL_ABI_VERSION, type Disposer, type KernelModule } from '@tano/kernel';
-import { TANO_DECLARATIVE_CAPABILITIES } from '@tano/protocol';
+import { KERNEL_ABI_VERSION, type Disposer, type KernelModule } from '@tano.page/kernel';
+import { TANO_DECLARATIVE_CAPABILITIES } from '@tano.page/protocol';
 import { shellContribution, type FactoryContributionContext, type WorkbenchContributionRegistry } from '../shell/contributions';
 import { useWorkbenchRuntime } from '../runtime';
 import { useWorkspaceSyncArbitrator } from '../shell/sync-backend';

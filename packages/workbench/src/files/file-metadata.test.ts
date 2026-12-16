@@ -2,7 +2,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import { DemoAdapter } from '../workspace/adapter';
 import { loadFileMetadata, saveFileMetadata, markdownFileMetadata } from './file-metadata';
-import { fileMetadataPath } from '@tano/protocol';
+import { fileMetadataPath } from '@tano.page/protocol';
 beforeEach(() => localStorage.clear());
 it('projects typed document properties and aliases without inventing defaults', () => {
   expect(markdownFileMetadata('abc123', '# Plain')).toEqual({ version: 1, fileId: 'abc123', tags: [], properties: {} });

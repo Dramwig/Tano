@@ -14,7 +14,7 @@ objects.read 查询和复核任务，objects.write 创建和移动，ui 渲染�
 
 ## 给开发者
 
-requires 为上述 SDK 权限，无跨模块依赖。provides 为 `tano.service.kanban.lane`，传入 type 与 properties 返回 lane。使用 @tano/protocol 的计划判定和完成校验。读取旧 task 与可完成 event，创建 event。优先识别 status，兼容旧 kanbanLane。助手 create_task、move_task 需确认，@board 返回当前卡片摘要。AUTP 提供刷新、新建和移动。
+requires 为上述 SDK 权限，无跨模块依赖。provides 为 `tano.service.kanban.lane`，传入 type 与 properties 返回 lane。使用 @tano.page/protocol 的计划判定和完成校验。读取旧 task 与可完成 event，创建 event。优先识别 status，兼容旧 kanbanLane。助手 create_task、move_task 需确认，@board 返回当前卡片摘要。AUTP 提供刷新、新建和移动。
 
 接口的 JSON Schema 见 [manifest.json](manifest.json)。agent.suite 可签出沙箱副本，修改 Worker 后预检、审批并热替换。观察期失败时保留旧版。源文件改动后在仓库根目录执行以下命令。
 

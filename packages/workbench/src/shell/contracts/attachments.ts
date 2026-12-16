@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { WorkspaceCapabilities } from '@tano/editor/runtime';
-import type { ReferenceTarget, TableLayout, Workspace } from '@tano/protocol';
+import type { WorkspaceCapabilities } from '@tano.page/editor/runtime';
+import type { ReferenceTarget, TableLayout, Workspace } from '@tano.page/protocol';
 
 export interface AttachmentService {
   readonly revision?: number;

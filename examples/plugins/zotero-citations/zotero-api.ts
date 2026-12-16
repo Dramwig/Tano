@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import type { PluginConnectionRequest, PluginConnectionResponse } from '@tano/protocol';
+import type { PluginConnectionRequest, PluginConnectionResponse } from '@tano.page/protocol';
 import {
   generateFallbackCitekey,
   normalizeDoi,

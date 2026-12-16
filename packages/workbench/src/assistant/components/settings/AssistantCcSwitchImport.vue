@@ -2,11 +2,11 @@
 import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 
-import { vSurfaceMotion, closeSurfaceDialog } from '@tano/editor/surface-motion';
+import { vSurfaceMotion, closeSurfaceDialog } from '@tano.page/editor/surface-motion';
 import { computed, nextTick, ref } from 'vue';
 import { Download, LoaderCircle } from 'lucide-vue-next';
 import { nativeOpenDialog as open } from '../../../platform/native-bridge';
-import type { AssistantImportCandidate } from '@tano/protocol';
+import type { AssistantImportCandidate } from '@tano.page/protocol';
 import { useAssistantStore } from '../../store';
 import { t } from '../../../i18n/i18n';
 

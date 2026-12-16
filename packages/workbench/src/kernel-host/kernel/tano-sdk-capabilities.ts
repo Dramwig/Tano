@@ -7,7 +7,7 @@ import type {
   ModuleContext,
   ModuleManifest,
   StageReport,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import {
   TANO_DECLARATIVE_CAPABILITIES,
   TANO_EXTRA_RUNTIME_CAPABILITIES,
@@ -19,7 +19,7 @@ import {
   pluginKey,
   pluginRecord,
   pluginText,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 
 export const TANO_RUNTIME_BASE_CAPABILITY = 'tano.runtime' as const;
 

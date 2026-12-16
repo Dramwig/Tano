@@ -6,9 +6,9 @@ import {
   parseAssistantSession,
   parseAssistantAnswers,
   relativeWorkspaceReference,
-} from '@tano/protocol';
-import type { AssistantQuestion, AssistantQuestionAnswer, AssistantUserInput, FileEntry } from '@tano/protocol';
-import type { AssistantActivity, AssistantConnection, AssistantQuotaResult, AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSession, AssistantSkillSummary, AssistantSource, AssistantTranscriptionRequest } from '@tano/protocol';
+} from '@tano.page/protocol';
+import type { AssistantQuestion, AssistantQuestionAnswer, AssistantUserInput, FileEntry } from '@tano.page/protocol';
+import type { AssistantActivity, AssistantConnection, AssistantQuotaResult, AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSession, AssistantSkillSummary, AssistantSource, AssistantTranscriptionRequest } from '@tano.page/protocol';
 import { useWorkspaceStore } from '../stores/workspace';
 import { nativeAttachments } from '../files/attachments';
 import { recordHelpCompleted } from '../help/help-checklist';
@@ -32,7 +32,7 @@ import { createAssistantConnectionActions } from './context/connection-actions';
 import { loadCodingProjectRules, type ManagedDocumentBridge } from './agents/coding-harness';
 import { loadExternalMcpBridge } from './agents/mcp-client';
 import { buildAssistantPluginBridge } from './agents/plugin-bridge-builder';
-import type { AssistantAgentSuiteEvent } from '@tano/protocol';
+import type { AssistantAgentSuiteEvent } from '@tano.page/protocol';
 import { buildAssistantSkillRegistry, listAvailableSkills } from './skills';
 import { buildForkedSession, compactSessionWithLlm, rollbackCodeCheckpoint } from './context/compaction';
 import { memoryRegistry } from './context/memory';
@@ -1380,7 +1380,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
           return result;
         },
         ...(objectContext ? {
-          references: (identity: import('@tano/protocol').ReferenceIdentity) => workspace.assistantReferenceContext(expected, identity),
+          references: (identity: import('@tano.page/protocol').ReferenceIdentity) => workspace.assistantReferenceContext(expected, identity),
           tasks: async (query: import('./tasks').TaskQuery) => {
             if (!structureSnapshot || structureChanged) { structureSnapshot = await workspace.assistantStructures(expected); structureChanged = false; }
             return workspace.assistantTaskQuery(expected, query, structureSnapshot);
@@ -1390,7 +1390,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
               if (!structureSnapshot || structureChanged) { structureSnapshot = await workspace.assistantStructures(expected); structureChanged = false; }
               return { targets: structureSnapshot.targets, relations: structureSnapshot.relations, relationTypes: structureSnapshot.relationTypes };
             },
-            propose: (call: import('@tano/protocol').AssistantToolCall) => workspace.proposeAssistantStructure(expected, reply!.id, call, structureSnapshot),
+            propose: (call: import('@tano.page/protocol').AssistantToolCall) => workspace.proposeAssistantStructure(expected, reply!.id, call, structureSnapshot),
           },
         } : {}),
         lookup: {

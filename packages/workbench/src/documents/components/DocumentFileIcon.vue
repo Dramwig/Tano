@@ -3,7 +3,7 @@ import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 const IntersectionObserver = (window as Window & typeof globalThis).IntersectionObserver;
 import { computed, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue';
-import type { FileEntry } from '@tano/protocol';
+import type { FileEntry } from '@tano.page/protocol';
 import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import ResourceIcon from '../../files/components/ResourceIcon.vue';
 import type { FileIconResource } from '../../file-icons/types';

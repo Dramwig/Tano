@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PluginViewNode } from '@tano/protocol';
+import type { PluginViewNode } from '@tano.page/protocol';
 defineProps<{ node: PluginViewNode; values: Record<string, string>; disabled: boolean }>();
 const emit = defineEmits<{ action: [id: string]; input: [key: string, value: string] }>();
 </script>

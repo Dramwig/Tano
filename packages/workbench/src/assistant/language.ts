@@ -7,4 +7,4 @@ export {
   assistantTaskPrompts,
   formatAssistantText,
   type AssistantPromptOrigin,
-} from '@tano/protocol/assistant-language';
+} from '@tano.page/protocol/assistant-language';

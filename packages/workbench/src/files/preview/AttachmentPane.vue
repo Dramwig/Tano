@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { inject } from 'vue';
-import { fileHandlers, relativeWorkspaceReference, type WorkspacePane } from '@tano/protocol';
+import { fileHandlers, relativeWorkspaceReference, type WorkspacePane } from '@tano.page/protocol';
 import { workbenchDocumentsKey, workbenchShellKey } from '../../shell/workbench-context';
 import type { DocumentTab } from '../../stores/workspace-types';
 import AttachmentPreview from '../components/AttachmentPreview.vue';

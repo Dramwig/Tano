@@ -16,7 +16,7 @@ import { preloadAssistantMarkdownEditor } from '../distro/async-components';
 import { setUiLocale, preloadUiLocale } from '../../i18n/i18n';
 import { assistantTaskPrompts } from '../language';
 import { demoAssistantTransport } from '../transport';
-import type { AssistantTransport } from '@tano/protocol';
+import type { AssistantTransport } from '@tano.page/protocol';
 import { composerEditorOf } from '../composer/composer-editor';
 let app: ReturnType<typeof createApp> | undefined;
 let pinia: ReturnType<typeof createPinia>;
@@ -1030,7 +1030,7 @@ it('inserts dragged desktop files and images inline into the composer', async ()
 
 it('opens keyboard-navigable @ context autocomplete, inserts mention, and mounts context chip', async () => {
   const { workspace, assistant } = await mountEmptyConversation();
-  const { parsePluginManifest } = await import('@tano/protocol');
+  const { parsePluginManifest } = await import('@tano.page/protocol');
   const manifest = parsePluginManifest({
     manifestVersion: 2,
     apiVersion: 1,

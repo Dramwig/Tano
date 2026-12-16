@@ -1,1 +1,1 @@
-export * from '@tano/protocol/agent-identities';
+export * from '@tano.page/protocol/agent-identities';

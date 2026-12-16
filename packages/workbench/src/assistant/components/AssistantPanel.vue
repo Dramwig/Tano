@@ -4,9 +4,9 @@ const windowContext = useWindowContext();
 const { window, document } = windowContext;
 const getComputedStyle = (element: Element, pseudo?: string | null) => window.getComputedStyle(element, pseudo);
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
-import { isElement, isButtonElement } from '@tano/editor/dom-realm';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
-import { MOTION_DURATION, canAnimate, captureList, spring, springEasing } from '@tano/editor/motion';
+import { isElement, isButtonElement } from '@tano.page/editor/dom-realm';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
+import { MOTION_DURATION, canAnimate, captureList, spring, springEasing } from '@tano.page/editor/motion';
 import { animate } from 'motion/mini';
 import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
 import { t, uiLocale } from '../../i18n/i18n';
@@ -15,8 +15,8 @@ import { assistantCopy } from '../language';
 import { computed, defineAsyncComponent, defineComponent, Fragment, getCurrentInstance, h, inject, provide, render as renderVNode, shallowRef, type Component, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { agentInboxKey, type useAgentInboxController } from '../agents/agent-controller';
 import { ArrowDown, ArrowLeft, ArrowUp, AtSign, Brain, Code, Eraser, ExternalLink, File as FileIcon, Flame, FoldVertical, GraduationCap, Info, ListChecks, MessageSquarePlus, Server, Sheet, Target, Wand, Bot, Check, ChevronDown, ChevronRight, ChevronsRight, CircleAlert, Copy, Cpu, createLucideIcon, FilePlus2, FileText, GitBranch, History, LoaderCircle, MessageCircle, MessageCirclePlus, Mic, Minus, MoreHorizontal, Pencil, Plug, Plus, RefreshCw, Reply, Quote, Search, Settings2, Sparkles, Square, SquareSlash, Terminal, Trash2, Undo2, X } from 'lucide-vue-next';
-import { confirmEntryReferenceDrop, droppedEntryReferences, editableDocumentKind, entryReferenceDragType, fileHandlers, isDataTableFilePath, referenceMarkdown } from '@tano/protocol';
-import type { AssistantAttachmentInfo, AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSkillSummary, AssistantSource, ReferenceIdentity } from '@tano/protocol';
+import { confirmEntryReferenceDrop, droppedEntryReferences, editableDocumentKind, entryReferenceDragType, fileHandlers, isDataTableFilePath, referenceMarkdown } from '@tano.page/protocol';
+import type { AssistantAttachmentInfo, AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSkillSummary, AssistantSource, ReferenceIdentity } from '@tano.page/protocol';
 import {
   applySkillSelection,
   detectSkillTrigger,

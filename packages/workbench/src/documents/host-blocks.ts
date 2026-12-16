@@ -1,6 +1,6 @@
 import { shallowReactive } from 'vue';
-import type { ExternalBlockContext, ExternalBlockRenderer } from '@tano/editor/external-decorations';
-import { resolveWorkspaceReference } from '@tano/protocol';
+import type { ExternalBlockContext, ExternalBlockRenderer } from '@tano.page/editor/external-decorations';
+import { resolveWorkspaceReference } from '@tano.page/protocol';
 
 /**
  * Page blocks that render live workspace content. Markdown keeps a plain link:

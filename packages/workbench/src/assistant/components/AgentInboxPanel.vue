@@ -4,7 +4,7 @@ import { Bot, FileText, RotateCcw, ScrollText, Settings2, X } from 'lucide-vue-n
 import { agentInboxKey, type useAgentInboxController } from '../agents/agent-controller';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { t } from '../../i18n/i18n';
-import type { AssistantSession } from '@tano/protocol';
+import type { AssistantSession } from '@tano.page/protocol';
 
 const inbox = inject<ReturnType<typeof useAgentInboxController> | undefined>(agentInboxKey, undefined);
 const workspace = useWorkspaceStore();

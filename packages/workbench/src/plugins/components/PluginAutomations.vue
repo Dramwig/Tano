@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { uiLocale, t } from '../../i18n/i18n';
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import { canonicalPluginJson, parsePluginAutomationJob, type PluginAutomationJob, type PluginAutomationRun } from '@tano/protocol';
+import { canonicalPluginJson, parsePluginAutomationJob, type PluginAutomationJob, type PluginAutomationRun } from '@tano.page/protocol';
 import { useWorkbenchRuntime } from '../../runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { AutomationSubmissions } from '../runtime/automation-submissions';

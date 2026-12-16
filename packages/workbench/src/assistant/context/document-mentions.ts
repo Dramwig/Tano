@@ -1,1 +1,1 @@
-export * from '@tano/editor/document-mentions';
+export * from '@tano.page/editor/document-mentions';

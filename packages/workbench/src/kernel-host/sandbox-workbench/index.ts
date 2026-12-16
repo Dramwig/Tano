@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type {
   CapabilityCaller, ModuleContext, SandboxExecutor, SandboxInstance,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import type { FactoryContributionContext, WorkbenchContributionRegistry } from '../../shell/contributions';
 import { defineComponent, h, watch } from 'vue';
 import {

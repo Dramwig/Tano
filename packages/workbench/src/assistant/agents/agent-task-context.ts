@@ -1,1 +1,1 @@
-export * from '@tano/editor/agent-task-context';
+export * from '@tano.page/editor/agent-task-context';

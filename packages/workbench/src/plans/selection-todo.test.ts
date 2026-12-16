@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { documentLinks } from '@tano/editor/document-links';
+import { documentLinks } from '@tano.page/editor/document-links';
 import { selectionTodoDraft, selectionTodoSession } from './selection-todo';
 import type { ObjectRecord } from '../objects/workspace-objects';
 

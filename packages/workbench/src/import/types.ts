@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { PluginJson } from '@tano/protocol';
+import type { PluginJson } from '@tano.page/protocol';
 import type { ImportIssue, PreparedImport } from './document-import';
 import type { ImportDestination, ImportReceipt } from './workspace-import';
 import type { ImportProviderId } from './account/types';

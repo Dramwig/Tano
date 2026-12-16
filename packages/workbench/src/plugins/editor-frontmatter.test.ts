@@ -6,9 +6,9 @@ import {
   type ExecutablePluginManifest,
   type PluginPackage,
   type Workspace,
-} from '@tano/protocol';
-import { patchFrontmatterMarkdown, readFrontmatterData } from '@tano/protocol/frontmatter';
-import { slashItems } from '@tano/editor/slash-commands';
+} from '@tano.page/protocol';
+import { patchFrontmatterMarkdown, readFrontmatterData } from '@tano.page/protocol/frontmatter';
+import { slashItems } from '@tano.page/editor/slash-commands';
 import { PluginExecutionHost, type PluginRuntimeState } from './host';
 import { PluginPackageCache } from './catalog/packages';
 import { pluginWorkbenchSlashCommands } from './workbench';

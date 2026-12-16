@@ -9,7 +9,7 @@ import type {
   Workspace,
   WriteResult,
   WorkspaceSession,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 
 const fixture = vi.hoisted(() => ({ adapter: null as WorkspaceAdapter | null }));
 import { createWorkspaceObjectsRuntime } from '../objects/runtime';

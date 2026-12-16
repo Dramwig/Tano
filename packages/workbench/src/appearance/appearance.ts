@@ -5,7 +5,7 @@ import {
   type FileIconTheme,
   type LayoutThemeDefinition,
   type ShapeThemeDefinition,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { builtinColors } from './builtin-colors';
 import { applyAppearance, fixedColorMode, parseThemePreference, type ThemePreference } from './theme';
 import type { InstalledObjectPlugin } from '../stores/ports/workspace-plugins-port';

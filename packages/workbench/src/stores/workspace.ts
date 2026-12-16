@@ -7,7 +7,7 @@ import {
   type FileEntry,
   type RecentWorkspace,
   type Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { createWorkspaceAssistantHost } from './ports/workspace-assistant-port';
 import { createWorkspaceDataTableHost } from './ports/workspace-data-table-port';
 import { useDocumentIndex } from '../documents/document-index';

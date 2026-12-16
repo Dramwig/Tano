@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { commentMentionEvents, emptyAgentInbox, parseCommentFile } from '@tano/protocol';
-import type { AgentInboxStorage, CommentFile, MentionEvent } from '@tano/protocol';
+import { commentMentionEvents, emptyAgentInbox, parseCommentFile } from '@tano.page/protocol';
+import type { AgentInboxStorage, CommentFile, MentionEvent } from '@tano.page/protocol';
 import { AgentTaskQueue } from './inbox';
 
 function fixture() {

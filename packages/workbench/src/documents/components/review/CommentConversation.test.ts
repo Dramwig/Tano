@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
 import { createApp, defineComponent, h, nextTick, reactive, ref } from 'vue';
-import type { CommentThread } from '@tano/protocol';
+import type { CommentThread } from '@tano.page/protocol';
 import CommentConversation from './CommentConversation.vue';
 import { createPinia, disposePinia } from 'pinia';
 import { configureWorkbench } from '../../../runtime';

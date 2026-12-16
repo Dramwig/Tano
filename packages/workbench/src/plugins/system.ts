@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { canonicalPluginJson, type PluginPackage, type WorkspacePluginRule } from '@tano/protocol';
+import { canonicalPluginJson, type PluginPackage, type WorkspacePluginRule } from '@tano.page/protocol';
 import {
   distroEntryEnabledByDefault,
   findDistroSandboxModule,

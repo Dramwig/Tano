@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assistantCopy } from '@tano/protocol/assistant-language';
+import { assistantCopy } from '@tano.page/protocol/assistant-language';
 import { composerContextKind, mergeWelcomeStarters, welcomeHeading, welcomeStarters } from './welcome-starters';
 
 const base = { hasSelection: false, fileCount: 0, attachmentCount: 0, hasActiveDocument: false };

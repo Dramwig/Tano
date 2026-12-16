@@ -5,7 +5,7 @@ import {
   tanoServiceCapabilityName,
   validateAgainstPluginJsonSchema,
   type PluginJson,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 
 export const CAPABILITY_BRIDGE_DEFAULT_TIMEOUT_MS = 15_000;
 export const CAPABILITY_BRIDGE_MAX_TIMEOUT_MS = 30_000;

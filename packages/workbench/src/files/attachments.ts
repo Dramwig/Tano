@@ -8,8 +8,8 @@ import {
   relativeWorkspaceReference,
   resolveWorkspaceReference,
   safeRemoteImage,
-} from '@tano/protocol';
-import type { Workspace } from '@tano/protocol';
+} from '@tano.page/protocol';
+import type { Workspace } from '@tano.page/protocol';
 import type { AttachmentService } from '../shell/contracts/attachments';
 
 export type { AttachmentService };

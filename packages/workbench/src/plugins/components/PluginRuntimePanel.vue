@@ -4,7 +4,7 @@ import { ref, watch } from 'vue';
 import { useWorkspaceStore } from '../../stores/workspace';
 import PluginViewNode from './views/PluginViewNode.vue';
 import PluginCustomView from './views/PluginCustomView.vue';
-import type { PluginViewNode as ViewNode } from '@tano/protocol';
+import type { PluginViewNode as ViewNode } from '@tano.page/protocol';
 import type { PluginRuntimeState } from '../host';
 const store = useWorkspaceStore();
 const error = ref('');

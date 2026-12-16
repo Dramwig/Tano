@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { createFeatureGate } from '@tano/protocol/features';
+import { createFeatureGate } from '@tano.page/protocol/features';
 import { features } from '../features';
 import { createWorkspaceLifecycle } from '../stores/workspace-lifecycle';
 import { ref } from 'vue';
-import type { WorkspaceAdapter } from '@tano/protocol';
+import type { WorkspaceAdapter } from '@tano.page/protocol';
 
 describe('SSH remote workspace feature gating and lifecycle guards', () => {
   beforeEach(() => {

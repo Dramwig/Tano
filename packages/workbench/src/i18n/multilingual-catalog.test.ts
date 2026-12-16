@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { loadAssistantLocale } from '@tano/protocol/assistant-language';
+import { loadAssistantLocale } from '@tano.page/protocol/assistant-language';
 import englishMessages from './locales/en-US.json';
 import { localeRegistry } from './locale';
 import { startupCopy } from '../shell/startup-copy';

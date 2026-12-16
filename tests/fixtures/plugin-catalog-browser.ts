@@ -4,7 +4,7 @@ import { configureWorkbench } from '../../packages/workbench/src/runtime';
 import { DemoAdapter } from '../../packages/workbench/src/workspace/adapter';
 import { useWorkspaceStore } from '../../packages/workbench/src/stores/workspace';
 import { createWorkspacePluginsState } from '../../packages/workbench/src/plugins/runtime/workspace-plugins-state';
-import { HttpPluginCatalog } from '@tano/workbench/plugins/catalog';
+import { HttpPluginCatalog } from '@tano.page/workbench/plugins/catalog';
 import PluginDetailPage from '../../packages/workbench/src/plugins/components/center/PluginDetailPage.vue';
 import PluginInstaller from '../../packages/workbench/src/plugins/components/center/PluginInstaller.vue';
 

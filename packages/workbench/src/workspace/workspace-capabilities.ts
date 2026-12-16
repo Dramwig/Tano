@@ -1,6 +1,6 @@
-import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano/protocol';
-import { capabilityPath, defaultCapabilities, parseCapabilities } from '@tano/editor/runtime';
-import type { WorkspaceCapabilities } from '@tano/editor/runtime';
+import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano.page/protocol';
+import { capabilityPath, defaultCapabilities, parseCapabilities } from '@tano.page/editor/runtime';
+import type { WorkspaceCapabilities } from '@tano.page/editor/runtime';
 import type { CapabilityPatch } from '../shell/contracts/workspace-settings';
 
 export type { CapabilityPatch };

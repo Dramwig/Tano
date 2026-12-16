@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Pinia } from 'pinia';
-import type { PluginJson } from '@tano/protocol';
+import type { PluginJson } from '@tano.page/protocol';
 import { t } from '../i18n/i18n';
 import { loadingComponent } from '../shell/loading-component';
 import { useTrustedAssistantTools } from '../shell/contributions/assistant-tools';

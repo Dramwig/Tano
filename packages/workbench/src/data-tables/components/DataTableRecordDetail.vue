@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Copy, Trash2, X } from 'lucide-vue-next';
-import type { DataRow, DataTable, DataValue, FileEntry } from '@tano/protocol';
+import type { DataRow, DataTable, DataValue, FileEntry } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 import DataTableCell from './DataTableCell.vue';
 

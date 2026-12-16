@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, ref, nextTick, type App } from 'vue';
 import { createPinia } from 'pinia';
-import type { FileEntry, WorkspaceAdapter } from '@tano/protocol';
+import type { FileEntry, WorkspaceAdapter } from '@tano.page/protocol';
 import { configureWorkbench } from '../../runtime';
 import AttachmentPreview from './AttachmentPreview.vue';
 import { nativeAttachments } from '../attachments';

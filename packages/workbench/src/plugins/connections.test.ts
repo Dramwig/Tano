@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
-import { parsePluginPackage, type PluginConnectionProvider } from '@tano/protocol';
+import { parsePluginPackage, type PluginConnectionProvider } from '@tano.page/protocol';
 import { PluginExecutionHost } from './host';
 import { PluginPackageCache } from './catalog/packages';
 import type { LegacyMockPluginSandboxFactory as PluginSandboxFactory } from './kernel/plugin-sandbox-executor';

@@ -6,7 +6,7 @@ import {
   validatePluginSettingsAgainstSchema,
   type PluginManifest,
   type PluginMode,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import type { PluginChange } from './workspace-plugins';
 import { bundledPluginCatalog, type PluginCatalogEntry } from './catalog/plugin-catalog';
 import { hasHighRiskPluginCapabilities } from './catalog/plugin-permissions';

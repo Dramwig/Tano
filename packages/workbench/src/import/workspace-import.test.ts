@@ -83,7 +83,7 @@ it('writes nested paths directly for online workspaces with virtual folders', as
     refresh: async () => ({ id: 'web', name: '在线', path: '', readOnly: false, files: [] }),
     createFolder,
     create,
-  } as unknown as import('@tano/protocol').WorkspaceAdapter;
+  } as unknown as import('@tano.page/protocol').WorkspaceAdapter;
   const receipt = await writeWorkspaceImport(adapter, prepared, 'Import', 'web');
   expect(createFolder).not.toHaveBeenCalled();
   expect(create.mock.calls.map(([path]) => path)).toEqual(['Import/A.md', 'Import/folder/B.md']);

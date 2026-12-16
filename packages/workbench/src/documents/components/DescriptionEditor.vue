@@ -5,9 +5,9 @@ const { window, document } = useWindowContext();
 import { t } from '../../i18n/i18n';
 import { computed, getCurrentInstance, nextTick, ref, watch } from 'vue';
 import { Check, FileText, Link2, Pencil, X } from 'lucide-vue-next';
-import MarkdownEditor from '@tano/editor';
-import { referenceCandidates, referenceMarkdown } from '@tano/protocol';
-import type { ReferenceIdentity, ReferenceTarget } from '@tano/protocol';
+import MarkdownEditor from '@tano.page/editor';
+import { referenceCandidates, referenceMarkdown } from '@tano.page/protocol';
+import type { ReferenceIdentity, ReferenceTarget } from '@tano.page/protocol';
 
 const props = defineProps<{ modelValue: string; disabled?: boolean; targets: readonly ReferenceTarget[]; preview?: boolean }>();
 const emit = defineEmits<{ 'update:modelValue': [value: string]; openReference: [identity: ReferenceIdentity]; openLink: [reference: string]; openWikiLink: [target: string] }>();

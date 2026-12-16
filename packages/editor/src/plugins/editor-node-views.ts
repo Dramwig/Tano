@@ -6,7 +6,7 @@ import {
   defaultTableColumnWidth,
   type ReferenceIdentity,
   type ReferenceTarget,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { setSurfaceVisible } from '../primitives/surface-motion';
 import { renderHtml } from '../views/previews/html-render';
 import { mathView } from '../markdown/extensions/math';

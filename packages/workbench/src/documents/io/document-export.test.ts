@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
 import { cleanExportContent, exportFilename, exportPageSlices, renderDocumentExport } from './document-export';
-import { defaultCapabilities } from '@tano/editor/runtime';
+import { defaultCapabilities } from '@tano.page/editor/runtime';
 
 it('preserves the exact Markdown snapshot and the original Markdown extension', async () => {
   const content = '---\r\ntitle: 标题\r\n---\r\n# 原文\r\n\r\n:::unknown\r\n';

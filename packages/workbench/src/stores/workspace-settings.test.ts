@@ -6,8 +6,8 @@ import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench } from '../runtime';
 import { useWorkspaceStore } from './workspace';
 import { defaultWorkspaceSettings, saveWorkspaceSettingsPatch } from '../workspace/workspace-settings';
-import { workspaceSettingsPath } from '@tano/protocol';
-import type { WorkspaceAdapter } from '@tano/protocol';
+import { workspaceSettingsPath } from '@tano.page/protocol';
+import type { WorkspaceAdapter } from '@tano.page/protocol';
 
 let pinia: ReturnType<typeof createPinia>;
 let store: ReturnType<typeof useWorkspaceStore>;

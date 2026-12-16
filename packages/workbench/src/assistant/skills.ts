@@ -7,7 +7,7 @@ import {
   type AssistantSkillRegistry,
   type AssistantSkillSummary,
   type PluginAssistantSkillDefinition,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import type { InstalledObjectPlugin } from '../plugins/workspace-plugins';
 
 export interface SkillTrigger {

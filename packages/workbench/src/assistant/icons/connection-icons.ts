@@ -1,4 +1,4 @@
-import type { AssistantConnection } from '@tano/protocol';
+import type { AssistantConnection } from '@tano.page/protocol';
 import { connectionBrandIcons } from './connection-brand-icons';
 import { agentIconOptions } from './agent-icons';
 import { legacyColorfulIcons } from './legacy-color-agent-icons';

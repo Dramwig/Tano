@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '../../../i18n/i18n';
 import { Check, LoaderCircle, MoreHorizontal } from 'lucide-vue-next';
-import type { PluginManifest } from '@tano/protocol';
+import type { PluginManifest } from '@tano.page/protocol';
 import type { PluginInstallScope } from '../../workspace-plugins';
 import PluginIcon from '../PluginIcon.vue';
 

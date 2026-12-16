@@ -2,7 +2,7 @@
 import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t, uiLocale } from '../../../i18n/i18n';
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import {

@@ -2,9 +2,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, nextTick, reactive } from 'vue';
 import { createPinia } from 'pinia';
-import * as headless from '@tano/editor/headless';
-import { makeCommentAnchor } from '@tano/editor/comment-anchors';
-import type { CommentAnchor } from '@tano/protocol';
+import * as headless from '@tano.page/editor/headless';
+import { makeCommentAnchor } from '@tano.page/editor/comment-anchors';
+import type { CommentAnchor } from '@tano.page/protocol';
 import { DemoAdapter, sha256 } from '../../../workspace/adapter';
 import { configureWorkbench } from '../../../runtime';
 import { loadCommentFile, saveCommentChange } from '../../../workspace/workspace-comments';

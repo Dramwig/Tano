@@ -1,4 +1,4 @@
-import type { ReferenceTarget } from '@tano/protocol';
+import type { ReferenceTarget } from '@tano.page/protocol';
 import { recordHelpDocumentEdit } from './help-checklist';
 
 /** Keep each accepted transition: adding then removing syntax still counts as use. */

@@ -1,8 +1,8 @@
 import { reactive } from 'vue';
-import { dataEvaluator, dataViewRows, dataValueText } from '@tano/protocol';
-export { canonicalFormula, displayFormula, dataEvaluator, dataViewRows, dataValueText, aggregateData } from '@tano/protocol';
-export type { CellResult } from '@tano/protocol';
-import { dataFieldTypes, parseDataTable, validDataValue } from '@tano/protocol';
+import { dataEvaluator, dataViewRows, dataValueText } from '@tano.page/protocol';
+export { canonicalFormula, displayFormula, dataEvaluator, dataViewRows, dataValueText, aggregateData } from '@tano.page/protocol';
+export type { CellResult } from '@tano.page/protocol';
+import { dataFieldTypes, parseDataTable, validDataValue } from '@tano.page/protocol';
 import type {
   DataAggregate,
   DataField,
@@ -10,7 +10,7 @@ import type {
   DataTable,
   DataValue,
   DataView,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 
 /** Shared reactive map of active viewId per data-table fileId (used by DataTablePage and AUTP). */
 export const activeTableViewIds = reactive<Record<string, string>>({});

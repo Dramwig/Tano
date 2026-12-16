@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { AssistantSource } from '@tano/protocol';
+import type { AssistantSource } from '@tano.page/protocol';
 
 /** Saved offsets disambiguate repeated text; relocated quotes must be unique. */
 export function assistantSourceRange(content: string, selection: AssistantSource['selection']) {

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-import { SANDBOX_LIMITS, type CapabilityCaller } from '@tano/kernel';
+import { SANDBOX_LIMITS, type CapabilityCaller } from '@tano.page/kernel';
 import type { Pinia } from 'pinia';
 import { watch } from 'vue';
-import { isDataTableFilePath, parseAssistantAnswers, type AssistantProposal } from '@tano/protocol';
+import { isDataTableFilePath, parseAssistantAnswers, type AssistantProposal } from '@tano.page/protocol';
 import { CONVERSATION_WINDOW, isViewState, type ConversationMention, type ConversationIntents,
-  type ConversationMessage, type ConversationSnapshot, type ConversationPatch } from '@tano/protocol/assistant-conversation';
+  type ConversationMessage, type ConversationSnapshot, type ConversationPatch } from '@tano.page/protocol/assistant-conversation';
 import { t, uiLocale } from '../../i18n/i18n';
 import { useWorkbenchRuntime, resolveAssistantExtension } from '../../runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -31,10 +31,10 @@ export function createConversationSession(pinia: Pinia, chrome: ConversationChro
     return p.kind === 'edit' || (p.kind === 'create' && !isDataTableFilePath(p.path));
   }
   let revision = 0;
-  let renderer: Awaited<ReturnType<typeof import('@tano/editor/headless').createHeadlessMarkdown>> | undefined;
+  let renderer: Awaited<ReturnType<typeof import('@tano.page/editor/headless').createHeadlessMarkdown>> | undefined;
   const rendered = new Map<string, string>();
   async function prepare() {
-    renderer ??= await (await import('@tano/editor/headless')).createHeadlessMarkdown();
+    renderer ??= await (await import('@tano.page/editor/headless')).createHeadlessMarkdown();
   }
   function render(text: string) {
     const cached = rendered.get(text);

@@ -3,8 +3,8 @@
 import { provideTanoSdkCapabilities, tanoSdkCapabilityNames } from '../../kernel-host/kernel/tano-sdk-capabilities';
 import { runInNewContext } from 'node:vm';
 import { expect, it, vi } from 'vitest';
-import { createKernel, KERNEL_ABI_VERSION, type ModuleVersion, type SandboxExecutor } from '@tano/kernel';
-import { parsePluginPackage } from '@tano/protocol';
+import { createKernel, KERNEL_ABI_VERSION, type ModuleVersion, type SandboxExecutor } from '@tano.page/kernel';
+import { parsePluginPackage } from '@tano.page/protocol';
 import { findDistroSandboxModule } from '../../kernel-host/factory/distro-manifest';
 import { convertPluginToKernelSandboxPackage } from '../runtime/kernel-plugin-bridge';
 

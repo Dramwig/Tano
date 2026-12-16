@@ -1,9 +1,9 @@
 import { getActivePinia } from 'pinia';
 import type { Pinia } from 'pinia';
 import type { Component } from 'vue';
-import type { WorkspaceAdapter, AssistantTransport, WorkspaceObject, Workspace, FileEntry, SettingsGroupId } from '@tano/protocol';
-import type { EditorExtension } from '@tano/editor/extension';
-import type { CommentAuthor } from '@tano/protocol/workspace-comments';
+import type { WorkspaceAdapter, AssistantTransport, WorkspaceObject, Workspace, FileEntry, SettingsGroupId } from '@tano.page/protocol';
+import type { EditorExtension } from '@tano.page/editor/extension';
+import type { CommentAuthor } from '@tano.page/protocol/workspace-comments';
 import type { AttachmentService, DocumentSyncStatus } from './shell/contracts/attachments';
 import type { ImportAccountHost, ObjectStorage } from './shell/contracts/workbench-session';
 import type { SettingsPageId } from './settings/settings-window';
@@ -104,8 +104,8 @@ export interface WorkbenchAssistantToolExecutionContext {
   signal: AbortSignal;
 }
 export type WorkbenchAssistantToolExecutionResult =
-  | { kind: 'result'; data: unknown; attachments?: import('@tano/protocol').AssistantMediaAttachment[] }
-  | { kind: 'proposal'; proposal: import('@tano/protocol').AssistantProposal };
+  | { kind: 'result'; data: unknown; attachments?: import('@tano.page/protocol').AssistantMediaAttachment[] }
+  | { kind: 'proposal'; proposal: import('@tano.page/protocol').AssistantProposal };
 export interface WorkbenchAssistantStarter {
   id: string;
   label: string;
@@ -132,7 +132,7 @@ export interface WorkbenchAssistantExtension {
     workspaceReadOnly: boolean;
     inline: boolean;
     background: boolean;
-  }): NonNullable<import('@tano/protocol').AssistantRequest['tools']>;
+  }): NonNullable<import('@tano.page/protocol').AssistantRequest['tools']>;
   toolLabel?(name: string): string | undefined;
   promptHints?(context: { workspaceReadOnly: boolean }): string[];
   executeTool(
@@ -141,13 +141,13 @@ export interface WorkbenchAssistantExtension {
     context: WorkbenchAssistantToolExecutionContext,
   ): Promise<WorkbenchAssistantToolExecutionResult | undefined>;
   applyProposal?(
-    proposal: import('@tano/protocol').AssistantProposal,
+    proposal: import('@tano.page/protocol').AssistantProposal,
     parsedArgs: Record<string, unknown>,
   ): Promise<{ before?: string; after: string; hash: string; fileId: string; undoSnapshot?: string } | undefined>;
-  canUndoProposal?(proposal: import('@tano/protocol').AssistantProposal): boolean;
-  undoProposal?(proposal: import('@tano/protocol').AssistantProposal): Promise<boolean>;
+  canUndoProposal?(proposal: import('@tano.page/protocol').AssistantProposal): boolean;
+  undoProposal?(proposal: import('@tano.page/protocol').AssistantProposal): Promise<boolean>;
   proposalCard?(
-    proposal: import('@tano/protocol').AssistantProposal,
+    proposal: import('@tano.page/protocol').AssistantProposal,
   ): WorkbenchAssistantProposalCardDescriptor | undefined;
   starters?(context: { demo: boolean }): readonly WorkbenchAssistantStarter[];
   capabilitySummary?(context: {

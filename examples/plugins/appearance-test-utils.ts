@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { canonicalPluginJson, parsePluginPackage, parsePluginAppearance } from '@tano/protocol';
+import { canonicalPluginJson, parsePluginPackage, parsePluginAppearance } from '@tano.page/protocol';
 
 export function appearancePackage(id: string) {
   const path = 'examples/plugins/' + id;

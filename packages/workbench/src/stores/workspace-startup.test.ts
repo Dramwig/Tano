@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { RecentWorkspace } from '@tano/protocol';
+import type { RecentWorkspace } from '@tano.page/protocol';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench } from '../runtime';

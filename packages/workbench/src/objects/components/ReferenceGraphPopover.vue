@@ -2,7 +2,7 @@
 import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
 import { t } from '../../i18n/i18n';
 import {
@@ -17,8 +17,8 @@ import {
   watch,
 } from 'vue';
 import { Focus, GitFork, Grip, Minus, Plus, Settings2, X } from 'lucide-vue-next';
-import { referenceKey } from '@tano/protocol';
-import type { ReferenceIdentity } from '@tano/protocol';
+import { referenceKey } from '@tano.page/protocol';
+import type { ReferenceIdentity } from '@tano.page/protocol';
 import { useWorkspaceStore } from '../../stores/workspace';
 import type { ReferenceContext } from '../content-references';
 import { nodeRadius } from '../graph-layout';

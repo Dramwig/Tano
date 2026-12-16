@@ -1,1 +1,1 @@
-export { mergeDescription } from '@tano/editor/workspace-objects';
+export { mergeDescription } from '@tano.page/editor/workspace-objects';

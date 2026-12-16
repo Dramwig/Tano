@@ -3,4 +3,4 @@ export {
   referenceContext,
   type ContentReference,
   type ReferenceContext,
-} from '@tano/editor/content-references';
+} from '@tano.page/editor/content-references';

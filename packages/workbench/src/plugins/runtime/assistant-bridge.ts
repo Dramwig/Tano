@@ -13,13 +13,13 @@ import {
   type PluginAssistantContextProviderDefinition,
   type PluginAssistantToolDefinition,
   type PluginJson,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import {
   PLUGIN_UNTRUSTED_END,
   PLUGIN_UNTRUSTED_START,
   sanitizePluginBoundaryText,
   wrapUntrustedPluginData,
-} from '@tano/protocol/untrusted-data';
+} from '@tano.page/protocol/untrusted-data';
 import { AssistantStream } from '../../assistant/engine';
 import type { PluginRuntimeState } from '../host';
 import type { InstalledObjectPlugin } from '../workspace-plugins';

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '../../i18n/i18n';
 import { computed, onScopeDispose, ref, watch } from 'vue';
-import { pluginConnectionMethods, type PluginConnection, type PluginConnectionAuthentication, type PluginConnectionMethod } from '@tano/protocol';
+import { pluginConnectionMethods, type PluginConnection, type PluginConnectionAuthentication, type PluginConnectionMethod } from '@tano.page/protocol';
 import { useWorkspaceStore } from '../../stores/workspace';
 import PluginOAuthConnection from './PluginOAuthConnection.vue';
 const store = useWorkspaceStore();

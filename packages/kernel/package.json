@@ -1,5 +1,5 @@
 {
-  "name": "@tano/kernel",
+  "name": "@tano.page/kernel",
   "version": "0.20.0",
   "private": true,
   "type": "module",

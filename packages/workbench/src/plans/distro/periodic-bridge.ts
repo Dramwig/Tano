@@ -152,7 +152,7 @@ export function attachPlansPeriodicBridge(
             payload && typeof payload === 'object' && !Array.isArray(payload) && typeof payload.date === 'string'
               ? payload.date
               : '';
-          return queryPlansAgendaForDate(plans, date) as unknown as import('@tano/protocol').PluginJson;
+          return queryPlansAgendaForDate(plans, date) as unknown as import('@tano.page/protocol').PluginJson;
         },
       },
     },

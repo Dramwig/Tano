@@ -2,12 +2,12 @@
 import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 
-import { isKeyboardEvent, isNode, isHTMLElement } from '@tano/editor/dom-realm';
-import { vSurfaceMotion, closeSurfaceDialog } from '@tano/editor/surface-motion';
+import { isKeyboardEvent, isNode, isHTMLElement } from '@tano.page/editor/dom-realm';
+import { vSurfaceMotion, closeSurfaceDialog } from '@tano.page/editor/surface-motion';
 import { uiLocale, t } from '../../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue';
 import { Bot, Copy, Save, ChevronDown, Eye, EyeOff, Gauge, LoaderCircle, MoreHorizontal, Pencil, Plus, Settings2, Trash2, TriangleAlert, Wifi } from 'lucide-vue-next';
-import type { AssistantConnection, AssistantExecutionTarget } from '@tano/protocol';
+import type { AssistantConnection, AssistantExecutionTarget } from '@tano.page/protocol';
 import { isFeatureEnabled } from '../../../features';
 import { mobile } from '../../../platform/platform';
 import { useSshStore } from '../../../ssh/store';

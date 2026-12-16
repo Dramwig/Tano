@@ -6,7 +6,7 @@ import {
   workspacePluginPath,
   type PluginManifest,
   type PluginPackage,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { DemoAdapter } from '../workspace/adapter';
 import { documentOverviewPlugin } from './example';
 import { WorkspacePluginHost } from './workspace-plugins';

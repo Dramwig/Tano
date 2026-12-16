@@ -7,7 +7,7 @@ import {
   type ConflictChoice,
   type ConflictHunkSegment,
   type ConflictSegment,
-} from '@tano/markdown';
+} from '@tano.page/markdown';
 import { t } from '../../../i18n/i18n';
 
 const props = withDefaults(

@@ -1,5 +1,5 @@
-import { dataFieldTypes, referenceTypeLabel, objectTypeRegistry } from '@tano/protocol';
-import type { DataFieldType } from '@tano/protocol';
+import { dataFieldTypes, referenceTypeLabel, objectTypeRegistry } from '@tano.page/protocol';
+import type { DataFieldType } from '@tano.page/protocol';
 import { t } from './i18n';
 
 /** Presentation wrappers keep shared schema labels and saved values unchanged. */

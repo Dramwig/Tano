@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-import type { PluginEditorDecoration } from '@tano/workbench/plugin-sdk';
+import type { PluginEditorDecoration } from '@tano.page/workbench/plugin-sdk';
 import type { CslItem } from './model';
 
 export const BIBLIOGRAPHY_START_MARKER = '<!-- tano:bibliography -->';

@@ -1,1 +1,1 @@
-export { resolveWikiLink } from '@tano/editor/content-references';
+export { resolveWikiLink } from '@tano.page/editor/content-references';

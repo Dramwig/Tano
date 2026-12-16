@@ -1,7 +1,7 @@
 import { Document, isMap, isScalar } from 'yaml';
-import { frontmatterDocument, type FrontmatterValueKind } from '@tano/protocol/frontmatter';
-export { frontmatterProperties, frontmatterValue } from '@tano/protocol/frontmatter';
-export type { FrontmatterProperty, FrontmatterValueKind } from '@tano/protocol/frontmatter';
+import { frontmatterDocument, type FrontmatterValueKind } from '@tano.page/protocol/frontmatter';
+export { frontmatterProperties, frontmatterValue } from '@tano.page/protocol/frontmatter';
+export type { FrontmatterProperty, FrontmatterValueKind } from '@tano.page/protocol/frontmatter';
 import { splitFrontmatter } from '../syntax';
 
 function parseEditedValue(kind: FrontmatterValueKind, input: string): unknown {

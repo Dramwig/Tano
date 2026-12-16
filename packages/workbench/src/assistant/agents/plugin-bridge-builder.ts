@@ -1,4 +1,4 @@
-import type { AssistantRequest, AssistantToolCall } from '@tano/protocol';
+import type { AssistantRequest, AssistantToolCall } from '@tano.page/protocol';
 import type { AssistantDeferredToolGroup } from '../engine';
 import { memoryRegistry } from '../context/memory';
 import {

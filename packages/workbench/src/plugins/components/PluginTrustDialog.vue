@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ShieldAlert, ShieldCheck } from 'lucide-vue-next';
-import { summarizeUnifiedModuleManifest, type PluginManifest } from '@tano/protocol';
+import { summarizeUnifiedModuleManifest, type PluginManifest } from '@tano.page/protocol';
 import type { PluginInstallScope } from '../workspace-plugins';
 import { t } from '../../i18n/i18n';
 import {

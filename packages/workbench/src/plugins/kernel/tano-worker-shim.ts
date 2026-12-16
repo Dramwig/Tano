@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ModuleManifest } from '@tano/kernel';
+import type { ModuleManifest } from '@tano.page/kernel';
 import { tanoPluginDispatchCapability } from './capability-map';
 
 /**
- * Generates a classic Worker compatibility wrapper that runs inside `@tano/kernel`'s
+ * Generates a classic Worker compatibility wrapper that runs inside `@tano.page/kernel`'s
  * `createKernelWorkerPrelude` environment (`globalThis.kernel`) and exposes the exact
  * legacy Plugin V2 `tano.*` global API shape without modifying plugin author code.
  *
- * Lifecycle (two-phase so `@tano/kernel` candidate staging never blocks plugin activation writes):
+ * Lifecycle (two-phase so `@tano.page/kernel` candidate staging never blocks plugin activation writes):
  * 1. Top-level script defines `globalThis.tano`, bridges `console.*`, registers the kernel
  *    dispatch provider `tano.plugin.dispatch.<id>`, and completes immediately so `ready` fires.
- * 2. After `@tano/kernel` commits the module (`phase === 'active'`), the host invokes
+ * 2. After `@tano.page/kernel` commits the module (`phase === 'active'`), the host invokes
  *    `dispatch.activate()` which executes the unmodified Plugin V2 `pluginSource`.
  */
 export function createTanoWorkerCompatSource(

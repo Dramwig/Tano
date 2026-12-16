@@ -1,4 +1,4 @@
-import type { WorkspaceLayout, WorkspacePane } from '@tano/protocol';
+import type { WorkspaceLayout, WorkspacePane } from '@tano.page/protocol';
 
 export type DockSide = 'center' | 'left' | 'right' | 'top' | 'bottom';
 export interface PaneDrop { paneId: string; side: DockSide; index?: number }

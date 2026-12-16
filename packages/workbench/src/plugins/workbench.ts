@@ -1,4 +1,4 @@
-import { isElement } from '@tano/editor/dom-realm';
+import { isElement } from '@tano.page/editor/dom-realm';
 import {
   isDataTableFilePath,
   isWorkspaceInternalPath,
@@ -13,7 +13,7 @@ import {
   type PluginStatusBarItem,
   type PluginUiBundle,
   type PluginViewDefinition,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import type { InstalledObjectPlugin } from './workspace-plugins';
 import type { PluginRuntimeState } from './host';
 import { shortcutBindingFromEvent, shortcutKeys, shortcutDefinitions, type ShortcutBindings } from '../shell/navigation/shortcuts';

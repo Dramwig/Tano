@@ -1,5 +1,5 @@
 import type { ComputedRef, InjectionKey } from 'vue';
-import type { EditorPreferences, WorkspaceCapabilities } from '@tano/editor/runtime';
+import type { EditorPreferences, WorkspaceCapabilities } from '@tano.page/editor/runtime';
 import type { AppearanceSelection, AppearanceSnapshot } from '../../appearance/appearance';
 import type { SplitFontSettings, VisualFontChoice } from '../../appearance/editor-font';
 import type { PluginInteraction, PluginSettingsPage } from '../../stores/ports/workspace-plugins-port';

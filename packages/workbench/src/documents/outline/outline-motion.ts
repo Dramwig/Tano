@@ -1,4 +1,4 @@
-import { ownerWindow, isHTMLElement } from '@tano/editor/dom-realm';
+import { ownerWindow, isHTMLElement } from '@tano.page/editor/dom-realm';
 import { animate } from 'motion/mini';
 import type { ObjectDirective } from 'vue';
 

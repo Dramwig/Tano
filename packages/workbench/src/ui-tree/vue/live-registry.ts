@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { isRef } from 'vue';
-import type { UiActionDescriptor, UiStatePrimitive, UiTreeNode } from '@tano/protocol/ui-tree';
+import type { UiActionDescriptor, UiStatePrimitive, UiTreeNode } from '@tano.page/protocol/ui-tree';
 import type { UiTreeActionResult } from '../registry';
 import {
   AUTP_NODE_ATTR,

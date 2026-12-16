@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AssistantRequest, AssistantSource, AssistantTransport } from '@tano/protocol';
+import type { AssistantRequest, AssistantSource, AssistantTransport } from '@tano.page/protocol';
 import { runAssistant } from './engine';
 import { editDocumentRules } from './context/tool-rules';
 import { assistantTaskPrompts, assistantLanguagePolicy, assistantSourceSeparator } from './language';

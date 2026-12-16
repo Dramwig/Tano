@@ -4,13 +4,13 @@ import {
   parseSandboxPackage,
   type ModuleOrigin,
   type SandboxedModulePackage,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import {
   canonicalPluginJson,
   parsePluginPackage,
   type PluginManifest,
   type PluginPackage,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 
 export type DistroSandboxPackageFormat = 'plugin-v2' | 'kernel-sandbox';
 
@@ -131,7 +131,7 @@ export interface CreateKernelDistroLoaderOptions {
 }
 
 /**
- * Creates a lazy `@tano/kernel` sandbox package loader for a factory sandboxed distribution
+ * Creates a lazy `@tano.page/kernel` sandbox package loader for a factory sandboxed distribution
  * module (such as `agent.chat`). Computes and locks the SHA-256 digest of canonical package bytes.
  */
 export function createKernelDistroSandboxLoader(

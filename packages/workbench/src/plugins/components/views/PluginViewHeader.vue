@@ -4,12 +4,12 @@ const { window, document } = useWindowContext();
 const requestAnimationFrame = (callback: FrameRequestCallback) => window.requestAnimationFrame(callback);
 const cancelAnimationFrame = (id: number) => window.cancelAnimationFrame(id);
 import { t } from '../../../i18n/i18n';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { FolderOpen, ChevronLeft, ChevronRight, Minus, Plus, Maximize, Info, MoreHorizontal } from 'lucide-vue-next';
 import type { PluginRuntimeState } from '../../host';
 import type { PluginInteraction, PluginWorkbenchView } from '../../workbench';
-import type { PluginJson } from '@tano/protocol';
+import type { PluginJson } from '@tano.page/protocol';
 
 const props = defineProps<{ view: PluginWorkbenchView; workspaceId: string; runtime?: PluginRuntimeState;
   execute: (interaction: PluginInteraction) => Promise<void> }>();

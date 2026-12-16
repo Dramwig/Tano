@@ -1,4 +1,4 @@
-import { MOTION_DURATION, spring } from '@tano/editor/motion';
+import { MOTION_DURATION, spring } from '@tano.page/editor/motion';
 
 function reducedMotion(element: Element) {
   return element.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;

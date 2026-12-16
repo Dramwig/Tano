@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { documentLinks } from '@tano/editor/document-links';
-import type { FileEntry, WorkspaceRelation } from '@tano/protocol';
+import { documentLinks } from '@tano.page/editor/document-links';
+import type { FileEntry, WorkspaceRelation } from '@tano.page/protocol';
 import { buildDocumentGraph } from './document-graph';
 
 const file = (id: string, path: string): FileEntry => ({

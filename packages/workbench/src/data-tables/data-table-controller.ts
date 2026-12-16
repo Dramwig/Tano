@@ -7,8 +7,8 @@ import {
   newDataTablePath,
   newShortId,
   parseDataTable,
-} from '@tano/protocol';
-import type { DataTable, Workspace, WorkspaceAdapter, WorkspaceSession } from '@tano/protocol';
+} from '@tano.page/protocol';
+import type { DataTable, Workspace, WorkspaceAdapter, WorkspaceSession } from '@tano.page/protocol';
 import { copyTable, newDataTable } from './data-tables';
 import { loadDataTables, mergeDataTable, saveDataTable } from './workspace-data-tables';
 import type { DataTableRecord } from './workspace-data-tables';

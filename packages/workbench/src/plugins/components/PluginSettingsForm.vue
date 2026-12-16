@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { resolvePluginSettingsWithDefaults, type PluginSettingField } from '@tano/protocol';
+import { resolvePluginSettingsWithDefaults, type PluginSettingField } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 
 const props = defineProps<{

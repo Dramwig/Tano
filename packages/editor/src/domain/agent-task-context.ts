@@ -1,5 +1,5 @@
-import type { AgentTask } from '@tano/protocol';
-import { loadCommentFile, saveCommentChange, type CommentStorage } from '@tano/protocol/workspace-comments';
+import type { AgentTask } from '@tano.page/protocol';
+import { loadCommentFile, saveCommentChange, type CommentStorage } from '@tano.page/protocol/workspace-comments';
 import { createHeadlessMarkdown } from '../core/headless';
 
 export async function agentTaskPrompt(task: AgentTask, name: string, adapter: CommentStorage) {

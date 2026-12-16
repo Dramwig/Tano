@@ -1,4 +1,4 @@
-import { loadAssistantLocale } from '@tano/protocol/assistant-language';
+import { loadAssistantLocale } from '@tano.page/protocol/assistant-language';
 
 /** One registration per language, including small recovery copy and lazy catalogs. */
 export const localeRegistry = [

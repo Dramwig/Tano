@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { AssistantMessage, AssistantProposal } from '@tano/protocol';
+import type { AssistantMessage, AssistantProposal } from '@tano.page/protocol';
 import { inlineAssistantResult } from './inline-result';
 
 const reply = (extra: Partial<AssistantMessage> = {}): AssistantMessage => ({

@@ -1,4 +1,4 @@
-import type { TanoPluginApi } from '@tano/workbench/plugin-sdk';
+import type { TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 
 export default async function activate(tano: TanoPluginApi) {
   let generation = 0;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Pinia } from 'pinia';
-import { UiTreeError, type UiTreeNode } from '@tano/protocol/ui-tree';
+import { UiTreeError, type UiTreeNode } from '@tano.page/protocol/ui-tree';
 import { useWorkspaceSyncArbitrator } from '../shell/sync-backend';
 import type { UiTreeSubtreeProvider } from '../ui-tree/registry';
 import { useWorkspaceStore } from '../stores/workspace';

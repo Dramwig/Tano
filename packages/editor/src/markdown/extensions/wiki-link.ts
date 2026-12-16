@@ -1,4 +1,4 @@
-import { parseReferenceUrl } from '@tano/protocol';
+import { parseReferenceUrl } from '@tano.page/protocol';
 import { $inputRule, $nodeSchema, $remark } from '@milkdown/kit/utils';
 import { markdownPolicy } from '../../core/runtime';
 import { InputRule } from '@milkdown/kit/prose/inputrules';

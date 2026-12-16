@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import type { App } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
-import type { Workspace } from '@tano/protocol';
+import type { Workspace } from '@tano.page/protocol';
 
 const workspaceState = reactive<{
   workspace: Workspace | null;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { sourceSpacingPositions } from '@tano/editor/source-highlight';
+import { sourceSpacingPositions } from '@tano.page/editor/source-highlight';
 import { t } from '../../../i18n/i18n';
 import { useWindowContext } from '../../../windows/context';
 

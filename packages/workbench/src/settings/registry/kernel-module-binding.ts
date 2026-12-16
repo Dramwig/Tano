@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { CapabilityConfig, Disposer } from '@tano/kernel';
+import type { CapabilityConfig, Disposer } from '@tano.page/kernel';
 import {
   parsePluginManifest,
   pluginRecord,
@@ -7,7 +7,7 @@ import {
   type ExecutablePluginManifest,
   type PluginSettingField,
   type SettingScope,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { isFeatureEnabled } from '../../features';
 import type { WorkbenchContributionRegistry } from '../../shell/contributions';
 import {

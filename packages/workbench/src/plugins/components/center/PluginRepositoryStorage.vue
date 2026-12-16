@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '../../../i18n/i18n';
 import { computed, ref, watch } from 'vue';
-import type { PluginPackageUsage } from '@tano/protocol';
+import type { PluginPackageUsage } from '@tano.page/protocol';
 import { useWorkspaceStore } from '../../../stores/workspace';
 const props = defineProps<{ pluginId?: string }>();
 const store = useWorkspaceStore(), usage = ref<PluginPackageUsage>(), pending = ref(false), error = ref(''), status = ref('');

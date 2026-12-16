@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { canonicalPluginJson, parsePluginPackage, type PluginReleaseCatalog } from '@tano/protocol';
+import { canonicalPluginJson, parsePluginPackage, type PluginReleaseCatalog } from '@tano.page/protocol';
 import { documentOverviewPlugin } from '../example';
 import { pluginIntegrity } from './packages';
 import { HttpPluginCatalog, verifyCatalogPackage } from './catalog';

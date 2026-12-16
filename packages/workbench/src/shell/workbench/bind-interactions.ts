@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ComputedRef, Ref } from 'vue';
-import type { WorkspaceAdapter } from '@tano/protocol';
+import type { WorkspaceAdapter } from '@tano.page/protocol';
 import type { useDocumentActions } from '../../composables/use-document-actions';
 import type { useFileTreeController } from '../../composables/use-file-tree-controller';
 import type { useInlineAssistant } from '../../composables/use-inline-assistant';

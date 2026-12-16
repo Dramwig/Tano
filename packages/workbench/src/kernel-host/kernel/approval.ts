@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createApprovalPresenter as createPresenter, type ApprovalCopy } from '@tano/kernel/dom';
+import { createApprovalPresenter as createPresenter, type ApprovalCopy } from '@tano.page/kernel/dom';
 
 const ORIGIN_LABELS: Record<string, string> = {
   factory: '出厂',

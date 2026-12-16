@@ -8,7 +8,7 @@ import {
   KERNEL_ABI_VERSION,
   createKernel,
   type ModuleVersion,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import {
   parsePluginManifest,
   parsePluginPackage,
@@ -16,7 +16,7 @@ import {
   type PluginJson,
   type PluginPackage,
   type Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { factoryAgentSuite } from '../../../packages/workbench/src/kernel-host/agent-suite';
 import {
   findDistroSandboxModule,

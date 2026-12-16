@@ -2,15 +2,15 @@
 import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 
-import { isKeyboardEvent } from '@tano/editor/dom-realm';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { isKeyboardEvent } from '@tano.page/editor/dom-realm';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../../i18n/i18n';
 import LoadingSkeleton from '../LoadingSkeleton.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type Component, type ObjectDirective } from 'vue';
 import { getActivePinia } from 'pinia';
 import { Check, ChevronRight } from 'lucide-vue-next';
 import { indexFolderHomes, type FolderHomeFileName } from '../../contracts/workspace-settings';
-import { basename, isMarkdown, isDataTableFilePath, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano/protocol';
+import { basename, isMarkdown, isDataTableFilePath, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano.page/protocol';
 import { useWorkbenchContributions } from '../../contributions/registry';
 import type { WorkbenchButterflyPerch } from '../../contributions/types';
 import type { BreadcrumbContextTarget } from '../../navigation/breadcrumb-context';

@@ -2,7 +2,7 @@
 import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 const getComputedStyle = (element: Element, pseudo?: string | null) => window.getComputedStyle(element, pseudo);
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { localizedDataFieldTypes as dataFieldTypes } from '../../i18n/ui-labels';
 import { t } from '../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -29,7 +29,7 @@ import {
   WrapText,
   X,
 } from 'lucide-vue-next';
-import { } from '@tano/protocol';
+import { } from '@tano.page/protocol';
 import type {
   DataAggregate,
   DataField,
@@ -37,7 +37,7 @@ import type {
   DataOptionColor,
   DataTable,
   DataView,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { copyTable, tableItemId } from '../data-tables';
 import {
   dataFieldIcons,

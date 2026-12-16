@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { PluginInputRuleDefinition } from '@tano/protocol';
-import { inputRuleKey } from '@tano/editor/runtime';
+import type { PluginInputRuleDefinition } from '@tano.page/protocol';
+import { inputRuleKey } from '@tano.page/editor/runtime';
 import type { SettingsSectionDefinition, TrustedSettingDefinition } from '../../../settings/registry';
 import type { EditorInputRulesRegistry } from './registry';
 

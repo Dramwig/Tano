@@ -4,7 +4,7 @@ import {
   TANO_PERMISSION_TO_CAPABILITY,
   kernelCapabilityToPluginPermission,
   type PluginPermission,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 
 function isValidKernelSandboxMethod(name: string): boolean {
   return (
@@ -25,7 +25,7 @@ import {
 
 /**
  * Frozen snapshot of the legacy `permissions` table from `packages/workbench/src/plugins/host.ts`
- * prior to M6b Phase 2. Every entry must map 1:1 to an equivalent `@tano/kernel` capability with
+ * prior to M6b Phase 2. Every entry must map 1:1 to an equivalent `@tano.page/kernel` capability with
  * zero omissions and zero permission widening.
  */
 const LEGACY_HOST_PERMISSIONS: Record<string, PluginPermission> = {
@@ -79,7 +79,7 @@ const LEGACY_WRITE_PERMISSIONS: readonly PluginPermission[] = [
   'relations.write',
 ];
 
-describe('Plugin V2 RPC -> @tano/kernel capability mapping parity', () => {
+describe('Plugin V2 RPC -> @tano.page/kernel capability mapping parity', () => {
   it('maps every legacy host.ts permission entry 1:1 to an equivalent kernel capability without omission or widening', () => {
     const legacyMethods = Object.keys(LEGACY_HOST_PERMISSIONS).sort();
     const gatedMethods = TANO_PERMISSION_GATED_RPC_ROUTES.map((route) => route.rpcMethod).sort();

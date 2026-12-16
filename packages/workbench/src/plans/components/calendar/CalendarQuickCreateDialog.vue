@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { CalendarDays, Check, FolderOpen, ListTodo, X } from 'lucide-vue-next';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
-import { resizeHeight, settleHeight } from '@tano/editor/motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
+import { resizeHeight, settleHeight } from '@tano.page/editor/motion';
 import { t } from '../../../i18n/i18n';
 import { useWindowContext } from '../../../windows/context';
 import ModalBackdrop from '../../../shell/components/ModalBackdrop.vue';

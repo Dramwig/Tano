@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DataField, DataRow, DataTable, DataValue, DataView, FileEntry } from '@tano/protocol';
+import type { DataField, DataRow, DataTable, DataValue, DataView, FileEntry } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 import { dataValueText } from '../data-tables';
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { SandboxedModulePackage } from '@tano/kernel';
+import type { SandboxedModulePackage } from '@tano.page/kernel';
 import {
   ALL_TANO_PLUGIN_RPC_ROUTES,
   tanoPluginDispatchCapability,
@@ -10,7 +10,7 @@ import { clientSandboxExecutor } from './sandbox-executor';
 /**
  * Legacy Plugin V2 worker sandbox handle retained as a `@deprecated` compatibility shim
  * (ADR 0002 D6.2) for downstream consumers such as Cloud Plugin Forge trial runs.
- * Execution is routed directly through `@tano/kernel` (`clientSandboxExecutor`).
+ * Execution is routed directly through `@tano.page/kernel` (`clientSandboxExecutor`).
  */
 export interface PluginSandbox {
   send(message: unknown): void;
@@ -32,7 +32,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * @deprecated Migrate callers to `@tano/kernel` (`clientSandboxExecutor`) directly.
+ * @deprecated Migrate callers to `@tano.page/kernel` (`clientSandboxExecutor`) directly.
  * Maintained for one Core minor release cycle for compatibility with `@tano/malleable` Forge trials.
  */
 export function createPluginSandbox(

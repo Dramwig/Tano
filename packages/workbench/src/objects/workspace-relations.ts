@@ -1,4 +1,4 @@
-import { parseRelations, referenceKey, relationKey, relationPath } from '@tano/protocol';
+import { parseRelations, referenceKey, relationKey, relationPath } from '@tano.page/protocol';
 import type {
   FileSnapshot,
   RelationFile,
@@ -6,7 +6,7 @@ import type {
   WorkspaceAdapter,
   WorkspaceRelation,
   ReferenceIdentity,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 
 export async function loadRelations(adapter: WorkspaceAdapter, workspace: Workspace) {
   if (!workspace.files.some((file) => file.kind === 'file' && file.path === relationPath))

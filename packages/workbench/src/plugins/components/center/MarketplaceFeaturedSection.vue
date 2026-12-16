@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ArrowRight, LayoutTemplate, Puzzle, Search } from 'lucide-vue-next';
-import type { PluginManifest } from '@tano/protocol';
+import type { PluginManifest } from '@tano.page/protocol';
 import { t } from '../../../i18n/i18n';
 import type { InstalledObjectPlugin } from '../../workspace-plugins';
 import type { WorkbenchTemplatesService } from '../../../shell/contributions/types';

@@ -6,8 +6,8 @@ import { DemoAdapter } from '../workspace/adapter';
 import { createDataTableController } from './data-table-controller';
 import { copyTable, newDataTable } from './data-tables';
 import { createAndSelectDataOption } from './data-table-properties';
-import { parseDataTable, dataTablePath } from '@tano/protocol';
-import type { Workspace } from '@tano/protocol';
+import { parseDataTable, dataTablePath } from '@tano.page/protocol';
+import type { Workspace } from '@tano.page/protocol';
 
 const scopes: ReturnType<typeof effectScope>[] = [];
 beforeEach(() => {

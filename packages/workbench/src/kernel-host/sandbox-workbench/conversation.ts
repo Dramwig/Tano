@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { CapabilityCaller, ModuleContext, SandboxExecutor, SandboxInstance, SandboxCall } from '@tano/kernel';
+import type { CapabilityCaller, ModuleContext, SandboxExecutor, SandboxInstance, SandboxCall } from '@tano.page/kernel';
 import { createConversationSession, createConversationChrome, registerConversationChrome,
   sampleConversation, sampleUser, sampleReply } from '../../assistant/conversation';
 import type { Pinia } from 'pinia';

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { documentLayoutPath, parseDocumentLayout } from '@tano/protocol';
-import type { DocumentLayoutFile, FileSnapshot, WorkspaceAdapter } from '@tano/protocol';
+import { documentLayoutPath, parseDocumentLayout } from '@tano.page/protocol';
+import type { DocumentLayoutFile, FileSnapshot, WorkspaceAdapter } from '@tano.page/protocol';
 import { loadDocumentLayout, saveDocumentLayout } from './workspace-document-layout';
 
 const initial: DocumentLayoutFile = { version: 1, fileId: 'a12345', tables: [

@@ -18,7 +18,7 @@ import {
   type PluginJson,
   type Workspace,
   type WorkspaceAdapter,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import {
   CAPABILITY_BRIDGE_MAX_PAYLOAD_BYTES,
   CapabilityBridgeError,

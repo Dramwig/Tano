@@ -18,9 +18,9 @@ import {
   X,
   XCircle,
 } from 'lucide-vue-next';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
-import { isHTMLElement } from '@tano/editor/dom-realm';
-import { basename } from '@tano/protocol';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
+import { isHTMLElement } from '@tano.page/editor/dom-realm';
+import { basename } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 import { documentTabLabel } from '../tab-label';
 import { settlingTab } from '../tab-settle';

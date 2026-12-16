@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { pluginRecord, type PluginManifest, type WorkspacePluginPolicy } from '@tano/protocol';
+import { pluginRecord, type PluginManifest, type WorkspacePluginPolicy } from '@tano.page/protocol';
 import {
   distroEntryEnabledByDefault,
   listDistroPluginV2Modules,

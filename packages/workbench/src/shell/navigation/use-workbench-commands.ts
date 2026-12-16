@@ -1,7 +1,7 @@
 import { computed, type Ref } from 'vue';
 import { getActivePinia } from 'pinia';
-import type { EditorSelectionContext } from '@tano/editor/selection-context';
-import type { FileEntry } from '@tano/protocol';
+import type { EditorSelectionContext } from '@tano.page/editor/selection-context';
+import type { FileEntry } from '@tano.page/protocol';
 import type { DocumentExportFormat } from '../contracts/attachments';
 import { useWorkbenchContributions } from '../contributions/registry';
 import type { CommandSource, WorkbenchAssistantHandle } from '../contributions/types';

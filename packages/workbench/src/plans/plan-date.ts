@@ -1,4 +1,4 @@
-import { validEventDate, validEventTime } from '@tano/protocol';
+import { validEventDate, validEventTime } from '@tano.page/protocol';
 import { localDateTime, localDayKey } from './calendar';
 
 /** One editable planned date, optionally refined to a time and an end. */

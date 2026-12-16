@@ -1,4 +1,4 @@
-import { isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano/protocol';
+import { isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano.page/protocol';
 
 const compareNames = new Intl.Collator('zh-CN', { numeric: true }).compare;
 /** Id prefix of the placeholder rows that preview where dragged entries will land. */

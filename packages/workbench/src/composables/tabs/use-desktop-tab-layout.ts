@@ -1,7 +1,7 @@
 import { nextTick, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue';
 import { animate } from 'motion/mini';
-import { ownerWindow } from '@tano/editor/dom-realm';
-import { springEasing } from '@tano/editor/motion';
+import { ownerWindow } from '@tano.page/editor/dom-realm';
+import { springEasing } from '@tano.page/editor/motion';
 import { tabLayoutRect } from '../../tabs/tab-layout';
 import { settlingTab } from '../../tabs/tab-settle';
 import type { DocumentTab } from '../../shell/contracts/workbench-session';

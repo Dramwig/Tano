@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../../i18n/i18n';
 import { computed, nextTick, ref, watch } from 'vue';
 import { ArrowUp, AtSign, UserRound, Bot } from 'lucide-vue-next';
-import { isAgentPerson, rebaseCommentMentions, referenceCandidates } from '@tano/protocol';
-import type { CommentMention } from '@tano/protocol';
+import { isAgentPerson, rebaseCommentMentions, referenceCandidates } from '@tano.page/protocol';
+import type { CommentMention } from '@tano.page/protocol';
 import { useWorkspaceStore } from '../../../stores/workspace';
 
 const props = defineProps<{ modelValue: string; authorName: string; label: string; busy?: boolean; compact?: boolean;

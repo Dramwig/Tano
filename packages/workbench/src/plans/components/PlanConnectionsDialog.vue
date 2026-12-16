@@ -2,8 +2,8 @@
 import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
-import { resizeHeight, settleHeight } from '@tano/editor/motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
+import { resizeHeight, settleHeight } from '@tano.page/editor/motion';
 import { t, uiLocale } from '../../i18n/i18n';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { AlertTriangle, CalendarDays, Check, ChevronLeft, ChevronRight, ListTodo, RefreshCw, Trash2, Unlink, X } from 'lucide-vue-next';

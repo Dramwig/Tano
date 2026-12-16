@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { normalizeChineseInput, type ChineseInputPreferences } from '@tano/editor/runtime';
+import { normalizeChineseInput, type ChineseInputPreferences } from '@tano.page/editor/runtime';
 import { CHINESE_INPUT_MODULE_ID } from '../chinese-input-module';
 import type { EditorInputRulesRegistry } from './registry';
 

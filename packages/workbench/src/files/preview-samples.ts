@@ -1,4 +1,4 @@
-import { referenceSyntax, type ReferenceTarget } from '@tano/protocol';
+import { referenceSyntax, type ReferenceTarget } from '@tano.page/protocol';
 import { t } from '../i18n/i18n';
 import landscape from '../assets/preview-landscape.svg';
 

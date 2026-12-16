@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { acceptsRelationType, referenceKey } from '@tano/protocol';
-import type { ReferenceIdentity, WorkspaceRelation } from '@tano/protocol';
+import { acceptsRelationType, referenceKey } from '@tano.page/protocol';
+import type { ReferenceIdentity, WorkspaceRelation } from '@tano.page/protocol';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { t } from '../../i18n/i18n';
 const props = defineProps<{ identity: ReferenceIdentity; workspaceId: string; disabled?: boolean }>();

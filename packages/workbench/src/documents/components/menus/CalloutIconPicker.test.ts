@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, ref } from 'vue';
 import type { App } from 'vue';
 import { editorViewCtx } from '@milkdown/kit/core';
-import MarkdownEditor from '@tano/editor';
+import MarkdownEditor from '@tano.page/editor';
 import CalloutIconPicker from './CalloutIconPicker.vue';
 
 let app: App | undefined;

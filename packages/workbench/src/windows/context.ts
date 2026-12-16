@@ -1,5 +1,5 @@
 import { inject, provide, type InjectionKey } from 'vue';
-import { provideEditorWindow } from '@tano/editor/dom-context';
+import { provideEditorWindow } from '@tano.page/editor/dom-context';
 import {
   getNativeCurrentWindow as getCurrentWindow,
   getNativeWindowByLabel,

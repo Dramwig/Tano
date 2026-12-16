@@ -1,5 +1,5 @@
 /**
- * Single Tauri IPC / Window / Event / Dialog gateway for `@tano/workbench`.
+ * Single Tauri IPC / Window / Event / Dialog gateway for `@tano.page/workbench`.
  * All workbench modules must call native APIs through this bridge rather than
  * importing `@tauri-apps/*` directly.
  */

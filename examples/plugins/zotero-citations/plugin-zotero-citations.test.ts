@@ -8,16 +8,16 @@ import {
   KERNEL_ABI_VERSION,
   type SandboxExecutor,
   type SandboxInstance,
-} from '@tano/kernel';
-import { createKernelRepository } from '@tano/kernel/dom';
+} from '@tano.page/kernel';
+import { createKernelRepository } from '@tano.page/kernel/dom';
 import {
   parsePluginManifest,
   parsePluginPackage,
   type ExecutablePluginManifest,
   type PluginJson,
   type Workspace,
-} from '@tano/protocol';
-import type { PluginEditorDecoration, TanoPluginApi } from '@tano/workbench/plugin-sdk';
+} from '@tano.page/protocol';
+import type { PluginEditorDecoration, TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 import { PluginExecutionHost } from '../../../packages/workbench/src/plugins/host';
 import { PluginPackageCache } from '../../../packages/workbench/src/plugins/catalog/packages';
 import { convertPluginToKernelSandboxPackage } from '../../../packages/workbench/src/plugins/runtime/kernel-plugin-bridge';

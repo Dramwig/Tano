@@ -1,6 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue';
-import { isElement, isHTMLElement, ownerWindow } from '@tano/editor/dom-realm';
-import { headings } from '@tano/markdown';
+import { isElement, isHTMLElement, ownerWindow } from '@tano.page/editor/dom-realm';
+import { headings } from '@tano.page/markdown';
 import { HeadingViewport } from '../documents/outline/heading-viewport';
 import { recordHelpCompleted } from '../help/help-checklist';
 import { focusedOutlineIndices } from '../documents/outline/outline-tree';

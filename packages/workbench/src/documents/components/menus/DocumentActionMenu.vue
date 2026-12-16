@@ -17,8 +17,8 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-vue-next';
-import ShortcutHint from '@tano/editor/shortcut-hint';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import ShortcutHint from '@tano.page/editor/shortcut-hint';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../../i18n/i18n';
 import type { OpenDocument } from '../../../stores/workspace-types';
 import {

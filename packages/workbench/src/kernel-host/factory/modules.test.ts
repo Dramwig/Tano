@@ -5,8 +5,8 @@ import {
   KERNEL_ABI_VERSION,
   type ModuleVersion,
   type SandboxExecutor,
-} from '@tano/kernel';
-import { parsePluginPackage, type PluginPackage } from '@tano/protocol';
+} from '@tano.page/kernel';
+import { parsePluginPackage, type PluginPackage } from '@tano.page/protocol';
 import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '../../shell/contributions';
 import { buildKernelApprovalRequestForPlugin } from '../../plugins/runtime/kernel-plugin-bridge';
 import { createPinia } from 'pinia';

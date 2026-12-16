@@ -13,7 +13,7 @@ import {
   type AssistantSession,
   type AssistantTransport,
   type ExecutablePluginManifest,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench, createLocalExtensions } from '../runtime';
 import { useWorkspaceStore } from '../stores/workspace';

@@ -1,5 +1,5 @@
 import { nativeInvoke as invoke } from '../../platform/native-bridge';
-import type { AssistantMessage, AssistantSession, AssistantTransport } from '@tano/protocol';
+import type { AssistantMessage, AssistantSession, AssistantTransport } from '@tano.page/protocol';
 import { AssistantStream } from '../engine';
 
 export interface CodeRollbackResult {

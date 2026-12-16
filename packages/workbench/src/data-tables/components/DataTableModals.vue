@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { X } from 'lucide-vue-next';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
-import type { DataField, DataTable } from '@tano/protocol';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
+import type { DataField, DataTable } from '@tano.page/protocol';
 import { localizedDataFieldTypes as dataFieldTypes } from '../../i18n/ui-labels';
 import { t } from '../../i18n/i18n';
 import type { DataTableConfirmAction } from '../composables/use-data-table-page';

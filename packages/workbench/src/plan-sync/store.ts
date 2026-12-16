@@ -1,8 +1,8 @@
 import { computed, getCurrentScope, onScopeDispose, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { nativeInvoke as invoke } from '../platform/native-bridge';
-import { isPlanObject } from '@tano/protocol';
-import type { WorkspaceObject } from '@tano/protocol';
+import { isPlanObject } from '@tano.page/protocol';
+import type { WorkspaceObject } from '@tano.page/protocol';
 import { useWorkbenchRuntime } from '../runtime';
 import { useWorkspaceStore } from '../stores/workspace';
 import { usePlanStore } from '../plans/state/store';

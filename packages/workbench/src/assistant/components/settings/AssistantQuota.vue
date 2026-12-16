@@ -5,7 +5,7 @@ const { window, document } = useWindowContext();
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import AssistantConnectionStatus from './AssistantConnectionStatus.vue';
 import { Gauge, LoaderCircle, TriangleAlert } from 'lucide-vue-next';
-import type { AssistantConnection, AssistantQuotaResult } from '@tano/protocol';
+import type { AssistantConnection, AssistantQuotaResult } from '@tano.page/protocol';
 import { useAssistantStore } from '../../store';
 import { uiLocale, t } from '../../../i18n/i18n';
 const props = defineProps<{ connection: AssistantConnection; request?: number }>();

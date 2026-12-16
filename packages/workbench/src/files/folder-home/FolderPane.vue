@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { inject } from 'vue';
-import { parentPath, type WorkspacePane } from '@tano/protocol';
+import { parentPath, type WorkspacePane } from '@tano.page/protocol';
 import { workbenchShellKey, workbenchTreeMenusKey } from '../../shell/workbench-context';
 import type { DocumentTab } from '../../stores/workspace-types';
 import FolderView from '../components/FolderView.vue';

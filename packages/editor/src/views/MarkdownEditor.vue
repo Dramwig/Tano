@@ -34,7 +34,7 @@ import {
   type ReferenceTarget,
   type SuggestionDecorations,
   type TableLayout,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { useEditorWindow } from '../primitives/dom-context';
 import { isElement } from '../primitives/dom-realm';
 import { blockMotion, blockMotionKey } from '../plugins/blocks/block-motion';

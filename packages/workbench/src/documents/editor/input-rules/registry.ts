@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Pinia } from 'pinia';
 import { ref, type Ref } from 'vue';
-import type { PluginInputRuleDefinition } from '@tano/protocol';
+import type { PluginInputRuleDefinition } from '@tano.page/protocol';
 import {
   inputRuleKey,
   resolveEditorInputRules,
   type ActiveEditorInputRule,
   type EditorInputRuleConflict,
   type ResolvedEditorInputRules,
-} from '@tano/editor/runtime';
+} from '@tano.page/editor/runtime';
 
 export const INPUT_RULES_PREFS_KEY = 'tano.editor.input-rules.v1';
 

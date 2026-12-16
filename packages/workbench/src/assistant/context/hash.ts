@@ -1,1 +1,1 @@
-export { assistantHash } from '@tano/protocol/plugin-data';
+export { assistantHash } from '@tano.page/protocol/plugin-data';

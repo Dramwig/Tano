@@ -4,7 +4,7 @@ export {
   assistantHistory,
   assistantMessageParts,
   type AssistantDisplayPart,
-} from '@tano/protocol/assistant-history';
+} from '@tano.page/protocol/assistant-history';
 import { t, uiLocale } from '../i18n/i18n';
 import { kernelToolLabel } from '../kernel/assistant-tools';
 import { resolveAssistantExtension, useWorkbenchRuntime } from '../runtime';

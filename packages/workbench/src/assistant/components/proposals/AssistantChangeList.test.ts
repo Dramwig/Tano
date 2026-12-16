@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, markRaw, nextTick, reactive } from 'vue';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
-import type { AssistantProposal, WorkspaceAdapter } from '@tano/protocol';
+import type { AssistantProposal, WorkspaceAdapter } from '@tano.page/protocol';
 import { configureWorkbench, createLocalExtensions } from '../../../runtime';
 import AssistantChangeList from './AssistantChangeList.vue';
 

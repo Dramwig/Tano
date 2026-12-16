@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { Plus, X } from 'lucide-vue-next';
-import { SETTING_STRING_LIST_MAX_ITEMS, type SettingPlatform } from '@tano/protocol';
+import { SETTING_STRING_LIST_MAX_ITEMS, type SettingPlatform } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 import { settingHint } from '../setting-examples';
 import type { SettingsPageContext } from '../../runtime';

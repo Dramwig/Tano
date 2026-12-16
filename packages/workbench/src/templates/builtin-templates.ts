@@ -1,4 +1,4 @@
-import type { DataField, DataOptionColor, DataTable, DataValue, DataView } from '@tano/protocol';
+import type { DataField, DataOptionColor, DataTable, DataValue, DataView } from '@tano.page/protocol';
 import type { DocumentTemplate, TemplateFile } from './workspace-templates';
 
 /*

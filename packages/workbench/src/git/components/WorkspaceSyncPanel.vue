@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed, ref } from 'vue';
 import { GitBranch, RefreshCw, X } from 'lucide-vue-next';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t, uiLocale } from '../../i18n/i18n';
 import { useWorkspaceSyncArbitrator } from '../../shell/sync-backend';
 import { useGitStore } from '../store';

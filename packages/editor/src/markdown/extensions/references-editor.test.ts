@@ -7,7 +7,7 @@ import { EditorState, TextSelection } from '@milkdown/kit/prose/state';
 import { editorViewCtx } from '@milkdown/kit/core';
 import { Schema } from '@milkdown/kit/prose/model';
 import { referencePicker, referencePickerKey } from '../../core/reference-picker';
-import type { ReferenceTarget } from '@tano/protocol';
+import type { ReferenceTarget } from '@tano.page/protocol';
 import MarkdownEditor from '../../views/MarkdownEditor.vue';
 import { defaultCapabilities } from '../../core/runtime';
 const targets: ReferenceTarget[] = [

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { useWindowContext } from '../../windows/context';
-import { vSurfaceMotion, closeSurfaceDialog } from '@tano/editor/surface-motion';
+import { vSurfaceMotion, closeSurfaceDialog } from '@tano.page/editor/surface-motion';
 import { t, uiLocale } from '../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId } from 'vue';
 import { animate } from 'motion/mini';
-import { springEasing } from '@tano/editor/motion';
+import { springEasing } from '@tano.page/editor/motion';
 import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, Check, CheckCircle2, ChevronRight, CircleAlert, FileText,
   Folder, History, LoaderCircle, UploadCloud, X } from 'lucide-vue-next';
-import { isWorkspaceInternalPath } from '@tano/protocol';
+import { isWorkspaceInternalPath } from '@tano.page/protocol';
 import markdownIcon from '../../assets/import-file-icons/markdown.svg?raw';
 import tableIcon from '../../assets/import-file-icons/table.svg?raw';
 import pdfIcon from '../../assets/import-file-icons/pdf.svg?raw';

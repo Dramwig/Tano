@@ -1,4 +1,4 @@
-import { basename } from '@tano/protocol';
+import { basename } from '@tano.page/protocol';
 import { withDocumentSnapshot, type DocumentExportOptions } from './document-export';
 import { t } from '../../i18n/i18n';
 import { isNativeRuntime as isTauri } from '../../platform/native-bridge';

@@ -33,7 +33,7 @@ export function validateEvidence(evidence, identity, installerHash, unsignedPrev
   }
 }
 export function validatePublishedCoreRegistry(registry, identity) {
-  const expectedNames = corePackages.map(name => `@tano/${name}`).sort();
+  const expectedNames = corePackages.map(name => `@tano.page/${name}`).sort();
   const actualNames = Array.isArray(registry?.packages)
     ? registry.packages.map(item => item?.name).sort()
     : [];

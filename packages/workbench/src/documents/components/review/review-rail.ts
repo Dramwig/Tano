@@ -1,5 +1,5 @@
 import { animate } from 'motion/mini';
-import { springEasing } from '@tano/editor/motion';
+import { springEasing } from '@tano.page/editor/motion';
 
 type Entry = { id: string; element: HTMLElement; anchor: number; selected?: boolean };
 type State = { target: string; motion?: ReturnType<typeof animate> };

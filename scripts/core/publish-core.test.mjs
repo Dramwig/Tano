@@ -20,7 +20,7 @@ async function fixture() {
   const manifest = { format: 2, version: '0.8.2', dirty: false, sourceCommit: 'a'.repeat(40), npmRegistry: 'https://registry.npmjs.org/', packages: [] };
   for (const name of corePackages) {
     const bytes = Buffer.from(name), file = `${name}.tgz`; await writeFile(join(out, file), bytes);
-    manifest.packages.push({ name: `@tano/${name}`, publishedName: `@tano.page/${name}`, version: manifest.version,
+    manifest.packages.push({ name: `@tano.page/${name}`, publishedName: `@tano.page/${name}`, version: manifest.version,
       file, sha256: sha256(bytes), integrity: integrity(bytes) });
   }
   const bytes = Buffer.from('native'); await writeFile(join(out, 'native.crate'), bytes);
@@ -53,7 +53,7 @@ it('retries a partial publication by skipping only identical existing versions',
     if (command === 'git') return args[0] === 'rev-parse' ? f.manifest.sourceCommit : '';
     if (args[1] === 'view') {
       const item = f.manifest.packages.find(p => args[2].startsWith(p.publishedName + '@'));
-      if (item.name === '@tano/protocol') return JSON.stringify({ dist: { integrity: item.integrity }, tanoCore: { sourceCommit: f.manifest.sourceCommit } });
+      if (item.name === '@tano.page/protocol') return JSON.stringify({ dist: { integrity: item.integrity }, tanoCore: { sourceCommit: f.manifest.sourceCommit } });
       const error = new Error('missing'); error.stderr = 'E404'; throw error;
     }
     if (args[1] === 'publish') published.push(args[2]);

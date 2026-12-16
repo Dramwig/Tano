@@ -2,7 +2,7 @@ import { t } from '../i18n/i18n';
 import { localDayKey } from '../plans/calendar';
 import { builtinTemplates, renderTemplate, renderTemplateTable, templateFiles, templateShape, templateVariables } from './workspace-templates';
 import type { DocumentTemplate } from './workspace-templates';
-import { pathKey } from '@tano/protocol';
+import { pathKey } from '@tano.page/protocol';
 
 export type TemplateCategory = 'all' | 'work' | 'study' | 'life' | 'custom';
 export const templateCategories: { id: TemplateCategory; label: string }[] = [

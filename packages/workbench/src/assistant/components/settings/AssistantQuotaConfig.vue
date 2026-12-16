@@ -2,7 +2,7 @@
 import { t } from '../../../i18n/i18n';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { Save, ChevronDown } from 'lucide-vue-next';
-import type { AssistantConnection, AssistantQuotaConfig } from '@tano/protocol';
+import type { AssistantConnection, AssistantQuotaConfig } from '@tano.page/protocol';
 import { useAssistantStore } from '../../store';
 const props = defineProps<{ connection: AssistantConnection }>();
 const emit = defineEmits<{ close: []; saved: []; busy: [boolean] }>();

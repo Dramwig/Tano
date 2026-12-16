@@ -95,8 +95,8 @@ function inventory(root) {
 export function checkVersions(root = repository, tag) {
   const { version, packages, names } = inventory(root);
   const errors = [];
-  if (existsSync(join(root, helloManifest)) && json(root, helloManifest).dependencies['@tano/kernel'] !== `npm:@tano.page/kernel@${version}`)
-    errors.push(`${helloManifest}: kernel alias must pin Core ${version}`);
+  if (existsSync(join(root, helloManifest)) && json(root, helloManifest).dependencies['@tano.page/kernel'] !== version)
+    errors.push(`${helloManifest}: kernel dependency must pin Core ${version}`);
   if (tag && (tag !== `core-v${version}` || !/^core-v\d+\.\d+\.\d+$/.test(tag)))
     errors.push(`Tag ${tag} must equal stable Core version core-v${version}`);
   for (const [path, pkg] of packages) {
@@ -144,7 +144,7 @@ export function setVersions(root, version) {
   const updated = new Map();
   if (existsSync(join(root, helloManifest))) {
     const example = json(root, helloManifest);
-    example.dependencies['@tano/kernel'] = `npm:@tano.page/kernel@${version}`;
+    example.dependencies['@tano.page/kernel'] = version;
     changes.set(helloManifest, formatJson(example, read(root, helloManifest)));
   }
   for (const [path, pkg] of packages) {

@@ -4,8 +4,8 @@ import type {
   DataOptionColor,
   DataTable,
   DataValue,
-} from '@tano/protocol';
-import { dataFieldTypes } from '@tano/protocol';
+} from '@tano.page/protocol';
+import { dataFieldTypes } from '@tano.page/protocol';
 import { canonicalFormula, tableItemId } from './data-tables';
 import {
   CalendarDays,

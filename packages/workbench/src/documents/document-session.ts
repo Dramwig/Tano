@@ -1,5 +1,5 @@
-import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano/protocol';
-import { mergeMarkdown } from '@tano/markdown';
+import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano.page/protocol';
+import { mergeMarkdown } from '@tano.page/markdown';
 import type { OpenDocument } from '../shell/contracts/workbench-session';
 
 export type { OpenDocument };

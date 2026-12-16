@@ -48,9 +48,9 @@ it('updates application manifests, workspace dependencies and both native lockfi
     const client = JSON.parse(await readFile(join(root, 'apps/client/package.json'), 'utf8'));
     const editor = JSON.parse(await readFile(join(root, 'packages/editor/package.json'), 'utf8'));
     const lock = JSON.parse(await readFile(join(root, 'package-lock.json'), 'utf8'));
-    expect(client.dependencies['@tano/workbench']).toBe('1.2.3');
-    expect(editor.dependencies['@tano/protocol']).toBe('^1.2.3');
-    expect(lock.packages['apps/client'].dependencies['@tano/workbench']).toBe('1.2.3');
+    expect(client.dependencies['@tano.page/workbench']).toBe('1.2.3');
+    expect(editor.dependencies['@tano.page/protocol']).toBe('^1.2.3');
+    expect(lock.packages['apps/client'].dependencies['@tano.page/workbench']).toBe('1.2.3');
     expect(() => checkVersions(root, 'core-v1.2.4')).toThrow('Tag');
     expect(() => checkVersions(root, 'v1.2.3')).toThrow('Tag');
     client.version = '1.2.4';

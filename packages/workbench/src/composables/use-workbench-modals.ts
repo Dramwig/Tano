@@ -5,7 +5,7 @@ import {
   validatePath,
   type FileEntry,
   type WorkspaceAdapter,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { native } from '../platform/platform';
 import type { AttachmentService } from '../shell/contracts/attachments';
 import { topLevelEntries } from '../files/file-selection';

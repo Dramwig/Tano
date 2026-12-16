@@ -6,7 +6,7 @@ import { configureWorkbench } from '../../../runtime';
 import { DemoAdapter } from '../../../workspace/adapter';
 import { useWorkspaceStore } from '../../../stores/workspace';
 import CommentComposer from './CommentComposer.vue';
-import type { CommentMention } from '@tano/protocol';
+import type { CommentMention } from '@tano.page/protocol';
 
 let app: ReturnType<typeof createApp>;
 let root: HTMLDivElement;

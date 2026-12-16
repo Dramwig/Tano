@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MAX_DOCUMENT_PARENT_DEPTH } from '@tano/protocol';
+import { MAX_DOCUMENT_PARENT_DEPTH } from '@tano.page/protocol';
 
 const invokeMock = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('../platform/native-bridge', async (importOriginal) => {

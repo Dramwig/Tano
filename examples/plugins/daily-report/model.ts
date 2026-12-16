@@ -1,4 +1,4 @@
-import type { PluginJson, TanoAutomationApi } from '@tano/workbench/plugin-sdk';
+import type { PluginJson, TanoAutomationApi } from '@tano.page/workbench/plugin-sdk';
 
 const shortId = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{6}$/.test(value);
 

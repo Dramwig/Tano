@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from 'vue';
-import { isMarkdown } from '@tano/protocol';
+import { isMarkdown } from '@tano.page/protocol';
 import { native } from '../platform/platform';
 import { isTableTab, tableFileId } from '../shell/navigation/view-tabs';
 import { t } from '../i18n/i18n';

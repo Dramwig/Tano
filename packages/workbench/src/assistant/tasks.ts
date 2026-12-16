@@ -5,4 +5,4 @@ export {
   queryTasks,
   taskCompleted,
   type TaskQuery,
-} from '@tano/protocol/assistant-tasks';
+} from '@tano.page/protocol/assistant-tasks';

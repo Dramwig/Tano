@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { FileEntry } from '@tano/protocol';
+import type { FileEntry } from '@tano.page/protocol';
 import { applyFileMovePreview, planFileMove, planFileMovePreview } from './file-move';
 
 const entry = (path: string, kind: FileEntry['kind']): FileEntry => ({

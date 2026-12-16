@@ -5,7 +5,7 @@ import {
   isDataTableFilePath,
   newDataTablePath,
   parseDataTable,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import {
   aggregateData,
   applyDataPaste,
@@ -21,7 +21,7 @@ import {
 } from './data-tables';
 import { mergeDataTable, saveDataTable } from './workspace-data-tables';
 import type { DataTableRecord } from './workspace-data-tables';
-import type { DataTable, FileSnapshot } from '@tano/protocol';
+import type { DataTable, FileSnapshot } from '@tano.page/protocol';
 const fixture = () => {
   const table = newDataTable('a00001', 'parts');
   table.rows = [

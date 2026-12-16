@@ -2,8 +2,8 @@
 import { t } from '../../../i18n/i18n';
 import { computed, ref, watch } from 'vue';
 import { ArrowRight, ExternalLink } from 'lucide-vue-next';
-import { parseObject } from '@tano/protocol';
-import type { AssistantProposal, ReferenceIdentity } from '@tano/protocol';
+import { parseObject } from '@tano.page/protocol';
+import type { AssistantProposal, ReferenceIdentity } from '@tano.page/protocol';
 import { useWorkspaceStore } from '../../../stores/workspace';
 import { isTaskTarget, possibleDuplicateTasks, taskCompleted } from '../../tasks';
 import { readPlanDate } from '../../../plans/plan-date';

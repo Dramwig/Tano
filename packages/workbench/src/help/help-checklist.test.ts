@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
-import { referenceUrl } from '@tano/protocol';
+import { referenceUrl } from '@tano.page/protocol';
 import { DemoAdapter } from '../workspace/adapter';
 import { BrowserPersonalPlans } from '../plans/personal-plans';
 import { configureWorkbench } from '../runtime';
@@ -15,7 +15,7 @@ import { useAssistantStore } from '../assistant/store';
 import { demoAssistantTransport } from '../assistant/transport';
 import { helpChecklistKey, readHelpCompleted, recordHelpCompleted } from './help-checklist';
 import { markdownMilestones } from './help-milestones';
-import * as documentLinks from '@tano/editor/document-links';
+import * as documentLinks from '@tano.page/editor/document-links';
 import { loadTemplates, saveTemplate, writeTemplateFiles } from '../templates/workspace-templates';
 
 let pinia: ReturnType<typeof createPinia>;

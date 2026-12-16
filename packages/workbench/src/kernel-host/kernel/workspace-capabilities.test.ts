@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
-import { createKernel, KERNEL_ABI_VERSION, type StorageDriver } from '@tano/kernel';
-import type { Workspace, WorkspaceAdapter } from '@tano/protocol';
+import { createKernel, KERNEL_ABI_VERSION, type StorageDriver } from '@tano.page/kernel';
+import type { Workspace, WorkspaceAdapter } from '@tano.page/protocol';
 import { createPinia } from 'pinia';
 import { expect, it, vi } from 'vitest';
 import { createTanoWorkbenchModule } from '../tano-workbench-module';

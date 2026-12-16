@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { WorkspaceAdapter } from '@tano/protocol';
+import type { WorkspaceAdapter } from '@tano.page/protocol';
 
 export interface WorkspaceImportPage {
   sourcePath: string;

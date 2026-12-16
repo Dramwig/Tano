@@ -1,5 +1,5 @@
-import type { DocumentSuggestion } from '@tano/protocol';
-import { textChanges } from '@tano/markdown';
+import type { DocumentSuggestion } from '@tano.page/protocol';
+import { textChanges } from '@tano.page/markdown';
 
 export interface SuggestionRange { id: string; from: number; to: number; text: string; removed: string; baseFrom: number; baseTo: number }
 export interface SuggestionProjection { content: string; ranges: SuggestionRange[]; conflicts: string[] }

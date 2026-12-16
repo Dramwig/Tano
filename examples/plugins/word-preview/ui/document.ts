@@ -1,5 +1,5 @@
 import { createPreviewLoading, paintPreviewLoading } from '../../shared/preview-loading';
-import type { TanoPluginViewApi } from '@tano/workbench/plugin-sdk';
+import type { TanoPluginViewApi } from '@tano.page/workbench/plugin-sdk';
 import { renderWord, cancelWordRender } from '../model';
 import notices from '../THIRD_PARTY_NOTICES.txt';
 import './document.css';

@@ -7,7 +7,7 @@ import {
   type ApprovalPresenter,
   type ModuleApproval,
   type SandboxExecutor,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import {
   ObjectTypeRegistry,
   TANO_PERMISSION_TO_CAPABILITY,
@@ -17,7 +17,7 @@ import {
   type PluginPackage,
   type PluginPermission,
   type Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { DemoAdapter } from '../../workspace/adapter';
 import { createWorkspaceModuleRuntime } from '../../kernel-host/workspace-modules/runtime';
 import {
@@ -201,7 +201,7 @@ describe('M6b Step B: unified kernel approval, legacy migration, and binding-tim
       expect(boundNames).not.toContain(writeCap);
     }
 
-    // Verify at runtime in PluginExecutionHost that read calls succeed while write calls are rejected by @tano/kernel
+    // Verify at runtime in PluginExecutionHost that read calls succeed while write calls are rejected by @tano.page/kernel
     let receive!: (msg: unknown) => void;
     const sent: Array<Record<string, unknown>> = [];
     const accessCall = vi.fn(async (method: string) => {

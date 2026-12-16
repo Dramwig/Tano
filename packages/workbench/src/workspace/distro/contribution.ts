@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { FileEntry } from '@tano/protocol';
+import type { FileEntry } from '@tano.page/protocol';
 import { documentDirty } from '../../documents/document-session';
 import DocumentFileIcon from '../../documents/components/DocumentFileIcon.vue';
 import { nativeAttachments } from '../../files/attachments';

@@ -1,4 +1,4 @@
-import type { AssistantMessage, AssistantProposal } from '@tano/protocol';
+import type { AssistantMessage, AssistantProposal } from '@tano.page/protocol';
 import { uiLocale } from '../../i18n/i18n';
 import { assistantCopy } from '../language';
 import { assistantAnswerText } from '../results';

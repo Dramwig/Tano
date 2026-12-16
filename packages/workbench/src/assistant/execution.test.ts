@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { AssistantProposal, AssistantRequest, AssistantSource, AssistantTransport } from '@tano/protocol';
+import type { AssistantProposal, AssistantRequest, AssistantSource, AssistantTransport } from '@tano.page/protocol';
 import { runAssistant } from './engine';
 import type { AssistantExecutionResult } from './execution';
 

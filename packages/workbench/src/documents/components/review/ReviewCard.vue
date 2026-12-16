@@ -5,7 +5,7 @@ const getComputedStyle = (element: Element, pseudo?: string | null) => window.ge
 import './review-card.css';
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { animate } from 'motion/mini';
-import { springEasing } from '@tano/editor/motion';
+import { springEasing } from '@tano.page/editor/motion';
 
 const props = withDefaults(defineProps<{ expanded: boolean; label?: string; framed?: boolean }>(), { framed: true });
 const emit = defineEmits<{ activate: [] }>();

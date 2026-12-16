@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import ShortcutHint from '@tano/editor/shortcut-hint';
+import ShortcutHint from '@tano.page/editor/shortcut-hint';
 import { ChevronRight } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { isRemoteWorkspacePath } from '@tano/protocol';
+import { isRemoteWorkspacePath } from '@tano.page/protocol';
 import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import { shortcutLabel } from '../navigation/shortcuts';

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { captureList } from '@tano/editor/motion';
+import { captureList } from '@tano.page/editor/motion';
 import { ArrowUp } from 'lucide-vue-next';
-import { isDataTableFilePath, isMarkdown, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano/protocol';
+import { isDataTableFilePath, isMarkdown, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano.page/protocol';
 import { uiLocale, t } from '../../i18n/i18n';
 import { vEnterStagger } from '../../shell/layout/enter-stagger';
 import { indexFolderHomes, type FolderHomeFileName } from '../folder-home';

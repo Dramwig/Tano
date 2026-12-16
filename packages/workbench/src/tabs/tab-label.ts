@@ -1,4 +1,4 @@
-import { basename } from '@tano/protocol';
+import { basename } from '@tano.page/protocol';
 import { t } from '../i18n/i18n';
 import type { DocumentTab } from '../shell/contracts/workbench-session';
 

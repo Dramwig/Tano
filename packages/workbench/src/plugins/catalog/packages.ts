@@ -1,6 +1,6 @@
-import { canonicalPluginJson, parsePluginPackage, pluginPackageLimit } from '@tano/protocol';
-import type { PluginPackage, WorkspacePluginRule } from '@tano/protocol';
-import { assistantHash } from '@tano/protocol/plugin-data';
+import { canonicalPluginJson, parsePluginPackage, pluginPackageLimit } from '@tano.page/protocol';
+import type { PluginPackage, WorkspacePluginRule } from '@tano.page/protocol';
+import { assistantHash } from '@tano.page/protocol/plugin-data';
 import { createApplicationStorage } from '../../platform/application-storage';
 import type { PluginPackageRepository } from '../../stores/ports/workspace-plugins-port';
 import { PluginCacheStorage } from '../runtime/cache-storage';

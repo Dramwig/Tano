@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: Apache-2.0
 import { expect, it, vi } from 'vitest';
-import { ObjectTypeRegistry, type PluginAppearance } from '@tano/protocol';
+import { ObjectTypeRegistry, type PluginAppearance } from '@tano.page/protocol';
 import { defaultFileIconTheme } from '../file-icons/default-theme';
 import { FileIconRegistry } from '../file-icons/registry';
 import { listDistroPluginV2Modules } from '../kernel-host/factory/distro-manifest';

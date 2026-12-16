@@ -1,7 +1,7 @@
 import { computed, getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue';
 import { defineStore } from 'pinia';
-import { isPlanObject, parseObject, validateObjectProperties } from '@tano/protocol';
-import type { WorkspaceObject } from '@tano/protocol';
+import { isPlanObject, parseObject, validateObjectProperties } from '@tano.page/protocol';
+import type { WorkspaceObject } from '@tano.page/protocol';
 import { nativeInvoke } from '../../platform/native-bridge';
 import { useWorkbenchRuntime } from '../../runtime';
 import { BrowserPersonalPlans, NativePersonalPlans, PERSONAL_PLANS_KEY } from '../personal-plans';

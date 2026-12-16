@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { defaultCapabilities } from '@tano/editor/runtime';
+import { defaultCapabilities } from '@tano.page/editor/runtime';
 import { preparePrintContent, printDocument } from './document-print';
 
-vi.mock('@tano/editor', async () => {
+vi.mock('@tano.page/editor', async () => {
   const { defineComponent, h, onMounted } = await import('vue');
   return { default: defineComponent({
     props: ['modelValue'], emits: ['ready', 'error'],

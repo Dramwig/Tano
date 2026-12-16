@@ -7,7 +7,7 @@ import {
   type MathRecognition,
   type MathSyntax,
   type WorkspaceCapabilities,
-} from '@tano/editor/runtime';
+} from '@tano.page/editor/runtime';
 import type { CapabilityPatch } from '../../workspace/workspace-capabilities';
 import type {
   SettingsSectionDefinition,

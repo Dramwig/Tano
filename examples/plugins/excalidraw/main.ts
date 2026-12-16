@@ -1,4 +1,4 @@
-import type { PluginDocument, PluginJson, TanoPluginApi } from '@tano/workbench/plugin-sdk';
+import type { PluginDocument, PluginJson, TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 import { chunkSize, createMarkdown, isDrawing, parseScene, replaceScene, sceneInMarkdown, sceneLimit, type Drawing, type Scene } from './model';
 
 export default async function activate(tano: TanoPluginApi) {

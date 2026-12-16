@@ -16,9 +16,9 @@ import {
   Store,
   Trash2,
 } from 'lucide-vue-next';
-import { isRemoteWorkspacePath } from '@tano/protocol';
-import ShortcutHint from '@tano/editor/shortcut-hint';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { isRemoteWorkspacePath } from '@tano.page/protocol';
+import ShortcutHint from '@tano.page/editor/shortcut-hint';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import { mobile } from '../../platform/platform';

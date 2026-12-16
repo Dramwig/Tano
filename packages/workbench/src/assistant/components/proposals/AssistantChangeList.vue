@@ -2,9 +2,9 @@
 import { t } from '../../../i18n/i18n';
 import { computed, ref, watch } from 'vue';
 import { Check, ChevronRight, FileText, Pencil, Plug, Search, Undo2, X } from 'lucide-vue-next';
-import { markdownDiff } from '@tano/markdown';
-import type { AssistantProposal, ReferenceIdentity } from '@tano/protocol';
-import { isDataTableFilePath } from '@tano/protocol';
+import { markdownDiff } from '@tano.page/markdown';
+import type { AssistantProposal, ReferenceIdentity } from '@tano.page/protocol';
+import { isDataTableFilePath } from '@tano.page/protocol';
 import { resolveAssistantExtension, useWorkbenchRuntime, type WorkbenchAssistantProposalCardDescriptor } from '../../../runtime';
 import ChangeDiff from './ChangeDiff.vue';
 import PluginToolProposalCard from './PluginToolProposalCard.vue';

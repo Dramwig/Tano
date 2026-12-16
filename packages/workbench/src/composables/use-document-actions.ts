@@ -1,10 +1,10 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, shallowRef, watch, type Ref } from 'vue';
 import { storeToRefs } from 'pinia';
-import { captureModeViewport, restoreModeViewport, type ModeViewport } from '@tano/editor/editor-mode';
-import { frontmatterProperties } from '@tano/editor/frontmatter-display';
-import type { EditorPreferences } from '@tano/editor/runtime';
-import type { EditorSelectionContext } from '@tano/editor/selection-context';
-import { splitFrontmatter } from '@tano/editor/syntax';
+import { captureModeViewport, restoreModeViewport, type ModeViewport } from '@tano.page/editor/editor-mode';
+import { frontmatterProperties } from '@tano.page/editor/frontmatter-display';
+import type { EditorPreferences } from '@tano.page/editor/runtime';
+import type { EditorSelectionContext } from '@tano.page/editor/selection-context';
+import { splitFrontmatter } from '@tano.page/editor/syntax';
 import {
   basename,
   isMarkdown,
@@ -14,8 +14,8 @@ import {
   type AssistantSource,
   type CommentAnchor,
   type FileEntry,
-} from '@tano/protocol';
-import { resolveWikiLink } from '@tano/editor/content-references';
+} from '@tano.page/protocol';
+import { resolveWikiLink } from '@tano.page/editor/content-references';
 import { native } from '../platform/platform';
 import { assistantSourceRange } from '../documents/source-selection';
 import {

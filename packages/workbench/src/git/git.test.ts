@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
-import { createKernel, KERNEL_ABI_VERSION } from '@tano/kernel';
-import { parsePluginPackage, type WorkspaceAdapter } from '@tano/protocol';
+import { createKernel, KERNEL_ABI_VERSION } from '@tano.page/kernel';
+import { parsePluginPackage, type WorkspaceAdapter } from '@tano.page/protocol';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { createApp, nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';

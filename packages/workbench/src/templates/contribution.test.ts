@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
-import { createKernel, KERNEL_ABI_VERSION } from '@tano/kernel';
+import { createKernel, KERNEL_ABI_VERSION } from '@tano.page/kernel';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { createApp, h, nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -32,7 +32,7 @@ import {
 } from './types';
 import MarketplaceFeaturedSection from '../plugins/components/center/MarketplaceFeaturedSection.vue';
 import activatePeriodicNotes from '../../../../examples/plugins/periodic-notes/main';
-import type { PluginDocumentEntry, PluginJson, TanoPluginApi } from '@tano/protocol/plugin-sdk';
+import type { PluginDocumentEntry, PluginJson, TanoPluginApi } from '@tano.page/protocol/plugin-sdk';
 
 async function bootTemplatesHost() {
   localStorage.clear();

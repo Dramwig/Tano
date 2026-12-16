@@ -1,6 +1,6 @@
-import { blockTypes, commandEnabled, inlineTypes, insertionCommands, wrappingCommands } from '@tano/editor/selection-context';
-import type { EditorSelectionContext } from '@tano/editor/selection-context';
-import type { DocumentFeatures } from '@tano/editor/runtime';
+import { blockTypes, commandEnabled, inlineTypes, insertionCommands, wrappingCommands } from '@tano.page/editor/selection-context';
+import type { EditorSelectionContext } from '@tano.page/editor/selection-context';
+import type { DocumentFeatures } from '@tano.page/editor/runtime';
 import { t } from '../../i18n/i18n';
 
 export interface WorkbenchCommand {

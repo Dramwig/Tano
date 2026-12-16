@@ -8,7 +8,7 @@ import type {
   MemoryTraceChain,
   MemoryTraceNode,
   MemoryWriteInput,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 
 const BUILTIN_MEMORY_PROVIDER_ID = 'tano.builtin.layered-memory';
 const ACTIVE_PROVIDER_STORAGE_KEY = 'tano.preference.assistantMemoryProvider';

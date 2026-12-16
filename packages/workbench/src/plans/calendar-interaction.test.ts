@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { WorkspaceObject } from '@tano/protocol';
+import type { WorkspaceObject } from '@tano.page/protocol';
 import {
   buildTimedProperties,
   minutesFromOffsetY,

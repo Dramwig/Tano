@@ -7,7 +7,7 @@ import type { DocumentTemplate } from '../workspace-templates';
 
 const mock = vi.hoisted(() => ({ store: null as any }));
 vi.mock('../../stores/workspace', () => ({ useWorkspaceStore: () => mock.store }));
-vi.mock('@tano/editor', () => ({ default: defineComponent({ props: ['modelValue'], setup: props => () => h('div', { class: 'preview-stub' }, props.modelValue) }) }));
+vi.mock('@tano.page/editor', () => ({ default: defineComponent({ props: ['modelValue'], setup: props => () => h('div', { class: 'preview-stub' }, props.modelValue) }) }));
 let app: App, root: HTMLDivElement;
 const onClose = vi.fn();
 async function settle() { await Promise.resolve(); await nextTick(); await Promise.resolve(); await nextTick(); }

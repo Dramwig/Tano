@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed, reactive, ref, shallowRef, type Ref, type ShallowRef } from 'vue';
-import type { AssistantQuestionAnswer, AssistantUserInput } from '@tano/protocol';
+import type { AssistantQuestionAnswer, AssistantUserInput } from '@tano.page/protocol';
 import type { AssistantDraftAttachment } from './context/attachments';
 import type { AssistantQueuedMessage } from './composer/message-queue';
 import type { StickyWorkflowMode } from './composer/workflow-commands';

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed, effectScope, ref, shallowRef, type ComputedRef, type Ref, type ShallowRef } from 'vue';
-import type { ApprovalPresenter } from '@tano/kernel';
-import type { WorkspaceCapabilities } from '@tano/editor/runtime';
+import type { ApprovalPresenter } from '@tano.page/kernel';
+import type { WorkspaceCapabilities } from '@tano.page/editor/runtime';
 import type {
   FileEntry,
   FileRegistry,
@@ -48,8 +48,8 @@ import type {
   WorkspacePersonalPluginPolicy,
   WorkspacePluginRule,
   WorkspaceRelation,
-} from '@tano/protocol';
-import type { PluginViewHeader } from '@tano/protocol/plugin-sdk';
+} from '@tano.page/protocol';
+import type { PluginViewHeader } from '@tano.page/protocol/plugin-sdk';
 import type { CapabilityBridge } from '../../kernel-host/factory/capability-bridge';
 import type { DocumentIndexPort, ObjectRecord, OpenDocument } from '../../shell/contracts/workbench-session';
 import { resolveOverlayExtension, type WorkbenchOverlaySnapshot, type WorkbenchRuntime } from '../../runtime';
@@ -335,7 +335,7 @@ export interface WorkspacePluginsStatePort {
   queryPluginUiTree: (
     pluginId: string,
     viewId: string,
-    context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
+    context?: import('@tano.page/protocol/plugin-sdk').PluginUiTreeContext,
   ) => Promise<unknown[]>;
   executePluginUiTreeAction: (
     pluginId: string,
@@ -343,7 +343,7 @@ export interface WorkspacePluginsStatePort {
     nodeId: string,
     action: string,
     args: Record<string, unknown>,
-    context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
+    context?: import('@tano.page/protocol/plugin-sdk').PluginUiTreeContext,
   ) => Promise<{ message?: string }>;
   setPluginAiRunner: (runner?: PluginAiRunner) => void;
   startPluginOAuth: (workspaceId: string, input: PluginOAuthInput, signal: AbortSignal) => Promise<PluginOAuthFlow>;
@@ -498,7 +498,7 @@ export function createWorkspacePluginsHost(deps: WorkspacePluginsStateDeps) {
     queryPluginUiTree: (
       pluginId: string,
       viewId: string,
-      context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
+      context?: import('@tano.page/protocol/plugin-sdk').PluginUiTreeContext,
     ) =>
       active.value ? active.value.queryPluginUiTree(pluginId, viewId, context) : Promise.resolve([]),
     executePluginUiTreeAction: (
@@ -507,7 +507,7 @@ export function createWorkspacePluginsHost(deps: WorkspacePluginsStateDeps) {
       nodeId: string,
       action: string,
       args: Record<string, unknown>,
-      context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
+      context?: import('@tano.page/protocol/plugin-sdk').PluginUiTreeContext,
     ) =>
       active.value
         ? active.value.executePluginUiTreeAction(pluginId, viewId, nodeId, action, args, context)

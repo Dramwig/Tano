@@ -1,4 +1,4 @@
-import { canonicalPluginJson, parsePluginCatalog, parsePluginPackage, pluginCatalogHttps, pluginCatalogLimit, type PluginCatalogRelease, type PluginPackage } from '@tano/protocol';
+import { canonicalPluginJson, parsePluginCatalog, parsePluginPackage, pluginCatalogHttps, pluginCatalogLimit, type PluginCatalogRelease, type PluginPackage } from '@tano.page/protocol';
 import type { PluginCatalogProvider } from '../../stores/ports/workspace-plugins-port';
 import { fetchPluginText, pluginIntegrity } from './packages';
 

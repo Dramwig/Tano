@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { csvPreview, verifyPreviewBytes } from './file-preview';
-import { codePreviewTokens } from '@tano/editor/code-preview';
+import { codePreviewTokens } from '@tano.page/editor/code-preview';
 it('parses quoted delimiters, multiline cells, BOM and TSV without executing formula cells', () => {
   expect(csvPreview('\uFEFFname,value\r\n"one,two","line\nnext"\r\n=CMD(),3', 'a.csv').rows).toEqual([
     ['name', 'value'], ['one,two', 'line\nnext'], ['=CMD()', '3'],

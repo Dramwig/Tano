@@ -18,7 +18,7 @@ import {
   Search,
   X,
 } from 'lucide-vue-next';
-import type { PluginManifest, WorkspacePersonalPluginPolicy } from '@tano/protocol';
+import type { PluginManifest, WorkspacePersonalPluginPolicy } from '@tano.page/protocol';
 import { useWorkbenchRuntime } from '../../../runtime';
 import { workbenchPrefsKey } from '../../../shell/workbench-context';
 import PluginRuntimePanel from '../PluginRuntimePanel.vue';

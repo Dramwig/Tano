@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { parseSandboxPackage } from '@tano/kernel';
-import { EDITOR_INPUT_RULES_CAPABILITY, parsePluginInputRules, type PluginInputRuleDefinition } from '@tano/protocol';
+import { parseSandboxPackage } from '@tano.page/kernel';
+import { EDITOR_INPUT_RULES_CAPABILITY, parsePluginInputRules, type PluginInputRuleDefinition } from '@tano.page/protocol';
 import manifestRaw from './manifest.json?raw';
 import worker from './worker.js?raw';
 

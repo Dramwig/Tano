@@ -1,1 +1,1 @@
-export { editDocumentRules } from '@tano/protocol/assistant-execution';
+export { editDocumentRules } from '@tano.page/protocol/assistant-execution';

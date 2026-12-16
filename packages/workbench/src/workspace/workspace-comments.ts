@@ -8,4 +8,4 @@ export {
   type CommentMessageEdit,
   type CommentMessageRemoval,
   type CommentStorage,
-} from '@tano/protocol/workspace-comments';
+} from '@tano.page/protocol/workspace-comments';

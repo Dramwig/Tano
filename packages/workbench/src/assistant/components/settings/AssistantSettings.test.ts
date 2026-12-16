@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive, type App } from 'vue';
 import { createPinia, disposePinia } from 'pinia';
-import type { AssistantConnection } from '@tano/protocol';
+import type { AssistantConnection } from '@tano.page/protocol';
 import AssistantSettings from './AssistantSettings.vue';
 
 vi.mock('../../store', () => ({ useAssistantStore: () => assistant }));

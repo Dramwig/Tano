@@ -8,7 +8,7 @@ import {
   pluginText,
   type PluginManifest,
   type PluginPackage,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import type { PluginStorage } from './runtime/cache-storage';
 import { PluginPackageCache, pluginApplicationStorage } from './catalog/packages';
 

@@ -8,8 +8,8 @@ import {
   PLUGIN_ARCHIVE_V2_LIMIT,
   pluginPackageLimit,
   unpackPluginArchiveV2,
-} from '@tano/protocol';
-import type { PluginManifest, PluginPackage } from '@tano/protocol';
+} from '@tano.page/protocol';
+import type { PluginManifest, PluginPackage } from '@tano.page/protocol';
 import { t } from '../../../i18n/i18n';
 import { useWorkspaceStore } from '../../../stores/workspace';
 import { isAppearanceOnlyPlugin, userScopeUnsupportedReason } from '../../user-plugins';

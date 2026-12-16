@@ -19,8 +19,8 @@ import {
   UserRound,
   X,
 } from 'lucide-vue-next';
-import { defaultCapabilities, defaultEditorPreferences, type EditorPreferences } from '@tano/editor/runtime';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { defaultCapabilities, defaultEditorPreferences, type EditorPreferences } from '@tano.page/editor/runtime';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { isFeatureEnabled } from '../../features';
 import { glassMaterials, type AppearanceSelection } from '../../appearance/appearance';
 import { defaultSplitFontSettings, type SplitFontSettings, type VisualFontChoice } from '../../appearance/editor-font';

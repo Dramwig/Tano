@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
 import { createApp, h, nextTick, reactive, type App } from 'vue';
-import type { AssistantMessage, AssistantSession } from '@tano/protocol';
+import type { AssistantMessage, AssistantSession } from '@tano.page/protocol';
 import AssistantUsage from './AssistantUsage.vue';
 
 let app: App;

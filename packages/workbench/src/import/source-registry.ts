@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { pluginRecord, type PluginJson } from '@tano/protocol';
+import { pluginRecord, type PluginJson } from '@tano.page/protocol';
 import type {
   ImportSourceConvertInput,
   ImportSourceConvertResult,

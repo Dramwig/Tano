@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import { AGENT_SUITE_ID, createKernel, type ModuleApproval, type ModuleContext, type RecoveryCopy, type SandboxExecutor, type SandboxedModulePackage } from '@tano/kernel';
-import type { WindowControls } from '@tano/kernel/dom';
-import type { Workspace, WorkspaceAdapter } from '@tano/protocol';
+import { AGENT_SUITE_ID, createKernel, type ModuleApproval, type ModuleContext, type RecoveryCopy, type SandboxExecutor, type SandboxedModulePackage } from '@tano.page/kernel';
+import type { WindowControls } from '@tano.page/kernel/dom';
+import type { Workspace, WorkspaceAdapter } from '@tano.page/protocol';
 import { t } from '../../i18n/i18n';
 import type { Pinia } from 'pinia';
 import type { WorkbenchKernelBridge } from '../../runtime';

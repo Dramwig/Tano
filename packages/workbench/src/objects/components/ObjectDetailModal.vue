@@ -2,7 +2,7 @@
 import { useWindowContext } from '../../windows/context';
 const { document } = useWindowContext();
 
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
 import {
@@ -19,8 +19,8 @@ import {
   UserRound,
   X,
 } from 'lucide-vue-next';
-import { isAgentPerson, referenceUrl } from '@tano/protocol';
-import type { ObjectField, ReferenceIdentity, WorkspaceObject } from '@tano/protocol';
+import { isAgentPerson, referenceUrl } from '@tano.page/protocol';
+import type { ObjectField, ReferenceIdentity, WorkspaceObject } from '@tano.page/protocol';
 import type { ObjectRecord } from '../workspace-objects';
 import { objectTypeLabel as referenceTypeLabel } from '../../i18n/ui-labels';
 import ModalBackdrop from '../../shell/components/ModalBackdrop.vue';

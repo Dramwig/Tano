@@ -2,13 +2,13 @@
 import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t, uiLocale } from '../../i18n/i18n';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { nativeInvoke as invoke } from '../../platform/native-bridge';
 import { Bot, X, Terminal, RefreshCw, FileText, Copy, UploadCloud } from 'lucide-vue-next';
-import { workspaceAgentGuide, assistantRulesPath } from '@tano/protocol';
-import type { AgentChange, AgentChangeDetail, AgentSetup } from '@tano/protocol';
+import { workspaceAgentGuide, assistantRulesPath } from '@tano.page/protocol';
+import type { AgentChange, AgentChangeDetail, AgentSetup } from '@tano.page/protocol';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { sshClient } from '../../ssh/client';
 import { native } from '../../workspace/adapter';

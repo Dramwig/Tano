@@ -3,7 +3,7 @@ import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 const getComputedStyle = (element: Element, pseudo?: string | null) => window.getComputedStyle(element, pseudo);
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../i18n/i18n';
 import { vEnterStagger } from '../../shell/layout/enter-stagger';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';

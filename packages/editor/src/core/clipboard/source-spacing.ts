@@ -2,7 +2,7 @@ import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import type { Nodes } from 'mdast';
-import { parseReferenceUrl } from '@tano/protocol';
+import { parseReferenceUrl } from '@tano.page/protocol';
 import { remarkMathSyntax } from '../../markdown/extensions/math-markdown';
 import { remarkWikiLinks } from '../../markdown/extensions/wiki-link-markdown';
 import { splitFrontmatter } from '../../markdown/syntax';

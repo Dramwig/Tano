@@ -2,21 +2,21 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, nextTick, type App } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
-import { printDocument } from '@tano/workbench/document-print';
+import { printDocument } from '@tano.page/workbench/document-print';
 import StandaloneFile from './StandaloneFile.vue';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({
   label: 'file-print-test', onCloseRequested: async () => () => {}, onFocusChanged: async () => () => {},
 }) }));
-vi.mock('@tano/workbench/document-print', () => ({ printDocument: vi.fn() }));
-vi.mock('@tano/editor', async () => {
+vi.mock('@tano.page/workbench/document-print', () => ({ printDocument: vi.fn() }));
+vi.mock('@tano.page/editor', async () => {
   const { defineComponent, h } = await import('vue');
   return { default: defineComponent({ props: ['modelValue'], emits: ['update:modelValue'],
     setup: (props, { emit }) => () => h('textarea', { value: props.modelValue, onInput: (event: Event) => emit('update:modelValue', (event.target as HTMLTextAreaElement).value) }),
   }) };
 });
-vi.mock('@tano/editor/source-editor', async () => ({ default: (await import('@tano/editor')).default }));
+vi.mock('@tano.page/editor/source-editor', async () => ({ default: (await import('@tano.page/editor')).default }));
 
 let app: App | undefined;
 afterEach(() => { app?.unmount(); document.body.replaceChildren(); localStorage.clear(); vi.clearAllMocks(); });

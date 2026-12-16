@@ -2,11 +2,11 @@
 import { useWindowContext } from '../../windows/context';
 const { document } = useWindowContext();
 
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../i18n/i18n';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Archive, CalendarDays, ListTodo, RotateCcw, Search, X } from 'lucide-vue-next';
-import { isPlanObject } from '@tano/protocol';
+import { isPlanObject } from '@tano.page/protocol';
 import type { ObjectRecord } from '../../objects/workspace-objects';
 import { usePlanStore, type PlanScope } from '../../stores/plans';
 import { eventDueDate, isCheckableEvent } from '../calendar';

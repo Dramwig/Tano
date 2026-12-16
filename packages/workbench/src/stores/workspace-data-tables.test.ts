@@ -6,7 +6,7 @@ import { DemoAdapter } from '../workspace/adapter';
 import { configureWorkbench } from '../runtime';
 import { createDataTableController } from '../data-tables/data-table-controller';
 import { useWorkspaceStore } from './workspace';
-import { parseDataTable } from '@tano/protocol';
+import { parseDataTable } from '@tano.page/protocol';
 
 let adapter: DemoAdapter;
 let store: ReturnType<typeof useWorkspaceStore>;

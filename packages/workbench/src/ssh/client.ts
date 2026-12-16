@@ -5,7 +5,7 @@ import {
   nativeListen,
 } from '../platform/native-bridge';
 export type SshUnlisten = () => void;
-import type { SearchHit } from '@tano/protocol';
+import type { SearchHit } from '@tano.page/protocol';
 import type {
   KnownHostRecord,
   RemoteListDirResponse,

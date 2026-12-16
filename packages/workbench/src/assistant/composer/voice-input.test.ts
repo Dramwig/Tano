@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computed, createApp, defineComponent, ref } from 'vue';
-import type { AssistantTranscriptionRequest } from '@tano/protocol';
+import type { AssistantTranscriptionRequest } from '@tano.page/protocol';
 import {
   audioFileExtension,
   detectVoiceCapabilities,

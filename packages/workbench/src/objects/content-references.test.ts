@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { ReferenceTarget } from '@tano/protocol';
+import type { ReferenceTarget } from '@tano.page/protocol';
 import { contentReferences, referenceContext } from './content-references';
 
 const targets: ReferenceTarget[] = [

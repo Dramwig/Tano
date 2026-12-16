@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-vue-next';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t, uiLocale } from '../../i18n/i18n';
 import { useWindowContext } from '../../windows/context';
 

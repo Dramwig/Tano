@@ -6,7 +6,7 @@ import {
   pruneStaleWorkspaceModuleTrust,
   type WorkspaceModuleTrustKey,
   type WorkspaceModuleTrustRecord,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { createApplicationStorage } from '../../platform/application-storage';
 
 export const WORKSPACE_MODULE_TRUST_STORAGE_KEY = 'tano.kernel.workspace-trust.v1';

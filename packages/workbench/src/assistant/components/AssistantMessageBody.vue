@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ChevronRight, LoaderCircle } from 'lucide-vue-next';
-import type { AssistantMessage } from '@tano/protocol';
+import type { AssistantMessage } from '@tano.page/protocol';
 import { uiLocale } from '../../i18n/i18n';
 import { assistantCopy, formatAssistantText } from '../language';
 import { assistantDisplayParts } from '../results';

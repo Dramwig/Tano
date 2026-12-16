@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { t } from '../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
-import { basename, parentPath, pathKey, validatePath } from '@tano/protocol';
-import type { FileEntry } from '@tano/protocol';
-import { splitFrontmatter } from '@tano/editor/syntax';
-import { frontmatterValue, updateFrontmatterProperty } from '@tano/editor/frontmatter-display';
+import { basename, parentPath, pathKey, validatePath } from '@tano.page/protocol';
+import type { FileEntry } from '@tano.page/protocol';
+import { splitFrontmatter } from '@tano.page/editor/syntax';
+import { frontmatterValue, updateFrontmatterProperty } from '@tano.page/editor/frontmatter-display';
 import type { PageTitleSource } from '../../shell/navigation/page-title-source';
 import DocumentAppearance from './menus/DocumentAppearance.vue';
 

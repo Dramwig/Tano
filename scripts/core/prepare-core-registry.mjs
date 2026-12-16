@@ -27,7 +27,7 @@ export async function prepareRegistry(root = repository, npmCli = process.env.np
     dirty: original.dirty, npmRegistry: config.npmRegistry, packages: [] };
   // Pack each staged package separately. Source package manifests remain private workspaces.
   for (const name of corePackages) {
-    const item = original.packages.find(item => item.name === `@tano/${name}`);
+    const item = original.packages.find(item => item.name === `@tano.page/${name}`);
     if (!item || item.version !== original.version || !/^[\w.-]+\.tgz$/.test(item.file))
       throw new Error(`Missing or invalid Core package ${name}`);
     const bytes = await readFile(join(source, item.file));

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { buildDependencyGraph, type ExecutionDomain, type ModuleOrigin } from '@tano/kernel';
+import { buildDependencyGraph, type ExecutionDomain, type ModuleOrigin } from '@tano.page/kernel';
 import { version } from '../../../package.json';
 import type { FactoryContributionDefinition, WorkbenchContributions } from '../../shell/contributions/types';
 import {

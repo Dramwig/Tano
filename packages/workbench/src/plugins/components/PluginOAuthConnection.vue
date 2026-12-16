@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '../../i18n/i18n';
 import { computed, onScopeDispose, ref, watch } from 'vue';
-import type { PluginOAuthFlow, PluginOAuthInput, PluginOAuthProvider } from '@tano/protocol';
+import type { PluginOAuthFlow, PluginOAuthInput, PluginOAuthProvider } from '@tano.page/protocol';
 import { useWorkbenchRuntime } from '../../runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { openExternalUrl } from '../../files/attachments';

@@ -6,14 +6,14 @@ import {
   type PluginHostEnvironment,
   type PluginJson,
   type Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import {
   KERNEL_ABI_VERSION,
   createKernel,
   type BootGuardStore,
   type ModuleContext,
   type SandboxExecutor,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import workbenchPackage from '../../package.json';
 import {
   resolveWorkbenchCapabilityBridge,
@@ -85,9 +85,9 @@ export type {
 };
 
 /**
- * Thin Plugin V2 lifecycle and UI-state adapter over `@tano/kernel`.
+ * Thin Plugin V2 lifecycle and UI-state adapter over `@tano.page/kernel`.
  * Execution, capability authorization, push events, and declarative contributions
- * all flow through `@tano/kernel` + `tano-sdk-capabilities`.
+ * all flow through `@tano.page/kernel` + `tano-sdk-capabilities`.
  */
 export class PluginExecutionHost {
   private workspace = '';
@@ -746,7 +746,7 @@ export class PluginExecutionHost {
   queryPluginUiTree(
     pluginId: string,
     viewId: string,
-    context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
+    context?: import('@tano.page/protocol/plugin-sdk').PluginUiTreeContext,
   ): Promise<unknown[]> {
     return queryPluginUiTreeNodes(this.dispatchRuntime, pluginId, viewId, context);
   }
@@ -757,7 +757,7 @@ export class PluginExecutionHost {
     nodeId: string,
     action: string,
     args: Record<string, unknown>,
-    context?: import('@tano/protocol/plugin-sdk').PluginUiTreeContext,
+    context?: import('@tano.page/protocol/plugin-sdk').PluginUiTreeContext,
   ): Promise<{ message?: string }> {
     return executePluginUiTreeActionDispatch(
       this.dispatchRuntime,
@@ -770,7 +770,7 @@ export class PluginExecutionHost {
     );
   }
 
-  /** Returns active declarative capability bindings tracked by `@tano/kernel` for `pluginId`. */
+  /** Returns active declarative capability bindings tracked by `@tano.page/kernel` for `pluginId`. */
   activeDeclarativeBindings(pluginId: string) {
     return this.contributionBinder.listBindings(pluginId);
   }

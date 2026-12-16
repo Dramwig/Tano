@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getActivePinia, type Pinia } from 'pinia';
-import type { AssistantProposal, AssistantRequest } from '@tano/protocol';
+import type { AssistantProposal, AssistantRequest } from '@tano.page/protocol';
 import { useWorkbenchContributions } from './registry';
 
 export type TrustedAssistantToolOutcome =

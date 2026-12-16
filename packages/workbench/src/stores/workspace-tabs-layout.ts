@@ -6,7 +6,7 @@ import {
   type FileEntry,
   type Workspace,
   type WorkspaceLayout,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { CALENDAR_TAB_ID } from './workspace-types';
 import { isTableTab, tableFileId, tableTabId, type WorkspaceDataTableHost } from './ports/workspace-data-table-port';
 import { GRAPH_TAB_ID } from '../documents/document-graph';

@@ -1,6 +1,6 @@
-import { isDataTableFilePath, isTemplatePath, newShortId, parentPath, pathKey, templateDirectory, validatePath } from '@tano/protocol';
-import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano/protocol';
-import { headings, mergeMarkdown } from '@tano/markdown';
+import { isDataTableFilePath, isTemplatePath, newShortId, parentPath, pathKey, templateDirectory, validatePath } from '@tano.page/protocol';
+import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano.page/protocol';
+import { headings, mergeMarkdown } from '@tano.page/markdown';
 import { Document, isMap, parseDocument, visit } from 'yaml';
 
 /**

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { createKernel } from '@tano/kernel';
-import { createApprovalPresenter, createKernelRepository, createSandboxExecutor, createTakeoverBar } from '@tano/kernel/dom';
+import { createKernel } from '@tano.page/kernel';
+import { createApprovalPresenter, createKernelRepository, createSandboxExecutor, createTakeoverBar } from '@tano.page/kernel/dom';
 import { helloDistroManifest } from './distro.manifest.js';
 import { factoryAgentSuite } from './suite.js';
 import { buttonModule, focusModule } from './samples.js';

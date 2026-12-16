@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { PluginJson, TanoPluginApi } from '@tano/workbench/plugin-sdk';
+import type { PluginJson, TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 import { convertAccountPlatformJson } from './model';
 
 const ACCOUNT_SOURCES: PluginJson[] = [

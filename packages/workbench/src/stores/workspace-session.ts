@@ -8,7 +8,7 @@ import {
   type WorkspaceAdapter,
   type WorkspaceLayout,
   type WorkspaceSession,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { isTableTab, tableFileId, tableTabId, type WorkspaceDataTableHost } from './ports/workspace-data-table-port';
 import type { useDocumentIndex } from '../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';

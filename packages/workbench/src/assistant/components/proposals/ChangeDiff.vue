@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '../../../i18n/i18n';
 import { computed } from 'vue';
-import { markdownDiff } from '@tano/markdown';
+import { markdownDiff } from '@tano.page/markdown';
 const props = withDefaults(
   defineProps<{ before: string; after: string; beforeLabel?: string; afterLabel?: string; compact?: boolean }>(),
   { get beforeLabel() { return t('修改前'); }, get afterLabel() { return t('修改后'); }, compact: false },

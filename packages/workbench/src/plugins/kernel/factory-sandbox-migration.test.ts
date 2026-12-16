@@ -6,7 +6,7 @@ import {
   canonicalPluginJson,
   workspacePluginPath,
   type PluginPackage,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { DemoAdapter } from '../../workspace/adapter';
 import { WorkspacePluginHost } from '../workspace-plugins';
 import { factorySandboxPlugin, factorySandboxPluginIds, systemPluginIds } from '../system';

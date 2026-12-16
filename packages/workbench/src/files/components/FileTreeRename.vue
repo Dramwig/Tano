@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '../../i18n/i18n';
 import { nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
-import { isDataTableFilePath, type FileEntry } from '@tano/protocol';
+import { isDataTableFilePath, type FileEntry } from '@tano.page/protocol';
 
 const props = defineProps<{
   file: FileEntry;

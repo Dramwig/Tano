@@ -2,7 +2,7 @@
 import { ArrowRight, ArrowUp, ChevronLeft, LoaderCircle } from 'lucide-vue-next';
 import { t } from '../../i18n/i18n';
 import { computed, nextTick, ref, watch } from 'vue';
-import type { AssistantUserInput } from '@tano/protocol';
+import type { AssistantUserInput } from '@tano.page/protocol';
 import { useAssistantStore } from '../store';
 const props = defineProps<{ request: AssistantUserInput }>();
 const assistant = useAssistantStore();

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getActivePinia } from 'pinia';
 import { onScopeDispose, watch, type Ref } from 'vue';
-import type { DataTable, FileEntry, PluginViewNode, WorkspaceLayout } from '@tano/protocol';
-import type { PluginUiTreeContext } from '@tano/protocol/plugin-sdk';
+import type { DataTable, FileEntry, PluginViewNode, WorkspaceLayout } from '@tano.page/protocol';
+import type { PluginUiTreeContext } from '@tano.page/protocol/plugin-sdk';
 import { isFeatureEnabled } from '../features';
 import { registerWorkbenchUiTreeHost } from '../runtime';
 import { SETTINGS_TAB_ID } from '../settings/settings-tab';

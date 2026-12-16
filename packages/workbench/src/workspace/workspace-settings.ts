@@ -1,5 +1,5 @@
-import { isShortId, workspaceSettingsPath } from '@tano/protocol';
-import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano/protocol';
+import { isShortId, workspaceSettingsPath } from '@tano.page/protocol';
+import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano.page/protocol';
 import { builtinWorkspaceIcon } from './icons/workspace-icons';
 import { parsePageTitleSource } from '../shell/navigation/page-title-source';
 import type { PageTitleSource } from '../shell/navigation/page-title-source';

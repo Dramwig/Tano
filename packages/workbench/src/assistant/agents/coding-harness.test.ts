@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parsePluginManifest, type AssistantRequest, type AssistantSource, type AssistantTransport } from '@tano/protocol';
+import { parsePluginManifest, type AssistantRequest, type AssistantSource, type AssistantTransport } from '@tano.page/protocol';
 import {
   CODING_EXTENSION_NAMESPACE,
   CODING_SHELL_ACTION,

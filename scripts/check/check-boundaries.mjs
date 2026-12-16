@@ -22,11 +22,11 @@ const forbidden = new Set([
 const workspaceDag = new Map([
   ['packages/kernel', new Set()],
   ['packages/protocol', new Set()],
-  ['packages/markdown', new Set(['@tano/protocol'])],
-  ['packages/editor', new Set(['@tano/protocol', '@tano/markdown'])],
-  ['packages/workbench', new Set(['@tano/kernel', '@tano/protocol', '@tano/markdown', '@tano/editor'])],
-  ['apps/client', new Set(['@tano/kernel', '@tano/protocol', '@tano/markdown', '@tano/editor', '@tano/workbench'])],
-  ['apps/mcp', new Set(['@tano/protocol'])],
+  ['packages/markdown', new Set(['@tano.page/protocol'])],
+  ['packages/editor', new Set(['@tano.page/protocol', '@tano.page/markdown'])],
+  ['packages/workbench', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/markdown', '@tano.page/editor'])],
+  ['apps/client', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/markdown', '@tano.page/editor', '@tano.page/workbench'])],
+  ['apps/mcp', new Set(['@tano.page/protocol'])],
 ]);
 
 const ignoredDirs = new Set(['node_modules', 'target', 'dist', 'gen', '.git', 'assets-src']);
@@ -184,7 +184,7 @@ for (const [pkgRel, allowedInternal] of workspaceDag) {
   ]);
 
   for (const dep of Object.keys({ ...manifest.dependencies, ...manifest.peerDependencies })) {
-    if (dep.startsWith('@tano/') && !allowedInternal.has(dep)) {
+    if ((dep.startsWith('@tano.page/') || dep.startsWith('@tano/')) && !allowedInternal.has(dep)) {
       failures.push(`${pkgRel}/package.json: disallowed internal dependency ${dep}`);
     }
   }
@@ -227,10 +227,10 @@ for (const [pkgRel, allowedInternal] of workspaceDag) {
       }
       if (!isBareSpecifier(specifier)) continue;
       const dep = packageName(specifier);
-      if (dep.startsWith('@tano/') && /^@tano\/[^/]+\/src(?:\/|$)/.test(specifier)) {
+      if ((dep.startsWith('@tano.page/') || dep.startsWith('@tano/')) && /^@tano(?:\.page)?\/[^/]+\/src(?:\/|$)/.test(specifier)) {
         failures.push(`${relative}: deep internal import ${specifier} is forbidden; use declared package exports`);
       }
-      if (dep.startsWith('@tano/') && !allowedInternal.has(dep)) {
+      if ((dep.startsWith('@tano.page/') || dep.startsWith('@tano/')) && !allowedInternal.has(dep)) {
         failures.push(`${relative}: disallowed internal import ${specifier}`);
       }
       if (!typeOnly && !declaredRuntime.has(dep)) {
@@ -239,8 +239,8 @@ for (const [pkgRel, allowedInternal] of workspaceDag) {
       if (pkgRel === 'packages/workbench' && dep.startsWith('@tauri-apps/') && relative !== 'packages/workbench/src/platform/native-bridge.ts') {
         failures.push(`${relative}: direct Tauri import ${specifier} must go through platform/native-bridge.ts`);
       }
-      if (pkgRel === 'apps/client' && specifier.startsWith('@tano/workbench/components/')) {
-        failures.push(`${relative}: use explicit @tano/workbench export instead of internal path ${specifier}`);
+      if (pkgRel === 'apps/client' && specifier.startsWith('@tano.page/workbench/components/')) {
+        failures.push(`${relative}: use explicit @tano.page/workbench export instead of internal path ${specifier}`);
       }
     }
   }
@@ -254,7 +254,7 @@ for (const file of walk(hello)) {
     ? Object.keys(JSON.parse(code).dependencies ?? {})
     : /\.[cm]?[jt]s$/.test(file) ? collectModuleSpecifiers(file, code, true).map(item => item.specifier) : [];
   for (const spec of imports) {
-    if (/^@tano\/kernel(?:\/|$)/.test(spec) || spec.startsWith('node:')) continue;
+    if (/^@tano\.page\/kernel(?:\/|$)/.test(spec) || spec.startsWith('node:')) continue;
     if (spec.startsWith('.') && path.resolve(path.dirname(file), spec).startsWith(hello + path.sep)) continue;
     failures.push(`${path.relative(root, file)}: independent example import ${spec}`);
   }

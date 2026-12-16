@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { PluginJson, PluginUiBundle } from '@tano/protocol';
-import { viewFrame, type ViewFrame, type ViewProbeResult } from '@tano/kernel/dom';
+import type { PluginJson, PluginUiBundle } from '@tano.page/protocol';
+import { viewFrame, type ViewFrame, type ViewProbeResult } from '@tano.page/kernel/dom';
 import {
   sandboxBootstrap,
   uiSandboxBootstrap,
   uiSandboxHash,
   uiInnerBootstrap,
   uiInnerHash,
-} from '@tano/kernel/sandbox-glue';
+} from '@tano.page/kernel/sandbox-glue';
 import { resolvedTheme, themeChangedEvent } from '../../appearance/theme';
 import { createOverlayLayout, createViewOverlay } from '../sandbox-workbench/overlay';
 import clientSource from './tano-view-client.js?raw';
 
 export { sandboxBootstrap, uiSandboxBootstrap, uiSandboxHash, uiInnerBootstrap, uiInnerHash };
 export type { ViewFrame as KernelViewFrame, ViewProbeResult as KernelViewProbeResult };
-/** @deprecated Use `KernelViewFrame` / `KernelViewProbeResult` from `@tano/workbench/kernel-host/view-host`. */
+/** @deprecated Use `KernelViewFrame` / `KernelViewProbeResult` from `@tano.page/workbench/kernel-host/view-host`. */
 export type { ViewFrame as PluginUiSandbox, ViewProbeResult as PluginUiProbeResult };
-/** @deprecated Use `createKernelViewFrame` from `@tano/workbench/kernel-host/view-host`. */
+/** @deprecated Use `createKernelViewFrame` from `@tano.page/workbench/kernel-host/view-host`. */
 export const createPluginUiSandbox = createKernelViewFrame;
 
 const overlayLayouts = new WeakMap<Document, ReturnType<typeof createOverlayLayout>>();
@@ -31,7 +31,7 @@ function getOverlayLayout(doc: Document) {
 }
 
 /**
- * Creates a sandboxed `@tano/kernel/dom` `viewFrame` configured with Tano theme bridging and
+ * Creates a sandboxed `@tano.page/kernel/dom` `viewFrame` configured with Tano theme bridging and
  * localized diagnostics. Owned by `kernel-host` so `plugins/` never constructs raw iframes.
  */
 export function createKernelViewFrame(

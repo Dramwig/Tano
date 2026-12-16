@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { RemoteConnectionPhase, RemoteServerCapabilities } from '@tano/protocol';
+import type { RemoteConnectionPhase, RemoteServerCapabilities } from '@tano.page/protocol';
 
 export type SshHostSource = 'saved' | 'ssh-config';
 export type SshAuthMethod = 'auto' | 'agent' | 'key' | 'password';

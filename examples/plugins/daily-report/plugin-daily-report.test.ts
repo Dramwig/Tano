@@ -1,9 +1,9 @@
 import activate from './main';
 import { formatReport } from './model';
-import type { TanoPluginApi } from '@tano/workbench/plugin-sdk';
+import type { TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 import { expect, it, vi } from 'vitest';
 import run from './automation';
-import type { PluginAutomationExecution, TanoAutomationApi } from '@tano/workbench/plugin-sdk';
+import type { PluginAutomationExecution, TanoAutomationApi } from '@tano.page/workbench/plugin-sdk';
 
 it('paginates report tasks, stores identity-only references and creates a distinct file for each run', async () => {
   const create = vi.fn(async (path: string) => ({ id: 'ee1234', path }));

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { createHash } from 'node:crypto';
-import type { FileSnapshot, Workspace, WorkspaceAdapter, WriteResult } from '@tano/protocol';
-import { parseSuggestionFile, suggestionDataPath } from '@tano/protocol';
+import type { FileSnapshot, Workspace, WorkspaceAdapter, WriteResult } from '@tano.page/protocol';
+import { parseSuggestionFile, suggestionDataPath } from '@tano.page/protocol';
 import { configureWorkbench } from '../runtime';
 import { createWorkspaceAssistantBridge } from '../assistant/context/workspace-bridge';
 import { useWorkspaceStore } from '../stores/workspace';

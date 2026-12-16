@@ -1,6 +1,6 @@
 import type { Nodes, Root } from 'mdast';
 import type { Plugin } from 'unified';
-import { parseReferenceUrl, mentionIdFromTitle } from '@tano/protocol';
+import { parseReferenceUrl, mentionIdFromTitle } from '@tano.page/protocol';
 
 /** Convert identity-only references to links before the shared reference pipeline. */
 export function transformObjectReferences(tree: Nodes, source: string) {

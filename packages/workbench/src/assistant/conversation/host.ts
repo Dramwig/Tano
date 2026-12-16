@@ -2,8 +2,8 @@
 import type { Pinia } from 'pinia';
 import { getActivePinia } from 'pinia';
 import { shallowRef, type Component } from 'vue';
-import type { AssistantProposal } from '@tano/protocol';
-import type { Json } from '@tano/protocol/assistant-conversation';
+import type { AssistantProposal } from '@tano.page/protocol';
+import type { Json } from '@tano.page/protocol/assistant-conversation';
 
 export type ConversationDecision = 'apply' | 'undo' | 'details';
 export interface ConversationDialog {

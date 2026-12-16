@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { uiLocale, t } from '../../i18n/i18n';
 import { onMounted, onBeforeUnmount, ref } from 'vue';
 import { nativeInvoke as invoke } from '../../platform/native-bridge';

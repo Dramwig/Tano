@@ -7,8 +7,8 @@ import {
   type ModuleVersion,
   type SandboxExecutor,
   type SandboxedModulePackage,
-} from '@tano/kernel';
-import type { Workspace, WorkspaceAdapter } from '@tano/protocol';
+} from '@tano.page/kernel';
+import type { Workspace, WorkspaceAdapter } from '@tano.page/protocol';
 import { provideTanoSdkCapabilities, tanoSdkCapabilityNames } from '../kernel/tano-sdk-capabilities';
 import { createWorkspaceModuleRuntime, createWorkspaceModuleTrustStore } from './index';
 

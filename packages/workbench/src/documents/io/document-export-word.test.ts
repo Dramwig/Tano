@@ -2,9 +2,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
 import { renderDocumentExport } from './document-export';
-import { defaultCapabilities } from '@tano/editor/runtime';
+import { defaultCapabilities } from '@tano.page/editor/runtime';
 
-vi.mock('@tano/editor', async () => {
+vi.mock('@tano.page/editor', async () => {
   const { defineComponent, h, onMounted } = await import('vue');
   return { default: defineComponent({
     emits: ['ready'],

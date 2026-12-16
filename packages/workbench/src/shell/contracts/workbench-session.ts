@@ -8,7 +8,7 @@ import type {
   SuggestionFile,
   WorkspaceAdapter,
   WorkspaceObject,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import type { WorkbenchViewTab } from '../../runtime';
 import type { PluginWorkbenchView } from '../../stores/ports/workspace-plugins-port';
 

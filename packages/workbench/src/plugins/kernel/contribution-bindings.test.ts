@@ -7,7 +7,7 @@ import {
   type ExecutablePluginManifest,
   type PluginPackage,
   type Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { PluginPackageCache } from '../catalog/packages';
 import { PluginExecutionHost, type PluginRuntimeState } from '../host';
 import { mountOverlayKernelView } from '../../kernel-host/kernel/view-host';

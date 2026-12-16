@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { t } from '../../i18n/i18n';
-import { isElement, isHTMLElement, ownerWindow } from '@tano/editor/dom-realm';
-import { MOTION_DURATION, reducedMotion } from '@tano/editor/motion';
-import type { WorkspacePane } from '@tano/protocol';
+import { isElement, isHTMLElement, ownerWindow } from '@tano.page/editor/dom-realm';
+import { MOTION_DURATION, reducedMotion } from '@tano.page/editor/motion';
+import type { WorkspacePane } from '@tano.page/protocol';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ArrowLeft, ArrowRight, CalendarDays, FilePlus2, GitFork, Plus, Puzzle } from 'lucide-vue-next';
 import ButtonVisibilityGroup from './toolbar/ButtonVisibilityGroup.vue';

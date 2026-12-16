@@ -2,12 +2,12 @@
 import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, watch } from 'vue';
 import { Archive, ArrowRightLeft, Bell, CalendarDays, Check, Circle, CircleCheck, CircleDot, Copy, ExternalLink, Flag, ListTodo, LoaderCircle, MapPin, RotateCcw, Save, SignalHigh, X } from 'lucide-vue-next';
-import type { ReferenceIdentity, ReferenceTarget, WorkspaceObject } from '@tano/protocol';
-import { isPlanCompletionLocked, resolveWorkspaceReference, withPlanCompleted, withPlanStatus } from '@tano/protocol';
+import type { ReferenceIdentity, ReferenceTarget, WorkspaceObject } from '@tano.page/protocol';
+import { isPlanCompletionLocked, resolveWorkspaceReference, withPlanCompleted, withPlanStatus } from '@tano.page/protocol';
 import type { ObjectRecord } from '../../objects/workspace-objects';
 import { isCheckableEvent, isEventCompleted } from '../calendar';
 import { readPlanDate, writePlanDate } from '../plan-date';

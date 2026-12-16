@@ -1,11 +1,11 @@
-import { basename, parentPath, pathKey, relativeWorkspaceReference, resolveWorkspaceReference, validatePath } from '@tano/protocol';
-import type { WorkspaceAdapter } from '@tano/protocol';
+import { basename, parentPath, pathKey, relativeWorkspaceReference, resolveWorkspaceReference, validatePath } from '@tano.page/protocol';
+import type { WorkspaceAdapter } from '@tano.page/protocol';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
 import { toMarkdown } from 'mdast-util-to-markdown';
 import type { Nodes } from 'mdast';
-import { splitFrontmatter } from '@tano/editor/syntax';
+import { splitFrontmatter } from '@tano.page/editor/syntax';
 import { importLimits } from './document-import';
 import type { PreparedImport, ImportIssue } from './document-import';
 

@@ -2,7 +2,7 @@
 import { useWindowContext } from '../../../windows/context';
 const { window, document } = useWindowContext();
 
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { computed, onBeforeUnmount, ref, useId } from 'vue';
 const props = defineProps<{ label: string; summary: string; failed?: boolean; checkedAt?: number; refreshing?: boolean }>();
 const now = ref(Date.now());

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive, type App } from 'vue';
-import { parsePluginPackage, type PluginAutomationJob, type PluginAutomationProvider, type PluginAutomationRun } from '@tano/protocol';
+import { parsePluginPackage, type PluginAutomationJob, type PluginAutomationProvider, type PluginAutomationRun } from '@tano.page/protocol';
 import type { InstalledObjectPlugin } from '../workspace-plugins';
 import PluginAutomations from './PluginAutomations.vue';
 

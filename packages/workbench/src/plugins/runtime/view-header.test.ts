@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PluginJson } from '@tano/protocol';
+import type { PluginJson } from '@tano.page/protocol';
 import { parseViewHeader } from './view-header';
 
 describe('plugin view header boundary', () => {

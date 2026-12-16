@@ -4,7 +4,7 @@ import { retiredSystemPlugin } from '../../workspace-plugins';
 import { userScopeUnsupportedReason } from '../../user-plugins';
 import { uiLocale, t } from '../../../i18n/i18n';
 import { computed, onScopeDispose, ref, watch } from 'vue';
-import { canonicalPluginJson, checkPluginCompatibility, comparePluginVersions, type PluginCatalogRelease, type PluginReleaseCatalog } from '@tano/protocol';
+import { canonicalPluginJson, checkPluginCompatibility, comparePluginVersions, type PluginCatalogRelease, type PluginReleaseCatalog } from '@tano.page/protocol';
 import { useWorkspaceStore } from '../../../stores/workspace';
 import PluginDialog from '../PluginDialog.vue';
 import PluginChangeSummary from '../PluginChangeSummary.vue';

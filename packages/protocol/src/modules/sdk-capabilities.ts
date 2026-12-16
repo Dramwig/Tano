@@ -212,7 +212,7 @@ const DESCRIPTOR_BY_CAPABILITY = new Map<string, TanoSdkCapabilityDescriptor>(
   TANO_SDK_CAPABILITY_DESCRIPTORS.map((descriptor) => [descriptor.capability, descriptor]),
 );
 
-/** Structural match for `@tano/kernel` CapabilityRequirement without coupling protocol to kernel. */
+/** Structural match for `@tano.page/kernel` CapabilityRequirement without coupling protocol to kernel. */
 export interface KernelCapabilityRequirement {
   name: string;
   optional?: boolean;

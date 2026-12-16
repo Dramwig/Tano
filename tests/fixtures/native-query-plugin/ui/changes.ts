@@ -21,7 +21,7 @@
  * THE SOFTWARE.
  */
 import { createApp, h, reactive } from 'vue/dist/vue.runtime.esm-bundler.js';
-import type { PluginGitStatus, PluginGitDiff, PluginGitLog, TanoPluginViewApi } from '@tano/workbench/plugin-sdk';
+import type { PluginGitStatus, PluginGitDiff, PluginGitLog, TanoPluginViewApi } from '@tano.page/workbench/plugin-sdk';
 import './style.css';
 
 export default function mount(tano: TanoPluginViewApi) {

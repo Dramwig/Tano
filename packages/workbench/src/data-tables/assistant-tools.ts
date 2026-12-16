@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { AssistantRequest, PluginJson } from '@tano/protocol';
+import type { AssistantRequest, PluginJson } from '@tano.page/protocol';
 import type { TrustedAssistantToolsProvider } from '../shell/contributions/assistant-tools';
 import {
   DATA_TABLE_LIST_SANDBOX_SCHEMA,

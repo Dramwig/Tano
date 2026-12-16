@@ -16,14 +16,14 @@ import {
   type PluginViewDefinition,
   type PluginViewNode,
   type Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import type {
   ApprovalPresenter,
   ModuleManifest,
   ModuleStore,
   ModuleVersion,
   SandboxExecutor,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import type {
   PluginNativeContext,
   PluginRuntimeServices,

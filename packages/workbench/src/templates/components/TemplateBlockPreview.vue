@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ChartPie, Columns3, LayoutGrid, Plus, Table2 } from 'lucide-vue-next';
-import { dataEvaluator, dataValueText, dataViewRows, parseDataTable } from '@tano/protocol';
-import type { DataField, DataValue } from '@tano/protocol';
-import type { ExternalBlockContext } from '@tano/editor/external-decorations';
+import { dataEvaluator, dataValueText, dataViewRows, parseDataTable } from '@tano.page/protocol';
+import type { DataField, DataValue } from '@tano.page/protocol';
+import type { ExternalBlockContext } from '@tano.page/editor/external-decorations';
 import { t } from '../../i18n/i18n';
 import { parseDataTableTarget } from '../../documents/host-blocks';
 import { optionStyle } from '../../data-tables/data-table-properties';

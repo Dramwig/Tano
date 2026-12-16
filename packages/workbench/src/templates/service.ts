@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { PluginJson, Workspace, WorkspaceAdapter } from '@tano/protocol';
+import type { PluginJson, Workspace, WorkspaceAdapter } from '@tano.page/protocol';
 import { orderedBuiltinTemplates } from './template-catalog';
 import {
   builtinTemplates,

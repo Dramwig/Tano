@@ -5,7 +5,7 @@ const { window, document } = useWindowContext();
 import { t } from '../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import type { CSSProperties } from 'vue';
-import type { DataField, DataValue, FileEntry } from '@tano/protocol';
+import type { DataField, DataValue, FileEntry } from '@tano.page/protocol';
 import { dataValueText, parseCellInput } from '../data-tables';
 import { optionStyle } from '../data-table-properties';
 import { Check, ExternalLink, Paperclip, SlidersHorizontal, X } from 'lucide-vue-next';

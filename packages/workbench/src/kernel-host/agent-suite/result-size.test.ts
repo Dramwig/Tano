@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
-import { AGENT_HARNESS, createKernel, packageBytes, SANDBOX_LIMITS, type ModuleVersion } from '@tano/kernel';
+import { AGENT_HARNESS, createKernel, packageBytes, SANDBOX_LIMITS, type ModuleVersion } from '@tano.page/kernel';
 import { expect, it } from 'vitest';
 import { factoryAgentSuite } from './index';
 

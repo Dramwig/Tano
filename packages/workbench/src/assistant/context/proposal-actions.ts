@@ -4,7 +4,7 @@ import {
   type AssistantProposal,
   type AssistantSession,
   type AssistantTransport,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { uiLocale } from '../../i18n/i18n';
 import { canPluginToolExecute } from '../../plugins/runtime/assistant-bridge';
 import { resolveAssistantExtension, type useWorkbenchRuntime } from '../../runtime';

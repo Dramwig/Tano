@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { PluginObjectSnapshot, TanoPluginApi, TanoPluginError } from '@tano/workbench/plugin-sdk';
+import type { PluginObjectSnapshot, TanoPluginApi, TanoPluginError } from '@tano.page/workbench/plugin-sdk';
 import type { ChartObjectsSource, ResolvedChartData } from './schema';
 
 const MAX_OBJECT_PAGES = 40;

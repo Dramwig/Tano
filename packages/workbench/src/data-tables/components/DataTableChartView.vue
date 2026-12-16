@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { DataOptionColor, DataRow, DataTable, DataValue, DataView } from '@tano/protocol';
-import { dataChartSeries } from '@tano/protocol';
+import type { DataOptionColor, DataRow, DataTable, DataValue, DataView } from '@tano.page/protocol';
+import { dataChartSeries } from '@tano.page/protocol';
 import { t, uiLocale } from '../../i18n/i18n';
 import { optionPalette } from '../data-table-properties';
 

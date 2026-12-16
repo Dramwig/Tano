@@ -5,7 +5,7 @@ import type {
   PluginErrorCode,
   PluginJson,
   TanoPluginApi,
-} from '@tano/workbench/plugin-sdk';
+} from '@tano.page/workbench/plugin-sdk';
 import {
   emptyBatchState,
   type BatchFilePreviewItem,

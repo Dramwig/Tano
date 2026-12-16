@@ -6,7 +6,7 @@ import { configureWorkbench } from '../runtime';
 import { createWorkspaceObjectsRuntime } from '../objects/runtime';
 import { useWorkspaceStore } from '../stores/workspace';
 import { nextRepeatDate, previewTaskRepeat, repeatRelations } from './task-repeat';
-import type { WorkspaceObject } from '@tano/protocol';
+import type { WorkspaceObject } from '@tano.page/protocol';
 let pinia: ReturnType<typeof createPinia> | undefined;
 afterEach(() => { if (pinia) { useWorkspaceStore(pinia).dispose(); disposePinia(pinia); } });
 it('uses calendar recurrence rules at month ends and respects the last occurrence', () => {

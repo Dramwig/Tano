@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { WorkspacePane } from '@tano/protocol';
+import type { WorkspacePane } from '@tano.page/protocol';
 
 defineOptions({ inheritAttrs: false });
 defineProps<{ pane: WorkspacePane }>();

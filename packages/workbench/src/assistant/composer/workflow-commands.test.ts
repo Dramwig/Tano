@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { runAssistant } from '../engine';
-import type { AssistantRequest, AssistantTransport } from '@tano/protocol';
+import type { AssistantRequest, AssistantTransport } from '@tano.page/protocol';
 import {
   isWorkflowCommandId,
   parseWorkflowCommandPrompt,

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { inject } from 'vue';
-import type { WorkspacePane } from '@tano/protocol';
+import type { WorkspacePane } from '@tano.page/protocol';
 import { workbenchPrefsKey } from '../../shell/workbench-context';
 import type { DocumentTab } from '../../stores/workspace-types';
 import PluginDetailPage from '../components/center/PluginDetailPage.vue';

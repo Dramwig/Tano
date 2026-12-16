@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import type { AssistantProposal } from '@tano/protocol';
+import type { AssistantProposal } from '@tano.page/protocol';
 import { dispatchLiveBridgeRequest, updateTrackedLiveProposalStatus } from './live-bridge';
 import { WorkbenchUiTreeHost } from '../../ui-tree';
 

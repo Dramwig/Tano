@@ -1,5 +1,5 @@
-import { mergeText } from '@tano/markdown';
-import { mergeWorkspaceObject, parseReferenceUrl, type WorkspaceObject } from '@tano/protocol';
+import { mergeText } from '@tano.page/markdown';
+import { mergeWorkspaceObject, parseReferenceUrl, type WorkspaceObject } from '@tano.page/protocol';
 import { documentLinkDetails, internalReferenceDefinitions } from '../core/document-links';
 
 export function mergeDescription(base: string, local: string, remote: string): string | null {

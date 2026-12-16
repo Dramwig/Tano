@@ -1,6 +1,6 @@
 import { nativeInvoke as invoke } from '../platform/native-bridge';
-import { newShortId, parseObject, validateObjectProperties } from '@tano/protocol';
-import type { BatchReadItem, FileSnapshot, Workspace, WriteResult } from '@tano/protocol';
+import { newShortId, parseObject, validateObjectProperties } from '@tano.page/protocol';
+import type { BatchReadItem, FileSnapshot, Workspace, WriteResult } from '@tano.page/protocol';
 import { sha256 } from '../workspace/adapter';
 import type { ObjectRecord, ObjectStorage } from '../objects/workspace-objects';
 import { t } from '../i18n/i18n';

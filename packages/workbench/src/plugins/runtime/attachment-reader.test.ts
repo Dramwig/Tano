@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { Workspace } from '@tano/protocol';
+import type { Workspace } from '@tano.page/protocol';
 import type { AttachmentService } from '../../files/attachments';
 import { PluginAttachmentReader } from './attachment-reader';
 

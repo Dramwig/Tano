@@ -1,4 +1,4 @@
-import { basename, parentPath, pathKey, validatePath, type FileEntry } from '@tano/protocol';
+import { basename, parentPath, pathKey, validatePath, type FileEntry } from '@tano.page/protocol';
 
 export function planFileMove(source: FileEntry, folder: string, entries: FileEntry[]) {
   if (

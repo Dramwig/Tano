@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from 'vitest';
-import type { DataTable, PluginViewNode } from '@tano/protocol';
-import type { UiTreeNode } from '@tano/protocol/ui-tree';
+import type { DataTable, PluginViewNode } from '@tano.page/protocol';
+import type { UiTreeNode } from '@tano.page/protocol/ui-tree';
 import { WorkbenchUiTreeHost } from '../registry';
 import {
   createDataTableUiProvider,

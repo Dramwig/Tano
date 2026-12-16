@@ -1,4 +1,4 @@
-import { splitFrontmatter } from '@tano/editor/syntax';
+import { splitFrontmatter } from '@tano.page/editor/syntax';
 import { builtinTemplates, renderTemplate } from '../templates/workspace-templates';
 import { localDayKey } from '../plans/calendar';
 

@@ -1,6 +1,6 @@
 import { t } from '../i18n/i18n';
-import { splitFrontmatter } from '@tano/editor/syntax';
-import { removeFrontmatterProperty, updateFrontmatterProperty } from '@tano/editor/frontmatter-display';
+import { splitFrontmatter } from '@tano.page/editor/syntax';
+import { removeFrontmatterProperty, updateFrontmatterProperty } from '@tano.page/editor/frontmatter-display';
 import {
   appearanceProperty,
   appearanceText,

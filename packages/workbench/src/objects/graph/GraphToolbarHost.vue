@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { WorkspacePane } from '@tano/protocol';
+import type { WorkspacePane } from '@tano.page/protocol';
 import { GRAPH_TAB_ID } from '../../documents/document-graph';
 
 defineOptions({ inheritAttrs: false });

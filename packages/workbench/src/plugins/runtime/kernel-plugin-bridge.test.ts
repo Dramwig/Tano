@@ -9,8 +9,8 @@ import {
   type ModuleApproval,
   type ModuleVersion,
   type SandboxExecutor,
-} from '@tano/kernel';
-import { parsePluginPackage, type PluginPackage } from '@tano/protocol';
+} from '@tano.page/kernel';
+import { parsePluginPackage, type PluginPackage } from '@tano.page/protocol';
 import { provideTanoSdkCapabilities, tanoSdkCapabilityNames } from '../../kernel-host/kernel/tano-sdk-capabilities';
 import excalidrawBundle from '../excalidraw/bundle.tano-plugin.json';
 import presentationPreviewBundle from '../presentation-preview/bundle.tano-plugin.json';
@@ -96,7 +96,7 @@ function loadTaskInsightsPluginPackage(): PluginPackage {
 afterEach(() => vi.useRealTimers());
 
 describe('kernel-plugin-bridge (M6b Plugin V2 -> Kernel Module unification)', () => {
-  it('converts and stages all 4 bundled plugins (excalidraw, word-preview, presentation-preview, task-insights) on @tano/kernel', async () => {
+  it('converts and stages all 4 bundled plugins (excalidraw, word-preview, presentation-preview, task-insights) on @tano.page/kernel', async () => {
     const { kernel, bootHost } = createTestKernel();
     await bootHost();
 

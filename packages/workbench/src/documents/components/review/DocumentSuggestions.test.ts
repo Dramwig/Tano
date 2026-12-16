@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import * as headless from '@tano/editor/headless';
+import * as headless from '@tano.page/editor/headless';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, ref } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { editorViewCtx, parserCtx, serializerCtx } from '@milkdown/kit/core';
-import MarkdownEditor from '@tano/editor';
-import { createHeadlessMarkdown } from '@tano/editor/headless';
+import MarkdownEditor from '@tano.page/editor';
+import { createHeadlessMarkdown } from '@tano.page/editor/headless';
 import DocumentSuggestions from './DocumentSuggestions.vue';
 import { DemoAdapter } from '../../../workspace/adapter';
 import { configureWorkbench } from '../../../runtime';
@@ -13,7 +13,7 @@ import { createWorkspaceAssistantBridge } from '../../../assistant/context/works
 import { useWorkspaceStore } from '../../../stores/workspace';
 import { useSuggestionStore } from '../../../suggestions/store';
 import { demoFiles } from '../../../workspace/demo/demo';
-import SourceEditor from '@tano/editor/source-editor';
+import SourceEditor from '@tano.page/editor/source-editor';
 import { updateReviewRail, removeReviewRail } from './review-rail';
 
 let app: ReturnType<typeof createApp> | undefined;

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { watch } from 'vue';
-import { workspaceCapabilityPath, type Workspace, type WorkspaceAdapter } from '@tano/protocol';
+import { workspaceCapabilityPath, type Workspace, type WorkspaceAdapter } from '@tano.page/protocol';
 import { createDataTableController } from '../data-tables/data-table-controller';
 import { newDataTable } from '../data-tables/data-tables';
 import { DemoAdapter } from '../workspace/adapter';

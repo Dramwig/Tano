@@ -28,9 +28,9 @@ import {
   type WorkspaceAdapter,
   type WorkspaceObject,
   type WorkspaceRelation,
-} from '@tano/protocol';
-import { mergeMarkdown } from '@tano/markdown';
-import type { WorkspaceCapabilities } from '@tano/editor/runtime';
+} from '@tano.page/protocol';
+import { mergeMarkdown } from '@tano.page/markdown';
+import type { WorkspaceCapabilities } from '@tano.page/editor/runtime';
 import { assistantTableContent, reviewAssistantTable } from './data-tables';
 import { isAssistantFile, validateAssistantContent, validAssistantDestination } from './files';
 import { assistantHash } from './hash';

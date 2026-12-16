@@ -5,7 +5,7 @@ import type {
   CapabilityHandleFactory,
   ModuleContext,
   ModuleOrigin,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import type {
   AssistantSource,
   AssistantTranscriptionRequest,
@@ -15,7 +15,7 @@ import type {
   PluginJson,
   ReferenceTarget,
   Workspace,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import type { Component, ObjectDirective, Ref, ShallowRef } from 'vue';
 import type { AttachmentService } from '../contracts/attachments';
 import type {

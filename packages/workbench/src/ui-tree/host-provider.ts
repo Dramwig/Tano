@@ -11,12 +11,12 @@
  * should rely on AUTP Tier 0 (standard HTML/ARIA + `data-autp-*` attributes +
  * automatic portal discovery) or Tier 1 co-located `v-ui-node` / `useUiNode`.
  */
-import type { FileEntry, WorkspaceLayout } from '@tano/protocol';
+import type { FileEntry, WorkspaceLayout } from '@tano.page/protocol';
 import {
   UiTreeError,
   type UiActionDescriptor,
   type UiTreeNode,
-} from '@tano/protocol/ui-tree';
+} from '@tano.page/protocol/ui-tree';
 import type { WorkbenchCommand } from '../shell/navigation/command-palette';
 import type { DockSide } from '../shell/layout/pane-layout';
 import type { UiTreeRootProvider } from './registry';

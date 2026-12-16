@@ -2,7 +2,7 @@
 import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../i18n/i18n';
 import { vEnterStagger } from '../../shell/layout/enter-stagger';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -16,8 +16,8 @@ import {
   X,
   Table2,
 } from 'lucide-vue-next';
-import { basename, isMarkdown, isDataTableFilePath, isWorkspaceInternalPath } from '@tano/protocol';
-import type { FileEntry } from '@tano/protocol';
+import { basename, isMarkdown, isDataTableFilePath, isWorkspaceInternalPath } from '@tano.page/protocol';
+import type { FileEntry } from '@tano.page/protocol';
 import { useWorkbenchStore, type NewTabPickerStorePort } from '../../shell/contracts/workbench-store';
 import { tableFileId } from '../../shell/navigation/view-tabs';
 

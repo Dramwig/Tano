@@ -7,7 +7,7 @@ import type {
   PluginTextEdit,
   PluginUiTreeProvider,
   TanoPluginApi,
-} from '@tano/protocol/plugin-sdk';
+} from '@tano.page/protocol/plugin-sdk';
 import activate from './main';
 import {
   DEFAULT_SETTINGS,

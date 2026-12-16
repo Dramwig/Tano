@@ -1,4 +1,4 @@
-import { basename, resolveWorkspaceReference, safeRemoteImage } from '@tano/protocol';
+import { basename, resolveWorkspaceReference, safeRemoteImage } from '@tano.page/protocol';
 import { DemoAdapter } from '../adapter';
 import type { AttachmentService } from '../../files/attachments';
 import { defineComponent, h } from 'vue';

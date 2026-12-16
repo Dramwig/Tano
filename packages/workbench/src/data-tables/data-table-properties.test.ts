@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseDataTable } from '@tano/protocol';
+import { parseDataTable } from '@tano.page/protocol';
 import { newDataTable, copyTable, dataViewRows } from './data-tables';
 import {
   addDataField,

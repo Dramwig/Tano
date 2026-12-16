@@ -5,9 +5,9 @@ import ts from 'typescript';
 import { parse } from '@vue/compiler-sfc';
 import { expect, it } from 'vitest';
 import englishMessages from './locales/en-US.json';
-import { blockTypes, inlineTypes } from '@tano/editor/selection-context';
-import { featureDefinitions, selectionWrappingOptions, chineseInputOptions } from '@tano/editor/runtime';
-import { dataFieldTypes } from '@tano/protocol';
+import { blockTypes, inlineTypes } from '@tano.page/editor/selection-context';
+import { featureDefinitions, selectionWrappingOptions, chineseInputOptions } from '@tano.page/editor/runtime';
+import { dataFieldTypes } from '@tano.page/protocol';
 import { settingExamples } from '../settings/setting-examples';
 
 it('covers UI message calls, shared editor labels and interpolation parameters', () => {

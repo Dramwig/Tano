@@ -1,4 +1,4 @@
-import type { PluginDocument } from '@tano/workbench/plugin-sdk';
+import type { PluginDocument } from '@tano.page/workbench/plugin-sdk';
 import LZString from 'lz-string';
 
 // Keep the document below the existing Worker boundary; do not increase host quotas.

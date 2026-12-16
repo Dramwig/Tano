@@ -1,5 +1,5 @@
-import type { WorkspaceObject } from '@tano/protocol';
-import { validEventDate, validEventTime } from '@tano/protocol';
+import type { WorkspaceObject } from '@tano.page/protocol';
+import { validEventDate, validEventTime } from '@tano.page/protocol';
 import { localDateTime, localDayKey } from './calendar';
 import type { PlanDateValue } from './plan-date';
 

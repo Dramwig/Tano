@@ -1,5 +1,5 @@
 {
-  "name": "@tano/protocol",
+  "name": "@tano.page/protocol",
   "version": "0.20.0",
   "private": true,
   "type": "module",

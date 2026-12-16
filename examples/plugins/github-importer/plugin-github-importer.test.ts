@@ -1,7 +1,7 @@
 import { importSource, validateTarget } from './model';
 import { expect, it, vi } from 'vitest';
 import activate from './main';
-import type { TanoPluginApi } from '@tano/workbench/plugin-sdk';
+import type { TanoPluginApi } from '@tano.page/workbench/plugin-sdk';
 
 it('previews a bounded issue before creating Markdown, preserves existing files and does not retry service failures', async () => {
   let action!: Parameters<TanoPluginApi['views']['onAction']>[1];

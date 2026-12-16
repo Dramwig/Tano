@@ -9,8 +9,8 @@ import {
   referenceSyntax,
   referenceTypeLabel,
   resolveReference,
-} from '@tano/protocol';
-import type { ReferenceTarget, ReferenceIdentity } from '@tano/protocol';
+} from '@tano.page/protocol';
+import type { ReferenceTarget, ReferenceIdentity } from '@tano.page/protocol';
 
 const referenceIcons: Record<string, Component> = {
   person: UserRound, event: CalendarDays, task: CircleCheck,

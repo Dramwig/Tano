@@ -1,4 +1,4 @@
-import type { DataTable, DataValue } from '@tano/protocol';
+import type { DataTable, DataValue } from '@tano.page/protocol';
 import { parseCellInput } from './data-tables';
 
 /**

@@ -1,1 +1,1 @@
-export * from '@tano/protocol/assistant-structures';
+export * from '@tano.page/protocol/assistant-structures';

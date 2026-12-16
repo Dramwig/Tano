@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it } from 'vitest';
-import { commentDataPath } from '@tano/protocol';
+import { commentDataPath } from '@tano.page/protocol';
 import { DemoAdapter } from './adapter';
 import { applyCommentChange, loadCommentFile, saveCommentChange } from './workspace-comments';
-import { emptyCommentFile, isObjectPath, parseCommentFile } from '@tano/protocol';
+import { emptyCommentFile, isObjectPath, parseCommentFile } from '@tano.page/protocol';
 
 it('stores explicit person mentions and precise reply targets, retaining portable identity on edits', () => {
   const author = { id: 'reviewer', name: 'Reviewer' };

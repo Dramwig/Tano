@@ -1,1 +1,1 @@
-export * from '@tano/protocol/assistant-completion';
+export * from '@tano.page/protocol/assistant-completion';

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createApp, h } from 'vue';
 import { createPinia } from 'pinia';
-import { createKernel } from '@tano/kernel';
-import Workbench from '@tano/workbench';
-import { useWorkbenchContributions } from '@tano/workbench/distro';
-import { CLOUD_EXTENSION_API_VERSION, configureWorkbenchWithCloudExtension, createLocalExtensions } from '@tano/workbench/runtime';
-import { createMarkdownDemo } from '@tano/workbench/markdown-demo';
-import { useWorkspaceStore } from '@tano/workbench/stores/workspace';
-import { createFactoryModuleLoader, createTanoWorkbenchModule } from '@tano/workbench/kernel-host';
+import { createKernel } from '@tano.page/kernel';
+import Workbench from '@tano.page/workbench';
+import { useWorkbenchContributions } from '@tano.page/workbench/distro';
+import { CLOUD_EXTENSION_API_VERSION, configureWorkbenchWithCloudExtension, createLocalExtensions } from '@tano.page/workbench/runtime';
+import { createMarkdownDemo } from '@tano.page/workbench/markdown-demo';
+import { useWorkspaceStore } from '@tano.page/workbench/stores/workspace';
+import { createFactoryModuleLoader, createTanoWorkbenchModule } from '@tano.page/workbench/kernel-host';
 import { BookOpen } from 'lucide-vue-next';
 
 export async function mountCloudContributions(root: HTMLElement, throughKernel: boolean) {

@@ -1,5 +1,5 @@
 import { shallowRef, type InjectionKey } from 'vue';
-import { isFileIconColor, isFileIconImage } from '@tano/protocol';
+import { isFileIconColor, isFileIconImage } from '@tano.page/protocol';
 import { defaultFileIconTheme } from './default-theme';
 import type { FileIconDefinition, FileIconResource, FileIconTheme } from './types';
 

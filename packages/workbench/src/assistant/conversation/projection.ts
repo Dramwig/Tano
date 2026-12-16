@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { AssistantMessage, AssistantProposal } from '@tano/protocol';
-import type { ConversationMessage, ConversationPart } from '@tano/protocol/assistant-conversation';
+import type { AssistantMessage, AssistantProposal } from '@tano.page/protocol';
+import type { ConversationMessage, ConversationPart } from '@tano.page/protocol/assistant-conversation';
 import { assistantToolLabel } from '../results';
 
 const encoder = new TextEncoder();

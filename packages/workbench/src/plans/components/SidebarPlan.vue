@@ -37,8 +37,8 @@ import CalendarQuickCreateDialog from './calendar/CalendarQuickCreateDialog.vue'
 import type { QuickCreateDraft } from './calendar/CalendarQuickCreateDialog.vue';
 import { writePlanDate } from '../plan-date';
 import type { PlanDateValue } from '../plan-date';
-import { isPlanCompletionLocked, withPlanCompleted } from '@tano/protocol';
-import type { WorkspaceObject } from '@tano/protocol';
+import { isPlanCompletionLocked, withPlanCompleted } from '@tano.page/protocol';
+import type { WorkspaceObject } from '@tano.page/protocol';
 import PlanEventContextMenu from './PlanEventContextMenu.vue';
 import PlanSourceRow from './PlanSourceRow.vue';
 import PlanCollapse from './PlanCollapse.vue';

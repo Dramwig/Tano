@@ -1,5 +1,5 @@
-import type { Workspace, WorkspaceAdapter } from '@tano/protocol';
-import { isWorkspaceInternalPath, pathKey } from '@tano/protocol';
+import type { Workspace, WorkspaceAdapter } from '@tano.page/protocol';
+import { isWorkspaceInternalPath, pathKey } from '@tano.page/protocol';
 
 export const workspaceWelcomePath = '开始使用.md';
 

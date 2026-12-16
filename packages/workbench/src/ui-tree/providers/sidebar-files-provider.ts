@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { FileEntry } from '@tano/protocol';
-import { UiTreeError, type UiTreeNode } from '@tano/protocol/ui-tree';
+import type { FileEntry } from '@tano.page/protocol';
+import { UiTreeError, type UiTreeNode } from '@tano.page/protocol/ui-tree';
 import type { UiTreeSubtreeProvider } from '../registry';
 
 export interface SidebarFilesProviderDeps {

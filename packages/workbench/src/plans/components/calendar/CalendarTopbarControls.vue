@@ -2,8 +2,8 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Archive, Check, ChevronDown, Cloud, MoreHorizontal } from 'lucide-vue-next';
 import { animate } from 'motion/mini';
-import { MOTION_DURATION, canAnimate, springEasing } from '@tano/editor/motion';
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { MOTION_DURATION, canAnimate, springEasing } from '@tano.page/editor/motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../../i18n/i18n';
 import { useWindowContext } from '../../../windows/context';
 import { usePlanSyncStore } from '../../../plan-sync/store';

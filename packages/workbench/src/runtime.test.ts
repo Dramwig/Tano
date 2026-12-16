@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
-import type { WorkspaceAdapter } from '@tano/protocol';
+import type { WorkspaceAdapter } from '@tano.page/protocol';
 import { CLOUD_EXTENSION_API_VERSION, configureWorkbench, configureWorkbenchWithCloudExtension, createLocalExtensions, useWorkbenchRuntime } from './runtime';
 import type { CloudExtension } from './runtime';
 import { useWorkspaceStore } from './stores/workspace';

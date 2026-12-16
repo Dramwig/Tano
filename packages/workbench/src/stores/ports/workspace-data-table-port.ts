@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed, shallowRef, type Ref } from 'vue';
-import type { DataTable, FileSnapshot, Workspace, WorkspaceAdapter, WorkspaceSession } from '@tano/protocol';
+import type { DataTable, FileSnapshot, Workspace, WorkspaceAdapter, WorkspaceSession } from '@tano.page/protocol';
 
 export const TABLE_TAB_PREFIX = 'table:';
 export const tableTabId = (id: string) => `${TABLE_TAB_PREFIX}${id}`;

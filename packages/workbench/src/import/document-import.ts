@@ -1,6 +1,6 @@
 /// <reference path="./import-vendors.d.ts" />
 import { unzip } from 'fflate';
-import { basename, parentPath, pathKey, validatePath } from '@tano/protocol';
+import { basename, parentPath, pathKey, validatePath } from '@tano.page/protocol';
 
 export interface ImportPage { sourcePath: string; path: string; content: string }
 export interface ImportAsset { sourcePath: string; file: File }

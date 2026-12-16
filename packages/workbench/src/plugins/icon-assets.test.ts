@@ -10,7 +10,7 @@ import {
   parsePluginPolicy,
   workspacePluginPath,
   workspacePluginPolicyLimit,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { DemoAdapter } from '../workspace/adapter';
 import { FileIconRegistry } from '../file-icons/registry';
 import { AppearanceController } from '../appearance/appearance';

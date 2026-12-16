@@ -1,5 +1,5 @@
-import { parseDataTable } from '@tano/protocol';
-import type { AssistantPreview, AssistantProposal, DataTable, FileSnapshot, WorkspaceAdapter } from '@tano/protocol';
+import { parseDataTable } from '@tano.page/protocol';
+import type { AssistantPreview, AssistantProposal, DataTable, FileSnapshot, WorkspaceAdapter } from '@tano.page/protocol';
 import type { DataTableState } from '../../data-tables/data-table-controller';
 import { mergeDataTable } from '../../data-tables/workspace-data-tables';
 

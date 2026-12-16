@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from 'vitest';
 import { createApp, h, nextTick, ref, type App } from 'vue';
-import type { FileEntry } from '@tano/protocol';
+import type { FileEntry } from '@tano.page/protocol';
 import { selectTreeEntry } from '../file-selection';
 import FileTree from './FileTree.vue';
 

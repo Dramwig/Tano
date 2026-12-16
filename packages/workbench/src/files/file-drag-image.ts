@@ -1,5 +1,5 @@
-import { ownerWindow } from '@tano/editor/dom-realm';
-import { EASE_EXIT, MOTION_DURATION, canAnimate } from '@tano/editor/motion';
+import { ownerWindow } from '@tano.page/editor/dom-realm';
+import { EASE_EXIT, MOTION_DURATION, canAnimate } from '@tano.page/editor/motion';
 import { startDragWheelScroll } from '../platform/drag-wheel-scroll';
 import { nativeInvoke, nativeListen } from '../platform/native-bridge';
 import { TAB_DRAG_IMAGE_INSET, encodeTabDragImage, tabDragImage } from '../tabs/tab-drag-image';

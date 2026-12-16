@@ -3,4 +3,4 @@ export {
   directProposalName,
   executionTools,
   type AssistantExecutionResult,
-} from '@tano/protocol/assistant-execution';
+} from '@tano.page/protocol/assistant-execution';

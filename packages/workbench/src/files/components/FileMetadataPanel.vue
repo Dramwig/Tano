@@ -2,7 +2,7 @@
 import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 
-import { vSurfaceMotion } from '@tano/editor/surface-motion';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { X } from 'lucide-vue-next';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -10,7 +10,7 @@ import type { FileMetadataState } from '../file-metadata';
 import { t } from '../../i18n/i18n';
 import DocumentScrollbar from '../../documents/components/DocumentScrollbar.vue';
 import ModalBackdrop from '../../shell/components/ModalBackdrop.vue';
-import { isMarkdown, referenceKey } from '@tano/protocol';
+import { isMarkdown, referenceKey } from '@tano.page/protocol';
 const props = defineProps<{ fileId: string; workspaceId: string }>();
 const emit = defineEmits<{ close: [] }>();
 const store = useWorkspaceStore();

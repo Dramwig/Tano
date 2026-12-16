@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { effectScope, ref, shallowRef, type Ref, type ShallowRef } from 'vue';
-import type { WorkspaceCapabilities } from '@tano/editor/runtime';
+import type { WorkspaceCapabilities } from '@tano.page/editor/runtime';
 import type {
   AssistantPreview,
   AssistantProposal,
@@ -15,9 +15,9 @@ import type {
   Workspace,
   WorkspaceAdapter,
   WorkspaceRelation,
-} from '@tano/protocol';
-import type { StructureSnapshot, structureProposal } from '@tano/protocol/assistant-structures';
-import type { queryTasks, TaskQuery } from '@tano/protocol/assistant-tasks';
+} from '@tano.page/protocol';
+import type { StructureSnapshot, structureProposal } from '@tano.page/protocol/assistant-structures';
+import type { queryTasks, TaskQuery } from '@tano.page/protocol/assistant-tasks';
 import type {
   Activity,
   DocumentIndexPort,

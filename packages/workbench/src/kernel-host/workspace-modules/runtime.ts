@@ -6,7 +6,7 @@ import {
   type ModuleApproval,
   type SandboxedModulePackage,
   type StageResult,
-} from '@tano/kernel';
+} from '@tano.page/kernel';
 import {
   WORKSPACE_MODULE_POLICY_PATH,
   evaluateWorkspaceModuleAccess,
@@ -22,7 +22,7 @@ import {
   type WorkspaceAdapter,
   type WorkspaceModulePolicy,
   type WorkspacePluginPolicy,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { createWorkspaceModuleTrustStore, type WorkspaceModuleTrustStore } from './trust-store';
 
 export type WorkspaceModuleStatus =

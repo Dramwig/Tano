@@ -4,7 +4,7 @@ import { createApp, h, nextTick, ref } from 'vue';
 import type { App } from 'vue';
 import { editorViewCtx } from '@milkdown/kit/core';
 import { columnResizingPluginKey } from '@milkdown/kit/prose/tables';
-import type { TableLayout } from '@tano/protocol';
+import type { TableLayout } from '@tano.page/protocol';
 import MarkdownEditor from '../../views/MarkdownEditor.vue';
 import { matchTableLayout, tablesInDocument } from './table-layout';
 import { tableLineAction } from '../../plugins/table-commands';

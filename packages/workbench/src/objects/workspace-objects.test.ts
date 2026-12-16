@@ -2,7 +2,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import { DemoAdapter } from '../workspace/adapter';
 import { loadObjects, mergeObject, saveObject } from './workspace-objects';
-import type { WorkspaceObject } from '@tano/protocol';
+import type { WorkspaceObject } from '@tano.page/protocol';
 const object: WorkspaceObject = {
   version: 1,
   id: 'a00001',

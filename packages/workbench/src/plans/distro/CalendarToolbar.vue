@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { inject } from 'vue';
-import type { WorkspacePane } from '@tano/protocol';
+import type { WorkspacePane } from '@tano.page/protocol';
 import { workbenchShellKey } from '../../shell/workbench-context';
 import CalendarTopbarControls from '../components/calendar/CalendarTopbarControls.vue';
 

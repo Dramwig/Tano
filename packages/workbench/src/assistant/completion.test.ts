@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { AssistantRequest, AssistantTransport } from '@tano/protocol';
+import type { AssistantRequest, AssistantTransport } from '@tano.page/protocol';
 import { AssistantStream, assistantLimits, runAssistant } from './engine';
 import type { AssistantRunEvent } from './engine';
 import { AssistantTextDecoder } from './completion';

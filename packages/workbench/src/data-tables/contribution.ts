@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { isDataTableFilePath, type PluginJson } from '@tano/protocol';
+import { isDataTableFilePath, type PluginJson } from '@tano.page/protocol';
 import { t } from '../i18n/i18n';
 import { useWorkbenchRuntime } from '../runtime';
 import { useTrustedAssistantTools } from '../shell/contributions/assistant-tools';

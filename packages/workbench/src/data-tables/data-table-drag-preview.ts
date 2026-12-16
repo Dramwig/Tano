@@ -1,4 +1,4 @@
-import { ownerWindow } from '@tano/editor/dom-realm';
+import { ownerWindow } from '@tano.page/editor/dom-realm';
 /** Visual-only column reordering. Persist the order only when the user drops. */
 export function createColumnDragPreview(root: HTMLElement, id: string, startX: number) {
   const window = ownerWindow(root);

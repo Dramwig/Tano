@@ -1,7 +1,7 @@
 import { computed, reactive } from 'vue';
 import { defineStore } from 'pinia';
-import type { AssistantPreview, AssistantProposal, DocumentSuggestion } from '@tano/protocol';
-import { suggestionReviewThread } from '@tano/protocol';
+import type { AssistantPreview, AssistantProposal, DocumentSuggestion } from '@tano.page/protocol';
+import { suggestionReviewThread } from '@tano.page/protocol';
 import { applyCommentChange } from '../workspace/workspace-comments';
 import type { CommentChange } from '../workspace/workspace-comments';
 import { useWorkspaceStore } from '../stores/workspace';

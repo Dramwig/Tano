@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { PluginViewNode } from '@tano/protocol';
-import type { PluginUiTreeContext, PluginUiTreeLocation } from '@tano/protocol/plugin-sdk';
-import { UiTreeError, type UiActionDescriptor, type UiTreeNode } from '@tano/protocol/ui-tree';
+import type { PluginViewNode } from '@tano.page/protocol';
+import type { PluginUiTreeContext, PluginUiTreeLocation } from '@tano.page/protocol/plugin-sdk';
+import { UiTreeError, type UiActionDescriptor, type UiTreeNode } from '@tano.page/protocol/ui-tree';
 import type { UiTreeSubtreeProvider } from '../registry';
 
 export type { PluginUiTreeContext, PluginUiTreeLocation };

@@ -21,7 +21,7 @@ import {
   type UiQueryResponse,
   type UiTreeCapabilities,
   type UiTreeNode,
-} from '@tano/protocol/ui-tree';
+} from '@tano.page/protocol/ui-tree';
 import { UiNodeLiveRegistry } from './vue/live-registry';
 import type { UiLiveRegistryLike } from './vue/types';
 

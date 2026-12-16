@@ -4,7 +4,7 @@ import type {
   PluginInputRuleEditor,
   PluginInputRuleLinePrefix,
   PluginInputRuleScope,
-} from '@tano/protocol';
+} from '@tano.page/protocol';
 import { normalizeChineseInput, type ChineseInputPreferences } from './chinese-input';
 
 export interface ActiveEditorInputRule extends PluginInputRuleDefinition {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { basename, pathKey, pluginRecord, type PluginJson, type WorkspaceAdapter } from '@tano/protocol';
+import { basename, pathKey, pluginRecord, type PluginJson, type WorkspaceAdapter } from '@tano.page/protocol';
 import {
   importLimits,
   importPagePath,
