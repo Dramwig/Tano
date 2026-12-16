@@ -663,8 +663,8 @@ export function createFactoryModuleLoader(
       };
     },
     async start(signal?: AbortSignal) {
-      // Prefetch every startup module chunk in parallel; activation below stays serial and
-      // follows topological dependency order (ADR 0002 D5 + ADR 0003 D9).
+      // Prefetch every startup module chunk in parallel; activate level-by-level in parallel
+      // following the topological dependency graph (ADR 0002 D5 + ADR 0003 D9 & Q7).
       const enabledTargets: ResolvedFactoryTarget[] = [];
       for (const target of targets.values()) {
         if (!shouldEnableOnStart(target)) continue;
@@ -682,16 +682,36 @@ export function createFactoryModuleLoader(
           provides: target.entry.provides,
         })),
       );
-      const orderedIds = graph.topologicalOrder.length
-        ? graph.topologicalOrder
-        : enabledTargets.map((target) => target.entry.id);
-      for (const id of orderedIds) {
+      const levels: readonly (readonly string[])[] =
+        graph.ok && graph.topologicalLevels.length > 0
+          ? graph.topologicalLevels
+          : (graph.topologicalOrder.length
+              ? graph.topologicalOrder
+              : enabledTargets.map((target) => target.entry.id)
+            ).map((id) => [id]);
+      for (const level of levels) {
         signal?.throwIfAborted();
-        if (previews.has(id)) continue;
-        try {
-          await serialize(() => load(id));
-        } catch (error) {
-          options.onError(id, error);
+        const batch = level.filter((id) => !previews.has(id));
+        if (!batch.length) continue;
+        if (batch.length === 1) {
+          const id = batch[0];
+          try {
+            await serialize(() => load(id));
+          } catch (error) {
+            options.onError(id, error);
+          }
+        } else {
+          await serialize(async () => {
+            await Promise.all(
+              batch.map(async (id) => {
+                try {
+                  await load(id);
+                } catch (error) {
+                  options.onError(id, error);
+                }
+              }),
+            );
+          });
         }
       }
       reconcilePreviews();

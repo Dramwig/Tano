@@ -60,6 +60,12 @@ describe('W35-02 dependency graph & unified requirement predicates', () => {
     // Independent nodes and same-layer nodes keep deterministic declaration order:
     // solo (idx 2) and base (idx 4) are ready first -> solo, then base unlocks mid-b (idx 1) and mid-a (idx 3) -> mid-b, mid-a -> leaf
     expect(graph.topologicalOrder).toEqual(['solo', 'base', 'mid-b', 'mid-a', 'leaf']);
+    // Layered topological groups for parallel same-layer activation (ADR 0003 Q7):
+    expect(graph.topologicalLevels).toEqual([
+      ['solo', 'base'],
+      ['mid-b', 'mid-a'],
+      ['leaf'],
+    ]);
 
     // Deactivating base must visit diamond shared node `leaf` exactly once, in reverse topological order
     const plan = computeDeactivationOrder(graph, ['base']);
@@ -118,6 +124,8 @@ describe('W35-02 dependency graph & unified requirement predicates', () => {
     const graph = buildDependencyGraph(nodes);
     expect(graph.ok).toBe(true);
     expect(graph.cycles).toEqual([]);
+    // Mutual optional links remain acyclic across topological levels and cover all nodes
+    expect(graph.topologicalLevels.flat().sort()).toEqual(['a', 'b', 'c']);
     expect(graph.topologicalOrder).toEqual(['a', 'b', 'c']);
 
     const plan = computeDeactivationOrder(graph, ['a']);

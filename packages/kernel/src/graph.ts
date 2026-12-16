@@ -55,6 +55,8 @@ export interface DependencyGraph {
   readonly cycles: readonly DependencyCycle[];
   /** Deterministic topological load order (providers before blocking consumers; ties broken by declaration order). */
   readonly topologicalOrder: readonly string[];
+  /** Deterministic topological layers for parallel activation (ADR 0003 Q7; modules within a layer have no blocking dependencies on each other). */
+  readonly topologicalLevels: readonly (readonly string[])[];
   /** True when there are no duplicate providers and no blocking cycles. */
   readonly ok: boolean;
 }
@@ -268,6 +270,7 @@ export function buildDependencyGraph(
   const cycles = findBlockingCycles(nodeIds, outgoingBlocking);
 
   // 4. Deterministic Kahn topological sort (lowest declaration index first among ready nodes).
+  const levelInDegree = new Map(inDegree);
   const ready: string[] = nodeIds.filter((id) => (inDegree.get(id) ?? 0) === 0);
   const sortReady = () =>
     ready.sort((a, b) => (declarationIndex.get(a) ?? 0) - (declarationIndex.get(b) ?? 0));
@@ -289,6 +292,57 @@ export function buildDependencyGraph(
     if (added) sortReady();
   }
 
+  // 5. Layered Kahn topological sort for parallel same-layer activation (ADR 0003 Q7).
+  // Include acyclic optional edges as soft layer constraints so optional providers activate
+  // before their consumers when both are starting, without ever introducing cycles.
+  const levelDependents = new Map<string, Set<string>>();
+  for (const id of nodeIds) {
+    levelDependents.set(id, new Set(dependentsByProvider.get(id)));
+  }
+  const canReach = (start: string, target: string): boolean => {
+    if (start === target) return true;
+    const visited = new Set<string>([start]);
+    const queue = [start];
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      for (const next of levelDependents.get(cur) ?? []) {
+        if (next === target) return true;
+        if (!visited.has(next)) {
+          visited.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    return false;
+  };
+  for (const edge of optionalEdges) {
+    const depSet = levelDependents.get(edge.to)!;
+    if (!depSet.has(edge.from) && !canReach(edge.from, edge.to)) {
+      depSet.add(edge.from);
+      levelInDegree.set(edge.from, (levelInDegree.get(edge.from) ?? 0) + 1);
+    }
+  }
+
+  const topologicalLevels: string[][] = [];
+  let currentLevel = nodeIds
+    .filter((id) => (levelInDegree.get(id) ?? 0) === 0)
+    .sort((a, b) => (declarationIndex.get(a) ?? 0) - (declarationIndex.get(b) ?? 0));
+  while (currentLevel.length > 0) {
+    topologicalLevels.push(currentLevel);
+    const nextLevel: string[] = [];
+    for (const current of currentLevel) {
+      for (const dependent of levelDependents.get(current) ?? []) {
+        const nextDeg = (levelInDegree.get(dependent) ?? 0) - 1;
+        levelInDegree.set(dependent, nextDeg);
+        if (nextDeg === 0) {
+          nextLevel.push(dependent);
+        }
+      }
+    }
+    nextLevel.sort((a, b) => (declarationIndex.get(a) ?? 0) - (declarationIndex.get(b) ?? 0));
+    currentLevel = nextLevel;
+  }
+
   return {
     nodes,
     hostCapabilities,
@@ -299,6 +353,7 @@ export function buildDependencyGraph(
     optionalEdges,
     cycles,
     topologicalOrder,
+    topologicalLevels,
     ok: duplicateProviders.length === 0 && cycles.length === 0,
   };
 }

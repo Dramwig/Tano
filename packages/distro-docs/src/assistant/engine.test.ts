@@ -334,4 +334,81 @@ describe('assistant streaming and proposals', () => {
       signal: new AbortController().signal, delta: () => {}, proposal: () => {}, progress: () => {} });
     expect(JSON.parse(requests[1].messages.at(-1)!.content!).error).toContain('未允许');
   });
+
+  it('gates built-in workspace and proposal tools through beforeExecuteTool exactly once per call', async () => {
+    const requests: AssistantRequest[] = [];
+    const seenGateCalls: Array<{ toolName: string; providerId: string; namespace: string }> = [];
+    const lookupSpy = vi.fn(async () => [{ fileId: 'abc123', path: 'note.md', excerpt: 'ok' }]);
+    const transport = {
+      async request(_id, request, _signal, chunk) {
+        requests.push(structuredClone(request));
+        chunk(
+          encode(
+            requests.length === 1
+              ? [
+                  {
+                    choices: [
+                      {
+                        index: 0,
+                        delta: {
+                          tool_calls: [
+                            { index: 0, ...call('search_documents', { query: 'secret' }) },
+                            { index: 1, ...call('propose_create', { path: 'blocked.md', content: 'hi', reason: 'test' }), id: 'call_2' },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                ]
+              : [{ choices: [{ index: 0, delta: { content: '已按策略拦截' }, finish_reason: 'stop' }] }],
+          ),
+        );
+      },
+    } as AssistantTransport;
+
+    const proposals: unknown[] = [];
+    await runAssistant({
+      transport,
+      connectionId: 'test',
+      model: 'test',
+      tools: true,
+      workspaceId: 'ws-1',
+      runId: 'run-gate',
+      sources: [],
+      history: [],
+      prompt: '搜索并创建文件',
+      signal: new AbortController().signal,
+      lookup: { search: lookupSpy, read: async () => ({ id: 'S1', workspaceId: 'ws-1', fileId: 'abc123', path: 'note.md', hash: 'h', content: '', origin: 'disk' }) },
+      beforeExecuteTool: async (payload) => {
+        seenGateCalls.push({
+          toolName: payload.toolName,
+          providerId: payload.providerId,
+          namespace: payload.namespace,
+        });
+        return { deny: `Blocked by policy: ${payload.toolName}` };
+      },
+      delta: () => {},
+      proposal: (p) => proposals.push(p),
+      progress: () => {},
+    });
+
+    expect(seenGateCalls).toEqual([
+      { toolName: 'search_documents', providerId: 'workspace', namespace: 'tano.workspace' },
+      { toolName: 'propose_create', providerId: 'workspace', namespace: 'tano.workspace' },
+    ]);
+    expect(lookupSpy).not.toHaveBeenCalled();
+    expect(proposals).toHaveLength(0);
+    const toolMessages = requests[1].messages.filter((m) => m.role === 'tool');
+    expect(toolMessages).toHaveLength(2);
+    expect(JSON.parse(toolMessages[0].content!)).toEqual({
+      ok: false,
+      denied: true,
+      reason: 'Blocked by policy: search_documents',
+    });
+    expect(JSON.parse(toolMessages[1].content!)).toEqual({
+      ok: false,
+      denied: true,
+      reason: 'Blocked by policy: propose_create',
+    });
+  });
 });

@@ -432,6 +432,49 @@ export function buildAssistantPluginBridge(options: {
           if (!parsedArgs || typeof parsedArgs !== 'object' || Array.isArray(parsedArgs))
             throw new Error('插件工具参数必须为对象');
           const args = parsedArgs as Record<string, unknown>;
+          const toolName = call.function.name;
+          const mcpTarget = externalMcp?.toolMap.get(toolName);
+          const trustedProvider = trustedModuleToolMap.get(toolName);
+          const compiledPluginTool = compiledPlugins.pluginTools.get(toolName);
+          const gateMeta =
+            kernelTools && kernelToolNames.has(toolName)
+              ? { providerId: 'kernel', namespace: 'tano.kernel' }
+              : useUnifiedFiles && UNIFIED_FILE_TOOL_NAMES.has(toolName)
+                ? { providerId: 'workspace', namespace: 'tano.workspace' }
+                : uiTreeHost && UI_TREE_TOOL_NAMES.has(toolName)
+                  ? { providerId: 'ui-tree', namespace: 'tano.ui-tree' }
+                  : nativeDesktop && toolName === 'web_fetch'
+                    ? { providerId: 'web-fetch', namespace: 'tano.assistant' }
+                    : !inline && !background && ['memory_recall', 'memory_store', 'memory_trace', 'memory_forget'].includes(toolName)
+                      ? { providerId: 'memory', namespace: 'tano.assistant.memory' }
+                      : mcpTarget
+                        ? { providerId: `mcp:${mcpTarget.server}`, namespace: 'tano.mcp' }
+                        : assistantExtension && extensionToolNames.has(toolName)
+                          ? { providerId: 'malleable', namespace: 'tano.workbench.malleable' }
+                          : settingsService && SETTINGS_TOOL_NAMES.has(toolName)
+                            ? { providerId: 'settings', namespace: 'tano.settings' }
+                            : trustedProvider
+                              ? { providerId: trustedProvider.id, namespace: trustedProvider.namespace }
+                              : PLUGIN_OPS_TOOL_NAMES.has(toolName)
+                                ? { providerId: 'plugin_ops', namespace: 'tano.plugins' }
+                                : compiledPluginTool
+                                  ? { providerId: compiledPluginTool.pluginId, namespace: `plugin:${compiledPluginTool.pluginId}` }
+                                  : { providerId: 'plugins', namespace: 'tano.plugins' };
+          const denyReason = await resolveTrustedAssistantTools()?.checkBeforeExecute({
+            toolName,
+            providerId: gateMeta.providerId,
+            namespace: gateMeta.namespace,
+            workspaceId: expected.id,
+            readOnly: workspaceReadOnly,
+            args,
+          });
+          signal.throwIfAborted();
+          if (denyReason) {
+            return {
+              kind: 'result' as const,
+              data: { ok: false, denied: true, reason: denyReason },
+            };
+          }
           if (kernelTools && kernelToolNames.has(call.function.name)) {
             return { kind: 'result' as const, data: await kernelTools.execute(call.function.name, args, signal) };
           }
@@ -509,7 +552,6 @@ export function buildAssistantPluginBridge(options: {
               data: await memoryRegistry.active().forget(expected.id, args.memoryId.trim()),
             };
           }
-          const mcpTarget = externalMcp?.toolMap.get(call.function.name);
           if (mcpTarget) {
             return {
               kind: 'result' as const,
@@ -539,7 +581,6 @@ export function buildAssistantPluginBridge(options: {
               readOnly: workspaceReadOnly,
             });
           }
-          const trustedProvider = trustedModuleToolMap.get(call.function.name);
           if (trustedProvider) {
             const execCtx = {
               workspaceId: expected.id,
@@ -547,10 +588,7 @@ export function buildAssistantPluginBridge(options: {
               readOnly: workspaceReadOnly,
               signal,
             };
-            const toolsRegistry = resolveTrustedAssistantTools();
-            return toolsRegistry
-              ? await toolsRegistry.executeToolWithGate(trustedProvider, call.function.name, args, execCtx)
-              : await trustedProvider.executeTool(call.function.name, args, execCtx);
+            return await trustedProvider.executeTool(call.function.name, args, execCtx);
           }
           if (call.function.name === 'inspect_plugins') {
             if (Object.keys(args).length) throw new Error('inspect_plugins 不接受参数');
