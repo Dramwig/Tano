@@ -537,6 +537,15 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     }
   }
 
+  // Restoration can populate tabs before or after the plugin host publishes its first snapshot.
+  watch([() => [...tabIds.value], pluginRuntime], ([ids, states]) => {
+    for (const state of states) {
+      if (state.status === 'idle' && ids.some(id => id.startsWith('plugin:' + state.id + ':'))) {
+        void pluginExecutor.ensureActivated(state.id).catch(() => {});
+      }
+    }
+  });
+
   function openPluginView(pluginId: string, viewId: string) {
     const view = pluginViews.value.find((view) => view.key === pluginViewKey(pluginId, viewId));
     if (!workspace.value || !view) throw new Error('插件视图已停用或不存在');

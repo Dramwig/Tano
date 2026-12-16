@@ -45,6 +45,8 @@ export interface PluginRuntimeState {
   name: string;
   status: 'idle' | 'loading' | 'running' | 'blocked' | 'error';
   message: string;
+  /** Host projection only, never sent into a plugin. */
+  pendingFactoryCommands?: boolean;
   commands: PluginCommandDefinition[];
   views: (PluginViewDefinition & {
     header?: PluginViewHeader;
@@ -187,7 +189,11 @@ export function projectPluginRuntimeStates(
   return [...sessions.values()].map((session) => ({
     ...session.state,
     logs: [...(logs.get(session.manifest.id) ?? [])],
-    commands: [...session.state.commands],
+    // Keep preview file handlers and commands discoverable while the dispatcher
+    // waits for a deferred system session. Live registrations stay authoritative.
+    pendingFactoryCommands: session.system && session.state.status === 'loading',
+    commands: session.system && session.state.status === 'loading'
+      ? [...session.manifest.commands] : [...session.state.commands],
     views: [...session.state.views],
     assistantTools: [...(session.state.assistantTools ?? [])],
     assistantContextProviders: [...(session.state.assistantContextProviders ?? [])],

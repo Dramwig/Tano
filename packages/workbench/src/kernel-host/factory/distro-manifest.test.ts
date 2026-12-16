@@ -200,3 +200,78 @@ describe('M4 distribution manifest & scoped least-privilege capabilities', () =>
     store.dispose();
   });
 });
+
+describe('deferred factory activation', () => {
+  const manifest = {
+    ...tanoWorkbenchDistroManifest,
+    modules: tanoWorkbenchDistroManifest.modules.filter(entry => entry.preview),
+  };
+
+  it('discovers commands, sidebar and views before import and awaits one activation', async () => {
+    const graph = vi.fn(tanoFactoryModuleLoaders['tano.graph']!);
+    const { loader, registry, store } = await bootWithManifest(manifest, {
+      loaders: { ...tanoFactoryModuleLoaders, 'tano.graph': graph },
+    });
+    try {
+      const command = registry.get('commands', 'workbench.graph');
+      if (!command || !('run' in command)) throw new Error('Missing graph command');
+      expect(registry.get('headerItems', 'graph')).toBeDefined();
+      const placeholder = registry.resolveTabView({ tabId: 'view:graph' });
+      expect(placeholder).toBeDefined();
+      expect(placeholder?.lifetime).toBeUndefined();
+      expect(loader.list().find(item => item.id === 'tano.graph')).toMatchObject({ active: false, deferred: true });
+      expect(graph).not.toHaveBeenCalled();
+      const open = vi.spyOn(store, 'openGraphTab').mockResolvedValue();
+      const clicks = [command.run(), command.run()];
+      expect(open).not.toHaveBeenCalled();
+      await Promise.all(clicks);
+      expect(graph).toHaveBeenCalledOnce();
+      expect(registry.resolveTabView({ tabId: 'view:graph' })?.lifetime).toBe('cached');
+      expect(open).toHaveBeenCalledTimes(2);
+      expect(loader.list().find(item => item.id === 'tano.graph')?.active).toBe(true);
+      await loader.unload('tano.graph');
+      expect(registry.get('commands', 'workbench.graph')).toBeUndefined();
+      expect(registry.unavailableTabOwner({ tabId: 'view:graph' })).toBe('graph');
+      await loader.unload('tano.attachments');
+      expect(registry.resolveFileHandler({ tabId: 'attachment:one' })).toBeUndefined();
+    } finally {
+      await loader.stop();
+      store.dispose();
+    }
+  });
+
+  it('activates restored tabs, including inactive panes, without a click', async () => {
+    const { loader, registry, store } = await bootWithManifest(manifest);
+    try {
+      expect(registry.resolveFileHandler({ tabId: 'directory:/' })?.id).toBe('folder-home');
+      await store.openDirectory('', { newTab: true });
+      await store.openGraphTab({ newTab: true });
+      await vi.waitFor(() => expect(loader.list().filter(item => item.active).map(item => item.id))
+        .toEqual(['tano.graph', 'tano.folder-home']));
+    } finally {
+      await loader.stop();
+      store.dispose();
+    }
+  });
+
+  it('withdraws a failed preview, records its owner, and retries through the normal loader', async () => {
+    const load = vi.fn(tanoFactoryModuleLoaders['tano.graph']!).mockRejectedValueOnce(new Error('offline'));
+    const { loader, registry, store, onError } = await bootWithManifest(manifest, {
+      loaders: { ...tanoFactoryModuleLoaders, 'tano.graph': load },
+    });
+    try {
+      const command = registry.get('commands', 'workbench.graph');
+      if (!command || !('run' in command)) throw new Error('Missing graph command');
+      await expect(command.run()).rejects.toThrow('offline');
+      expect(onError).toHaveBeenCalledOnce();
+      expect(registry.get('commands', 'workbench.graph')).toBeUndefined();
+      expect(registry.unavailableTabOwner({ tabId: 'view:graph' })).toBe('graph');
+      await loader.load('tano.graph');
+      expect(registry.get('commands', 'workbench.graph')).toBeDefined();
+      expect(registry.unavailableTabOwner({ tabId: 'view:graph' })).toBeUndefined();
+    } finally {
+      await loader.stop();
+      store.dispose();
+    }
+  });
+});

@@ -4,6 +4,10 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 
+// Collapse the many shared chunks reachable from the shell without pulling
+// dynamic contribution imports or the editor into the recovery entry.
+let startup: Set<string> | undefined;
+
 export default defineConfig({
   optimizeDeps: {
     exclude: ['@tano.page/workbench'],
@@ -30,6 +34,17 @@ export default defineConfig({
   },
   plugins: [
     vue(),
+    {
+      name: 'preload-workbench',
+      transformIndexHtml(_, { bundle }) {
+        // Fetch and compile in parallel with startup paint. Execution stays behind
+        // the existing dynamic import and its recovery boundary.
+        return Object.values(bundle ?? {}).flatMap(chunk =>
+          chunk.type === 'chunk' && /^(workbench|start|MarkdownEditor(?:\.vue.*)?)$/.test(chunk.name)
+            ? [{ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: '/' + chunk.fileName } }]
+            : []);
+      },
+    },
     {
       name: 'isolated-dev-cache',
       config(config, { command }) {
@@ -59,7 +74,20 @@ export default defineConfig({
         // Shared Markdown parsers also serve the workspace picker. Do not pull the
         // entire editor into startup just because it shares those dependencies.
         onlyExplicitManualChunks: true,
-        manualChunks(id) {
+        manualChunks(id, { getModuleIds, getModuleInfo }) {
+          if (!startup) {
+            const ids = [...getModuleIds()];
+            const collect = (roots: string[]) => {
+              const seen = new Set(roots);
+              for (const name of seen) {
+                for (const dep of getModuleInfo(name)?.importedIds ?? []) seen.add(dep);
+              }
+              return seen;
+            };
+            startup = collect(ids.filter(name => /\/(apps\/client\/src\/start\.ts|packages\/workbench\/src\/(App\.vue|kernel-host\/index\.ts))$/.test(name)));
+            for (const name of collect(ids.filter(name => getModuleInfo(name)?.isEntry))) startup.delete(name);
+          }
+          if (startup.has(id)) return 'workbench';
           if (id.replaceAll('\\', '/').includes('/node_modules/@milkdown/')) return 'editor';
         },
       },

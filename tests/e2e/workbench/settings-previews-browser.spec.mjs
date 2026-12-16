@@ -1,10 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { useLegacySettingsPanel } from './legacy-settings-fixture.mjs';
 import { capabilityTargets, settingTargets } from '../../../scripts/build/preview-renderer-targets.mjs';
 
 const openPage = (page, id) => page.locator(`[data-settings-nav="${id}"]`).click();
 async function openSettings(page, locale = 'zh-CN') {
-  if (!process.env.TANO_PREVIEW_URL) await useLegacySettingsPanel(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.addInitScript(locale => {
     if (window.top === window) localStorage.setItem('tano.preference.locale', locale);

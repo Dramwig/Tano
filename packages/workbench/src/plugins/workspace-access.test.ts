@@ -137,7 +137,10 @@ it('routes declared views and removes every workbench entry when the plugin is d
   expect(store.tabs.some(tab => tab.pluginView)).toBe(false);
   expect(store.activePluginSidebar).toBe('');
   expect(store.pluginSettingsPages).toEqual([]);
-  expect(store.pluginCommands).toEqual([]);
+  // Disabling this workspace plugin must leave both factory previews discoverable.
+  expect(store.pluginCommands.map(command => command.key).sort()).toEqual([
+    'plugin:presentation-preview:open', 'plugin:word-preview:open',
+  ]);
 });
 
 it('rejects stale settings interactions without sending a callback to a new instance', async () => {

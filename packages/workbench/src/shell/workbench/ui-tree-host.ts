@@ -112,7 +112,11 @@ export function bindWorkbenchShellUiTree(deps: WorkbenchUiTreeHostDeps) {
     openCalendar: calendar.openCalendar,
     openMarketplace,
     openSearch: () => modals.showModal('search'),
-    openGraph: () => store.openGraphTab(),
+    openGraph: async () => {
+      const command = contributions.get('commands', 'workbench.graph');
+      if (!command || !('run' in command) || command.available === false) throw new Error(t('该模块已停用'));
+      await command.run();
+    },
     openMail: () => views.openHomeView('view:mail'),
     toggleWorkspaceMenu,
     createNewDocument: modals.createNewDocument,

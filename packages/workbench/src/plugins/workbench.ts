@@ -56,7 +56,7 @@ export function pluginWorkbenchViews(installations: InstalledObjectPlugin[]): Pl
     ? manifest.views.map(view => ({ ...view, key: pluginViewKey(manifest.id, view.id), pluginId: manifest.id, pluginName: manifest.name })) : []);
 }
 export function pluginWorkbenchCommands(states: PluginRuntimeState[]): PluginWorkbenchCommand[] {
-  return states.filter(state => state.status === 'running' || state.status === 'idle').flatMap(state => state.commands.map(command => ({
+  return states.filter(state => state.status === 'running' || state.status === 'idle' || state.pendingFactoryCommands).flatMap(state => state.commands.map(command => ({
     ...command, key: `plugin:${state.id}:${command.id}`, pluginId: state.id, pluginName: state.name, instanceId: state.instanceId,
   })));
 }
@@ -197,7 +197,7 @@ export function pluginWorkbenchFileHandlers(
   installations: InstalledObjectPlugin[],
   states: PluginRuntimeState[],
 ): PluginWorkbenchFileHandler[] {
-  const active = new Map(states.filter(state => state.status === 'running' || state.status === 'idle').map(state => [state.id, state]));
+  const active = new Map(states.filter(state => state.status === 'running' || state.status === 'idle' || state.pendingFactoryCommands).map(state => [state.id, state]));
   return installations.flatMap<PluginWorkbenchFileHandler>(item => {
     const { manifest } = item;
     if (!item.enabled || manifest.manifestVersion !== 2 || !manifest.fileHandlers?.length) return [];

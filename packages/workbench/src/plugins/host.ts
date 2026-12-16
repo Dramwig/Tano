@@ -26,6 +26,8 @@ import {
 import type { InstalledObjectPlugin } from './workspace-plugins';
 import { PluginPackageCache, pluginApplicationStorage } from './catalog/packages';
 import type { PluginEvent } from './plugin-sdk';
+import { afterEditorPaint } from '../kernel-host/factory/activation-policy';
+import { findDistroSandboxModule } from '../kernel-host/factory/distro-manifest';
 import { resolveSystemPlugin } from './system';
 import {
   convertPluginToKernelSandboxPackage,
@@ -471,6 +473,7 @@ export class PluginExecutionHost {
       this.bootGuard.setPending(guardKey, false);
       session.state.status = 'blocked';
       session.state.message = '上次启动意外中断，已由启动保护跳过本次加载';
+      this.settleWaiters(session, new Error(session.state.message));
       this.log(session, 'warn', session.state.message);
       return;
     }
@@ -689,13 +692,20 @@ export class PluginExecutionHost {
         continue;
       }
       const lazy = !!manifest.activationEvents?.length && !manifest.activationEvents.includes('onStartup');
-      if (lazy) {
+      const phase = installation.factory && findDistroSandboxModule(manifest.id)?.activation;
+      if (lazy || phase === 'on-demand' || phase === 'after-first-paint') {
         session.state.status = 'idle';
         session.state.message = '按需激活（等待触发）';
         session.state.commands = [...manifest.commands];
         session.state.assistantTools = [...(manifest.assistantTools ?? [])];
         session.state.assistantContextProviders = [...(manifest.assistantContextProviders ?? [])];
         session.start = () => this.activateSession(session, workspace.id, installation, rule);
+        if (phase === 'after-first-paint') {
+          afterEditorPaint(session.controller.signal, () => {
+            // The dispatcher can claim the same session first. Failure is published by failSession.
+            void this.ensureActivated(manifest.id).catch(() => {});
+          });
+        }
         continue;
       }
       this.activateSession(session, workspace.id, installation, rule);

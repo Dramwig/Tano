@@ -102,7 +102,17 @@ export function createWorkbenchContributionRegistry() {
     return get('services', id);
   }
 
-  function register(group: WorkbenchContributionGroup, replace = false): () => Promise<void> {
+  function register(group: WorkbenchContributionGroup, replace = false) {
+    return registerGroup(group, replace, false);
+  }
+
+  // A discovery placeholder owns no buffers. Remove it synchronously in the
+  // activation turn so the live handler can claim its ID without a flush.
+  function registerPreview(group: WorkbenchContributionGroup) {
+    return registerGroup(group, false, true);
+  }
+
+  function registerGroup(group: WorkbenchContributionGroup, replace: boolean, preview: boolean): () => Promise<void> {
     const previous = groups.value.find(existing => existing.id === group.id);
     if (previous && !replace)
       throw new Error('工作台贡献组已注册：' + group.id);
@@ -162,7 +172,7 @@ export function createWorkbenchContributionRegistry() {
           );
           return disposeGroup();
         };
-        if (!handlers?.length || !flushFileHandlers) {
+        if (preview || !handlers?.length || !flushFileHandlers) {
           return remove();
         }
         const flush = flushFileHandlers;
@@ -314,7 +324,7 @@ export function createWorkbenchContributionRegistry() {
   }
 
   return {
-    entries, get, service, register, registerPoint, resolveTabView, resolveFileHandler, setFileHandlerFlush, setGroupOrder,
+    entries, get, service, register, registerPreview, registerPoint, resolveTabView, resolveFileHandler, setFileHandlerFlush, setGroupOrder,
     resolveResource, listBuffers, isBufferDirty, flushBuffers, describeBufferConflict, viewToolbarItems,
     unavailableTabOwner, unavailableFileOwner, rememberUnavailable, isGroupUnavailable,
     enableGroup: readonly(enableGroup), setEnableGroup,
