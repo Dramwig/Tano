@@ -47,7 +47,7 @@ Plugin V2（`manifest.json` + `tano.*` SDK）是**沙箱域模块的作者格式
 - **插件浏览器套件的 21 个既有 c 类失败已修复**，归因见[插件浏览器失败分类](../archive/plugin-browser-failure-classification-2026-12-12.md)。
 - **剩余缺口**：
   - P4 进入完整实施前，需先完成报告列出的后台导出、素材授权与离线编辑验证。
-  - 桌面端冷启动取证、兼容代理移除与 M7 见 [ADR 0002 剩余差距](../architecture/agent-kernel-full-modularization.md#与目标形态的剩余差距2026-12-15-核实)。
+  - 桌面端冷启动取证与兼容代理移除见 [ADR 0002 剩余差距](../architecture/agent-kernel-full-modularization.md#与目标形态的剩余差距2026-12-15-核实)。
 
 
 ### F0 完成时的记录（2026-12-11）
