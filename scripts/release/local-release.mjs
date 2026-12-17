@@ -48,6 +48,22 @@ export function validatePublishedCoreRegistry(registry, identity) {
     throw new Error('Published Core package set does not match this Local source');
   }
 }
+export function validateReleaseHostCapabilities(snapshot) {
+  if (!snapshot || !Array.isArray(snapshot.modules) || !Array.isArray(snapshot.commands)) {
+    throw new Error('Invalid host capabilities snapshot from release binary');
+  }
+  if (
+    snapshot.modules.includes('native.execution') ||
+    (Array.isArray(snapshot.capabilities) && snapshot.capabilities.includes('native.execution')) ||
+    snapshot.commands.some(command => typeof command === 'string' && command.startsWith('execution_'))
+  ) {
+    throw new Error('Stable release binary must not register native.execution or execution_* commands');
+  }
+}
+function verifyReleaseCommandRegistry(executable) {
+  const output = run(executable, ['--print-host-capabilities']);
+  validateReleaseHostCapabilities(JSON.parse(output));
+}
 function source() {
   const version = checkVersions(root);
   const commit = run('git', ['rev-parse', 'HEAD']).trim();
@@ -80,11 +96,12 @@ function prepare(evidenceFile, unsignedPreview = false) {
   } }, plugins: { updater: { pubkey: '', endpoints: [] } } });
   const target = resolve(root, process.env.CARGO_TARGET_DIR || 'apps/client/src-tauri/target');
   const env = { ...process.env, CARGO_TARGET_DIR: target };
-  for (const name of ['TANO_UPDATER_URL', 'TANO_UPDATER_PUBLIC_KEY', 'TANO_UPDATER_CA_PEM', 'TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD', 'TANO_MCP_DEV_PATH', ...(unsignedPreview ? ['WINDOWS_CERTIFICATE', 'WINDOWS_CERTIFICATE_PASSWORD', 'TAURI_SIGNING_COMMAND'] : [])]) delete env[name];
+  for (const name of ['VITE_TANO_CHANNEL', 'TANO_CHANNEL', 'TANO_UPDATER_URL', 'TANO_UPDATER_PUBLIC_KEY', 'TANO_UPDATER_CA_PEM', 'TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD', 'TANO_MCP_DEV_PATH', ...(unsignedPreview ? ['WINDOWS_CERTIFICATE', 'WINDOWS_CERTIFICATE_PASSWORD', 'TAURI_SIGNING_COMMAND'] : [])]) delete env[name];
   run(process.execPath, [join(root, 'node_modules/@tauri-apps/cli/tauri.js'), 'build', '--target', 'x86_64-pc-windows-msvc', '--bundles', 'nsis', '--config', override], { cwd: join(root, 'apps/client'), env, stdio: 'inherit' });
   if (source().sourceCommit !== identity.sourceCommit) throw new Error('Source changed during the release build');
   const binaryRoot = join(target, 'x86_64-pc-windows-msvc/release');
   const installer = join(binaryRoot, 'bundle/nsis', `Tano Local_${identity.version}_x64-setup.exe`);
+  verifyReleaseCommandRegistry(join(binaryRoot, 'tano.exe'));
   verifySignature(join(binaryRoot, 'tano.exe'), thumbprint, unsignedPreview);
   verifySignature(installer, thumbprint, unsignedPreview);
   copyFileSync(installer, join(destination, identity.installer));

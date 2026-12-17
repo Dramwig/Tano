@@ -26,7 +26,13 @@ export interface ExecutionControllerOptions {
     request: ExecutionJobRequest,
     risk: ExecutionRiskAssessment,
   ) => Promise<ExecutionBeforeSubmitDecision> | ExecutionBeforeSubmitDecision;
-  /** Optional session-level auto-approval predicate for `read_only` (`auto-allow-session`) jobs. */
+  /**
+   * Optional session-level UX auto-approval predicate for `read_only` (`auto-allow-session`) jobs.
+   *
+   * Security note: This predicate ONLY skips the frontend UX confirmation step. On desktop native
+   * backends (`local-process` / `local-container`), the true security boundary lives in the native
+   * Rust layer, which ignores caller-declared risk levels and enforces its own OS-native confirmation.
+   */
   readonly isReadOnlySessionAutoApproved?: () => boolean;
   /** Optional ID generator for deterministic tests. */
   readonly createJobId?: () => string;
@@ -161,6 +167,11 @@ export function createExecutionController(options: ExecutionControllerOptions): 
       return pending;
     },
 
+    /**
+     * Advances a `pending_approval` job in the frontend UX layer and dispatches it to the backend.
+     * Note: Frontend UX approval is NOT a security boundary; desktop native backends still enforce
+     * an OS-native confirmation dialog (entering native `pending` / `queued` until confirmed).
+     */
     async approve(jobId, approver) {
       if (approver !== 'human') {
         throw new Error('Only explicit human approval can authorize execution jobs');

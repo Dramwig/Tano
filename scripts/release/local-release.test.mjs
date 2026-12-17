@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { corePackages } from '../core/core-distribution.mjs';
-import { releaseIdentity, validateEvidence, validatePublishedCoreRegistry, sha256 } from './local-release.mjs';
+import { releaseIdentity, validateEvidence, validatePublishedCoreRegistry, validateReleaseHostCapabilities, sha256 } from './local-release.mjs';
 const identity = releaseIdentity('1.2.3', 'a'.repeat(40));
 const evidence = { sourceCommit: identity.sourceCommit, commands: ['npm run check', 'npm run test:native', 'npm run mcp:smoke'].map(command => ({ command, exitCode: 0 })) };
 describe('Local release boundaries', () => {
@@ -45,5 +45,22 @@ describe('Local release boundaries', () => {
     expect(() => validatePublishedCoreRegistry(valid, identity)).not.toThrow();
     expect(() => validatePublishedCoreRegistry({ ...valid, packages: valid.packages.slice(0, 5) }, identity)).toThrow('Published Core package set');
     expect(() => validatePublishedCoreRegistry({ ...valid, dirty: true }, identity)).toThrow('Published Core package set');
+  });
+  it('rejects release binaries whose command registry includes native.execution or execution_* commands', () => {
+    const cleanSnapshot = {
+      modules: ['host.window', 'native.storage'],
+      capabilities: ['host.window', 'native.storage'],
+      commands: ['host_capabilities', 'open_workspace', 'startup_ready'],
+    };
+    expect(() => validateReleaseHostCapabilities(cleanSnapshot)).not.toThrow();
+    expect(() =>
+      validateReleaseHostCapabilities({ ...cleanSnapshot, modules: [...cleanSnapshot.modules, 'native.execution'] }),
+    ).toThrow('native.execution');
+    expect(() =>
+      validateReleaseHostCapabilities({ ...cleanSnapshot, capabilities: ['native.execution'] }),
+    ).toThrow('native.execution');
+    expect(() =>
+      validateReleaseHostCapabilities({ ...cleanSnapshot, commands: [...cleanSnapshot.commands, 'execution_submit'] }),
+    ).toThrow('execution_*');
   });
 });

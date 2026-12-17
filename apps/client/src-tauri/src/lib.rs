@@ -1,6 +1,20 @@
 #[cfg(desktop)]
 mod shell_open;
 
+pub const DESKTOP_APP_COMMANDS: &[&str] = &[
+    "startup_ready",
+    "shell_take_workspace",
+    "standalone_read",
+    "standalone_write",
+    "standalone_copy",
+];
+
+/// Returns the native command registry snapshot for this desktop host binary,
+/// used by release verification and automated feature-gate tests.
+pub fn desktop_capabilities_snapshot() -> tano_native::HostCapabilitiesSnapshot {
+    tano_native::registered_host_builder().snapshot(DESKTOP_APP_COMMANDS)
+}
+
 #[cfg(desktop)]
 fn main_window_config() -> tauri::utils::config::WindowConfig {
     serde_json::from_value(serde_json::json!({
@@ -41,13 +55,7 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = tano_native::configure_with_commands(
         builder,
-        &[
-            "startup_ready",
-            "shell_take_workspace",
-            "standalone_read",
-            "standalone_write",
-            "standalone_copy",
-        ],
+        DESKTOP_APP_COMMANDS,
         tauri::generate_handler![
             startup_ready,
             shell_open::shell_take_workspace,

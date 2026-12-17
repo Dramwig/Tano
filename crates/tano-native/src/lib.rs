@@ -1,4 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
+//! `tano-native`: Optional desktop and mobile domain modules built on `tano-host`.
+//!
+//! ## Cargo Features & Security Migration Notice (0.22.1)
+//!
+//! - Default features include workspace `storage`, `git`, `mail`, `plans`, `ssh`,
+//!   `import`, `assistant`, `plugins`, and `live-bridge`.
+//! - **`execution` is opt-in starting in `0.22.1`**: In `0.22.0`, `execution` was
+//!   inadvertently included in `default` features. Starting in `0.22.1`, `execution`
+//!   is removed from `default` features so stable production hosts do not link any
+//!   `execution_*` IPC commands. Furthermore, when `execution` is explicitly enabled
+//!   (e.g. in development-channel builds), `execution_submit` enforces a native-rendered
+//!   OS confirmation dialog before spawning any local process or container.
+//!   **Third-party hosts built against `tano-native = "0.22.0"` should upgrade to
+//!   `>= 0.22.1` immediately.**
+//!
 #[cfg(feature = "storage")]
 #[path = "assistant/agent.rs"]
 mod agent;
@@ -226,6 +241,11 @@ pub fn configure(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::W
     configure_with_commands(builder, &[], |_| false)
 }
 
+/// Returns a `HostBuilder` populated with all Cargo-enabled `tano-native` command modules.
+pub fn registered_host_builder() -> HostBuilder {
+    ipc::register_modules(HostBuilder::new())
+}
+
 /// Compose `tano-host` with all Cargo-enabled `tano-native` feature modules and
 /// optional application-specific host commands.
 pub fn configure_with_commands(
@@ -234,7 +254,7 @@ pub fn configure_with_commands(
     extra: impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static,
 ) -> tauri::Builder<tauri::Wry> {
     #[allow(unused_mut)]
-    let mut host = ipc::register_modules(HostBuilder::new());
+    let mut host = registered_host_builder();
 
     #[cfg(all(desktop, feature = "assistant"))]
     let builder = builder.manage(assistant::AssistantState::default());

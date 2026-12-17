@@ -35,6 +35,17 @@ export function desktopDevConfig(port) {
   };
 }
 
+export function desktopDevArgs(port, extraArgs = []) {
+  return [
+    'dev',
+    '--features',
+    'dev-execution',
+    '--config',
+    JSON.stringify(desktopDevConfig(port)),
+    ...extraArgs,
+  ];
+}
+
 async function main() {
   const base = JSON.parse(
     readFileSync(resolve(root, 'apps/client/src-tauri/tauri.conf.json'), 'utf8'),
@@ -48,10 +59,7 @@ async function main() {
     process.execPath,
     [
       resolve(root, 'node_modules/@tauri-apps/cli/tauri.js'),
-      'dev',
-      '--config',
-      JSON.stringify(desktopDevConfig(port)),
-      ...process.argv.slice(2),
+      ...desktopDevArgs(port, process.argv.slice(2)),
     ],
     { cwd: resolve(root, 'apps/client'), stdio: 'inherit' },
   );

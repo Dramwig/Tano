@@ -5,7 +5,7 @@ edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/Dramwig/Tano"
 description = "Tano local filesystem, search, git, mail, plans, ssh, import, and assistant native modules built on tano-host"
-include = ["src/**", "build.rs", "Cargo.toml", "LICENSE"]
+include = ["src/**", "tests/feature_gating.rs", "CHANGELOG.md", "build.rs", "Cargo.toml", "LICENSE"]
 
 [features]
 default = [
@@ -18,7 +18,6 @@ default = [
   "assistant",
   "plugins",
   "live-bridge",
-  "execution",
 ]
 storage = []
 git = ["storage", "assistant"]
@@ -29,6 +28,7 @@ import = []
 assistant = ["storage"]
 plugins = []
 live-bridge = ["storage"]
+# Opt-in only as of 0.22.1 (never enabled in default or stable release builds).
 execution = []
 
 [dependencies]
@@ -71,7 +71,7 @@ async-trait = "0.1"
 portable-pty = "0.9"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security"] }
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_UI_Controls", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security"] }
 webview2-com = "0.38.2"
 windows = { version = "0.61", features = ["Win32_System_Com_StructuredStorage"] }
 
