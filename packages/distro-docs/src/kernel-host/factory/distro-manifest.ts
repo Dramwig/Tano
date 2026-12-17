@@ -315,6 +315,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       enabledByDefault: true,
       order: 100,
       requires: ['workspace.session', cap.regions],
+      provides: ['objects.store'],
     },
     {
       id: 'tano.ssh',
@@ -328,6 +329,27 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       platforms: ['desktop'],
       feature: 'sshRemoteWorkspace',
       requires: [cap.topbarItems, cap.regions, cap.commands],
+      provides: ['ssh.hosts'],
+    },
+    {
+      id: 'tano.execution',
+      groupId: 'execution',
+      name: '执行服务',
+      description: '独立受控代码执行与 Agent 运行时（ADR 0004）。',
+      origin: 'factory',
+      domain: 'trusted',
+      enabledByDefault: true,
+      order: 112,
+      platforms: ['desktop', 'web', 'mobile'],
+      feature: 'executionService',
+      requires: [
+        cap.agentTools,
+        { name: 'workspace.session', optional: true },
+        { name: 'workspace.trust', optional: true },
+        { name: 'objects.store', optional: true },
+        { name: 'ssh.hosts', optional: true },
+      ],
+      provides: ['execution.runtime', 'execution.backends', 'execution.jobs'],
     },
     {
       id: 'tano.git',
@@ -899,6 +921,8 @@ export const tanoFactoryModuleLoaders: Readonly<
     import('../../objects/distro/contribution').then((m) => m.objectsContribution),
   'tano.ssh': () =>
     import('../../ssh/distro/contribution').then((m) => m.sshContribution),
+  'tano.execution': () =>
+    import('../../execution/contribution').then((m) => m.executionContribution),
   'tano.git': () =>
     import('../../git/contribution').then((m) => m.gitContribution),
   'tano.updates': () =>

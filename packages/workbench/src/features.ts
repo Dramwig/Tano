@@ -21,6 +21,7 @@ export const features = defineFeatures({
   workbenchUiTree: { status: 'stable', note: 'Agent UI Tree Protocol (AUTP) semantic workbench tree for built-in assistant and external harness agents.' },
   settingsRegistry: { status: 'dev', note: 'Declarative settings registry and reorganized settings panel information architecture.' },
   editorInputRules: { status: 'stable', note: 'Declarative editor.input-rules capability and factory Chinese input rules sandbox module.' },
+  executionService: { status: 'dev', note: 'Independent execution service and agent runtime module (ADR 0004 tano.execution).' },
 });
 // Optional env keeps the pure API usable in Node as well as Vite consumers.
 export const featureChannel = resolveFeatureChannel(import.meta.env ?? {});

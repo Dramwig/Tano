@@ -8,6 +8,10 @@
     "./mock": "./src/mock-backend.ts"
   },
   "license": "Apache-2.0",
+  "files": [
+    "src",
+    "LICENSE"
+  ],
   "description": "Independent L2 execution service and agent runtime module for Tano (ADR 0004).",
   "dependencies": {
     "@tano.page/kernel": "0.21.0",

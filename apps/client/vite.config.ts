@@ -10,7 +10,7 @@ let startup: Set<string> | undefined;
 
 export default defineConfig({
   optimizeDeps: {
-    exclude: ['@tano.page/workbench', '@tano.page/workspace', '@tano.page/distro-docs'],
+    exclude: ['@tano.page/execution', '@tano.page/workbench', '@tano.page/workspace', '@tano.page/distro-docs'],
     // The dependency scanner does not crawl the excluded workbench (or the editor it
     // imports), so packages first loaded on demand were discovered only when used.
     // Vite then re-optimized and reloaded the whole page, losing in-memory state

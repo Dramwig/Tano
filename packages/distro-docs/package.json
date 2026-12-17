@@ -156,6 +156,7 @@
   },
   "dependencies": {
     "@tano.page/editor": "0.21.0",
+    "@tano.page/execution": "0.21.0",
     "@tano.page/kernel": "0.21.0",
     "@tano.page/markdown": "0.21.0",
     "@tano.page/protocol": "0.21.0",
