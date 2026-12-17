@@ -11,7 +11,7 @@
     "cache:clean": "pwsh -NoProfile -File scripts/dev/clean-build-cache.ps1",
     "build": "npm run build -w @tano/client",
     "desktop": "node scripts/dev/dev-desktop.mjs",
-    "desktop:build": "npm run tauri -w @tano/client -- build",
+    "desktop:build": "node scripts/dev/desktop-build.mjs",
     "desktop:release": "node scripts/release/release-desktop.mjs",
     "version:set": "node scripts/release/version.mjs set",
     "version:check": "node scripts/release/version.mjs check",

@@ -4,7 +4,26 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { desktopDevConfig, selectDevPort } from './dev-desktop.mjs';
+import { desktopDevArgs, desktopDevConfig, selectDevPort } from './dev-desktop.mjs';
+import { desktopBuildArgs } from './desktop-build.mjs';
+
+it('enables dev-execution Cargo feature in npm run desktop and VITE_TANO_CHANNEL=dev builds only', () => {
+  expect(desktopDevArgs(43842)).toEqual([
+    'dev',
+    '--features',
+    'dev-execution',
+    '--config',
+    JSON.stringify(desktopDevConfig(43842)),
+  ]);
+  expect(desktopBuildArgs({ VITE_TANO_CHANNEL: 'dev' }, ['--no-bundle'])).toEqual([
+    'build',
+    '--features',
+    'dev-execution',
+    '--no-bundle',
+  ]);
+  expect(desktopBuildArgs({}, ['--no-bundle'])).toEqual(['build', '--no-bundle']);
+  expect(desktopBuildArgs({ VITE_TANO_CHANNEL: 'stable' })).toEqual(['build']);
+});
 
 it('uses a free preferred port', async () => {
   const port = await selectDevPort(0);

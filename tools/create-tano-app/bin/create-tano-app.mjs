@@ -3,7 +3,12 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { formatHelp, parseCliArgs, scaffoldTanoApp } from '../src/scaffold.mjs';
+import {
+  formatHelp,
+  parseCliArgs,
+  resolveLatestPublishedCoreVersion,
+  scaffoldTanoApp,
+} from '../src/scaffold.mjs';
 
 const pkgPath = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'package.json');
 
@@ -18,7 +23,8 @@ async function main() {
     console.log(`${pkg.name} ${pkg.version}`);
     return;
   }
-  const result = await scaffoldTanoApp(args);
+  const coreVersion = args.coreVersion || (await resolveLatestPublishedCoreVersion());
+  const result = await scaffoldTanoApp({ ...args, coreVersion });
   const rel = relative(process.cwd(), result.destination) || '.';
   console.log(`Created ${result.packageName} (${result.template}) in ${result.destination}`);
   console.log(`\nNext steps:\n  cd ${rel}\n  npm install\n  npm run dev`);

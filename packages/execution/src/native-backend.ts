@@ -72,9 +72,14 @@ export function createNativeExecutionBackend(
       });
     },
     async status(jobId) {
-      return invoke<{ state: ExecutionJobState; receipt?: ExecutionReceipt }>('execution_status', {
-        jobId,
-      });
+      const res = await invoke<{ state: ExecutionJobState | 'pending'; receipt?: ExecutionReceipt }>(
+        'execution_status',
+        { jobId },
+      );
+      return {
+        state: res.state === 'pending' ? 'queued' : res.state,
+        ...(res.receipt ? { receipt: res.receipt } : {}),
+      };
     },
     async logs(jobId, afterCursor, maxBytes) {
       return invoke<ExecutionLogPage>('execution_logs', {

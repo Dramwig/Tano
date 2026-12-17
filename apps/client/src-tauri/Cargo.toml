@@ -10,6 +10,12 @@ license = "Apache-2.0"
 name = "tano_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+default = []
+# Enabled only in dev-channel desktop builds (`npm run desktop` or `VITE_TANO_CHANNEL=dev`).
+# Never enabled in stable release builds.
+dev-execution = ["tano-native/execution"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

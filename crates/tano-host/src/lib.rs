@@ -66,6 +66,11 @@ impl HostBuilder {
         self
     }
 
+    /// Inspect the declarative capabilities and IPC commands registered into this builder.
+    pub fn snapshot(&self, extra_commands: &[&str]) -> HostCapabilitiesSnapshot {
+        self.registry.snapshot(extra_commands)
+    }
+
     /// Configure a `tauri::Builder` with `tano-host` and all registered modules.
     pub fn configure(self, builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
         self.configure_with_commands(builder, &[], |_| false)

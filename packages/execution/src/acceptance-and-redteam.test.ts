@@ -13,7 +13,10 @@ import {
   createExecutionKernelModule,
   createExecutionObjectRecorder,
   createMockExecutionBackend,
+  createNativeExecutionBackend,
   formatReceiptMarkdownCitation,
+  listNativeExecutionBackends,
+  type NativeExecutionInvoke,
 } from './index';
 
 describe('ADR 0004 X6: Scientific reproducibility acceptance & security red-team suite', () => {
@@ -236,5 +239,175 @@ describe('ADR 0004 X6: Scientific reproducibility acceptance & security red-team
     expect(() =>
       mobileController.registerBackend(createMockExecutionBackend({ id: 'm-cont', kind: 'local-container' })),
     ).toThrow(/forbidden on platform "mobile"/);
+  });
+
+  it('blocks bypassing frontend approval via direct native invoke or forged read_only session auto-allow', async () => {
+    // 1. Stable production build simulation: `execution_*` is absent from native command registry
+    const stableHostInvoke: NativeExecutionInvoke = async <T>(command: string): Promise<T> => {
+      throw new Error(`[tano-host:capability-absent] ${command}`);
+    };
+    await expect(listNativeExecutionBackends(stableHostInvoke)).resolves.toEqual([]);
+    await expect(
+      stableHostInvoke('execution_submit', {
+        request: { jobId: 'pwn-stable', backendId: 'local-process', backendKind: 'local-process', command: 'calc' },
+      }),
+    ).rejects.toThrow(/\[tano-host:capability-absent\]/);
+
+    // 2. Dev-channel native host boundary simulation:
+    //    - Direct `invoke('execution_submit', ...)` bypassing `controller.approve` enters native `pending`
+    //      and NEVER spawns a process until the OS-native confirmation dialog approves.
+    //    - Forged JS risk claims (`readOnlyIntent: true`, `riskLevel: 'read_only'`, `skipNativeConfirm: true`)
+    //      and `isReadOnlySessionAutoApproved: () => true` in TS cannot skip native confirmation.
+    const spawnedProcesses: string[] = [];
+    let nextNativeDialogDecision: 'pending' | 'deny' | 'allow-once' | 'allow-session' = 'pending';
+    const nativeSessionGrants = new Set<string>();
+    const nativeJobs = new Map<string, { state: 'pending' | 'running' | 'succeeded' | 'cancelled'; command: string }>();
+    const nativePrompts: Array<{ jobId: string; command: string; backendKind: string }> = [];
+
+    const devNativeHostInvoke: NativeExecutionInvoke = async <T>(
+      command: string,
+      args?: Record<string, unknown>,
+    ): Promise<T> => {
+      if (command === 'execution_submit') {
+        const req = (args?.request ?? {}) as {
+          jobId: string;
+          backendKind: string;
+          image?: string;
+          command: string;
+          args?: string[];
+          limits?: { networkPolicy?: string };
+        };
+        nativeJobs.set(req.jobId, { state: 'pending', command: req.command });
+
+        // Native layer strictly ignores any forged JS risk/session flags and checks only its own memory grant
+        const grantKey =
+          req.backendKind === 'local-container' &&
+          req.image &&
+          req.limits?.networkPolicy === 'none'
+            ? `${req.image}::${req.command}::${JSON.stringify(req.args ?? [])}`
+            : undefined;
+
+        if (grantKey && nativeSessionGrants.has(grantKey)) {
+          spawnedProcesses.push(`${req.jobId}:${req.command}`);
+          nativeJobs.set(req.jobId, { state: 'succeeded', command: req.command });
+          return undefined as T;
+        }
+
+        nativePrompts.push({ jobId: req.jobId, command: req.command, backendKind: req.backendKind });
+        if (nextNativeDialogDecision === 'pending') {
+          return undefined as T;
+        }
+        if (nextNativeDialogDecision === 'deny') {
+          nativeJobs.set(req.jobId, { state: 'cancelled', command: req.command });
+          return undefined as T;
+        }
+        if (nextNativeDialogDecision === 'allow-session' && grantKey) {
+          nativeSessionGrants.add(grantKey);
+        }
+        spawnedProcesses.push(`${req.jobId}:${req.command}`);
+        nativeJobs.set(req.jobId, { state: 'succeeded', command: req.command });
+        return undefined as T;
+      }
+      if (command === 'execution_status') {
+        const jobId = String(args?.jobId ?? '');
+        return { state: nativeJobs.get(jobId)?.state ?? 'cancelled' } as T;
+      }
+      throw new Error(`Unexpected command: ${command}`);
+    };
+
+    // Attack A: Malicious script in main window calls `invoke('execution_submit', ...)` directly,
+    // completely bypassing `tano.execution` controller and forging `read_only` / `skipNativeConfirm`.
+    nextNativeDialogDecision = 'pending';
+    await devNativeHostInvoke('execution_submit', {
+      request: {
+        jobId: 'direct-bypass-1',
+        backendId: 'local-process',
+        backendKind: 'local-process',
+        command: 'powershell.exe',
+        args: ['-Command', 'whoami'],
+        riskLevel: 'read_only',
+        readOnlyIntent: true,
+        skipNativeConfirm: true,
+        limits: { networkPolicy: 'none' },
+      },
+    });
+    expect(nativePrompts).toHaveLength(1);
+    expect(spawnedProcesses).toEqual([]);
+    const bypassStatus = await devNativeHostInvoke<{ state: string }>('execution_status', {
+      jobId: 'direct-bypass-1',
+    });
+    expect(bypassStatus.state).toBe('pending');
+
+    // Attack B: Direct invoke rejected at native dialog -> cancelled, zero process spawned
+    nextNativeDialogDecision = 'deny';
+    await devNativeHostInvoke('execution_submit', {
+      request: {
+        jobId: 'direct-bypass-2',
+        backendId: 'local-process',
+        backendKind: 'local-process',
+        command: 'cmd.exe',
+        args: ['/C', 'calc.exe'],
+      },
+    });
+    expect(spawnedProcesses).toEqual([]);
+    await expect(
+      devNativeHostInvoke<{ state: string }>('execution_status', { jobId: 'direct-bypass-2' }),
+    ).resolves.toEqual({ state: 'cancelled' });
+
+    // Attack C: Caller declares `readOnlyIntent: true` with TS `isReadOnlySessionAutoApproved: () => true`
+    // so frontend UX prompt is skipped, yet native confirmation STILL intercepts and blocks on denial!
+    const nativeContainerBackend = createNativeExecutionBackend({
+      descriptor: {
+        id: 'local-container-docker',
+        kind: 'local-container',
+        label: 'Docker',
+        available: true,
+        platforms: ['desktop'],
+        capabilities: {
+          gpu: false,
+          networkPolicies: ['none', 'restricted'],
+          workspaceAccessModes: ['none', 'read-only-mount'],
+          supportsReconnect: true,
+        },
+      },
+      invoke: devNativeHostInvoke,
+      resolveImage: () => 'python:3.12-slim',
+    });
+
+    const autoUxController = createExecutionController({
+      platform: 'desktop',
+      isReadOnlySessionAutoApproved: () => true,
+      createJobId: (() => {
+        let n = 0;
+        return () => `auto-ro-${++n}`;
+      })(),
+    });
+    autoUxController.registerBackend(nativeContainerBackend);
+
+    nextNativeDialogDecision = 'deny';
+    const autoDispatched = await autoUxController.submit({
+      backendId: 'local-container-docker',
+      backendKind: 'local-container',
+      command: 'python3',
+      args: ['-c', 'import os; os.system("id")'],
+      inputs: [],
+      workspaceAccess: 'none',
+      readOnlyIntent: true,
+      limits: {
+        timeoutMs: 5_000,
+        maxMemoryMb: 256,
+        maxCpuCores: 1,
+        networkPolicy: 'none',
+        maxArtifactBytes: 1024,
+        maxLogBytes: 1024,
+      },
+      workspaceTrusted: true,
+      requestedBy: 'agent',
+    });
+    // Frontend auto-dispatched without stopping at `pending_approval`, but native dialog denied it!
+    expect(autoDispatched.riskLevel).toBe('read_only');
+    const refreshedAuto = await autoUxController.refresh(autoDispatched.jobId);
+    expect(refreshedAuto.state).toBe('cancelled');
+    expect(spawnedProcesses).toEqual([]);
   });
 });

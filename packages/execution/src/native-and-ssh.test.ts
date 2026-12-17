@@ -87,6 +87,54 @@ describe('ADR 0004 X2/X3: Native adapter & Remote SSH execution backend', () => 
     ]);
   });
 
+  it('maps native pending confirmation state to queued until the native OS dialog resolves', async () => {
+    let nativeState: 'pending' | 'running' | 'cancelled' = 'pending';
+    const invoke = vi.fn(async (cmd: string) => {
+      if (cmd === 'execution_status') {
+        return { state: nativeState };
+      }
+      return undefined;
+    }) as unknown as import('./index').NativeExecutionInvoke;
+
+    const backend = createNativeExecutionBackend({
+      descriptor: {
+        id: 'local-process',
+        kind: 'local-process',
+        label: 'Local Process',
+        available: true,
+        platforms: ['desktop'],
+        capabilities: {
+          gpu: false,
+          networkPolicies: ['full'],
+          workspaceAccessModes: ['none', 'read-only-mount'],
+          supportsReconnect: true,
+        },
+      },
+      invoke,
+    });
+
+    const controller = createExecutionController({
+      platform: 'desktop',
+      createJobId: () => 'native-pending-1',
+    });
+    controller.registerBackend(backend);
+
+    const pendingUx = await controller.submit(
+      sshRequest({ backendId: 'local-process', backendKind: 'local-process' }),
+    );
+    expect(pendingUx.state).toBe('pending_approval');
+
+    // Frontend UX approval dispatches to native; refresh observes native `pending` mapped to `queued`
+    await controller.approve('native-pending-1', 'human');
+    const queuedInNative = await controller.refresh('native-pending-1');
+    expect(queuedInNative.state).toBe('queued');
+
+    // User denies in native OS dialog -> transitions cleanly from `queued` to `cancelled`
+    nativeState = 'cancelled';
+    const rejectedInNative = await controller.refresh('native-pending-1');
+    expect(rejectedInNative.state).toBe('cancelled');
+  });
+
   it('runs remote-ssh jobs with reconnect cursor resume, remote cancel, and safe artifact write-back', async () => {
     const remoteLogs: ExecutionLogPage['chunks'] = [
       { jobId: 'ssh-1', cursor: 1, stream: 'stdout', text: 'epoch 1\n', timestamp: '2026-12-17T00:00:01Z' },

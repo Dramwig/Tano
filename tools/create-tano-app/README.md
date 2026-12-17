@@ -7,7 +7,12 @@ Zero-dependency CLI scaffolder for creating standalone workbench applications bu
 ## Usage
 
 ```powershell
-# From npm (once published)
+# Official npm create entrypoints
+npm create tano@latest my-app -- --template minimal
+npm create tano-app@latest my-app -- --template minimal
+npm create @tano.page@latest my-app -- --template minimal
+
+# Direct npx invocation
 npx @tano.page/create-tano-app my-app --template minimal
 
 # From this repository
@@ -24,5 +29,5 @@ node tools/create-tano-app/bin/create-tano-app.mjs my-app --template board
 
 ```powershell
 npm --prefix tools/create-tano-app test
-npm --prefix tools/create-tano-app pack --dry-run
+npm pack ./tools/create-tano-app --dry-run
 ```

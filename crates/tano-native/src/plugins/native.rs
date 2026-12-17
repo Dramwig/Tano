@@ -540,4 +540,31 @@ mod tests {
         drop((login, request, current));
         assert!(state.calls.lock().unwrap().active.is_empty());
     }
+
+    #[test]
+    fn sandbox_plugin_native_allowlist_forbids_all_execution_commands() {
+        for forbidden in [
+            "native.execution",
+            "execution.submit",
+            "execution_submit",
+            "execution_list_backends",
+            "execution_status",
+            "execution_logs",
+            "execution_cancel",
+            "execution_read_artifact",
+        ] {
+            let request = NativeRequest {
+                request_id: uuid::Uuid::new_v4().to_string(),
+                workspace_id: uuid::Uuid::new_v4().to_string(),
+                plugin_id: "sandbox-plugin".into(),
+                integrity: "a".repeat(64),
+                command: forbidden.into(),
+                args: json!({}),
+            };
+            assert!(
+                valid_request(&request).is_err(),
+                "sandbox plugin native allowlist must reject {forbidden}"
+            );
+        }
+    }
 }

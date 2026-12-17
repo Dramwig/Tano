@@ -4,7 +4,12 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { parseCliArgs, scaffoldTanoApp, toPackageName } from './scaffold.mjs';
+import {
+  parseCliArgs,
+  resolveLatestPublishedCoreVersion,
+  scaffoldTanoApp,
+  toPackageName,
+} from './scaffold.mjs';
 
 describe('@tano.page/create-tano-app CLI scaffolder', () => {
   it('parses CLI options and normalizes package names', () => {
@@ -48,5 +53,28 @@ describe('@tano.page/create-tano-app CLI scaffolder', () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
+  });
+
+  it('resolves latest published Core version from registry and falls back cleanly on error', async () => {
+    const resolved = await resolveLatestPublishedCoreVersion({
+      registry: 'https://registry.example.test/',
+      fetchImpl: async (url) => {
+        assert.equal(url, 'https://registry.example.test/@tano.page%2fworkbench/latest');
+        return {
+          ok: true,
+          json: async () => ({ version: '0.24.1' }),
+        };
+      },
+      fallback: '0.21.0',
+    });
+    assert.equal(resolved, '0.24.1');
+
+    const fallback = await resolveLatestPublishedCoreVersion({
+      fetchImpl: async () => {
+        throw new Error('offline');
+      },
+      fallback: '0.21.0',
+    });
+    assert.equal(fallback, '0.21.0');
   });
 });
