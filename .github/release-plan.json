@@ -1,8 +1,8 @@
 {
   "format": 1,
   "kind": "core",
-  "version": "0.21.0",
-  "tag": "core-v0.21.0",
+  "version": "0.22.1",
+  "tag": "core-v0.22.1",
   "scope": "core",
-  "notes": ".github/releases/core-v0.21.0.md"
+  "notes": ".github/releases/core-v0.22.1.md"
 }
