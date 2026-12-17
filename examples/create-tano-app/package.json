@@ -9,9 +9,9 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@tano.page/kernel": "0.21.0",
-    "@tano.page/protocol": "0.21.0",
-    "@tano.page/workbench": "0.21.0",
+    "@tano.page/kernel": "0.22.0",
+    "@tano.page/protocol": "0.22.0",
+    "@tano.page/workbench": "0.22.0",
     "pinia": "^3.0.3",
     "vue": "^3.5.22"
   },

@@ -1,6 +1,6 @@
 [package]
 name = "tano-native"
-version = "0.21.0"
+version = "0.22.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/Dramwig/Tano"
@@ -32,7 +32,7 @@ live-bridge = ["storage"]
 execution = []
 
 [dependencies]
-tano-host = { version = "=0.21.0", path = "../tano-host" }
+tano-host = { version = "=0.22.0", path = "../tano-host" }
 tano_protocol = { package = "tano-page-protocol", version = "0.1.0-alpha.2", path = "../../packages/rust-protocol" }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
