@@ -1,0 +1,38 @@
+{
+  "name": "create-tano-app",
+  "version": "0.1.0",
+  "description": "Scaffold a Tano workbench application (official npm create tano-app initializer)",
+  "license": "Apache-2.0",
+  "homepage": "https://tano.page",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dramwig/Tano.git",
+    "directory": "tools/cli-shims/create-tano-app"
+  },
+  "bugs": {
+    "url": "https://github.com/Dramwig/Tano/issues"
+  },
+  "type": "module",
+  "bin": {
+    "create-tano-app": "bin.mjs"
+  },
+  "files": [
+    "bin.mjs",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "dependencies": {
+    "@tano.page/create-tano-app": ">=0.1.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "tano",
+    "workbench",
+    "microkernel",
+    "scaffold",
+    "cli"
+  ]
+}

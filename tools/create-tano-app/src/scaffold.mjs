@@ -149,6 +149,29 @@ export async function scaffoldTanoApp({
   };
 }
 
+export async function resolveLatestPublishedCoreVersion({
+  registry = process.env.npm_config_registry || 'https://registry.npmjs.org',
+  fetchImpl = globalThis.fetch,
+  fallback = '0.21.0',
+} = {}) {
+  if (typeof fetchImpl !== 'function') return fallback;
+  const base = registry.replace(/\/+$/, '');
+  try {
+    const response = await fetchImpl(`${base}/@tano.page%2fworkbench/latest`, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!response.ok) return fallback;
+    const payload = await response.json();
+    if (typeof payload?.version === 'string' && /^\d+\.\d+\.\d+/.test(payload.version)) {
+      return payload.version;
+    }
+  } catch {
+    // Fall back to known published Core version when offline or behind restricted network.
+  }
+  return fallback;
+}
+
 export function formatHelp() {
   return [
     'Usage: create-tano-app <directory> [options]',

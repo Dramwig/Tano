@@ -3,15 +3,25 @@
   "version": "0.1.0",
   "description": "Scaffold a standalone workbench application on @tano.page/* (ADR 0003)",
   "license": "Apache-2.0",
+  "homepage": "https://tano.page",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dramwig/Tano.git",
+    "directory": "tools/create-tano-app"
+  },
+  "bugs": {
+    "url": "https://github.com/Dramwig/Tano/issues"
+  },
   "type": "module",
   "bin": {
-    "create-tano-app": "./bin/create-tano-app.mjs"
+    "create-tano-app": "bin/create-tano-app.mjs"
   },
   "files": [
     "bin",
     "src",
     "templates",
     "LICENSE",
+    "NOTICE",
     "README.md"
   ],
   "engines": {
