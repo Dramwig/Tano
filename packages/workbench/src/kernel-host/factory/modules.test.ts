@@ -5,6 +5,7 @@ import {
   KERNEL_ABI_VERSION,
   type ModuleVersion,
   type SandboxExecutor,
+  type SandboxHost,
 } from '@tano.page/kernel';
 import { parsePluginPackage, type PluginPackage } from '@tano.page/protocol';
 import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '../../shell/contributions';
@@ -539,4 +540,107 @@ it('bridges trusted <-> sandboxed capabilities with opt-in exposure, approval su
       {},
     ),
   ).rejects.toMatchObject({ code: 'PROVIDER_UNAVAILABLE' });
+});
+
+it('flushes dirty dependent buffers best-effort without vetoing teardown when a sandbox provider crashes', async () => {
+  let providerHost!: SandboxHost;
+  const notices: Array<{ kind: string; id: string; message: string }> = [];
+  const flushSpy = vi.fn(async () => ({ status: 'saved' as const }));
+  const kernel = createKernel({
+    sandboxObserveMs: 0,
+    bootGuard: { read: () => [], setPending() {} },
+    onNotice: (notice) => notices.push(notice),
+    sandboxExecutor: {
+      start(_pkg, host) {
+        providerHost = host;
+        return {
+          ready: host.onCall({ kind: 'provide', name: 'cap.sb-sync', methods: ['ping'] }).then(() => {}),
+          call: async () => 'pong',
+          ping: async () => {},
+          probe: async () => undefined,
+          terminate() {},
+        };
+      },
+    },
+  });
+  const registry = createWorkbenchContributionRegistry();
+  const context = { pinia: createPinia(), native: false, mobile: false } as FactoryContributionContext;
+  await kernel.load({
+    manifest: {
+      id: 'tano.workbench',
+      version: '1',
+      abi: KERNEL_ABI_VERSION,
+      origin: 'factory',
+      domain: 'trusted',
+      provides: factoryCapabilityNames,
+    },
+    activate(ctx) {
+      provideFactoryContributionCapabilities(ctx, registry);
+    },
+  });
+
+  await kernel.load({
+    manifest: {
+      id: 'sb.sync',
+      version: '1.0.0',
+      abi: KERNEL_ABI_VERSION,
+      origin: 'factory',
+      domain: 'sandboxed',
+      provides: ['cap.sb-sync'],
+    },
+    worker: '// sb.sync',
+  });
+
+  const manifest: DistroManifest = {
+    manifestVersion: DISTRO_MANIFEST_VERSION,
+    id: 'tano.crash-flush-test',
+    name: 'Crash Flush Test',
+    version: '1.0.0',
+    shell: ['tano.workbench'],
+    modules: [
+      {
+        id: 'tano.drafts',
+        requires: ['cap.sb-sync', 'workbench.buffers'],
+      },
+    ],
+  };
+
+  const loader = createFactoryModuleLoader(kernel, registry, context, {
+    manifest,
+    onError: vi.fn(),
+    loaders: {
+      'tano.drafts': async () => ({
+        id: 'drafts',
+        create: () => ({
+          buffers: [
+            {
+              id: 'draft-provider',
+              list: () => [
+                { id: '1', uri: 'file:draft.md', dirty: true },
+                // Even with an unresolved conflict alongside a dirty buffer, crash cascade still flushes!
+                { id: '2', uri: 'file:conflict.md', dirty: false, conflict: true },
+              ],
+              isDirty: () => true,
+              flush: flushSpy,
+            },
+          ],
+        }),
+      }),
+    },
+  });
+  await loader.start();
+  expect(kernel.inspect().modules.find((m) => m.manifest.id === 'tano.drafts')?.state).toBe('active');
+
+  providerHost.onFailure(new Error('sandbox worker crashed'));
+  await vi.waitFor(() => {
+    expect(notices).toContainEqual({
+      kind: 'sandbox-failure',
+      id: 'sb.sync',
+      message: 'sandbox worker crashed',
+    });
+  });
+
+  expect(flushSpy).toHaveBeenCalledOnce();
+  expect(kernel.inspect().modules.find((m) => m.manifest.id === 'tano.drafts')?.state).toBe('waiting');
+  await loader.stop();
 });

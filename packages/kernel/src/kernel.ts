@@ -197,6 +197,7 @@ export function createKernel(options: KernelOptions = {}) {
           }));
         const graph = buildDependencyGraph(activeNodes);
         const plan = computeDeactivationOrder(graph, unexpectedDependents);
+        await runBeforeDeactivate(plan.order, 'crash');
         if (plan.order.includes(AGENT_SUITE_ID)) {
           await activeTurn?.session.finish(false);
         }
@@ -576,18 +577,19 @@ export function createKernel(options: KernelOptions = {}) {
               recordError(record, bindings.report.errors[0].message);
               continue;
             }
-            const requiresApprovedBindings =
-              manifest.origin !== 'factory' || record.approvedBindings !== undefined;
             if (
-              requiresApprovedBindings &&
-              (!record.approvedBindings ||
-                JSON.stringify(bindings.descriptions) !== JSON.stringify(record.approvedBindings))
+              record.approvedBindings !== undefined &&
+              JSON.stringify(bindings.descriptions) !== JSON.stringify(record.approvedBindings)
             ) {
               record.needsReapproval = true;
               record.waitingReason = 'Capability binding description changed; re-approval required';
               continue;
             }
-            const applied = await applySandbox(mod, actualHash, () => {}, bindings, undefined, false);
+            const saveOnWake =
+              record.approvedBindings === undefined && manifest.origin !== 'factory'
+                ? () => manager.backfillApprovedBindings(id, actualHash, bindings.descriptions)
+                : () => {};
+            const applied = await applySandbox(mod, actualHash, saveOnWake, bindings, undefined, false);
             if (!applied.ok) {
               record.state = 'failed';
               record.desired = false;
@@ -818,6 +820,7 @@ export function createKernel(options: KernelOptions = {}) {
           }));
         const graph = buildDependencyGraph(activeNodes);
         const plan = computeDeactivationOrder(graph, [id]);
+        await runBeforeDeactivate(plan.order, 'crash');
         if (plan.order.includes(AGENT_SUITE_ID)) {
           await activeTurn?.session.finish(false);
         }
@@ -1160,6 +1163,22 @@ export function createKernel(options: KernelOptions = {}) {
     reason: DeactivationReason,
   ): Promise<void> {
     if (reason === 'recovery' || !ids.length || !beforeDeactivateHooks.size) return;
+    if (reason === 'crash') {
+      // Crash cascades cannot be vetoed, so run every preflight hook on a best-effort basis
+      // to flush dirty buffers without aborting dependent teardown.
+      for (const hook of [...beforeDeactivateHooks]) {
+        try {
+          await hook(ids, reason);
+        } catch (error) {
+          recentErrors.push({
+            moduleId: ids[ids.length - 1] ?? 'kernel',
+            message: `Crash preflight: ${errorMessage(error)}`,
+          });
+          if (recentErrors.length > RECENT_ERROR_LIMIT) recentErrors.shift();
+        }
+      }
+      return;
+    }
     for (const hook of [...beforeDeactivateHooks]) {
       const verdict = await hook(ids, reason);
       if (verdict === false) {
@@ -1169,6 +1188,27 @@ export function createKernel(options: KernelOptions = {}) {
         throw new Error(verdict.reason || `Deactivation of [${ids.join(', ')}] was vetoed`);
       }
     }
+  }
+
+  async function reapprove(id: string, signal?: AbortSignal): Promise<InstallResult> {
+    if (recovery) return { ok: false, phase: 'stage', error: 'The kernel is in recovery' };
+    const record = modules.get(id);
+    if (
+      !record ||
+      record.scope.manifest.domain !== 'sandboxed' ||
+      !record.module ||
+      !('worker' in record.module)
+    ) {
+      return { ok: false, phase: 'stage', error: `Module ${id} is not a waiting sandboxed module` };
+    }
+    if (record.state !== 'waiting' || !record.needsReapproval) {
+      return { ok: false, phase: 'stage', error: `Module ${id} does not require re-approval` };
+    }
+    const missing = missingBlockingCapabilities(record.scope.manifest);
+    if (missing.length > 0) {
+      return { ok: false, phase: 'stage', error: `Missing required capability "${missing[0]}"` };
+    }
+    return manager.reapprovePackage(record.module, signal);
   }
 
   async function unload(id: string, unloadOptions: UnloadModuleOptions = {}): Promise<void> {
@@ -1298,6 +1338,6 @@ export function createKernel(options: KernelOptions = {}) {
       if (id === AGENT_SUITE_ID || !seeds.has(id)) throw new Error('Unknown optional factory seed');
       await manager.disableFactorySeed(id, () => unload(id, { reason: 'disable' }));
     },
-    stage: manager.stage, install: manager.install, rollback: manager.rollback, restoreAfterBoot, exitTakeover,
+    stage: manager.stage, install: manager.install, rollback: manager.rollback, reapprove, restoreAfterBoot, exitTakeover,
     harness, rollbackAgentSuite, restoreFactoryAgent: () => loadFactoryAgent(true) };
 }

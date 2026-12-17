@@ -4812,5 +4812,12 @@
   "等待能力 {0}": "Wartet auf Funktion {0}",
   "按需加载": "Bei Bedarf geladen",
   "开发覆盖": "Entwicklungs-Override",
-  "停用模块前会检查并保存相关修改。依赖它的模块将在重新启用后自动恢复。": "Vor dem Deaktivieren eines Moduls werden zugehörige Änderungen geprüft und gespeichert. Abhängige Module werden beim erneuten Aktivieren automatisch fortgesetzt."
+  "停用模块前会检查并保存相关修改。依赖它的模块将在重新启用后自动恢复。": "Vor dem Deaktivieren eines Moduls werden zugehörige Änderungen geprüft und gespeichert. Abhängige Module werden beim erneuten Aktivieren automatisch fortgesetzt.",
+  "沙箱与待批准模块": "Sandbox- und genehmigungspflichtige Module",
+  "需要重新批准": "Erneute Genehmigung erforderlich",
+  "重新批准": "Erneut genehmigen",
+  "权限或内容已变更，需重新批准后运行": "Berechtigungen oder Inhalte wurden geändert; zum Ausführen ist eine erneute Genehmigung erforderlich",
+  "社区模块": "Community-Modul",
+  "出厂模块": "Integriertes Modul",
+  "用户模块": "Benutzermodul"
 }

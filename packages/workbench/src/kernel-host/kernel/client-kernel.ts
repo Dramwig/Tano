@@ -67,7 +67,7 @@ export function createClientKernel(
     factoryAgentSuite, factorySeeds,
     ...repository,
     approve: async (request, signal) => {
-      if (workspaceApprovalGate?.(request)) return true;
+      if (request.operation !== 'reapprove' && workspaceApprovalGate?.(request)) return true;
       return presentApproval(request, signal);
     },
     stageCheck: pkg => checkSandboxModule(pkg, pkg.manifest.origin),
@@ -87,6 +87,7 @@ export function createClientKernel(
     stage,
     install,
     rollback,
+    reapprove,
     exitTakeover,
     harness,
     rollbackAgentSuite,
@@ -99,6 +100,13 @@ export function createClientKernel(
     stage,
     install,
     rollback,
+    reapprove,
+    async unload(id: string) {
+      await kernel.unload(id, { reason: 'disable' });
+      if (repository.moduleStore.ids().includes(id)) {
+        repository.moduleStore.save(id, repository.moduleStore.history(id), 'disabled');
+      }
+    },
     exitTakeover,
     harness,
     rollbackAgentSuite,

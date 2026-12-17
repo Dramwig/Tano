@@ -392,6 +392,7 @@ export declare function createKernel(options?: KernelOptions): {
     stage: (input: unknown) => Promise<import("./modules/index.js").StageResult>;
     install: (draftId: string, signal?: AbortSignal) => Promise<InstallResult>;
     rollback: (id: string, signal?: AbortSignal) => Promise<InstallResult>;
+    reapprove: (id: string, signal?: AbortSignal) => Promise<InstallResult>;
     restoreAfterBoot: (factoryOnly?: boolean) => Promise<void>;
     exitTakeover: () => Promise<{
         readonly ok: true;
@@ -447,7 +448,7 @@ export interface ModuleStore {
     selectsFactory?(id: string): boolean;
 }
 export interface ModuleApproval {
-    operation: 'install' | 'replace' | 'rollback';
+    operation: 'install' | 'replace' | 'rollback' | 'reapprove';
     manifest: ModuleManifest;
     takesRoot: boolean;
     privileged?: true;
@@ -837,7 +838,7 @@ export interface LoadModuleOptions {
     /** Behavior when blocking required capabilities are not yet available. Defaults to `'fail'`. */
     readonly whenUnavailable?: 'fail' | 'wait';
 }
-export type DeactivationReason = 'unload' | 'swap' | 'disable' | 'recovery';
+export type DeactivationReason = 'unload' | 'swap' | 'disable' | 'crash' | 'recovery';
 export type DeactivationVeto = {
     readonly allow: true;
 } | {

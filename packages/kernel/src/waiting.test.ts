@@ -297,10 +297,12 @@ describe('W35-03 waiting state and auto-activation', () => {
     expect(guardKernel.inspect().modules.find((m) => m.manifest.id === 'user.plugin')?.needsReapproval).toBeUndefined();
   });
 
-  it('enforces approvedBindings comparison across restoreAfterBoot and rejects missing approvedBindings records', async () => {
+  it('migrates legacy stored records without approvedBindings once, blocks on later describe() drift, and recovers via kernel.reapprove()', async () => {
     let bindingText = 'Read notes';
     const saved = new Map<string, readonly ModuleVersion[]>();
     let starts = 0;
+    let approvalDecision = true;
+    const approvalCalls: Array<{ id: string; operation: string; bindings: readonly string[] }> = [];
 
     const makeProvider = () =>
       trustedModule('notes.provider', {
@@ -319,7 +321,14 @@ describe('W35-03 waiting state and auto-activation', () => {
     const createBootKernel = () =>
       createKernel({
         sandboxObserveMs: 0,
-        approve: async () => true,
+        approve: async (req) => {
+          approvalCalls.push({
+            id: req.manifest.id,
+            operation: req.operation,
+            bindings: req.bindings,
+          });
+          return approvalDecision;
+        },
         bootGuard: { read: () => [], setPending: () => {} },
         moduleStore: {
           ids: () => [...saved.keys()],
@@ -342,6 +351,16 @@ describe('W35-03 waiting state and auto-activation', () => {
         },
       });
 
+    const plainPkg: SandboxedModulePackage = {
+      manifest: {
+        id: 'user.plain',
+        version: '1.0.0',
+        abi: KERNEL_ABI_VERSION,
+        origin: 'user',
+        domain: 'sandboxed',
+      },
+      worker: '// plain',
+    };
     const userPkg: SandboxedModulePackage = {
       manifest: {
         id: 'user.reader',
@@ -356,35 +375,71 @@ describe('W35-03 waiting state and auto-activation', () => {
 
     const k1 = createBootKernel();
     await k1.load(makeProvider());
+    await k1.load(plainPkg);
     await k1.load(userPkg);
-    expect(starts).toBe(1);
+    expect(starts).toBe(2);
+    approvalCalls.length = 0;
 
-    // Reboot: restoreAfterBoot runs before provider arrives; provider later arrives with changed describe()
-    bindingText = 'Read and delete all notes';
+    // Simulate upgrading from 0.20 / 0.21 where neither record had `approvedBindings` persisted.
+    for (const id of ['user.plain', 'user.reader']) {
+      saved.set(
+        id,
+        saved.get(id)!.map(({ approvedBindings: _omit, ...rest }) => rest),
+      );
+    }
+
+    // Boot 2: `user.plain` restores immediately (`missing === []`), `user.reader` enters `waiting`
+    // and wakes when `notes.provider` loads — neither prompts, both activate and backfill `approvedBindings`!
     const k2 = createBootKernel();
     await k2.restoreAfterBoot();
+    expect(k2.inspect().modules.find((m) => m.manifest.id === 'user.plain')?.state).toBe('active');
+    expect(saved.get('user.plain')?.[0]?.approvedBindings).toEqual([]);
     expect(k2.inspect().modules.find((m) => m.manifest.id === 'user.reader')).toMatchObject({
       state: 'waiting',
       missing: ['cap.notes'],
     });
     await k2.load(makeProvider());
-    expect(starts).toBe(1);
-    expect(k2.inspect().modules.find((m) => m.manifest.id === 'user.reader')).toMatchObject({
-      state: 'waiting',
-      needsReapproval: true,
-    });
+    expect(k2.inspect().modules.find((m) => m.manifest.id === 'user.reader')?.state).toBe('active');
+    expect(saved.get('user.reader')?.[0]?.approvedBindings).toEqual(['Read notes']);
+    expect(approvalCalls).toHaveLength(0);
+    expect(starts).toBe(4);
 
-    // Legacy/incomplete stored record without approvedBindings must also require re-approval
-    const storedWithoutBindings = saved.get('user.reader')!.map(({ approvedBindings: _omit, ...rest }) => rest);
-    saved.set('user.reader', storedWithoutBindings);
-    bindingText = 'Read notes';
+    // Boot 3: now that `approvedBindings` has been backfilled, a real `describe()` change blocks wake
+    // with `needsReapproval: true`, and `kernel.reapprove()` provides an interactive exit path!
+    bindingText = 'Read and delete all notes';
     const k3 = createBootKernel();
     await k3.restoreAfterBoot();
     await k3.load(makeProvider());
-    expect(starts).toBe(1);
+    expect(starts).toBe(5); // only user.plain started
     expect(k3.inspect().modules.find((m) => m.manifest.id === 'user.reader')).toMatchObject({
       state: 'waiting',
       needsReapproval: true,
     });
+
+    // Declining re-approval keeps the module safely in waiting + needsReapproval
+    approvalDecision = false;
+    const declined = await k3.reapprove('user.reader');
+    expect(declined).toEqual({ ok: false, phase: 'approval', error: 'Module approval declined' });
+    expect(approvalCalls).toEqual([
+      { id: 'user.reader', operation: 'reapprove', bindings: ['Read and delete all notes'] },
+    ]);
+    expect(k3.inspect().modules.find((m) => m.manifest.id === 'user.reader')).toMatchObject({
+      state: 'waiting',
+      needsReapproval: true,
+    });
+
+    // Approving re-approval activates the module, clears needsReapproval, and updates persisted approvedBindings
+    approvalCalls.length = 0;
+    approvalDecision = true;
+    const approved = await k3.reapprove('user.reader');
+    expect(approved).toMatchObject({ ok: true, id: 'user.reader', version: '1.0.0' });
+    expect(approvalCalls).toEqual([
+      { id: 'user.reader', operation: 'reapprove', bindings: ['Read and delete all notes'] },
+    ]);
+    expect(k3.inspect().modules.find((m) => m.manifest.id === 'user.reader')).toMatchObject({
+      state: 'active',
+    });
+    expect(k3.inspect().modules.find((m) => m.manifest.id === 'user.reader')?.needsReapproval).toBeUndefined();
+    expect(saved.get('user.reader')?.[0]?.approvedBindings).toEqual(['Read and delete all notes']);
   });
 });

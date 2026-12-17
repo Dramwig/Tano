@@ -4812,5 +4812,12 @@
   "等待能力 {0}": "Waiting for capability {0}",
   "按需加载": "On demand",
   "开发覆盖": "Dev override",
-  "停用模块前会检查并保存相关修改。依赖它的模块将在重新启用后自动恢复。": "Related changes are checked and saved before disabling a module. Dependent modules resume automatically when re-enabled."
+  "停用模块前会检查并保存相关修改。依赖它的模块将在重新启用后自动恢复。": "Related changes are checked and saved before disabling a module. Dependent modules resume automatically when re-enabled.",
+  "沙箱与待批准模块": "Sandboxed & pending approval modules",
+  "需要重新批准": "Re-approval required",
+  "重新批准": "Re-approve",
+  "权限或内容已变更，需重新批准后运行": "Permissions or content changed; re-approval required to run",
+  "社区模块": "Community module",
+  "出厂模块": "Built-in module",
+  "用户模块": "User module"
 }

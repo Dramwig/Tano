@@ -41,7 +41,7 @@ export interface ModuleStore {
 }
 
 export interface ModuleApproval {
-  operation: 'install' | 'replace' | 'rollback';
+  operation: 'install' | 'replace' | 'rollback' | 'reapprove';
   manifest: ModuleManifest;
   takesRoot: boolean;
   privileged?: true;

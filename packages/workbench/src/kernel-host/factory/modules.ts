@@ -23,7 +23,11 @@ import {
 } from './distro-manifest-schema';
 import type { Pinia } from 'pinia';
 import { shallowReactive } from 'vue';
-import { createBufferDeactivationPreflight, type BufferDeactivationPreflightOptions } from '../../shell/contracts/buffers';
+import {
+  createBufferDeactivationPreflight,
+  flushWorkbenchBuffers,
+  type BufferDeactivationPreflightOptions,
+} from '../../shell/contracts/buffers';
 import { deferredEntries, watchRestoredTabs } from './deferred-entries';
 import { afterEditorPaint } from './activation-policy';
 import { version } from '../../../package.json';
@@ -288,6 +292,12 @@ export function createFactoryModuleLoader(
   const active = shallowReactive(new Map<string, ActiveFactoryModule>());
   // Saving is vetoable. Removing a registration is only safe after every hook has agreed.
   const preflight = async (ids: readonly string[], reason: DeactivationReason) => {
+    if (reason === 'crash') {
+      // Involuntary crash cascades cannot be vetoed; flush all dirty buffers best-effort.
+      await flushWorkbenchBuffers(ids.flatMap(id => active.get(id)?.contributions?.buffers ?? []));
+      await registry.preflightFileHandlers(ids.flatMap(id => active.get(id)?.contributions?.fileHandlers ?? [])).catch(() => {});
+      return;
+    }
     const checkBuffers = createBufferDeactivationPreflight(
       affected => affected.flatMap(id => active.get(id)?.contributions?.buffers ?? []),
       reason === 'disable' ? { confirmFlush: options.confirmFlush } : {},

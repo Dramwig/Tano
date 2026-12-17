@@ -172,11 +172,18 @@ describe('W35-04 vetoable cascade deactivation', () => {
     let providerHost!: SandboxHost;
     const notices: Array<{ kind: string; id: string; message: string }> = [];
     const events: string[] = [];
+    const crashFlushes: Array<{ ids: readonly string[]; reason: string }> = [];
 
     const kernel = createKernel({
       sandboxObserveMs: 0,
       bootGuard: { read: () => [], setPending: () => {} },
       onNotice: (notice) => notices.push(notice),
+      beforeDeactivate(ids, reason) {
+        crashFlushes.push({ ids: [...ids], reason });
+        // Even if a preflight hook tries to veto, a crash cascade cannot be vetoed and must still flush & tear down.
+        if (reason === 'crash') return { allow: false, reason: 'conflict preserved on disk' };
+        return { allow: true };
+      },
       sandboxExecutor: {
         start(pkg, host) {
           providerHost = host;
@@ -244,6 +251,14 @@ describe('W35-04 vetoable cascade deactivation', () => {
         message: 'worker OOM',
       });
     });
+
+    // Crash cascade ran non-vetoable best-effort beforeDeactivate('crash') once for the entire affected closure
+    expect(crashFlushes).toEqual([
+      {
+        ids: ['trusted.leaf', 'trusted.consumer', 'sb.provider'],
+        reason: 'crash',
+      },
+    ]);
 
     // Worker terminates on crash, then dependents are disposed in reverse topological order and returned to waiting
     expect(events).toEqual([

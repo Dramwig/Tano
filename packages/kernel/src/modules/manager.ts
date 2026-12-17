@@ -3,7 +3,7 @@ import { errorMessage } from '../scope.js';
 import type { BootGuardStore, SandboxedModulePackage } from '../sandbox/index.js';
 import type { ModuleManifest, ModuleOrigin, SwapResult } from '../types.js';
 import type { CapabilityBindingPlan } from './capability-bindings.js';
-import { MODULE_HISTORY_LIMIT, requestsModulePrivilege, type ApprovalPresenter, type InstallFailure, type InstallResult, type KernelNotice, type ModuleHistoryEntry, type ModuleStore, type StageCheck, type StageIssue, type StageReport, type StageResult } from './index.js';
+import { MODULE_HISTORY_LIMIT, requestsModulePrivilege, type ApprovalPresenter, type InstallFailure, type InstallResult, type KernelNotice, type ModuleApproval, type ModuleHistoryEntry, type ModuleStore, type StageCheck, type StageIssue, type StageReport, type StageResult } from './index.js';
 import { checkPackageSize, packageBytes, packageDiff, packageHash, parseSandboxPackage } from './package.js';
 
 const MAX_DRAFTS = 32;
@@ -98,9 +98,31 @@ export function createModuleManager(options: {
     }
   }
 
+  function backfillApprovedBindings(
+    id: string,
+    hash: string,
+    descriptions: readonly string[],
+  ): void {
+    if (!options.store) return;
+    const currentHistory = options.store.history(id);
+    if (!currentHistory.length) return;
+    let updated = false;
+    const frozen = Object.freeze([...descriptions]);
+    const nextHistory = currentHistory.map((entry) => {
+      if (entry.hash === hash && entry.approvedBindings === undefined) {
+        updated = true;
+        return { ...entry, approvedBindings: frozen };
+      }
+      return entry;
+    });
+    if (updated) {
+      options.store.save(id, nextHistory);
+    }
+  }
+
   async function authorize(
     draft: Awaited<ReturnType<typeof prepare>>,
-    rollback: boolean,
+    mode: 'auto' | 'rollback' | 'reapprove' = 'auto',
     signal?: AbortSignal,
   ): Promise<InstallResult> {
     const { pkg, hash, bytes, report, bindings } = draft;
@@ -119,8 +141,16 @@ export function createModuleManager(options: {
       const previous = history.find(entry => entry.hash === options.currentHash(id)) ?? history[0];
       const active = options.readSource(id);
       const privileged = requestsModulePrivilege(pkg.manifest);
+      const operation: ModuleApproval['operation'] =
+        mode === 'rollback'
+          ? 'rollback'
+          : mode === 'reapprove'
+            ? 'reapprove'
+            : active || previous
+              ? 'replace'
+              : 'install';
       const approved = await options.approve({
-        operation: rollback ? 'rollback' : active || previous ? 'replace' : 'install',
+        operation,
         manifest: pkg.manifest,
         takesRoot: pkg.manifest.surfaces?.includes('root') ?? false,
         ...(privileged && { privileged: true }),
@@ -154,7 +184,7 @@ export function createModuleManager(options: {
   async function install(draftId: string, signal?: AbortSignal): Promise<InstallResult> {
     const draft = drafts.get(draftId);
     if (!draft) return failed('stage', 'Module draft expired or was not found');
-    const result = await authorize(draft, false, signal);
+    const result = await authorize(draft, 'auto', signal);
     if (result.ok) drafts.delete(draftId);
     return result;
   }
@@ -170,7 +200,7 @@ export function createModuleManager(options: {
         return failed('history', 'Stored module integrity check failed');
       }
       if (prepared.hash === current) return failed('history', `No previous version of ${id} is available`);
-      return await authorize(prepared, true, signal);
+      return await authorize(prepared, 'rollback', signal);
     } catch (error) {
       return failed('history', error);
     }
@@ -245,7 +275,7 @@ export function createModuleManager(options: {
           throw new Error('Stored module requires explicit approval for kernel.modules');
         }
         if (
-          !stored.approvedBindings ||
+          stored.approvedBindings !== undefined &&
           JSON.stringify(prepared.bindings.descriptions) !== JSON.stringify(stored.approvedBindings)
         ) {
           if (options.registerWaiting) {
@@ -254,7 +284,13 @@ export function createModuleManager(options: {
           }
           throw new Error('Capability binding description changed; re-approval required');
         }
-        const result = await options.apply(prepared.pkg, prepared.hash, () => {}, prepared.bindings);
+        // Legacy pre-0.21.1 records have `approvedBindings === undefined`. Allow one-time migration
+        // without re-prompting or expanding privilege, and backfill `approvedBindings` on commit.
+        const save =
+          stored.approvedBindings === undefined
+            ? () => backfillApprovedBindings(id, prepared.hash, prepared.bindings.descriptions)
+            : () => {};
+        const result = await options.apply(prepared.pkg, prepared.hash, save, prepared.bindings);
         if (!result.ok) throw new Error(result.error);
       } catch (error) {
         options.onNotice?.({ kind: 'sandbox-failure', id, message: errorMessage(error) });
@@ -278,8 +314,15 @@ export function createModuleManager(options: {
       try {
         const seed = options.factorySource?.(id);
         if (!seed) return failed('stage', 'Unknown factory seed');
-        return await authorize(await prepare(seed, 'factory'), false);
+        return await authorize(await prepare(seed, 'factory'), 'auto');
       } catch (error) { return failed('stage', error); }
+    },
+    async reapprovePackage(pkg: SandboxedModulePackage, signal?: AbortSignal): Promise<InstallResult> {
+      try {
+        return await authorize(await prepare(pkg, pkg.manifest.origin), 'reapprove', signal);
+      } catch (error) {
+        return failed('stage', error);
+      }
     },
     async disableFactorySeed(id: string, unload: () => Promise<void>) {
       if (busy.has(id)) throw new Error('Seed has a pending operation');
@@ -290,6 +333,7 @@ export function createModuleManager(options: {
       } finally { busy.delete(id); }
     },
     stageProbe: (pkg: SandboxedModulePackage) => stagePackage(pkg, pkg.manifest.origin === 'factory' ? 'factory' : 'user', false),
+    backfillApprovedBindings,
     prepare, selectFactory, install, rollback, history, historyFor, restoreAfterBoot,
   };
 }
