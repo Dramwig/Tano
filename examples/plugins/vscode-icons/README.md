@@ -27,7 +27,7 @@
 
 ## 给开发者
 
-requires 为 tano.appearance.theme，provides 为空。v1 纯声明，无 activationEvents、服务或助手工具。Agent 可通过 AUTP 选用图标，签出含 iconRefs 的清单修改标签与版本，经 stage 和批准安装后生效。PNG 由宿主按 ID 从已校验的出厂包还原，不进入工作副本。见[迁移报告](../../../docs/plugins/p7-b-appearance.md)。
+requires 为 tano.appearance.theme，provides 为空。v1 纯声明，无 activationEvents、服务或助手工具。Agent 可通过 AUTP 选用图标，签出含 iconRefs 的清单修改标签与版本，经 stage 和批准安装后生效。PNG 由宿主按 ID 从已校验的出厂包还原，不进入工作副本。见[迁移报告](../../../docs/archive/p7-b-appearance-2026-12-15.md)。
 
 补充同页文件关联，包含 table.json、tar.gz、.env 和 readme.markdown，以及 rtf、htm、cmd、readme.md 和 makefile。其余未匹配文件显示通用图标。
 

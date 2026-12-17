@@ -41,8 +41,8 @@ Plugin V2（`manifest.json` + `tano.*` SDK）是**沙箱域模块的作者格式
   - 出厂发行版清单现登记 17 个出厂受信模块与 26 个出厂沙箱模块（含 2026-12-15 拆出的 `tano.ui-tree-inspector`、P7 B 组 6 个外观模块与 P7 A 组 4 个模块）。本轮新增受信模块 `tano.git`（`git.query`、`sync.backend`）、`tano.import`（`import.pipeline`）、`tano.templates`（`templates.list/render/manage`），`tano.editor.markdown` 提供 `editor.input-rules`，`tano.data-tables` 提供 `data-tables.query/list`，`tano.plans` 提供 `plans.agenda`；新增沙箱模块 `tano.editor.chinese-input`、5 个 `import-source-*`、`typeset`、`mind-map`、`periodic-notes`、`charts`、`zotero-citations`。
   - 宿主缺口 G1–G5 已落地：沙箱视图挂入 AUTP 语义树、代码块与斜杠命令扩展点懒激活、`documents.create` 自动创建父目录、模板模块、数据表只读查询。
   - 外壳隔离白名单为 0，`boundary:check` 禁止外壳引用 `git`、`import`、`templates` 等业务目录。
-- **P7 B 组已完成**。`theme-paper`、`theme-tide`、`theme-contrast`、`theme-layouts`、`material-icon-theme`、`vscode-icons` 已登记为默认关闭的出厂沙箱模块，可从「插件 → 内置插件」启停。三模式正文对比度、图标映射、AUTP、Agent 热替换和观察窗口回滚结果见[迁移报告](p7-b-appearance.md)。
-- **P7 A 组已完成**。`kanban`、`task-insights`、`github-importer`、`daily-report` 均为 1.1.0 出厂沙箱模块，默认关闭，在「插件 → 内置插件」启停。看板按计划模型读写并迁移旧 `kanbanLane` 数据，统计可选调用 `charts.render`，GitHub 保留连接预览并提供文件型 `import.source`，日报支持前台草稿与独立授权的在线后台任务。审阅发现的 3 个浏览器回归已返工修复，详见[迁移审计与验收报告](p7-a-report.md)。
+- **P7 B 组已完成**。`theme-paper`、`theme-tide`、`theme-contrast`、`theme-layouts`、`material-icon-theme`、`vscode-icons` 已登记为默认关闭的出厂沙箱模块，可从「插件 → 内置插件」启停。三模式正文对比度、图标映射、AUTP、Agent 热替换和观察窗口回滚结果见[迁移报告](../archive/p7-b-appearance-2026-12-15.md)。
+- **P7 A 组已完成**。`kanban`、`task-insights`、`github-importer`、`daily-report` 均为 1.1.0 出厂沙箱模块，默认关闭，在「插件 → 内置插件」启停。看板按计划模型读写并迁移旧 `kanbanLane` 数据，统计可选调用 `charts.render`，GitHub 保留连接预览并提供文件型 `import.source`，日报支持前台草稿与独立授权的在线后台任务。审阅发现的 3 个浏览器回归已返工修复，详见[迁移审计与验收报告](../archive/p7-a-report-2026-12-15.md)。
 - **P4 可行性验证已完成**：结论为有条件可行，条件、实测和下一步见 [draw.io 可行性报告](drawio-feasibility.md)。
 - **插件浏览器套件的 21 个既有 c 类失败已修复**，归因见[插件浏览器失败分类](../archive/plugin-browser-failure-classification-2026-12-12.md)。
 - **剩余缺口**：

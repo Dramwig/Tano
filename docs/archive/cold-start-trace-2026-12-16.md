@@ -2,7 +2,7 @@
 
 > SPDX-License-Identifier: Apache-2.0
 
-[冷启动预算与各轮结果](../cold-start-budget.md)使用未插桩的生产构建。此处另取一次改动前分支 `c59f34a` 的 Chromium Performance trace，观察打开演示工作区至编辑器可见的路径。诊断时机器上另有编译任务，绝对值不参与门禁。页面时间从 navigationStart 起算，单位 ms，编辑器可见检查后采样点为 1048.2 ms。
+[冷启动预算与各轮结果](../architecture/cold-start-budget.md)使用未插桩的生产构建。此处另取一次改动前分支 `c59f34a` 的 Chromium Performance trace，观察打开演示工作区至编辑器可见的路径。诊断时机器上另有编译任务，绝对值不参与门禁。页面时间从 navigationStart 起算，单位 ms，编辑器可见检查后采样点为 1048.2 ms。
 
 ## 主线程激活
 
