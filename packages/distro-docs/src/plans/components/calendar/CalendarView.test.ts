@@ -20,7 +20,7 @@ const planFixture = vi.hoisted(() => ({
   create: vi.fn(async (value: unknown) => value),
   update: vi.fn(async (record: ObjectRecord, value: ObjectRecord['object']) => ({ ...record, object: value })),
 }));
-vi.mock('../../../stores/plans', () => ({ usePlanStore: () => planFixture }));
+vi.mock('../../state/store', () => ({ usePlanStore: () => planFixture }));
 
 let app: App;
 let root: HTMLElement;

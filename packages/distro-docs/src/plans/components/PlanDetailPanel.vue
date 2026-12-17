@@ -12,7 +12,7 @@ import type { ObjectRecord } from '../../objects/workspace-objects';
 import { isCheckableEvent, isEventCompleted } from '../calendar';
 import { readPlanDate, writePlanDate } from '../plan-date';
 import type { PlanDateValue } from '../plan-date';
-import { usePlanStore } from '../../stores/plans';
+import { usePlanStore } from '../state/store';
 import { usePlanSyncStore } from '../../plan-sync/store';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { openExternalUrl } from '@tano.page/workspace/files/attachments';

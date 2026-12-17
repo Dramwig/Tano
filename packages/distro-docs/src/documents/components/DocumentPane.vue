@@ -5,7 +5,6 @@ import type { Pinia } from 'pinia';
 import { AlertTriangle, ArrowUpRight, Eye, ListTodo, WrapText } from 'lucide-vue-next';
 import { defaultSelectionContext } from '@tano.page/editor/selection-context';
 import { safeRemoteImage, type WorkspacePane } from '@tano.page/protocol';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { resolveEditorInputRulesRegistry } from '../editor/input-rules';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import type { OpenDocument } from '@tano.page/workspace/stores/workspace-types';
@@ -163,16 +162,11 @@ function switchCodeToPreview() {
   }
 }
 
-const documentEditorPreferences = computed(() =>
-  isFeatureEnabled('markdownSpacingAutocomplete')
-    ? editorPreferences.value
-    : { ...editorPreferences.value, completeTextSpacing: false },
-);
+const documentEditorPreferences = computed(() => editorPreferences.value);
 
 const activePinia =
   (getCurrentInstance()?.appContext.config.globalProperties.$pinia as Pinia | undefined) ?? null;
 const activeEditorInputRules = computed(() => {
-  if (!isFeatureEnabled('editorInputRules')) return undefined;
   const registry = resolveEditorInputRulesRegistry(activePinia);
   if (!registry) return undefined;
   return registry.resolveRules().active;

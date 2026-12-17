@@ -113,7 +113,6 @@ async function bootGitFixture(options?: {
     manifest,
     loaders: { 'tano.git': async () => gitContribution },
     capabilityBridge: bridge,
-    isFeatureEnabled: (flag) => (flag === 'desktopGitSync' ? (options?.featureEnabled ?? true) : true),
     onError,
   });
 
@@ -131,7 +130,7 @@ afterEach(() => {
 });
 
 describe('tano.git factory trusted module', () => {
-  it('registers in tanoWorkbenchDistroManifest and skips web, mobile, online workspaces, and disabled feature flag', () => {
+  it('registers in tanoWorkbenchDistroManifest and skips web, mobile, and online workspaces', () => {
     const entry = tanoWorkbenchDistroManifest.modules.find((item) => item.id === 'tano.git');
     expect(entry).toBeDefined();
     expect(entry?.domain).toBe('trusted');
@@ -144,11 +143,10 @@ describe('tano.git factory trusted module', () => {
     const ids = (env: Parameters<typeof resolveDistroModules>[1]) =>
       resolveDistroModules(tanoWorkbenchDistroManifest, env).map((item) => item.id);
 
-    expect(ids({ platform: 'desktop', onlineWorkspace: false, isFeatureEnabled: () => true })).toContain('tano.git');
-    expect(ids({ platform: 'desktop', onlineWorkspace: true, isFeatureEnabled: () => true })).not.toContain('tano.git');
-    expect(ids({ platform: 'web', isFeatureEnabled: () => true })).not.toContain('tano.git');
-    expect(ids({ platform: 'mobile', isFeatureEnabled: () => true })).not.toContain('tano.git');
-    expect(ids({ platform: 'desktop', isFeatureEnabled: (f) => f !== 'desktopGitSync' })).not.toContain('tano.git');
+    expect(ids({ platform: 'desktop', onlineWorkspace: false })).toContain('tano.git');
+    expect(ids({ platform: 'desktop', onlineWorkspace: true })).not.toContain('tano.git');
+    expect(ids({ platform: 'web' })).not.toContain('tano.git');
+    expect(ids({ platform: 'mobile' })).not.toContain('tano.git');
   });
 
   it('loads, polls every 30s, cleanly unloads without touching repo state, keeps editing working, and rebuilds on reload', async () => {

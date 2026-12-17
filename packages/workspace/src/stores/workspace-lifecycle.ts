@@ -2,7 +2,6 @@ import type { Ref } from 'vue';
 import {
   basename,
   isMarkdown,
-  isRemoteWorkspacePath,
   isWorkspaceInternalPath,
   type FileRegistry,
   type FileSnapshot,
@@ -11,7 +10,6 @@ import {
   type WorkspaceAdapter,
   type WorkspaceSession,
 } from '@tano.page/protocol';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import type { WorkspaceAssistantHost } from '@tano.page/workbench/stores/ports/workspace-assistant-port';
 import type { WorkspaceDataTableHost } from '@tano.page/workbench/stores/ports/workspace-data-table-port';
 import type { OpenDocument } from '../documents/document-session';
@@ -131,9 +129,7 @@ export function createWorkspaceLifecycle(deps: WorkspaceLifecycleDeps) {
       await openWorkspace(requestedWorkspace);
     } else if (adapter.recent && (await refreshWorkspaces())) {
       const savedId = readStartupWorkspace();
-      const candidates = isFeatureEnabled('sshRemoteWorkspace')
-        ? recent.value
-        : recent.value.filter((item) => !isRemoteWorkspacePath(item.path) && item.remote?.kind !== 'ssh');
+      const candidates = recent.value;
       const previous =
         savedId === undefined
           ? candidates.reduce<RecentWorkspace | undefined>(
@@ -147,9 +143,6 @@ export function createWorkspaceLifecycle(deps: WorkspaceLifecycleDeps) {
   }
 
   async function openWorkspace(path?: string, newName?: string) {
-    if (path && isRemoteWorkspacePath(path) && !isFeatureEnabled('sshRemoteWorkspace')) {
-      throw new Error('SSH 远端工作区功能在当前版本未启用');
-    }
     if (busy.value) return;
     busy.value = true;
     let switching = false;

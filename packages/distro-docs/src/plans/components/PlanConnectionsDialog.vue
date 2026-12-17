@@ -10,7 +10,7 @@ import { AlertTriangle, CalendarDays, Check, ChevronLeft, ChevronRight, ListTodo
 import { nativeInvoke as invoke } from '@tano.page/workbench/platform/native-bridge';
 import { usePlanSyncStore } from '../../plan-sync/store';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { usePlanStore } from '../../stores/plans';
+import { usePlanStore } from '../state/store';
 import { parseCalendar } from '../../plan-sync/ical';
 import type { ImportPreview } from '../../plan-sync/ical';
 import { CONNECTION_COLORS, connectionColorCss, defaultConnectionColor, providers } from '../../plan-sync/types';

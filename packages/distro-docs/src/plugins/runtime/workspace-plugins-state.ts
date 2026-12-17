@@ -44,7 +44,6 @@ import {
   type PluginInteraction,
 } from '@tano.page/workbench/plugins/workbench';
 import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { resolveEditorInputRulesRegistry } from '../../documents/editor/input-rules';
 import { listDistroSandboxModules, tanoWorkbenchDistroManifest } from '../../kernel-host/factory/distro-manifest';
 import { resolveWorkbenchCapabilityBridge } from '@tano.page/workbench/kernel-host/factory/capability-bridge';
@@ -292,7 +291,7 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
   }
   function syncPluginInputRules() {
     clearPluginInputRules();
-    if (!pluginsEnabled.value || !isFeatureEnabled('editorInputRules')) return;
+    if (!pluginsEnabled.value) return;
     const registry = resolveEditorInputRulesRegistry();
     if (!registry) return;
     for (const item of installedPlugins.value) {

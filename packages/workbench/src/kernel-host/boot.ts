@@ -247,7 +247,7 @@ export async function bootKernelWorkbench(
           const dispose = bindDeclarativeInputRules(id, entry.name ?? id, entry.origin ?? 'factory', pkg);
           if (dispose) preboundInputRules.set(id, dispose);
         }
-      } else if (isFeatureEnabled('editorInputRules')) {
+      } else {
         // Environments without a sandbox worker (e.g. mobile or standalone file windows) still
         // register the factory Chinese input rules declaratively into the editor registry.
         const dispose = await registry.service('editor-input-rules')?.bindFallbackChineseInput();

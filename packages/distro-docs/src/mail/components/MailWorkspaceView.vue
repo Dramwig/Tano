@@ -32,7 +32,7 @@ import {
 } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import { useMailStore } from '../store';
-import { usePlanStore } from '../../stores/plans';
+import { usePlanStore } from '../../plans/state/store';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import {
   buildEventDraftFromInvite,

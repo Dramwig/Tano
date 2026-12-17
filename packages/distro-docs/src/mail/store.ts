@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed, reactive, ref } from 'vue';
 import { defineStore } from 'pinia';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { mailBridge } from './mail-bridge';
 import { shouldAutoSyncFolder } from './mail-folders';
@@ -29,7 +28,7 @@ const INITIAL_STALE_SECS = 120;
 export const useMailStore = defineStore('mail', () => {
   const runtime = useWorkbenchRuntime();
   const available = computed(
-    () => isFeatureEnabled('desktopMailClient') && runtime.native && !runtime.mobile,
+    () => runtime.native && !runtime.mobile,
   );
 
   const presets = ref<MailPreset[]>([]);

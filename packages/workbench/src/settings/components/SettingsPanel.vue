@@ -417,7 +417,7 @@ const availablePages = computed(() => [
   ...pages.filter(
     (item) =>
       (props.workspace || (item.id !== 'workspace' && item.id !== 'documents')) &&
-      (item.id !== 'ssh' || (isFeatureEnabled('sshRemoteWorkspace') && props.native && !props.mobile)),
+      (item.id !== 'ssh' || (props.native && !props.mobile)),
   ),
   ...availableExtraPages.value.map((item) => ({ ...item, group: t(item.group), icon: item.icon ?? UserRound })),
   ...availablePluginPages.value.map((item) => ({

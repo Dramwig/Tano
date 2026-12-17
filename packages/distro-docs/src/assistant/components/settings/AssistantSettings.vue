@@ -8,7 +8,6 @@ import { uiLocale, t } from '@tano.page/workbench/i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue';
 import { Bot, Copy, Save, ChevronDown, Eye, EyeOff, Gauge, LoaderCircle, MoreHorizontal, Pencil, Plus, Settings2, Trash2, TriangleAlert, Wifi } from 'lucide-vue-next';
 import type { AssistantConnection, AssistantExecutionTarget } from '@tano.page/protocol';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { mobile } from '@tano.page/workbench/platform/platform';
 import { useSshStore } from '../../../ssh/store';
 import { native } from '@tano.page/workspace/workspace/adapter';
@@ -313,7 +312,7 @@ watch(pendingDeletion, connection => {
 
 const ssh = useSshStore();
 const sshCliTargetAvailable = computed(
-  () => isFeatureEnabled('sshRemoteWorkspace') && native && !mobile,
+  () => native && !mobile,
 );
 
 function executionTargetMode(target?: AssistantExecutionTarget): 'local' | 'remote-active-ssh' | 'remote-host' {
@@ -607,7 +606,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <div
-          v-if="native && !mobile && isFeatureEnabled('workbenchUiTree')"
+          v-if="native && !mobile"
           class="settings-row"
           data-settings-key="assistant-eager-ui-tree"
         >

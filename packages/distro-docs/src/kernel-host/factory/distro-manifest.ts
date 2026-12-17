@@ -213,7 +213,6 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       enabledByDefault: true,
       order: 30,
       platforms: ['desktop'],
-      feature: 'desktopMailClient',
       requires: [cap.tabViews, cap.sidebarItems],
     },
     {
@@ -327,7 +326,6 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       enabledByDefault: true,
       order: 110,
       platforms: ['desktop'],
-      feature: 'sshRemoteWorkspace',
       requires: [cap.topbarItems, cap.regions, cap.commands],
       provides: ['ssh.hosts'],
     },
@@ -362,7 +360,6 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       order: 115,
       platforms: ['desktop'],
       localWorkspaceOnly: true,
-      feature: 'desktopGitSync',
       requires: ['workspace.session', cap.topbarItems, cap.regions, cap.commands, cap.uiTreeProviders],
       provides: ['git.query', 'sync.backend'],
     },
@@ -418,7 +415,6 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       enabledByDefault: true,
       order: 138,
       platforms: ['desktop'],
-      feature: 'workbenchUiTree',
       requires: [cap.regions, cap.commands],
     },
 
@@ -432,7 +428,6 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'sandboxed',
       enabledByDefault: true,
       order: 15,
-      feature: 'editorInputRules',
       requires: [{ name: 'editor.input-rules', optional: true }],
       sandboxLoader: createKernelDistroSandboxLoader({
         id: 'tano.editor.chinese-input',

@@ -19,7 +19,6 @@ import { AssistantRunError } from './completion';
 import type { AssistantTextPhase } from './completion';
 import { assistantHistory, assistantToolLabel } from './results';
 import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { assistantCopy, assistantTaskPrompts, formatAssistantText } from './language';
 import { assistantAttachmentBytes, describeAssistantAttachment, maxAssistantAttachments, readAssistantAttachments } from './context/attachments';
 import type { AssistantDraftAttachment } from './context/attachments';
@@ -400,7 +399,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
       ? pluginContextKeys.value.filter(item => item !== key)
       : [...pluginContextKeys.value, key].slice(0, 4);
   }
-  const attachmentsEnabled = !inline && !background && available && isFeatureEnabled('assistantClipboardAttachments');
+  const attachmentsEnabled = !inline && !background && available;
   const attachments = computed({
     get: () => sessionSlots.active.value.attachments.value,
     set: (value: AssistantDraftAttachment[]) => { sessionSlots.active.value.attachments.value = value; },

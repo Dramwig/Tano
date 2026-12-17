@@ -6,7 +6,7 @@ import { loadObjects, saveObject } from '../objects/workspace-objects';
 import type { ObjectStorage } from '../objects/workspace-objects';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
-import { usePlanStore } from '../stores/plans';
+import { usePlanStore } from './state/store';
 import { createWorkspaceObjectsRuntime } from '../objects/runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 

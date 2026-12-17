@@ -3,7 +3,6 @@ import { getActivePinia } from 'pinia';
 import { onScopeDispose, watch, type Ref } from 'vue';
 import type { DataTable, FileEntry, PluginViewNode, WorkspaceLayout } from '@tano.page/protocol';
 import type { PluginUiTreeContext } from '@tano.page/protocol/plugin-sdk';
-import { isFeatureEnabled } from '../features';
 import { registerWorkbenchUiTreeHost } from '../runtime';
 import { SETTINGS_TAB_ID } from '../settings/settings-tab';
 import { useWorkbenchContributions } from '../shell/contributions/registry';
@@ -209,7 +208,6 @@ function toTabSnapshot(
 }
 
 export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): WorkbenchUiTreeHost | undefined {
-  if (!isFeatureEnabled('workbenchUiTree')) return undefined;
   const pinia = getActivePinia();
   if (!pinia) return undefined;
 

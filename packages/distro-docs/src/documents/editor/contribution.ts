@@ -2,7 +2,6 @@
 import { defineAsyncComponent, watch } from 'vue';
 import { EDITOR_INPUT_RULES_CAPABILITY, parsePluginInputRules } from '@tano.page/protocol';
 import { appearanceText } from '@tano.page/workbench/appearance/frontmatter-text';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import { useWorkbenchContributions, type FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions';
 import { loadingComponent } from '@tano.page/workbench/shell/loading-component';
@@ -135,7 +134,6 @@ export const markdownEditorContribution: FactoryContributionDefinition = {
     const syncRuleSettings = () => {
       void withdrawRuleSettings?.().catch(() => {});
       withdrawRuleSettings = undefined;
-      if (!isFeatureEnabled('editorInputRules')) return;
       const { sections, settings } = buildInputRuleSettingsContributions(inputRulesRegistry);
       if (!sections.length && !settings.length) return;
       withdrawRuleSettings = contributions.register(

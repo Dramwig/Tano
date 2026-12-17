@@ -2,8 +2,6 @@
 import ShortcutHint from '@tano.page/editor/shortcut-hint';
 import { ChevronRight } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { isRemoteWorkspacePath } from '@tano.page/protocol';
-import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import { shortcutLabel } from '../navigation/shortcuts';
 import type { WorkbenchCommand } from '../navigation/command-palette';
@@ -61,13 +59,8 @@ function rows(items: (string | null | Entry)[]): Row[] {
 }
 
 const recentRows = computed<Entry[]>(() => {
-  const sshEnabled = isFeatureEnabled('sshRemoteWorkspace');
   const items = store.recent
-    .filter(
-      (item) =>
-        item.id !== store.workspace?.id &&
-        (sshEnabled || (!isRemoteWorkspacePath(item.path) && item.remote?.kind !== 'ssh')),
-    )
+    .filter((item) => item.id !== store.workspace?.id)
     .slice(0, 5);
   if (!items.length) return [];
   return [

@@ -7,7 +7,7 @@ import type { ObjectRecord } from '../../objects/workspace-objects';
 import type { ReferenceContext } from '../../objects/content-references';
 const fixture = vi.hoisted(() => ({ store: null as unknown, plans: null as unknown }));
 vi.mock('@tano.page/workspace/stores/workspace', () => ({ useWorkspaceStore: () => fixture.store }));
-vi.mock('../../stores/plans', () => ({ usePlanStore: () => fixture.plans }));
+vi.mock('../state/store', () => ({ usePlanStore: () => fixture.plans }));
 vi.mock('@tano.page/workbench/runtime', () => ({ useWorkbenchRuntime: () => ({}) }));
 import PlanDetailPanel from './PlanDetailPanel.vue';
 

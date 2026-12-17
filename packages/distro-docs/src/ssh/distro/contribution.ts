@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { defineAsyncComponent } from 'vue';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
@@ -14,7 +13,7 @@ export const sshContribution: FactoryContributionDefinition = {
   id: 'ssh',
   provides: ['ssh.hosts'],
   create: ({ pinia, store, native, mobile }) => {
-    if (!native || mobile || !isFeatureEnabled('sshRemoteWorkspace')) return;
+    if (!native || mobile) return;
     const ssh = useSshStore(pinia);
     return {
       topbarItems: [{

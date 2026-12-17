@@ -19,7 +19,6 @@ import {
 import { isRemoteWorkspacePath } from '@tano.page/protocol';
 import ShortcutHint from '@tano.page/editor/shortcut-hint';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import { mobile } from '@tano.page/workbench/platform/platform';
 import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
@@ -62,7 +61,6 @@ const { workspaceDropdownContextMenu, openWorkspaceEntryContextMenu } = toRefs(t
 const { commandPaletteOpened, recyclePanel } = toRefs(modals);
 const ssh = computed(() => (getActivePinia() as { _s?: Map<string, unknown> } | undefined)?._s?.get('ssh') as { available?: boolean; openConnectModal?: () => void } | undefined);
 const contributions = useWorkbenchContributions();
-const sshEnabled = isFeatureEnabled('sshRemoteWorkspace');
 const syncArbitrator = useWorkspaceSyncArbitrator();
 // Folder button doubles as "open local folder / connect SSH" when SSH is available,
 // so the recent list only ever shows real workspaces.
@@ -95,12 +93,7 @@ watch(sourceMenu, (open) => {
   else window.removeEventListener('pointerdown', sourceOutside, true);
 });
 onBeforeUnmount(() => window.removeEventListener('pointerdown', sourceOutside, true));
-const visibleRecent = () =>
-  sshEnabled
-    ? store.value.recent.slice(0, 8)
-    : store.value.recent
-        .filter((item: { path: string; remote?: { kind?: string } }) => !isRemoteWorkspacePath(item.path) && item.remote?.kind !== 'ssh')
-        .slice(0, 5);
+const visibleRecent = () => store.value.recent.slice(0, 8);
 </script>
 
 <template>

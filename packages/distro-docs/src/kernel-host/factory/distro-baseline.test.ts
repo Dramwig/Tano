@@ -72,7 +72,15 @@ describe('W35-01 pre-migration distro manifest baseline', () => {
       writeFileSync(fixturePath, `${JSON.stringify(actual, null, 2)}\n`, 'utf8');
     }
     const expected = JSON.parse(readFileSync(fixturePath, 'utf8'));
-    // Preserve the historical fixture and account explicitly for W35-19's new blocking edges.
+    // Preserve the historical fixture and account explicitly for W35-19's new blocking edges
+    // and graduated stable feature flags removed after their retention cycle.
+    const graduatedFeatures = new Set([
+      'desktopMailClient',
+      'sshRemoteWorkspace',
+      'desktopGitSync',
+      'workbenchUiTree',
+      'editorInputRules',
+    ]);
     const workspaceDependencies: Record<string, string> = {
       'tano.editor.markdown': 'workspace.buffers',
       'tano.graph': 'workspace.file-navigation',
@@ -85,6 +93,11 @@ describe('W35-01 pre-migration distro manifest baseline', () => {
       'tano.suggestions': 'workspace.buffers',
       'tano.import': 'workspace.file-navigation',
     };
+    for (const manifestSnapshot of Object.values(expected.manifests) as { modules: { id: string; feature?: string; requires: string[] }[] }[]) {
+      for (const entry of manifestSnapshot.modules) {
+        if (entry.feature && graduatedFeatures.has(entry.feature)) delete entry.feature;
+      }
+    }
     for (const entry of expected.manifests.workbench.modules) {
       const dependency = workspaceDependencies[entry.id];
       if (dependency && !entry.requires.includes(dependency)) entry.requires.unshift(dependency);

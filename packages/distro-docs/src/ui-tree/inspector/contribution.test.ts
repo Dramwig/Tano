@@ -51,13 +51,12 @@ async function setup(native: boolean, mobile = false) {
 }
 
 describe('tano.ui-tree-inspector', () => {
-  it('is a desktop factory trusted module gated by workbenchUiTree', () => {
+  it('is a desktop factory trusted module', () => {
     const entry = tanoWorkbenchDistroManifest.modules.find(item => item.id === 'tano.ui-tree-inspector');
     expect(entry).toMatchObject({
       origin: 'factory',
       domain: 'trusted',
       platforms: ['desktop'],
-      feature: 'workbenchUiTree',
     });
   });
 

@@ -121,7 +121,7 @@ npm run plugin -- verify ./artifacts/my-vue-plugin/my-vue-plugin-1.0.0.tano-plug
 
 ### 输入规则（`inputRules`）
 
-`tano.editor.markdown` 提供声明式能力 `editor.input-rules`（当前由 `dev` 特性开关 `editorInputRules` 门控）。模块不需要在按键路径上运行代码：只需在 Plugin V2 清单声明 `inputRules`（或在 `@tano/kernel` 模块的 `requires` 中绑定 `editor.input-rules`），编辑器即会在富文本与源码模式的按键、合成提交路径上同步执行映射，保留撤销合并、只读与代码/公式/行内代码/链接上下文保护。
+`tano.editor.markdown` 提供声明式能力 `editor.input-rules`。模块不需要在按键路径上运行代码：只需在 Plugin V2 清单声明 `inputRules`（或在 `@tano/kernel` 模块的 `requires` 中绑定 `editor.input-rules`），编辑器即会在富文本与源码模式的按键、合成提交路径上同步执行映射，保留撤销合并、只读与代码/公式/行内代码/链接上下文保护。
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |

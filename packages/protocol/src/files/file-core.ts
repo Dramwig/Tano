@@ -47,8 +47,8 @@ const EDITABLE_CODE_BASENAMES = new Set(['dockerfile', 'makefile', 'procfile', '
 
 /**
  * Returns true for plain-text and source code files that can be opened in the
- * CodeMirror source editor when `codeFileEditing` is enabled. Excludes internal
- * `.tano/` files, Markdown documents, and `.table.json` data tables.
+ * CodeMirror source editor. Excludes internal `.tano/` files, Markdown
+ * documents, and `.table.json` data tables.
  */
 export function isEditableCodePath(path: string): boolean {
   if (!path || isWorkspaceInternalPath(path)) return false;
@@ -61,7 +61,7 @@ export function isEditableCodePath(path: string): boolean {
   return EDITABLE_CODE_BASENAMES.has(base);
 }
 
-export function editableDocumentKind(path: string, allowCodeEditing = false): 'markdown' | 'code' | null {
+export function editableDocumentKind(path: string, allowCodeEditing = true): 'markdown' | 'code' | null {
   const resolved = fileHandlers.resolve(path);
   if (resolved.preview === 'markdown') return 'markdown';
   if (allowCodeEditing && isEditableCodePath(path)) return 'code';

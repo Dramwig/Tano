@@ -10,7 +10,6 @@ import {
   type FileEntry,
   type ReferenceIdentity,
 } from '@tano.page/protocol';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import type { AttachmentService, AttachmentStatusUpdate } from '@tano.page/workbench/shell/contracts/attachments';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import type { EntryNavigationStorePort } from '@tano.page/workbench/shell/contracts/workbench-store';
@@ -210,7 +209,7 @@ export function useWorkbenchEntryNavigation(deps: WorkbenchEntryNavigationDeps) 
       else openObjectDetail(record);
       return;
     }
-    const editableKind = editableDocumentKind(file.path, isFeatureEnabled('codeFileEditing'));
+    const editableKind = editableDocumentKind(file.path, true);
     const openDirectlyAsCode =
       editableKind === 'code' &&
       file.size <= 2 * 1024 * 1024 &&

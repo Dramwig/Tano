@@ -5,7 +5,6 @@ import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue';
 import type { FileEntry } from '@tano.page/protocol';
 import { basename, fileHandlers, isEditableCodePath } from '@tano.page/protocol';
 import { codePreviewTokens } from '@tano.page/editor/code-preview';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { csvPreview, verifyPreviewBytes } from '@tano.page/workspace/files/file-preview';
 import PdfPreview from './PdfPreview.vue';
 import ImagePreview from './image/ImagePreview.vue';
@@ -17,7 +16,6 @@ const OfficePreview = defineAsyncComponent({ loader: () => import('./OfficePrevi
 const props = defineProps<{ file?: FileEntry; url: string | null; workspaceId?: string; controlsTarget?: string; readOnly?: boolean; statusManaged?: boolean }>();
 const emit = defineEmits<{ status: [update: AttachmentStatusUpdate]; editSource: [file: FileEntry] }>();
 const canEditCode = computed(() =>
-  isFeatureEnabled('codeFileEditing') &&
   !!props.file &&
   props.file.kind === 'file' &&
   isEditableCodePath(props.file.path) &&

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { PluginJson } from '@tano.page/protocol';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
 import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
@@ -55,7 +54,7 @@ export const gitContribution: FactoryContributionDefinition = {
   id: 'git',
   provides: ['git.query', 'sync.backend'],
   create: ({ pinia, store, native, mobile }) => {
-    if (!native || mobile || store.isWeb || !isFeatureEnabled('desktopGitSync')) return;
+    if (!native || mobile || store.isWeb) return;
     const git = useGitStore(pinia);
     const arbitrator = useWorkspaceSyncArbitrator(pinia);
 
@@ -151,7 +150,7 @@ export const gitContribution: FactoryContributionDefinition = {
     };
   },
   activate: ({ pinia, store, native, mobile }, moduleCtx) => {
-    if (!native || mobile || store.isWeb || !isFeatureEnabled('desktopGitSync')) return;
+    if (!native || mobile || store.isWeb) return;
 
     const git = useGitStore(pinia);
     const arbitrator = useWorkspaceSyncArbitrator(pinia);

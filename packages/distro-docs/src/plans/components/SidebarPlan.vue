@@ -24,8 +24,7 @@ import {
 } from '../calendar';
 import { buildCalendarDayIndex, EMPTY_ENTRIES } from '../plan-index';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { usePlanStore } from '../../stores/plans';
-import type { PlanScope } from '../../stores/plans';
+import { usePlanStore, type PlanScope } from '../state/store';
 import { planKey, sourcePlanKey } from '../personal-plans';
 import { isVirtualOccurrence } from '../recurrence';
 import PlanEventList from './PlanEventList.vue';

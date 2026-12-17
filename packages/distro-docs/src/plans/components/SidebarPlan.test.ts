@@ -9,7 +9,7 @@ import { createWorkspaceObjectsRuntime } from '../../objects/runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { calendarEvents } from '../calendar';
 import SidebarPlan from './SidebarPlan.vue';
-import { usePlanStore } from '../../stores/plans';
+import { usePlanStore } from '../state/store';
 import { BrowserPersonalPlans } from '../personal-plans';
 import { animate } from 'motion/mini';
 

@@ -2,7 +2,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { sshClient, type SshUnlisten } from './client';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { mobile } from '@tano.page/workbench/platform/platform';
 import type {
   KnownHostRecord,
@@ -39,7 +38,7 @@ function writeImportedConfigIds(ids: string[]) {
 
 export const useSshStore = defineStore('ssh', () => {
   const available = computed(
-    () => isFeatureEnabled('sshRemoteWorkspace') && sshClient.available() && !mobile,
+    () => sshClient.available() && !mobile,
   );
   const connectModalOpen = ref(false);
   const preselectedHostId = ref<string | null>(null);

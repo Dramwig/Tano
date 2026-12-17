@@ -14,7 +14,6 @@ import {
   type Workspace,
   type WorkspaceAdapter,
 } from '@tano.page/protocol';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import type { WorkspaceSettings } from '../workspace/workspace-settings';
 import type { WorkspaceAssistantHost } from '@tano.page/workbench/stores/ports/workspace-assistant-port';
 import { isTableTab, tableTabId, type WorkspaceDataTableHost } from '@tano.page/workbench/stores/ports/workspace-data-table-port';
@@ -180,7 +179,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
 
   function documentKindForEntry(file: FileEntry): OpenDocument['format'] {
     if (file.kind !== 'file') return;
-    const kind = editableDocumentKind(file.path, isFeatureEnabled('codeFileEditing'));
+    const kind = editableDocumentKind(file.path, true);
     if (kind === 'code' && file.size > 2 * 1024 * 1024) return;
     return kind ?? undefined;
   }

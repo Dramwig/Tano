@@ -6,7 +6,7 @@ import { resizeHeight, settleHeight } from '@tano.page/editor/motion';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 import ModalBackdrop from '@tano.page/workbench/shell/components/ModalBackdrop.vue';
-import type { PlanScope } from '../../../stores/plans';
+import type { PlanScope } from '../../state/store';
 import { usePlanSyncStore } from '../../../plan-sync/store';
 import type { PlanDateValue } from '../../plan-date';
 import PlanDateField from '../PlanDateField.vue';

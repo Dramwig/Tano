@@ -14,10 +14,6 @@ import clientSource from './tano-view-client.js?raw';
 
 export { sandboxBootstrap, uiSandboxBootstrap, uiSandboxHash, uiInnerBootstrap, uiInnerHash };
 export type { ViewFrame as KernelViewFrame, ViewProbeResult as KernelViewProbeResult };
-/** @deprecated Use `KernelViewFrame` / `KernelViewProbeResult` from `@tano.page/workbench/kernel-host/view-host`. */
-export type { ViewFrame as PluginUiSandbox, ViewProbeResult as PluginUiProbeResult };
-/** @deprecated Use `createKernelViewFrame` from `@tano.page/workbench/kernel-host/view-host`. */
-export const createPluginUiSandbox = createKernelViewFrame;
 
 const overlayLayouts = new WeakMap<Document, ReturnType<typeof createOverlayLayout>>();
 

@@ -5,7 +5,7 @@
 ## 模块化与停用行为
 
 - **能力与执行域**：`tano.git` 运行在受信域（需执行原生 Git 写操作、调用系统认证并读写 `.tano/identities.json`），对外提供只读且对沙箱开放的 `git.query` 能力，以及不对沙箱开放的 `sync.backend` 能力。
-- **平台边界**：`tano.git` 仅在桌面本地工作区加载（`platforms: ['desktop']`、`localWorkspaceOnly: true`、`feature: 'desktopGitSync'`）；移动端、浏览器与在线工作区均不加载该模块。
+- **平台边界**：`tano.git` 仅在桌面本地工作区加载（`platforms: ['desktop']`、`localWorkspaceOnly: true`）；移动端、浏览器与在线工作区均不加载该模块。
 - **停用降级**：停用 `tano.git` 会立即停止 30 秒轮询与全部事件监听，隐藏面板、顶栏入口、命令中心项与助手工具，并撤回 `git.query` / `sync.backend` 能力；工作区文档、`.git/` 仓库、已有本地提交与远端配置均保持不变，工作区可正常编辑。重新启用后从仓库与本机持久化状态自动重建。
 
 ## 开始使用

@@ -259,7 +259,7 @@ export function buildAssistantPluginBridge(options: {
     }
   }
   const uiTreeHost =
-    !inline && !background && isFeatureEnabled('workbenchUiTree')
+    !inline && !background
       ? resolveWorkbenchUiTreeHost()
       : undefined;
   const eagerUiTreeTools: NonNullable<AssistantRequest['tools']> = [];

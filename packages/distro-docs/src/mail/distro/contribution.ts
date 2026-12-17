@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Mail } from 'lucide-vue-next';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import type { WorkbenchViewTab } from '@tano.page/workbench/runtime';
 import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
@@ -21,7 +20,7 @@ export const mailTabView: WorkbenchViewTab = {
 export const mailContribution: FactoryContributionDefinition = {
   id: 'mail',
   create: ({ native, mobile }) => {
-    if (!native || mobile || !isFeatureEnabled('desktopMailClient')) return;
+    if (!native || mobile) return;
     return {
       tabViews: [{ id: MAIL_TAB_ID, component: MailPane, tab: mailTabView, home: true }],
       sidebarItems: [{

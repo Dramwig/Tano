@@ -6,7 +6,7 @@ import LoadingSkeleton from '@tano.page/workbench/shell/components/LoadingSkelet
 import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 import type { ObjectRecord } from '../../../objects/workspace-objects';
-import { usePlanStore, type PlanScope } from '../../../stores/plans';
+import { usePlanStore, type PlanScope } from '../../state/store';
 import {
   calendarDayEntries,
   localDayKey,

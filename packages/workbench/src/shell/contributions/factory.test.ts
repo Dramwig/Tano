@@ -2,7 +2,6 @@
 // @vitest-environment jsdom
 import { createPinia, disposePinia } from 'pinia';
 import { afterEach, expect, it } from 'vitest';
-import { isFeatureEnabled } from '../../features';
 import { tanoWorkbenchDistroManifest } from '@tano.page/distro-docs/kernel-host/factory/distro-manifest';
 import { configureWorkbench } from '../../runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
@@ -51,11 +50,11 @@ it('keeps the factory and platform ownership of the existing workbench entries',
   expect(registry.entries('headerItems').map(item => item.id)).toEqual(['search', 'graph']);
 });
 
-it('adds desktop mail contributions only when the feature and platform enable them', async () => {
+it('adds desktop mail contributions only on desktop platforms', async () => {
   for (const [native, mobile] of [[true, false], [true, true], [false, false]]) {
     const { registry, context } = make(native, mobile);
     await registerFactoryContributions(registry, context);
-    const expected = native && !mobile && isFeatureEnabled('desktopMailClient');
+    const expected = native && !mobile;
     expect(!!registry.get('tabViews', 'view:mail')).toBe(expected);
     expect(!!registry.get('sidebarItems', 'view:mail')).toBe(expected);
   }

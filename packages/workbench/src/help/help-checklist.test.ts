@@ -8,7 +8,7 @@ import { configureWorkbench } from '../runtime';
 import { createWorkspaceObjectsRuntime } from '@tano.page/distro-docs/objects/runtime';
 import { createWorkspaceAssistantBridge } from '@tano.page/distro-docs/assistant/context/workspace-bridge';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { usePlanStore } from '@tano.page/distro-docs/stores/plans';
+import { usePlanStore } from '@tano.page/distro-docs/plans/state/store';
 import { createDataTableController } from '@tano.page/distro-docs/data-tables/data-table-controller';
 import { useSuggestionStore } from '@tano.page/distro-docs/suggestions/store';
 import { useAssistantStore } from '@tano.page/distro-docs/assistant/store';

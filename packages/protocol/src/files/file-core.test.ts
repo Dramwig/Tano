@@ -29,8 +29,8 @@ it('validates portable metadata and never accepts paths or executable/nested pro
 it('classifies editable code and plain-text paths without changing Markdown or table routing', () => {
   for (const path of ['src/main.ts', 'app.py', 'Cargo.toml', 'data.json', 'notes.txt', 'sheet.csv', 'Dockerfile', 'Makefile']) {
     expect(isEditableCodePath(path)).toBe(true);
+    expect(editableDocumentKind(path)).toBe('code');
     expect(editableDocumentKind(path, false)).toBeNull();
-    expect(editableDocumentKind(path, true)).toBe('code');
   }
   for (const path of ['README.md', 'grid.table.json', 'photo.png', 'doc.pdf', '.tano/settings.tano.json', 'bin.exe']) {
     expect(isEditableCodePath(path)).toBe(false);
