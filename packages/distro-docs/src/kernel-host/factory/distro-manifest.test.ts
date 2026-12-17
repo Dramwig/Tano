@@ -3,6 +3,7 @@
 import { createKernel, KERNEL_ABI_VERSION } from '@tano.page/kernel';
 import { DISTRO_MANIFEST_VERSION, type DistroManifest } from '@tano.page/workbench/kernel-host/factory/distro-manifest-schema';
 import { createPinia, setActivePinia } from 'pinia';
+import { createFactoryModulesController, createTanoWorkbenchModule } from '@tano.page/workbench/kernel-host';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import {
@@ -31,6 +32,7 @@ async function bootWithManifest(
     native?: boolean;
     mobile?: boolean;
     onError?: (id: string, error: unknown) => void;
+    confirmFlush?: () => boolean;
   },
 ) {
   const adapter = new DemoAdapter({ files: { 'note.md': '# Hello\n\nBody\n' } });
@@ -77,18 +79,19 @@ async function bootWithManifest(
   const loader = createFactoryModuleLoader(kernel, registry, context, {
     manifest,
     loaders: options?.loaders ?? tanoFactoryModuleLoaders,
+    confirmFlush: options?.confirmFlush,
     onError,
   });
   await loader.start();
   return { adapter, store, kernel, registry, loader, onError };
 }
 
-describe('M4 distribution manifest & scoped least-privilege capabilities', () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-    localStorage.clear();
-  });
+afterEach(() => {
+  vi.restoreAllMocks();
+  localStorage.clear();
+});
 
+describe('M4 distribution manifest & scoped least-privilege capabilities', () => {
   it('boots the minimal distro (shell + editor only) without dynamically importing any other business module', async () => {
     const spyLoaders: Record<string, () => Promise<never>> = {};
     for (const id of Object.keys(tanoFactoryModuleLoaders)) {
@@ -128,6 +131,93 @@ describe('M4 distribution manifest & scoped least-privilege capabilities', () =>
 
     await loader.stop();
     store.dispose();
+  });
+
+  it('exposes the live product and user layers to a declared capability consumer (W35-20)', async () => {
+    const { loader, store } = await bootWithManifest(tanoWorkbenchDistroManifest);
+    const controller = createFactoryModulesController({
+      manifest: tanoWorkbenchDistroManifest, list: loader.list, load: loader.load, unload: loader.unload,
+    });
+    const host = createKernel();
+    host.attachRoot(document.createElement('div'));
+    try {
+      await host.load(createTanoWorkbenchModule({
+        view: { render: () => null }, pinia: createPinia(), startTitleEffect: () => () => {},
+        describeDistro: controller.describe,
+      }));
+      type Snapshot = ReturnType<NonNullable<typeof controller.describe>>;
+      let api!: { describe(): Snapshot; describe(id: string): Snapshot['modules'][number] | null };
+      await host.load({
+        manifest: {
+          id: 'demo.reader', origin: 'factory', domain: 'trusted', abi: KERNEL_ABI_VERSION,
+          version: '1', requires: [{ name: 'workbench.distro' }],
+        },
+        activate(ctx) { api = ctx.capability('workbench.distro'); },
+      });
+      expect(api.describe().mode).toBe('live');
+      expect(api.describe('unknown')).toBeNull();
+      expect(api.describe('tano.graph')?.state).toBe('deferred');
+      await controller.setEnabled('tano.workspace', false);
+      expect(api.describe().layers.map(item => item.layer)).toEqual(['base', 'product', 'user']);
+      const workspace = api.describe('tano.workspace');
+      expect(workspace?.provenance?.addedBy.layer).toBe('product');
+      expect(workspace?.provenance?.fields.enabledByDefault.layer).toBe('user');
+      expect(workspace?.enabledByDefault).toBe(false);
+      expect(api.describe('tano.editor.markdown')?.recoveryHint).toContain('tano.workspace');
+      await controller.setEnabled('tano.workspace', true);
+      expect(api.describe('tano.editor.markdown')?.state).toBe('active');
+      // Field provenance can name a loader, but its code and manifest must never be returned.
+      const snapshot = api.describe();
+      expect(snapshot.modules.every(item => !Object.hasOwn(item, 'sandboxLoader'))).toBe(true);
+      expect(JSON.parse(JSON.stringify(snapshot))).toEqual(snapshot);
+    } finally {
+      await host.unload('demo.reader');
+      await host.unload('tano.workbench');
+      await loader.stop();
+      store.dispose();
+    }
+  });
+
+  it('preserves real contributions on veto and restores active and deferred workspace consumers twice', async () => {
+    const confirmFlush = vi.fn(() => true).mockReturnValueOnce(false);
+    const { kernel, registry, loader, store, adapter, onError } = await bootWithManifest(tanoWorkbenchDistroManifest, { confirmFlush });
+    const state = (id: string) => loader.list().find(m => m.id === id);
+    try {
+      expect(onError).not.toHaveBeenCalled();
+      const editor = registry.get('fileHandlers', 'editor.markdown');
+      expect(editor).toBeDefined();
+      expect(state('tano.graph')?.deferred).toBe(true);
+      const cancel = kernel.onBeforeDeactivate(() => { throw new Error('veto'); });
+      await expect(loader.unload('tano.workspace')).rejects.toThrow('veto');
+      cancel();
+      expect(registry.get('fileHandlers', 'editor.markdown')).toBe(editor);
+      expect(registry.get('commands', 'workbench.graph')).toBeDefined();
+      store.edit('# Unsaved');
+      await expect(loader.unload('tano.workspace')).rejects.toThrow('取消');
+      expect(store.active?.content).toBe('# Unsaved');
+      expect((await adapter.read('note.md')).content).not.toContain('Unsaved');
+      expect(registry.get('fileHandlers', 'editor.markdown')).toBe(editor);
+      for (let round = 1; round <= 2; round++) {
+        const body = '# Edited ' + round + '\n';
+        store.edit(body);
+        await loader.unload('tano.workspace');
+        expect((await adapter.read('note.md')).content).toBe(body);
+        for (const id of ['tano.editor.markdown', 'tano.objects', 'tano.data-tables', 'tano.import', 'tano.graph']) {
+          expect(state(id)).toMatchObject({ state: 'waiting', possibleProviders: expect.any(Object) });
+        }
+        expect(state('tano.assistant')?.active).toBe(true);
+        expect(registry.get('fileHandlers', 'editor.markdown')).toBeUndefined();
+        expect(registry.get('commands', 'workbench.graph')).toBeUndefined();
+        await loader.load('tano.workspace');
+        expect(state('tano.editor.markdown')?.active).toBe(true);
+        expect(state('tano.graph')?.deferred).toBe(true);
+        expect(registry.entries('commands').filter(c => c.id === 'workbench.graph')).toHaveLength(1);
+        expect(registry.entries('fileHandlers').filter(h => h.id === 'editor.markdown')).toHaveLength(1);
+      }
+    } finally {
+      await loader.stop();
+      store.dispose();
+    }
   });
 
   it('boots cleanly when any single non-shell module is omitted from tanoWorkbenchDistroManifest', async () => {
@@ -204,7 +294,7 @@ describe('M4 distribution manifest & scoped least-privilege capabilities', () =>
 describe('deferred factory activation', () => {
   const manifest = {
     ...tanoWorkbenchDistroManifest,
-    modules: tanoWorkbenchDistroManifest.modules.filter(entry => entry.preview),
+    modules: tanoWorkbenchDistroManifest.modules.filter(entry => entry.preview || entry.id === 'tano.workspace'),
   };
 
   it('discovers commands, sidebar and views before import and awaits one activation', async () => {
@@ -247,7 +337,7 @@ describe('deferred factory activation', () => {
       await store.openDirectory('', { newTab: true });
       await store.openGraphTab({ newTab: true });
       await vi.waitFor(() => expect(loader.list().filter(item => item.active).map(item => item.id))
-        .toEqual(['tano.graph', 'tano.folder-home']));
+        .toEqual(['tano.workspace', 'tano.graph', 'tano.folder-home']));
     } finally {
       await loader.stop();
       store.dispose();

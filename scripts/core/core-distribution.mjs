@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createHash } from 'node:crypto';
 
-export const corePackages = ['kernel', 'protocol', 'markdown', 'editor', 'workbench', 'workspace', 'distro-docs', 'mcp'];
+export const corePackages = ['kernel', 'protocol', 'execution', 'markdown', 'editor', 'workbench', 'workspace', 'distro-docs', 'mcp'];
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 export const integrity = bytes => `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
 

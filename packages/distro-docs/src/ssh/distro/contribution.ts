@@ -12,6 +12,7 @@ const SettingsSshPage = defineAsyncComponent(() => import('../components/Setting
 
 export const sshContribution: FactoryContributionDefinition = {
   id: 'ssh',
+  provides: ['ssh.hosts'],
   create: ({ pinia, store, native, mobile }) => {
     if (!native || mobile || !isFeatureEnabled('sshRemoteWorkspace')) return;
     const ssh = useSshStore(pinia);
@@ -102,8 +103,12 @@ export const sshContribution: FactoryContributionDefinition = {
       ],
     };
   },
-  activate: ({ pinia }) => {
+  activate: ({ pinia }, moduleCtx) => {
     const ssh = useSshStore(pinia);
+    moduleCtx?.provide('ssh.hosts', {
+      listHosts: () => ssh.savedHosts,
+      client: sshClient,
+    });
     void ssh.initListeners();
     return () => {
       ssh.disposeListeners();

@@ -53,7 +53,7 @@ function buildRecoveryHint(item: ListedFactoryModule): string | undefined {
     return `缺少能力 ${item.missing.join('、')}，请安装或启用对应提供方模块。`;
   }
   if (item.inactiveReason === 'failed') {
-    return `模块启动失败（${item.lastError ?? '未知错误'}），可在模块管理中点击重试。`;
+    return '模块启动失败，可在模块管理中点击重试。';
   }
   return undefined;
 }
@@ -97,7 +97,7 @@ export function describeWorkbenchDistro(input: {
 
     const rt = runtimeById.get(entry.id);
     const insp = inspectedById.get(entry.id);
-    const state = rt?.state ?? insp?.state ?? 'disabled';
+    const state = rt?.deferred ? 'deferred' : rt?.state ?? insp?.state ?? (runtimeModules ? 'filtered' : 'disabled');
     const active = rt ? rt.active : state === 'active';
     const missing = rt?.missing ?? insp?.missing;
     const waitingReason = rt?.waitingReason ?? insp?.waitingReason;
@@ -110,7 +110,7 @@ export function describeWorkbenchDistro(input: {
       state,
       ...(missing?.length ? { missing: [...missing] } : {}),
       ...(rt?.possibleProviders ? { possibleProviders: rt.possibleProviders } : {}),
-      ...(waitingReason !== undefined ? { waitingReason } : {}),
+      ...(waitingReason !== undefined && state === 'waiting' ? { waitingReason } : {}),
       ...(needsReapproval ? { needsReapproval: true } : {}),
       ...(rt?.inactiveReason !== undefined ? { inactiveReason: rt.inactiveReason } : {}),
       ...(recoveryHint !== undefined ? { recoveryHint } : {}),

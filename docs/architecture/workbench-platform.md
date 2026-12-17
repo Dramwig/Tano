@@ -164,7 +164,7 @@ L0 内核        @tano/kernel
 
 ## 补充决策：组合语义（2026-12-16，D9–D11）
 
-> 状态：已接受，待实施（阶段 W3.5）。来源：对照 DeepSeek Harness 所用的插件框架 Cordis（上下文树、`inject` 等待、服务替换时自动重启依赖方、`waterfall` / `bail` 事件、`cordis.yml` 加 patch 层）做的评审。Cordis 只管同一信任域内的组合，没有执行域隔离；本节只吸收其中与隔离模型不冲突的三点。没有采纳的内容见本节末尾。
+> 状态：已完成（阶段 W3.5 及后续收口补丁，2026-12-17）。来源：对照 DeepSeek Harness 所用的插件框架 Cordis（上下文树、`inject` 等待、服务替换时自动重启依赖方、`waterfall` / `bail` 事件、`cordis.yml` 加 patch 层）做的评审。Cordis 只管同一信任域内的组合，没有执行域隔离；本节只吸收其中与隔离模型不冲突的三点。没有采纳的内容见本节末尾。
 
 这三点放在 W3 之后、W4 之前：W3 结束时第一次真正需要在运行中撤下并重新加载一个 L2 模块组（`tano.workspace`）；而 W4 只做目录移动，W6 要冻结公开格式。组合语义必须在冻结之前定型，又不能混进拆包提交（反模式 6）。
 
@@ -180,14 +180,14 @@ L0 内核        @tano/kernel
 
 1. **新增状态 `waiting`**（`ModuleState` 增量）：模块已登记，尚未激活，因为还缺某个必需能力。`KernelInspection` 为每个 `waiting` 模块列出 `missing: string[]`。
 2. **等待只用于已批准的代码**：`kernel.load(module, { whenUnavailable: 'wait' | 'fail' })`，默认 `'fail'`，与现行为相同。发行版加载器加载出厂模块、`restoreAfterBoot` 恢复已批准模块时使用 `'wait'`。用户或 Agent 经 `stage` / `install` 新装的模块仍然立即失败：Agent 需要马上拿到反馈，候选探测也必须真正运行起来。
-3. **依赖到齐即激活**：每次有能力发布，内核按拓扑顺序尝试激活依赖已满足的 `waiting` 模块，走原有激活路径（受信模块：`activate` 加 `checkRequirements`；沙箱模块：按已批准的哈希 `applySandbox`，并经过观察窗口）。沙箱模块重新激活时，如果绑定计划的 `describe()` 输出与批准时不同，就停在 `waiting`，标记“需要重新批准”，不静默放行。
-4. **先停依赖方，再停提供方**：卸载提供方或撤回能力之前，内核先算出依赖闭包。判定口径与现有撤回回调一致：非 `optional` 的需求，以及带 `config` 的可选绑定。然后按逆拓扑序把闭包内的模块释放回 `waiting`，最后才释放提供方。从此不再有“标为 failed 但仍在运行”的模块。
-5. **可否决的前置检查**：新增 `KernelOptions.beforeDeactivate?(ids, reason): Promise<void>`，在级联里任何模块被释放之前调用一次；它抛错，整次操作就在发生任何释放前中止。底座用 `workbench.buffers` 的 flush 状态机实现它（取代 `modules.ts` 里只对卸载对象本身调用的 `flushFileHandlers`），保证级联停用不会静默丢掉缓冲。内核本身不知道“缓冲”这个概念。
+3. **依赖到齐即激活**：每次有能力发布，内核按拓扑顺序尝试激活依赖已满足的 `waiting` 模块，走原有激活路径（受信模块：`activate` 加 `checkRequirements`；沙箱模块：按已批准的哈希 `applySandbox`，并经过观察窗口）。沙箱模块重新激活时，如果绑定计划的 `describe()` 输出与批准时不同，就停在 `waiting`，标记“需要重新批准”（`needsReapproval: true`），不静默放行；内核提供 `kernel.reapprove(id)` 重新走审批弹窗并在模块管理页中可见可操作。对于升级前尚未记录 `approvedBindings` 的历史已批准记录，按“不重弹、不扩权”原则在首次启动恢复时激活一次并补写 `approvedBindings`，后续若描述再变仍要求重新批准。
+4. **先停依赖方，再停提供方**：卸载提供方、沙箱提供方崩溃或撤回能力之前，内核先算出依赖闭包。判定口径与现有撤回回调一致：非 `optional` 的需求，以及带 `config` 的可选绑定。然后按逆拓扑序把闭包内的模块释放回 `waiting`，最后才释放提供方。从此不再有“标为 failed 但仍在运行”的模块；崩溃后的出厂沙箱模块允许重新加载并自动唤醒下游等待方。
+5. **可否决的前置检查**：新增 `KernelOptions.beforeDeactivate?(ids, reason): Promise<void>`，在级联里任何模块被释放之前调用一次；主动卸载、停用或热替换时若抛错或返回否决，整次操作就在发生任何释放前中止；沙箱提供方崩溃引起的被动级联（`reason: 'crash'`）不可被否决，但仍以尽力保存方式调用一次钩子。底座用 `workbench.buffers` 的 flush 状态机实现它（取代 `modules.ts` 里只对卸载对象本身调用的 `flushFileHandlers`），保证主动与崩溃级联停用都不会静默丢掉缓冲。内核本身不知道“缓冲”这个概念。
 6. **替换后重启受信依赖方**：提供方热替换提交后，依赖它的受信模块按 `snapshotState → dispose → activate → migrate` 重启，以拿到新句柄（复用 `KernelModule` 已有的两个钩子）。沙箱依赖方因为 RPC 晚绑定，不需要重启；替换后订阅不丢失，这一点写进 ABI 文档作为保证。重启失败不会回滚提供方：在 `SwapResult` 中以 `dependents: Array<{ id, ok, error? }>` 报告，并在模块管理里显示。
 7. **可选能力不触发重启**：`optionalCapability()` 本来就在调用时解析。受信模块不得在激活期缓存可选能力的句柄，这条写进模块编写规则。
 8. **环与安顿点**：`requires` / `provides` 成环时，发行版清单校验报错；运行期新装模块引入环，在 stage 报告中报错。等待不设超时；加载器跑完首轮后发出 `settled`，此时仍在 `waiting` 的模块，在模块管理中显示“等待能力 X（由 Y 提供 / 本发行版不提供）”。D3.3 所说“按拓扑跳过”就由这个状态实现。
 9. **防抖动**：同一模块在 60 秒内因依赖变化被重启超过 3 次，就置为 `failed`，停止自动激活，直到手动重试，或者它自身或提供方的内容哈希发生变化。
-10. **加载顺序**：发行版加载器按 `requires` / `provides` 拓扑决定加载顺序，同一层内按声明顺序。条目字段 `order` 弃用：W3.5 期间仍作为同层次序的提示并给出告警，W6 公开格式中删除。界面分组顺序不变，仍按声明顺序（`setGroupOrder`）。启动激活保持串行；按拓扑分层并行另议（Q7）。
+10. **加载顺序与同层并行**：发行版加载器按 `requires` / `provides` 拓扑分层（`topologicalLevels`，把无环可选依赖也作为软层级约束）决定加载顺序，同一拓扑层内按声明顺序并行激活（`Promise.all`，见 Q7 与 `8aab195`）。条目字段 `order` 弃用：W3.5 期间仍作为同层次序的提示并给出告警，W6 公开格式中删除。界面分组顺序不变，仍按声明顺序（`setGroupOrder`）。
 11. **契约影响**：属于宿主 API，随 Core 版本，需要签名快照和更新日志。`KernelInspection` 新增状态值和 `missing` 字段，对自举契约 1 是增量。模块 ABI 不变。
 
 ### D10 · 能力事件的分发模式（模块 ABI 1 增量）
@@ -210,7 +210,7 @@ L0 内核        @tano/kernel
 5. 返回值是否合法由提供方校验；内核只保证它是 JSON 并且不超过大小上限。
 6. **模式属于公开契约**：改变某个事件的模式就是不兼容变更，按 D7 提升该能力的 `apiVersion`。
 7. **ABI**：Worker 端 `kernel.events.subscribe` 的处理函数的返回值（可以是 Promise）在 `bail` 事件中被采用，新增 reply 消息类型；`./testing` 新增一致性用例 `capability-event-bail`。旧执行器不回 reply，按超时处理。以上都是 ABI 1 的增量，清单 schema 同步加入 `intercepts`。
-8. 内核只提供机制，不定义任何具体事件名。首个试点是 `workbench.agent-tools` 的 `before-execute`（`bail`，返回 `{ deny: string }`），把现有调用时策略检查中可以外置的部分迁过去。
+8. 内核只提供机制，不定义任何具体事件名。首个接入点是 `workbench.agent-tools` 的 `before-execute`（`bail`，返回 `{ deny: string }`），覆盖全部助手与 `live-bridge` 工具调用入口（内置工作区/对象工具、统一文件/终端、UI 树、记忆、外部 MCP、工作台扩展、设置、受信模块贡献工具以及沙箱 Plugin V2 工具），以便将调用时策略检查按模块订阅外置。
 
 ### D11 · 发行版清单分层覆盖（底座 API，随 D6 公开）
 
@@ -286,11 +286,11 @@ W1 与 W2 可以在 ADR 0002 M7 之前开始，因为它们只增加规则与抽
 | --- | --- | --- |
 | Q1 | 品牌：平台叫 Tano、文档产品叫“同页”，还是两者沿用同一名称？ | **已定案**：主品牌不退让，平台与旗舰产品统一主品牌 **同页 / Tano**（见附录 B 命名规范表）；底座与旗舰通过层级后缀区分，包名与分发渠道沿用 `@tano.page/*`、`tano.page`、`tanopage.com`、`github.com/tano-page` |
 | Q2 | 能力是否引入版本字段，以 ABI 1 增量扩展还是留到 ABI 2 | **已定案**：ABI 1 增量引入可选主版本号整数（`apiVersion?: number`，缺省 `1`），保持内核零依赖极简；完整 semver 范围留待 ABI 2 评估 |
-| Q3 | `tano.objects`（对象与关系）是否必须依赖 `tano.workspace`，还是允许在应用数据中独立存储 | 暂保持依赖工作区，个人计划的 `personal/.tano/` 模式作为后续独立存储的参考 |
+| Q3 | `tano.objects`（对象与关系）是否必须依赖 `tano.workspace`，还是允许在应用数据中独立存储 | **已落地（`37785d4`）**：保留工作区模式的同时，支持在无工作区发行版中基于应用数据提供独立对象存储 |
 | Q4 | Plugin V2 的 `tano.*` SDK 命名在第三方发行版中是否保留 | **已定案**：保留，作为生态的统一作者格式；中性别名在 ABI 2 讨论 |
 | Q5 | `Tano-cloud` 的迁移窗口：与 W4 同一个 Core 次版本，还是滞后一个次版本 | **已定案**：先作为 `@tano.page/distro-docs` 的扩展消费方（保留 `CloudExtension v1` 与兼容代理），迁移窗口滞后一个 Core 次版本，再按需收敛到显式模块清单 |
 | Q6 | 移动端（Android / iOS）上底座的最小形态与 App Store 2.5.2 评估是否需要重做 | **已评估（W5，2026-12-16）**：无需重做架构。① 最小形态：`tano-host` 在 `#[cfg(mobile)]` 下仅保留 `tauri` 基础窗口、dialog/opener/fs 插件与 `host_capabilities` IPC 注册表，自动剔除桌面托盘、看门狗、更新器、OS keyring 及全部桌面域（SSH/Mail/Git/PTY），未链接命令由前端 `nativeInvokeOptional` 视为能力缺席；② App Store 2.5.2：iOS 端保持仅运行随包出厂的固定摘要模块与声明式数据配置，禁用远程动态代码下载/热替换，符合 2.5.2 条款要求 |
-| Q7 | D9 有了拓扑顺序之后，启动时是否按拓扑分层并行激活，以回收 0.20.0 的冷启动回退 | 待 W3.5 完成后，按[冷启动预算](cold-start-budget.md)实测再定；W3.5 内保持串行 |
+| Q7 | D9 有了拓扑顺序之后，启动时是否按拓扑分层并行激活，以回收 0.20.0 的冷启动回退 | **已完成（`8aab195`）**：`buildDependencyGraph` 计算 `topologicalLevels`（含无环可选依赖软层级约束），发行版加载器按层串行、同层并行激活 |
 | Q8 | 是否加入 `parallel` / `serial` 收集型事件 | 暂不加入；出现真实消费方时按 ABI 1 增量补上 |
 | Q9 | D10 的 `waterfall` 将来是否向沙箱开放（例如只允许改写入参、不允许包裹结果） | 暂不开放；至少等 `bail` 在沙箱中稳定运行一个 Core 次版本后再评估 |
 

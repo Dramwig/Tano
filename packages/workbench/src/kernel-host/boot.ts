@@ -13,11 +13,12 @@ import { convertPluginPackageToKernelPackage, EDITOR_INPUT_RULES_CAPABILITY, typ
 import type { Pinia } from 'pinia';
 import { nextTick, watch, type Component } from 'vue';
 import { isFeatureEnabled } from '../features';
+import { t } from '../i18n/i18n';
 import type { WorkbenchKernelBridge } from '../runtime';
 import { useWorkbenchContributions, type FactoryContributionContext } from '../shell/contributions';
-import { createBufferDeactivationPreflight } from '../shell/contracts/buffers';
 import { useWorkbenchStore } from '../shell/contracts/workbench-store';
 import {
+  composeUserDistroOverlay,
   createFactoryModulesController,
   isTrustedDistroModuleEnabled,
   registerFactoryModulesController,
@@ -114,12 +115,6 @@ export async function bootKernelWorkbench(
     ...(sandbox && { kernel: sandbox.bridge }),
   });
   const registry = useWorkbenchContributions(pinia);
-  const detachBufferPreflight = kernel.onBeforeDeactivate(
-    createBufferDeactivationPreflight((affectedIds) => {
-      if (!affectedIds.includes('tano.workspace')) return [];
-      return registry.entries('buffers');
-    }),
-  );
   // Declarative `editor.input-rules` rules bound before the sandbox worker starts, keyed by module ID.
   // The sandbox module adopts the binding when it activates so unloading it still withdraws the rules.
   const preboundInputRules = new Map<string, () => void>();
@@ -145,11 +140,15 @@ export async function bootKernelWorkbench(
     native,
     mobile,
   };
+  // Compose the user overlay layer (`base -> product -> dev -> user`) at boot so startup
+  // consumes the effective composed manifest rather than bypassing D11 overlay composition.
+  const bootComposed = composeUserDistroOverlay(manifest);
   const modules = createFactoryModuleLoader(kernel, registry, contributionContext, {
-    manifest,
+    manifest: bootComposed.manifest,
     // Default kernel-sandbox seeds load after the first mount (see `sandbox.restore` below);
     // starting them here would block cold start on the sandbox worker (ADR 0002 D5).
     conversation: sandbox?.conversation,
+    confirmFlush: dirty => window.confirm(t('保存 {0} 项未保存的修改并停用模块？', [String(dirty.length)])),
     isModuleEnabled: (entry) =>
       distroEntryDomain(entry) === 'trusted'
         ? isTrustedDistroModuleEnabled(entry)
@@ -168,6 +167,7 @@ export async function bootKernelWorkbench(
     },
   });
   const moduleController = createFactoryModulesController({
+    manifest,
     list: modules.list,
     load: modules.load,
     unload: modules.unload,
@@ -206,6 +206,7 @@ export async function bootKernelWorkbench(
     pinia,
     startTitleEffect,
     contributions: { registry, context: contributionContext },
+    describeDistro: moduleController.describe,
     sandboxWorkbench: sandbox?.workbenchContributions,
     deferRender(mount) { mountWorkbench = mount; },
     ...(sandbox && adapter ? { workspaceSource: sandbox.workspaceSource(pinia, adapter) } : {}),
@@ -224,7 +225,6 @@ export async function bootKernelWorkbench(
     sandbox?.setWorkspaceApprovalGate(undefined);
     await workspaceModules?.dispose();
     clearEnable();
-    detachBufferPreflight();
     detachModuleController();
     await modules.stop();
     await kernel.unload(workbench.manifest.id);

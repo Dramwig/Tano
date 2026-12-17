@@ -4807,5 +4807,17 @@
   "仅 \\(...\\) / \\[...\\]": "Solo \\(...\\) / \\[...\\]",
   "保留原样": "Conservar el formato original",
   "统一为 $...$": "Convertir todo a $...$",
-  "统一为 \\(...\\)": "Convertir todo a \\(...\\)"
+  "统一为 \\(...\\)": "Convertir todo a \\(...\\)",
+  "保存 {0} 项未保存的修改并停用模块？": "¿Guardar {0} cambios sin guardar y desactivar el módulo?",
+  "等待能力 {0}": "Esperando la capacidad {0}",
+  "按需加载": "Bajo demanda",
+  "开发覆盖": "Superposición de desarrollo",
+  "停用模块前会检查并保存相关修改。依赖它的模块将在重新启用后自动恢复。": "Los cambios relacionados se comprueban y guardan antes de desactivar un módulo. Los módulos dependientes se reanudan automáticamente al volver a activarlos.",
+  "沙箱与待批准模块": "Módulos en entorno aislado y pendientes de aprobación",
+  "需要重新批准": "Requiere nueva aprobación",
+  "重新批准": "Volver a aprobar",
+  "权限或内容已变更，需重新批准后运行": "Los permisos o el contenido han cambiado; se requiere una nueva aprobación para ejecutar",
+  "社区模块": "Módulo de la comunidad",
+  "出厂模块": "Módulo integrado",
+  "用户模块": "Módulo de usuario"
 }

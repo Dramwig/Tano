@@ -3,12 +3,12 @@ import type {
   FileSnapshot,
   RelationFile,
   Workspace,
-  WorkspaceAdapter,
   WorkspaceRelation,
   ReferenceIdentity,
 } from '@tano.page/protocol';
+import type { ObjectStorage } from './workspace-objects';
 
-export async function loadRelations(adapter: WorkspaceAdapter, workspace: Workspace) {
+export async function loadRelations(adapter: Pick<ObjectStorage, 'read'>, workspace: Workspace) {
   if (!workspace.files.some((file) => file.kind === 'file' && file.path === relationPath))
     return { snapshot: null, file: { version: 1 as const, relations: [] } };
   const snapshot = await adapter.read(relationPath);
@@ -20,7 +20,7 @@ export type RelationChange = { add: WorkspaceRelation } | { remove: WorkspaceRel
 
 /** Row-level compare-and-swap. Independent edges merge; a changed edge is never silently removed. */
 export async function saveRelationChange(
-  adapter: WorkspaceAdapter,
+  adapter: Pick<ObjectStorage, 'read' | 'write' | 'create'>,
   base: FileSnapshot | null,
   change: RelationChange,
 ) {

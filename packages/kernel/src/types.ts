@@ -129,7 +129,7 @@ export interface LoadModuleOptions {
   readonly whenUnavailable?: 'fail' | 'wait';
 }
 
-export type DeactivationReason = 'unload' | 'swap' | 'disable' | 'recovery';
+export type DeactivationReason = 'unload' | 'swap' | 'disable' | 'crash' | 'recovery';
 
 export type DeactivationVeto =
   | { readonly allow: true }

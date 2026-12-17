@@ -1,6 +1,6 @@
 {
   "name": "@tano.page/distro-docs",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -93,6 +93,7 @@
     "./native-document-export": "./src/documents/io/native-document-export.ts",
     "./native-document-export.ts": "./src/documents/io/native-document-export.ts",
     "./objects/runtime": "./src/objects/runtime.ts",
+    "./objects/standalone": "./src/objects/standalone-objects.ts",
     "./objects/workspace-objects": "./src/objects/workspace-objects.ts",
     "./objects/workspace-relations": "./src/objects/workspace-relations.ts",
     "./plan-sync/descriptions": "./src/plan-sync/descriptions.ts",
@@ -154,12 +155,13 @@
     "./workspace/components/CapabilityExample.vue": "./src/workspace/components/CapabilityExample.vue"
   },
   "dependencies": {
-    "@tano.page/editor": "0.21.0",
-    "@tano.page/kernel": "0.21.0",
-    "@tano.page/markdown": "0.21.0",
-    "@tano.page/protocol": "0.21.0",
-    "@tano.page/workbench": "0.21.0",
-    "@tano.page/workspace": "0.21.0",
+    "@tano.page/editor": "0.22.0",
+    "@tano.page/execution": "0.22.0",
+    "@tano.page/kernel": "0.22.0",
+    "@tano.page/markdown": "0.22.0",
+    "@tano.page/protocol": "0.22.0",
+    "@tano.page/workbench": "0.22.0",
+    "@tano.page/workspace": "0.22.0",
     "@xmldom/xmldom": "0.9.12",
     "cfb": "1.2.2",
     "d3-force": "^3.0.0",

@@ -16,6 +16,7 @@ const copy: ApprovalCopy = {
   takeover: '此模块将接管整个窗口。可从内核窗口栏退出并返回当前工作台。',
   optional: name => `${name}（可选）`,
   capabilities: capabilityNames => `申请能力：${capabilityNames.join('、') || '无'}`,
+  intercepts: events => `此模块申请拦截决策事件：${events.join('、')}。`,
   bindings: '工作台贡献',
   privileged: '特权能力：可修改其他模块。安装或切换模块版本仍需要你的批准。',
   size: request => `源码大小：${request.bytes.toLocaleString('zh-CN')} 字节`,
@@ -34,12 +35,6 @@ export const createApprovalPresenter = (doc = document) => createPresenter({
     }
     if (request.manifest.requires?.some(cap => cap.name === 'workspace.write')) {
       notes.push('批准后，模块可在接管期间对当前工作区执行条件写入。');
-    }
-    const intercepts = (request.manifest.requires ?? []).flatMap(cap =>
-      (cap.intercepts ?? []).map(event => `${cap.name}:${event}`),
-    );
-    if (intercepts.length > 0) {
-      notes.push(`此模块申请拦截决策事件：${intercepts.join('、')}。`);
     }
     return notes.length ? notes.join(' ') : undefined;
   },

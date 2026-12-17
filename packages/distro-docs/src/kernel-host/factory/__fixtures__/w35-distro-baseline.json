@@ -14,6 +14,7 @@
     "tano.attachments",
     "tano.objects",
     "tano.ssh",
+    "tano.execution",
     "tano.git",
     "tano.updates",
     "tano.suggestions",
@@ -251,7 +252,9 @@
           "requires": [
             "workbench.factory.regions"
           ],
-          "provides": []
+          "provides": [
+            "objects.store"
+          ]
         },
         {
           "id": "tano.ssh",
@@ -270,7 +273,48 @@
             "workbench.factory.regions",
             "workbench.factory.commands"
           ],
-          "provides": []
+          "provides": [
+            "ssh.hosts"
+          ]
+        },
+        {
+          "id": "tano.execution",
+          "groupId": "execution",
+          "name": "执行服务",
+          "origin": "factory",
+          "domain": "trusted",
+          "order": 112,
+          "enabledByDefault": true,
+          "platforms": [
+            "desktop",
+            "web",
+            "mobile"
+          ],
+          "feature": "executionService",
+          "requires": [
+            "workbench.agent-tools",
+            {
+              "name": "workspace.session",
+              "optional": true
+            },
+            {
+              "name": "workspace.trust",
+              "optional": true
+            },
+            {
+              "name": "objects.store",
+              "optional": true
+            },
+            {
+              "name": "ssh.hosts",
+              "optional": true
+            }
+          ],
+          "provides": [
+            "execution.runtime",
+            "execution.backends",
+            "execution.jobs"
+          ]
         },
         {
           "id": "tano.git",

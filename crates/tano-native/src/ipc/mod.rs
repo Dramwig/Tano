@@ -15,6 +15,8 @@ use crate::personal_plans;
 
 #[cfg(all(desktop, feature = "assistant"))]
 use crate::assistant;
+#[cfg(all(desktop, feature = "execution"))]
+use crate::execution;
 #[cfg(all(desktop, feature = "import"))]
 use crate::import_connections;
 #[cfg(all(desktop, feature = "mail"))]
@@ -98,6 +100,16 @@ const IMPORT_COMMANDS: &[&str] = &[
     "import_cancel",
     "import_disconnect",
     "import_request",
+];
+
+#[cfg(all(desktop, feature = "execution"))]
+const EXECUTION_COMMANDS: &[&str] = &[
+    "execution_list_backends",
+    "execution_submit",
+    "execution_status",
+    "execution_logs",
+    "execution_cancel",
+    "execution_read_artifact",
 ];
 
 /// Register all Cargo-enabled `tano-native` command modules into `tano-host`.
@@ -484,6 +496,24 @@ pub(crate) fn register_modules(mut builder: HostBuilder) -> HostBuilder {
                 agent::open_workspace_terminal,
                 agent::agent_setup,
                 agent::agent_changes,
+            ],
+        });
+    }
+
+    #[cfg(all(desktop, feature = "execution"))]
+    {
+        builder = builder.register_module(CommandModule {
+            id: "native.execution",
+            capabilities: &["native.execution"],
+            commands: EXECUTION_COMMANDS,
+            matcher: |cmd| EXECUTION_COMMANDS.contains(&cmd),
+            handler: tauri::generate_handler![
+                execution::execution_list_backends,
+                execution::execution_submit,
+                execution::execution_status,
+                execution::execution_logs,
+                execution::execution_cancel,
+                execution::execution_read_artifact,
             ],
         });
     }

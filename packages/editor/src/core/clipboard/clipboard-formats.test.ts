@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { destinationClipboardHTML, formulaMathML, selectedFormulaMathML, tableTSV } from './clipboard-formats';
+import { resolveMathJaxExport } from './clipboard-math-svg';
 
 function dom(html: string) {
   const container = document.createElement('div');
@@ -105,5 +106,12 @@ describe('clipboard destination formats', () => {
   it('retains invalid formula source instead of losing it during document copy', () => {
     const output = dom(destinationClipboardHTML(dom('<span data-tano-math="inline" data-value="\\frac{"></span>'), [], 'rich'));
     expect(output.textContent).toBe('$\\frac{$');
+  });
+
+  it('resolves MathJax CJS exports from both named and default-wrapped namespaces', () => {
+    const fn = () => 'ok';
+    expect(resolveMathJaxExport({ RegisterHTMLHandler: fn }, 'RegisterHTMLHandler')).toBe(fn);
+    expect(resolveMathJaxExport({ default: { RegisterHTMLHandler: fn } } as { RegisterHTMLHandler?: typeof fn; default: { RegisterHTMLHandler: typeof fn } }, 'RegisterHTMLHandler')).toBe(fn);
+    expect(() => resolveMathJaxExport({} as { RegisterHTMLHandler?: typeof fn }, 'RegisterHTMLHandler')).toThrow('Missing MathJax export: RegisterHTMLHandler');
   });
 });

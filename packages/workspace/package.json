@@ -1,6 +1,6 @@
 {
   "name": "@tano.page/workspace",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -66,10 +66,10 @@
     "./workspace/workspace-suggestions": "./src/workspace/workspace-suggestions.ts"
   },
   "dependencies": {
-    "@tano.page/editor": "0.21.0",
-    "@tano.page/markdown": "0.21.0",
-    "@tano.page/protocol": "0.21.0",
-    "@tano.page/workbench": "0.21.0",
+    "@tano.page/editor": "0.22.0",
+    "@tano.page/markdown": "0.22.0",
+    "@tano.page/protocol": "0.22.0",
+    "@tano.page/workbench": "0.22.0",
     "fflate": "^0.8.3",
     "lucide-vue-next": "^0.468.0",
     "papaparse": "^5.7.0"

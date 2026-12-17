@@ -233,12 +233,17 @@ export interface WorkbenchButterflyHandle {
     readonly enabled: boolean;
     readonly phase: string;
     readonly scope: string;
+    readonly visible?: boolean;
+    readonly reducedMotion?: boolean;
   };
   setContext(scope: string, enabled: boolean): void;
+  setReducedMotion(value: boolean): void;
   registerTarget(
     target: WorkbenchButterflyPerch & { element: () => Element | null | undefined },
   ): { update(target: WorkbenchButterflyPerch & { element: () => Element | null | undefined }): void; dispose(): void };
   flyTo(id: string): Promise<unknown>;
+  returnHome(): Promise<unknown>;
+  cancel(): void;
   dispose(): void;
 }
 
@@ -256,7 +261,7 @@ export interface WorkbenchAssistantHandle {
   readonly fullscreenTabId: string | undefined;
   readonly fullscreenPaneId: string | undefined;
   isFullscreenTab(id: string): boolean;
-  readonly connections: readonly Readonly<Pick<AssistantConnection, 'id' | 'name' | 'kind'>>[];
+  readonly connections: readonly Readonly<Pick<AssistantConnection, 'id' | 'name' | 'endpoint' | 'kind' | 'icon' | 'platformProvider' | 'managed'>>[];
   readonly connectionId: string;
   readonly connection: Readonly<Pick<AssistantConnection, 'platformProvider' | 'managed'>> | undefined;
   readonly sessions: readonly { readonly id: string; readonly connectionId?: string }[];

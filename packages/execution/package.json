@@ -1,0 +1,20 @@
+{
+  "name": "@tano.page/execution",
+  "version": "0.22.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./mock": "./src/mock-backend.ts"
+  },
+  "license": "Apache-2.0",
+  "files": [
+    "src",
+    "LICENSE"
+  ],
+  "description": "Independent L2 execution service and agent runtime module for Tano (ADR 0004).",
+  "dependencies": {
+    "@tano.page/kernel": "0.22.0",
+    "@tano.page/protocol": "0.22.0"
+  }
+}

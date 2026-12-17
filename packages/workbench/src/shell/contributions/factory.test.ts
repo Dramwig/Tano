@@ -31,7 +31,7 @@ it('keeps the factory and platform ownership of the existing workbench entries',
       .map(entry => entry.groupId),
   ).toEqual([
     'workspace', 'editor.markdown', 'plans', 'mail', 'graph', 'assistant', 'templates', 'plugins',
-    'data-tables', 'folder-home', 'attachments', 'objects', 'ssh', 'git', 'updates', 'suggestions', 'import',
+    'data-tables', 'folder-home', 'attachments', 'objects', 'ssh', 'execution', 'git', 'updates', 'suggestions', 'import',
     'ui-tree-inspector',
   ]);
   expect(registry.entries('tabViews').map(view => view.id)).toEqual([

@@ -35938,7 +35938,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-async-executor@1.14.0 (Cargo)
+async-executor@1.14.1 (Cargo)
 License: Apache-2.0 OR MIT
 https://github.com/smol-rs/async-executor
 
@@ -38708,7 +38708,7 @@ See third_party/fiat/LICENSE.
 
 ```
 Copyright (c) 2015-2020 the fiat-crypto authors.
-SPDX-License-Identifier: Apache-2.0
+SPDX-License-Identifier: MIT
 ```
 
 s2n-bignum
@@ -60457,7 +60457,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-ecdsa@0.17.0 (Cargo)
+ecdsa@0.17.1 (Cargo)
 License: Apache-2.0 OR MIT
 https://github.com/RustCrypto/signatures
 
@@ -64814,7 +64814,7 @@ License: MIT OR Apache-2.0 OR BSD-1-Clause
 https://github.com/mit-plv/fiat-crypto
 
 COPYRIGHT
-SPDX-License-Identifier: Apache-2.0 OR Apache-2.0 OR BSD-1-Clause
+SPDX-License-Identifier: MIT OR Apache-2.0 OR BSD-1-Clause
 
 Fiat Cryptography is licensed under the MIT License <LICENSE-MIT> or
 <http://opensource.org/licenses/MIT>, the Apache License, Version 2.0
@@ -94123,7 +94123,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-p521@0.14.0 (Cargo)
+p521@0.14.1 (Cargo)
 License: Apache-2.0 OR MIT
 https://github.com/RustCrypto/elliptic-curves
 
@@ -96616,7 +96616,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-pin-project-lite@0.2.17 (Cargo)
+pin-project-lite@0.2.19 (Cargo)
 License: Apache-2.0 OR MIT
 https://github.com/taiki-e/pin-project-lite
 
@@ -112651,7 +112651,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-serde_core@1.0.229 (Cargo)
+serde_core@1.0.230 (Cargo)
 License: MIT OR Apache-2.0
 https://github.com/serde-rs/serde
 
@@ -113073,7 +113073,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-serde_derive@1.0.229 (Cargo)
+serde_derive@1.0.230 (Cargo)
 License: MIT OR Apache-2.0
 https://github.com/serde-rs/serde
 
@@ -115072,7 +115072,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-serde@1.0.229 (Cargo)
+serde@1.0.230 (Cargo)
 License: MIT OR Apache-2.0
 https://github.com/serde-rs/serde
 
@@ -116992,7 +116992,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-sha2@0.11.2 (Cargo)
+sha2@0.11.3 (Cargo)
 License: MIT OR Apache-2.0
 https://github.com/RustCrypto/hashes
 
@@ -154712,7 +154712,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-yoke-derive@0.8.3 (Cargo)
+yoke-derive@0.8.4 (Cargo)
 License: Unicode-3.0
 https://github.com/unicode-org/icu4x
 

@@ -4,6 +4,7 @@ import {
   KERNEL_ABI_VERSION,
   type CapabilityRequirement,
   type ExecutionDomain,
+  type DeactivationReason,
   type ModuleContext,
   type ModuleOrigin,
   type ModuleState,
@@ -22,6 +23,11 @@ import {
 } from './distro-manifest-schema';
 import type { Pinia } from 'pinia';
 import { shallowReactive } from 'vue';
+import {
+  createBufferDeactivationPreflight,
+  flushWorkbenchBuffers,
+  type BufferDeactivationPreflightOptions,
+} from '../../shell/contracts/buffers';
 import { deferredEntries, watchRestoredTabs } from './deferred-entries';
 import { afterEditorPaint } from './activation-policy';
 import { version } from '../../../package.json';
@@ -33,6 +39,7 @@ import type {
   FactoryContributionDefinition,
   FactoryConversationProvider,
   WorkbenchContributionRegistry,
+  WorkbenchContributionGroup,
   WorkbenchContributions,
 } from '../../shell/contributions';
 import { convertPluginToKernelSandboxPackage } from '../../plugins/runtime/kernel-plugin-bridge';
@@ -60,7 +67,7 @@ export interface ScopedContributionHandle<K extends ContributionPoint> {
   register(
     groupId: string,
     items: readonly WorkbenchContributions[K][],
-    options?: { keepUnavailable?: boolean },
+    options?: { keepUnavailable?: boolean; managedPreflight?: boolean },
   ): () => Promise<void>;
 }
 
@@ -141,6 +148,7 @@ export interface FactoryModuleLoaderOptions {
   definitions?: readonly FactoryContributionDefinition[];
   /** Optional callback fired once the first startup round settles (without waiting for unavailable capabilities). */
   onSettled?: () => void;
+  confirmFlush?: BufferDeactivationPreflightOptions['confirmFlush'];
   onError(id: string, error: unknown): void;
 }
 
@@ -180,7 +188,7 @@ interface ResolvedFactoryTarget {
 interface ActiveFactoryModule {
   domain: ExecutionDomain;
   sandboxPluginManaged?: boolean;
-  flushFileHandlers: () => Promise<void>;
+  contributions?: WorkbenchContributionGroup['contributions'];
   withdrawAll: () => Promise<void>;
 }
 
@@ -205,7 +213,7 @@ function mergeRequires(
 
 export function createFactoryModuleLoader(
   kernel: Pick<ReturnType<typeof createKernel>, 'load' | 'unload'> &
-    Partial<Pick<ReturnType<typeof createKernel>, 'inspect'>>,
+    Partial<Pick<ReturnType<typeof createKernel>, 'inspect' | 'onBeforeDeactivate'>>,
   registry: WorkbenchContributionRegistry,
   context: FactoryContributionContext,
   options: FactoryModuleLoaderOptions,
@@ -281,11 +289,49 @@ export function createFactoryModuleLoader(
   }
 
   const previews = shallowReactive(new Map<string, () => void>());
-  const active = new Map<string, ActiveFactoryModule>();
+  const active = shallowReactive(new Map<string, ActiveFactoryModule>());
+  // Saving is vetoable. Removing a registration is only safe after every hook has agreed.
+  const preflight = async (ids: readonly string[], reason: DeactivationReason) => {
+    if (reason === 'crash') {
+      // Involuntary crash cascades cannot be vetoed; flush all dirty buffers best-effort.
+      await flushWorkbenchBuffers(ids.flatMap(id => active.get(id)?.contributions?.buffers ?? []));
+      await registry.preflightFileHandlers(ids.flatMap(id => active.get(id)?.contributions?.fileHandlers ?? [])).catch(() => {});
+      return;
+    }
+    const checkBuffers = createBufferDeactivationPreflight(
+      affected => affected.flatMap(id => active.get(id)?.contributions?.buffers ?? []),
+      reason === 'disable' ? { confirmFlush: options.confirmFlush } : {},
+    );
+    const result = await checkBuffers(ids);
+    if (!result.allow) throw new Error(result.reason);
+    await registry.preflightFileHandlers(ids.flatMap(id => active.get(id)?.contributions?.fileHandlers ?? []));
+  };
+  const detachPreflight = kernel.onBeforeDeactivate?.(preflight);
   let pending: Promise<void> = Promise.resolve();
 
+  // Lazy previews have no kernel scope yet. Suspend their entry points while a
+  // required service is absent, without loading the modules just to put them on hold.
+  const suspended = shallowReactive(new Map<string, readonly string[]>());
+  function reconcilePreviews() {
+    if (!previews.size && !suspended.size) return;
+    const available = kernel.inspect?.().capabilities;
+    if (!available) return;
+    for (const id of [...previews.keys(), ...suspended.keys()]) {
+      const entry = targets.get(id)!.entry;
+      const missing = (entry.requires ?? []).map(normalizeDistroRequirement)
+        .filter(req => !req.optional && !Object.hasOwn(available, req.name))
+        .map(req => req.name);
+      if (missing.length) {
+        previews.get(id)?.();
+        suspended.set(id, missing);
+      } else if (suspended.delete(id)) {
+        defer(entry);
+      }
+    }
+  }
+
   function serialize(task: () => Promise<void>) {
-    const result = pending.then(task);
+    const result = pending.then(task).finally(() => { if (settled) reconcilePreviews(); });
     pending = result.catch(() => {});
     return result;
   }
@@ -383,7 +429,6 @@ export function createFactoryModuleLoader(
         active.set(id, {
           domain: 'sandboxed',
           sandboxPluginManaged: true,
-          flushFileHandlers: async () => {},
           withdrawAll: async () => {
             await options.sandboxPluginBridge!.unload(id);
           },
@@ -399,7 +444,6 @@ export function createFactoryModuleLoader(
       await kernel.load(converted.pkg);
       active.set(id, {
         domain: 'sandboxed',
-        flushFileHandlers: async () => {},
         withdrawAll: async () => {},
       });
       return;
@@ -419,7 +463,6 @@ export function createFactoryModuleLoader(
     }
     active.set(id, {
       domain: 'sandboxed',
-      flushFileHandlers: async () => {},
       withdrawAll: async () => {
         await hostCleanup?.();
       },
@@ -430,7 +473,6 @@ export function createFactoryModuleLoader(
     const target = targets.get(id);
     if (!target) throw new Error('Unknown factory contribution module: ' + id);
     if (active.has(id)) return;
-
     if (target.domain === 'sandboxed') {
       await loadSandboxed(id, target);
       return;
@@ -450,6 +492,8 @@ export function createFactoryModuleLoader(
       ...new Set([...(target.entry.provides ?? []), ...(definition.provides ?? [])]),
     ];
 
+    suspended.delete(id);
+    previews.get(id)?.();
     let createdContributions: ReturnType<FactoryContributionDefinition['create']>;
     try {
       await kernel.load({
@@ -491,7 +535,7 @@ export function createFactoryModuleLoader(
                 const withdraw = handle.register(
                   definition.id,
                   items as never,
-                  { keepUnavailable: true },
+                  { keepUnavailable: true, managedPreflight: !!detachPreflight },
                 );
                 pointDisposers.push({ point, withdraw });
               }
@@ -505,26 +549,14 @@ export function createFactoryModuleLoader(
 
           let activateCleanup: (() => void | Promise<void>) | void;
           let disposed = false;
-          const flushFileHandlers = async () => {
-            for (const entry of pointDisposers) {
-              if (entry.point === 'fileHandlers') {
-                await entry.withdraw();
-              }
-            }
-          };
           const withdrawAll = async () => {
             if (disposed) return;
             disposed = true;
-            await flushFileHandlers();
-            for (const entry of [...pointDisposers].reverse()) {
-              if (entry.point !== 'fileHandlers') {
-                await entry.withdraw();
-              }
-            }
+            for (const entry of [...pointDisposers].reverse()) await entry.withdraw();
             await activateCleanup?.();
           };
 
-          active.set(id, { domain: 'trusted', flushFileHandlers, withdrawAll });
+          active.set(id, { domain: 'trusted', contributions: contributions ?? undefined, withdrawAll });
           ctx.onDispose(async () => {
             try {
               await withdrawAll();
@@ -553,11 +585,18 @@ export function createFactoryModuleLoader(
     }
   }
 
-  async function unload(id: string) {
+  async function unload(id: string, reason: DeactivationReason = 'disable') {
     if (!targets.has(id)) throw new Error('Unknown factory contribution module: ' + id);
+    suspended.delete(id);
     previews.get(id)?.();
     const entry = active.get(id);
-    if (!entry) return;
+    if (!entry) {
+      // Waiting modules have no live contribution group, but the kernel still owns their intent.
+      if (kernel.inspect?.().modules.some(m => m.manifest.id === id && m.state === 'waiting')) {
+        await kernel.unload(id);
+      }
+      return;
+    }
     if (entry.sandboxPluginManaged) {
       try {
         await entry.withdrawAll();
@@ -567,16 +606,12 @@ export function createFactoryModuleLoader(
       return;
     }
     if (entry.domain === 'sandboxed') {
-      try {
-        await kernel.unload(id);
-      } finally {
-        active.delete(id);
-      }
+      await kernel.unload(id);
+      active.delete(id);
       return;
     }
-    // Decline an unload on save failure before the kernel begins irreversible disposal.
-    await entry.flushFileHandlers();
-    await kernel.unload(id);
+    if (!detachPreflight) await preflight([id], reason);
+    await kernel.unload(id, { reason });
   }
 
   const shouldEnableOnStart = (target: ResolvedFactoryTarget): boolean => {
@@ -638,8 +673,8 @@ export function createFactoryModuleLoader(
       };
     },
     async start(signal?: AbortSignal) {
-      // Prefetch every startup module chunk in parallel; activation below stays serial and
-      // follows topological dependency order (ADR 0002 D5 + ADR 0003 D9).
+      // Prefetch every startup module chunk in parallel; activate level-by-level in parallel
+      // following the topological dependency graph (ADR 0002 D5 + ADR 0003 D9 & Q7).
       const enabledTargets: ResolvedFactoryTarget[] = [];
       for (const target of targets.values()) {
         if (!shouldEnableOnStart(target)) continue;
@@ -657,26 +692,54 @@ export function createFactoryModuleLoader(
           provides: target.entry.provides,
         })),
       );
-      const orderedIds = graph.topologicalOrder.length
-        ? graph.topologicalOrder
-        : enabledTargets.map((target) => target.entry.id);
-      for (const id of orderedIds) {
+      const levels: readonly (readonly string[])[] =
+        graph.ok && graph.topologicalLevels.length > 0
+          ? graph.topologicalLevels
+          : (graph.topologicalOrder.length
+              ? graph.topologicalOrder
+              : enabledTargets.map((target) => target.entry.id)
+            ).map((id) => [id]);
+      for (const level of levels) {
         signal?.throwIfAborted();
-        if (previews.has(id)) continue;
-        try {
-          await serialize(() => load(id));
-        } catch (error) {
-          options.onError(id, error);
+        const batch = level.filter((id) => !previews.has(id));
+        if (!batch.length) continue;
+        if (batch.length === 1) {
+          const id = batch[0];
+          try {
+            await serialize(() => load(id));
+          } catch (error) {
+            options.onError(id, error);
+          }
+        } else {
+          await serialize(async () => {
+            await Promise.all(
+              batch.map(async (id) => {
+                try {
+                  await load(id);
+                } catch (error) {
+                  options.onError(id, error);
+                }
+              }),
+            );
+          });
         }
       }
+      reconcilePreviews();
       markSettled();
     },
     load: (id: string) => serialize(() => load(id)),
     unload: (id: string) => serialize(() => unload(id)),
     async stop() {
-      for (const dispose of previews.values()) dispose();
       await pending;
-      for (const id of [...active.keys()].reverse()) await serialize(() => unload(id));
+      suspended.clear();
+      for (const dispose of previews.values()) dispose();
+      for (const id of [...active.keys()].reverse()) await serialize(() => unload(id, 'unload'));
+      for (const record of kernel.inspect?.().modules ?? []) {
+        if (record.state === 'waiting' && targets.has(record.manifest.id)) {
+          await serialize(() => unload(record.manifest.id));
+        }
+      }
+      detachPreflight?.();
       detachBridge?.();
     },
     list: (): ListedFactoryModule[] => {
@@ -687,9 +750,10 @@ export function createFactoryModuleLoader(
         const { entry, domain } = target;
         const runtime = inspected.get(entry.id);
         const isActive = runtime ? runtime.state === 'active' : active.has(entry.id);
-        const state: ListedFactoryModule['state'] =
+        const blocked = suspended.get(entry.id);
+        const state: ListedFactoryModule['state'] = blocked ? 'waiting' :
           runtime?.state ?? (active.has(entry.id) ? 'active' : 'disabled');
-        const missing = runtime?.missing;
+        const missing = blocked ?? runtime?.missing;
         const possibleProviders = missing?.length
           ? Object.fromEntries(
               missing.map((cap) => [cap, [...(possibleProvidersByCap.get(cap) ?? [])]]),
@@ -698,9 +762,9 @@ export function createFactoryModuleLoader(
         let inactiveReason: FactoryModuleInactiveReason | undefined;
         if (!isActive) {
           if (runtime?.needsReapproval) inactiveReason = 'needs-reapproval';
-          else if (runtime?.state === 'waiting') inactiveReason = 'no-provider';
+          else if (state === 'waiting') inactiveReason = 'no-provider';
           else if (runtime?.state === 'failed') inactiveReason = 'failed';
-          else if (!shouldEnableOnStart(target)) inactiveReason = 'user-disabled';
+          else if (domain === 'trusted' && !shouldEnableOnStart(target)) inactiveReason = 'user-disabled';
         }
         return {
           id: entry.id,

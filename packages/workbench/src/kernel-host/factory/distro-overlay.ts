@@ -78,6 +78,10 @@ export interface ComposedDistro {
   readonly provenance: DistroProvenance;
 }
 
+// Preserve the field sources of composed manifests when the host adds profile preferences.
+// The association is per manifest identity, never keyed by a shared distro ID.
+const sources = new WeakMap<DistroManifest, DistroProvenance>();
+
 function hasEmbeddedExecutableCode(entry: unknown): boolean {
   if (!entry || typeof entry !== 'object') return false;
   const record = entry as Record<string, unknown>;
@@ -121,20 +125,26 @@ export function composeDistro(
     { addedBy: DistroFieldProvenance; fields: Record<string, DistroFieldProvenance> }
   >();
 
-  const baseSource: DistroFieldProvenance = { layer: 'base', overlayId: validatedBase.id };
+  const inherited = sources.get(base);
+  const baseSource: DistroFieldProvenance = Object.freeze({ layer: 'base', overlayId: validatedBase.id });
   for (const entry of validatedBase.modules) {
     const fields: Record<string, DistroFieldProvenance> = {};
     for (const key of Object.keys(entry)) {
       fields[key] = baseSource;
     }
-    moduleProvenance.set(entry.id, { addedBy: baseSource, fields });
+    const prior = inherited?.modules[entry.id];
+    moduleProvenance.set(entry.id, prior ? { addedBy: prior.addedBy, fields: { ...prior.fields } } : { addedBy: baseSource, fields });
   }
 
   const layers: Array<{ id: string; layer: 'base' | DistroOverlayLayer }> = [
-    { id: validatedBase.id, layer: 'base' },
+    ...(inherited?.layers ?? [{ id: validatedBase.id, layer: 'base' as const }]),
   ];
-  const validExtends = new Set<string>([validatedBase.id]);
-  let lastRank = 0;
+  const validExtends = new Set<string>([
+    validatedBase.id,
+    ...(inherited?.layers.map((item) => item.id) ?? []),
+  ]);
+  const lastLayer = layers[layers.length - 1].layer;
+  let lastRank = lastLayer === 'base' ? 0 : LAYER_RANK[lastLayer];
 
   for (const overlay of overlays) {
     if (!overlay || typeof overlay !== 'object') {
@@ -176,7 +186,7 @@ export function composeDistro(
       if (overlay.version !== undefined) currentVersion = overlay.version;
     }
 
-    const source: DistroFieldProvenance = { layer: overlay.layer, overlayId: overlay.id };
+    const source: DistroFieldProvenance = Object.freeze({ layer: overlay.layer, overlayId: overlay.id });
     const removedInOverlay = new Set<string>();
 
     for (const op of overlay.operations) {
@@ -367,12 +377,182 @@ export function composeDistro(
     });
   }
 
-  return Object.freeze({
-    manifest: finalManifest,
-    provenance: Object.freeze({
-      baseId: validatedBase.id,
-      layers: Object.freeze(layers.map((item) => Object.freeze({ ...item }))),
-      modules: Object.freeze(frozenModules),
-    }),
+  const provenance = Object.freeze({
+    baseId: inherited?.baseId ?? validatedBase.id,
+    layers: Object.freeze(layers.map((item) => Object.freeze({ ...item }))),
+    modules: Object.freeze(frozenModules),
   });
+  sources.set(finalManifest, provenance);
+  return Object.freeze({ manifest: finalManifest, provenance });
+}
+
+export interface DevDistroOverlayInput {
+  /** URL query string (e.g. `?distro=minimal&distroDisable=tano.git`). */
+  readonly search?: string;
+  /** Environment preset (`VITE_TANO_DISTRO`, e.g. `'minimal'` or `'base'`). */
+  readonly distro?: string;
+  /** Comma-separated module IDs to enable in dev layer (`VITE_TANO_DISTRO_ENABLE` or `?distroEnable=`). */
+  readonly enable?: string;
+  /** Comma-separated module IDs to disable in dev layer (`VITE_TANO_DISTRO_DISABLE` or `?distroDisable=`). */
+  readonly disable?: string;
+  /** Optional JSON `DistroOverlay` string or pre-built dev overlay(s) (`VITE_TANO_DISTRO_OVERLAY` or test fixtures). */
+  readonly overlay?: string | DistroOverlay | readonly DistroOverlay[];
+  /** Modules kept when `distro === 'minimal'` (defaults to `['tano.workspace', 'tano.editor.markdown']`). */
+  readonly minimalKeepIds?: readonly string[];
+}
+
+let devFixtureOverlays: readonly DistroOverlay[] = [];
+
+/** Registers in-memory `layer: 'dev'` overlays for test fixtures; returns a disposer. */
+export function setDevDistroFixtureOverlays(overlays: readonly DistroOverlay[] = []): () => void {
+  for (const item of overlays) {
+    if (item.layer !== 'dev') {
+      throw new Error(`Dev fixture overlay "${item.id}" must declare layer "dev"`);
+    }
+  }
+  const copy = [...overlays];
+  devFixtureOverlays = copy;
+  return () => {
+    if (devFixtureOverlays === copy) devFixtureOverlays = [];
+  };
+}
+
+export function getDevDistroFixtureOverlays(): readonly DistroOverlay[] {
+  return devFixtureOverlays;
+}
+
+function parseCsvIds(raw?: string | null): string[] {
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Builds `layer: 'dev'` overlays from URL query parameters, dev environment variables,
+ * and registered test fixtures (ADR 0003 D11).
+ */
+export function buildDevDistroOverlays(
+  base: DistroManifest,
+  input: DevDistroOverlayInput = {},
+): readonly DistroOverlay[] {
+  const params = input.search ? new URLSearchParams(input.search) : undefined;
+  const preset = (params?.get('distro') ?? input.distro ?? '').trim();
+  const enableIds = [
+    ...parseCsvIds(input.enable),
+    ...parseCsvIds(params?.get('distroEnable')),
+  ];
+  const disableIds = [
+    ...parseCsvIds(input.disable),
+    ...parseCsvIds(params?.get('distroDisable')),
+  ];
+
+  const overlays: DistroOverlay[] = [];
+  let extendsTarget = base.id;
+  let survivingIds = new Set(base.modules.map((entry) => entry.id));
+
+  if (preset === 'base') {
+    const operations: DistroOverlayOperation[] = base.modules.map((entry) => ({
+      op: 'remove' as const,
+      id: entry.id,
+    }));
+    overlays.push(
+      Object.freeze({
+        overlayVersion: DISTRO_OVERLAY_VERSION,
+        id: 'tano.dev.base',
+        layer: 'dev',
+        extends: extendsTarget,
+        operations: Object.freeze(operations),
+      }),
+    );
+    extendsTarget = 'tano.dev.base';
+    survivingIds = new Set();
+  } else if (preset === 'minimal') {
+    const keep = new Set(input.minimalKeepIds ?? ['tano.workspace', 'tano.editor.markdown']);
+    const operations: DistroOverlayOperation[] = [];
+    const nextSurviving = new Set<string>();
+    for (const entry of base.modules) {
+      if (keep.has(entry.id)) {
+        nextSurviving.add(entry.id);
+        if (entry.enabledByDefault === false) {
+          operations.push({ op: 'set', id: entry.id, patch: { enabledByDefault: true } });
+        }
+      } else {
+        operations.push({ op: 'remove', id: entry.id });
+      }
+    }
+    overlays.push(
+      Object.freeze({
+        overlayVersion: DISTRO_OVERLAY_VERSION,
+        id: 'tano.dev.minimal',
+        layer: 'dev',
+        extends: extendsTarget,
+        operations: Object.freeze(operations),
+      }),
+    );
+    extendsTarget = 'tano.dev.minimal';
+    survivingIds = nextSurviving;
+  }
+
+  if (enableIds.length > 0 || disableIds.length > 0) {
+    const toggles = new Map<string, boolean>();
+    for (const id of enableIds) {
+      if (survivingIds.has(id)) toggles.set(id, true);
+    }
+    for (const id of disableIds) {
+      if (survivingIds.has(id)) toggles.set(id, false);
+    }
+    if (toggles.size > 0) {
+      const operations: DistroOverlayOperation[] = [...toggles.entries()].map(([id, enabled]) => ({
+        op: 'set' as const,
+        id,
+        patch: { enabledByDefault: enabled },
+      }));
+      overlays.push(
+        Object.freeze({
+          overlayVersion: DISTRO_OVERLAY_VERSION,
+          id: 'tano.dev.flags',
+          layer: 'dev',
+          extends: extendsTarget,
+          operations: Object.freeze(operations),
+        }),
+      );
+      extendsTarget = 'tano.dev.flags';
+    }
+  }
+
+  const rawExtra = input.overlay;
+  const extraList: DistroOverlay[] = [];
+  if (typeof rawExtra === 'string' && rawExtra.trim()) {
+    const parsed: unknown = JSON.parse(rawExtra);
+    if (Array.isArray(parsed)) {
+      extraList.push(...(parsed as DistroOverlay[]));
+    } else {
+      extraList.push(parsed as DistroOverlay);
+    }
+  } else if (Array.isArray(rawExtra)) {
+    extraList.push(...rawExtra);
+  } else if (rawExtra && typeof rawExtra === 'object') {
+    extraList.push(rawExtra as DistroOverlay);
+  }
+  extraList.push(...devFixtureOverlays);
+
+  for (const extra of extraList) {
+    if (!extra || extra.layer !== 'dev') {
+      throw new Error(`Dev overlay "${String(extra?.id)}" must use layer "dev"`);
+    }
+    overlays.push(extra);
+  }
+
+  return Object.freeze(overlays);
+}
+
+export function composeDevDistro(
+  base: DistroManifest,
+  input: DevDistroOverlayInput = {},
+  options: ComposeDistroOptions = {},
+): ComposedDistro {
+  const devOverlays = buildDevDistroOverlays(base, input);
+  return composeDistro(base, devOverlays, options);
 }

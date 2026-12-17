@@ -65,6 +65,7 @@ export {
   sha256HexBytes,
 } from '@tano.page/workbench/kernel-host/factory/sandbox-loader';
 import {
+  buildDevDistroOverlays,
   composeDistro,
   DISTRO_OVERLAY_VERSION,
   type ComposedDistro,
@@ -166,6 +167,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       enabledByDefault: true,
       order: 10,
       requires: [
+        'workspace.buffers',
         cap.fileHandlers,
         cap.regions,
         cap.services,
@@ -228,7 +230,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 40,
-      requires: [cap.tabViews, cap.topbarItems, cap.headerItems, cap.commands],
+      requires: ['workspace.file-navigation', cap.tabViews, cap.topbarItems, cap.headerItems, cap.commands],
     },
     {
       id: 'tano.assistant',
@@ -251,7 +253,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 55,
-      requires: [cap.commands, cap.services],
+      requires: ['workspace.file-navigation', cap.commands, cap.services],
       provides: ['templates.list', 'templates.render', 'templates.manage'],
     },
     {
@@ -274,7 +276,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 70,
-      requires: [cap.fileHandlers, cap.topbarItems, cap.commands, cap.uiTreeProviders],
+      requires: ['workspace.file-handlers', cap.fileHandlers, cap.topbarItems, cap.commands, cap.uiTreeProviders],
       provides: ['data-tables.query', 'data-tables.list'],
     },
     {
@@ -288,7 +290,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 80,
-      requires: [cap.fileHandlers],
+      requires: ['workspace.file-handlers', cap.fileHandlers],
     },
     {
       id: 'tano.attachments',
@@ -301,7 +303,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 90,
-      requires: [cap.fileHandlers],
+      requires: ['workspace.file-handlers', cap.fileHandlers],
     },
     {
       id: 'tano.objects',
@@ -312,7 +314,8 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 100,
-      requires: [cap.regions],
+      requires: ['workspace.session', cap.regions],
+      provides: ['objects.store'],
     },
     {
       id: 'tano.ssh',
@@ -326,6 +329,27 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       platforms: ['desktop'],
       feature: 'sshRemoteWorkspace',
       requires: [cap.topbarItems, cap.regions, cap.commands],
+      provides: ['ssh.hosts'],
+    },
+    {
+      id: 'tano.execution',
+      groupId: 'execution',
+      name: '执行服务',
+      description: '独立受控代码执行与 Agent 运行时（ADR 0004）。',
+      origin: 'factory',
+      domain: 'trusted',
+      enabledByDefault: true,
+      order: 112,
+      platforms: ['desktop', 'web', 'mobile'],
+      feature: 'executionService',
+      requires: [
+        cap.agentTools,
+        { name: 'workspace.session', optional: true },
+        { name: 'workspace.trust', optional: true },
+        { name: 'objects.store', optional: true },
+        { name: 'ssh.hosts', optional: true },
+      ],
+      provides: ['execution.runtime', 'execution.backends', 'execution.jobs'],
     },
     {
       id: 'tano.git',
@@ -339,7 +363,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       platforms: ['desktop'],
       localWorkspaceOnly: true,
       feature: 'desktopGitSync',
-      requires: [cap.topbarItems, cap.regions, cap.commands, cap.uiTreeProviders],
+      requires: ['workspace.session', cap.topbarItems, cap.regions, cap.commands, cap.uiTreeProviders],
       provides: ['git.query', 'sync.backend'],
     },
     {
@@ -363,7 +387,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 130,
-      requires: [cap.services, cap.topbarItems],
+      requires: ['workspace.buffers', cap.services, cap.topbarItems],
     },
     {
       id: 'tano.import',
@@ -375,6 +399,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       enabledByDefault: true,
       order: 135,
       requires: [
+        'workspace.file-navigation',
         cap.regions,
         cap.commands,
         cap.services,
@@ -838,6 +863,8 @@ export const tanoWorkbenchDistroManifest: DistroManifest = tanoWorkbenchDistroCo
  * Minimal dev-channel distribution overlay: loads only the workbench shell and Markdown editor
  * on top of `tano.base-workbench` (ADR 0003 D11 / W35-13).
  */
+const minimalEditor = tanoWorkbenchDistroManifest.modules.find(entry => entry.id === 'tano.editor.markdown')!;
+
 export const tanoMinimalDistroOverlay: DistroOverlay = Object.freeze({
   overlayVersion: DISTRO_OVERLAY_VERSION,
   id: 'tano.minimal-workbench',
@@ -848,7 +875,8 @@ export const tanoMinimalDistroOverlay: DistroOverlay = Object.freeze({
   operations: Object.freeze([
     Object.freeze({
       op: 'add' as const,
-      entry: tanoWorkbenchDistroManifest.modules.find((entry) => entry.id === 'tano.editor.markdown')!,
+      // The minimal editor uses host-provided buffers, without the workspace module.
+      entry: { ...minimalEditor, requires: minimalEditor.requires?.filter(req => req !== 'workspace.buffers') },
     }),
   ]),
 });
@@ -893,6 +921,8 @@ export const tanoFactoryModuleLoaders: Readonly<
     import('../../objects/distro/contribution').then((m) => m.objectsContribution),
   'tano.ssh': () =>
     import('../../ssh/distro/contribution').then((m) => m.sshContribution),
+  'tano.execution': () =>
+    import('../../execution/contribution').then((m) => m.executionContribution),
   'tano.git': () =>
     import('../../git/contribution').then((m) => m.gitContribution),
   'tano.updates': () =>
@@ -905,15 +935,36 @@ export const tanoFactoryModuleLoaders: Readonly<
     import('../../ui-tree/inspector/contribution').then((m) => m.uiTreeInspectorContribution),
 });
 
-function resolveTanoDistroManifest(): DistroManifest {
-  if (featureChannel === 'dev') {
-    const queryDistro =
-      typeof window !== 'undefined'
-        ? new URLSearchParams(window.location.search).get('distro')
-        : null;
-    const envDistro = (import.meta.env as Record<string, string | undefined> | undefined)?.VITE_TANO_DISTRO;
-    if (queryDistro === 'minimal' || envDistro === 'minimal') {
-      return tanoMinimalDistroManifest;
+export function resolveTanoDistroManifest(
+  overrideEnv?: {
+    readonly channel?: 'dev' | 'stable';
+    readonly search?: string;
+    readonly distro?: string;
+    readonly enable?: string;
+    readonly disable?: string;
+    readonly overlay?: string | DistroOverlay | readonly DistroOverlay[];
+  },
+): DistroManifest {
+  const channel = overrideEnv?.channel ?? featureChannel;
+  if (channel === 'dev') {
+    const metaEnv = (import.meta.env as Record<string, string | undefined> | undefined) ?? {};
+    const search =
+      overrideEnv?.search !== undefined
+        ? overrideEnv.search
+        : typeof window !== 'undefined'
+          ? window.location.search
+          : '';
+    const devOverlays = buildDevDistroOverlays(tanoWorkbenchDistroManifest, {
+      search,
+      distro: overrideEnv?.distro ?? metaEnv.VITE_TANO_DISTRO,
+      enable: overrideEnv?.enable ?? metaEnv.VITE_TANO_DISTRO_ENABLE,
+      disable: overrideEnv?.disable ?? metaEnv.VITE_TANO_DISTRO_DISABLE,
+      overlay: overrideEnv?.overlay ?? metaEnv.VITE_TANO_DISTRO_OVERLAY,
+    });
+    if (devOverlays.length > 0) {
+      return composeDistro(tanoWorkbenchDistroManifest, devOverlays, {
+        registeredLoaderIds: Object.keys(tanoFactoryModuleLoaders),
+      }).manifest;
     }
   }
   return tanoWorkbenchDistroManifest;
@@ -922,5 +973,5 @@ function resolveTanoDistroManifest(): DistroManifest {
 registerDefaultDistro({
   manifest: tanoWorkbenchDistroManifest,
   moduleLoaders: tanoFactoryModuleLoaders,
-  resolveManifest: resolveTanoDistroManifest,
+  resolveManifest: () => resolveTanoDistroManifest(),
 });

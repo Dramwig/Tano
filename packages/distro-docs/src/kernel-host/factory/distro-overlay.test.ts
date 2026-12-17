@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
+  resolveTanoDistroManifest,
   tanoBaseDistroComposed,
   tanoBaseDistroManifest,
   tanoFactoryModuleLoaders,
@@ -11,8 +14,13 @@ import {
 import {
   composeDistro,
   DISTRO_OVERLAY_VERSION,
+  setDevDistroFixtureOverlays,
   type DistroOverlay,
 } from '@tano.page/workbench/kernel-host/factory/distro-overlay';
+import {
+  composeUserDistroOverlay,
+  writeTrustedModulePreference,
+} from '@tano.page/workbench/kernel-host';
 import { describeWorkbenchDistro } from '@tano.page/workbench/kernel-host/factory/distro-describe';
 
 describe('W35-12..14 D11 distro composition, migration, provenance, and describe', () => {
@@ -239,6 +247,12 @@ describe('W35-12..14 D11 distro composition, migration, provenance, and describe
     ]);
   });
 
+  it('prints the composed product including field sources, not a fixture or live state (W35-20)', () => {
+    const root = fileURLToPath(new URL('../../../../../', import.meta.url));
+    const output = execFileSync(process.execPath, ['scripts/distro/dump-distro.mjs'], { cwd: root, encoding: 'utf8' });
+    expect(JSON.parse(output)).toEqual(describeWorkbenchDistro(tanoWorkbenchDistroComposed));
+  }, 30000);
+
   it('describes offline and live distro snapshots with provenance and recovery hints without leaking host objects (W35-14)', () => {
     const offline = describeWorkbenchDistro(tanoWorkbenchDistroComposed);
     expect(offline.mode).toBe('offline');
@@ -277,5 +291,74 @@ describe('W35-12..14 D11 distro composition, migration, provenance, and describe
     expect(live.mode).toBe('live');
     expect(live.modules.find((m) => m.id === 'tano.workspace')?.recoveryHint).toContain('重新启用');
     expect(live.modules.find((m) => m.id === 'tano.git')?.recoveryHint).toContain('tano.workspace');
+  });
+
+  it('composes ?distro=minimal, URL/env flags, test fixtures, and user preferences as base -> product -> dev -> user layers', () => {
+    // 1. ?distro=minimal resolves through the dev overlay layer (keeping product identity + workspace + editor)
+    const devMinimalManifest = resolveTanoDistroManifest({
+      channel: 'dev',
+      search: '?distro=minimal',
+    });
+    expect(devMinimalManifest.id).toBe('tano.document-workbench');
+    expect(devMinimalManifest.modules.map((m) => m.id)).toEqual([
+      'tano.workspace',
+      'tano.editor.markdown',
+    ]);
+
+    // 2. Chaining user preference overlay on top of a dev-overlaid manifest preserves all 4 provenance layers
+    const memoryStore = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => memoryStore.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        memoryStore.set(k, v);
+      },
+    };
+    writeTrustedModulePreference('tano.git', false, storage);
+
+    const disposeFixture = setDevDistroFixtureOverlays([
+      {
+        overlayVersion: DISTRO_OVERLAY_VERSION,
+        id: 'test.dev-fixture',
+        layer: 'dev',
+        extends: 'tano.dev.flags',
+        operations: [
+          { op: 'set', id: 'tano.assistant', patch: { description: 'Fixture dev assistant' } },
+        ],
+      },
+    ]);
+    try {
+      const devManifest = resolveTanoDistroManifest({
+        channel: 'dev',
+        search: '?distroDisable=tano.ssh',
+      });
+      const fullComposed = composeUserDistroOverlay(devManifest, storage);
+
+      expect(fullComposed.provenance.layers).toEqual([
+        { id: 'tano.base-workbench', layer: 'base' },
+        { id: 'tano.document-workbench', layer: 'product' },
+        { id: 'tano.dev.flags', layer: 'dev' },
+        { id: 'test.dev-fixture', layer: 'dev' },
+        { id: 'profile', layer: 'user' },
+      ]);
+      expect(fullComposed.manifest.modules.find((m) => m.id === 'tano.ssh')?.enabledByDefault).toBe(false);
+      expect(fullComposed.provenance.modules['tano.ssh'].fields.enabledByDefault).toEqual({
+        layer: 'dev',
+        overlayId: 'tano.dev.flags',
+      });
+      expect(fullComposed.manifest.modules.find((m) => m.id === 'tano.assistant')?.description).toBe(
+        'Fixture dev assistant',
+      );
+      expect(fullComposed.provenance.modules['tano.assistant'].fields.description).toEqual({
+        layer: 'dev',
+        overlayId: 'test.dev-fixture',
+      });
+      expect(fullComposed.manifest.modules.find((m) => m.id === 'tano.git')?.enabledByDefault).toBe(false);
+      expect(fullComposed.provenance.modules['tano.git'].fields.enabledByDefault).toEqual({
+        layer: 'user',
+        overlayId: 'profile',
+      });
+    } finally {
+      disposeFixture();
+    }
   });
 });

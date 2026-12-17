@@ -318,9 +318,12 @@ export function resolveOverlayExtension(runtime: WorkbenchRuntime): WorkbenchOve
 export function resolveAssistantExtension(runtime: WorkbenchRuntime): WorkbenchAssistantExtension | undefined {
   return runtime.assistantExtension ?? runtime.extensions?.().assistant;
 }
-export function useWorkbenchRuntime(explicitPinia?: Pinia): WorkbenchRuntime {
+export function resolveWorkbenchRuntime(explicitPinia?: Pinia): WorkbenchRuntime | undefined {
   const pinia = explicitPinia ?? getActivePinia();
-  const runtime = pinia && runtimes.get(pinia);
+  return pinia ? runtimes.get(pinia) : undefined;
+}
+export function useWorkbenchRuntime(explicitPinia?: Pinia): WorkbenchRuntime {
+  const runtime = resolveWorkbenchRuntime(explicitPinia);
   if (!runtime) throw new Error('工作台缺少存储配置');
   return runtime;
 }

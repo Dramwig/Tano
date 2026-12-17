@@ -28,6 +28,7 @@ export interface ModuleVersion {
   readonly bytes: number;
   readonly approvedAt: number;
   readonly privileged?: true;
+  readonly approvedBindings?: readonly string[];
 }
 
 /** Durable history is replaced in one write after approval and healthy observation. */
@@ -40,7 +41,7 @@ export interface ModuleStore {
 }
 
 export interface ModuleApproval {
-  operation: 'install' | 'replace' | 'rollback';
+  operation: 'install' | 'replace' | 'rollback' | 'reapprove';
   manifest: ModuleManifest;
   takesRoot: boolean;
   privileged?: true;

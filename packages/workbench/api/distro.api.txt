@@ -114,7 +114,7 @@ export interface WorkbenchAssistantHandle {
     readonly fullscreenTabId: string | undefined;
     readonly fullscreenPaneId: string | undefined;
     isFullscreenTab(id: string): boolean;
-    readonly connections: readonly Readonly<Pick<AssistantConnection, 'id' | 'name' | 'kind'>>[];
+    readonly connections: readonly Readonly<Pick<AssistantConnection, 'id' | 'name' | 'endpoint' | 'kind' | 'icon' | 'platformProvider' | 'managed'>>[];
     readonly connectionId: string;
     readonly connection: Readonly<Pick<AssistantConnection, 'platformProvider' | 'managed'>> | undefined;
     readonly sessions: readonly {

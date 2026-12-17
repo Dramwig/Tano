@@ -25,6 +25,8 @@ export interface WorkbenchKernelBridge {
   >;
   install(draftId: string, signal?: AbortSignal): Promise<InstallResult>;
   rollback(id: string, signal?: AbortSignal): Promise<InstallResult>;
+  reapprove?(id: string, signal?: AbortSignal): Promise<InstallResult>;
+  unload?(id: string): Promise<void>;
   exitTakeover(): Promise<KernelFailure | { ok: true; exited: boolean; id?: string }>;
   harness?(signal?: AbortSignal): WorkbenchAgentHarness | undefined;
   rollbackAgentSuite?(hash: string): Promise<InstallResult>;

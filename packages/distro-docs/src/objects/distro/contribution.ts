@@ -10,11 +10,16 @@ const ObjectDetailModal = defineAsyncComponent(
 
 export const objectsContribution: FactoryContributionDefinition = {
   id: 'objects',
+  provides: ['objects.store'],
   create: () => ({
     regions: [
       { id: 'object-detail', component: ObjectDetailModal },
       { id: 'reference-graph', component: ReferenceGraphPopover },
     ],
   }),
-  activate: ({ store }) => store.attachObjectsRuntime(createWorkspaceObjectsRuntime()),
+  activate: ({ store }, moduleCtx) => {
+    const runtime = createWorkspaceObjectsRuntime();
+    moduleCtx?.provide('objects.store', runtime);
+    return store.attachObjectsRuntime(runtime);
+  },
 };

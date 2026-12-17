@@ -63,6 +63,8 @@ export interface TrustedAssistantToolsRegistry {
   resolveToolLabel(name: string): string | undefined;
   /** Binds the kernel `workbench.agent-tools:before-execute` bail dispatcher (ADR 0003 W35-11). */
   setBeforeExecuteDispatcher(dispatcher?: AgentToolBeforeExecuteDispatcher): () => void;
+  /** Evaluates approved `before-execute` bail subscribers for any agent tool invocation. Returns a deny reason if vetoed. */
+  checkBeforeExecute(payload: AgentToolBeforeExecutePayload): Promise<string | undefined>;
   /** Executes a trusted tool after consulting any approved `before-execute` bail subscribers. */
   executeToolWithGate(
     provider: TrustedAssistantToolsProvider,
@@ -128,23 +130,29 @@ export function createTrustedAssistantToolsRegistry(
         }
       };
     },
+    async checkBeforeExecute(payload) {
+      if (!beforeExecuteDispatcher) return undefined;
+      const verdict = await beforeExecuteDispatcher(payload);
+      return parseDenyVerdict(verdict);
+    },
     async executeToolWithGate(provider, name, args, context) {
-      if (beforeExecuteDispatcher) {
-        const verdict = await beforeExecuteDispatcher({
-          toolName: name,
-          providerId: provider.id,
-          namespace: provider.namespace,
-          workspaceId: context.workspaceId,
-          readOnly: context.readOnly,
-          args,
-        });
-        const denyReason = parseDenyVerdict(verdict);
-        if (denyReason) {
-          return {
-            kind: 'result',
-            data: { ok: false, denied: true, reason: denyReason },
-          };
-        }
+      const denyReason = beforeExecuteDispatcher
+        ? parseDenyVerdict(
+            await beforeExecuteDispatcher({
+              toolName: name,
+              providerId: provider.id,
+              namespace: provider.namespace,
+              workspaceId: context.workspaceId,
+              readOnly: context.readOnly,
+              args,
+            }),
+          )
+        : undefined;
+      if (denyReason) {
+        return {
+          kind: 'result',
+          data: { ok: false, denied: true, reason: denyReason },
+        };
       }
       return provider.executeTool(name, args, context);
     },

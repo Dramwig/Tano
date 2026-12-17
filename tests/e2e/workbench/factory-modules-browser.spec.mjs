@@ -89,6 +89,20 @@ test('toggles every factory trusted and sandboxed module without mutating worksp
     trustedIds.push(autpId.replace('settings-module-toggle-', ''));
   }
 
+  // W35-18/19/20: a waiting module is still enabled until explicitly switched off.
+  const toggleFor = id => page.locator(`[data-autp-id="settings-module-toggle-${id}"]`);
+  const editorInfo = page.locator('[data-autp-id="settings-module-info-tano.editor.markdown"]');
+  await expect(editorInfo).toContainText('同页');
+  await toggleFor('tano.workspace').click();
+  await expect(editorInfo).toContainText('workspace.buffers');
+  await expect(toggleFor('tano.editor.markdown')).toHaveAttribute('aria-checked', 'true');
+  await toggleFor('tano.editor.markdown').click();
+  await expect(editorInfo).toContainText('个人设置');
+  await toggleFor('tano.workspace').click();
+  await expect(toggleFor('tano.editor.markdown')).toHaveAttribute('aria-checked', 'false');
+  await toggleFor('tano.editor.markdown').click();
+  await expect(toggleFor('tano.editor.markdown')).toHaveAttribute('aria-checked', 'true');
+
   // Disable and re-enable each factory trusted module one-by-one
   for (const id of trustedIds) {
     const toggle = page.locator(`[data-autp-id="settings-module-toggle-${id}"]`);

@@ -35938,7 +35938,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-async-executor@1.14.0 (Cargo)
+async-executor@1.14.1 (Cargo)
 License: Apache-2.0 OR MIT
 https://github.com/smol-rs/async-executor
 
@@ -38708,7 +38708,7 @@ See third_party/fiat/LICENSE.
 
 ```
 Copyright (c) 2015-2020 the fiat-crypto authors.
-SPDX-License-Identifier: Apache-2.0
+SPDX-License-Identifier: MIT
 ```
 
 s2n-bignum
@@ -60457,7 +60457,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-ecdsa@0.17.0 (Cargo)
+ecdsa@0.17.1 (Cargo)
 License: Apache-2.0 OR MIT
 https://github.com/RustCrypto/signatures
 
@@ -64814,7 +64814,7 @@ License: MIT OR Apache-2.0 OR BSD-1-Clause
 https://github.com/mit-plv/fiat-crypto
 
 COPYRIGHT
-SPDX-License-Identifier: Apache-2.0 OR Apache-2.0 OR BSD-1-Clause
+SPDX-License-Identifier: MIT OR Apache-2.0 OR BSD-1-Clause
 
 Fiat Cryptography is licensed under the MIT License <LICENSE-MIT> or
 <http://opensource.org/licenses/MIT>, the Apache License, Version 2.0
@@ -94123,7 +94123,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-p521@0.14.0 (Cargo)
+p521@0.14.1 (Cargo)
 License: Apache-2.0 OR MIT
 https://github.com/RustCrypto/elliptic-curves
 
@@ -96616,7 +96616,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-pin-project-lite@0.2.17 (Cargo)
+pin-project-lite@0.2.19 (Cargo)
 License: Apache-2.0 OR MIT
 https://github.com/taiki-e/pin-project-lite
 
@@ -112651,7 +112651,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-serde_core@1.0.229 (Cargo)
+serde_core@1.0.230 (Cargo)
 License: MIT OR Apache-2.0
 https://github.com/serde-rs/serde
 
@@ -113073,7 +113073,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-serde_derive@1.0.229 (Cargo)
+serde_derive@1.0.230 (Cargo)
 License: MIT OR Apache-2.0
 https://github.com/serde-rs/serde
 
@@ -115072,7 +115072,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-serde@1.0.229 (Cargo)
+serde@1.0.230 (Cargo)
 License: MIT OR Apache-2.0
 https://github.com/serde-rs/serde
 
@@ -116992,7 +116992,7 @@ DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-sha2@0.11.2 (Cargo)
+sha2@0.11.3 (Cargo)
 License: MIT OR Apache-2.0
 https://github.com/RustCrypto/hashes
 
@@ -154712,7 +154712,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 
-yoke-derive@0.8.3 (Cargo)
+yoke-derive@0.8.4 (Cargo)
 License: Unicode-3.0
 https://github.com/unicode-org/icu4x
 
@@ -156740,9 +156740,9 @@ Ten unmodified SVGs from [Simple Icons 15.0.0](https://github.com/simple-icons/s
 
 Sources and brand colors are recorded in the upstream [metadata](https://github.com/simple-icons/simple-icons/blob/15.0.0/data/simple-icons.json). Tano displays the original paths with CSS colors. The SVG files themselves are unchanged.
 
-`workflowy.svg` and `monday.svg` are original Tano list and board pictograms, licensed under the repository's MIT license. They are used to identify those import options and are not official brand logos.
+`workflowy.svg` and `monday.svg` are original Tano list and board pictograms, licensed under the repository's Apache-2.0 license. They are used to identify those import options and are not official brand logos.
 
-Brand names and logos remain the property of their respective owners. CC0 does not grant trademark rights; these marks identify import sources and do not imply endorsement or affiliation. Tano code remains MIT.
+Brand names and logos remain the property of their respective owners. CC0 does not grant trademark rights; these marks identify import sources and do not imply endorsement or affiliation. Tano code remains Apache-2.0.
 
 
 # CC0 1.0 Universal
@@ -156783,8 +156783,8 @@ Open collections and NASA (bundled art and photography covers)
 License: CC0-1.0, Public Domain, CC-BY-SA-4.0, and NASA Media Usage Guidelines (per image)
 https://www.clevelandart.org/open-access
 Bundled art and photography covers: 95 covers from 77 source works.
-Museum and Wikimedia Commons reproductions retain their individual CC0-1.0, Public Domain, or CC-BY-SA-4.0 status below. Antibes Seen from La Salis and its bundled derivatives remain CC-BY-SA-4.0; these image licenses do not change the MIT license of Tano code.
-NASA photographs and observational composites are provided under NASA Media Usage Guidelines, with source-specific credits and JPL usage guidance where applicable. These images are not relicensed under CC0 or MIT. NASA, JPL, and their contributors do not endorse Tano.
+Museum and Wikimedia Commons reproductions retain their individual CC0-1.0, Public Domain, or CC-BY-SA-4.0 status below. Antibes Seen from La Salis and its bundled derivatives remain CC-BY-SA-4.0; these image licenses do not change the Apache-2.0 license of Tano code.
+NASA photographs and observational composites are provided under NASA Media Usage Guidelines, with source-specific credits and JPL usage guidance where applicable. These images are not relicensed under CC0 or Apache-2.0. NASA, JPL, and their contributors do not endorse Tano.
 Tano selects scroll details, resizes images, and encodes WebP images and thumbnails. Crop rectangles, source dimensions, source URLs, rights records, and asset hashes are retained in catalog.json.
 
 Willow Bough (1887)
@@ -158022,7 +158022,7 @@ https://www.nasa.gov/nasa-brand-center/images-and-media/
 https://www.jpl.nasa.gov/jpl-image-use-policy/
 
 These images are used as an attributed image collection under the NASA media
-guidelines. They are not relicensed under Tano's MIT license or the CC0 text
+guidelines. They are not relicensed under Tano's Apache-2.0 license or the CC0 text
 bundled for the museum images. Preserve each image's complete credit when reusing
 it. NASA/JPL and the credited contributors do not endorse Tano or its users.
 NASA branding, third-party copyrighted material, and identifiable persons have
@@ -158726,7 +158726,6 @@ yahoo.svg — Yahoo Mail monogram adapted from the official Yahoo 2019 brand mar
 https://mail.yahoo.com/
 https://upload.wikimedia.org/wikipedia/commons/3/3a/Yahoo%21_%282019%29.svg
 
-
 ==============================================================================
 
 Material Icon Theme 5.40.0
@@ -158741,7 +158740,6 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
 
 ==============================================================================
 

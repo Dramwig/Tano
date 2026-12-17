@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApprovalPresenter } from './dom/approval';
 import {
   createKernel,
   KERNEL_ABI_VERSION,
@@ -245,7 +246,14 @@ describe('W35-08..10 D10 capability events (intercepts, apiVersion, bail, waterf
     for (let i = 0; i < 3; i++) {
       expect(await provCtx.dispatchCapabilityEvent('tools', 'before-execute', { name: 'slow' })).toBeUndefined();
     }
-    expect(notices.some((n) => n.id === 'sandbox.guard' && n.message.includes('连续超时 3 次'))).toBe(true);
+    expect(
+      notices.some(
+        (n) =>
+          n.id === 'sandbox.guard' &&
+          n.message.includes('3 consecutive timeouts') &&
+          !/[\u4e00-\u9fff]/.test(n.message),
+      ),
+    ).toBe(true);
 
     // 4th dispatch no longer invokes the unsubscribed sandbox guard
     order.length = 0;
@@ -362,5 +370,102 @@ describe('W35-08..10 D10 capability events (intercepts, apiVersion, bail, waterf
     await expect(provCtx.dispatchCapabilityEvent('pipeline', 'transform', 'y')).rejects.toThrow(
       /called multiple times/,
     );
+  });
+
+  it('orders bail and waterfall subscribers within the same domain by topological rank before subscription time', async () => {
+    const kernel = createKernel();
+    let provCtx!: ModuleContext;
+    let subscribeUpstream!: () => void;
+    const order: string[] = [];
+
+    await kernel.load({
+      manifest: {
+        id: 'prov',
+        version: '1.0.0',
+        abi: KERNEL_ABI_VERSION,
+        origin: 'factory',
+        domain: 'trusted',
+        provides: ['bus'],
+      },
+      activate(ctx) {
+        provCtx = ctx;
+        ctx.provide('bus', {}, {
+          events: [{ name: 'gate', mode: 'bail' }],
+        });
+      },
+    });
+
+    await kernel.load({
+      manifest: {
+        id: 'upstream',
+        version: '1.0.0',
+        abi: KERNEL_ABI_VERSION,
+        origin: 'factory',
+        domain: 'trusted',
+        requires: [{ name: 'bus', intercepts: ['gate'] }],
+        provides: ['cap.up'],
+      },
+      activate(ctx) {
+        ctx.provide('cap.up', {});
+        subscribeUpstream = () => {
+          ctx.onCapabilityEvent('bus', 'gate', () => {
+            order.push('upstream');
+            return undefined;
+          });
+        };
+      },
+    });
+
+    await kernel.load({
+      manifest: {
+        id: 'downstream',
+        version: '1.0.0',
+        abi: KERNEL_ABI_VERSION,
+        origin: 'factory',
+        domain: 'trusted',
+        requires: [{ name: 'cap.up' }, { name: 'bus', intercepts: ['gate'] }],
+      },
+      activate(ctx) {
+        // Downstream subscribes BEFORE upstream!
+        ctx.onCapabilityEvent('bus', 'gate', () => {
+          order.push('downstream');
+          return undefined;
+        });
+      },
+    });
+
+    subscribeUpstream();
+    await provCtx.dispatchCapabilityEvent('bus', 'gate', {});
+    expect(order).toEqual(['upstream', 'downstream']);
+  });
+
+  it('renders declared capability intercepts in the reference @tano.page/kernel/dom approval dialog', async () => {
+    const presenter = createApprovalPresenter({ document });
+    const pending = presenter({
+      operation: 'install',
+      manifest: {
+        id: 'guard.mod',
+        version: '1.0.0',
+        abi: KERNEL_ABI_VERSION,
+        origin: 'user',
+        domain: 'sandboxed',
+        requires: [{ name: 'workbench.agent-tools', intercepts: ['before-execute'] }],
+      },
+      takesRoot: false,
+      bytes: 256,
+      hash: 'a'.repeat(64),
+      diff: '',
+      report: { errors: [], warnings: [] },
+      bindings: [],
+    });
+
+    const host = document.querySelector('[data-kernel-chrome="approval"]') as HTMLElement;
+    expect(host).toBeTruthy();
+    const text = host.shadowRoot?.textContent ?? '';
+    expect(text).toContain('Participates in decisions for: workbench.agent-tools:before-execute');
+
+    const buttons = host.shadowRoot?.querySelectorAll('button');
+    buttons?.[1]?.click();
+    await expect(pending).resolves.toBe(true);
   });
 });

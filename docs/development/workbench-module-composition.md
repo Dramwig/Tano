@@ -4,7 +4,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | 已完成 · 2026-12-16 建立并收口 · W35-01～16 全部完成，下一步交接 W4 物理拆包 |
+| 状态 | 2026-12-16 · W35-01～16 已完成，W4 拆包后追加的 W35-17～20 已完成本地回归 |
 | 设计依据 | [ADR 0003](../architecture/workbench-platform.md) D9–D11 已接受，本文负责拆分实施与验收。决策变更先更新 ADR |
 | 顺序 | W3 抽出文件工作区 → **W3.5 组合语义** → W4 物理拆包。可提前盘点，实施基线取 W3 收口后的版本 |
 | 边界 | [ADR 0001](../architecture/agent-native-kernel.md) 的可信基与候选切换、[ADR 0002](../architecture/agent-kernel-full-modularization.md) 的单一模块运行态、[内核 ABI](../../packages/kernel/ABI.md) |
@@ -29,6 +29,7 @@
 | W35-08～11 | 声明及审批拦截权限、跨域决策、受信中间件、工具试点 | D10 |
 | W35-12～14 | 覆盖层合成、出厂清单迁移、来源与诊断 | D11 |
 | W35-15～16 | 用户场景、兼容性、冷启动与 W4 交接 | W3.5 退出条件 |
+| W35-17～20 | 停用否决、用户停用意图、真实出厂依赖及发行版自省 | 拆包后收尾 |
 
 ## 一、建立可重复的基线
 
@@ -187,6 +188,13 @@
 
 **验收**　前 15 项均有可复核记录，退出条件逐条有证据。超预算或关键场景未验证时保留未勾选并写明阻塞。交接只列出 W4 包和导入路径的迁移范围。
 
+## 六、拆包后收尾
+
+- [x] **W35-17**　[出厂加载器](../../packages/workbench/src/kernel-host/factory/modules.ts)在内核停用预检中检查受影响的缓冲与文件处理器。处理器只在作用域释放时撤回。保存失败、用户取消、后续钩子否决或无依赖方的热替换被拒时，旧注册仍可使用。预检已成功保存的内容不回滚。
+- [x] **W35-18**　等待中的模块仍有启用意图。关闭开关会取消内核等待登记或延迟加载预约。提供者恢复后，手动停用的模块保持停用。再次启用可重新等待。
+- [x] **W35-19**　[同页清单](../../packages/distro-docs/src/kernel-host/factory/distro-manifest.ts)为编辑器、修订建议、图谱、模板、导入、数据表、文件夹主页、附件、对象与 Git 补齐工作区依赖。保留 minimal 的独立编辑器。按需加载的入口随依赖撤回与恢复，不为等待而加载代码。历史基线保持原样，测试单列这十条变化。
+- [x] **W35-20**　模块声明 `requires: [{ name: 'workbench.distro' }]` 后可读 `describe()` 或 `describe(id)`。能力由 `tano.workbench` 提供，可经 `kernel_capabilities` 发现。设置页和 AUTP 显示来源、个人覆盖与缺失能力。CLI 使用同一描述函数读取真实合成清单，离线输出不包含运行状态和本机用户偏好。见[发行版接口](../architecture/workbench/distro-api.md)。
+
 ## 本地验证入口
 
 在仓库根目录按本项改动选用。下列是执行计划，命令本身不代表已通过。新增测试应纳入对应分组。
@@ -194,10 +202,12 @@
 ```powershell
 # D9 / D10 内核与工作台
 npm test -- packages/kernel/src
-npm test -- packages/workbench/src/kernel-host/factory packages/workbench/src/workspace/distro packages/workbench/src/shell/contracts/buffers.test.ts
+npm test -- packages/workbench/src/kernel-host/factory packages/distro-docs/src/kernel-host/factory packages/workspace/src/workspace/distro packages/workbench/src/shell/contracts/buffers.test.ts
 npm test -- packages/workbench/src/kernel-host/kernel/approval.test.ts packages/workbench/src/shell/contributions/assistant-tools.test.ts
 npm run test:plugins:browser -- workbench/kernel-conformance-browser.spec.mjs
 npm run test:plugins:browser -- workbench/kernel-browser.spec.mjs
+npm run test:plugins:browser -- workbench/factory-modules-browser.spec.mjs
+npm run distro:dump -- --distro workbench
 
 # D11 与收口
 npm run distro:digests:check
@@ -237,3 +247,7 @@ npm run typecheck
 | 2026-12-16 | W35-12～14 | 已完成 | HEAD `f3f9548` + 工作区改动：新增 `distro-overlay.ts`（`DistroOverlay` + `composeDistro`，逐字段来源追踪、分层操作与白名单校验）、`distro-describe.ts`（只读脱敏 `describeWorkbenchDistro` + 恢复指引）、`scripts/distro/dump-distro.mjs`（`npm run distro:dump`）；将 `tanoWorkbenchDistroManifest` 与 `tanoMinimalDistroManifest` 迁移为以 `tano.base-workbench` 为根的产品覆盖层并导出；新增 `distro-overlay.test.ts` | `distro-baseline.test.ts`（与 W35-01 冻结基线完全等价）+ `distro-overlay.test.ts`（4/4）+ `distro-manifest.test.ts`（3/3）+ `npm run distro:dump -- --distro minimal` + `distro:digests:check` + `boundary:check` + `structure:check` 全部通过 | W35-15 |
 | 2026-12-16 | W35-15 | 已完成 | HEAD `f3f9548` + W3.5 候选修订（修复 `tano-workbench-module.ts` `deps.pinia` 绑定、`modules.ts` 直接导入 `assistant-tools` 消除循环引用、5 处 `vue-tsc` 测试类型注解） | 全部 32 份 D9/D10/D11 Vitest 测试文件（165/165 用例）全通过；Playwright 真实 Chromium 浏览器验收 8/8 通过（`kernel-browser.spec.mjs` 7/7 + `kernel-conformance-browser.spec.mjs` 1/1，含新增 `capability-event-bail` 场景）；覆盖工作区停用/取消否决/冲突否决/保存重启、热替换成功与失败隔离、ABI 1 旧包与 Plugin V2 兼容、自举契约 1 与 `agent.suite` 轮次切换、同页/`minimal`/`base` 多发行版与未批准代码不运行 | W35-16 |
 | 2026-12-16 | W35-16 | 已完成 | 更新 `packages/kernel/ABI.md`（D9/D10 增补、可选句柄按需获取、等待与重试、拦截审批、旧执行器降级、`order` W6 移除说明）、`packages/kernel/api/public.api.txt`、`docs/architecture/cold-start-budget.md`、`docs/architecture/workbench-platform.md` 与 `AGENTS.md`（发版更新日志留待独立发版按 `docs/release/release-automation.md` 记录至 `Tano-cloud`） | `npm run typecheck`（`@tano/client` + `@tano/mcp` + 17 插件 + `build-factory.mjs --check`）、`distro:digests:check`、`boundary:check`（W1 棘轮保持 17 文件 / 43 边无回退）、`structure:check`（265 目录）、`docs:check`（137 份文档）全通过；冷启动同机 11 轮连续基准：基线 `f3f9548` 编辑器就绪中位数 833 ms（工作区 809 ms），W3.5 候选 817 ms（工作区 793 ms），相对变化 **−1.92%**（满足 ≤ +3% 门禁，桌面数据单列未替测）。W4 交接范围：将 `packages/workbench` 物理拆分为 L1 底座包、L2 领域模块包（`tano.workspace`、`tano.objects`、`tano.editor.markdown`、`tano.assistant` 等）并收紧导出路径与 `tano-native` / `tano-host` 边界 | W4 物理拆包 |
+| 2026-12-16 | W35-17 | 已完成 | `b73eb8f` 上的本地改动，含并行开发的 W6 接口 | `modules.test.ts`、`swap.test.ts` 和同页清单测试覆盖保存失败、取消、后续否决和无依赖方的替换。否决后原文件处理器与旧作用域仍在 | W35-18 |
+| 2026-12-16 | W35-18 | 已完成 | 同上 | `topological-boot.test.ts` 和 `factory-modules-browser.spec.mjs` 覆盖等待中停用、提供者回归、手动恢复 | W35-19 |
+| 2026-12-16 | W35-19 | 已完成 | 同上 | `distro-manifest.test.ts` 使用出厂模块和 DemoAdapter 连续两轮检查保存、等待、延迟入口、无关模块与恢复。浏览器实测功能模块开关 | W35-20 |
+| 2026-12-16 | W35-20 | 已完成 | 同上 | `distro-overlay.test.ts` 比较 CLI 与实际合成结果。通过声明能力的消费方验证用户层来源、等待原因与恢复。定向 Vitest 36 文件 246 项、Playwright 9 项及客户端类型检查通过。本轮未重测生产冷启动与桌面端 | 本地收尾完成 |

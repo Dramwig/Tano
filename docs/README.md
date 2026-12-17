@@ -18,6 +18,7 @@ Tano is a File-Native Workspace: real files remain the source of truth while peo
 | [ADR 0001: Agent-native kernel (ZH)](architecture/agent-native-kernel.md) | Kernel/distro split, self-hosting, execution domains, roadmap |
 | [ADR 0002: Full modularization (ZH)](architecture/agent-kernel-full-modularization.md) | Workspace Core boundary, module-owned state, distro manifest, Plugin V2 unification |
 | [ADR 0003: General workbench platform (ZH, accepted)](architecture/workbench-platform.md) | Kernel → workbench base → optional domain modules → distros; workspace as an optional module, public workbench API |
+| [ADR 0004: Execution service & agent runtime (ZH, accepted)](architecture/execution/execution-service.md) | Isolated execution backends (container/process/SSH/cloud), job lifecycle, risk approvals, conditional artifact writeback & provenance |
 | [W3.5 implementation plan (ZH)](development/workbench-module-composition.md) | Step-by-step implementation and acceptance for dynamic dependencies, capability events and distro overlays |
 | [Standalone kernel](../packages/kernel/README.md) · [Public ABI](../packages/kernel/ABI.md) | Module and harness compatibility, host adapters and executor conformance |
 | [Git and version history (ZH)](architecture/git.md) | Local Git inspection and cloud history boundary |

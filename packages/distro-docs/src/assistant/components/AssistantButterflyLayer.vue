@@ -9,9 +9,9 @@ import type { ButterflyController } from '../butterfly/butterfly';
 const props = defineProps<{ controller: ButterflyController }>();
 const state = props.controller.state;
 let media: MediaQueryList | undefined;
-const updateMotion = () => props.controller.setReducedMotion(media?.matches ?? false);
-const visibility = () => { if (document.hidden) props.controller.cancel(); };
-const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && state.visible) void props.controller.returnHome(); };
+const updateMotion = () => props.controller.setReducedMotion?.(media?.matches ?? false);
+const visibility = () => { if (document.hidden) props.controller.cancel?.(); };
+const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && state.visible) void props.controller.returnHome?.(); };
 onMounted(() => {
   media = window.matchMedia('(prefers-reduced-motion: reduce)');
   updateMotion(); media.addEventListener('change', updateMotion);
@@ -22,7 +22,7 @@ onBeforeUnmount(() => {
   media?.removeEventListener('change', updateMotion);
   document.removeEventListener('visibilitychange', visibility);
   window.removeEventListener('keydown', escape);
-  props.controller.cancel();
+  props.controller.cancel?.();
 });
 
 </script>

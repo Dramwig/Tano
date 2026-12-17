@@ -89,10 +89,11 @@ async function bootGitFixture(options?: {
       abi: KERNEL_ABI_VERSION,
       origin: 'factory',
       domain: 'trusted',
-      provides: factoryCapabilityNames,
+      provides: [...factoryCapabilityNames, 'workspace.session'],
     },
     activate(ctx) {
       provideFactoryContributionCapabilities(ctx, registry);
+      ctx.provide('workspace.session', {});
     },
   });
 

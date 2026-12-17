@@ -5,6 +5,8 @@ import {
   createKernel,
   KERNEL_ABI_VERSION,
   type KernelModule,
+  type SandboxHost,
+  type SandboxedModulePackage,
 } from './index';
 
 function mod(
@@ -164,5 +166,126 @@ describe('W35-04 vetoable cascade deactivation', () => {
     expect(calls).toBe(2);
     expect(disposed).not.toHaveBeenCalled();
     expect(kernel.inspect().modules[0].state).toBe('active');
+  });
+
+  it('cascades blocking dependents to waiting when a sandbox provider crashes and recovers them on factory reload', async () => {
+    let providerHost!: SandboxHost;
+    const notices: Array<{ kind: string; id: string; message: string }> = [];
+    const events: string[] = [];
+    const crashFlushes: Array<{ ids: readonly string[]; reason: string }> = [];
+
+    const kernel = createKernel({
+      sandboxObserveMs: 0,
+      bootGuard: { read: () => [], setPending: () => {} },
+      onNotice: (notice) => notices.push(notice),
+      beforeDeactivate(ids, reason) {
+        crashFlushes.push({ ids: [...ids], reason });
+        // Even if a preflight hook tries to veto, a crash cascade cannot be vetoed and must still flush & tear down.
+        if (reason === 'crash') return { allow: false, reason: 'conflict preserved on disk' };
+        return { allow: true };
+      },
+      sandboxExecutor: {
+        start(pkg, host) {
+          providerHost = host;
+          events.push(`start:${pkg.manifest.id}`);
+          return {
+            ready: host.onCall({ kind: 'provide', name: 'cap.sb', methods: ['ping'] }).then(() => {}),
+            call: async () => 'pong',
+            ping: async () => {},
+            probe: async () => undefined,
+            terminate: () => {
+              events.push(`terminate:${pkg.manifest.id}`);
+            },
+          };
+        },
+      },
+    });
+
+    const factorySandboxProvider: SandboxedModulePackage = {
+      manifest: {
+        id: 'sb.provider',
+        version: '1.0.0',
+        abi: KERNEL_ABI_VERSION,
+        origin: 'factory',
+        domain: 'sandboxed',
+        provides: ['cap.sb'],
+      },
+      worker: '// factory sandbox provider',
+    };
+
+    await kernel.load(factorySandboxProvider);
+    await kernel.load(
+      mod('trusted.consumer', {
+        requires: [{ name: 'cap.sb' }],
+        provides: ['cap.mid'],
+        activate(ctx) {
+          events.push('activate:trusted.consumer');
+          ctx.provide('cap.mid', 'alive');
+          ctx.onDispose(() => {
+            events.push('dispose:trusted.consumer');
+          });
+        },
+      }),
+    );
+    await kernel.load(
+      mod('trusted.leaf', {
+        requires: [{ name: 'cap.mid' }],
+        activate(ctx) {
+          events.push('activate:trusted.leaf');
+          ctx.onDispose(() => {
+            events.push('dispose:trusted.leaf');
+          });
+        },
+      }),
+    );
+
+    events.length = 0;
+
+    // Simulate runtime crash of the sandbox provider
+    providerHost.onFailure(new Error('worker OOM'));
+
+    await vi.waitFor(() => {
+      expect(notices).toContainEqual({
+        kind: 'sandbox-failure',
+        id: 'sb.provider',
+        message: 'worker OOM',
+      });
+    });
+
+    // Crash cascade ran non-vetoable best-effort beforeDeactivate('crash') once for the entire affected closure
+    expect(crashFlushes).toEqual([
+      {
+        ids: ['trusted.leaf', 'trusted.consumer', 'sb.provider'],
+        reason: 'crash',
+      },
+    ]);
+
+    // Worker terminates on crash, then dependents are disposed in reverse topological order and returned to waiting
+    expect(events).toEqual([
+      'terminate:sb.provider',
+      'dispose:trusted.leaf',
+      'dispose:trusted.consumer',
+    ]);
+    expect(kernel.inspect().modules.find((m) => m.manifest.id === 'trusted.consumer')).toMatchObject({
+      state: 'waiting',
+      missing: ['cap.sb'],
+    });
+    expect(kernel.inspect().modules.find((m) => m.manifest.id === 'trusted.leaf')).toMatchObject({
+      state: 'waiting',
+      missing: ['cap.mid'],
+    });
+    expect(kernel.inspect().capabilities['cap.mid']).toBeUndefined();
+
+    // Reloading the crashed factory sandbox provider succeeds and wakes all waiting dependents
+    events.length = 0;
+    await kernel.load(factorySandboxProvider);
+    expect(events).toEqual([
+      'start:sb.provider',
+      'activate:trusted.consumer',
+      'activate:trusted.leaf',
+    ]);
+    expect(kernel.inspect().modules.find((m) => m.manifest.id === 'sb.provider')?.state).toBe('active');
+    expect(kernel.inspect().modules.find((m) => m.manifest.id === 'trusted.consumer')?.state).toBe('active');
+    expect(kernel.inspect().modules.find((m) => m.manifest.id === 'trusted.leaf')?.state).toBe('active');
   });
 });

@@ -1,0 +1,32 @@
+{
+  "name": "@tano.page/create-tano-app",
+  "version": "0.1.0",
+  "description": "Scaffold a standalone workbench application on @tano.page/* (ADR 0003)",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "create-tano-app": "./bin/create-tano-app.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "templates",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "sync:templates": "node src/sync-templates.mjs",
+    "prepack": "node src/sync-templates.mjs",
+    "test": "node --test src/scaffold.test.mjs"
+  },
+  "keywords": [
+    "tano",
+    "workbench",
+    "microkernel",
+    "scaffold",
+    "cli"
+  ]
+}

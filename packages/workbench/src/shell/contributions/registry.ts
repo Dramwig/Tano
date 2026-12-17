@@ -189,7 +189,7 @@ export function createWorkbenchContributionRegistry() {
     groupId: string,
     point: K,
     items: readonly WorkbenchContributions[K][],
-    options?: { keepUnavailable?: boolean },
+    options?: { keepUnavailable?: boolean; managedPreflight?: boolean },
   ): () => Promise<void> {
     if (!items.length) return async () => {};
     const existing = groups.value.find(entry => entry.id === groupId);
@@ -243,6 +243,10 @@ export function createWorkbenchContributionRegistry() {
             return Object.keys(remaining).length > 0 ? [{ ...entry, contributions: remaining }] : [];
           });
         };
+        if (options?.managedPreflight) {
+          remove();
+          return Promise.resolve();
+        }
         if (point === 'fileHandlers' && flushFileHandlers) {
           const flush = flushFileHandlers;
           withdrawing = Promise.resolve()
@@ -274,6 +278,12 @@ export function createWorkbenchContributionRegistry() {
       }
       return withdrawing;
     };
+  }
+
+  async function preflightFileHandlers(handlers: readonly FileHandlerContribution[]) {
+    if (handlers.length && await flushFileHandlers?.(handlers) === false) {
+      throw new Error('请先处理未保存的修改');
+    }
   }
 
   function setFileHandlerFlush(flush: FlushFileHandlers) {
@@ -325,7 +335,7 @@ export function createWorkbenchContributionRegistry() {
 
   return {
     entries, get, service, register, registerPreview, registerPoint, resolveTabView, resolveFileHandler, setFileHandlerFlush, setGroupOrder,
-    resolveResource, listBuffers, isBufferDirty, flushBuffers, describeBufferConflict, viewToolbarItems,
+    preflightFileHandlers, resolveResource, listBuffers, isBufferDirty, flushBuffers, describeBufferConflict, viewToolbarItems,
     unavailableTabOwner, unavailableFileOwner, rememberUnavailable, isGroupUnavailable,
     enableGroup: readonly(enableGroup), setEnableGroup,
   };
