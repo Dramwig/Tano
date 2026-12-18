@@ -18,6 +18,7 @@ import type {
   ReferenceTarget,
   Workspace,
 } from '@tano.page/protocol';
+import type { ContributionHints } from '@tano.page/protocol/contributions';
 import type { Component, ObjectDirective, Ref, ShallowRef } from 'vue';
 import type { AttachmentService } from '../contracts/attachments';
 import type {
@@ -36,9 +37,16 @@ export type {
   ResourceSchemeContribution,
 };
 
+/**
+ * A control or status scoped to the active view (`workbench.view-status`,
+ * `workbench.view-actions`). Entries with a `label` can be hidden by the user;
+ * a label-only entry names a control that another contribution renders.
+ * `order` sorts entries of the same kind; shells may ignore it.
+ */
 export interface ViewSlotContribution {
   readonly id: string;
-  readonly component: Component;
+  readonly component?: Component;
+  readonly label?: string;
   readonly order?: number;
   matches?(context: PaneContentContext): boolean;
 }
@@ -69,15 +77,21 @@ export interface PaneContentContext {
   file?: FileEntry;
 }
 
-export interface TabViewContribution {
+export interface ViewContribution {
   id: string;
   component: Component;
   tab?: Omit<WorkbenchViewTab, 'id'>;
+  /** Allow multiple open tabs matched by this view to retain independent instances keyed by `tabId`. */
+  multiInstance?: boolean;
+  /** Resolve dynamic tab metadata (title, icon, scope, detachability) for a matched `tabId`. */
+  resolveTab?(tabId: string): Omit<WorkbenchViewTab, 'id'> | undefined;
   matches?(context: PaneContentContext): boolean;
   lifetime?: 'cached' | 'open';
   auxiliaryTopbar?: boolean;
   auxiliaryTopbarMatches?(context: PaneContentContext): boolean;
   home?: boolean;
+  hints?: ContributionHints;
+  /** @deprecated Shell-specific hint; shells may ignore this. */
   topbar?: {
     hideBreadcrumb?: boolean;
     className?: string;
@@ -89,6 +103,9 @@ export interface TabViewContribution {
   extension?: WorkbenchView;
 }
 
+/** @deprecated Use `ViewContribution` (`workbench.views`). */
+export type TabViewContribution = ViewContribution;
+
 export interface FileHandlerContribution {
   id: string;
   component: Component;
@@ -97,7 +114,7 @@ export interface FileHandlerContribution {
   matches(context: PaneContentContext): boolean;
 }
 
-export interface NavigationItem {
+export interface NavigationContribution {
   id: string;
   label: string;
   component?: Component;
@@ -107,25 +124,34 @@ export interface NavigationItem {
   retainSidebar?: boolean;
   workspaceIcon?: Component;
   open?(): void;
+  hints?: ContributionHints;
 }
+
+/** @deprecated Use `NavigationContribution` (`workbench.navigation`). */
+export type NavigationItem = NavigationContribution;
 
 export type CommandContribution = (WorkbenchCommand | {
   id: string;
   resolve(context: WorkbenchCommandsDeps): WorkbenchCommand;
-}) & { placement?: 'file' | 'editor' | 'extension' };
+}) & { icon?: Component; placement?: 'file' | 'editor' | 'extension' | 'new-tab' };
 
 export interface CommandSource {
   id: string;
   setup(deps: WorkbenchCommandsDeps, pinia: Pinia, registry: WorkbenchContributionRegistry): Ref<WorkbenchCommand[]>;
 }
 
-export interface TopbarItem {
+export interface StatusContribution {
   id: string;
   label?: string;
   component?: Component;
+  /** @deprecated Layout position from 0.x `topbarItems`; use `viewStatusItems` or `viewActionItems`. */
   section?: 'leading' | 'trailing';
   matches?(context: PaneContentContext): boolean;
+  hints?: ContributionHints;
 }
+
+/** @deprecated Use `StatusContribution` (`workbench.status`). */
+export type TopbarItem = StatusContribution;
 
 export interface WorkbenchUpdatesService {
   id: 'updates';
@@ -458,28 +484,39 @@ export type WorkbenchServiceContribution =
   | WorkbenchCustomService;
 
 export interface WorkbenchContributions {
+  /** Intent-based view contributions (`workbench.views`, ADR 0007 S2). */
+  views: ViewContribution;
+  /** Intent-based navigation entry contributions (`workbench.navigation`, ADR 0007 S2). */
+  navigation: NavigationContribution;
+  /** Intent-based global status contributions (`workbench.status`, ADR 0007 S2). */
+  status: StatusContribution;
+  /** @deprecated Use `views` (`workbench.views`). */
   tabViews: TabViewContribution;
   fileHandlers: FileHandlerContribution;
   resources: ResourceSchemeContribution;
   buffers: BufferProviderContribution;
+  /** @deprecated Use `navigation` (`workbench.navigation`). */
   sidebarItems: NavigationItem;
+  /** @deprecated Use `navigation` (`workbench.navigation`, `hints: { priority: 'secondary' }`). */
   headerItems: NavigationItem;
+  /** @deprecated Use `status` for global status, `viewStatusItems` / `viewActionItems` for view-scoped controls. */
   topbarItems: TopbarItem;
-  /** General view toolbar slot (`workbench.view-toolbar`), superseding `documentToolItems`. */
+  /** @deprecated Merged into `viewActionItems` (`workbench.view-actions`). */
   viewToolbarItems: NavigationItem;
   /** General pane view status slot (`workbench.view-status`). */
   viewStatusItems: ViewSlotContribution;
-  /** General pane view action menu slot (`workbench.view-actions`). */
+  /** General pane view action slot (`workbench.view-actions`, absorbing `viewToolbarItems`). */
   viewActionItems: ViewSlotContribution;
   /** General agent tool contributions (`workbench.agent-tools`). */
   agentTools: AgentToolContribution | TrustedAssistantToolsProvider;
-  /** @deprecated Use `viewToolbarItems` (`workbench.view-toolbar`). */
+  /** @deprecated Merged into `viewActionItems` (`workbench.view-actions`). */
   documentToolItems: NavigationItem;
   commands: CommandContribution;
   commandSources: CommandSource;
   settingsPages: SettingsPage;
   settingSections: SettingsSectionDefinition;
   settings: TrustedSettingDefinition;
+  /** Shell-private layout regions (`shell.workbench.regions`, not part of neutral 1.0 API). */
   regions: { id: string; component: Component; isModalOpen?(): boolean };
   services: WorkbenchServiceContribution;
   uiTreeProviders: { id: string; create(deps: WorkbenchUiTreeBindingDeps): UiTreeSubtreeProvider };
@@ -512,6 +549,9 @@ export interface FactoryCapabilityEffects extends CapabilityEffects {
 }
 
 export interface FactoryCapabilityContext extends Omit<ModuleContext, 'provide'> {
+  /** Register mandatory asynchronous startup work before activate() returns.
+   * Rejection aborts activation and runs the already-registered disposer. */
+  waitUntilReady?(ready: Promise<void>): void;
   provide<T>(
     name: string,
     impl: CapabilityHandleFactory<T> | T,
@@ -553,7 +593,8 @@ export interface FactoryContributionDefinition<TStore = any> {
   provides?: readonly string[];
   /** Additional capability requirements (including optional sandbox services `tano.service.<id>.<name>`). */
   requires?: readonly (string | { readonly name: string; readonly optional?: boolean })[];
-  create(context: FactoryContributionContext<TStore>): WorkbenchContributionGroup['contributions'] | undefined;
+  /** The signal belongs to this activation only. Previews have no active lease. */
+  create(context: FactoryContributionContext<TStore>, signal?: AbortSignal): WorkbenchContributionGroup['contributions'] | undefined;
   activate?(
     context: FactoryContributionContext<TStore>,
     moduleCtx?: FactoryCapabilityContext,

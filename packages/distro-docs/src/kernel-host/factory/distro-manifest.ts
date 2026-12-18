@@ -5,6 +5,7 @@ import GraphToolbarHost from '../../objects/graph/GraphToolbarHost.vue';
 import {
   DISTRO_MANIFEST_VERSION,
   FACTORY_CAPABILITY_NAMES,
+  SHELL_WORKBENCH_REGIONS_CAPABILITY,
   distroEntryDomain,
   findDistroSandboxModule,
   getDefaultDistroManifest,
@@ -73,6 +74,7 @@ import {
 } from '@tano.page/workbench/kernel-host/factory/distro-overlay';
 import { version } from '../../../package.json';
 import { featureChannel } from '@tano.page/workbench/features';
+export { composeDocumentSuites, documentBaseModules } from './suites';
 import type {
   FactoryContributionDefinition,
 } from '@tano.page/workbench/shell/contributions/types';
@@ -125,6 +127,33 @@ function appearanceModule(
 }
 
 const cap = FACTORY_CAPABILITY_NAMES;
+const shellRegions = { name: SHELL_WORKBENCH_REGIONS_CAPABILITY, optional: true } as const;
+const planProviders = [
+  ['google', 'Google 日历'],
+  ['google-tasks', 'Google Tasks'],
+  ['outlook', 'Outlook 日历'],
+  ['microsoft', 'Microsoft To Do'],
+  ['caldav', 'CalDAV、飞书与 iCloud'],
+  ['ics', 'ICS 与 WebCal'],
+  ['ticktick', '滴答清单与 TickTick'],
+  ['todoist', 'Todoist'],
+] as const;
+
+function planProviderEntries(): DistroModuleEntry[] {
+  return planProviders.map(([key, title]) => {
+    const id = `tano.plans-provider-${key}` as const;
+    return {
+      id, name: title + ' 同步策略', description: '为已授权的计划连接提供读取策略，不能读取账号或事项。',
+      version: '1.0.0', origin: 'factory', domain: 'sandboxed',
+      enabledByDefault: false, order: 19, platforms: ['desktop'],
+      requires: [], provides: ['plans.provider.' + key],
+      sandboxLoader: createKernelDistroSandboxLoader({
+        id, origin: 'factory', expectedDigest: pinned(id),
+        loadPackage: () => import('../../plans/sync/adapters').then(m => m.loadPlanProvider(key)),
+      }),
+    };
+  });
+}
 
 export const tanoBaseDistroComposed: ComposedDistro = composeDistro(tanoBaseDistroManifest, []);
 
@@ -142,11 +171,14 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       requires: [
         cap.resources,
         cap.buffers,
-        cap.headerItems,
-        cap.topbarItems,
-        cap.regions,
+        cap.navigation,
+        cap.viewStatusItems,
+        shellRegions,
         cap.services,
         cap.uiTreeProviders,
+        cap.fileHandlers,
+        { name: 'workbench.collections', optional: true },
+        { name: 'collection.directory', optional: true },
       ],
       provides: [
         'workspace.session',
@@ -169,9 +201,8 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       requires: [
         'workspace.buffers',
         cap.fileHandlers,
-        cap.regions,
+        shellRegions,
         cap.services,
-        cap.viewToolbarItems,
         cap.viewStatusItems,
         cap.viewActionItems,
         cap.commandSources,
@@ -181,6 +212,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       ],
       provides: ['editor.input-rules'],
     },
+    ...planProviderEntries(),
     {
       id: 'tano.plans',
       groupId: 'plans',
@@ -191,17 +223,33 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       enabledByDefault: true,
       order: 20,
       requires: [
-        cap.tabViews,
-        cap.topbarItems,
-        cap.sidebarItems,
-        cap.regions,
+        cap.views,
+        cap.viewStatusItems,
+        cap.viewActionItems,
+        cap.navigation,
+        shellRegions,
         cap.services,
         cap.commands,
         cap.settingSections,
         cap.settings,
         { name: 'tano.service.periodic-notes.resolve', optional: true },
+        { name: 'objects.store', optional: true },
+        ...planProviders.map(([key]) => ({ name: 'plans.provider.' + key, optional: true })),
       ],
-      provides: ['plans.agenda'],
+      provides: ['plans.agenda', 'plans.calendar'],
+    },
+    {
+      id: 'tano.mail-rules',
+      name: '邮箱规则',
+      description: '提供邮箱筛选菜单及回复、转发格式。无需读取邮件。',
+      version: '1.0.0', origin: 'factory', domain: 'sandboxed',
+      enabledByDefault: true, order: 29, platforms: ['desktop'],
+      requires: [], provides: ['mail.rule'],
+      sandboxLoader: createKernelDistroSandboxLoader({
+        id: 'tano.mail-rules', origin: 'factory',
+        expectedDigest: pinned('tano.mail-rules'),
+        loadPackage: () => import('../../mail/rules').then(m => m.mailRules),
+      }),
     },
     {
       id: 'tano.mail',
@@ -213,7 +261,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       enabledByDefault: true,
       order: 30,
       platforms: ['desktop'],
-      requires: [cap.tabViews, cap.sidebarItems],
+      requires: [cap.views, cap.navigation, { name: 'plans.calendar', optional: true }, { name: 'mail.rule', optional: true }],
     },
     {
       id: 'tano.graph',
@@ -229,7 +277,44 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 40,
-      requires: ['workspace.file-navigation', cap.tabViews, cap.topbarItems, cap.headerItems, cap.commands],
+      requires: ['workspace.file-navigation', cap.views, cap.viewActionItems, cap.navigation, cap.commands],
+    },
+    {
+      id: 'tano.models', groupId: 'models', name: '模型连接',
+      description: '按会话授权的模型连接。重启不会恢复授权。',
+      origin: 'factory', domain: 'trusted', enabledByDefault: true, order: 45,
+      requires: [cap.commands], provides: ['models.providers', 'models.completion'],
+    },
+    {
+      id: 'tano.models-provider', name: '兼容模型目录',
+      description: '为已授权的模型目录和额度查询提供字段适配规则。不读取凭据或响应正文。',
+      version: '1.0.0', origin: 'factory', domain: 'sandboxed',
+      enabledByDefault: false, order: 45, platforms: ['desktop'],
+      requires: [], provides: ['models.provider'],
+      sandboxLoader: createKernelDistroSandboxLoader({
+        id: 'tano.models-provider', origin: 'factory', expectedDigest: pinned('tano.models-provider'),
+        loadPackage: () => import('../../assistant/distro/catalog-adapter').then(m => m.catalogAdapter),
+      }),
+    },
+    {
+      id: 'tano.models-extensions', groupId: 'models-extensions', name: '模型服务商',
+      description: '读取服务商模型目录、额度及经授权导入的配置。',
+      origin: 'factory', domain: 'trusted', enabledByDefault: true, order: 46,
+      requires: ['models.providers', { name: 'models.provider', optional: true }], provides: ['models.catalog'],
+    },
+    {
+      id: 'tano.session', groupId: 'session', name: '对话会话',
+      description: '为可替换的对话视图绑定当前会话。',
+      origin: 'factory', domain: 'trusted', enabledByDefault: true, order: 47,
+      requires: [{ name: 'models.completion', optional: true }, { name: 'agent.harness', optional: true }],
+      provides: ['assistant.session', 'assistant.conversation'],
+    },
+    {
+      id: 'tano.agent-harness', groupId: 'agent-harness', name: 'Agent 运行环境',
+      description: '管理后台任务与收件箱，停用时停止扫描并取消运行。',
+      origin: 'factory', domain: 'trusted', enabledByDefault: true, order: 48,
+      requires: ['models.completion', 'workbench.factory.commands', { name: 'models.gateway', optional: true }, cap.agentTools, { name: 'execution.runtime', optional: true }, { name: 'attachments.text', optional: true }],
+      provides: ['agent.inbox', 'agent.tasks'],
     },
     {
       id: 'tano.assistant',
@@ -240,8 +325,44 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 50,
-      requires: [cap.tabViews, cap.sidebarItems, cap.regions, cap.services, cap.commands],
-      provides: ['assistant.session', 'assistant.conversation'],
+      requires: [cap.views, cap.navigation, shellRegions, cap.services, cap.commands,
+        ...['ssh.hosts', 'assistant.session', 'assistant.conversation', 'agent.inbox', 'agent.tasks', 'models.catalog', 'models.providers', 'models.completion', 'attachments.text', 'suggestions.publish'].map(name => ({ name, optional: true }))],
+    },
+    {
+      id: 'tano.agent-gateway',
+      groupId: 'agent-gateway',
+      name: '外部 Agent 网关',
+      description: '允许已授权的本机 MCP 客户端连接当前工作台。关闭后释放活体桥端口，离线 MCP 不受影响。',
+      origin: 'factory',
+      domain: 'trusted',
+      enabledByDefault: true,
+      order: 52,
+      platforms: ['desktop'],
+      requires: [cap.agentTools, { name: 'workspace.session', optional: true }],
+      provides: ['agent.gateway'],
+    },
+    {
+      id: 'tano.model-gateway',
+      groupId: 'model-gateway',
+      name: '本地模型网关',
+      description: '向已授权的本机客户端提供推理端口，停用时释放监听。',
+      origin: 'factory', domain: 'trusted', enabledByDefault: false, order: 53,
+      platforms: ['desktop'], feature: 'modelGateway',
+      requires: ['models.providers', 'models.completion', cap.commands],
+      provides: ['models.gateway', 'models.gateway.admin'],
+    },
+    {
+      id: 'tano.model-gateway-panel',
+      name: '模型网关面板',
+      description: '查看本机网关、上游和客户端的脱敏状态与用量。',
+      version: '1.0.0', origin: 'factory', domain: 'sandboxed',
+      enabledByDefault: false, order: 54, platforms: ['desktop'], feature: 'modelGateway',
+      requires: [{ name: 'workbench.views', optional: true }, { name: 'models.gateway.admin', optional: true }],
+      sandboxLoader: createKernelDistroSandboxLoader({
+        id: 'tano.model-gateway-panel', origin: 'factory',
+        expectedDigest: pinned('tano.model-gateway-panel'),
+        loadPackage: () => import('../../model-gateway/panel').then(m => m.gatewayPanel),
+      }),
     },
     {
       id: 'tano.templates',
@@ -264,7 +385,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 60,
-      requires: [cap.tabViews, cap.sidebarItems, cap.regions, cap.services, cap.commands, cap.uiTreeProviders],
+      requires: [cap.views, cap.navigation, shellRegions, cap.services, cap.commands, cap.uiTreeProviders, { name: 'objects.store', optional: true }],
     },
     {
       id: 'tano.data-tables',
@@ -275,21 +396,25 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 70,
-      requires: ['workspace.file-handlers', cap.fileHandlers, cap.topbarItems, cap.commands, cap.uiTreeProviders],
+      requires: ['workspace.file-handlers', cap.fileHandlers, cap.viewActionItems, cap.commands, cap.uiTreeProviders, shellRegions],
       provides: ['data-tables.query', 'data-tables.list'],
     },
     {
       id: 'tano.folder-home',
       groupId: 'folder-home',
-      preview: { handlerId: 'folder-home', tabPrefix: 'directory:', renderWhileLoading: true },
-      activation: 'on-demand',
       name: '文件夹首页',
       description: '为文件夹提供 README / _index 首页视图。',
       origin: 'factory',
-      domain: 'trusted',
+      domain: 'sandboxed',
+      version: '1.0.0',
       enabledByDefault: true,
       order: 80,
-      requires: ['workspace.file-handlers', cap.fileHandlers],
+      requires: [{ name: 'workbench.collections', optional: true }],
+      provides: ['collection.directory'],
+      sandboxLoader: createKernelDistroSandboxLoader({
+        id: 'tano.folder-home', origin: 'factory', expectedDigest: pinned('tano.folder-home'),
+        loadPackage: () => import('../../files/folder-home').then(m => m.folderHome),
+      }),
     },
     {
       id: 'tano.attachments',
@@ -303,6 +428,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       enabledByDefault: true,
       order: 90,
       requires: ['workspace.file-handlers', cap.fileHandlers],
+      provides: ['attachments.text'],
     },
     {
       id: 'tano.objects',
@@ -313,7 +439,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 100,
-      requires: ['workspace.session', cap.regions],
+      requires: ['workspace.session', shellRegions],
       provides: ['objects.store'],
     },
     {
@@ -326,8 +452,36 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       enabledByDefault: true,
       order: 110,
       platforms: ['desktop'],
-      requires: [cap.topbarItems, cap.regions, cap.commands],
+      requires: [cap.status, shellRegions, cap.commands],
       provides: ['ssh.hosts'],
+    },
+    {
+      id: 'tano.terminal',
+      groupId: 'terminal',
+      name: '集成终端',
+      description: '桌面端多标签页交互式本地命令行终端。',
+      origin: 'factory',
+      domain: 'trusted',
+      enabledByDefault: true,
+      order: 111,
+      platforms: ['desktop'],
+      feature: 'terminalTabs',
+      requires: [cap.resources, cap.views, cap.commands, cap.agentTools, { name: 'workspace.session', optional: true }],
+      provides: ['terminal.sessions'],
+    },
+    {
+      id: 'tano.browser',
+      groupId: 'browser',
+      name: '内置浏览器',
+      description: '桌面端基于原生子 Webview 的多标签页网页浏览视图。',
+      origin: 'factory',
+      domain: 'trusted',
+      enabledByDefault: true,
+      order: 112,
+      platforms: ['desktop'],
+      feature: 'browserTabs',
+      requires: [cap.resources, cap.views, cap.commands, cap.agentTools],
+      provides: ['browser.tabs'],
     },
     {
       id: 'tano.execution',
@@ -360,7 +514,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       order: 115,
       platforms: ['desktop'],
       localWorkspaceOnly: true,
-      requires: ['workspace.session', cap.topbarItems, cap.regions, cap.commands, cap.uiTreeProviders],
+      requires: ['workspace.session', cap.status, shellRegions, cap.commands, cap.uiTreeProviders],
       provides: ['git.query', 'sync.backend'],
     },
     {
@@ -373,7 +527,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       enabledByDefault: true,
       order: 120,
       platforms: ['desktop'],
-      requires: [cap.regions, cap.services, cap.commands],
+      requires: [shellRegions, cap.services, cap.commands],
     },
     {
       id: 'tano.suggestions',
@@ -384,7 +538,8 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       domain: 'trusted',
       enabledByDefault: true,
       order: 130,
-      requires: ['workspace.buffers', cap.services, cap.topbarItems],
+      requires: ['workspace.buffers', cap.services, cap.viewActionItems],
+      provides: ['suggestions.publish'],
     },
     {
       id: 'tano.import',
@@ -397,7 +552,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       order: 135,
       requires: [
         'workspace.file-navigation',
-        cap.regions,
+        shellRegions,
         cap.commands,
         cap.services,
         { name: 'tano.service.typeset.format', optional: true },
@@ -415,7 +570,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       enabledByDefault: true,
       order: 138,
       platforms: ['desktop'],
-      requires: [cap.regions, cap.commands],
+      requires: [shellRegions, cap.commands],
     },
 
     // ---- Factory Sandboxed Modules ----
@@ -799,13 +954,13 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       id: 'agent.chat',
       name: '可改写对话界面',
       description: '沙箱域出厂对话视图种子，可按需启用并由 Agent 读取、改写与热替换。',
-      version: '1.0.0',
+      version: '1.0.1',
       origin: 'factory',
       domain: 'sandboxed',
       enabledByDefault: false,
       order: 170,
       platforms: ['desktop', 'web'],
-      requires: ['assistant.session', 'assistant.conversation'],
+      requires: [{ name: 'assistant.session', optional: true }, { name: 'assistant.conversation', optional: true }],
       sandboxLoader: createKernelDistroSandboxLoader({
         id: 'agent.chat',
         origin: 'factory',
@@ -900,22 +1055,35 @@ export const tanoFactoryModuleLoaders: Readonly<
     import('../../mail/distro/contribution').then((m) => m.mailContribution),
   'tano.graph': () =>
     import('../../objects/graph/contribution').then((m) => m.graphContribution),
+  'tano.models': () => import('../../assistant/distro/models').then(m => m.modelsContribution),
+  'tano.models-extensions': () => import('../../assistant/distro/extensions').then(m => m.extensionsContribution),
+  'tano.session': () => import('../../assistant/distro/session').then(m => m.sessionContribution),
+  'tano.agent-harness': () => import('../../assistant/distro/harness').then(m => m.harnessContribution),
   'tano.assistant': () =>
     import('../../assistant/distro/contribution').then((m) => m.assistantContribution),
+  'tano.agent-gateway': () =>
+    import('../../assistant/distro/agent-gateway').then((m) => m.agentGatewayContribution),
+  'tano.model-gateway': () =>
+    import('../../model-gateway').then(m => m.modelGatewayContribution),
   'tano.templates': () =>
     import('../../templates/contribution').then((m) => m.templatesContribution),
   'tano.plugins': () =>
     import('../../plugins/distro/contribution').then((m) => m.pluginsContribution),
   'tano.data-tables': () =>
     import('../../data-tables/contribution').then((m) => m.dataTablesContribution),
-  'tano.folder-home': () =>
-    import('@tano.page/workspace/files/folder-home/contribution').then((m) => m.folderHomeContribution),
   'tano.attachments': () =>
-    import('../../files/preview/contribution').then((m) => m.attachmentsContribution),
+    import('../../files/preview/contribution').then((m) => m.createAttachmentsContribution(
+      () => import('../../office-preview/components/OfficePreview.vue').then(m => m.default),
+      async (bytes, filename) => (await import('../../office-preview/text')).extractOfficeOrPdfText(bytes, filename),
+    )),
   'tano.objects': () =>
     import('../../objects/distro/contribution').then((m) => m.objectsContribution),
   'tano.ssh': () =>
     import('../../ssh/distro/contribution').then((m) => m.sshContribution),
+  'tano.terminal': () =>
+    import('../../terminal/distro/contribution').then((m) => m.terminalContribution),
+  'tano.browser': () =>
+    import('../../browser/distro/contribution').then((m) => m.browserContribution),
   'tano.execution': () =>
     import('../../execution/contribution').then((m) => m.executionContribution),
   'tano.git': () =>

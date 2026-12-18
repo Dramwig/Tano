@@ -106,6 +106,7 @@ export interface WorkbenchViewsStorePort extends WorkbenchCalendarStorePort {
   readonly pluginSettingsRequest?: { readonly key: string; readonly sequence: number };
   registerViews(views: readonly { id: string }[], options?: { preserveOpen?: boolean }): void;
   openViewTab(id: string): void;
+  openResourceTab?(uri: string): void;
 }
 
 export interface WorkbenchHistoryStorePort {

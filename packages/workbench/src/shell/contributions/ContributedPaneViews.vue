@@ -23,11 +23,21 @@ const view = computed(() => registry.resolveTabView(context.value));
 const disabled = computed(() => view.value ? undefined : registry.unavailableTabOwner(context.value));
 const viewProps = computed(() => view.value?.extension
   ? { actions: shell?.viewActions[view.value.id] }
-  : { pane: props.pane, tab: props.tab, active: props.active, isAuxiliaryWindow: props.isAuxiliaryWindow },
+  : { pane: props.pane, tabId: props.pane.activeId, tab: props.tab, active: props.active, isAuxiliaryWindow: props.isAuxiliaryWindow },
 );
 const retainedViews = computed(() =>
-  registry.entries('tabViews').filter(item => item.lifetime && props.pane.tabs.includes(item.id)),
+  registry.entries('views').filter(item => item.lifetime && !item.multiInstance && props.pane.tabs.includes(item.id)),
 );
+const retainedMultiInstances = computed(() => {
+  const multiViews = registry.entries('views').filter(item => item.lifetime && item.multiInstance);
+  if (!multiViews.length) return [];
+  const instances: { view: (typeof multiViews)[number]; tabId: string }[] = [];
+  for (const tabId of props.pane.tabs) {
+    const matched = multiViews.find(item => item.id === tabId || item.matches?.({ tabId }));
+    if (matched) instances.push({ view: matched, tabId });
+  }
+  return instances;
+});
 </script>
 
 <template>
@@ -38,6 +48,7 @@ const retainedViews = computed(() =>
         :is="item.component"
         v-if="view === item"
         :pane="pane"
+        :tab-id="item.id"
         :tab="tab"
         :active="active"
         :is-auxiliary-window="isAuxiliaryWindow"
@@ -48,13 +59,36 @@ const retainedViews = computed(() =>
       :is="item.component"
       v-show="view === item"
       :pane="pane"
+      :tab-id="item.id"
+      :is-auxiliary-window="isAuxiliaryWindow"
+    />
+  </template>
+  <template v-for="entry in retainedMultiInstances" :key="entry.tabId">
+    <KeepAlive v-if="entry.view.lifetime === 'cached'">
+      <component
+        :is="entry.view.component"
+        v-if="pane.activeId === entry.tabId"
+        :pane="pane"
+        :tab-id="entry.tabId"
+        :tab="tab"
+        :active="active"
+        :is-auxiliary-window="isAuxiliaryWindow"
+      />
+    </KeepAlive>
+    <component
+      v-else
+      :is="entry.view.component"
+      v-show="pane.activeId === entry.tabId"
+      :pane="pane"
+      :tab-id="entry.tabId"
+      :tab="pane.activeId === entry.tabId ? tab : undefined"
       :is-auxiliary-window="isAuxiliaryWindow"
     />
   </template>
   <component
     v-if="view && !view.lifetime"
     :is="view.component"
-    :key="view.id"
+    :key="view.multiInstance ? pane.activeId : view.id"
     v-bind="viewProps"
   />
 </template>

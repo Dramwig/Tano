@@ -5,7 +5,8 @@ const { window, document } = useWindowContext();
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../i18n/i18n';
 import { vEnterStagger } from '../../shell/layout/enter-stagger';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue';
+import { getActivePinia } from 'pinia';
 import {
   ArrowDown,
   ArrowUp,
@@ -19,11 +20,15 @@ import {
 import { basename, isMarkdown, isDataTableFilePath, isWorkspaceInternalPath } from '@tano.page/protocol';
 import type { FileEntry } from '@tano.page/protocol';
 import { useWorkbenchStore, type NewTabPickerStorePort } from '../../shell/contracts/workbench-store';
+import { useWorkbenchContributions } from '../../shell/contributions/registry';
+import type { WorkbenchCommand } from '../../shell/navigation/command-palette';
 import { tableFileId } from '../../shell/navigation/view-tabs';
 
 const props = withDefaults(defineProps<{ dataTables?: boolean }>(), { dataTables: true });
 const emit = defineEmits<{ close: []; 'new-document': []; 'new-table': [] }>();
 const store = useWorkbenchStore<NewTabPickerStorePort>();
+const activePinia = getActivePinia();
+const contributions = activePinia ? useWorkbenchContributions(activePinia) : undefined;
 const query = ref('');
 const input = ref<HTMLInputElement>();
 const list = ref<HTMLElement>();
@@ -52,7 +57,42 @@ const matches = computed(() => {
         a.path.localeCompare(b.path, 'zh-CN'),
     );
 });
-type Choice = { id: string; label: string; group: string; file?: FileEntry };
+type Choice = {
+  id: string;
+  label: string;
+  group: string;
+  file?: FileEntry;
+  icon?: Component;
+  run?: () => void | Promise<void>;
+};
+const contributedNewTabActions = computed<Choice[]>(() => {
+  if (!contributions) return [];
+  const terms = query.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  return contributions
+    .entries('commands')
+    .filter((entry): entry is WorkbenchCommand & { placement: 'new-tab'; icon?: Component } =>
+      entry.placement === 'new-tab' && 'run' in entry && typeof entry.run === 'function',
+    )
+    .filter((entry) => entry.available !== false)
+    .filter((entry) => {
+      if (!terms.length) return true;
+      const haystack = `${entry.label} ${entry.keywords ?? ''}`.toLocaleLowerCase();
+      return terms.every((term) => haystack.includes(term));
+    })
+    .map((entry) => ({
+      id: `cmd:${entry.id}`,
+      label: entry.label,
+      group: '',
+      icon: entry.icon,
+      run: async () => {
+        // DOM events can arrive after withdrawal and before Vue patches the list.
+        if (entry.available === false || !contributions.entries('commands').includes(entry)) {
+          throw new Error(t('命令已不可用'));
+        }
+        await entry.run();
+      },
+    }));
+});
 const choices = computed<Choice[]>(() => [
   ...(!store.workspace?.readOnly
     ? [
@@ -60,6 +100,7 @@ const choices = computed<Choice[]>(() => [
         ...(props.dataTables ? [{ id: 'create-table', get label() { return t('新建数据表'); }, group: '' }] : []),
       ]
     : []),
+  ...contributedNewTabActions.value,
   ...matches.value.slice(0, 60).map((file) => ({
     id: `file-${file.id}`,
     label: title(file.path),
@@ -87,6 +128,19 @@ onBeforeUnmount(() => {
 
 async function choose(choice: Choice) {
   if (opening.value || store.busy) return;
+  if (choice.run) {
+    opening.value = true;
+    error.value = '';
+    try {
+      await choice.run();
+      emit('close');
+    } catch (cause) {
+      error.value = cause instanceof Error ? cause.message : String(cause);
+    } finally {
+      opening.value = false;
+    }
+    return;
+  }
   if (!choice.file) {
     if (choice.id === 'create-table') emit('new-table');
     else emit('new-document');
@@ -200,11 +254,13 @@ async function onSearchKeydown(event: KeyboardEvent) {
             >
               <component
                 :is="
-                  choice.id === 'create-table' || (choice.file && isDataTableFilePath(choice.file.path))
-                    ? Table2
-                    : choice.file
-                      ? FileText
-                      : FilePlus2
+                  choice.icon
+                    ? choice.icon
+                    : choice.id === 'create-table' || (choice.file && isDataTableFilePath(choice.file.path))
+                      ? Table2
+                      : choice.file
+                        ? FileText
+                        : FilePlus2
                 "
                 :size="16"
                 :stroke-width="1.7"

@@ -8,6 +8,7 @@ import {
   type RecentWorkspace,
   type Workspace,
 } from '@tano.page/protocol';
+import { createSuggestionTransactions } from '../workspace/suggestions/transactions';
 import { createWorkspaceAssistantHost } from '@tano.page/workbench/stores/ports/workspace-assistant-port';
 import { createWorkspaceDataTableHost } from '@tano.page/workbench/stores/ports/workspace-data-table-port';
 import { useDocumentIndex } from '../documents/document-index';
@@ -518,7 +519,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       plugins.pluginStorageUsage(workspace.value?.id ?? '', id),
     pluginRepositoryAvailable: !!runtime.plugins?.repository?.usage,
     pluginCatalogSource: runtime.plugins?.catalog?.source ?? '',
-    pluginConnectionStorageLabel: runtime.plugins?.connections?.storageLabel ?? '',
+    pluginConnectionStorageLabel: plugins.pluginConnectionStorageLabel,
     startPluginOAuth: plugins.startPluginOAuth,
     loadPluginConnections: plugins.loadPluginConnections,
     savePluginConnection: plugins.savePluginConnection,
@@ -648,6 +649,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     pluginHomeTabView: plugins.pluginHomeTabView,
     pluginNewTabView: plugins.pluginNewTabView,
     openViewTab: tabsLayout.openViewTab,
+    openResourceTab: tabsLayout.openResourceTab,
     readGraphDocument: docIO.readGraphDocument,
     assistantSnapshot: assistantBridge.assistantSnapshot,
     assistantSearch: assistantBridge.assistantSearch,
@@ -657,9 +659,10 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     assistantTaskQuery: assistantBridge.assistantTaskQuery,
     assistantEpoch: assistantBridge.assistantEpoch,
     reviewAssistantProposal: assistantBridge.reviewAssistantProposal,
-    readDocumentSuggestions: assistantBridge.readDocumentSuggestions,
-    writeDocumentSuggestions: assistantBridge.writeDocumentSuggestions,
-    acceptDocumentSuggestion: assistantBridge.acceptDocumentSuggestion,
+    ...createSuggestionTransactions({
+      adapter, workspace, fileRegistry, documentIndex, serial, writable, activity,
+      assistantEpoch: assistantBridge.assistantEpoch,
+    }),
     setSuggestionPersistence: assistantBridge.setSuggestionPersistence,
     edit: docIO.edit,
     editDocument: docIO.editDocument,

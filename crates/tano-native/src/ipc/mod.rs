@@ -13,8 +13,10 @@ use tano_host::{CommandModule, HostBuilder};
 #[cfg(feature = "plans")]
 use crate::personal_plans;
 
-#[cfg(all(desktop, feature = "assistant"))]
+#[cfg(all(desktop, any(feature = "models-extensions", feature = "agent-harness")))]
 use crate::assistant;
+#[cfg(all(desktop, feature = "browser"))]
+use crate::browser;
 #[cfg(all(desktop, feature = "execution"))]
 use crate::execution;
 #[cfg(all(desktop, feature = "import"))]
@@ -25,6 +27,8 @@ use crate::mail;
 use crate::plan_connections;
 #[cfg(all(desktop, feature = "ssh"))]
 use crate::ssh;
+#[cfg(all(desktop, feature = "terminal"))]
+use crate::terminal;
 #[cfg(all(desktop, feature = "plugins"))]
 use crate::{plugin_connections, plugin_native, plugin_oauth};
 #[cfg(all(desktop, feature = "git"))]
@@ -112,8 +116,84 @@ const EXECUTION_COMMANDS: &[&str] = &[
     "execution_read_artifact",
 ];
 
+#[cfg(all(desktop, feature = "terminal"))]
+const TERMINAL_COMMANDS: &[&str] = &[
+    "terminal_spawn",
+    "terminal_write",
+    "terminal_resize",
+    "terminal_kill",
+    "terminal_list",
+];
+
+#[cfg(all(desktop, feature = "browser"))]
+const BROWSER_COMMANDS: &[&str] = &[
+    "browser_open",
+    "browser_navigate",
+    "browser_set_bounds",
+    "browser_reload",
+    "browser_history",
+    "browser_close",
+    "browser_list",
+];
+
 /// Register all Cargo-enabled `tano-native` command modules into `tano-host`.
 pub(crate) fn register_modules(mut builder: HostBuilder) -> HostBuilder {
+    #[cfg(all(desktop, feature = "model-gateway"))]
+    {
+        const COMMANDS: &[&str] = &[
+            "model_gateway_configure",
+            "model_gateway_complete",
+            "model_gateway_client_config",
+            "model_gateway_start",
+            "model_gateway_stop",
+            "model_gateway_status",
+            "model_gateway_issue_client",
+            "model_gateway_revoke_client",
+            "model_gateway_revoke_connection",
+        ];
+        builder = builder.register_module(CommandModule {
+            id: "native.model-gateway",
+            capabilities: &["native.model-gateway"],
+            commands: COMMANDS,
+            matcher: |cmd| COMMANDS.contains(&cmd),
+            handler: tauri::generate_handler![
+                crate::model_gateway::model_gateway_configure,
+                crate::model_gateway::model_gateway_complete,
+                crate::model_gateway::model_gateway_client_config,
+                crate::model_gateway::model_gateway_start,
+                crate::model_gateway::model_gateway_stop,
+                crate::model_gateway::model_gateway_status,
+                crate::model_gateway::model_gateway_issue_client,
+                crate::model_gateway::model_gateway_revoke_client,
+                crate::model_gateway::model_gateway_revoke_connection,
+            ],
+        });
+    }
+    #[cfg(all(desktop, feature = "models"))]
+    {
+        builder = builder.register_module(CommandModule {
+            id: "native.models",
+            capabilities: &["native.models"],
+            commands: &[
+                "models_authorize",
+                "models_forget",
+                "models_cancel",
+                "models_complete",
+            ],
+            matcher: |cmd| {
+                matches!(
+                    cmd,
+                    "models_authorize" | "models_forget" | "models_cancel" | "models_complete"
+                )
+            },
+            handler: tauri::generate_handler![
+                crate::models::models_authorize,
+                crate::models::models_forget,
+                crate::models::models_cancel,
+                crate::models::models_complete,
+            ],
+        });
+    }
     #[cfg(all(desktop, feature = "git"))]
     {
         builder = builder.register_module(CommandModule {
@@ -164,78 +244,50 @@ pub(crate) fn register_modules(mut builder: HostBuilder) -> HostBuilder {
         });
     }
 
-    #[cfg(all(desktop, feature = "live-bridge"))]
+    #[cfg(all(desktop, feature = "agent-gateway"))]
     {
         builder = builder.register_module(CommandModule {
             id: "native.live-bridge",
             capabilities: &["native.live-bridge"],
             commands: &[
                 "live_bridge_respond",
+                "live_bridge_take",
                 "live_bridge_status",
-                "live_bridge_set_enabled",
                 "live_bridge_malleable_read",
                 "live_bridge_malleable_write",
             ],
             matcher: |cmd| cmd.starts_with("live_bridge_"),
             handler: tauri::generate_handler![
                 crate::live_bridge::live_bridge_respond,
+                crate::live_bridge::live_bridge_take,
                 crate::live_bridge::live_bridge_status,
-                crate::live_bridge::live_bridge_set_enabled,
                 crate::live_bridge::live_bridge_malleable_read,
                 crate::live_bridge::live_bridge_malleable_write,
             ],
         });
     }
 
-    #[cfg(all(desktop, feature = "assistant"))]
+    #[cfg(all(desktop, feature = "models-extensions"))]
     {
+        const MODELS_EXTENSIONS_COMMANDS: &[&str] = &[
+            "assistant_protocol_version",
+            "assistant_connections",
+            "assistant_connection_key",
+            "assistant_cc_switch_scan",
+            "assistant_cc_switch_import",
+            "assistant_quota",
+            "assistant_quota_save",
+            "assistant_models",
+            "assistant_transcribe",
+            "assistant_connection_save",
+            "assistant_connection_remove",
+            "assistant_catalog_cancel",
+        ];
         builder = builder.register_module(CommandModule {
-            id: "native.assistant",
-            capabilities: &["native.assistant", "native.coding", "native.mcp-client"],
-            commands: &[
-                "assistant_protocol_version",
-                "assistant_connections",
-                "assistant_connection_key",
-                "assistant_cc_switch_scan",
-                "assistant_cc_switch_import",
-                "assistant_quota",
-                "assistant_quota_save",
-                "assistant_models",
-                "assistant_transcribe",
-                "assistant_connection_save",
-                "assistant_connection_remove",
-                "assistant_request",
-                "assistant_cancel",
-                "assistant_sessions_load",
-                "assistant_inbox_load",
-                "assistant_inbox_save",
-                "assistant_session_save",
-                "assistant_session_delete",
-                "assistant_external_sessions",
-                "assistant_external_result",
-                "assistant_code_read",
-                "assistant_code_edit",
-                "assistant_code_write",
-                "assistant_code_find",
-                "assistant_code_grep",
-                "assistant_code_project_rules",
-                "assistant_shell_exec",
-                "assistant_shell_task",
-                "assistant_code_rollback",
-                "assistant_lsp_diagnostics",
-                "assistant_pty_spawn",
-                "assistant_pty_write",
-                "assistant_pty_resize",
-                "assistant_pty_read",
-                "assistant_pty_list",
-                "assistant_pty_kill",
-                "assistant_mcp_servers_list",
-                "assistant_mcp_tool_call",
-                "assistant_web_fetch",
-                "assistant_skills_list",
-                "assistant_skill_read",
-            ],
-            matcher: |cmd| cmd.starts_with("assistant_"),
+            id: "native.models-extensions",
+            capabilities: &["native.models-extensions"],
+            commands: MODELS_EXTENSIONS_COMMANDS,
+            matcher: |cmd| MODELS_EXTENSIONS_COMMANDS.contains(&cmd),
             handler: tauri::generate_handler![
                 assistant::assistant_protocol_version,
                 assistant::assistant_connections,
@@ -248,6 +300,53 @@ pub(crate) fn register_modules(mut builder: HostBuilder) -> HostBuilder {
                 assistant::assistant_transcribe,
                 assistant::assistant_connection_save,
                 assistant::assistant_connection_remove,
+                assistant::assistant_catalog_cancel,
+            ],
+        });
+    }
+
+    #[cfg(all(desktop, feature = "agent-harness"))]
+    {
+        const AGENT_HARNESS_COMMANDS: &[&str] = &[
+            "assistant_request",
+            "assistant_cancel",
+            "assistant_sessions_load",
+            "assistant_inbox_load",
+            "assistant_inbox_save",
+            "assistant_session_save",
+            "assistant_session_delete",
+            "assistant_external_sessions",
+            "assistant_external_result",
+            "assistant_code_read",
+            "assistant_code_edit",
+            "assistant_code_write",
+            "assistant_code_find",
+            "assistant_code_grep",
+            "assistant_code_project_rules",
+            "assistant_shell_exec",
+            "assistant_shell_task",
+            "assistant_code_rollback",
+            "assistant_lsp_diagnostics",
+            "assistant_pty_spawn",
+            "assistant_pty_write",
+            "assistant_pty_resize",
+            "assistant_pty_read",
+            "assistant_pty_list",
+            "assistant_pty_kill",
+            "assistant_mcp_servers_list",
+            "assistant_mcp_tool_call",
+            "assistant_web_fetch",
+            "assistant_skills_list",
+            "assistant_skill_read",
+            "assistant_cli_models",
+            "assistant_harness_protocol_version",
+        ];
+        builder = builder.register_module(CommandModule {
+            id: "native.agent-harness",
+            capabilities: &["native.agent-harness", "native.coding", "native.mcp-client"],
+            commands: AGENT_HARNESS_COMMANDS,
+            matcher: |cmd| AGENT_HARNESS_COMMANDS.contains(&cmd),
+            handler: tauri::generate_handler![
                 assistant::assistant_request,
                 assistant::assistant_cancel,
                 assistant::assistant_sessions_load,
@@ -278,6 +377,8 @@ pub(crate) fn register_modules(mut builder: HostBuilder) -> HostBuilder {
                 assistant::web::assistant_web_fetch,
                 assistant::skills::assistant_skills_list,
                 assistant::skills::assistant_skill_read,
+                assistant::assistant_cli_models,
+                assistant::assistant_harness_protocol_version,
             ],
         });
     }
@@ -288,6 +389,7 @@ pub(crate) fn register_modules(mut builder: HostBuilder) -> HostBuilder {
             id: "native.ssh",
             capabilities: &["native.ssh"],
             commands: &[
+                "ssh_open_workspace",
                 "ssh_hosts_list",
                 "ssh_host_save",
                 "ssh_quick_connect_parse",
@@ -310,6 +412,7 @@ pub(crate) fn register_modules(mut builder: HostBuilder) -> HostBuilder {
             ],
             matcher: |cmd| cmd.starts_with("ssh_"),
             handler: tauri::generate_handler![
+                ssh::ssh_open_workspace,
                 ssh::ssh_hosts_list,
                 ssh::ssh_host_save,
                 ssh::ssh_quick_connect_parse,
@@ -514,6 +617,42 @@ pub(crate) fn register_modules(mut builder: HostBuilder) -> HostBuilder {
                 execution::execution_logs,
                 execution::execution_cancel,
                 execution::execution_read_artifact,
+            ],
+        });
+    }
+
+    #[cfg(all(desktop, feature = "terminal"))]
+    {
+        builder = builder.register_module(CommandModule {
+            id: "native.terminal",
+            capabilities: &["native.terminal"],
+            commands: TERMINAL_COMMANDS,
+            matcher: |cmd| TERMINAL_COMMANDS.contains(&cmd),
+            handler: tauri::generate_handler![
+                terminal::terminal_spawn,
+                terminal::terminal_write,
+                terminal::terminal_resize,
+                terminal::terminal_kill,
+                terminal::terminal_list,
+            ],
+        });
+    }
+
+    #[cfg(all(desktop, feature = "browser"))]
+    {
+        builder = builder.register_module(CommandModule {
+            id: "native.browser",
+            capabilities: &["native.browser"],
+            commands: BROWSER_COMMANDS,
+            matcher: |cmd| BROWSER_COMMANDS.contains(&cmd),
+            handler: tauri::generate_handler![
+                browser::browser_open,
+                browser::browser_navigate,
+                browser::browser_set_bounds,
+                browser::browser_reload,
+                browser::browser_history,
+                browser::browser_close,
+                browser::browser_list,
             ],
         });
     }
