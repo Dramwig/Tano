@@ -12,7 +12,7 @@ export declare const DocumentComments: abstract new () => {
   assistantReply(kind: CommentKind, threadId: string, body: string): Promise<void>;
 };
 
-export const MobileRecycle = defineAsyncComponent(() => import('./components/MobileRecycle.vue'));
+export const MobileRecycle = defineAsyncComponent(() => import('../shells/workbench/components/MobileRecycle.vue'));
 const settingsPanelEntry = preloadableAsyncComponent(
   () => import('../settings/components/SettingsPanel.vue'),
 );

@@ -2,7 +2,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, type ComputedRef, type Ref }
 import { nativeInvoke as invoke } from '../../platform/native-bridge';
 import type { DocumentTab } from '../../shell/contracts/workbench-session';
 import type { DesktopTabMenuStorePort } from '../../shell/contracts/workbench-store';
-import type { useWindowContext } from '../../windows/context';
+import type { useWindowContext } from '../../shells/workbench/windows/context';
 
 export type DesktopTabContextAction =
   | 'split-right'

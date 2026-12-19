@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useWindowContext } from '../../windows/context';
+import { useWindowContext } from '../../shells/workbench/windows/context';
 const { window, document } = useWindowContext();
 
 import { isNode } from '@tano.page/editor/dom-realm';

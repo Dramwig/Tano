@@ -2,7 +2,7 @@
 import { defineComponent, h, watch } from 'vue';
 import type { DocumentTab } from '../../shell/contracts/workbench-session';
 import { t } from '../../i18n/i18n';
-import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
+import LoadingSkeleton from '../../shells/workbench/components/LoadingSkeleton.vue';
 import type {
   FactoryContributionContext, WorkbenchContributionGroup,
 } from '../../shell/contributions/types';

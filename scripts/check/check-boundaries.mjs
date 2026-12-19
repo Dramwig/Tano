@@ -349,6 +349,7 @@ if (fs.existsSync(workbenchSrcDir)) {
   const shellFiles = [
     path.join(workbenchSrcDir, 'App.vue'),
     ...walk(path.join(workbenchSrcDir, 'shell')),
+    ...walk(path.join(workbenchSrcDir, 'shells')),
     ...walk(path.join(workbenchSrcDir, 'composables')),
     ...[storesDir, path.join(storesDir, 'ports')]
       .filter((dir) => fs.existsSync(dir))
@@ -457,6 +458,7 @@ if (fs.existsSync(workbenchSrcDir) && fs.existsSync(l1RatchetPath)) {
     'platform',
     'settings',
     'shell',
+    'shells',
     'styles',
     'tabs',
     'ui-tree',

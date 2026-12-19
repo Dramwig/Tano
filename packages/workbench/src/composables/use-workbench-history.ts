@@ -1,11 +1,11 @@
 import { computed, ref, watch, type Ref } from 'vue';
 import { isMarkdown } from '@tano.page/protocol';
 import { native } from '../platform/platform';
-import { isTableTab, tableFileId } from '../shell/navigation/view-tabs';
+import { isTableTab, tableFileId } from '../shells/workbench/navigation/view-tabs';
 import { t } from '../i18n/i18n';
 import type { WorkbenchHistoryStorePort } from '../shell/contracts/workbench-store';
-import { pageRoutePath, parsePageRoute } from '../shell/navigation/web-navigation';
-import type { WindowContext } from '../windows/context';
+import { pageRoutePath, parsePageRoute } from '../shells/workbench/navigation/web-navigation';
+import type { WindowContext } from '../shells/workbench/windows/context';
 
 export interface WorkbenchHistoryDeps {
   store: WorkbenchHistoryStorePort;

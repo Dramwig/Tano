@@ -66,9 +66,9 @@ import type { UiTreeSubtreeProvider } from '../../ui-tree/registry';
 import type { WorkbenchUiTreeBindingDeps } from '../../ui-tree/workbench-binding';
 import type { TrustedAssistantToolsProvider } from './assistant-tools';
 import type { WorkbenchContributionRegistry } from './registry';
-import type { WorkbenchCommandsDeps } from '../navigation/use-workbench-commands';
-import type { WorkbenchCommand } from '../navigation/command-palette';
-import type { ShortcutBindings } from '../navigation/shortcuts';
+import type { WorkbenchCommandsDeps } from '../../shells/workbench/navigation/use-workbench-commands';
+import type { WorkbenchCommand } from '../../shells/workbench/navigation/command-palette';
+import type { ShortcutBindings } from '../../shells/workbench/navigation/shortcuts';
 
 export interface PaneContentContext {
   tabId: string;

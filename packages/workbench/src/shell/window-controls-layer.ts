@@ -1,5 +1,5 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { useWindowContext } from '../windows/context';
+import { useWindowContext } from '../shells/workbench/windows/context';
 
 /** Keep native window chrome above overlays and inside the active modal's
  * non-inert subtree. A manual popover escapes dialog clipping/stacking without

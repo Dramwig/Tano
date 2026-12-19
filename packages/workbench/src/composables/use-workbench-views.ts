@@ -7,7 +7,7 @@ import {
   resolvePluginSidebar,
   useWorkbenchNavigation,
   type WorkspaceSidebarView,
-} from '../shell/navigation/workbench-navigation';
+} from '../shells/workbench/navigation/workbench-navigation';
 import type { WorkbenchPlansService } from '../shell/contributions/types';
 import type { WorkbenchViewsStorePort } from '../shell/contracts/workbench-store';
 import { useWorkbenchCalendar } from './use-workbench-calendar';

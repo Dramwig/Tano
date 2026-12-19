@@ -19,11 +19,11 @@ import {
 import GlassWallpaperSetting from '../../appearance/components/GlassWallpaperSetting.vue';
 import ThemePresetPicker from '../../appearance/components/ThemePresetPicker.vue';
 import { t, uiSearchText } from '../../i18n/i18n';
-import { vEnterStagger } from '../../shell/layout/enter-stagger';
-import { defaultShortcutBindings } from '../../shell/navigation/shortcuts';
+import { vEnterStagger } from '../../shells/workbench/layout/enter-stagger';
+import { defaultShortcutBindings } from '../../shells/workbench/navigation/shortcuts';
 import { vUiNode, type UiNodeDirectiveValue } from '../../ui-tree/vue';
-import { useWindowContext } from '../../windows/context';
-import ModalBackdrop from '../../shell/components/ModalBackdrop.vue';
+import { useWindowContext } from '../../shells/workbench/windows/context';
+import ModalBackdrop from '../../shells/workbench/components/ModalBackdrop.vue';
 import {
   AssistantSettings,
   SettingsAboutPage,

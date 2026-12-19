@@ -6,7 +6,7 @@ import { openExternalUrl } from '../../platform/native-bridge';
 import { helpDocumentationUrl } from '../../help/help-content';
 import { t, uiLocale } from '../../i18n/i18n';
 import { useWorkbenchContributions } from '../../shell/contributions/registry';
-import { useWindowContext } from '../../windows/context';
+import { useWindowContext } from '../../shells/workbench/windows/context';
 import { settingsPanelContextKey } from './settings-context';
 
 const activePinia =

@@ -8,7 +8,7 @@ import {
   Terminal,
 } from 'lucide-vue-next';
 import SettingsModulesPage from '../../components/SettingsModulesPage.vue';
-import { shortcutDefinitions, shortcutPreferenceKey, type ShortcutBindings } from '../../../shell/navigation/shortcuts';
+import { shortcutDefinitions, shortcutPreferenceKey, type ShortcutBindings } from '../../../shells/workbench/navigation/shortcuts';
 import {
   defaultWorkspaceSettings,
   type WorkspaceSettingKey,

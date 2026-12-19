@@ -6,7 +6,7 @@ import {
   type WorkspaceAdapter,
 } from '@tano.page/protocol';
 import { ASSISTANT_TAB_ID } from '../stores/ports/workspace-assistant-port';
-import { CALENDAR_TAB_ID, isTableTab, PLUGINS_TAB_ID } from '../shell/navigation/view-tabs';
+import { CALENDAR_TAB_ID, isTableTab, PLUGINS_TAB_ID } from '../shells/workbench/navigation/view-tabs';
 import type { WorkbenchHelpStorePort } from '../shell/contracts/workbench-store';
 import type { HelpAvailability, HelpContext } from '../help/help-content';
 import type { WorkbenchExtensions } from '../runtime';

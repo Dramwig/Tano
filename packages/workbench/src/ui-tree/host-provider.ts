@@ -17,8 +17,8 @@ import {
   type UiActionDescriptor,
   type UiTreeNode,
 } from '@tano.page/protocol/ui-tree';
-import type { WorkbenchCommand } from '../shell/navigation/command-palette';
-import type { DockSide } from '../shell/layout/pane-layout';
+import type { WorkbenchCommand } from '../shells/workbench/navigation/command-palette';
+import type { DockSide } from '../shells/workbench/layout/pane-layout';
 import type { UiTreeRootProvider } from './registry';
 
 export type WorkbenchUiTabKind =

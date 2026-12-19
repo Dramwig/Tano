@@ -8,7 +8,7 @@ import {
   workbenchPrefsKey,
   workbenchShellKey,
 } from '../../shell/workbench-context';
-import { useWindowContext } from '../../windows/context';
+import { useWindowContext } from '../../shells/workbench/windows/context';
 import { native } from '../../platform/platform';
 defineProps<{ tabbed?: boolean; windowed?: boolean }>();
 const shell = inject(workbenchShellKey);

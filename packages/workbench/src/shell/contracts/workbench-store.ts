@@ -13,7 +13,7 @@ import type {
   PluginWorkbenchView,
 } from '../../stores/ports/workspace-plugins-port';
 import type { WorkbenchUiTreeBindingDeps } from '../../ui-tree/workbench-binding';
-import type { DockSide, PaneDrop } from '../layout/pane-layout';
+import type { DockSide, PaneDrop } from '../../shells/workbench/layout/pane-layout';
 import type {
   Activity,
   DocumentTab,

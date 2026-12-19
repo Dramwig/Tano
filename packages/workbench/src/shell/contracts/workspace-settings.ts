@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { WorkspaceCapabilities } from '@tano.page/editor/runtime';
 import { basename, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano.page/protocol';
-import type { PageTitleSource } from '../navigation/page-title-source';
+import type { PageTitleSource } from '../../shells/workbench/navigation/page-title-source';
 
 export const folderHomeFileNames = ['README.md', '_index.md', 'index.md'] as const;
 export type FolderHomeFileName = (typeof folderHomeFileNames)[number] | '';

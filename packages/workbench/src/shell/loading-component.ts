@@ -1,5 +1,5 @@
 import { defineAsyncComponent, defineComponent, h, type AsyncComponentLoader, type Component } from 'vue';
-import LoadingSkeleton from './components/LoadingSkeleton.vue';
+import LoadingSkeleton from '../shells/workbench/components/LoadingSkeleton.vue';
 
 /** Each lazy region owns its placeholder; ready siblings stay mounted. */
 export function loadingComponent<T extends Component>(loader: AsyncComponentLoader<T>, variant: 'list' | 'document' | 'editor' | 'shell' | 'tree' | 'spreadsheet' = 'list') {

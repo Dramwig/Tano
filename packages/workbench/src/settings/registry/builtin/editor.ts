@@ -9,7 +9,7 @@ import {
   type CopyFormat,
   type EditorPreferences,
 } from '@tano.page/editor/runtime';
-import { toolbarPreferenceKey, type ToolbarMode } from '../../../shell/layout/toolbar-preference';
+import { toolbarPreferenceKey, type ToolbarMode } from '../../../shells/workbench/layout/toolbar-preference';
 import type { SettingsSectionDefinition, TrustedSettingDefinition } from '../types';
 
 export interface EditorSettingsBindings {

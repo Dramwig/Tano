@@ -4,4 +4,4 @@ export {
   isOverlaySidebarNavHidden,
   overlaySidebarNavOrderStyle,
   resolveOverlayTabView,
-} from '../../shell/navigation/overlay-mapping';
+} from '../../shells/workbench/navigation/overlay-mapping';

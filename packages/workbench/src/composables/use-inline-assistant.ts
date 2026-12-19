@@ -10,7 +10,7 @@ import type {
   WorkbenchSelectionTodoSession,
 } from '../shell/contributions/types';
 import type { OpenDocument } from '../shell/contracts/workbench-session';
-import type { WindowContext } from '../windows/context';
+import type { WindowContext } from '../shells/workbench/windows/context';
 import type { DocumentComments, MarkdownEditor, SourceEditor } from '../shell/workbench-async-components';
 
 export type InlineAssistantTarget = WorkbenchInlineAssistantTarget;

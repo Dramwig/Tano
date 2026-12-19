@@ -1,6 +1,6 @@
 import { computed, ref, type Ref } from 'vue';
 import { t } from '../i18n/i18n';
-import { CALENDAR_TAB_ID } from '../shell/navigation/view-tabs';
+import { CALENDAR_TAB_ID } from '../shells/workbench/navigation/view-tabs';
 import type {
   WorkbenchCalendarDateRange as CalendarDateRange,
   WorkbenchCalendarViewMode as CalendarViewMode,

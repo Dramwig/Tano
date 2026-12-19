@@ -15,7 +15,7 @@ import {
 import type { UiActResponse, UiCaptureResponse, UiStatePrimitive, UiTreeNode } from '@tano.page/protocol/ui-tree';
 import { resolveWorkbenchUiTreeHost } from '../../runtime';
 import { t } from '../../i18n/i18n';
-import { useWindowContext } from '../../windows/context';
+import { useWindowContext } from '../../shells/workbench/windows/context';
 import {
   buildElementIndex,
   createDomHighlighter,
