@@ -6,8 +6,8 @@ import type { PluginUiTreeContext } from '@tano.page/protocol/plugin-sdk';
 import { registerWorkbenchUiTreeHost } from '../runtime';
 import { SETTINGS_TAB_ID } from '../settings/settings-tab';
 import { useWorkbenchContributions } from '../shell/contributions/registry';
-import type { DockSide } from '../shell/layout/pane-layout';
-import type { WorkbenchCommand } from '../shell/navigation/command-palette';
+import type { DockSide } from '../shells/workbench/layout/pane-layout';
+import type { WorkbenchCommand } from '../shells/workbench/navigation/command-palette';
 import type { DocumentTab } from '../shell/contracts/workbench-session';
 import {
   createWorkbenchShellProvider,
@@ -47,6 +47,7 @@ export interface WorkbenchUiTreeBindingDeps {
   mailEnabled?: () => boolean;
   assistantAvailable?: () => boolean;
   showGraph?: () => boolean;
+  planAvailable?: () => boolean;
   showPlan?: () => boolean;
   showPlugins?: () => boolean;
   getExtensionSidebarViews?: () => readonly { id: string; label: string }[];
@@ -218,6 +219,9 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
       const ws = deps.store.workspace;
       const context = deps.navigationContext.value;
       const activeSection = context === 'home' ? deps.sidebarView.value : deps.workspaceView.value;
+      const home = deps.getHomePage?.();
+      const retiredHome = (home?.kind === 'calendar' && deps.planAvailable?.() === false)
+        || (home?.kind === 'mail' && deps.mailEnabled?.() === false);
       const tabMap = new Map<string, WorkbenchUiTabSnapshot>();
       const hasBuffers = contributions.entries('buffers').length > 0;
       const isBufferDirty = hasBuffers ? (uri: string) => contributions.isBufferDirty(uri) : undefined;
@@ -245,7 +249,7 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
       const sidebarNavItems: WorkbenchUiSidebarAction[] =
         context === 'home'
           ? [
-              { id: 'plan', label: '计划', active: activeSection === 'plan' },
+              ...(deps.planAvailable?.() !== false ? [{ id: 'plan', label: '计划', active: activeSection === 'plan' }] : []),
               ...(deps.mailEnabled?.()
                 ? [{ id: 'view:mail', label: '邮箱', active: activeSection === 'view:mail' }]
                 : []),
@@ -254,7 +258,7 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
           : ws
             ? [
                 { id: 'repository', label: '文件', active: activeSection === 'repository' },
-                ...(deps.showPlan?.() !== false
+                ...(deps.planAvailable?.() !== false && deps.showPlan?.() !== false
                   ? [{ id: 'events', label: '计划', active: activeSection === 'events' }]
                   : []),
                 ...(deps.assistantAvailable?.() !== false
@@ -272,6 +276,7 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
         theme: deps.theme.value,
         sidebarOpen: deps.sidebar.value,
         sidebarSection: activeSection,
+        planAvailable: deps.planAvailable?.() !== false,
         sidebarHeaderButtons: [
           ...(context === 'workspace' && ws && deps.openSearch ? [{ id: 'search', label: '查找文档' }] : []),
           ...(context === 'workspace' && ws && deps.openGraph && deps.showGraph?.() !== false
@@ -289,7 +294,7 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
         activeTabId: deps.store.activeId,
         layout: deps.store.layout,
         tabs: tabMap,
-        homePage: deps.getHomePage?.() ?? null,
+        homePage: retiredHome ? null : home ?? null,
         calendarMode: deps.calendarMode?.value,
         auxiliaryWindows: deps.getAuxiliaryWindows?.() ?? [],
         assistantPanel: deps.getAssistantPanel?.(),
@@ -383,6 +388,21 @@ export function bindWorkbenchUiTree(deps: WorkbenchUiTreeBindingDeps): Workbench
   const disposers: (() => void)[] = [];
 
   const contributions = useWorkbenchContributions(pinia);
+  // Expose stable `module:<id>` AUTP subtree roots for all registered modules (ADR 0007 S6).
+  disposers.push(host.setModuleRootIdsProvider(() => contributions.groupIds()));
+  disposers.push(watch(
+    () => contributions.groupIds().join('|'),
+    () => host.bumpRevision(),
+    { flush: 'sync' },
+  ));
+  // The shell provider survives module replacement. Invalidate references
+  // synchronously, even if a removed item reappears with the same id.
+  disposers.push(watch(
+    () => [deps.planAvailable?.(), deps.showPlan?.(), deps.assistantAvailable?.(),
+      deps.showPlugins?.(), deps.mailEnabled?.(), deps.showGraph?.()],
+    () => host.bumpRevision(),
+    { flush: 'sync' },
+  ));
   disposers.push(watch(
     () => contributions.entries('uiTreeProviders'),
     (providers, _, onCleanup) => {

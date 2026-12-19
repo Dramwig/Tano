@@ -41,12 +41,14 @@ import { createKernelRepository } from './repository';
 import { createFactoryAgentRestore } from './restore-agent';
 import { clientSandboxExecutor } from './sandbox-executor';
 import { createKernelHostChrome, createTakeoverBar } from './window-bar';
+import { presentTrustedDecision } from '../trust-surface/decision-dialog';
 
 export function createClientKernel(
   native: boolean,
   recoveryCopy: Partial<RecoveryCopy>,
   desktopWindow?: WindowControls,
   factorySeeds: readonly SandboxedModulePackage[] = [],
+  mayRestore?: (id: string) => boolean,
 ) {
   const restoreAgent = createFactoryAgentRestore(() => kernel.restoreFactoryAgent(), (message, succeeded) => {
     chrome.onNotice({ kind: succeeded ? 'factory-agent-restored' : 'sandbox-failure', id: AGENT_SUITE_ID, message });
@@ -60,6 +62,10 @@ export function createClientKernel(
   let workspaceApprovalGate: ((request: ModuleApproval) => boolean) | undefined;
   const presentApproval = createApprovalPresenter();
   const repository = createKernelRepository();
+  if (mayRestore) {
+    const storedIds = repository.moduleStore.ids;
+    repository.moduleStore.ids = () => storedIds().filter(mayRestore);
+  }
   const kernel = createKernel({
     recoveryCopy,
     protectedModuleIds: ['tano.workbench'],
@@ -73,7 +79,15 @@ export function createClientKernel(
     stageCheck: pkg => checkSandboxModule(pkg, pkg.manifest.origin),
     renderTakeover: createTakeoverBar(native ? desktopWindow : undefined, restoreAgent),
     recoveryActions: [{ label: t('恢复出厂对话界面'), async run() {
-      if (!window.confirm(t('卸载当前对话视图，保留会话与模块版本历史。'))) return;
+      const confirmed = await presentTrustedDecision(document, {
+        title: t('恢复出厂对话界面'),
+        summary: t('卸载当前对话视图，保留会话与模块版本历史。'),
+        rejectLabel: t('取消'),
+        approveLabel: t('确认恢复'),
+        kind: 'factory-restore',
+        chromeTag: 'restore-chat',
+      });
+      if (!confirmed) return;
       try { await kernel.disableFactorySeed('agent.chat'); window.location.reload(); }
       catch (error) { chrome.onNotice({ kind: 'sandbox-failure', id: 'agent.chat', message: String(error) }); }
     } }],
@@ -129,6 +143,10 @@ export function createClientKernel(
           return Boolean(doc && (doc.content !== doc.base.content || doc.conflict || doc.missing));
         },
       };
+    },
+    selectedReplacement(id: string) {
+      if (repository.moduleStore.selectsFactory?.(id) || repository.moduleStore.isDisabled?.(id)) return;
+      return repository.moduleStore.history(id)[0];
     },
     hasPersistedModuleState(id: string): boolean {
       return Boolean(

@@ -13,6 +13,7 @@ import {
   type StageIssue,
 } from '@tano.page/kernel';
 import { createKernelRepository } from '@tano.page/kernel/dom';
+import { validateActivationHints, type DistroActivationHints } from '@tano.page/protocol/distro';
 import {
   convertPluginPackageToKernelPackage,
   summarizeUnifiedModuleManifest,
@@ -49,6 +50,8 @@ import {
 
 export interface UnifiedConvertedPluginPackage {
   pkg: SandboxedModulePackage;
+  /** Host-side discovery only. Not a kernel capability or a grant. */
+  activationHints?: DistroActivationHints;
   externalizedAssets: ReadonlyMap<string, Uint8Array>;
   bytes: number;
   hash: string;
@@ -194,6 +197,9 @@ export async function convertPluginToKernelSandboxPackage(
   const hash = await sha256Hex(encoded);
   return {
     pkg,
+    ...(legacyPkg.manifest.manifestVersion === 2 && legacyPkg.manifest.activationHints !== undefined && {
+      activationHints: validateActivationHints(legacyPkg.manifest.activationHints, pkg.manifest.id),
+    }),
     externalizedAssets,
     bytes: encoded.length,
     hash,
@@ -297,10 +303,16 @@ export async function requestKernelPluginApproval(
     warnings?: readonly StageIssue[];
     presenter?: ApprovalPresenter;
     signal?: AbortSignal;
+    document?: Document;
+    allowUntrustedForTest?: boolean;
   },
 ): Promise<boolean> {
   const request = await buildKernelApprovalRequestForPlugin(legacyPkg, options);
-  const presenter = options?.presenter ?? createApprovalPresenter();
+  const presenter =
+    options?.presenter ??
+    createApprovalPresenter(options?.document ?? document, {
+      allowUntrustedForTest: options?.allowUntrustedForTest,
+    });
   return presenter(request, options?.signal);
 }
 

@@ -1,0 +1,10 @@
+{
+  "name": "@tano-example/minimal-shell",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/minimal-shell.ts",
+    "./manifest.json": "./manifest.json"
+  }
+}

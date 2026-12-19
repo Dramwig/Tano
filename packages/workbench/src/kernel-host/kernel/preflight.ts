@@ -78,14 +78,22 @@ export function checkSandboxModule(
     return { warnings, errors: [{ code: 'source_size', location: 'package', message: '源码包超过大小上限。' }] };
   }
   const takesRoot = pkg.manifest.surfaces?.includes('root') ?? false;
+  const providesShellHost = pkg.manifest.provides?.includes('shell.host') ?? false;
   const chat = pkg.manifest.requires?.some(r => r.name === 'assistant.conversation' && r.config !== undefined);
   const hasTanoViews = pkg.manifest.requires?.some(r => r.name === 'tano.workbench.views' && r.config !== undefined);
+  if (providesShellHost && pkg.manifest.requires?.some(r => r.name === 'kernel.modules')) {
+    errors.push({
+      code: 'forbidden_shell_capability',
+      location: 'manifest.requires',
+      message: '外壳模块不得申请特权能力：kernel.modules。',
+    });
+  }
   if (pkg.manifest.id === 'agent.chat' && !chat) {
     errors.push({ code: 'missing_conversation_binding', location: 'manifest.requires', message: 'agent.chat 必须声明对话绑定。' });
   }
   if ((hasSandboxView(pkg) || chat) && !pkg.ui && !pkg.views) {
     errors.push({ code: 'missing_view_ui', location: 'ui', message: '沙箱标签页需要提供 UI 文件。' });
-  } else if (pkg.ui && !takesRoot && !chat && !hasSandboxView(pkg) && !hasTanoViews) {
+  } else if (pkg.ui && !takesRoot && !providesShellHost && !chat && !hasSandboxView(pkg) && !hasTanoViews) {
     errors.push({ code: 'unused_ui', location: 'ui', message: 'UI 文件需要由窗口接管或工作台标签页显示。' });
   }
   const units: Array<[string, string]> = [['worker', pkg.worker]];

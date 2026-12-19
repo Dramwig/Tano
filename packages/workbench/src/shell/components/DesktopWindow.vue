@@ -57,7 +57,7 @@ async function toggleMaximize() {
       </div>
     </header>
     <Teleport v-if="controlsTarget && !props.nativeControls" :to="controlsTarget">
-      <div ref="controls" popover="manual" class="desktop-window-actions" :aria-label="t('窗口控制')" @click.stop @pointerdown.stop @keydown.stop>
+      <div ref="controls" popover="manual" class="desktop-window-actions" data-shell-window-actions :aria-label="t('窗口控制')" @click.stop @pointerdown.stop @keydown.stop>
         <button type="button" :aria-label="t('最小化')" :data-tooltip="t('最小化')" @click="appWindow.minimize()">
           <svg class="desktop-window-icon desktop-window-minimize-icon" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
             <rect y="4" width="10" height="1" rx="0.5" fill="currentColor" />

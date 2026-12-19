@@ -55,7 +55,7 @@ const modulePackage = {
 };
 
 export const kernelToolSummary = '创建、修改和安装沙箱模块，可添加工作台标签页与命令，也可按需临时接管窗口。';
-export const kernelToolHints = [
+export const seedToolHints = [
   '改写对话正文请 kernel_checkout({id:"agent.chat"})，未启用时签出出厂种子。视图通过 assistant.session 投影宿主会话并发送意图。保留 conversation.probe 的样例渲染与四次暂存调用。用户版本采纳或撤销提案由可信宿主确认。用 kernel_capabilities 查看提供者说明及绑定配置。',
   '修改已有模块：kernel_checkout → kernel_read_module_source（看文件列表）→ kernel_read_module_file → kernel_edit_module_file → kernel_stage({copyId}) → kernel_install。记得更新 manifest.json 的 version。失败时继续在同一个 copyId 上编辑后重新预检。',
   '新建模块先用 kernel_create_module，再用 kernel_write_module_file 分别写入 worker.js 等文件。写入 UI 文件会为其余 UI 文件创建空内容，覆写前请从文件列表取得 hash。',
@@ -66,6 +66,13 @@ export const kernelToolHints = [
   '只申请用到的能力。workspace.files.list() 返回 Markdown 的 id、path 和 modified，read(id) 返回 content 与 hash。workspace.write.writeIfMatch(id,content,baseHash) 使用条件写入，候选期返回 {ok:false,reason:"staged"}。',
   '界面通过 kernelView.onState(handler) 接收状态，通过 kernelView.postMessage(payload) 发回事件。Worker 首次调用 kernel.ui.post 之前，onState 收到的状态为 null，渲染前先判空并显示空白或加载状态。源码包上限 256 KiB，Worker 消息 64 KiB，界面消息 16 KiB。脚本使用经典脚本体，避免 import、export、动态执行、网络地址、绝对路径和凭据。',
   'kernel_stage 或 kernel_install 返回失败时不要结束本轮：按返回的阶段和错误修复同一个工作副本，再重新预检和安装；确认无法完成时再说明原因。',
+];
+
+// Only the full workbench binds shell.host. Keep the recovery image independent
+// of guidance for optional capabilities.
+export const kernelToolHints = [
+  ...seedToolHints,
+  '生成或改写可替换外壳模块时，在 manifest 中声明 provides: ["shell.host"]，不得申请 kernel.modules 等特权能力，只消费意图型贡献点（views、navigation、status、viewStatusItems、viewActionItems），并通过同一条 kernel_stage → kernel_install 路径经可信审批写入用户层；外壳运行失败时宿主会自动回退至上一个外壳或出厂外壳。',
 ];
 
 export function buildKernelTools(readOnly: boolean): NonNullable<AssistantRequest['tools']> {

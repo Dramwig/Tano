@@ -24,6 +24,12 @@ import {
 } from '@tano.page/protocol/ui-tree';
 import { UiNodeLiveRegistry } from './vue/live-registry';
 import type { UiLiveRegistryLike } from './vue/types';
+import {
+  createModuleAutpSubtreeProvider,
+  MODULE_AUTP_ROOT_PREFIX,
+  moduleAutpRootId,
+  type ModuleAutpProviderSpec,
+} from './module-roots';
 
 export interface UiTreeActionResult {
   message?: string;
@@ -145,15 +151,19 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
     revision: number;
     digest: string;
   };
-  private lastSnapshot?: {
-    revision: number;
-    focusedNodeId?: string;
-    indexed: IndexedUiTree;
-  };
-  private readonly providers = new Map<string, UiTreeSubtreeProvider>();
+  // View depth and lazy providers affect traversal order. Never let another
+  // client's inspect/query reassign an issued ref within the same revision.
+  private readonly refById = new Map<string, string>();
+  private readonly idByRef = new Map<string, string>();
+  private providerRevision = 0;
+  private readonly providers = new Map<string, { provider: UiTreeSubtreeProvider }>();
   private readonly liveRegistry = new UiNodeLiveRegistry();
+  private captureRevision = 0;
   private captureHandler?: UiTreeCaptureHandler;
+  private visualRevision = 0;
   private visualStateProvider?: UiTreeVisualStateProvider;
+  private moduleRootProviderRevision = 0;
+  private moduleRootIdsProvider?: () => readonly string[];
 
   constructor(private readonly rootProvider: UiTreeRootProvider) {
     this.liveRegistry.onChange(() => {
@@ -184,18 +194,26 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
   }
 
   setCaptureHandler(handler?: UiTreeCaptureHandler): () => void {
+    this.bumpRevision();
+    const installed = ++this.captureRevision;
     this.captureHandler = handler;
     return () => {
-      if (this.captureHandler === handler) {
+      if (this.captureRevision === installed) {
+        this.bumpRevision();
+        this.captureRevision++;
         this.captureHandler = undefined;
       }
     };
   }
 
   setVisualStateProvider(provider?: UiTreeVisualStateProvider): () => void {
+    this.bumpRevision();
+    const installed = ++this.visualRevision;
     this.visualStateProvider = provider;
     return () => {
-      if (this.visualStateProvider === provider) {
+      if (this.visualRevision === installed) {
+        this.bumpRevision();
+        this.visualRevision++;
         this.visualStateProvider = undefined;
       }
     };
@@ -206,6 +224,8 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
   }
 
   bumpRevision(): number {
+    this.refById.clear();
+    this.idByRef.clear();
     this.revision += 1;
     return this.revision;
   }
@@ -215,25 +235,100 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
   }
 
   registerProvider(provider: UiTreeSubtreeProvider): () => void {
-    this.providers.set(provider.id, provider);
+    this.providerRevision++;
+    const registration = { provider };
+    this.providers.set(provider.id, registration);
     this.bumpRevision();
     return () => {
-      if (this.providers.get(provider.id) === provider) {
+      if (this.providers.get(provider.id) === registration) {
+        this.providerRevision++;
         this.providers.delete(provider.id);
         this.bumpRevision();
       }
     };
   }
 
+  /** Registers a shell-independent module AUTP subtree mounted at `module:<moduleId>` (ADR 0007 S6). */
+  registerModuleProvider(spec: ModuleAutpProviderSpec): () => void {
+    return this.registerProvider(createModuleAutpSubtreeProvider(spec));
+  }
+
+  /** Supplies live registered module IDs so every module receives a stable `module:<id>` root. */
+  setModuleRootIdsProvider(provider?: () => readonly string[]): () => void {
+    this.bumpRevision();
+    const installed = ++this.moduleRootProviderRevision;
+    this.moduleRootIdsProvider = provider;
+    return () => {
+      if (this.moduleRootProviderRevision === installed) {
+        this.bumpRevision();
+        this.moduleRootProviderRevision++;
+        this.moduleRootIdsProvider = undefined;
+      }
+    };
+  }
+
+  private ensureModuleRoots(root: UiTreeNode): UiTreeNode {
+    const moduleIds = new Set<string>();
+    for (const id of this.moduleRootIdsProvider?.() ?? []) {
+      if (id) moduleIds.add(id);
+    }
+    for (const entry of this.providers.values()) {
+      const mountId = entry.provider.mountNodeId;
+      if (mountId && mountId.startsWith(MODULE_AUTP_ROOT_PREFIX)) {
+        const modId = mountId.slice(MODULE_AUTP_ROOT_PREFIX.length);
+        if (modId) moduleIds.add(modId);
+      }
+    }
+    if (moduleIds.size === 0) return root;
+
+    const existingChildren = root.children ? [...root.children] : [];
+    const existingModulesIndex = existingChildren.findIndex(child => child.id === 'modules:root');
+    const existingModulesNode =
+      existingModulesIndex >= 0 ? existingChildren[existingModulesIndex] : undefined;
+    const existingModuleNodes = existingModulesNode?.children ? [...existingModulesNode.children] : [];
+    const presentRootIds = new Set(existingModuleNodes.map(node => node.id));
+
+    for (const modId of moduleIds) {
+      const rootId = moduleAutpRootId(modId);
+      if (presentRootIds.has(rootId)) continue;
+      presentRootIds.add(rootId);
+      existingModuleNodes.push({
+        id: rootId,
+        kind: 'section',
+        label: modId,
+        actions: [],
+        children: [],
+      });
+    }
+
+    const updatedModulesNode: UiTreeNode = existingModulesNode
+      ? { ...existingModulesNode, children: existingModuleNodes }
+      : {
+          id: 'modules:root',
+          kind: 'section',
+          label: 'modules',
+          actions: [],
+          children: existingModuleNodes,
+        };
+
+    if (existingModulesIndex >= 0) {
+      existingChildren[existingModulesIndex] = updatedModulesNode;
+    } else {
+      existingChildren.push(updatedModulesNode);
+    }
+    return { ...root, children: existingChildren };
+  }
+
   private async composeTree(
     expandTargetId?: string,
     expandLazyAria = false,
   ): Promise<{ root: UiTreeNode; focusedNodeId?: string }> {
+    const generation = this.providerRevision;
     const built = this.rootProvider.buildRoot();
-    let composedRoot = built.root;
+    let composedRoot = this.ensureModuleRoots(built.root);
 
     if (this.providers.size) {
-      const allProviders = [...this.providers.values()];
+      const allProviders = [...this.providers.values()].map(entry => entry.provider);
 
       const matchingProviders = (node: UiTreeNode): UiTreeSubtreeProvider[] =>
         allProviders.filter(
@@ -252,11 +347,13 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
           if (
             expandLazyAria ||
             expandTargetId === node.id ||
-            (expandTargetId && expandTargetId.startsWith(`${node.id}:`))
+            (expandTargetId && (expandTargetId.startsWith(`${node.id}:`) || expandTargetId.startsWith(`${node.id}/`)))
           ) {
             for (const provider of mounted) {
+              if (generation !== this.providerRevision) break;
               try {
                 const extra = await withTimeout(provider.provideChildren(node.id, node), PROVIDER_TIMEOUT_MS);
+                if (generation !== this.providerRevision) break;
                 for (const item of extra) {
                   children.push(
                     provider.untrustedSource && !item.untrustedSource
@@ -265,6 +362,7 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
                   );
                 }
               } catch (error) {
+                if (generation !== this.providerRevision) break;
                 children.push({
                   id: `${node.id}:provider-error:${provider.id}`,
                   kind: 'error',
@@ -317,8 +415,10 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
    * store updates, zero-JS portals opening/closing) and advances `revision`
    * before evaluating `expectedRevision` or reusing positional `ref`s.
    */
-  private async syncExternalRevision(): Promise<{ root: UiTreeNode; focusedNodeId?: string }> {
+  private async syncExternalRevision() {
+    const start = this.revision;
     const base = await this.composeTree(undefined, false);
+    if (start !== this.revision) return;
     const digest = this.computeTreeDigest(base.root, base.focusedNodeId);
     if (
       this.lastBaseDigest &&
@@ -328,11 +428,37 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
       this.bumpRevision();
     }
     this.lastBaseDigest = { revision: this.revision, digest };
-    return base;
+    return { ...base, revision: this.revision };
   }
 
-  private async captureFullSnapshot(expandTargetId?: string, expandLazyAria = false) {
+  private assignRefs(indexed: IndexedUiTree) {
+    // Allow one full base view plus a fully disjoint lazy expansion. If more
+    // identities appear, expire all old handles before reusing any number.
+    let size = this.refById.size;
+    for (const id of indexed.byId.keys()) if (!this.refById.has(id)) size++;
+    if (size > 2 * UI_TREE_LIMITS.maxNodes) this.bumpRevision();
+    indexed.byRef.clear();
+    for (const node of indexed.byId.values()) {
+      let ref = this.refById.get(node.id);
+      if (!ref) {
+        ref = 'n' + (this.refById.size + 1);
+        this.refById.set(node.id, ref);
+        this.idByRef.set(ref, node.id);
+      }
+      node.ref = ref;
+      indexed.byRef.set(ref, node);
+    }
+  }
+
+  private async captureFullSnapshot(expandTargetId?: string, expandLazyAria = false, retry = true):
+    Promise<{ revision: number; focusedNodeId?: string; indexed: IndexedUiTree }> {
+    const generation = this.providerRevision;
     const base = await this.syncExternalRevision();
+    const changed = () => {
+      if (retry) return this.captureFullSnapshot(expandTargetId, expandLazyAria, false);
+      throw new UiTreeError('stale_revision', '界面已改变，请重新检查');
+    };
+    if (!base || base.revision !== this.revision || generation !== this.providerRevision) return changed();
     let composed =
       !expandTargetId && !expandLazyAria
         ? base
@@ -340,17 +466,25 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
     let indexed = indexAndPruneUiTree(composed.root, { maxDepth: UI_TREE_LIMITS.maxDepth });
     // If targeting a specific node (e.g. `data-autp-id` inside a lazy landmark) that wasn't
     // expanded yet, retry once with lazy ARIA expanded so direct targeting never misses.
-    if (expandTargetId && !expandLazyAria && !/^n[1-9][0-9]*$/.test(expandTargetId) && !indexed.byId.has(expandTargetId)) {
+    if (base.revision === this.revision && generation === this.providerRevision && expandTargetId && !expandLazyAria && !/^n[1-9][0-9]*$/.test(expandTargetId) && !indexed.byId.has(expandTargetId)) {
       composed = await this.composeTree(expandTargetId, true);
       indexed = indexAndPruneUiTree(composed.root, { maxDepth: UI_TREE_LIMITS.maxDepth });
     }
-    const snapshot = {
-      revision: this.revision,
-      focusedNodeId: composed.focusedNodeId,
-      indexed,
-    };
-    this.lastSnapshot = snapshot;
-    return snapshot;
+    // A sibling may already have supplied nodes before another provider was withdrawn.
+    // Rebuild the entire read once, without replaying any action.
+    if (generation !== this.providerRevision || base.revision !== this.revision) return changed();
+    this.assignRefs(indexed);
+    return { revision: this.revision, focusedNodeId: composed.focusedNodeId, indexed };
+  }
+
+  private async operationSnapshot(id: string, isRef: boolean) {
+    const target = isRef ? this.idByRef.get(id.trim()) : id;
+    if (isRef && !target) return;
+    try { return await this.captureFullSnapshot(target, false, false); }
+    catch (error) {
+      if (error instanceof UiTreeError && error.code === 'stale_revision') return;
+      throw error;
+    }
   }
 
   private resolveTargetNode(
@@ -362,15 +496,16 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
     if (!trimmed) {
       throw new UiTreeError('invalid_args', '缺少有效的 nodeId');
     }
+    if (expectedRevision !== undefined && expectedRevision !== snapshot.revision) {
+      throw new UiTreeError(
+        'stale_revision',
+        `界面版本已变更（期望 rev=${expectedRevision}，当前 rev=${snapshot.revision}），请重新 ui.inspect`,
+      );
+    }
     if (/^n[1-9][0-9]*$/.test(trimmed)) {
-      if (expectedRevision !== undefined && expectedRevision !== snapshot.revision) {
-        throw new UiTreeError(
-          'stale_revision',
-          `界面版本已变更（期望 rev=${expectedRevision}，当前 rev=${snapshot.revision}），请重新 ui.inspect`,
-        );
-      }
       const byRef = snapshot.indexed.byRef.get(trimmed);
       if (byRef) return byRef;
+      throw new UiTreeError('node_not_found', '短句柄已失效，请重新检查界面');
     }
     const byId = snapshot.indexed.byId.get(trimmed);
     if (!byId) {
@@ -383,25 +518,18 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
     const depth = Math.max(0, Math.min(request.depth ?? UI_TREE_LIMITS.defaultDepth, UI_TREE_LIMITS.maxDepth));
     const format = request.format ?? 'compact';
 
-    const full = await this.captureFullSnapshot(request.nodeId);
-    let targetRaw = full.indexed.root;
-    if (request.nodeId) {
-      targetRaw = this.resolveTargetNode(request.nodeId, full);
+    const key = request.nodeId?.trim();
+    const isRef = !!key && /^n[1-9][0-9]*$/.test(key);
+    const target = isRef ? this.idByRef.get(key) : key;
+    if (isRef && !target) throw new UiTreeError('node_not_found', '未知短句柄，请重新检查界面');
+    const revision = this.revision;
+    const full = await this.captureFullSnapshot(target);
+    if (full.revision !== this.revision || (isRef && revision !== full.revision)) {
+      throw new UiTreeError('stale_revision', '界面已改变，请重新检查');
     }
-
+    const targetRaw = request.nodeId ? this.resolveTargetNode(request.nodeId, full) : full.indexed.root;
     const pruned = indexAndPruneUiTree(targetRaw, { maxDepth: depth });
-    // Keep refs consistent with the latest inspect output so follow-up `ui.act({ nodeId: "n3", expectedRevision })` works.
-    this.lastSnapshot = {
-      revision: full.revision,
-      focusedNodeId: full.focusedNodeId,
-      indexed: request.nodeId ? full.indexed : pruned,
-    };
-    if (request.nodeId) {
-      // Merge inspected subtree refs into lastSnapshot lookup.
-      for (const [ref, node] of pruned.byRef.entries()) {
-        this.lastSnapshot.indexed.byRef.set(ref, node);
-      }
-    }
+    this.assignRefs(pruned);
 
     if (format === 'json') {
       return {
@@ -409,7 +537,7 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
         protocolVersion: AUTP_PROTOCOL_VERSION,
         revision: full.revision,
         ...(full.focusedNodeId ? { focusedNodeId: full.focusedNodeId } : {}),
-        ...(pruned.truncated ? { truncated: true } : {}),
+        ...(full.indexed.truncated || pruned.truncated ? { truncated: true } : {}),
         root: pruned.root,
       };
     }
@@ -425,7 +553,7 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
       protocolVersion: AUTP_PROTOCOL_VERSION,
       revision: full.revision,
       ...(full.focusedNodeId ? { focusedNodeId: full.focusedNodeId } : {}),
-      ...(pruned.truncated || rendered.truncated ? { truncated: true } : {}),
+      ...(full.indexed.truncated || pruned.truncated || rendered.truncated ? { truncated: true } : {}),
       compact: rendered.text,
     };
   }
@@ -433,6 +561,7 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
   async query(request: UiQueryRequest = {}): Promise<UiQueryResponse> {
     const limit = Math.max(1, Math.min(request.limit ?? UI_TREE_LIMITS.defaultQueryLimit, UI_TREE_LIMITS.maxQueryLimit));
     const full = await this.captureFullSnapshot(undefined, true);
+    if (full.revision !== this.revision) throw new UiTreeError('stale_revision', '界面已改变，请重新检查');
     const labelNeedle = request.labelContains?.trim().toLocaleLowerCase();
     const matches: UiQueryMatch[] = [];
     let totalMatched = 0;
@@ -467,7 +596,7 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
       revision: full.revision,
       matches,
       totalMatched,
-      truncated: totalMatched > matches.length,
+      truncated: full.indexed.truncated || totalMatched > matches.length,
     };
   }
 
@@ -485,8 +614,14 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
       };
     }
 
+    const generation = this.providerRevision;
+    const stale = (): UiActResponse => ({
+      protocol: 'autp', protocolVersion: AUTP_PROTOCOL_VERSION, ok: false, revision: this.revision,
+      status: 'denied', code: 'stale_revision', message: '界面提供方已改变，请重新检查后操作',
+    });
     // Sync out-of-band human/DOM mutations BEFORE checking expectedRevision or reusing refs.
-    await this.syncExternalRevision();
+    const observed = await this.syncExternalRevision();
+    if (!observed || observed.revision !== this.revision) return stale();
     if (request.expectedRevision !== undefined && request.expectedRevision !== this.revision) {
       return {
         protocol: 'autp',
@@ -499,11 +634,9 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
       };
     }
 
-    const before =
-      isRef && this.lastSnapshot && this.lastSnapshot.revision === this.revision
-        ? this.lastSnapshot
-        : await this.captureFullSnapshot(request.nodeId);
+    const before = await this.operationSnapshot(request.nodeId, isRef);
 
+    if (!before || generation !== this.providerRevision || before.revision !== this.revision) return stale();
     let targetNode: UiTreeNode;
     try {
       targetNode = this.resolveTargetNode(request.nodeId, before, request.expectedRevision);
@@ -595,11 +728,13 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
         await Promise.resolve();
       }
       if (!handled) {
-        for (const provider of this.providers.values()) {
+        if (generation !== this.providerRevision || before.revision !== this.revision) return stale();
+        for (const { provider } of this.providers.values()) {
           if (!provider.executeAction) continue;
           const owned =
             (provider.ownsNode && provider.ownsNode(targetNode.id)) ||
             (provider.mountNodeId !== undefined && targetNode.id.startsWith(`${provider.mountNodeId}:`));
+          if (generation !== this.providerRevision || before.revision !== this.revision) return stale();
           if (owned) {
             actionResult = await provider.executeAction(targetNode.id, descriptor.name, args);
             handled = true;
@@ -611,6 +746,9 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
         actionResult = await this.rootProvider.executeAction(targetNode.id, descriptor.name, args);
       }
     } catch (error) {
+      if (generation !== this.providerRevision) {
+        return { ...stale(), code: 'provider_error', message: '操作期间界面提供方已改变，结果未知，请核实，勿重复执行' };
+      }
       return {
         protocol: 'autp',
         protocolVersion: AUTP_PROTOCOL_VERSION,
@@ -626,8 +764,16 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
     }
 
     const fromRevision = before.revision;
-    const toRevision = this.bumpRevision();
-    const after = await this.captureFullSnapshot();
+    this.bumpRevision();
+    const after = await this.captureFullSnapshot().catch(() => undefined);
+    if (!after || generation !== this.providerRevision) {
+      return {
+        protocol: 'autp', protocolVersion: AUTP_PROTOCOL_VERSION, ok: true, status: 'executed',
+        revision: this.revision, nodeId: targetNode.id, action: descriptor.name, risk: descriptor.risk,
+        message: '操作已执行，界面已改变，请重新检查，勿重复执行',
+      };
+    }
+    const toRevision = after.revision;
     const diff = computeUiTreeDiff(
       { revision: fromRevision, focusedNodeId: before.focusedNodeId, byId: before.indexed.byId },
       { revision: toRevision, focusedNodeId: after.focusedNodeId, byId: after.indexed.byId },
@@ -684,7 +830,16 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
       };
     }
 
-    await this.syncExternalRevision();
+    const generation = this.providerRevision;
+    const installed = this.captureRevision;
+    const stale = () => ({
+      protocol: 'autp' as const, protocolVersion: AUTP_PROTOCOL_VERSION, ok: false, revision: this.revision,
+      code: 'stale_revision' as const, message: '界面提供方已改变，请重新检查',
+    });
+    const observed = await this.syncExternalRevision();
+    if (!observed || observed.revision !== this.revision) return stale();
+    const retired = () => observed.revision !== this.revision ||
+      generation !== this.providerRevision || installed !== this.captureRevision;
     if (request.expectedRevision !== undefined && request.expectedRevision !== this.revision) {
       return {
         protocol: 'autp',
@@ -696,10 +851,8 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
       };
     }
 
-    const snap =
-      isRef && this.lastSnapshot && this.lastSnapshot.revision === this.revision
-        ? this.lastSnapshot
-        : await this.captureFullSnapshot(trimmed);
+    const snap = await this.operationSnapshot(trimmed, isRef);
+    if (!snap || retired() || snap.revision !== this.revision) return stale();
 
     let targetNode: UiTreeNode;
     try {
@@ -725,7 +878,9 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
           ? Math.max(320, Math.min(1600, Math.round(request.maxDimension)))
           : undefined;
       const element = this.resolveNodeElement(targetNode.id);
+      if (retired()) return stale();
       const captured = await this.captureHandler(targetNode, { padding, maxDimension, element });
+      if (retired()) return stale();
       return {
         protocol: 'autp',
         protocolVersion: AUTP_PROTOCOL_VERSION,
@@ -740,6 +895,7 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
         redacted: captured.redacted ?? true,
       };
     } catch (error) {
+      if (retired()) return stale();
       return {
         protocol: 'autp',
         protocolVersion: AUTP_PROTOCOL_VERSION,
@@ -767,7 +923,16 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
       };
     }
 
-    await this.syncExternalRevision();
+    const generation = this.providerRevision;
+    const installed = this.visualRevision;
+    const stale = () => ({
+      protocol: 'autp' as const, protocolVersion: AUTP_PROTOCOL_VERSION, ok: false, revision: this.revision,
+      code: 'stale_revision' as const, message: '界面提供方已改变，请重新检查',
+    });
+    const observed = await this.syncExternalRevision();
+    if (!observed || observed.revision !== this.revision) return stale();
+    const retired = () => observed.revision !== this.revision ||
+      generation !== this.providerRevision || installed !== this.visualRevision;
     if (request.expectedRevision !== undefined && request.expectedRevision !== this.revision) {
       return {
         protocol: 'autp',
@@ -781,10 +946,8 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
 
     let targetNode: UiTreeNode | undefined;
     if (trimmed) {
-      const snap =
-        isRef && this.lastSnapshot && this.lastSnapshot.revision === this.revision
-          ? this.lastSnapshot
-          : await this.captureFullSnapshot(trimmed);
+      const snap = await this.operationSnapshot(trimmed, isRef);
+      if (!snap || retired() || snap.revision !== this.revision) return stale();
       try {
         targetNode = this.resolveTargetNode(trimmed, snap, request.expectedRevision);
       } catch (error) {
@@ -802,8 +965,10 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
     const element = targetNode ? this.resolveNodeElement(targetNode.id) : null;
 
     try {
+      if (retired()) return stale();
       if (this.visualStateProvider) {
         const data = await this.visualStateProvider({ node: targetNode, element });
+        if (retired()) return stale();
         return {
           protocol: 'autp',
           protocolVersion: AUTP_PROTOCOL_VERSION,
@@ -824,6 +989,7 @@ export class WorkbenchUiTreeHost implements UiTreeHostLike {
         data: fallbackData,
       };
     } catch (error) {
+      if (retired()) return stale();
       return {
         protocol: 'autp',
         protocolVersion: AUTP_PROTOCOL_VERSION,
