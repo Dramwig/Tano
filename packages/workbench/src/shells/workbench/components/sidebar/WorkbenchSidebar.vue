@@ -7,6 +7,7 @@ import { t } from '../../../../i18n/i18n';
 import { mobile } from '../../../../platform/platform';
 import { isOverlaySidebarNavHidden } from '../../navigation/overlay-mapping';
 import { useWorkbenchContributions } from '../../../../shell/contributions/registry';
+import { sidebarNavigation } from '../../navigation/placement';
 import { vScrollFade } from '../../layout/scroll-fade';
 import { playSidebarEntrance } from '../../layout/sidebar-entrance';
 import {
@@ -226,7 +227,7 @@ function setBrandButton(el: unknown) {
       :overlay-order="store.overlaySnapshot?.sidebarOrder"
       @open="closeButtonVisibilityMenus"
     >
-      <template v-for="item in contributions.entries('sidebarItems')" :key="item.id">
+      <template v-for="item in sidebarNavigation(contributions)" :key="item.id">
         <component
           :is="item.component"
           v-if="item.component && item.available !== false && isVisible(item.id)"
@@ -376,7 +377,7 @@ function setBrandButton(el: unknown) {
       </div>
     </div>
 
-    <template v-for="item in contributions.entries('sidebarItems')" :key="item.id">
+    <template v-for="item in sidebarNavigation(contributions)" :key="item.id">
       <component
         :is="item.sidebar"
         v-if="item.sidebar && item.available !== false && (item.retainSidebar || (item.sidebarMatches ? item.sidebarMatches(sidebarView) : item.id === sidebarView))"

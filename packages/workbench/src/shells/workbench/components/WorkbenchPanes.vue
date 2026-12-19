@@ -83,7 +83,7 @@ const activeDocumentSidebarView = computed(() =>
 );
 
 function activeOverlayTabView(activeTabId: string) {
-  if (!workspace.value || !contributions.get('sidebarItems', 'plugin-views')) return null;
+  if (!workspace.value || !contributions.get('navigation', 'plugin-views')) return null;
   return resolveOverlayTabView(activeTabId, {
     safeMode: store.value.overlaySnapshot?.safeMode,
     homeTabView: store.value.pluginHomeTabView,

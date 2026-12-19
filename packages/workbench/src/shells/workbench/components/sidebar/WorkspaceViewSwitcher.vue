@@ -7,6 +7,7 @@ import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../../../i18n/i18n';
 import { useWorkbenchStore, type WorkspaceViewSwitcherStorePort } from '../../../../shell/contracts/workbench-store';
 import { useWorkbenchContributions } from '../../../../shell/contributions/registry';
+import { sidebarNavigation } from '../../navigation/placement';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { applyOverlayToWorkspaceViews } from '../../navigation/overlay-mapping';
 import { Check, Ellipsis, FolderOpen, Puzzle } from 'lucide-vue-next';
@@ -18,12 +19,12 @@ const emit = defineEmits<{ open: []; 'update:modelValue': [value: string] }>();
 const views = computed(() => {
   const base = [
     { id: 'repository', label: t('文件'), icon: FolderOpen },
-    ...contributions.entries('sidebarItems').flatMap(item =>
+    ...sidebarNavigation(contributions).flatMap(item =>
       item.workspaceIcon && item.available !== false
         ? [{ id: item.id, label: item.label, icon: item.workspaceIcon, open: item.open }]
         : [],
     ),
-    ...(contributions.get('sidebarItems', 'plugin-views') ? store.pluginViews : [])
+    ...(contributions.get('navigation', 'plugin-views') ? store.pluginViews : [])
       .filter(view => view.location === 'sidebar').map(view => ({
         id: `plugin-sidebar:${view.key}`,
         label: view.label,

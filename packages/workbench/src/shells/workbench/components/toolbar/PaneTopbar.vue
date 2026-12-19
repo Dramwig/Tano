@@ -21,6 +21,7 @@ import {
   workbenchTreeMenusKey,
 } from '../../../../shell/workbench-context';
 import { useWorkbenchContributions } from '../../../../shell/contributions/registry';
+import { paneTopbarPlacement } from '../../navigation/placement';
 import ButtonVisibilityGroup from './ButtonVisibilityGroup.vue';
 import WorkspaceBreadcrumb from '../sidebar/WorkspaceBreadcrumb.vue';
 
@@ -79,13 +80,8 @@ const paneContext = computed(() => ({
 }));
 const activeTabView = computed(() => contributions.resolveTabView(paneContext.value));
 const topbar = computed(() => activeTabView.value?.topbar);
-const renderedItems = computed(() => contributions.entries('topbarItems').filter(item =>
-  item.component && (item.matches?.(paneContext.value) ?? true),
-));
+const placement = computed(() => paneTopbarPlacement(contributions, paneContext.value));
 const viewStatusComponent = computed(() => contributions.get('viewStatusItems', 'document-status')?.component);
-const viewActionComponents = computed(() =>
-  contributions.entries('viewActionItems').filter(item => item.matches?.(paneContext.value) ?? true),
-);
 </script>
 
 <template>
@@ -238,11 +234,11 @@ const viewActionComponents = computed(() =>
       </button>
     </component>
     <component
-      v-for="item in renderedItems.filter(item => item.section === 'leading')"
+      v-for="item in placement.leading"
       :key="item.id"
       :is="item.component"
       :pane="pane"
-      :section="item.section"
+      section="leading"
       :is-visible="isVisible"
     />
     <div class="topbar-right" :data-surface-role="topbar?.surfaceRole">
@@ -298,12 +294,12 @@ const viewActionComponents = computed(() =>
         {{ workspaceStatusLabel }}
       </span>
       <component
-        v-for="item in renderedItems.filter(item => item.section === 'trailing')"
+        v-for="item in placement.trailing"
         :key="item.id"
         :is="item.component"
         :pane="pane"
         :active="active"
-        :section="item.section"
+        section="trailing"
         :is-visible="isVisible"
       />
       <template v-if="active">
@@ -315,7 +311,7 @@ const viewActionComponents = computed(() =>
           :is-visible="isVisible"
         />
         <component
-          v-for="action in viewActionComponents"
+          v-for="action in placement.last"
           :key="action.id"
           :is="action.component"
           :pane-id="pane.id"
