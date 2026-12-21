@@ -1184,6 +1184,67 @@ describe('workspace file reconciliation', () => {
     expect(backend.files.get('note.md')!.content).toBe('agent\n');
     expect(backend.files.get(store.active!.conflict!.copyPath)!.content).toBe('human\n');
   });
+  it.each([false, true])('checks the preserved conflict copy on reopen (changed: %s)', async changed => {
+    store.edit('local draft');
+    backend.files.get('note.md')!.content = 'outside change';
+    expect(await store.flush()).toBe(true);
+    const copy = store.active!.conflict!.copyPath;
+    const preserved = backend.files.get(copy)!;
+    await vi.waitFor(() => expect(backend.session?.documents[0].draft?.conflictCopyId).toBe(preserved.id));
+    if (changed) preserved.content = 'third party';
+    let first: string | undefined;
+    for (let restart = 0; restart < 4; restart++) {
+      store.dispose();
+      setActivePinia(configureWorkbench(createPinia(), {adapter: fixture.adapter!, native: false, mobile: false}));
+      store = useWorkspaceStore();
+      await store.initialize();
+      const restored = store.active!.conflict!;
+      first ??= restored.copyPath;
+      expect(restored.copyPath).toBe(first);
+      expect(restored.disk.content).toBe('outside change');
+      expect(restored.copyPath === copy).toBe(!changed);
+      expect(backend.files.get(restored.copyPath)!.content).toBe('local draft');
+      expect(backend.files.get(copy)!.content).toBe(changed ? 'third party' : 'local draft');
+      expect(backend.files.get('note.md')!.content).toBe('outside change');
+      await store.flush();
+      expect(backend.session?.documents[0].draft?.conflictCopyId).toBe(backend.files.get(first)!.id);
+    }
+  });
+  it('merges an independent disk change on reopen despite an older conflict', async () => {
+    store.edit('M\nB\nC\n');
+    backend.files.get('note.md')!.content = 'E\nB\nC\n';
+    await store.flush();
+    const copy = store.active!.conflict!.copyPath;
+    store.dispose();
+    backend.files.get('note.md')!.content = 'A\nB\nE\n';
+    setActivePinia(configureWorkbench(createPinia(), {adapter: fixture.adapter!, native: false, mobile: false}));
+    store = useWorkspaceStore();
+    await store.initialize();
+    expect(store.active!.conflict).toBeUndefined();
+    expect(backend.files.get('note.md')!.content).toBe('M\nB\nE\n');
+    expect(backend.files.get(copy)!.content).toBe('M\nB\nC\n');
+  });
+  it('does not reuse a stale draft copy if the user types during recovery', async () => {
+    store.edit('local draft');
+    backend.files.get('note.md')!.content = 'outside change';
+    await store.flush();
+    const copy = store.active!.conflict!.copyPath;
+    store.dispose();
+    const read = backend.read.bind(backend);
+    let seen = false;
+    backend.read = async path => {
+      if (path === copy) seen = true;
+      if (seen && path === 'note.md') store.editDocument('note-id', 'late draft');
+      return read(path);
+    };
+    setActivePinia(configureWorkbench(createPinia(), {adapter: fixture.adapter!, native: false, mobile: false}));
+    store = useWorkspaceStore();
+    await store.initialize();
+    expect(seen).toBe(true);
+    expect(backend.files.get(store.active!.conflict!.copyPath)!.content).toBe('late draft');
+    expect(backend.files.get(copy)!.content).toBe('local draft');
+    expect(backend.files.get('note.md')!.content).toBe('outside change');
+  });
   it('retains a missing-file draft without resurrecting the deleted path', async () => {
     store.edit('unsaved after crash');
     await vi.waitFor(() => expect(backend.session?.documents[0].draft).toBeDefined());
@@ -1785,4 +1846,108 @@ it('opens folder tabs by identity, preserves drafts, and restores a folder sessi
   expect(store.tabs.find(tab => tab.id === id)?.directory?.path).toBe('项目');
   await store.removeEntry(store.workspace!.files.find(file => file.path === '项目')!);
   expect(store.tabs.find(tab => tab.id === id)?.directory?.missing).toBe(true);
+});
+
+describe('conflict copy durability', () => {
+  async function conflict() {
+    store.edit('local draft');
+    backend.files.get('note.md')!.content = 'outside change';
+    expect(await store.flush()).toBe(true);
+    return store.active!.conflict!.copyPath;
+  }
+  function copies() {
+    return [...backend.files.values()].filter(file => file.content === 'local draft');
+  }
+
+  it.each(['flush', 'close', 'open', 'disk', 'merge'])(
+    'preserves the draft and changed copy during %s',
+    async operation => {
+      const path = await conflict();
+      const change = async () => { backend.files.get(path)!.content = 'third party'; };
+      if (operation === 'close') {
+        store.setDocumentLifecycle({ beforeSwitch: async () => {}, beforeCloseDocument: change });
+        await store.close('note-id');
+        expect(store.documents).toHaveLength(0);
+      } else {
+        await change();
+        if (operation === 'flush') {
+          expect(await store.flush()).toBe(true);
+          expect(await store.flush()).toBe(true);
+          expect(backend.session?.documents[0].draft?.conflictCopyId).toBe(copies()[0].id);
+        } else if (operation === 'merge') {
+          expect(await store.applyConflictResolution(store.active!, 'merged')).toBe(true);
+        } else {
+          await store.resolveConflict(store.active!, operation === 'open');
+          expect(store.active!.content).toBe(operation === 'open' ? 'local draft' : 'outside change');
+          expect(store.active!.conflict).toBeUndefined();
+        }
+      }
+      expect(copies()).toHaveLength(1);
+      expect(backend.files.get(path)!.content).toBe('third party');
+      expect(backend.files.get('note.md')!.content).toBe(operation === 'merge' ? 'merged' : 'outside change');
+    },
+  );
+
+  it('rechecks the copy after a conditional merge write', async () => {
+    const path = await conflict();
+    backend.beforeWrite = async () => { backend.files.delete(path); };
+    expect(await store.applyConflictResolution(store.active!, 'merged')).toBe(true);
+    expect(copies()).toHaveLength(1);
+    expect(backend.files.has(path)).toBe(false);
+    expect(backend.files.get('note.md')!.content).toBe('merged');
+  });
+
+  it('keeps the draft when the merge succeeds but the copy cannot be restored', async () => {
+    const path = await conflict();
+    backend.beforeWrite = async () => {
+      backend.files.delete(path);
+      backend.failCopies = true;
+    };
+    expect(await store.applyConflictResolution(store.active!, 'merged')).toBe(false);
+    expect(backend.files.get('note.md')!.content).toBe('merged');
+    expect(store.active!.conflict!.disk.content).toBe('merged');
+    expect(store.active!.content).toBe('local draft');
+    expect(backend.session?.documents[0].draft?.content).toBe('local draft');
+  });
+
+  it('preserves both drafts when a later tab edits the copy', async () => {
+    const path = await conflict();
+    await store.openFileInNewTab(store.workspace!.files.find(file => file.path === path)!);
+    store.edit('another draft');
+    expect(await store.flush()).toBe(true);
+    expect(backend.files.get(path)!.content).toBe('another draft');
+    expect(copies()).toHaveLength(1);
+    expect(backend.files.get('note.md')!.content).toBe('outside change');
+  });
+
+  it('retains the draft when the replacement copy cannot be saved', async () => {
+    const path = await conflict();
+    backend.files.delete(path);
+    backend.failCopies = true;
+    expect(await store.flush()).toBe(false);
+    await store.close('note-id');
+    await store.resolveConflict(store.active!, true);
+    await store.resolveConflict(store.active!, false);
+    expect(await store.applyConflictResolution(store.active!, 'merged')).toBe(false);
+    expect(store.active!.content).toBe('local draft');
+    expect(store.active!.conflict).toBeDefined();
+    expect(backend.session?.documents[0].draft?.content).toBe('local draft');
+    expect(backend.files.get('note.md')!.content).toBe('outside change');
+    backend.failCopies = false;
+    expect(await store.flush()).toBe(true);
+    expect(copies()).toHaveLength(1);
+  });
+
+  it('blocks close without duplicating an unreadable copy', async () => {
+    const path = await conflict();
+    const read = backend.read.bind(backend);
+    backend.read = async file => {
+      if (file === path) throw new Error('unreadable');
+      return read(file);
+    };
+    expect(await store.flush()).toBe(false);
+    await store.close('note-id');
+    expect(store.active!.content).toBe('local draft');
+    expect(copies()).toHaveLength(1);
+  });
 });

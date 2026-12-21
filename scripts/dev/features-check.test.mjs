@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import {
   parseDefinitions,
   scanReferences,
+  scanManifestGates,
   compareReferences,
   unsafeChannel,
   formatDevFeatures,
@@ -35,4 +36,12 @@ it('scans literal calls and rejects release channel assignments', () => {
 });
 it('checks the real registry and its references', () => {
   expect(() => checkFeatures(process.cwd())).not.toThrow();
+});
+
+it('checks literal distro gates without counting unrelated metadata or comments', () => {
+  const entry = "id:'example.tool', domain:'sandboxed', origin:'factory'";
+  const source = `const modules = [{${entry}, feature:'draft'}, {feature:'other'}]; // feature:'unused'`;
+  expect(scanManifestGates(source)).toEqual(['draft']);
+  expect(compareReferences({}, scanManifestGates(source))).toEqual(['Unregistered feature: draft']);
+  expect(() => scanManifestGates(`const m = {${entry}, feature: dynamic};`)).toThrow('literal');
 });

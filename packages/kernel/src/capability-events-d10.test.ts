@@ -466,6 +466,8 @@ describe('W35-08..10 D10 capability events (intercepts, apiVersion, bail, waterf
 
     const buttons = host.shadowRoot?.querySelectorAll('button');
     buttons?.[1]?.click();
-    await expect(pending).resolves.toBe(true);
+    expect(host.isConnected).toBe(true);
+    buttons?.[0]?.click();
+    await expect(pending).resolves.toBe(false);
   });
 });

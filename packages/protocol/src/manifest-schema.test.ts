@@ -6,6 +6,21 @@ describe('manifest.schema.json parity with parsePluginManifest', () => {
   const defs = schema.$defs;
   const execProps = defs.executableManifest.properties;
 
+  it('restricts discovery hints to bounded static identifiers', () => {
+    const manifest = {
+      manifestVersion: 2, apiVersion: 1, id: 'demo', name: 'Demo', version: '1.0.0',
+      description: 'Demo', objectTypes: [], relationTypes: [], permissions: [], networkOrigins: [],
+      nativeCommands: [], commands: [], views: [],
+    };
+    const schema = execProps.activationHints;
+    expect(schema.additionalProperties).toBe(false);
+    expect(schema.properties.extensions.maxItems).toBe(50);
+    for (const activationHints of [{ extensions: ['../x'] }, { permissions: ['ui'] }, { commands: ['x', 'x'] },
+      { schemes: ['bad:'] }, { commands: ['x'.repeat(129)] }, { schemes: Array.from({ length: 51 }, (_, i) => 'a' + i) }]) {
+      expect(() => parsePluginManifest({ ...manifest, activationHints })).toThrow(/activationHints/);
+    }
+  });
+
   it('matches assistant tool, context provider, service, and activationEvent patterns', () => {
     const toolRe = new RegExp(defs.assistantToolName.pattern);
     const contextRe = new RegExp(defs.assistantContextId.pattern);

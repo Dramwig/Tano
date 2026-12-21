@@ -45,6 +45,26 @@ export function scanReferences(source) {
     ...source.matchAll(/\b(?:isFeatureEnabled|requireFeature)\s*\(\s*(['"`])([^'"`]+)\1\s*\)/g),
   ].map((m) => m[2]);
 }
+// A declarative module gate is consumed by the distro resolver, so it has
+// no literal isFeatureEnabled call at the declaration site.
+export function scanManifestGates(source) {
+  const file = ts.createSourceFile('distro-manifest.ts', source, ts.ScriptTarget.Latest, true);
+  const gates = [];
+  function visit(node) {
+    if (ts.isObjectLiteralExpression(node)) {
+      const fields = new Map(node.properties.filter(ts.isPropertyAssignment)
+        .map(prop => [prop.name.text, prop.initializer]));
+      const gate = fields.get('feature');
+      if (gate && fields.has('id') && fields.has('domain') && fields.has('origin')) {
+        if (!ts.isStringLiteralLike(gate)) throw Error('Module feature must be a literal');
+        gates.push(gate.text);
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(file);
+  return gates;
+}
 export function compareReferences(definitions, references) {
   const used = new Set(references);
   return [...used]
@@ -97,6 +117,9 @@ export function checkFeatures(root, registry = 'packages/workbench/src/features.
       if (!sourceFile && !releaseFile) continue;
       const source = readFileSync(path, 'utf8');
       if (sourceFile) references.push(...scanReferences(source));
+      if (name === 'packages/distro-docs/src/kernel-host/factory/distro-manifest.ts') {
+        references.push(...scanManifestGates(source));
+      }
       if (releaseFile) {
         const text = name.endsWith('package.json')
           ? Object.entries(JSON.parse(source).scripts ?? {})

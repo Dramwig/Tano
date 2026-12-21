@@ -127,6 +127,23 @@ async function settle<T>(operation: Promise<T>): Promise<T> {
 
 afterEach(() => { vi.useRealTimers(); });
 
+it('restores a privileged approval with the scoped module capability and rejects a stripped approval', async () => {
+  const first = fixture();
+  await boot(first.kernel);
+  await settle(first.kernel.install(await draft(first.kernel, suite('2'))));
+  const history = first.saved.get(AGENT_SUITE_ID)!;
+  expect(history[0].privileged).toBe(true);
+  const next = fixture();
+  next.saved.set(AGENT_SUITE_ID, history);
+  await settle(next.kernel.restoreAfterBoot());
+  const turn = next.kernel.harness()!;
+  expect(turn.version.version).toBe('2');
+  await turn.finish(true);
+  const invalid = fixture();
+  invalid.saved.set(AGENT_SUITE_ID, [{ ...history[0], privileged: undefined }]);
+  await boot(invalid.kernel);
+});
+
 it('uses the real factory source through the same staged probe without persisting its draft', async () => {
   const { kernel, approve, saved, pending, hosts } = fixture();
   await boot(kernel);

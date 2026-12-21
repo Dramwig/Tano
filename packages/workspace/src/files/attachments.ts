@@ -1,6 +1,5 @@
 import {
   nativeConvertFileSrc as convertFileSrc,
-  nativeInvoke as invoke,
   nativeSaveDialog as save,
 } from '@tano.page/workbench/platform/native-bridge';
 import {
@@ -9,6 +8,7 @@ import {
   resolveWorkspaceReference,
   safeRemoteImage,
 } from '@tano.page/protocol';
+import { workspaceInvoke as invoke } from '../workspace/distro/native';
 import type { Workspace } from '@tano.page/protocol';
 import type { AttachmentService } from '@tano.page/workbench/shell/contracts/attachments';
 

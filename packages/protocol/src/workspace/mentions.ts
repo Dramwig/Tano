@@ -71,7 +71,7 @@ export interface AgentTask {
   updatedAt: number;
   attempts: number;
   readyAt?: number;
-  claim?: { owner: string; token: string; until: number };
+  claim?: { owner: string; token: string; until: number; executionPhase?: 'reserved' | 'started' };
   error?: string;
   /** Persist before writing the reply, then replay with this stable comment ID. */
   result?: { messageId: string; body: string; outcome?: 'succeeded' | 'waiting' | 'uncertain' };
@@ -143,7 +143,9 @@ export function parseAgentInbox(value: unknown, workspaceId: string): AgentInbox
         (task.result?.outcome !== undefined && !['succeeded', 'waiting', 'uncertain'].includes(task.result.outcome)) ||
         (task.continuation !== undefined && (!id(task.continuation?.messageId) || !id(task.continuation?.threadId) || !text(task.continuation?.body, 20000))) ||
         (task.status === 'running' && !task.claim) ||
-        (task.claim !== undefined && (!text(task.claim.owner, 120) || !id(task.claim.token) || !Number.isFinite(task.claim.until))))
+        (task.claim !== undefined && (!text(task.claim.owner, 120) || !id(task.claim.token) || !Number.isFinite(task.claim.until) ||
+          (task.claim.executionPhase !== undefined && (task.status !== 'running' ||
+            !['reserved', 'started'].includes(task.claim.executionPhase))))))
       throw new Error('机器人任务格式无效');
     const eventKey = JSON.stringify([event.id, event.personId]);
     if (events.has(eventKey)) throw new Error('机器人任务重复');

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { ExecutionSubmissionRejected } from './controller';
 import type {
   ExecutionBackend,
   ExecutionBackendDescriptor,
@@ -50,11 +51,23 @@ export function createNativeExecutionBackend(
   options: NativeExecutionBackendOptions,
 ): ExecutionBackend {
   const { descriptor, invoke } = options;
+  // Keep the identity even if the IPC reply is lost. A retry of cancellation
+  // must target the same submission and never adopt another adapter's job.
+  const submissions = new Map<string, string>();
+  function owner(jobId: string) {
+    const submissionId = submissions.get(jobId);
+    if (!submissionId) throw new Error('Unknown native execution submission');
+    return submissionId;
+  }
 
   return {
     descriptor,
     async submit(jobId, request) {
+      if (submissions.has(jobId)) throw new ExecutionSubmissionRejected('Duplicate native execution jobId: ' + jobId);
+      const submissionId = crypto.randomUUID();
+      submissions.set(jobId, submissionId);
       await invoke<void>('execution_submit', {
+        submissionId,
         request: {
           jobId,
           backendId: descriptor.id,
@@ -69,12 +82,19 @@ export function createNativeExecutionBackend(
           workspaceAccess: request.workspaceAccess,
           limits: request.limits,
         },
+      }).catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.startsWith('[tano-execution:not-accepted] ') ||
+            message === 'Duplicate native execution jobId: ' + jobId) {
+          throw new ExecutionSubmissionRejected(message);
+        }
+        throw error;
       });
     },
     async status(jobId) {
       const res = await invoke<{ state: ExecutionJobState | 'pending'; receipt?: ExecutionReceipt }>(
         'execution_status',
-        { jobId },
+        { jobId, submissionId: owner(jobId) },
       );
       return {
         state: res.state === 'pending' ? 'queued' : res.state,
@@ -84,15 +104,16 @@ export function createNativeExecutionBackend(
     async logs(jobId, afterCursor, maxBytes) {
       return invoke<ExecutionLogPage>('execution_logs', {
         jobId,
+        submissionId: owner(jobId),
         afterCursor,
         maxBytes,
       });
     },
     async cancel(jobId, reason) {
-      await invoke<void>('execution_cancel', { jobId, reason });
+      await invoke<void>('execution_cancel', { jobId, reason, submissionId: owner(jobId) });
     },
     async readArtifact(jobId, relativePath) {
-      const bytes = await invoke<number[]>('execution_read_artifact', { jobId, relativePath });
+      const bytes = await invoke<number[]>('execution_read_artifact', { jobId, relativePath, submissionId: owner(jobId) });
       return new Uint8Array(bytes);
     },
   };

@@ -19,8 +19,12 @@ export type ExecutionBeforeSubmitDecision =
   | { readonly allow: true }
   | { readonly allow: false; readonly reason: string };
 
+/** A definitive refusal before the backend accepted ownership of the job. */
+export class ExecutionSubmissionRejected extends Error {}
+
 export interface ExecutionControllerOptions {
   readonly platform: ExecutionPlatform;
+  readonly signal?: AbortSignal;
   /** Optional policy/audit bail hook invoked before a job enters approval or queueing. */
   readonly beforeSubmit?: (
     request: ExecutionJobRequest,
@@ -59,10 +63,18 @@ export interface ExecutionController {
 
 export function createExecutionController(options: ExecutionControllerOptions): ExecutionController {
   const backends = new Map<string, ExecutionBackend>();
+  const registrations = new Map<string, symbol>();
+  const owners = new Map<string, symbol>();
+  const acceptedJobs = new Set<string>();
+  const dispatches = new Map<string, Promise<void>>();
+  function backendFor(job: ExecutionJob) {
+    const id = job.request.backendId;
+    return owners.get(job.jobId) === registrations.get(id) ? backends.get(id) : undefined;
+  }
   const jobs = new Map<string, ExecutionJob>();
-  let sequence = 0;
 
-  const nextJobId = () => options.createJobId?.() ?? `exec-${Date.now()}-${++sequence}`;
+  const checkActive = () => options.signal?.throwIfAborted();
+  const nextJobId = () => options.createJobId?.() ?? `exec-${crypto.randomUUID()}`;
 
   function updateJob(jobId: string, nextState: ExecutionJobState, patch: Partial<ExecutionJob> = {}): ExecutionJob {
     const current = jobs.get(jobId);
@@ -84,22 +96,67 @@ export function createExecutionController(options: ExecutionControllerOptions): 
     return updated;
   }
 
+  const cancellations = new Map<string, Promise<ExecutionJob>>();
+  function cancelOnce(jobId: string, reason?: string): Promise<ExecutionJob> {
+    const existing = cancellations.get(jobId);
+    if (existing) return existing;
+    const attempt = cancelJob(jobId, reason).finally(() => cancellations.delete(jobId));
+    cancellations.set(jobId, attempt);
+    return attempt;
+  }
+
+  async function cancelJob(jobId: string, reason?: string): Promise<ExecutionJob> {
+    const job = jobs.get(jobId);
+    if (!job) throw new Error(`Unknown execution job: ${jobId}`);
+    if (isTerminalExecutionState(job.state)) return job;
+    if (job.state === 'pending_approval') {
+      return updateJob(jobId, 'cancelled');
+    }
+    // A backend can only cancel an accepted job. A premature cancellation
+    // could otherwise acknowledge a job that has not been registered yet.
+    const pending = dispatches.get(jobId);
+    if (pending) {
+      await pending.catch(() => {});
+      const latest = jobs.get(jobId)!;
+      if (isTerminalExecutionState(latest.state)) return latest;
+    }
+    const backend = backendFor(job);
+    if (!backend) throw new Error('Cannot confirm cancellation without the execution backend');
+    await backend.cancel(jobId, reason);
+    const current = jobs.get(jobId)!;
+    if (isTerminalExecutionState(current.state)) return current;
+    return updateJob(jobId, 'cancelled');
+  }
+
   async function dispatchToBackend(job: ExecutionJob): Promise<ExecutionJob> {
-    const backend = backends.get(job.request.backendId);
+    const backend = backendFor(job);
     if (!backend || !backend.descriptor.available) {
-      return updateJob(job.jobId, 'failed');
+      return updateJob(job.jobId, 'cancelled');
     }
     const queued = updateJob(job.jobId, 'queued');
     try {
-      await backend.submit(queued.jobId, queued.request);
-      return updateJob(queued.jobId, 'running');
-    } catch {
-      return updateJob(queued.jobId, 'failed');
+      const accepted = backend.submit(queued.jobId, queued.request);
+      dispatches.set(queued.jobId, accepted);
+      await accepted;
+      acceptedJobs.add(queued.jobId);
+    } catch (reason) {
+      if (reason instanceof ExecutionSubmissionRejected) {
+        owners.delete(queued.jobId);
+        return updateJob(queued.jobId, 'failed');
+      }
+      // A rejected transport promise does not prove the backend never started.
+      // Preserve the active job if its original backend cannot confirm cleanup.
+      return cancelOnce(queued.jobId, 'Execution submission was not acknowledged');
+    } finally {
+      dispatches.delete(queued.jobId);
     }
+    const current = jobs.get(queued.jobId)!;
+    return current.state === 'queued' ? updateJob(queued.jobId, 'running') : current;
   }
 
   return {
     registerBackend(backend) {
+      checkActive();
       if (!isBackendAllowedOnPlatform(backend.descriptor.kind, options.platform)) {
         throw new Error(
           `Backend "${backend.descriptor.id}" (${backend.descriptor.kind}) is forbidden on platform "${options.platform}"`,
@@ -108,9 +165,12 @@ export function createExecutionController(options: ExecutionControllerOptions): 
       if (backends.has(backend.descriptor.id)) {
         throw new Error(`Execution backend already registered: ${backend.descriptor.id}`);
       }
+      const registration = Symbol(backend.descriptor.id);
+      registrations.set(backend.descriptor.id, registration);
       backends.set(backend.descriptor.id, backend);
       return () => {
-        if (backends.get(backend.descriptor.id) === backend) {
+        if (registrations.get(backend.descriptor.id) === registration) {
+          registrations.delete(backend.descriptor.id);
           backends.delete(backend.descriptor.id);
         }
       };
@@ -121,6 +181,7 @@ export function createExecutionController(options: ExecutionControllerOptions): 
     },
 
     async submit(request) {
+      checkActive();
       const validation = validateExecutionRequest(request, options.platform);
       if (!validation.ok) {
         throw new Error(`Invalid execution request: ${validation.errors.join('; ')}`);
@@ -135,16 +196,21 @@ export function createExecutionController(options: ExecutionControllerOptions): 
         );
       }
 
+      const registration = registrations.get(request.backendId)!;
       const risk = classifyExecutionRisk(request);
       if (options.beforeSubmit) {
         const decision = await options.beforeSubmit(request, risk);
+        checkActive();
         if (!decision.allow) {
           throw new Error(`Execution blocked by policy: ${decision.reason}`);
         }
       }
 
+      if (registrations.get(request.backendId) !== registration) throw new Error('Execution backend changed during approval');
       const now = new Date().toISOString();
       const jobId = nextJobId();
+      if (jobs.has(jobId)) throw new Error('Execution job ID already exists');
+      owners.set(jobId, registration);
       const draft: ExecutionJob = {
         jobId,
         state: 'draft',
@@ -173,6 +239,7 @@ export function createExecutionController(options: ExecutionControllerOptions): 
      * an OS-native confirmation dialog (entering native `pending` / `queued` until confirmed).
      */
     async approve(jobId, approver) {
+      checkActive();
       if (approver !== 'human') {
         throw new Error('Only explicit human approval can authorize execution jobs');
       }
@@ -194,54 +261,54 @@ export function createExecutionController(options: ExecutionControllerOptions): 
     },
 
     async refresh(jobId) {
+      checkActive();
       const job = jobs.get(jobId);
       if (!job) throw new Error(`Unknown execution job: ${jobId}`);
       if (job.state === 'draft' || job.state === 'pending_approval' || isTerminalExecutionState(job.state)) {
         return job;
       }
-      const backend = backends.get(job.request.backendId);
-      if (!backend) return job;
+      const backend = backendFor(job);
+      if (!backend || !acceptedJobs.has(jobId)) return job;
       const status = await backend.status(jobId);
+      checkActive();
+      const latest = jobs.get(jobId)!;
+      if (latest.state !== job.state) return latest;
       if (status.state !== job.state || status.receipt) {
         return updateJob(jobId, status.state, status.receipt ? { receipt: status.receipt } : {});
       }
-      return job;
+      return latest;
     },
 
     async logs(jobId, afterCursor = 0, maxBytes) {
+      checkActive();
       const job = jobs.get(jobId);
       if (!job) throw new Error(`Unknown execution job: ${jobId}`);
-      const backend = backends.get(job.request.backendId);
-      if (!backend) {
+      const backend = backendFor(job);
+      if (!backend || !acceptedJobs.has(jobId)) {
         return { jobId, chunks: [], nextCursor: afterCursor, done: isTerminalExecutionState(job.state) };
       }
       const page = await backend.logs(jobId, afterCursor, maxBytes);
-      if (page.nextCursor > job.cursor) {
-        jobs.set(jobId, { ...job, cursor: page.nextCursor });
+      checkActive();
+      const latest = jobs.get(jobId)!;
+      if (page.nextCursor > latest.cursor) {
+        jobs.set(jobId, { ...latest, cursor: page.nextCursor });
       }
       return page;
     },
 
-    async cancel(jobId, reason) {
-      const job = jobs.get(jobId);
-      if (!job) throw new Error(`Unknown execution job: ${jobId}`);
-      if (isTerminalExecutionState(job.state)) return job;
-      if (job.state === 'pending_approval') {
-        return updateJob(jobId, 'cancelled');
-      }
-      const backend = backends.get(job.request.backendId);
-      await backend?.cancel(jobId, reason);
-      return updateJob(jobId, 'cancelled');
-    },
+    cancel: cancelOnce,
 
     async readArtifact(jobId, relativePath) {
+      checkActive();
       const job = jobs.get(jobId);
       if (!job) throw new Error(`Unknown execution job: ${jobId}`);
-      const backend = backends.get(job.request.backendId);
-      if (!backend?.readArtifact) {
+      const backend = backendFor(job);
+      if (!acceptedJobs.has(jobId) || !backend?.readArtifact) {
         throw new Error(`Backend ${job.request.backendId} does not support reading artifacts`);
       }
-      return backend.readArtifact(jobId, relativePath);
+      const artifact = await backend.readArtifact(jobId, relativePath);
+      checkActive();
+      return artifact;
     },
 
     getJob(jobId) {
@@ -266,7 +333,9 @@ export function createExecutionController(options: ExecutionControllerOptions): 
       const active = [...jobs.values()].filter(
         (job) => job.state === 'queued' || job.state === 'running' || job.state === 'pending_approval',
       );
-      await Promise.all(active.map((job) => this.cancel(job.jobId, reason)));
+      const results = await Promise.allSettled(active.map((job) => this.cancel(job.jobId, reason)));
+      const failures = results.filter(result => result.status === 'rejected');
+      if (failures.length) throw new AggregateError(failures.map(result => result.reason), 'Execution cancellation incomplete');
     },
   };
 }

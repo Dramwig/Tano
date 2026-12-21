@@ -57,8 +57,8 @@ describe('tano.workspace module (ADR 0003 D3 / W3)', () => {
     await loader.start();
     expect(registry.get('resources', 'file')).toBeDefined();
     expect(registry.get('buffers', 'workspace.buffers')).toBeDefined();
-    expect(registry.get('headerItems', 'search')).toBeDefined();
-    expect(registry.get('topbarItems', 'breadcrumb')).toBeDefined();
+    expect(registry.get('navigation', 'search')).toBeDefined();
+    expect(registry.get('viewStatusItems', 'breadcrumb')).toBeDefined();
     expect(registry.get('uiTreeProviders', 'sidebar-files')).toBeDefined();
 
     // All 6 D3 workspace.* capabilities are active in the kernel.
@@ -74,8 +74,8 @@ describe('tano.workspace module (ADR 0003 D3 / W3)', () => {
     await kernel.unload('tano.workspace');
     expect(registry.get('resources', 'file')).toBeUndefined();
     expect(registry.get('buffers', 'workspace.buffers')).toBeUndefined();
-    expect(registry.get('headerItems', 'search')).toBeUndefined();
-    expect(registry.get('topbarItems', 'breadcrumb')).toBeUndefined();
+    expect(registry.get('navigation', 'search')).toBeUndefined();
+    expect(registry.get('viewStatusItems', 'breadcrumb')).toBeUndefined();
     expect(registry.get('uiTreeProviders', 'sidebar-files')).toBeUndefined();
     expect((await adapter.read('note.md')).content).toBe('# Title\n\nEdited before workspace unload\n');
 
@@ -83,7 +83,7 @@ describe('tano.workspace module (ADR 0003 D3 / W3)', () => {
     await loader.load('tano.workspace');
     expect(registry.get('resources', 'file')).toBeDefined();
     expect(registry.get('buffers', 'workspace.buffers')).toBeDefined();
-    expect(registry.get('headerItems', 'search')).toBeDefined();
+    expect(registry.get('navigation', 'search')).toBeDefined();
 
     await loader.stop();
     store.dispose();

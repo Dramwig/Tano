@@ -1,3 +1,5 @@
+import { collectModuleSpecifiers } from './module-specifiers.mjs';
+import { collectL2Edges, checkL2Ratchet } from './l2-domains.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
@@ -62,63 +64,8 @@ function isBareSpecifier(specifier) {
   );
 }
 
-function extractScriptBlocks(filePath, text) {
-  if (!filePath.endsWith('.vue')) return [text];
-  const blocks = [];
-  for (const match of text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) blocks.push(match[1]);
-  return blocks;
-}
-
-function collectModuleSpecifiers(filePath, text, kernelSource = false) {
-  const results = [];
-  if (filePath.endsWith('.css')) {
-    for (const match of text.matchAll(/@import\s+(?:url\()?\s*(['"])([^'"]+)\1/g)) {
-      results.push({ specifier: match[2], typeOnly: false });
-    }
-    return results;
-  }
-  for (const block of extractScriptBlocks(filePath, text)) {
-    const source = ts.createSourceFile(filePath, block, ts.ScriptTarget.Latest, true);
-    if (kernelSource) {
-      for (const ref of source.typeReferenceDirectives) {
-        results.push({ specifier: ref.fileName, typeOnly: true });
-      }
-    }
-    const visit = (node) => {
-      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-        results.push({
-          specifier: node.moduleSpecifier.text,
-          typeOnly: Boolean(node.importClause?.isTypeOnly),
-        });
-      } else if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
-        results.push({
-          specifier: node.moduleSpecifier.text,
-          typeOnly: Boolean(node.isTypeOnly),
-        });
-      } else if (
-        ts.isCallExpression(node) &&
-        (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-          (kernelSource && ts.isIdentifier(node.expression) && node.expression.text === 'require')) &&
-        node.arguments.length > 0 &&
-        ts.isStringLiteralLike(node.arguments[0])
-      ) {
-        results.push({ specifier: node.arguments[0].text, typeOnly: false });
-      } else if (kernelSource && ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) &&
-        ts.isStringLiteralLike(node.argument.literal)) {
-        results.push({ specifier: node.argument.literal.text, typeOnly: true });
-      } else if (kernelSource && ts.isImportEqualsDeclaration(node) &&
-        ts.isExternalModuleReference(node.moduleReference) && node.moduleReference.expression &&
-        ts.isStringLiteralLike(node.moduleReference.expression)) {
-        results.push({ specifier: node.moduleReference.expression.text, typeOnly: node.isTypeOnly });
-      }
-      ts.forEachChild(node, visit);
-    };
-    visit(source);
-  }
-  return results;
-}
-
 const failures = [];
+const l2Edges = new Map();
 
 // 1. Public-vs-private cloud boundary across apps, packages, crates.
 for (const folder of ['apps', 'packages', 'crates']) {
@@ -206,13 +153,16 @@ for (const [pkgRel, allowedInternal] of workspaceDag) {
     }
   }
 
+  const distroSource = pkgRel === 'packages/distro-docs';
   for (const f of walk(path.join(pkgDir, 'src'))) {
     if (/\.(test|spec)(\.[^/\\]+)?\.(ts|tsx|m?js|cjs|jsx|mts|cts)$/.test(f)) continue;
-    const sourcePattern = kernelSource ? /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|vue|css)$/ : /\.(ts|vue|mjs|css)$/;
+    const sourcePattern = kernelSource || distroSource ? /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|vue|css)$/ : /\.(ts|vue|mjs|css)$/;
     if (!sourcePattern.test(f)) continue;
     const relative = path.relative(root, f).replaceAll('\\', '/');
     const text = fs.readFileSync(f, 'utf8');
-    for (const { specifier, typeOnly } of collectModuleSpecifiers(f, text, kernelSource)) {
+    const imports = collectModuleSpecifiers(f, text, kernelSource || distroSource);
+    if (distroSource) collectL2Edges(l2Edges, relative.slice(`${pkgRel}/src/`.length), imports);
+    for (const { specifier, typeOnly } of imports) {
       if (kernelSource && !/^\.\.?\//.test(specifier)) {
         failures.push(`${relative}: kernel source must use a relative import (${specifier})`);
         continue;
@@ -553,5 +503,11 @@ if (fs.existsSync(workbenchSrcDir) && fs.existsSync(l1RatchetPath)) {
   }
 }
 
+// ADR 0005 D4. Only the original source file -> target domain edges may remain.
+const l2Baseline = JSON.parse(fs.readFileSync(path.join(root, 'scripts/check/l2-domain-ratchet.json'), 'utf8'));
+failures.push(...checkL2Ratchet(l2Edges, l2Baseline.entries));
+
 if (failures.length) throw new Error([...new Set(failures)].join('\n'));
-console.log('Public, DAG, zero-dependency kernel, explicit-exports, phantom-dependency, store-acyclic, shell-isolation, plugin-sandbox-unification, l1-layer-isolation, and protocol-barrel boundaries verified.');
+const pairs = [...l2Edges].flatMap(([file, targets]) => [...targets].map(target => `${file.split('/')[0]} -> ${target}`));
+console.log(`L2 domain ratchet: ${l2Edges.size} files, ${pairs.length} edges, ${new Set(pairs).size} directed domain pairs.`);
+console.log('Public, DAG, zero-dependency kernel, explicit-exports, phantom-dependency, store-acyclic, shell-isolation, plugin-sandbox-unification, l1-layer-isolation, l2-domain-isolation, and protocol-barrel boundaries verified.');

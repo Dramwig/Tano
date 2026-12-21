@@ -300,3 +300,107 @@ describe('@tano.page/execution (ADR 0004 X1)', () => {
     detachPreflight();
   });
 });
+
+it('never dispatches a pending approval to a replacement registration with the same id', async () => {
+  const controller = createExecutionController({ platform: 'desktop' });
+  const backend = createMockExecutionBackend({ id: 'mock-container', kind: 'local-container' });
+  const submit = vi.fn(async () => {});
+  const shared = { ...backend, submit };
+  const remove = controller.registerBackend(shared);
+  const job = await controller.submit(sampleRequest());
+  remove();
+  controller.registerBackend(shared);
+  const result = await controller.approve(job.jobId, 'human');
+  expect(result.state).toBe('cancelled');
+  expect(submit).not.toHaveBeenCalled();
+});
+
+it('cancels a dispatch still awaiting acceptance and never routes old jobs to a replacement', async () => {
+  const controller = createExecutionController({ platform: 'desktop' });
+  const backend = createMockExecutionBackend({ id: 'mock-container', kind: 'local-container' });
+  let accept!: () => void;
+  let running = false;
+  const submit = async () => {
+    await new Promise<void>(resolve => { accept = resolve; });
+    running = true;
+  };
+  const cancel = vi.fn(async () => { running = false; });
+  const remove = controller.registerBackend({ ...backend, submit, cancel });
+  const job = await controller.submit(sampleRequest());
+  const dispatch = controller.approve(job.jobId, 'human');
+  const retire = controller.cancelAllActive();
+  accept();
+  await Promise.all([dispatch, retire]);
+  expect(controller.getJob(job.jobId)?.state).toBe('cancelled');
+  expect(running).toBe(false);
+  remove();
+  const logs = vi.fn(backend.logs);
+  controller.registerBackend({ ...backend, logs });
+  await controller.logs(job.jobId);
+  expect(logs).not.toHaveBeenCalled();
+});
+
+it('keeps a terminal status and the latest log cursor when reads overlap', async () => {
+  const controller = createExecutionController({ platform: 'desktop' });
+  const backend = createMockExecutionBackend({ id: 'mock-container', kind: 'local-container' });
+  let finish!: () => void;
+  controller.registerBackend({
+    ...backend, submit: async () => {},
+    status: async () => {
+      await new Promise<void>(resolve => { finish = resolve; });
+      return { state: 'succeeded' };
+    },
+    logs: async jobId => ({ jobId, chunks: [], nextCursor: 9, done: false }),
+  });
+  const job = await controller.submit(sampleRequest());
+  await controller.approve(job.jobId, 'human');
+  const reading = controller.refresh(job.jobId);
+  await controller.logs(job.jobId);
+  finish();
+  expect(await reading).toMatchObject({ state: 'succeeded', cursor: 9 });
+});
+
+it.each([false, true])('cleans up a lost submit receipt and surfaces unconfirmed cancellation (%s)', async unavailable => {
+  const controller = createExecutionController({ platform: 'desktop' });
+  const backend = createMockExecutionBackend({ id: 'mock-container', kind: 'local-container' });
+  let running = false;
+  let lose!: () => void;
+  const submit = async () => {
+    running = true;
+    await new Promise<void>(resolve => { lose = resolve; });
+    throw Error('lost receipt');
+  };
+  const cancel = vi.fn(async () => {
+    if (unavailable) throw Error('unreachable');
+    running = false;
+  });
+  controller.registerBackend({ ...backend, submit, cancel });
+  const job = await controller.submit(sampleRequest());
+  const dispatch = controller.approve(job.jobId, 'human');
+  const retiring = controller.cancelAllActive();
+  const duplicate = controller.cancel(job.jobId);
+  lose();
+  const results = await Promise.allSettled([dispatch, retiring, duplicate]);
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(running).toBe(unavailable);
+  expect(controller.hasRunningJobs()).toBe(unavailable);
+  expect(results.every(r => r.status === (unavailable ? 'rejected' : 'fulfilled'))).toBe(true);
+  if (unavailable) {
+    cancel.mockImplementation(async () => { running = false; });
+    await controller.cancelAllActive();
+    expect(running).toBe(false);
+  }
+  expect(controller.getJob(job.jobId)?.state).toBe('cancelled');
+});
+
+it('allocates distinct IDs across two controllers submitting in the same millisecond', async () => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(1234567890);
+  try {
+    const jobs = await Promise.all([0, 1].map(async () => {
+      const controller = createExecutionController({ platform: 'desktop' });
+      controller.registerBackend(createMockExecutionBackend({ id: 'mock-container', kind: 'local-container' }));
+      return controller.submit(sampleRequest());
+    }));
+    expect(jobs[0].jobId).not.toBe(jobs[1].jobId);
+  } finally { clock.mockRestore(); }
+});

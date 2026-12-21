@@ -513,6 +513,15 @@
           "maxItems": 15,
           "items": { "$ref": "#/$defs/settingsSection" }
         },
+        "activationHints": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "schemes": { "type": "array", "maxItems": 50, "uniqueItems": true, "items": { "type": "string", "maxLength": 128, "pattern": "^[a-z][a-z0-9+.-]*$" } },
+            "extensions": { "type": "array", "maxItems": 50, "uniqueItems": true, "items": { "type": "string", "maxLength": 128, "pattern": "^(?:\\.[a-z0-9_+-]+)+$" } },
+            "commands": { "type": "array", "maxItems": 50, "uniqueItems": true, "items": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$" } }
+          }
+        },
         "activationEvents": {
           "type": "array",
           "minItems": 1,

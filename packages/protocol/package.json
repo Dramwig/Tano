@@ -16,6 +16,7 @@
     "./assistant-language": "./src/domain/assistant/assistant-language.ts",
     "./assistant-prompts": "./src/domain/assistant/assistant-prompts.ts",
     "./assistant-structures": "./src/domain/assistant/assistant-structures.ts",
+    "./plan-date": "./src/planning/plan-date.ts",
     "./assistant-tasks": "./src/domain/assistant/assistant-tasks.ts",
     "./distro": "./src/modules/distro.ts",
     "./contributions": "./src/modules/contributions.ts",

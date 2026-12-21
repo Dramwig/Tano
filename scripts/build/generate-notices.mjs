@@ -3,7 +3,7 @@ import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const coverCatalog = JSON.parse(await readFile(join(root, 'packages/distro-docs/src/assets/covers/catalog.json'), 'utf8'));
+const coverCatalog = JSON.parse(await readFile(join(root, 'packages/workspace/src/assets/covers/catalog.json'), 'utf8'));
 const coverArtworks = coverCatalog.groups.flatMap(group => group.artworks);
 const coverWorks = new Set(coverArtworks.map(artwork => JSON.stringify([artwork.institution, artwork.originalTitle, artwork.originalArtist, artwork.date])));
 const coverSources = new Map();
