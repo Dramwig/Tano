@@ -86,7 +86,7 @@ describe('mailContribution lifecycle', () => {
     });
     await loader.start();
     expect(onError).toHaveBeenCalledOnce();
-    expect(registry.get('tabViews', MAIL_TAB_ID)).toBeUndefined();
+    expect(registry.get('views', MAIL_TAB_ID)).toBeUndefined();
     expect(release).toHaveBeenCalledOnce();
     expect(loader.list().find(entry => entry.id === 'tano.mail')?.active).toBe(false);
     await loader.stop();
@@ -149,8 +149,8 @@ describe('mailContribution lifecycle', () => {
     const previous = useMailStore(pinia);
     expect(native.claimNativeActivation).toHaveBeenCalledWith('tano.mail', expect.any(Function));
 
-    expect(registry.get('tabViews', MAIL_TAB_ID)).toBeDefined();
-    expect(registry.get('sidebarItems', MAIL_TAB_ID)).toBeDefined();
+    expect(registry.get('views', MAIL_TAB_ID)).toBeDefined();
+    expect(registry.get('navigation', MAIL_TAB_ID)).toBeDefined();
     expect(addListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
 
     // A profile switch cannot discard an open draft or expose its content
@@ -165,7 +165,7 @@ describe('mailContribution lifecycle', () => {
     });
     expect(previous.composeSeed).toBe(seed);
     await expect(loader.unload('tano.mail')).rejects.toThrow(/写信/);
-    expect(registry.get('tabViews', MAIL_TAB_ID)).toBeDefined();
+    expect(registry.get('views', MAIL_TAB_ID)).toBeDefined();
     expect(previous.composeSeed?.markdownBody).toBe('unsaved body');
     expect(vi.mocked(native.claimNativeActivation).mock.results[0]?.value.release).not.toHaveBeenCalled();
     const buffer = registry.get('buffers','mail.composer')!;
@@ -178,8 +178,8 @@ describe('mailContribution lifecycle', () => {
     // Unload before startup silent sync (1500ms) or polling (5m) fires.
     await loader.unload('tano.mail');
     expect(vi.mocked(native.claimNativeActivation).mock.results[0]?.value.release).toHaveBeenCalledOnce();
-    expect(registry.get('tabViews', MAIL_TAB_ID)).toBeUndefined();
-    expect(registry.get('sidebarItems', MAIL_TAB_ID)).toBeUndefined();
+    expect(registry.get('views', MAIL_TAB_ID)).toBeUndefined();
+    expect(registry.get('navigation', MAIL_TAB_ID)).toBeUndefined();
     expect(useMailStore(pinia).initialized).toBe(false);
     expect(removeListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
 
@@ -203,7 +203,7 @@ describe('mailContribution lifecycle', () => {
     await expect(loader.unload('tano.mail')).rejects.toThrow(/写信/);
     await replacement.syncAccount('acc-1');
     expect(syncAccount).not.toHaveBeenCalled();
-    expect(registry.get('tabViews', MAIL_TAB_ID)).toBeDefined();
+    expect(registry.get('views', MAIL_TAB_ID)).toBeDefined();
     replacement.closeComposer();
     await previous.init();
     await previous.syncAccount('acc-1');
@@ -212,7 +212,7 @@ describe('mailContribution lifecycle', () => {
     expect(useMailStore(pinia)).not.toBe(replacement);
     expect(useMailStore(pinia).available).toBe(true);
     expect(syncAccount).not.toHaveBeenCalled();
-    expect(registry.get('tabViews', MAIL_TAB_ID)).toBeDefined();
+    expect(registry.get('views', MAIL_TAB_ID)).toBeDefined();
 
     await loader.stop();
   });

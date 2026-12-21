@@ -61,7 +61,7 @@ describe('sshContribution lifecycle', () => {
     await loader.start();
     await Promise.resolve();
     expect(registry.get('regions', 'ssh-modals')).toBeDefined();
-    expect(registry.get('topbarItems', 'ssh-status')).toBeDefined();
+    expect(registry.get('status', 'ssh-status')).toBeDefined();
     expect(registry.entries('commands').map(c => c.id)).toContain('workbench.ssh-connect');
 
     const ssh = useSshStore(pinia);
@@ -74,7 +74,7 @@ describe('sshContribution lifecycle', () => {
     expect(unlistenStatus).toHaveBeenCalledTimes(1);
     expect(ssh.connectModalOpen).toBe(false);
     expect(registry.get('regions', 'ssh-modals')).toBeUndefined();
-    expect(registry.get('topbarItems', 'ssh-status')).toBeUndefined();
+    expect(registry.get('status', 'ssh-status')).toBeUndefined();
 
     await loader.load('tano.ssh');
     await Promise.resolve();

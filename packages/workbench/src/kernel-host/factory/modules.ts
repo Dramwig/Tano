@@ -66,14 +66,8 @@ type ContributionPoint = keyof WorkbenchContributions;
  */
 const CANONICAL_POINT_ALIASES: Readonly<Partial<Record<ContributionPoint, string>>> = {
   views: INTENT_CONTRIBUTION_CAPABILITIES.views,
-  tabViews: INTENT_CONTRIBUTION_CAPABILITIES.views,
   navigation: INTENT_CONTRIBUTION_CAPABILITIES.navigation,
-  sidebarItems: INTENT_CONTRIBUTION_CAPABILITIES.navigation,
-  headerItems: INTENT_CONTRIBUTION_CAPABILITIES.navigation,
   status: INTENT_CONTRIBUTION_CAPABILITIES.status,
-  topbarItems: INTENT_CONTRIBUTION_CAPABILITIES.status,
-  viewToolbarItems: INTENT_CONTRIBUTION_CAPABILITIES.viewActions,
-  documentToolItems: INTENT_CONTRIBUTION_CAPABILITIES.viewActions,
   commands: INTENT_CONTRIBUTION_CAPABILITIES.commands,
   commandSources: INTENT_CONTRIBUTION_CAPABILITIES.commandSources,
   settingsPages: INTENT_CONTRIBUTION_CAPABILITIES.settingsPages,

@@ -76,8 +76,8 @@ describe('assistantContribution lifecycle', () => {
     expect(registry.get('regions', 'assistant-panel')).toBeDefined();
     expect(registry.get('regions', 'assistant-window')).toBeDefined();
     expect(registry.get('regions', 'agent-panel')).toBeDefined();
-    expect(registry.get('tabViews', 'view:assistant')).toBeDefined();
-    expect(registry.get('sidebarItems', 'assistant')).toBeDefined();
+    expect(registry.get('views', 'view:assistant')).toBeDefined();
+    expect(registry.get('navigation', 'assistant')).toBeDefined();
 
     const snapshot = await store.assistantSnapshot(scope, fileId);
     expect(snapshot.path).toBe('note.md');

@@ -327,7 +327,7 @@ test('removing all suites withdraws their contributions and restores the blank h
     const { useWorkbenchContributions } = await import(url);
     const registry = useWorkbenchContributions();
     return Object.fromEntries([
-      'tabViews', 'fileHandlers', 'sidebarItems', 'commands', 'commandSources', 'agentTools',
+      'views', 'fileHandlers', 'navigation', 'commands', 'commandSources', 'agentTools',
       'settingsPages', 'settingSections', 'settings', 'uiTreeProviders', 'regions', 'services',
     ].map(point => [point, registry.entries(point).map(item => item.id).sort()]));
   });

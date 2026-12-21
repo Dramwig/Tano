@@ -77,7 +77,7 @@ export function watchRestoredTabs(
   // Include inactive tabs and handle both synchronous and async session restore.
   return watch(() => store?.tabs?.some((tab: DocumentTab) => {
     const context = { tabId: tab.id, tab };
-    const views = [...(group.contributions.views ?? []), ...(group.contributions.tabViews ?? [])];
+    const views = group.contributions.views ?? [];
     return views.some(view => view.id === tab.id || view.matches?.(context))
       || group.contributions.fileHandlers?.some(handler => handler.matches(context));
   }), restored => {

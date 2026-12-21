@@ -21,7 +21,7 @@ function baseManifest(): DistroManifest {
     shell: ['tano.workbench'],
     modules: [
       { id: 'tano.second', order: 20, requires: ['workbench.factory.regions'] },
-      { id: 'tano.first', order: 10, requires: ['workbench.factory.tab-views'] },
+      { id: 'tano.first', order: 10, requires: ['workbench.views'] },
       { id: 'tano.desktop-only', order: 15, platforms: ['desktop'], feature: 'desktopMail' },
       { id: 'tano.web-only', order: 25, platforms: ['web'] },
     ],

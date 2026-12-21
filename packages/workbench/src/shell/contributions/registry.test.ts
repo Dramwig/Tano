@@ -29,9 +29,9 @@ describe('workbench contribution registry', () => {
     expect(() => registry.register({ id: 'shell', contributions: {} })).toThrow(/shell/);
     expect(() => registry.register({
       id: 'duplicate',
-      contributions: { sidebarItems: [{ id: 'files', label: '文件' }], commands },
+      contributions: { navigation: [{ id: 'files', label: '文件' }], commands },
     })).toThrow(/commands\/open/);
-    expect(registry.entries('sidebarItems')).toEqual([]);
+    expect(registry.entries('navigation')).toEqual([]);
     expect(registry.entries('commands')).toEqual(commands);
   });
 
@@ -40,10 +40,10 @@ describe('workbench contribution registry', () => {
     const exact = { id: 'view:table', component };
     const fallback = { id: 'tables', component, matches: () => true };
     const preferred = { id: 'office', component, matches: () => true, priority: 10 };
-    registry.register({ id: 'base', contributions: { tabViews: [fallback], fileHandlers: [fallback] } });
+    registry.register({ id: 'base', contributions: { views: [fallback], fileHandlers: [fallback] } });
     const withdraw = registry.register({
       id: 'specialized',
-      contributions: { tabViews: [exact], fileHandlers: [preferred] },
+      contributions: { views: [exact], fileHandlers: [preferred] },
     });
     const active = { tabId: exact.id };
     expect(registry.resolveTabView(active)).toBe(exact);
@@ -59,7 +59,7 @@ describe('workbench contribution registry', () => {
     const handler = { id: 'markdown', component, matches: () => true };
     const withdraw = registry.register({
       id: 'editor',
-      contributions: { tabViews: [tab], fileHandlers: [handler] },
+      contributions: { views: [tab], fileHandlers: [handler] },
     });
     let finish!: (saved: boolean) => void;
     const flush = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
@@ -75,7 +75,7 @@ describe('workbench contribution registry', () => {
 
     flush.mockRejectedValueOnce(new Error('写入失败')).mockResolvedValueOnce(true);
     await expect(withdraw()).rejects.toThrow('写入失败');
-    expect(registry.entries('tabViews')).toEqual([tab]);
+    expect(registry.entries('views')).toEqual([tab]);
     await withdraw();
     expect(registry.entries('fileHandlers')).toEqual([]);
     expect(registry.resolveTabView({ tabId: tab.id })).toBeUndefined();
@@ -99,7 +99,7 @@ describe('workbench contribution registry', () => {
     expect(onDispose).toHaveBeenCalledTimes(1);
   });
 
-  it('normalizes intent-based contributions and deprecated positional aliases bidirectionally (ADR 0007 S1)', async () => {
+  it('registers and withdraws intent-based views, navigation, and status contributions (ADR 0007 S1)', async () => {
     const registry = createWorkbenchContributionRegistry();
     const withdrawIntent = registry.register({
       id: 'intent-module',
@@ -112,34 +112,16 @@ describe('workbench contribution registry', () => {
         status: [{ id: 'status:sync', label: '同步状态' }],
       },
     });
-    const withdrawLegacy = registry.register({
-      id: 'legacy-module',
-      contributions: {
-        tabViews: [{ id: 'view:legacy', component }],
-        sidebarItems: [{ id: 'nav:legacy-side', label: '旧侧栏' }],
-        headerItems: [{ id: 'nav:legacy-head', label: '旧顶栏' }],
-        topbarItems: [{ id: 'status:legacy', label: '旧状态' }],
-      },
-    });
 
-    expect(registry.views().map((item) => item.id)).toEqual(['view:board', 'view:legacy']);
-    expect(registry.entries('tabViews').map((item) => item.id)).toEqual(['view:board', 'view:legacy']);
+    expect(registry.views().map((item) => item.id)).toEqual(['view:board']);
+    expect(registry.entries('views').map((item) => item.id)).toEqual(['view:board']);
     expect(registry.resolveView({ tabId: 'view:board' })?.id).toBe('view:board');
 
-    expect(registry.navigation().map((item) => item.id)).toEqual([
-      'nav:board',
-      'nav:search',
-      'nav:legacy-side',
-      'nav:legacy-head',
-    ]);
-    expect(registry.entries('sidebarItems').map((item) => item.id)).toEqual(['nav:board', 'nav:legacy-side']);
-    expect(registry.entries('headerItems').map((item) => item.id)).toEqual(['nav:search', 'nav:legacy-head']);
-
-    expect(registry.statusItems().map((item) => item.id)).toEqual(['status:sync', 'status:legacy']);
-    expect(registry.entries('topbarItems').map((item) => item.id)).toEqual(['status:sync', 'status:legacy']);
+    expect(registry.navigation().map((item) => item.id)).toEqual(['nav:board', 'nav:search']);
+    expect(registry.statusItems().map((item) => item.id)).toEqual(['status:sync']);
+    expect(registry.entries('status').map((item) => item.id)).toEqual(['status:sync']);
 
     await withdrawIntent();
-    await withdrawLegacy();
     expect(registry.views()).toEqual([]);
     expect(registry.navigation()).toEqual([]);
     expect(registry.statusItems()).toEqual([]);

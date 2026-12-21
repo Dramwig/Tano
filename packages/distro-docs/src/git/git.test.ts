@@ -356,7 +356,7 @@ describe('tano.git factory trusted module', () => {
     // Loaded state
     expect(kernel.inspect().capabilities['git.query']).toBe('tano.git');
     expect(kernel.inspect().capabilities['sync.backend']).toBe('tano.git');
-    expect(registry.get('topbarItems', 'git-status')).toBeDefined();
+    expect(registry.get('status', 'git-status')).toBeDefined();
     expect(registry.get('regions', 'git-modals')).toBeDefined();
     expect(registry.get('uiTreeProviders', 'git')).toBeDefined();
     expect(registry.get('commands', 'workbench.git.sync-now')).toBeDefined();
@@ -381,7 +381,7 @@ describe('tano.git factory trusted module', () => {
     expect(git.panelOpen).toBe(false);
     expect(kernel.inspect().capabilities['git.query']).toBeUndefined();
     expect(kernel.inspect().capabilities['sync.backend']).toBeUndefined();
-    expect(registry.get('topbarItems', 'git-status')).toBeUndefined();
+    expect(registry.get('status', 'git-status')).toBeUndefined();
     expect(registry.get('regions', 'git-modals')).toBeUndefined();
     expect(registry.get('uiTreeProviders', 'git')).toBeUndefined();
     expect(registry.get('commands', 'workbench.git.sync-now')).toBeUndefined();

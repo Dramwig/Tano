@@ -14,7 +14,7 @@ import { useWorkbenchCalendar } from './use-workbench-calendar';
 import { useWorkbenchContributions } from '../shell/contributions/registry';
 import { paneTopbarToggles, sidebarHeaderNavigation, sidebarNavigation } from '../shells/workbench/navigation/placement';
 import { settingsTabView } from '../shell/contributions/shell-contribution';
-import type { NavigationItem } from '../shell/contributions/types';
+import type { NavigationContribution } from '../shell/contributions/types';
 
 export interface WorkbenchViewsDeps {
   store: WorkbenchViewsStorePort;
@@ -225,7 +225,7 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
       .map((view) => ({ id: view.id, label: view.label })),
   ]);
 
-  const sidebarHeaderItems = computed<NavigationItem[]>(() => [
+  const sidebarHeaderItems = computed<NavigationContribution[]>(() => [
     ...(navigationModule.value === 'workspace'
       ? [
           ...sidebarHeaderNavigation(contributions).filter(item => item.available !== false),

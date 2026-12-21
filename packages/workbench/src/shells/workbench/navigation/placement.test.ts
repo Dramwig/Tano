@@ -24,16 +24,8 @@ describe('factory shell placement (ADR 0007 P1)', () => {
         ],
       },
     });
-    registry.register({
-      id: 'legacy',
-      contributions: {
-        sidebarItems: [{ id: 'legacy-side', label: '旧侧栏' }],
-        headerItems: [{ id: 'legacy-head', label: '旧顶栏' }],
-      },
-    });
-
-    expect(ids(sidebarNavigation(registry))).toEqual(['plan', 'legacy-side']);
-    expect(ids(sidebarHeaderNavigation(registry))).toEqual(['search', 'legacy-head']);
+    expect(ids(sidebarNavigation(registry))).toEqual(['plan']);
+    expect(ids(sidebarHeaderNavigation(registry))).toEqual(['search']);
   });
 
   it('splits global status, view status and view actions across the pane topbar', () => {
@@ -53,18 +45,13 @@ describe('factory shell placement (ADR 0007 P1)', () => {
         ],
       },
     });
-    registry.register({
-      id: 'legacy',
-      contributions: { topbarItems: [{ id: 'legacy-leading', section: 'leading', component }] },
-    });
-
     const calendar = paneTopbarPlacement(registry, { tabId: 'view:calendar' });
-    expect(ids(calendar.leading)).toEqual(['calendar-period', 'legacy-leading']);
+    expect(ids(calendar.leading)).toEqual(['calendar-period']);
     expect(ids(calendar.trailing)).toEqual(['git-status', 'suggestion-mode']);
     expect(ids(calendar.last)).toEqual(['document-actions']);
 
     const other = paneTopbarPlacement(registry, { tabId: 'file:a' });
-    expect(ids(other.leading)).toEqual(['legacy-leading']);
+    expect(ids(other.leading)).toEqual([]);
   });
 
   it('lists labelled view status as user toggles and label-only actions as document tools', () => {

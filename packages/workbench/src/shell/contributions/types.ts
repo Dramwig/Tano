@@ -101,9 +101,6 @@ export interface ViewContribution {
   extension?: WorkbenchView;
 }
 
-/** @deprecated Use `ViewContribution` (`workbench.views`). */
-export type TabViewContribution = ViewContribution;
-
 export interface FileHandlerContribution {
   id: string;
   component: Component;
@@ -125,9 +122,6 @@ export interface NavigationContribution {
   hints?: ContributionHints;
 }
 
-/** @deprecated Use `NavigationContribution` (`workbench.navigation`). */
-export type NavigationItem = NavigationContribution;
-
 export type CommandContribution = (WorkbenchCommand | {
   id: string;
   resolve(context: WorkbenchCommandsDeps): WorkbenchCommand;
@@ -142,14 +136,9 @@ export interface StatusContribution {
   id: string;
   label?: string;
   component?: Component;
-  /** @deprecated Layout position from 0.x `topbarItems`; use `viewStatusItems` or `viewActionItems`. */
-  section?: 'leading' | 'trailing';
   matches?(context: PaneContentContext): boolean;
   hints?: ContributionHints;
 }
-
-/** @deprecated Use `StatusContribution` (`workbench.status`). */
-export type TopbarItem = StatusContribution;
 
 export interface WorkbenchUpdatesService {
   id: 'updates';
@@ -488,27 +477,15 @@ export interface WorkbenchContributions {
   navigation: NavigationContribution;
   /** Intent-based global status contributions (`workbench.status`, ADR 0007 S2). */
   status: StatusContribution;
-  /** @deprecated Use `views` (`workbench.views`). */
-  tabViews: TabViewContribution;
   fileHandlers: FileHandlerContribution;
   resources: ResourceSchemeContribution;
   buffers: BufferProviderContribution;
-  /** @deprecated Use `navigation` (`workbench.navigation`). */
-  sidebarItems: NavigationItem;
-  /** @deprecated Use `navigation` (`workbench.navigation`, `hints: { priority: 'secondary' }`). */
-  headerItems: NavigationItem;
-  /** @deprecated Use `status` for global status, `viewStatusItems` / `viewActionItems` for view-scoped controls. */
-  topbarItems: TopbarItem;
-  /** @deprecated Merged into `viewActionItems` (`workbench.view-actions`). */
-  viewToolbarItems: NavigationItem;
   /** General pane view status slot (`workbench.view-status`). */
   viewStatusItems: ViewSlotContribution;
-  /** General pane view action slot (`workbench.view-actions`, absorbing `viewToolbarItems`). */
+  /** General pane view action slot (`workbench.view-actions`). */
   viewActionItems: ViewSlotContribution;
   /** General agent tool contributions (`workbench.agent-tools`). */
   agentTools: AgentToolContribution | TrustedAssistantToolsProvider;
-  /** @deprecated Merged into `viewActionItems` (`workbench.view-actions`). */
-  documentToolItems: NavigationItem;
   commands: CommandContribution;
   commandSources: CommandSource;
   settingsPages: SettingsPage;

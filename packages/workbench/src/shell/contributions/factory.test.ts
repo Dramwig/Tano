@@ -41,7 +41,7 @@ it('keeps the factory and platform ownership of the existing workbench entries',
     'ui-tree-inspector',
   ]);
   expect(tanoWorkbenchDistroManifest.modules.find(entry => entry.id === 'tano.folder-home')?.domain).toBe('sandboxed');
-  expect(registry.entries('tabViews').map(view => view.id)).toEqual([
+  expect(registry.entries('views').map(view => view.id)).toEqual([
     'view:settings', 'view:calendar', 'view:graph', 'view:assistant', 'view:plugins', 'plugin-view',
   ]);
   // Embedded fallback only executes trusted loaders. The Worker-backed
@@ -49,7 +49,7 @@ it('keeps the factory and platform ownership of the existing workbench entries',
   expect(registry.entries('fileHandlers').map(handler => handler.id)).toEqual([
     'editor.markdown', 'data-tables', 'attachment-preview',
   ]);
-  expect(registry.entries('sidebarItems').map(item => item.id)).toEqual([
+  expect(registry.entries('navigation').filter(item => item.hints?.priority !== 'secondary').map(item => item.id)).toEqual([
     'plan', 'events', 'assistant', 'plugin-views',
   ]);
   expect(registry.entries('uiTreeProviders').map(item => item.id)).toEqual([
@@ -57,7 +57,7 @@ it('keeps the factory and platform ownership of the existing workbench entries',
   ]);
 
   await registerFactoryContributions(registry, context);
-  expect(registry.entries('headerItems').map(item => item.id)).toEqual(['search', 'graph']);
+  expect(registry.entries('navigation').filter(item => item.hints?.priority === 'secondary').map(item => item.id)).toEqual(['search', 'graph']);
 });
 
 it('adds desktop mail contributions only on desktop platforms', async () => {
@@ -65,7 +65,7 @@ it('adds desktop mail contributions only on desktop platforms', async () => {
     const { registry, context } = make(native, mobile);
     await registerFactoryContributions(registry, context);
     const expected = native && !mobile;
-    expect(!!registry.get('tabViews', 'view:mail')).toBe(expected);
-    expect(!!registry.get('sidebarItems', 'view:mail')).toBe(expected);
+    expect(!!registry.get('views', 'view:mail')).toBe(expected);
+    expect(!!registry.get('navigation', 'view:mail')).toBe(expected);
   }
 });

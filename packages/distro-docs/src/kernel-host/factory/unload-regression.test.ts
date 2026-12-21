@@ -81,7 +81,7 @@ describe('M3 factory module unload/reload isolation regression', () => {
       await loader.unload(moduleId);
       expect(activeIds()).not.toContain(moduleId);
       expect(activeIds()).toContain('tano.workbench');
-      expect(registry.get('tabViews', 'view:settings')).toBeDefined();
+      expect(registry.get('views', 'view:settings')).toBeDefined();
 
       const body = `# Core Note\n\nSaved without ${moduleId} (${index})\n`;
       store.edit(body);
@@ -98,7 +98,7 @@ describe('M3 factory module unload/reload isolation regression', () => {
       await loader.unload(moduleId);
     }
     expect(activeIds()).toEqual(['tano.workbench']);
-    expect(registry.get('tabViews', 'view:settings')).toBeDefined();
+    expect(registry.get('views', 'view:settings')).toBeDefined();
     for (const moduleId of activeNonShell) {
       expect(activeIds()).not.toContain(moduleId);
     }
