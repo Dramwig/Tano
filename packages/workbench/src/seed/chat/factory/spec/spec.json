@@ -1,0 +1,54 @@
+{
+  "specVersion": 1,
+  "moduleId": "agent.chat",
+  "moduleVersion": "1.0.1",
+  "goal": "Provide a sandboxed factory chat view bound to optional assistant session and conversation capabilities without accessing host internals.",
+  "capabilitiesRequired": [
+    "assistant.session",
+    "assistant.conversation"
+  ],
+  "capabilitiesProvided": [],
+  "dataContracts": [
+    {
+      "id": "agent-chat-transcript",
+      "version": 1,
+      "storageTier": "private-cache",
+      "paths": [
+        "session/transcript.json"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "messages"
+        ]
+      },
+      "compatibility": "additive",
+      "privateCacheJustification": "Ephemeral derived sandbox evaluation/view state; authoritative user data stays in workspace files or tano-objects."
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "agent-chat-renders-conversation",
+      "title": "Render sandboxed agent chat view via declared conversation capabilities",
+      "targetRoot": "module:agent.chat",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "autp-assert",
+          "target": "module:agent.chat/composer",
+          "expect": {
+            "visible": true
+          }
+        }
+      ]
+    }
+  ]
+}

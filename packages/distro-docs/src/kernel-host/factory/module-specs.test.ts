@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { validateModuleSpec } from '@tano.page/protocol/module-spec';
 
 const distroSrc = path.resolve(__dirname, '../..');
+const workbenchSeedSrc = path.resolve(__dirname, '../../../../workbench/src/seed');
 
 function findSpecFiles(dir: string, out: string[] = []): string[] {
   if (!fs.existsSync(dir)) return out;
@@ -22,8 +23,8 @@ function findSpecFiles(dir: string, out: string[] = []): string[] {
 
 describe('factory module spec/ bundles (ADR 0008)', () => {
   it('validates every factory spec/spec.json against the ADR 0008 contract', () => {
-    const specFiles = findSpecFiles(distroSrc);
-    expect(specFiles.length).toBeGreaterThanOrEqual(24);
+    const specFiles = [...findSpecFiles(distroSrc), ...findSpecFiles(workbenchSeedSrc)].sort();
+    expect(specFiles.length).toBeGreaterThanOrEqual(37);
     for (const file of specFiles) {
       const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
       const result = validateModuleSpec(parsed);

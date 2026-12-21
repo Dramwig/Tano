@@ -1,0 +1,54 @@
+{
+  "specVersion": 1,
+  "moduleId": "tano.plans-provider-google",
+  "moduleVersion": "1.0.0",
+  "goal": "Provide sandboxed Google Calendar synchronization mapping and conflict policy through the plans.provider.google capability.",
+  "capabilitiesRequired": [],
+  "capabilitiesProvided": [
+    "plans.provider.google"
+  ],
+  "dataContracts": [
+    {
+      "id": "plans-provider-google-mapping",
+      "version": 1,
+      "storageTier": "private-cache",
+      "paths": [
+        "sync/google.json"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "provider",
+          "items"
+        ]
+      },
+      "compatibility": "additive",
+      "privateCacheJustification": "Ephemeral derived sandbox evaluation/view state; authoritative user data stays in workspace files or tano-objects."
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "plans-provider-google-maps-items",
+      "title": "Map external Google Calendar records via plans.provider.google without direct host I/O",
+      "targetRoot": "module:tano.plans-provider-google",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "autp-assert",
+          "target": "module:tano.plans-provider-google/status",
+          "expect": {
+            "visible": true
+          }
+        }
+      ]
+    }
+  ]
+}

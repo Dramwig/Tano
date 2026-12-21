@@ -1,0 +1,50 @@
+{
+  "specVersion": 1,
+  "moduleId": "tano.models-provider",
+  "moduleVersion": "1.0.0",
+  "goal": "Provide a sandboxed compatible model provider catalog through the models.provider capability.",
+  "capabilitiesRequired": [],
+  "capabilitiesProvided": [
+    "models.provider"
+  ],
+  "dataContracts": [
+    {
+      "id": "compatible-models-catalog",
+      "version": 1,
+      "storageTier": "private-cache",
+      "paths": [
+        "catalog/providers.json"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "providers": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "providers"
+        ]
+      },
+      "compatibility": "additive",
+      "privateCacheJustification": "Ephemeral derived sandbox evaluation/view state; authoritative user data stays in workspace files or tano-objects."
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "models-provider-lists-catalog",
+      "title": "Serve compatible model provider descriptors via models.provider capability",
+      "targetRoot": "module:tano.models-provider",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "autp-assert",
+          "target": "module:tano.models-provider/catalog",
+          "expect": {
+            "visible": true
+          }
+        }
+      ]
+    }
+  ]
+}

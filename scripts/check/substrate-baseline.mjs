@@ -367,19 +367,26 @@ function scanFactoryModules() {
   const sandboxCount = sandboxMatches.length + appearanceMatches.length + planProviderCount;
   const totalFactoryModules = trustedIds.length + sandboxCount;
 
-  // Check factory modules carrying spec/ directories (plugins/*/spec and domain sandbox modules)
+  // Check factory modules carrying spec/ directories (recursive across distro-docs and workbench seed modules)
   const specRoots = [
-    path.join(repoRoot, 'packages/distro-docs/src/plugins'),
-    path.join(repoRoot, 'packages/distro-docs/src/files'),
+    path.join(repoRoot, 'packages/distro-docs/src'),
+    path.join(repoRoot, 'packages/workbench/src/seed'),
   ];
   let specCount = 0;
-  for (const dir of specRoots) {
-    if (!fs.existsSync(dir)) continue;
+  function countSpecs(dir) {
+    if (!fs.existsSync(dir)) return;
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
-      if (fs.existsSync(path.join(dir, entry.name, 'spec', 'spec.json'))) specCount += 1;
+      if (entry.name === 'node_modules' || entry.name === 'dist') continue;
+      const full = path.join(dir, entry.name);
+      if (entry.name === 'spec' && fs.existsSync(path.join(full, 'spec.json'))) {
+        specCount += 1;
+      } else {
+        countSpecs(full);
+      }
     }
   }
+  for (const dir of specRoots) countSpecs(dir);
 
   return {
     trustedCount: trustedIds.length,

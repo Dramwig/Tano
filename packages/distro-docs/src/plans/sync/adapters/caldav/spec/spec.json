@@ -1,0 +1,54 @@
+{
+  "specVersion": 1,
+  "moduleId": "tano.plans-provider-caldav",
+  "moduleVersion": "1.0.0",
+  "goal": "Provide sandboxed CalDAV, Feishu, and iCloud calendar synchronization mapping and conflict policy through the plans.provider.caldav capability.",
+  "capabilitiesRequired": [],
+  "capabilitiesProvided": [
+    "plans.provider.caldav"
+  ],
+  "dataContracts": [
+    {
+      "id": "plans-provider-caldav-mapping",
+      "version": 1,
+      "storageTier": "private-cache",
+      "paths": [
+        "sync/caldav.json"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "provider",
+          "items"
+        ]
+      },
+      "compatibility": "additive",
+      "privateCacheJustification": "Ephemeral derived sandbox evaluation/view state; authoritative user data stays in workspace files or tano-objects."
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "plans-provider-caldav-maps-items",
+      "title": "Map external CalDAV, Feishu, and iCloud calendar records via plans.provider.caldav without direct host I/O",
+      "targetRoot": "module:tano.plans-provider-caldav",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "autp-assert",
+          "target": "module:tano.plans-provider-caldav/status",
+          "expect": {
+            "visible": true
+          }
+        }
+      ]
+    }
+  ]
+}

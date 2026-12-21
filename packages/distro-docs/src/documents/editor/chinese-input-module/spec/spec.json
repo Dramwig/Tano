@@ -1,0 +1,50 @@
+{
+  "specVersion": 1,
+  "moduleId": "tano.editor.chinese-input",
+  "moduleVersion": "1.0.0",
+  "goal": "Provide declarative Chinese punctuation and Markdown syntax shorthand input rules through the editor.input-rules capability.",
+  "capabilitiesRequired": [
+    "editor.input-rules"
+  ],
+  "capabilitiesProvided": [],
+  "dataContracts": [
+    {
+      "id": "chinese-input-rule-definitions",
+      "version": 1,
+      "storageTier": "private-cache",
+      "paths": [
+        "rules/chinese-input.json"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "rules": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ]
+      },
+      "compatibility": "additive",
+      "privateCacheJustification": "Ephemeral derived sandbox evaluation/view state; authoritative user data stays in workspace files or tano-objects."
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "chinese-input-registers-rules",
+      "title": "Expose declarative Chinese input rules to editor.input-rules without host DOM coupling",
+      "targetRoot": "module:tano.editor.chinese-input",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "autp-assert",
+          "target": "module:tano.editor.chinese-input/rules",
+          "expect": {
+            "visible": true
+          }
+        }
+      ]
+    }
+  ]
+}
