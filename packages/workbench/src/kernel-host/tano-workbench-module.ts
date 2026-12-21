@@ -14,7 +14,7 @@ import { appearanceOverridesKey, createAppearanceOverrides } from '../appearance
 import { createApp, type Component } from 'vue';
 import { version } from '../../package.json';
 import { isFeatureEnabled } from '../features';
-import { createFactoryWorkbenchShell } from './factory-shell';
+import { createFactoryWorkbenchShell } from '../shells/workbench/factory-shell';
 import {
   activateInstalledGeneratedShell,
   reportGeneratedShellFault,

@@ -8,8 +8,8 @@
 import { createApp, type Component } from 'vue';
 import type { Pinia } from 'pinia';
 import { FACTORY_SHELL_MODULE_ID } from '@tano.page/protocol/shell-host';
-import { appearanceOverridesKey, type AppearanceOverrides } from '../appearance/module-overrides';
-import type { ShellModuleDefinition } from './shell-manager';
+import { appearanceOverridesKey, type AppearanceOverrides } from '../../appearance/module-overrides';
+import type { ShellModuleDefinition } from '../../kernel-host/shell-manager';
 
 export interface FactoryWorkbenchShellDeps {
   readonly view: Component;

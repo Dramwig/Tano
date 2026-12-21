@@ -11,4 +11,4 @@ export { FACTORY_SHELL_MODULE_ID, SHELL_HOST_CAPABILITY } from '@tano.page/proto
 export {
   createFactoryWorkbenchShell,
   type FactoryWorkbenchShellDeps,
-} from '../../kernel-host/factory-shell';
+} from './factory-shell';
