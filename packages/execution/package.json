@@ -1,6 +1,6 @@
 {
   "name": "@tano.page/execution",
-  "version": "0.23.0",
+  "version": "0.23.1",
   "private": true,
   "type": "module",
   "exports": {
@@ -14,7 +14,7 @@
   ],
   "description": "Independent L2 execution service and agent runtime module for Tano (ADR 0004).",
   "dependencies": {
-    "@tano.page/kernel": "0.23.0",
-    "@tano.page/protocol": "0.23.0"
+    "@tano.page/kernel": "0.23.1",
+    "@tano.page/protocol": "0.23.1"
   }
 }

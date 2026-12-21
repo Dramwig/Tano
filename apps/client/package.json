@@ -1,6 +1,6 @@
 {
   "name": "@tano/client",
-  "version": "0.23.0",
+  "version": "0.23.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,13 +13,13 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@tano.page/distro-docs": "0.23.0",
-    "@tano.page/editor": "0.23.0",
-    "@tano.page/kernel": "0.23.0",
-    "@tano.page/markdown": "0.23.0",
-    "@tano.page/protocol": "0.23.0",
-    "@tano.page/workbench": "0.23.0",
-    "@tano.page/workspace": "0.23.0",
+    "@tano.page/distro-docs": "0.23.1",
+    "@tano.page/editor": "0.23.1",
+    "@tano.page/kernel": "0.23.1",
+    "@tano.page/markdown": "0.23.1",
+    "@tano.page/protocol": "0.23.1",
+    "@tano.page/workbench": "0.23.1",
+    "@tano.page/workspace": "0.23.1",
     "@tauri-apps/api": "^2.8.0",
     "@tauri-apps/plugin-dialog": "^2.4.0",
     "lucide-vue-next": "^0.468.0",
