@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createApp } from 'vue';
 import { t } from '@tano.page/workbench/i18n';
-import type { FactoryCapabilityContext } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryCapabilityContext } from '@tano.page/workbench/protocol-registry';
 
 interface Gateway {
   status(): Promise<{ running: boolean; aliases: string[] }>;

@@ -5,6 +5,6 @@ export type {
   OpenDocument,
   WorkspaceLifecycleHooks,
   WorkspaceLoadingState,
-} from '@tano.page/workbench/shell/contracts/workbench-session';
+} from '@tano.page/workbench/protocol-registry';
 
 export const CALENDAR_TAB_ID = 'view:calendar';

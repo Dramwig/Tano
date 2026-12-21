@@ -3,7 +3,7 @@ import MarkdownEditor from '@tano.page/editor';
 import type { WorkspaceCapabilities } from '@tano.page/editor/runtime';
 import type { ReferenceTarget, TableLayout } from '@tano.page/protocol';
 import { basename } from '@tano.page/protocol';
-import type { DocumentExportFormat, DocumentExportOptions } from '@tano.page/workbench/shell/contracts/attachments';
+import type { DocumentExportFormat, DocumentExportOptions } from '@tano.page/workbench/protocol-registry';
 
 export type { DocumentExportFormat, DocumentExportOptions };
 

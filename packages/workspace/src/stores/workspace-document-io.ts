@@ -34,7 +34,7 @@ import {
   type PluginWorkbenchFileHandler,
   type WorkspacePluginsHost,
 } from '@tano.page/workbench/stores/ports/workspace-plugins-port';
-import type { SessionJournal } from '@tano.page/workbench/shell/session-journal';
+import type { SessionJournal } from '@tano.page/workbench/shell-workbench';
 import {
   DocumentLayoutConflict,
   layoutDirty,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from 'vitest';
 import type { DataTable } from '@tano.page/protocol';
-import { WorkbenchUiTreeHost } from '@tano.page/workbench/ui-tree/registry';
+import { WorkbenchUiTreeHost } from '@tano.page/workbench/protocol-registry';
 import { createDataTableUiProvider } from './table-provider';
 
 describe('Data Table AUTP Provider', () => {

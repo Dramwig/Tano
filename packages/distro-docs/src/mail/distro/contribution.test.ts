@@ -4,7 +4,7 @@ import { createKernel, KERNEL_ABI_VERSION } from '@tano.page/kernel';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as native from '@tano.page/workbench/platform/native-bridge';
-import { createFactoryModuleLoader, factoryCapabilityNames, provideFactoryContributionCapabilities } from '@tano.page/workbench/kernel-host/factory/modules';
+import { createFactoryModuleLoader, factoryCapabilityNames, provideFactoryContributionCapabilities } from '@tano.page/workbench/distro';
 import { configureWorkbench, type WorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '@tano.page/workbench/distro';
 import * as bridges from '../mail-bridge';

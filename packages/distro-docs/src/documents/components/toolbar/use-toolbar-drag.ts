@@ -1,7 +1,7 @@
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 import { onBeforeUnmount, shallowRef } from 'vue';
 import { toolbarDropTarget, toolbarPaneBounds } from './toolbar-docking';
-import type { ToolbarMode } from '@tano.page/workbench/shell/layout/toolbar-preference';
+import type { ToolbarMode } from '@tano.page/workbench/shell-workbench';
 import type { ToolbarRect } from './selection-toolbar-position';
 
 interface ToolbarDrag {

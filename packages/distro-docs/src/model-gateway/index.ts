@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createApp } from 'vue';
 import type { CapabilityCaller } from '@tano.page/kernel';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { claimNativeActivation } from '@tano.page/workbench/platform/native-bridge';
 import { panelStatus, type NativeStatus } from './status';
 

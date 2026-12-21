@@ -16,7 +16,7 @@ import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
+} from '@tano.page/workbench/distro';
 
 describe('M3 factory module unload/reload isolation regression', () => {
   afterEach(() => {

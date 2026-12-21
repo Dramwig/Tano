@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { AssistantProposal, AssistantRequest } from '@tano.page/protocol';
 import type { Pinia } from 'pinia';
-import type { TrustedAssistantToolsProvider } from '@tano.page/workbench/shell/contributions/assistant-tools';
-import { useWorkspaceSyncArbitrator } from '@tano.page/workbench/shell/sync-backend';
+import type { TrustedAssistantToolsProvider } from '@tano.page/workbench/protocol-registry';
+import { useWorkspaceSyncArbitrator } from '@tano.page/workbench/shell-workbench';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { createGitClient } from './client';
 import { useGitStore } from './store';

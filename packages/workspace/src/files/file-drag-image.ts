@@ -2,7 +2,7 @@ import { ownerWindow } from '@tano.page/editor/dom-realm';
 import { EASE_EXIT, MOTION_DURATION, canAnimate } from '@tano.page/editor/motion';
 import { startDragWheelScroll } from '@tano.page/workbench/platform/drag-wheel-scroll';
 import { nativeInvoke, nativeListen } from '@tano.page/workbench/platform/native-bridge';
-import { TAB_DRAG_IMAGE_INSET, encodeTabDragImage, tabDragImage } from '@tano.page/workbench/tabs/tab-drag-image';
+import { TAB_DRAG_IMAGE_INSET, encodeTabDragImage, tabDragImage } from '@tano.page/workbench/shell-workbench';
 
 // Dragging a file row out of the tree uses the same card as dragging a tab:
 // rounded, hairline ring, soft shadow, icon + label sized to the text. The icon

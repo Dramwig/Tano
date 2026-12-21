@@ -7,7 +7,7 @@ import type { ExternalBlockContext } from '@tano.page/editor/external-decoration
 import { t } from '@tano.page/workbench/i18n';
 import { parseDataTableTarget } from '@tano.page/workspace/documents/host-blocks';
 import { optionStyle } from '@tano.page/workspace/documents/option-style';
-import { useOptionalRegion } from '@tano.page/workbench/shell/contributions/registry';
+import { useOptionalRegion } from '@tano.page/workbench/protocol-registry';
 const DataTableChartView = useOptionalRegion('data-table-chart');
 import type { TemplateFile } from '../workspace-templates';
 import { previewTableContent } from '../template-catalog';

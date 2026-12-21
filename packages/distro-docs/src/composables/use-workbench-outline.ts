@@ -4,10 +4,10 @@ import { headings } from '@tano.page/markdown';
 import { HeadingViewport } from '../documents/outline/heading-viewport';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
 import { focusedOutlineIndices } from '../documents/outline/outline-tree';
-import type { OpenDocument } from '@tano.page/workbench/shell/contracts/workbench-session';
+import type { OpenDocument } from '@tano.page/workbench/protocol-registry';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
 import type SourceEditor from '@tano.page/editor/source-editor';
-import { readPreference, savePreference } from '@tano.page/workbench/composables/use-workbench-preferences';
+import { readPreference, savePreference } from '@tano.page/workbench/shell-workbench';
 
 export interface WorkbenchOutlineDeps {
   active: Ref<OpenDocument | undefined>;

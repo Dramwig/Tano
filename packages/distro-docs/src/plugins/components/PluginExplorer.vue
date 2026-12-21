@@ -22,7 +22,7 @@ import { matchesPlugin, usePluginActions } from '../use-plugin-actions';
 import PluginIcon from './PluginIcon.vue';
 import PluginTrustDialog from './PluginTrustDialog.vue';
 import { workbenchPrefsKey } from '@tano.page/workbench/shell/workbench-context';
-import { vScrollFade } from '@tano.page/workbench/shell/layout/scroll-fade';
+import { vScrollFade } from '@tano.page/workbench/shell-workbench';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { window } = useWindowContext();
 const root = ref<HTMLElement>();

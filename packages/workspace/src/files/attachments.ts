@@ -10,7 +10,7 @@ import {
 } from '@tano.page/protocol';
 import { workspaceInvoke as invoke } from '../workspace/distro/native';
 import type { Workspace } from '@tano.page/protocol';
-import type { AttachmentService } from '@tano.page/workbench/shell/contracts/attachments';
+import type { AttachmentService } from '@tano.page/workbench/protocol-registry';
 
 export type { AttachmentService };
 

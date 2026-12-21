@@ -1,7 +1,7 @@
 import { parseSuggestionFile, suggestionDataPath } from '@tano.page/protocol';
-import { refreshWorkspace } from '@tano.page/workbench/shell/background-refresh';
+import { refreshWorkspace } from '@tano.page/workbench/shell-workbench';
 import type { CommentMessage, DocumentSuggestion, FileSnapshot, SuggestionFile, WorkspaceAdapter } from '@tano.page/protocol';
-import type { SuggestionState } from '@tano.page/workbench/shell/contracts/workbench-session';
+import type { SuggestionState } from '@tano.page/workbench/protocol-registry';
 
 export type { SuggestionState };
 

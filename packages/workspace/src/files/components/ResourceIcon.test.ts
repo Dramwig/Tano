@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import DocumentFileIcon from '../../documents/components/DocumentFileIcon.vue';
 import { FileIconRegistry, fileIconRegistryKey } from '@tano.page/workbench/file-icons/registry';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import FileTree from './FileTree.vue';
 import FolderView from './FolderView.vue';

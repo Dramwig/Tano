@@ -16,16 +16,19 @@ export {
   type FeatureDefinition,
 } from '../features';
 export {
+  createWorkbenchContributionRegistry,
+  useOptionalRegion,
   useWorkbenchContributions,
   type WorkbenchContributionRegistry,
 } from '../shell/contributions/registry';
-export type {
-  FactoryCapabilityContext,
-  FactoryContributionContext,
-  FactoryContributionDefinition,
-  WorkbenchContributionGroup,
-  WorkbenchContributions,
-} from '../shell/contributions/types';
+export * from '../shell/contributions/types';
+export * from '../shell/contributions/assistant-tools';
+export * from '../shell/contracts/attachments';
+export * from '../shell/contracts/buffers';
+export * from '../shell/contracts/updates';
+export * from '../shell/contracts/workbench-session';
+export * from '../shell/contracts/workbench-store';
+export * from '../shell/contracts/workspace-settings';
 export {
   MODULE_AUTP_ROOT_PREFIX,
   createModuleAutpSubtreeProvider,

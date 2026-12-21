@@ -20,7 +20,7 @@ import { resolveWikiLink } from '@tano.page/editor/content-references';
 import DescriptionEditor from '@tano.page/workspace/documents/components/DescriptionEditor.vue';
 import PlanDateField from './PlanDateField.vue';
 import ModalBackdrop from '@tano.page/workbench/components/ModalBackdrop.vue';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import TaskRepeatControls from './TaskRepeatControls.vue';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { planDocumentSource } from '../selection-todo';

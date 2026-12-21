@@ -14,14 +14,14 @@ import {
 } from '@tano.page/protocol';
 import { openWorkspaceEntry, workspaceEntryPath, type AttachmentService } from '@tano.page/workspace/files/attachments';
 import type FileTree from '@tano.page/workspace/files/components/FileTree.vue';
-import { tableFileId } from '@tano.page/workbench/shell/navigation/view-tabs';
+import { tableFileId } from '@tano.page/workbench/shell-workbench';
 import { appearanceText } from '@tano.page/workbench/appearance/frontmatter-text';
 import { fileDragImage, settleFileDragCard } from '@tano.page/workspace/files/file-drag-image';
 import { applyFileMovePreview, planFileMovePreview, type FileMovePreview } from '@tano.page/workspace/files/file-move';
 import { selectTreeEntry, topLevelEntries } from '@tano.page/workspace/files/file-selection';
 import { DROP_PLACEHOLDER_PREFIX } from '@tano.page/workspace/files/file-tree-model';
 import { planFolderConversion, type FolderConversionKind } from '@tano.page/workspace/files/folder-conversion';
-import { indexFolderHomes } from '@tano.page/workbench/shell/contracts/workspace-settings';
+import { indexFolderHomes } from '@tano.page/workbench/protocol-registry';
 import { t } from '@tano.page/workbench/i18n';
 import { isDragWheelGliding } from '@tano.page/workbench/platform/drag-wheel-scroll';
 import { isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
@@ -31,7 +31,7 @@ import { pageRouteUrl } from '@tano.page/workbench/web-navigation';
 import type {
   BreadcrumbContextAction,
   BreadcrumbContextTarget,
-} from '@tano.page/workbench/shell/navigation/breadcrumb-context';
+} from '@tano.page/workbench/shell-workbench';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
 
 export type WorkspaceEntry = Pick<RecentWorkspace, 'id' | 'name' | 'path' | 'icon'>;

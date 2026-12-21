@@ -9,7 +9,7 @@ import {
 import type { Pinia } from 'pinia';
 import { defineComponent, h } from 'vue';
 import { useWorkbenchContributions } from '@tano.page/workbench/distro';
-import { WorkbenchUiTreeHost } from '@tano.page/workbench/ui-tree/registry';
+import { WorkbenchUiTreeHost } from '@tano.page/workbench/protocol-registry';
 import { InMemoryAppDataStore, type SessionSnapshot } from './app-storage';
 import {
   createBoardSandboxExecutor,

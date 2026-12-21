@@ -10,7 +10,7 @@ import type { EditorSelectionContext } from '@tano.page/editor/document-model';
 import { defaultCapabilities, type DocumentFeatures } from '@tano.page/editor/runtime';
 import { createHeadlessMarkdown } from '@tano.page/editor/headless';
 import EditorTools from './EditorTools.vue';
-import type { ToolbarMode } from '@tano.page/workbench/shell/layout/toolbar-preference';
+import type { ToolbarMode } from '@tano.page/workbench/shell-workbench';
 
 let app: App | undefined;
 let root: HTMLDivElement;

@@ -6,7 +6,7 @@ import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { AlertCircle, Check, CircleDot, CloudUpload, Eye, LoaderCircle, LockKeyhole, RefreshCw, WifiOff } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n';
-import type { DocumentStatusItem } from '@tano.page/workbench/shell/contracts/attachments';
+import type { DocumentStatusItem } from '@tano.page/workbench/protocol-registry';
 
 const props = defineProps<{ items: DocumentStatusItem[]; documentKey: string }>();
 const icons = { error: AlertCircle, offline: WifiOff, pushing: CloudUpload, syncing: RefreshCw, saving: LoaderCircle, locked: LockKeyhole, preview: Eye, updated: CircleDot, saved: Check };

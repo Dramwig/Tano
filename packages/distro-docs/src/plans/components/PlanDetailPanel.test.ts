@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { createPinia } from 'pinia';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import ReferenceConnections from '../../objects/components/ReferenceConnections.vue';
 import { createApp, h, nextTick, reactive } from 'vue';
 import type { App } from 'vue';

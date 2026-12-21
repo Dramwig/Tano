@@ -2,18 +2,18 @@
 import { ref, shallowRef, type Ref } from 'vue';
 import type { EditorSelectionContext } from '@tano.page/editor/selection-context';
 import type { WorkbenchExtensions } from '@tano.page/workbench/runtime';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import type {
   WorkbenchButterflyHandle,
   WorkbenchInlineAssistantController,
   WorkbenchInlineAssistantTarget,
   WorkbenchSelectionTodoSession,
-} from '@tano.page/workbench/shell/contributions/types';
-import type { OpenDocument } from '@tano.page/workbench/shell/contracts/workbench-session';
+} from '@tano.page/workbench/protocol-registry';
+import type { OpenDocument } from '@tano.page/workbench/protocol-registry';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
 import type MarkdownEditor from '@tano.page/editor';
 import type SourceEditor from '@tano.page/editor/source-editor';
-import type { DocumentComments } from '@tano.page/workbench/shell/workbench-async-components';
+import type { DocumentComments } from '@tano.page/workbench/shell-workbench';
 
 export type InlineAssistantTarget = WorkbenchInlineAssistantTarget;
 

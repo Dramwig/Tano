@@ -2,8 +2,8 @@
 import { defineAsyncComponent } from 'vue';
 import type { PluginJson } from '@tano.page/protocol';
 import { t } from '@tano.page/workbench/i18n';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
-import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
+import { useTrustedAssistantTools } from '@tano.page/workbench/protocol-registry';
 import { resolveWorkbenchCapabilityBridge } from '@tano.page/workbench/kernel-host/factory/capability-bridge';
 import { isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
 import { activateImportHost } from '../account/native';

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { defineAsyncComponent } from 'vue';
 import { t } from '@tano.page/workbench/i18n';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { claimNativeActivation, isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
 import { useUpdatesStore } from '../store';
 import SidebarUpdateHost from './SidebarUpdateHost.vue';

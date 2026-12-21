@@ -20,7 +20,7 @@ import {
   createUiTreeConfirmationProposal,
   type UiTreeHostLike,
 } from '@tano.page/workbench/ui-tree';
-import { resolveTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
+import { resolveTrustedAssistantTools } from '@tano.page/workbench/protocol-registry';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { buildAssistantPluginBridge } from './plugin-bridge-builder';
 

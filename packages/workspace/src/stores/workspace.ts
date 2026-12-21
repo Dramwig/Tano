@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref } from 'vue';
 import { defineStore } from 'pinia';
-import { registerWorkbenchStoreFactory } from '@tano.page/workbench/shell/contracts/workbench-store';
+import { registerWorkbenchStoreFactory } from '@tano.page/workbench/protocol-registry';
 import {
   FileRegistry,
   type DataTable,

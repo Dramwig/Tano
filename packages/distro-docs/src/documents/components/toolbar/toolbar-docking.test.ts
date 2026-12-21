@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { dockedToolbarMenuPosition, dockedToolbarPosition, toolbarDropTarget } from './toolbar-docking';
-import { parseToolbarMode } from '@tano.page/workbench/shell/layout/toolbar-preference';
+import { parseToolbarMode } from '@tano.page/workbench/shell-workbench';
 
 const pane = { left: 308, top: 108, right: 792, bottom: 692 };
 

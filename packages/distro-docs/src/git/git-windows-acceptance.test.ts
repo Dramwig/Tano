@@ -10,19 +10,19 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { createCapabilityBridge } from '@tano.page/workbench/kernel-host/factory/capability-bridge';
-import { DISTRO_MANIFEST_VERSION, type DistroManifest } from '@tano.page/workbench/kernel-host/factory/distro-manifest-schema';
+import { DISTRO_MANIFEST_VERSION, type DistroManifest } from '@tano.page/workbench/distro';
 import { tanoWorkbenchDistroManifest } from '../kernel-host/factory/distro-manifest';
 import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
+} from '@tano.page/workbench/distro';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import {
   createWorkbenchContributionRegistry,
   type FactoryContributionContext,
 } from '@tano.page/workbench/distro';
-import { useWorkspaceSyncArbitrator } from '@tano.page/workbench/shell/sync-backend';
+import { useWorkspaceSyncArbitrator } from '@tano.page/workbench/shell-workbench';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { gitContribution } from './contribution';

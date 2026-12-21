@@ -12,7 +12,7 @@ import {
   type FactoryContributionContext,
   type FactoryContributionDefinition,
 } from '@tano.page/workbench/distro';
-import { createBufferDeactivationPreflight } from '@tano.page/workbench/shell/contracts/buffers';
+import { createBufferDeactivationPreflight } from '@tano.page/workbench/protocol-registry';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { DemoAdapter } from '../adapter';

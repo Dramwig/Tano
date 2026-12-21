@@ -5,7 +5,7 @@ import { createNativePluginConnections } from '@tano.page/workbench/distro/plugi
 import { Puzzle, Store } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n';
 import type { ShortcutBindings } from '@tano.page/workbench/shortcuts';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import {
   createPluginViewUiProvider,
   extractMarkdownCodeBlocks,

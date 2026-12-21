@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { DistroSuite } from '@tano.page/protocol/distro';
 import { isFeatureEnabled } from '@tano.page/workbench/features';
-import type { DistroManifest } from '@tano.page/workbench/kernel-host/factory/distro-manifest-schema';
+import type { DistroManifest } from '@tano.page/workbench/distro';
 import { composeDistro } from '@tano.page/workbench/kernel-host/factory/distro-overlay';
 
 /** A product decision. Factory copies of the model and the harness are separately protected. */

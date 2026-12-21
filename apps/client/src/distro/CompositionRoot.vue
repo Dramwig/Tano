@@ -3,7 +3,7 @@
 import { t } from '@tano.page/workbench/i18n';
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { resolveCompositionSession } from '@tano.page/workbench/distro/composition';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import { native } from '@tano.page/workspace/adapter';
 import { isFeatureEnabled } from '@tano.page/workbench/features';
 import type { SeedInstallation, SeedReview } from '@tano.page/workbench/seed';

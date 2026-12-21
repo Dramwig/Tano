@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { startDesktopLiveBridge } from '../agents/live-bridge';
 
 /** Desktop-only trusted transport. No assistant store, model or editor is required.

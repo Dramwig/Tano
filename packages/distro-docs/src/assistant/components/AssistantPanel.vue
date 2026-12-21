@@ -10,7 +10,7 @@ import { MOTION_DURATION, canAnimate, captureList, spring, springEasing } from '
 import { animate } from 'motion/mini';
 import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
 import { t, uiLocale } from '@tano.page/workbench/i18n';
-import { vEnterStagger } from '@tano.page/workbench/shell/layout/enter-stagger';
+import { vEnterStagger } from '@tano.page/workbench/shell-workbench';
 import { assistantCopy } from '../language';
 import { computed, defineAsyncComponent, defineComponent, Fragment, getCurrentInstance, h, inject, provide, render as renderVNode, shallowRef, type Component, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { agentInboxKey, type useAgentInboxController } from '../agents/agent-controller';

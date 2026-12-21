@@ -1,4 +1,4 @@
-import { subscribeUserActivity } from '@tano.page/workbench/shell/user-activity';
+import { subscribeUserActivity } from '@tano.page/workbench/shell-workbench';
 
 export const BUTTERFLY_IDLE_MS = 30_000;
 

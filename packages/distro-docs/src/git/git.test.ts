@@ -15,7 +15,7 @@ import {
   DISTRO_MANIFEST_VERSION,
   resolveDistroModules,
   type DistroManifest,
-} from '@tano.page/workbench/kernel-host/factory/distro-manifest-schema';
+} from '@tano.page/workbench/distro';
 import {
   tanoFactoryModuleLoaders,
   tanoWorkbenchDistroManifest,
@@ -24,7 +24,7 @@ import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
+} from '@tano.page/workbench/distro';
 import { PluginPackageCache } from '@tano.page/workbench/plugins/packages';
 import { PluginExecutionHost } from '@tano.page/workbench/plugins/host';
 import type { LegacyMockPluginSandboxFactory } from '@tano.page/workbench/plugins/kernel/plugin-sandbox-executor';
@@ -33,11 +33,11 @@ import {
   createWorkbenchContributionRegistry,
   type FactoryContributionContext,
 } from '@tano.page/workbench/distro';
-import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
+import { useTrustedAssistantTools } from '@tano.page/workbench/protocol-registry';
 import {
   useWorkspaceSyncArbitrator,
   type SyncBackendCapability,
-} from '@tano.page/workbench/shell/sync-backend';
+} from '@tano.page/workbench/shell-workbench';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import WorkspaceSyncPanel from './components/WorkspaceSyncPanel.vue';

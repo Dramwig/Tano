@@ -4,7 +4,7 @@ import { computed, ref } from 'vue';
 import { GitBranch, RefreshCw, X } from 'lucide-vue-next';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t, uiLocale } from '@tano.page/workbench/i18n';
-import { useWorkspaceSyncArbitrator } from '@tano.page/workbench/shell/sync-backend';
+import { useWorkspaceSyncArbitrator } from '@tano.page/workbench/shell-workbench';
 import { useGitStore } from '../store';
 import GitInspectionPanel from './GitInspectionPanel.vue';
 

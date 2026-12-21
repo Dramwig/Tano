@@ -5,7 +5,7 @@ import { Mail } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n';
 import { claimNativeActivation } from '@tano.page/workbench/platform/native-bridge';
 import type { WorkbenchViewTab } from '@tano.page/workbench/runtime';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { useMailStore } from '../store';
 import { MAIL_TAB_ID } from '../types';
 import MailNavigation from './MailNavigation.vue';

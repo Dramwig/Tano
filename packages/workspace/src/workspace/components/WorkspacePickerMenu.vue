@@ -21,10 +21,10 @@ import ShortcutHint from '@tano.page/editor/shortcut-hint';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '@tano.page/workbench/i18n';
 import { mobile } from '@tano.page/workbench/platform';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import OpenWorkspaceIcon from '@tano.page/workbench/components/OpenWorkspaceIcon.vue';
 import WorkspaceMenuLayout from '@tano.page/workbench/shell/components/sidebar/WorkspaceMenuLayout.vue';
-import { useWorkspaceSyncArbitrator } from '@tano.page/workbench/shell/sync-backend';
+import { useWorkspaceSyncArbitrator } from '@tano.page/workbench/shell-workbench';
 import {
   workbenchModalsKey,
   workbenchPrefsKey,

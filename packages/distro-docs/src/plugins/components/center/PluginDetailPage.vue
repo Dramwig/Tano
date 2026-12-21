@@ -10,7 +10,7 @@ import { findDistroSandboxModule, tanoWorkbenchDistroManifest } from '../../../k
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { t } from '@tano.page/workbench/i18n';
-import { vEnterStagger } from '@tano.page/workbench/shell/layout/enter-stagger';
+import { vEnterStagger } from '@tano.page/workbench/shell-workbench';
 import { workbenchPrefsKey } from '@tano.page/workbench/shell/workbench-context';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { bundledPluginCatalog } from '@tano.page/workbench/plugins/catalog/plugin-catalog';

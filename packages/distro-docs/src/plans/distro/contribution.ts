@@ -10,7 +10,7 @@ import { CalendarDays } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n';
 import { usePlanSyncStore } from '../sync/store';
 import { planRequirements } from '../sync/adapters/consumer';
-import type { FactoryContributionDefinition, PaneContentContext } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition, PaneContentContext } from '@tano.page/workbench/protocol-registry';
 import { CALENDAR_TAB_ID, calendarPeriodTitle, shiftCalendarDate } from '../calendar';
 import { LocalReminderScheduler } from '../local-reminders';
 import { expandRecurringPlans } from '../recurrence';

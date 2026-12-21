@@ -6,7 +6,7 @@ import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '@tano.page/workbench/i18n';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { GripVertical } from 'lucide-vue-next';
-import type { ToolbarMode } from '@tano.page/workbench/shell/layout/toolbar-preference';
+import type { ToolbarMode } from '@tano.page/workbench/shell-workbench';
 import { announceToolbarMenuOpen, isAnotherToolbarMenu, toolbarMenuOpenEvent } from './toolbar-menu';
 import ToolbarModeOptions from './ToolbarModeOptions.vue';
 

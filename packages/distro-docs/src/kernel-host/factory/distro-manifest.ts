@@ -23,7 +23,7 @@ import {
   type DistroModuleEntry,
   type DistroPlatform,
   type DistroResolutionEnv,
-} from '@tano.page/workbench/kernel-host/factory/distro-manifest-schema';
+} from '@tano.page/workbench/distro';
 import {
   createKernelDistroSandboxLoader,
   createPluginV2DistroSandboxLoader,
@@ -58,7 +58,7 @@ export {
   type FactoryModuleLoaders,
   type LoadedDistroSandboxPackage,
   type RegisteredDefaultDistro,
-} from '@tano.page/workbench/kernel-host/factory/distro-manifest-schema';
+} from '@tano.page/workbench/distro';
 export {
   createKernelDistroSandboxLoader,
   createPluginV2DistroSandboxLoader,
@@ -77,7 +77,7 @@ import { featureChannel } from '@tano.page/workbench/features';
 export { composeDocumentSuites, documentBaseModules } from './suites';
 import type {
   FactoryContributionDefinition,
-} from '@tano.page/workbench/shell/contributions/types';
+} from '@tano.page/workbench/protocol-registry';
 import chartsManifest from '../../plugins/charts/manifest.json';
 import kanbanManifest from '../../plugins/kanban/manifest.json';
 import taskInsightsManifest from '../../plugins/task-insights/manifest.json';

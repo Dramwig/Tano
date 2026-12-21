@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { defineAsyncComponent, defineComponent, h, type Component } from 'vue';
 import PreviewSkeleton from '@tano.page/workspace/documents/components/PreviewSkeleton.vue';
 import AttachmentPane from './AttachmentPane.vue';

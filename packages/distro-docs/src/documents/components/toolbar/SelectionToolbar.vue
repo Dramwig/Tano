@@ -14,7 +14,7 @@ import EditorToolbar from './EditorToolbar.vue';
 import { defaultShortcutBindings, matchesShortcut, shortcutAriaLabel } from '@tano.page/workbench/shortcuts';
 import type { ShortcutBindings } from '@tano.page/workbench/shortcuts';
 import { selectionToolbarPosition, type ToolbarRect } from './selection-toolbar-position';
-import type { ToolbarMode } from '@tano.page/workbench/shell/layout/toolbar-preference';
+import type { ToolbarMode } from '@tano.page/workbench/shell-workbench';
 import {
   dockedToolbarMenuPosition,
   dockedToolbarPosition,

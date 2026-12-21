@@ -8,7 +8,7 @@ export {
 import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { kernelToolLabel } from '../kernel/assistant-tools';
 import { resolveAssistantExtension, useWorkbenchRuntime } from '@tano.page/workbench/runtime';
-import { resolveTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
+import { resolveTrustedAssistantTools } from '@tano.page/workbench/protocol-registry';
 import { assistantCopy } from './language';
 
 export function assistantToolLabel(name: string) {

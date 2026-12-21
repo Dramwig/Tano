@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { provideSuggestionReview } from '@tano.page/workspace/workspace/suggestions/review';
 import { useSuggestionStore } from '../store';
 import SuggestionModeTopbarItem from './SuggestionModeTopbarItem.vue';

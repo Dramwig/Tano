@@ -22,7 +22,7 @@ import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
 import type { OpenDocument } from '@tano.page/workspace/stores/workspace';
 import { loadCommentFile, saveCommentChange } from '@tano.page/workspace/workspace/workspace-comments';
-import { refreshWorkspace, subscribeBackgroundRefresh } from '@tano.page/workbench/shell/background-refresh';
+import { refreshWorkspace, subscribeBackgroundRefresh } from '@tano.page/workbench/shell-workbench';
 import type { CommentAuthor, CommentChange, CommentMessageEdit, CommentMessageRemoval } from '@tano.page/workspace/workspace/workspace-comments';
 import CommentComposer from './CommentComposer.vue';
 import CommentConversation from './CommentConversation.vue';

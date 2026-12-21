@@ -2,7 +2,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
-import { useWorkspaceSyncArbitrator, type SyncBackendStatus } from '@tano.page/workbench/shell/sync-backend';
+import { useWorkspaceSyncArbitrator, type SyncBackendStatus } from '@tano.page/workbench/shell-workbench';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { createGitClient } from './client';
 import {

@@ -31,7 +31,7 @@ import DocumentExportMenu from './DocumentExportMenu.vue';
 import DocumentGlobalMenu from './DocumentGlobalMenu.vue';
 import DocumentPrintButton from './DocumentPrintButton.vue';
 import PageDisplayOptions from '@tano.page/workbench/shell/components/toolbar/PageDisplayOptions.vue';
-import { useOptionalRegion } from '@tano.page/workbench/shell/contributions/registry';
+import { useOptionalRegion } from '@tano.page/workbench/protocol-registry';
 const PluginMenu = useOptionalRegion('plugin-menu');
 
 defineProps<{

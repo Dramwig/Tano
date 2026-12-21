@@ -10,7 +10,7 @@ import { configureWorkbench } from '@tano.page/workbench/runtime';
 import { createWorkspaceObjectsRuntime } from '../../../objects/runtime';
 import { createWorkspacePluginsState } from '../../runtime/workspace-plugins-state';
 import { templatesContribution } from '../../../templates/contribution';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import PluginInstaller from './PluginInstaller.vue';
 import PluginDetailPage from './PluginDetailPage.vue';

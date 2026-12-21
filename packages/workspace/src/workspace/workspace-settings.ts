@@ -1,15 +1,15 @@
 import { isShortId, workspaceSettingsPath } from '@tano.page/protocol';
 import type { FileSnapshot, Workspace, WorkspaceAdapter } from '@tano.page/protocol';
 import { builtinWorkspaceIcon } from './icons/workspace-icons';
-import { parsePageTitleSource } from '@tano.page/workbench/shell/navigation/page-title-source';
-import type { PageTitleSource } from '@tano.page/workbench/shell/navigation/page-title-source';
+import { parsePageTitleSource } from '@tano.page/workbench/shell-workbench';
+import type { PageTitleSource } from '@tano.page/workbench/shell-workbench';
 import { folderHomeFileNames } from '../files/folder-home';
 import {
   defaultWorkspaceSettings,
   type WorkspaceSettingKey,
   type WorkspaceSettings,
   type WorkspaceSettingsPatch,
-} from '@tano.page/workbench/shell/contracts/workspace-settings';
+} from '@tano.page/workbench/protocol-registry';
 
 export { defaultWorkspaceSettings };
 export type { WorkspaceSettingKey, WorkspaceSettings, WorkspaceSettingsPatch };

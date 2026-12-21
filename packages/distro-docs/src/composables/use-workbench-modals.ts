@@ -7,7 +7,7 @@ import {
   type WorkspaceAdapter,
 } from '@tano.page/protocol';
 import { native } from '@tano.page/workbench/platform';
-import type { AttachmentService } from '@tano.page/workbench/shell/contracts/attachments';
+import type { AttachmentService } from '@tano.page/workbench/protocol-registry';
 import { topLevelEntries } from '@tano.page/workspace/files/file-selection';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
 import { t } from '@tano.page/workbench/i18n';
@@ -15,10 +15,10 @@ import { mobile } from '@tano.page/workbench/platform';
 import { nativeMonitorFromPoint as monitorFromPoint } from '@tano.page/workbench/platform/native-bridge';
 import type { WorkbenchExtensions } from '@tano.page/workbench/runtime';
 import type { DocumentTab, useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { documentTabLabel } from '@tano.page/workbench/tabs/tab-label';
+import { documentTabLabel } from '@tano.page/workbench/shell-workbench';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
-import type { useAuxiliaryWindows } from '@tano.page/workbench/windows/manager';
-import { detachedWindowPosition, type DetachedDropPoint } from '@tano.page/workbench/windows/position';
+import type { useAuxiliaryWindows } from '@tano.page/workbench/shell-workbench';
+import { detachedWindowPosition, type DetachedDropPoint } from '@tano.page/workbench/shell-workbench';
 import type SourceEditor from '@tano.page/editor/source-editor';
 import { useWorkspaceSearch } from '@tano.page/workspace/workspace/workspace-search';
 import { workspaceArchive, workspaceArchiveName } from '@tano.page/workspace/workspace/workspace-export';

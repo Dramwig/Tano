@@ -32,7 +32,7 @@ import { createAssistantConnectionActions } from './context/connection-actions';
 import { loadCodingProjectRules, type ManagedDocumentBridge } from './agents/coding-harness';
 import { loadExternalMcpBridge } from './agents/mcp-client';
 import { buildAssistantPluginBridge } from './agents/plugin-bridge-builder';
-import { resolveTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
+import { resolveTrustedAssistantTools } from '@tano.page/workbench/protocol-registry';
 import type { AssistantAgentSuiteEvent } from '@tano.page/protocol';
 import { buildAssistantSkillRegistry, listAvailableSkills } from './skills';
 import { buildForkedSession, compactSessionWithLlm, rollbackCodeCheckpoint } from './context/compaction';

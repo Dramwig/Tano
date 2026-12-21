@@ -4,7 +4,7 @@ import { createApp, h, nextTick, reactive } from 'vue';
 import type { App } from 'vue';
 import type { FileEntry } from '@tano.page/protocol';
 import DocumentTitle from './DocumentTitle.vue';
-import type { PageTitleSource } from '@tano.page/workbench/shell/navigation/page-title-source';
+import type { PageTitleSource } from '@tano.page/workbench/shell-workbench';
 
 let app: App;
 let root: HTMLDivElement;

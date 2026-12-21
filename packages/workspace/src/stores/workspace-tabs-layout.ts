@@ -14,17 +14,17 @@ import type { useDocumentIndex } from '../documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
 import { t } from '@tano.page/workbench/i18n';
-import { dockLayout, layoutPanes, reconcileLayout, type PaneDrop } from '@tano.page/workbench/shell/layout/pane-layout';
+import { dockLayout, layoutPanes, reconcileLayout, type PaneDrop } from '@tano.page/workbench/shell-workbench';
 import type { WorkbenchViewTab } from '@tano.page/workbench/runtime';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
-import { useTabNavigation } from '@tano.page/workbench/tabs/tab-navigation';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
+import { useTabNavigation } from '@tano.page/workbench/shell-workbench';
 import {
   closeWindowLayout,
   moveTabToNewWindow,
   moveWindowTab,
   newWindowLayout,
   type WindowLayouts,
-} from '@tano.page/workbench/windows/layout';
+} from '@tano.page/workbench/shell-workbench';
 import {
   PLUGINS_TAB_ID,
   type InstalledObjectPlugin,

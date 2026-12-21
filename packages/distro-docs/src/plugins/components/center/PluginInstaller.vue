@@ -6,7 +6,7 @@ import { usePluginActions, matchesPlugin } from '../../use-plugin-actions';
 import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
 import { retiredSystemPlugin, type MarketplaceBreadcrumbPage, type MarketplaceSection } from '@tano.page/workbench/plugins/workspace-plugins';
 import { t } from '@tano.page/workbench/i18n';
-import { vEnterStagger } from '@tano.page/workbench/shell/layout/enter-stagger';
+import { vEnterStagger } from '@tano.page/workbench/shell-workbench';
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useSlots, watch } from 'vue';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 import {
@@ -29,7 +29,7 @@ import PluginAutomations from '../PluginAutomations.vue';
 import PluginImportDialog from './PluginImportDialog.vue';
 import PluginDeveloperArea from './PluginDeveloperArea.vue';
 import MarketplaceFeaturedSection from './MarketplaceFeaturedSection.vue';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 

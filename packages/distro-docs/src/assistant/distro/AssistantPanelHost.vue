@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue';
-import { layoutPanes } from '@tano.page/workbench/shell/layout/pane-layout';
+import { layoutPanes } from '@tano.page/workbench/shell-workbench';
 import { workbenchDocumentsKey, workbenchPrefsKey, workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
 import { AssistantPanel } from './async-components';
 import { mobile } from '@tano.page/workbench/platform';

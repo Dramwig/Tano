@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { t } from '@tano.page/workbench/i18n';
 import { PanelBottom, PanelLeft, PanelRight, Pin, TextCursorInput } from 'lucide-vue-next';
-import { toolbarModeLabels } from '@tano.page/workbench/shell/layout/toolbar-preference';
-import type { ToolbarMode } from '@tano.page/workbench/shell/layout/toolbar-preference';
+import { toolbarModeLabels } from '@tano.page/workbench/shell-workbench';
+import type { ToolbarMode } from '@tano.page/workbench/shell-workbench';
 
 defineProps<{ mode: ToolbarMode }>();
 const emit = defineEmits<{ select: [mode: ToolbarMode] }>();

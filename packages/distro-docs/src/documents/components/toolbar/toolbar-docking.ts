@@ -1,5 +1,5 @@
 import type { ToolbarRect } from './selection-toolbar-position';
-import type { ToolbarMode } from '@tano.page/workbench/shell/layout/toolbar-preference';
+import type { ToolbarMode } from '@tano.page/workbench/shell-workbench';
 
 export function toolbarPaneBounds(element?: HTMLElement): ToolbarRect | null {
   const pane = element?.closest<HTMLElement>('.document-layout') ?? element;

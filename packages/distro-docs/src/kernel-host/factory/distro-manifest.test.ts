@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
 import { createKernel, KERNEL_ABI_VERSION } from '@tano.page/kernel';
-import { DISTRO_MANIFEST_VERSION, type DistroManifest } from '@tano.page/workbench/kernel-host/factory/distro-manifest-schema';
+import { DISTRO_MANIFEST_VERSION, type DistroManifest } from '@tano.page/workbench/distro';
 import { createPinia, setActivePinia } from 'pinia';
 import { createFactoryModulesController, createTanoWorkbenchModule } from '@tano.page/workbench/kernel-host';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +24,7 @@ import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
+} from '@tano.page/workbench/distro';
 
 async function bootWithManifest(
   manifest: DistroManifest,

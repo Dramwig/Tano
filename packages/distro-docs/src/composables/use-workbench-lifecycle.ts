@@ -1,29 +1,29 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
 import { ASSISTANT_TAB_ID } from '@tano.page/workbench/stores/ports/workspace-assistant-port';
 import { resolveCompositionSession } from '@tano.page/workbench/distro/composition';
-import { tableFileId } from '@tano.page/workbench/shell/navigation/view-tabs';
+import { tableFileId } from '@tano.page/workbench/shell-workbench';
 import { t } from '@tano.page/workbench/i18n';
 import { nativeInvoke, nativeListen as listen } from '@tano.page/workbench/platform/native-bridge';
 import { mobile } from '@tano.page/workbench/platform';
 import type { WorkbenchExtensions } from '@tano.page/workbench/runtime';
-import { preloadSettingsPanel } from '@tano.page/workbench/shell/workbench-async-components';
-import type { retainWorkbenchSession } from '@tano.page/workbench/shell/workbench-session';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { preloadSettingsPanel } from '@tano.page/workbench/shell-workbench';
+import type { retainWorkbenchSession } from '@tano.page/workbench/shell-workbench';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import type {
   WorkbenchAgentInboxHandle,
   WorkbenchAssistantHandle,
   WorkbenchInlineRunnerHandle,
   WorkbenchPlansService,
   WorkbenchUpdatesService,
-} from '@tano.page/workbench/shell/contributions/types';
-import type { WorkbenchLifecycleStorePort } from '@tano.page/workbench/shell/contracts/workbench-store';
+} from '@tano.page/workbench/protocol-registry';
+import type { WorkbenchLifecycleStorePort } from '@tano.page/workbench/protocol-registry';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
-import type { useAuxiliaryWindows } from '@tano.page/workbench/windows/manager';
+import type { useAuxiliaryWindows } from '@tano.page/workbench/shell-workbench';
 import { native } from '@tano.page/workbench/platform';
 import type { useDocumentActions } from './use-document-actions';
 import type { useFileTreeController } from './use-file-tree-controller';
-import type { useWorkbenchCalendar } from '@tano.page/workbench/composables/use-workbench-calendar';
-import type { useWorkbenchHistory } from '@tano.page/workbench/composables/use-workbench-history';
+import type { useWorkbenchCalendar } from '@tano.page/workbench/shell-workbench';
+import type { useWorkbenchHistory } from '@tano.page/workbench/shell-workbench';
 import type { useWorkbenchModals } from './use-workbench-modals';
 import type { useWorkbenchOutline } from './use-workbench-outline';
 

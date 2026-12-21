@@ -22,7 +22,7 @@ import {
   SETTINGS_EXTENSION_NAMESPACE,
   SETTINGS_SET_ACTION,
 } from '@tano.page/workbench/settings/registry';
-import { resolveTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
+import { resolveTrustedAssistantTools } from '@tano.page/workbench/protocol-registry';
 import { resolveWorkbenchUiTreeHost } from '@tano.page/workbench/runtime';
 import type { AssistantExecutionResult } from '../execution';
 import { assistantCopy, formatAssistantText } from '../language';

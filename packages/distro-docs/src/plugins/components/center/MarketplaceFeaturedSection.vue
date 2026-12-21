@@ -4,7 +4,7 @@ import { ArrowRight, LayoutTemplate, Puzzle, Search } from 'lucide-vue-next';
 import type { PluginManifest } from '@tano.page/protocol';
 import { t } from '@tano.page/workbench/i18n';
 import type { InstalledObjectPlugin } from '@tano.page/workbench/plugins/workspace-plugins';
-import type { WorkbenchTemplatesService } from '@tano.page/workbench/shell/contributions/types';
+import type { WorkbenchTemplatesService } from '@tano.page/workbench/protocol-registry';
 import PluginListItem from './PluginListItem.vue';
 import PluginIcon from '../PluginIcon.vue';
 

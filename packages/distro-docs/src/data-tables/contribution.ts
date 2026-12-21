@@ -2,9 +2,9 @@
 import { isDataTableFilePath, type PluginJson } from '@tano.page/protocol';
 import { t } from '@tano.page/workbench/i18n';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
-import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
+import { useTrustedAssistantTools } from '@tano.page/workbench/protocol-registry';
 import { createDataTableUiProvider } from './table-provider';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { createDataTablesAssistantToolsProvider } from './assistant-tools';
 import { defineAsyncComponent } from 'vue';
 import DataTablePane from './components/DataTablePane.vue';

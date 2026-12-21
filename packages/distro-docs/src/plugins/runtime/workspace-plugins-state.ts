@@ -44,7 +44,7 @@ import {
   resolvePluginFileHandler,
   type PluginInteraction,
 } from '@tano.page/workbench/plugins/workbench';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import { resolveEditorInputRulesRegistry } from '@tano.page/workbench/plugins/input-rules/registry';
 import { listDistroSandboxModules, tanoWorkbenchDistroManifest } from '../../kernel-host/factory/distro-manifest';
 import { resolveWorkbenchCapabilityBridge } from '@tano.page/workbench/kernel-host/factory/capability-bridge';

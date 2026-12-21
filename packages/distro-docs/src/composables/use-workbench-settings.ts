@@ -22,13 +22,13 @@ import { readSettingsPage } from '@tano.page/workbench/settings/settings-prefere
 import { SETTINGS_TAB_ID } from '@tano.page/workbench/settings/settings-tab';
 import type { SettingsPageId } from '@tano.page/workbench/settings/settings-window';
 import { useWorkbenchContributions } from '@tano.page/workbench/distro';
-import type { WorkbenchUpdatesService } from '@tano.page/workbench/shell/contributions/types';
-import type { WorkbenchSettingsStorePort } from '@tano.page/workbench/shell/contracts/workbench-store';
-import type { useAuxiliaryWindows } from '@tano.page/workbench/windows/manager';
+import type { WorkbenchUpdatesService } from '@tano.page/workbench/protocol-registry';
+import type { WorkbenchSettingsStorePort } from '@tano.page/workbench/protocol-registry';
+import type { useAuxiliaryWindows } from '@tano.page/workbench/shell-workbench';
 import { native } from '@tano.page/workbench/platform';
 import type { useWorkbenchModals } from './use-workbench-modals';
 import type { useWorkbenchOutline } from './use-workbench-outline';
-import type { useWorkbenchPreferences } from '@tano.page/workbench/composables/use-workbench-preferences';
+import type { useWorkbenchPreferences } from '@tano.page/workbench/shell-workbench';
 
 export interface WorkbenchSettingsDeps {
   store: WorkbenchSettingsStorePort;

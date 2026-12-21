@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from 'vitest';
-import { WorkbenchUiTreeHost } from '@tano.page/workbench/ui-tree/registry';
+import { WorkbenchUiTreeHost } from '@tano.page/workbench/protocol-registry';
 import { createDocumentOutlineProvider } from './document-provider';
 
 describe('Document Outline AUTP Provider', () => {

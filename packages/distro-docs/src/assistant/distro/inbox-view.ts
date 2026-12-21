@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed, shallowRef } from 'vue';
 import type { Pinia } from 'pinia';
-import type { FactoryCapabilityContext } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryCapabilityContext } from '@tano.page/workbench/protocol-registry';
 import type { useAgentInboxController } from '../agents/agent-controller';
 
 type Controller = ReturnType<typeof useAgentInboxController>;

@@ -22,7 +22,7 @@ import {
   type MailFolderTreeNode,
 } from '../mail-folders';
 import { folderIcon, localizedFolderLabel } from '../mail-folder-ui';
-import { vScrollFade } from '@tano.page/workbench/shell/layout/scroll-fade';
+import { vScrollFade } from '@tano.page/workbench/shell-workbench';
 import MailProviderIcon from './MailProviderIcon.vue';
 
 const emit = defineEmits<{ openMail: [] }>();

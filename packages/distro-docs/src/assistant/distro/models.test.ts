@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 import { createPinia } from 'pinia';
 import { expect, it, vi } from 'vitest';
-import type { FactoryCapabilityContext } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryCapabilityContext } from '@tano.page/workbench/protocol-registry';
 import { modelsContribution } from './models';
 
 let lose: () => void;

@@ -8,7 +8,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import type { WorkspacePane } from '@tano.page/protocol';
 import { t } from '@tano.page/workbench/i18n';
 import { openExternalUrl } from '@tano.page/workbench/platform/native-bridge';
-import { useWorkbenchStore } from '@tano.page/workbench/shell/contracts/workbench-store';
+import { useWorkbenchStore } from '@tano.page/workbench/protocol-registry';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 import { useTerminalStore } from '../store';
 import { parseTerminalSessionId, terminalTabId } from '../types';

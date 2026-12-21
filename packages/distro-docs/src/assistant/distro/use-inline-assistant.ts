@@ -22,16 +22,16 @@ import { t } from '@tano.page/workbench/i18n';
 import { panelCapabilities } from './ports/document-ports';
 import { inlineModel, rewriteSelection } from './ports/inline-model';
 import { useWorkbenchRuntime, type WorkbenchExtensions } from '@tano.page/workbench/runtime';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import type {
   WorkbenchButterflyHandle,
   WorkbenchSelectionTodoSession as SelectionTodoSession,
-} from '@tano.page/workbench/shell/contributions/types';
+} from '@tano.page/workbench/protocol-registry';
 import type { OpenDocument, useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
 import type MarkdownEditor from '@tano.page/editor';
 import type SourceEditor from '@tano.page/editor/source-editor';
-import type { DocumentComments } from '@tano.page/workbench/shell/workbench-async-components';
+import type { DocumentComments } from '@tano.page/workbench/shell-workbench';
 
 export type InlineAssistantTarget = {
   paneId: string;

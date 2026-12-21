@@ -23,8 +23,8 @@ import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
-import { checkSandboxModule } from '@tano.page/workbench/kernel-host/kernel/preflight';
+} from '@tano.page/workbench/distro';
+import { checkSandboxModule } from '@tano.page/workbench/trusted-host';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import { createSettingsRegistry } from '@tano.page/workbench/settings/registry';
 import { createBuiltinSettingsBundle, createWorkbenchBuiltinBindings } from '@tano.page/workbench/settings/registry/builtin';

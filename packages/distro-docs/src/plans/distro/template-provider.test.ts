@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createPinia } from 'pinia';
 import { expect, it, vi } from 'vitest';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
-import type { WorkbenchTemplatesService } from '@tano.page/workbench/shell/contributions/types';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
+import type { WorkbenchTemplatesService } from '@tano.page/workbench/protocol-registry';
 import { attachCalendarVariables } from './template-provider';
 
 it('registers the calendar for either activation order and releases both ends', () => {

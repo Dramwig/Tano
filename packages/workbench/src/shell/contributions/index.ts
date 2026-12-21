@@ -69,19 +69,9 @@ export {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
+  type ScopedContributionHandle,
 } from '../../kernel-host/factory/modules';
-export {
-  FACTORY_CAPABILITY_NAMES,
-  getDefaultDistroManifest,
-  getDefaultFactoryModuleLoaders,
-  registerDefaultDistro,
-  resolveDefaultDistroManifest,
-  resolveDistroPlatform,
-  tanoBaseDistroManifest,
-  validateDistroManifest,
-  type DistroManifest,
-  type DistroModuleEntry,
-} from '../../kernel-host/factory/distro-manifest-schema';
+export * from '../../kernel-host/factory/distro-manifest-schema';
 export {
   composeDistro,
   DISTRO_OVERLAY_VERSION,

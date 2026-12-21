@@ -8,7 +8,7 @@ import {
   type UpdateAdvisorySource,
   type UpdateTone,
   type UpdateView,
-} from '@tano.page/workbench/shell/contracts/updates';
+} from '@tano.page/workbench/protocol-registry';
 
 export type {
   UpdateAction,

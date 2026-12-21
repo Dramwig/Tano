@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 
 /** The host owns the stable conversation binding when the assistant UI is absent. */
 export const sessionContribution: FactoryContributionDefinition = {

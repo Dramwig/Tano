@@ -10,10 +10,10 @@ import WorkbenchModals from '@tano.page/workbench/shell/components/WorkbenchModa
 import WorkbenchPanes from '@tano.page/workbench/shell/components/WorkbenchPanes.vue';
 import WorkbenchSidebar from '@tano.page/workbench/shell/components/sidebar/WorkbenchSidebar.vue';
 import WorkspacePanes from '@tano.page/workbench/shell/components/WorkspacePanes.vue';
-import { runWorkbenchCommandOrPlugin } from '@tano.page/workbench/shell/navigation/use-workbench-commands';
+import { runWorkbenchCommandOrPlugin } from '@tano.page/workbench/shell-workbench';
 import { useWorkbench, type WorkbenchProps } from './shell/use-workbench';
 import ContributedPaneViews from '@tano.page/workbench/shell/contributions/ContributedPaneViews.vue';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import { provideWorkbenchContexts } from '@tano.page/workbench/shell/workbench-context';
 import DesktopTabs from '@tano.page/workbench/tabs/components/DesktopTabs.vue';
 import AuxiliaryWindows from '@tano.page/workbench/windows/AuxiliaryWindows.vue';

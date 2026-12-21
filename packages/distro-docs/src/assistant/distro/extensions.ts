@@ -3,7 +3,7 @@ import { activateAssistantNative } from './native';
 import { bindCatalogAdapter } from './catalog-adapter/consumer';
 import { isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
 import type { CapabilityCaller } from '@tano.page/kernel';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { nativeAssistantTransport } from '../transport';
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import { computed, getCurrentInstance, inject, ref, toRefs, watch } from 'vue';
 import type { Pinia } from 'pinia';
 import { AlertTriangle, ArrowUpRight, Eye, ListTodo, WrapText } from 'lucide-vue-next';
@@ -28,7 +28,7 @@ import {
 import ButtonVisibilityGroup from '@tano.page/workbench/shell/components/toolbar/ButtonVisibilityGroup.vue';
 import LayoutDocumentChrome from './toolbar/LayoutDocumentChrome.vue';
 import PageSearch from '@tano.page/workbench/shell/components/PageSearch.vue';
-import { useOptionalRegion } from '@tano.page/workbench/shell/contributions/registry';
+import { useOptionalRegion } from '@tano.page/workbench/protocol-registry';
 const PluginDocumentSlot = useOptionalRegion('plugin-document-slot');
 import DocumentScrollbar from '@tano.page/workspace/documents/components/DocumentScrollbar.vue';
 import DocumentStarter from './DocumentStarter.vue';

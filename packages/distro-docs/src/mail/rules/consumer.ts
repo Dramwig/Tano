@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getActivePinia, type Pinia } from 'pinia';
 import { onMounted, shallowRef } from 'vue';
-import type { FactoryCapabilityContext } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryCapabilityContext } from '@tano.page/workbench/protocol-registry';
 import type { MailFilter } from '../types';
 
 const headers = ['from', 'date', 'subject'] as const;

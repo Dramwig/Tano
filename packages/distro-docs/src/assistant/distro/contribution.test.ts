@@ -7,7 +7,7 @@ import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
+} from '@tano.page/workbench/distro';
 import { configureWorkbench, useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import type { AssistantProposal } from '@tano.page/protocol';
 import { extractAttachment, publishProposal } from './ports/document-ports';

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { createPinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
-import type { FactoryCapabilityContext } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryCapabilityContext } from '@tano.page/workbench/protocol-registry';
 import { captureCatalog, activateAssistantNative, assistantInvoker, currentAssistantTransport } from './native';
 
 const { claim, raw } = vi.hoisted(() => ({ claim: vi.fn(), raw: vi.fn() }));

@@ -41,7 +41,7 @@ import {
 import {
   resolveTrustedAssistantTools,
   type TrustedAssistantToolsProvider,
-} from '@tano.page/workbench/shell/contributions/assistant-tools';
+} from '@tano.page/workbench/protocol-registry';
 import type { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 
 const PLUGIN_OPS_TOOL_NAMES = new Set([

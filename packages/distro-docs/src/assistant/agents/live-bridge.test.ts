@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as native from '@tano.page/workbench/platform/native-bridge';
 import type { AssistantProposal } from '@tano.page/protocol';
-import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
+import { useTrustedAssistantTools } from '@tano.page/workbench/protocol-registry';
 import { dispatchLiveBridgeRequest, startDesktopLiveBridge, updateTrackedLiveProposalStatus } from './live-bridge';
 import { WorkbenchUiTreeHost } from '@tano.page/workbench/ui-tree';
 

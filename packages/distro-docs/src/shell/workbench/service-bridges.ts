@@ -2,16 +2,16 @@
 import { computed, ref, shallowReactive, watch, type Ref } from 'vue';
 import { t } from '@tano.page/workbench/i18n';
 import { ASSISTANT_TAB_ID } from '@tano.page/workbench/stores/ports/workspace-assistant-port';
-import type { ServiceBridgesStorePort } from '@tano.page/workbench/shell/contracts/workbench-store';
+import type { ServiceBridgesStorePort } from '@tano.page/workbench/protocol-registry';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
-import type { useAuxiliaryWindows } from '@tano.page/workbench/windows/manager';
-import type { WorkbenchContributionRegistry } from '@tano.page/workbench/shell/contributions/registry';
+import type { useAuxiliaryWindows } from '@tano.page/workbench/shell-workbench';
+import type { WorkbenchContributionRegistry } from '@tano.page/workbench/protocol-registry';
 import type {
   WorkbenchAssistantShellControllers,
   WorkbenchPlansService,
   WorkbenchSuggestionsService,
   WorkbenchUpdatesService,
-} from '@tano.page/workbench/shell/contributions/types';
+} from '@tano.page/workbench/protocol-registry';
 
 export interface ServiceBridgesDeps {
   contributions: WorkbenchContributionRegistry;

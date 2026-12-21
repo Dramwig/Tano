@@ -11,7 +11,7 @@ import type { AssistantConnection, AssistantExecutionTarget } from '@tano.page/p
 import { mobile } from '@tano.page/workbench/platform';
 import { getActivePinia } from 'pinia';
 import { remoteHosts } from '../../distro/ports/remote-mcp';
-import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import { native } from '@tano.page/workspace/workspace/adapter';
 import { useAssistantStore, type AssistantConnectionCheck } from '../../store';
 import AssistantUsage from './AssistantUsage.vue';

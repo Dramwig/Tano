@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '@tano.page/workbench/i18n';
 import { FolderOpen, Search, SquarePen } from 'lucide-vue-next';
-import { vEnterStagger } from '@tano.page/workbench/shell/layout/enter-stagger';
+import { vEnterStagger } from '@tano.page/workbench/shell-workbench';
 
 defineProps<{ createDisabled?: boolean }>();
 defineEmits<{ create: []; open: []; search: [] }>();

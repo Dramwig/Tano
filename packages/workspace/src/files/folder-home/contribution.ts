@@ -2,8 +2,8 @@
 import { defineAsyncComponent, defineComponent, h, type PropType } from 'vue';
 import type { WorkspacePane } from '@tano.page/protocol';
 import type { DocumentTab } from '../../stores/workspace-types';
-import type { FactoryCapabilityContext, FactoryContributionDefinition, FileHandlerContribution } from '@tano.page/workbench/shell/contributions/types';
-import type { ScopedContributionHandle } from '@tano.page/workbench/kernel-host/factory/modules';
+import type { FactoryCapabilityContext, FactoryContributionDefinition, FileHandlerContribution } from '@tano.page/workbench/protocol-registry';
+import type { ScopedContributionHandle } from '@tano.page/workbench/distro';
 import { parseDirectoryLayout, standaloneLayout, type DirectoryLayout } from './layout';
 
 const Pane = defineAsyncComponent(() => import('./FolderPane.vue'));

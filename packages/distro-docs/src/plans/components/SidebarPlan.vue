@@ -42,7 +42,7 @@ import PlanEventContextMenu from './PlanEventContextMenu.vue';
 import PlanSourceRow from './PlanSourceRow.vue';
 import PlanCollapse from './PlanCollapse.vue';
 import SidebarMonthPicker from './SidebarMonthPicker.vue';
-import { vScrollFade } from '@tano.page/workbench/shell/layout/scroll-fade';
+import { vScrollFade } from '@tano.page/workbench/shell-workbench';
 
 const props = withDefaults(
   defineProps<{ date: Date; viewportRange?: CalendarDateRange; active?: boolean; workspaceOnly?: boolean }>(),

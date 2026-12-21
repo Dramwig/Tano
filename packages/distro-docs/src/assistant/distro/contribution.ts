@@ -6,7 +6,7 @@ import { attachRemoteMcp } from './ports/remote-mcp';
 import { Bot } from 'lucide-vue-next';
 import { defineAsyncComponent } from 'vue';
 import { t } from '@tano.page/workbench/i18n';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
 import { attachInbox, inboxView } from './inbox-view';
 import { agentInboxKey } from '../agents/agent-controller';
 import { butterflyScope } from '../butterfly/butterfly';

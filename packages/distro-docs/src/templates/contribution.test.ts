@@ -24,7 +24,7 @@ import {
   createFactoryModuleLoader,
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
-} from '@tano.page/workbench/kernel-host/factory/modules';
+} from '@tano.page/workbench/distro';
 import { nameTemplate, saveTemplate } from './workspace-templates';
 import {
   TEMPLATES_LIST_APPROVAL_SUMMARY,
