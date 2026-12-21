@@ -1,0 +1,28 @@
+{
+  "specVersion": 1,
+  "moduleId": "theme-paper",
+  "moduleVersion": "1.1.0",
+  "goal": "Provide declarative warm paper light palette and dark espresso night palette tokens with subtle corner radii.",
+  "capabilitiesRequired": [],
+  "capabilitiesProvided": [
+    "declarative.theme"
+  ],
+  "dataContracts": [],
+  "acceptanceCases": [
+    {
+      "id": "theme-paper-registers",
+      "title": "Register declarative paper theme tokens without executable code",
+      "targetRoot": "module:theme-paper",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "autp-assert",
+          "target": "module:theme-paper/theme",
+          "expect": {
+            "registered": true
+          }
+        }
+      ]
+    }
+  ]
+}

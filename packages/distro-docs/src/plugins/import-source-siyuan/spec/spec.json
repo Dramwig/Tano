@@ -1,0 +1,56 @@
+{
+  "specVersion": 1,
+  "moduleId": "import-source-siyuan",
+  "moduleVersion": "1.0.0",
+  "goal": "Convert SiYuan .sy.zip archives and .sy JSON documents into workspace Markdown notes and attachments.",
+  "capabilitiesRequired": [],
+  "capabilitiesProvided": [
+    "service.import.source"
+  ],
+  "dataContracts": [
+    {
+      "id": "imported-siyuan-markdown",
+      "version": 1,
+      "storageTier": "workspace-files",
+      "paths": [
+        "**/*.md",
+        "assets/**"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "markdown": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "markdown"
+        ]
+      },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "import-source-siyuan-describe",
+      "title": "Describe SiYuan importer contract in isolated sandbox",
+      "targetRoot": "module:import-source-siyuan",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "capability-call",
+          "target": "module:import-source-siyuan/service.import.source",
+          "input": {
+            "op": "describe"
+          },
+          "expect": {
+            "ok": true
+          }
+        }
+      ]
+    }
+  ]
+}

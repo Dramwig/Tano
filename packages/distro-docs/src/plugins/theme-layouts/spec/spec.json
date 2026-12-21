@@ -1,0 +1,28 @@
+{
+  "specVersion": 1,
+  "moduleId": "theme-layouts",
+  "moduleVersion": "1.1.0",
+  "goal": "Provide declarative page layout presets (spacious card islands and narrow paper layout) orthogonal to palette and icon choices.",
+  "capabilitiesRequired": [],
+  "capabilitiesProvided": [
+    "declarative.theme"
+  ],
+  "dataContracts": [],
+  "acceptanceCases": [
+    {
+      "id": "theme-layouts-registers",
+      "title": "Register declarative layout presets without executable code",
+      "targetRoot": "module:theme-layouts",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "autp-assert",
+          "target": "module:theme-layouts/theme",
+          "expect": {
+            "registered": true
+          }
+        }
+      ]
+    }
+  ]
+}

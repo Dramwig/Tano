@@ -1,0 +1,28 @@
+{
+  "specVersion": 1,
+  "moduleId": "theme-contrast",
+  "moduleVersion": "1.1.0",
+  "goal": "Provide declarative high-contrast monochrome palette tokens, sharp shape tokens, and crisp icon presets.",
+  "capabilitiesRequired": [],
+  "capabilitiesProvided": [
+    "declarative.theme"
+  ],
+  "dataContracts": [],
+  "acceptanceCases": [
+    {
+      "id": "theme-contrast-registers",
+      "title": "Register declarative contrast theme preset without executable code",
+      "targetRoot": "module:theme-contrast",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "autp-assert",
+          "target": "module:theme-contrast/theme",
+          "expect": {
+            "registered": true
+          }
+        }
+      ]
+    }
+  ]
+}

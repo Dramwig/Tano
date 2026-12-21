@@ -1,0 +1,54 @@
+{
+  "specVersion": 1,
+  "moduleId": "presentation-preview",
+  "moduleVersion": "1.0.0",
+  "goal": "Render PPT and PPTX attachments offline as read-only slides inside an isolated sandbox view without requiring Office.",
+  "capabilitiesRequired": [
+    "attachments.read",
+    "ui"
+  ],
+  "capabilitiesProvided": [
+    "view.slides",
+    "command.open"
+  ],
+  "dataContracts": [
+    {
+      "id": "presentation-attachments-readonly",
+      "version": 1,
+      "storageTier": "workspace-files",
+      "paths": [
+        "**/*.ppt",
+        "**/*.pptx"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "presentation-preview-renders",
+      "title": "Open isolated sample presentation attachment and verify slide surface renders",
+      "targetRoot": "module:presentation-preview",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "autp-assert",
+          "target": "module:presentation-preview/slides",
+          "expect": {
+            "visible": true
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -23,7 +23,7 @@ function findSpecFiles(dir: string, out: string[] = []): string[] {
 describe('factory module spec/ bundles (ADR 0008)', () => {
   it('validates every factory spec/spec.json against the ADR 0008 contract', () => {
     const specFiles = findSpecFiles(distroSrc);
-    expect(specFiles.length).toBeGreaterThanOrEqual(10);
+    expect(specFiles.length).toBeGreaterThanOrEqual(24);
     for (const file of specFiles) {
       const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
       const result = validateModuleSpec(parsed);

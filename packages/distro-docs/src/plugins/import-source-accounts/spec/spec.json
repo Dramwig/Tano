@@ -1,0 +1,55 @@
+{
+  "specVersion": 1,
+  "moduleId": "import-source-accounts",
+  "moduleVersion": "1.0.0",
+  "goal": "Convert JSON payloads fetched by host account connectors (Notion, Asana, Jira, Monday, Workflowy, Roam) into normalized workspace Markdown via pure sandboxed transforms.",
+  "capabilitiesRequired": [],
+  "capabilitiesProvided": [
+    "service.import.source"
+  ],
+  "dataContracts": [
+    {
+      "id": "imported-account-markdown",
+      "version": 1,
+      "storageTier": "workspace-files",
+      "paths": [
+        "**/*.md"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "markdown": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "markdown"
+        ]
+      },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "import-source-accounts-convert",
+      "title": "Transform synthetic account payload into clean Markdown without network side effects",
+      "targetRoot": "module:import-source-accounts",
+      "sideEffects": "isolated-only",
+      "steps": [
+        {
+          "kind": "capability-call",
+          "target": "module:import-source-accounts/service.import.source",
+          "input": {
+            "op": "describe"
+          },
+          "expect": {
+            "ok": true
+          }
+        }
+      ]
+    }
+  ]
+}
