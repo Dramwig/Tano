@@ -4,7 +4,7 @@
 
 ## 定位
 
-> **上位原则（ADR 0006，提议中）**：本文描述的 File-Native Workspace 是 [ADR 0006（可再生的个人软件基底）](vision/regenerable-substrate.md) E1 取舍顺序第 1 项（用户数据与审批保证）面向的首个场景，继续有效。
+> **上位原则（ADR 0006，已接受）**：本文描述的 File-Native Workspace 是 [ADR 0006（可再生的个人软件基底）](vision/regenerable-substrate.md) E1 取舍顺序第 1 项（用户数据与审批保证）面向的首个场景，继续有效。
 
 > **Tano — A File-Native Workspace for Humans and AI Agents**
 >

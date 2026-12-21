@@ -4,7 +4,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | 提议（2026-12-18，基线 `ae15595`）。附录已填写测量结果，接受与否待评审决定 |
+| 状态 | 已接受（2026-12-21，清洁基线 `465a42f`；附录 B 已记录干净提交复测） |
 | 范围 | 公共 Core（`Tano`）的长期形态、取舍顺序与设计判据。本文只定原则与检验方法，具体机制由后续 ADR 落实 |
 | 关系 | 上位于 [ADR 0001](../agent-native-kernel.md)（内核）、[ADR 0002](../agent-kernel-full-modularization.md)（内核之外皆模块）、[ADR 0003](../workbench-platform.md)（通用工作台底座）、[ADR 0004](../execution/execution-service.md)（执行服务）与 [ADR 0005](../workbench/composable-product.md)（强自举与可组合产品），给出它们共同指向的终态。底座再拆分与外壳替换由 [ADR 0007](../workbench/replaceable-shell.md) 落实；规格与数据契约留给后续 ADR（暂称 ADR 0008，见[后续 ADR](#后续-adr)） |
 | 前置 | 不阻塞 ADR 0005 的 C2 / C3 |
@@ -165,7 +165,7 @@ ADR 0001 到 0005 依次完成或正在推进：零依赖微内核、内核之�
 
 ## 对既有 ADR 的修订
 
-本文接受后生效。与底座和外壳相关的修订由 ADR 0007 负责。
+已于 2026-12-21 接受生效。与底座和外壳相关的修订由 ADR 0007 负责。
 
 | 文档 | 位置 | 修订 |
 | --- | --- | --- |
@@ -255,3 +255,4 @@ ADR 0001 到 0005 依次完成或正在推进：零依赖微内核、内核之�
 | ADR 0007 P0–P1 完成，P2–P3 部分实施 | `ae15595` 加未提交工作区 | 0 命中（75 文件 / 10,715 LOC，新增 `trust-surface`；修正前窄口径） | 未测 | **未达成**：外壳管理器、出厂外壳包装与回退已有单元测试，但测试中的看板与极简外壳均为手写桩，不是 ADR 0005 C3 生成的看板，也没有经 `agent.suite` 生成外壳（详见 [ADR 0007 附录 B](../workbench/replaceable-shell.md#附录-b阶段执行记录)） | 同基线 | 同基线；`module:<id>` 子树根只在测试中使用，未接入运行中的 AUTP | 24；带 `spec/` 比例 0/61 | 2026-12-18 复核：`npm run check` 在测试阶段停止（4534 通过、1 失败，失败用例 `scripts/dev/dev-desktop.test.mjs` 与本次改动无关，文件与 HEAD 一致）；其余 8 项门禁单独运行均通过 |
 | T1 口径修正复测 | `53c902f` 加未提交工作区 | **27 命中**（115 文件 / 21,516 LOC；原 5 个可信宿主根目录 0 命中，命中全部在 `crates/tano-native` 原语中：`readonly` 11 处 `imap`、`storage` 7 处 `data-table` + 1 处 `spreadsheet`、`activation.rs` 5 处 `mail` + 1 处 `plans`、`plugins/connections.rs` 2 处 `zotero`）；待下沉原生业务另计 74 文件 / 29,743 LOC | 未测 | 同上 | 同上 | 同上 | 26（含基础设施模块）；带 `spec/` 比例 0/63 | 2026-12-18，Windows x64；新口径已纳入原生原语、按标识符分词并排除 `#[cfg(test)]`，接受时仍须在提交后的干净 SHA 上复测 |
 | ADR 0007 P2–P4 实施 | `53c902f` 加未提交工作区 | 同上（27 命中；可信宿主新增 `trust-surface/decision-dialog.ts`，所有审批/恢复统一经 `presentTrustedDecision` 呈现） | 未测 | **外壳可替换已达成（`dev` 开关下）；模型可替换已验证；Agent 工具链替换未测**：P2 统一可信最小界面、P3 外壳模块化（`examples/workbench-distros/minimal-shell`、`shells/workbench/`、内核沙箱 `board.kanban` 跨出厂/极简/无外壳验收）与 P4 外壳可生成（`agent.suite` 经 ADR 0005 D7 单一路径生成 `shell.host` 模块 → 可信审批 → 用户层 → `shell-bootstrap` 生产接线热替换 → 故障注入自动回退至上一个外壳/出厂外壳）均已通过自动化测试；真实模型在线生成外壳与 `e1437ae5...` 原包字节待补录 | 同基线 | 部分改善：`module:<id>` 子树根已接入运行中的 `WorkbenchUiTreeHost` 与 `workbench-binding.ts`；后台 Agent 写操作的人工审阅仍待补齐 | 26；带 `spec/` 比例 0/63 | 2026-12-18，Windows x64；详见 [ADR 0007 附录 B](../workbench/replaceable-shell.md#附录-b阶段执行记录) |
+| ADR 0006 / 0007 定案复测（干净提交） | `465a42f` | **38 命中**（120 文件 / 22,797 LOC；`kernel`、`tano-host`、`workbench` 信任面全部 **0 命中**；38 处均在 `crates/tano-native` 原语中：`readonly` 18 处 `imap`/`mail`、`storage` 7 处 `data-table` + 1 处 `spreadsheet`、`activation.rs` 5 处 `mail` + 1 处 `plans`、`models/{local_dev,review_budget}.rs` 4 处 `mail`/`imap`、`plugins/connections.rs` 2 处 `zotero`）；待下沉原生业务另计 77 文件 / 30,936 LOC | 未测（待 ADR 0008） | **外壳**（P2–P4，`dev`）、**模型**（真实换源 `deepseek-flash` ↔ `gpt-6.1-sol` 已验）与 **Agent 工具链**（`1.4.1 → 1.5.0 → 1.6.0` 真实双代交接与自动恢复已验，见 ADR 0005 验收报告 C1/C6）均已完成原型验证；C9 180/180 交错实验结论为递归改进证据不足，保留基线 | 同基线 | 同上 | 26 受信 + 37 沙箱；带 `spec/` 比例 0/63 | 2026-12-21，Windows x64；基于 ADR 0005 收官后的干净提交 `465a42f` 执行 `node scripts/check/substrate-baseline.mjs` 复测 |

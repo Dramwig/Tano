@@ -24,8 +24,8 @@ Tano 是一个以真实文件为内容源、让人与 Agent 在同一页工作�
 | [ADR 0003：通用工作台底座](../../architecture/workbench-platform.md) | 分层、可选工作区与发行版契约 |
 | [ADR 0004：独立执行服务与 Agent 运行时](../../architecture/execution/execution-service.md) | 四类隔离执行后端、任务状态机、三级风险审批、条件写入产物回流与对象溯源 |
 | [ADR 0005：强自举与可组合产品](../../architecture/workbench/composable-product.md) | 可生成边界与种子（含最小模型连接）、通用原生原语、stage → 审批 → 用户层统一路径、选择压力、套件与档案、双重验收（已接受） |
-| [ADR 0006：终态与上位原则](../../architecture/vision/regenerable-substrate.md) | 可再生的个人软件基底：取舍顺序、四类东西、五项终态检验、无模型可用、设计原则（提议） |
-| [ADR 0007：意图型贡献点与可替换外壳](../../architecture/workbench/replaceable-shell.md) | 底座拆为信任机制、中性协议与可替换外壳；`1.0` 之前完成贡献点意图化（提议） |
+| [ADR 0006：终态与上位原则](../../architecture/vision/regenerable-substrate.md) | 可再生的个人软件基底：取舍顺序、四类东西、五项终态检验、无模型可用、设计原则（已接受） |
+| [ADR 0007：意图型贡献点与可替换外壳](../../architecture/workbench/replaceable-shell.md) | 底座拆为信任机制、中性协议与可替换外壳；`1.0` 之前完成贡献点意图化（已接受） |
 | [W3.5 执行计划](../../development/workbench-module-composition.md) | 动态模块依赖、能力事件与发行版组合的逐项实施和验收 |
 | [Cloud Extension API (EN)](../../architecture/cloud-extension.md) | 可选云端扩展契约与双仓库边界 |
 | [Git 与版本历史](../../architecture/git.md) | 本地 Git 查看与云端历史边界 |

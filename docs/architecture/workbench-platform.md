@@ -64,7 +64,7 @@ L0 内核        @tano/kernel
 
 ### D2 · 底座（L1）的职责清单
 
-> **ADR 0007 S1 拟修订（ADR 0007 提议中，接受后生效）**：底座职责进一步拆分为三类——**信任机制**（归可信宿主，不依赖任何外壳）、**中性协议**（归 `@tano.page/protocol` 及其注册表，不含布局假设）与**外壳范式**（桌面窗口框架、分屏与停靠、标签栏、侧栏/顶栏/状态栏容器、命令面板呈现等，移入可替换出厂外壳 `tano.shell.workbench`）。详见 [ADR 0007](workbench/replaceable-shell.md)。
+> **ADR 0007 S1 已修订（2026-12-21 生效）**：底座职责进一步拆分为三类——**信任机制**（归可信宿主，不依赖任何外壳）、**中性协议**（归 `@tano.page/protocol` 及其注册表，不含布局假设）与**外壳范式**（桌面窗口框架、分屏与停靠、标签栏、侧栏/顶栏/状态栏容器、命令面板呈现等，移入可替换出厂外壳 `tano.shell.workbench`）。详见 [ADR 0007](workbench/replaceable-shell.md)。
 
 | 类别 | 归底座 | 移出底座 |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ L0 内核        @tano/kernel
 1. **资源 URI**：标签、会话、AUTP 节点与 Agent 引用统一用资源 URI。模块通过 `workbench.resources` 登记 scheme 与解析器。底座按 scheme 路由到视图，不再出现 `GRAPH_TAB_ID`、`CALENDAR_TAB_ID` 这类常量判断。
 2. **作用域会话与登记驱动白名单**：`session.rs` 不再硬编码 `view:*`，也不再把 `documents` / `data_tables` 草稿与会话信封绑定。底座提供通用的按 `sessionScope` 存储的标签与布局会话（无工作区时默认为发行版/profile 级，加载 `tano.workspace` 后切换为 `workspace:<uuid>`）；文件与数据表草稿拆出到各模块自有持久化。原生层只校验格式与长度上限，合法性由前端登记表决定；未登记的 scheme 在恢复时被跳过并保留原记录，以便模块重新启用时恢复。
 3. **多提供方缓冲协议**：底座定义 `workbench.buffers` 多提供方注册表（`list`、`isDirty`、`flush`、`describeConflict`），任意模块（文件工作区、邮件草稿、看板编辑态等）均可登记 buffer provider。关标签、关窗口、退出、模块卸载统一由底座编排状态机并渲染通用确认/冲突提示，provider 通过结构化结果（`saved` / `conflict` / `failed` + `describeConflict`）参与决策，绝不静默丢弃。底座不再导入 `documentDirty`。
-4. **贡献点调整**（**ADR 0007 S2 拟修订（ADR 0007 提议中，接受后生效）**：按位置命名的 `tabViews`、`sidebarItems`、`headerItems`、`topbarItems`、`viewToolbarItems` 在 `1.0` 前迁为意图型贡献点 `workbench.views`、`workbench.navigation`、`workbench.view-status`、`workbench.view-actions`、`workbench.status`；`regions` 改为出厂外壳私有 `shell.workbench.regions`，不进入公开 API，详见 [ADR 0007](workbench/replaceable-shell.md)）：
+4. **贡献点调整**（**ADR 0007 S2 已修订（2026-12-21 生效）**：按位置命名的 `tabViews`、`sidebarItems`、`headerItems`、`topbarItems`、`viewToolbarItems` 在 `1.0` 前迁为意图型贡献点 `workbench.views`、`workbench.navigation`、`workbench.view-status`、`workbench.view-actions`、`workbench.status`；`regions` 改为出厂外壳私有 `shell.workbench.regions`，不进入公开 API，详见 [ADR 0007](workbench/replaceable-shell.md)）：
 
 | 现有贡献点 | 目标 |
 | --- | --- |
@@ -275,7 +275,7 @@ W1 与 W2 可以在 ADR 0002 M7 之前开始，因为它们只增加规则与抽
 5. 把底座概念（布局、资源、缓冲）下沉进 `@tano/kernel`。
 6. 拆包时把目录移动和行为修改放在同一个提交里。
 
-## 设计新功能时的检查清单（在 ADR 0002 清单前按 ADR 0006 E3 与本文两问判定；ADR 0006 提议中，接受后生效）
+## 设计新功能时的检查清单（在 ADR 0002 清单前按 ADR 0006 E3 与本文两问判定）
 
 先按 [ADR 0006 E3](vision/regenerable-substrate.md#e3--设计评审的判定顺序) 依次判定（前一问不通过时不讨论后一问）：
 
