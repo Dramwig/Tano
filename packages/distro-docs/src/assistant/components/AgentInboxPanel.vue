@@ -3,7 +3,7 @@ import { computed, inject, ref, watch } from 'vue';
 import { Bot, FileText, RotateCcw, ScrollText, Settings2, X } from 'lucide-vue-next';
 import { agentInboxKey, type useAgentInboxController } from '../agents/agent-controller';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { AssistantSession } from '@tano.page/protocol';
 
 const inbox = inject<ReturnType<typeof useAgentInboxController> | undefined>(agentInboxKey, undefined);

@@ -1,6 +1,6 @@
 import { computed, onUnmounted, ref, type ComputedRef, type Ref } from 'vue';
 import { isPlanCompletionLocked, withPlanCompleted, type WorkspaceObject } from '@tano.page/protocol';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import type { ObjectRecord } from '@tano.page/protocol';
 import type { usePlanStore } from '../state/store';
 import { usePlanSyncStore } from '../sync/store';

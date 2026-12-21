@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, ref } from 'vue';
 import { ArrowUpRight, CircleArrowUp, CircleCheck, Download, ExternalLink, Info, LoaderCircle, RefreshCw, RotateCw, ShieldAlert, TriangleAlert } from 'lucide-vue-next';
 import type { SettingsSnapshot } from '@tano.page/workbench/settings/settings-window';

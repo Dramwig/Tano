@@ -1,4 +1,4 @@
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { UpdateCandidate, UpdatePhase, UpdateProgress, UpdateStatus } from './controller';
 
 import {

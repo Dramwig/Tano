@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { ChevronRight, Circle, CircleCheck, Flag, Plus } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { ObjectRecord } from '@tano.page/protocol';
 import {
   eventDueDate,

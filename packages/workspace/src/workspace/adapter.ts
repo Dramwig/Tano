@@ -38,7 +38,7 @@ export { workspaceInvoke } from './distro/native';
 import { demoFiles } from './demo/demo';
 import { isAssistantFile, validAssistantDestination } from '@tano.page/protocol/assistant-files';
 
-import { mobile, native } from '@tano.page/workbench/platform/platform';
+import { mobile, native } from '@tano.page/workbench/platform';
 export { native };
 const DEMO_KEY = 'tano.demo.v2';
 type DemoFiles = Record<string, { id: string; content: string; modified: number }>;

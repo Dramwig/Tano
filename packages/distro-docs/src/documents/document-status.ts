@@ -1,4 +1,4 @@
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { documentDirty, type OpenDocument } from '@tano.page/workspace/documents/document-session';
 import { layoutDirty } from '@tano.page/workspace/workspace/workspace-document-layout';
 

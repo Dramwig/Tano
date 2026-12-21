@@ -8,7 +8,7 @@ import { Copy, Eraser, Pencil, Plus, Trash2 } from 'lucide-vue-next';
 import DocumentReader from '@tano.page/workspace/documents/components/DocumentReader.vue';
 import DocumentStatus from '@tano.page/workspace/documents/components/DocumentStatus.vue';
 import type { AttachmentStatusUpdate } from '@tano.page/workspace/files/attachment-status';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { officeDefaultColumnWidth, officeLimits, officeRowHeight, officeRowNumberWidth, type OfficeSheet } from '../model';
 import type { SheetEdit } from '../edit';
 import { draft, serializeWorkbook } from '../draft';

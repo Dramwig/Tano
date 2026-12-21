@@ -5,7 +5,7 @@ const { window, document } = useWindowContext();
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { AlertCircle, Check, CircleDot, CloudUpload, Eye, LoaderCircle, LockKeyhole, RefreshCw, WifiOff } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { DocumentStatusItem } from '@tano.page/workbench/shell/contracts/attachments';
 
 const props = defineProps<{ items: DocumentStatusItem[]; documentKey: string }>();

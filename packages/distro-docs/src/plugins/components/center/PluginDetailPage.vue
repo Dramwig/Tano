@@ -9,12 +9,12 @@ import { resolveEditorInputRulesRegistry } from '@tano.page/workbench/plugins/in
 import { findDistroSandboxModule, tanoWorkbenchDistroManifest } from '../../../kernel-host/factory/distro-manifest';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { isFeatureEnabled } from '@tano.page/workbench/features';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { vEnterStagger } from '@tano.page/workbench/shell/layout/enter-stagger';
 import { workbenchPrefsKey } from '@tano.page/workbench/shell/workbench-context';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { bundledPluginCatalog } from '@tano.page/workbench/plugins/catalog/plugin-catalog';
-import { pluginPermissionLabels as permissionLabels } from '@tano.page/workbench/plugins/catalog/plugin-permissions';
+import { pluginPermissionLabels as permissionLabels } from '@tano.page/workbench/plugins/permissions';
 import { userScopeUnsupportedReason } from '@tano.page/workbench/plugins/user-plugins';
 import { usePluginActions } from '../../use-plugin-actions';
 import PluginIcon from '../PluginIcon.vue';

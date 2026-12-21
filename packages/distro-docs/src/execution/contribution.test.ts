@@ -10,7 +10,7 @@ import {
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
 } from '@tano.page/workbench/kernel-host/factory/modules';
-import { createWorkbenchContributionRegistry } from '@tano.page/workbench/shell/contributions';
+import { createWorkbenchContributionRegistry } from '@tano.page/workbench/distro';
 import {
   useTrustedAssistantTools,
   type TrustedAssistantToolsProvider,

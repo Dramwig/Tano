@@ -22,12 +22,12 @@ import { selectTreeEntry, topLevelEntries } from '@tano.page/workspace/files/fil
 import { DROP_PLACEHOLDER_PREFIX } from '@tano.page/workspace/files/file-tree-model';
 import { planFolderConversion, type FolderConversionKind } from '@tano.page/workspace/files/folder-conversion';
 import { indexFolderHomes } from '@tano.page/workbench/shell/contracts/workspace-settings';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { isDragWheelGliding } from '@tano.page/workbench/platform/drag-wheel-scroll';
 import { isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
-import { mobile, nativeOs } from '@tano.page/workbench/platform/platform';
+import { mobile, nativeOs } from '@tano.page/workbench/platform';
 import type { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { pageRouteUrl } from '@tano.page/workbench/shell/navigation/web-navigation';
+import { pageRouteUrl } from '@tano.page/workbench/web-navigation';
 import type {
   BreadcrumbContextAction,
   BreadcrumbContextTarget,

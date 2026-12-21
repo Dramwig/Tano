@@ -4,7 +4,7 @@ const { window, document } = useWindowContext();
 
 import { isNode } from '@tano.page/editor/dom-realm';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Archive, CircleCheck, FileText, Pencil, RotateCcw } from 'lucide-vue-next';
 import { taskReview } from '@tano.page/protocol';

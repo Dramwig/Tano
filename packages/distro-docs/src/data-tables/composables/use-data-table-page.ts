@@ -9,7 +9,7 @@ import type {
   DataView,
 } from '@tano.page/protocol';
 import { dataTableName, safeRemoteImage, validDataValue } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useWorkspaceStore, type OpenDocument } from '@tano.page/workspace/stores/workspace';
 import {
   activeTableViewIds,

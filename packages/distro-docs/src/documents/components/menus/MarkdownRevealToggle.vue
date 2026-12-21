@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { shortcutAriaLabel, shortcutKeys } from '@tano.page/workbench/shell/navigation/shortcuts';
-import type { ShortcutBinding } from '@tano.page/workbench/shell/navigation/shortcuts';
+import { t } from '@tano.page/workbench/i18n';
+import { shortcutAriaLabel, shortcutKeys } from '@tano.page/workbench/shortcuts';
+import type { ShortcutBinding } from '@tano.page/workbench/shortcuts';
 
 defineProps<{ modelValue: boolean; source: boolean; shortcut?: ShortcutBinding }>();
 defineEmits<{ 'update:modelValue': [value: boolean] }>();

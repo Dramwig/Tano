@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ArrowLeft, ArrowRight, ExternalLink, Globe, Lock, Plus, RotateCw } from 'lucide-vue-next';
 import type { WorkspacePane } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { openExternalUrl } from '@tano.page/workbench/platform/native-bridge';
 import { useWorkbenchStore } from '@tano.page/workbench/shell/contracts/workbench-store';
 import { useWindowContext } from '@tano.page/workbench/windows/context';

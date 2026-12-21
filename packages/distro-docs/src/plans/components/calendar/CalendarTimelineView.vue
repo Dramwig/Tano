@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { Circle, CircleCheck, FileText, Flag, Plus } from 'lucide-vue-next';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import {
   isCheckableEvent,
   isEventCompleted,

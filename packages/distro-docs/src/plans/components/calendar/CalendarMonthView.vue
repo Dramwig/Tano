@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Circle, CircleCheck, FileText, Flag, Plus } from 'lucide-vue-next';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import {
   isCheckableEvent,
   isEventCompleted,

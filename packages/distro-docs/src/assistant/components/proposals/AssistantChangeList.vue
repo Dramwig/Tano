@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, ref, watch } from 'vue';
 import { Check, ChevronRight, FileText, Pencil, Plug, Search, Undo2, X } from 'lucide-vue-next';
 import { markdownDiff } from '@tano.page/markdown';

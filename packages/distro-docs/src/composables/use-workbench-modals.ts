@@ -6,12 +6,12 @@ import {
   type FileEntry,
   type WorkspaceAdapter,
 } from '@tano.page/protocol';
-import { native } from '@tano.page/workbench/platform/platform';
+import { native } from '@tano.page/workbench/platform';
 import type { AttachmentService } from '@tano.page/workbench/shell/contracts/attachments';
 import { topLevelEntries } from '@tano.page/workspace/files/file-selection';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { mobile } from '@tano.page/workbench/platform/platform';
+import { t } from '@tano.page/workbench/i18n';
+import { mobile } from '@tano.page/workbench/platform';
 import { nativeMonitorFromPoint as monitorFromPoint } from '@tano.page/workbench/platform/native-bridge';
 import type { WorkbenchExtensions } from '@tano.page/workbench/runtime';
 import type { DocumentTab, useWorkspaceStore } from '@tano.page/workspace/stores/workspace';

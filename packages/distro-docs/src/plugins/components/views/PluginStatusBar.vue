@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { WorkbenchPinnedCommand } from '@tano.page/workbench/runtime';
 import type { PluginInteraction, PluginWorkbenchStatusBarItem } from '@tano.page/workbench/plugins/workbench';
 

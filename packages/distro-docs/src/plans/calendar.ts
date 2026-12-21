@@ -8,7 +8,7 @@ import {
 } from '@tano.page/protocol';
 import type { ObjectRecord } from '@tano.page/protocol';
 import { localDayKey } from '@tano.page/protocol/assistant-tasks';
-import { uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { uiLocale } from '@tano.page/workbench/i18n';
 
 export { CALENDAR_TAB_ID } from '@tano.page/workspace/stores/workspace-types';
 export type PlanViewKind = 'calendar' | 'tasks';

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { PluginJson } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
 import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
 import {

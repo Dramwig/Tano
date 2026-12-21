@@ -6,9 +6,9 @@ import { AlertTriangle, ArrowUpRight, Eye, ListTodo, WrapText } from 'lucide-vue
 import { defaultSelectionContext } from '@tano.page/editor/selection-context';
 import { safeRemoteImage, type WorkspacePane } from '@tano.page/protocol';
 import { resolveEditorInputRulesRegistry } from '../editor/input-rules';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { OpenDocument } from '@tano.page/workspace/stores/workspace-types';
-import { shortcutAriaLabel, shortcutKeys } from '@tano.page/workbench/shell/navigation/shortcuts';
+import { shortcutAriaLabel, shortcutKeys } from '@tano.page/workbench/shortcuts';
 import { createEditorPluginAdapters } from '@tano.page/workspace/documents/editor-plugin-adapters';
 import {
   CalloutIconPicker,

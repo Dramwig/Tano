@@ -2,13 +2,13 @@
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { window, document } = useWindowContext();
 
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, nextTick, ref, watch } from 'vue';
 import type { EditorSelectionContext } from '@tano.page/editor/document-model';
 import type { DocumentFeatures } from '@tano.page/editor/runtime';
 import type { ToolbarMode } from '@tano.page/workbench/shell/layout/toolbar-preference';
 import { toolbarModeLabels } from '@tano.page/workbench/shell/layout/toolbar-preference';
-import type { ShortcutBindings } from '@tano.page/workbench/shell/navigation/shortcuts';
+import type { ShortcutBindings } from '@tano.page/workbench/shortcuts';
 import { useToolbarDrag } from './use-toolbar-drag';
 import { dockedToolbarPosition } from './toolbar-docking';
 import EditorToolbar from './EditorToolbar.vue';

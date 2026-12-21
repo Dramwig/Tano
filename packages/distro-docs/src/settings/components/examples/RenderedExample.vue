@@ -7,7 +7,7 @@ import MarkdownEditor from '@tano.page/editor';
 import { prepareEditorPreview } from '@tano.page/editor/preview';
 import { defaultCapabilities, defaultEditorPreferences, type EditorPreferences, type WorkspaceCapabilities } from '@tano.page/editor/runtime';
 import { previewResource, previewTargets } from '../../../files/preview-samples';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import CalloutIconPicker from '../../../documents/components/menus/CalloutIconPicker.vue';
 
 const props = defineProps<{

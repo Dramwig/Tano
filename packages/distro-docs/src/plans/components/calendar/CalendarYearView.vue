@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { localDayKey, monthDays } from '../../calendar';
 import { calendarMonthKey } from '../../calendar-zoom-motion';
 import type { PlanDayIndex } from '../../plan-index';

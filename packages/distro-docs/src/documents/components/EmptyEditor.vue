@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { FolderOpen, Search, SquarePen } from 'lucide-vue-next';
 import { vEnterStagger } from '@tano.page/workbench/shell/layout/enter-stagger';
 

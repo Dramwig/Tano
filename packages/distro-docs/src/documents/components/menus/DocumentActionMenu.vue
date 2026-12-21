@@ -19,7 +19,7 @@ import {
 } from 'lucide-vue-next';
 import ShortcutHint from '@tano.page/editor/shortcut-hint';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { OpenDocument } from '@tano.page/workspace/stores/workspace-types';
 import {
   workbenchDocumentsKey,

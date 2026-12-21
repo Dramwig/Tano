@@ -7,7 +7,7 @@
  * @tano.page/editor/overlay-scrollbar and styles/scrollbars.css.
  */
 import { createOverlayScrollbar } from '@tano.page/editor/overlay-scrollbar';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { watch } from 'vue';
 
 const props = defineProps<{ scrollElement?: HTMLElement }>();

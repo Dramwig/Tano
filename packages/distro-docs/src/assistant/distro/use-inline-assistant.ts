@@ -18,7 +18,7 @@ import { assistantSourceRange } from '../context/source-selection';
 import { useAssistantStore, useInlineAssistantStore } from '../store';
 import type { InlineAssistantAnchor } from '../components/InlineAssistantInput.vue';
 import { isTableTab, tableFileId } from '../context/data-tables';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { panelCapabilities } from './ports/document-ports';
 import { inlineModel, rewriteSelection } from './ports/inline-model';
 import { useWorkbenchRuntime, type WorkbenchExtensions } from '@tano.page/workbench/runtime';

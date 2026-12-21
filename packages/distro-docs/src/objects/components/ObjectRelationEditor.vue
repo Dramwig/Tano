@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { acceptsRelationType, referenceKey } from '@tano.page/protocol';
 import type { ReferenceIdentity, WorkspaceRelation } from '@tano.page/protocol';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 const props = defineProps<{ identity: ReferenceIdentity; workspaceId: string; disabled?: boolean }>();
 const emit = defineEmits<{ open: [identity: ReferenceIdentity] }>();
 const store = useWorkspaceStore(); const type = ref('related'); const targetKey = ref(''); const busy = ref(false); const error = ref('');

@@ -8,8 +8,8 @@ import { isElement, isButtonElement } from '@tano.page/editor/dom-realm';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { MOTION_DURATION, canAnimate, captureList, spring, springEasing } from '@tano.page/editor/motion';
 import { animate } from 'motion/mini';
-import LoadingSkeleton from '@tano.page/workbench/shell/components/LoadingSkeleton.vue';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { vEnterStagger } from '@tano.page/workbench/shell/layout/enter-stagger';
 import { assistantCopy } from '../language';
 import { computed, defineAsyncComponent, defineComponent, Fragment, getCurrentInstance, h, inject, provide, render as renderVNode, shallowRef, type Component, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -31,7 +31,7 @@ import { assistantToolLabel, assistantAnswerText } from '../results';
 import type { AssistantDisplayMode, QueuedSlashCommandResult } from '../store';
 import type { AssistantDraftSnapshot } from '../composer/message-queue';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { nativeOs } from '@tano.page/workbench/platform/platform';
+import { nativeOs } from '@tano.page/workbench/platform';
 import { resolveAssistantExtension, useWorkbenchRuntime, type WorkbenchAssistantStarter } from '@tano.page/workbench/runtime';
 import {
   buildMentionCandidates,
@@ -84,8 +84,8 @@ import AssistantImageLightbox from './AssistantImageLightbox.vue';
 import ConversationControls from '../conversation/ConversationControls.vue';
 import { useConversationChrome } from '../conversation/host';
 import { AssistantMarkdownEditor as MarkdownEditor } from '../distro/async-components';
-import { defaultShortcutBindings, shortcutAriaLabel, shortcutKeys } from '@tano.page/workbench/shell/navigation/shortcuts';
-import type { ShortcutBinding } from '@tano.page/workbench/shell/navigation/shortcuts';
+import { defaultShortcutBindings, shortcutAriaLabel, shortcutKeys } from '@tano.page/workbench/shortcuts';
+import type { ShortcutBinding } from '@tano.page/workbench/shortcuts';
 import { ASSISTANT_SIDEBAR_MIN_WIDTH, useAssistantSidebarResize } from '../panel/use-sidebar-resize';
 
 const AssistantQuestionCard = defineAsyncComponent(() => import('./AssistantQuestionCard.vue'));

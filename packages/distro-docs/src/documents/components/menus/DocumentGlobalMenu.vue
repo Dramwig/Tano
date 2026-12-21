@@ -3,7 +3,7 @@ import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { Settings2, ChevronRight } from 'lucide-vue-next';
 import { useDocumentSubmenu } from './use-document-submenu';

@@ -9,7 +9,7 @@ import type {
   ExternalCodeBlockRenderer,
   ExternalEditorDecoration,
 } from '@tano.page/editor/external-decorations';
-import { createKernelViewFrame } from '@tano.page/workbench/kernel-host/kernel/view-host';
+import { createKernelViewFrame } from '@tano.page/workbench/kernel-host/view-host';
 import type { useWorkspaceStore } from '../stores/workspace';
 
 export function createEditorPluginAdapters(

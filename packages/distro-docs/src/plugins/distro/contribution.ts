@@ -3,8 +3,8 @@ import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { claimNativeActivation, isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
 import { createNativePluginConnections } from '@tano.page/workbench/distro/plugin-host';
 import { Puzzle, Store } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import type { ShortcutBindings } from '@tano.page/workbench/shell/navigation/shortcuts';
+import { t } from '@tano.page/workbench/i18n';
+import type { ShortcutBindings } from '@tano.page/workbench/shortcuts';
 import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
 import {
   createPluginViewUiProvider,

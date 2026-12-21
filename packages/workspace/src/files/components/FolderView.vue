@@ -3,7 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { captureList } from '@tano.page/editor/motion';
 import { ArrowUp } from 'lucide-vue-next';
 import { isDataTableFilePath, isMarkdown, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano.page/protocol';
-import { uiLocale, t } from '@tano.page/workbench/i18n/i18n';
+import { uiLocale, t } from '@tano.page/workbench/i18n';
 import { vEnterStagger } from '@tano.page/workbench/shell/layout/enter-stagger';
 import { indexFolderHomes, type FolderHomeFileName } from '../folder-home';
 import DocumentFileIcon from '../../documents/components/DocumentFileIcon.vue';

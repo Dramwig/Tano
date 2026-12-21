@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, inject, nextTick, onBeforeUnmount, provide, ref, watch, type ComputedRef, type Ref } from 'vue';
 import { captureList } from '@tano.page/editor/motion';
 import { DROP_PLACEHOLDER_PREFIX, flattenFileTree, indexFileTree, isDropPlaceholderId, withFileTreeDropPreview } from '../file-tree-model';
@@ -20,7 +20,7 @@ import {
 import FileTreeRename from './FileTreeRename.vue';
 import DocumentFileIcon from '../../documents/components/DocumentFileIcon.vue';
 import ResourceIcon from './ResourceIcon.vue';
-import LoadingSkeleton from '@tano.page/workbench/shell/components/LoadingSkeleton.vue';
+import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
 
 const props = withDefaults(
   defineProps<{

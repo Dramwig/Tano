@@ -7,7 +7,7 @@ import type { useWorkbenchOutline } from '../../composables/use-workbench-outlin
 import type { useWorkbenchPreferences } from '@tano.page/workbench/composables/use-workbench-preferences';
 import type { useWorkbenchSettings } from '../../composables/use-workbench-settings';
 import type { useWorkbenchViews } from '@tano.page/workbench/composables/use-workbench-views';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { UiTreeHostStorePort } from '@tano.page/workbench/shell/contracts/workbench-store';
 import type { ObjectRecord } from '@tano.page/workbench/shell/contracts/workbench-session';
 import { bindWorkbenchUiTree } from '@tano.page/workbench/ui-tree';

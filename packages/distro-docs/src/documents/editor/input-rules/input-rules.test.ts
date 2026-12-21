@@ -32,7 +32,7 @@ import { buildSettingSearchEntriesFromRegistry } from '@tano.page/workbench/sett
 import {
   createWorkbenchContributionRegistry,
   type FactoryContributionContext,
-} from '@tano.page/workbench/shell/contributions';
+} from '@tano.page/workbench/distro';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import PluginDetailPage from '../../../plugins/components/center/PluginDetailPage.vue';

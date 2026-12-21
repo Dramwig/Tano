@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed } from 'vue';
 import { AlertTriangle, GitBranch, RefreshCw } from 'lucide-vue-next';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { useGitStore } from '../store';
 

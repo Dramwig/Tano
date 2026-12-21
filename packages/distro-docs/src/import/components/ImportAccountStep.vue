@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { Check, ChevronRight, Globe2, LoaderCircle, Unplug } from 'lucide-vue-next';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';

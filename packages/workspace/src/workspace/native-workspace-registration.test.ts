@@ -3,7 +3,7 @@ import { NativeAdapter } from './adapter';
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke, isTauri: () => true }));
-vi.mock('@tano.page/workbench/platform/platform', () => ({ mobile: false }));
+vi.mock('@tano.page/workbench/platform', () => ({ mobile: false }));
 beforeEach(() => mocks.invoke.mockReset());
 
 it('exposes local registration removal and invokes only the unregister command', async () => {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { resolvePluginSettingsWithDefaults, type PluginSettingField } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 
 const props = defineProps<{
   schema: readonly PluginSettingField[];

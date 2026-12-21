@@ -10,7 +10,7 @@ import {
 } from '@tano.page/workbench/kernel-host/factory/modules';
 import { tanoWorkbenchDistroManifest } from '../../kernel-host/factory/distro-manifest';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
-import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '@tano.page/workbench/shell/contributions';
+import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '@tano.page/workbench/distro';
 import type { WorkbenchCommandsDeps } from '@tano.page/workbench/shell/navigation/use-workbench-commands';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import {

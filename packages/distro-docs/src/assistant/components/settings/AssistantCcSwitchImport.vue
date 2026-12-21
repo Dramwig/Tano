@@ -8,7 +8,7 @@ import { Download, LoaderCircle } from 'lucide-vue-next';
 import { nativeOpenDialog as open } from '@tano.page/workbench/platform/native-bridge';
 import type { AssistantImportCandidate } from '@tano.page/protocol';
 import { useAssistantStore } from '../../store';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 
 const assistant = useAssistantStore();
 const emit = defineEmits<{ changed: [] }>();

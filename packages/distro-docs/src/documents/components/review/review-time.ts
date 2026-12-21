@@ -1,4 +1,4 @@
-import { uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { uiLocale } from '@tano.page/workbench/i18n';
 
 export function relativeTime(timestamp: number) {
   const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60_000));

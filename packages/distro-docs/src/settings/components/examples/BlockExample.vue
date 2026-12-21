@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import RenderedExample from './RenderedExample.vue';
 import ExampleViewport from './ExampleViewport.vue';
 import { blockPreviewMarkdown } from '../../../files/preview-samples';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 
 const props = defineProps<{ command: string; value?: string; label: string }>();
 const headingLevel = computed(() => Math.max(1, Math.min(4, Number(props.value) || 1)));

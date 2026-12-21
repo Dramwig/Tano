@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DataField, DataRow, DataTable, DataValue, DataView, FileEntry } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { dataValueText } from '../data-tables';
 
 defineProps<{

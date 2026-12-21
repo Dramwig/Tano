@@ -17,7 +17,7 @@ import {
   createWorkbenchContributionRegistry,
   shellContribution,
   type FactoryContributionContext,
-} from '@tano.page/workbench/shell/contributions';
+} from '@tano.page/workbench/distro';
 import { resolveTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';

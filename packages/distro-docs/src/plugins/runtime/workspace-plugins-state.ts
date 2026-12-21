@@ -13,7 +13,7 @@ import {
   type WorkspacePersonalPluginPolicy,
 } from '@tano.page/protocol';
 import workbenchPackage from '../../../package.json';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { PluginAttachmentReader } from './attachment-reader';
 import { listActivePluginContextProviders } from './assistant-bridge';
 import { PluginQueryPager, pluginChanges } from '@tano.page/workbench/plugins/runtime/data';

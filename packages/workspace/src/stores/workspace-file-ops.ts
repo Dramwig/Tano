@@ -22,7 +22,7 @@ import { planFileMove } from '../files/file-move';
 import { topLevelEntries } from '../files/file-selection';
 import { convertFolderDocument, type FolderConversionKind } from '../files/folder-conversion';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { FileMutationPreview, optimisticFiles } from '../files/optimistic-files';
 import type {
   WorkspaceTemplateFile,

@@ -4,7 +4,7 @@ const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { resizeHeight, settleHeight } from '@tano.page/editor/motion';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { AlertTriangle, CalendarDays, Check, ChevronLeft, ChevronRight, ListTodo, RefreshCw, Trash2, Unlink, X } from 'lucide-vue-next';
 import { usePlanSyncStore } from '../sync/store';
@@ -14,7 +14,7 @@ import { parseCalendar } from '../sync/ical';
 import type { ImportPreview } from '../sync/ical';
 import { CONNECTION_COLORS, connectionColorCss, defaultConnectionColor, providers } from '../sync/types';
 import type { Account, Collection, ConnectionColor, ProviderId, SyncKind } from '../sync/types';
-import ModalBackdrop from '@tano.page/workbench/shell/components/ModalBackdrop.vue';
+import ModalBackdrop from '@tano.page/workbench/components/ModalBackdrop.vue';
 import PlanProviderIcon from './PlanProviderIcon.vue';
 
 const props = defineProps<{ initialKind: SyncKind }>();

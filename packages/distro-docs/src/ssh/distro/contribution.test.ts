@@ -4,7 +4,7 @@ import { createKernel, KERNEL_ABI_VERSION } from '@tano.page/kernel';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFactoryModuleLoader, factoryCapabilityNames, provideFactoryContributionCapabilities } from '@tano.page/workbench/kernel-host/factory/modules';
-import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '@tano.page/workbench/shell/contributions';
+import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '@tano.page/workbench/distro';
 import { sshClient } from '../client';
 import { useSshStore } from '../store';
 import { sshContribution } from './contribution';

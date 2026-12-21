@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // SPDX-License-Identifier: Apache-2.0
 import { inject, toRefs } from 'vue';
-import { mobile } from '@tano.page/workbench/platform/platform';
+import { mobile } from '@tano.page/workbench/platform';
 import { workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
 import SidebarUpdateButton from '../components/SidebarUpdateButton.vue';
 import { useUpdatesStore } from '../store';

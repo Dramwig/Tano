@@ -1,6 +1,6 @@
 import { basename } from '@tano.page/protocol';
 import { withDocumentSnapshot, type DocumentExportOptions } from './document-export';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { isNativeRuntime as isTauri } from '@tano.page/workbench/platform/native-bridge';
 
 let printing = false;

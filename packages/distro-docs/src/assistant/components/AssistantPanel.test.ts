@@ -13,7 +13,7 @@ import { useAssistantStore } from '../store';
 import { ASSISTANT_TAB_ID } from '../context/navigation';
 import AssistantPanel from './AssistantPanel.vue';
 import { preloadAssistantMarkdownEditor } from '../distro/async-components';
-import { setUiLocale, preloadUiLocale } from '@tano.page/workbench/i18n/i18n';
+import { setUiLocale, preloadUiLocale } from '@tano.page/workbench/i18n';
 import { assistantTaskPrompts } from '../language';
 import { demoAssistantTransport } from '../transport';
 import type { AssistantTransport } from '@tano.page/protocol';

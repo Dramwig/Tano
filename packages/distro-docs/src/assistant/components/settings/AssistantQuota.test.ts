@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, ref } from 'vue';
 import AssistantQuota from './AssistantQuota.vue';
-import { setUiLocale } from '@tano.page/workbench/i18n/i18n';
+import { setUiLocale } from '@tano.page/workbench/i18n';
 const queryQuota = vi.hoisted(() => vi.fn());
 const connectionQuotaResults = vi.hoisted(() => ({}));
 vi.mock('../../store', () => ({ useAssistantStore: () => ({ queryQuota, connectionQuotaResults }) }));

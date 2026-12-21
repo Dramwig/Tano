@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { inject } from 'vue';
-import { loadingComponent } from '@tano.page/workbench/shell/loading-component';
+import { loadingComponent } from '@tano.page/workbench/loading-component';
 import { workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
 
 const SidebarPlan = loadingComponent(() => import('../components/SidebarPlan.vue'), 'tree');

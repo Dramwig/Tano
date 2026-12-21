@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Check, LoaderCircle, X } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { shortcutAriaLabel, shortcutKeys, type ShortcutBinding } from '@tano.page/workbench/shell/navigation/shortcuts';
+import { t } from '@tano.page/workbench/i18n';
+import { shortcutAriaLabel, shortcutKeys, type ShortcutBinding } from '@tano.page/workbench/shortcuts';
 import { formatRecordingDuration, type VoiceInputMode, type VoiceInputState } from '../composer/voice-input';
 
 const props = withDefaults(defineProps<{

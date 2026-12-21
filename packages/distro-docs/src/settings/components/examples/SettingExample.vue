@@ -3,7 +3,7 @@ import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { window } = useWindowContext();
 
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { settingExamples, type SettingExampleKey } from '@tano.page/workbench/settings/setting-examples';
 import { defaultCapabilities } from '@tano.page/editor/runtime';
 import { defaultSelectionContext } from '@tano.page/editor/selection-context';

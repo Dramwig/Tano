@@ -2,7 +2,7 @@
 import { bindCalendar } from './calendar';
 import { bindMailRules } from '../rules/consumer';
 import { Mail } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { claimNativeActivation } from '@tano.page/workbench/platform/native-bridge';
 import type { WorkbenchViewTab } from '@tano.page/workbench/runtime';
 import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';

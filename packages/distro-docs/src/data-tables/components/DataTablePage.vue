@@ -24,7 +24,7 @@ import {
   X,
 } from 'lucide-vue-next';
 import { parentPath } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { aggregateData, dataValueText } from '../data-tables';
 import { dataFieldIcons } from '../data-table-properties';
 import type { CommentAuthor } from '@tano.page/workspace/workspace/workspace-comments';

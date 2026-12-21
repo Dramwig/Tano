@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { Check, ChevronRight, CircleAlert, CircleSlash, Copy, LoaderCircle } from 'lucide-vue-next';
 import type { AssistantActivity, AssistantToolResult } from '@tano.page/protocol';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { assistantCopy } from '../../language';
 import { assistantToolLabel } from '../../results';
 import { assistantToolIcon, assistantToolInputText, assistantToolOutputText, assistantToolTarget } from './tool-detail';

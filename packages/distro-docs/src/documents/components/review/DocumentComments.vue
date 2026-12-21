@@ -7,8 +7,8 @@ const getComputedStyle = (element: Element, pseudo?: string | null) => window.ge
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
 import { isHTMLElement, isElement } from '@tano.page/editor/dom-realm';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import LoadingSkeleton from '@tano.page/workbench/shell/components/LoadingSkeleton.vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
+import { t } from '@tano.page/workbench/i18n';
 import './review-card.css';
 import { computed, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, onUpdated, ref, watch } from 'vue';
 import { captureReviewRail, updateReviewRail, removeReviewRail } from './review-rail';

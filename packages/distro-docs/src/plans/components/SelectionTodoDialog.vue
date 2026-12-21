@@ -3,11 +3,11 @@ import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { nextTick, onMounted, onBeforeUnmount, ref } from 'vue';
 import { X } from 'lucide-vue-next';
 import PlanDateField from './PlanDateField.vue';
-import ModalBackdrop from '@tano.page/workbench/shell/components/ModalBackdrop.vue';
+import ModalBackdrop from '@tano.page/workbench/components/ModalBackdrop.vue';
 import type { PlanDateValue } from '../plan-date';
 import type { SelectionTodoSession } from '../selection-todo';
 const props = defineProps<{ session: SelectionTodoSession }>();

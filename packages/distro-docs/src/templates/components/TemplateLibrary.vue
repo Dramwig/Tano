@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import LoadingSkeleton from '@tano.page/workbench/shell/components/LoadingSkeleton.vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, inject, nextTick, onMounted, ref, watch } from 'vue';
 import { ArrowRight, Check, Eye, FilePlus2, FileText, Files, Folder, LayoutTemplate, Plus, Save, Search, Table2, X } from 'lucide-vue-next';
 import type { MarketplaceBreadcrumbPage } from '@tano.page/workbench/plugins/workspace-plugins';

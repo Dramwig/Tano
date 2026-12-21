@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { uiLocale, t } from '@tano.page/workbench/i18n/i18n';
+import { uiLocale, t } from '@tano.page/workbench/i18n';
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import { canonicalPluginJson, parsePluginAutomationJob, type PluginAutomationJob, type PluginAutomationRun } from '@tano.page/protocol';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { AutomationSubmissions } from '@tano.page/workbench/plugins/runtime/automation-submissions';
-import { pluginPermissionLabels as permissions } from '@tano.page/workbench/plugins/catalog/plugin-permissions';
+import { pluginPermissionLabels as permissions } from '@tano.page/workbench/plugins/permissions';
 import { assistantHash } from '@tano.page/protocol/plugin-data';
 import PluginAutomationWebhook from './PluginAutomationWebhook.vue';
 

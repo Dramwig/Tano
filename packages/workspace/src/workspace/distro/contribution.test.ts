@@ -11,7 +11,7 @@ import {
   useWorkbenchContributions,
   type FactoryContributionContext,
   type FactoryContributionDefinition,
-} from '@tano.page/workbench/shell/contributions';
+} from '@tano.page/workbench/distro';
 import { createBufferDeactivationPreflight } from '@tano.page/workbench/shell/contracts/buffers';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import { useWorkspaceStore } from '../../stores/workspace';

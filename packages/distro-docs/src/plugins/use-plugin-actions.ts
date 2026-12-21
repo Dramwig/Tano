@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import {
   parsePluginPathScopes,
@@ -9,7 +9,7 @@ import {
 } from '@tano.page/protocol';
 import type { PluginChange } from '@tano.page/workbench/plugins/workspace-plugins';
 import { bundledPluginCatalog, type PluginCatalogEntry } from '@tano.page/workbench/plugins/catalog/plugin-catalog';
-import { hasHighRiskPluginCapabilities } from '@tano.page/workbench/plugins/catalog/plugin-permissions';
+import { hasHighRiskPluginCapabilities } from '@tano.page/workbench/plugins/permissions';
 export function matchesPlugin(plugin: PluginManifest, query: string) {
   return `${plugin.name} ${plugin.id} ${plugin.description ?? ''} ${plugin.objectTypes.map((type) => `${type.label} ${type.type}`).join(' ')} ${plugin.relationTypes.map((type) => type.label).join(' ')}`
     .toLocaleLowerCase()

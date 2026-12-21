@@ -2,9 +2,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 
 import { ASSISTANT_TAB_ID } from '@tano.page/workbench/stores/ports/workspace-assistant-port';
 import { resolveCompositionSession } from '@tano.page/workbench/distro/composition';
 import { tableFileId } from '@tano.page/workbench/shell/navigation/view-tabs';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { nativeInvoke, nativeListen as listen } from '@tano.page/workbench/platform/native-bridge';
-import { mobile } from '@tano.page/workbench/platform/platform';
+import { mobile } from '@tano.page/workbench/platform';
 import type { WorkbenchExtensions } from '@tano.page/workbench/runtime';
 import { preloadSettingsPanel } from '@tano.page/workbench/shell/workbench-async-components';
 import type { retainWorkbenchSession } from '@tano.page/workbench/shell/workbench-session';
@@ -19,7 +19,7 @@ import type {
 import type { WorkbenchLifecycleStorePort } from '@tano.page/workbench/shell/contracts/workbench-store';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
 import type { useAuxiliaryWindows } from '@tano.page/workbench/windows/manager';
-import { native } from '@tano.page/workbench/platform/platform';
+import { native } from '@tano.page/workbench/platform';
 import type { useDocumentActions } from './use-document-actions';
 import type { useFileTreeController } from './use-file-tree-controller';
 import type { useWorkbenchCalendar } from '@tano.page/workbench/composables/use-workbench-calendar';

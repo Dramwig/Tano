@@ -4,8 +4,8 @@ const { window, document } = useWindowContext();
 const requestAnimationFrame = (callback: FrameRequestCallback) => window.requestAnimationFrame(callback);
 const cancelAnimationFrame = (id: number) => window.cancelAnimationFrame(id);
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
-import LoadingSkeleton from '@tano.page/workbench/shell/components/LoadingSkeleton.vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
+import { t } from '@tano.page/workbench/i18n';
 import {
   computed,
   onActivated,

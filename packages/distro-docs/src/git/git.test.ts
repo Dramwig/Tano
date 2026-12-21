@@ -25,14 +25,14 @@ import {
   factoryCapabilityNames,
   provideFactoryContributionCapabilities,
 } from '@tano.page/workbench/kernel-host/factory/modules';
-import { PluginPackageCache } from '@tano.page/workbench/plugins/catalog/packages';
+import { PluginPackageCache } from '@tano.page/workbench/plugins/packages';
 import { PluginExecutionHost } from '@tano.page/workbench/plugins/host';
 import type { LegacyMockPluginSandboxFactory } from '@tano.page/workbench/plugins/kernel/plugin-sandbox-executor';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import {
   createWorkbenchContributionRegistry,
   type FactoryContributionContext,
-} from '@tano.page/workbench/shell/contributions';
+} from '@tano.page/workbench/distro';
 import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
 import {
   useWorkspaceSyncArbitrator,

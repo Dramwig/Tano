@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowRight, ArrowUp, ChevronLeft, LoaderCircle } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, nextTick, ref, watch } from 'vue';
 import type { AssistantUserInput } from '@tano.page/protocol';
 import { useAssistantStore } from '../store';

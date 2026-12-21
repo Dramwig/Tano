@@ -6,13 +6,13 @@ const cancelAnimationFrame = (id: number) => window.cancelAnimationFrame(id);
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
 import { isElement, isNode } from '@tano.page/editor/dom-realm';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { Check, ChevronDown, ChevronRight, ChevronUp, LoaderCircle, MessageCircle, Mic, MoreHorizontal, Square, ThumbsDown, ThumbsUp, Undo2, X } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import MarkdownEditor from '@tano.page/editor';
 import AssistantButterfly from './AssistantButterfly.vue';
 import { insertTranscriptAtCaret, useVoiceInput, useVoiceInputShortcuts, type VoiceTranscribeFn } from '../composer/voice-input';
-import { defaultShortcutBindings, shortcutAriaLabel, shortcutKeys, type ShortcutBinding } from '@tano.page/workbench/shell/navigation/shortcuts';
+import { defaultShortcutBindings, shortcutAriaLabel, shortcutKeys, type ShortcutBinding } from '@tano.page/workbench/shortcuts';
 
 export interface InlineAssistantAnchor {
   element: HTMLElement;

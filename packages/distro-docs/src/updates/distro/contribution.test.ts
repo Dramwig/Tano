@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFactoryModuleLoader, factoryCapabilityNames, provideFactoryContributionCapabilities } from '@tano.page/workbench/kernel-host/factory/modules';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
-import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '@tano.page/workbench/shell/contributions';
+import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '@tano.page/workbench/distro';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { useUpdatesStore } from '../store';
 import { updatesContribution } from './contribution';

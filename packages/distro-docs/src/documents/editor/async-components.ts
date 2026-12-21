@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { defineAsyncComponent } from 'vue';
-import { loadingComponent } from '@tano.page/workbench/shell/loading-component';
+import { loadingComponent } from '@tano.page/workbench/loading-component';
 import MarkdownEditorSkeleton from '../components/MarkdownEditorSkeleton.vue';
 
 // Keep the document layout mounted while only the editor implementation loads.

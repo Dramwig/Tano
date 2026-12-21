@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { CornerDownLeft } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { DocumentFeature } from '@tano.page/editor/runtime';
 
 const props = defineProps<{ feature: DocumentFeature }>();

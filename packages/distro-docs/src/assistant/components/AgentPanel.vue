@@ -3,7 +3,7 @@ import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { workspaceInvoke as invoke } from '@tano.page/workspace/adapter';
 import { Bot, X, Terminal, RefreshCw, FileText, Copy, UploadCloud } from 'lucide-vue-next';
@@ -13,7 +13,7 @@ import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { getActivePinia } from 'pinia';
 import { remoteMcp } from '../distro/ports/remote-mcp';
 import { native } from '@tano.page/workspace/workspace/adapter';
-import { mobile } from '@tano.page/workbench/platform/platform';
+import { mobile } from '@tano.page/workbench/platform';
 import ChangeDiff from '@tano.page/workspace/documents/components/ChangeDiff.vue';
 const props = defineProps<{ workspaceId: string }>();
 const emit = defineEmits<{ close: [] }>();

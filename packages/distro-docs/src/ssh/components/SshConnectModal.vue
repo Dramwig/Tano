@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-vue-next';
 import { formatRemoteWorkspaceUri } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { useSshStore } from '../store';
 import type { SshConnectResult, SshHostProfile } from '../types';

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { basename, parentPath, pathKey, validatePath } from '@tano.page/protocol';
 import type { FileEntry } from '@tano.page/protocol';

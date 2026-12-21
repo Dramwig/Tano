@@ -1,6 +1,6 @@
 import { ref, type ComputedRef } from 'vue';
 import type { DataField, DataRow, DataTable, DataView } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import {
   applyDataPaste,
   copyTable,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { decodeBase64Bytes, extractShellLabel, stripAnsi } from './ansi';
 import {
   terminalTabId,

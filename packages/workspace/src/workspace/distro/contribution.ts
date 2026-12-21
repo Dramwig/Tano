@@ -12,13 +12,13 @@ import { bindDirectoryRenderer } from '../../files/folder-home/contribution';
 import FileMetadataPanel from '../../files/components/FileMetadataPanel.vue';
 import FileTree from '../../files/components/FileTree.vue';
 import ResourceIcon from '../../files/components/ResourceIcon.vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import SearchHeaderItem from '@tano.page/workbench/shell/contributions/SearchHeaderItem.vue';
 import {
   useWorkbenchContributions,
   type FactoryContributionDefinition,
   type PaneContentContext,
-} from '@tano.page/workbench/shell/contributions';
+} from '@tano.page/workbench/distro';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { createSidebarFilesProvider } from './sidebar-files-provider';
 import CapabilitySyntax from '../components/CapabilitySyntax.vue';

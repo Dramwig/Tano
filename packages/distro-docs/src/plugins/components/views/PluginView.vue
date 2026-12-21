@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, ref } from 'vue';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import PluginSurface from './PluginSurface.vue';
 import PluginTrustDialog from '../PluginTrustDialog.vue';
-import LoadingSkeleton from '@tano.page/workbench/shell/components/LoadingSkeleton.vue';
+import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
 const props = defineProps<{ viewKey: string }>();
 const store = useWorkspaceStore();
 const view = computed(() => store.pluginViews.find(view => view.key === props.viewKey));

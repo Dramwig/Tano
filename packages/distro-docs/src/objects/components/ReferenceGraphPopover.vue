@@ -3,8 +3,8 @@ import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { window, document } = useWindowContext();
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import LoadingSkeleton from '@tano.page/workbench/shell/components/LoadingSkeleton.vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
+import { t } from '@tano.page/workbench/i18n';
 import {
   computed,
   nextTick,

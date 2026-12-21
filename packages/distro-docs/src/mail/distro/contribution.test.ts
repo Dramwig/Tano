@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as native from '@tano.page/workbench/platform/native-bridge';
 import { createFactoryModuleLoader, factoryCapabilityNames, provideFactoryContributionCapabilities } from '@tano.page/workbench/kernel-host/factory/modules';
 import { configureWorkbench, type WorkbenchRuntime } from '@tano.page/workbench/runtime';
-import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '@tano.page/workbench/shell/contributions';
+import { createWorkbenchContributionRegistry, type FactoryContributionContext } from '@tano.page/workbench/distro';
 import * as bridges from '../mail-bridge';
 import { useMailStore } from '../store';
 import { MAIL_TAB_ID } from '../types';

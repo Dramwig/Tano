@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 import { vSurfaceMotion, closeSurfaceDialog } from '@tano.page/editor/surface-motion';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId } from 'vue';
 import { animate } from 'motion/mini';
 import { springEasing } from '@tano.page/editor/motion';

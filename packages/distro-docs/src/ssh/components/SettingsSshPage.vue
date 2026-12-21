@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed, onMounted, ref, type Ref } from 'vue';
 import { FileCode2, Monitor, MoreHorizontal, Pencil, Plus, PlugZap, Server, Trash2 } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useSshStore } from '../store';
 import type { RemoteTrashMode, SshHostProfile, SshSettings } from '../types';
 import SshConfigImportModal from './SshConfigImportModal.vue';

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, nextTick, ref, watch } from 'vue';
 import { Trash2 } from 'lucide-vue-next';
 import type { SettingsPageContext } from '@tano.page/workbench/runtime';

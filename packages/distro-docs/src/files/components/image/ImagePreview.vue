@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import { Minus, Plus } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import PreviewSkeleton from '@tano.page/workspace/documents/components/PreviewSkeleton.vue';
 
 const props = defineProps<{

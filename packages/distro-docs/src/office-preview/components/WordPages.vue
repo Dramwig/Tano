@@ -7,7 +7,7 @@ const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { OfficeBlock } from '../model';
 import OfficeBlocks from './OfficeBlocks.vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 
 const props = defineProps<{ blocks: OfficeBlock[]; page: number; scale: number; label: string }>();
 const emit = defineEmits<{ pages: [count: number] }>();

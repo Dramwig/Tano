@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { defineAsyncComponent } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
 
 /** Region the auxiliary `devtools` window renders; absent when the module is unloaded. */

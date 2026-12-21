@@ -12,7 +12,7 @@ import {
   Trash2,
   X,
 } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useMailStore } from '../store';
 import type {
   AppendSentPolicy,

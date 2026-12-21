@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed, ref, shallowReactive, watch, type Ref } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { ASSISTANT_TAB_ID } from '@tano.page/workbench/stores/ports/workspace-assistant-port';
 import type { ServiceBridgesStorePort } from '@tano.page/workbench/shell/contracts/workbench-store';
 import type { WindowContext } from '@tano.page/workbench/windows/context';

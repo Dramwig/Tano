@@ -16,7 +16,7 @@ import {
   type FileEntry,
 } from '@tano.page/protocol';
 import { resolveWikiLink } from '@tano.page/editor/content-references';
-import { native } from '@tano.page/workbench/platform/platform';
+import { native } from '@tano.page/workbench/platform';
 import { assistantSourceRange } from '../documents/source-selection';
 import {
   openExternalUrl,
@@ -27,7 +27,7 @@ import type { DocumentExportFormat, DocumentExportOptions } from '@tano.page/wor
 import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
 import { documentStatusItems, type DocumentSyncStatus } from '../documents/document-status';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { isBlankPageTarget } from '@tano.page/workbench/shell/navigation/page-context-menu';
 import { layoutPanes } from '@tano.page/workbench/shell/layout/pane-layout';
 import type { WorkbenchExtensions } from '@tano.page/workbench/runtime';

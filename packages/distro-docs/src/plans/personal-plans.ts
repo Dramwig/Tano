@@ -3,7 +3,7 @@ import { newShortId, parseObject, validateObjectProperties } from '@tano.page/pr
 import type { BatchReadItem, FileSnapshot, Workspace, WriteResult } from '@tano.page/protocol';
 import { sha256 } from '@tano.page/workspace/workspace/adapter';
 import type { ObjectRecord, ObjectStorage } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 
 export const PERSONAL_PLANS_KEY = 'tano.personal-plans.v1';
 export const sourcePlanKey = (record: ObjectRecord) =>

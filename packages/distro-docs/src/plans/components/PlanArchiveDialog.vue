@@ -3,7 +3,7 @@ import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Archive, CalendarDays, ListTodo, RotateCcw, Search, X } from 'lucide-vue-next';
 import { isPlanObject } from '@tano.page/protocol';

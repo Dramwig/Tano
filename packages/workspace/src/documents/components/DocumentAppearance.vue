@@ -4,7 +4,7 @@ const { window, document } = useWindowContext();
 
 import { isNode } from '@tano.page/editor/dom-realm';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { ImagePlus, Link, MessageSquare, Smile, Upload } from 'lucide-vue-next';
 import { safeRemoteImage } from '@tano.page/protocol';

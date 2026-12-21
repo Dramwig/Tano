@@ -4,11 +4,11 @@ const { window, document } = useWindowContext();
 
 import { isKeyboardEvent, isNode, isHTMLElement } from '@tano.page/editor/dom-realm';
 import { vSurfaceMotion, closeSurfaceDialog } from '@tano.page/editor/surface-motion';
-import { uiLocale, t } from '@tano.page/workbench/i18n/i18n';
+import { uiLocale, t } from '@tano.page/workbench/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue';
 import { Bot, Copy, Save, ChevronDown, Eye, EyeOff, Gauge, LoaderCircle, MoreHorizontal, Pencil, Plus, Settings2, Trash2, TriangleAlert, Wifi } from 'lucide-vue-next';
 import type { AssistantConnection, AssistantExecutionTarget } from '@tano.page/protocol';
-import { mobile } from '@tano.page/workbench/platform/platform';
+import { mobile } from '@tano.page/workbench/platform';
 import { getActivePinia } from 'pinia';
 import { remoteHosts } from '../../distro/ports/remote-mcp';
 import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';

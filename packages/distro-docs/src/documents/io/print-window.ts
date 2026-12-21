@@ -6,7 +6,7 @@ import {
   nativeListen as listen,
   type WebviewWindow,
 } from '@tano.page/workbench/platform/native-bridge';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 
 export const PRINT_READY = 'tano-print-ready';
 export const PRINT_CONTENT = 'tano-print-content';

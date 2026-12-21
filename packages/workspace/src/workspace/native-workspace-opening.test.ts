@@ -4,7 +4,7 @@ import { NativeAdapter, registerWorkspaceOpener } from './adapter';
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), chooseDirectory: vi.fn(), mobile: false }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke, isTauri: () => true }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: mocks.chooseDirectory }));
-vi.mock('@tano.page/workbench/platform/platform', () => ({ get mobile() { return mocks.mobile; } }));
+vi.mock('@tano.page/workbench/platform', () => ({ get mobile() { return mocks.mobile; } }));
 beforeEach(() => { mocks.invoke.mockReset(); mocks.chooseDirectory.mockReset(); mocks.mobile = false; });
 
 it('routes a module URI only through its adapter instance and retires the old opener', async () => {

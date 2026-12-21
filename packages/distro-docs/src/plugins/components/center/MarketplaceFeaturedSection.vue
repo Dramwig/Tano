@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { ArrowRight, LayoutTemplate, Puzzle, Search } from 'lucide-vue-next';
 import type { PluginManifest } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { InstalledObjectPlugin } from '@tano.page/workbench/plugins/workspace-plugins';
 import type { WorkbenchTemplatesService } from '@tano.page/workbench/shell/contributions/types';
 import PluginListItem from './PluginListItem.vue';

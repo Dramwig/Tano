@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseAssistantSession, parseAssistantQuestions, parseAssistantAnswers } from '@tano.page/protocol';
 import type { AssistantMessage, AssistantProposal, AssistantToolResult } from '@tano.page/protocol';
 import { assistantHistory, assistantMessageParts, assistantDisplayParts, assistantAnswerText, assistantToolLabel } from './results';
-import { setUiLocale, preloadUiLocale } from '@tano.page/workbench/i18n/i18n';
+import { setUiLocale, preloadUiLocale } from '@tano.page/workbench/i18n';
 
 const message = (extra: Partial<AssistantMessage> = {}): AssistantMessage => ({
   id: 'reply', role: 'assistant', content: '我已经提出了创建 test.md 的建议，请采纳。', createdAt: 1, state: 'completed', ...extra,

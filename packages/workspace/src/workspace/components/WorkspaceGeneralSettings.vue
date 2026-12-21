@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, ref, watch } from 'vue';
 import { Check, Copy, Download } from 'lucide-vue-next';
 import type { Workspace } from '@tano.page/protocol';

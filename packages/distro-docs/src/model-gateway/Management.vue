@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { ref, onBeforeUnmount } from 'vue';
 import { nativeInvoke } from '@tano.page/workbench/platform/native-bridge';
 type Status = {

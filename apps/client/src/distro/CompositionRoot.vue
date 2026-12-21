@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { resolveCompositionSession } from '@tano.page/workbench/distro/composition';
 import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';

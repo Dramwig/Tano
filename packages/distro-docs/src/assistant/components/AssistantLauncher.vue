@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, ref, useId } from 'vue';
 import AssistantButterfly from './AssistantButterfly.vue';
 import ShortcutHint from '@tano.page/editor/shortcut-hint';
-import { shortcutAriaLabel, shortcutKeys, shortcutLabel } from '@tano.page/workbench/shell/navigation/shortcuts';
-import type { ShortcutBinding } from '@tano.page/workbench/shell/navigation/shortcuts';
+import { shortcutAriaLabel, shortcutKeys, shortcutLabel } from '@tano.page/workbench/shortcuts';
+import type { ShortcutBinding } from '@tano.page/workbench/shortcuts';
 import { butterflyPerchDirective, useButterflyController } from '../butterfly/butterfly-vue';
 import type { ButterflyPerch } from '../butterfly/butterfly-vue';
 import { preloadAssistantPanel } from '../distro/async-components';

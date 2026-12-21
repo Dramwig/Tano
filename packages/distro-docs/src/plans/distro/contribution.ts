@@ -7,7 +7,7 @@ import { claimNativeActivation, isNativeRuntime } from '@tano.page/workbench/pla
 import { defineAsyncComponent, defineComponent, h, type Component } from 'vue';
 import { withPlanCompleted } from '@tano.page/protocol';
 import { CalendarDays } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { usePlanSyncStore } from '../sync/store';
 import { planRequirements } from '../sync/adapters/consumer';
 import type { FactoryContributionDefinition, PaneContentContext } from '@tano.page/workbench/shell/contributions/types';

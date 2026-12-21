@@ -6,7 +6,7 @@ import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import type { WorkspacePane } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { openExternalUrl } from '@tano.page/workbench/platform/native-bridge';
 import { useWorkbenchStore } from '@tano.page/workbench/shell/contracts/workbench-store';
 import { useWindowContext } from '@tano.page/workbench/windows/context';

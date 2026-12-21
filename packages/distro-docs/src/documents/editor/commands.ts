@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { Pinia } from 'pinia';
 import { defaultSelectionContext } from '@tano.page/editor/selection-context';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { editorPaletteCommands, type WorkbenchCommand } from '@tano.page/workbench/shell/navigation/command-palette';
 import type { WorkbenchCommandsDeps } from '@tano.page/workbench/shell/navigation/use-workbench-commands';
 import type { WorkbenchContributionRegistry } from '@tano.page/workbench/shell/contributions/registry';

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import LoadingSkeleton from '@tano.page/workbench/shell/components/LoadingSkeleton.vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
+import { t } from '@tano.page/workbench/i18n';
 import { onBeforeUnmount, ref, watch } from 'vue';
 import { FileText, ListTodo } from 'lucide-vue-next';
 import { referenceKey, referenceTypeLabel } from '@tano.page/protocol';

@@ -2,7 +2,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { sshClient as initialClient, type SshUnlisten } from './client';
-import { mobile } from '@tano.page/workbench/platform/platform';
+import { mobile } from '@tano.page/workbench/platform';
 import type {
   KnownHostRecord,
   SshChallenge,

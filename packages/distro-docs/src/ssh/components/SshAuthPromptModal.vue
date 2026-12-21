@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed, ref, watch } from 'vue';
 import { AlertTriangle, KeyRound, ShieldAlert, ShieldCheck, X } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useSshStore } from '../store';
 
 const ssh = useSshStore();

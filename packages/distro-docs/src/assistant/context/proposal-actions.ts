@@ -5,7 +5,7 @@ import {
   type AssistantSession,
   type AssistantTransport,
 } from '@tano.page/protocol';
-import { uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { uiLocale } from '@tano.page/workbench/i18n';
 import { canPluginToolExecute } from '@tano.page/workbench/plugins/agent-tools/contracts';
 import { resolveAssistantExtension, type useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { publishProposal } from '../distro/ports/document-ports';

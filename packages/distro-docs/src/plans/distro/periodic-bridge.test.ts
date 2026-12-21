@@ -19,7 +19,7 @@ import { configureWorkbench } from '@tano.page/workbench/runtime';
 import {
   createWorkbenchContributionRegistry,
   type FactoryContributionContext,
-} from '@tano.page/workbench/shell/contributions';
+} from '@tano.page/workbench/distro';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import CalendarView from '../components/calendar/CalendarView.vue';

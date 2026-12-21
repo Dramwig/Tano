@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { computed, ref, watch } from 'vue';
 import type { PluginViewNode as ViewNode } from '@tano.page/protocol';
 import type { PluginRuntimeState } from '@tano.page/workbench/plugins/host';

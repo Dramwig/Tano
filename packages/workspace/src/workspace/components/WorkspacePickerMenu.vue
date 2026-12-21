@@ -19,10 +19,10 @@ import {
 import { isRemoteWorkspacePath } from '@tano.page/protocol';
 import ShortcutHint from '@tano.page/editor/shortcut-hint';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t } from '@tano.page/workbench/i18n/i18n';
-import { mobile } from '@tano.page/workbench/platform/platform';
+import { t } from '@tano.page/workbench/i18n';
+import { mobile } from '@tano.page/workbench/platform';
 import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
-import OpenWorkspaceIcon from '@tano.page/workbench/shell/components/sidebar/OpenWorkspaceIcon.vue';
+import OpenWorkspaceIcon from '@tano.page/workbench/components/OpenWorkspaceIcon.vue';
 import WorkspaceMenuLayout from '@tano.page/workbench/shell/components/sidebar/WorkspaceMenuLayout.vue';
 import { useWorkspaceSyncArbitrator } from '@tano.page/workbench/shell/sync-backend';
 import {

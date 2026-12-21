@@ -14,7 +14,7 @@ import {
   Info,
   ArrowRight,
 } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { bundledPluginCatalog } from '@tano.page/workbench/plugins/catalog/plugin-catalog';
 import { retiredSystemPlugin } from '@tano.page/workbench/plugins/workspace-plugins';

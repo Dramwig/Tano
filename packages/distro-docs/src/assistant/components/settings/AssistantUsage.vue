@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { AssistantConnection, AssistantSession } from '@tano.page/protocol';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 
 const props = defineProps<{ sessions: AssistantSession[]; connections?: AssistantConnection[]; activeSession?: AssistantSession | null; loading?: boolean; demo?: boolean }>();
 const days = ref(7);

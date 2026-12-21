@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue';
 import { Mail } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
 import { useMailStore } from '../store';
 import { MAIL_TAB_ID } from '../types';

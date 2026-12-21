@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, useSlots, watch } from 'vue';
 import { Code2, Hammer, Send, Square, Upload } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import PluginRepositoryStorage from './PluginRepositoryStorage.vue';
 

@@ -4,7 +4,7 @@ import { ChartPie, Columns3, LayoutGrid, Plus, Table2 } from 'lucide-vue-next';
 import { dataEvaluator, dataValueText, dataViewRows, parseDataTable } from '@tano.page/protocol';
 import type { DataField, DataValue } from '@tano.page/protocol';
 import type { ExternalBlockContext } from '@tano.page/editor/external-decorations';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { parseDataTableTarget } from '@tano.page/workspace/documents/host-blocks';
 import { optionStyle } from '@tano.page/workspace/documents/option-style';
 import { useOptionalRegion } from '@tano.page/workbench/shell/contributions/registry';

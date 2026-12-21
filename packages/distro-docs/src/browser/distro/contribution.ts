@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { watch } from 'vue';
 import { Globe } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { claimNativeActivation } from '@tano.page/workbench/platform/native-bridge';
 import { useWorkbenchStore } from '@tano.page/workbench/shell/contracts/workbench-store';
 import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';

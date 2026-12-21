@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { SettingsSnapshot } from '@tano.page/workbench/settings/settings-window';
 
 const props = defineProps<{ enabled: boolean; state: SettingsSnapshot['updates'] }>();

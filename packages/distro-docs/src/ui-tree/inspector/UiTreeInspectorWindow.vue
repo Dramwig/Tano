@@ -14,7 +14,7 @@ import {
 } from 'lucide-vue-next';
 import type { UiActResponse, UiCaptureResponse, UiStatePrimitive, UiTreeNode } from '@tano.page/protocol/ui-tree';
 import { resolveWorkbenchUiTreeHost } from '@tano.page/workbench/runtime';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 import {
   buildElementIndex,

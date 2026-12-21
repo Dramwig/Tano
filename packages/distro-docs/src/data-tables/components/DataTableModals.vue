@@ -3,9 +3,9 @@ import { X } from 'lucide-vue-next';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import type { DataField, DataTable } from '@tano.page/protocol';
 import { localizedDataFieldTypes as dataFieldTypes } from '@tano.page/workbench/i18n/ui-labels';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { DataTableConfirmAction } from '../composables/use-data-table-page';
-import ModalBackdrop from '@tano.page/workbench/shell/components/ModalBackdrop.vue';
+import ModalBackdrop from '@tano.page/workbench/components/ModalBackdrop.vue';
 
 defineProps<{
   table?: DataTable;

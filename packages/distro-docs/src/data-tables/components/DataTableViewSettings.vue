@@ -2,7 +2,7 @@
 import { Plus, X } from 'lucide-vue-next';
 import { computed } from 'vue';
 import type { DataChart, DataTable, DataView } from '@tano.page/protocol';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { tableItemId } from '../data-tables';
 
 const props = defineProps<{

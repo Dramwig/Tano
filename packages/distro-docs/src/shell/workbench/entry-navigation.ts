@@ -11,7 +11,7 @@ import {
   type ReferenceIdentity,
 } from '@tano.page/protocol';
 import type { AttachmentService, AttachmentStatusUpdate } from '@tano.page/workbench/shell/contracts/attachments';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { EntryNavigationStorePort } from '@tano.page/workbench/shell/contracts/workbench-store';
 import { PLUGINS_TAB_ID, type MarketplaceSection } from '@tano.page/workbench/stores/ports/workspace-plugins-port';
 import type { ObjectRecord } from '@tano.page/workbench/shell/contracts/workbench-session';

@@ -3,7 +3,7 @@ import { computed, inject } from 'vue';
 import { layoutPanes } from '@tano.page/workbench/shell/layout/pane-layout';
 import { workbenchDocumentsKey, workbenchPrefsKey, workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
 import { AssistantPanel } from './async-components';
-import { mobile } from '@tano.page/workbench/platform/platform';
+import { mobile } from '@tano.page/workbench/platform';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 import { ASSISTANT_TAB_ID } from '../context/navigation';
 

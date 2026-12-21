@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { GRAPH_TAB_ID } from '@tano.page/workspace/documents/document-graph';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
 import GraphHeaderItem from './GraphHeaderItem.vue';
 import GraphPane from './GraphPane.vue';

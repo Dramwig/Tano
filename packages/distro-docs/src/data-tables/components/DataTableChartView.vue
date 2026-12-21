@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { DataOptionColor, DataRow, DataTable, DataValue, DataView } from '@tano.page/protocol';
 import { dataChartSeries } from '@tano.page/protocol';
-import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
+import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { optionPalette } from '../data-table-properties';
 
 const props = defineProps<{

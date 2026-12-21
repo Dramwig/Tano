@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import { Check, ChevronRight, Plus, Square } from 'lucide-vue-next';
 import { parseDataTable, resolveWorkspaceReference } from '@tano.page/protocol';
 import type { DocumentTemplate } from '../workspace-templates';

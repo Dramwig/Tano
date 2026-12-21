@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { Puzzle, Search, X } from 'lucide-vue-next';
-import { t } from '@tano.page/workbench/i18n/i18n';
+import { t } from '@tano.page/workbench/i18n';
 import type { PluginUiDialogRequest, PluginUiToastItem } from '@tano.page/workbench/stores/ports/workspace-plugins-port';
 
 const props = defineProps<{

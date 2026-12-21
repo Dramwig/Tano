@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import LoadingSkeleton from '@tano.page/workbench/shell/components/LoadingSkeleton.vue';
+import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
 import { retiredSystemPlugin } from '@tano.page/workbench/plugins/workspace-plugins';
 import { userScopeUnsupportedReason } from '@tano.page/workbench/plugins/user-plugins';
-import { uiLocale, t } from '@tano.page/workbench/i18n/i18n';
+import { uiLocale, t } from '@tano.page/workbench/i18n';
 import { computed, onScopeDispose, ref, watch } from 'vue';
 import { canonicalPluginJson, checkPluginCompatibility, comparePluginVersions, type PluginCatalogRelease, type PluginReleaseCatalog } from '@tano.page/protocol';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import PluginDialog from '../PluginDialog.vue';
 import PluginChangeSummary from '../PluginChangeSummary.vue';
-import { pluginPermissionLabels as labels } from '@tano.page/workbench/plugins/catalog/plugin-permissions';
+import { pluginPermissionLabels as labels } from '@tano.page/workbench/plugins/permissions';
 
 const props = defineProps<{ embedded?: boolean; externalQuery?: string }>();
 const store = useWorkspaceStore();
