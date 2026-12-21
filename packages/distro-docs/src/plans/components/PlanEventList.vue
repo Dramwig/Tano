@@ -9,7 +9,7 @@ import { animate } from 'motion/mini';
 import { springEasing } from '@tano.page/editor/motion';
 import { CalendarDays } from 'lucide-vue-next';
 import { isPlanCompletionLocked } from '@tano.page/protocol';
-import type { ObjectRecord } from '../../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { hasEventTime, isCheckableEvent, isEventCompleted, localDayKey } from '../calendar';
 import { PLAN_DRAG_MIME } from '../calendar-interaction';
 import { planKey, planSourceLabel } from '../personal-plans';

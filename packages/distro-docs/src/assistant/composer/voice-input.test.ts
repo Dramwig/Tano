@@ -51,6 +51,137 @@ describe('useVoiceInput controller', () => {
     return { controller, unmount: () => app.unmount() };
   }
 
+  it('releases a microphone granted after unmount and ignores calls from the retired controller', async () => {
+    const stop = vi.fn(), start = vi.fn();
+    let grant!: (value: MediaStream) => void;
+    const getUserMedia = vi.fn(() => new Promise<MediaStream>(resolve => { grant = resolve; }));
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } });
+    vi.stubGlobal('MediaRecorder', class { start = start; });
+    const { controller, unmount } = mountController(() => useVoiceInput({
+      transcribe: vi.fn(), onTranscript: vi.fn(),
+    }));
+    const request = controller.start();
+    unmount();
+    grant({ getTracks: () => [{ stop }] } as unknown as MediaStream);
+    await request;
+    await controller.start();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(start).not.toHaveBeenCalled();
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    expect(controller.state.value).toBe('idle');
+  });
+
+  it('keeps the next recording alive when cancelled requests or stop events arrive late', async () => {
+    let reject!: (reason: Error) => void;
+    const pending = new Promise<MediaStream>((_, fail) => { reject = fail; });
+    const stop = vi.fn(), onError = vi.fn();
+    const getUserMedia = vi.fn().mockReturnValueOnce(pending)
+      .mockResolvedValue({ getTracks: () => [{ stop }] });
+    const instances: Recorder[] = [];
+    class Recorder {
+      constructor() { instances.push(this); }
+      onstop?: () => void;
+      start() {}
+      stop() {}
+    }
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } });
+    vi.stubGlobal('MediaRecorder', Recorder);
+    const { controller, unmount } = mountController(() => useVoiceInput({
+      transcribe: vi.fn(), onTranscript: vi.fn(), onError,
+    }));
+    try {
+      const old = controller.start();
+      const duplicate = controller.start();
+      controller.cancel();
+      await controller.start();
+      reject(Error('late'));
+      await Promise.all([old, duplicate]);
+      expect(onError).not.toHaveBeenCalled();
+      expect(getUserMedia).toHaveBeenCalledTimes(2);
+      expect(controller.state.value).toBe('recording');
+      const late = instances[0]!.onstop!;
+      controller.cancel();
+      expect(stop).toHaveBeenCalledOnce();
+      await controller.start();
+      late();
+      expect(controller.state.value).toBe('recording');
+      expect(stop).toHaveBeenCalledOnce();
+    } finally { unmount(); }
+    expect(stop).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores results and completion from a previous speech recognizer', async () => {
+    const instances: Recognition[] = [];
+    class Recognition {
+      constructor() { instances.push(this); }
+      onresult?: (event: unknown) => void;
+      onend?: () => void;
+      start() {}
+      abort() {}
+    }
+    vi.stubGlobal('SpeechRecognition', Recognition);
+    const onInterim = vi.fn();
+    const { controller, unmount } = mountController(() => useVoiceInput({ onTranscript: vi.fn(), onInterim }));
+    try {
+      await controller.start();
+      const { onresult, onend } = instances[0]!;
+      controller.cancel();
+      await controller.start();
+      onresult!({ resultIndex: 0, results: [[{ transcript: '旧结果' }]] });
+      onend!();
+      expect(onInterim).not.toHaveBeenCalled();
+      expect(controller.state.value).toBe('recording');
+    } finally { unmount(); }
+  });
+
+  it('does not reset a new recording when a cancelled transcription completes', async () => {
+    vi.stubGlobal('navigator', {
+      mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    });
+    vi.stubGlobal('MediaRecorder', class {
+      ondataavailable?: (event: { data: Blob }) => void;
+      onstop?: () => void;
+      start() {}
+      stop() {
+        this.ondataavailable?.({ data: new Blob(['fixture']) });
+        this.onstop?.();
+      }
+    });
+    let finish!: (text: string) => void;
+    const transcribe = vi.fn((_input: AssistantTranscriptionRequest, _signal: AbortSignal) =>
+      new Promise<string>(resolve => { finish = resolve; }));
+    const onTranscript = vi.fn();
+    const { controller, unmount } = mountController(() => useVoiceInput({ transcribe, onTranscript }));
+    try {
+      await controller.start();
+      await controller.confirm();
+      await vi.waitFor(() => expect(transcribe).toHaveBeenCalledOnce());
+      controller.cancel();
+      expect(transcribe.mock.calls[0]![1].aborted).toBe(true);
+      await controller.start();
+      finish('前一段录音');
+      await Promise.resolve();
+      expect(onTranscript).not.toHaveBeenCalled();
+      expect(controller.state.value).toBe('recording');
+    } finally { unmount(); }
+  });
+
+  it('disposes the clock and waveform if speech recognition fails to start', async () => {
+    vi.stubGlobal('SpeechRecognition', class {
+      start() { throw Error('cannot start'); }
+      abort() {}
+    });
+    const onError = vi.fn();
+    const { controller, unmount } = mountController(() => useVoiceInput({ onTranscript: vi.fn(), onError }));
+    vi.useFakeTimers();
+    try {
+      await controller.start();
+      expect(controller.state.value).toBe('idle');
+      expect(onError).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { unmount(); vi.useRealTimers(); }
+  });
+
   it('records audio and transcribes via API when available', async () => {
     const stopTrack = vi.fn();
     vi.stubGlobal('navigator', {

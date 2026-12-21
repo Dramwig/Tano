@@ -8,7 +8,7 @@ vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ close: sta
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async (_, handler) => { state.receive = handler; return () => {}; }), emitTo: vi.fn(async () => {}) }));
 vi.mock('../../io/print-window', () => ({ printWindowRequest: () => ({ label: 'print-test', opener: 'main' }), PRINT_CONTENT: 'content', PRINT_LOADED: 'loaded', PRINT_READY: 'ready' }));
 vi.mock('../../io/native-document-export', () => ({ saveDocumentExport: state.save }));
-vi.mock('../../../files/components/PdfPreview.vue', () => ({ default: { props: ['bytes'], template: '<div data-print-pdf>PDF 预览</div>' } }));
+vi.mock('@tano.page/workspace/files/components/PdfPreview.vue', () => ({ default: { props: ['bytes'], template: '<div data-print-pdf>PDF 预览</div>' } }));
 let app: App;
 beforeEach(() => {
   Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: Promise.resolve() } });

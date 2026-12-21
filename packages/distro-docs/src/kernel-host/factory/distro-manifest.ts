@@ -261,7 +261,7 @@ const tanoWorkbenchDistroModules: readonly DistroModuleEntry[] = [
       enabledByDefault: true,
       order: 30,
       platforms: ['desktop'],
-      requires: [cap.views, cap.navigation, { name: 'plans.calendar', optional: true }, { name: 'mail.rule', optional: true }],
+      requires: [cap.views, cap.navigation, cap.buffers, { name: 'plans.calendar', optional: true }, { name: 'mail.rule', optional: true }],
     },
     {
       id: 'tano.graph',

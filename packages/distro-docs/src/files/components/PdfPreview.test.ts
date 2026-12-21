@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, type App } from 'vue';
-import PdfPreview from './PdfPreview.vue';
+import PdfPreview from '@tano.page/workspace/files/components/PdfPreview.vue';
 
 const mocks = vi.hoisted(() => ({ getDocument: vi.fn() }));
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, getDocument: mocks.getDocument }));

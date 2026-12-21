@@ -19,7 +19,6 @@ import {
   type AssistantProposal,
   type AssistantSource,
   type AssistantToolCall,
-  type DocumentSuggestion,
   type FileSnapshot,
   type ReferenceIdentity,
   type ReferenceTarget,
@@ -40,14 +39,14 @@ import {
   type StructureSnapshot,
 } from '../structures';
 import { parseTaskQuery, possibleDuplicateTasks, queryTasks, type TaskQuery } from '../tasks';
-import { contentReferences } from '../../objects/content-references';
+import { contentReferences } from '@tano.page/editor/content-references';
 import type { WorkspaceDataTableHost } from '@tano.page/workbench/stores/ports/workspace-data-table-port';
-import { tableTabId } from '../../data-tables/data-tables';
+import { tableTabId } from '@tano.page/workbench/stores/ports/workspace-data-table-port';
 import type { useDocumentIndex } from '@tano.page/workspace/documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '@tano.page/workspace/documents/document-session';
-import { locateSuggestion } from '../../documents/document-suggestions';
-import { mergeObject, type ObjectRecord } from '../../objects/workspace-objects';
-import { loadSuggestions, saveSuggestions, type SuggestionState } from '@tano.page/workspace/workspace/workspace-suggestions';
+import { createSuggestionTransactions } from '@tano.page/workspace/workspace/suggestions/transactions';
+import { mergeObject, type ObjectRecord } from '@tano.page/workspace/workspace/objects/workspace-objects';
+import { loadSuggestions } from '@tano.page/workspace/workspace/workspace-suggestions';
 import type {
   AssistantScope,
   WorkspaceAssistantBridgeDeps,
@@ -763,131 +762,6 @@ export function createWorkspaceAssistantBridge(
     );
   }
 
-  function readDocumentSuggestions(scope: AssistantScope, fileId: string) {
-    return serial(async () => {
-      requireAssistantWorkspace(scope);
-      return loadSuggestions(adapter, scope.id, fileId);
-    });
-  }
-
-  function writeDocumentSuggestions(
-    scope: AssistantScope,
-    state: SuggestionState,
-    records: DocumentSuggestion[],
-  ) {
-    return serial(async () => {
-      requireAssistantWorkspace(scope);
-      writable();
-      if (state.file.workspaceId !== scope.id) throw new Error('建议不属于当前工作区');
-      const file = fileRegistry.value?.get(state.file.fileId);
-      if (!file || file.readOnly) throw new Error('目标文档已移除或只读');
-      return saveSuggestions(adapter, state, records);
-    });
-  }
-
-  function acceptDocumentSuggestion(
-    scope: AssistantScope,
-    state: SuggestionState,
-    id: string,
-    accepted?: AssistantPreview,
-  ) {
-    return serial(async () => {
-      requireAssistantWorkspace(scope);
-      writable();
-      if (state.file.workspaceId !== scope.id) throw new Error('建议不属于当前工作区');
-      const latest = await loadSuggestions(adapter, scope.id, state.file.fileId);
-      const item = latest.file.suggestions.find((item) => item.id === id);
-      const expected = state.file.suggestions.find((item) => item.id === id);
-      if (!item || JSON.stringify(item) !== JSON.stringify(expected))
-        throw new Error('建议已变化，请重新载入后审阅');
-      const target = (await adapter.refresh()).files.find(
-        (file) => file.id === state.file.fileId && isMarkdown(file.path),
-      );
-      if (!target || target.readOnly) throw new Error('目标文档已移除或只读');
-      const disk = await adapter.read(target.path);
-      if (item.status === 'applying') {
-        if (disk.content !== item.application?.after)
-          throw new Error('上次写入结果待核对，未重复应用；请比较正式正文与修改前后内容');
-        const completed = {
-          ...item,
-          status: 'accepted' as const,
-          revision: item.revision + 1,
-          application: { ...item.application, resultHash: disk.hash },
-        };
-        const saved = await saveSuggestions(
-          adapter,
-          latest,
-          latest.file.suggestions.map((row) => (row.id === id ? completed : row)),
-        );
-        return { status: 'saved' as const, state: saved };
-      }
-      if (item.status !== 'pending') return { status: 'saved' as const, state: latest };
-      const doc = documentIndex.byId.value.get(state.file.fileId);
-      if (doc?.conflict || doc?.missing) throw new Error('请先处理文档冲突或缺失');
-      const merged = doc
-        ? mergeMarkdown(doc.base.content, doc.content, disk.content)
-        : { clean: true, content: disk.content };
-      if (!merged.clean) throw new Error('外部修改与当前草稿冲突，原文和建议均已保留');
-      const location = locateSuggestion(item, merged.content);
-      if (!location) throw new Error('建议的原文已变化或无法唯一定位，请核对后重新提出建议');
-      const proposal: AssistantProposal = {
-        id: crypto.randomUUID(),
-        runId: id,
-        workspaceId: scope.id,
-        kind: 'edit',
-        fileId: state.file.fileId,
-        path: target.path,
-        base: merged.content,
-        content: merged.content.slice(0, location.from) + item.text + merged.content.slice(location.to),
-        reason: item.reason ?? '文档建议',
-        status: 'ready',
-      };
-      const reviewed = await reviewAssistantProposalNow(scope, proposal);
-      if (reviewed.status !== 'preview') throw new Error('文档存在冲突，请重新审阅');
-      if (!accepted || JSON.stringify(accepted) !== JSON.stringify(reviewed.preview))
-        return { status: 'preview' as const, preview: reviewed.preview, state: latest };
-      const intent: DocumentSuggestion = {
-        ...item,
-        status: 'applying',
-        revision: item.revision + 1,
-        application: {
-          operationId: proposal.id,
-          before: accepted.before,
-          after: accepted.after,
-          diskHash: accepted.diskHash!,
-        },
-      };
-      const prepared = await saveSuggestions(
-        adapter,
-        latest,
-        latest.file.suggestions.map((row) => (row.id === id ? intent : row)),
-      );
-      // A durable intent precedes the Markdown write. Exceptions leave it for explicit recovery.
-      const result = await reviewAssistantProposalNow(scope, proposal, accepted);
-      if (result.status !== 'saved') {
-        const reset = { ...item, revision: intent.revision + 1 };
-        const saved = await saveSuggestions(
-          adapter,
-          prepared,
-          prepared.file.suggestions.map((row) => (row.id === id ? reset : row)),
-        );
-        return { status: 'preview' as const, preview: result.preview, state: saved };
-      }
-      const completed = {
-        ...intent,
-        status: 'accepted' as const,
-        revision: intent.revision + 1,
-        application: { ...intent.application!, resultHash: result.applied.hash },
-      };
-      const saved = await saveSuggestions(
-        adapter,
-        prepared,
-        prepared.file.suggestions.map((row) => (row.id === id ? completed : row)),
-      );
-      return { status: 'saved' as const, state: saved };
-    });
-  }
-
   function setSuggestionPersistence(hooks?: { flush: () => Promise<void>; pending: () => boolean }) {
     suggestionPersistence.value = hooks;
   }
@@ -904,9 +778,7 @@ export function createWorkspaceAssistantBridge(
     assistantSnapshot,
     assistantSearch,
     reviewAssistantProposal,
-    readDocumentSuggestions,
-    writeDocumentSuggestions,
-    acceptDocumentSuggestion,
+    ...createSuggestionTransactions({ ...deps, assistantEpoch }),
     setSuggestionPersistence,
   };
 }

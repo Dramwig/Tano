@@ -1,6 +1,7 @@
 import { getActivePinia } from 'pinia';
 import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import {
+  canonicalPluginJson,
   isDataTableFilePath,
   isMarkdown,
   isWorkspaceInternalPath,
@@ -44,7 +45,7 @@ import {
   type PluginInteraction,
 } from '@tano.page/workbench/plugins/workbench';
 import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
-import { resolveEditorInputRulesRegistry } from '../../documents/editor/input-rules';
+import { resolveEditorInputRulesRegistry } from '@tano.page/workbench/plugins/input-rules/registry';
 import { listDistroSandboxModules, tanoWorkbenchDistroManifest } from '../../kernel-host/factory/distro-manifest';
 import { resolveWorkbenchCapabilityBridge } from '@tano.page/workbench/kernel-host/factory/capability-bridge';
 import { resolveOverlayExtension, type WorkbenchOverlaySnapshot } from '@tano.page/workbench/runtime';
@@ -59,7 +60,10 @@ import { PLUGINS_TAB_ID } from '@tano.page/workbench/plugins/workspace-plugins';
 
 export type { PluginUiDialogRequest, PluginUiToastItem, PluginEditorBridge, WorkspacePluginsStateDeps };
 
-export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): WorkspacePluginsStatePort {
+import { resolveCompositionSession } from '@tano.page/workbench/distro/composition';
+
+export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps,
+  moduleCtx?: Pick<import('@tano.page/kernel').ModuleContext, 'signal' | 'optionalCapability'>): WorkspacePluginsStatePort {
   const {
     adapter,
     runtime,
@@ -163,6 +167,7 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
   ) =>
     dispatchPluginRpcCall(
       {
+        moduleCtx,
         adapter,
         runtime,
         workspace,
@@ -196,7 +201,11 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
       assertInstance,
     );
 
-  let changePluginRef: ((change: PluginChange) => Promise<void>) | undefined;
+  let disposed = false;
+  let ownerRevision = 0;
+  let loadRevision = 0;
+  const active = () => !disposed && !moduleCtx?.signal.aborted && pluginsEnabled.value;
+  let changePluginRef: ((change: PluginChange, checkOwner: () => void) => Promise<void>) | undefined;
   let notifyPluginSettingsChangedRef:
     | ((
         pluginId: string,
@@ -212,7 +221,51 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     getInstalledPlugins: () => installedPlugins.value,
     canManagePlugins: () => canManagePlugins.value,
     changePlugin: async (change: PluginChange) => {
-      if (changePluginRef) await changePluginRef(change);
+      const revision = ownerRevision;
+      if (!('id' in change)) throw new Error('插件设置缺少模块标识');
+      const lookup = () => installedPlugins.value.find(item => item.manifest.id === change.id);
+      const installed = lookup();
+      if (!installed?.enabled) throw new Error('插件设置已失效，请重新打开设置');
+      // These are all fields copied into a workspace settings proposal.
+      // Never replay an older administrative rule onto a refreshed base.
+      const policy = () => {
+        const rule = lookup()?.rule;
+        return canonicalPluginJson({
+          mode: rule?.mode ?? 'optional',
+          settings: rule?.settings ?? {},
+          pathScopes: rule?.pathScopes,
+          sourceUrl: rule?.sourceUrl,
+        });
+      };
+      const base = policy();
+      const workspaceId = workspace.value?.id;
+      const sameOwner = () => {
+        const next = lookup();
+        return !!next?.enabled && next.scope === installed.scope && next.authorized === installed.authorized &&
+          next.manifest.version === installed.manifest.version && next.rule?.integrity === installed.rule?.integrity;
+      };
+      let retired = false;
+      const checkOwner = () => {
+        if (retired || !active() || revision !== ownerRevision || workspace.value?.id !== workspaceId || !sameOwner()) {
+          throw new Error('插件设置已失效，请重新打开设置');
+        }
+      };
+      checkOwner();
+      if (!changePluginRef) throw new Error('插件服务尚未启动');
+      // Remember a transient disable even when it is undone in the same tick.
+      const stop = watch(sameOwner, valid => { if (!valid) retired = true; }, { flush: 'sync' });
+      try {
+        await changePluginRef(change, () => {
+          checkOwner();
+          // A refresh can rebuild an equivalent installation during queueing.
+          if (policy() !== base) {
+            throw new Error('插件设置已变化，请重试');
+          }
+        });
+        checkOwner();
+      } finally {
+        stop();
+      }
     },
     notifySettingsChanged: (
       pluginId: string,
@@ -254,24 +307,50 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     },
   });
   const { policy: pluginHost, executor: pluginExecutor, developer: pluginDeveloper } = pluginServices;
-  changePluginRef = async (change) => {
+  const composition = resolveCompositionSession(activePinia);
+  let detachComposition: (() => void) | undefined;
+  if (composition) {
+    let selected = composition.preview(composition.selection);
+    pluginHost.profileEnabled = id => {
+      if (selected.modules.some(item => item.id === id && item.sources.some(s => s.kind === 'upgrade')) &&
+          !Object.hasOwn(selected.selection.modules, id)) return;
+      return composition.enabled.includes(id);
+    };
+    detachComposition = composition.onActivation(async target => {
+      ownerRevision++;
+      selected = target;
+      if (!workspace.value) return;
+      await refreshPlugins(workspace.value);
+      if (pluginError.value) throw new Error(pluginError.value);
+    });
+  }
+  changePluginRef = async (change, checkOwner) => {
+    if (composition && 'id' in change && 'enabled' in change &&
+        composition.product.modules.some(entry => entry.id === change.id && entry.domain === 'sandboxed')) {
+      await composition.propose({ enable: change.enabled ? [change.id] : [], disable: change.enabled ? [] : [change.id], reason: '调整插件启用状态' }, false);
+      return;
+    }
     const current = workspace.value;
-    if (current) await pluginServices.changePlugin(change, current.id);
+    if (current) await pluginServices.changePlugin(change, current.id, checkOwner);
   };
   notifyPluginSettingsChangedRef = (pluginId, keys, nextSettings, options) => {
     pluginExecutor.notifySettingsChanged(pluginId, keys, nextSettings, options);
   };
-  let withdrawPluginSettings: (() => Promise<void>) | undefined;
-  function syncPluginSettingsContributions() {
-    void withdrawPluginSettings?.().catch(() => {});
-    withdrawPluginSettings = undefined;
-    if (!pluginsEnabled.value) return;
+  const settingsOwner = () => workspace.value?.id;
+  watch([pluginsEnabled, installedPlugins, settingsOwner, installedPluginWorkspace], (values, _, onCleanup) => {
+    const [enabled, installed, workspaceId, loaded] = values;
+    if (!enabled || !workspaceId || loaded !== workspaceId) return;
+    // Settings controls can retain callbacks after the registry drops their group.
+    // Invalidate this generation even if the same plugin ID is enabled again.
+    let current = true;
     const { sections, settings } = buildPluginSettingsContributions(
       pluginSettingsBridgeDeps,
-      installedPlugins.value,
+      installed,
+      () => current && active() &&
+        installedPlugins.value === installed && workspace.value?.id === workspaceId,
     );
     if (!sections.length && !settings.length) return;
-    withdrawPluginSettings = contributions.register(
+    const withdraw = contributions.register(
       {
         id: 'plugins.settings',
         contributions: {
@@ -281,8 +360,11 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
       },
       true,
     );
-  }
-  watch([pluginsEnabled, installedPlugins], syncPluginSettingsContributions, { immediate: true });
+    onCleanup(() => {
+      current = false;
+      void withdraw().catch(() => {});
+    });
+  }, { immediate: true, flush: 'sync' });
 
   const pluginInputRuleDisposers = new Map<string, () => void>();
   function clearPluginInputRules() {
@@ -309,8 +391,8 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
   }
   watch([pluginsEnabled, installedPlugins], syncPluginInputRules, { immediate: true });
   onScopeDispose(() => {
+    disposed = true;
     clearPluginInputRules();
-    void withdrawPluginSettings?.().catch(() => {});
     pluginServices.dispose();
   });
 
@@ -344,7 +426,9 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
     if (pluginsEnabled.value) pluginExecutor.sync(current, installedPlugins.value, overlaySnapshot.value.safeMode);
   }
 
+  watch(() => workspace.value?.id, () => { ownerRevision++; }, { flush: 'sync' });
   watch(pluginsEnabled, enabled => {
+    ownerRevision++;
     if (enabled) {
       if (workspace.value && installedPluginWorkspace.value === workspace.value.id) {
         syncPluginExecutor(workspace.value);
@@ -518,17 +602,23 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
   );
 
   async function refreshPlugins(current: Workspace) {
+    if (!active() || workspace.value?.id !== current.id) return;
+    const owner = ownerRevision;
+    const load = ++loadRevision;
+    const isCurrent = () => active() && workspace.value?.id === current.id &&
+      ownerRevision === owner && loadRevision === load;
     try {
       const activeEntry = activeId.value ? fileRegistry.value?.get(activeId.value) : undefined;
       overlayExtension()?.syncContext?.(current.id, activeEntry?.path ?? '');
-      const installed = await pluginHost.loadWorkspace(adapter, current, runtime.plugins?.repository);
-      if (workspace.value?.id !== current.id) return;
+      const installed = await pluginHost.loadWorkspace(adapter, current, runtime.plugins?.repository, isCurrent);
+      if (!isCurrent()) return;
       installedPlugins.value = installed;
       installedPluginWorkspace.value = current.id;
       personalCodePluginPolicy.value = pluginHost.personalCodePluginPolicy();
       syncPluginExecutor(current);
       pluginError.value = '';
     } catch (error) {
+      if (!isCurrent()) return;
       pluginExecutor.dispose();
       pluginHost.dispose();
       installedPlugins.value = [];
@@ -748,6 +838,8 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
   }
 
   function disposePlugins() {
+    disposed = true;
+    detachComposition?.();
     stopAttachmentWatch();
     cancelActivePluginDialog('工作区已关闭');
     clearPluginToasts();
@@ -852,8 +944,12 @@ export function createWorkspacePluginsState(deps: WorkspacePluginsStateDeps): Wo
         .filter((entry) => entry.sandboxLoader?.format === 'kernel-sandbox')
         .map((entry) => `plugin:${entry.id}`),
     ],
-    disposeExecutor: () => pluginExecutor.dispose(),
+    disposeExecutor: () => {
+      ownerRevision++;
+      pluginExecutor.dispose();
+    },
     disposeHostAndExecutor: () => {
+      ownerRevision++;
       pluginHost.dispose();
       pluginExecutor.dispose();
     },

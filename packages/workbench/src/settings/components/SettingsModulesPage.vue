@@ -184,6 +184,8 @@ async function unloadSandboxModule(id: string) {
   <div class="settings-modules-page">
     <div class="settings-title-line">
       <h2 id="settings-title">{{ t('功能模块') }}</h2>
+      <button v-if="controller?.composition" type="button" class="settings-action-btn"
+        @click="controller.composition.open.value = true">{{ t('套件与档案') }}</button>
     </div>
     <p class="settings-lead">
       {{ t('停用模块前会检查并保存相关修改。依赖它的模块将在重新启用后自动恢复。') }}
@@ -278,7 +280,7 @@ async function unloadSandboxModule(id: string) {
             :aria-describedby="item.detail ? `module-info-${item.id}` : undefined"
             :aria-label="t(item.active ? '停用{0}' : '启用{0}', [t(item.name)])"
             :data-autp-id="`settings-module-toggle-${item.id}`"
-            :disabled="!!busyId"
+            :disabled="!!busyId || (item.active && controller?.composition?.context.baseModules?.includes(item.id))"
             @click="toggleModule(item.id, !item.active)"
           >
             <span />

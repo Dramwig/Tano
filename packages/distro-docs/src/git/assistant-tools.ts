@@ -4,7 +4,7 @@ import type { Pinia } from 'pinia';
 import type { TrustedAssistantToolsProvider } from '@tano.page/workbench/shell/contributions/assistant-tools';
 import { useWorkspaceSyncArbitrator } from '@tano.page/workbench/shell/sync-backend';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { queryGitDiff, queryGitLog, queryGitStatus } from './client';
+import { createGitClient } from './client';
 import { useGitStore } from './store';
 import { GIT_DIFF_PREVIEW_MAX_BYTES } from './types';
 
@@ -98,14 +98,16 @@ export function buildGitAssistantTools(options: {
   return tools;
 }
 
-export function createGitAssistantToolsProvider(pinia: Pinia): TrustedAssistantToolsProvider {
+export function createGitAssistantToolsProvider(pinia: Pinia, client = createGitClient()): TrustedAssistantToolsProvider {
+  // A retained provider must never dispatch through its successor.
+  const git = useGitStore(pinia);
+  const { queryGitDiff, queryGitLog, queryGitStatus } = client;
   return {
     id: 'git',
     namespace: GIT_EXTENSION_NAMESPACE,
     summary: 'Git 与同步：只读查询 Git 状态/差异/提交历史，或发起需确认的立即同步提案',
     listTools({ workspaceReadOnly, inline, background }) {
       if (inline || background) return [];
-      const git = useGitStore(pinia);
       if (!git.canInspect) return [];
       return buildGitAssistantTools({
         includeWrite: !workspaceReadOnly && git.canSync,
@@ -116,7 +118,6 @@ export function createGitAssistantToolsProvider(pinia: Pinia): TrustedAssistantT
     },
     async executeTool(name, args, context) {
       context.signal.throwIfAborted();
-      const git = useGitStore(pinia);
       if (!git.canInspect) {
         throw new Error('当前工作区不支持本机 Git 查询或 tano.git 模块未启用');
       }
@@ -209,7 +210,6 @@ export function createGitAssistantToolsProvider(pinia: Pinia): TrustedAssistantT
         throw new Error(`不支持的 Git 提案动作：${action}`);
       }
       const store = useWorkspaceStore(pinia);
-      const git = useGitStore(pinia);
       const arbitrator = useWorkspaceSyncArbitrator(pinia);
       if (!git.started || !git.canSync) {
         throw new Error('tano.git 模块未启用或当前工作区不支持 Git 同步');

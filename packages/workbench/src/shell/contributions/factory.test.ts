@@ -3,11 +3,17 @@
 import { createPinia, disposePinia } from 'pinia';
 import { afterEach, expect, it } from 'vitest';
 import { tanoWorkbenchDistroManifest } from '@tano.page/distro-docs/kernel-host/factory/distro-manifest';
+import { getDefaultFactoryModuleLoaders } from '../../kernel-host/factory/distro-manifest-schema';
 import { configureWorkbench } from '../../runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { registerFactoryContributions } from './factory';
 import { useWorkbenchContributions } from './registry';
+
+// Import the actual lazy entry points during collection. The assertions
+// below exercise registration and disposal, independent of Vite transform time.
+const loaders = getDefaultFactoryModuleLoaders();
+await Promise.all(tanoWorkbenchDistroManifest.modules.map(entry => loaders[entry.id]?.()));
 
 const instances: ReturnType<typeof createPinia>[] = [];
 afterEach(() => instances.splice(0).forEach(disposePinia));
@@ -29,15 +35,19 @@ it('keeps the factory and platform ownership of the existing workbench entries',
       .filter(entry => (entry.domain ?? 'trusted') === 'trusted')
       .map(entry => entry.groupId),
   ).toEqual([
-    'workspace', 'editor.markdown', 'plans', 'mail', 'graph', 'assistant', 'templates', 'plugins',
-    'data-tables', 'folder-home', 'attachments', 'objects', 'ssh', 'execution', 'git', 'updates', 'suggestions', 'import',
+    'workspace', 'editor.markdown', 'plans', 'mail', 'graph', 'models', 'models-extensions', 'session',
+    'agent-harness', 'assistant', 'agent-gateway', 'model-gateway', 'templates', 'plugins',
+    'data-tables', 'attachments', 'objects', 'ssh', 'terminal', 'browser', 'execution', 'git', 'updates', 'suggestions', 'import',
     'ui-tree-inspector',
   ]);
+  expect(tanoWorkbenchDistroManifest.modules.find(entry => entry.id === 'tano.folder-home')?.domain).toBe('sandboxed');
   expect(registry.entries('tabViews').map(view => view.id)).toEqual([
     'view:settings', 'view:calendar', 'view:graph', 'view:assistant', 'view:plugins', 'plugin-view',
   ]);
+  // Embedded fallback only executes trusted loaders. The Worker-backed
+  // collection is covered by the full distro activation matrix.
   expect(registry.entries('fileHandlers').map(handler => handler.id)).toEqual([
-    'editor.markdown', 'data-tables', 'folder-home', 'attachment-preview',
+    'editor.markdown', 'data-tables', 'attachment-preview',
   ]);
   expect(registry.entries('sidebarItems').map(item => item.id)).toEqual([
     'plan', 'events', 'assistant', 'plugin-views',

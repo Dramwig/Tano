@@ -5,6 +5,8 @@ import { t } from '@tano.page/workbench/i18n/i18n';
 import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
 import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
 import { resolveWorkbenchCapabilityBridge } from '@tano.page/workbench/kernel-host/factory/capability-bridge';
+import { isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
+import { activateImportHost } from '../account/native';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { createImportPipelineService } from '../pipeline';
 import { IMPORT_SOURCE_SERVICE_NAME } from '../source-registry';
@@ -60,6 +62,11 @@ export const importContribution: FactoryContributionDefinition = {
   }),
   activate: ({ pinia, store }, moduleCtx) => {
     const runtime = useWorkbenchRuntime(pinia);
+    if (runtime.native && !runtime.mobile && !runtime.accountImports && isNativeRuntime() && moduleCtx) {
+      const lease = activateImportHost(runtime, () => moduleCtx.reportFailure(new Error('导入原生授权失效')));
+      moduleCtx.onDispose(lease.release);
+      moduleCtx.waitUntilReady?.(lease.ready);
+    }
     const bridge = resolveWorkbenchCapabilityBridge(pinia);
     const detachWriter = store.attachImportWriter?.(writeWorkspaceImport);
 

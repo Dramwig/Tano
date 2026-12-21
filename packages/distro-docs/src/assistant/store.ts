@@ -1,5 +1,5 @@
 import { computed, onScopeDispose, ref, watch } from 'vue';
-import { defineStore } from 'pinia';
+import { defineStore, getActivePinia } from 'pinia';
 import {
   fileHandlers,
   isAssistantModelId,
@@ -13,6 +13,7 @@ import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { nativeAttachments } from '@tano.page/workspace/files/attachments';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
+import { currentAssistantTransport } from './distro/native';
 import { demoAssistantTransport, nativeAssistantTransport } from './transport';
 import { runAssistant, AssistantWaitingError } from './engine';
 import { AssistantRunError } from './completion';
@@ -22,11 +23,12 @@ import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
 import { assistantCopy, assistantTaskPrompts, formatAssistantText } from './language';
 import { assistantAttachmentBytes, describeAssistantAttachment, maxAssistantAttachments, readAssistantAttachments } from './context/attachments';
 import type { AssistantDraftAttachment } from './context/attachments';
-import { extractOfficeOrPdfText, isReadableOfficeOrPdfPath } from './agents/office-reader';
+import { extractAttachment } from './distro/ports/document-ports';
+import { isReadableOfficeOrPdfPath } from './agents/office-reader';
 import {
   extractPluginContextMentions,
-  runPluginAiCompletion,
-} from '../plugins/runtime/assistant-bridge';
+} from '@tano.page/workbench/plugins/agent-tools/contracts';
+import { runPluginAiCompletion } from './agents/plugin-completion';
 import { createAssistantConnectionActions } from './context/connection-actions';
 import { loadCodingProjectRules, type ManagedDocumentBridge } from './agents/coding-harness';
 import { loadExternalMcpBridge } from './agents/mcp-client';
@@ -117,8 +119,9 @@ export interface BackgroundAssistantHooks {
 export function createAssistantState(inline = false, background?: BackgroundAssistantHooks) {
   const workspace = background?.workspace ?? useWorkspaceStore();
   const runtime = background?.runtime ?? useWorkbenchRuntime();
+  const pinia = getActivePinia();
   const transport = runtime.assistant ?? (runtime.native && !runtime.mobile && runtime.adapter.mode === 'desktop'
-    ? nativeAssistantTransport() : runtime.adapter.mode === 'demo' ? demoAssistantTransport() : undefined);
+    ? (pinia && !background ? currentAssistantTransport(pinia, () => nativeAssistantTransport(pinia)) : nativeAssistantTransport(pinia)) : runtime.adapter.mode === 'demo' ? demoAssistantTransport() : undefined);
   const available = !!transport;
   const demo = !!transport?.demo;
   const canConfigure = transport?.canConfigure !== false;
@@ -1124,7 +1127,7 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
         {
           preferWorkspacePath: config.kind === 'codex-cli' || config.kind === 'claude-cli',
           allowWorkspacePathFallback: Boolean(config.tools || config.kind === 'codex-cli' || config.kind === 'claude-cli'),
-          fallbackText: async (bytes, name) => isReadableOfficeOrPdfPath(name) ? extractOfficeOrPdfText(bytes, name) : undefined,
+          fallbackText: async (bytes, name) => isReadableOfficeOrPdfPath(name) ? extractAttachment(runtime, background ? 'harness' : 'panel', bytes, name) : undefined,
         },
       ) : undefined;
       const sources: AssistantSource[] = [];
@@ -1274,6 +1277,8 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
           if (!file) return null;
           return workspace.assistantSnapshot(expected, file.id);
         },
+        extractText: (bytes: Uint8Array, name: string) =>
+          extractAttachment(runtime, background ? 'harness' : 'panel', bytes, name),
         readAttachmentBytes: async (relPath: string) => {
           const currentWorkspace = workspace.workspace;
           if (!currentWorkspace || currentWorkspace.id !== expected.id) return null;

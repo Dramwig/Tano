@@ -6,9 +6,9 @@ import {
   type AssistantTransport,
 } from '@tano.page/protocol';
 import { uiLocale } from '@tano.page/workbench/i18n/i18n';
-import { canPluginToolExecute } from '../../plugins/runtime/assistant-bridge';
+import { canPluginToolExecute } from '@tano.page/workbench/plugins/agent-tools/contracts';
 import { resolveAssistantExtension, type useWorkbenchRuntime } from '@tano.page/workbench/runtime';
-import { useSuggestionStore } from '../../suggestions/store';
+import { publishProposal } from '../distro/ports/document-ports';
 import type { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { applyCodingShellProposal, CODING_EXTENSION_NAMESPACE, CODING_SHELL_ACTION } from '../agents/coding-harness';
 import {
@@ -328,7 +328,7 @@ export function createAssistantProposalActions(deps: AssistantProposalActionDeps
     const targetId = target?.id;
     markApplying(targetId, true);
     try {
-      await useSuggestionStore().publish(proposal);
+      await publishProposal(runtime, proposal);
       proposal.suggestionGroupId = proposal.id;
       await persist(target);
       markError(targetId, '');

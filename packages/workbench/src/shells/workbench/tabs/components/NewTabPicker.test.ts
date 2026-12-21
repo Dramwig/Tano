@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, nextTick, reactive } from 'vue';
 import type { App } from 'vue';
 import NewTabPicker from './NewTabPicker.vue';
+import { createPinia, setActivePinia } from 'pinia';
+import { useWorkbenchContributions } from '../../../../shell/contributions/registry';
 
 const fixture = vi.hoisted(() => ({ store: null as any }));
 import { registerWorkbenchStoreFactory } from '../../../../shell/contracts/workbench-store';
@@ -26,9 +28,10 @@ async function search(text: string) {
   input().dispatchEvent(new Event('input', { bubbles: true }));
   await nextTick();
 }
-async function mount(readOnly = false) {
+async function mount(readOnly = false, pinia?: ReturnType<typeof createPinia>) {
   fixture.store.workspace.readOnly = readOnly;
   app = createApp(NewTabPicker, { onClose: close, onNewDocument: create, onNewTable: createTable });
+  if (pinia) app.use(pinia);
   app.mount(root);
   await nextTick();
   for (const option of options()) option.scrollIntoView = vi.fn();
@@ -149,4 +152,44 @@ it('offers table creation and opens existing tables without turning them into do
   );
   expect(options()[2].dataset.tooltip).toBe('项目/配件选择.table.json');
   expect(close).toHaveBeenCalledOnce();
+});
+
+it('withdraws module actions from an open picker without dispatching detached choices', async () => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  try {
+    const registry = useWorkbenchContributions(pinia);
+    const run = vi.fn();
+    const withdraw = registry.register({ id: 'test-picker', contributions: { commands: [
+      { id: 'test.open', placement: 'new-tab', label: '测试入口', run },
+      { id: 'test.off', placement: 'new-tab', label: '停用入口', available: false, run },
+    ] } });
+    await mount(false, pinia);
+    expect(options().some(row => row.textContent?.includes('停用入口'))).toBe(false);
+    const old = options().find(row => row.textContent?.includes('测试入口'));
+    expect(old).toBeDefined();
+    await withdraw();
+    await nextTick();
+    expect(old!.isConnected).toBe(false);
+    const replacement = vi.fn();
+    const removeReplacement = registry.register({
+      id: 'test-picker',
+      contributions: { commands: [
+        { id: 'test.open', placement: 'new-tab', label: '新版入口', run: replacement },
+      ] },
+    });
+    await nextTick();
+    old!.click();
+    await nextTick();
+    expect(run).not.toHaveBeenCalled();
+    expect(replacement).not.toHaveBeenCalled();
+    const current = options().find(row => row.textContent?.includes('新版入口'))!;
+    await vi.waitFor(() => expect(current.disabled).toBe(false));
+    current.click();
+    await nextTick();
+    expect(replacement).toHaveBeenCalledOnce();
+    await removeReplacement();
+  } finally {
+    setActivePinia(undefined);
+  }
 });

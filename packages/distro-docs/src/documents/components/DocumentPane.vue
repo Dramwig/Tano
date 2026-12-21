@@ -9,7 +9,7 @@ import { resolveEditorInputRulesRegistry } from '../editor/input-rules';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import type { OpenDocument } from '@tano.page/workspace/stores/workspace-types';
 import { shortcutAriaLabel, shortcutKeys } from '@tano.page/workbench/shell/navigation/shortcuts';
-import { createEditorPluginAdapters } from '../../plugins/runtime/editor-plugin-adapters';
+import { createEditorPluginAdapters } from '@tano.page/workspace/documents/editor-plugin-adapters';
 import {
   CalloutIconPicker,
   CodeEditor,
@@ -27,14 +27,15 @@ import {
 import ButtonVisibilityGroup from '@tano.page/workbench/shell/components/toolbar/ButtonVisibilityGroup.vue';
 import LayoutDocumentChrome from '@tano.page/workbench/shell/components/toolbar/LayoutDocumentChrome.vue';
 import PageSearch from '@tano.page/workbench/shell/components/PageSearch.vue';
-import PluginDocumentSlot from '../../plugins/components/views/PluginDocumentSlot.vue';
+import { useOptionalRegion } from '@tano.page/workbench/shell/contributions/registry';
+const PluginDocumentSlot = useOptionalRegion('plugin-document-slot');
 import DocumentScrollbar from '@tano.page/workbench/documents/components/DocumentScrollbar.vue';
 import DocumentStarter from './DocumentStarter.vue';
 import DocumentConflictMerge from './review/DocumentConflictMerge.vue';
 import DocumentSuggestions from './review/DocumentSuggestions.vue';
 import DocumentTitle from './DocumentTitle.vue';
-import DataTableBlock from '../../data-tables/components/DataTableBlock.vue';
-import { createHostBlocks } from '../host-blocks';
+const DataTableBlock = useOptionalRegion('data-table-block');
+import { createHostBlocks } from '@tano.page/workspace/documents/host-blocks';
 import MarkdownRevealToggle from './menus/MarkdownRevealToggle.vue';
 import SourceCodeIcon from './menus/SourceCodeIcon.vue';
 
@@ -424,8 +425,8 @@ const hostBlocks = createHostBlocks();
             :managed="!!editing.active"
             :author="extensions.commentAuthor?.() ?? { id: 'local', name: t('本机用户') }"
           >
-            <PluginDocumentSlot
-              v-if="workspace && pane.id === store.activePaneId"
+            <component :is="PluginDocumentSlot"
+              v-if="PluginDocumentSlot && workspace && pane.id === store.activePaneId"
               location="documentHeader"
               :views="store.pluginViews"
               :runtimes="store.pluginRuntime"
@@ -550,8 +551,8 @@ const hostBlocks = createHostBlocks();
                 />
               </template>
             </MarkdownEditor>
-            <PluginDocumentSlot
-              v-if="workspace && pane.id === store.activePaneId"
+            <component :is="PluginDocumentSlot"
+              v-if="PluginDocumentSlot && workspace && pane.id === store.activePaneId"
               location="documentFooter"
               :views="store.pluginViews"
               :runtimes="store.pluginRuntime"
@@ -580,7 +581,7 @@ const hostBlocks = createHostBlocks();
     </div>
     <DocumentScrollbar v-if="!touchLayout" :scroll-element="paneScrolls.get(pane.id)" />
     <Teleport v-for="[id, slot] in hostBlocks.slots" :key="id" :to="slot.element">
-      <DataTableBlock :context="slot.context" :document-path="active.path" />
+      <component :is="DataTableBlock" v-if="DataTableBlock" :context="slot.context" :document-path="active.path" />
     </Teleport>
   </div>
 </template>

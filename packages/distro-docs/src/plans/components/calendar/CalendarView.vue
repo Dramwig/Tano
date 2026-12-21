@@ -5,7 +5,7 @@ import { X } from 'lucide-vue-next';
 import LoadingSkeleton from '@tano.page/workbench/shell/components/LoadingSkeleton.vue';
 import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
-import type { ObjectRecord } from '../../../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { usePlanStore, type PlanScope } from '../../state/store';
 import {
   calendarDayEntries,

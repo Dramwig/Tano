@@ -62,13 +62,18 @@ export class WorkspacePluginRuntime {
     }, state => { this.developmentState = state; host.developmentChanged(state); });
   }
 
-  changePlugin = async (change: PluginChange, expectedWorkspace: string) => {
+  changePlugin = async (change: PluginChange, expectedWorkspace: string, checkOwner?: () => void) => {
     return this.host.serial(async () => {
       const workspace = this.host.workspace();
       if (!workspace || workspace.id !== expectedWorkspace) throw new Error('工作区已切换，请重试');
-      const assertCurrent = () => this.assertWorkspace(expectedWorkspace);
+      const assertCurrent = () => {
+        this.assertWorkspace(expectedWorkspace);
+        checkOwner?.();
+      };
+      assertCurrent();
       await this.policy.changeWorkspace(this.host.adapter, workspace, change, assertCurrent, this.host.services?.repository);
-      await this.refresh();
+      assertCurrent();
+      await this.refresh(assertCurrent);
     });
   }
   loadPluginCatalog = async (signal: AbortSignal) => {
@@ -195,8 +200,10 @@ export class WorkspacePluginRuntime {
     if (this.host.workspace()?.id !== expected || (manage && !this.host.canManage()))
       throw new Error('工作区或管理权限已变化');
   }
-  private async refresh() {
-    this.host.setWorkspace(await this.host.adapter.refresh());
+  private async refresh(checkOwner?: () => void) {
+    const workspace = await this.host.adapter.refresh();
+    checkOwner?.();
+    this.host.setWorkspace(workspace);
     await this.host.refresh();
   }
   dispose() { this.developer.stop(); this.executor.dispose(); this.policy.dispose(); }

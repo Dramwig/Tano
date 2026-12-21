@@ -5,6 +5,7 @@ import { parsePluginPackage, type WorkspaceAdapter } from '@tano.page/protocol';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { createApp, nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as activation from '@tano.page/workbench/platform/native-bridge';
 import { invoke } from '@tauri-apps/api/core';
 import {
   CapabilityBridgeError,
@@ -42,6 +43,7 @@ import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import WorkspaceSyncPanel from './components/WorkspaceSyncPanel.vue';
 import { gitContribution } from './contribution';
 import { useGitStore } from './store';
+import { createGitClient } from './client';
 import { GIT_POLL_INTERVAL_MS } from './types';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), isTauri: () => false }));
@@ -130,6 +132,168 @@ afterEach(() => {
 });
 
 describe('tano.git factory trusted module', () => {
+  it('stops Git polling and withdraws services after a renewal failure', async () => {
+    const runtime = vi.spyOn(activation, 'isNativeRuntime').mockReturnValue(true);
+    const release = vi.fn(async () => {});
+    const query = vi.fn(async (name: string) => name === 'workspace_sync'
+      ? { backend: null, lastSynced: null, message: '', conflicts: [] }
+      : { branch: 'main', detached: false, entries: [], commits: [] });
+    const claim = vi.spyOn(activation, 'claimNativeActivation').mockImplementation(() => ({
+      ready: Promise.resolve(), release, invoke: query as typeof activation.nativeInvoke,
+    }));
+    try {
+      vi.useFakeTimers();
+      const { pinia, loader, registry, kernel } = await bootGitFixture();
+      const git = useGitStore(pinia);
+      const lose = claim.mock.calls.find(([id]) => id === 'tano.git')![1]!;
+      expect(git.started).toBe(true);
+      lose();
+      expect(git.started).toBe(false);
+      await vi.advanceTimersByTimeAsync(5);
+      expect(release).toHaveBeenCalledOnce();
+      expect(kernel.inspect().capabilities['git.query']).toBeUndefined();
+      expect(registry.get('commands', 'workbench.git.sync-now')).toBeUndefined();
+      expect(useTrustedAssistantTools(pinia).list().some(item => item.id === 'git')).toBe(false);
+      const calls = query.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(GIT_POLL_INTERVAL_MS * 2);
+      expect(query).toHaveBeenCalledTimes(calls);
+      await loader.load('tano.git');
+      const replacement = useGitStore(pinia);
+      expect(replacement).not.toBe(git);
+      git.start();
+      expect(git.started).toBe(false);
+      lose();
+      expect(replacement.started).toBe(true);
+      await loader.stop();
+    } finally {
+      claim.mockRestore();
+      runtime.mockRestore();
+    }
+  });
+
+  it('rejects the old backend response after the factory loader reactivates Git', async () => {
+    let release!: () => void;
+    const wait = new Promise<void>(done => { release = done; });
+    let blocked = false;
+    vi.mocked(invoke).mockImplementation(async (name, data) => {
+      if (name !== 'workspace_sync') return { branch:'main', detached:false, entries:[] };
+      if ((data as {request:{action:string}}).request.action === 'run') {
+        blocked = true;
+        await wait;
+        return { backend:null, lastSynced:null, message:'', conflicts:[] };
+      }
+      return { backend:'git', lastSynced:null, message:'', conflicts:[] };
+    });
+    const { pinia, store, loader } = await bootGitFixture();
+    const owner = useWorkspaceSyncArbitrator(pinia);
+    const id = store.workspace!.id;
+    try {
+      await vi.waitFor(() => expect(useGitStore(pinia).status.branch).toBe('main'));
+      const pending = owner.syncNow(id,'git');
+      await vi.waitFor(() => expect(blocked).toBe(true));
+      await loader.unload('tano.git');
+      await loader.load('tano.git');
+      await vi.waitFor(() => expect(useGitStore(pinia).syncState.backend).toBe('git'));
+      release();
+      await expect(pending).rejects.toThrow(/切换/);
+      expect(owner.activeBackendId(id)).toBe('git');
+    } finally {
+      release();
+      await loader.stop();
+      store.dispose();
+    }
+  });
+
+  it.each(['collaboration', 'backend', 'empty status error'])('blocks synchronization on %s change', async phase => {
+    const actions: string[] = [];
+    let fail = false;
+    vi.mocked(invoke).mockImplementation(async (command, payload) => {
+      if (command !== 'workspace_sync') return { branch:'initial', detached:false, entries:[] };
+      const { action } = (payload as {request:{action:string}}).request;
+      actions.push(action);
+      if (fail && action === 'status') throw new Error();
+      return {backend:'git',lastSynced:null,message:'',conflicts:[]};
+    });
+    const { pinia, store, loader } = await bootGitFixture();
+    const git = useGitStore(pinia);
+    const arb = useWorkspaceSyncArbitrator(pinia);
+    try {
+      await vi.waitFor(() => expect(git.status.branch).toBe('initial'));
+      vi.spyOn(store,'flush').mockImplementation(async () => {
+        if (phase === 'collaboration') arb.setCollaborationChecker(() => true);
+        if (phase === 'backend') arb.observeActive(store.workspace!.id, 'cloud');
+        return true;
+      });
+      vi.spyOn(store,'refresh').mockResolvedValue(undefined);
+      fail = phase === 'empty status error';
+      await git.tick();
+      expect(actions).toEqual(['status','status']);
+    } finally {
+      await loader.stop();
+      store.dispose();
+    }
+  });
+
+  it.each(['poll', 'configure', 'hydrate', 'query', 'refresh'] as const)(
+    'blocks late %s work after Git restarts in the same workspace', async phase => {
+      vi.mocked(invoke).mockImplementation(async name => name === 'workspace_sync'
+        ? { backend: null, lastSynced: null, message: '', conflicts: [] }
+        : { branch: 'initial', detached: false, entries: [] });
+      const { pinia, store, loader } = await bootGitFixture();
+      const git = useGitStore(pinia);
+      await vi.waitFor(() => expect(git.status.branch).toBe('initial'));
+      git.dispose();
+      const active = { backend: 'git' as const, lastSynced: null, message: '', conflicts: [] };
+      const status = { branch: 'current', detached: false, entries: [] };
+      const stale = createGitClient();
+      const next = createGitClient();
+      let release!: () => void;
+      const pending = new Promise<void>(done => { release = done; });
+      const hold = vi.fn(async () => { await pending; });
+      const currentSync = vi.spyOn(next, 'invokeWorkspaceSync').mockResolvedValue(active);
+      const currentQuery = vi.spyOn(next, 'queryGitStatus').mockResolvedValue(status);
+      vi.spyOn(next, 'queryGitLog').mockResolvedValue({ path:null, commits:[] });
+      vi.spyOn(stale, 'queryGitStatus').mockImplementation(async () => {
+        if (phase === 'query') await hold();
+        return { ...status, branch: 'old' };
+      });
+      vi.spyOn(stale, 'invokeWorkspaceSync').mockImplementation(async (_id, action) => {
+        if (phase === 'hydrate' || (phase === 'configure' && action === 'configure')) await hold();
+        return active;
+      });
+      vi.spyOn(store, 'flush').mockResolvedValue(true);
+      vi.spyOn(store, 'refresh').mockImplementation(async () => { if (phase === 'refresh') await hold(); });
+      try {
+        git.start(stale);
+        let prior: Promise<unknown> | undefined;
+        if (phase !== 'hydrate' && phase !== 'query') {
+          await vi.waitFor(() => expect(git.status.branch).toBe('old'));
+          if (phase === 'poll') {
+            vi.mocked(stale.invokeWorkspaceSync).mockImplementationOnce(async () => { await hold(); return active; });
+            prior = git.tick();
+          } else if (phase === 'configure') prior = git.enableSync('fixture');
+          else prior = git.syncNow();
+        }
+        await vi.waitFor(() => expect(hold).toHaveBeenCalledTimes(1));
+        git.dispose();
+        git.start(next);
+        await vi.waitFor(() => expect(git.status.branch).toBe('current'));
+        release();
+        if (phase === 'configure' || phase === 'refresh') await expect(prior).rejects.toThrow(/切换/);
+        else await prior;
+        await new Promise(resolve => setTimeout(resolve, 10));
+        expect(git.status.branch).toBe('current');
+        expect(currentSync.mock.calls.map(call => call[1])).toEqual(['status']);
+        expect(currentQuery).toHaveBeenCalledTimes(1);
+      } finally {
+        release();
+        git.dispose();
+        await loader.stop();
+        store.dispose();
+      }
+    },
+  );
+
   it('registers in tanoWorkbenchDistroManifest and skips web, mobile, and online workspaces', () => {
     const entry = tanoWorkbenchDistroManifest.modules.find((item) => item.id === 'tano.git');
     expect(entry).toBeDefined();
@@ -237,10 +401,13 @@ describe('tano.git factory trusted module', () => {
     durableState.conflicts = ['note.md'];
     await loader.load('tano.git');
     await vi.advanceTimersByTimeAsync(10);
-    expect(git.started).toBe(true);
-    expect(git.status.branch).toBe('main');
-    expect(git.syncState.backend).toBe('git');
-    expect(git.syncState.conflicts).toEqual(['note.md']);
+    const reloaded = useGitStore(pinia);
+    expect(reloaded).not.toBe(git);
+    expect(git.started).toBe(false);
+    expect(reloaded.started).toBe(true);
+    expect(reloaded.status.branch).toBe('main');
+    expect(reloaded.syncState.backend).toBe('git');
+    expect(reloaded.syncState.conflicts).toEqual(['note.md']);
     expect(arbitrator.hasAvailableBackend(store.workspace!.id)).toBe(true);
 
     // When conflicts exist, 30s polling pauses auto-sync
@@ -539,6 +706,32 @@ describe('tano.git factory trusted module', () => {
         syncProposalOutcome.proposal,
       );
       expect(applied.after).toContain('文件已同步');
+
+      const command = registry.get('commands', 'workbench.git.sync-now')!;
+      const resolved = 'resolve' in command ? command.resolve({} as never) : command;
+      const factory = registry.get('uiTreeProviders', 'git')!;
+      const action = syncProposalOutcome.proposal.extensionAction!;
+      await loader.unload('tano.git');
+      await loader.load('tano.git');
+      await vi.waitFor(() => expect(useGitStore(pinia).canSync).toBe(true));
+      const dispatch = vi.spyOn(arbitrator, 'syncNow');
+      try {
+        const late = factory.create({} as never);
+        const attempts = await Promise.allSettled([
+          resolved.run(),
+          uiProvider.executeAction!('git:workspace', 'sync_now', {}),
+          late.executeAction!('git:workspace', 'sync_now', {}),
+          assistantProvider.applyProposal!(action.action, action.payload, syncProposalOutcome.proposal),
+        ]);
+        expect(dispatch).not.toHaveBeenCalled();
+        expect(attempts.slice(1).map(item => item.status)).toEqual(['rejected', 'rejected', 'rejected']);
+        expect(assistantProvider.listTools({ workspaceReadOnly: false, inline: false, background: false })).toEqual([]);
+        const live = registry.get('uiTreeProviders', 'git')!.create({} as never);
+        await live.executeAction!('git:workspace', 'sync_now', {});
+        expect(dispatch).toHaveBeenCalledOnce();
+      } finally {
+        dispatch.mockRestore();
+      }
     }
 
     await loader.stop();

@@ -108,6 +108,56 @@ export function nativeInvoke<T>(
   return tauriCore.invoke<T>(...args);
 }
 
+interface NativeLease {
+  token: string;
+  generation: number;
+  scope: string;
+  commands: string[];
+  ttlMs: number;
+}
+
+/** A single trusted instance owns this closure. Never look up a newer lease
+ * by module ID or pass the bearer token to a sandbox, Pinia or AUTP. */
+export function claimNativeActivation(moduleId: string, onLost?: () => void) {
+  let closed = false;
+  let renewal: ReturnType<typeof setTimeout> | undefined;
+  let releasing: Promise<void> | undefined;
+  const absent = () => new Error(`${NATIVE_CAPABILITY_ABSENT_PREFIX} ${moduleId}`);
+  function schedule(lease: NativeLease) {
+    if (closed) return;
+    renewal = setTimeout(async () => {
+      try {
+        const next = await nativeInvoke<NativeLease>('host_renew_activation', { token: lease.token });
+        if (next.generation !== lease.generation || next.scope !== lease.scope || next.token !== lease.token) throw absent();
+        schedule(lease);
+      } catch {
+        if (closed) return;
+        void release().catch(() => {});
+        onLost?.();
+      }
+    }, Math.min(60_000, Math.max(1, lease.ttlMs / 3)));
+  }
+  const claim = nativeInvoke<NativeLease>('host_claim_activation', { moduleId });
+  const ready = claim.then(lease => { schedule(lease); });
+  function release(): Promise<void> {
+    closed = true;
+    clearTimeout(renewal);
+    return releasing ??= claim.then(
+      ({ token }) => nativeInvoke<void>('host_release_activation', { token }),
+      () => {},
+    );
+  }
+  async function invoke<T>(command: string, args?: tauriCore.InvokeArgs): Promise<T> {
+    if (closed) throw absent();
+    const lease = await claim;
+    if (closed || !lease.commands.includes(command)) throw absent();
+    const value = await nativeInvoke<T>(command, args, { headers: { 'x-tano-activation': lease.token } });
+    if (closed) throw absent();
+    return value;
+  }
+  return { ready, invoke, release };
+}
+
 export async function openExternalUrl(url: string): Promise<void> {
   await tauriCore.invoke('open_external_url', { url });
 }

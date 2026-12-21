@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ActivePluginContextProvider } from '../../plugins/runtime/assistant-bridge';
+import type { ActivePluginContextProvider } from '@tano.page/workbench/plugins/agent-tools/contracts';
 import {
   applyFileMentionSelection,
   applyMentionSelection,

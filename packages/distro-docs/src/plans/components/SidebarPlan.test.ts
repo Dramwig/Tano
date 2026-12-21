@@ -25,7 +25,7 @@ const selectEvent = vi.fn();
 beforeEach(async () => {
   localStorage.clear();
   workspaceOnly.value = false;
-  vi.stubGlobal('navigator', { locks: { request: async (_name: string, run: () => unknown) => run() } });
+  vi.stubGlobal('navigator', { locks: { request: async (_name: string, options: LockOptions | (() => unknown), callback?: () => unknown) => (typeof options === 'function' ? options : callback!)() } });
   vi.stubGlobal(
     'ResizeObserver',
     class {

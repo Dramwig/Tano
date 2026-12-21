@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // @vitest-environment jsdom
-import { createMockExecutionBackend } from '@tano.page/execution';
+import { createMockExecutionBackend, type ExecutionController } from '@tano.page/execution';
+import {
+  createBrowserProfileBackend, createCompositionSession, createProfileStore,
+} from '@tano.page/workbench/distro/composition';
 import { createKernel, KERNEL_ABI_VERSION } from '@tano.page/kernel';
 import {
   createFactoryModuleLoader,
@@ -12,7 +15,7 @@ import {
   useTrustedAssistantTools,
   type TrustedAssistantToolsProvider,
 } from '@tano.page/workbench/shell/contributions/assistant-tools';
-import type { FactoryContributionContext } from '@tano.page/workbench/shell/contributions/types';
+import type { FactoryCapabilityContext, FactoryContributionContext } from '@tano.page/workbench/shell/contributions/types';
 import { createPinia } from 'pinia';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -22,6 +25,55 @@ import {
 import { executionContribution } from './contribution';
 
 describe('tano.execution distro integration (manifest + workbench.agent-tools)', () => {
+  it('reports pending and running jobs to the composition guard until explicit cancellation', async () => {
+    const pinia = createPinia();
+    const product = tanoWorkbenchDistroManifest;
+    const session = await createCompositionSession(product, { platform: 'web' }, [],
+      createProfileStore(product.id, createBrowserProfileBackend(product.id)), 'test');
+    const detach = session.bind(pinia, { list: () => [], load: vi.fn(), unload: vi.fn() });
+    const track = vi.spyOn(session, 'trackWork');
+    let controller!: ExecutionController;
+    const dispose: Array<() => void> = [];
+    const stop = await executionContribution.activate!(
+      { pinia, native: false, mobile: false } as FactoryContributionContext,
+      {
+        provide(name: string, value: { controller: ExecutionController }) {
+          if (name === 'execution.runtime') controller = value.controller;
+        },
+        dispatchCapabilityEvent: vi.fn(), emitCapabilityEvent: vi.fn(),
+        onDispose: (fn: () => void) => dispose.push(fn),
+      } as unknown as FactoryCapabilityContext,
+    );
+    try {
+      const [id, busy] = track.mock.calls[0];
+      expect(id).toBe('tano.execution');
+      expect(busy()).toBe(false);
+      controller.registerBackend(createMockExecutionBackend({
+        id: 'compute', kind: 'cloud-sandbox',
+        async handler({ signal }) {
+          await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+          return { exitCode: 130 };
+        },
+      }));
+      const job = await controller.submit({
+        backendId: 'compute', backendKind: 'cloud-sandbox', command: 'test', args: [],
+        inputs: [], workspaceAccess: 'none', workspaceTrusted: true, requestedBy: 'human',
+        limits: { timeoutMs: 5000, maxMemoryMb: 512, maxCpuCores: 1, networkPolicy: 'none',
+          maxArtifactBytes: 1024, maxLogBytes: 1024 },
+      });
+      expect(job.state).toBe('pending_approval');
+      expect(busy()).toBe(true);
+      expect((await controller.approve(job.jobId, 'human')).state).toBe('running');
+      expect(busy()).toBe(true);
+      await controller.cancel(job.jobId);
+      expect(busy()).toBe(false);
+    } finally {
+      if (typeof stop === 'function') stop();
+      for (const fn of dispose) fn();
+      detach();
+    }
+  });
+
   it('declares tano.execution with dev feature gate and objects/ssh provides in distro-manifest', () => {
     const execEntry = tanoWorkbenchDistroManifest.modules.find((m) => m.id === 'tano.execution');
     expect(execEntry).toMatchObject({
@@ -121,4 +173,71 @@ describe('tano.execution distro integration (manifest + workbench.agent-tools)',
     await loader.stop();
     expect(kernel.inspect().capabilities['execution.runtime']).toBeUndefined();
   });
+});
+
+// Test separate launchers before either activation, as happens during preview.
+function preparedExecution() {
+  const context = { pinia: createPinia(), native: false, mobile: false,
+    store: { workspace: { id: 'test' }, isDemo: false } } as unknown as FactoryContributionContext;
+  const abort = new AbortController();
+  const provider = executionContribution.create(context, abort.signal)!.agentTools![0]! as TrustedAssistantToolsProvider;
+  const provide = vi.fn();
+  const policy = vi.fn();
+  const ctx = { signal: abort.signal, provide, onDispose: vi.fn(),
+    dispatchCapabilityEvent: policy, emitCapabilityEvent: () => abort.signal.throwIfAborted() } as unknown as FactoryCapabilityContext;
+  return { provider, policy, async start() {
+    const stop = await executionContribution.activate!(context, ctx);
+    const controller: ExecutionController = provide.mock.calls.find(([id]) => id === 'execution.runtime')![1].controller;
+    return { controller, async stop() { abort.abort(); if (typeof stop === 'function') await stop(); } };
+  } };
+}
+
+const request = {
+  backendId: 'compute', backendKind: 'cloud-sandbox', command: 'test', args: [],
+  inputs: [], workspaceAccess: 'none', workspaceTrusted: true, requestedBy: 'human',
+  limits: { timeoutMs: 5000, maxMemoryMb: 512, maxCpuCores: 1, networkPolicy: 'none',
+    maxArtifactBytes: 1024, maxLogBytes: 1024 },
+} satisfies Parameters<ExecutionController['submit']>[0];
+
+it('never gives a preview or a separate workbench the activated execution tools', async () => {
+  const first = preparedExecution();
+  const other = preparedExecution();
+  const live = await first.start();
+  try {
+    await expect(other.provider.executeTool('exec.backends', {}, {} as never)).rejects.toThrow('未激活');
+    await expect(first.provider.executeTool('exec.backends', {}, {} as never)).resolves.toMatchObject({kind:'result'});
+  } finally { await live.stop(); }
+});
+
+it('rejects a policy result that arrives after the execution instance retired', async () => {
+  const instance = preparedExecution();
+  let finish!: () => void;
+  instance.policy.mockReturnValue(new Promise<void>(resolve => { finish = resolve; }));
+  const live = await instance.start();
+  live.controller.registerBackend(createMockExecutionBackend({ id: 'compute', kind: 'cloud-sandbox' }));
+  const pending = live.controller.submit(request);
+  expect(instance.policy).toHaveBeenCalledOnce();
+  await live.stop();
+  finish();
+  await expect(pending).rejects.toThrow();
+  expect(live.controller.listJobs()).toEqual([]);
+  await expect(live.controller.submit(request)).rejects.toThrow();
+});
+
+it('waits for backend cancellation before disposing the execution runtime', async () => {
+  const live = await preparedExecution().start();
+  const backend = createMockExecutionBackend({ id: 'compute', kind: 'cloud-sandbox' });
+  let finish!: () => void;
+  const cancel = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+  live.controller.registerBackend({ ...backend, submit: vi.fn(async () => {}), cancel });
+  const job = await live.controller.submit(request);
+  await live.controller.approve(job.jobId, 'human');
+  let done = false;
+  const stopped = live.stop().then(() => { done = true; });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(done).toBe(false);
+  finish();
+  await stopped;
+  expect(live.controller.getJob(job.jobId)?.state).toBe('cancelled');
 });

@@ -171,6 +171,7 @@ export function attachPlansPeriodicBridge(
           'resolve',
           { period: 'day', date: dateKey, create: true },
         );
+        moduleCtx.signal.throwIfAborted();
         if (!result || typeof result !== 'object') {
           return { opened: false, reason: '周期笔记未返回有效结果' };
         }
@@ -182,14 +183,17 @@ export function attachPlansPeriodicBridge(
         let file = store.workspace?.files.find((entry: { kind: string; id: string }) => entry.kind === 'file' && entry.id === result.fileId);
         if (!file && typeof store.refresh === 'function') {
           await store.refresh();
+          moduleCtx.signal.throwIfAborted();
           file = store.workspace?.files.find((entry: { kind: string; id: string }) => entry.kind === 'file' && entry.id === result.fileId);
         }
         if (file) {
           await store.openFile(file);
+          moduleCtx.signal.throwIfAborted();
           return { opened: true, fileId: result.fileId, path: result.path };
         }
         return { opened: false, fileId: result.fileId, path: result.path, reason: '未在当前工作区找到对应笔记' };
       } catch (error) {
+        if (moduleCtx.signal.aborted) return { opened: false, reason: '计划模块已停用' };
         const message = error instanceof Error ? error.message : String(error);
         store.report(message);
         return { opened: false, reason: message };

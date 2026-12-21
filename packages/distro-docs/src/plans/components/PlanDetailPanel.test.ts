@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
+import { createPinia } from 'pinia';
+import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
+import ReferenceConnections from '../../objects/components/ReferenceConnections.vue';
 import { createApp, h, nextTick, reactive } from 'vue';
 import type { App } from 'vue';
 import type { WorkspaceObject } from '@tano.page/protocol';
-import type { ObjectRecord } from '../../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import type { ReferenceContext } from '../../objects/content-references';
 const fixture = vi.hoisted(() => ({ store: null as unknown, plans: null as unknown }));
 vi.mock('@tano.page/workspace/stores/workspace', () => ({ useWorkspaceStore: () => fixture.store }));
@@ -36,6 +39,11 @@ function mountPanel(initial = record()) {
   const close = vi.fn(), openReference = vi.fn(), openRecord = vi.fn();
   root = document.createElement('div'); document.body.append(root);
   app = createApp(() => h(PlanDetailPanel, { record: initial, onClose: close, onOpenReference: openReference, onOpenRecord: openRecord }));
+  const pinia = createPinia();
+  app.use(pinia);
+  useWorkbenchContributions(pinia).register({ id: 'objects', contributions: {
+    regions: [{ id: 'reference-connections', component: ReferenceConnections }],
+  } });
   app.mount(root);
   return { store, plans, close, openReference, openRecord };
 }

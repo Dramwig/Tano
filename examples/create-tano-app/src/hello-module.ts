@@ -41,7 +41,7 @@ export async function bootAcmeWorkbench(pinia: Pinia) {
               flush: async () => ({ status: 'saved' as const }),
             },
           ],
-          tabViews: [{ id: 'view:hello', component: HelloView, home: true }],
+          views: [{ id: 'view:hello', component: HelloView, home: true }],
           commands: [
             {
               id: 'acme.ping',

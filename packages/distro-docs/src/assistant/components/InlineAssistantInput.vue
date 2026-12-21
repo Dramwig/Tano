@@ -121,6 +121,7 @@ const voiceBars = computed(() => {
   );
 });
 const activePlaceholder = computed(() => {
+  if (voice.state.value === 'requesting') return t('等待授权');
   if (voice.state.value === 'recording') return t('正在聆听，请说话…');
   if (voice.state.value === 'transcribing') return t('正在转录语音…');
   return props.placeholder;
@@ -289,7 +290,7 @@ onBeforeUnmount(() => {
               class="inline-assistant-voice-stop is-transcribing"
               :aria-label="t('取消语音输入')"
               aria-keyshortcuts="Escape"
-              :data-tooltip="t('正在转录语音…')"
+              :data-tooltip="voice.state.value === 'requesting' ? t('等待授权') : t('正在转录语音…')"
               data-tooltip-shortcut="Escape"
               @click="cancelVoice()"
             >

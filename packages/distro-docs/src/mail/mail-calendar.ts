@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { WorkspaceObject } from '@tano.page/protocol';
-import type { ObjectRecord } from '../objects/workspace-objects';
-import { parseCalendar } from '../plan-sync/ical';
-import { itemProperties } from '../plan-sync/types';
-import { hasEventTime } from '../plans/calendar';
+import type { ObjectRecord } from '@tano.page/protocol';
+import type { CalendarPort } from '@tano.page/protocol';
 import {
   formatMailAddressList,
   type MailCalendarInvite,
@@ -29,14 +27,13 @@ export function extractOrganizerEmail(rawIcs: string): string | null {
 
 export function parseInvitePreview(
   invite: MailCalendarInvite,
-  existingRecords: readonly ObjectRecord[],
+  calendar: Pick<CalendarPort, 'parse'> | undefined,
 ): ParsedInvitePreview {
   const organizerEmail = extractOrganizerEmail(invite.rawIcs);
   try {
-    const parsed = parseCalendar(invite.rawIcs, 'calendar');
-    const first = parsed.items[0]?.value;
+    const first = calendar?.parse(invite.rawIcs);
     if (first) {
-      const conflicts = findOverlappingEvents(existingRecords, first.start, first.end);
+      const conflicts = first.conflicts;
       return {
         summary: first.name || invite.summary,
         start: first.start,
@@ -58,29 +55,12 @@ export function parseInvitePreview(
   };
 }
 
-export function findOverlappingEvents(
-  records: readonly ObjectRecord[],
-  startIso?: string,
-  endIso?: string,
-): ObjectRecord[] {
-  if (!startIso || !endIso) return [];
-  const start = Date.parse(startIso);
-  const end = Date.parse(endIso);
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return [];
-  return records.filter((record) => {
-    if (record.object.archived || !hasEventTime(record)) return false;
-    const from = Date.parse(String(record.object.properties.start));
-    const to = Date.parse(String(record.object.properties.end));
-    return from < end && to > start;
-  });
-}
-
 export function buildEventDraftFromInvite(
   invite: MailCalendarInvite,
   detail: MailMessageDetail,
-  existingRecords: readonly ObjectRecord[],
+  calendar: Pick<CalendarPort, 'parse'> | undefined,
 ): Pick<WorkspaceObject, 'type' | 'name' | 'description' | 'archived' | 'properties'> {
-  const preview = parseInvitePreview(invite, existingRecords);
+  const preview = parseInvitePreview(invite, calendar);
   const sourceNote = [
     `来源邮件：${detail.summary.subject}`,
     `发件人：${formatMailAddressList(detail.summary.from)}`,
@@ -89,17 +69,8 @@ export function buildEventDraftFromInvite(
     .filter(Boolean)
     .join('\n');
   const description = [preview.description.trim(), sourceNote].filter(Boolean).join('\n\n').slice(0, 18_000);
-  const properties = itemProperties(
-    {
-      name: preview.summary,
-      description,
-      start: preview.start,
-      end: preview.end,
-      allDay: preview.allDay,
-      archived: false,
-    },
-    'calendar',
-  );
+  const properties = { start: preview.start, end: preview.end, allDay: preview.allDay,
+    checkable: false, completed: false };
   return {
     type: 'event',
     name: preview.summary.slice(0, 200),

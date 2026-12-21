@@ -6,9 +6,10 @@ import { t } from '@tano.page/workbench/i18n/i18n';
 import { useWorkbenchContributions, type FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions';
 import { loadingComponent } from '@tano.page/workbench/shell/loading-component';
 import { createDocumentOutlineProvider } from '@tano.page/workbench/ui-tree/providers/document-provider';
+import DocumentComments from '../components/review/DocumentComments.vue';
 import DocumentInspector from '../components/DocumentInspector.vue';
 import DocumentLoading from '../components/DocumentLoading.vue';
-import DocumentStatus from '../components/DocumentStatus.vue';
+import DocumentStatus from '@tano.page/workspace/documents/components/DocumentStatus.vue';
 import EmptyEditor from '../components/EmptyEditor.vue';
 import DocumentActionMenu from '../components/menus/DocumentActionMenu.vue';
 import { createDocumentFavicon } from '../document-favicon';
@@ -76,6 +77,7 @@ export const markdownEditorContribution: FactoryContributionDefinition = {
       matches: ({ document }) => !!document,
     }],
     regions: [
+      { id: 'document-comments', component: DocumentComments },
       { id: 'document-inspector', component: DocumentInspector },
       { id: 'document-loading', component: DocumentLoading },
       { id: 'empty-editor', component: EmptyEditor },
@@ -86,17 +88,18 @@ export const markdownEditorContribution: FactoryContributionDefinition = {
       { id: 'diff-dialog', component: DiffDialog },
       { id: 'document-history-panel', component: DocumentHistoryPanel },
     ],
-    viewToolbarItems: [
-      { id: 'markdown-reveal', get label() { return t('光标展开源码'); } },
-      { id: 'source-mode', get label() { return t('源码模式'); } },
-    ],
     viewStatusItems: [
       { id: 'document-status', component: DocumentStatus },
     ],
     viewActionItems: [
+      // Label-only entries name toggles rendered by the markdown editor tools.
+      { id: 'markdown-reveal', get label() { return t('光标展开源码'); }, matches: ({ document }) => !!document },
+      { id: 'source-mode', get label() { return t('源码模式'); }, matches: ({ document }) => !!document },
       {
         id: 'document-actions',
         component: DocumentActionMenu,
+        // Low-frequency overflow menu: sorts after the other view actions.
+        order: 100,
         matches: ({ document }) => !!document,
       },
     ],

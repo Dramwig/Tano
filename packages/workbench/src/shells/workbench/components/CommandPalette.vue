@@ -10,6 +10,8 @@ import { X } from 'lucide-vue-next';
 import { useWorkbenchStore, type CommandPaletteStorePort } from '../../../shell/contracts/workbench-store';
 import { shortcutLabel } from '../navigation/shortcuts';
 import { matchesCommand } from '../navigation/command-palette';
+import { activationSearch } from '../../../composition/discovery';
+import { resolveCompositionSession } from '../../../composition/session';
 import type { WorkbenchCommand } from '../navigation/command-palette';
 import { vUiNode } from '../../../ui-tree/vue';
 const props = defineProps<{
@@ -20,6 +22,7 @@ const store = useWorkbenchStore<CommandPaletteStorePort>();
 const dialog = ref<HTMLDialogElement>();
 const input = ref<HTMLInputElement>();
 const query = ref('');
+const composition = resolveCompositionSession();
 const selected = ref(-1);
 const before = document.activeElement as HTMLElement | null;
 const commands = computed(() => [
@@ -28,6 +31,7 @@ const commands = computed(() => [
     run: () => store.interactWithPlugin({ workspaceId: store.workspace!.id, pluginId: command.pluginId, instanceId: command.instanceId, kind: 'command', name: command.id,
       payload: { workspaceId: store.workspace!.id, fileId: store.active?.id } }) })),
   ...store.pluginViews.map(view => ({ id: view.key + ':open', label: t('打开{0}', [view.label]), source: view.pluginName, showSource: true, shortcut: '', run: () => store.openPluginView(view.pluginId, view.id) })),
+  ...activationSearch(composition, query.value),
 ].filter(command => matchesCommand(command, query.value)));
 watch(query, () => {
   selected.value = -1;

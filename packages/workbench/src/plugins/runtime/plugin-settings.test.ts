@@ -216,16 +216,15 @@ describe('P3 Plugin Settings Protocol & Host', () => {
     };
 
     host.sync(workspace, [currentInstallation]);
-    // Wait for async cache resolve
-    await new Promise((r) => setTimeout(r, 20));
-    expect(factoryCalls).toBe(1);
+    await vi.waitFor(() => expect(factoryCalls).toBe(1), { interval: 5 });
     onMessageFromWorker?.({ type: 'ready' });
 
     const callWorkerRpc = async (id: number, method: string, params: Record<string, unknown> = {}) => {
       const beforeLen = sentMessages.length;
       onMessageFromWorker?.({ type: 'call', id, method, params });
-      await new Promise((r) => setTimeout(r, 10));
-      return sentMessages.slice(beforeLen).find((m) => (m as { id?: number }).id === id) as {
+      const reply = () => sentMessages.slice(beforeLen).find((m) => (m as { id?: number }).id === id);
+      await vi.waitFor(() => expect(reply()).toBeDefined(), { interval: 5 });
+      return reply() as {
         result?: unknown;
         error?: string;
         code?: string;
@@ -255,8 +254,7 @@ describe('P3 Plugin Settings Protocol & Host', () => {
       rule: { ...currentInstallation.rule!, settings: { title: '面板更新' } },
     };
     host.sync(workspace, [updatedInstallation]);
-    await new Promise((r) => setTimeout(r, 20));
-    expect(factoryCalls).toBe(2); // Restarted for backward compatibility!
+    await vi.waitFor(() => expect(factoryCalls).toBe(2), { interval: 5 });
     onMessageFromWorker?.({ type: 'ready' });
     const afterRestartCtx = await callWorkerRpc(10, 'context');
     expect((afterRestartCtx?.result as { settings?: Record<string, unknown> })?.settings?.title).toBe(
@@ -276,7 +274,7 @@ describe('P3 Plugin Settings Protocol & Host', () => {
 
     // 5. Workspace without permission returns structured code 'settings_forbidden'
     host.sync(makeWorkspace({ readOnly: true, canManageSettings: false }), [secondUpdate]);
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(() => expect(factoryCalls).toBe(3), { interval: 5 });
     onMessageFromWorker?.({ type: 'ready' });
     const forbiddenRes = await callWorkerRpc(6, 'settings.set', { key: 'title', value: '拒绝' });
     expect(forbiddenRes?.code).toBe('settings_forbidden');

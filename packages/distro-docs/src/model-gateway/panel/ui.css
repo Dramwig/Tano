@@ -1,0 +1,9 @@
+body { margin:0; font:14px/1.6 system-ui,sans-serif; color:CanvasText; background:Canvas }
+main { max-width:780px; margin:auto; padding:32px 8% }
+header, article { display:flex; justify-content:space-between; align-items:center; gap:12px }
+h1 { font-size:24px; font-weight:600 }
+h2 { margin-top:28px; font-size:16px }
+footer { opacity:.68; margin-top:32px }
+button { cursor:pointer; border:1px solid #8886; padding:6px 18px; background:Canvas; color:CanvasText; border-radius:9px }
+article { padding:12px; border-bottom:1px solid #8884; overflow-wrap:anywhere }
+#status { background:#458b7e1a; border-radius:10px; padding:14px }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commentMentionEvents, emptyAgentInbox, parseCommentFile } from '@tano.page/protocol';
+import { commentMentionEvents, emptyAgentInbox, parseAgentInbox, parseCommentFile } from '@tano.page/protocol';
 import type { AgentInboxStorage, CommentFile, MentionEvent } from '@tano.page/protocol';
 import { AgentTaskQueue } from './inbox';
 
@@ -128,4 +128,111 @@ it('reads legacy mentions, preserves occurrence IDs and excludes generated repli
   expect(events[0].source.messageId).toBe('message-0001');
   file.threads[0].messages[0].mentions![1].id = '../invalid';
   expect(() => parseCommentFile(JSON.stringify(file), 'discussion', 'f00001')).toThrow();
+});
+
+it.each(['load', 'retry'])('never continues a claim after cancellation during %s', async stage => {
+  const f = fixture();
+  await f.queue.reconcile('workspace', source, [event('one')]);
+  const controller = new AbortController();
+  let loads = 0, writes = 0;
+  const queue = new AgentTaskQueue({
+    async load() {
+      loads++;
+      if (stage === 'load') controller.abort();
+      return structuredClone(f.state());
+    },
+    async compareExchange() {
+      writes++;
+      controller.abort();
+      return false;
+    },
+  });
+  await expect(queue.claim('workspace', 'owner', undefined, controller.signal))
+    .rejects.toMatchObject({ name: 'AbortError' });
+  expect(loads).toBe(1);
+  expect(writes).toBe(stage === 'load' ? 0 : 1);
+  expect(f.state().tasks[0].status).toBe('queued');
+});
+
+it.each(['reconcile', 'resume'])('drops a late %s load before CAS when the scan stops', async operation => {
+  const f = fixture();
+  await f.queue.reconcile('workspace', source, [event('original')]);
+  const task = (await f.queue.claim('workspace', 'owner'))!;
+  const result = await f.queue.recordResult('workspace', task.id, task.claim!.token, 'question', 'waiting');
+  await f.queue.settle('workspace', task.id, task.claim!.token, 'waiting');
+  const controller = new AbortController();
+  let writes = 0;
+  const queue = new AgentTaskQueue({
+    async load() {
+      controller.abort();
+      return structuredClone(f.state());
+    },
+    async compareExchange() { writes++; return true; },
+  });
+  const pending = operation === 'reconcile'
+    ? queue.reconcile('workspace', source, [], undefined, controller.signal)
+    : queue.resume('workspace', task.id, { messageId: 'reply', body: 'answer', threadId: 'thread-0001' },
+      result.messageId, controller.signal);
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  expect(writes).toBe(0);
+  expect(f.state().tasks[0].status).toBe('waiting');
+});
+
+it('recovers only expired reservations and fences the former owner before any execution', async () => {
+  const f = fixture();
+  await f.queue.reconcile('workspace', source, [event('reopen')]);
+  const first = (await f.queue.reserve('workspace', 'lost', 1000))!;
+  const second = new AgentTaskQueue(f.storage, () => 2000);
+  await expect(f.queue.recordResult('workspace', first.id, first.claim!.token, 'bad')).rejects.toThrow();
+  const recovered = (await second.reserve('workspace', 'next', 1000))!;
+  expect(recovered.id).toBe(first.id);
+  expect(recovered.claim!.token).not.toBe(first.claim!.token);
+  await expect(f.queue.beginExecution('workspace', first.id, first.claim!.token)).rejects.toThrow();
+  await second.beginExecution('workspace', recovered.id, recovered.claim!.token);
+  await expect(second.releaseUnstarted('workspace', recovered.id, recovered.claim!.token)).rejects.toThrow();
+  await expect(second.beginExecution('workspace', recovered.id, recovered.claim!.token)).rejects.toThrow();
+  f.advance(120000);
+  expect(await f.queue.reserve('workspace', 'third')).toBeUndefined();
+  expect(f.state().tasks[0].status).toBe('uncertain');
+});
+
+it('preserves explicit unstarted release for legacy claim callers without inferring it on expiry', async () => {
+  const f = fixture();
+  await f.queue.reconcile('workspace', source, [event('legacy')]);
+  const task = (await f.queue.claim('workspace', 'legacy'))!;
+  await f.queue.releaseUnstarted('workspace', task.id, task.claim!.token);
+  expect(f.state().tasks[0].status).toBe('queued');
+  await f.queue.claim('workspace', 'legacy', 1000);
+  f.advance(1001);
+  expect(await f.queue.reserve('workspace', 'new')).toBeUndefined();
+  expect(f.state().tasks[0].status).toBe('uncertain');
+});
+
+it('allows exactly one execution start across competing owners and rejects malformed phases', async () => {
+  const f = fixture();
+  await f.queue.reconcile('workspace', source, [event('event-0001')]);
+  const task = (await f.queue.reserve('workspace', 'runner'))!;
+  const malformed = structuredClone(f.state());
+  Object.assign(malformed.tasks[0].claim!, { executionPhase: 'unknown' });
+  expect(() => parseAgentInbox(malformed, 'workspace')).toThrow('任务格式无效');
+  const other = new AgentTaskQueue(f.storage, () => 1000);
+  const starts = await Promise.allSettled([f.queue, other].map(queue =>
+    queue.beginExecution('workspace', task.id, task.claim!.token)));
+  expect(starts.filter(item => item.status === 'fulfilled')).toHaveLength(1);
+  expect(parseAgentInbox(f.state(), 'workspace').tasks[0].claim?.executionPhase).toBe('started');
+});
+
+it('does not run after the lease expires while waiting for the begin receipt', async () => {
+  const f = fixture();
+  await f.queue.reconcile('workspace', source, [event('late')]);
+  const task = (await f.queue.reserve('workspace', 'first', 1000))!;
+  const save = f.storage.compareExchange;
+  f.storage.compareExchange = async (...args) => {
+    const committed = await save(...args);
+    f.advance(1001);
+    return committed;
+  };
+  await expect(f.queue.beginExecution('workspace', task.id, task.claim!.token)).rejects.toThrow('执行权已失效');
+  expect(await f.queue.reserve('workspace', 'second')).toBeUndefined();
+  expect(f.state().tasks[0].status).toBe('uncertain');
 });

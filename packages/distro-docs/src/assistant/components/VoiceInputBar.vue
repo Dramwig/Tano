@@ -51,9 +51,9 @@ const confirmShortcuts = computed(() => {
       <X :size="compact ? 14 : 16" />
     </button>
 
-    <div v-if="state === 'transcribing'" class="voice-input-status">
+    <div v-if="state === 'transcribing' || state === 'requesting'" class="voice-input-status">
       <LoaderCircle :size="14" class="spinning" aria-hidden="true" />
-      <span>{{ t('正在转录语音…') }}</span>
+      <span>{{ state === 'requesting' ? t('等待授权') : t('正在转录语音…') }}</span>
     </div>
 
     <div v-else class="voice-input-live">

@@ -3,8 +3,11 @@ import type { KernelInspection } from '@tano.page/kernel';
 import { distroEntryDomain, distroEntryEnabledByDefault, type DistroManifest } from './distro-manifest-schema';
 import type { DistroModuleProvenance, DistroProvenance } from './distro-overlay';
 import type { FactoryModuleInactiveReason, ListedFactoryModule } from './modules';
+import type { CompositionSession } from '../../composition/session';
+import type { CompositionSource } from './composition';
 
 export interface DescribedDistroModule {
+  readonly sources?: readonly CompositionSource[];
   readonly id: string;
   readonly name?: string;
   readonly groupId?: string;
@@ -26,6 +29,8 @@ export interface DescribedDistroModule {
 }
 
 export interface DescribedWorkbenchDistro {
+  readonly profile?: { readonly id: string; readonly name: string; readonly revision: number };
+  readonly selectedSuites?: readonly string[];
   readonly mode: 'live' | 'offline';
   readonly distro: {
     readonly id: string;
@@ -64,12 +69,15 @@ function buildRecoveryHint(item: ListedFactoryModule): string | undefined {
  * Contains zero credentials, executable code, or writable host objects.
  */
 export function describeWorkbenchDistro(input: {
+  readonly composition?: CompositionSession;
   readonly manifest: DistroManifest;
   readonly provenance: DistroProvenance;
   readonly runtimeModules?: readonly ListedFactoryModule[];
   readonly kernelInspection?: KernelInspection;
 }): DescribedWorkbenchDistro {
   const { manifest, provenance, runtimeModules, kernelInspection } = input;
+  const profile = input.composition?.revision;
+  const choices = input.composition?.preview(input.composition.selection);
   const live = Boolean(runtimeModules || kernelInspection);
   const runtimeById = new Map((runtimeModules ?? []).map((item) => [item.id, item]));
   const inspectedById = new Map(
@@ -82,6 +90,7 @@ export function describeWorkbenchDistro(input: {
       typeof req === 'string' ? req : req.name,
     );
     const base: DescribedDistroModule = {
+      ...(choices && { sources: choices.modules.find(m => m.id === entry.id)?.sources }),
       id: entry.id,
       ...(entry.name !== undefined ? { name: entry.name } : {}),
       ...(entry.groupId !== undefined ? { groupId: entry.groupId } : {}),
@@ -117,7 +126,20 @@ export function describeWorkbenchDistro(input: {
     });
   });
 
+  for (const choice of choices?.installations ?? []) {
+    const sources: CompositionSource[] = [{
+      kind: 'generated', digest: choice.digest, version: choice.version, enabled: choice.enabled,
+    }];
+    if (choice.preference !== undefined) sources.push({ kind: 'manual', enabled: choice.preference });
+    modules.push(Object.freeze({
+      id: choice.id, domain: 'sandboxed', origin: 'user', enabledByDefault: false,
+      sources, requires: [], provides: [], state: 'installed',
+      recoveryHint: '在种子工作台核对实际运行状态和授权',
+    }));
+  }
   return Object.freeze({
+    ...(profile && { profile: { id: profile.current.id, name: profile.current.name, revision: profile.document.revision } }),
+    ...(choices && { selectedSuites: choices.selection.suites }),
     mode: live ? 'live' : 'offline',
     distro: Object.freeze({
       id: manifest.id,

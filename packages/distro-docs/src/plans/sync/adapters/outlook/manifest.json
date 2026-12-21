@@ -1,0 +1,11 @@
+{
+  "id": "tano.plans-provider-outlook",
+  "version": "1.0.0",
+  "abi": 1,
+  "origin": "factory",
+  "domain": "sandboxed",
+  "requires": [],
+  "provides": [
+    "plans.provider.outlook"
+  ]
+}

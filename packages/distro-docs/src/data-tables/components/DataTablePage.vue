@@ -29,12 +29,13 @@ import { aggregateData, dataValueText } from '../data-tables';
 import { dataFieldIcons } from '../data-table-properties';
 import type { CommentAuthor } from '@tano.page/workspace/workspace/workspace-comments';
 import { useDataTablePage } from '../composables/use-data-table-page';
-import PreviewSkeleton from '../../files/components/PreviewSkeleton.vue';
+import PreviewSkeleton from '@tano.page/workspace/documents/components/PreviewSkeleton.vue';
 import DataTableCell from './DataTableCell.vue';
 import DataFieldMenu from './DataFieldMenu.vue';
 import DataFieldCreate from './DataFieldCreate.vue';
-import DocumentAppearance from '../../documents/components/menus/DocumentAppearance.vue';
-import DocumentComments from '../../documents/components/review/DocumentComments.vue';
+import DocumentAppearance from '@tano.page/workspace/documents/components/DocumentAppearance.vue';
+import { useOptionalRegion } from '@tano.page/workbench/shell/contributions/registry';
+const DocumentComments = useOptionalRegion('document-comments');
 import DocumentScrollbar from '@tano.page/workbench/documents/components/DocumentScrollbar.vue';
 import DataTableCardsView from './DataTableCardsView.vue';
 import DataTableChartView from './DataTableChartView.vue';
@@ -58,7 +59,7 @@ const emit = defineEmits<{ open: []; editLink: [] }>();
 const viewIcon = (type: string) =>
   type === 'cards' ? LayoutGrid : type === 'board' ? Columns3 : type === 'chart' ? ChartPie : Table2;
 
-const comments = ref<InstanceType<typeof DocumentComments>>();
+const comments = ref<{ showDiscussion(): void }>();
 
 const {
   document,
@@ -588,7 +589,7 @@ const {
                 @keydown.stop
                 @paste.stop
               >
-                <DocumentComments
+                <component :is="DocumentComments" v-if="DocumentComments"
                   :key="tableId"
                   ref="comments"
                   :workspace-id="store.workspace.id"

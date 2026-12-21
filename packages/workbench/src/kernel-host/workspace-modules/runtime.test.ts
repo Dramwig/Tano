@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   KERNEL_ABI_VERSION,
   createKernel,
@@ -159,36 +159,8 @@ function createHarness(options?: { approveDecision?: boolean }) {
   };
 }
 
-afterEach(() => vi.useRealTimers());
-
-async function resolveWithTimers<T>(promise: Promise<T>): Promise<T> {
-  let done = false;
-  let result!: T;
-  let failure: unknown;
-  let failed = false;
-  promise.then(
-    (value) => {
-      result = value;
-      done = true;
-    },
-    (error) => {
-      failure = error;
-      failed = true;
-      done = true;
-    },
-  );
-  for (let i = 0; i < 40 && !done; i++) {
-    await Promise.resolve();
-    await vi.advanceTimersByTimeAsync(250);
-  }
-  if (!done) throw new Error('Timed out waiting for async operation with fake timers');
-  if (failed) throw failure;
-  return result;
-}
-
 describe('WorkspaceModuleRuntime (M5 Workspace Trust)', () => {
   it('executes ZERO module code when cloning/opening an untrusted workspace, runs in sandboxed domain after approval, and invalidates immediately when module content changes', async () => {
-    vi.useFakeTimers();
     const harness = createHarness();
     await harness.bootHost();
 
@@ -225,7 +197,7 @@ describe('WorkspaceModuleRuntime (M5 Workspace Trust)', () => {
     expect(pendingEvents).toEqual([{ workspaceId: 'ws-alpha', ids: ['team.kpi'], invalidated: [] }]);
 
     // 2. User explicitly approves the module -> executes in sandboxed domain; trust stored ONLY in device-local storage, never in `.tano/` or global ModuleStore!
-    const approved = await resolveWithTimers(runtime.approveModule('team.kpi'));
+    const approved = await runtime.approveModule('team.kpi');
     expect(approved).toEqual({ ok: true });
     expect(harness.startSpy).toHaveBeenCalledTimes(1);
     expect(harness.approvals).toHaveLength(1);
@@ -247,7 +219,7 @@ describe('WorkspaceModuleRuntime (M5 Workspace Trust)', () => {
     expect(
       harness.kernel.inspect().modules.some((m) => m.manifest.id === 'team.kpi' && m.state === 'active'),
     ).toBe(false);
-    const snapReopen = await resolveWithTimers(runtime.syncWorkspace(fs.toWorkspace('ws-alpha')));
+    const snapReopen = await runtime.syncWorkspace(fs.toWorkspace('ws-alpha'));
     expect(snapReopen.modules[0]!.status).toBe('active');
     expect(harness.approvals).toHaveLength(1); // still 1 — no redundant modal
     expect(harness.startSpy).toHaveBeenCalledTimes(2);
@@ -282,7 +254,6 @@ describe('WorkspaceModuleRuntime (M5 Workspace Trust)', () => {
   });
 
   it('rejects workspace modules attempting trusted domain, factory origin, mismatched ID, or protected factory module ID', async () => {
-    vi.useFakeTimers();
     const harness = createHarness();
     await harness.bootHost();
 

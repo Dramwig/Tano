@@ -11,7 +11,7 @@ import { isPlanCompletionLocked } from '@tano.page/protocol';
 import { hasEventTime, isCheckableEvent, isEventCompleted, isEventOverdue, localDayKey } from '../../calendar';
 import type { CalendarDayEntry } from '../../calendar';
 import { planKey, planSourceLabel, sourcePlanKey } from '../../personal-plans';
-import type { ObjectRecord } from '../../../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 
 const props = defineProps<{
   id: string;

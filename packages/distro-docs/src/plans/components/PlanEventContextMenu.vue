@@ -8,7 +8,7 @@ import { t } from '@tano.page/workbench/i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Archive, CircleCheck, FileText, Pencil, RotateCcw } from 'lucide-vue-next';
 import { taskReview } from '@tano.page/protocol';
-import type { ObjectRecord } from '../../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { isCheckableEvent, isEventCompleted } from '../calendar';
 
 const props = defineProps<{

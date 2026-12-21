@@ -121,11 +121,12 @@ export function bindWorkbenchShellUiTree(deps: WorkbenchUiTreeHostDeps) {
     toggleWorkspaceMenu,
     createNewDocument: modals.createNewDocument,
     createNewFolder: () => modals.createNewEntry('folder'),
-    mailEnabled: () => !!contributions.get('tabViews', 'view:mail'),
-    assistantAvailable: () => !!contributions.get('sidebarItems', 'assistant')?.available,
-    showGraph: () => contributions.entries('headerItems').some(item => item.id === 'graph' && item.available !== false),
-    showPlan: () => contributions.entries('sidebarItems').some(item => item.id === 'events' && item.available !== false),
-    showPlugins: () => contributions.entries('sidebarItems').some(item => item.id === 'plugin-views' && item.available !== false),
+    mailEnabled: () => !!contributions.get('views', 'view:mail'),
+    assistantAvailable: () => !!contributions.get('navigation', 'assistant')?.available,
+    showGraph: () => contributions.entries('navigation').some(item => item.id === 'graph' && item.available !== false),
+    planAvailable: () => !!contributions.get('navigation', 'plan'),
+    showPlan: () => contributions.entries('navigation').some(item => item.id === 'events' && item.available !== false),
+    showPlugins: () => contributions.entries('navigation').some(item => item.id === 'plugin-views' && item.available !== false),
     getExtensionSidebarViews: () =>
       extensionViews
         .filter((v) => v.sidebar && store.workspaceSettings.showCollaborationViews)

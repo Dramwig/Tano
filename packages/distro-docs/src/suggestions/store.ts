@@ -6,23 +6,11 @@ import { applyCommentChange } from '@tano.page/workspace/workspace/workspace-com
 import type { CommentChange } from '@tano.page/workspace/workspace/workspace-comments';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
-import { projectSuggestions, proposalSuggestions, suggestEdit } from '../documents/document-suggestions';
+import { projectSuggestions, proposalSuggestions, suggestEdit } from '@tano.page/workspace/workspace/suggestions/projection';
 import { mergeSuggestions } from '@tano.page/workspace/workspace/workspace-suggestions';
 import type { SuggestionState } from '@tano.page/workspace/workspace/workspace-suggestions';
 
-interface Session {
-  scope: { id: string; path: string; epoch: number };
-  fileId: string;
-  state?: SuggestionState;
-  records: DocumentSuggestion[];
-  mode: boolean;
-  loading: boolean;
-  saving: boolean;
-  reviewing: boolean;
-  error: string;
-  previews: Record<string, AssistantPreview>;
-  viewVersion: number;
-}
+import type { Session } from '@tano.page/workspace/workspace/suggestions/review';
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 export const useSuggestionStore = defineStore('document-suggestions', () => {
   const workspace = useWorkspaceStore();

@@ -1,6 +1,6 @@
-import { nativeInvoke as invoke } from '@tano.page/workbench/platform/native-bridge';
+import { invokeHarness as invoke } from '../distro/native';
 import type { AssistantRequest } from '@tano.page/protocol';
-import { wrapUntrustedPluginData } from '../../plugins/runtime/assistant-bridge';
+import { wrapUntrustedPluginData } from '@tano.page/workbench/plugins/agent-tools/contracts';
 
 export const WEB_FETCH_TOOL_SCHEMA: NonNullable<AssistantRequest['tools']>[number] = {
   type: 'function',

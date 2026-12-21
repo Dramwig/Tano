@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { ObjectRecord } from '../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { expandRecurringPlans, isVirtualOccurrence } from './recurrence';
 import { planKey, sourcePlanKey } from './personal-plans';
 

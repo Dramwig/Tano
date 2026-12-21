@@ -6,7 +6,7 @@ import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { AutomationSubmissions } from '@tano.page/workbench/plugins/runtime/automation-submissions';
 import { pluginPermissionLabels as permissions } from '@tano.page/workbench/plugins/catalog/plugin-permissions';
-import { assistantHash } from '../../assistant/context/hash';
+import { assistantHash } from '@tano.page/protocol/plugin-data';
 import PluginAutomationWebhook from './PluginAutomationWebhook.vue';
 
 const runtime = useWorkbenchRuntime(), store = useWorkspaceStore(), provider = runtime.plugins?.automations;

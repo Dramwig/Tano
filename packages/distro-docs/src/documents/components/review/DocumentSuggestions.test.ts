@@ -11,6 +11,7 @@ import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import { createWorkspaceAssistantBridge } from '../../../assistant/context/workspace-bridge';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { provideSuggestionReview } from '@tano.page/workspace/workspace/suggestions/review';
 import { useSuggestionStore } from '../../../suggestions/store';
 import { demoFiles } from '@tano.page/workspace/workspace/demo/demo';
 import SourceEditor from '@tano.page/editor/source-editor';
@@ -36,6 +37,7 @@ async function mount(content = 'Hello world\n', source = false) {
   const file = workspace.workspace!.files.find(file => file.path === '建议测试.md')!;
   await workspace.openFileInNewTab(file);
   const suggestions = useSuggestionStore();
+  provideSuggestionReview(pinia, suggestions);
   const editor = ref<InstanceType<typeof MarkdownEditor>>();
   const sourceEditor = ref<InstanceType<typeof SourceEditor>>();
   root = document.createElement('div'); root.className = 'editor-scroll'; document.body.append(root);

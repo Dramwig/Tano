@@ -2,10 +2,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { BrowserPersonalPlans, PERSONAL_PLANS_KEY, planKey } from './personal-plans';
-import { loadObjects, saveObject } from '../objects/workspace-objects';
-import type { ObjectStorage } from '../objects/workspace-objects';
+import { loadObjects, saveObject } from '@tano.page/workspace/workspace/objects/workspace-objects';
+import type { ObjectStorage } from '@tano.page/protocol';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
+import { usePlanSyncStore } from './sync/store';
 import { usePlanStore } from './state/store';
 import { createWorkspaceObjectsRuntime } from '../objects/runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
@@ -26,7 +27,8 @@ beforeEach(() => {
   let queue = Promise.resolve<unknown>(undefined);
   vi.stubGlobal('navigator', {
     locks: {
-      request: (_name: string, run: () => unknown) => {
+      request: (_name: string, options: LockOptions | (() => unknown), callback?: () => unknown) => {
+        const run = typeof options === 'function' ? options : callback!;
         const task = queue.then(run, run);
         queue = task.catch(() => {});
         return task;
@@ -162,4 +164,76 @@ it('keeps the base object consistent with the file hash when an external edit fo
     '创建之后的外部修改',
   );
   workspace.dispose();
+});
+
+// A retained store reference must never reacquire an adapter on restart.
+it('retires queued personal writes before the browser lock callback and cannot restart timers', async () => {
+  const { plans } = stores();
+  await plans.refreshPersonal();
+  let unlock!: () => void;
+  const lock = new Promise<void>(resolve => { unlock = resolve; });
+  const waiting = vi.fn();
+  vi.stubGlobal('navigator', { locks: { request: (_name: string, options: LockOptions, fn: () => unknown) => {
+    waiting(options.signal); return lock.then(fn);
+  } } });
+  const first = plans.createPersonal(value('before'));
+  const second = plans.createPersonal(value('queued'));
+  await vi.waitFor(() => expect(waiting).toHaveBeenCalledOnce());
+  plans.dispose();
+  expect(waiting.mock.calls[0]![0].aborted).toBe(true);
+  unlock();
+  const outcomes = await Promise.allSettled([first, second]);
+  expect(outcomes.map(result => result.status)).toEqual(['rejected', 'rejected']);
+  expect(localStorage.getItem(PERSONAL_PLANS_KEY)).toBeNull();
+  expect(plans.personalWritable).toBe(false);
+  expect(() => plans.startBackground()).toThrow();
+});
+
+it('does not dispatch a create after retirement during ID reservation', async () => {
+  const adapter = new BrowserPersonalPlans();
+  const { plans } = stores(adapter);
+  const create = vi.spyOn(adapter, 'create');
+  vi.spyOn(adapter, 'reserveObjectId').mockImplementation(async () => {
+    plans.dispose();
+    return 'a00001';
+  });
+  const result = await Promise.allSettled([plans.createPersonal(value())]);
+  expect(create).not.toHaveBeenCalled();
+  expect(result[0].status).toBe('rejected');
+  expect(localStorage.getItem(PERSONAL_PLANS_KEY)).toBeNull();
+});
+
+it('stops stale workspace operations and a sync import waiting for the lock', async () => {
+  const { plans, workspace } = stores();
+  await workspace.openWorkspace();
+  const sync = usePlanSyncStore();
+  const create = vi.spyOn(workspace, 'createObject');
+  const id = workspace.workspace!.id;
+  // Distinct Web Lock names can run concurrently (sync and object persistence).
+  vi.stubGlobal('navigator', { locks: { request: (_name: string, options: LockOptions, run: () => unknown) => Promise.resolve().then(run) } });
+  const task = sync.importItems([{ id:'remote', version:'1', value: value() }], 'todo', 'workspace', id);
+  sync.dispose();
+  const result = await Promise.allSettled([task]);
+  expect(create).not.toHaveBeenCalled();
+  expect(result[0].status).toBe('rejected');
+  plans.dispose();
+  await expect(async () => plans.create(value(), 'workspace', id)).rejects.toThrow();
+  expect(create).not.toHaveBeenCalled();
+  expect(() => sync.openDialog()).toThrow();
+  workspace.dispose();
+});
+
+it('does not issue a retry or conflict copy after a late conditional write result', async () => {
+  const adapter = new BrowserPersonalPlans();
+  const { plans } = stores(adapter);
+  const record = await plans.createPersonal(value());
+  const create = vi.spyOn(adapter, 'create');
+  const write = vi.spyOn(adapter, 'write').mockImplementationOnce(async () => {
+    plans.dispose();
+    const content = JSON.stringify({ ...record.object, name: 'external' });
+    return { status: 'conflict', snapshot: { ...record.snapshot, content, hash: 'external' } };
+  });
+  await expect(plans.update(record, { ...record.object, name: 'local' })).rejects.toThrow('已停用');
+  expect(write).toHaveBeenCalledOnce();
+  expect(create).not.toHaveBeenCalled();
 });

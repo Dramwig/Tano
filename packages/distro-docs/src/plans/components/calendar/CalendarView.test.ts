@@ -5,7 +5,7 @@ import type { App } from 'vue';
 import type { CalendarViewMode } from '../../calendar';
 import { PLAN_DRAG_MIME } from '../../calendar-interaction';
 import { setCalendarPanMode } from '../../calendar-preferences';
-import type { ObjectRecord } from '../../../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import CalendarView from './CalendarView.vue';
 
 const planFixture = vi.hoisted(() => ({

@@ -124,11 +124,31 @@ export function createWorkspaceSyncArbitrator(): WorkspaceSyncArbitrator {
     }
   }
 
+  // A provider object can be re-used across activations. Capture the registration
+  // itself before dispatch so a retired result cannot claim a new session.
+  const registrations = new Map<SyncBackendKind, symbol>();
+  function guardRegistration(backend: SyncBackendCapability, id: string) {
+    const registration = registrations.get(backend.id);
+    return () => {
+      if (!registration || !backend.isAvailable(id) || registration !== registrations.get(backend.id)) {
+        throw new Error('同步后端或工作区已切换');
+      }
+    };
+  }
+
+  function updateOwner(id: string, backend: SyncBackendCapability, result: SyncBackendStatus) {
+    const owner = activeBackendId(id);
+    if (!result.error && !result.busy && (!owner || owner === backend.id)) observeActive(id, result.backend);
+  }
+
   function pickBackend(
     workspaceId: string,
     backendId?: SyncBackendKind,
   ): SyncBackendCapability | undefined {
-    if (backendId) return get(backendId);
+    if (backendId) {
+      const candidate = get(backendId);
+      return candidate?.isAvailable(workspaceId) ? candidate : undefined;
+    }
     const activeId = activeBackendId(workspaceId);
     if (activeId) {
       const active = get(activeId);
@@ -140,10 +160,13 @@ export function createWorkspaceSyncArbitrator(): WorkspaceSyncArbitrator {
   return {
     backends: computed(() => registered.value),
     register(backend) {
+      const registration = Symbol(backend.id);
+      registrations.set(backend.id, registration);
       const next = [...registered.value.filter((item) => item.id !== backend.id), backend];
       registered.value = next;
       return () => {
-        if (registered.value.includes(backend)) {
+        if (registrations.get(backend.id) === registration) {
+          registrations.delete(backend.id);
           registered.value = registered.value.filter((item) => item !== backend);
         }
       };
@@ -168,17 +191,21 @@ export function createWorkspaceSyncArbitrator(): WorkspaceSyncArbitrator {
         throw new Error(`同步后端 ${backendId} 当前不可用`);
       }
       assertExclusive(workspaceId, backendId);
+      const guard = guardRegistration(backend, workspaceId);
       const result = await backend.enable(workspaceId, config);
-      observeActive(workspaceId, result.backend);
+      guard();
+      updateOwner(workspaceId, backend, result);
       return result;
     },
     async disable(workspaceId, backendId) {
       const backend = get(backendId);
-      if (!backend) {
+      if (!backend || !backend.isAvailable(workspaceId)) {
         throw new Error(`同步后端 ${backendId} 当前不可用`);
       }
+      const guard = guardRegistration(backend, workspaceId);
       const result = await backend.disable(workspaceId);
-      observeActive(workspaceId, result.backend);
+      guard();
+      updateOwner(workspaceId, backend, result);
       return result;
     },
     async syncNow(workspaceId, backendId) {
@@ -187,21 +214,28 @@ export function createWorkspaceSyncArbitrator(): WorkspaceSyncArbitrator {
         throw new Error(`同步后端 ${backendId} 当前不可用`);
       }
       assertExclusive(workspaceId, backendId);
+      const guard = guardRegistration(backend, workspaceId);
       const result = await backend.syncNow(workspaceId);
-      observeActive(workspaceId, result.backend);
+      guard();
+      updateOwner(workspaceId, backend, result);
       return result;
     },
     async status(workspaceId, backendId) {
       const backend = pickBackend(workspaceId, backendId);
       if (!backend) return undefined;
+      const guard = guardRegistration(backend, workspaceId);
       const result = await backend.status(workspaceId);
-      observeActive(workspaceId, result.backend);
+      guard();
+      updateOwner(workspaceId, backend, result);
       return result;
     },
     async conflicts(workspaceId, backendId) {
       const backend = pickBackend(workspaceId, backendId);
       if (!backend) return [];
-      return backend.conflicts(workspaceId);
+      const guard = guardRegistration(backend, workspaceId);
+      const conflicts = await backend.conflicts(workspaceId);
+      guard();
+      return conflicts;
     },
     openPanel(workspaceId, backendId, tab) {
       const backend = pickBackend(workspaceId, backendId);

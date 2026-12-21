@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { resolveCompositionSession } from '@tano.page/workbench/distro/composition';
 import {
   EXECUTION_CAPABILITIES,
   buildExecutionAutpNodes,
@@ -11,13 +12,14 @@ import {
   type ExecutionController,
   type NativeExecutionInvoke,
 } from '@tano.page/execution';
+import { isTerminalExecutionState } from '@tano.page/protocol/execution';
 import type {
   ExecutionBackend,
   ExecutionJobRequest,
   ExecutionPlatform,
 } from '@tano.page/protocol/execution';
 import { isFeatureEnabled } from '@tano.page/workbench/features';
-import { nativeInvoke } from '@tano.page/workbench/platform/native-bridge';
+import { claimNativeActivation, hasNativeCommand, isNativeRuntime, nativeInvoke } from '@tano.page/workbench/platform/native-bridge';
 import type {
   TrustedAssistantToolOutcome,
   TrustedAssistantToolsProvider,
@@ -92,7 +94,7 @@ export const executionContribution: FactoryContributionDefinition = {
     EXECUTION_CAPABILITIES.backends,
     EXECUTION_CAPABILITIES.jobs,
   ],
-  create: ({ store }) => {
+  create: ({ store }, signal) => {
     if (!isFeatureEnabled('executionService')) return;
     let activeController: ExecutionController | undefined;
     let activeArtifacts: ReturnType<typeof createExecutionArtifactBridge> | undefined;
@@ -103,24 +105,21 @@ export const executionContribution: FactoryContributionDefinition = {
       () => Boolean(store?.workspace && !store.isDemo),
     );
 
-    // Expose setter hooks via WeakMap-free closure bound on activate below
-    (executionRuntimeBindings as WeakMap<object, (c?: ExecutionController, a?: ReturnType<typeof createExecutionArtifactBridge>) => void>).set(
-      provider,
-      (controller, artifacts) => {
-        activeController = controller;
-        activeArtifacts = artifacts;
-      },
-    );
-    latestProvider = provider;
+    if (signal) executionRuntimeBindings.set(signal, (controller, artifacts) => {
+      activeController = controller;
+      activeArtifacts = artifacts;
+    });
 
     return {
       agentTools: [provider],
     };
   },
-  activate: ({ store, native, mobile }, moduleCtx) => {
+  activate: ({ store, native, mobile, pinia }, moduleCtx) => {
     if (!isFeatureEnabled('executionService')) return;
     const platform = resolvePlatform(native, mobile);
+    const lifetime = new AbortController();
     const controller = createExecutionController({
+      signal: lifetime.signal,
       platform,
       async beforeSubmit(request, risk) {
         if (!moduleCtx) return { allow: true };
@@ -132,13 +131,17 @@ export const executionContribution: FactoryContributionDefinition = {
         return { allow: true };
       },
       onJobCompleted(job) {
+        if (lifetime.signal.aborted || moduleCtx?.signal?.aborted) return;
         moduleCtx?.emitCapabilityEvent(EXECUTION_CAPABILITIES.runtime, 'job-completed', job);
       },
     });
+    const untrack = resolveCompositionSession(pinia)?.trackWork('tano.execution', () =>
+      controller.listJobs().some(job => !isTerminalExecutionState(job.state)));
+    if (untrack) moduleCtx?.onDispose(untrack);
     const artifacts = createExecutionArtifactBridge();
 
-    const boundProvider = latestProvider;
-    const bind = boundProvider ? executionRuntimeBindings.get(boundProvider) : undefined;
+    const signal = moduleCtx?.signal;
+    const bind = signal ? executionRuntimeBindings.get(signal) : undefined;
     bind?.(controller, artifacts);
 
     const handle = {
@@ -169,18 +172,51 @@ export const executionContribution: FactoryContributionDefinition = {
       get: (jobId: string) => controller.getJob(jobId),
     });
 
-    let disposed = false;
     const unregisterNative: Array<() => void> = [];
+    let stopping: Promise<void> | undefined;
+    function retire() {
+      if (stopping) return stopping;
+      lifetime.abort();
+      if (signal) {
+        signal.removeEventListener('abort', withdraw);
+        executionRuntimeBindings.delete(signal);
+      }
+      bind?.(undefined, undefined);
+      stopping = controller.cancelAllActive('tano.execution deactivated').finally(() => {
+        for (const unregister of unregisterNative.reverse()) unregister();
+      });
+      return stopping;
+    }
+    const withdraw = () => { void retire().catch(() => { /* awaited by activation cleanup */ }); };
+    signal?.addEventListener('abort', withdraw, { once: true });
     if (native && !mobile) {
-      void listNativeExecutionBackends(nativeInvoke as NativeExecutionInvoke)
+      let invoke = nativeInvoke as NativeExecutionInvoke;
+      const setup = async () => {
+        if (moduleCtx && isNativeRuntime()) {
+          if (!await hasNativeCommand('execution_submit') || lifetime.signal.aborted || moduleCtx.signal.aborted) return [];
+          const lease = claimNativeActivation('tano.execution', () => {
+            if (lifetime.signal.aborted) return;
+            withdraw();
+            moduleCtx.reportFailure(new Error('执行服务原生授权失效'));
+            moduleCtx.requestDeactivation?.();
+          });
+          moduleCtx.onDispose(lease.release);
+          invoke = lease.invoke as NativeExecutionInvoke;
+          await lease.ready;
+        }
+        return listNativeExecutionBackends(invoke);
+      };
+      const ready = setup();
+      moduleCtx?.waitUntilReady?.(ready.then(() => {}));
+      void ready
         .then((descriptors) => {
-          if (disposed) return;
+          if (lifetime.signal.aborted) return;
           for (const descriptor of descriptors) {
             unregisterNative.push(
               controller.registerBackend(
                 createNativeExecutionBackend({
                   descriptor,
-                  invoke: nativeInvoke as NativeExecutionInvoke,
+                  invoke,
                   resolveWorkspaceRoot: () => store?.workspace?.path,
                 }),
               ),
@@ -192,17 +228,11 @@ export const executionContribution: FactoryContributionDefinition = {
         });
     }
 
-    return () => {
-      disposed = true;
-      for (const unregister of unregisterNative.reverse()) unregister();
-      void controller.cancelAllActive('tano.execution deactivated');
-      bind?.(undefined, undefined);
-    };
+    return retire;
   },
 };
 
 const executionRuntimeBindings = new WeakMap<
-  TrustedAssistantToolsProvider,
+  AbortSignal,
   (controller?: ExecutionController, artifacts?: ReturnType<typeof createExecutionArtifactBridge>) => void
 >();
-let latestProvider: TrustedAssistantToolsProvider | undefined;

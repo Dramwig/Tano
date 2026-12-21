@@ -246,7 +246,7 @@ export async function bootCsvViewerWorkbench(options: BootCsvWorkbenchOptions) {
         {
           id: 'csv.viewer',
           contributions: {
-            tabViews: [{ id: 'view:csv-viewer', component: CsvViewerComponent, home: true }],
+            views: [{ id: 'view:csv-viewer', component: CsvViewerComponent, home: true }],
             fileHandlers: [
               {
                 id: 'csv.viewer.handler',

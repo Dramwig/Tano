@@ -9,7 +9,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, w
 import { Bot, Copy, Save, ChevronDown, Eye, EyeOff, Gauge, LoaderCircle, MoreHorizontal, Pencil, Plus, Settings2, Trash2, TriangleAlert, Wifi } from 'lucide-vue-next';
 import type { AssistantConnection, AssistantExecutionTarget } from '@tano.page/protocol';
 import { mobile } from '@tano.page/workbench/platform/platform';
-import { useSshStore } from '../../../ssh/store';
+import { getActivePinia } from 'pinia';
+import { remoteHosts } from '../../distro/ports/remote-mcp';
+import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
 import { native } from '@tano.page/workspace/workspace/adapter';
 import { useAssistantStore, type AssistantConnectionCheck } from '../../store';
 import AssistantUsage from './AssistantUsage.vue';
@@ -310,9 +312,12 @@ watch(pendingDeletion, connection => {
   cancelDeletionButton.value?.focus();
 }, { flush: 'post' });
 
-const ssh = useSshStore();
+const pinia = getActivePinia();
+const registry = useWorkbenchContributions(pinia);
+const ssh = computed(() => registry.get('regions', 'settings-page-ssh') && remoteHosts(pinia));
+const hosts = computed(() => ssh.value?.allHosts() ?? []);
 const sshCliTargetAvailable = computed(
-  () => native && !mobile,
+  () => native && !mobile && !!ssh.value,
 );
 
 function executionTargetMode(target?: AssistantExecutionTarget): 'local' | 'remote-active-ssh' | 'remote-host' {
@@ -324,9 +329,9 @@ function setExecutionTargetMode(mode: string) {
   if (mode === 'remote-active-ssh') {
     draft.value.executionTarget = { mode: 'remote-active-ssh' };
   } else if (mode === 'remote-host') {
-    const first = ssh.allHosts[0]?.id ?? '';
+    const first = hosts.value[0]?.id ?? '';
     draft.value.executionTarget = { mode: 'remote-host', hostId: first };
-    if (!ssh.allHosts.length) void ssh.loadHosts();
+    if (!hosts.value.length) void ssh.value?.loadHosts();
   } else {
     draft.value.executionTarget = undefined;
   }
@@ -356,7 +361,7 @@ function editConnection(connection: AssistantConnection) {
     tools: connection.tools,
     maxOutputTokens: connection.maxOutputTokens,
   };
-  if (sshCliTargetAvailable.value && !ssh.allHosts.length) void ssh.loadHosts();
+  if (sshCliTargetAvailable.value && !hosts.value.length) void ssh.value?.loadHosts();
   resetSecret();
   error.value = '';
   notice.value = '';
@@ -724,7 +729,7 @@ onBeforeUnmount(() => {
                       @change="setExecutionTargetHost(($event.target as HTMLSelectElement).value)"
                     >
                       <option value="">{{ t('请选择服务器…') }}</option>
-                      <option v-for="host in ssh.allHosts" :key="host.id" :value="host.id">
+                      <option v-for="host in hosts" :key="host.id" :value="host.id">
                         {{ host.name }} ({{ host.username }}@{{ host.host }})
                       </option>
                     </select>

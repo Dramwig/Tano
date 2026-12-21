@@ -55,7 +55,7 @@ import {
 import { followContentHeight } from '../composer/height-tween';
 import { ComposerEditor, type ComposerEditorSegment } from '../composer/composer-editor';
 import { fileIconRegistry, fileIconRegistryKey } from '@tano.page/workbench/file-icons/registry';
-import { isTableTab, tableFileId } from '../../data-tables/data-tables';
+import { isTableTab, tableFileId } from '../context/data-tables';
 import { composerContextKind, mergeWelcomeStarters, welcomeHeading, welcomeStarters, type ActiveFileKind, type WelcomeStarter } from '../composer/welcome-starters';
 import { insertTranscriptAtCaret, useVoiceInput, useVoiceInputShortcuts } from '../composer/voice-input';
 import {
@@ -172,6 +172,7 @@ const isComposing = ref(false);
 // 未聚焦时只给一句简短邀请；点进输入框后再提示 @ / $ 触发符，避免静止态信息过载。
 const textareaFocused = ref(false);
 const composerPlaceholder = computed(() => {
+  if (voice.state.value === 'requesting') return t('等待授权');
   if (voice.state.value === 'recording') return t('正在聆听，请说话…');
   if (voice.state.value === 'transcribing') return t('正在转录语音…');
   if (assistant.pendingUserInput) return t('或直接输入并按 Enter 立即发送…');

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mock = vi.hoisted(() => ({
   isTauri: vi.fn(() => true),
@@ -25,6 +25,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn(), save: vi.fn() }));
 
 import {
   NATIVE_CAPABILITY_ABSENT_PREFIX,
+  claimNativeActivation,
   getNativeHostCapabilities,
   hasNativeCapability,
   hasNativeCommand,
@@ -75,5 +76,60 @@ describe('native-bridge capability absence handling (ADR 0003 W5)', () => {
     expect(await getNativeHostCapabilities()).toBeNull();
     expect(await nativeInvokeOptional('runtime_platform')).toEqual({ available: false });
     expect(isNativeCapabilityAbsentError('Command ssh_connect not found')).toBe(true);
+  });
+});
+
+describe('instance-bound native activations', () => {
+  const lease = { token: 'first', generation: 1, commands: ['read'], scope: 'device', ttlMs: 300_000 };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mock.invoke.mockReset();
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('renews only the same generation and never reuses a replacement handle', async () => {
+    mock.invoke.mockResolvedValueOnce(lease).mockResolvedValueOnce(17)
+      .mockResolvedValueOnce(lease).mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce({ ...lease, token: 'second', generation: 2 });
+    const first = claimNativeActivation('owner');
+    await first.ready;
+    expect(await first.invoke('read', { n: 1 })).toBe(17);
+    expect(mock.invoke).toHaveBeenLastCalledWith('read', { n: 1 }, { headers: { 'x-tano-activation': 'first' } });
+    await expect(first.invoke('write')).rejects.toThrow(NATIVE_CAPABILITY_ABSENT_PREFIX);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(mock.invoke).toHaveBeenLastCalledWith('host_renew_activation', { token: 'first' });
+    await first.release();
+    await first.release();
+    expect(mock.invoke).toHaveBeenCalledTimes(4);
+    const second = claimNativeActivation('owner');
+    await second.ready;
+    await expect(first.invoke('read')).rejects.toThrow(NATIVE_CAPABILITY_ABSENT_PREFIX);
+    await second.release();
+    expect(mock.invoke).toHaveBeenLastCalledWith('host_release_activation', { token: 'second' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('releases a late claim without dispatching queued calls', async () => {
+    let resolve!: (value: typeof lease) => void;
+    mock.invoke.mockReturnValueOnce(new Promise(r => { resolve = r; }));
+    const scope = claimNativeActivation('owner');
+    const queued = scope.invoke('read');
+    const stopped = scope.release();
+    resolve(lease);
+    await stopped;
+    await expect(queued).rejects.toThrow(NATIVE_CAPABILITY_ABSENT_PREFIX);
+    expect(mock.invoke).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('fails closed on unexpected generation change', async () => {
+    const lost = vi.fn();
+    mock.invoke.mockResolvedValueOnce(lease).mockResolvedValueOnce({ ...lease, generation: 2 });
+    const scope = claimNativeActivation('owner', lost);
+    await scope.ready;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(lost).toHaveBeenCalledOnce();
+    await expect(scope.invoke('read')).rejects.toThrow(NATIVE_CAPABILITY_ABSENT_PREFIX);
+    expect(mock.invoke).toHaveBeenLastCalledWith('host_release_activation', { token: 'first' });
   });
 });

@@ -5,7 +5,7 @@ import type { Pinia } from 'pinia';
 import { Download, FileInput, Info, Keyboard, LoaderCircle, PanelsTopLeft, ShieldCheck, SquareTerminal, TriangleAlert } from 'lucide-vue-next';
 import { checkPluginCompatibility, type PluginInputRuleDefinition, type PluginMode } from '@tano.page/protocol';
 import { inputRuleKey } from '@tano.page/editor/runtime';
-import { resolveEditorInputRulesRegistry } from '../../../documents/editor/input-rules';
+import { resolveEditorInputRulesRegistry } from '@tano.page/workbench/plugins/input-rules/registry';
 import { findDistroSandboxModule, tanoWorkbenchDistroManifest } from '../../../kernel-host/factory/distro-manifest';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { isFeatureEnabled } from '@tano.page/workbench/features';

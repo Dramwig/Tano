@@ -1,4 +1,4 @@
-import type { ActivePluginContextProvider } from '../../plugins/runtime/assistant-bridge';
+import type { ActivePluginContextProvider } from '@tano.page/workbench/plugins/agent-tools/contracts';
 
 export interface MentionTrigger {
   start: number;

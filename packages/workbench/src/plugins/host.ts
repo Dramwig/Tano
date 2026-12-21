@@ -288,7 +288,7 @@ export class PluginExecutionHost {
           this.providerListeners.delete(listener);
         };
       },
-      invoke: (callerModuleId, targetModuleId, serviceName, payload, timeoutMs) =>
+      invoke: (callerModuleId, targetModuleId, serviceName, payload, timeoutMs, signal) =>
         invokePluginServiceFromTrusted(
           this.dispatchRuntime,
           callerModuleId,
@@ -296,6 +296,7 @@ export class PluginExecutionHost {
           serviceName,
           payload,
           timeoutMs,
+          signal,
         ),
     });
     this.detachTrustedCapabilities = bridge.onTrustedCapabilitiesChanged(() => {

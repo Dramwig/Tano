@@ -5,18 +5,20 @@ const { window, document } = useWindowContext();
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { nativeInvoke as invoke } from '@tano.page/workbench/platform/native-bridge';
+import { workspaceInvoke as invoke } from '@tano.page/workspace/adapter';
 import { Bot, X, Terminal, RefreshCw, FileText, Copy, UploadCloud } from 'lucide-vue-next';
 import { workspaceAgentGuide, assistantRulesPath } from '@tano.page/protocol';
 import type { AgentChange, AgentChangeDetail, AgentSetup } from '@tano.page/protocol';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { sshClient } from '../../ssh/client';
+import { getActivePinia } from 'pinia';
+import { remoteMcp } from '../distro/ports/remote-mcp';
 import { native } from '@tano.page/workspace/workspace/adapter';
 import { mobile } from '@tano.page/workbench/platform/platform';
-import ChangeDiff from './proposals/ChangeDiff.vue';
+import ChangeDiff from '@tano.page/workbench/shell/components/diff/ChangeDiff.vue';
 const props = defineProps<{ workspaceId: string }>();
 const emit = defineEmits<{ close: [] }>();
 const workspace = useWorkspaceStore();
+const pinia = getActivePinia();
 const localMcp = native && !mobile && !workspace.isWeb;
 const tab = ref<'guide' | 'changes' | 'mcp'>('guide');
 const mcpMode = ref<'direct' | 'bridge'>('direct');
@@ -59,7 +61,7 @@ async function syncRemoteMcp() {
   error.value = '';
   notice.value = '';
   try {
-    const res = await sshClient.syncMcp(setup.value.hostId);
+    const res = await remoteMcp(pinia).syncMcp(setup.value.hostId);
     const refreshed = await invoke<AgentSetup>('agent_setup', { workspaceId: props.workspaceId });
     if (!disposed) {
       setup.value = refreshed;

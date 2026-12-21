@@ -19,10 +19,17 @@ export function confirmProfileChange(
   options?: TrustedDecisionOptions,
 ): Promise<boolean> {
   const { target, composition } = ticket;
-  const details: string[] = [];
+  const { home, modules } = composition.selection;
+  const details = [`${t('首页')}  ${home ?? t('自动选择')}`];
+  // A preference can change future suite membership without changing the
+  // current runtime. Installed packages have a separate, digest-bound notice.
+  const installed = new Set(composition.installations.map(item => item.id));
+  const manual = Object.keys(modules).filter(id => !installed.has(id));
 
   for (const [label, list] of [
     [t('套件'), composition.selection.suites],
+    [t('手动开'), manual.filter(id => modules[id])],
+    [t('手动关'), manual.filter(id => !modules[id])],
     [t('启用'), composition.enable],
     [t('停用'), composition.disable],
     [t('本机缺席'), [...composition.absentModules, ...composition.absentSuites]],

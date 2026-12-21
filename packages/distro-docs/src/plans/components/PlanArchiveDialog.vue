@@ -7,7 +7,7 @@ import { t } from '@tano.page/workbench/i18n/i18n';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Archive, CalendarDays, ListTodo, RotateCcw, Search, X } from 'lucide-vue-next';
 import { isPlanObject } from '@tano.page/protocol';
-import type { ObjectRecord } from '../../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { usePlanStore, type PlanScope } from '../state/store';
 import { eventDueDate, isCheckableEvent } from '../calendar';
 import { planKey, planSourceLabel } from '../personal-plans';

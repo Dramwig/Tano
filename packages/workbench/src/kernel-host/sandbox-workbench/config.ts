@@ -4,7 +4,7 @@ import { CalendarDays, ChartNoAxesColumn, Clock, FileText, LayoutDashboard, List
 
 export const sandboxViewsCapability = 'workbench.views';
 export const sandboxCommandsCapability = 'workbench.commands';
-export const sandboxWorkbenchCapabilities = [sandboxViewsCapability, sandboxCommandsCapability] as const;
+export const sandboxWorkbenchCapabilities = [sandboxViewsCapability, sandboxCommandsCapability, 'workbench.collections'] as const;
 export const viewIcons = { CalendarDays, ChartNoAxesColumn, Clock, FileText, LayoutDashboard, ListTodo, Sparkles, Timer };
 const maxId = 48;
 const maxLabel = 80;
@@ -27,6 +27,7 @@ function entriesSchema(key: string, maxItems: number, properties: Record<string,
 }
 
 export const viewConfigSchema = entriesSchema('views', 1, {
+  home: { type: 'boolean' },
   id: idSchema, label: labelSchema, icon: { type: 'string', enum: Object.keys(viewIcons) },
 }, ['id', 'label']);
 export const commandConfigSchema = entriesSchema('commands', maxCommands, {
@@ -34,6 +35,7 @@ export const commandConfigSchema = entriesSchema('commands', maxCommands, {
 }, ['id', 'title']);
 
 export interface SandboxView {
+  home?: boolean;
   id: string;
   label: string;
   icon?: keyof typeof viewIcons;
@@ -77,12 +79,13 @@ export function readView(config: CapabilityConfig, manifest: ModuleManifest): Sa
   if (manifest.surfaces?.includes('root')) throw new Error('添加工作台标签页时不能同时申请接管窗口。');
   const first = items(config, 'views', 1)[0];
   if (first === undefined) return undefined;
-  const entry = record(first, ['id', 'label', 'icon']);
+  const entry = record(first, ['id', 'label', 'icon', 'home']);
+  if (entry.home !== undefined && typeof entry.home !== 'boolean') throw new Error('首页标记须为布尔值。');
   const { icon } = entry;
   if (icon !== undefined && (typeof icon !== 'string' || !Object.hasOwn(viewIcons, icon))) {
     throw new Error('图标必须是能力说明中列出的 lucide 图标名称。');
   }
-  return { id: readId(entry.id), label: readLabel(entry.label), ...(typeof icon === 'string' && { icon: icon as keyof typeof viewIcons }) };
+  return { id: readId(entry.id), label: readLabel(entry.label), ...(entry.home === true && { home: true }), ...(typeof icon === 'string' && { icon: icon as keyof typeof viewIcons }) };
 }
 
 export function readCommands(config: CapabilityConfig): SandboxCommand[] {

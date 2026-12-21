@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { save } from '@tauri-apps/plugin-dialog';
 import { saveDocumentExport } from './native-document-export';
 
-vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), isTauri: () => true }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ save: vi.fn() }));
 beforeEach(() => { vi.resetAllMocks(); });
 

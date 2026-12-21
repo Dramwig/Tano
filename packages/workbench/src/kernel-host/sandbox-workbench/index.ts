@@ -4,11 +4,13 @@ import type {
 } from '@tano.page/kernel';
 import type { FactoryContributionContext, WorkbenchContributionRegistry } from '../../shell/contributions';
 import { defineComponent, h, watch } from 'vue';
+import { attachScopedContributionHandle } from '../factory/modules';
 import {
   readCommands, readView, sandboxCommandsCapability, sandboxViewId, sandboxViewsCapability,
   sandboxWorkbenchCapabilities, validateWorkbenchConfig, viewIcons, viewConfigSchema, commandConfigSchema,
 } from './config';
 import { createOverlayLayout, createViewOverlay } from './overlay';
+import { provideCollections } from './collections';
 
 interface SandboxRuntime {
   owner: string;
@@ -87,6 +89,7 @@ export function createSandboxWorkbench(doc: Document) {
   }
 
   function provide(ctx: ModuleContext, registry: WorkbenchContributionRegistry, store: FactoryContributionContext['store']) {
+    provideCollections(ctx);
     workspace = store;
     const stop = watch(() => store.workspace?.id ?? null, id => {
       for (const runtime of runtimes.values()) {
@@ -95,7 +98,7 @@ export function createSandboxWorkbench(doc: Document) {
     });
     ctx.onDispose(() => { stop(); workspace = undefined; });
 
-    ctx.provide(sandboxViewsCapability, {
+    ctx.provide(sandboxViewsCapability, attachScopedContributionHandle({
       open(caller: CapabilityCaller, id: unknown) {
         const runtime = running(caller);
         const tabId = typeof id === 'string' ? sandboxViewId(runtime.owner, id) : '';
@@ -105,7 +108,7 @@ export function createSandboxWorkbench(doc: Document) {
         store.openViewTab(tabId);
         return { ok: true };
       },
-    }, {
+    }, registry, 'views'), {
       writes: ['open'], contextual: ['open'],
       documentation: { description: '添加一个工作台标签页。提供 UI 文件，不与窗口接管一起申请。', configSchema: viewConfigSchema },
       binding: {
@@ -135,11 +138,13 @@ export function createSandboxWorkbench(doc: Document) {
           const withdraw = registry.register({
             id: `sandbox-workbench-views:${owner}`,
             contributions: {
-              tabViews: [{
-                id: tabId, component: layout.anchor(tabId),
+              views: [{
+                id: tabId, component: layout.anchor(tabId), ...(view.home && { home: true }),
                 tab: { label, icon: Icon, scope: 'account', detachable: false, detachBlockedMessage: '沙箱标签页暂不能移动到辅助窗口。' },
               }],
-              sidebarItems: [{ id: tabId, label: openLabel, component: SidebarButton, workspaceIcon: Icon, open }],
+              navigation: [{
+                id: tabId, label: openLabel, component: SidebarButton, workspaceIcon: Icon, open,
+              }],
               commands: [{ id: `sandbox.open.${owner}.${id}`, label: openLabel, category: '沙箱模块', run: open }],
             },
           }, true);
@@ -153,7 +158,7 @@ export function createSandboxWorkbench(doc: Document) {
             runtime.view?.activate(false);
             await withdraw();
             if (activeViews.get(tabId) !== runtime) return;
-            if (previous && !previous.closed && registry.get('tabViews', tabId)) {
+            if (previous && !previous.closed && registry.get('views', tabId)) {
               activeViews.set(tabId, previous);
               previous.view?.activate(true);
             } else {
@@ -164,7 +169,7 @@ export function createSandboxWorkbench(doc: Document) {
         },
       },
     });
-    ctx.provide(sandboxCommandsCapability, {}, {
+    ctx.provide(sandboxCommandsCapability, attachScopedContributionHandle({}, registry, 'commands'), {
       documentation: { description: '添加命令面板命令。命令执行时向 Worker 发送 command 事件。', configSchema: commandConfigSchema },
       binding: {
         validate(config) { return validateWorkbenchConfig(sandboxCommandsCapability, () => readCommands(config)); },

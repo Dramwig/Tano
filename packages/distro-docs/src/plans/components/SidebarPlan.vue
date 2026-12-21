@@ -12,7 +12,7 @@ import {
   ListTodo,
   UserRound,
 } from 'lucide-vue-next';
-import type { ObjectRecord } from '../../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import {
   isCheckableEvent,
   isEventCompleted,
@@ -29,9 +29,9 @@ import { planKey, sourcePlanKey } from '../personal-plans';
 import { isVirtualOccurrence } from '../recurrence';
 import PlanEventList from './PlanEventList.vue';
 import { createPlanListMotion } from './plan-list-motion';
-import { usePlanSyncStore } from '../../plan-sync/store';
-import { connectionColorCss, defaultConnectionColor } from '../../plan-sync/types';
-import type { SyncKind } from '../../plan-sync/types';
+import { usePlanSyncStore } from '../sync/store';
+import { connectionColorCss, defaultConnectionColor } from '../sync/types';
+import type { SyncKind } from '../sync/types';
 import CalendarQuickCreateDialog from './calendar/CalendarQuickCreateDialog.vue';
 import type { QuickCreateDraft } from './calendar/CalendarQuickCreateDialog.vue';
 import { writePlanDate } from '../plan-date';

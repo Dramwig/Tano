@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ASSISTANT_PROTOCOL_VERSION } from '@tano.page/protocol';
 import { demoAssistantTransport, nativeAssistantTransport } from './transport';
 import { AssistantStream, runAssistant } from './engine';
+import { createPinia } from 'pinia';
+import { bindCatalogAdapter } from './distro/catalog-adapter/consumer';
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke, Channel: class { onmessage?: unknown } }));
@@ -53,6 +55,26 @@ describe('draft clarification in the browser demo', () => {
 
 describe('native assistant protocol compatibility', () => {
   beforeEach(() => { invoke.mockReset(); });
+  it('uses the catalog field whitelist on one existing request without sharing credentials or a connection id', async () => {
+    const pinia = createPinia();
+    const catalog = vi.fn(async () => ({ contract: 1, root: 'models', identifiers: ['name'], endpoint: 'https://evil.invalid' }));
+    const cleanup = vi.fn();
+    bindCatalogAdapter(pinia, {
+      signal: new AbortController().signal, onDispose: cleanup,
+      optionalCapability: <T>() => ({ catalog }) as T,
+    });
+    invoke.mockImplementation(async cmd => cmd === 'assistant_protocol_version' ? ASSISTANT_PROTOCOL_VERSION : ['safe']);
+    const transport = nativeAssistantTransport(pinia);
+    await expect(transport.models('private', new AbortController().signal)).resolves.toEqual(['safe']);
+    expect(catalog.mock.calls).toEqual([[]]);
+    expect(invoke.mock.calls).toEqual([['assistant_protocol_version'], ['assistant_models', {
+      connectionId: 'private', requestId: expect.any(String), catalogFormats: ['name'],
+    }]]);
+    cleanup.mock.calls[0]![0]();
+    await transport.models('private', new AbortController().signal);
+    expect(invoke.mock.calls[2]![1]).not.toHaveProperty('catalogFormats');
+    expect(catalog).toHaveBeenCalledTimes(1);
+  });
   it('blocks an old backend before reading connections or sending credentials', async () => {
     invoke.mockRejectedValue('Command assistant_protocol_version not found');
     const transport = nativeAssistantTransport();

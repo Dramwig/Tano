@@ -1,6 +1,6 @@
 import { isActionableTask, isPlanCompleted, parseTaskRepeat } from '@tano.page/protocol';
 import type { WorkspaceObject } from '@tano.page/protocol';
-import type { ObjectRecord } from '../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import type { PlanScope } from './state/store';
 
 const STRIPPED_KEYS = [

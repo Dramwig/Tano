@@ -44,7 +44,7 @@ const sampleProfileTicket = {
     document: { revision: 3 },
   },
   composition: {
-    selection: { suites: ['docs'] },
+    selection: { suites: ['docs'], home: 'view:future', modules: { 'future.on': true, 'future.off': false } },
     enable: ['tano.plans'],
     disable: [],
     absentModules: [],
@@ -185,7 +185,11 @@ describe('TrustedMinimalSurface (ADR 0007 S4 / P2)', () => {
 
       // 1. Composition change (user)
       const compUser = surface.approval.presentProfileApproval(sampleProfileTicket, '启用计划模块', false);
-      expect(approveActiveDialog().textContent).toContain('确认组合变更');
+      const profileText = approveActiveDialog().textContent;
+      expect(profileText).toContain('确认组合变更');
+      expect(profileText).toContain('首页  view:future');
+      expect(profileText).toContain('手动开  future.on');
+      expect(profileText).toContain('手动关  future.off');
       await expect(compUser).resolves.toBe(true);
 
       // 2. Agent composition proposal

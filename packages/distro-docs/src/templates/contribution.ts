@@ -10,7 +10,7 @@ import type {
 } from '@tano.page/workbench/shell/contributions/types';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import type { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { documentStarter, templateStarterBody } from '../documents/document-starters';
+import { documentStarter, templateStarterBody } from './document-starters';
 import TemplateThumbnail from './components/TemplateThumbnail.vue';
 import {
   filterTemplates,

@@ -10,7 +10,7 @@ interface ViewOverlay {
 
 /** The sandbox iframe stays in this host. Only its geometry follows the Vue pane. */
 export function createViewOverlay(doc: Document, id: string, title: string, activePaneId: () => string) {
-  const shell = doc.querySelector<HTMLElement>('#app .app-shell');
+  const shell = doc.querySelector<HTMLElement>('#app .app-shell') ?? doc.querySelector<HTMLElement>('#app [data-sandbox-parking]');
   if (!shell) throw new Error('找不到工作台界面');
   const element = doc.createElement('div');
   element.dataset.sandboxTabOverlay = id;

@@ -61,6 +61,7 @@ export function subscribeBackgroundRefresh(refresh: () => void | Promise<unknown
   subscribers.add(run);
   if (subscribers.size === 1) clock.start();
   return () => {
+    if (!active) return;
     active = false;
     subscribers.delete(run);
     if (!subscribers.size) { clock.stop(); clocks.delete(targetWindow); }

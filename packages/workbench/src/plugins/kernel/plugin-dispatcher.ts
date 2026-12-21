@@ -108,16 +108,14 @@ export async function invokePluginCrossService(
   serviceName: string,
   payload: PluginJson,
 ): Promise<unknown> {
-  let target = runtime.getSession(targetId);
+  const target = runtime.getSession(targetId);
   if (!target) throw new Error(`服务提供方插件 ${targetId} 未启用或未授权`);
   if (target.state.status === 'idle' || target.state.status === 'loading') {
     await runtime.ensureActivated(targetId);
     runtime.assertSession(callerSession);
-    target = runtime.getSession(targetId);
-    if (!target || target.state.status !== 'running') {
-      throw new Error(`服务提供方插件 ${targetId} 激活失败`);
-    }
+    runtime.assertSession(target);
   }
+  if (target.state.status !== 'running') throw new Error(`服务提供方插件 ${targetId} 激活失败`);
   if (target.inFlightInvocations >= 32) throw new Error('目标插件服务请求过多，请稍后重试');
   target.serviceCallDepth = Math.max(target.serviceCallDepth, callerSession.serviceCallDepth + 1);
   try {
@@ -142,8 +140,10 @@ export async function invokePluginServiceFromTrusted(
   serviceName: string,
   payload: PluginJson,
   timeoutMs = 15000,
+  signal?: AbortSignal,
 ): Promise<unknown> {
-  let target = runtime.getSession(targetId);
+  signal?.throwIfAborted();
+  const target = runtime.getSession(targetId);
   if (!target || target.state.status === 'blocked' || target.state.status === 'error') {
     throw new Error(`服务提供方插件 ${targetId} 未启用或未授权`);
   }
@@ -156,12 +156,11 @@ export async function invokePluginServiceFromTrusted(
   }
   if (target.state.status === 'idle' || target.state.status === 'loading') {
     await runtime.ensureActivated(targetId);
-    target = runtime.getSession(targetId);
-    if (!target || target.state.status !== 'running') {
-      throw new Error(`服务提供方插件 ${targetId} 激活失败`);
-    }
+    runtime.assertSession(target);
   }
+  if (target.state.status !== 'running') throw new Error(`服务提供方插件 ${targetId} 激活失败`);
   if (target.inFlightInvocations >= 32) throw new Error('目标插件服务请求过多，请稍后重试');
+  signal?.throwIfAborted();
   const raw = await callPluginKernelDispatch(
     runtime,
     target,
@@ -171,6 +170,8 @@ export async function invokePluginServiceFromTrusted(
     timeoutMs,
     { timeoutMessage: `跨执行域服务 ${targetId}.${serviceName} 调用超时` },
   );
+  signal?.throwIfAborted();
+  runtime.assertSession(target);
   const result = parsePluginJson(raw ?? null, 64 * 1024);
   if (serviceDef.returns) {
     validateAgainstPluginJsonSchema(result, serviceDef.returns);
@@ -186,15 +187,15 @@ export async function invokePluginCommandOrMessage(
   payload?: unknown,
   instanceId?: string,
 ): Promise<void> {
-  let session = runtime.getSession(pluginId);
+  const session = runtime.getSession(pluginId);
   if (!session) throw new Error('插件尚未运行');
   if (instanceId && session.state.instanceId !== instanceId) {
     throw new Error('插件运行版本已变化，请重新打开界面');
   }
   if ((session.state.status === 'idle' || session.state.status === 'loading') && kind !== 'diagnostic') {
     await runtime.ensureActivated(pluginId);
-    session = runtime.getSession(pluginId);
-    if (!session || (instanceId && session.state.instanceId !== instanceId)) {
+    runtime.assertSession(session);
+    if (instanceId && session.state.instanceId !== instanceId) {
       throw new Error('插件运行版本已变化，请重新打开界面');
     }
   }
@@ -238,15 +239,14 @@ export async function invokePluginAssistantTool(
   args: Record<string, unknown>,
   context: { workspaceId: string; activeFileId?: string },
 ): Promise<PluginJson> {
-  let session = runtime.getSession(pluginId);
+  const session = runtime.getSession(pluginId);
   if (!session) throw new Error('插件尚未运行');
   const definition = session.manifest.assistantTools?.find((item) => item.name === toolName);
   if (!definition) throw new Error('助手工具没有在插件清单中声明');
   validateAgainstPluginJsonSchema(args, definition.parameters);
   if (session.state.status === 'idle' || session.state.status === 'loading') {
     await runtime.ensureActivated(pluginId);
-    session = runtime.getSession(pluginId);
-    if (!session) throw new Error('插件运行实例已失效');
+    runtime.assertSession(session);
   }
   if (session.state.status !== 'running') throw new Error(session.state.message || '插件尚未运行');
   if (definition.effect === 'write' && !runtime.hasKernelCapability(pluginId, TANO_WORKSPACE_WRITE_EFFECT_CAPABILITY)) {
@@ -271,14 +271,13 @@ export async function queryPluginAssistantContext(
   query: string,
   context: { workspaceId: string; activeFileId?: string },
 ): Promise<{ title: string; content: string; metadata?: PluginJson }> {
-  let session = runtime.getSession(pluginId);
+  const session = runtime.getSession(pluginId);
   if (!session) throw new Error('插件尚未运行');
   const definition = session.manifest.assistantContextProviders?.find((item) => item.id === providerId);
   if (!definition) throw new Error('助手上下文提供者没有在插件清单中声明');
   if (session.state.status === 'idle' || session.state.status === 'loading') {
     await runtime.ensureActivated(pluginId);
-    session = runtime.getSession(pluginId);
-    if (!session) throw new Error('插件运行实例已失效');
+    runtime.assertSession(session);
   }
   if (session.state.status !== 'running') throw new Error(session.state.message || '插件尚未运行');
   const raw = await callPluginKernelDispatch(

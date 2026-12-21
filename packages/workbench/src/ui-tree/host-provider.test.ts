@@ -169,6 +169,270 @@ describe('WorkbenchUiTreeHost & shell provider (AUTP)', () => {
     unregister();
   });
 
+  it('does not redirect an earlier short ref when a second client drills into a sibling', async () => {
+    const { host } = createFixtureHost();
+    const first = await host.inspect({ nodeId: 'tab:doc-1', format: 'json' });
+    const next = await host.inspect({ nodeId: 'tab:doc-2', format: 'json' });
+    expect(next.revision).toBe(first.revision);
+    const result = await host.act({
+      nodeId: first.root!.ref!, action: 'toggle_source_mode', expectedRevision: first.revision,
+    }, { access: 'review' });
+    expect(result.ok).toBe(true);
+    expect(result.nodeId).toBe('tab:doc-1');
+    expect(result.diff?.updatedIds).not.toContain('tab:doc-2');
+    expect(next.root?.ref).not.toBe(first.root?.ref);
+  });
+
+  it('keeps query, lazy expansion, shallow views and direct inspection on the same ref mapping', async () => {
+    const { host } = createFixtureHost();
+    const remove = host.registerProvider({
+      id: 'outline', mountNodeId: 'tab:doc-1',
+      provideChildren: () => [{ id: 'tab:doc-1:h', kind: 'heading', label: '当前标题' }],
+    });
+    const found = await host.query({ kind: 'heading', labelContains: '当前标题' });
+    const ref = found.matches[0].ref!;
+    await host.inspect({ depth: 0 });
+    const byRef = await host.inspect({ nodeId: ref, format: 'json' });
+    expect(byRef.root?.id).toBe('tab:doc-1:h');
+    expect(byRef.root?.ref).toBe(ref);
+    const direct = await host.inspect({ nodeId: 'tab:doc-1:h', format: 'json' });
+    expect(direct.root?.ref).toBe(ref);
+    expect(direct.revision).toBe(found.revision);
+    remove();
+    const action = await host.act({ nodeId: ref, action: 'activate', expectedRevision: found.revision }, { access: 'review' });
+    expect(action.code).toBe('stale_revision');
+  });
+
+  it('drops capture and visual results when the UI revision changes without replacing the handler', async () => {
+    const { host } = createFixtureHost();
+    host.setCaptureHandler(async () => {
+      await Promise.resolve();
+      host.bumpRevision();
+      return { mime: 'image/png', base64: 'obsolete', width: 1, height: 1 };
+    });
+    host.setVisualStateProvider(async () => {
+      await Promise.resolve();
+      host.bumpRevision();
+      return { label: 'obsolete' };
+    });
+    const first = await host.inspect({ nodeId: 'tab:doc-1', format: 'json' });
+    const image = await host.capture({ nodeId: first.root!.ref!, expectedRevision: first.revision });
+    const state = await host.visualState({ nodeId: 'tab:doc-1' });
+    expect([image.code, state.code]).toEqual(['stale_revision', 'stale_revision']);
+    expect(image.base64).toBeUndefined();
+    expect(state.data).toBeUndefined();
+  });
+
+  it('refreshes a lazy query once on a concurrent revision change, then fails closed under churn', async () => {
+    const { host } = createFixtureHost();
+    let reads = 0;
+    host.registerProvider({
+      id: 'changing', mountNodeId: 'tab:doc-1',
+      async provideChildren() {
+        const step = ++reads;
+        await Promise.resolve();
+        if (step !== 2) host.bumpRevision();
+        return [{ id: 'tab:doc-1:lazy', kind: 'heading' as const, label: 'read-' + step }];
+      },
+    });
+    const query = await host.query({ kind: 'heading' });
+    expect(query.matches.map(m => m.label)).toEqual(['read-2']);
+    expect(query.revision).toBe(host.getRevision());
+    await expect(host.inspect({ nodeId: 'tab:doc-1', format: 'json' })).rejects.toMatchObject({ code: 'stale_revision' });
+    expect(reads).toBe(4);
+  });
+
+  it('does not stamp a pending base tree with a newer revision or retry an operation', async () => {
+    let builds = 0;
+    let change = true;
+    const executeAction = vi.fn();
+    const host = new WorkbenchUiTreeHost({
+      buildRoot() {
+        const label = 'build-' + ++builds;
+        if (change) {
+          change = false;
+          queueMicrotask(() => host.bumpRevision());
+        }
+        return { root: { id: 'base', kind: 'button', label,
+          actions: [{ name: 'activate', description: '选择', risk: 'reversible' }] } };
+      },
+      executeAction,
+    });
+    const snapshot = await host.inspect({ format: 'json' });
+    expect(snapshot.root?.label).toBe('build-2');
+    expect(snapshot.revision).toBe(host.getRevision());
+    change = true;
+    const result = await host.act({ nodeId: 'base', action: 'activate' }, { access: 'review' });
+    expect(result.code).toBe('stale_revision');
+    expect(executeAction).not.toHaveBeenCalled();
+    expect(builds).toBe(3);
+  });
+
+  it('expires refs before recycling their bounded namespace and signals a truncated upstream index', async () => {
+    const { host } = createFixtureHost();
+    let batch = 0;
+    host.registerProvider({
+      id: 'long-list', mountNodeId: 'tab:doc-1',
+      provideChildren: () => Array.from({ length: 510 }, (_, index) => ({
+        id: 'tab:doc-1:item-' + batch + '-' + index,
+        kind: 'heading' as const, label: 'entry-' + index,
+      })),
+    });
+    const first = await host.query({ labelContains: 'entry-0' });
+    expect(first.matches.length).toBe(1);
+    expect(first.truncated).toBe(true);
+    batch++;
+    const second = await host.query({ labelContains: 'entry-0' });
+    expect(second.matches[0].ref).not.toBe(first.matches[0].ref);
+    batch++;
+    const third = await host.query({ labelContains: 'entry-0' });
+    expect(third.revision).toBeGreaterThan(first.revision);
+    const old = await host.visualState({ nodeId: first.matches[0].ref, expectedRevision: first.revision });
+    expect(old.code).toBe('stale_revision');
+  });
+
+  it('discards children returned after provider withdrawal, including pending errors', async () => {
+    for (const fail of [false, true]) {
+      const { host } = createFixtureHost();
+      const remove = host.registerProvider({
+        id: 'outline', mountNodeId: 'tab:doc-1',
+        async provideChildren() {
+          await Promise.resolve();
+          remove();
+          if (fail) throw new Error('retired-provider');
+          return [{ id: 'tab:doc-1:retired-provider', kind: 'heading' as const, label: 'old' }];
+        },
+      });
+      const view = await host.inspect({ nodeId: 'tab:doc-1', format: 'json' });
+      expect(JSON.stringify(view.root)).not.toContain('retired-provider');
+    }
+  });
+
+  it('never dispatches an action inspected on a retired provider to its replacement', async () => {
+    const { host } = createFixtureHost();
+    const route = { id: 'outline', mountNodeId: 'tab:doc-1' };
+    const executeAction = vi.fn();
+    const children = () => [{ id: 'tab:doc-1:h', kind: 'heading' as const, label: 'current',
+      actions: [{ name: 'activate', description: '定位', risk: 'reversible' as const }] }];
+    host.registerProvider({
+      ...route, async provideChildren() {
+        await Promise.resolve();
+        host.registerProvider({ ...route, provideChildren: children, executeAction });
+        return children();
+      },
+    });
+    const request = { nodeId: 'tab:doc-1:h', action: 'activate' };
+    const result = await host.act(request, { access: 'review' });
+    expect(executeAction).not.toHaveBeenCalled();
+    expect(result.code).toBe('stale_revision');
+    expect((await host.act(request, { access: 'review' })).ok).toBe(true);
+    expect(executeAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not expose late screenshots or visual state after revocation', async () => {
+    const { host } = createFixtureHost();
+    const remove = host.setCaptureHandler(async () => {
+      remove();
+      return { mime: 'image/png', base64: 'retired', width: 1, height: 1, redacted: true };
+    });
+    const response = await host.capture({ nodeId: 'tab:doc-1' });
+    expect(response.code).toBe('stale_revision');
+    expect(response.base64).toBeUndefined();
+    const stop = host.setVisualStateProvider(async () => {
+      stop();
+      return { label: 'retired' };
+    });
+    const state = await host.visualState();
+    expect(state.code).toBe('stale_revision');
+    expect(state.data).toBeUndefined();
+  });
+
+  it('invalidates old visual handlers and discards exceptions after withdrawal', async () => {
+    const { host } = createFixtureHost();
+    const capture = vi.fn(async () => { throw new Error('retired-secret'); });
+    const old = host.setCaptureHandler(capture);
+    const expectedRevision = host.getRevision();
+    const current = host.setCaptureHandler(capture);
+    old();
+    expect((await host.capture({ nodeId: 'tab:doc-1', expectedRevision })).code).toBe('stale_revision');
+    expect(capture).not.toHaveBeenCalled();
+    capture.mockImplementationOnce(async () => { current(); throw new Error('retired-secret'); });
+    const result = await host.capture({ nodeId: 'tab:doc-1' });
+    expect(result.code).toBe('stale_revision');
+    expect(JSON.stringify(result)).not.toContain('retired-secret');
+    const stop = host.setVisualStateProvider(async () => { stop(); throw new Error('retired-secret'); });
+    const state = await host.visualState();
+    expect(state.code).toBe('stale_revision');
+    expect(JSON.stringify(state)).not.toContain('retired-secret');
+  });
+
+  it('does not replay a dispatched action or forward messages after removal', async () => {
+    for (const fail of [true, false]) {
+      const { host } = createFixtureHost();
+      const effect = vi.fn();
+      const stop = host.registerProvider({
+        id: 'outline', mountNodeId: 'tab:doc-1',
+        provideChildren: () => [{ id: 'tab:doc-1:h', kind: 'heading', label: 'old',
+          actions: [{ name: 'activate', description: '定位', risk: 'reversible' }] }],
+        async executeAction() {
+          effect();
+          stop();
+          if (fail) throw new Error('retired-secret');
+          return { message: 'retired-secret' };
+        },
+      });
+      const result = await host.act({ nodeId: 'tab:doc-1:h', action: 'activate' }, { access: 'review' });
+      expect(effect).toHaveBeenCalledTimes(1);
+      expect(result.ok).toBe(!fail);
+      expect(result.message).toContain('勿重复执行');
+      expect(JSON.stringify(result)).not.toContain('retired-secret');
+    }
+  });
+
+  it('bounds read retries and rejects an operation during repeated provider replacement', async () => {
+    const { host } = createFixtureHost();
+    let calls = 0;
+    const register = () => {
+      host.registerProvider({
+        id: 'outline', mountNodeId: 'tab:doc-1',
+        provideChildren() {
+          calls++;
+          register();
+          return [];
+        },
+      });
+    };
+    register();
+    await expect(host.inspect({ nodeId: 'tab:doc-1' })).rejects.toMatchObject({ code: 'stale_revision' });
+    expect(calls).toBe(2);
+    const result = await host.act({ nodeId: 'tab:doc-1:h', action: 'activate' }, { access: 'review' });
+    expect(result.code).toBe('stale_revision');
+    expect(calls).toBe(3);
+  });
+
+  it('rechecks expectedRevision on stable IDs after asynchronous subtree expansion', async () => {
+    const { host } = createFixtureHost();
+    const executeAction = vi.fn();
+    host.registerProvider({
+      id: 'outline', mountNodeId: 'tab:doc-1', executeAction,
+      async provideChildren() {
+        await Promise.resolve();
+        host.bumpRevision();
+        return [{ id: 'tab:doc-1:h', kind: 'heading', label: 'current',
+          actions: [{ name: 'activate', description: '定位', risk: 'reversible' }] }];
+      },
+    });
+    const request = () => ({ nodeId: 'tab:doc-1:h', expectedRevision: host.getRevision() });
+    const capture = vi.fn();
+    host.setCaptureHandler(capture);
+    host.setVisualStateProvider(capture);
+    expect((await host.act({ ...request(), action: 'activate' }, { access: 'review' })).code).toBe('stale_revision');
+    expect((await host.capture(request())).code).toBe('stale_revision');
+    expect((await host.visualState(request())).code).toBe('stale_revision');
+    expect(executeAction).not.toHaveBeenCalled();
+    expect(capture).not.toHaveBeenCalled();
+  });
+
   it('supports optional ui.capture escape hatch when host registers a capture handler', async () => {
     const { host } = createFixtureHost();
     expect(host.capabilities().supportsVisualFallback).toBe(false);

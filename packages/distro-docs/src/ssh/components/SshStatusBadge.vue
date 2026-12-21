@@ -4,7 +4,6 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Copy, FolderOpen, GitBranch, PlugZap, RefreshCw, Server, Terminal, Unplug, X } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { sshClient } from '../client';
 import { useSshStore } from '../store';
 
 const GIT_EXCLUDE_KEY_PREFIX = 'tano.ssh.gitExcludeDismissed:';
@@ -91,7 +90,7 @@ async function handleTerminal() {
   if (!remote.value || busy.value) return;
   busy.value = true;
   try {
-    await sshClient.openTerminal(remote.value.hostId, remote.value.remotePath);
+    await ssh.client().openTerminal(remote.value.hostId, remote.value.remotePath);
     open.value = false;
   } catch (reason) {
     store.report(reason);

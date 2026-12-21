@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { documentCoverPreset } from '../../documents/document-cover-gallery';
+import { documentCoverPreset } from '@tano.page/workspace/documents/document-cover-gallery';
 import { documentCovers } from '@tano.page/workspace/documents/document-appearance';
 
 /** Template covers are gallery presets; offline the preset's gradient shows instead. */

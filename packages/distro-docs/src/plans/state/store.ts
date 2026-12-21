@@ -2,10 +2,10 @@ import { computed, getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia';
 import { isPlanObject, parseObject, validateObjectProperties } from '@tano.page/protocol';
 import type { WorkspaceObject } from '@tano.page/protocol';
-import { nativeInvoke } from '@tano.page/workbench/platform/native-bridge';
+import { isNativeRuntime, nativeInvoke, type InvokeArgs } from '@tano.page/workbench/platform/native-bridge';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { BrowserPersonalPlans, NativePersonalPlans, PERSONAL_PLANS_KEY } from '../personal-plans';
-import { loadObjects, saveObject } from '../../objects/workspace-objects';
+import { loadObjects, saveObject } from '@tano.page/workspace/workspace/objects/workspace-objects';
 import type { ObjectRecord } from '@tano.page/workspace/stores/workspace-types';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { recordHelpPlanEdit } from '@tano.page/workbench/help/help-checklist';
@@ -42,9 +42,19 @@ export type PlanScope = 'workspace' | 'personal';
 export const usePlanStore = defineStore('plans', () => {
   const runtime = useWorkbenchRuntime();
   const workspace = useWorkspaceStore();
+  const lifetime = new AbortController();
+  const active = ref(true);
+  const check = () => lifetime.signal.throwIfAborted();
+  let bound = nativeInvoke;
+  async function invoke<T>(command: string, args?: InvokeArgs) {
+    check();
+    const result = await bound<T>(command, args);
+    check();
+    return result;
+  }
   const adapter =
     runtime.personalPlans ??
-    (runtime.native ? new NativePersonalPlans() : new BrowserPersonalPlans());
+    (runtime.native ? new NativePersonalPlans(invoke) : new BrowserPersonalPlans(lifetime.signal));
   const view = ref<PlanScope | 'all'>('workspace');
   const personalId = ref('');
   const initializing = ref(true);
@@ -57,16 +67,19 @@ export const usePlanStore = defineStore('plans', () => {
   const requiresDesktopRestart = ref(false);
   let queue: Promise<unknown> = Promise.resolve();
   function serial<T>(run: () => Promise<T>): Promise<T> {
-    const task = queue.then(run, run);
+    const task = queue.then(run);
     queue = task.catch(() => {});
     return task;
   }
   async function load() {
+    check();
     const space = await adapter.refresh();
+    check();
     const sameSpace = personalId.value === space.id;
     const loaded = await loadObjects(adapter, space, {
       previous: sameSpace ? personal.value : undefined,
     });
+    check();
     personalId.value = space.id;
     const nextRecords = loaded.records.map((record) =>
       record.source?.scope === 'personal' && record.source.id === space.id
@@ -87,6 +100,7 @@ export const usePlanStore = defineStore('plans', () => {
       try {
         await load();
       } catch (error) {
+        if (!active.value) return;
         const message = String(error);
         requiresDesktopRestart.value = /command\s+personal_plans_\w+\s+not found/i.test(message);
         loadError.value = requiresDesktopRestart.value
@@ -95,12 +109,12 @@ export const usePlanStore = defineStore('plans', () => {
       }
     });
   const personalWritable = computed(
-    () => !!personalId.value && !loadError.value && !errors.value.length,
+    () => active.value && !!personalId.value && !loadError.value && !errors.value.length,
   );
   const workspaceId = computed(() => workspace.workspace?.id);
   const workspaceWritable = computed(
     () =>
-      !!workspace.workspace &&
+      active.value && !!workspace.workspace &&
       !workspace.workspace.readOnly &&
       workspace.capabilities.features.objectReferences,
   );
@@ -132,10 +146,11 @@ export const usePlanStore = defineStore('plans', () => {
   async function refreshAggregatedWorkspace(id: string) {
     if (!runtime.native || runtime.mobile || id === workspace.workspace?.id) return;
     try {
-      const snapshot = await nativeInvoke<NativeWorkspacePlansSnapshot>(
+      const snapshot = await invoke<NativeWorkspacePlansSnapshot>(
         'workspace_plans_read_recent',
         { workspaceId: id },
       );
+      if (!active.value) return;
       const parsed: ObjectRecord[] = [];
       for (const item of snapshot.objects) {
         try {
@@ -160,6 +175,7 @@ export const usePlanStore = defineStore('plans', () => {
       delete nextErrors[id];
       externalWorkspaceErrors.value = nextErrors;
     } catch (cause) {
+      if (!active.value) return;
       externalWorkspaceErrors.value = {
         ...externalWorkspaceErrors.value,
         [id]: cause instanceof Error ? cause.message : String(cause),
@@ -174,6 +190,7 @@ export const usePlanStore = defineStore('plans', () => {
     return aggregatedWorkspaceIds.value.includes(id);
   }
   function toggleAggregatedWorkspace(id: string) {
+    check();
     const enabled = aggregatedWorkspaceIds.value.includes(id);
     const next = enabled
       ? aggregatedWorkspaceIds.value.filter((item) => item !== id)
@@ -202,16 +219,20 @@ export const usePlanStore = defineStore('plans', () => {
   ) {
     return serial(async () => {
       await load();
+      check();
       if (!personalWritable.value) throw new Error('请先修复个人计划存储');
       if (value.type !== 'event') throw new Error('个人计划仅支持事件');
       validateObjectProperties(value.type, value.properties);
       if (!adapter.reserveObjectId) throw new Error('个人计划存储尚未实现短 ID 分配');
       const id = await adapter.reserveObjectId(personal.value.map((record) => record.object.id));
+      check();
       const object = parseObject(JSON.stringify({ ...value, version: 1, id }));
       const path = `.tano/objects/${id}.tano.json`;
       const content = JSON.stringify(object, null, 2) + '\n';
       await adapter.create(path, content);
+      check();
       const snapshot = await adapter.read(path);
+      check();
       const persisted = parseObject(snapshot.content);
       if (persisted.id !== id || persisted.type !== 'event')
         throw new Error('个人事项在创建后被外部修改，请重新加载');
@@ -228,6 +249,7 @@ export const usePlanStore = defineStore('plans', () => {
   }
   async function updatePersonal(record: ObjectRecord, value: WorkspaceObject, expectedId: string) {
     return serial(async () => {
+      check();
       if (
         expectedId !== personalId.value ||
         record.source?.scope !== 'personal' ||
@@ -235,7 +257,12 @@ export const usePlanStore = defineStore('plans', () => {
       )
         throw new Error('个人事项来源已变化，请重新打开');
       if (value.type !== 'event') throw new Error('个人计划仅支持事件');
-      const saved = { ...(await saveObject(adapter, record, value)), source: record.source };
+      // Conditional saves may retry or create a conflict copy after an awaited write.
+      const saved = { ...(await saveObject({
+        write(...args) { check(); return adapter.write(...args); },
+        create(...args) { check(); return adapter.create(...args); },
+      }, record, value)), source: record.source };
+      check();
       personal.value = personal.value.map((item) =>
         item.object.id === saved.object.id ? saved : item,
       );
@@ -249,17 +276,20 @@ export const usePlanStore = defineStore('plans', () => {
     expectedWorkspace?: string,
   ) {
     if (scope === 'personal') return createPersonal(value);
+    check();
     if (!expectedWorkspace || workspace.workspace?.id !== expectedWorkspace)
       throw new Error('工作区已切换，请重新选择保存位置');
     return workspace.createObject(value);
   }
   function update(record: ObjectRecord, value: WorkspaceObject) {
     if (record.source?.scope === 'personal') return updatePersonal(record, value, record.source.id);
+    check();
     const id = record.source?.id ?? workspace.workspace?.id;
     if (!id) throw new Error('工作区已关闭');
     return workspace.updateObject(record, value, id);
   }
   const onFocus = () => {
+    if (!active.value) return;
     if (!requiresDesktopRestart.value) void refreshPersonal();
     void refreshAggregatedWorkspaces();
   };
@@ -268,8 +298,10 @@ export const usePlanStore = defineStore('plans', () => {
   };
   let timer: ReturnType<typeof setInterval> | undefined;
   let backgroundStarted = false;
-  function startBackground() {
+  function startBackground(call = nativeInvoke) {
+    check();
     if (backgroundStarted) return;
+    bound = call;
     backgroundStarted = true;
     // External file edits and other windows are visible without changing workspaces.
     timer = setInterval(() => {
@@ -277,10 +309,13 @@ export const usePlanStore = defineStore('plans', () => {
     }, 15000);
     window.addEventListener('focus', onFocus);
     window.addEventListener('storage', onStorage);
-    void refreshPersonal().finally(() => { initializing.value = false; });
+    void refreshPersonal().finally(() => { if (active.value) initializing.value = false; });
     void refreshAggregatedWorkspaces();
   }
   function dispose() {
+    if (lifetime.signal.aborted) return;
+    lifetime.abort(new Error('计划模块已停用'));
+    active.value = false;
     if (timer) {
       clearInterval(timer);
       timer = undefined;
@@ -292,7 +327,7 @@ export const usePlanStore = defineStore('plans', () => {
     }
   }
   if (getCurrentScope()) onScopeDispose(dispose);
-  startBackground();
+  if (!runtime.native || runtime.mobile || !isNativeRuntime()) startBackground();
   return {
     view,
     personalId,

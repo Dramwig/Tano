@@ -46,3 +46,20 @@ it('runs review readers on one clock, pauses when hidden and refreshes on return
   window.dispatchEvent(new Event('focus')); await vi.advanceTimersByTimeAsync(10000);
   expect(second).toHaveBeenCalledTimes(3);
 });
+
+it('a repeated unsubscribe cannot detach a replacement clock in the same window',async () => {
+  vi.useFakeTimers();
+  vi.spyOn(document,'visibilityState','get').mockReturnValue('visible');
+  const old = vi.fn();
+  const stopOld = subscribeBackgroundRefresh(old);
+  window.dispatchEvent(new Event('focus'));
+  stopOld();
+  const current = vi.fn();
+  stops.push(subscribeBackgroundRefresh(current));
+  stopOld();
+  stops.push(subscribeBackgroundRefresh(current));
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(old).not.toHaveBeenCalled();
+  expect(current).toHaveBeenCalledTimes(2);
+  expect(vi.getTimerCount()).toBe(1);
+});

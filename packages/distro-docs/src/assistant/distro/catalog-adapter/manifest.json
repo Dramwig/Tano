@@ -1,0 +1,9 @@
+{
+  "id": "tano.models-provider",
+  "version": "1.0.0",
+  "abi": 1,
+  "origin": "factory",
+  "domain": "sandboxed",
+  "requires": [],
+  "provides": ["models.provider"]
+}

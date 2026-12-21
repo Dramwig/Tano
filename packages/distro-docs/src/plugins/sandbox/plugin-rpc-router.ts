@@ -31,13 +31,14 @@ import {
   type WorkspaceAdapter,
   type WorkspaceRelation,
 } from '@tano.page/protocol';
-import { assistantHash } from '../../assistant/context/hash';
+import { assistantHash } from '@tano.page/protocol/plugin-data';
 import type { useDocumentIndex } from '@tano.page/workspace/documents/document-index';
 import { documentDirty as dirty, type OpenDocument } from '@tano.page/workspace/documents/document-session';
 import { nativeAttachments } from '@tano.page/workspace/files/attachments';
 import { t } from '@tano.page/workbench/i18n/i18n';
-import { mergeObject, saveObject, type ObjectRecord } from '../../objects/workspace-objects';
-import { saveRelationChange } from '../../objects/workspace-relations';
+import type { WorkspaceObjectsRuntime } from '@tano.page/workspace/stores/workspace-knowledge';
+import { mergeObject, saveObject, type ObjectRecord } from '@tano.page/workspace/workspace/objects/workspace-objects';
+import { saveRelationChange } from '@tano.page/workspace/workspace/objects/workspace-relations';
 import type { WorkbenchRuntime } from '@tano.page/workbench/runtime';
 import type { PluginAttachmentReader } from '../runtime/attachment-reader';
 import type { PluginQueryPager } from '@tano.page/workbench/plugins/runtime/data';
@@ -90,6 +91,7 @@ export interface PluginRpcContext {
   openPluginView: (pluginId: string, viewId: string) => void | Promise<void>;
   serial: <T>(task: () => Promise<T>) => Promise<T>;
   writable: () => void;
+  moduleCtx?: Pick<import('@tano.page/kernel').ModuleContext, 'signal' | 'optionalCapability'>;
   refreshObjects: () => Promise<void>;
   openInternal: (file: FileEntry, replaceId?: string, current?: () => boolean) => Promise<void>;
   saveInternal: (doc: OpenDocument) => Promise<void>;
@@ -378,6 +380,8 @@ async function handleObjectRelationWriteRpc(
   assertCurrent: () => void,
 ): Promise<unknown> {
   if (!ctx.capabilities.value.features.objectReferences) throw new Error('工作区对象功能已关闭');
+  const objects = ctx.moduleCtx?.optionalCapability<WorkspaceObjectsRuntime>('objects.store');
+  if (ctx.moduleCtx && !objects) throw new Error('对象与关系模块未启用');
   if (method === 'objects.create' || method === 'objects.update') {
     if (!pluginRecord(params.object)) throw new Error('对象无效');
     const draft = JSON.parse(JSON.stringify(params.object));
@@ -422,7 +426,8 @@ async function handleObjectRelationWriteRpc(
     let saved: ObjectRecord;
     try {
       assertCurrent();
-      saved = await saveObject(ctx.adapter, record, merged);
+      saved = objects ? await objects.saveObject(ctx.adapter, record, merged)
+        : await saveObject(ctx.adapter, record, merged);
     } catch (error) {
       throw new Error(t('{0} 插件版本已保存在 {1}', [String(error), await preserve()]));
     }
@@ -437,7 +442,7 @@ async function handleObjectRelationWriteRpc(
     if (!ctx.referenceTargets.value.some((target) => referenceKey(target) === referenceKey(endpoint)))
       throw new Error('关系端点不存在或不可访问');
   assertCurrent();
-  await saveRelationChange(
+  await (objects?.saveRelationChange ?? saveRelationChange)(
     ctx.adapter,
     ctx.getRelationBase(),
     method === 'relations.add' ? { add: relation } : { remove: relation },

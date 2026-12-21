@@ -62,6 +62,7 @@ export interface TrustedCapabilitySandboxExposure {
 }
 
 export interface SandboxServiceCallOptions {
+  readonly signal?: AbortSignal;
   readonly timeoutMs?: number;
   readonly maxPayloadBytes?: number;
 }
@@ -78,6 +79,7 @@ export interface SandboxServiceDispatcher {
     serviceName: string,
     payload: PluginJson,
     timeoutMs: number,
+    signal?: AbortSignal,
   ): Promise<unknown>;
 }
 
@@ -212,6 +214,7 @@ export function createCapabilityBridge(): CapabilityBridge {
   const providerListeners = new Set<() => void>();
   const trustedCapabilityListeners = new Set<() => void>();
   let sandboxDispatcher: SandboxServiceDispatcher | undefined;
+  let dispatcherLifetime = new AbortController();
   let detachDispatcherListener: (() => void) | undefined;
 
   function notifyProviderListeners() {
@@ -277,11 +280,15 @@ export function createCapabilityBridge(): CapabilityBridge {
 
     attachSandboxDispatcher(dispatcher) {
       detachDispatcherListener?.();
+      dispatcherLifetime.abort();
+      const lifetime = new AbortController();
+      dispatcherLifetime = lifetime;
       sandboxDispatcher = dispatcher;
       detachDispatcherListener = dispatcher.onProvidersChanged?.(() => notifyProviderListeners());
       notifyProviderListeners();
       return () => {
-        if (sandboxDispatcher === dispatcher) {
+        if (dispatcherLifetime === lifetime) {
+          lifetime.abort();
           detachDispatcherListener?.();
           detachDispatcherListener = undefined;
           sandboxDispatcher = undefined;
@@ -341,14 +348,22 @@ export function createCapabilityBridge(): CapabilityBridge {
         );
       }
 
+      // A timeout or detached dispatcher must cancel a request that is
+      // still waiting for lazy activation, before it reaches the Worker.
+      const invocation = new AbortController();
+      const signal = AbortSignal.any([
+        dispatcherLifetime.signal, invocation.signal, ...(options?.signal ? [options.signal] : []),
+      ]);
       let raw: unknown;
       try {
+        signal.throwIfAborted();
         raw = await runWithTimeout(
-          () => dispatcher.invoke(callerModuleId, targetModuleId, serviceName, validatedPayload, timeoutMs),
+          () => dispatcher.invoke(callerModuleId, targetModuleId, serviceName, validatedPayload, timeoutMs, signal),
           timeoutMs,
           capabilityName,
           targetModuleId,
         );
+        signal.throwIfAborted();
       } catch (error) {
         if (error instanceof CapabilityBridgeError) throw error;
         const message = error instanceof Error ? error.message : String(error);
@@ -362,8 +377,15 @@ export function createCapabilityBridge(): CapabilityBridge {
           capability: capabilityName,
           providerModuleId: targetModuleId,
         });
+      } finally {
+        invocation.abort();
       }
 
+      if (sandboxDispatcher !== dispatcher || !dispatcher.isAvailable(targetModuleId, serviceName)) {
+        throw new CapabilityBridgeError('PROVIDER_UNAVAILABLE', '沙箱服务已停用或更换', {
+          capability: capabilityName, providerModuleId: targetModuleId,
+        });
+      }
       return validateBoundedJson(raw, maxBytes, capabilityName, 'response') as T;
     },
 
@@ -430,6 +452,11 @@ export function createCapabilityBridge(): CapabilityBridge {
         );
       }
 
+      if (trustedCapabilities.get(entry.capabilityName) !== entry) {
+        throw new CapabilityBridgeError('PROVIDER_UNAVAILABLE', '能力提供者已卸载或更换', {
+          capability: entry.capabilityName, providerModuleId: entry.providerModuleId,
+        });
+      }
       const validatedResult = validateBoundedJson(raw, maxBytes, entry.capabilityName, 'response');
       if (entry.sandbox.returns) {
         try {

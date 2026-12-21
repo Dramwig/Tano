@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { documentLinks } from '@tano.page/editor/document-links';
 import { selectionTodoDraft, selectionTodoSession } from './selection-todo';
-import type { ObjectRecord } from '../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 
 const source = { workspace: 'ws', type: 'document', id: 'a00001', name: 'Source [draft]', path: 'note.md' };
 it('keeps selected content as a quote with a stable source and no required schedule', () => {

@@ -17,13 +17,15 @@ import { suggestionReviewThread } from '@tano.page/protocol';
 import CommentConversation from './CommentConversation.vue';
 import ReviewCard from './ReviewCard.vue';
 import type { CommentMessageEdit, CommentMessageRemoval } from '@tano.page/workspace/workspace/workspace-comments';
-import { useSuggestionStore } from '../../../suggestions/store';
+import { useSuggestionReview } from '@tano.page/workspace/workspace/suggestions/review';
+import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { subscribeBackgroundRefresh } from '@tano.page/workbench/shell/background-refresh';
 import type { OpenDocument } from '@tano.page/workspace/stores/workspace';
 import { preserveSuggestedSource } from '../../document-suggestions';
 
 const props = defineProps<{ document: OpenDocument; readonly: boolean; author: { id: string; name: string }; managed?: boolean; source?: boolean }>();
-const store = useSuggestionStore();
+const workspace = useWorkspaceStore();
+const store = useSuggestionReview((id, content) => workspace.editDocument(id, content));
 const session = computed(() => store.get(props.document.id));
 const projection = computed(() => store.projection(props.document.id));
 const suggesting = computed(() => !!session.value?.mode && !props.managed);
@@ -144,7 +146,7 @@ watch([visible, () => props.source], async ([records, source]) => {
     if (revision === anchorGeneration) { anchorQuotes.value = quotes; void nextTick(alignCards); }
   } catch { /* Inline marks remain the primary anchor when a fragment cannot be parsed. */ }
 }, { immediate: true, deep: true });
-watch(() => props.document.id, () => {
+watch([() => props.document.id, store.current], () => {
   generation++; anchorGeneration++; projections.clear(); projectionSize = 0;
   void store.load(props.document.id);
 }, { immediate: true });

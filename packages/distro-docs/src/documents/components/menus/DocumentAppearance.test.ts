@@ -2,10 +2,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import type { App } from 'vue';
-import DocumentAppearance from './DocumentAppearance.vue';
+import DocumentAppearance from '@tano.page/workspace/documents/components/DocumentAppearance.vue';
 import { appearanceText } from '@tano.page/workspace/documents/document-appearance';
-import { documentCoverGroups, documentCoverPreset } from '../../document-cover-gallery';
-import coverCatalog from '../../../assets/covers/catalog.json';
+import { documentCoverGroups, documentCoverPreset } from '@tano.page/workspace/documents/document-cover-gallery';
+import coverCatalog from '@tano.page/workspace/assets/covers/catalog.json';
 
 let app: App;
 let root: HTMLDivElement;

@@ -1,45 +1,19 @@
 <script setup lang="ts">
 import '@tano.page/workbench/styles/overlays/mail.css';
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { AlertTriangle, Paperclip, Send, X } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import { useMailStore } from '../store';
 import { markdownToEmailHtml } from '../mail-markdown';
-import type { MailSendAttachment } from '../types';
+import { composerSession } from './composer-session';
 
 const mail = useMailStore();
 
-const draftId = ref('');
-const accountId = ref('');
-const toText = ref('');
-const ccText = ref('');
-const bccText = ref('');
-const showCcBcc = ref(false);
-const subject = ref('');
-const markdownBody = ref('');
-const attachments = ref<MailSendAttachment[]>([]);
-const sending = ref(false);
-const savingDraft = ref(false);
-const error = ref('');
+const form = computed(() => composerSession(mail.composeSeed ?? {}, mail.accounts[0]?.id ?? ''));
+const dragOver = ref(false);
+const busy = computed(() => form.value.sending || form.value.savingDraft);
+const blocked = computed(() => busy.value || form.value.reading > 0 || !mail.available);
 const fileInput = ref<HTMLInputElement>();
-
-watch(
-  () => [mail.composerOpen, mail.composeSeed] as const,
-  ([open, seed]) => {
-    if (!open) return;
-    draftId.value = seed?.draftId ?? '';
-    accountId.value = seed?.accountId || mail.accounts[0]?.id || '';
-    toText.value = (seed?.to ?? []).join(', ');
-    ccText.value = (seed?.cc ?? []).join(', ');
-    bccText.value = (seed?.bcc ?? []).join(', ');
-    showCcBcc.value = Boolean(seed?.cc?.length || seed?.bcc?.length);
-    subject.value = seed?.subject ?? '';
-    markdownBody.value = seed?.markdownBody ?? '';
-    attachments.value = [...(seed?.attachments ?? [])];
-    error.value = '';
-  },
-  { immediate: true },
-);
 
 function parseAddressInput(raw: string): string[] {
   return raw
@@ -49,11 +23,12 @@ function parseAddressInput(raw: string): string[] {
 }
 
 async function onPickFiles(event: Event) {
-  await addFiles(Array.from((event.target as HTMLInputElement).files ?? []));
-  (event.target as HTMLInputElement).value = '';
+  const input = event.target as HTMLInputElement;
+  const files = Array.from(input.files ?? []);
+  input.value = '';
+  await addFiles(files);
 }
 
-const dragOver = ref(false);
 async function onDrop(event: DragEvent) {
   dragOver.value = false;
   const files = Array.from(event.dataTransfer?.files ?? []);
@@ -61,25 +36,36 @@ async function onDrop(event: DragEvent) {
 }
 
 async function addFiles(files: File[]) {
-  for (const file of files) {
-    if (file.size > 25 * 1024 * 1024) {
-      error.value = t('单个附件不能超过 25 MiB：{0}', [file.name]);
-      continue;
+  if (busy.value || !mail.composerOpen) return;
+  const draft = form.value;
+  const current = mail.composeSeed;
+  draft.reading++;
+  try {
+    for (const file of files) {
+      if (file.size > 25 * 1024 * 1024) {
+        draft.error = t('单个附件不能超过 25 MiB：{0}', [file.name]);
+        continue;
+      }
+      const buffer = await file.arrayBuffer();
+      if (current !== mail.composeSeed) return;
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!);
+      draft.attachments.push({
+        filename: file.name,
+        contentType: file.type || 'application/octet-stream',
+        bytesBase64: btoa(binary),
+      });
     }
-    const buffer = await file.arrayBuffer();
-    const bytes = new Uint8Array(buffer);
-    let binary = '';
-    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!);
-    attachments.value.push({
-      filename: file.name,
-      contentType: file.type || 'application/octet-stream',
-      bytesBase64: btoa(binary),
-    });
+  } catch (err) {
+    if (current === mail.composeSeed) draft.error = err instanceof Error ? err.message : String(err);
+  } finally {
+    if (current === mail.composeSeed) draft.reading--;
   }
 }
 
 function close() {
-  if (sending.value) return;
+  if (busy.value) return;
   mail.closeComposer();
 }
 
@@ -88,13 +74,15 @@ function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') {
     event.stopPropagation();
     close();
-  } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !sending.value) {
+  } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !form.value.sending) {
     event.preventDefault();
     void send();
   }
 }
 onMounted(() => window.addEventListener('keydown', onKeydown, true));
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true));
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown, true);
+});
 
 // Land the caret where the user would type first: recipients, else the body.
 const toInput = ref<HTMLInputElement>();
@@ -104,7 +92,7 @@ watch(
   async (open) => {
     if (!open) return;
     await nextTick();
-    if (!toText.value) toInput.value?.focus();
+    if (!form.value.toText) toInput.value?.focus();
     else {
       bodyInput.value?.focus();
       bodyInput.value?.setSelectionRange(0, 0);
@@ -121,69 +109,84 @@ function formatAttachmentSize(base64: string): string {
 }
 
 function removeAttachment(index: number) {
-  attachments.value.splice(index, 1);
+  form.value.attachments.splice(index, 1);
 }
 
 async function saveLocalDraft() {
-  if (!accountId.value) return;
-  savingDraft.value = true;
-  error.value = '';
+  if (blocked.value || !form.value.accountId || !mail.composerOpen) return;
+  const draft = form.value;
+  const current = mail.composeSeed;
+  draft.savingDraft = true;
+  draft.error = '';
   try {
-    await mail.saveDraft({
-      id: draftId.value,
-      accountId: accountId.value,
-      to: parseAddressInput(toText.value),
-      cc: parseAddressInput(ccText.value),
-      bcc: parseAddressInput(bccText.value),
-      subject: subject.value,
-      markdownBody: markdownBody.value,
+    const saved = await mail.saveDraft({
+      id: draft.draftId,
+      accountId: draft.accountId,
+      to: parseAddressInput(draft.toText),
+      cc: parseAddressInput(draft.ccText),
+      bcc: parseAddressInput(draft.bccText),
+      subject: draft.subject,
+      markdownBody: draft.markdownBody,
       inReplyTo: mail.composeSeed?.inReplyTo ?? null,
       references: mail.composeSeed?.references ?? [],
       updatedAt: 0,
     });
+    if (current !== mail.composeSeed || !mail.available) return;
+    if (!saved) {
+      draft.error = t('未能确认草稿已保存，请保留当前内容。');
+      return;
+    }
+    if (draft.attachments.length) {
+      draft.draftId = saved.id;
+      draft.error = t('已保存草稿文本，附件仅保留在当前窗口中。');
+      return;
+    }
     mail.closeComposer();
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err);
+    if (current === mail.composeSeed) draft.error = err instanceof Error ? err.message : String(err);
   } finally {
-    savingDraft.value = false;
+    if (current === mail.composeSeed) draft.savingDraft = false;
   }
 }
 
 async function send() {
-  if (!accountId.value) {
-    error.value = t('请先选择发件邮箱');
+  if (blocked.value || !mail.composerOpen) return;
+  const draft = form.value;
+  const current = mail.composeSeed;
+  if (!draft.accountId) {
+    draft.error = t('请先选择发件邮箱');
     return;
   }
-  const to = parseAddressInput(toText.value);
-  const cc = parseAddressInput(ccText.value);
-  const bcc = parseAddressInput(bccText.value);
+  const to = parseAddressInput(draft.toText);
+  const cc = parseAddressInput(draft.ccText);
+  const bcc = parseAddressInput(draft.bccText);
   if (!to.length && !cc.length && !bcc.length) {
-    error.value = t('请至少填写一位收件人');
+    draft.error = t('请至少填写一位收件人');
     return;
   }
-  sending.value = true;
-  error.value = '';
+  draft.sending = true;
+  draft.error = '';
   try {
     await mail.sendMail(
       {
-        accountId: accountId.value,
+        accountId: draft.accountId,
         to,
         cc,
         bcc,
-        subject: subject.value.trim() || t('（无主题）'),
-        textBody: markdownBody.value,
-        htmlBody: markdownToEmailHtml(markdownBody.value),
+        subject: draft.subject.trim() || t('（无主题）'),
+        textBody: draft.markdownBody,
+        htmlBody: markdownToEmailHtml(draft.markdownBody),
         inReplyTo: mail.composeSeed?.inReplyTo ?? undefined,
         references: mail.composeSeed?.references,
-        attachments: attachments.value,
+        attachments: draft.attachments,
       },
-      { draftId: draftId.value || undefined },
+      { draftId: draft.draftId || undefined },
     );
-    mail.closeComposer();
+    if (current === mail.composeSeed && mail.available) mail.closeComposer();
   } catch (err) {
-    error.value = err instanceof Error ? err.message : String(err);
+    if (current === mail.composeSeed) draft.error = err instanceof Error ? err.message : String(err);
   } finally {
-    sending.value = false;
+    if (current === mail.composeSeed) draft.sending = false;
   }
 }
 </script>
@@ -206,11 +209,11 @@ async function send() {
         @drop.prevent="onDrop"
       >
         <header class="mail-modal-header compact">
-          <h2>{{ subject.trim() || t('撰写邮件') }}</h2>
+          <h2>{{ form.subject.trim() || t('撰写邮件') }}</h2>
           <button
             type="button"
             class="icon-button"
-            :disabled="sending"
+            :disabled="busy"
             :aria-label="t('关闭')"
             :data-tooltip="t('关闭')"
             @click="close"
@@ -222,7 +225,7 @@ async function send() {
         <div class="mail-composer-fields">
           <label v-if="mail.accounts.length > 1" class="mail-composer-row">
             <span>{{ t('发件人') }}</span>
-            <select v-model="accountId">
+            <select :disabled="busy" v-model="form.accountId">
               <option v-for="acc in mail.accounts" :key="acc.id" :value="acc.id">
                 {{ acc.label }} &lt;{{ acc.email }}&gt;
               </option>
@@ -233,63 +236,68 @@ async function send() {
             <span>{{ t('收件人') }}</span>
             <input
               ref="toInput"
-              v-model="toText"
+              :readonly="busy"
+              v-model="form.toText"
               type="text"
               :placeholder="t('多个地址用逗号分隔，例如 alice@example.com')"
             />
             <button
-              v-if="!showCcBcc"
+              v-if="!form.showCcBcc"
               type="button"
               class="mail-link-btn"
-              @click="showCcBcc = true"
+              @click="form.showCcBcc = true"
             >
               {{ t('抄送/密送') }}
             </button>
           </label>
 
-          <template v-if="showCcBcc">
+          <template v-if="form.showCcBcc">
             <label class="mail-composer-row">
               <span>{{ t('抄送') }}</span>
-              <input v-model="ccText" type="text" placeholder="cc@example.com" />
+              <input :readonly="busy" v-model="form.ccText" type="text" placeholder="cc@example.com" />
             </label>
             <label class="mail-composer-row">
               <span>{{ t('密送') }}</span>
-              <input v-model="bccText" type="text" placeholder="bcc@example.com" />
+              <input :readonly="busy" v-model="form.bccText" type="text" placeholder="bcc@example.com" />
             </label>
           </template>
 
           <label class="mail-composer-row">
             <span>{{ t('主题') }}</span>
-            <input v-model="subject" type="text" class="mail-composer-subject" :placeholder="t('输入邮件主题')" />
+            <input :readonly="busy" v-model="form.subject" type="text" class="mail-composer-subject" :placeholder="t('输入邮件主题')" />
           </label>
         </div>
 
         <textarea
           ref="bodyInput"
-          v-model="markdownBody"
+          :readonly="busy"
+          v-model="form.markdownBody"
           class="mail-composer-editor"
           :placeholder="t('支持 Markdown 语法，发送时将自动生成纯文本与干净的 HTML 双版本正文…')"
         />
 
         <TransitionGroup
-          v-if="attachments.length"
+          v-if="form.attachments.length"
           tag="div"
           name="mail-chip"
           class="mail-composer-attachments"
         >
-          <span v-for="(att, idx) in attachments" :key="`${att.filename}-${idx}`" class="mail-att-chip">
+          <span v-for="(att, idx) in form.attachments" :key="`${att.filename}-${idx}`" class="mail-att-chip">
             <Paperclip :size="13" />
             <span class="mail-att-name">{{ att.filename }}</span>
             <small>{{ formatAttachmentSize(att.bytesBase64) }}</small>
-            <button type="button" :aria-label="t('移除')" @click="removeAttachment(idx)">
+            <button type="button" :aria-label="t('移除')" :disabled="busy" @click="removeAttachment(idx)">
               <X :size="12" />
             </button>
           </span>
         </TransitionGroup>
 
         <Transition name="mail-notice">
-          <p v-if="error" class="mail-alert error mail-composer-error" role="alert">
-            <AlertTriangle :size="14" /> <span>{{ error }}</span>
+          <p v-if="!mail.available" class="mail-alert error mail-composer-error" role="alert">
+            {{ t('邮箱连接已失效，无法保存或发送。请先复制内容再关闭窗口。若刚才正在发送，请先核对已发送邮件。') }}
+          </p>
+          <p v-else-if="form.error" class="mail-alert error mail-composer-error" role="alert">
+            <AlertTriangle :size="14" /> <span>{{ form.error }}</span>
           </p>
         </Transition>
 
@@ -298,7 +306,7 @@ async function send() {
           <button
             type="button"
             class="icon-button"
-            :disabled="sending"
+            :disabled="busy"
             :aria-label="t('添加附件')"
             :data-tooltip="t('添加附件')"
             @click="fileInput?.click()"
@@ -309,7 +317,7 @@ async function send() {
           <button
             type="button"
             class="mail-btn-ghost"
-            :disabled="sending || savingDraft"
+            :disabled="blocked"
             @click="saveLocalDraft"
           >
             {{ t('存为本机草稿') }}
@@ -317,12 +325,12 @@ async function send() {
           <button
             type="button"
             class="mail-btn-primary"
-            :disabled="sending"
+            :disabled="blocked"
             @click="send"
           >
-            <span v-if="sending" class="mail-btn-spinner" aria-hidden="true" />
+            <span v-if="form.sending" class="mail-btn-spinner" aria-hidden="true" />
             <Send v-else :size="14" />
-            {{ sending ? t('正在发送…') : t('发送邮件') }}
+            {{ form.sending ? t('正在发送…') : t('发送邮件') }}
           </button>
         </footer>
       </section>

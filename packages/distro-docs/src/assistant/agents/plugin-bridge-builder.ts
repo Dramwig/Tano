@@ -18,7 +18,7 @@ import {
   createPluginToolProposal,
   describeInstalledPluginsForAssistant,
   wrapUntrustedPluginData,
-} from '../../plugins/runtime/assistant-bridge';
+} from '@tano.page/workbench/plugins/agent-tools/contracts';
 import {
   resolveAssistantExtension,
   resolveWorkbenchUiTreeHost,

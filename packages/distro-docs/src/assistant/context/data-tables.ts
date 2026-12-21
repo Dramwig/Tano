@@ -1,7 +1,14 @@
-import { parseDataTable } from '@tano.page/protocol';
+import { mergeDataTable, parseDataTable } from '@tano.page/protocol';
 import type { AssistantPreview, AssistantProposal, DataTable, FileSnapshot, WorkspaceAdapter } from '@tano.page/protocol';
-import type { DataTableState } from '../../data-tables/data-table-controller';
-import { mergeDataTable } from '../../data-tables/workspace-data-tables';
+import type { WorkspaceDataTableRecordLike as DataTableState } from '@tano.page/workbench/stores/ports/workspace-data-table-port';
+import { isTableTab as tableTarget, tableFileId as targetId } from '@tano.page/workbench/shell/navigation/view-tabs';
+
+// A repeated view has a suffix. Only the stable file ID belongs in a proposal.
+export function tableFileId(tab: string) {
+  if (!tableTarget(tab)) return '';
+  return /^([0-9a-f]{6})(?::[a-z0-9-]+)?$/.exec(targetId(tab))?.[1] ?? '';
+}
+export const isTableTab = (tab: string) => !!tableFileId(tab);
 
 const serialize = (table: DataTable) => JSON.stringify(table, null, 2) + '\n';
 

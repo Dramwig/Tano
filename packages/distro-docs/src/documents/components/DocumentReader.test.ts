@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, ref, type App } from 'vue';
-import DocumentReader from './DocumentReader.vue';
+import DocumentReader from '@tano.page/workspace/documents/components/DocumentReader.vue';
 let app: App | undefined;
 afterEach(() => { app?.unmount(); document.body.replaceChildren(); });
 it('scrolls to continuous pages and tracks wheel scrolling without resetting the viewport', async () => {

@@ -114,7 +114,10 @@ export function demoKernelFrame(request: AssistantRequest, question: string, eng
       const path = edits === 0 ? 'manifest.json' : 'ui.js';
       if (previous !== 'kernel_read_module_file') return call('kernel_read_module_file', { ref: copyId, path, limit: edits ? 1 : 50 });
       const anchor = '  return article;';
-      const from = edits ? anchor : '"version": "1.0.0"';
+      // The shipped view can change independently of the scripted demo. Edit the checked-out version.
+      const version = /"version":\s*"(\d+\.\d+\.)(\d+)"/.exec(result.text ?? '');
+      if (!edits && !version) return reply('无法识别对话模块版本。', 'Could not read the conversation version.');
+      const from = edits ? anchor : version![0];
       const to = edits ? [
         '  if (message.role === "assistant") article.append(button("复制", () => {',
         '    const field = document.createElement("textarea");',
@@ -122,7 +125,7 @@ export function demoKernelFrame(request: AssistantRequest, question: string, eng
         '    article.append(field); field.select();',
         '    try { if (!document.execCommand("copy")) throw new Error("复制失败"); } finally { field.remove(); }',
         '  }));', anchor,
-      ].join('\n') : '"version": "1.0.1"';
+      ].join('\n') : '"version": "' + version![1] + (Number(version![2]) + 1) + '"';
       return call('kernel_edit_module_file', { copyId, path, oldText: from, newText: to, baseHash: result.baseHash });
     }
     if (previous === 'kernel_stage') return call('kernel_install', { draftId: result.draftId });

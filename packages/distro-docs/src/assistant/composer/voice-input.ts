@@ -7,7 +7,7 @@ import {
   type ShortcutBinding,
 } from '@tano.page/workbench/shell/navigation/shortcuts';
 
-export type VoiceInputState = 'idle' | 'recording' | 'transcribing';
+export type VoiceInputState = 'idle' | 'requesting' | 'recording' | 'transcribing';
 export type VoiceInputMode = 'api' | 'speech';
 export type VoiceTranscribeFn = (
   request: AssistantTranscriptionRequest,
@@ -209,6 +209,8 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
     return detectVoiceCapabilities(hasApi).supported;
   });
 
+  let disposed = false;
+  let pendingMic: symbol | undefined;
   let mediaStream: MediaStream | undefined;
   let mediaRecorder: MediaRecorder | undefined;
   let audioChunks: Blob[] = [];
@@ -263,13 +265,17 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
     liveInFlight = false;
   }
 
+  function stopTracks(stream: MediaStream) {
+    for (const track of stream.getTracks()) {
+      try { track.stop(); } catch { /* release the remaining tracks */ }
+    }
+  }
+
   function releaseMedia() {
     stopLiveApiTranscriber();
     stopTimers();
     if (mediaStream) {
-      for (const track of mediaStream.getTracks()) {
-        try { track.stop(); } catch { /* ignore */ }
-      }
+      stopTracks(mediaStream);
       mediaStream = undefined;
     }
     if (audioContext) {
@@ -368,13 +374,14 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
         liveDisabled = true;
       }
     } finally {
-      if (liveAbort === abort) liveAbort = undefined;
-      liveInFlight = false;
+      if (liveAbort === abort) {
+        liveAbort = undefined;
+        liveInFlight = false;
+      }
     }
   }
 
-  async function startApiRecording() {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  function startApiRecording(stream: MediaStream) {
     mediaStream = stream;
     const mimeType = preferredAudioMimeType();
     recordedMimeType = mimeType;
@@ -400,9 +407,11 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
     const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
     mediaRecorder = recorder;
     recorder.ondataavailable = event => {
+      if (mediaRecorder !== recorder) return;
       if (event.data && event.data.size > 0) audioChunks.push(event.data);
     };
     recorder.onstop = () => {
+      if (mediaRecorder !== recorder) return;
       const action = recordAction;
       const recordedMime = recorder.mimeType || mimeType || 'audio/webm';
       const chunks = [...audioChunks];
@@ -474,12 +483,14 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
         }
       }
     } finally {
-      if (transcribeAbort === abort) transcribeAbort = undefined;
-      state.value = 'idle';
-      mode.value = null;
-      elapsedMs.value = 0;
-      interimText.value = '';
-      resetLevels();
+      if (transcribeAbort === abort) {
+        transcribeAbort = undefined;
+        state.value = 'idle';
+        mode.value = null;
+        elapsedMs.value = 0;
+        interimText.value = '';
+        resetLevels();
+      }
     }
   }
 
@@ -499,6 +510,7 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
     instance.interimResults = true;
     instance.lang = options.language?.() || 'zh-CN';
     instance.onresult = event => {
+      if (recognition !== instance || speechCancelling) return;
       let interim = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
@@ -511,7 +523,7 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
       options.onInterim?.(combined);
     };
     instance.onerror = event => {
-      if (speechCancelling || event.error === 'aborted') return;
+      if (recognition !== instance || speechCancelling || event.error === 'aborted') return;
       if (event.error !== 'no-speech') speechFatalError = true;
       const message =
         event.error === 'not-allowed' || event.error === 'service-not-allowed'
@@ -524,7 +536,8 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
       reportError(message);
     };
     instance.onend = () => {
-      if (!speechConfirming && !speechCancelling && !speechFatalError && state.value === 'recording' && recognition === instance) {
+      if (recognition !== instance) return;
+      if (!speechConfirming && !speechCancelling && !speechFatalError && state.value === 'recording') {
         speechFinalText = (interimText.value || speechFinalText).trim();
         try {
           instance.start();
@@ -553,11 +566,15 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
     error.value = '';
     startClock();
     startWaveformSampler();
-    instance.start();
+    try { instance.start(); }
+    catch (reason) {
+      cancel();
+      reportError(formatMicError(reason));
+    }
   }
 
   async function start() {
-    if (state.value !== 'idle') return;
+    if (disposed || state.value !== 'idle') return;
     error.value = '';
     const hasApi = !!(options.transcribe && (options.canUseApi ? options.canUseApi() : true));
     const caps = detectVoiceCapabilities(hasApi);
@@ -566,16 +583,27 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
       return;
     }
     if (caps.apiAvailable) {
+      // A browser prompt can resolve after cancellation or a later recording.
+      const request = Symbol();
+      pendingMic = request;
+      state.value = 'requesting';
       try {
-        await startApiRecording();
-        return;
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (pendingMic !== request) {
+          stopTracks(stream);
+          return;
+        }
+        startApiRecording(stream);
       } catch (reason) {
+        if (pendingMic !== request) return;
         releaseMedia();
         state.value = 'idle';
         mode.value = null;
         reportError(formatMicError(reason));
-        return;
+      } finally {
+        if (pendingMic === request) pendingMic = undefined;
       }
+      return;
     }
     startSpeechRecognition();
   }
@@ -595,6 +623,11 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
   }
 
   function cancel() {
+    pendingMic = undefined;
+    if (state.value === 'requesting') {
+      state.value = 'idle';
+      return;
+    }
     if (state.value === 'transcribing') {
       transcribeAbort?.abort();
       transcribeAbort = undefined;
@@ -609,7 +642,8 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
       if (mode.value === 'api' && mediaRecorder) {
         stopLiveApiTranscriber();
         recordAction = 'cancel';
-        try { mediaRecorder.stop(); } catch { releaseMedia(); }
+        try { mediaRecorder.stop(); } catch { /* already stopped */ }
+        releaseMedia();
         state.value = 'idle';
         mode.value = null;
         elapsedMs.value = 0;
@@ -632,6 +666,7 @@ export function useVoiceInput(options: UseVoiceInputOptions): VoiceInputControll
   }
 
   function dispose() {
+    disposed = true;
     cancel();
     releaseMedia();
   }
@@ -704,7 +739,7 @@ export function useVoiceInputShortcuts(options: UseVoiceInputShortcutsOptions) {
       return;
     }
 
-    if (currentState === 'transcribing') {
+    if (currentState === 'transcribing' || currentState === 'requesting') {
       if (isPlainKey(event, 'Escape')) {
         event.preventDefault();
         event.stopPropagation();

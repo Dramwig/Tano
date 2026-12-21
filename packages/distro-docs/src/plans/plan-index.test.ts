@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ObjectRecord } from '../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { buildCalendarDayIndex, getCachedDayTimedLayout, getPlanRecordMeta } from './plan-index';
 import { computeHysteresisRange } from './composables/use-calendar-viewport';
 

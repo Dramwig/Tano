@@ -87,6 +87,39 @@ it('refuses to dispose a factory module when its active file handler fails to fl
   expect(registry.resolveFileHandler(tab)?.id).toBe('markdown');
 });
 
+it('finishes withdrawing other contributions and releasing the instance when one observer fails', async () => {
+  const { kernel, registry, context, shell } = fixture();
+  await shell;
+  const dispose = vi.fn();
+  const register = registry.registerPoint;
+  const failure = new Error('observer failed during removal');
+  vi.spyOn(registry, 'registerPoint').mockImplementation((...args) => {
+    const remove = register(...args);
+    if (args[1] !== 'commands') return remove;
+    return async () => {
+      await remove();
+      throw failure;
+    };
+  });
+  const loader = createFactoryModuleLoader(kernel, registry, context, {
+    onError: vi.fn(),
+    definitions: [{
+      id: 'withdraw',
+      create: () => ({
+        regions: [{ id: 'withdraw-region', component: { render: () => null } }],
+        commands: [{ id: 'withdraw-command', resolve: () => { throw new Error('not invoked'); } }],
+      }),
+      activate: () => dispose,
+    }],
+  });
+  await loader.start();
+  expect(registry.get('regions', 'withdraw-region')).toBeDefined();
+  expect(registry.get('commands', 'withdraw-command')).toBeDefined();
+  await loader.unload('tano.withdraw');
+  expect.soft(registry.get('regions', 'withdraw-region')).toBeUndefined();
+  expect(dispose).toHaveBeenCalledOnce();
+});
+
 it('runs factory module activate and dispose hooks across unload and reload', async () => {
   const { kernel, registry, context, shell } = fixture();
   await shell;
@@ -117,6 +150,79 @@ it('runs factory module activate and dispose hooks across unload and reload', as
 
   await kernel.unload('tano.lifecycle');
   expect(disposed).toHaveBeenCalledTimes(2);
+});
+
+it('retires cached single tools and providers even when the next activation reuses their definitions', async () => {
+  const { kernel, registry, context, shell } = fixture();
+  await shell;
+  const execute = vi.fn(() => 7);
+  const run = vi.fn(async () => ({ kind: 'result' as const, data: 9 }));
+  const apply = vi.fn(async () => ({ before: '', after: '', hash: '', fileId: '' }));
+  const contributions = { agentTools: [
+    { id: 'one', name: 'one', description: 'fixture', execute },
+    { id: 'many', namespace: 'fixture', summary: 'fixture', listTools: () => [], executeTool: run, applyProposal: apply },
+  ] };
+  const loader = createFactoryModuleLoader(kernel, registry, context, {
+    onError: vi.fn(), definitions: [{ id: 'instruments', create: () => contributions }],
+  });
+  await loader.start();
+  const tools = () => {
+    const one = registry.get('agentTools', 'one');
+    const many = registry.get('agentTools', 'many');
+    if (!one || !('execute' in one) || !many || !('executeTool' in many)) throw Error('tools absent');
+    return { one, many };
+  };
+  const ctx = { workspaceId: 'w', runId: 'r', readOnly: false, signal: new AbortController().signal };
+  const old = tools();
+  expect(old.one.execute({})).toEqual(7);
+  await loader.unload('tano.instruments');
+  await loader.load('tano.instruments');
+  const next = tools();
+  expect(() => old.one.execute({})).toThrow();
+  await expect(old.many.executeTool('read', {}, ctx)).rejects.toThrow();
+  await expect(old.many.applyProposal!('write', {}, {} as never)).rejects.toThrow();
+  expect(next.one.execute({})).toEqual(7);
+  expect(await next.many.executeTool('read', {}, ctx)).toEqual({ kind: 'result', data: 9 });
+  expect(execute).toHaveBeenCalledTimes(2);
+  expect(run).toHaveBeenCalledOnce();
+  expect(apply).not.toHaveBeenCalled();
+  await loader.stop();
+});
+
+it('withdraws pending tool results and forwards run and module cancellation independently', async () => {
+  const { kernel, registry, context, shell } = fixture();
+  await shell;
+  let finish!: () => void;
+  const wait = new Promise<void>(resolve => { finish = resolve; });
+  const calls: AbortSignal[] = [];
+  const loader = createFactoryModuleLoader(kernel, registry, context, {
+    onError: vi.fn(), definitions: [{
+      id: 'delayed',
+      create: () => ({ agentTools: [
+        { id: 'single', name: 'single', description: 'fixture', execute: () => wait },
+        { id: 'group', namespace: 'fixture', summary: 'test', listTools: () => [],
+          async executeTool(_, __, context) {
+            calls.push(context.signal);
+            await wait;
+            return { kind: 'result', data: 9 };
+          } },
+      ] }),
+    }],
+  });
+  await loader.start();
+  const single = registry.get('agentTools', 'single');
+  const group = registry.get('agentTools', 'group');
+  if (!single || !('execute' in single) || !group || !('executeTool' in group)) throw Error('tools absent');
+  const run = (signal: AbortSignal) => group.executeTool('read', {}, { workspaceId: 'w', runId: 'r', readOnly: true, signal });
+  const cancel = new AbortController();
+  const pending = [single.execute({}), run(cancel.signal), run(new AbortController().signal)];
+  cancel.abort();
+  expect(calls.map(s => s.aborted)).toEqual([true, false]);
+  await expect(run(cancel.signal)).rejects.toThrow();
+  await loader.stop();
+  expect(calls.map(s => s.aborted)).toEqual([true, true]);
+  finish();
+  expect((await Promise.allSettled(pending)).map(r => r.status)).toEqual(['rejected', 'rejected', 'rejected']);
 });
 
 it('supports generic trusted module provides and withdraws capabilities on unload', async () => {
@@ -530,8 +636,23 @@ it('bridges trusted <-> sandboxed capabilities with opt-in exposure, approval su
     ),
   ).toBe(true);
 
-  // Unloading trusted provider causes PROVIDER_UNAVAILABLE
+  // Retiring either end must discard results, even with a dispatcher still attached.
+  let finish!: (value: string) => void;
+  const pending = new Promise<string>(resolve => { finish = resolve; });
+  const invoke = vi.fn(async () => pending);
+  const disconnect = bridge.attachSandboxDispatcher({ isAvailable: () => true, invoke });
+  const results = Promise.allSettled([
+    callTypeset!('in flight'),
+    bridge.callTrustedCapabilityFromSandbox(
+      { moduleId: 'typeset', origin: 'factory' }, 'editor', 'input-rules', { delayMs: 30 },
+    ),
+  ]);
   await loader.unload('tano.editor.demo');
+  finish('late');
+  expect.soft((await results).map(result => result.status)).toEqual(['rejected', 'rejected']);
+  expect.soft((await Promise.allSettled([callTypeset!('retired')]))[0]?.status).toBe('rejected');
+  expect(invoke).toHaveBeenCalledOnce();
+  disconnect();
   await expect(
     bridge.callTrustedCapabilityFromSandbox(
       { moduleId: 'typeset', origin: 'factory' },

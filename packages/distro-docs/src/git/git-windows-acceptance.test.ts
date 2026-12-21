@@ -312,10 +312,13 @@ describe('Windows local acceptance: real Git repo sync, conflict pause, and tano
 
     // 5. Re-enable tano.git -> rebuilds repo & durable conflict state cleanly
     await loader.load('tano.git');
+    const reloaded = useGitStore(pinia);
+    expect(reloaded).not.toBe(git);
+    expect(git.started).toBe(false);
     await vi.waitFor(() => {
-      expect(git.status.branch).toBe('main');
-      expect(git.syncState.backend).toBe('git');
-      expect(git.syncState.conflicts).toContain('note.md');
+      expect(reloaded.status.branch).toBe('main');
+      expect(reloaded.syncState.backend).toBe('git');
+      expect(reloaded.syncState.conflicts).toContain('note.md');
     });
     expect(runGitOk(repoA, ['rev-parse', 'HEAD'])).toBe(headBeforeUnload);
     expect(runGitOk(repoA, ['remote', 'get-url', 'origin'])).toBe(remoteBeforeUnload);

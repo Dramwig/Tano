@@ -98,4 +98,50 @@ describe('workbench contribution registry', () => {
     await withdraw();
     expect(onDispose).toHaveBeenCalledTimes(1);
   });
+
+  it('normalizes intent-based contributions and deprecated positional aliases bidirectionally (ADR 0007 S1)', async () => {
+    const registry = createWorkbenchContributionRegistry();
+    const withdrawIntent = registry.register({
+      id: 'intent-module',
+      contributions: {
+        views: [{ id: 'view:board', component, hints: { priority: 'primary' } }],
+        navigation: [
+          { id: 'nav:board', label: '看板', hints: { priority: 'primary' } },
+          { id: 'nav:search', label: '搜索', hints: { priority: 'secondary' } },
+        ],
+        status: [{ id: 'status:sync', label: '同步状态' }],
+      },
+    });
+    const withdrawLegacy = registry.register({
+      id: 'legacy-module',
+      contributions: {
+        tabViews: [{ id: 'view:legacy', component }],
+        sidebarItems: [{ id: 'nav:legacy-side', label: '旧侧栏' }],
+        headerItems: [{ id: 'nav:legacy-head', label: '旧顶栏' }],
+        topbarItems: [{ id: 'status:legacy', label: '旧状态' }],
+      },
+    });
+
+    expect(registry.views().map((item) => item.id)).toEqual(['view:board', 'view:legacy']);
+    expect(registry.entries('tabViews').map((item) => item.id)).toEqual(['view:board', 'view:legacy']);
+    expect(registry.resolveView({ tabId: 'view:board' })?.id).toBe('view:board');
+
+    expect(registry.navigation().map((item) => item.id)).toEqual([
+      'nav:board',
+      'nav:search',
+      'nav:legacy-side',
+      'nav:legacy-head',
+    ]);
+    expect(registry.entries('sidebarItems').map((item) => item.id)).toEqual(['nav:board', 'nav:legacy-side']);
+    expect(registry.entries('headerItems').map((item) => item.id)).toEqual(['nav:search', 'nav:legacy-head']);
+
+    expect(registry.statusItems().map((item) => item.id)).toEqual(['status:sync', 'status:legacy']);
+    expect(registry.entries('topbarItems').map((item) => item.id)).toEqual(['status:sync', 'status:legacy']);
+
+    await withdrawIntent();
+    await withdrawLegacy();
+    expect(registry.views()).toEqual([]);
+    expect(registry.navigation()).toEqual([]);
+    expect(registry.statusItems()).toEqual([]);
+  });
 });

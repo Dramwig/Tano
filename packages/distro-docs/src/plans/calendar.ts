@@ -6,7 +6,7 @@ import {
   validEventTime,
   validateObjectProperties,
 } from '@tano.page/protocol';
-import type { ObjectRecord } from '../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { localDayKey } from '@tano.page/protocol/assistant-tasks';
 import { uiLocale } from '@tano.page/workbench/i18n/i18n';
 

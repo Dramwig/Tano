@@ -7,8 +7,8 @@ import { configureWorkbench } from '@tano.page/workbench/runtime';
 import AttachmentPreview from './AttachmentPreview.vue';
 import { nativeAttachments } from '@tano.page/workspace/files/attachments';
 vi.mock('@tano.page/workspace/files/attachments', () => ({ nativeAttachments: { readAttachment: vi.fn() } }));
-vi.mock('./PdfPreview.vue', () => ({ default: { props: ['bytes'], render(this: { bytes: Uint8Array }) { return h('section', { 'data-rendered-pdf': '' }, new TextDecoder().decode(this.bytes)); } } }));
-vi.mock('./OfficePreview.vue', () => ({ __esModule: true, default: { props: ['bytes', 'path'], render(this: { bytes: Uint8Array; path: string }) { return h('section', { 'data-office-path': this.path }, Array.from(this.bytes).join(',')); } } }));
+vi.mock('@tano.page/workspace/files/components/PdfPreview.vue', () => ({ default: { props: ['bytes'], render(this: { bytes: Uint8Array }) { return h('section', { 'data-rendered-pdf': '' }, new TextDecoder().decode(this.bytes)); } } }));
+const officeRenderer = { props: ['bytes', 'path'], render(this: { bytes: Uint8Array; path: string }) { return h('section', { 'data-office-path': this.path }, Array.from(this.bytes).join(',')); } };
 
 let app: App | undefined;
 afterEach(() => { app?.unmount(); app = undefined; document.body.replaceChildren(); });
@@ -18,7 +18,7 @@ it('keeps a writable spreadsheet mounted when its own save updates file metadata
     attachments: { readAttachment, writeSpreadsheet: vi.fn() } as unknown as typeof nativeAttachments, native: false, mobile: false });
   const file = ref<FileEntry>({ id: 'book', path: 'book.xlsx', name: 'book.xlsx', kind: 'file', size: 4, modified: 1 });
   const root = document.createElement('div'); document.body.append(root);
-  app = createApp(() => h(AttachmentPreview, { file: file.value, url: null, workspaceId: 'ws' })); app.use(pinia).mount(root);
+  app = createApp(() => h(AttachmentPreview, { officeRenderer, file: file.value, url: null, workspaceId: 'ws' })); app.use(pinia).mount(root);
   await vi.waitFor(() => expect(root.querySelector('[data-office-path]')).not.toBeNull());
   const editor = root.querySelector('[data-office-path]');
   file.value = { ...file.value, modified: 2, size: 500, contentHash: 'saved' };
@@ -34,7 +34,7 @@ it('adapts pending attachment reads immediately when switching between file type
     attachments: { readAttachment } as unknown as typeof nativeAttachments, native: false, mobile: false });
   const file = ref<FileEntry>({ id: 'abcdef', path: 'book.xlsx', name: 'book.xlsx', kind: 'file', size: 20, modified: 1 });
   const root = document.createElement('div'); document.body.append(root);
-  app = createApp(() => h(AttachmentPreview, { file: file.value, url: null, workspaceId: 'ws' })); app.use(pinia).mount(root);
+  app = createApp(() => h(AttachmentPreview, { officeRenderer, file: file.value, url: null, workspaceId: 'ws' })); app.use(pinia).mount(root);
   for (const [path, kind] of [['book.xlsx', 'spreadsheet'], ['paper.pdf', 'pdf'], ['data.csv', 'spreadsheet'], ['main.ts', 'code'], ['note.txt', 'text'], ['picture.png', 'image']]) {
     file.value = { ...file.value, path, name: path };
     await vi.waitFor(() => expect(root.querySelector('[data-preview-kind]')?.getAttribute('data-preview-kind')).toBe(kind));
@@ -46,7 +46,7 @@ it.each(['mp4', 'mp3'])('keeps the %s skeleton until media metadata is ready and
   const file: FileEntry = { id: 'abcdef', path: `media.${extension}`, name: 'media', kind: 'file', size: 20, modified: 1 };
   const root = document.createElement('div'); document.body.append(root);
   const url = ref('https://example.invalid/media');
-  app = createApp(() => h(AttachmentPreview, { file, url: url.value })); app.use(pinia).mount(root);
+  app = createApp(() => h(AttachmentPreview, { officeRenderer, file, url: url.value })); app.use(pinia).mount(root);
   const tag = extension === 'mp4' ? 'video' : 'audio';
   expect(root.querySelector('[data-preview-kind]')?.getAttribute('data-preview-kind')).toBe(tag);
   root.querySelector(tag)!.dispatchEvent(new Event('loadedmetadata')); await nextTick();
@@ -65,7 +65,7 @@ it('keeps the picture skeleton through image decoding after the byte read comple
     attachments: { readAttachment: async () => Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]) } as unknown as typeof nativeAttachments, native: false, mobile: false });
   const file: FileEntry = { id: 'abcdef', path: 'picture.png', name: 'picture.png', kind: 'file', size: 8, modified: 1 };
   const root = document.createElement('div'); document.body.append(root);
-  app = createApp(() => h(AttachmentPreview, { file, url: null, workspaceId: 'ws' })); app.use(pinia).mount(root);
+  app = createApp(() => h(AttachmentPreview, { officeRenderer, file, url: null, workspaceId: 'ws' })); app.use(pinia).mount(root);
   await vi.waitFor(() => expect(root.querySelector('img')).not.toBeNull());
   expect(root.querySelector('[data-preview-kind="image"]')).not.toBeNull();
   root.querySelector('img')!.dispatchEvent(new Event('load')); await nextTick();
@@ -79,7 +79,7 @@ it('reads desktop non-image previews through native bytes rather than the image-
   const pinia = configureWorkbench(createPinia(), { adapter: { mode: 'desktop' } as WorkspaceAdapter, native: true, mobile: false });
   const file: FileEntry = { id: 'abcdef', path: 'data.csv', name: 'data.csv', kind: 'file', size: 19, modified: 1 };
   const root = document.createElement('div'); document.body.append(root);
-  app = createApp(() => h(AttachmentPreview, { file, url: 'http://tano-asset.localhost/ws/data.csv', workspaceId: 'ws' }));
+  app = createApp(() => h(AttachmentPreview, { officeRenderer, file, url: 'http://tano-asset.localhost/ws/data.csv', workspaceId: 'ws' }));
   app.use(pinia).mount(root);
   await vi.waitFor(() => expect(root.querySelector('table')?.textContent).toContain('local'));
   expect(nativeAttachments.readAttachment).toHaveBeenCalledWith('ws', 'data.csv');
@@ -91,7 +91,7 @@ it.each(['xls', 'xlsx'])('loads %s through the host attachment service without t
     attachments: { readAttachment } as unknown as typeof nativeAttachments, native: false, mobile: false });
   const file: FileEntry = { id: 'abcdef', path: `附件.${extension}`, name: `附件.${extension}`, kind: 'file', size: bytes.length, modified: 1 };
   const root = document.createElement('div'); document.body.append(root);
-  app = createApp(() => h(AttachmentPreview, { file, url: null, workspaceId: 'cloud' })); app.use(pinia).mount(root);
+  app = createApp(() => h(AttachmentPreview, { officeRenderer, file, url: null, workspaceId: 'cloud' })); app.use(pinia).mount(root);
   await vi.waitFor(() => expect(root.querySelector('[data-office-path]')?.textContent).toBe('0,255,128,13'));
   expect(readAttachment).toHaveBeenCalledWith('cloud', file.path);
   expect(read).not.toHaveBeenCalled(); expect(write).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ it.each(['ppt', 'pptx', 'doc', 'docx'])('requires the format plugin for %s inste
     attachments: { readAttachment } as unknown as typeof nativeAttachments, native: false, mobile: false });
   const file: FileEntry = { id: 'slides', path: 'slides.' + extension, name: 'slides', kind: 'file', size: 20, modified: 1 };
   const root = document.createElement('div'); document.body.append(root);
-  app = createApp(() => h(AttachmentPreview, { file, url: null, workspaceId: 'ws' })); app.use(pinia).mount(root);
+  app = createApp(() => h(AttachmentPreview, { officeRenderer, file, url: null, workspaceId: 'ws' })); app.use(pinia).mount(root);
   await vi.waitFor(() => expect(root.textContent).toContain(extension.startsWith('doc') ? '启用系统插件「Word 文档预览」' : '启用系统插件「演示文稿预览」'));
   expect(readAttachment).not.toHaveBeenCalled();
   expect(root.querySelector('[data-office-path], [data-rendered-pdf]')).toBeNull();
@@ -114,7 +114,7 @@ it('previews text without interpreting markup and never writes the attachment', 
   const pinia = configureWorkbench(createPinia(), { adapter: { read, write } as unknown as WorkspaceAdapter, native: false, mobile: false });
   const file = ref<FileEntry | undefined>({ id: 'text-id', kind: 'file', name: 'notes.txt', path: 'assets/notes.txt', size: 40, modified: 1 });
   const root = document.createElement('div'); document.body.append(root);
-  app = createApp(() => h(AttachmentPreview, { file: file.value, url: null, readOnly: true }));
+  app = createApp(() => h(AttachmentPreview, { officeRenderer, file: file.value, url: null, readOnly: true }));
   app.use(pinia).mount(root);
   await vi.waitFor(() => expect(root.querySelector('pre')?.textContent).toContain('文本附件'));
   expect(root.querySelector('script')).toBeNull();
@@ -133,7 +133,7 @@ it('refreshes changed hashes even at identical size/mtime and ignores unchanged 
   const pinia = configureWorkbench(createPinia(), { adapter: { read } as unknown as WorkspaceAdapter, native: false, mobile: false });
   const file = ref<FileEntry>({ id: 'abcdef', path: 'file.txt', name: 'file.txt', kind: 'file', modified: 1, size: 5, contentHash: 'one' });
   const root = document.createElement('div'); document.body.append(root);
-  app = createApp(() => h(AttachmentPreview, { file: file.value, url: null, workspaceId: 'first-workspace' }));
+  app = createApp(() => h(AttachmentPreview, { officeRenderer, file: file.value, url: null, workspaceId: 'first-workspace' }));
   app.use(pinia).mount(root);
   await vi.waitFor(() => expect(root.querySelector('pre')?.textContent).toBe('first'));
   file.value = { ...file.value }; await nextTick();

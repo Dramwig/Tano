@@ -7,7 +7,7 @@ modelIcon: (model: string) => { brand: "openai" | "claude" | "codex" | "claudeco
 // @tano.page/distro-docs/distro/runtime
 browserAgentInbox: (namespace: string) => AgentInboxStorage
 demoAssistantTransport: () => AssistantTransport
-nativeAssistantTransport: () => AssistantTransport
+nativeAssistantTransport: (pinia?: Pinia) => AssistantTransport
 
 // @tano.page/distro-docs/distro/testing
 export interface AssistantFixture {
@@ -56,6 +56,8 @@ export interface DistroManifest extends DistroManifestMetadata {
     readonly modules: readonly DistroModuleEntry[];
 }
 export interface DistroManifestMetadata {
+    readonly suites?: readonly DistroSuite[];
+    readonly seedModules?: readonly string[];
     readonly product?: DistroProductIdentity;
     readonly workbenchApi?: string;
     readonly rootView?: string;
@@ -95,7 +97,8 @@ export interface ResourceSchemeContribution {
 }
 export interface ViewSlotContribution {
     readonly id: string;
-    readonly component: Component;
+    readonly component?: Component;
+    readonly label?: string;
     readonly order?: number;
     matches?(context: PaneContentContext): boolean;
 }
@@ -183,8 +186,279 @@ export interface WorkbenchPlansService {
 }
 isCompatibleWorkbenchApi: (requiredRange: string, current?: string) => boolean
 
+// @tano.page/workbench/distro/composition
+export type ActivationQuery = {
+    readonly resource: string;
+} | {
+    readonly commandSearch: string;
+};
+export interface ApprovedInstallationReference {
+    readonly id: string;
+    readonly version: string;
+    readonly digest: string;
+    readonly enabled: boolean;
+}
+export interface BrowserProfileServices {
+    readonly storage: Storage;
+    readonly locks: Pick<LockManager, 'request'>;
+    readonly events: Pick<Window, 'addEventListener' | 'removeEventListener'>;
+}
+export interface CompositionContext extends DistroResolutionEnv {
+    readonly installations?: readonly ApprovedInstallationReference[];
+    readonly previousSelection?: CompositionSelection;
+    readonly baseModules?: readonly string[];
+    readonly upgradeSnapshot?: Readonly<Record<string, boolean>>;
+    readonly currentEnabled?: readonly string[];
+    readonly runtime?: Readonly<Record<string, string>>;
+    readonly hostCapabilities?: readonly string[];
+    readonly sessions?: Readonly<Record<string, readonly string[]>>;
+    readonly permissions?: Readonly<Record<string, readonly string[]>>;
+    readonly denied?: readonly string[];
+}
+export interface CompositionModulePreview {
+    readonly id: string;
+    readonly sources: readonly CompositionSource[];
+    readonly desired: boolean;
+    readonly available: boolean;
+    readonly denied: boolean;
+    readonly actual?: string;
+    readonly missing: readonly string[];
+    readonly degraded: readonly string[];
+    readonly possibleProviders: Readonly<Record<string, readonly string[]>>;
+    readonly affectedSessions: readonly string[];
+    readonly permissions: readonly string[];
+}
+export interface CompositionPreview {
+    readonly selection: CompositionSelection;
+    readonly installations: readonly InstalledModuleChoice[];
+    readonly absentSuites: readonly string[];
+    readonly absentModules: readonly string[];
+    readonly modules: readonly CompositionModulePreview[];
+    readonly enable: readonly string[];
+    readonly disable: readonly string[];
+    readonly resolved: readonly string[];
+    readonly overlay: DistroOverlay;
+}
+export interface CompositionProfile {
+    readonly id: string;
+    readonly name: string;
+    readonly selection: CompositionSelection;
+    readonly upgradeSnapshot?: Readonly<Record<string, boolean>>;
+}
+export interface CompositionProposal {
+    readonly enable: readonly string[];
+    readonly disable: readonly string[];
+    readonly reason: string;
+}
+export interface CompositionRuntime {
+    readInstallations?(change: ProfileChange): ReturnType<NonNullable<ProfileHost['readInstallations']>>;
+    stageInstallations?: ProfileHost['stageInstallations'];
+    confirmInstallations?(): boolean;
+    list(): readonly ListedFactoryModule[];
+    load(id: string): Promise<void>;
+    unload(id: string): Promise<void>;
+    beforeSwitch?(target: CompositionPreview): Promise<boolean>;
+    startSwitch?(target: CompositionPreview): Promise<void>;
+    afterSwitch?(target: CompositionPreview): Promise<void>;
+    sessions?(): Readonly<Record<string, readonly string[]>>;
+}
+export interface CompositionSelection {
+    readonly version: 1;
+    readonly distroId: string;
+    readonly suites: readonly string[];
+    readonly modules: Readonly<Record<string, boolean>>;
+    readonly home?: string;
+    readonly shellId?: string;
+}
+CompositionSession: typeof CompositionSession
+export type CompositionSource = {
+    readonly kind: 'base' | 'seed' | 'upgrade' | 'manual';
+    readonly enabled: boolean;
+} | {
+    readonly kind: 'generated';
+    readonly digest: string;
+    readonly version: string;
+    readonly enabled: boolean;
+} | {
+    readonly kind: 'suite';
+    readonly id: string;
+};
+export interface DeviceProfiles {
+    readonly version: 1;
+    readonly distroId: string;
+    readonly revision: number;
+    readonly previousHash: string | null;
+    readonly currentId: string;
+    readonly profiles: readonly CompositionProfile[];
+}
+export interface DistroActivationHints {
+    readonly schemes?: readonly string[];
+    readonly extensions?: readonly string[];
+    readonly commands?: readonly string[];
+}
+export interface DistroModuleEntry {
+    readonly id: string;
+    readonly groupId?: string;
+    readonly name?: string;
+    readonly description?: string;
+    readonly version?: string;
+    readonly origin?: ModuleOrigin;
+    readonly domain?: ExecutionDomain;
+    readonly order?: number;
+    readonly activation?: 'critical' | 'after-first-paint' | 'on-demand';
+    readonly activationHints?: DistroActivationHints;
+    readonly preview?: {
+        readonly tabId: string;
+        readonly commandId: string;
+        readonly headerId: string;
+        readonly header: Component;
+        readonly toolbar: Component;
+    } | {
+        readonly handlerId: string;
+        readonly tabPrefix: string;
+        readonly renderWhileLoading?: boolean;
+    };
+    readonly platforms?: readonly DistroPlatform[];
+    readonly localWorkspaceOnly?: boolean;
+    readonly feature?: string;
+    readonly requires?: readonly DistroCapabilityRequirement[];
+    readonly provides?: readonly string[];
+    readonly enabledByDefault?: boolean;
+    readonly optional?: boolean;
+    readonly sandboxLoader?: DistroSandboxPackageLoader;
+}
+export interface DistroOverlay {
+    readonly overlayVersion: typeof DISTRO_OVERLAY_VERSION;
+    readonly id: string;
+    readonly layer: DistroOverlayLayer;
+    readonly extends: string;
+    readonly name?: string;
+    readonly version?: string;
+    readonly operations: readonly DistroOverlayOperation[];
+    readonly suites?: readonly DistroSuiteOperation[];
+    readonly seedModules?: readonly string[];
+}
+export interface DistroSuite {
+    readonly id: string;
+    readonly name: string;
+    readonly description: string;
+    readonly icon?: string;
+    readonly modules: readonly string[];
+    readonly platformModules?: Readonly<Partial<Record<DistroPlatform, readonly string[]>>>;
+    readonly platforms?: readonly DistroPlatform[];
+    readonly recommended?: boolean;
+}
+export type DistroSuiteOperation = {
+    readonly op: 'add';
+    readonly entry: DistroSuite;
+} | {
+    readonly op: 'remove';
+    readonly id: string;
+} | {
+    readonly op: 'replace';
+    readonly id: string;
+    readonly entry: DistroSuite;
+};
+export interface InstalledModuleChoice extends ApprovedInstallationReference {
+    readonly preference?: boolean;
+    readonly previousPreference?: boolean;
+}
+export interface LegacyProfileEvidence {
+    readonly hasSession?: boolean;
+    readonly sandboxStates?: Readonly<Record<string, {
+        readonly enabled: boolean;
+    }>>;
+}
+export interface ProfileBackend {
+    exclusive<T>(operation: () => Promise<T>): Promise<T>;
+    head(): Promise<string | null>;
+    read(hash: string): Promise<string | null>;
+    stage(hash: string, text: string): Promise<void>;
+    publish(baseHash: string | null, hash: string, verifySource?: () => void): Promise<boolean>;
+    preserveConflict(hash: string): Promise<void>;
+    conflicts(): Promise<readonly string[]>;
+    subscribe(invalidate: () => void): () => void;
+}
+export type ProfileChange = {
+    readonly op: 'create';
+    readonly id: string;
+    readonly name: string;
+    readonly selection: CompositionSelection;
+} | {
+    readonly op: 'copy';
+    readonly id: string;
+    readonly name: string;
+    readonly from: string;
+} | {
+    readonly op: 'switch';
+    readonly id: string;
+} | {
+    readonly op: 'rename';
+    readonly id: string;
+    readonly name: string;
+} | {
+    readonly op: 'update';
+    readonly id: string;
+    readonly selection: CompositionSelection;
+    readonly adoptSuites?: boolean;
+} | {
+    readonly op: 'rollback';
+    readonly hash: string;
+};
+export interface ProfileEnvironment {
+    readonly product: DistroManifest;
+    readonly context: Omit<CompositionContext, 'upgradeSnapshot'>;
+    readonly manifestDigest: string;
+}
+export interface ProfileHost {
+    inspect(): ProfileEnvironment;
+    readInstallations?(): Promise<{
+        revision: string;
+        records: readonly ApprovedInstallationReference[];
+    }>;
+    stageInstallations?(target: ProfileRevision): Promise<void>;
+    prepare(ticket: ProfileTicket): Promise<boolean>;
+    activate(ticket: ProfileTicket): Promise<void>;
+    restore(previous: ProfileRevision | null): Promise<void>;
+}
+export interface ProfileRevision {
+    readonly hash: string;
+    readonly document: DeviceProfiles;
+    readonly current: CompositionProfile;
+}
+export interface ProfileStore {
+    read(hash?: string): Promise<ProfileRevision | null>;
+    initialize(snapshot?: Readonly<Record<string, boolean>>, startOnboarding?: boolean, guard?: {
+        reviewed: boolean;
+        verifySource(): void;
+    }): Promise<ProfileRevision | null>;
+    preview(change: ProfileChange, host: Pick<ProfileHost, 'inspect' | 'readInstallations'>): Promise<ProfileTicket>;
+    commit(ticket: ProfileTicket, host: ProfileHost): Promise<'committed' | 'cancelled' | 'conflict' | 'stale'>;
+    subscribe(invalidate: () => void): () => void;
+    conflicts(): Promise<readonly string[]>;
+}
+export interface ProfileTicket {
+    readonly target: ProfileRevision;
+    readonly manifestDigest: string;
+    readonly installationDigest?: string;
+    readonly composition: CompositionPreview;
+}
+createBrowserProfileBackend: (distroId: string, services?: BrowserProfileServices) => ProfileBackend
+createCompositionSession: (product: DistroManifest, env: DistroResolutionEnv, baseModules: readonly string[], store: ProfileStore, buildId: string) => Promise<CompositionSession>
+createDesktopProfileBackend: (distroId: string) => ProfileBackend
+createProfileStore: (distroId: string, backend: ProfileBackend) => ProfileStore
+exportCompositionSelection: ({ version, distroId, suites, modules, home }: CompositionSelection) => string
+parseCompositionSelection: (input: unknown, distroId: string) => CompositionSelection
+previewComposition: (product: DistroManifest, input: CompositionSelection, context: CompositionContext) => CompositionPreview
+readUpgradeSnapshot: (legacyManifest: DistroManifest, env: DistroResolutionEnv, storage: Pick<Storage, "getItem">, evidence?: LegacyProfileEvidence) => Readonly<Record<string, boolean>> | undefined
+resolveActivationHints: (manifest: DistroManifest, env: DistroResolutionEnv, enabled: readonly string[], query: ActivationQuery) => readonly string[]
+resolveCompositionSession: (pinia?: Pinia | undefined) => CompositionSession | undefined
+sandboxViewId: (moduleId: string, viewId: string) => string
+suggestModules: (session: CompositionSession, ids: readonly string[], reason: string, ignore: () => void) => (() => void) | undefined
+suggestResource: (session: CompositionSession | undefined, resource: string, fallback?: boolean) => (() => void) | undefined
+
 // @tano.page/workbench/distro/plugin-host
-createNativePluginConnections: () => PluginConnectionProvider
+createNativePluginConnections: (dispatch?: <T>(command: string, args?: InvokeArgs) => Promise<T>) => PluginConnectionProvider
 createNativePluginServices: () => NonNullable<PluginRuntimeServices["native"]>
 
 // @tano.page/workbench/distro/plugin-trial

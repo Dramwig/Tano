@@ -57,12 +57,12 @@ describe('suggestionsContribution lifecycle', () => {
 
     await loader.start();
     expect(registry.service('suggestions')).toBeDefined();
-    expect(registry.get('topbarItems', 'suggestion-mode')).toBeDefined();
+    expect(registry.get('viewActionItems', 'suggestion-mode')).toBeDefined();
     expect(setPersistence).toHaveBeenLastCalledWith(expect.objectContaining({ flush: expect.any(Function) }));
 
     await loader.unload('tano.suggestions');
     expect(registry.service('suggestions')).toBeUndefined();
-    expect(registry.get('topbarItems', 'suggestion-mode')).toBeUndefined();
+    expect(registry.get('viewActionItems', 'suggestion-mode')).toBeUndefined();
     expect(setPersistence).toHaveBeenLastCalledWith(undefined);
     expect(useSuggestionStore(pinia).pending).toBe(false);
 

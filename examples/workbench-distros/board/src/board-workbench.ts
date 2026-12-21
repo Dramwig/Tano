@@ -136,7 +136,7 @@ export async function bootBoardWorkbench(options: BootBoardOptions) {
                 flush: async () => ({ status: 'saved' as const }),
               },
             ],
-            tabViews: [
+            views: [
               { id: 'view:board-kanban', component: KanbanView, home: true },
               { id: 'view:board-dashboard', component: DashboardView },
             ],

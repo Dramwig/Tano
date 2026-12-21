@@ -1,0 +1,14 @@
+{
+  "$comment": "// SPDX-License-Identifier: Apache-2.0",
+  "id": "tano.model-gateway-panel",
+  "version": "1.0.0",
+  "abi": 1,
+  "origin": "factory",
+  "domain": "sandboxed",
+  "requires": [
+    { "name": "workbench.views", "optional": true, "config": { "views": [
+      { "id": "overview", "label": "模型网关", "icon": "ChartNoAxesColumn", "home": true }
+    ] } },
+    { "name": "models.gateway.admin", "optional": true }
+  ]
+}

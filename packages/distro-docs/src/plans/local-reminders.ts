@@ -1,5 +1,5 @@
 import { validEventDate, validEventTime } from '@tano.page/protocol';
-import type { ObjectRecord } from '../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { isEventCompleted } from './calendar';
 import { planKey } from './personal-plans';
 

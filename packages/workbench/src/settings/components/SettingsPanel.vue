@@ -368,7 +368,8 @@ if (workbenchService) {
       () => contributionRegistry?.entries('settings'),
     ],
     syncExternalContributions,
-    { immediate: true },
+    // The previous setting callbacks are retired synchronously on replacement.
+    { immediate: true, flush: 'sync' },
   );
 
   settingsService = createSettingsService({

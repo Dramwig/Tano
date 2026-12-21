@@ -11,6 +11,8 @@ import { useWorkbenchOutline } from '../composables/use-workbench-outline';
 import { useWorkbenchPreferences } from '@tano.page/workbench/composables/use-workbench-preferences';
 import { useWorkbenchSettings } from '../composables/use-workbench-settings';
 import { useWorkbenchViews } from '@tano.page/workbench/composables/use-workbench-views';
+import { resolveCompositionSession } from '@tano.page/workbench/distro/composition';
+import { resolveResourceUri } from '@tano.page/workbench/distro';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import { mobile } from '@tano.page/workbench/platform/platform';
 import { createLocalExtensions, useWorkbenchRuntime, type WorkbenchActions } from '@tano.page/workbench/runtime';
@@ -148,6 +150,24 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     openSettings: (page) => settingsCtrl.openSettings(page),
   });
   const { navigationContext, sidebarView, calendar, selectContext } = views;
+  const composition = resolveCompositionSession(pinia);
+  if (composition && !isAuxiliaryWindow) {
+    watch([startupPending, composition.restoring, () => composition.revision?.hash], () => {
+      if (startupPending.value || composition.restoring.value || !composition.revision || composition.firstRun) return;
+      const requested = composition.selection.home;
+      const auto = !store.workspace && !composition.enabled.includes('tano.workspace')
+        ? contributions.entries('views').find(item => item.home)?.id : undefined;
+      const uri = requested ?? auto;
+      if (!uri) return;
+      const route = resolveResourceUri(contributions.entries('resources'), uri);
+      if (!route || !contributions.get('views', uri)?.home) {
+        composition.open.value = true;
+        return;
+      }
+      if (store.workspace && uri === 'view:calendar') store.openCalendarTab();
+      else views.openHomeView(uri);
+    }, { flush: 'post' });
+  }
 
   const workbenchSession = retainWorkbenchSession(store, () => {
     void extensions.disconnect().catch(store.report);

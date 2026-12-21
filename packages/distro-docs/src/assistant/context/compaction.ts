@@ -1,4 +1,4 @@
-import { nativeInvoke as invoke } from '@tano.page/workbench/platform/native-bridge';
+import { invokeHarness as invoke } from '../distro/native';
 import type { AssistantMessage, AssistantSession, AssistantTransport } from '@tano.page/protocol';
 import { AssistantStream } from '../engine';
 

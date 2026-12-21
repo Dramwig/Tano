@@ -552,6 +552,9 @@ export interface FactoryCapabilityContext extends Omit<ModuleContext, 'provide'>
   /** Register mandatory asynchronous startup work before activate() returns.
    * Rejection aborts activation and runs the already-registered disposer. */
   waitUntilReady?(ready: Promise<void>): void;
+  /** Request normal preflight and removal of this activation after losing
+   * a required resource. Does not modify the persisted profile. */
+  requestDeactivation?(): void;
   provide<T>(
     name: string,
     impl: CapabilityHandleFactory<T> | T,

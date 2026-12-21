@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, ref } from 'vue';
 import type { App } from 'vue';
-import DescriptionEditor from './DescriptionEditor.vue';
+import DescriptionEditor from '@tano.page/workspace/documents/components/DescriptionEditor.vue';
 let app: App | undefined;
 let root: HTMLDivElement;
 afterEach(() => { app?.unmount(); root?.remove(); });

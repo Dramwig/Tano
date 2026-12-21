@@ -8,7 +8,8 @@ import {
   type SyncBackendCapability,
 } from '@tano.page/workbench/shell/sync-backend';
 import { createGitAssistantToolsProvider } from './assistant-tools';
-import { executeGitQueryRequest, queryGitDiff, queryGitLog, queryGitStatus } from './client';
+import { claimNativeActivation, isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
+import { createGitClient } from './client';
 import GitModalsHost from './components/GitModalsHost.vue';
 import GitStatusTopbarItem from './components/GitStatusTopbarItem.vue';
 import { useGitStore } from './store';
@@ -59,10 +60,9 @@ export const gitContribution: FactoryContributionDefinition = {
     const arbitrator = useWorkspaceSyncArbitrator(pinia);
 
     return {
-      topbarItems: [
+      status: [
         {
           id: 'git-status',
-          section: 'trailing',
           component: GitStatusTopbarItem,
           matches: () => Boolean(store.workspace && !store.isWeb && !store.isDemo),
         },
@@ -77,7 +77,7 @@ export const gitContribution: FactoryContributionDefinition = {
       uiTreeProviders: [
         {
           id: 'git',
-          create: () => createGitUiTreeProvider(pinia),
+          create: () => createGitUiTreeProvider(pinia, git),
         },
       ],
       commands: [
@@ -113,7 +113,7 @@ export const gitContribution: FactoryContributionDefinition = {
             available: git.canSync && git.syncState.backend === 'git' && !git.syncBusy && !store.busy,
             run: async () => {
               const id = store.workspace?.id;
-              if (!id) return;
+              if (!id || !git.canSync) return;
               await arbitrator.syncNow(id, 'git');
             },
           }),
@@ -155,6 +155,26 @@ export const gitContribution: FactoryContributionDefinition = {
     const git = useGitStore(pinia);
     const arbitrator = useWorkspaceSyncArbitrator(pinia);
     const assistantTools = useTrustedAssistantTools(pinia);
+    let disposed = false;
+    const retire = () => {
+      if (disposed) return;
+      disposed = true;
+      git.retire();
+    };
+    moduleCtx?.signal.addEventListener('abort', retire, { once: true });
+    const lease = isNativeRuntime() ? claimNativeActivation('tano.git', () => {
+      if (disposed || moduleCtx?.signal.aborted) return;
+      // Invalidate in-flight refreshes before the serialized unload starts.
+      retire();
+      moduleCtx?.reportFailure(new Error('Git 原生授权已失效'));
+      moduleCtx?.requestDeactivation?.();
+    }) : undefined;
+    if (lease) {
+      moduleCtx?.onDispose(lease.release);
+      moduleCtx?.waitUntilReady?.(lease.ready);
+    }
+    const client = createGitClient(lease?.invoke);
+    const { executeGitQueryRequest, queryGitDiff, queryGitLog, queryGitStatus } = client;
 
     const resolveWorkspaceId = (explicitId?: string): string => {
       const id = explicitId ?? store.workspace?.id;
@@ -188,7 +208,7 @@ export const gitContribution: FactoryContributionDefinition = {
         !store.isDemo &&
         store.workspace?.id === workspaceId &&
         store.workspace?.remote?.kind !== 'ssh',
-      status: (workspaceId) => git.refreshSyncStatus(workspaceId),
+      status: (workspaceId) => git.querySyncStatus(workspaceId),
       enable: (workspaceId, config) => {
         const remote = typeof config?.remote === 'string' ? config.remote : '';
         if (!remote.trim()) {
@@ -199,7 +219,7 @@ export const gitContribution: FactoryContributionDefinition = {
       disable: (workspaceId) => git.disableSync(workspaceId),
       syncNow: (workspaceId) => git.syncNow(workspaceId),
       async conflicts(workspaceId) {
-        const snapshot = await git.refreshSyncStatus(workspaceId);
+        const snapshot = await git.querySyncStatus(workspaceId);
         return snapshot.conflicts;
       },
       openPanel: (_workspaceId, tab) => {
@@ -226,14 +246,19 @@ export const gitContribution: FactoryContributionDefinition = {
     moduleCtx?.provide('sync.backend', syncBackendCapability);
 
     const unregisterSyncBackend = arbitrator.register(syncBackendCapability);
-    const unregisterAssistantTools = assistantTools.register(createGitAssistantToolsProvider(pinia));
+    const unregisterAssistantTools = assistantTools.register(createGitAssistantToolsProvider(pinia, client));
 
-    git.start();
+    git.start(client);
 
     return () => {
       unregisterAssistantTools();
       unregisterSyncBackend();
-      git.dispose();
+      moduleCtx?.signal.removeEventListener('abort', retire);
+      retire();
+      const state = git.$state;
+      git.$dispose();
+      if (pinia.state.value[git.$id] === state) delete pinia.state.value[git.$id];
+      if (!moduleCtx) return lease?.release();
     };
   },
 };

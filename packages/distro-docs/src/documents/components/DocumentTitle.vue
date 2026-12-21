@@ -6,7 +6,7 @@ import type { FileEntry } from '@tano.page/protocol';
 import { splitFrontmatter } from '@tano.page/editor/syntax';
 import { frontmatterValue, updateFrontmatterProperty } from '@tano.page/editor/frontmatter-display';
 import type { PageTitleSource } from '@tano.page/workbench/shell/navigation/page-title-source';
-import DocumentAppearance from './menus/DocumentAppearance.vue';
+import DocumentAppearance from '@tano.page/workspace/documents/components/DocumentAppearance.vue';
 
 const props = withDefaults(defineProps<{
   loading?: boolean;

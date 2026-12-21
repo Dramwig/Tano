@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 import { Minus, Plus } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n/i18n';
-import PreviewSkeleton from '../PreviewSkeleton.vue';
+import PreviewSkeleton from '@tano.page/workspace/documents/components/PreviewSkeleton.vue';
 
 const props = defineProps<{
   src: string;
