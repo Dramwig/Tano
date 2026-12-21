@@ -7,7 +7,9 @@
 //! overrides (without mutating global `~/.codex/config.toml`), mounts optional
 //! session skill roots, and routes JSON-RPC approval requests back to Tano.
 
-use super::{codex_error, limited, ProcessTree, ReasoningEffort};
+#[cfg(windows)]
+use super::ProcessTree;
+use super::{codex_error, limited, ReasoningEffort};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
