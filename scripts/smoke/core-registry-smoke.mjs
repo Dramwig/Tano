@@ -74,8 +74,8 @@ try {
 import { createPinia } from 'pinia';
 import Workbench from '@tano.page/distro-docs';
 import { factoryAgentChat } from '@tano.page/distro-docs/agent-chat';
-import { t } from '@tano.page/distro-docs/i18n';
-import { useWorkspaceStore } from '@tano.page/distro-docs/stores/workspace';
+import { t } from '@tano.page/workbench/i18n';
+import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import { NativeAdapter } from '@tano.page/workspace/adapter';
 import Editor from '@tano.page/editor';
