@@ -1,6 +1,6 @@
 import { computed, inject, onBeforeUnmount, onMounted, provide, ref, watch, type Ref } from 'vue';
-import { installInteractionMotion } from '@tano.page/editor/motion';
-import { installOverlayScrollbars } from '@tano.page/editor/overlay-scrollbar';
+import { installInteractionMotion } from '../primitives/motion';
+import { installOverlayScrollbars } from '../primitives/overlay-scrollbar';
 import {
   defaultEditorPreferences,
   normalizeChineseInput,
@@ -8,7 +8,7 @@ import {
   normalizeMarkdownAutocomplete,
   normalizeSelectionWrapping,
   type EditorPreferences,
-} from '@tano.page/editor/runtime';
+} from '@tano.page/protocol/editor-runtime';
 import { appearanceOverridesKey } from '../appearance/module-overrides';
 import { AppearanceController } from '../appearance/appearance';
 import { effectivePageWidth, withPageWidth } from '../appearance/frontmatter-text';

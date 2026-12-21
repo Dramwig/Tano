@@ -33,7 +33,9 @@ import { layoutPanes } from '@tano.page/workbench/shell/layout/pane-layout';
 import type { WorkbenchExtensions } from '@tano.page/workbench/runtime';
 import type { OpenDocument, useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
-import type { DocumentComments, MarkdownEditor, SourceEditor } from '@tano.page/workbench/shell/workbench-async-components';
+import type MarkdownEditor from '@tano.page/editor';
+import type SourceEditor from '@tano.page/editor/source-editor';
+import type { DocumentComments } from '@tano.page/workbench/shell/workbench-async-components';
 import type PageSearch from '@tano.page/workbench/shell/components/PageSearch.vue';
 import { pageLockPreferenceKey, readPreference } from '@tano.page/workbench/composables/use-workbench-preferences';
 

@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
-import { installInteractionMotion } from '@tano.page/editor/motion';
-import { installOverlayScrollbars } from '@tano.page/editor/overlay-scrollbar';
+import { installInteractionMotion } from '../../../primitives/motion';
+import { installOverlayScrollbars } from '../../../primitives/overlay-scrollbar';
 import type { WindowEventBridgeStorePort } from '../../../shell/contracts/workbench-store';
 import type { WindowContext } from './context';
 import type { AuxiliaryEntry, useAuxiliaryWindows } from './manager';

@@ -1,8 +1,9 @@
+// SPDX-License-Identifier: Apache-2.0
+import { contentReferences } from '@tano.page/editor/content-references';
 import { documentLinkDetails, parseDocumentMarkdown } from '@tano.page/editor/document-links';
-import { isActionableTask, isPlanCompleted, isPlanObject, validEventDate, validEventTime } from '@tano.page/protocol';
-import type { WorkspaceObject } from '@tano.page/protocol';
+import { referenceKey, type ReferenceTarget } from '@tano.page/protocol';
+import { readHelpCompleted, recordHelpCompleted, type HelpChecklistId } from '@tano.page/workbench/help/help-checklist';
 import type { Root, RootContent } from 'mdast';
-import type { HelpChecklistId } from './help-content';
 
 export const markdownMilestones = ['heading', 'bold', 'italic', 'bullet-list', 'ordered-list', 'todo-list',
   'quote', 'code-block', 'inline-code', 'table', 'divider', 'external-link', 'image', 'footnote',
@@ -38,14 +39,11 @@ function featureCounts(tree: Root) {
     }
     if ('children' in node) for (const child of node.children) visit(child);
   }
-  // Parse syntax, not examples inside code/HTML or frontmatter delimiters.
   visit(tree);
   counts.set('footnote', [...references].filter(id => definitions.has(id)).length);
   return counts;
 }
 
-// Retain only small derived summaries for the last two revisions, not their ASTs.
-// Exact content keys also invalidate the baseline after remote edits or switching files.
 const snapshots = new Map<string, { counts: ReturnType<typeof featureCounts>; links: ReturnType<typeof documentLinkDetails> }>();
 export function helpMarkdownSnapshot(content: string) {
   let snapshot = snapshots.get(content);
@@ -64,15 +62,24 @@ export function newMarkdownMilestones(before: string, after: string): HelpCheckl
   return markdownMilestones.filter(id => (current.get(id) ?? 0) > (previous.get(id) ?? 0));
 }
 
-/** Receives only successfully saved user changes, not hydrated or remote records. */
-export function planMilestones(before: WorkspaceObject | undefined, after: WorkspaceObject): HelpChecklistId[] {
-  if (!isPlanObject(after)) return [];
-  const result: HelpChecklistId[] = before ? [] : ['plan'];
-  const previous = before?.properties ?? {}, current = after.properties;
-  if ((validEventDate(current.date) && current.date !== previous.date) ||
-      (validEventTime(current.start) && validEventTime(current.end) &&
-       (current.start !== previous.start || current.end !== previous.end))) result.push('plan-date');
-  if (after.description.trim() && after.description !== before?.description) result.push('plan-description');
-  if (isActionableTask(after) && isPlanCompleted(after) && !(before && isPlanCompleted(before))) result.push('plan-complete');
-  return result;
+/** Called for an accepted local edit, never for loading or receiving document content. */
+export function recordHelpDocumentEdit(id: string, before: string, after: string, targets: readonly ReferenceTarget[]) {
+  if (typeof window === 'undefined' || before.trim() === after.trim() || !after.trim()) return;
+  recordHelpCompleted('welcome', 'empty-document');
+  const completed = readHelpCompleted();
+  if (markdownMilestones.some(milestone => !completed.includes(milestone))) {
+    try { recordHelpCompleted(...newMarkdownMilestones(before, after)); }
+    catch { /* An unfinished syntax fragment must never interrupt the editor. */ }
+  }
+  if (completed.includes('document')) return;
+  const source = targets.find(target => target.type === 'document' && target.id === id);
+  if (!source) return;
+  try {
+    const links = (content: string) => contentReferences(targets, new Map([[referenceKey(source), content]]),
+      content => helpMarkdownSnapshot(content).links)
+      .filter(edge => edge.target.type === 'document' && edge.target.id !== id && !edge.missing && !edge.archived)
+      .map(edge => referenceKey(edge.target));
+    const previous = new Set(links(before));
+    if (links(after).some(key => !previous.has(key))) recordHelpCompleted('document');
+  } catch { /* Guidance must never interrupt editing malformed or partial Markdown. */ }
 }

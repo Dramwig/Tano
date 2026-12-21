@@ -1,5 +1,5 @@
 import type { Directive } from 'vue';
-import { staggerIn, type StaggerOptions } from '@tano.page/editor/motion';
+import { staggerIn, type StaggerOptions } from '../../../primitives/motion';
 
 /* v-enter-stagger — the mail welcome page entrance for any page.
  *

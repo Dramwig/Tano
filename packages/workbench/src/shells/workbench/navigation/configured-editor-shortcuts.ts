@@ -1,4 +1,4 @@
-import { isHTMLElement, ownerWindow } from '@tano.page/editor/dom-realm';
+import { isHTMLElement, ownerWindow } from '../../../primitives/dom-realm';
 import { defaultShortcutBindings, shortcutBindingFromEvent, shortcutDefinitions, shortcutKeys } from './shortcuts';
 import type { ShortcutBindings } from './shortcuts';
 

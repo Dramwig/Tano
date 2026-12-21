@@ -4,6 +4,7 @@ import { computed, getCurrentInstance, inject, ref, toRefs, watch } from 'vue';
 import type { Pinia } from 'pinia';
 import { AlertTriangle, ArrowUpRight, Eye, ListTodo, WrapText } from 'lucide-vue-next';
 import { defaultSelectionContext } from '@tano.page/editor/selection-context';
+import type { EditorExtension } from '@tano.page/editor/extension';
 import { safeRemoteImage, type WorkspacePane } from '@tano.page/protocol';
 import { resolveEditorInputRulesRegistry } from '../editor/input-rules';
 import { t } from '@tano.page/workbench/i18n';
@@ -511,7 +512,7 @@ const hostBlocks = createHostBlocks();
               :preferences="documentEditorPreferences"
               :input-rules="activeEditorInputRules"
               :translate="t"
-              :extension="active.id === store.active?.id ? editing.active?.extension : undefined"
+              :extension="active.id === store.active?.id ? (editing.active?.extension as EditorExtension | undefined) : undefined"
               :model-value="suggestions.content"
               :table-layouts="active.tableLayout?.file.tables"
               :comment-anchors="commentAnchors[active.id]"

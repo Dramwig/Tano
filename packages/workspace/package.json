@@ -43,6 +43,7 @@
     "./files/folder-conversion": "./src/files/folder-conversion.ts",
     "./files/folder-home/contribution": "./src/files/folder-home/contribution.ts",
     "./files/preview-skeleton": "./src/files/preview-skeleton.ts",
+    "./help/document-help-milestones": "./src/help/document-help-milestones.ts",
     "./icon-image": "./src/workspace/icons/icon-image.ts",
     "./markdown-demo": "./src/workspace/demo/markdown-demo.ts",
     "./markdown-demo-content": "./src/workspace/demo/markdown-demo-content.ts",

@@ -2,7 +2,6 @@ import { getActivePinia } from 'pinia';
 import type { Pinia } from 'pinia';
 import type { Component } from 'vue';
 import type { WorkspaceAdapter, AssistantTransport, WorkspaceObject, Workspace, FileEntry, SettingsGroupId } from '@tano.page/protocol';
-import type { EditorExtension } from '@tano.page/editor/extension';
 import type { CommentAuthor } from '@tano.page/protocol/workspace-comments';
 import type { AttachmentService, DocumentSyncStatus } from './shell/contracts/attachments';
 import type { ImportAccountHost, ObjectStorage } from './shell/contracts/workbench-session';
@@ -19,8 +18,13 @@ export interface WorkbenchActions {
   openSettings(page?: SettingsPageId): void;
   showDiff(value: {title: string; before: string; after: string}): void;
 }
+/** Opaque handle for a host-owned editor extension (implemented outside L1 workbench). */
+export interface EditorExtensionLike {
+  readonly ownsHistory?: boolean;
+  updateMetadata(markdown: string): void;
+}
 export interface EditingSession {
-  readonly active: { key: string; readOnly: boolean; extension?: EditorExtension } | null;
+  readonly active: { key: string; readOnly: boolean; extension?: EditorExtensionLike } | null;
   readonly activeBusy: boolean;
   isManaging(id: string): boolean;
   /** Hosts with automatic sessions can safely hand off file mutations. */

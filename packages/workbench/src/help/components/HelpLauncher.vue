@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
+import { vSurfaceMotion } from '../../primitives/surface-motion';
 import { t } from '../../i18n/i18n';
 import { nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { ArrowUpRight, BookOpen, ChevronRight, CircleHelp, Compass, Keyboard, MoreHorizontal, X } from 'lucide-vue-next';

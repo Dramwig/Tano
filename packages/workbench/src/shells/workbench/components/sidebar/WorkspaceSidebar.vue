@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '../../../../i18n/i18n';
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { MOTION_DURATION, spring } from '@tano.page/editor/motion';
+import { MOTION_DURATION, spring } from '../../../../primitives/motion';
 import { vUiNode } from '../../../../ui-tree/vue';
 
 const props = defineProps<{

@@ -5,7 +5,6 @@
 @import './styles/scrollbars.css' layer(base);
 @import './styles/overlays/surface-motion.css' layer(base);
 @import './styles/overlays/interaction-motion.css' layer(base);
-@import '@tano.page/editor/styles.css' layer(components);
 @import './styles/document-toolbar.css' layer(components);
 @import './styles/overlays/menus.css' layer(components);
 @import './styles/document-canvas.css' layer(components);
@@ -26,5 +25,3 @@
 @import './styles/appearance/axis-material-raised.css' layer(material);
 @import './styles/appearance/axis-material-paper.css' layer(material);
 @import './styles/appearance/axis-material-glass.css' layer(material);
-/* Unlayered on purpose: must outrank CodeMirror's injected unlayered base theme. */
-@import '@tano.page/editor/codemirror.css';

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import ShortcutHint from '@tano.page/editor/shortcut-hint';
+import ShortcutHint from '../../primitives/ShortcutHint.vue';
 import { t } from '../../i18n/i18n';
 import { computed, nextTick, ref, watch } from 'vue';
 import { Pencil, Plus, RotateCcw, Search, Trash2, X } from 'lucide-vue-next';

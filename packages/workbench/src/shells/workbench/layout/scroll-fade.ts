@@ -1,4 +1,4 @@
-import { ownerWindow } from '@tano.page/editor/dom-realm';
+import { ownerWindow } from '../../../primitives/dom-realm';
 import type { ObjectDirective } from 'vue';
 
 const disposers = new WeakMap<HTMLElement, () => void>();

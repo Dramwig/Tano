@@ -2,8 +2,8 @@
 import { useWindowContext } from '../../windows/context';
 const { window, document } = useWindowContext();
 
-import { isKeyboardEvent } from '@tano.page/editor/dom-realm';
-import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
+import { isKeyboardEvent } from '../../../../primitives/dom-realm';
+import { vSurfaceMotion } from '../../../../primitives/surface-motion';
 import { t } from '../../../../i18n/i18n';
 import LoadingSkeleton from '../LoadingSkeleton.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type Component, type ObjectDirective } from 'vue';

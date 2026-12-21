@@ -14,7 +14,7 @@ import { createWorkspaceDataTableHost } from '@tano.page/workbench/stores/ports/
 import { useDocumentIndex } from '../documents/document-index';
 import { createDocumentSession, documentDirty as dirty, type OpenDocument } from '../documents/document-session';
 import { optimisticFiles } from '../files/optimistic-files';
-import { createHelpEditQueue } from '@tano.page/workbench/help/help-edit-queue';
+import { createHelpEditQueue } from '../help/help-edit-queue';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { layoutDirty } from '../workspace/workspace-document-layout';
 import { WorkspaceLifecycle } from '../workspace/workspace-lifecycle';

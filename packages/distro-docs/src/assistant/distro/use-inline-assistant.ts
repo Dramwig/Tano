@@ -29,7 +29,9 @@ import type {
 } from '@tano.page/workbench/shell/contributions/types';
 import type { OpenDocument, useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
-import type { DocumentComments, MarkdownEditor, SourceEditor } from '@tano.page/workbench/shell/workbench-async-components';
+import type MarkdownEditor from '@tano.page/editor';
+import type SourceEditor from '@tano.page/editor/source-editor';
+import type { DocumentComments } from '@tano.page/workbench/shell/workbench-async-components';
 
 export type InlineAssistantTarget = {
   paneId: string;

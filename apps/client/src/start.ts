@@ -6,6 +6,7 @@ import { NativeAdapter, native } from '@tano.page/workspace/adapter';
 import { markdownDemoLocaleFromPath } from '@tano.page/workspace/markdown-demo-routes';
 import { initializePlatform, mobile } from '@tano.page/workbench/platform';
 import '@tano.page/workbench/styles.css';
+import '@tano.page/editor/layered.css';
 import { HttpPluginCatalog } from '@tano.page/workbench/plugins/catalog';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { startDocumentPrintWindow } from '@tano.page/distro-docs/print-window';

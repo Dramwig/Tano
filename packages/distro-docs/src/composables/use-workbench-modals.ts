@@ -19,7 +19,7 @@ import { documentTabLabel } from '@tano.page/workbench/tabs/tab-label';
 import type { WindowContext } from '@tano.page/workbench/windows/context';
 import type { useAuxiliaryWindows } from '@tano.page/workbench/windows/manager';
 import { detachedWindowPosition, type DetachedDropPoint } from '@tano.page/workbench/windows/position';
-import type { SourceEditor } from '@tano.page/workbench/shell/workbench-async-components';
+import type SourceEditor from '@tano.page/editor/source-editor';
 import { useWorkspaceSearch } from '@tano.page/workspace/workspace/workspace-search';
 import { workspaceArchive, workspaceArchiveName } from '@tano.page/workspace/workspace/workspace-export';
 

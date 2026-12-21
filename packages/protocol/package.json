@@ -21,6 +21,8 @@
     "./assistant-tasks": "./src/domain/assistant/assistant-tasks.ts",
     "./distro": "./src/modules/distro.ts",
     "./contributions": "./src/modules/contributions.ts",
+    "./editor-runtime": "./src/editing/editor-runtime.ts",
+    "./selection-context": "./src/editing/selection-context.ts",
     "./shell-host": "./src/modules/shell-host.ts",
     "./execution": "./src/execution/index.ts",
     "./features": "./src/features.ts",

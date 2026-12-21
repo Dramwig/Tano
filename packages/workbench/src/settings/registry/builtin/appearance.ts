@@ -9,7 +9,7 @@ import {
 import { interfaceFontPreferenceKey, type InterfaceFontChoice } from '../../../appearance/interface-font';
 import type { ThemePreference } from '../../../appearance/theme';
 import type { SplitFontSettings, VisualFontChoice } from '../../../appearance/editor-font';
-import type { EditorPreferences } from '@tano.page/editor/runtime';
+import type { EditorPreferences } from '@tano.page/protocol/editor-runtime';
 import type { SettingsSectionDefinition, TrustedSettingDefinition } from '../types';
 
 export interface AppearanceSettingsBindings {

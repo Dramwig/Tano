@@ -2,7 +2,7 @@ import type { WorkspaceSettings } from '../shell/contracts/workspace-settings';
 import type { AppearanceSnapshot } from '../appearance/appearance';
 import type { PluginSettingsPage } from '../stores/ports/workspace-plugins-port';
 import type { SettingsPageContext } from '../runtime';
-import type { EditorPreferences, WorkspaceCapabilities } from '@tano.page/editor/runtime';
+import type { EditorPreferences, WorkspaceCapabilities } from '@tano.page/protocol/editor-runtime';
 import type { ThemePreference } from '../appearance/theme';
 import type { SplitFontSettings, VisualFontChoice } from '../appearance/editor-font';
 import type { ToolbarMode } from '../shells/workbench/layout/toolbar-preference';

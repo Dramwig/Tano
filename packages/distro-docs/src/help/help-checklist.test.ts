@@ -4,7 +4,7 @@ import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { referenceUrl } from '@tano.page/protocol';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { BrowserPersonalPlans } from '@tano.page/distro-docs/plans/personal-plans';
-import { configureWorkbench } from '../runtime';
+import { configureWorkbench } from '@tano.page/workbench/runtime';
 import { createWorkspaceObjectsRuntime } from '@tano.page/distro-docs/objects/runtime';
 import { createWorkspaceAssistantBridge } from '@tano.page/distro-docs/assistant/context/workspace-bridge';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
@@ -13,8 +13,8 @@ import { createDataTableController } from '@tano.page/distro-docs/data-tables/da
 import { useSuggestionStore } from '@tano.page/distro-docs/suggestions/store';
 import { useAssistantStore } from '@tano.page/distro-docs/assistant/store';
 import { demoAssistantTransport } from '@tano.page/distro-docs/assistant/transport';
-import { helpChecklistKey, readHelpCompleted, recordHelpCompleted } from './help-checklist';
-import { markdownMilestones } from './help-milestones';
+import { helpChecklistKey, readHelpCompleted, recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
+import { markdownMilestones } from '@tano.page/workspace/help/document-help-milestones';
 import * as documentLinks from '@tano.page/editor/document-links';
 import { loadTemplates, saveTemplate, writeTemplateFiles } from '@tano.page/distro-docs/templates/workspace-templates';
 

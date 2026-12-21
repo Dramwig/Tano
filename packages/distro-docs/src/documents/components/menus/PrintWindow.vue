@@ -12,6 +12,7 @@ import { defaultPrintSettings, printPageCss, printPapers, validPrintRanges } fro
 import PdfPreview from '@tano.page/workspace/files/components/PdfPreview.vue';
 import { t } from '@tano.page/workbench/i18n';
 import '@tano.page/workbench/styles.css';
+import '@tano.page/editor/layered.css';
 
 const request = printWindowRequest()!;
 const title = ref(t('正在准备打印…'));

@@ -1,0 +1,3 @@
+@import './index.css' layer(components);
+/* Unlayered on purpose: must outrank CodeMirror's injected unlayered base theme. */
+@import './codemirror.css';

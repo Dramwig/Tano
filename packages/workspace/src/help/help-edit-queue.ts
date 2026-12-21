@@ -1,5 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
 import type { ReferenceTarget } from '@tano.page/protocol';
-import { recordHelpDocumentEdit } from './help-checklist';
+import { recordHelpDocumentEdit } from './document-help-milestones';
 
 /** Keep each accepted transition: adding then removing syntax still counts as use. */
 export function createHelpEditQueue() {
@@ -13,7 +14,6 @@ export function createHelpEditQueue() {
       if (job) recordHelpDocumentEdit(job.id, job.before, job.after, job.targets);
       schedule();
     };
-    // Never run syntax detection synchronously or in the editor's microtask flush.
     if (typeof requestIdleCallback === 'function') {
       const handle = requestIdleCallback(run, { timeout: 500 });
       cancel = () => cancelIdleCallback(handle);

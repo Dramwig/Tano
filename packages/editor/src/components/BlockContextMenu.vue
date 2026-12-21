@@ -30,7 +30,7 @@ import {
 import type { Node } from '@milkdown/kit/prose/model';
 import { useEditorWindow } from '../primitives/dom-context';
 import { vSurfaceMotion } from '../primitives/surface-motion';
-import ShortcutHint from '../primitives/ShortcutHint.vue';
+import ShortcutHint from '@tano.page/workbench/primitives/shortcut-hint';
 import WechatLogo from '../clipboard-icons/wechat.vue';
 import ZhihuLogo from '../clipboard-icons/zhihu.vue';
 import { blockContainerOptions } from '../plugins/blocks/block-menu-structure';

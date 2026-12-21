@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Pinia } from 'pinia';
-import type { WorkspaceCapabilities } from '@tano.page/editor/runtime';
+import type { WorkspaceCapabilities } from '@tano.page/protocol/editor-runtime';
 import type { FileEntry, ReferenceTarget, Workspace, WorkspaceLayout, WorkspacePane } from '@tano.page/protocol';
 import type { WorkbenchOverlaySnapshot } from '../../runtime';
 import type {

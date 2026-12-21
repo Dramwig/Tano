@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { provide } from 'vue';
-import { provideEditorWindow } from '@tano.page/editor/dom-context';
+import { provideEditorWindow } from '../../../primitives/dom-context';
 import { windowContextKey, type WindowContext } from './context';
 
 const props = defineProps<{ context: WindowContext }>();

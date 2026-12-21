@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import ShortcutHint from '@tano.page/editor/shortcut-hint';
+import ShortcutHint from '../../../primitives/ShortcutHint.vue';
 import { ChevronRight } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { t } from '../../../i18n/i18n';

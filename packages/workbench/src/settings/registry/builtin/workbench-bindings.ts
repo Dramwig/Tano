@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { EditorPreferences } from '@tano.page/editor/runtime';
+import type { EditorPreferences } from '@tano.page/protocol/editor-runtime';
 import {
   glassMaterials,
   type AppearanceSelection,

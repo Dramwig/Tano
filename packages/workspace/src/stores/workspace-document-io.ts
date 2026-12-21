@@ -26,7 +26,7 @@ import { conflictCopyPath, documentDirty as dirty, type OpenDocument } from '../
 import { indexFolderHomes } from '../files/folder-home';
 import type { optimisticFiles } from '../files/optimistic-files';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
-import type { createHelpEditQueue } from '@tano.page/workbench/help/help-edit-queue';
+import type { createHelpEditQueue } from '../help/help-edit-queue';
 import {
   PLUGINS_TAB_ID,
   type MarketplaceBreadcrumbPage,

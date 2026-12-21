@@ -1,5 +1,5 @@
-import { isHTMLElement, ownerWindow } from '@tano.page/editor/dom-realm';
-import { reducedMotion } from '@tano.page/editor/motion';
+import { isHTMLElement, ownerWindow } from '../primitives/dom-realm';
+import { reducedMotion } from '../primitives/motion';
 import { nativeListen } from './native-bridge';
 
 export interface DragWheelPayload {

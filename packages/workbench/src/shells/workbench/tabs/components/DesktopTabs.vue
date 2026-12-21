@@ -18,8 +18,8 @@ import {
   X,
   XCircle,
 } from 'lucide-vue-next';
-import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { isHTMLElement } from '@tano.page/editor/dom-realm';
+import { vSurfaceMotion } from '../../../../primitives/surface-motion';
+import { isHTMLElement } from '../../../../primitives/dom-realm';
 import { basename } from '@tano.page/protocol';
 import { t } from '../../../../i18n/i18n';
 import { documentTabLabel } from '../tab-label';

@@ -11,7 +11,7 @@ import {
   normalizeSelectionWrapping,
   selectionWrappingOptions,
   type EditorPreferences,
-} from '@tano.page/editor/runtime';
+} from '@tano.page/protocol/editor-runtime';
 import { t } from '../../i18n/i18n';
 import { settingHint } from '../setting-examples';
 import { settingsPanelContextKey } from './settings-context';

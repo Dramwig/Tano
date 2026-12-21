@@ -8,7 +8,6 @@ import {
   type Workspace,
 } from '@tano.page/protocol';
 import { patchFrontmatterMarkdown, readFrontmatterData } from '@tano.page/protocol/frontmatter';
-import { slashItems } from '@tano.page/editor/slash-commands';
 import { PluginExecutionHost, type PluginRuntimeState } from './host';
 import { PluginPackageCache } from './catalog/packages';
 import { pluginWorkbenchSlashCommands } from './workbench';
@@ -156,22 +155,6 @@ describe('Phase 1.2 protocol & frontmatter helpers', () => {
 
     const emptied = patchFrontmatterMarkdown('---\nonly: 1\n---\nBody\n', { remove: ['only'] });
     expect(emptied).toBe('Body\n');
-  });
-
-  it('merges external plugin slashCommands into editor slashItems search results', () => {
-    const execute = vi.fn();
-    const results = slashItems('bibtex', undefined, undefined, [
-      {
-        id: 'plugin:citation-helper:slash:cite',
-        label: '插入文献引用',
-        marker: '文献助手',
-        keywords: 'citation bibtex 参考',
-        execute,
-      },
-    ]);
-    expect(results).toHaveLength(1);
-    expect(results[0]!.label).toBe('插入文献引用');
-    expect(results[0]!.external?.execute).toBe(execute);
   });
 });
 

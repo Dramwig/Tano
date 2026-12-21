@@ -5,7 +5,7 @@ import {
   nativeInvoke as invoke,
 } from '../../platform/native-bridge';
 import { startDragWheelScroll } from '../../platform/drag-wheel-scroll';
-import { isNode } from '@tano.page/editor/dom-realm';
+import { isNode } from '../../primitives/dom-realm';
 import type { DetachedDropPoint } from '../../shells/workbench/windows/position';
 import {
   NEAR_TAB_STRIP_BELOW,

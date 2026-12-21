@@ -2,7 +2,7 @@
 import { t } from '../../../i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { ArrowDown, ArrowUp, CornerDownLeft, Repeat2, X } from 'lucide-vue-next';
-import type { PageSearchEditor } from '@tano.page/editor/search';
+import type { PageSearchEditor } from '@tano.page/protocol/editor-runtime';
 import { defaultShortcutBindings, matchesShortcut } from '../navigation/shortcuts';
 import type { ShortcutBindings } from '../navigation/shortcuts';
 import { recordHelpCompleted } from '../../../help/help-checklist';

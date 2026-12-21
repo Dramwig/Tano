@@ -1,6 +1,6 @@
 import { useWorkbenchContributions } from '../../../shell/contributions/registry';
 import { computed, onBeforeUnmount, type Ref } from 'vue';
-import { isElement } from '@tano.page/editor/dom-realm';
+import { isElement } from '../../../primitives/dom-realm';
 import type { FileEntry } from '@tano.page/protocol';
 import type { WorkbenchKeybindingsStorePort } from '../../../shell/contracts/workbench-store';
 import type { WorkbenchAssistantHandle } from '../../../shell/contributions/types';

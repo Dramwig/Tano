@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-vue-next';
 import type { SettingPlatform } from '@tano.page/protocol';
-import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
+import { vSurfaceMotion } from '../../primitives/surface-motion';
 import type { AppearanceSelection } from '../../appearance/appearance';
 import {
   sanitizeCustomFontName,

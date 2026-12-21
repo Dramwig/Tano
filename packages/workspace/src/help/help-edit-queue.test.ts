@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { createHelpEditQueue } from './help-edit-queue';
-import { readHelpCompleted } from './help-checklist';
+import { readHelpCompleted } from '@tano.page/workbench/help/help-checklist';
 import * as links from '@tano.page/editor/document-links';
 
 afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });

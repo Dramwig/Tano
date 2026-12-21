@@ -8,7 +8,7 @@ import {
   type ActiveEditorInputRule,
   type EditorInputRuleConflict,
   type ResolvedEditorInputRules,
-} from '@tano.page/editor/runtime';
+} from '@tano.page/protocol/editor-runtime';
 
 export const INPUT_RULES_PREFS_KEY = 'tano.editor.input-rules.v1';
 

@@ -1,20 +1,11 @@
 import type { Node } from '@milkdown/kit/prose/model';
 import { Plugin, PluginKey } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
+export type { PageSearchEditor } from '@tano.page/protocol/editor-runtime';
 
 export interface SearchRange {
   from: number;
   to: number;
-}
-export interface PageSearchEditor {
-  search(query: string, index?: number, scroll?: boolean): number;
-  replaceSearch(
-    query: string,
-    replacement: string,
-    index: number | 'all',
-  ): { replaced: number; index: number };
-  searchSelection(): string;
-  focus(): void;
 }
 
 /** Literal, case-insensitive matches; regex indices keep original UTF-16 positions. */

@@ -132,6 +132,22 @@ describe('slash block commands', () => {
     expect(slashItems('toggle', { ...defaultCapabilities.features, enhanced: false })).toEqual([]);
   });
 
+  it('merges external plugin slashCommands into editor slashItems search results', () => {
+    const execute = vi.fn();
+    const results = slashItems('bibtex', undefined, undefined, [
+      {
+        id: 'plugin:citation-helper:slash:cite',
+        label: '插入文献引用',
+        marker: '文献助手',
+        keywords: 'citation bibtex 参考',
+        execute,
+      },
+    ]);
+    expect(results).toHaveLength(1);
+    expect(results[0]!.label).toBe('插入文献引用');
+    expect(results[0]!.external?.execute).toBe(execute);
+  });
+
   it.each([
     ['list', 'List'], ['ordered-list', 'List'], ['todo-list', 'Task List'],
     ['quote', 'Empty quote'], ['callout', 'Callout'],

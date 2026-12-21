@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { newMarkdownMilestones, planMilestones } from './help-milestones';
+import { newMarkdownMilestones } from './document-help-milestones';
+import { planMilestones } from '@tano.page/workbench/help/help-checklist';
 import type { WorkspaceObject } from '@tano.page/protocol';
 
 it.each([

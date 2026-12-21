@@ -3,7 +3,7 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defaultCapabilities, defaultEditorPreferences } from '@tano.page/editor/runtime';
+import { defaultCapabilities, defaultEditorPreferences } from '@tano.page/protocol/editor-runtime';
 import { builtinAppearance, builtinDefault, type AppearanceSelection, type AppearanceSnapshot } from '../../appearance/appearance';
 import type { SplitFontSettings, VisualFontChoice } from '../../appearance/editor-font';
 import { defaultWorkspaceSettings } from '@tano.page/workspace/workspace/workspace-settings';

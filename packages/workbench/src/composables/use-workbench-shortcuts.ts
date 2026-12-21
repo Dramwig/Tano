@@ -1,5 +1,5 @@
 import type { Ref } from 'vue';
-import type { EditorSelectionContext } from '@tano.page/editor/selection-context';
+import type { EditorSelectionContext } from '@tano.page/protocol/selection-context';
 import type { FileEntry } from '@tano.page/protocol';
 import type { WorkbenchAssistantHandle } from '../shell/contributions/types';
 import type { DocumentExportFormat } from '../shell/contracts/attachments';

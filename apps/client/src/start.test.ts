@@ -56,6 +56,7 @@ vi.mock('@tano.page/workspace/adapter', () => ({ native: true, NativeAdapter: cl
 vi.mock('@tano.page/workbench/platform', () => ({ mobile: false, initializePlatform: app.platform }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: app.windowLabel }) }));
 vi.mock('@tano.page/workbench/styles.css', () => ({}));
+vi.mock('@tano.page/editor/layered.css', () => ({}));
 vi.mock('@tano.page/workbench/features', async importOriginal => ({
   ...await importOriginal<typeof import('@tano.page/workbench/features')>(),
   isFeatureEnabled: app.feature,

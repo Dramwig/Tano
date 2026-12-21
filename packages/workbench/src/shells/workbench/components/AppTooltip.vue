@@ -2,15 +2,15 @@
 import { useWindowContext } from '../windows/context';
 const { window, document } = useWindowContext();
 
-import { isElement, isNode } from '@tano.page/editor/dom-realm';
-import ShortcutHint from '@tano.page/editor/shortcut-hint';
+import { isElement, isNode } from '../../../primitives/dom-realm';
+import ShortcutHint from '../../../primitives/ShortcutHint.vue';
 import { getActivePinia } from 'pinia';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { shortcutLabel } from '../navigation/shortcuts';
-import { featureDefinitions } from '@tano.page/editor/runtime';
-import type { DocumentFeature } from '@tano.page/editor/runtime';
+import { featureDefinitions } from '@tano.page/protocol/editor-runtime';
+import type { DocumentFeature } from '@tano.page/protocol/editor-runtime';
 import { isSettingExample, type SettingExampleKey } from '../../../settings/setting-examples';
-import { blockTypes } from '@tano.page/editor/selection-context';
+import { blockTypes } from '@tano.page/protocol/selection-context';
 import { useWorkbenchContributions } from '../../../shell/contributions/registry';
 
 const capabilityExampleComponent = computed(() =>
