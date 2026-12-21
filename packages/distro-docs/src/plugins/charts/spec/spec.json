@@ -1,0 +1,29 @@
+{
+  "specVersion": 1,
+  "moduleId": "charts",
+  "moduleVersion": "1.0.0",
+  "goal": "Visualize workspace data tables and JSON datasets as sandboxed interactive charts.",
+  "capabilitiesRequired": ["documents.read", "ui"],
+  "capabilitiesProvided": ["view.charts"],
+  "dataContracts": [
+    {
+      "id": "chart-table-source",
+      "version": 1,
+      "storageTier": "workspace-files",
+      "paths": ["**/*.table.json"],
+      "schema": { "type": "object", "properties": { "columns": { "type": "array" }, "rows": { "type": "array" } }, "required": ["columns", "rows"] },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "charts-renders-fixture",
+      "title": "Render chart canvas from an isolated fixture table",
+      "targetRoot": "module:charts",
+      "sideEffects": "isolated-only",
+      "steps": [
+        { "kind": "autp-assert", "target": "module:charts/canvas", "expect": { "visible": true } }
+      ]
+    }
+  ]
+}

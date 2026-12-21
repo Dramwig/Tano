@@ -1,0 +1,43 @@
+{
+  "specVersion": 1,
+  "moduleId": "tano.folder-home",
+  "moduleVersion": "1.0.0",
+  "goal": "Provide a sandboxed directory home view rendering folder README/_index content and child entries without relying on trusted workspace internals.",
+  "capabilitiesRequired": [
+    "workbench.collections"
+  ],
+  "capabilitiesProvided": [
+    "collection.directory"
+  ],
+  "dataContracts": [
+    {
+      "id": "folder-readme-readonly",
+      "version": 1,
+      "storageTier": "workspace-files",
+      "paths": [
+        "**/README.md",
+        "**/_index.md"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "entries": { "type": "array" }
+        },
+        "required": ["entries"]
+      },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "folder-home-renders-directory",
+      "title": "Render directory README and child listing through collection.directory capability",
+      "targetRoot": "module:tano.folder-home",
+      "sideEffects": "isolated-only",
+      "steps": [
+        { "kind": "autp-assert", "target": "module:tano.folder-home/listing", "expect": { "visible": true } }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "specVersion": 1,
+  "moduleId": "excalidraw",
+  "moduleVersion": "1.0.0",
+  "goal": "Provide an offline whiteboard editor backed by portable .excalidraw.md Markdown files without silently overwriting external edits.",
+  "capabilitiesRequired": [
+    "documents.read",
+    "documents.write",
+    "ui"
+  ],
+  "capabilitiesProvided": [
+    "file-handler.excalidraw"
+  ],
+  "dataContracts": [
+    {
+      "id": "excalidraw-markdown-file",
+      "version": 1,
+      "storageTier": "workspace-files",
+      "paths": [
+        "**/*.excalidraw.md"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "format": { "const": "excalidraw-markdown" },
+          "elements": { "type": "array" }
+        },
+        "required": ["format", "elements"]
+      },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "excalidraw-roundtrip",
+      "title": "Load and save an isolated .excalidraw.md document with base-hash preservation",
+      "targetRoot": "module:excalidraw",
+      "sideEffects": "isolated-only",
+      "steps": [
+        { "kind": "autp-assert", "target": "module:excalidraw/canvas", "expect": { "visible": true } },
+        { "kind": "restart-verify", "target": "module:excalidraw/canvas" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "specVersion": 1,
+  "moduleId": "periodic-notes",
+  "moduleVersion": "1.0.0",
+  "goal": "Create and navigate daily, weekly, and monthly Markdown journal notes in the workspace without silently overwriting existing entries.",
+  "capabilitiesRequired": ["documents.read", "documents.write", "ui"],
+  "capabilitiesProvided": ["command.open-today"],
+  "dataContracts": [
+    {
+      "id": "periodic-note-markdown",
+      "version": 1,
+      "storageTier": "workspace-files",
+      "paths": ["**/*.md"],
+      "schema": { "type": "object", "properties": { "date": { "type": "string" }, "markdown": { "type": "string" } }, "required": ["date", "markdown"] },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "periodic-notes-open-today",
+      "title": "Open or create today's periodic note via module AUTP root",
+      "targetRoot": "module:periodic-notes",
+      "sideEffects": "isolated-only",
+      "steps": [
+        { "kind": "autp-action", "target": "module:periodic-notes/open-today", "op": "press" },
+        { "kind": "restart-verify", "target": "module:periodic-notes/status" }
+      ]
+    }
+  ]
+}

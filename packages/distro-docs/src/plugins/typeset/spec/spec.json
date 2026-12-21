@@ -1,0 +1,29 @@
+{
+  "specVersion": 1,
+  "moduleId": "typeset",
+  "moduleVersion": "1.0.0",
+  "goal": "Format and typeset Markdown documents into clean publication previews without mutating source files without approval.",
+  "capabilitiesRequired": ["documents.read", "ui"],
+  "capabilitiesProvided": ["view.typeset-preview"],
+  "dataContracts": [
+    {
+      "id": "typeset-markdown-readonly",
+      "version": 1,
+      "storageTier": "workspace-files",
+      "paths": ["**/*.md"],
+      "schema": { "type": "object", "properties": { "markdown": { "type": "string" } }, "required": ["markdown"] },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "typeset-preview-renders",
+      "title": "Render formatted preview of isolated Markdown input",
+      "targetRoot": "module:typeset",
+      "sideEffects": "isolated-only",
+      "steps": [
+        { "kind": "autp-assert", "target": "module:typeset/preview", "expect": { "visible": true } }
+      ]
+    }
+  ]
+}
