@@ -204,7 +204,8 @@ describe('W35-01 pre-migration distro manifest baseline', () => {
           entry.requires.push({ name, optional: true });
         }
       }
-      if (entry.id === 'task-insights') entry.sandboxLoader.expectedDigest = 'b4cef79bb63e83746f69396e837acf3934aa0259c0be0592d95b994bb5ac7507';
+      if (entry.id === 'kanban') entry.sandboxLoader.expectedDigest = '26d662b02bc521578168402dc564aad4ae5ff0d4a13736c50ee141fe4d921276';
+      if (entry.id === 'task-insights') entry.sandboxLoader.expectedDigest = 'b26def698cfd829998bb51c056c6590198c3a9172a19525d40dbf7b314bd2fb8';
       if (entry.id === 'agent.chat') {
         // ADR 0005 D1: both cross-domain capabilities are optional in the factory image.
         entry.requires = entry.requires.map((name: string) => ({ name, optional: true }));
