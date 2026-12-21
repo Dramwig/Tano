@@ -20,8 +20,8 @@ Tano is a File-Native Workspace: real files remain the source of truth while peo
 | [ADR 0003: General workbench platform (ZH, accepted)](architecture/workbench-platform.md) | Kernel → workbench base → optional domain modules → distros; workspace as an optional module, public workbench API |
 | [ADR 0004: Execution service & agent runtime (ZH, accepted)](architecture/execution/execution-service.md) | Isolated execution backends (container/process/SSH/cloud), job lifecycle, risk approvals, conditional artifact writeback & provenance |
 | [ADR 0005: Strong self-hosting & composable product (ZH, accepted)](architecture/workbench/composable-product.md) | Generability boundary and seed (incl. minimal model connection), generic native primitives, unified stage → approve → user-layer path, selection pressure, suites/profiles, dual acceptance |
-| [ADR 0006: End state & guiding principles (ZH, proposed)](architecture/vision/regenerable-substrate.md) | Regenerable personal software substrate: priority order, four kinds of things, five end-state tests, model-optional, design principles |
-| [ADR 0007: Intent contribution points & replaceable shell (ZH, proposed)](architecture/workbench/replaceable-shell.md) | Split the workbench base into trust mechanisms, neutral protocols and a replaceable shell module; intent-based contributions before API 1.0 |
+| [ADR 0006: End state & guiding principles (ZH, accepted)](architecture/vision/regenerable-substrate.md) | Regenerable personal software substrate: priority order, four kinds of things, five end-state tests, model-optional, design principles |
+| [ADR 0007: Intent contribution points & replaceable shell (ZH, accepted)](architecture/workbench/replaceable-shell.md) | Split the workbench base into trust mechanisms, neutral protocols and a replaceable shell module; intent-based contributions before API 1.0 |
 | [Workbench distro host API (ZH)](architecture/workbench/distro-api.md) | Versioned workbench host, contribution, and distro composition API surface |
 | [Agent UI Tree Protocol v0.1 (AUTP)](architecture/agent-ui-tree-protocol.md) | Semantic UI tree contract for the built-in assistant and external harness agents |
 | [W3.5 implementation plan (ZH)](development/workbench-module-composition.md) | Step-by-step implementation and acceptance for dynamic dependencies, capability events and distro overlays |
@@ -46,6 +46,7 @@ Tano is a File-Native Workspace: real files remain the source of truth while peo
 | [Assistant conversation view protocol (ZH)](ai/assistant-conversation.md) | Host-owned conversations, candidate probes, sandbox events and intents |
 | [Chat and assistant boundary (ZH)](ai/chat-and-assistant.md) | Boundary between cloud chat and local agents |
 | [Agent Core contribution guide (ZH)](ai/agent-core-contribution.md) | Sanitized diagnostics and open-source Core issue/PR workflow |
+| [Official CLI Engine Mode (E0/E1)](ai/cli-engine-mode.md) | Verified Codex `app-server`, Claude Code `stream-json`, and Gemini ACP engine protocol design, `tano-mcp` injection, and approval routing |
 
 ## Plugins (`plugins/`)
 
