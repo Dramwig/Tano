@@ -595,7 +595,7 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
               </div>
               <p v-if="activeNavPage.description" class="settings-lead">{{ activeNavPage.description }}</p>
             </header>
-            <AssistantSettings @changed="emit('assistant-changed')" />
+            <AssistantSettings embedded @changed="emit('assistant-changed')" />
             <footer class="settings-module-footer">
               <button
                 type="button"

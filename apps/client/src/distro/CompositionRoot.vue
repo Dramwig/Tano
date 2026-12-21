@@ -102,36 +102,49 @@ onBeforeUnmount(() => {
         <input v-model="goal" required :placeholder="t('描述你想要的工具')" :aria-label="t('描述你想要的工具')" />
         <button type="submit">{{ t('交给 Agent') }}</button>
       </form>
-      <button class="choose" type="button" @click="open = true">{{ t('选择套件与模块') }}</button>
+      <div class="home-actions">
+        <button class="choose" type="button" @click="open = true">{{ t('选择套件与模块') }}</button>
+        <button
+          v-if="isFeatureEnabled('strongBootstrap')"
+          class="secondary"
+          type="button"
+          data-seed-recovery
+          @click="goal = ''; generate()"
+        >
+          {{ t('种子工作台与恢复') }}
+        </button>
+      </div>
       <small v-if="!native">{{ t('浏览器演示 · 档案与内容仅保存在当前浏览器') }}</small>
     </section>
   </main>
-  <div v-if="!open && !seedOpen" class="manage">
-    <button v-if="isFeatureEnabled('strongBootstrap')" type="button" data-seed-recovery
-      @click="goal = ''; generate()">{{ t('种子工作台与恢复') }}</button>
-    <button v-if="hasView" type="button" @click="open = true">{{ t('组合') }}</button>
-  </div>
   <section v-show="seedOpen" class="seed-page">
-    <button type="button" @click="back">{{ t('返回工作台') }}</button>
+    <button type="button" class="secondary" @click="back">{{ t('返回工作台') }}</button>
     <div ref="seed" />
   </section>
-  <p v-if="error && !open" role="alert" class="manage">{{ error }}</p>
-  <CompositionCenter v-if="open" :session="session" :installations="installations" @review="generate" />
+  <p v-if="error && !open" role="alert" class="composition-error">{{ error }}</p>
+  <CompositionCenter
+    v-if="open"
+    :session="session"
+    :installations="installations"
+    :show-seed-recovery="isFeatureEnabled('strongBootstrap')"
+    @review="generate"
+    @open-seed="goal = ''; generate()"
+  />
 </template>
 
 <style scoped>
-.composition-home,.seed-page { position: absolute; inset: 0; background: var(--surface); color: var(--text); }
+.composition-home,.seed-page { position: absolute; inset: 0; background: var(--paper); color: var(--text); }
 .composition-home { display: grid; place-items: center; text-align: center; }
-.composition-home section { width: min(90vw,540px); }
-.composition-home h1 { margin: 0; letter-spacing: .1em; font-size: 36px; }
-.composition-home p,small { opacity: .67; display: block; margin: 14px 0; }
-form { display: flex; gap: 8px; border: 1px solid var(--border); border-radius: 14px; margin: 24px 0 12px; padding: 8px; }
-input { min-width: 0; flex: 1; background: transparent; border: 0; color: inherit; padding-left: 10px; }
-button,p.manage { cursor: pointer; border-radius: 9px; padding: 8px 14px; color: var(--text); background: var(--surface); border: 1px solid var(--border); }
-form button,.choose { background: var(--accent); color: var(--accent-contrast,#fff); }
-.manage { position: fixed; z-index: 50; right: 12px; bottom: 12px; }
-div.manage { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
-div.manage > button { pointer-events: auto; }
-p.manage { bottom: 110px; margin: 0; cursor: auto; max-width: min(420px,90vw); overflow-wrap: anywhere; }
-.seed-page { z-index: 55; padding: 16px; overflow: auto; }
+.composition-home section { width: min(90vw,520px); }
+.composition-home h1 { margin: 0; letter-spacing: .08em; font-size: 32px; font-weight: 600; }
+.composition-home p,small { color: var(--muted); display: block; margin: 12px 0; font-size: 13.5px; }
+form { display: flex; gap: 8px; border: 1px solid var(--control-border); background: var(--paper); border-radius: 10px; margin: 22px 0 14px; padding: 6px; }
+input { min-width: 0; flex: 1; background: transparent; border: 0; color: var(--text); padding-left: 10px; font: inherit; outline: none; }
+.home-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+button { cursor: pointer; font: inherit; font-size: 13px; font-weight: 500; border-radius: 8px; padding: 8px 16px; color: var(--text); background: var(--paper); border: 1px solid var(--control-border); transition: background .14s ease, border-color .14s ease; }
+button:hover { background: var(--hover); }
+form button,.choose { background: var(--green-fill); border-color: var(--green-fill); color: var(--paper); }
+form button:hover,.choose:hover { background: var(--green-fill-hover); border-color: var(--green-fill-hover); }
+.composition-error { position: fixed; z-index: 50; right: 16px; bottom: 16px; margin: 0; max-width: min(420px,90vw); padding: 10px 14px; border-radius: 8px; background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger); font-size: 12.5px; overflow-wrap: anywhere; }
+.seed-page { z-index: 55; padding: 20px; overflow: auto; }
 </style>

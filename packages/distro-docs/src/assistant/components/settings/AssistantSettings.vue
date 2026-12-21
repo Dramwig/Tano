@@ -24,6 +24,7 @@ import AssistantConnectionAvatar from './AssistantConnectionAvatar.vue';
 import { connectionIconOptions } from '../../icons/connection-icons';
 
 const assistant = useAssistantStore();
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
 const emit = defineEmits<{ changed: [] }>();
 const saving = ref(false);
 const error = ref('');
@@ -491,14 +492,16 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="settings-content assistant-settings-page">
-    <div class="settings-title-line">
-      <h2 id="settings-title">{{ t('助手') }}</h2>
-      <div class="settings-page-scope" role="note" tabindex="0" :aria-label="t('个人偏好 · 当前设备')">
-        <Bot :size="13" /><span>{{ t('个人偏好 · 当前设备') }}</span>
+  <div :class="props.embedded ? 'assistant-settings-page assistant-settings-embedded' : 'settings-content assistant-settings-page'">
+    <template v-if="!props.embedded">
+      <div class="settings-title-line">
+        <h2 id="settings-title">{{ t('助手') }}</h2>
+        <div class="settings-page-scope" role="note" tabindex="0" :aria-label="t('个人偏好 · 当前设备')">
+          <Bot :size="13" /><span>{{ t('个人偏好 · 当前设备') }}</span>
+        </div>
       </div>
-    </div>
-    <p class="settings-lead">{{ t('查看可用模型连接。个人连接仅对你生效，平台提供的连接由管理员维护。') }}</p>
+      <p class="settings-lead">{{ t('查看可用模型连接。个人连接仅对你生效，平台提供的连接由管理员维护。') }}</p>
+    </template>
 
     <template v-if="!assistant.available">
       <p class="settings-notice" role="status">{{ t('当前运行环境未提供助手连接配置。') }}</p>

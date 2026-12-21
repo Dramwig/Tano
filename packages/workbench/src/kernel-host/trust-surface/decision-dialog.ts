@@ -235,6 +235,7 @@ export function presentTrustedDecision(
     } else {
       dialog.setAttribute('open', '');
     }
-    rejectBtn.focus();
+    rejectBtn.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
   });
 }

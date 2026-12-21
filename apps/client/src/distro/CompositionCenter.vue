@@ -10,8 +10,12 @@ import {
 import type { SeedInstallation, SeedReview } from '@tano.page/workbench/seed';
 import GeneratedModules from './GeneratedModules.vue';
 
-const { session, installations } = defineProps<{ session: CompositionSession; installations: readonly SeedInstallation[] }>();
-const emit = defineEmits<{ review: [review: SeedReview] }>();
+const { session, installations, showSeedRecovery } = defineProps<{
+  session: CompositionSession;
+  installations: readonly SeedInstallation[];
+  showSeedRecovery?: boolean;
+}>();
+const emit = defineEmits<{ review: [review: SeedReview]; openSeed: [] }>();
 const { product, busy, error, open } = session;
 const draft = shallowRef<CompositionSelection>(session.firstRun
   ? { ...session.selection, suites: (product.suites ?? []).filter(item => item.recommended).map(item => item.id) }
@@ -142,9 +146,12 @@ function exportFile() {
             <button :aria-pressed="showModules" @click="showModules = true">{{ t('单个模块') }}</button>
           </nav>
           <div v-if="!showModules" class="cards">
-            <button v-for="suite in choices" :key="suite.id" :aria-pressed="draft.suites.includes(suite.id)" @click="toggle(suite.id)">
-              <strong>{{ t(suite.name) }}</strong>
-              <span>{{ t(suite.description ?? '') }}</span>
+            <button v-for="suite in choices" :key="suite.id" type="button" :aria-pressed="draft.suites.includes(suite.id)" @click="toggle(suite.id)">
+              <span class="card-head">
+                <strong>{{ t(suite.name) }}</strong>
+                <span class="card-check" aria-hidden="true">{{ draft.suites.includes(suite.id) ? '✓' : '' }}</span>
+              </span>
+              <span class="card-desc">{{ t(suite.description ?? '') }}</span>
             </button>
           </div>
           <template v-else>
@@ -184,9 +191,10 @@ function exportFile() {
         </div>
         <footer>
           <p v-if="error" role="alert">{{ error }}</p>
+          <button v-if="showSeedRecovery && !session.firstRun" type="button" class="ghost" data-seed-recovery @click="emit('openSeed')">{{ t('种子工作台与恢复') }}</button>
           <button v-if="session.pendingRefresh.value" :disabled="busy" @click="session.retryRefresh()">{{ t('重新载入档案') }}</button>
           <button v-if="session.firstRun" :disabled="busy" @click="skip">{{ t('跳过') }}</button>
-          <button class="primary" :disabled="busy || reading" @click="apply">{{ t('预览并应用') }}</button>
+          <button class="primary" :disabled="busy || reading" @click="apply">{{ busy ? t('正在应用…') : t('预览并应用') }}</button>
         </footer>
       </section>
     </div>
@@ -194,24 +202,38 @@ function exportFile() {
 </template>
 
 <style scoped>
-.composition-backdrop { position: fixed; inset: 0; z-index: 5000; background: #10172744; display: grid; place-items: center; }
-.center { width: min(680px,95vw); max-height: 92vh; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 22px 80px #181d2926; display: flex; flex-direction: column; }
-.body { overflow-y: auto; padding: 0 24px; }
-header,footer,nav,.tools,.module { display: flex; gap: 8px; align-items: center; }
-header,footer { padding: 18px 24px; justify-content: space-between; }
-footer { border-top: 1px solid var(--border); justify-content: flex-end; }
-nav { margin: 18px 0 12px; }
-.tools { flex-wrap: wrap; margin: 12px 0; }
-h1 { margin: 4px 0 0; font-size: 23px; }
-summary { cursor: pointer; padding: 6px 0; }
-small,.cards span { display: block; opacity: .72; font-size: 12px; line-height: 1.6; }
-button,select,input { cursor: pointer; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); padding: 7px 12px; border-radius: 9px; }
-button:disabled { opacity: .5; cursor: default; }
-button[aria-pressed=true] { border-color: var(--accent,#327965); background: color-mix(in srgb,var(--accent,#327965) 9%,transparent); }
-.primary { color: var(--accent-contrast,#fff); background: var(--accent,#327965); }
-.cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap: 10px; }
-.cards button { text-align: left; padding: 16px; line-height: 1.8; }
-.module { justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); }
-.diff { font-size: 13px; line-height: 1.6; }
-[role=alert] { color: var(--danger); margin: 0 auto 0 0; }
+.composition-backdrop { position: fixed; inset: 0; z-index: 5000; background: rgba(15, 16, 18, 0.32); backdrop-filter: blur(2px); display: grid; place-items: center; }
+.center { width: min(680px, 94vw); max-height: 88vh; background: var(--paper); color: var(--text); border: 1px solid var(--control-border); border-radius: 14px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.16); display: flex; flex-direction: column; overflow: hidden; }
+.body { overflow-y: auto; padding: 16px 24px 20px; display: flex; flex-direction: column; gap: 12px; }
+header, footer, nav, .tools, .module { display: flex; gap: 8px; align-items: center; }
+header { padding: 18px 24px 14px; justify-content: space-between; border-bottom: 1px solid var(--line); }
+footer { padding: 14px 24px; border-top: 1px solid var(--line); justify-content: flex-end; background: var(--surface); }
+nav { display: inline-flex; align-self: flex-start; gap: 4px; padding: 3px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); margin: 4px 0 2px; }
+nav button { border: 0; background: transparent; padding: 5px 12px; border-radius: 6px; font-size: 12.5px; color: var(--muted); }
+nav button[aria-pressed="true"] { background: var(--paper); color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.tools { flex-wrap: wrap; margin: 10px 0 2px; }
+h1 { margin: 2px 0 0; font-size: 19px; font-weight: 600; letter-spacing: -0.3px; }
+details { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 8px 12px; }
+summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--text); }
+small, .card-desc { display: block; color: var(--muted); font-size: 12px; line-height: 1.55; }
+button, select, input { cursor: pointer; font: inherit; font-size: 12.5px; color: var(--text); background: var(--paper); border: 1px solid var(--control-border); padding: 6px 12px; border-radius: 8px; transition: background .14s ease, border-color .14s ease; }
+input { cursor: text; }
+button:hover:not(:disabled) { background: var(--hover); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.primary { background: var(--green-fill); border-color: var(--green-fill); color: var(--paper); font-weight: 500; }
+.primary:hover:not(:disabled) { background: var(--green-fill-hover); border-color: var(--green-fill-hover); }
+.ghost { margin-right: auto; background: transparent; border-color: transparent; color: var(--muted); }
+.ghost:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+.cards button { text-align: left; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); display: flex; flex-direction: column; gap: 6px; }
+.cards button:hover:not(:disabled) { border-color: var(--control-border); background: var(--surface); }
+.cards button[aria-pressed="true"] { border-color: var(--green-fill); background: var(--surface); box-shadow: inset 0 0 0 1px var(--green-fill); }
+.card-head { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
+.card-head strong { font-size: 13.5px; font-weight: 600; color: var(--text); }
+.card-check { width: 18px; height: 18px; border-radius: 999px; border: 1px solid var(--control-border); display: inline-grid; place-items: center; font-size: 11px; color: var(--paper); background: transparent; flex-shrink: 0; }
+.cards button[aria-pressed="true"] .card-check { background: var(--green-fill); border-color: var(--green-fill); }
+.module { justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.diff { font-size: 12.5px; line-height: 1.6; color: var(--muted); padding: 10px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.diff p { margin: 2px 0; }
+[role=alert] { color: var(--danger); margin: 0 auto 0 0; font-size: 12.5px; }
 </style>
