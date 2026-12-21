@@ -13,6 +13,7 @@ const app = vi.hoisted(() => ({
   factoryStop: vi.fn<() => Promise<void>>(),
   windowLabel: 'main',
   print: vi.fn<() => Promise<boolean>>(),
+  compose: vi.fn<() => Promise<unknown>>(),
 }));
 vi.mock('vue', async importOriginal => ({
   ...await importOriginal<typeof import('vue')>(),
@@ -55,7 +56,13 @@ vi.mock('@tano.page/workspace/adapter', () => ({ native: true, NativeAdapter: cl
 vi.mock('@tano.page/workbench/platform', () => ({ mobile: false, initializePlatform: app.platform }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: app.windowLabel }) }));
 vi.mock('@tano.page/workbench/styles.css', () => ({}));
-vi.mock('@tano.page/workbench/features', () => ({ isFeatureEnabled: app.feature, featureChannel: 'stable' }));
+vi.mock('@tano.page/workbench/features', async importOriginal => ({
+  ...await importOriginal<typeof import('@tano.page/workbench/features')>(),
+  isFeatureEnabled: app.feature,
+  featureChannel: 'stable',
+}));
+vi.mock('./distro/composable', () => ({ openDeviceComposition: app.compose }));
+vi.mock('./distro/CompositionRoot.vue', () => ({ default: { name: 'CompositionRoot' } }));
 vi.mock('@tano.page/workbench/settings-window', () => ({ settingsWindowRequest: () => undefined }));
 vi.mock('@tano.page/distro-docs/print-window', () => ({ startDocumentPrintWindow: app.print }));
 vi.mock('@tano.page/workbench/plugins/catalog', () => ({ HttpPluginCatalog: class {} }));
@@ -141,6 +148,7 @@ beforeEach(() => {
   Reflect.deleteProperty(window, '__TANO_FACTORY_MODULES__');
   app.windowLabel = 'main';
   app.print.mockReset().mockResolvedValue(false);
+  app.compose.mockReset().mockResolvedValue({ composition: {}, storage: { adapter: {} } });
 });
 
 it('mounts the independent print route without opening a workspace or desktop frame', async () => {
@@ -152,7 +160,7 @@ it('mounts the independent print route without opening a workspace or desktop fr
 });
 
 it.each([
-  ['main', 'WorkspaceShell'],
+  ['main', 'CompositionRoot'],
   ['file-test', 'StandaloneFile'],
   ['detached-test', 'Workbench'],
 ])('routes %s to %s without consuming another window’s shell queue', async (label, view) => {
@@ -160,6 +168,14 @@ it.each([
   const { start } = await import('./start');
   await start();
   expect(app.create).toHaveBeenCalledWith(expect.anything(), { view: { name: view } });
+});
+
+it('falls back to WorkspaceShell on main when composableDistro is disabled', async () => {
+  app.feature.mockReturnValue(false);
+  const { start } = await import('./start');
+  await start();
+  expect(app.compose).not.toHaveBeenCalled();
+  expect(app.create).toHaveBeenCalledWith(expect.anything(), { view: { name: 'WorkspaceShell' } });
 });
 
 it('signals native readiness only after the mounted workbench has flushed DOM updates', async () => {
@@ -193,7 +209,7 @@ it('always mounts the workbench in the kernel child container (single kernel boo
   await start();
   const root = document.getElementById('app')!;
   const host = root.firstElementChild as HTMLElement;
-  expect(app.create).toHaveBeenCalledExactlyOnceWith(expect.anything(), { view: { name: 'WorkspaceShell' } });
+  expect(app.create).toHaveBeenCalledExactlyOnceWith(expect.anything(), { view: { name: 'CompositionRoot' } });
   expect(app.mount).toHaveBeenCalledExactlyOnceWith(host);
   expect(app.factoryStart).toHaveBeenCalledBefore(app.mount);
   expect(host.parentElement).toBe(root);
