@@ -4,7 +4,7 @@
 
 | 项 | 内容 |
 | --- | --- |
-| 状态 | 提议（2026-12-21，基于 `exp/c9-i02` 实证结果，待评审定案） |
+| 状态 | V0–V1 已实现（2026-12-21，`feat/sandbox-probe-c9-i03`，`sandboxProbe: 'dev'` 门控下）；V2–V4 待 C9-I03 验证与评审 |
 | 范围 | 公共 Core（`Tano`）：`@tano.page/protocol` 的试跑协议类型、`@tano.page/workbench` 的隔离试跑原语与出厂 `agent.suite` 分层验证闭环；为 ADR 0008 `spec/` 验证器与 `Tano-cloud` Plugin Forge 托管预审提供统一底座 |
 | 关系 | 增补 [ADR 0005](composable-product.md) D3（通用原语表）、D8（选择压力）与 Q7（原语安全模型）；落实 [ADR 0006](../vision/regenerable-substrate.md) E2/E3（原语准入）、E7.3（数据契约副本迁移验证）与 E8（规格随代码流动）；对齐 [ADR 0007](replaceable-shell.md) S6（外壳无关的 AUTP 验收用例） |
 | 实证依据 | [C9-I01 复盘](evidence/seed/interleaved/README.md)（180 槽）与 [C9-I02 双轨对照实验](evidence/seed/c9-i02/README.md)（300 槽，独立审计 `PASS`） |
@@ -190,17 +190,32 @@ C9-I02 已证明路线 2 主比较双批达标（`33.3% → 88.3%`），且暴�
 - **跨模型迁移副实验（零重新进化）**：将 `gpt-6.2-sol` 进化封存的 `v3-hybrid` 原封不动迁移到另一模型族（如 `claude-sonnet-5-5` 或 `deepseek-flash`）的隔离留出子集上测试，验证进化所得的**软件层工具链（静态分析器 + 试跑审计协议）是否具备跨模型泛化能力**，而不只是对单一模型的过拟合。
 - **核心次指标**：除通过率外，预登记对比 `inputTokensPerPass`（每通过一题的平均输入 Token）、`overBudgetRate`（超时率）、`staticCatchRate`（静态门拦截占比）与 `probeCatchRate`（动态试跑拦截占比）。
 
+### C9-I03 实证结果（已完成，独立 Python 审计 `PASS`）
+
+完整证据归档见 [evidence/seed/c9-i03/README.md](evidence/seed/c9-i03/README.md)、[protocol.md](evidence/seed/c9-i03/protocol.md) 与交互式矩阵 [results.html](evidence/seed/c9-i03/results.html)（`4,835` 条哈希链事件，`360` 槽位，`1,875` 次独立响应，`0` 违规）。
+
+1. **主实验（`gpt-6.2-sol`，90 道全新未见题 × 4 臂 = 360 槽位，两批各 45 题，180 份隐藏规格）**：
+   - `v1`（`1.4.1`，出厂基线）：**25/90（27.8%）**｜单题通过输入 `48,453` tok｜中位 `71.2s`
+   - `v3-r2`（`1.6.0-r2`，C9-I02 纯试跑对照臂）：**76/90（84.4%）**｜`271` 次试跑｜单题通过输入 `68,344` tok｜中位 `163.2s`（两批均达标：`controlV3R2Pass = true`，独立复现 C9-I02 结论）
+   - `v2-hybrid`（`1.5.1-hyb`，L1 静态契约门 + L2 试跑二代）：**85/90（94.4%）**｜恢复类 **30/30（100%）**｜对 `v1` **60 胜 0 负**（`+66.67 pp`，合并 `p = 8.67e-19`）｜对 `v3-r2` **12 胜 3 负**（`+10.00 pp`，探索性双侧 `p = 0.03516`）｜单题通过输入 `51,500` tok（较 `v3-r2` 降 **24.6%**）｜中位 `123.4s`
+   - `v3-hybrid`（`1.6.1-hyb`，L1 + L2 三代合流版）：**83/90（92.2%**，批次二 `43/45 = 95.6%`，编排类 `29/30 = 96.7%`，另含 2 次上游 `transport` 丢包与 1 次 `over-budget`，功能断言失败仅 `4/87`）｜对 `v1` **59 胜 1 负**（`+64.44 pp`，两批均达标 `hybridPrimaryPass = true`，合并 `p = 5.29e-17`）｜试跑次数降至 **`157`（较 `v3-r2` 降 42.1%）**，试跑失败降至 `56`（较 `v2-hybrid` 的 `174` 降 **67.8%**）｜单题通过输入 **`43,056` tok（较 `v3-r2` 降 37.0%，且低于 `v1` 基线 `48,453`）**｜中位 `111.4s`（较 `v3-r2` 快 **31.7%**）。
+   - **机制发现**：在 `v2-hybrid` 与 `v3-hybrid` 中，L1 静态门硬拦截次数为 `0`，主要作为“前置契约规范 + 警告通道”起效（一次暂存通过率显著高于 `v3-r2` 的 `168` 次暂存）；而三代相对于二代在通过率上已逼近天花板（`94.4% → 92.2%`，未达严格连续两代 `+20 pp` 门槛 `hybridConsecutivePass = false`），主要收益体现在试跑次数（`-38.9%`）、试跑失败（`-67.8%`）与单题输入 Token（`-16.4%`）的帕累托效率优化。
+2. **零重演化跨模型迁移（`gpt-6.2-sol` 冻结 `v3-hybrid` → `claude-sonnet-5-5`，30 题 × 2 臂 = 60 槽位，0 违规）**：
+   - `v1`：**1/30（3.3%）**；`v3-hybrid`（零修改）：**2/30（6.7%）**（调用 `kernel_probe` 28 次、L1 拦截 1 次；McNemar `2W/1L`，单侧 `p = 0.50`，未达显著门槛）。
+   - **诚实负结论**：软件层自举工具链并非无条件跨模型通用；当目标模型在原题格式上的基线通过率接近地板（`3.3%`）时，直接移植在 `gpt-6.2-sol` 上演化出的高密工具链会增加上下文负担与运行错误（`no-submission: 10`、`runner-error: 9`），说明自举工具链存在**基线能力下限与模型族协同适配需求**。
+   - **晋升纪律**：按 ADR 0005 C9 纪律，实验产物不自动替换出厂 `agent.suite`；V2 是否将精简版合流工作流合入出厂基线，须另行人工审查与多模型验证。
+
 ---
 
 ## 5. 分阶段工程落地计划（V0–V4）
 
-| 阶段 | 交付内容 | 归属仓库/包 | 门控与退出验收 |
-|---|---|---|---|
-| **V0 · 协议与 ADR 定案** | 本提案评审通过；在 `@tano.page/protocol/modules` 新增 `ProbePlan` / `ProbeResult` 类型；按 §6 更新 ADR 0005 / ADR 0006 交叉引用 | `Tano` (`packages/protocol`, `docs/`) | `npm run docs:check`、`distro:api:check`、`boundary:check` 通过 |
-| **V1 · 宿主试跑原语落地** | 将 `scripts/bench/seed/c9-i02/browser.mjs` 中的 `runDetailedProbe` 抽离为生产可复用模块 `packages/workbench/src/seed/probe.ts`，在种子宿主中接入 `kernel.modules.probe`（受 `features.ts` 中 `sandboxProbe: 'dev'` 控制） | `Tano` (`packages/workbench`) | 完整单测覆盖 6 条安全不变量（配额、超时、禁特权、零外网、零存储污染、级联中止），`evaluateAgent` 5/5 通过 |
-| **V2 · 出厂 `agent.suite` 合流评估** | 先运行 **C9-I03** 验证合流 `v3-hybrid` 在全新未见留出与跨模型族上的实测收益与成本效率；仅在独立留出与安全回归双达标后，按人工审查方式决定是否将精简、可审计的静态契约检查 + `kernel_probe` 封装纳入出厂 `agent.suite` 下一基线版本 | `Tano` (`packages/workbench/src/kernel-host/agent-suite`) | 必须经人工审查与独立留出复验，严禁实验自动晋升；保持无模型/无 probe 宿主完整降级 |
-| **V3 · 接入 ADR 0008 `spec/` 验证与迁移预演** | 抽离独立 `sandbox.probe` 能力，支持 `seedData` 副本迁移预演（E7.3）与插件包内 `spec/` 安装前本机验证（E8.2），并将验证摘要接入 `presentTrustedDecision` 审批卡片（不替代审批） | `Tano` (`packages/workbench`, `packages/protocol`) | 带 `spec/` 插件的直接安装、改写回归、重新生成与不兼容数据迁移副本回滚全部实测通过 |
-| **V4 · 云端工坊预审复用** | `Tano-cloud` 插件市场自动化预审与 Plugin Forge 托管生成直接复用公共 Core 的 L1 静态契约门与 L2 `sandbox.probe` 协议，产出“可验证、可改写”市场标记 | `Tano-cloud`（仅协议复用，托管编排留在私有仓） | 与本地验证结果口径一致，不破坏公开/私有边界 |
+| 阶段 | 交付内容 | 归属仓库/包 | 门控与退出验收 | 当前状态 |
+|---|---|---|---|---|
+| **V0 · 协议与 ADR 定案** | 本提案评审通过；在 `@tano.page/protocol/sandbox-probe` 新增 `ProbePlan` / `ProbeResult` 类型；按 §6 更新 ADR 0005 / ADR 0006 交叉引用 | `Tano` (`packages/protocol`, `docs/`) | `npm run docs:check`、`distro:api:check`、`boundary:check` 通过 | **已完成** |
+| **V1 · 宿主试跑原语落地** | 抽离生产模块 `packages/workbench/src/seed/probe.ts`，在种子宿主中接入 `kernel.modules.probe`（受 `features.ts` 中 `sandboxProbe: 'dev'` 控制） | `Tano` (`packages/workbench`) | 单测覆盖 6 条安全不变量，无头 Chromium 含 `seedData` 端到端通过，`evaluateAgent` 5/5 通过 | **已完成** |
+| **V2 · 出厂 `agent.suite` 合流评估** | 运行 **C9-I03** 验证合流 `v2-hybrid`/`v3-hybrid` 在 90 题全新未见留出（94.4%/92.2%，单题通过输入 Token 降 37%）与 `claude-sonnet-5-5` 零重演化迁移上的实测收益与边界；待人工审查后决定是否将精简、跨模型兼容的合流模板合入出厂基线 | `Tano` (`packages/workbench/src/kernel-host/agent-suite`) | 必须经人工审查与跨模型复验，严禁实验自动晋升；保持无模型/无 probe 宿主完整降级 | **C9-I03 已实证完成（待人工审查晋升）** |
+| **V3 · 接入 ADR 0008 `spec/` 验证与迁移预演** | 抽离独立 `sandbox.probe` 能力，支持 `seedData` 副本迁移预演（E7.3）与插件包内 `spec/` 安装前本机验证（E8.2），并将验证摘要接入 `presentTrustedDecision` 审批卡片（不替代审批） | `Tano` (`packages/workbench`, `packages/protocol`) | 带 `spec/` 插件的直接安装、改写回归、重新生成与不兼容数据迁移副本回滚全部实测通过 | 待启动 |
+| **V4 · 云端工坊预审复用** | `Tano-cloud` 插件市场自动化预审与 Plugin Forge 托管生成直接复用公共 Core 的 L1 静态契约门与 L2 `sandbox.probe` 协议，产出“可验证、可改写”市场标记 | `Tano-cloud`（仅协议复用，托管编排留在私有仓） | 与本地验证结果口径一致，不破坏公开/私有边界 | 待启动 |
 
 ---
 

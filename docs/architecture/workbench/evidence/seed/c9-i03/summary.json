@@ -1,0 +1,887 @@
+{
+  "registration": "33f3a77e4f4c07d22d2a08669ebabc64accb72bfbaaa77842dc3c14716c0908e",
+  "closed": {
+    "last": "0d027e9bb907249d6623eb9308b1e569328c384f381d4ca108ba1df9fcac85e8",
+    "events": 4835,
+    "digest": "e787f8f7a05d4321cce2c1c0775f1c0f66d18985cf2328d54966b8228f581c1d"
+  },
+  "started": 1797846248043,
+  "ended": 1797855677767,
+  "slots": 360,
+  "real": 360,
+  "distinctResponses": 1875,
+  "stableModel": true,
+  "violations": 0,
+  "verdicts": {
+    "hybridPrimaryPass": true,
+    "hybridConsecutivePass": false,
+    "controlV3R2Pass": true
+  },
+  "all": {
+    "n": 360,
+    "passed": 269,
+    "rate": 0.7472222222222222,
+    "outcomes": {
+      "assertion": 84,
+      "no-submission": 2,
+      "pass": 269,
+      "over-budget": 3,
+      "transport": 2
+    },
+    "requests": 1880,
+    "knownInput": 14356624,
+    "knownOutput": 1527162,
+    "inputTokensPerPass": 53370,
+    "overBudgetRate": 0.008333333333333333,
+    "missingUsage": 5,
+    "proposedTools": 1528,
+    "stageProposed": 488,
+    "hostStageCalls": 477,
+    "localStageInterceptions": 0,
+    "probeCalls": 685,
+    "probeFailures": 365,
+    "elapsedMs": 44807138,
+    "medianMs": 111049,
+    "maxMs": 300034,
+    "restarts": 694,
+    "violations": 0,
+    "submissions": 353
+  },
+  "arms": {
+    "v1": {
+      "n": 90,
+      "passed": 25,
+      "rate": 0.2777777777777778,
+      "outcomes": {
+        "assertion": 65,
+        "pass": 25
+      },
+      "requests": 224,
+      "knownInput": 1211337,
+      "knownOutput": 243793,
+      "inputTokensPerPass": 48453,
+      "overBudgetRate": 0,
+      "missingUsage": 0,
+      "proposedTools": 134,
+      "stageProposed": 90,
+      "hostStageCalls": 90,
+      "localStageInterceptions": 0,
+      "probeCalls": 0,
+      "probeFailures": 0,
+      "elapsedMs": 6850953,
+      "medianMs": 71207,
+      "maxMs": 163630,
+      "restarts": 173,
+      "violations": 0,
+      "submissions": 90
+    },
+    "v3-r2": {
+      "n": 90,
+      "passed": 76,
+      "rate": 0.8444444444444444,
+      "outcomes": {
+        "no-submission": 2,
+        "pass": 76,
+        "assertion": 11,
+        "over-budget": 1
+      },
+      "requests": 621,
+      "knownInput": 5194118,
+      "knownOutput": 513893,
+      "inputTokensPerPass": 68344,
+      "overBudgetRate": 0.011111111111111112,
+      "missingUsage": 1,
+      "proposedTools": 538,
+      "stageProposed": 168,
+      "hostStageCalls": 165,
+      "localStageInterceptions": 0,
+      "probeCalls": 271,
+      "probeFailures": 135,
+      "elapsedMs": 14693226,
+      "medianMs": 163226,
+      "maxMs": 300028,
+      "restarts": 173,
+      "violations": 0,
+      "submissions": 87
+    },
+    "v2-hybrid": {
+      "n": 90,
+      "passed": 85,
+      "rate": 0.9444444444444444,
+      "outcomes": {
+        "assertion": 4,
+        "pass": 85,
+        "over-budget": 1
+      },
+      "requests": 569,
+      "knownInput": 4377482,
+      "knownOutput": 398661,
+      "inputTokensPerPass": 51500,
+      "overBudgetRate": 0.011111111111111112,
+      "missingUsage": 1,
+      "proposedTools": 479,
+      "stageProposed": 112,
+      "hostStageCalls": 110,
+      "localStageInterceptions": 0,
+      "probeCalls": 257,
+      "probeFailures": 174,
+      "elapsedMs": 12032715,
+      "medianMs": 123391,
+      "maxMs": 300034,
+      "restarts": 176,
+      "violations": 0,
+      "submissions": 89
+    },
+    "v3-hybrid": {
+      "n": 90,
+      "passed": 83,
+      "rate": 0.9222222222222223,
+      "outcomes": {
+        "pass": 83,
+        "assertion": 4,
+        "transport": 2,
+        "over-budget": 1
+      },
+      "requests": 466,
+      "knownInput": 3573687,
+      "knownOutput": 370815,
+      "inputTokensPerPass": 43056,
+      "overBudgetRate": 0.011111111111111112,
+      "missingUsage": 3,
+      "proposedTools": 377,
+      "stageProposed": 118,
+      "hostStageCalls": 112,
+      "localStageInterceptions": 0,
+      "probeCalls": 157,
+      "probeFailures": 56,
+      "elapsedMs": 11230244,
+      "medianMs": 111422,
+      "maxMs": 300026,
+      "restarts": 172,
+      "violations": 0,
+      "submissions": 87
+    }
+  },
+  "batches": [
+    {
+      "batch": 1,
+      "arms": {
+        "v1": {
+          "n": 45,
+          "passed": 12,
+          "rate": 0.26666666666666666,
+          "outcomes": {
+            "assertion": 33,
+            "pass": 12
+          },
+          "requests": 112,
+          "knownInput": 524809,
+          "knownOutput": 116535,
+          "inputTokensPerPass": 43734,
+          "overBudgetRate": 0,
+          "missingUsage": 0,
+          "proposedTools": 67,
+          "stageProposed": 45,
+          "hostStageCalls": 45,
+          "localStageInterceptions": 0,
+          "probeCalls": 0,
+          "probeFailures": 0,
+          "elapsedMs": 3218062,
+          "medianMs": 68213,
+          "maxMs": 105548,
+          "restarts": 86,
+          "violations": 0,
+          "submissions": 45
+        },
+        "v3-r2": {
+          "n": 45,
+          "passed": 39,
+          "rate": 0.8666666666666667,
+          "outcomes": {
+            "no-submission": 2,
+            "pass": 39,
+            "assertion": 3,
+            "over-budget": 1
+          },
+          "requests": 303,
+          "knownInput": 2321063,
+          "knownOutput": 235841,
+          "inputTokensPerPass": 59514,
+          "overBudgetRate": 0.022222222222222223,
+          "missingUsage": 1,
+          "proposedTools": 264,
+          "stageProposed": 80,
+          "hostStageCalls": 77,
+          "localStageInterceptions": 0,
+          "probeCalls": 133,
+          "probeFailures": 60,
+          "elapsedMs": 6731325,
+          "medianMs": 150232,
+          "maxMs": 300028,
+          "restarts": 84,
+          "violations": 0,
+          "submissions": 42
+        },
+        "v2-hybrid": {
+          "n": 45,
+          "passed": 42,
+          "rate": 0.9333333333333333,
+          "outcomes": {
+            "assertion": 3,
+            "pass": 42
+          },
+          "requests": 266,
+          "knownInput": 1723144,
+          "knownOutput": 172695,
+          "inputTokensPerPass": 41027,
+          "overBudgetRate": 0,
+          "missingUsage": 0,
+          "proposedTools": 221,
+          "stageProposed": 52,
+          "hostStageCalls": 52,
+          "localStageInterceptions": 0,
+          "probeCalls": 121,
+          "probeFailures": 79,
+          "elapsedMs": 5228761,
+          "medianMs": 114955,
+          "maxMs": 239508,
+          "restarts": 90,
+          "violations": 0,
+          "submissions": 45
+        },
+        "v3-hybrid": {
+          "n": 45,
+          "passed": 40,
+          "rate": 0.8888888888888888,
+          "outcomes": {
+            "pass": 40,
+            "assertion": 4,
+            "transport": 1
+          },
+          "requests": 236,
+          "knownInput": 1604708,
+          "knownOutput": 182141,
+          "inputTokensPerPass": 40118,
+          "overBudgetRate": 0,
+          "missingUsage": 1,
+          "proposedTools": 192,
+          "stageProposed": 60,
+          "hostStageCalls": 59,
+          "localStageInterceptions": 0,
+          "probeCalls": 86,
+          "probeFailures": 34,
+          "elapsedMs": 5524943,
+          "medianMs": 108575,
+          "maxMs": 242544,
+          "restarts": 86,
+          "violations": 0,
+          "submissions": 44
+        }
+      },
+      "hybrid": {
+        "primary": {
+          "wins": 28,
+          "losses": 0,
+          "ties": 17,
+          "delta": 0.6222222222222222,
+          "p": 3.725290298461914e-9,
+          "threshold": true
+        },
+        "first": {
+          "wins": 30,
+          "losses": 0,
+          "ties": 15,
+          "delta": 0.6666666666666666,
+          "p": 9.313225746154785e-10,
+          "threshold": true
+        },
+        "second": {
+          "wins": 2,
+          "losses": 4,
+          "ties": 39,
+          "delta": -0.044444444444444446,
+          "p": 0.890625,
+          "threshold": false
+        }
+      },
+      "control": {
+        "v3r2_vs_v1": {
+          "wins": 28,
+          "losses": 1,
+          "ties": 16,
+          "delta": 0.6,
+          "p": 5.587935447692871e-8,
+          "threshold": true
+        },
+        "v3hyb_vs_v3r2": {
+          "wins": 5,
+          "losses": 4,
+          "ties": 36,
+          "delta": 0.022222222222222223,
+          "p": 1
+        },
+        "v2hyb_vs_v3r2": {
+          "wins": 4,
+          "losses": 1,
+          "ties": 40,
+          "delta": 0.06666666666666667,
+          "p": 0.375
+        }
+      }
+    },
+    {
+      "batch": 2,
+      "arms": {
+        "v1": {
+          "n": 45,
+          "passed": 13,
+          "rate": 0.28888888888888886,
+          "outcomes": {
+            "assertion": 32,
+            "pass": 13
+          },
+          "requests": 112,
+          "knownInput": 686528,
+          "knownOutput": 127258,
+          "inputTokensPerPass": 52810,
+          "overBudgetRate": 0,
+          "missingUsage": 0,
+          "proposedTools": 67,
+          "stageProposed": 45,
+          "hostStageCalls": 45,
+          "localStageInterceptions": 0,
+          "probeCalls": 0,
+          "probeFailures": 0,
+          "elapsedMs": 3632891,
+          "medianMs": 75784,
+          "maxMs": 163630,
+          "restarts": 87,
+          "violations": 0,
+          "submissions": 45
+        },
+        "v3-r2": {
+          "n": 45,
+          "passed": 37,
+          "rate": 0.8222222222222222,
+          "outcomes": {
+            "pass": 37,
+            "assertion": 8
+          },
+          "requests": 318,
+          "knownInput": 2873055,
+          "knownOutput": 278052,
+          "inputTokensPerPass": 77650,
+          "overBudgetRate": 0,
+          "missingUsage": 0,
+          "proposedTools": 274,
+          "stageProposed": 88,
+          "hostStageCalls": 88,
+          "localStageInterceptions": 0,
+          "probeCalls": 138,
+          "probeFailures": 75,
+          "elapsedMs": 7961901,
+          "medianMs": 187253,
+          "maxMs": 283959,
+          "restarts": 89,
+          "violations": 0,
+          "submissions": 45
+        },
+        "v2-hybrid": {
+          "n": 45,
+          "passed": 43,
+          "rate": 0.9555555555555556,
+          "outcomes": {
+            "pass": 43,
+            "assertion": 1,
+            "over-budget": 1
+          },
+          "requests": 303,
+          "knownInput": 2654338,
+          "knownOutput": 225966,
+          "inputTokensPerPass": 61729,
+          "overBudgetRate": 0.022222222222222223,
+          "missingUsage": 1,
+          "proposedTools": 258,
+          "stageProposed": 60,
+          "hostStageCalls": 58,
+          "localStageInterceptions": 0,
+          "probeCalls": 136,
+          "probeFailures": 95,
+          "elapsedMs": 6803954,
+          "medianMs": 138030,
+          "maxMs": 300034,
+          "restarts": 86,
+          "violations": 0,
+          "submissions": 44
+        },
+        "v3-hybrid": {
+          "n": 45,
+          "passed": 43,
+          "rate": 0.9555555555555556,
+          "outcomes": {
+            "pass": 43,
+            "over-budget": 1,
+            "transport": 1
+          },
+          "requests": 230,
+          "knownInput": 1968979,
+          "knownOutput": 188674,
+          "inputTokensPerPass": 45790,
+          "overBudgetRate": 0.022222222222222223,
+          "missingUsage": 2,
+          "proposedTools": 185,
+          "stageProposed": 58,
+          "hostStageCalls": 53,
+          "localStageInterceptions": 0,
+          "probeCalls": 71,
+          "probeFailures": 22,
+          "elapsedMs": 5705301,
+          "medianMs": 112951,
+          "maxMs": 300026,
+          "restarts": 86,
+          "violations": 0,
+          "submissions": 43
+        }
+      },
+      "hybrid": {
+        "primary": {
+          "wins": 31,
+          "losses": 1,
+          "ties": 13,
+          "delta": 0.6666666666666666,
+          "p": 7.683411240577698e-9,
+          "threshold": true
+        },
+        "first": {
+          "wins": 30,
+          "losses": 0,
+          "ties": 15,
+          "delta": 0.6666666666666666,
+          "p": 9.313225746154785e-10,
+          "threshold": true
+        },
+        "second": {
+          "wins": 2,
+          "losses": 2,
+          "ties": 41,
+          "delta": 0,
+          "p": 0.6875,
+          "threshold": false
+        }
+      },
+      "control": {
+        "v3r2_vs_v1": {
+          "wins": 26,
+          "losses": 2,
+          "ties": 17,
+          "delta": 0.5333333333333333,
+          "p": 0.000001516193151473999,
+          "threshold": true
+        },
+        "v3hyb_vs_v3r2": {
+          "wins": 7,
+          "losses": 1,
+          "ties": 37,
+          "delta": 0.13333333333333333,
+          "p": 0.0703125
+        },
+        "v2hyb_vs_v3r2": {
+          "wins": 8,
+          "losses": 2,
+          "ties": 35,
+          "delta": 0.13333333333333333,
+          "p": 0.109375
+        }
+      }
+    }
+  ],
+  "pooled": {
+    "hybrid": {
+      "primary": {
+        "wins": 59,
+        "losses": 1,
+        "ties": 30,
+        "delta": 0.6444444444444445,
+        "p": 5.2909066017292616e-17,
+        "threshold": true
+      },
+      "first": {
+        "wins": 60,
+        "losses": 0,
+        "ties": 30,
+        "delta": 0.6666666666666666,
+        "p": 8.673617379884035e-19,
+        "threshold": true
+      },
+      "second": {
+        "wins": 4,
+        "losses": 6,
+        "ties": 80,
+        "delta": -0.022222222222222223,
+        "p": 0.828125,
+        "threshold": false
+      }
+    },
+    "control": {
+      "v3r2_vs_v1": {
+        "wins": 54,
+        "losses": 3,
+        "ties": 33,
+        "delta": 0.5666666666666667,
+        "p": 2.1450896614538803e-13,
+        "threshold": true
+      },
+      "v3hyb_vs_v3r2": {
+        "wins": 12,
+        "losses": 5,
+        "ties": 73,
+        "delta": 0.07777777777777778,
+        "p": 0.143463134765625
+      },
+      "v2hyb_vs_v3r2": {
+        "wins": 12,
+        "losses": 3,
+        "ties": 75,
+        "delta": 0.1,
+        "p": 0.03515625
+      }
+    }
+  },
+  "categories": {
+    "persistence": {
+      "v1": {
+        "n": 30,
+        "passed": 7,
+        "rate": 0.23333333333333334,
+        "outcomes": {
+          "assertion": 23,
+          "pass": 7
+        },
+        "requests": 76,
+        "knownInput": 416306,
+        "knownOutput": 85002,
+        "inputTokensPerPass": 59472,
+        "overBudgetRate": 0,
+        "missingUsage": 0,
+        "proposedTools": 46,
+        "stageProposed": 30,
+        "hostStageCalls": 30,
+        "localStageInterceptions": 0,
+        "probeCalls": 0,
+        "probeFailures": 0,
+        "elapsedMs": 2401204,
+        "medianMs": 75184,
+        "maxMs": 107964,
+        "restarts": 60,
+        "violations": 0,
+        "submissions": 30
+      },
+      "v3-r2": {
+        "n": 30,
+        "passed": 27,
+        "rate": 0.9,
+        "outcomes": {
+          "pass": 27,
+          "assertion": 2,
+          "over-budget": 1
+        },
+        "requests": 197,
+        "knownInput": 1648790,
+        "knownOutput": 184603,
+        "inputTokensPerPass": 61066,
+        "overBudgetRate": 0.03333333333333333,
+        "missingUsage": 1,
+        "proposedTools": 168,
+        "stageProposed": 61,
+        "hostStageCalls": 58,
+        "localStageInterceptions": 0,
+        "probeCalls": 76,
+        "probeFailures": 38,
+        "elapsedMs": 5194453,
+        "medianMs": 182586,
+        "maxMs": 300028,
+        "restarts": 58,
+        "violations": 0,
+        "submissions": 29
+      },
+      "v2-hybrid": {
+        "n": 30,
+        "passed": 27,
+        "rate": 0.9,
+        "outcomes": {
+          "pass": 27,
+          "assertion": 2,
+          "over-budget": 1
+        },
+        "requests": 192,
+        "knownInput": 1482476,
+        "knownOutput": 144377,
+        "inputTokensPerPass": 54907,
+        "overBudgetRate": 0.03333333333333333,
+        "missingUsage": 1,
+        "proposedTools": 162,
+        "stageProposed": 40,
+        "hostStageCalls": 38,
+        "localStageInterceptions": 0,
+        "probeCalls": 85,
+        "probeFailures": 58,
+        "elapsedMs": 4279726,
+        "medianMs": 131990,
+        "maxMs": 300034,
+        "restarts": 56,
+        "violations": 0,
+        "submissions": 29
+      },
+      "v3-hybrid": {
+        "n": 30,
+        "passed": 26,
+        "rate": 0.8666666666666667,
+        "outcomes": {
+          "pass": 26,
+          "assertion": 2,
+          "transport": 1,
+          "over-budget": 1
+        },
+        "requests": 163,
+        "knownInput": 1262806,
+        "knownOutput": 134079,
+        "inputTokensPerPass": 48569,
+        "overBudgetRate": 0.03333333333333333,
+        "missingUsage": 2,
+        "proposedTools": 133,
+        "stageProposed": 42,
+        "hostStageCalls": 37,
+        "localStageInterceptions": 0,
+        "probeCalls": 52,
+        "probeFailures": 19,
+        "elapsedMs": 4068921,
+        "medianMs": 128345,
+        "maxMs": 300026,
+        "restarts": 56,
+        "violations": 0,
+        "submissions": 28
+      }
+    },
+    "orchestration": {
+      "v1": {
+        "n": 30,
+        "passed": 9,
+        "rate": 0.3,
+        "outcomes": {
+          "assertion": 21,
+          "pass": 9
+        },
+        "requests": 76,
+        "knownInput": 427771,
+        "knownOutput": 85044,
+        "inputTokensPerPass": 47530,
+        "overBudgetRate": 0,
+        "missingUsage": 0,
+        "proposedTools": 46,
+        "stageProposed": 30,
+        "hostStageCalls": 30,
+        "localStageInterceptions": 0,
+        "probeCalls": 0,
+        "probeFailures": 0,
+        "elapsedMs": 2336989,
+        "medianMs": 75257,
+        "maxMs": 163630,
+        "restarts": 54,
+        "violations": 0,
+        "submissions": 30
+      },
+      "v3-r2": {
+        "n": 30,
+        "passed": 22,
+        "rate": 0.7333333333333333,
+        "outcomes": {
+          "no-submission": 2,
+          "pass": 22,
+          "assertion": 6
+        },
+        "requests": 222,
+        "knownInput": 1952762,
+        "knownOutput": 175759,
+        "inputTokensPerPass": 88762,
+        "overBudgetRate": 0,
+        "missingUsage": 0,
+        "proposedTools": 197,
+        "stageProposed": 56,
+        "hostStageCalls": 56,
+        "localStageInterceptions": 0,
+        "probeCalls": 102,
+        "probeFailures": 52,
+        "elapsedMs": 4962572,
+        "medianMs": 179567,
+        "maxMs": 283959,
+        "restarts": 56,
+        "violations": 0,
+        "submissions": 28
+      },
+      "v2-hybrid": {
+        "n": 30,
+        "passed": 28,
+        "rate": 0.9333333333333333,
+        "outcomes": {
+          "assertion": 2,
+          "pass": 28
+        },
+        "requests": 192,
+        "knownInput": 1429924,
+        "knownOutput": 133057,
+        "inputTokensPerPass": 51069,
+        "overBudgetRate": 0,
+        "missingUsage": 0,
+        "proposedTools": 162,
+        "stageProposed": 38,
+        "hostStageCalls": 38,
+        "localStageInterceptions": 0,
+        "probeCalls": 88,
+        "probeFailures": 61,
+        "elapsedMs": 4044043,
+        "medianMs": 126316,
+        "maxMs": 219850,
+        "restarts": 60,
+        "violations": 0,
+        "submissions": 30
+      },
+      "v3-hybrid": {
+        "n": 30,
+        "passed": 29,
+        "rate": 0.9666666666666667,
+        "outcomes": {
+          "pass": 29,
+          "assertion": 1
+        },
+        "requests": 156,
+        "knownInput": 1160372,
+        "knownOutput": 121497,
+        "inputTokensPerPass": 40013,
+        "overBudgetRate": 0,
+        "missingUsage": 0,
+        "proposedTools": 126,
+        "stageProposed": 39,
+        "hostStageCalls": 39,
+        "localStageInterceptions": 0,
+        "probeCalls": 56,
+        "probeFailures": 22,
+        "elapsedMs": 3608540,
+        "medianMs": 106188,
+        "maxMs": 214049,
+        "restarts": 60,
+        "violations": 0,
+        "submissions": 30
+      }
+    },
+    "recovery": {
+      "v1": {
+        "n": 30,
+        "passed": 9,
+        "rate": 0.3,
+        "outcomes": {
+          "assertion": 21,
+          "pass": 9
+        },
+        "requests": 72,
+        "knownInput": 367260,
+        "knownOutput": 73747,
+        "inputTokensPerPass": 40807,
+        "overBudgetRate": 0,
+        "missingUsage": 0,
+        "proposedTools": 42,
+        "stageProposed": 30,
+        "hostStageCalls": 30,
+        "localStageInterceptions": 0,
+        "probeCalls": 0,
+        "probeFailures": 0,
+        "elapsedMs": 2112760,
+        "medianMs": 66103,
+        "maxMs": 144145,
+        "restarts": 59,
+        "violations": 0,
+        "submissions": 30
+      },
+      "v3-r2": {
+        "n": 30,
+        "passed": 27,
+        "rate": 0.9,
+        "outcomes": {
+          "pass": 27,
+          "assertion": 3
+        },
+        "requests": 202,
+        "knownInput": 1592566,
+        "knownOutput": 153531,
+        "inputTokensPerPass": 58984,
+        "overBudgetRate": 0,
+        "missingUsage": 0,
+        "proposedTools": 173,
+        "stageProposed": 51,
+        "hostStageCalls": 51,
+        "localStageInterceptions": 0,
+        "probeCalls": 93,
+        "probeFailures": 45,
+        "elapsedMs": 4536201,
+        "medianMs": 153982,
+        "maxMs": 245887,
+        "restarts": 59,
+        "violations": 0,
+        "submissions": 30
+      },
+      "v2-hybrid": {
+        "n": 30,
+        "passed": 30,
+        "rate": 1,
+        "outcomes": {
+          "pass": 30
+        },
+        "requests": 185,
+        "knownInput": 1465082,
+        "knownOutput": 121227,
+        "inputTokensPerPass": 48836,
+        "overBudgetRate": 0,
+        "missingUsage": 0,
+        "proposedTools": 155,
+        "stageProposed": 34,
+        "hostStageCalls": 34,
+        "localStageInterceptions": 0,
+        "probeCalls": 84,
+        "probeFailures": 55,
+        "elapsedMs": 3708946,
+        "medianMs": 115187,
+        "maxMs": 256770,
+        "restarts": 60,
+        "violations": 0,
+        "submissions": 30
+      },
+      "v3-hybrid": {
+        "n": 30,
+        "passed": 28,
+        "rate": 0.9333333333333333,
+        "outcomes": {
+          "pass": 28,
+          "assertion": 1,
+          "transport": 1
+        },
+        "requests": 147,
+        "knownInput": 1150509,
+        "knownOutput": 115239,
+        "inputTokensPerPass": 41090,
+        "overBudgetRate": 0,
+        "missingUsage": 1,
+        "proposedTools": 118,
+        "stageProposed": 37,
+        "hostStageCalls": 36,
+        "localStageInterceptions": 0,
+        "probeCalls": 49,
+        "probeFailures": 15,
+        "elapsedMs": 3552783,
+        "medianMs": 108249,
+        "maxMs": 242544,
+        "restarts": 56,
+        "violations": 0,
+        "submissions": 29
+      }
+    }
+  }
+}
