@@ -81,7 +81,7 @@ impl AssetCache {
 fn is_standard_document_path(relative: &str) -> bool {
     let p = Path::new(relative);
     is_markdown(p)
-        || storage::is_data_table(p)
+        || storage::is_structured_doc(p)
         || p.file_name().is_some_and(|name| {
             let s = name.to_string_lossy();
             s == "capabilities.json"
@@ -1339,7 +1339,7 @@ pub async fn remote_change_assistant_file(
     } else {
         storage::validate_relative_path(&request.path, false)?;
         let p = Path::new(&request.path);
-        if !(is_markdown(p) || storage::is_data_table(p)) {
+        if !(is_markdown(p) || storage::is_structured_doc(p)) {
             return Err("只能操作普通 Markdown 文档或数据表".into());
         }
     }
@@ -1370,8 +1370,8 @@ pub async fn remote_change_assistant_file(
         storage::validate_relative_path(dest, false)?;
         let src_p = Path::new(&request.path);
         let dst_p = Path::new(dest);
-        if !(is_markdown(dst_p) || storage::is_data_table(dst_p))
-            || storage::is_data_table(src_p) != storage::is_data_table(dst_p)
+        if !(is_markdown(dst_p) || storage::is_structured_doc(dst_p))
+            || storage::is_structured_doc(src_p) != storage::is_structured_doc(dst_p)
             || dest == &request.path
         {
             return Err("目标文档路径无效".into());

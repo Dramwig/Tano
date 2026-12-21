@@ -367,13 +367,17 @@ function scanFactoryModules() {
   const sandboxCount = sandboxMatches.length + appearanceMatches.length + planProviderCount;
   const totalFactoryModules = trustedIds.length + sandboxCount;
 
-  // Check plugins carrying spec/ directories
-  const pluginsDir = path.join(repoRoot, 'packages/distro-docs/src/plugins');
+  // Check factory modules carrying spec/ directories (plugins/*/spec and domain sandbox modules)
+  const specRoots = [
+    path.join(repoRoot, 'packages/distro-docs/src/plugins'),
+    path.join(repoRoot, 'packages/distro-docs/src/files'),
+  ];
   let specCount = 0;
-  if (fs.existsSync(pluginsDir)) {
-    for (const entry of fs.readdirSync(pluginsDir, { withFileTypes: true })) {
+  for (const dir of specRoots) {
+    if (!fs.existsSync(dir)) continue;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
-      if (fs.existsSync(path.join(pluginsDir, entry.name, 'spec'))) specCount += 1;
+      if (fs.existsSync(path.join(dir, entry.name, 'spec', 'spec.json'))) specCount += 1;
     }
   }
 

@@ -63,7 +63,7 @@ vi.mock('@tano.page/workbench/features', async importOriginal => ({
 }));
 vi.mock('./distro/composable', () => ({ openDeviceComposition: app.compose }));
 vi.mock('./distro/CompositionRoot.vue', () => ({ default: { name: 'CompositionRoot' } }));
-vi.mock('@tano.page/workbench/settings-window', () => ({ settingsWindowRequest: () => undefined }));
+vi.mock('@tano.page/workbench/settings/settings-window', () => ({ settingsWindowRequest: () => undefined }));
 vi.mock('@tano.page/distro-docs/print-window', () => ({ startDocumentPrintWindow: app.print }));
 vi.mock('@tano.page/workbench/plugins/catalog', () => ({ HttpPluginCatalog: class {} }));
 vi.mock('@tano.page/workbench/distro/plugin-host', () => ({

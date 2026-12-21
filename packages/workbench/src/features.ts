@@ -13,6 +13,7 @@ export type { FeatureChannel, FeatureDefinition };
 
 export const features = defineFeatures({
   strongBootstrap: { status: 'dev', note: 'Isolated seed workbench and supervised module generation (ADR 0005).' },
+  sandboxProbe: { status: 'dev', note: 'Isolated ephemeral sandbox dry-run probe primitive (kernel.modules.probe / sandbox.probe).' },
   composableDistro: { status: 'dev', note: 'Device profiles, suites and first-launch composition (ADR 0005).' },
   modelGateway: { status: 'dev', note: 'Opt-in local desktop inference gateway (ADR 0005).' },
   settingsRegistry: { status: 'stable', note: 'Declarative settings registry and reorganized settings panel information architecture.' },

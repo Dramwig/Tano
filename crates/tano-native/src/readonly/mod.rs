@@ -10,13 +10,45 @@ use std::{
 use tano_host::activation::{ActivationRegistry, ApprovedActivation, CommandBinding};
 use tokio::sync::watch;
 
-const DENIED: &str = "net.readonly: denied";
-const QUOTA: &str = "net.readonly: quota";
-const INVALID: &str = "net.readonly: protocol";
+pub(crate) const DENIED: &str = "net.readonly: denied";
+pub(crate) const QUOTA: &str = "net.readonly: quota";
+pub(crate) const INVALID: &str = "net.readonly: protocol";
 const MAX_BYTES: usize = 1 << 20;
 const MAX_TOTAL: usize = 4 * MAX_BYTES;
 const TTL: Duration = Duration::from_secs(300);
 const MAX_CALLS: usize = 32;
+
+/// Declarative host-owned policy for a bounded readonly transport profile (ADR 0005 Q7).
+#[derive(Clone, Copy)]
+pub(crate) struct ReadonlyPolicy {
+    pub profile: &'static str,
+    pub host: &'static str,
+    pub port: u16,
+    pub tls: bool,
+    pub credential_target: &'static str,
+    pub env_enable: &'static str,
+    pub env_account: &'static str,
+    pub account_suffix: &'static str,
+    #[allow(dead_code)]
+    pub env_local_account: &'static str,
+    #[allow(dead_code)]
+    pub env_local_secret: &'static str,
+    pub dialog_title: &'static str,
+    pub dialog_summary: &'static str,
+}
+
+pub(crate) struct Permit {
+    pub(crate) stop: watch::Receiver<bool>,
+    pub(crate) deadline: Instant,
+}
+
+pub(crate) fn valid_credential(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 256
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_graphic() && !matches!(b, b'"' | b'\\'))
+}
 
 #[derive(Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -36,7 +68,7 @@ struct Binding {
     config: Config,
 }
 impl Binding {
-    fn validate(&self, window: &str) -> Result<(), String> {
+    fn validate(&self, window: &str, policy: &ReadonlyPolicy) -> Result<(), String> {
         let id = |s: &str| {
             !s.is_empty()
                 && s.len() <= 128
@@ -52,10 +84,10 @@ impl Binding {
                 .digest
                 .bytes()
                 .all(|b| b.is_ascii_digit() || matches!(b, b'a'..=b'f'))
-            || self.config.profile != "imap.inbox.v1"
-            || self.config.host != "imap.qq.com"
-            || self.config.port != 993
-            || !self.config.tls
+            || self.config.profile != policy.profile
+            || self.config.host != policy.host
+            || self.config.port != policy.port
+            || self.config.tls != policy.tls
         {
             return Err(DENIED.into());
         }
@@ -75,7 +107,7 @@ struct Receipt {
     rename_all_fields = "camelCase",
     deny_unknown_fields
 )]
-enum Input {
+pub(crate) enum Input {
     Search {},
     Flags { uid: u32, uid_validity: u32 },
     Peek { uid: u32, uid_validity: u32 },
@@ -97,16 +129,16 @@ impl Input {
 }
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Reply {
-    uid_validity: u32,
+pub(crate) struct Reply {
+    pub(crate) uid_validity: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
-    uids: Option<Vec<u32>>,
+    pub(crate) uids: Option<Vec<u32>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    uid: Option<u32>,
+    pub(crate) uid: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    flags: Option<Vec<String>>,
+    pub(crate) flags: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    body_base64: Option<String>,
+    pub(crate) body_base64: Option<String>,
 }
 
 struct Grant {
@@ -124,14 +156,28 @@ impl Drop for Grant {
         self.stop.send_replace(true);
     }
 }
-#[derive(Default)]
 struct Ledger {
+    policy: &'static ReadonlyPolicy,
     generation: u64,
     pending: Option<Binding>,
     grant: Option<Grant>,
     authority: Option<ActivationRegistry>,
 }
+impl Default for Ledger {
+    fn default() -> Self {
+        Self::new(crate::readonly_transport_policy())
+    }
+}
 impl Ledger {
+    fn new(policy: &'static ReadonlyPolicy) -> Self {
+        Self {
+            policy,
+            generation: 0,
+            pending: None,
+            grant: None,
+            authority: None,
+        }
+    }
     fn reset(&mut self) {
         self.generation = self.generation.saturating_add(1);
         self.pending = None;
@@ -146,7 +192,7 @@ impl Ledger {
         }
     }
     fn approve(&mut self, window: &str, binding: &Binding, now: Instant) -> Result<u64, String> {
-        binding.validate(window)?;
+        binding.validate(window, self.policy)?;
         self.expire(now);
         if self.pending.is_some() || self.grant.is_some() {
             return Err(DENIED.into());
@@ -221,7 +267,7 @@ impl Ledger {
         receipt: &Receipt,
         now: Instant,
     ) -> Result<&mut Grant, String> {
-        binding.validate(window)?;
+        binding.validate(window, self.policy)?;
         self.expire(now);
         let approved = serde_json::to_value(binding).map_err(|_| DENIED)?;
         if !self.authority.as_ref().is_some_and(|registry| {
@@ -330,6 +376,5 @@ fn public(ip: IpAddr) -> bool {
 }
 
 pub(crate) mod desktop;
-mod imap;
 #[cfg(test)]
 mod tests;

@@ -38,7 +38,7 @@ import {
   createShellIndependentRootProvider,
   moduleAutpRootId,
 } from '../ui-tree/module-roots';
-import { createFactoryWorkbenchShell } from './factory-shell';
+import { createFactoryWorkbenchShell } from '../shells/workbench/factory-shell';
 import { createShellManager } from './shell-manager';
 import { createTrustedMinimalSurface } from './trust-surface';
 

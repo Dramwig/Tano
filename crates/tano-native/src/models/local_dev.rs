@@ -69,12 +69,17 @@ pub(crate) fn model(c: &Connection) -> Result<String, &'static str> {
     model_with_text(c, &file()?)
 }
 #[cfg(all(windows, feature = "readonly-transport"))]
-pub(crate) fn mail(user: Option<&str>) -> Result<String, &'static str> {
+#[allow(dead_code)]
+pub(crate) fn credential_pair(
+    account_key: &str,
+    secret_key: &str,
+    expected_user: Option<&str>,
+) -> Result<String, &'static str> {
     let text = file()?;
-    let account = field(&text, "TANO_IMAP_ACCOUNT")?;
-    match user {
+    let account = field(&text, account_key)?;
+    match expected_user {
         None => Ok(account.to_owned()),
-        Some(u) if u == account => Ok(field(&text, "TANO_IMAP_PASSWORD")?.to_owned()),
+        Some(u) if u == account => Ok(field(&text, secret_key)?.to_owned()),
         _ => Err(ERROR),
     }
 }

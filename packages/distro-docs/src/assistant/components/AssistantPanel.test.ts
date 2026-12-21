@@ -1789,6 +1789,6 @@ it('keeps the composer text visible above the voice bar in the action row and st
 });
 
 beforeAll(async () => {
-  const { uiLocales } = await import('@tano.page/workbench/i18n/locale');
+  const { uiLocales } = await import('@tano.page/workbench/locale');
   await Promise.all([preloadAssistantMarkdownEditor(), ...uiLocales.map(preloadUiLocale)]);
 });

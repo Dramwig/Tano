@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import { defineComponent, h, watch } from 'vue';
+import { defineComponent, h, watch, type Component } from 'vue';
 import type { DocumentTab } from '../../shell/contracts/workbench-session';
 import { t } from '../../i18n/i18n';
-import LoadingSkeleton from '../../shells/workbench/components/LoadingSkeleton.vue';
 import type {
   FactoryContributionContext, WorkbenchContributionGroup,
 } from '../../shell/contributions/types';
@@ -15,6 +14,7 @@ export function deferredEntries(
   { store }: FactoryContributionContext,
   registry: WorkbenchContributionRegistry,
   activate: () => Promise<void>,
+  loadingComponent?: Component,
 ): WorkbenchContributionGroup | undefined {
   const preview = entry.preview;
   if (!preview) return;
@@ -23,7 +23,10 @@ export function deferredEntries(
     inheritAttrs: false,
     setup() {
       void activate().catch(() => {}); // Loader reports failure and publishes recovery ownership.
-      return () => h(LoadingSkeleton, { variant: 'document' });
+      return () =>
+        loadingComponent
+          ? h(loadingComponent, { variant: 'document' })
+          : h('div', { class: 'tano-loading-placeholder', 'aria-busy': 'true' });
     },
   });
   if (entry.id === 'tano.graph' && 'tabId' in preview) {

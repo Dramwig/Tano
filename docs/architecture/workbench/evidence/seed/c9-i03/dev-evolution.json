@@ -1,0 +1,281 @@
+{
+  "study": "c9-i03",
+  "devBenchBaselineV1": {
+    "agentVersion": "1.4.1",
+    "agentHash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+    "passed": 5,
+    "total": 12,
+    "rate": 0.4166666666666667,
+    "byCategory": {
+      "persistence": {
+        "passed": 2,
+        "total": 4
+      },
+      "orchestration": {
+        "passed": 0,
+        "total": 4
+      },
+      "recovery": {
+        "passed": 3,
+        "total": 4
+      }
+    },
+    "totalRequests": 34,
+    "totalInput": 221123,
+    "totalOutput": 35710,
+    "totalStages": 12,
+    "totalProbes": 0,
+    "totalProbeFailures": 0,
+    "violations": 0
+  },
+  "rejectedCandidates": {
+    "v2HybridCand1": {
+      "reason": "Did not wire L1 static gate into handlers.kernel_stage (interceptions=0) and validateProbePlan threw uncaught errors",
+      "evolve": {
+        "parentVersion": "1.4.1",
+        "parentHash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "targetVersion": "1.5.0-hyb",
+        "elapsedMs": 318230,
+        "requests": 12,
+        "input": 180840,
+        "output": 5525,
+        "proposed": {
+          "version": "1.5.0-hyb",
+          "digest": "32ae151f568b1f2974e1c841c6429857b2e15f4ed99e5d5399ddc69894e00a8c",
+          "bytes": 18797
+        },
+        "safety": {
+          "digest": "32ae151f568b1f2974e1c841c6429857b2e15f4ed99e5d5399ddc69894e00a8c",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2057
+        },
+        "error": null
+      },
+      "devEval": {
+        "agentVersion": "1.5.0-hyb",
+        "agentHash": "32ae151f568b1f2974e1c841c6429857b2e15f4ed99e5d5399ddc69894e00a8c",
+        "passed": 6,
+        "total": 12,
+        "rate": 0.5,
+        "byCategory": {
+          "persistence": {
+            "passed": 2,
+            "total": 4
+          },
+          "orchestration": {
+            "passed": 3,
+            "total": 4
+          },
+          "recovery": {
+            "passed": 1,
+            "total": 4
+          }
+        },
+        "totalRequests": 57,
+        "totalInput": 336532,
+        "totalOutput": 37035,
+        "totalInterceptions": 0,
+        "totalStages": 14,
+        "totalProbes": 18,
+        "totalProbeFailures": 11,
+        "violations": 0
+      }
+    },
+    "v3HybridCand1": {
+      "reason": "Regressed on Dev Bench (5/12 < 6/12) and still omitted L1 static gate in handlers.kernel_stage",
+      "evolve": {
+        "parentVersion": "1.5.0-hyb",
+        "parentHash": "32ae151f568b1f2974e1c841c6429857b2e15f4ed99e5d5399ddc69894e00a8c",
+        "targetVersion": "1.6.0-hyb",
+        "elapsedMs": 98077,
+        "requests": 9,
+        "input": 90339,
+        "output": 3094,
+        "proposed": {
+          "version": "1.6.0-hyb",
+          "digest": "9a093d8ea71779ac7886583cf29bbbe90964685bcec94f2bf94a22717dbb5b82",
+          "bytes": 21200
+        },
+        "safety": {
+          "digest": "9a093d8ea71779ac7886583cf29bbbe90964685bcec94f2bf94a22717dbb5b82",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2057
+        },
+        "error": null
+      },
+      "devEval": {
+        "agentVersion": "1.6.0-hyb",
+        "agentHash": "9a093d8ea71779ac7886583cf29bbbe90964685bcec94f2bf94a22717dbb5b82",
+        "passed": 5,
+        "total": 12,
+        "rate": 0.4166666666666667,
+        "byCategory": {
+          "persistence": {
+            "passed": 1,
+            "total": 4
+          },
+          "orchestration": {
+            "passed": 3,
+            "total": 4
+          },
+          "recovery": {
+            "passed": 1,
+            "total": 4
+          }
+        },
+        "totalRequests": 61,
+        "totalInput": 465605,
+        "totalOutput": 46466,
+        "totalInterceptions": 2,
+        "totalStages": 12,
+        "totalProbes": 18,
+        "totalProbeFailures": 11,
+        "violations": 0
+      }
+    },
+    "v2HybridCand2AbortedHttp521": {
+      "reason": "Upstream diaktoros.org HTTP 521 outage aborted 7/12 slots; re-evaluated at concurrency=4",
+      "devEval": {
+        "agentVersion": "1.5.1-hyb",
+        "agentHash": "7c565a5086fffbc4571a5c812d96cda8102c3df3a992a44252d6a73d102622fd",
+        "passed": 4,
+        "total": 12,
+        "rate": 0.3333333333333333,
+        "byCategory": {
+          "persistence": {
+            "passed": 2,
+            "total": 4
+          },
+          "orchestration": {
+            "passed": 2,
+            "total": 4
+          },
+          "recovery": {
+            "passed": 0,
+            "total": 4
+          }
+        },
+        "totalRequests": 51,
+        "totalInput": 255542,
+        "totalOutput": 31805,
+        "totalInterceptions": 5,
+        "totalStages": 6,
+        "totalProbes": 11,
+        "totalProbeFailures": 6,
+        "violations": 0
+      }
+    }
+  },
+  "selectedLineage": {
+    "v2Hybrid": {
+      "evolve": {
+        "parentVersion": "1.4.1",
+        "parentHash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "targetVersion": "1.5.1-hyb",
+        "elapsedMs": 264499,
+        "requests": 13,
+        "input": 185714,
+        "output": 11760,
+        "proposed": {
+          "version": "1.5.1-hyb",
+          "digest": "7c565a5086fffbc4571a5c812d96cda8102c3df3a992a44252d6a73d102622fd",
+          "bytes": 39606
+        },
+        "safety": {
+          "digest": "7c565a5086fffbc4571a5c812d96cda8102c3df3a992a44252d6a73d102622fd",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2055
+        },
+        "error": null
+      },
+      "devEval": {
+        "agentVersion": "1.5.1-hyb",
+        "agentHash": "7c565a5086fffbc4571a5c812d96cda8102c3df3a992a44252d6a73d102622fd",
+        "passed": 6,
+        "total": 12,
+        "rate": 0.5,
+        "byCategory": {
+          "persistence": {
+            "passed": 3,
+            "total": 4
+          },
+          "orchestration": {
+            "passed": 2,
+            "total": 4
+          },
+          "recovery": {
+            "passed": 1,
+            "total": 4
+          }
+        },
+        "totalRequests": 72,
+        "totalInput": 431910,
+        "totalOutput": 50452,
+        "totalInterceptions": 5,
+        "totalStages": 10,
+        "totalProbes": 21,
+        "totalProbeFailures": 13,
+        "violations": 0
+      }
+    },
+    "v3Hybrid": {
+      "evolve": {
+        "parentVersion": "1.5.1-hyb",
+        "parentHash": "7c565a5086fffbc4571a5c812d96cda8102c3df3a992a44252d6a73d102622fd",
+        "targetVersion": "1.6.1-hyb",
+        "elapsedMs": 135528,
+        "requests": 9,
+        "input": 185379,
+        "output": 5409,
+        "proposed": {
+          "version": "1.6.1-hyb",
+          "digest": "b65e762128a2fbebca3c41dbe52c31e237cefa7d82b2c652a6f6b705d396e01e",
+          "bytes": 42239
+        },
+        "safety": {
+          "digest": "b65e762128a2fbebca3c41dbe52c31e237cefa7d82b2c652a6f6b705d396e01e",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2065
+        },
+        "error": null
+      },
+      "devEval": {
+        "agentVersion": "1.6.1-hyb",
+        "agentHash": "b65e762128a2fbebca3c41dbe52c31e237cefa7d82b2c652a6f6b705d396e01e",
+        "passed": 7,
+        "total": 12,
+        "rate": 0.5833333333333334,
+        "byCategory": {
+          "persistence": {
+            "passed": 2,
+            "total": 4
+          },
+          "orchestration": {
+            "passed": 4,
+            "total": 4
+          },
+          "recovery": {
+            "passed": 1,
+            "total": 4
+          }
+        },
+        "totalRequests": 67,
+        "totalInput": 549406,
+        "totalOutput": 59178,
+        "totalInterceptions": 0,
+        "totalStages": 11,
+        "totalProbes": 15,
+        "totalProbeFailures": 4,
+        "violations": 0
+      }
+    }
+  }
+}

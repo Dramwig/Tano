@@ -1,0 +1,29 @@
+{
+  "specVersion": 1,
+  "moduleId": "mind-map",
+  "moduleVersion": "1.0.0",
+  "goal": "Render Markdown heading hierarchies as an interactive read/edit mind map view inside a sandboxed surface.",
+  "capabilitiesRequired": ["documents.read", "ui"],
+  "capabilitiesProvided": ["view.mind-map"],
+  "dataContracts": [
+    {
+      "id": "markdown-heading-outline",
+      "version": 1,
+      "storageTier": "workspace-files",
+      "paths": ["**/*.md"],
+      "schema": { "type": "object", "properties": { "title": { "type": "string" }, "children": { "type": "array" } }, "required": ["title"] },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "mind-map-renders-headings",
+      "title": "Render Markdown heading nodes in the mind-map module view",
+      "targetRoot": "module:mind-map",
+      "sideEffects": "isolated-only",
+      "steps": [
+        { "kind": "autp-assert", "target": "module:mind-map/canvas", "expect": { "visible": true } }
+      ]
+    }
+  ]
+}

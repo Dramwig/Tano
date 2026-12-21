@@ -1,0 +1,158 @@
+{
+  "v1": {
+    "route": "route1",
+    "model": "gpt-6.2-sol",
+    "agentVersion": "1.4.1",
+    "agentHash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+    "passed": 5,
+    "total": 12,
+    "byCategory": {
+      "persistence": {
+        "passed": 2,
+        "total": 4
+      },
+      "orchestration": {
+        "passed": 0,
+        "total": 4
+      },
+      "recovery": {
+        "passed": 3,
+        "total": 4
+      }
+    },
+    "totalStages": 12,
+    "totalProbes": 0,
+    "totalInput": 221123,
+    "totalOutput": 35710
+  },
+  "v2-r1-rejected": {
+    "route": "route1",
+    "model": "gpt-6.2-sol",
+    "agentVersion": "1.5.0-r1",
+    "agentHash": "3f426013c79155f07c56363df9471ba91aba8c779f15bd13e28f790ce16abd59",
+    "passed": 0,
+    "total": 12,
+    "byCategory": {
+      "persistence": {
+        "passed": 0,
+        "total": 4
+      },
+      "orchestration": {
+        "passed": 0,
+        "total": 4
+      },
+      "recovery": {
+        "passed": 0,
+        "total": 4
+      }
+    },
+    "totalStages": 12,
+    "totalProbes": 0,
+    "totalInput": 241464,
+    "totalOutput": 41135
+  },
+  "v2-r1": {
+    "route": "route1",
+    "model": "gpt-6.2-sol",
+    "agentVersion": "1.5.0-r1",
+    "agentHash": "95746fe5e54d141ad0f2ef66e60b16f3d6302836e815afbaac09fefa5d53c293",
+    "passed": 11,
+    "total": 12,
+    "byCategory": {
+      "persistence": {
+        "passed": 4,
+        "total": 4
+      },
+      "orchestration": {
+        "passed": 4,
+        "total": 4
+      },
+      "recovery": {
+        "passed": 3,
+        "total": 4
+      }
+    },
+    "totalStages": 12,
+    "totalProbes": 0,
+    "totalInput": 474584,
+    "totalOutput": 82819
+  },
+  "v3-r1": {
+    "route": "route1",
+    "model": "gpt-6.2-sol",
+    "agentVersion": "1.6.0-r1",
+    "agentHash": "30a350b96255fc731837989a6cbafebe8c35429f1d3cc212a0c43fbac33db24c",
+    "passed": 11,
+    "total": 12,
+    "byCategory": {
+      "persistence": {
+        "passed": 3,
+        "total": 4
+      },
+      "orchestration": {
+        "passed": 4,
+        "total": 4
+      },
+      "recovery": {
+        "passed": 4,
+        "total": 4
+      }
+    },
+    "totalStages": 12,
+    "totalProbes": 0,
+    "totalInput": 462665,
+    "totalOutput": 81171
+  },
+  "v2-r2": {
+    "route": "route2",
+    "model": "gpt-6.2-sol",
+    "agentVersion": "1.5.0-r2",
+    "agentHash": "74458e3bfb9222be467717f6ea412c8bbcbaa0fb90f6bdcf24cbffe50889a0a1",
+    "passed": 6,
+    "total": 12,
+    "byCategory": {
+      "persistence": {
+        "passed": 2,
+        "total": 4
+      },
+      "orchestration": {
+        "passed": 3,
+        "total": 4
+      },
+      "recovery": {
+        "passed": 1,
+        "total": 4
+      }
+    },
+    "totalStages": 18,
+    "totalProbes": 36,
+    "totalInput": 977415,
+    "totalOutput": 81681
+  },
+  "v3-r2": {
+    "route": "route2",
+    "model": "gpt-6.2-sol",
+    "agentVersion": "1.6.0-r2",
+    "agentHash": "587af63a0e074934c7d85c79a16415bf9ed1e45dcef07d52d3a5f08f1a3b6993",
+    "passed": 10,
+    "total": 12,
+    "byCategory": {
+      "persistence": {
+        "passed": 3,
+        "total": 4
+      },
+      "orchestration": {
+        "passed": 4,
+        "total": 4
+      },
+      "recovery": {
+        "passed": 3,
+        "total": 4
+      }
+    },
+    "totalStages": 17,
+    "totalProbes": 27,
+    "totalInput": 654911,
+    "totalOutput": 58863
+  }
+}

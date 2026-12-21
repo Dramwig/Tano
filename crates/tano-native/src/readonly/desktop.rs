@@ -9,24 +9,27 @@ use tokio::net::{lookup_host, TcpStream};
 use tokio_rustls::{rustls, TlsConnector};
 use zeroize::Zeroizing;
 
-const HOST: &str = "imap.qq.com";
-#[cfg(not(tano_local_seed_dev))]
-const TARGET: &str = "Tano-ADR5-IMAP";
 const UNAVAILABLE: &str = "net.readonly: unavailable";
 const NETWORK: &str = "net.readonly: network";
 
-fn account() -> Result<String, String> {
-    if std::env::var("TANO_Q7_IMAP_ENABLE").as_deref() != Ok("1") {
+fn account(policy: &ReadonlyPolicy) -> Result<String, String> {
+    if std::env::var(policy.env_enable).as_deref() != Ok("1") {
         return Err(UNAVAILABLE.into());
     }
     #[cfg(tano_local_seed_dev)]
-    let name = crate::models::local_dev::mail(None).map_err(|_| UNAVAILABLE)?;
+    let name = crate::models::local_dev::credential_pair(
+        policy.env_local_account,
+        policy.env_local_secret,
+        None,
+    )
+    .map_err(|_| UNAVAILABLE)?;
     #[cfg(not(tano_local_seed_dev))]
-    let name = std::env::var("TANO_Q7_IMAP_ACCOUNT").map_err(|_| UNAVAILABLE)?;
-    if !imap::credential(&name)
-        || !name.ends_with("@qq.com")
-        || name.len() <= 7
-        || !name[..name.len() - 7]
+    let name = std::env::var(policy.env_account).map_err(|_| UNAVAILABLE)?;
+    let suffix = policy.account_suffix;
+    if !valid_credential(&name)
+        || !name.ends_with(suffix)
+        || name.len() <= suffix.len()
+        || !name[..name.len() - suffix.len()]
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
     {
@@ -36,18 +39,25 @@ fn account() -> Result<String, String> {
 }
 
 #[cfg(tano_local_seed_dev)]
-fn password(user: &str) -> Result<Zeroizing<String>, String> {
-    let key = Zeroizing::new(crate::models::local_dev::mail(Some(user)).map_err(|_| UNAVAILABLE)?);
-    if !imap::credential(&key) {
+fn password(policy: &ReadonlyPolicy, user: &str) -> Result<Zeroizing<String>, String> {
+    let key = Zeroizing::new(
+        crate::models::local_dev::credential_pair(
+            policy.env_local_account,
+            policy.env_local_secret,
+            Some(user),
+        )
+        .map_err(|_| UNAVAILABLE)?,
+    );
+    if !valid_credential(&key) {
         return Err(DENIED.into());
     }
     Ok(key)
 }
 
 #[cfg(not(tano_local_seed_dev))]
-fn password(user: &str) -> Result<Zeroizing<String>, String> {
-    let entry =
-        keyring::Entry::new_with_target(TARGET, "app.tano.q7", user).map_err(|_| UNAVAILABLE)?;
+fn password(policy: &ReadonlyPolicy, user: &str) -> Result<Zeroizing<String>, String> {
+    let entry = keyring::Entry::new_with_target(policy.credential_target, "app.tano.q7", user)
+        .map_err(|_| UNAVAILABLE)?;
     let verify = || -> Result<(), String> {
         let meta = entry.get_attributes().map_err(|_| UNAVAILABLE)?;
         if meta.get("username").map(String::as_str) != Some(user) {
@@ -58,27 +68,30 @@ fn password(user: &str) -> Result<Zeroizing<String>, String> {
     verify()?;
     let key = Zeroizing::new(entry.get_password().map_err(|_| UNAVAILABLE)?);
     verify()?;
-    if !imap::credential(&key) {
+    if !valid_credential(&key) {
         return Err(DENIED.into());
     }
     Ok(key)
 }
 
 async fn exchange(
+    policy: &'static ReadonlyPolicy,
     user: String,
     input: Input,
     quota: usize,
-    permit: imap::Permit,
+    permit: Permit,
 ) -> Result<(Reply, usize), String> {
     // Resolve once and connect by IP only. No redirect, proxy or STARTTLS.
-    let endpoints = lookup_host((HOST, 993))
+    let endpoints = lookup_host((policy.host, policy.port))
         .await
         .map_err(|_| NETWORK)?
         .take(33)
         .collect::<Vec<_>>();
     if endpoints.is_empty()
         || endpoints.len() > 32
-        || endpoints.iter().any(|a| !public(a.ip()) || a.port() != 993)
+        || endpoints
+            .iter()
+            .any(|a| !public(a.ip()) || a.port() != policy.port)
     {
         return Err(DENIED.into());
     }
@@ -93,32 +106,30 @@ async fn exchange(
     .map_err(|_| NETWORK)?
     .with_root_certificates(roots)
     .with_no_client_auth();
-    let name = rustls::pki_types::ServerName::try_from(HOST).map_err(|_| DENIED)?;
+    let name = rustls::pki_types::ServerName::try_from(policy.host).map_err(|_| DENIED)?;
     let stream = TlsConnector::from(Arc::new(config))
         .connect(name, tcp)
         .await
         .map_err(|_| NETWORK)?;
-    let mut io = imap::Session::new(stream, quota, permit);
-    io.greeting().await?;
     let label = user.clone();
-    let secret = tauri::async_runtime::spawn_blocking(move || password(&label))
+    let secret = tauri::async_runtime::spawn_blocking(move || password(policy, &label))
         .await
         .map_err(|_| UNAVAILABLE)??;
-    io.login(&user, &secret).await?;
-    drop(secret);
-    let reply = io.query(input).await?;
-    Ok((reply, quota - io.remaining))
+    crate::readonly_transport_execute(stream, &user, &secret, input, quota, permit).await
 }
 
 pub(crate) struct Transport {
+    policy: &'static ReadonlyPolicy,
     ledger: Mutex<Ledger>,
     account: Option<String>,
 }
 impl Default for Transport {
     fn default() -> Self {
+        let policy = crate::readonly_transport_policy();
         Self {
-            ledger: Mutex::default(),
-            account: account().ok(),
+            policy,
+            ledger: Mutex::new(Ledger::new(policy)),
+            account: account(policy).ok(),
         }
     }
 }
@@ -155,11 +166,25 @@ fn readonly_authorize(
     let generation = state
         .lock()?
         .approve(webview.label(), &binding, Instant::now())?;
-    let approved=webview.dialog().message(format!(
-        "仅限授权测试邮箱。允许此模块读取最近 20 个邮件编号和所选一封的标志及正文？\n账号：{user}\n目标：imap.qq.com:993，TLS，INBOX\n指定 UID：{}\n模块：{}\n摘要：{}\n作用域：{}\n5 分钟内最多 32 次、每次 1 MiB、累计 4 MiB。不能发送、删除或标记已读。关闭受限视图即可撤销。",
-        binding.uid,binding.module_id,binding.digest,binding.scope))
-        .title("同页 · 测试收件箱只读授权")
-        .buttons(MessageDialogButtons::OkCancelCustom("只读授权".into(),"拒绝".into())).blocking_show();
+    let policy = state.policy;
+    let approved = webview
+        .dialog()
+        .message(format!(
+            "{}\n账号：{user}\n目标：{}:{}，TLS\n指定 UID：{}\n模块：{}\n摘要：{}\n作用域：{}\n5 分钟内最多 32 次、每次 1 MiB、累计 4 MiB。仅限只读访问，关闭受限视图即可撤销。",
+            policy.dialog_summary,
+            policy.host,
+            policy.port,
+            binding.uid,
+            binding.module_id,
+            binding.digest,
+            binding.scope
+        ))
+        .title(policy.dialog_title)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "只读授权".into(),
+            "拒绝".into(),
+        ))
+        .blocking_show();
     let mut ledger = state.lock()?;
     let receipt = ledger.issue(generation, binding, approved, Instant::now());
     eprintln!(
@@ -212,10 +237,11 @@ async fn readonly_request(
     input: Input,
 ) -> Result<Reply, String> {
     let user = state.account.clone().ok_or(UNAVAILABLE)?;
+    let policy = state.policy;
     let label = webview.label();
     state
         .request(label, &binding, &receipt, input, |quota, permit| {
-            exchange(user, input, quota, permit)
+            exchange(policy, user, input, quota, permit)
         })
         .await
 }
@@ -260,7 +286,7 @@ impl Transport {
         binding: &Binding,
         receipt: &Receipt,
         input: Input,
-        send: impl FnOnce(usize, imap::Permit) -> F,
+        send: impl FnOnce(usize, Permit) -> F,
     ) -> Result<Reply, String> {
         let op = match input {
             Input::Search {} => "search",
@@ -280,7 +306,7 @@ impl Transport {
             quota,
             settled: false,
         };
-        let permit = imap::Permit {
+        let permit = Permit {
             stop: stop.clone(),
             deadline: start + timeout,
         };
@@ -302,8 +328,8 @@ impl Transport {
 }
 
 #[cfg(test)]
-#[path = "cancellation.rs"]
-mod cancellation;
+#[path = "cancellation_tests.rs"]
+mod cancellation_tests;
 
 pub(crate) fn commands() -> tano_host::CommandModule {
     const COMMANDS: &[&str] = &[

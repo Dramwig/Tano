@@ -23,21 +23,25 @@ default = [
 ]
 storage = []
 git = ["storage"]
-mail = []
+mail = ["dep:imap", "dep:imap-proto", "dep:lettre", "dep:mail-parser", "dep:ammonia"]
 plans = ["storage"]
-ssh = ["storage"]
+ssh = ["storage", "dep:russh", "dep:russh-sftp", "dep:ssh2-config", "dep:async-trait"]
 import = []
 # Compatibility bundles for existing 0.x consumers.
 assistant = ["models-extensions", "agent-harness"]
 models = []
 model-gateway = ["models"]
 models-extensions = ["models"]
-agent-harness = ["storage", "models"]
-plugins = []
+agent-harness = ["storage", "models", "coding-harness"]
+coding-harness = ["storage", "dep:portable-pty"]
+plugins = ["storage"]
 live-bridge = ["agent-gateway"]
 agent-gateway = ["storage"]
-terminal = []
+terminal = ["dep:portable-pty"]
 browser = []
+# Architectural feature profiles separating trusted primitives from domain modules (ADR 0006).
+primitives = ["storage", "models", "plugins", "terminal", "browser"]
+router-distro = ["models", "model-gateway"]
 # Opt-in only as of 0.22.1 (never enabled in default or stable release builds).
 execution = []
 readonly-transport = ["dep:tokio-rustls", "dep:webpki-roots", "dep:zeroize"]
@@ -70,16 +74,16 @@ tokio = { version = "1", features = ["sync", "macros", "process", "io-util", "ti
 toml = "0.9"
 tauri-plugin-updater = "2"
 trash = "5"
-imap = { version = "3.0.0-alpha.15", default-features = false, features = ["rustls-tls"] }
-imap-proto = "0.16"
-lettre = { version = "0.11.24", default-features = false, features = ["smtp-transport", "builder", "hostname", "tokio1-rustls-tls"] }
-mail-parser = { version = "0.11.9", features = ["full_encoding"] }
-ammonia = "4.2.5"
-russh = { version = "0.65", default-features = false, features = ["ring", "flate2"] }
-russh-sftp = "3.0"
-ssh2-config = "0.9"
-async-trait = "0.1"
-portable-pty = "0.9"
+imap = { version = "3.0.0-alpha.15", default-features = false, features = ["rustls-tls"], optional = true }
+imap-proto = { version = "0.16", optional = true }
+lettre = { version = "0.11.24", default-features = false, features = ["smtp-transport", "builder", "hostname", "tokio1-rustls-tls"], optional = true }
+mail-parser = { version = "0.11.9", features = ["full_encoding"], optional = true }
+ammonia = { version = "4.2.5", optional = true }
+russh = { version = "0.65", default-features = false, features = ["ring", "flate2"], optional = true }
+russh-sftp = { version = "3.0", optional = true }
+ssh2-config = { version = "0.9", optional = true }
+async-trait = { version = "0.1", optional = true }
+portable-pty = { version = "0.9", optional = true }
 
 [target.'cfg(windows)'.dependencies]
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"], optional = true }

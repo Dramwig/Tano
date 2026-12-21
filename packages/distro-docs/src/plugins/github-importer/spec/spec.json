@@ -1,0 +1,29 @@
+{
+  "specVersion": 1,
+  "moduleId": "github-importer",
+  "moduleVersion": "1.0.0",
+  "goal": "Import GitHub issues and pull requests into portable workspace Markdown documents using host-bound credential handles.",
+  "capabilitiesRequired": ["documents.write", "connections", "ui"],
+  "capabilitiesProvided": ["command.import-github"],
+  "dataContracts": [
+    {
+      "id": "imported-issue-markdown",
+      "version": 1,
+      "storageTier": "workspace-files",
+      "paths": ["**/*.md"],
+      "schema": { "type": "object", "properties": { "issueNumber": { "type": "integer" }, "markdown": { "type": "string" } }, "required": ["issueNumber", "markdown"] },
+      "compatibility": "additive"
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "github-importer-isolated-transform",
+      "title": "Transform isolated issue fixture into Markdown without network egress",
+      "targetRoot": "module:github-importer",
+      "sideEffects": "isolated-only",
+      "steps": [
+        { "kind": "autp-assert", "target": "module:github-importer/preview", "expect": { "visible": true } }
+      ]
+    }
+  ]
+}

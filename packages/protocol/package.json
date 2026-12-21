@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./core": "./src/core.ts",
     "./agent-identities": "./src/domain/agent-identities.ts",
     "./agent-inbox": "./src/domain/agent-inbox.ts",
     "./assistant-conversation": "./src/conversation/index.ts",
@@ -26,6 +27,9 @@
     "./frontmatter": "./src/files/frontmatter.ts",
     "./markdown-file-metadata": "./src/files/markdown-file-metadata.ts",
     "./module-adapter": "./src/modules/plugin-package-adapter.ts",
+    "./module-spec": "./src/modules/module-spec.ts",
+    "./q7-primitives": "./src/modules/q7-primitives.ts",
+    "./sandbox-probe": "./src/modules/sandbox-probe.ts",
     "./plugin-data": "./src/domain/plugin-data.ts",
     "./plugin-sdk": "./src/domain/plugin-sdk.ts",
     "./sdk-capabilities": "./src/modules/sdk-capabilities.ts",
