@@ -30,7 +30,9 @@ pub use io::{
     create, create_atomic, duplicate_entry, move_entry, read, remove_empty_folder, rename,
     temporary, write,
 };
-pub(crate) use io::{create_code, read_code, validate_create_input, write_code};
+pub(crate) use io::{
+    create_code, read_code, read_workspace_input, validate_create_input, write_code,
+};
 pub use path_guard::{
     ensure_file_parent, ensure_user_file_parent, is_workspace_data_directory,
     is_workspace_data_path, resolve, resolve_storage, MAX_DOCUMENT_PARENT_DEPTH,

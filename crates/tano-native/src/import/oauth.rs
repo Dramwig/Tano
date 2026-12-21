@@ -111,6 +111,56 @@ fn endpoints(provider: &str) -> Result<(&'static str, &'static str, &'static str
         _ => Err("此平台使用 API 令牌或 OAuth 1.0 授权".into()),
     }
 }
+// TCP may split even a single request line across reads. Wait for all
+// headers under one time and size limit, checking revocation between reads.
+fn callback_target(
+    stream: &mut std::net::TcpStream,
+    cancel: &AtomicBool,
+    deadline: std::time::Instant,
+) -> Option<String> {
+    use std::io::{ErrorKind, Read};
+    use std::time::{Duration, Instant};
+    let end = deadline.min(Instant::now() + Duration::from_secs(2));
+    let mut buffer = [0; 8192];
+    let mut used = 0;
+    stream.set_nonblocking(false).ok()?;
+    stream
+        .set_read_timeout(Some(Duration::from_millis(100)))
+        .ok()?;
+    while used < buffer.len() && Instant::now() < end && !cancel.load(Ordering::SeqCst) {
+        let start = used.saturating_sub(3);
+        match stream.read(&mut buffer[used..]) {
+            Ok(0) => return None,
+            Ok(n) => used += n,
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    ErrorKind::Interrupted | ErrorKind::WouldBlock | ErrorKind::TimedOut
+                ) =>
+            {
+                continue
+            }
+            Err(_) => return None,
+        }
+        if buffer[start..used].windows(4).any(|w| w == b"\r\n\r\n") {
+            let first = buffer[..used].split(|byte| *byte == b'\r').next()?;
+            let mut words = std::str::from_utf8(first).ok()?.split_ascii_whitespace();
+            if words.next()? != "GET" {
+                return None;
+            }
+            let target = words.next()?;
+            if !target.starts_with('/')
+                || !matches!(words.next()?, "HTTP/1.0" | "HTTP/1.1")
+                || words.next().is_some()
+            {
+                return None;
+            }
+            return Some(target.to_owned());
+        }
+    }
+    None
+}
+
 async fn wait_callback(
     listener: std::net::TcpListener,
     redirect: tauri::Url,
@@ -118,21 +168,22 @@ async fn wait_callback(
     cancel: Arc<AtomicBool>,
 ) -> Result<BTreeMap<String, String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        use std::io::{Read, Write};
+        use std::io::Write;
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
         while std::time::Instant::now() < deadline {
             if cancel.load(Ordering::SeqCst) { return Err("授权已取消".into()); }
             match listener.accept() {
                 Ok((mut stream, _)) => {
-                    stream.set_read_timeout(Some(std::time::Duration::from_secs(2))).ok();
-                    let mut buffer = [0; 8192]; let size = stream.read(&mut buffer).unwrap_or(0);
-                    let source = String::from_utf8_lossy(&buffer[..size]);
-                    let target = source.lines().next().and_then(|line| line.strip_prefix("GET ")).and_then(|line| line.split_whitespace().next()).unwrap_or("");
+                    let target = callback_target(&mut stream, &cancel, deadline).unwrap_or_default();
+                    if cancel.load(Ordering::SeqCst) { return Err("授权已取消".into()); }
+                    if std::time::Instant::now() >= deadline { break; }
+                    if stream.set_write_timeout(Some(std::time::Duration::from_millis(500))).is_err() { continue; }
                     let url = tauri::Url::parse(&format!("http://127.0.0.1{target}"));
                     let query: BTreeMap<_, _> = url.as_ref().ok().map(|url| url.query_pairs().into_owned().collect()).unwrap_or_default();
-                    if url.as_ref().map(|url| url.path()).ok() != Some(redirect.path()) || query.get("state") != Some(&state) {
+                    if target.is_empty() || url.as_ref().map(|url| url.path()).ok() != Some(redirect.path()) || query.get("state") != Some(&state) {
                         let _ = stream.write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); continue;
                     }
+                    if cancel.load(Ordering::SeqCst) { return Err("授权已取消".into()); }
                     let body = "Authorization received. Return to Tano to continue importing.";
                     let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
                     if query.contains_key("error") || query.contains_key("denied") { return Err("第三方账号授权已取消".into()); }
@@ -510,17 +561,67 @@ mod tests {
                 assert!(output.contains(status));
             }
         });
-        let result = wait_callback(
-            listener,
-            redirect,
-            "matching".into(),
-            Arc::new(AtomicBool::new(false)),
+        let cancel = Arc::new(AtomicBool::new(false));
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(7),
+            wait_callback(listener, redirect, "matching".into(), cancel.clone()),
         )
-        .await
-        .unwrap();
+        .await;
+        cancel.store(true, Ordering::SeqCst);
         sender.join().unwrap();
+        let result = result.unwrap().unwrap();
         assert_eq!(result.get("code").map(String::as_str), Some("code"));
     }
+    #[tokio::test]
+    async fn fragmented_callback_preserves_the_entire_code_and_checks_cancellation() {
+        use std::io::{Read, Write};
+        use std::time::Duration;
+        for cancelled in [false, true] {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            listener.set_nonblocking(true).unwrap();
+            let address = listener.local_addr().unwrap();
+            let redirect = tauri::Url::parse(&format!("http://{address}/callback")).unwrap();
+            let cancel = Arc::new(AtomicBool::new(false));
+            let flag = cancel.clone();
+            let sender = std::thread::spawn(move || {
+                let mut stream = std::net::TcpStream::connect(address).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(3)))
+                    .unwrap();
+                stream.write_all(b"GET /callback?state=mat").unwrap();
+                std::thread::sleep(Duration::from_millis(130));
+                stream.write_all(b"ching&code=part").unwrap();
+                std::thread::sleep(Duration::from_millis(180));
+                if cancelled {
+                    flag.store(true, Ordering::SeqCst);
+                } else {
+                    write!(stream, "two HTTP/1.1\r\nHost: {address}\r\n\r").unwrap();
+                    std::thread::sleep(Duration::from_millis(150));
+                    stream.write_all(b"\n").unwrap();
+                }
+                let mut response = String::new();
+                if let Err(err) = stream.read_to_string(&mut response) {
+                    // On cancellation Windows can reset a socket with unread bytes.
+                    assert!(cancelled && err.kind() == std::io::ErrorKind::ConnectionReset);
+                }
+                assert_eq!(response.starts_with("HTTP/1.1 200"), !cancelled);
+            });
+            let result = tokio::time::timeout(
+                Duration::from_secs(4),
+                wait_callback(listener, redirect, "matching".into(), cancel.clone()),
+            )
+            .await;
+            cancel.store(true, Ordering::SeqCst);
+            sender.join().unwrap();
+            let result = result.unwrap();
+            if cancelled {
+                assert!(result.unwrap_err().contains("取消"));
+            } else {
+                assert_eq!(result.unwrap()["code"], "parttwo");
+            }
+        }
+    }
+
     #[tokio::test]
     async fn callback_honors_cancellation() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

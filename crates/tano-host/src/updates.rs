@@ -32,11 +32,77 @@ pub struct Progress {
 #[derive(Default)]
 pub struct UpdateState {
     #[cfg(desktop)]
-    pending: tauri::async_runtime::Mutex<Option<Pending>>,
+    pending: std::sync::Arc<tauri::async_runtime::Mutex<Option<Pending>>>,
+    #[cfg(desktop)]
+    registry: Option<crate::activation::ActivationRegistry>,
+    #[cfg(desktop)]
+    epoch: std::sync::atomic::AtomicU64,
+}
+
+impl UpdateState {
+    pub(crate) fn new(_registry: Option<crate::activation::ActivationRegistry>) -> Self {
+        Self {
+            #[cfg(desktop)]
+            registry: _registry,
+            ..Default::default()
+        }
+    }
+    #[cfg(desktop)]
+    pub fn retire(&self) {
+        let epoch = self.epoch.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let pending = self.pending.clone();
+        tauri::async_runtime::spawn(async move {
+            let mut guard = pending.lock().await;
+            if guard.as_ref().is_some_and(|item| item.epoch <= epoch) {
+                *guard = None;
+            }
+        });
+    }
+    #[cfg(desktop)]
+    fn guard(
+        &self,
+        webview: &tauri::Webview,
+        request: &tauri::ipc::Request<'_>,
+        cmd: &'static str,
+    ) -> impl Fn() -> Result<(), String> + Send + Sync + 'static {
+        let registry = self.registry.clone();
+        let window = webview.label().to_owned();
+        let token = request
+            .headers()
+            .get(crate::activation::ACTIVATION_HEADER)
+            .and_then(|h| h.to_str().ok())
+            .unwrap_or_default()
+            .to_owned();
+        move || {
+            if registry
+                .as_ref()
+                .is_some_and(|r| r.protects(cmd) && !r.permits(&window, &token, cmd, |_, _| true))
+            {
+                return Err(crate::HostError::CapabilityAbsent(cmd.into()).to_client_message());
+            }
+            Ok(())
+        }
+    }
+}
+
+#[cfg(desktop)]
+async fn scoped<T>(
+    check: impl Fn() -> Result<(), String>,
+    task: impl std::future::Future<Output = Result<T, String>>,
+) -> Result<T, String> {
+    tokio::pin!(task);
+    loop {
+        check()?;
+        tokio::select! {
+            result = &mut task => {check()?;return result;},
+            _ = tokio::time::sleep(std::time::Duration::from_millis(25)) => {}
+        }
+    }
 }
 
 #[cfg(desktop)]
 struct Pending {
+    epoch: u64,
     id: String,
     update: tauri_plugin_updater::Update,
     verified: Option<Vec<u8>>,
@@ -191,66 +257,75 @@ async fn check_local_announcement(app: &AppHandle) -> Result<Option<Candidate>, 
 
 #[tauri::command]
 pub async fn update_check(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: AppHandle,
     state: State<'_, UpdateState>,
 ) -> Result<Option<Candidate>, String> {
     #[cfg(desktop)]
     {
-        use std::time::Duration;
-        use tauri_plugin_updater::UpdaterExt;
-        if app.config().identifier == "app.tano.local" && configuration().is_err() {
-            *state.pending.lock().await = None;
-            // Announcement only: no updater candidate or installer bytes enter
-            // native state, even after a newer Local release is discovered.
-            return check_local_announcement(&app).await;
-        }
-        let Configuration {
-            endpoint,
-            key,
-            certificate,
-        } = configuration()?;
-        let mut pending = state.pending.lock().await;
-        *pending = None;
-        let update = app
-            .updater_builder()
-            .pubkey(key)
-            .endpoints(vec![endpoint])
-            .map_err(|e| e.to_string())?
-            .timeout(Duration::from_secs(120))
-            // This also rejects an HTTP redirect from an otherwise HTTPS feed.
-            .configure_client(move |client| {
-                let client = client.https_only(true);
-                // Private self-hosted deployments may pin their own CA at build
-                // time. This replaces roots; certificate and hostname checks
-                // remain enabled. No user document or IPC can change trust.
-                match &certificate {
-                    Some(certificate) => client.tls_certs_only([certificate.clone()]),
-                    None => client,
-                }
-            })
-            // Ignore allowDowngrades even if a custom build changes plugin config.
-            .version_comparator(|current, release| release.version > current)
-            .build()
-            .map_err(|e| e.to_string())?
-            .check()
-            .await
-            .map_err(|e| e.to_string())?;
-        let Some(update) = update else {
-            return Ok(None);
-        };
-        https_url(update.download_url.as_str())?;
-        let candidate = Candidate {
-            id: uuid::Uuid::new_v4().to_string(),
-            version: update.version.clone(),
-            notes: update.body.clone().unwrap_or_default(),
-            manual_url: None,
-        };
-        *pending = Some(Pending {
-            id: candidate.id.clone(),
-            update,
-            verified: None,
-        });
-        Ok(Some(candidate))
+        let epoch = state.epoch.load(std::sync::atomic::Ordering::SeqCst);
+        let check = state.guard(&webview, &invocation, "update_check");
+        scoped(&check, async {
+            use std::time::Duration;
+            use tauri_plugin_updater::UpdaterExt;
+            if app.config().identifier == "app.tano.local" && configuration().is_err() {
+                *state.pending.lock().await = None;
+                // Announcement only: no updater candidate or installer bytes enter
+                // native state, even after a newer Local release is discovered.
+                return check_local_announcement(&app).await;
+            }
+            let Configuration {
+                endpoint,
+                key,
+                certificate,
+            } = configuration()?;
+            let mut pending = state.pending.lock().await;
+            *pending = None;
+            let update = app
+                .updater_builder()
+                .pubkey(key)
+                .endpoints(vec![endpoint])
+                .map_err(|e| e.to_string())?
+                .timeout(Duration::from_secs(120))
+                // This also rejects an HTTP redirect from an otherwise HTTPS feed.
+                .configure_client(move |client| {
+                    let client = client.https_only(true);
+                    // Private self-hosted deployments may pin their own CA at build
+                    // time. This replaces roots; certificate and hostname checks
+                    // remain enabled. No user document or IPC can change trust.
+                    match &certificate {
+                        Some(certificate) => client.tls_certs_only([certificate.clone()]),
+                        None => client,
+                    }
+                })
+                // Ignore allowDowngrades even if a custom build changes plugin config.
+                .version_comparator(|current, release| release.version > current)
+                .build()
+                .map_err(|e| e.to_string())?
+                .check()
+                .await
+                .map_err(|e| e.to_string())?;
+            let Some(update) = update else {
+                return Ok(None);
+            };
+            https_url(update.download_url.as_str())?;
+            let candidate = Candidate {
+                id: uuid::Uuid::new_v4().to_string(),
+                version: update.version.clone(),
+                notes: update.body.clone().unwrap_or_default(),
+                manual_url: None,
+            };
+            check()?;
+            *pending = Some(Pending {
+                epoch,
+                id: candidate.id.clone(),
+                update,
+                verified: None,
+            });
+            Ok(Some(candidate))
+        })
+        .await
     }
     #[cfg(mobile)]
     {
@@ -261,33 +336,44 @@ pub async fn update_check(
 
 #[tauri::command]
 pub async fn update_download(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     id: String,
     progress: Channel<Progress>,
     state: State<'_, UpdateState>,
 ) -> Result<(), String> {
     #[cfg(desktop)]
     {
-        let mut pending = state.pending.lock().await;
-        let item = pending
-            .as_mut()
-            .filter(|item| item.id == id)
-            .ok_or("更新预览已失效，请重新检查更新")?;
-        item.verified = None;
-        let mut downloaded = 0;
-        // download() verifies both the Minisign bytes and its signed version.
-        let bytes = item
-            .update
-            .download(
-                |size, total| {
-                    downloaded += size as u64;
-                    let _ = progress.send(Progress { downloaded, total });
-                },
-                || {},
-            )
-            .await
-            .map_err(|e| e.to_string())?;
-        item.verified = Some(bytes);
-        Ok(())
+        let check = state.guard(&webview, &invocation, "update_download");
+        scoped(&check, async {
+            let mut pending = state.pending.lock().await;
+            check()?;
+            let item = pending
+                .as_mut()
+                .filter(|item| {
+                    item.id == id
+                        && item.epoch == state.epoch.load(std::sync::atomic::Ordering::SeqCst)
+                })
+                .ok_or("更新预览已失效，请重新检查更新")?;
+            item.verified = None;
+            let mut downloaded = 0;
+            // download() verifies both the Minisign bytes and its signed version.
+            let bytes = item
+                .update
+                .download(
+                    |size, total| {
+                        downloaded += size as u64;
+                        let _ = progress.send(Progress { downloaded, total });
+                    },
+                    || {},
+                )
+                .await
+                .map_err(|e| e.to_string())?;
+            check()?;
+            item.verified = Some(bytes);
+            Ok(())
+        })
+        .await
     }
     #[cfg(mobile)]
     {
@@ -298,16 +384,22 @@ pub async fn update_download(
 
 #[tauri::command]
 pub async fn update_install(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     id: String,
     app: AppHandle,
     state: State<'_, UpdateState>,
 ) -> Result<(), String> {
     #[cfg(desktop)]
     {
+        let check = state.guard(&webview, &invocation, "update_install");
         let mut pending = state.pending.lock().await;
+        check()?;
         let item = pending
             .as_ref()
-            .filter(|item| item.id == id)
+            .filter(|item| {
+                item.id == id && item.epoch == state.epoch.load(std::sync::atomic::Ordering::SeqCst)
+            })
             .ok_or("更新预览已失效，请重新检查更新")?;
         if item.verified.is_none() {
             return Err("请先下载并验证更新包".into());
@@ -315,10 +407,15 @@ pub async fn update_install(
         let item = pending.take().expect("checked candidate");
         // Keep only one candidate and consume its verified bytes once. No IPC
         // accepts caller-supplied paths or bytes for the installer.
-        tauri::async_runtime::spawn_blocking(move || item.update.install(item.verified.unwrap()))
-            .await
-            .map_err(|e| e.to_string())?
-            .map_err(|e| e.to_string())?;
+        tauri::async_runtime::spawn_blocking(move || {
+            check()?;
+            item.update
+                .install(item.verified.unwrap())
+                .map_err(|e| e.to_string())
+        })
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())?;
         // Windows' updater exits after starting NSIS. Unix installs return.
         app.restart();
     }

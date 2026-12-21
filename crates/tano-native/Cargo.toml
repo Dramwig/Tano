@@ -93,4 +93,5 @@ windows = { version = "0.61", features = ["Win32_System_Com_StructuredStorage"] 
 libc = "0.2"
 
 [dev-dependencies]
+zeroize = "1"
 tauri = { version = "2", features = ["test"] }

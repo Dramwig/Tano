@@ -223,10 +223,16 @@ impl McpClientPool {
         self.stdio.lock().ok()?.get(key).cloned()
     }
 
-    fn insert_stdio(&self, key: String, conn: Arc<AsyncMutex<StdioConnection>>) {
-        if let Ok(mut map) = self.stdio.lock() {
-            map.insert(key, conn);
-        }
+    fn insert_stdio(
+        &self,
+        check: &impl Fn() -> Result<(), String>,
+        key: String,
+        conn: Arc<AsyncMutex<StdioConnection>>,
+    ) -> Result<(), String> {
+        let mut map = self.stdio.lock().map_err(|_| "MCP 连接池不可用")?;
+        check()?;
+        map.insert(key, conn);
+        Ok(())
     }
 
     fn remove_stdio(&self, key: &str) {
@@ -413,6 +419,7 @@ fn parse_tools_list(value: &Value) -> Vec<McpToolInfo> {
 }
 
 async fn ensure_stdio_connection(
+    check: &(impl Fn() -> Result<(), String> + Sync),
     pool: &McpClientPool,
     pool_key: &str,
     config: &McpServerConfig,
@@ -423,68 +430,86 @@ async fn ensure_stdio_connection(
     }
     let spawned = StdioConnection::spawn(config, cwd).await?;
     let arc = Arc::new(AsyncMutex::new(spawned));
-    pool.insert_stdio(pool_key.to_owned(), arc.clone());
+    pool.insert_stdio(check, pool_key.to_owned(), arc.clone())?;
     Ok(arc)
 }
 
 #[tauri::command]
 pub async fn assistant_mcp_servers_list(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     workspace_id: String,
     state: State<'_, AppState>,
     assistant_state: State<'_, super::AssistantState>,
 ) -> Result<Vec<McpServerSummary>, String> {
-    let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
-    let app_dir = crate::app_data(&app).ok();
-    let configs = load_mcp_configs(&root, app_dir.as_deref());
-    let mut results = Vec::new();
+    let check =
+        crate::activation::operation_guard(&webview, &invocation, "assistant_mcp_servers_list");
+    crate::activation::while_active(&check, async {
+        let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
+        let app_dir = crate::app_data(&app).ok();
+        let configs = load_mcp_configs(&root, app_dir.as_deref());
+        let mut results = Vec::new();
 
-    for (name, source, cfg) in configs {
-        let is_http = cfg.url.as_deref().is_some_and(|u| !u.trim().is_empty());
-        let transport = if is_http { "http" } else { "stdio" }.to_owned();
-        let pool_key = format!("{workspace_id}:{name}");
+        for (name, source, cfg) in configs {
+            check()?;
+            let is_http = cfg.url.as_deref().is_some_and(|u| !u.trim().is_empty());
+            let transport = if is_http { "http" } else { "stdio" }.to_owned();
+            let pool_key = format!("{workspace_id}:{name}");
 
-        let list_res = if is_http {
-            http_mcp_request(&cfg, "tools/list", json!({})).await
-        } else {
-            match ensure_stdio_connection(&assistant_state.mcp_pool, &pool_key, &cfg, &root).await {
-                Ok(conn) => {
-                    let mut guard = conn.lock().await;
-                    let res = guard.request("tools/list", json!({})).await;
-                    if res.is_err() {
-                        assistant_state.mcp_pool.remove_stdio(&pool_key);
+            let list_res = if is_http {
+                http_mcp_request(&cfg, "tools/list", json!({})).await
+            } else {
+                match ensure_stdio_connection(
+                    &check,
+                    &assistant_state.mcp_pool,
+                    &pool_key,
+                    &cfg,
+                    &root,
+                )
+                .await
+                {
+                    Ok(conn) => {
+                        let mut guard = conn.lock().await;
+                        let res = guard.request("tools/list", json!({})).await;
+                        if res.is_err() {
+                            assistant_state.mcp_pool.remove_stdio(&pool_key);
+                        }
+                        res
                     }
-                    res
+                    Err(e) => Err(e),
                 }
-                Err(e) => Err(e),
+            };
+
+            match list_res {
+                Ok(val) => results.push(McpServerSummary {
+                    name,
+                    transport,
+                    source,
+                    connected: true,
+                    error: None,
+                    tools: parse_tools_list(&val),
+                }),
+                Err(err) => results.push(McpServerSummary {
+                    name,
+                    transport,
+                    source,
+                    connected: false,
+                    error: Some(err),
+                    tools: Vec::new(),
+                }),
             }
-        };
-
-        match list_res {
-            Ok(val) => results.push(McpServerSummary {
-                name,
-                transport,
-                source,
-                connected: true,
-                error: None,
-                tools: parse_tools_list(&val),
-            }),
-            Err(err) => results.push(McpServerSummary {
-                name,
-                transport,
-                source,
-                connected: false,
-                error: Some(err),
-                tools: Vec::new(),
-            }),
         }
-    }
 
-    Ok(results)
+        Ok(results)
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn assistant_mcp_tool_call(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     workspace_id: String,
     server: String,
@@ -493,47 +518,53 @@ pub async fn assistant_mcp_tool_call(
     state: State<'_, AppState>,
     assistant_state: State<'_, super::AssistantState>,
 ) -> Result<Value, String> {
-    let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
-    let app_dir = crate::app_data(&app).ok();
-    let configs = load_mcp_configs(&root, app_dir.as_deref());
-    let (_, _, cfg) = configs
-        .into_iter()
-        .find(|(name, _, _)| name == &server)
-        .ok_or_else(|| format!("未找到已配置的 MCP Server：{server}"))?;
+    let check =
+        crate::activation::operation_guard(&webview, &invocation, "assistant_mcp_tool_call");
+    crate::activation::while_active(&check, async {
+        let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
+        let app_dir = crate::app_data(&app).ok();
+        let configs = load_mcp_configs(&root, app_dir.as_deref());
+        let (_, _, cfg) = configs
+            .into_iter()
+            .find(|(name, _, _)| name == &server)
+            .ok_or_else(|| format!("未找到已配置的 MCP Server：{server}"))?;
 
-    let is_http = cfg.url.as_deref().is_some_and(|u| !u.trim().is_empty());
-    let params = json!({
-        "name": tool,
-        "arguments": if arguments.is_object() { arguments } else { json!({}) }
-    });
+        let is_http = cfg.url.as_deref().is_some_and(|u| !u.trim().is_empty());
+        let params = json!({
+            "name": tool,
+            "arguments": if arguments.is_object() { arguments } else { json!({}) }
+        });
 
-    let result = if is_http {
-        http_mcp_request(&cfg, "tools/call", params).await?
-    } else {
-        let pool_key = format!("{workspace_id}:{server}");
-        let conn =
-            ensure_stdio_connection(&assistant_state.mcp_pool, &pool_key, &cfg, &root).await?;
-        let mut guard = conn.lock().await;
-        let res = guard.request("tools/call", params).await;
-        if res.is_err() {
-            assistant_state.mcp_pool.remove_stdio(&pool_key);
+        let result = if is_http {
+            http_mcp_request(&cfg, "tools/call", params).await?
+        } else {
+            let pool_key = format!("{workspace_id}:{server}");
+            let conn =
+                ensure_stdio_connection(&check, &assistant_state.mcp_pool, &pool_key, &cfg, &root)
+                    .await?;
+            let mut guard = conn.lock().await;
+            let res = guard.request("tools/call", params).await;
+            if res.is_err() {
+                assistant_state.mcp_pool.remove_stdio(&pool_key);
+            }
+            res?
+        };
+
+        let serialized = serde_json::to_string(&result).unwrap_or_default();
+        if serialized.len() > MAX_MCP_OUTPUT_BYTES {
+            let mut end = MAX_MCP_OUTPUT_BYTES;
+            while end > 0 && !serialized.is_char_boundary(end) {
+                end -= 1;
+            }
+            return Ok(json!({
+                "truncated": true,
+                "preview": &serialized[..end],
+                "notice": "[MCP 工具返回值超过 64 KB，已截断]"
+            }));
         }
-        res?
-    };
-
-    let serialized = serde_json::to_string(&result).unwrap_or_default();
-    if serialized.len() > MAX_MCP_OUTPUT_BYTES {
-        let mut end = MAX_MCP_OUTPUT_BYTES;
-        while end > 0 && !serialized.is_char_boundary(end) {
-            end -= 1;
-        }
-        return Ok(json!({
-            "truncated": true,
-            "preview": &serialized[..end],
-            "notice": "[MCP 工具返回值超过 64 KB，已截断]"
-        }));
-    }
-    Ok(result)
+        Ok(result)
+    })
+    .await
 }
 
 #[cfg(test)]

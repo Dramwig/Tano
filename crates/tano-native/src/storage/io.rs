@@ -6,8 +6,9 @@ use super::{
     Snapshot, WriteResult, MAX_DOCUMENT_BYTES, MAX_WORKSPACE_ENTRIES,
 };
 use crate::error::NativeError;
+pub use crate::temporary::temporary;
 use rusqlite::params;
-use std::{fs, io::Write, path::Path};
+use std::{fs, path::Path};
 
 /// Unlike recycling a directory, this never removes hidden or concurrently added children.
 pub fn remove_empty_folder(root: &Path, workspace_id: &str, relative: &str) -> Result<(), String> {
@@ -44,6 +45,15 @@ fn is_workspace_module_package_file(path: &Path) -> bool {
     };
     modules_dir.file_name().and_then(|name| name.to_str()) == Some("modules")
         && tano_dir.file_name().and_then(|name| name.to_str()) == Some(".tano")
+}
+
+/// Portable recommendations are input only. Keep them out of the document
+/// writer, which uses read() for conditional writes.
+pub(crate) fn read_workspace_input(path: &Path) -> Result<Snapshot, String> {
+    if path.ends_with(".tano/rules/recommended-modules.json") {
+        return read_utf8_bounded(path, 16 * 1024, true);
+    }
+    read(path)
 }
 
 pub fn read(path: &Path) -> Result<Snapshot, String> {
@@ -84,16 +94,6 @@ fn read_utf8_bounded(path: &Path, limit: u64, reject_nul: bool) -> Result<Snapsh
         hash: hash(&bytes),
         modified: modified(&metadata),
     })
-}
-
-pub fn temporary(path: &Path, content: &[u8]) -> Result<tempfile::NamedTempFile, String> {
-    let mut file = tempfile::Builder::new()
-        .prefix(".tano-")
-        .tempfile_in(path.parent().ok_or("无效路径")?)
-        .map_err(|e| e.to_string())?;
-    file.write_all(content).map_err(|e| e.to_string())?;
-    file.as_file().sync_all().map_err(|e| e.to_string())?;
-    Ok(file)
 }
 
 pub fn create_atomic(path: &Path, content: &[u8]) -> Result<(), String> {

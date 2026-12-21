@@ -764,6 +764,13 @@ async fn read_bounded(mut reader: impl AsyncRead + Unpin, limit: u64) -> (Vec<u8
     (buf, overflow)
 }
 
+// Both callers set kill_on_drop before spawn. Reject an uncontained
+// process before returning a task id or waiting on inherited pipes.
+#[cfg(windows)]
+fn shell_tree(child: &tokio::process::Child) -> Result<super::cli::ProcessTree, String> {
+    super::cli::ProcessTree::attach(child.id().ok_or("终端进程已退出")?)
+}
+
 pub(crate) async fn shell_exec_impl(
     root: &Path,
     command: &str,
@@ -806,9 +813,7 @@ pub(crate) async fn shell_exec_impl(
     let mut child = proc.spawn().map_err(|e| format!("无法启动终端进程：{e}"))?;
 
     #[cfg(windows)]
-    let tree = child
-        .id()
-        .and_then(|pid| super::cli::ProcessTree::attach(pid).ok());
+    let tree = shell_tree(&child)?;
 
     let stdout_handle = child.stdout.take();
     let stderr_handle = child.stderr.take();
@@ -832,16 +837,16 @@ pub(crate) async fn shell_exec_impl(
         Ok(Err(e)) => return Err(format!("等待命令退出失败：{e}")),
         Err(_) => {
             timed_out = true;
-            #[cfg(windows)]
-            if let Some(ref job) = tree {
-                let _ = job.terminate_and_wait().await;
-            }
             let _ = child.kill().await;
             let _ = child.wait().await;
             None
         }
     };
 
+    // A descendant can hold stdout/stderr open after the shell exits.
+    // Confirm job termination before awaiting EOF, even on a normal exit.
+    #[cfg(windows)]
+    tree.finish_shell().await?;
     let (stdout_bytes, stdout_overflow) = stdout_task.await.unwrap_or_default();
     let (stderr_bytes, stderr_overflow) = stderr_task.await.unwrap_or_default();
 
@@ -1011,6 +1016,8 @@ pub async fn assistant_code_project_rules(
 
 #[tauri::command]
 pub async fn assistant_shell_exec(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     workspace_id: String,
     command: String,
     cwd: Option<String>,
@@ -1019,33 +1026,42 @@ pub async fn assistant_shell_exec(
     state: State<'_, AppState>,
     assistant_state: State<'_, super::AssistantState>,
 ) -> Result<ShellExecResult, String> {
-    let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
-    if background == Some(true) {
-        let cmd_trimmed = command.trim();
-        if cmd_trimmed.is_empty() {
-            return Err("执行的命令不能为空".into());
+    let check = crate::activation::operation_guard(&webview, &invocation, "assistant_shell_exec");
+    crate::activation::while_active(&check, async {
+        let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
+        if background == Some(true) {
+            let cmd_trimmed = command.trim();
+            if cmd_trimmed.is_empty() {
+                return Err("执行的命令不能为空".into());
+            }
+            let (work_dir, rel_cwd) = resolve_existing_dir(&root, cwd.as_deref())?;
+            let _gate = assistant_state
+                .admission
+                .lock()
+                .map_err(|_| "任务注册失败")?;
+            check()?;
+            let summary = assistant_state.bg_processes.spawn_background(
+                &workspace_id,
+                &work_dir,
+                rel_cwd,
+                cmd_trimmed,
+            )?;
+            return Ok(ShellExecResult {
+                command: summary.command,
+                cwd: summary.cwd,
+                exit_code: None,
+                timed_out: false,
+                duration_ms: 0,
+                stdout: String::new(),
+                stderr: String::new(),
+                truncated: false,
+                task_id: Some(summary.task_id),
+                running: Some(true),
+            });
         }
-        let (work_dir, rel_cwd) = resolve_existing_dir(&root, cwd.as_deref())?;
-        let summary = assistant_state.bg_processes.spawn_background(
-            &workspace_id,
-            &work_dir,
-            rel_cwd,
-            cmd_trimmed,
-        )?;
-        return Ok(ShellExecResult {
-            command: summary.command,
-            cwd: summary.cwd,
-            exit_code: None,
-            timed_out: false,
-            duration_ms: 0,
-            stdout: String::new(),
-            stderr: String::new(),
-            truncated: false,
-            task_id: Some(summary.task_id),
-            running: Some(true),
-        });
-    }
-    shell_exec_impl(&root, &command, cwd.as_deref(), timeout_ms).await
+        shell_exec_impl(&root, &command, cwd.as_deref(), timeout_ms).await
+    })
+    .await
 }
 
 #[cfg(test)]

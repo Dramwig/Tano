@@ -53,7 +53,7 @@ pub(crate) async fn read_document<R: tauri::Runtime>(
             {
                 storage::read_code(&target)
             } else {
-                storage::read(&target)
+                storage::read_workspace_input(&target)
             }
         })
     })
@@ -101,7 +101,7 @@ pub(crate) async fn read_documents_batch(
                 {
                     storage::read_code(&target)
                 } else {
-                    storage::read(&target)
+                    storage::read_workspace_input(&target)
                 }
             },
         )?;

@@ -11,6 +11,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use tauri::State;
 
+use crate::activation::{ActivationRegistry, CommandBinding, ACTIVATION_HEADER};
 use crate::error::HostError;
 use crate::window;
 
@@ -29,6 +30,7 @@ pub struct CommandModule {
 #[derive(Clone, Default)]
 pub struct HostCommandRegistry {
     modules: Vec<CommandModule>,
+    pub(crate) activations: Option<ActivationRegistry>,
 }
 
 impl HostCommandRegistry {
@@ -37,7 +39,40 @@ impl HostCommandRegistry {
     }
 
     pub fn register_module(&mut self, module: CommandModule) {
+        assert!(
+            self.activations.is_none(),
+            "register command modules before binding activations"
+        );
         self.modules.push(module);
+    }
+
+    pub fn bind_activations(
+        &mut self,
+        bindings: &[CommandBinding],
+        ttl: std::time::Duration,
+    ) -> crate::HostResult<ActivationRegistry> {
+        if self.activations.is_some() {
+            return Err(HostError::Message(
+                "Activation bindings already sealed".into(),
+            ));
+        }
+        let mut linked = self.modules.clone();
+        #[cfg(feature = "updater")]
+        linked.push(CommandModule {
+            id: "host.updater",
+            capabilities: &["host.updater"],
+            commands: HOST_UPDATER_COMMANDS,
+            matcher: |cmd| HOST_UPDATER_COMMANDS.contains(&cmd),
+            handler: tauri::generate_handler![
+                crate::updates::update_status,
+                crate::updates::update_check,
+                crate::updates::update_download,
+                crate::updates::update_install
+            ],
+        });
+        let registry = ActivationRegistry::bind(&linked, bindings, ttl)?;
+        self.activations = Some(registry.clone());
+        Ok(registry)
     }
 
     pub fn snapshot(&self, extra_commands: &[&str]) -> HostCapabilitiesSnapshot {
@@ -112,6 +147,27 @@ impl HostCommandRegistry {
         extra_handler: &(impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static),
     ) -> bool {
         let command = invoke.message.command();
+        if let Some(activations) = &self.activations {
+            if activations.protects(command) {
+                let token = invoke
+                    .message
+                    .headers()
+                    .get(ACTIVATION_HEADER)
+                    .and_then(|value| value.to_str().ok())
+                    .unwrap_or_default();
+                if !activations.permits(
+                    invoke.message.webview_ref().label(),
+                    token,
+                    command,
+                    |_, _| true,
+                ) {
+                    invoke.resolver.reject(
+                        HostError::CapabilityAbsent(command.to_owned()).to_client_message(),
+                    );
+                    return true;
+                }
+            }
+        }
 
         if command == "host_capabilities" {
             let handler: InvokeHandler = tauri::generate_handler![host_capabilities];
@@ -123,7 +179,7 @@ impl HostCommandRegistry {
         }
 
         for module in &self.modules {
-            if (module.matcher)(command) {
+            if module.commands.contains(&command) && (module.matcher)(command) {
                 return (module.handler)(invoke);
             }
         }

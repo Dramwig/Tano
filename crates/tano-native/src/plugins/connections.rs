@@ -88,12 +88,15 @@ pub(crate) fn policy(session: &crate::Session, config: &types::Config) -> Result
 }
 #[tauri::command]
 pub async fn plugin_connections_list(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     window: WebviewWindow,
     request_id: String,
     workspace_id: String,
 ) -> Result<Vec<types::Connection>, String> {
     let call = call(&app, &window, &request_id, &workspace_id)?;
+    crate::activation::operation_guard(&webview, &invocation, "plugin_connections_list")()?;
     tauri::async_runtime::spawn_blocking(move || {
         crate::with_workspace_session(&workspace_id, app.state(), |session| {
             let _guard = STATE_LOCK.lock().map_err(|_| "连接服务正忙")?;
@@ -110,6 +113,8 @@ pub async fn plugin_connections_list(
 }
 #[tauri::command]
 pub async fn plugin_connections_save(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     window: WebviewWindow,
     request_id: String,
@@ -118,6 +123,7 @@ pub async fn plugin_connections_save(
 ) -> Result<types::Connection, String> {
     let input = types::input(input)?;
     let call = call(&app, &window, &request_id, &workspace_id)?;
+    crate::activation::operation_guard(&webview, &invocation, "plugin_connections_save")()?;
     tauri::async_runtime::spawn_blocking(move || {
         crate::with_workspace_session(&workspace_id, app.state(), |session| {
             let _guard = STATE_LOCK.lock().map_err(|_| "连接服务正忙")?;
@@ -143,6 +149,8 @@ pub async fn plugin_connections_save(
 }
 #[tauri::command]
 pub async fn plugin_connections_remove(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     window: WebviewWindow,
     request_id: String,
@@ -156,6 +164,7 @@ pub async fn plugin_connections_remove(
     }
     types::origin(&origin)?;
     let call = call(&app, &window, &request_id, &workspace_id)?;
+    crate::activation::operation_guard(&webview, &invocation, "plugin_connections_remove")()?;
     tauri::async_runtime::spawn_blocking(move || {
         crate::with_workspace_session(&workspace_id, app.state(), |session| {
             let _guard = STATE_LOCK.lock().map_err(|_| "连接服务正忙")?;
@@ -183,6 +192,8 @@ enum SavedCredential {
 }
 #[tauri::command]
 pub async fn plugin_connections_request(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     window: WebviewWindow,
     mut input: ProxyInput,
@@ -195,6 +206,7 @@ pub async fn plugin_connections_request(
     let call = app
         .state::<PluginNativeState>()
         .begin(window.label(), &input.request_id)?;
+    crate::activation::operation_guard(&webview, &invocation, "plugin_connections_request")()?;
     Box::pin(async {
         let app_read = app.clone(); let workspace = input.workspace_id.clone();
         let plugin = input.plugin_id.clone(); let origin = input.origin.clone(); let integrity = input.integrity.clone();

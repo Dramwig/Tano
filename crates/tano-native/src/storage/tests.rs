@@ -929,6 +929,27 @@ fn workspace_settings_are_portable_and_preserve_external_edits() {
     );
 }
 #[test]
+fn recommendations_are_bounded_read_only_workspace_inputs() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(temp.path()).unwrap();
+    let relative = ".tano/rules/recommended-modules.json";
+    let path = ensure_file_parent(&root, relative).unwrap();
+    fs::write(&path, r#"{"modules":["tano.plans"]}"#).unwrap();
+    let target = resolve_storage(&root, relative, true).unwrap();
+    let rule = read_workspace_input(&target).unwrap();
+    assert!(rule.content.contains("tano.plans"));
+    assert!(write(&target, "{}", &rule.hash).is_err());
+    assert_eq!(read_workspace_input(&target).unwrap().hash, rule.hash);
+    let other = root.join("recommended-modules.json");
+    fs::write(&other, "{}").unwrap();
+    assert!(read_workspace_input(&other).is_err());
+    fs::write(&target, vec![b'a'; 16385]).unwrap();
+    assert!(read_workspace_input(&target).is_err());
+    fs::write(&target, [0]).unwrap();
+    assert!(read_workspace_input(&target).is_err());
+}
+
+#[test]
 fn plugin_rules_are_portable_and_conflict_checked() {
     let temp = tempfile::tempdir().unwrap();
     let root = fs::canonicalize(temp.path()).unwrap();

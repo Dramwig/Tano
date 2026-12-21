@@ -27,7 +27,13 @@ use self::types::{
     NativeExecutionUsageReceipt,
 };
 
+enum JobOrigin {
+    Host,
+    Client(Option<uuid::Uuid>),
+}
+
 struct NativeJobRecord {
+    submission_id: Option<uuid::Uuid>,
     state: String,
     staging_dir: PathBuf,
     container_to_kill: Option<(String, String)>,
@@ -38,6 +44,7 @@ struct NativeJobRecord {
 
 #[derive(Default)]
 pub struct ExecutionState {
+    submission_gate: Arc<Mutex<()>>,
     jobs: Arc<Mutex<HashMap<String, Arc<Mutex<NativeJobRecord>>>>>,
     session_grants: Arc<Mutex<NativeSessionGrantStore>>,
     /// Serializes native OS confirmation dialogs so concurrent submissions cannot stack popups.
@@ -46,6 +53,10 @@ pub struct ExecutionState {
 
 impl ExecutionState {
     pub fn cancel_all(&self) {
+        let _submit = self
+            .submission_gate
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
         if let Ok(mut grants) = self.session_grants.lock() {
             grants.clear();
         }
@@ -55,7 +66,12 @@ impl ExecutionState {
             .map(|m| m.keys().cloned().collect())
             .unwrap_or_default();
         for id in ids {
-            let _ = self.cancel_job(&id, Some("Host shutting down".to_string()));
+            let _ = self.cancel_under_gate(
+                &_submit,
+                &id,
+                Some("Host shutting down".to_string()),
+                JobOrigin::Host,
+            );
         }
     }
 
@@ -137,7 +153,13 @@ impl ExecutionState {
         request: NativeExecutionSubmitRequest,
         prompter: Arc<ConfirmationPrompter>,
     ) -> Result<(), String> {
-        self.submit_with_prompter_and_engine(base_dir, request, prompter, detect_container_engine)
+        self.submit_with_prompter_and_engine(
+            base_dir,
+            request,
+            prompter,
+            None,
+            detect_container_engine,
+        )
     }
 
     fn submit_with_prompter_and_engine<F>(
@@ -145,6 +167,7 @@ impl ExecutionState {
         base_dir: PathBuf,
         request: NativeExecutionSubmitRequest,
         prompter: Arc<ConfirmationPrompter>,
+        submission_id: Option<uuid::Uuid>,
         detect_engine: F,
     ) -> Result<(), String>
     where
@@ -161,10 +184,16 @@ impl ExecutionState {
             return Err("command must be non-empty".to_string());
         }
 
-        let job_dir = base_dir
-            .join("execution")
-            .join("jobs")
-            .join(&request.job_id);
+        // A logical ID can recur after restart or in a different host. Never
+        // inherit the previous artifacts or disclose the submission ID in paths.
+        let execution = base_dir.join("execution");
+        let job_dir = if submission_id.is_some() {
+            execution
+                .join("submissions")
+                .join(uuid::Uuid::new_v4().to_string())
+        } else {
+            execution.join("jobs").join(&request.job_id)
+        };
         let staging_dir = job_dir.join("staging");
         std::fs::create_dir_all(&staging_dir)
             .map_err(|e| format!("Failed to create staging directory: {e}"))?;
@@ -186,6 +215,7 @@ impl ExecutionState {
 
         // Enter native `pending` state immediately; nothing has been spawned yet.
         let record = Arc::new(Mutex::new(NativeJobRecord {
+            submission_id,
             state: "pending".to_string(),
             staging_dir: staging_dir.clone(),
             container_to_kill: None,
@@ -210,6 +240,7 @@ impl ExecutionState {
 
         let summary = NativeConfirmationSummary::build(&request, &resolved_workdir, &staging_dir);
         let session_grants = Arc::clone(&self.session_grants);
+        let submission_gate = self.submission_gate.clone();
         let prompt_gate = Arc::clone(&self.prompt_gate);
 
         std::thread::spawn(move || {
@@ -285,6 +316,10 @@ impl ExecutionState {
                                 "cancelled",
                                 "Session grant is forbidden for non-container backends",
                             );
+                            return;
+                        }
+                        let _submit = submission_gate.lock().unwrap_or_else(|p| p.into_inner());
+                        if !record.lock().is_ok_and(|rec| rec.state == "pending") {
                             return;
                         }
                         if let Ok(mut store) = session_grants.lock() {
@@ -369,6 +404,13 @@ impl ExecutionState {
                 }
             };
 
+            // Hold the same gate as retirement until the child is registered.
+            // Otherwise cancellation can return while a previously confirmed
+            // job is between its pending check and the actual process spawn.
+            let spawn_gate = submission_gate.lock().unwrap_or_else(|p| p.into_inner());
+            if !record.lock().is_ok_and(|rec| rec.state == "pending") {
+                return;
+            }
             let mut child = match spawn_process_group(&mut cmd) {
                 Ok(child) => child,
                 Err(err) => {
@@ -407,6 +449,7 @@ impl ExecutionState {
                 rec.container_to_kill = container_to_kill.clone();
                 rec.guard = Some(Arc::clone(&guard));
             }
+            drop(spawn_gate);
 
             let started_at = now_iso();
             let started = Instant::now();
@@ -495,7 +538,13 @@ impl ExecutionState {
         Ok(())
     }
 
-    pub fn job_status(&self, job_id: &str) -> Result<NativeExecutionStatusResponse, String> {
+    // The ID is immutable once inserted. Keep the same record through the
+    // operation, so a second lookup cannot substitute a different job.
+    fn job_record(
+        &self,
+        job_id: &str,
+        origin: JobOrigin,
+    ) -> Result<Arc<Mutex<NativeJobRecord>>, String> {
         let rec_arc = self
             .jobs
             .lock()
@@ -503,6 +552,27 @@ impl ExecutionState {
             .get(job_id)
             .cloned()
             .ok_or_else(|| format!("Unknown native execution job: {job_id}"))?;
+        if let JobOrigin::Client(id) = origin {
+            let rec = rec_arc
+                .lock()
+                .map_err(|_| "Job record poisoned".to_string())?;
+            if rec.submission_id != id {
+                return Err("Execution submission does not match".into());
+            }
+        }
+        Ok(rec_arc)
+    }
+
+    pub fn job_status(&self, job_id: &str) -> Result<NativeExecutionStatusResponse, String> {
+        self.status_from(JobOrigin::Host, job_id)
+    }
+
+    fn status_from(
+        &self,
+        origin: JobOrigin,
+        job_id: &str,
+    ) -> Result<NativeExecutionStatusResponse, String> {
+        let rec_arc = self.job_record(job_id, origin)?;
         let rec = rec_arc
             .lock()
             .map_err(|_| "Job record poisoned".to_string())?;
@@ -518,13 +588,17 @@ impl ExecutionState {
         after_cursor: u64,
         max_bytes: Option<usize>,
     ) -> Result<NativeExecutionLogPage, String> {
-        let rec_arc = self
-            .jobs
-            .lock()
-            .map_err(|_| "ExecutionState poisoned".to_string())?
-            .get(job_id)
-            .cloned()
-            .ok_or_else(|| format!("Unknown native execution job: {job_id}"))?;
+        self.logs_from(JobOrigin::Host, job_id, after_cursor, max_bytes)
+    }
+
+    fn logs_from(
+        &self,
+        origin: JobOrigin,
+        job_id: &str,
+        after_cursor: u64,
+        max_bytes: Option<usize>,
+    ) -> Result<NativeExecutionLogPage, String> {
+        let rec_arc = self.job_record(job_id, origin)?;
         let (done, logs) = {
             let rec = rec_arc
                 .lock()
@@ -537,13 +611,32 @@ impl ExecutionState {
     }
 
     pub fn cancel_job(&self, job_id: &str, reason: Option<String>) -> Result<(), String> {
-        let rec_arc = self
-            .jobs
+        self.cancel_from(job_id, reason, JobOrigin::Host)
+    }
+
+    fn cancel_from(
+        &self,
+        job_id: &str,
+        reason: Option<String>,
+        origin: JobOrigin,
+    ) -> Result<(), String> {
+        // A pending job must not pass the spawn check after cancellation
+        // returns. If spawn already won, wait for its process guard.
+        let gate = self
+            .submission_gate
             .lock()
-            .map_err(|_| "ExecutionState poisoned".to_string())?
-            .get(job_id)
-            .cloned()
-            .ok_or_else(|| format!("Unknown native execution job: {job_id}"))?;
+            .unwrap_or_else(|p| p.into_inner());
+        self.cancel_under_gate(&gate, job_id, reason, origin)
+    }
+
+    fn cancel_under_gate(
+        &self,
+        _gate: &std::sync::MutexGuard<'_, ()>,
+        job_id: &str,
+        reason: Option<String>,
+        origin: JobOrigin,
+    ) -> Result<(), String> {
+        let rec_arc = self.job_record(job_id, origin)?;
         let (was_pending, guard, container_kill, logs) = {
             let mut rec = rec_arc
                 .lock()
@@ -582,13 +675,16 @@ impl ExecutionState {
     }
 
     pub fn read_artifact(&self, job_id: &str, relative_path: &str) -> Result<Vec<u8>, String> {
-        let rec_arc = self
-            .jobs
-            .lock()
-            .map_err(|_| "ExecutionState poisoned".to_string())?
-            .get(job_id)
-            .cloned()
-            .ok_or_else(|| format!("Unknown native execution job: {job_id}"))?;
+        self.artifact_from(JobOrigin::Host, job_id, relative_path)
+    }
+
+    fn artifact_from(
+        &self,
+        origin: JobOrigin,
+        job_id: &str,
+        relative_path: &str,
+    ) -> Result<Vec<u8>, String> {
+        let rec_arc = self.job_record(job_id, origin)?;
         let staging_dir = rec_arc
             .lock()
             .map_err(|_| "Job record poisoned".to_string())?
@@ -640,36 +736,66 @@ pub fn execution_list_backends() -> Vec<NativeExecutionBackendDescriptor> {
     ExecutionState::list_backends()
 }
 
+fn submission_refused(reason: impl std::fmt::Display) -> String {
+    format!("[tano-execution:not-accepted] {reason}")
+}
+
 #[tauri::command]
 pub fn execution_submit(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: AppHandle,
     state: State<'_, ExecutionState>,
     request: NativeExecutionSubmitRequest,
+    submission_id: Option<uuid::Uuid>,
 ) -> Result<(), String> {
-    let base_dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let base_dir = app.path().app_data_dir().map_err(submission_refused)?;
     let app_for_dialog = app.clone();
     let prompter: Arc<ConfirmationPrompter> = Arc::new(move |summary| {
         prompt_with_tauri_dialog(&app_for_dialog, summary, DEFAULT_CONFIRMATION_TIMEOUT)
     });
-    state.submit_with_prompter(base_dir, request, prompter)
+    let _submit = state
+        .submission_gate
+        .lock()
+        .map_err(|_| submission_refused("执行服务不可用"))?;
+    crate::activation::operation_guard(&webview, &invocation, "execution_submit")()
+        .map_err(submission_refused)?;
+    // All returned errors precede job insertion. Transport failures after
+    // acceptance must remain distinguishable from an explicit refusal.
+    state
+        .submit_with_prompter_and_engine(
+            base_dir,
+            request,
+            prompter,
+            submission_id,
+            detect_container_engine,
+        )
+        .map_err(submission_refused)
 }
 
 #[tauri::command]
 pub fn execution_status(
     state: State<'_, ExecutionState>,
+    submission_id: Option<uuid::Uuid>,
     job_id: String,
 ) -> Result<NativeExecutionStatusResponse, String> {
-    state.job_status(&job_id)
+    state.status_from(JobOrigin::Client(submission_id), &job_id)
 }
 
 #[tauri::command]
 pub fn execution_logs(
     state: State<'_, ExecutionState>,
+    submission_id: Option<uuid::Uuid>,
     job_id: String,
     after_cursor: u64,
     max_bytes: Option<usize>,
 ) -> Result<NativeExecutionLogPage, String> {
-    state.job_logs(&job_id, after_cursor, max_bytes)
+    state.logs_from(
+        JobOrigin::Client(submission_id),
+        &job_id,
+        after_cursor,
+        max_bytes,
+    )
 }
 
 #[tauri::command]
@@ -677,22 +803,25 @@ pub fn execution_cancel(
     state: State<'_, ExecutionState>,
     job_id: String,
     reason: Option<String>,
+    submission_id: Option<uuid::Uuid>,
 ) -> Result<(), String> {
-    state.cancel_job(&job_id, reason)
+    state.cancel_from(&job_id, reason, JobOrigin::Client(submission_id))
 }
 
 #[tauri::command]
 pub fn execution_read_artifact(
     state: State<'_, ExecutionState>,
+    submission_id: Option<uuid::Uuid>,
     job_id: String,
     relative_path: String,
 ) -> Result<Vec<u8>, String> {
-    state.read_artifact(&job_id, &relative_path)
+    state.artifact_from(JobOrigin::Client(submission_id), &job_id, &relative_path)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    mod retirement;
     use crate::execution::types::NativeExecutionLimits;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -1049,6 +1178,7 @@ mod tests {
                 tmp.path().to_path_buf(),
                 make_container_req("c-1", "python:3.12-slim", vec!["eval.py"], "none"),
                 Arc::clone(&container_prompter),
+                None,
                 || None,
             )
             .unwrap();
@@ -1061,6 +1191,7 @@ mod tests {
                 tmp.path().to_path_buf(),
                 make_container_req("c-2", "python:3.12-slim", vec!["eval.py"], "none"),
                 Arc::clone(&container_prompter),
+                None,
                 || None,
             )
             .unwrap();
@@ -1073,6 +1204,7 @@ mod tests {
                 tmp.path().to_path_buf(),
                 make_container_req("c-diff-img", "python:3.11-slim", vec!["eval.py"], "none"),
                 Arc::clone(&container_prompter),
+                None,
                 || None,
             )
             .unwrap();
@@ -1090,6 +1222,7 @@ mod tests {
                     "none",
                 ),
                 Arc::clone(&container_prompter),
+                None,
                 || None,
             )
             .unwrap();
@@ -1102,6 +1235,7 @@ mod tests {
                 tmp.path().to_path_buf(),
                 make_container_req("c-net-1", "python:3.12-slim", vec!["eval.py"], "restricted"),
                 Arc::clone(&container_prompter),
+                None,
                 || None,
             )
             .unwrap();
@@ -1113,6 +1247,7 @@ mod tests {
                 tmp.path().to_path_buf(),
                 make_container_req("c-net-2", "python:3.12-slim", vec!["eval.py"], "restricted"),
                 Arc::clone(&container_prompter),
+                None,
                 || None,
             )
             .unwrap();
@@ -1126,6 +1261,7 @@ mod tests {
                 tmp.path().to_path_buf(),
                 make_container_req("c-after-reset", "python:3.12-slim", vec!["eval.py"], "none"),
                 Arc::clone(&container_prompter),
+                None,
                 || None,
             )
             .unwrap();

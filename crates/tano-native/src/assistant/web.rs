@@ -268,10 +268,13 @@ pub(crate) async fn web_fetch_impl(
 
 #[tauri::command]
 pub async fn assistant_web_fetch(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     url: String,
     max_chars: Option<usize>,
 ) -> Result<WebFetchResult, String> {
-    web_fetch_impl(&url, max_chars).await
+    let check = crate::activation::operation_guard(&webview, &invocation, "assistant_web_fetch");
+    crate::activation::while_active(&check, async { web_fetch_impl(&url, max_chars).await }).await
 }
 
 #[cfg(test)]

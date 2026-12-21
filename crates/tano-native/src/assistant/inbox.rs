@@ -134,4 +134,64 @@ mod tests {
         );
         assert!(load(&database(&path).unwrap(), "other").is_err());
     }
+
+    // The workspace-only driver runs the real TypeScript queue. Terminate the
+    // client after SQLite commits but before returning its CAS receipt.
+    #[test]
+    #[ignore = "requires repository Node dependencies and queue crash driver"]
+    fn inbox_fences_interrupted_runner_across_sqlite_reopen() {
+        use std::io::{BufRead, BufReader, Write};
+        use std::process::{Command, Stdio};
+
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("inbox.sqlite");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for (phase, stop_revision) in [("reserve", 3), ("begin", 5), ("recover", 6)] {
+            let db = database(&path).unwrap();
+            let initial = load(&db, "workspace").unwrap();
+            let mut child = Command::new("node")
+                .args(["scripts/bench/composition/inbox-crash.mjs", phase])
+                .current_dir(&root)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let mut input = child.stdin.take().unwrap();
+            let mut output = BufReader::new(child.stdout.take().unwrap());
+            writeln!(input, "{initial}").unwrap();
+            loop {
+                let mut line = String::new();
+                assert_ne!(output.read_line(&mut line).unwrap(), 0);
+                let row: Value = serde_json::from_str(&line).unwrap();
+                let revision = row["revision"].as_u64().unwrap();
+                assert!(save(&db, &row, "workspace", revision - 1).unwrap());
+                if revision == stop_revision {
+                    if phase == "recover" {
+                        writeln!(input, "true").unwrap();
+                        assert!(child.wait().unwrap().success());
+                    } else {
+                        child.kill().unwrap();
+                        assert!(!child.wait().unwrap().success());
+                    }
+                    drop(db);
+                    let reopened = load(&database(&path).unwrap(), "workspace").unwrap();
+                    assert_eq!(reopened, row);
+                    let task = &row["tasks"][0];
+                    match phase {
+                        "reserve" => assert_eq!(task["claim"]["executionPhase"], "reserved"),
+                        "begin" => {
+                            assert_eq!(task["status"], "running");
+                            assert_eq!(task["claim"]["executionPhase"], "started");
+                            assert_eq!(task["attempts"], 2);
+                        }
+                        _ => assert_eq!(task["status"], "uncertain"),
+                    }
+                    eprintln!("inbox crash probe {phase} revision {revision} reopened");
+                    break;
+                }
+                assert!(revision < stop_revision);
+                writeln!(input, "true").unwrap();
+            }
+        }
+    }
 }

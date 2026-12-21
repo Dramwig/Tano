@@ -6,6 +6,7 @@
 //! storage, and updater wiring — with zero dependency on workspace files,
 //! SQLite, Git, mail, plans, SSH, or assistant modules.
 
+pub mod activation;
 pub mod app_data;
 pub mod credentials;
 pub mod error;
@@ -38,6 +39,15 @@ pub struct HostBuilder {
 }
 
 impl HostBuilder {
+    /// Installs a fixed product-owned mapping after all optional groups are linked.
+    pub fn bind_activations(
+        &mut self,
+        bindings: &[activation::CommandBinding],
+        ttl: std::time::Duration,
+    ) -> HostResult<activation::ActivationRegistry> {
+        self.registry.bind_activations(bindings, ttl)
+    }
+
     pub fn new() -> Self {
         Self::default()
     }
@@ -95,7 +105,7 @@ impl HostBuilder {
         #[cfg(desktop)]
         let builder = builder.manage(window::tray::TrayState::default());
         #[cfg(feature = "updater")]
-        let builder = builder.manage(updates::UpdateState::default());
+        let builder = builder.manage(updates::UpdateState::new(registry.activations.clone()));
 
         let event_hooks = hooks.clone();
         builder

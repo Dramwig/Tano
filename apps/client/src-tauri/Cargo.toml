@@ -15,12 +15,13 @@ default = []
 # Enabled only in dev-channel desktop builds (`npm run desktop` or `VITE_TANO_CHANNEL=dev`).
 # Never enabled in stable release builds.
 dev-execution = ["tano-native/execution"]
+dev-readonly = ["tano-native/readonly-transport"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tano-native = { path = "../../../crates/tano-native" }
+tano-native = { path = "../../../crates/tano-native", features = ["model-gateway"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }

@@ -140,7 +140,40 @@ impl ActiveSession {
 #[cfg(feature = "storage")]
 #[derive(Default)]
 pub struct AppState {
-    pub(crate) session: Mutex<Option<ActiveSession>>,
+    pub(crate) session: Mutex<SessionSlot>,
+}
+
+// Even an empty slot has an identity. Every write replaces it under the same
+// mutex so pending SSH opens can detect close/reopen without holding a session.
+#[cfg(feature = "storage")]
+#[derive(Default)]
+pub(crate) struct SessionSlot {
+    active: Option<ActiveSession>,
+    #[cfg(all(desktop, feature = "ssh"))]
+    incarnation: Arc<()>,
+}
+
+#[cfg(feature = "storage")]
+impl SessionSlot {
+    pub(crate) fn as_ref(&self) -> Option<&ActiveSession> {
+        self.active.as_ref()
+    }
+
+    fn replace(&mut self, next: Option<ActiveSession>) -> Option<ActiveSession> {
+        #[cfg(all(desktop, feature = "ssh"))]
+        {
+            self.incarnation = Arc::new(());
+        }
+        std::mem::replace(&mut self.active, next)
+    }
+
+    pub(crate) fn take(&mut self) -> Option<ActiveSession> {
+        self.replace(None)
+    }
+
+    pub(crate) fn install(&mut self, next: ActiveSession) {
+        drop(self.replace(Some(next)));
+    }
 }
 
 #[cfg(all(desktop, feature = "ssh"))]

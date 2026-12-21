@@ -1,6 +1,8 @@
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+#[cfg(any(feature = "agent-harness", test))]
+use serde_json::json;
+use serde_json::Value;
 use std::{
     collections::HashMap,
     io::Write,
@@ -8,27 +10,45 @@ use std::{
     sync::Mutex,
     time::{Duration, Instant},
 };
-use tauri::{ipc::Channel, State, WebviewWindow};
+#[cfg(feature = "agent-harness")]
+use tauri::ipc::Channel;
+use tauri::{State, WebviewWindow};
 use tokio::sync::watch;
 
 static CONNECTION_LOCK: Mutex<()> = Mutex::new(());
+#[cfg(feature = "agent-harness")]
 static SESSION_LOCK: Mutex<()> = Mutex::new(());
 
+#[cfg(feature = "agent-harness")]
 pub(crate) mod inbox;
 
+#[cfg(feature = "models-extensions")]
 pub(crate) mod cc_switch;
 
+#[cfg(feature = "agent-harness")]
 mod api;
+#[cfg(feature = "agent-harness")]
 pub(crate) mod cli;
+#[cfg(not(feature = "agent-harness"))]
+#[path = "cli/types.rs"]
+pub(crate) mod cli;
+#[cfg(feature = "agent-harness")]
 pub(crate) mod coding;
+#[cfg(feature = "agent-harness")]
 pub(crate) use coding::{lsp, pty, runtime as coding_runtime};
+#[cfg(feature = "agent-harness")]
 pub(crate) mod mcp_client;
+#[cfg(feature = "models-extensions")]
 pub(crate) mod quota;
+#[cfg(feature = "agent-harness")]
 pub(crate) mod skills;
+#[cfg(feature = "agent-harness")]
 pub(crate) mod web;
 
+#[cfg(feature = "agent-harness")]
 #[derive(Default)]
 pub struct AssistantState {
+    admission: Mutex<()>,
     requests: Mutex<Requests>,
     profiles: Mutex<HashMap<String, api::Profile>>,
     pub(crate) mcp_pool: mcp_client::McpClientPool,
@@ -54,6 +74,16 @@ impl Requests {
                 let _ = sender.send(true);
             }
         }
+    }
+    fn start_scoped(
+        &mut self,
+        owner: &str,
+        check: &impl Fn() -> Result<(), String>,
+    ) -> Result<watch::Receiver<bool>, String> {
+        // Holding the requests mutex prevents a revocation from missing a job
+        // that passed dispatch before retirement but is only now starting.
+        check()?;
+        self.start(owner)
     }
     fn start(&mut self, owner: &str) -> Result<watch::Receiver<bool>, String> {
         self.stopped
@@ -84,11 +114,13 @@ impl Requests {
     }
 }
 
+#[cfg(feature = "agent-harness")]
 impl AssistantState {
     pub fn stop_window(&self, label: &str) {
         if let Ok(requests) = self.requests.lock() {
             requests.stop_window(label);
         }
+        let _gate = self.admission.lock().unwrap_or_else(|e| e.into_inner());
         self.bg_processes.kill_all();
         self.pty.kill_all();
         self.lsp.clear();
@@ -135,7 +167,11 @@ pub struct Connection {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     icon: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg(feature = "models-extensions")]
     quota: Option<quota::Config>,
+    #[cfg(not(feature = "models-extensions"))]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    quota: Option<Value>,
     #[serde(default)]
     kind: crate::assistant_cli::Kind,
     #[serde(default)]
@@ -188,6 +224,7 @@ fn endpoint(value: &str) -> Result<reqwest::Url, String> {
     service_endpoint(value, "chat/completions")
 }
 
+#[cfg(feature = "agent-harness")]
 fn generation_endpoint(config: &Connection) -> Result<reqwest::Url, String> {
     service_endpoint(
         &config.endpoint,
@@ -219,6 +256,7 @@ fn service_endpoint(value: &str, resource: &str) -> Result<reqwest::Url, String>
 }
 
 fn validate_connection(connection: &Connection) -> Result<(), String> {
+    #[cfg(feature = "models-extensions")]
     if let Some(config) = &connection.quota {
         quota::validate(config)?;
     }
@@ -247,7 +285,11 @@ fn validate_connection(connection: &Connection) -> Result<(), String> {
     {
         return Err("CLI 路径无效".into());
     } else if !connection.execution_target.is_local() {
+        #[cfg(not(feature = "ssh"))]
+        return Err("当前构建没有 SSH 远端执行能力".into());
+        #[cfg(all(feature = "ssh", feature = "agent-harness"))]
         crate::ssh::remote_cli::validate_remote_cli_path(&connection.cli_path)?;
+        #[cfg(feature = "ssh")]
         if let ExecutionTarget::RemoteHost { host_id } = &connection.execution_target {
             if host_id.trim().is_empty()
                 || host_id.len() > 128
@@ -260,6 +302,8 @@ fn validate_connection(connection: &Connection) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(feature = "agent-harness")]
+#[cfg(feature = "ssh")]
 async fn resolve_remote_cli_transport(
     app: &tauri::AppHandle,
     target: &ExecutionTarget,
@@ -275,7 +319,18 @@ async fn resolve_remote_cli_transport(
         }
         ExecutionTarget::RemoteHost { host_id } => {
             let ssh = app.state::<crate::ssh::SshState>();
-            let conn = ssh.get_or_connect(app, host_id, false).await?;
+            // An assistant request cannot mint a fresh SSH connection or
+            // reactivate a retired module. Borrow a connection the user opened.
+            let conn = if app
+                .try_state::<crate::activation::NativeActivations>()
+                .is_some_and(|state| state.protects("ssh_connect"))
+            {
+                ssh.get_existing(host_id)
+                    .await
+                    .ok_or("请先在 SSH 模块中连接指定主机")?
+            } else {
+                ssh.get_or_connect(app, host_id, false, &|| Ok(())).await?
+            };
             Ok(conn.transport.clone())
         }
     }
@@ -362,6 +417,77 @@ pub(crate) fn valid_model_id(model: &str) -> bool {
         && !model.chars().any(char::is_control)
 }
 
+#[derive(Default)]
+#[cfg(feature = "models-extensions")]
+pub struct CatalogState {
+    requests: Mutex<Requests>,
+}
+#[cfg(feature = "models-extensions")]
+impl CatalogState {
+    pub fn stop_window(&self, label: &str) {
+        if let Ok(requests) = self.requests.lock() {
+            requests.stop_window(label);
+        }
+    }
+}
+#[tauri::command]
+#[cfg(feature = "models-extensions")]
+pub fn assistant_catalog_cancel(
+    window: WebviewWindow,
+    state: State<CatalogState>,
+    request_id: String,
+) -> Result<(), String> {
+    valid_id(&request_id)?;
+    let owner = format!("{}:{request_id}", window.label());
+    state
+        .requests
+        .lock()
+        .map_err(|_| "助手运行正忙")?
+        .stop(owner)
+}
+
+#[cfg(feature = "models-extensions")]
+#[derive(Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CatalogFormat {
+    Model,
+    Name,
+    Id,
+}
+
+#[cfg(feature = "models-extensions")]
+fn parse_catalog(value: Value, formats: &[CatalogFormat]) -> Result<Vec<String>, String> {
+    // Never reinterpret a malformed standard response via a less restrictive schema.
+    if value.get("data").is_some() || formats.is_empty() {
+        return parse_models(value);
+    }
+    let entries = value
+        .get("models")
+        .and_then(Value::as_array)
+        .ok_or("模型列表格式无效")?;
+    if entries.len() > 1000 || formats.len() > 3 {
+        return Err("模型列表超出限制".into());
+    }
+    let mut models = std::collections::BTreeSet::new();
+    for entry in entries {
+        let id = formats
+            .iter()
+            .find_map(|format| {
+                entry.get(match format {
+                    CatalogFormat::Model => "model",
+                    CatalogFormat::Name => "name",
+                    CatalogFormat::Id => "id",
+                })
+            })
+            .and_then(Value::as_str)
+            .filter(|id| valid_model_id(id))
+            .ok_or("模型列表包含无效 ID")?;
+        models.insert(id.to_owned());
+    }
+    Ok(models.into_iter().collect())
+}
+
+#[cfg(feature = "models-extensions")]
 fn parse_models(value: Value) -> Result<Vec<String>, String> {
     let entries = value
         .get("data")
@@ -383,13 +509,18 @@ fn parse_models(value: Value) -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
+#[cfg(feature = "models-extensions")]
 pub async fn assistant_models(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     window: WebviewWindow,
-    state: State<'_, AssistantState>,
+    state: State<'_, CatalogState>,
     connection_id: String,
     request_id: String,
+    catalog_formats: Option<Vec<CatalogFormat>>,
 ) -> Result<Vec<String>, String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "assistant_models");
     valid_id(&request_id)?;
     let config = load_connection(&app, &connection_id)?;
     let owner = format!("{}:{request_id}", window.label());
@@ -397,26 +528,10 @@ pub async fn assistant_models(
         .requests
         .lock()
         .map_err(|_| "助手运行正忙")?
-        .start(&owner)?;
+        .start_scoped(&owner, &check)?;
     let result = async {
         if config.config.kind != crate::assistant_cli::Kind::Api {
-            if !config.config.execution_target.is_local() {
-                let transport =
-                    resolve_remote_cli_transport(&app, &config.config.execution_target).await?;
-                return crate::ssh::remote_cli::probe_remote_cli_models(
-                    transport.as_ref(),
-                    config.config.kind,
-                    &config.config.cli_path,
-                )
-                .await;
-            }
-            return crate::assistant_cli::models(
-                config.config.kind,
-                &config.config.cli_path,
-                &assistant_dir(&app)?,
-                cancelled,
-            )
-            .await;
+            return Err("[tano:cli-catalog]".into());
         }
         let url = service_endpoint(&config.config.endpoint, "models")?;
         let request = authenticate(http_client(Duration::from_secs(30))?.get(url), &config)?;
@@ -443,7 +558,7 @@ pub async fn assistant_models(
             bytes.extend_from_slice(&chunk);
         }
         let value = serde_json::from_slice(&bytes).map_err(|_| "模型列表不是有效 JSON")?;
-        parse_models(value)
+        parse_catalog(value, catalog_formats.as_deref().unwrap_or_default())
     }.await;
     state
         .requests
@@ -454,10 +569,12 @@ pub async fn assistant_models(
     result
 }
 
+#[cfg(feature = "models-extensions")]
 const MAX_AUDIO_TRANSCRIPTION_BYTES: usize = 25 * 1024 * 1024;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg(feature = "models-extensions")]
 pub struct TranscriptionPayload {
     audio_base64: String,
     mime_type: String,
@@ -466,6 +583,7 @@ pub struct TranscriptionPayload {
     model: Option<String>,
 }
 
+#[cfg(feature = "models-extensions")]
 fn sanitize_multipart_token(value: &str, fallback: &str) -> String {
     let cleaned: String = value
         .chars()
@@ -479,6 +597,7 @@ fn sanitize_multipart_token(value: &str, fallback: &str) -> String {
     }
 }
 
+#[cfg(feature = "models-extensions")]
 fn build_transcription_multipart(
     boundary: &str,
     audio_bytes: &[u8],
@@ -519,6 +638,7 @@ fn build_transcription_multipart(
     body
 }
 
+#[cfg(feature = "models-extensions")]
 fn parse_transcription_response(bytes: &[u8]) -> Result<String, String> {
     if let Ok(value) = serde_json::from_slice::<Value>(bytes) {
         if let Some(text) = value.get("text").and_then(Value::as_str) {
@@ -531,14 +651,18 @@ fn parse_transcription_response(bytes: &[u8]) -> Result<String, String> {
 }
 
 #[tauri::command]
+#[cfg(feature = "models-extensions")]
 pub async fn assistant_transcribe(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     window: WebviewWindow,
-    state: State<'_, AssistantState>,
+    state: State<'_, CatalogState>,
     connection_id: String,
     request_id: String,
     request: TranscriptionPayload,
 ) -> Result<String, String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "assistant_transcribe");
     valid_id(&request_id)?;
     let config = load_connection(&app, &connection_id)?;
     if config.config.kind != crate::assistant_cli::Kind::Api {
@@ -560,7 +684,7 @@ pub async fn assistant_transcribe(
         .requests
         .lock()
         .map_err(|_| "助手运行正忙")?
-        .start(&owner)?;
+        .start_scoped(&owner, &check)?;
     let result = async {
         let url = service_endpoint(&config.config.endpoint, "audio/transcriptions")?;
         let boundary = format!("tano-voice-{}", uuid::Uuid::new_v4().simple());
@@ -626,11 +750,13 @@ pub async fn assistant_transcribe(
 }
 
 #[tauri::command]
+#[cfg(feature = "models-extensions")]
 pub fn assistant_protocol_version() -> u32 {
     15
 }
 
 #[tauri::command]
+#[cfg(feature = "models-extensions")]
 pub fn assistant_connections(app: tauri::AppHandle) -> Result<Vec<Connection>, String> {
     let _guard = CONNECTION_LOCK.lock().map_err(|_| "模型连接正忙")?;
     Ok(read_connections(&assistant_dir(&app)?)?
@@ -643,6 +769,7 @@ pub fn assistant_connections(app: tauri::AppHandle) -> Result<Vec<Connection>, S
 }
 
 #[tauri::command]
+#[cfg(feature = "models-extensions")]
 pub fn assistant_connection_key(
     app: tauri::AppHandle,
     connection_id: String,
@@ -655,6 +782,7 @@ pub fn assistant_connection_key(
 }
 
 #[tauri::command]
+#[cfg(feature = "models-extensions")]
 pub fn assistant_connection_save(
     app: tauri::AppHandle,
     mut connection: Connection,
@@ -687,6 +815,11 @@ pub fn assistant_connection_save(
     }) {
         return Err("请先在额度查询面板清除独立查询密钥，再更换模型服务地址".into());
     }
+    #[cfg(not(feature = "agent-harness"))]
+    if connection.kind != crate::assistant_cli::Kind::Api {
+        return Err("CLI 连接需要 Agent 运行环境".into());
+    }
+    #[cfg(feature = "agent-harness")]
     if connection.kind != crate::assistant_cli::Kind::Api {
         if connection.execution_target.is_local() {
             crate::assistant_cli::resolve(connection.kind, &connection.cli_path)?;
@@ -766,6 +899,7 @@ pub fn assistant_connection_save(
 }
 
 #[tauri::command]
+#[cfg(feature = "models-extensions")]
 pub fn assistant_connection_remove(app: tauri::AppHandle, id: String) -> Result<(), String> {
     valid_id(&id)?;
     let _guard = CONNECTION_LOCK.lock().map_err(|_| "模型连接正忙")?;
@@ -790,6 +924,69 @@ pub fn assistant_connection_remove(app: tauri::AppHandle, id: String) -> Result<
     Ok(())
 }
 
+#[tauri::command]
+#[cfg(feature = "agent-harness")]
+pub async fn assistant_cli_models(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
+    app: tauri::AppHandle,
+    window: WebviewWindow,
+    state: State<'_, AssistantState>,
+    connection_id: String,
+    request_id: String,
+) -> Result<Vec<String>, String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "assistant_cli_models");
+    valid_id(&request_id)?;
+    let config = load_connection(&app, &connection_id)?;
+    let owner = format!("{}:{request_id}", window.label());
+    let cancelled = state
+        .requests
+        .lock()
+        .map_err(|_| "助手运行正忙")?
+        .start_scoped(&owner, &check)?;
+    let result = async {
+        if config.config.kind != crate::assistant_cli::Kind::Api {
+            if !config.config.execution_target.is_local() {
+                #[cfg(not(feature = "ssh"))]
+                return Err("当前构建没有 SSH 远端执行能力".into());
+                #[cfg(feature = "ssh")]
+                let transport =
+                    resolve_remote_cli_transport(&app, &config.config.execution_target).await?;
+                #[cfg(feature = "ssh")]
+                return crate::ssh::remote_cli::probe_remote_cli_models(
+                    transport.as_ref(),
+                    config.config.kind,
+                    &config.config.cli_path,
+                )
+                .await;
+            }
+            return crate::assistant_cli::models(
+                config.config.kind,
+                &config.config.cli_path,
+                &assistant_dir(&app)?,
+                cancelled,
+            )
+            .await;
+        }
+        Err("模型目录只允许查询 CLI 连接".into())
+    }
+    .await;
+    state
+        .requests
+        .lock()
+        .map_err(|_| "助手运行正忙")?
+        .active
+        .remove(&owner);
+    result
+}
+
+#[tauri::command]
+#[cfg(feature = "agent-harness")]
+pub fn assistant_harness_protocol_version() -> u32 {
+    15
+}
+
+#[cfg(feature = "agent-harness")]
 fn is_attachment_image(mime: &str) -> bool {
     matches!(
         mime,
@@ -797,10 +994,12 @@ fn is_attachment_image(mime: &str) -> bool {
     )
 }
 
+#[cfg(feature = "agent-harness")]
 fn is_responses_only_attachment(mime: &str) -> bool {
     mime != "application/pdf" && !is_attachment_image(mime)
 }
 
+#[cfg(feature = "agent-harness")]
 fn is_attachment_mime(mime: &str) -> bool {
     let valid_part = |part: &str| {
         !part.is_empty()
@@ -814,6 +1013,7 @@ fn is_attachment_mime(mime: &str) -> bool {
             .is_some_and(|(kind, subtype)| valid_part(kind) && valid_part(subtype))
 }
 
+#[cfg(feature = "agent-harness")]
 fn request_messages(config: &Connection, request: &Value) -> Result<Vec<Value>, String> {
     let message_bytes = serde_json::to_vec(request)
         .map_err(|_| "模型请求无效")?
@@ -903,6 +1103,7 @@ fn request_messages(config: &Connection, request: &Value) -> Result<Vec<Value>, 
     Ok(messages)
 }
 
+#[cfg(feature = "agent-harness")]
 fn request_body(config: &Connection, request: Value) -> Result<Value, String> {
     let messages = request_messages(config, &request)?;
     let model = request
@@ -1002,6 +1203,7 @@ fn request_body(config: &Connection, request: Value) -> Result<Value, String> {
     Ok(body)
 }
 
+#[cfg(feature = "agent-harness")]
 fn is_authorized_tool_name(name: &str) -> bool {
     is_kernel_tool_name(name)
         || is_namespaced_tool_name(name)
@@ -1063,6 +1265,7 @@ fn is_authorized_tool_name(name: &str) -> bool {
         )
 }
 
+#[cfg(feature = "agent-harness")]
 fn is_kernel_tool_name(name: &str) -> bool {
     let Some(suffix) = name.strip_prefix("kernel_") else {
         return false;
@@ -1078,6 +1281,7 @@ fn is_kernel_tool_name(name: &str) -> bool {
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
 }
 
+#[cfg(feature = "agent-harness")]
 fn is_namespaced_tool_name(name: &str) -> bool {
     if name.len() > 64 {
         return false;
@@ -1101,10 +1305,12 @@ fn is_namespaced_tool_name(name: &str) -> bool {
 }
 
 #[cfg(test)]
+#[cfg(feature = "agent-harness")]
 fn provider_error(status: u16, bytes: &[u8]) -> String {
     api::ProviderError::parse(status, bytes).display()
 }
 
+#[cfg(feature = "agent-harness")]
 fn requested_reasoning_effort(
     config: &Connection,
     request: &Value,
@@ -1123,6 +1329,7 @@ fn requested_reasoning_effort(
         .map_err(|_| "推理强度无效".into())
 }
 
+#[cfg(feature = "agent-harness")]
 fn active_local_workspace_root(app: &tauri::AppHandle) -> Option<PathBuf> {
     use tauri::Manager as _;
     let state = app.state::<crate::AppState>();
@@ -1136,7 +1343,10 @@ fn active_local_workspace_root(app: &tauri::AppHandle) -> Option<PathBuf> {
 }
 
 #[tauri::command]
+#[cfg(feature = "agent-harness")]
 pub async fn assistant_request(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     window: WebviewWindow,
     state: State<'_, AssistantState>,
@@ -1145,6 +1355,7 @@ pub async fn assistant_request(
     request: Value,
     on_chunk: Channel<Vec<u8>>,
 ) -> Result<(), String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "assistant_request");
     valid_id(&request_id)?;
     let config = load_connection(&app, &connection_id)?;
     if config.config.kind != crate::assistant_cli::Kind::Api {
@@ -1157,24 +1368,29 @@ pub async fn assistant_request(
             .requests
             .lock()
             .map_err(|_| "助手运行正忙")?
-            .start(&owner)?;
+            .start_scoped(&owner, &check)?;
         let result = if !config.config.execution_target.is_local() {
-            match resolve_remote_cli_transport(&app, &config.config.execution_target).await {
-                Ok(transport) => {
-                    crate::ssh::remote_cli::run_remote_cli(
-                        transport.as_ref(),
-                        config.config.kind,
-                        &config.config.cli_path,
-                        config.config.cli_native_capabilities,
-                        reasoning_effort,
-                        body,
-                        cancelled,
-                        &on_chunk,
-                    )
-                    .await
-                }
-                Err(error) => Err(error),
-            }
+            #[cfg(not(feature = "ssh"))]
+            let result: Result<(), String> = Err("当前构建没有 SSH 远端执行能力".into());
+            #[cfg(feature = "ssh")]
+            let result =
+                match resolve_remote_cli_transport(&app, &config.config.execution_target).await {
+                    Ok(transport) => {
+                        crate::ssh::remote_cli::run_remote_cli(
+                            transport.as_ref(),
+                            config.config.kind,
+                            &config.config.cli_path,
+                            config.config.cli_native_capabilities,
+                            reasoning_effort,
+                            body,
+                            cancelled,
+                            &on_chunk,
+                        )
+                        .await
+                    }
+                    Err(error) => Err(error),
+                };
+            result
         } else {
             let workspace_dir = if config.config.cli_native_capabilities {
                 active_local_workspace_root(&app)
@@ -1220,7 +1436,7 @@ pub async fn assistant_request(
         .requests
         .lock()
         .map_err(|_| "助手运行正忙")?
-        .start(&owner)?;
+        .start_scoped(&owner, &check)?;
     let result: Result<(), String> = tokio::time::timeout(Duration::from_secs(180), async {
         let mut response = api::open_stream(
             &client,
@@ -1283,6 +1499,7 @@ pub async fn assistant_request(
 }
 
 #[tauri::command]
+#[cfg(feature = "agent-harness")]
 pub fn assistant_cancel(
     window: WebviewWindow,
     state: State<AssistantState>,
@@ -1297,6 +1514,7 @@ pub fn assistant_cancel(
         .stop(owner)
 }
 
+#[cfg(feature = "agent-harness")]
 fn session_directory(
     app: &tauri::AppHandle,
     workspace_id: &str,
@@ -1315,6 +1533,7 @@ fn session_directory(
     })
 }
 
+#[cfg(feature = "agent-harness")]
 fn validate_session(session: &Value, workspace_id: &str) -> Result<String, String> {
     let id = session
         .get("id")
@@ -1337,6 +1556,7 @@ fn validate_session(session: &Value, workspace_id: &str) -> Result<String, Strin
     Ok(id.to_string())
 }
 
+#[cfg(feature = "agent-harness")]
 fn external_root_key(key: &str) -> Result<String, String> {
     let parts: Vec<_> = key.split(':').collect();
     if parts.len() == 3 {
@@ -1355,6 +1575,7 @@ fn external_root_key(key: &str) -> Result<String, String> {
 }
 
 #[tauri::command(async)]
+#[cfg(feature = "agent-harness")]
 pub fn assistant_external_sessions(
     app: tauri::AppHandle,
     state: State<crate::AppState>,
@@ -1402,6 +1623,7 @@ pub fn assistant_external_sessions(
 }
 
 #[tauri::command(async)]
+#[cfg(feature = "agent-harness")]
 pub fn assistant_external_result(
     app: tauri::AppHandle,
     state: State<crate::AppState>,
@@ -1460,6 +1682,7 @@ pub fn assistant_external_result(
 }
 
 #[tauri::command(async)]
+#[cfg(feature = "agent-harness")]
 pub fn assistant_sessions_load(
     app: tauri::AppHandle,
     state: State<crate::AppState>,
@@ -1497,6 +1720,7 @@ pub fn assistant_sessions_load(
 }
 
 #[tauri::command(async)]
+#[cfg(feature = "agent-harness")]
 pub fn assistant_session_save(
     app: tauri::AppHandle,
     state: State<crate::AppState>,
@@ -1552,6 +1776,7 @@ pub fn assistant_session_save(
 }
 
 #[tauri::command(async)]
+#[cfg(feature = "agent-harness")]
 pub fn assistant_session_delete(
     app: tauri::AppHandle,
     state: State<crate::AppState>,
@@ -1577,7 +1802,7 @@ pub fn assistant_session_delete(
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "agent-harness", feature = "models-extensions"))]
 mod tests {
     use super::*;
 
@@ -2292,6 +2517,21 @@ mod tests {
             br#"{"error":{"code":"api_error","message":"Please use the standard Codex client"}}"#
         )
         .contains("标准 Codex 客户端"));
+    }
+    #[test]
+    fn catalog_adapters_cannot_override_standard_ids_or_select_private_fields() {
+        let formats = [CatalogFormat::Model, CatalogFormat::Id, CatalogFormat::Name];
+        let other = json!({"models":[{"model":"b","name":"other"},{"name":"a"},{"id":"a"}]});
+        assert!(parse_catalog(other.clone(), &[]).is_err());
+        assert_eq!(parse_catalog(other, &formats).unwrap(), vec!["a", "b"]);
+        assert!(serde_json::from_str::<CatalogFormat>(r#""token""#).is_err());
+        assert!(parse_catalog(json!({"models":[{"name":"a\nb"}]}), &formats).is_err());
+        assert!(parse_catalog(json!({"data": null, "models":[{"id":"b"}]}), &formats).is_err());
+        assert!(parse_catalog(json!({"models": vec![json!({"id": "a"});1001]}), &formats).is_err());
+        assert_eq!(
+            parse_catalog(json!({"data":[{"id":"a"}],"models":[{"id":"b"}]}), &formats).unwrap(),
+            vec!["a"]
+        );
     }
     #[test]
     fn lists_unique_valid_models_and_builds_safe_discovery_endpoints() {

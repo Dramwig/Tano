@@ -163,7 +163,7 @@ pub(crate) fn write_accounts_map(
     let path = accounts_file(data_dir);
     let body = serde_json::to_string_pretty(map).map_err(|e| e.to_string())?;
     // App-data registry file: write atomically without workspace document extension checks.
-    crate::storage::temporary(&path, body.as_bytes())?
+    crate::temporary::temporary(&path, body.as_bytes())?
         .persist(&path)
         .map_err(|e| e.to_string())?;
     Ok(())

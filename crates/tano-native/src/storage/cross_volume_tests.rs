@@ -66,6 +66,50 @@ fn portable_workspace_crosses_real_volumes_without_aliasing_documents() {
     )
     .unwrap();
     assert_eq!(workspace_identity(&target).unwrap(), id);
+    let manifest = ".tano/identities.json";
+    let error = scan(&target, &id, &cache)
+        .err()
+        .expect("incomplete transfer must fail closed");
+    assert!(error.to_string().contains("identities.json"));
+    assert!(!target.join(manifest).exists());
+    assert_eq!(fs::read(target.join(note)).unwrap(), bytes.as_bytes());
+    fs::copy(source.join(manifest), target.join(manifest)).unwrap();
+    fs::remove_file(source.join(manifest)).unwrap();
+    // Open an independent copy before the original cache can update the manifest.
+    let cold_area = tempfile::tempdir_in(target.parent().unwrap()).unwrap();
+    let cold = cold_area.path();
+    for path in [
+        ".tano/config.json",
+        manifest,
+        note,
+        renamed,
+        "assets/附件 #1.bin",
+        "新目录/duplicate-c.md",
+        "新目录/duplicate-d.md",
+        "新目录/changed.md",
+    ] {
+        fs::create_dir_all(cold.join(path).parent().unwrap()).unwrap();
+        fs::copy(target.join(path), cold.join(path)).unwrap();
+    }
+    assert_eq!(workspace_identity(cold).unwrap(), id);
+    let first = scan(cold, &id, &cache_area.path().join("cold.sqlite")).unwrap();
+    let cold_ids: HashMap<_, _> = first
+        .files
+        .into_iter()
+        .filter(|entry| entry.kind != "directory")
+        .map(|entry| (entry.path, entry.id))
+        .collect();
+    assert_eq!(cold_ids.len(), old_ids.len());
+    assert_eq!(
+        cold_ids.values().collect::<HashSet<_>>().len(),
+        cold_ids.len()
+    );
+    assert_eq!(cold_ids[note], old_ids[note]);
+    assert_eq!(cold_ids[renamed], old_ids["unique.md"]);
+    assert_eq!(
+        cold_ids["assets/附件 #1.bin"],
+        old_ids["assets/附件 #1.bin"]
+    );
     let migrated = scan(&target, &id, &cache).unwrap();
     let new_ids: HashMap<_, _> = migrated
         .files
@@ -93,7 +137,16 @@ fn portable_workspace_crosses_real_volumes_without_aliasing_documents() {
         "新目录/changed.md",
     ] {
         assert!(!old_ids.values().any(|old| old == &new_ids[path]));
+        assert!(!old_ids.values().any(|old| old == &cold_ids[path]));
     }
+    let rebuilt = scan(&target, &id, &cache_area.path().join("fresh.sqlite")).unwrap();
+    let rebuilt_ids: HashMap<_, _> = rebuilt
+        .files
+        .into_iter()
+        .filter(|entry| entry.kind != "directory")
+        .map(|entry| (entry.path, entry.id))
+        .collect();
+    assert_eq!(rebuilt_ids, new_ids);
     let row =
         |path: &str| -> (i64, i64, String) {
             database(&cache).unwrap().query_row(
@@ -127,7 +180,14 @@ fn portable_workspace_crosses_real_volumes_without_aliasing_documents() {
         .unwrap()
         .is_empty());
     assert_eq!(row(renamed).1, 1);
-    assert_eq!(fs::read_dir(target.join(".tano")).unwrap().count(), 1);
+    let portable: HashSet<_> = fs::read_dir(target.join(".tano"))
+        .unwrap()
+        .map(|item| item.unwrap().file_name())
+        .collect();
+    assert_eq!(
+        portable,
+        HashSet::from(["config.json".into(), "identities.json".into()])
+    );
     assert!(!target.join("index.sqlite").exists());
     println!(
         "TANO_CROSS_VOLUME {}",
@@ -141,7 +201,8 @@ fn portable_workspace_crosses_real_volumes_without_aliasing_documents() {
             "samePathIdentityPreserved": true, "uniqueHashRenamePreserved": true,
             "ambiguousMovesDoNotAlias": true, "renameAndEditDoesNotGuessIdentity": true,
             "externalEditProtected": true, "versionAdvanced": true,
-            "searchRenamedUpdatedAndDeleted": true, "workspaceContainsOnlyPortableConfig": true
+            "searchRenamedUpdatedAndDeleted": true, "missingIdentityManifestRejected": true,
+            "firstOpenWithEmptyCache": true, "freshCachePreservesIdentities": true, "portableFiles": ["config.json","identities.json"]
         })
     );
 }

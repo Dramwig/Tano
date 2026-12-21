@@ -27,13 +27,15 @@ pub struct Request {
     remote: Option<String>,
 }
 
-struct Git {
+struct Git<'a> {
+    check: &'a dyn Fn() -> Result<(), String>,
     root: PathBuf,
     executable: PathBuf,
     cache: PathBuf,
 }
-impl Git {
+impl Git<'_> {
     fn run(&self, args: &[&str], index: Option<&Path>) -> Result<(bool, String), String> {
+        (self.check)()?;
         fs::create_dir_all(self.cache.join("no-hooks")).map_err(|e| e.to_string())?;
         let out = tempfile::tempfile().map_err(|e| e.to_string())?;
         let err = tempfile::tempfile().map_err(|e| e.to_string())?;
@@ -95,15 +97,43 @@ impl Git {
             use std::os::windows::process::CommandExt;
             cmd.creation_flags(0x08000000);
         }
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            cmd.process_group(0);
+        }
+        (self.check)()?;
         let mut child = cmd.spawn().map_err(|e| format!("无法启动系统 Git：{e}"))?;
+        #[cfg(windows)]
+        let _tree = match crate::process_tree::ProcessTree::attach(child.id()) {
+            Ok(tree) => Some(tree),
+            Err(_) if matches!(child.try_wait(), Ok(Some(_))) => None,
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(error);
+            }
+        };
+        // Drain a single local mutation to avoid killing Git midway through
+        // an index or worktree update. No subsequent command may start.
+        let network = matches!(args.first(), Some(&"fetch" | &"push" | &"ls-remote"));
         let start = Instant::now();
         let status = loop {
             if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
                 break status;
             }
-            if start.elapsed() > Duration::from_secs(90) {
+            let revoked = if network { (self.check)().err() } else { None };
+            if revoked.is_some() || start.elapsed() > Duration::from_secs(90) {
+                #[cfg(unix)]
+                // SAFETY: the unreaped child leads the process group we created.
+                unsafe {
+                    libc::kill(-(child.id() as i32), libc::SIGKILL);
+                }
                 let _ = child.kill();
                 let _ = child.wait();
+                if let Some(error) = revoked {
+                    return Err(error);
+                }
                 return Err("Git 操作超时；本地提交已保留，可重试".into());
             }
             std::thread::sleep(Duration::from_millis(30));
@@ -513,7 +543,17 @@ fn save(path: &Path, state: &SyncState) -> Result<(), String> {
     temp.persist(path).map_err(|e| e.to_string())?;
     Ok(())
 }
+#[cfg(test)]
 fn execute(root: &Path, cache: &Path, request: Request) -> Result<SyncState, String> {
+    execute_scoped(root, cache, request, &|| Ok(()))
+}
+fn execute_scoped(
+    root: &Path,
+    cache: &Path,
+    request: Request,
+    check: &dyn Fn() -> Result<(), String>,
+) -> Result<SyncState, String> {
+    check()?;
     fs::create_dir_all(cache).map_err(|e| e.to_string())?;
     let path = cache.join("state.json");
     let mut state: SyncState = if path.exists() {
@@ -536,6 +576,10 @@ fn execute(root: &Path, cache: &Path, request: Request) -> Result<SyncState, Str
             }
         }
         "disable" => {
+            // A delayed Git action must not clear a newer cloud claim.
+            if state.backend.as_deref() == Some("cloud") {
+                return Err("同步后端已切换到云端，请刷新状态".into());
+            }
             state.backend = None;
             state.message = "同步已停用，本地文件与历史保留".into();
         }
@@ -544,6 +588,7 @@ fn execute(root: &Path, cache: &Path, request: Request) -> Result<SyncState, Str
                 return Err("请先断开 Tano 云端文件同步".into());
             }
             let git = Git {
+                check,
                 root: root.to_path_buf(),
                 executable: crate::workspace_git::executable(root)?,
                 cache: cache.to_path_buf(),
@@ -569,6 +614,7 @@ fn execute(root: &Path, cache: &Path, request: Request) -> Result<SyncState, Str
                     return Err("请先启用 Git 同步".into());
                 }
                 if let Err(error) = git.synchronize(&request.workspace_id, &mut state) {
+                    check()?;
                     state.message = error;
                     save(&path, &state)?;
                     return Ok(state);
@@ -577,18 +623,25 @@ fn execute(root: &Path, cache: &Path, request: Request) -> Result<SyncState, Str
         }
         _ => return Err("未知同步操作".into()),
     }
+    check()?;
     save(&path, &state)?;
     Ok(state)
 }
 #[tauri::command]
-pub async fn workspace_sync(app: tauri::AppHandle, request: Request) -> Result<SyncState, String> {
+pub async fn workspace_sync(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
+    app: tauri::AppHandle,
+    request: Request,
+) -> Result<SyncState, String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "workspace_sync");
     tauri::async_runtime::spawn_blocking(move || {
         let cache = crate::app_data(&app)?
             .join("workspace-sync")
             .join(&request.workspace_id);
         let id = request.workspace_id.clone();
         crate::with_workspace_session(&id, app.state(), |session| {
-            execute(&session.root, &cache, request)
+            execute_scoped(&session.root, &cache, request, &check)
         })
     })
     .await
@@ -657,6 +710,83 @@ mod tests {
         .unwrap();
         fs::write(root.join("note.md"), "first\n\nmiddle\n\nlast\n").unwrap();
     }
+    #[test]
+    fn revoked_git_network_operations_close_the_local_peer_and_preserve_head() {
+        use std::cell::{Cell, RefCell};
+        use std::io::ErrorKind;
+        use std::net::TcpListener;
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("repo");
+        seed(&root);
+        git(&root, &["init", "-b", "main"]);
+        git(&root, &["config", "http.proxy", ""]);
+        git(&root, &["add", "--all"]);
+        git(&root, &["commit", "-m", "fixture"]);
+        let head = git(&root, &["rev-parse", "HEAD"]);
+        for verb in ["ls-remote", "fetch", "push"] {
+            // A local TLS peer accepts a connection and never replies. No
+            // authentication or Git protocol exchange is possible.
+            let server = TcpListener::bind("127.0.0.1:0").unwrap();
+            server.set_nonblocking(true).unwrap();
+            let url = format!("https://{}/fixture.git", server.local_addr().unwrap());
+            let peer = RefCell::new(None);
+            let cancelled = Cell::new(false);
+            let start = Instant::now();
+            let check = || {
+                if cancelled.get() {
+                    return Err("revoked".to_owned());
+                }
+                if start.elapsed() > Duration::from_secs(12) {
+                    return Err("no connection".into());
+                }
+                match server.accept() {
+                    Ok((socket, _)) => {
+                        *peer.borrow_mut() = Some(socket);
+                        cancelled.set(true);
+                        Err("revoked".into())
+                    }
+                    Err(e) if e.kind() == ErrorKind::WouldBlock => Ok(()),
+                    Err(e) => Err(e.to_string()),
+                }
+            };
+            let runner = Git {
+                root: root.clone(),
+                cache: temp.path().join("cache"),
+                executable: crate::workspace_git::executable(&root).unwrap(),
+                check: &check,
+            };
+            let mut args = vec![verb, url.as_str()];
+            if verb == "push" {
+                args.push("HEAD:refs/heads/main");
+            }
+            assert_eq!(runner.run(&args, None).unwrap_err(), "revoked", "{verb}");
+            let mut socket = peer.take().expect("connected local Git helper");
+            socket.set_nonblocking(false).unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut buf = [0u8; 4096];
+            loop {
+                match socket.read(&mut buf) {
+                    Ok(0) => break,
+                    Ok(_) => continue,
+                    Err(e)
+                        if matches!(
+                            e.kind(),
+                            ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted
+                        ) =>
+                    {
+                        break
+                    }
+                    Err(e) => panic!("{verb} did not close: {e}"),
+                }
+            }
+            assert_eq!(runner.run(&["status"], None).unwrap_err(), "revoked");
+            assert_eq!(git(&root, &["rev-parse", "HEAD"]), head);
+            assert!(git(&root, &["status", "--porcelain"]).is_empty());
+        }
+    }
+
     #[test]
     fn real_two_device_sync_merge_conflict_and_offline_retry() {
         let temp = tempfile::tempdir().unwrap();
@@ -839,8 +969,13 @@ mod tests {
         execute(&root, &cache, request("claimCloud", None)).unwrap();
         crate::assert_cloud_sync_available(temp.path(), ID).unwrap();
         assert!(execute(&root, &cache, request("configure", Some(temp.path()))).is_err());
-        execute(&root, &cache, request("disable", None)).unwrap();
+        // A stale Git window cannot release the cloud owner's claim.
+        let before = fs::read(cache.join("state.json")).unwrap();
+        assert!(execute(&root, &cache, request("disable", None)).is_err());
+        assert_eq!(fs::read(cache.join("state.json")).unwrap(), before);
+        execute(&root, &cache, request("releaseCloud", None)).unwrap();
         execute(&root, &cache, request("configure", Some(temp.path()))).unwrap();
+        execute(&root, &cache, request("releaseCloud", None)).unwrap();
         assert!(execute(&root, &cache, request("claimCloud", None)).is_err());
         assert!(crate::assert_cloud_sync_available(temp.path(), ID).is_err());
         assert_eq!(
@@ -850,6 +985,12 @@ mod tests {
                 .as_deref(),
             Some("git")
         );
+        let disabled = execute(&root, &cache, request("disable", None)).unwrap();
+        assert!(disabled.backend.is_none());
+        execute(&root, &cache, request("claimCloud", None)).unwrap();
+        let claimed = fs::read(cache.join("state.json")).unwrap();
+        assert!(execute(&root, &cache, request("disable", None)).is_err());
+        assert_eq!(fs::read(cache.join("state.json")).unwrap(), claimed);
     }
     #[test]
     fn refuses_identity_collisions_and_configured_execution() {
@@ -868,6 +1009,7 @@ mod tests {
         let cache = temp.path().join("cache");
         fs::create_dir_all(&cache).unwrap();
         let engine = Git {
+            check: &|| Ok(()),
             root: temp.path().into(),
             executable: crate::workspace_git::executable(temp.path()).unwrap(),
             cache,
@@ -942,6 +1084,7 @@ mod tests {
         git(&root, &["add", "."]);
         git(&root, &["commit", "-m", "seed"]);
         let engine = Git {
+            check: &|| Ok(()),
             root: root.clone(),
             cache,
             executable: crate::workspace_git::executable(&root).unwrap(),

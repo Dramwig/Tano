@@ -354,37 +354,54 @@ mod tests {
         assert_eq!(overridden.tenant, "organizations");
     }
 
+    fn outlook_account() -> super::types::MailAccount {
+        use super::types::MailAccount;
+        MailAccount {
+            id: "22222222-2222-4222-8222-222222222222".into(),
+            provider: "outlook".into(),
+            label: "Outlook".into(),
+            email: "alice@outlook.com".into(),
+            display_name: "Alice".into(),
+            auth_kind: MailAuthKind::Oauth2Microsoft,
+            oauth_client_id: Some("4397e6d7-0c2a-468a-8422-7ba9fe9197b4".into()),
+            oauth_tenant: Some("common".into()),
+            imap_host: "outlook.office365.com".into(),
+            imap_port: 993,
+            imap_tls: TlsMode::Tls,
+            smtp_host: "smtp.office365.com".into(),
+            smtp_port: 587,
+            smtp_tls: TlsMode::Starttls,
+            append_sent: AppendSentPolicy::Never,
+            send_imap_id: false,
+            created_at: 1_764_000_000,
+        }
+    }
+
+    #[test]
+    fn revoked_mail_jobs_stop_before_dns_or_credentials() {
+        let mut account = outlook_account();
+        account.imap_host = "127.0.0.1".into();
+        let creds = super::types::MailCredentials::default();
+        let check = || Err(String::from("revoked"));
+        let imap = &super::imap_client::test_imap(&check, &account, &creds);
+        assert_eq!(imap.as_ref().unwrap_err(), "revoked");
+        let fetched = super::imap_client::fetch_message_raw(&check, &account, &creds, "INBOX", 1);
+        assert_eq!(fetched.unwrap_err(), "revoked");
+        let deleted =
+            super::imap_client::delete_remote_message(&check, &account, &creds, "INBOX", 1);
+        assert_eq!(deleted.unwrap_err(), "revoked");
+    }
+
     #[test]
     fn accounts_registry_persists_atomically_in_app_data() {
         use super::accounts::{get_account, list_accounts, write_accounts_map};
-        use super::types::MailAccount;
         use std::collections::BTreeMap;
 
         let dir = tempdir().expect("tempdir");
-        let account_id = "22222222-2222-4222-8222-222222222222".to_string();
+        let account = outlook_account();
+        let account_id = account.id.clone();
         let mut map = BTreeMap::new();
-        map.insert(
-            account_id.clone(),
-            MailAccount {
-                id: account_id.clone(),
-                provider: "outlook".into(),
-                label: "Outlook".into(),
-                email: "alice@outlook.com".into(),
-                display_name: "Alice".into(),
-                auth_kind: MailAuthKind::Oauth2Microsoft,
-                oauth_client_id: Some("4397e6d7-0c2a-468a-8422-7ba9fe9197b4".into()),
-                oauth_tenant: Some("common".into()),
-                imap_host: "outlook.office365.com".into(),
-                imap_port: 993,
-                imap_tls: TlsMode::Tls,
-                smtp_host: "smtp.office365.com".into(),
-                smtp_port: 587,
-                smtp_tls: TlsMode::Starttls,
-                append_sent: AppendSentPolicy::Never,
-                send_imap_id: false,
-                created_at: 1_764_000_000,
-            },
-        );
+        map.insert(account_id.clone(), account);
 
         // Creating mail-accounts.json from scratch must succeed.
         write_accounts_map(dir.path(), &map).expect("create mail-accounts.json");

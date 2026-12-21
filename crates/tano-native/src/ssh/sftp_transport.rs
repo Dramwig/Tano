@@ -262,10 +262,14 @@ fn spawn_proxy_command(command: &str) -> Result<ProxyChildStream, String> {
     })
 }
 
+type SessionCheck = Arc<dyn Fn() -> Result<(), String> + Send + Sync>;
+
+#[derive(Clone)]
 pub struct SshSftpTransport {
+    check: SessionCheck,
     _target: ResolvedSshTarget,
-    handle: Arc<Handle<ClientHandler>>,
-    _jump_handles: Vec<Handle<ClientHandler>>,
+    handle: ExecConnection,
+    _jump_handles: Arc<Vec<Handle<ClientHandler>>>,
     sftp: Arc<SftpSession>,
     capabilities: RemoteServerCapabilities,
     home: String,
@@ -273,15 +277,42 @@ pub struct SshSftpTransport {
 }
 
 impl SshSftpTransport {
+    #[cfg(test)]
+    pub(super) fn pending_opens(&self) -> Arc<tokio::sync::Semaphore> {
+        self.handle.pending.clone()
+    }
+
+    pub(super) fn begin_close(&self) {
+        self.handle.closed.send_replace(true);
+        self.handle.pending.close();
+    }
+
+    // Sessions share a connection but never each other's activation.
+    pub(super) fn for_session(
+        &self,
+        check: impl Fn() -> Result<(), String> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            check: Arc::new(check),
+            ..self.clone()
+        }
+    }
+
+    fn active(&self) -> Result<(), NativeError> {
+        (self.check)().map_err(NativeError::Message)?;
+        self.handle.connected().map_err(NativeError::Message)
+    }
+
     pub async fn connect(
         target: ResolvedSshTarget,
         options: ConnectOptions,
     ) -> Result<(Self, Duration), String> {
         let started = Instant::now();
         let (handle, jump_handles) = connect_target_boxed(target.clone(), options, 0).await?;
-        let handle = Arc::new(handle);
+        let handle = ExecConnection::new(handle);
 
         let sftp_channel = handle
+            .client
             .channel_open_session()
             .await
             .map_err(|e| format!("无法打开 SFTP 通道：{e}"))?;
@@ -313,7 +344,8 @@ impl SshSftpTransport {
             Self {
                 _target: target,
                 handle,
-                _jump_handles: jump_handles,
+                _jump_handles: Arc::new(jump_handles),
+                check: Arc::new(|| Ok(())),
                 sftp,
                 capabilities,
                 home,
@@ -483,6 +515,7 @@ walk(root, "")
                 stamp: row.t,
             });
         }
+        self.active()?;
         Ok(entries)
     }
 
@@ -496,6 +529,7 @@ walk(root, "")
         let mut visited = 0usize;
         while let Some(prefix) = queue.pop() {
             let dir_path = join_remote_posix(root, &prefix)?;
+            self.active()?;
             let read_dir = self
                 .sftp
                 .read_dir(&dir_path)
@@ -549,6 +583,7 @@ walk(root, "")
                 }
             }
         }
+        self.active()?;
         Ok(entries)
     }
 }
@@ -955,25 +990,130 @@ async fn try_keyboard_interactive_prompt(
     Ok(false)
 }
 
+// Bound only unconfirmed opens, never the number of established channels.
+// Keep the sender out of detached opens so the last connection owner dropping
+// also releases handshakes stalled on an unresponsive peer.
+const MAX_PENDING_OPENS: usize = 8;
+
+#[derive(Clone)]
+struct ExecConnection {
+    client: Arc<Handle<ClientHandler>>,
+    pending: Arc<tokio::sync::Semaphore>,
+    closed: watch::Sender<bool>,
+}
+
+impl ExecConnection {
+    fn connected(&self) -> Result<(), String> {
+        if *self.closed.borrow() {
+            return Err("SSH 连接已关闭".into());
+        }
+        Ok(())
+    }
+
+    fn new(client: Handle<ClientHandler>) -> Self {
+        Self {
+            client: Arc::new(client),
+            pending: Arc::new(tokio::sync::Semaphore::new(MAX_PENDING_OPENS)),
+            closed: watch::channel(false).0,
+        }
+    }
+}
+
+// Dropping an exec future (including a caller timeout) must not leave the
+// command channel running until the entire shared connection is retired.
+struct ExecChannel(Option<russh::Channel<client::Msg>>);
+
+impl ExecChannel {
+    // Once SSH_MSG_CHANNEL_OPEN has gone out, cancelling russh's open future
+    // loses the only receiver for the confirmation. Keep just the handshake
+    // alive. No command or input is ever passed to the detached task.
+    async fn open(
+        handle: &ExecConnection,
+        check: Option<&SessionCheck>,
+    ) -> Result<Self, NativeError> {
+        let permit = handle
+            .pending
+            .clone()
+            .acquire_owned()
+            .await
+            .map_err(|_| NativeError::Message("SSH 连接已关闭".into()))?;
+        let mut closed = handle.closed.subscribe();
+        let client = handle.client.clone();
+        let (send, receive) = tokio::sync::oneshot::channel();
+        let check = check.cloned();
+        tokio::spawn(async move {
+            let _permit = permit;
+            if send.is_closed() || *closed.borrow() {
+                return;
+            }
+            let result = async {
+                if let Some(check) = check {
+                    check().map_err(NativeError::Message)?;
+                }
+                let channel = tokio::select! {
+                    biased;
+                    _ = closed.changed() => return Err(NativeError::Message("SSH 连接已关闭".into())),
+                    result = client.channel_open_session() => result
+                        .map_err(|e| NativeError::Message(format!("无法打开 SSH 执行通道：{e}")))?,
+                };
+                Ok(Self(Some(channel)))
+            }
+            .await;
+            // A discarded receiver drops the guard and closes a late channel.
+            let _ = send.send(result);
+        });
+        receive
+            .await
+            .map_err(|_| NativeError::Message("SSH 通道初始化中断".into()))?
+    }
+}
+
+impl Drop for ExecChannel {
+    fn drop(&mut self) {
+        if let (Some(channel), Ok(runtime)) = (self.0.take(), tokio::runtime::Handle::try_current())
+        {
+            runtime.spawn(async move {
+                let _ = tokio::time::timeout(Duration::from_secs(1), channel.close()).await;
+            });
+        }
+    }
+}
+
+async fn leased_exec<T>(
+    check: impl Fn() -> Result<(), String>,
+    work: impl std::future::Future<Output = Result<T, NativeError>>,
+) -> Result<T, NativeError> {
+    crate::activation::while_active(check, async { Ok(work.await) })
+        .await
+        .map_err(NativeError::Message)?
+}
+
 async fn exec_on_handle(
-    handle: &Handle<ClientHandler>,
+    check: Option<&SessionCheck>,
+    handle: &ExecConnection,
     command: &str,
     stdin: Option<&[u8]>,
     stdout_limit: usize,
     stderr_limit: usize,
     timeout: Duration,
 ) -> Result<RemoteExecOutput, NativeError> {
+    let active = || {
+        if let Some(check) = check {
+            check()?;
+        }
+        handle.connected()
+    };
     let work = async {
-        let mut channel = handle
-            .channel_open_session()
-            .await
-            .map_err(|e| NativeError::Message(format!("无法打开 SSH 执行通道：{e}")))?;
+        let mut guard = ExecChannel::open(handle, check).await?;
+        let channel = guard.0.as_mut().unwrap();
+        active().map_err(NativeError::Message)?;
         channel
             .exec(true, command)
             .await
             .map_err(|e| NativeError::Message(format!("无法执行远端命令：{e}")))?;
         if let Some(input) = stdin {
             if !input.is_empty() {
+                active().map_err(NativeError::Message)?;
                 channel
                     .data(input)
                     .await
@@ -991,7 +1131,6 @@ async fn exec_on_handle(
             match msg {
                 ChannelMsg::Data { data } => {
                     if stdout.len() + data.len() > stdout_limit {
-                        let _ = channel.close().await;
                         return Err(NativeError::SizeLimit("远端命令输出超过大小限制"));
                     }
                     stdout.extend_from_slice(&data);
@@ -1008,19 +1147,21 @@ async fn exec_on_handle(
                 _ => {}
             }
         }
+        guard.0.take();
         Ok(RemoteExecOutput {
             exit_code,
             stdout,
             stderr,
         })
     };
-    tokio::time::timeout(timeout, work)
+    let checked = leased_exec(active, work);
+    tokio::time::timeout(timeout, checked)
         .await
         .map_err(|_| NativeError::Message("远端 SSH 命令执行超时".into()))?
 }
 
 async fn probe_remote(
-    handle: &Handle<ClientHandler>,
+    handle: &ExecConnection,
 ) -> (RemoteServerCapabilities, Option<String>, Option<String>) {
     let script = concat!(
         "sh -c '",
@@ -1038,6 +1179,7 @@ async fn probe_remote(
         "'"
     );
     let Ok(out) = exec_on_handle(
+        None,
         handle,
         script,
         None,
@@ -1140,6 +1282,7 @@ impl RemoteTransport for SshSftpTransport {
     }
 
     async fn health_check(&self) -> Result<Duration, NativeError> {
+        self.active()?;
         let started = Instant::now();
         self.sftp
             .symlink_metadata(&self.home)
@@ -1149,6 +1292,7 @@ impl RemoteTransport for SshSftpTransport {
     }
 
     async fn canonicalize_dir(&self, remote_path: &str) -> Result<String, NativeError> {
+        self.active()?;
         let expanded = if remote_path == "~" {
             self.home.clone()
         } else if let Some(rest) = remote_path.strip_prefix("~/") {
@@ -1174,6 +1318,7 @@ impl RemoteTransport for SshSftpTransport {
     }
 
     async fn home_dir(&self) -> Result<String, NativeError> {
+        self.active()?;
         Ok(self.home.clone())
     }
 
@@ -1182,6 +1327,7 @@ impl RemoteTransport for SshSftpTransport {
         remote_path: &str,
         include_hidden: bool,
     ) -> Result<Vec<RemoteDirEntry>, NativeError> {
+        self.active()?;
         let dir = self.canonicalize_dir(remote_path).await?;
         let read_dir = self
             .sftp
@@ -1229,10 +1375,12 @@ impl RemoteTransport for SshSftpTransport {
                 .cmp(&a_dir)
                 .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
         });
+        self.active()?;
         Ok(entries)
     }
 
     async fn lstat(&self, remote_path: &str) -> Result<Option<RemoteStat>, NativeError> {
+        self.active()?;
         match self.sftp.symlink_metadata(remote_path).await {
             Ok(attrs) => Ok(Some(attrs_to_stat(&attrs))),
             Err(russh_sftp::client::error::Error::Status(status))
@@ -1249,9 +1397,12 @@ impl RemoteTransport for SshSftpTransport {
         root: &str,
         limit: usize,
     ) -> Result<Vec<RemoteScannedEntry>, NativeError> {
+        self.active()?;
         let root = normalize_remote_posix_path(root)?;
         if self.capabilities.fast_scan {
-            match self.scan_tree_python(&root, limit).await {
+            let result = self.scan_tree_python(&root, limit).await;
+            self.active()?;
+            match result {
                 Ok(entries) => return Ok(entries),
                 Err(NativeError::SizeLimit(msg)) => return Err(NativeError::SizeLimit(msg)),
                 Err(_) => {
@@ -1267,6 +1418,7 @@ impl RemoteTransport for SshSftpTransport {
         root: &str,
         relative_paths: &[String],
     ) -> Result<HashMap<String, String>, NativeError> {
+        self.active()?;
         if relative_paths.is_empty() {
             return Ok(HashMap::new());
         }
@@ -1325,11 +1477,13 @@ for line in sys.stdin:
                             }
                         }
                     }
+                    self.active()?;
                     return Ok(map);
                 }
             }
         }
 
+        self.active()?;
         // Pure SFTP fallback (bounded sequential/chunked read)
         let mut map = HashMap::with_capacity(relative_paths.len());
         for rel in relative_paths {
@@ -1338,6 +1492,7 @@ for line in sys.stdin:
                 map.insert(rel.clone(), storage::hash(&bytes));
             }
         }
+        self.active()?;
         Ok(map)
     }
 
@@ -1346,6 +1501,7 @@ for line in sys.stdin:
         remote_path: &str,
         max_bytes: u64,
     ) -> Result<(Vec<u8>, RemoteStat), NativeError> {
+        self.active()?;
         let path = normalize_remote_posix_path(remote_path)?;
         let stat = self
             .lstat(&path)
@@ -1362,6 +1518,7 @@ for line in sys.stdin:
         if stat.size > max_bytes {
             return Err(NativeError::SizeLimit("远端文件超过允许的大小限制"));
         }
+        self.active()?;
         let mut file = self
             .sftp
             .open(&path)
@@ -1370,6 +1527,10 @@ for line in sys.stdin:
         let mut bytes = Vec::with_capacity(stat.size.min(1024 * 1024) as usize);
         let mut chunk = vec![0u8; 64 * 1024];
         loop {
+            if let Err(error) = self.active() {
+                let _ = file.close().await;
+                return Err(error);
+            }
             let n = file
                 .read(&mut chunk)
                 .await
@@ -1384,6 +1545,7 @@ for line in sys.stdin:
             bytes.extend_from_slice(&chunk[..n]);
         }
         let _ = file.close().await;
+        self.active()?;
         Ok((bytes, stat))
     }
 
@@ -1394,6 +1556,7 @@ for line in sys.stdin:
         bytes: &[u8],
         expected_hash: Option<&str>,
     ) -> Result<RemoteWriteCheckOutcome, NativeError> {
+        self.active()?;
         storage::validate_relative_path(relative, is_workspace_data_path(relative))
             .map_err(NativeError::Message)?;
         let target = self.check_no_symlink_components(root, relative).await?;
@@ -1441,6 +1604,7 @@ for line in sys.stdin:
         if let Some(mode) = preserve_mode {
             attrs.permissions = Some(mode & 0o777);
         }
+        self.active()?;
         let mut file = self
             .sftp
             .open_with_flags_and_attributes(
@@ -1450,6 +1614,11 @@ for line in sys.stdin:
             )
             .await
             .map_err(|e| map_sftp_err("无法创建远端临时文件", e))?;
+        if let Err(err) = self.active() {
+            let _ = file.close().await;
+            let _ = self.sftp.remove_file(&tmp_path).await;
+            return Err(err);
+        }
         if let Err(err) = file.write_all(bytes).await {
             let _ = file.close().await;
             let _ = self.sftp.remove_file(&tmp_path).await;
@@ -1462,78 +1631,96 @@ for line in sys.stdin:
         }
 
         // Re-verify base hash right before atomic commit to shrink race window.
-        if let Some(expected) = expected_hash {
-            match self.lstat(&target).await? {
-                None => {
-                    let _ = self.sftp.remove_file(&tmp_path).await;
-                    return Ok(RemoteWriteCheckOutcome::Missing);
+        let verified = async {
+            if let Some(expected) = expected_hash {
+                match self.lstat(&target).await? {
+                    None => {
+                        return Ok(Some(RemoteWriteCheckOutcome::Missing));
+                    }
+                    Some(stat) if stat.is_symlink || !stat.is_file => {
+                        return Err(NativeError::SymlinkEscape("目标在写入期间已变为符号链接"));
+                    }
+                    Some(_) => {
+                        let (latest_bytes, latest_stat) =
+                            self.read_bytes(&target, MAX_READ_BYTES).await?;
+                        let latest_hash = storage::hash(&latest_bytes);
+                        if latest_hash != expected {
+                            return Ok(Some(RemoteWriteCheckOutcome::Conflict {
+                                current_bytes: latest_bytes,
+                                current_hash: latest_hash,
+                                modified_ms: latest_stat.modified_ms,
+                            }));
+                        }
+                    }
                 }
-                Some(stat) if stat.is_symlink || !stat.is_file => {
-                    let _ = self.sftp.remove_file(&tmp_path).await;
-                    return Err(NativeError::SymlinkEscape("目标在写入期间已变为符号链接"));
+            }
+
+            Ok(None)
+        }
+        .await;
+        match verified {
+            Ok(None) => {}
+            Ok(Some(outcome)) => {
+                let _ = self.sftp.remove_file(&tmp_path).await;
+                return Ok(outcome);
+            }
+            Err(error) => {
+                let _ = self.sftp.remove_file(&tmp_path).await;
+                return Err(error);
+            }
+        }
+
+        // Once backup rename begins, complete or restore even after revocation.
+        let commit_res = async {
+            self.active()?;
+            if expected_hash.is_none() {
+                // SFTP v3 rename fails if destination exists (atomic noclobber create).
+                self.sftp
+                    .rename(&tmp_path, &target)
+                    .await
+                    .map_err(|e| map_sftp_err("原子创建远端文件失败", e))
+            } else if self.capabilities.shell {
+                // Atomic POSIX rename(2) via `mv -f`.
+                let cmd = format!(
+                    "mv -f -- {} {}",
+                    shell_single_quote(&tmp_path)?,
+                    shell_single_quote(&target)?
+                );
+                let out = self
+                    .exec_bounded(&cmd, None, 4096, 8192, Duration::from_secs(15))
+                    .await?;
+                if out.exit_code == 0 {
+                    Ok(())
+                } else {
+                    Err(NativeError::Message(format!(
+                        "替换远端文件失败：{}",
+                        String::from_utf8_lossy(&out.stderr).trim()
+                    )))
                 }
-                Some(_) => {
-                    let (latest_bytes, latest_stat) =
-                        self.read_bytes(&target, MAX_READ_BYTES).await?;
-                    let latest_hash = storage::hash(&latest_bytes);
-                    if latest_hash != expected {
-                        let _ = self.sftp.remove_file(&tmp_path).await;
-                        return Ok(RemoteWriteCheckOutcome::Conflict {
-                            current_bytes: latest_bytes,
-                            current_hash: latest_hash,
-                            modified_ms: latest_stat.modified_ms,
-                        });
+            } else {
+                // SFTP-only server fallback: rename existing to backup, move tmp in place, remove backup.
+                let backup_path = if parent == "/" {
+                    format!("/.tano-bak-{}.tmp", uuid::Uuid::new_v4())
+                } else {
+                    format!("{parent}/.tano-bak-{}.tmp", uuid::Uuid::new_v4())
+                };
+                self.sftp
+                    .rename(&target, &backup_path)
+                    .await
+                    .map_err(|e| map_sftp_err("无法暂存远端旧文件", e))?;
+                match self.sftp.rename(&tmp_path, &target).await {
+                    Ok(()) => {
+                        let _ = self.sftp.remove_file(&backup_path).await;
+                        Ok(())
+                    }
+                    Err(err) => {
+                        let _ = self.sftp.rename(&backup_path, &target).await;
+                        Err(map_sftp_err("替换远端文件失败", err))
                     }
                 }
             }
         }
-
-        let commit_res = if expected_hash.is_none() {
-            // SFTP v3 rename fails if destination exists (atomic noclobber create).
-            self.sftp
-                .rename(&tmp_path, &target)
-                .await
-                .map_err(|e| map_sftp_err("原子创建远端文件失败", e))
-        } else if self.capabilities.shell {
-            // Atomic POSIX rename(2) via `mv -f`.
-            let cmd = format!(
-                "mv -f -- {} {}",
-                shell_single_quote(&tmp_path)?,
-                shell_single_quote(&target)?
-            );
-            let out = self
-                .exec_bounded(&cmd, None, 4096, 8192, Duration::from_secs(15))
-                .await?;
-            if out.exit_code == 0 {
-                Ok(())
-            } else {
-                Err(NativeError::Message(format!(
-                    "替换远端文件失败：{}",
-                    String::from_utf8_lossy(&out.stderr).trim()
-                )))
-            }
-        } else {
-            // SFTP-only server fallback: rename existing to backup, move tmp in place, remove backup.
-            let backup_path = if parent == "/" {
-                format!("/.tano-bak-{}.tmp", uuid::Uuid::new_v4())
-            } else {
-                format!("{parent}/.tano-bak-{}.tmp", uuid::Uuid::new_v4())
-            };
-            self.sftp
-                .rename(&target, &backup_path)
-                .await
-                .map_err(|e| map_sftp_err("无法暂存远端旧文件", e))?;
-            match self.sftp.rename(&tmp_path, &target).await {
-                Ok(()) => {
-                    let _ = self.sftp.remove_file(&backup_path).await;
-                    Ok(())
-                }
-                Err(err) => {
-                    let _ = self.sftp.rename(&backup_path, &target).await;
-                    Err(map_sftp_err("替换远端文件失败", err))
-                }
-            }
-        };
+        .await;
 
         if let Err(err) = commit_res {
             let _ = self.sftp.remove_file(&tmp_path).await;
@@ -1542,9 +1729,13 @@ for line in sys.stdin:
 
         let updated = self
             .lstat(&target)
-            .await?
-            .map(|s| s.modified_ms)
-            .unwrap_or(0);
+            .await
+            .ok()
+            .flatten()
+            .ok_or_else(|| {
+                NativeError::Message("远端写入已提交，无法核实最新状态，请重新读取后再操作".into())
+            })?
+            .modified_ms;
         Ok(RemoteWriteCheckOutcome::Saved {
             modified_ms: updated,
         })
@@ -1555,6 +1746,7 @@ for line in sys.stdin:
         remote_path: &str,
         bytes: &[u8],
     ) -> Result<RemoteStat, NativeError> {
+        self.active()?;
         let target = normalize_remote_posix_path(remote_path)?;
         let parent = target
             .rsplit_once('/')
@@ -1566,6 +1758,7 @@ for line in sys.stdin:
         } else {
             format!("{parent}/{tmp_name}")
         };
+        self.active()?;
         let mut file = self
             .sftp
             .open_with_flags(
@@ -1574,62 +1767,75 @@ for line in sys.stdin:
             )
             .await
             .map_err(|e| map_sftp_err("无法创建远端临时文件", e))?;
+        if let Err(err) = self.active() {
+            let _ = file.close().await;
+            let _ = self.sftp.remove_file(&tmp_path).await;
+            return Err(err);
+        }
         if let Err(err) = file.write_all(bytes).await {
             let _ = file.close().await;
             let _ = self.sftp.remove_file(&tmp_path).await;
             return Err(NativeError::Message(format!("写入远端文件失败：{err}")));
         }
         let _ = file.flush().await;
-        file.close()
-            .await
-            .map_err(|e| NativeError::Message(format!("关闭远端文件失败：{e}")))?;
+        if let Err(e) = file.close().await {
+            let _ = self.sftp.remove_file(&tmp_path).await;
+            return Err(NativeError::Message(format!("关闭远端文件失败：{e}")));
+        }
 
-        let replaced = if self.capabilities.shell {
-            let cmd = format!(
-                "mv -f -- {} {}",
-                shell_single_quote(&tmp_path)?,
-                shell_single_quote(&target)?
-            );
-            let out = self
-                .exec_bounded(&cmd, None, 4096, 8192, Duration::from_secs(15))
-                .await?;
-            if out.exit_code == 0 {
-                Ok(())
+        // Once backup rename begins, complete or restore even after revocation.
+        let replaced = async {
+            self.active()?;
+            if self.capabilities.shell {
+                let cmd = format!(
+                    "mv -f -- {} {}",
+                    shell_single_quote(&tmp_path)?,
+                    shell_single_quote(&target)?
+                );
+                let out = self
+                    .exec_bounded(&cmd, None, 4096, 8192, Duration::from_secs(15))
+                    .await?;
+                if out.exit_code == 0 {
+                    Ok(())
+                } else {
+                    Err(NativeError::Message(format!(
+                        "原子替换远端文件失败：{}",
+                        String::from_utf8_lossy(&out.stderr).trim()
+                    )))
+                }
             } else {
-                Err(NativeError::Message(format!(
-                    "原子替换远端文件失败：{}",
-                    String::from_utf8_lossy(&out.stderr).trim()
-                )))
-            }
-        } else {
-            match self.sftp.rename(&tmp_path, &target).await {
-                Ok(()) => Ok(()),
-                Err(_) => {
-                    let backup = format!("{tmp_path}.bak");
-                    let _ = self.sftp.rename(&target, &backup).await;
-                    match self.sftp.rename(&tmp_path, &target).await {
-                        Ok(()) => {
-                            let _ = self.sftp.remove_file(&backup).await;
-                            Ok(())
-                        }
-                        Err(e) => {
-                            let _ = self.sftp.rename(&backup, &target).await;
-                            Err(map_sftp_err("替换远端文件失败", e))
+                match self.sftp.rename(&tmp_path, &target).await {
+                    Ok(()) => Ok(()),
+                    Err(_) => {
+                        self.active()?;
+                        let backup = format!("{tmp_path}.bak");
+                        let _ = self.sftp.rename(&target, &backup).await;
+                        match self.sftp.rename(&tmp_path, &target).await {
+                            Ok(()) => {
+                                let _ = self.sftp.remove_file(&backup).await;
+                                Ok(())
+                            }
+                            Err(e) => {
+                                let _ = self.sftp.rename(&backup, &target).await;
+                                Err(map_sftp_err("替换远端文件失败", e))
+                            }
                         }
                     }
                 }
             }
-        };
+        }
+        .await;
         if let Err(err) = replaced {
             let _ = self.sftp.remove_file(&tmp_path).await;
             return Err(err);
         }
-        self.lstat(&target)
-            .await?
-            .ok_or(NativeError::NotFound("远端文件写入后无法读取状态"))
+        self.lstat(&target).await.ok().flatten().ok_or_else(|| {
+            NativeError::Message("远端替换已提交，无法核实最新状态，请重新读取后再操作".into())
+        })
     }
 
     async fn mkdir(&self, remote_path: &str) -> Result<(), NativeError> {
+        self.active()?;
         let path = normalize_remote_posix_path(remote_path)?;
         self.sftp
             .create_dir(&path)
@@ -1638,6 +1844,7 @@ for line in sys.stdin:
     }
 
     async fn mkdir_all(&self, remote_path: &str) -> Result<(), NativeError> {
+        self.active()?;
         let path = normalize_remote_posix_path(remote_path)?;
         if path == "/" {
             return Ok(());
@@ -1655,6 +1862,7 @@ for line in sys.stdin:
                     return Err(NativeError::InvalidPath("远端父路径不是文件夹"));
                 }
                 None => {
+                    self.active()?;
                     self.sftp
                         .create_dir(&current)
                         .await
@@ -1666,6 +1874,7 @@ for line in sys.stdin:
     }
 
     async fn rmdir(&self, remote_path: &str) -> Result<(), NativeError> {
+        self.active()?;
         let path = normalize_remote_posix_path(remote_path)?;
         self.sftp
             .remove_dir(&path)
@@ -1674,11 +1883,13 @@ for line in sys.stdin:
     }
 
     async fn rename_noclobber(&self, from: &str, to: &str) -> Result<(), NativeError> {
+        self.active()?;
         let from = normalize_remote_posix_path(from)?;
         let to = normalize_remote_posix_path(to)?;
         if self.lstat(&to).await?.is_some() {
             return Err(NativeError::AlreadyExists("目标名称已经存在"));
         }
+        self.active()?;
         self.sftp
             .rename(&from, &to)
             .await
@@ -1686,6 +1897,7 @@ for line in sys.stdin:
     }
 
     async fn remove_file(&self, remote_path: &str) -> Result<(), NativeError> {
+        self.active()?;
         let path = normalize_remote_posix_path(remote_path)?;
         self.sftp
             .remove_file(&path)
@@ -1694,6 +1906,7 @@ for line in sys.stdin:
     }
 
     async fn remove_dir_recursive(&self, remote_path: &str) -> Result<(), NativeError> {
+        self.active()?;
         let root = normalize_remote_posix_path(remote_path)?;
         if root == "/" {
             return Err(NativeError::InvalidPath("拒绝删除根目录"));
@@ -1701,6 +1914,7 @@ for line in sys.stdin:
         let mut stack = vec![(root, false)];
         let mut visited = HashSet::new();
         while let Some((dir, expanded)) = stack.pop() {
+            self.active()?;
             if expanded {
                 self.sftp
                     .remove_dir(&dir)
@@ -1727,6 +1941,7 @@ for line in sys.stdin:
                 if stat.is_dir && !stat.is_symlink {
                     stack.push((child, false));
                 } else {
+                    self.active()?;
                     self.sftp
                         .remove_file(&child)
                         .await
@@ -1745,12 +1960,14 @@ for line in sys.stdin:
         stderr_limit: usize,
         timeout: Duration,
     ) -> Result<RemoteExecOutput, NativeError> {
+        self.active()?;
         if !self.capabilities.shell {
             return Err(NativeError::PlatformUnavailable(
                 "当前远端服务器仅支持 SFTP，不支持远端 Shell 命令",
             ));
         }
         exec_on_handle(
+            Some(&self.check),
             &self.handle,
             command,
             stdin,
@@ -1766,85 +1983,87 @@ for line in sys.stdin:
         command: &str,
         stdin_payload: Vec<u8>,
         max_bytes: usize,
-        mut cancel: watch::Receiver<bool>,
+        cancel: watch::Receiver<bool>,
         on_line: Box<dyn Fn(Vec<u8>) -> Result<(), String> + Send>,
     ) -> Result<(i32, Vec<u8>, Vec<u8>), NativeError> {
+        self.active()?;
         if !self.capabilities.shell {
             return Err(NativeError::PlatformUnavailable(
                 "当前远端服务器不支持执行远端 CLI",
             ));
         }
-        let mut channel = self
-            .handle
-            .channel_open_session()
-            .await
-            .map_err(|e| NativeError::Message(format!("无法打开 SSH 流通道：{e}")))?;
-        channel
-            .exec(true, command)
-            .await
-            .map_err(|e| NativeError::Message(format!("无法启动远端 CLI：{e}")))?;
-        if !stdin_payload.is_empty() {
+        let check = || {
+            (self.check)()?;
+            self.handle.connected()?;
+            if cancel.has_changed().is_err() || *cancel.borrow() {
+                return Err("已停止远端生成".into());
+            }
+            Ok(())
+        };
+        leased_exec(check, async move {
+            let mut guard = ExecChannel::open(&self.handle, Some(&self.check)).await?;
+            let channel = guard.0.as_mut().unwrap();
+            check().map_err(NativeError::Message)?;
             channel
-                .data(&stdin_payload[..])
+                .exec(true, command)
                 .await
-                .map_err(|e| NativeError::Message(format!("发送远端 CLI 输入失败：{e}")))?;
-        }
-        channel
-            .eof()
-            .await
-            .map_err(|e| NativeError::Message(format!("关闭远端 CLI 输入失败：{e}")))?;
+                .map_err(|e| NativeError::Message(format!("无法启动远端 CLI：{e}")))?;
+            check().map_err(NativeError::Message)?;
+            if !stdin_payload.is_empty() {
+                channel
+                    .data(&stdin_payload[..])
+                    .await
+                    .map_err(|e| NativeError::Message(format!("发送远端 CLI 输入失败：{e}")))?;
+            }
+            channel
+                .eof()
+                .await
+                .map_err(|e| NativeError::Message(format!("关闭远端 CLI 输入失败：{e}")))?;
 
-        let mut stdout = Vec::new();
-        let mut stderr = Vec::new();
-        let mut pending_line = Vec::new();
-        let mut exit_code = -1;
+            let mut stdout = Vec::new();
+            let mut stderr = Vec::new();
+            let mut pending_line = Vec::new();
+            let mut exit_code = -1;
 
-        loop {
-            tokio::select! {
-                _ = cancel.changed() => {
-                    if *cancel.borrow() {
-                        let _ = channel.close().await;
-                        return Err(NativeError::Message("已停止远端生成".into()));
+            while let Some(msg) = channel.wait().await {
+                check().map_err(NativeError::Message)?;
+                match msg {
+                    ChannelMsg::Data { data } => {
+                        if stdout.len() + data.len() > max_bytes {
+                            return Err(NativeError::SizeLimit("远端 CLI 输出超过大小限制"));
+                        }
+                        stdout.extend_from_slice(&data);
+                        pending_line.extend_from_slice(&data);
+                        while let Some(pos) = pending_line.iter().position(|&b| b == b'\n') {
+                            let line: Vec<u8> = pending_line.drain(..=pos).collect();
+                            check().map_err(NativeError::Message)?;
+                            if let Err(err) = on_line(line) {
+                                return Err(NativeError::Message(err));
+                            }
+                        }
                     }
-                }
-                msg = channel.wait() => {
-                    let Some(msg) = msg else { break; };
-                    match msg {
-                        ChannelMsg::Data { data } => {
-                            if stdout.len() + data.len() > max_bytes {
-                                let _ = channel.close().await;
-                                return Err(NativeError::SizeLimit("远端 CLI 输出超过大小限制"));
-                            }
-                            stdout.extend_from_slice(&data);
-                            pending_line.extend_from_slice(&data);
-                            while let Some(pos) = pending_line.iter().position(|&b| b == b'\n') {
-                                let line: Vec<u8> = pending_line.drain(..=pos).collect();
-                                if let Err(err) = on_line(line) {
-                                    let _ = channel.close().await;
-                                    return Err(NativeError::Message(err));
-                                }
-                            }
+                    ChannelMsg::ExtendedData { data, ext } if ext == 1 => {
+                        if stderr.len() + data.len() <= 256 * 1024 {
+                            stderr.extend_from_slice(&data);
                         }
-                        ChannelMsg::ExtendedData { data, ext } if ext == 1 => {
-                            if stderr.len() + data.len() <= 256 * 1024 {
-                                stderr.extend_from_slice(&data);
-                            }
-                        }
-                        ChannelMsg::ExitStatus { exit_status } => {
-                            exit_code = exit_status as i32;
-                        }
-                        ChannelMsg::Close => break,
-                        _ => {}
                     }
+                    ChannelMsg::ExitStatus { exit_status } => {
+                        exit_code = exit_status as i32;
+                    }
+                    ChannelMsg::Close => break,
+                    _ => {}
                 }
             }
-        }
-        if !pending_line.is_empty() {
-            if let Err(err) = on_line(pending_line) {
-                return Err(NativeError::Message(err));
+            guard.0.take();
+            check().map_err(NativeError::Message)?;
+            if !pending_line.is_empty() {
+                if let Err(err) = on_line(pending_line) {
+                    return Err(NativeError::Message(err));
+                }
             }
-        }
-        Ok((exit_code, stdout, stderr))
+            Ok((exit_code, stdout, stderr))
+        })
+        .await
     }
 
     async fn start_watch(
@@ -1853,17 +2072,31 @@ for line in sys.stdin:
         poll_interval: Duration,
         tx: mpsc::Sender<RemoteWatchEvent>,
     ) -> Result<RemoteWatchHandle, NativeError> {
+        self.active()?;
         let root = normalize_remote_posix_path(root)?;
-        let (cancel_tx, mut cancel_rx) = watch::channel(false);
+        let (cancel_tx, cancel_rx) = watch::channel(false);
         let handle = self.handle.clone();
         let sftp = self.sftp.clone();
         let use_inotify = self.capabilities.inotify && self.capabilities.shell;
         let use_python = self.capabilities.fast_scan && self.capabilities.shell;
         let interval = poll_interval.clamp(Duration::from_secs(2), Duration::from_secs(60));
 
+        let check = self.check.clone();
         tokio::spawn(async move {
-            if use_inotify {
-                if let Ok(quoted_root) = shell_single_quote(&root) {
+            let watching = || {
+                check()?;
+                if *handle.closed.borrow()
+                    || cancel_rx.has_changed().is_err()
+                    || *cancel_rx.borrow()
+                {
+                    return Err("监听已停止".into());
+                }
+                Ok(())
+            };
+            // Guard every await, including queue backpressure and fingerprint I/O.
+            let _ = crate::activation::while_active(watching, async {
+                if use_inotify {
+                    if let Ok(quoted_root) = shell_single_quote(&root) {
                     let cmd = format!(
                         "if command -v inotifywait >/dev/null 2>&1; then \
                          inotifywait -m -r -q -e modify,create,delete,move,attrib \
@@ -1871,82 +2104,64 @@ for line in sys.stdin:
                          elif command -v fswatch >/dev/null 2>&1; then \
                          fswatch -r --exclude '/(\\.git|node_modules|target|dist)(/|$)' {quoted_root}; fi"
                     );
-                    if let Ok(mut channel) = handle.channel_open_session().await {
-                        if channel.exec(true, cmd).await.is_ok() {
-                            let mut last_emit = Instant::now() - Duration::from_secs(1);
-                            loop {
-                                tokio::select! {
-                                    _ = cancel_rx.changed() => {
-                                        if *cancel_rx.borrow() {
-                                            let _ = channel.close().await;
-                                            return;
+                        if let Ok(mut guard) = ExecChannel::open(&handle, Some(&check)).await {
+                            watching()?;
+                            let channel = guard.0.as_mut().unwrap();
+                            if channel.exec(true, cmd).await.is_ok() {
+                                let mut last_emit = Instant::now() - Duration::from_secs(1);
+                                while let Some(msg) = channel.wait().await {
+                                    match msg {
+                                        ChannelMsg::Data { data } if !data.is_empty() && last_emit.elapsed() >= Duration::from_millis(250) => {
+                                            watching()?;
+                                            last_emit = Instant::now();
+                                            if tx.send(RemoteWatchEvent::Changed).await.is_err() { return Ok(()); }
                                         }
-                                    }
-                                    msg = channel.wait() => {
-                                        match msg {
-                                            Some(ChannelMsg::Data { data }) if !data.is_empty() => {
-                                                if last_emit.elapsed() >= Duration::from_millis(250) {
-                                                    last_emit = Instant::now();
-                                                    if tx.send(RemoteWatchEvent::Changed).await.is_err() {
-                                                        let _ = channel.close().await;
-                                                        return;
-                                                    }
-                                                }
-                                            }
-                                            None | Some(ChannelMsg::Close) => break,
-                                            _ => {}
-                                        }
+                                        ChannelMsg::Close => break,
+                                        _ => {}
                                     }
                                 }
+                                guard.0.take();
                             }
                         }
                     }
                 }
-            }
 
-            // Adaptive lightweight fingerprint polling fallback.
-            let mut last_fingerprint: Option<String> = None;
-            loop {
-                tokio::select! {
-                    _ = cancel_rx.changed() => {
-                        if *cancel_rx.borrow() {
-                            return;
+                let mut last_fingerprint = None;
+                loop {
+                    tokio::time::sleep(interval).await;
+                    let next = compute_light_fingerprint(&check, &handle, &sftp, &root, use_python).await;
+                    watching()?;
+                    let event = match next {
+                        Ok(fp) => {
+                            let changed = last_fingerprint.as_ref().is_some_and(|prev| prev != &fp);
+                            last_fingerprint = Some(fp);
+                            if !changed { continue; }
+                            RemoteWatchEvent::Changed
                         }
-                    }
-                    _ = tokio::time::sleep(interval) => {
-                        let next = compute_light_fingerprint(&handle, &sftp, &root, use_python).await;
-                        match next {
-                            Ok(fp) => {
-                                if let Some(prev) = &last_fingerprint {
-                                    if prev != &fp {
-                                        let _ = tx.send(RemoteWatchEvent::Changed).await;
-                                    }
-                                }
-                                last_fingerprint = Some(fp);
-                            }
-                            Err(err) => {
-                                let _ = tx.send(RemoteWatchEvent::Error(err)).await;
-                            }
-                        }
-                    }
+                        Err(err) => RemoteWatchEvent::Error(err),
+                    };
+                    if tx.send(event).await.is_err() { return Ok(()); }
                 }
-            }
+            }).await;
         });
 
         Ok(RemoteWatchHandle::new(cancel_tx))
     }
 
     async fn close(&self) {
+        self.begin_close();
         let _ = self.sftp.close().await;
         let _ = self
             .handle
+            .client
             .disconnect(Disconnect::ByApplication, "Tano disconnected", "en")
             .await;
     }
 }
 
 async fn compute_light_fingerprint(
-    handle: &Handle<ClientHandler>,
+    check: &SessionCheck,
+    handle: &ExecConnection,
     sftp: &SftpSession,
     root: &str,
     use_python: bool,
@@ -1978,8 +2193,16 @@ print(h.hexdigest())
             shell_single_quote(script).map_err(|e| e.to_string())?,
             shell_single_quote(root).map_err(|e| e.to_string())?
         );
-        if let Ok(out) =
-            exec_on_handle(handle, &cmd, None, 4096, 4096, Duration::from_secs(10)).await
+        if let Ok(out) = exec_on_handle(
+            Some(check),
+            handle,
+            &cmd,
+            None,
+            4096,
+            4096,
+            Duration::from_secs(10),
+        )
+        .await
         {
             if out.exit_code == 0 {
                 return Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned());
@@ -1989,6 +2212,7 @@ print(h.hexdigest())
     // Pure SFTP top-level + .tano mtime summary fallback
     let mut parts = Vec::new();
     for dir in [root.to_owned(), format!("{root}/.tano")] {
+        check()?;
         if let Ok(entries) = sftp.read_dir(&dir).await {
             for entry in entries {
                 let name = entry.file_name();

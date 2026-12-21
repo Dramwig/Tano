@@ -379,7 +379,7 @@ async fn output(mut command: Command, stopped: &AtomicBool) -> Result<Vec<u8>, S
         .spawn()
         .map_err(|_| "无法启动 Git 查询，请检查 Git 安装")?;
     #[cfg(windows)]
-    let tree = match crate::assistant_cli::ProcessTree::attach(child.id().ok_or("Git 查询已退出")?)
+    let tree = match crate::process_tree::ProcessTree::attach(child.id().ok_or("Git 查询已退出")?)
     {
         Ok(tree) => Some(tree),
         Err(error) => {
@@ -824,6 +824,8 @@ mod tests {
 /// System inspection does not require a plugin installation, manifest or grant.
 #[tauri::command]
 pub async fn workspace_git_query(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     workspace_id: String,
     kind: String,
@@ -832,6 +834,8 @@ pub async fn workspace_git_query(
     use std::sync::{Arc, OnceLock};
     use std::time::Duration;
     use tauri::Manager;
+    let check = crate::activation::operation_guard(&webview, &invocation, "workspace_git_query");
+    check()?;
     static SLOTS: OnceLock<tokio::sync::Semaphore> = OnceLock::new();
     let _permit = SLOTS
         .get_or_init(|| tokio::sync::Semaphore::new(4))
@@ -844,15 +848,18 @@ pub async fn workspace_git_query(
         _ => return Err("未知 Git 查询".into()),
     };
     let args = parse_args(command, args)?;
-    #[cfg(desktop)]
+    #[cfg(all(desktop, feature = "ssh"))]
     if let Some(remote) =
         crate::remote_workspace_session(&workspace_id, &app.state::<crate::AppState>())?
     {
-        return crate::ssh::remote_git::query_remote_git(
-            remote.transport.as_ref(),
-            &remote.remote_root,
-            command,
-            args,
+        return crate::activation::while_active(
+            check,
+            crate::ssh::remote_git::query_remote_git(
+                remote.transport.as_ref(),
+                &remote.remote_root,
+                command,
+                args,
+            ),
         )
         .await;
     }
@@ -870,9 +877,12 @@ pub async fn workspace_git_query(
                 .map_err(|_| "无法准备 Git 查询")??;
         query(&prepared, command, args, &stopped).await
     };
-    let result = tokio::time::timeout(Duration::from_secs(15), work)
-        .await
-        .map_err(|_| "Git 查询超时".to_string());
+    let result = tokio::time::timeout(
+        Duration::from_secs(15),
+        crate::activation::while_active(check, work),
+    )
+    .await
+    .map_err(|_| "Git 查询超时".to_string());
     stopped.store(true, Ordering::SeqCst);
     crate::with_workspace_session(&workspace_id, app.state(), |session| {
         if session.root != root {

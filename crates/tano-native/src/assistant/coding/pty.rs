@@ -461,6 +461,8 @@ fn resolve_pty_dir(root: &Path, cwd: Option<&str>) -> Result<(PathBuf, String), 
 
 #[tauri::command]
 pub async fn assistant_pty_spawn(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     workspace_id: String,
     command: Option<String>,
@@ -470,17 +472,26 @@ pub async fn assistant_pty_spawn(
     state: State<'_, AppState>,
     assistant_state: State<'_, crate::assistant::AssistantState>,
 ) -> Result<PtySessionSummary, String> {
-    let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
-    let (work_dir, rel_cwd) = resolve_pty_dir(&root, cwd.as_deref())?;
-    assistant_state.pty.spawn(
-        Some(app),
-        &workspace_id,
-        &work_dir,
-        rel_cwd,
-        command.as_deref(),
-        cols.unwrap_or(120),
-        rows.unwrap_or(32),
-    )
+    let check = crate::activation::operation_guard(&webview, &invocation, "assistant_pty_spawn");
+    crate::activation::while_active(&check, async {
+        let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
+        let (work_dir, rel_cwd) = resolve_pty_dir(&root, cwd.as_deref())?;
+        let _gate = assistant_state
+            .admission
+            .lock()
+            .map_err(|_| "任务注册失败")?;
+        check()?;
+        assistant_state.pty.spawn(
+            Some(app),
+            &workspace_id,
+            &work_dir,
+            rel_cwd,
+            command.as_deref(),
+            cols.unwrap_or(120),
+            rows.unwrap_or(32),
+        )
+    })
+    .await
 }
 
 #[tauri::command]
