@@ -1,0 +1,92 @@
+{
+  "source300": "ba6f6f9420cf71add7f13044e3541de8ca2525eda85dc04e257a8e80358e8047",
+  "source298": "3ce2a706a98fb1a2d42c162132000ca555d7eb8c21999338bee763a213ce17b2",
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "scope": "Controlled Chromium. No paid inference. No research run.",
+  "runs": {
+    "red298": {
+      "command": "node scripts/smoke/seed.mjs --interrupt-approval --accept-review",
+      "exit": 1,
+      "logSha256": "cdf7745f50f84817d7a321a111e0469613af1f8adc99125f6c34daf333caf673",
+      "summary": []
+    },
+    "review2980": {
+      "command": "node scripts/smoke/seed.mjs --interrupt-approval --accept-review",
+      "exit": 0,
+      "logSha256": "5006dc3f4e5bcffa9b738b72816d1f89d63c27344632edd12ef9ff6fe1f7f1bd",
+      "summary": [],
+      "calls": 9,
+      "preserved": true,
+      "decision": "approved"
+    },
+    "review2981": {
+      "command": "node scripts/smoke/seed.mjs --interrupt-approval --invalidate-review",
+      "exit": 0,
+      "logSha256": "58b7f93c27c17a7f8ddd62acf3b6eaae68771b8d1076950e00e3c0ef9efd6f29",
+      "summary": [],
+      "calls": 9,
+      "preserved": true,
+      "decision": "invalidated"
+    },
+    "review2982": {
+      "command": "node scripts/smoke/seed.mjs --interrupt-approval --dismiss-review",
+      "exit": 0,
+      "logSha256": "d18d6c40d1e19cfcf2cabdc9cffa7e8265e07cfb69d71230b1df78f313f97096",
+      "summary": [],
+      "calls": 9,
+      "preserved": true,
+      "decision": "rejected"
+    },
+    "full298": {
+      "command": "npm run check",
+      "exit": 0,
+      "logSha256": "c04decdaa64c5f3034596e1fd79112b9fc5cdd6f78a0a34bbc8e0db5f87c954b",
+      "summary": [
+        "Test Files  624 passed (624)",
+        "Tests  4813 passed | 1 skipped (4814)"
+      ]
+    },
+    "red299": {
+      "command": "npx vitest run scripts/bench/seed/experiment.test.mjs -t \"rejects rehashed counters\"",
+      "exit": 1,
+      "logSha256": "03dbf43f6d1f696ca29780967ef57fa26b19c6756bd32dfadd7d39902f69cb61",
+      "summary": [
+        "Test Files  1 failed (1)",
+        "Tests  4 failed | 20 passed | 40 skipped (64)"
+      ]
+    },
+    "green299": {
+      "command": "npx vitest run --maxWorkers=2 packages/workbench/src/seed scripts/bench/seed",
+      "exit": 0,
+      "logSha256": "95d5a33c90c719e73b465f98aac5f561033fcda9eaf0bdc77faea46ed0f328c0",
+      "summary": [
+        "Test Files  16 passed (16)",
+        "Tests  186 passed (186)"
+      ]
+    },
+    "type299": {
+      "command": "npm run typecheck -w @tano/client",
+      "exit": 0,
+      "logSha256": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+      "summary": []
+    },
+    "smoke299": {
+      "command": "node scripts/smoke/seed.mjs --agent --resume-agent",
+      "exit": 1,
+      "logSha256": "4407213b52ded9c6d74d48cbd1de03a51a636c30ea4004f427b752818107e17f",
+      "summary": []
+    },
+    "smoke300": {
+      "command": "node scripts/smoke/seed.mjs --agent --resume-agent",
+      "exit": 0,
+      "logSha256": "20009ee72adf8cc9ae33b86febabccc5a8473920d4e5daf273fcd085ec2a3614",
+      "summary": []
+    }
+  },
+  "notes": [
+    "red298: review not rejected before retry timeout",
+    "red299: four falsy recovery values accepted",
+    "smoke299: document query missed shadow DOM",
+    "smoke300: invalid export refused, clean export restored"
+  ]
+}

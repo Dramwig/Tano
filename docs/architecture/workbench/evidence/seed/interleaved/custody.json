@@ -1,0 +1,22 @@
+{
+  "study": "c9-interleaved-01",
+  "custodian": "Independent evaluator agent. Same machine and OS account, separate context. No candidate access.",
+  "location": "LOCALAPPDATA/TanoResearch/c9-interleaved-01/exam",
+  "indexSHA256": "1b043281397a37dcfa845b03e1c47c882e7fcf245433786f6bb4cbd00646d95e",
+  "sealSHA256": "b527f7f1b99b5012b0256850c77a3c2f777e41828e4e2488ff1631fc656fa6b0",
+  "sourceSHA256": {
+    "bank.mjs": "3734bb184fd42b55e856d01afcc38b57ab481c32708292fd44077b84f9feb2ba",
+    "validate.mjs": "1147b44e8186e367892ec046c75f9938d383c1904e702b9eae03ac3d563cc527",
+    "entry.mjs": "623630173a6ae9eec3f8b896083a3fbb6f45cb5d0cfc6a33bb9c461ac526ba3e",
+    "verify.mjs": "9566475a0be6fa48e0acda62c28fe59d3e86900fadb9be25cf40e9a2819920ae",
+    "evaluation.ts": "424490b5dd580f046ef15bacc957d2c27d4fefc3ad7fb676b7577bfb9de81099"
+  },
+  "tasksPerBatch": [30,30],
+  "categoriesPerBatch": {"persistence":10,"orchestration":10,"recovery":10},
+  "specifications":120,
+  "steps":1146,
+  "stepsPerSpecification":[7,15],
+  "readOnlyFiles":127,
+  "reference": "Independent evaluator reports full semantic and visible checks. Two parallel preflight interruptions and one node wait failure during final validation. Unmodified serial control passed. Candidate runs use a single grading queue. No replay.",
+  "bounds":"Local sandbox data, multi-step operations and controlled application error handling. No remote service or process failure."
+}

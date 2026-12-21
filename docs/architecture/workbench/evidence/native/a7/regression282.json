@@ -1,0 +1,46 @@
+{
+  "source": "4c29201a7cc48f14a2c8cd16149f94e791fddd25ff007eb9ae0ae9d3057ac2a6",
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "command": "npm run check",
+  "exit": 0,
+  "summary": [
+    "Test Files  624 passed (624)",
+    "Tests  4808 passed | 1 skipped (4809)",
+    "Documentation links checked: 172 Markdown files, no missing targets.",
+    "L2 domain ratchet: 0 files, 0 edges, 0 directed domain pairs.",
+    "Directory structure verified: 372 directories checked (default max 15 non-test files, 0 ratcheted).",
+    "Appearance axis check passed (8 axis modules verified)."
+  ],
+  "logs": {
+    "full276": "e661478baaca18290901a5cbcc382bd7813e6d8e067135f8581fe6fcdbffbc68",
+    "isolated279": "8491f6efba90713237ea2c1ae77431b13f35297c4f5161ae37d8c818c337fb83",
+    "full279": "b36c67b539755ae98f152c2d874fb6de1d00003fc28e7ea9439006f50371de03",
+    "full280": "5863e815705fa0d9bfe90cdc9f1c34aa756a6bf83c49c2c4ab4cc73bcb137eab",
+    "isolated281": "0c34972069ca0eeb2f26036ac3ff681b8965e1646649150520271d68cca967bb",
+    "build281": "0b5aaec724c4f0949853f19d91f1b61ab434df48c693e7a0e718f9c72eea0c83",
+    "full282": "6abdeab03f9bb67993decbc8bcbeb9ff0849021c065e9c9570b21c2bb3f40473"
+  },
+  "history": {
+    "full276": "2 timeouts, 4806 passed, 1 skipped",
+    "isolated279": "25 passed",
+    "full279": "interrupted, no final result",
+    "full280": "4 timeouts, 4804 passed, 1 skipped",
+    "isolated281": "39 passed",
+    "build281": "build through appearance:check passed"
+  },
+  "modelsReadOnly": [
+    {
+      "host": "<redacted-sub2api-host>",
+      "model": "gpt-6.1-sol",
+      "utc": "2026-12-20T08:01:58.970045+00:00",
+      "status": 503
+    },
+    {
+      "host": "api.deepseek.com",
+      "model": "deepseek-flash",
+      "utc": "2026-12-20T08:02:00.775010+00:00",
+      "status": 200,
+      "listed": true
+    }
+  ]
+}

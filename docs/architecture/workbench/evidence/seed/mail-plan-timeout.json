@@ -1,0 +1,1 @@
+{"error":"TimeoutError: signal timed out","receipts":[{"agent":{"hash":"6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2","version":"1.4.1"},"completed":false,"elapsedMs":120015,"inputTokens":0,"outputTokens":0,"pendingUsage":true,"requests":1,"startedAt":1797562312845,"tools":[],"turnId":"a12f8968-2747-45fe-b6f2-bd5a84e7f4d7"}]}

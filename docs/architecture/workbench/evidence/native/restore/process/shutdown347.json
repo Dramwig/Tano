@@ -1,0 +1,92 @@
+{
+  "source347": "c632c15259dec2e455a0a209c566f30c7c1a9a2363cd34f208eb751a31ae94e6",
+  "platform": "Windows x86_64",
+  "command": "$env:CARGO_TARGET_DIR=(Resolve-Path 'apps/client/src-tauri/target').Path; $env:TANO_SECOND_VOLUME='D:\\'; cargo test --release --locked --features tauri/custom-protocol,execution,model-gateway,terminal,browser --manifest-path crates/tano-native/Cargo.toml --lib",
+  "filters": {
+    "shutdown345": "window_shutdown_reaps_running_descendants_before_return",
+    "shell346": "assistant::coding::runtime::tests -- --test-threads=1",
+    "native346": "-- --test-threads=2",
+    "native347": "-- --test-threads=2",
+    "repeat347": "window_shutdown_reaps_running_descendants_before_return"
+  },
+  "scope": "Local background shell manager kill_all. Pinned live descendant handle checked immediately on return. No claim of process creation containment before Job assignment or of remote effects. Error retention tested separately.",
+  "cases": {
+    "shutdown345": {
+      "sha256": "9096d3f5423c4baec28aee29e3bfbc425b80f5793089ca3d94d8e8370430af31",
+      "exit": 101,
+      "summary": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 372 filtered out; finished in 0.85s",
+      "tests": [
+        "test assistant::coding::runtime::tests::window_shutdown_reaps_running_descendants_before_return ... FAILED",
+        "---- assistant::coding::runtime::tests::window_shutdown_reaps_running_descendants_before_return stdout ----",
+        "thread 'assistant::coding::runtime::tests::window_shutdown_reaps_running_descendants_before_return' (132916) panicked at tano-native\\src\\assistant\\coding\\runtime.rs:641:9:",
+        "  left: 258",
+        " right: 0",
+        "    assistant::coding::runtime::tests::window_shutdown_reaps_running_descendants_before_return"
+      ]
+    },
+    "shell346": {
+      "sha256": "6702a62a6f675d23f40b57854b2ed79604040dc14402f7370f5ab64d3ba8c0fa",
+      "exit": 0,
+      "summary": "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 367 filtered out; finished in 5.04s",
+      "tests": [
+        "test assistant::coding::runtime::tests::background_process_spawns_captures_logs_and_kills ... ok",
+        "test assistant::coding::runtime::tests::checkpoint_records_first_snapshot_and_rolls_back_edits_and_creates ... ok",
+        "test assistant::coding::runtime::tests::completed_task_history_cannot_keep_descendants_running ... ok",
+        "test assistant::coding::runtime::tests::dropping_stop_request_does_not_strand_running_task ... ok",
+        "test assistant::coding::runtime::tests::stop_window_takes_background_child_even_during_status_poll ... ok",
+        "test assistant::coding::runtime::tests::window_shutdown_reaps_running_descendants_before_return ... ok"
+      ]
+    },
+    "native346": {
+      "sha256": "967c814c8cf6ad4e6e89a9053c07bed7740eb01d549c8792ddd2cf8a30def8bc",
+      "exit": 0,
+      "summary": "test result: ok. 358 passed; 0 failed; 15 ignored; 0 measured; 0 filtered out; finished in 39.66s",
+      "tests": [
+        "test assistant::coding::runtime::tests::background_process_spawns_captures_logs_and_kills ... ok",
+        "test assistant::coding::runtime::tests::checkpoint_records_first_snapshot_and_rolls_back_edits_and_creates ... ok",
+        "test assistant::coding::runtime::tests::dropping_stop_request_does_not_strand_running_task ... ok",
+        "test assistant::coding::runtime::tests::stop_window_takes_background_child_even_during_status_poll ... ok",
+        "test assistant::coding::runtime::tests::window_shutdown_reaps_running_descendants_before_return ... ok",
+        "test assistant::coding::runtime::tests::completed_task_history_cannot_keep_descendants_running ... ok"
+      ]
+    },
+    "native347": {
+      "sha256": "10c628948e252f7d2f130fe4470f794b6900d5b7b2b53c074e047c87e1cbebb3",
+      "exit": 0,
+      "summary": "test result: ok. 359 passed; 0 failed; 15 ignored; 0 measured; 0 filtered out; finished in 39.20s",
+      "tests": [
+        "test assistant::coding::runtime::tests::background_cleanup_preserves_failure_for_later_observers ... ok",
+        "test assistant::coding::runtime::tests::background_process_spawns_captures_logs_and_kills ... ok",
+        "test assistant::coding::runtime::tests::checkpoint_records_first_snapshot_and_rolls_back_edits_and_creates ... ok",
+        "test assistant::coding::runtime::tests::dropping_stop_request_does_not_strand_running_task ... ok",
+        "test assistant::coding::runtime::tests::stop_window_takes_background_child_even_during_status_poll ... ok",
+        "test assistant::coding::runtime::tests::window_shutdown_reaps_running_descendants_before_return ... ok",
+        "test assistant::coding::runtime::tests::completed_task_history_cannot_keep_descendants_running ... ok"
+      ]
+    },
+    "repeat347a": {
+      "sha256": "c1e778f3ea160e0a89e5ff65fadf44cd50f36820c39a73b260943389f383f285",
+      "exit": 0,
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 373 filtered out; finished in 0.79s",
+      "tests": [
+        "test assistant::coding::runtime::tests::window_shutdown_reaps_running_descendants_before_return ... ok"
+      ]
+    },
+    "repeat347b": {
+      "sha256": "a010e08b150d448b06aff2c16f52f4d52e538199e0a6087e177e4e4281857965",
+      "exit": 0,
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 373 filtered out; finished in 0.80s",
+      "tests": [
+        "test assistant::coding::runtime::tests::window_shutdown_reaps_running_descendants_before_return ... ok"
+      ]
+    },
+    "repeat347c": {
+      "sha256": "7d60392f720e9df08c6ab33af31a33976ada9f29c52f15b5f6209267e4428853",
+      "exit": 0,
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 373 filtered out; finished in 0.83s",
+      "tests": [
+        "test assistant::coding::runtime::tests::window_shutdown_reaps_running_descendants_before_return ... ok"
+      ]
+    }
+  }
+}

@@ -1,0 +1,207 @@
+{
+  "time": "2026-12-20T17:28:47.446Z",
+  "head": "9eff787f1ba100160bee59317b32921e0fe3fb61",
+  "dirty": true,
+  "platform": "win32",
+  "arch": "x64",
+  "node": "v24.12.0",
+  "scope": "Selected source bytes after review. See report.md for run order, coverage and original failures. No formal study.",
+  "sourceSha256": {
+    "crates/tano-native/src/models/local_dev.rs": "0926899dbb03476010539271beb7d13208e48bb1027a33936f20914a071ea94c",
+    "crates/tano-native/src/model_gateway/routing.rs": "7c463f29be640ff3d013329ae1146f7cbef585dccd51381bf96ad52ce1fbc4a2",
+    "crates/tano-native/src/model_gateway/server.rs": "902c228663aa2635fa9564698d3f3163ab3bda0fa6e55315034f13704c454545",
+    "crates/tano-native/src/model_gateway/wire_tests.rs": "48f20d922dd9b66d567c4a0b849a96493ea2cab508b0c604e73bd321f47adc99",
+    "crates/tano-native/src/model_gateway/process_tests.rs": "210bb65810d0698ae008394c1cfec3883d2c33982dd258341261aa9d05be0a02",
+    "crates/tano-native/src/model_gateway/process_tests/dual.rs": "099d744f66b594fc510a9cd3f34f167726bdd9cf9c5ec01d96c75dd7fa9296c3",
+    "packages/distro-docs/src/model-gateway/Management.vue": "ebc7e17cb7e9861205003dc185b04819b3c6845756954d86e92b29d7cddd58c6",
+    "packages/workbench/src/i18n/locales/de-DE.json": "53a7bafcd890fe6e69fe1fae73fdfdc732435775e42d0869619b39afb56ef2ae",
+    "packages/workbench/src/i18n/locales/en-US.json": "0bed81e8f32343ae7253e8dcf8958d78f74f0298cb8c1253de8731d265cca529",
+    "packages/workbench/src/i18n/locales/es-ES.json": "09b9d417cd7b1cc6183a14f7bac033909b9c62b2793662d20e012d6cfd0d87b1",
+    "packages/workbench/src/i18n/locales/ja-JP.json": "afc3a54c9ca3f002717fee96c7384d76dd26e1bd1563c8eebcf05d1831f34f1f",
+    "packages/workbench/src/i18n/locales/zh-TW.json": "0e62f46618745ff82db2b7ac9c5a9410f1c8cbce7ad15681e5b3fee71102dfa2",
+    "scripts/smoke/seed.mjs": "69e97533ab2b6d977a0b9a5c75a29ec8ea97c19136e8316e23c18d8a3cec79f4",
+    "scripts/bench/composition/withdraw-members.mjs": "b781ecc3e8c6b604917f5082b7569b89f002cad0e75193c62574aea74216b80a",
+    "scripts/bench/gateways/live-sdk.mjs": "6547c29c6e8f0b2cd1d39426d05ee6a305c4a03c3bacb4c5c984b52c17f12bac",
+    "scripts/bench/seed/trial/verify.mjs": "4d0bd00567102e73d397bf90ace719df5571b270211ada8693fbff94d3089546",
+    "scripts/bench/seed/trial/verify-browser.mjs": "a50c25b2a425b4abf01a1f71b9673a42c4ba1afdadcc89007db6f55a4ca8922d",
+    "scripts/bench/seed/trial/public.mjs": "d1d33c502bd6bddb095a9987f3a27606e79427e4daccf89606f008e04eb8e272",
+    "scripts/bench/local-dev/acceptance.mjs": "e154e27712d2a14ae9dac9a1b53ad888150044c74a55c3dae8e596182e09ab5f",
+    "scripts/bench/local-dev/acceptance.test.mjs": "e196bda2bf574d8d53c0f10850972ddcd39cb4ef1979be733b3408e5e2ad1cbf",
+    "scripts/bench/local-dev/acceptance.example.env": "c7bb78cea12af3e3999bd994826a3df61a6a6ccc131ad9545189bdc9ec38b35c",
+    "scripts/bench/local-dev/audit.mjs": "8ad35b521127fe46bba7cc8219e752ae1ab1b71eaaf74d0d3faab9ae522aebea",
+    "scripts/bench/local-dev/replace-model.mjs": "bce18628965a0dfa855f7ad4393d28ce80d96cdf4a5b1a7913ef4ec8895c1e47"
+  },
+  "runs": [
+    {
+      "command": "npm run check",
+      "path": "artifacts/adr5-r348/check350.log",
+      "sha256": "99a304e985061df4f3e5b175bd2b6ae4079355ae4cd5e8c52e17c12209572ec1",
+      "exit": 0,
+      "summary": [
+        "Test Files  628 passed (628)",
+        "Tests  4846 passed | 1 skipped (4847)",
+        "L2 domain ratchet: 0 files, 0 edges, 0 directed domain pairs.",
+        "Directory structure verified: 378 directories checked (default max 15 non-test files, 0 ratcheted).",
+        "Appearance axis check passed (8 axis modules verified)."
+      ]
+    },
+    {
+      "command": "npm run test:native",
+      "path": "artifacts/adr5-r348/native351.log",
+      "sha256": "b3774185ab12b9668e9a400799f0ed2a03652dd2ff5da11311f4c6fa35f878e4",
+      "exit": 0,
+      "summary": [
+        "test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s",
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 312 filtered out; finished in 0.00s",
+        "test result: ok. 301 passed; 0 failed; 12 ignored; 0 measured; 0 filtered out; finished in 18.80s",
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    {
+      "command": "cargo test --release --lib --locked --features tauri/custom-protocol,model-gateway,execution,readonly-transport --manifest-path crates/tano-native/Cargo.toml -- --test-threads=2",
+      "path": "artifacts/adr5-r348/extended351.log",
+      "sha256": "4970d574980bf46f880df0b7e432e63c78ad4e8326d32ccad84d1f801f34987b",
+      "exit": 0,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 390 filtered out; finished in 0.00s",
+        "test result: ok. 373 passed; 0 failed; 18 ignored; 0 measured; 0 filtered out; finished in 40.35s"
+      ]
+    },
+    {
+      "command": "cargo test --release --lib --no-default-features --locked --features tauri/custom-protocol,model-gateway --manifest-path crates/tano-native/Cargo.toml model_gateway",
+      "path": "artifacts/adr5-r348/gateway351.log",
+      "sha256": "c9bf60f42ee206e4c64720134c4c57dcaeaa557e75484b2be236ab1c6be33579",
+      "exit": 0,
+      "summary": [
+        "test result: ok. 47 passed; 0 failed; 6 ignored; 0 measured; 25 filtered out; finished in 6.18s"
+      ]
+    },
+    {
+      "command": "npx vitest run --maxWorkers=2 scripts/bench/local-dev/acceptance.test.mjs scripts/bench/seed",
+      "path": "artifacts/adr5-r348/research.log",
+      "sha256": "947a191eaa50a57f0b77c0516e5173902a8b5053a9be57f3717c54f95ede2f50",
+      "exit": 0,
+      "summary": [
+        "Test Files  7 passed (7)",
+        "Tests  105 passed (105)"
+      ]
+    },
+    {
+      "command": "npm run i18n:check",
+      "path": "artifacts/adr5-r348/i18n.log",
+      "sha256": "579bfc0d67e3117bb4dc3de0c35741a98611b7c160c99a3647ebb9a5233ea9f6",
+      "exit": 0,
+      "summary": [
+        "4113 literal keys; 624 possible unused keys (inspect with --json; dynamic data may still use them)."
+      ]
+    },
+    {
+      "command": "node scripts/bench/composition/withdraw-navigation.mjs --matrix --preserve --intervals --ticks",
+      "path": "artifacts/adr5-r348/retain354.log",
+      "sha256": "dd8dc3cea0d1f6b9285ae85d04fc0319704227f9651be155668f52e3ff13fb48",
+      "exit": 0,
+      "summary": []
+    },
+    {
+      "command": "node scripts/smoke/seed.mjs --regression-conflict",
+      "path": "artifacts/adr5-r348/conflict-fixed.log",
+      "sha256": "d0a6542007460abda03fcee2c41a21030fa8f2b9b8e95d833ea538135d0666d5",
+      "exit": 0,
+      "summary": []
+    },
+    {
+      "command": "node scripts/bench/seed/agent-integrity.mjs",
+      "path": "artifacts/adr5-r348/integrity.log",
+      "sha256": "ef736f8137a773be637a736ac9b36c3da0afcfca7674816630697fe585e0d037",
+      "exit": 0,
+      "summary": []
+    },
+    {
+      "command": "node scripts/smoke/seed.mjs --approval-boundary",
+      "path": "artifacts/adr5-r348/approval-boundary.log",
+      "sha256": "a8b2c8a5a58fdd2fca349e4ba4f8573af2917e4bd60312b3d3fd66d44c484c19",
+      "exit": 0,
+      "summary": []
+    },
+    {
+      "command": "node scripts/smoke/seed.mjs --data-conflict",
+      "path": "artifacts/adr5-r348/data-conflict.log",
+      "sha256": "46291d520b74e66a02d01aea163dcde96a72129ced9a2bf954ff44bfaefa42af",
+      "exit": 0,
+      "summary": []
+    },
+    {
+      "command": "node scripts/smoke/seed.mjs --changed-at-denial",
+      "path": "artifacts/adr5-r348/changed-at-denial.log",
+      "sha256": "f8c58cd1b03aa53159e1132f7d2e202f85b6f5a6600255c4fd0203bbe0f6f239",
+      "exit": 0,
+      "summary": []
+    },
+    {
+      "command": "node scripts/smoke/seed.mjs --cancel-scope",
+      "path": "artifacts/adr5-r348/cancel-scope.log",
+      "sha256": "cb3fe63b5a9db40be48233ab8c95179d33d4bd94378672146bd03fe82f3586f7",
+      "exit": 0,
+      "summary": []
+    },
+    {
+      "command": "node scripts/smoke/seed.mjs --agent",
+      "path": "artifacts/adr5-r348/agent.log",
+      "sha256": "1e4dcb4bf6d17f54c5bcd10e14cc71c14cd1441061bc69abbfba78bf330d13b9",
+      "exit": 0,
+      "summary": []
+    },
+    {
+      "command": "node scripts/bench/composition/withdraw-navigation.mjs --decline",
+      "path": "artifacts/adr5-r348/decline.log",
+      "sha256": "9940c1a901857f7c81970c927819b9015eae57b7c4b620244c3901a82a267c43",
+      "exit": 0,
+      "summary": []
+    },
+    {
+      "command": "node scripts/bench/composition/withdraw-navigation.mjs --retire-plans",
+      "path": "artifacts/adr5-r348/retire-plans.log",
+      "sha256": "57c0549060f0238dc08f4f15ad7fcd2f74408b5f6ae0db052542906a9597bba8",
+      "exit": 0,
+      "summary": []
+    },
+    {
+      "command": "node scripts/bench/composition/withdraw-navigation.mjs --matrix",
+      "path": "artifacts/adr5-r348/matrix.log",
+      "sha256": "c58036aaf8323539051129c59e2b8b1cc1854408e1bfd669b36888239d4610df",
+      "exit": 0,
+      "summary": []
+    }
+  ],
+  "initialFailures": [
+    {
+      "log": "listing-before.log",
+      "sha256": "e0a3b896f0aa4653acf0bdf9042dfd0b436ee798c82356b4c7856487e589c7ca"
+    },
+    {
+      "log": "regression-conflict.log",
+      "sha256": "4c707677bc8c7d7373202eda5dee07f49eb0bbef7964130de9cdd1950259666c"
+    },
+    {
+      "log": "retain351.log",
+      "sha256": "cb2e820484c48bd32c5d34596552fac07282179967c2ed073a3bc743ec8d7b25"
+    },
+    {
+      "log": "retain352.log",
+      "sha256": "9a8f9904024abb863f4a7d10df2f2445a0702f12b5d0263ee1bb3157a51df4f5"
+    },
+    {
+      "log": "sdk.log",
+      "sha256": "79a220b88e4aa4344687e02856a1562f247307a2d943bf487066d55e59d95d4c"
+    }
+  ]
+}

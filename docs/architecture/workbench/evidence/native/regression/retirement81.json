@@ -1,0 +1,756 @@
+{
+  "date": "2026-12-19",
+  "base": "ae15595881ee407774c9ceb03a9c978082dbd98a",
+  "headAtReport": "53c902fb9356575097b244600e29e63ec4fdcb34",
+  "commands": {
+    "lazy79red": "npx vitest run packages/workbench/src/plugins/kernel/dispatch-lifetime.test.ts",
+    "modules79": "npx vitest run packages/workbench/src/plugins packages/workbench/src/kernel-host/factory packages/distro-docs/src/plans/distro --maxWorkers=2",
+    "types79": "npm run typecheck -w @tano/client",
+    "api79": "npm run distro:api:check",
+    "target79": "npx vitest run packages/workbench/src/plugins/kernel/dispatch-lifetime.test.ts packages/workbench/src/kernel-host/workspace-modules/runtime.test.ts --maxWorkers=2",
+    "matrix81": "node scripts/bench/composition/withdraw-navigation.mjs --matrix",
+    "chrom81b": "node scripts/bench/composition/withdraw-navigation.mjs --retire-plans",
+    "decline81": "node scripts/bench/composition/withdraw-navigation.mjs --decline",
+    "relocated81": "npx vitest run apps/client/src/start.test.ts apps/client/src/StandaloneFile.test.ts packages/workbench/src/shells/workbench --maxWorkers=2"
+  },
+  "tests": {
+    "target79": 12,
+    "modules79": 211,
+    "relocated81": 341
+  },
+  "failed": {
+    "full78": "fake timer before workspace trust re-open",
+    "lazy79red": "4/5 dispatched after caller abort, target replacement, timeout or dispatcher detach",
+    "full79": "file moves during run, 33 test suites affected",
+    "chrom80": "moved CSS and SVG references",
+    "decline80": "moved CSS and SVG references",
+    "chrom81": "extra parent in sidebar asset path",
+    "full81": "TS2322 risk in parallel shell test"
+  },
+  "logs": {
+    "full78": "1c64ac9291b3c9c16170fbfa3a840e31d56192e48d6f671d244350e8aa022d20",
+    "lazy79red": "99288d55f9567ae259669fe77883bbba1f9b9feb74adeb999f569f1a27d60c72",
+    "modules79": "7ba12322f31d0a7db3198f8c3a743fd97bfa99d668284cd1c4fad94e6fb6569d",
+    "types79": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "api79": "47788ac2a9ebce55b1e06682eff84d3cf4285075c8e626e9a6f46d27f8584b02",
+    "target79": "431bc28268eab0c2187f347733f7043a3f0f513a8a455e967eb7c452b7af5252",
+    "full79": "2e3c672287195ae99a8cc075b6ee8290c5af5685ce779df87e0855ae459f1ef1",
+    "matrix80b": "5914a9fb472b3051207c67c6909676c445406161e49993dcc21387d69f4851d8",
+    "chrom80": "5505c423b5ec9e72b29d06633c3318fd28a43a1fbddb4744588c89df1a7dd4a3",
+    "decline80": "0eca24dd57d232d23edeabfc4eb7426b851a609f8ed1e016f0af3bf9617c0a3f",
+    "chrom81": "2f3f00806789d7fea30f29d12bd7083af946abdddef411e7eeed9da1036973d1",
+    "chrom81b": "f252804d896768e41f14e1d14d8664a380226564d702459a3f62b7a4696a1b91",
+    "decline81": "9940c1a901857f7c81970c927819b9015eae57b7c4b620244c3901a82a267c43",
+    "matrix81": "d09ce9dc16b0c18b4f833cd16163dc7218ae9bfe8845f53b0f3fe04985836eec",
+    "relocated81": "c3bfabe19b32451bc1128306e74234c4f0ab56b89a53ba9ba9406d4209130073",
+    "full81": "f191df0f576526aadb17ec715582d3c20fa7f17db35ba000df28a68ee49f6ca6"
+  },
+  "matrix": [
+    {
+      "id": "tano.editor.markdown",
+      "previous": "follow",
+      "registered": {
+        "settingSections": [
+          "workspace.markdown"
+        ],
+        "settings": [
+          "markdown.bulletListMarker",
+          "markdown.dialect",
+          "markdown.feature.callout",
+          "markdown.feature.embed",
+          "markdown.feature.enhanced",
+          "markdown.feature.footnotes",
+          "markdown.feature.highlight",
+          "markdown.feature.html",
+          "markdown.feature.inlineComment",
+          "markdown.feature.math",
+          "markdown.feature.mermaid",
+          "markdown.feature.objectReferences",
+          "markdown.feature.subscript",
+          "markdown.feature.superscript",
+          "markdown.feature.underline",
+          "markdown.feature.wikiLink",
+          "markdown.mathRecognition",
+          "markdown.mathSyntax"
+        ],
+        "services": [
+          "editor-input-rules"
+        ],
+        "fileHandlers": [
+          "editor.markdown"
+        ],
+        "regions": [
+          "block-example",
+          "capability-example",
+          "diff-dialog",
+          "document-comments",
+          "document-history-panel",
+          "document-inspector",
+          "document-loading",
+          "editor-tools",
+          "empty-editor",
+          "setting-example"
+        ],
+        "viewStatusItems": [
+          "document-status"
+        ],
+        "viewActionItems": [
+          "document-actions",
+          "markdown-reveal",
+          "source-mode"
+        ],
+        "commandSources": [
+          "editor.markdown"
+        ],
+        "uiTreeProviders": [
+          "document-outline"
+        ]
+      },
+      "removed": [
+        "cmd:workbench.save",
+        "cmd:workbench.saveAs",
+        "cmd:workbench.export.markdown",
+        "cmd:workbench.export.docx",
+        "cmd:workbench.export.pdf",
+        "cmd:workbench.export.html",
+        "cmd:workbench.export.png",
+        "cmd:workbench.print",
+        "cmd:workbench.find",
+        "cmd:workbench.replace",
+        "cmd:workbench.reading",
+        "cmd:workbench.width",
+        "cmd:workbench.properties",
+        "cmd:workbench.discussion",
+        "cmd:workbench.updates",
+        "cmd:editor.object-reference",
+        "module:editor.markdown"
+      ],
+      "missing": [],
+      "counts": [
+        76,
+        59,
+        76
+      ]
+    },
+    {
+      "id": "tano.plans",
+      "previous": "follow",
+      "registered": {
+        "settingSections": [
+          "module.calendar"
+        ],
+        "settings": [
+          "calendar.panMode"
+        ],
+        "views": [
+          "view:calendar"
+        ],
+        "viewStatusItems": [
+          "calendar-events",
+          "calendar-leading",
+          "calendar-mode",
+          "calendar-period"
+        ],
+        "viewActionItems": [
+          "calendar-trailing"
+        ],
+        "navigation": [
+          "events",
+          "plan"
+        ],
+        "regions": [
+          "plan-archive",
+          "plan-connections",
+          "plan-detail",
+          "selection-todo",
+          "settings-appearance-calendar"
+        ],
+        "services": [
+          "plans"
+        ],
+        "commands": [
+          "workbench.calendar",
+          "workbench.plan"
+        ]
+      },
+      "removed": [
+        "sidebar:nav:events",
+        "cmd:workbench.plan",
+        "cmd:workbench.calendar",
+        "module:plans"
+      ],
+      "missing": [],
+      "counts": [
+        76,
+        74,
+        76
+      ]
+    },
+    {
+      "id": "tano.graph",
+      "previous": "follow",
+      "registered": {
+        "views": [
+          "view:graph"
+        ],
+        "viewActionItems": [
+          "graph-controls"
+        ],
+        "navigation": [
+          "graph"
+        ],
+        "commands": [
+          "workbench.graph"
+        ]
+      },
+      "removed": [
+        "sidebar:btn:graph",
+        "cmd:workbench.graph",
+        "module:graph"
+      ],
+      "missing": [],
+      "counts": [
+        76,
+        74,
+        76
+      ]
+    },
+    {
+      "id": "tano.models",
+      "previous": "follow",
+      "registered": {
+        "commands": [
+          "models.connection"
+        ]
+      },
+      "removed": [
+        "cmd:models.connection",
+        "module:models"
+      ],
+      "missing": [],
+      "counts": [
+        76,
+        75,
+        76
+      ]
+    },
+    {
+      "id": "tano.models-extensions",
+      "previous": "follow",
+      "registered": {},
+      "removed": [],
+      "missing": [],
+      "counts": [
+        76,
+        76,
+        76
+      ]
+    },
+    {
+      "id": "tano.session",
+      "previous": "follow",
+      "registered": {},
+      "removed": [],
+      "missing": [],
+      "counts": [
+        76,
+        76,
+        76
+      ]
+    },
+    {
+      "id": "tano.agent-harness",
+      "previous": "follow",
+      "registered": {},
+      "removed": [],
+      "missing": [],
+      "counts": [
+        76,
+        76,
+        76
+      ]
+    },
+    {
+      "id": "tano.assistant",
+      "previous": "follow",
+      "registered": {
+        "views": [
+          "view:assistant"
+        ],
+        "navigation": [
+          "assistant"
+        ],
+        "regions": [
+          "agent-panel",
+          "assistant-butterfly",
+          "assistant-inline",
+          "assistant-launcher",
+          "assistant-panel",
+          "assistant-window",
+          "settings-page-assistant"
+        ],
+        "services": [
+          "assistant"
+        ],
+        "commands": [
+          "workbench.assistant"
+        ]
+      },
+      "removed": [
+        "sidebar:nav:assistant",
+        "assistant_panel",
+        "cmd:workbench.assistant",
+        "module:assistant"
+      ],
+      "missing": [],
+      "counts": [
+        76,
+        73,
+        76
+      ]
+    },
+    {
+      "id": "tano.templates",
+      "previous": "follow",
+      "registered": {
+        "services": [
+          "templates"
+        ],
+        "commands": [
+          "workbench.new-from-template",
+          "workbench.templates"
+        ]
+      },
+      "removed": [
+        "cmd:workbench.templates",
+        "cmd:workbench.new-from-template",
+        "module:templates"
+      ],
+      "missing": [],
+      "counts": [
+        76,
+        75,
+        76
+      ]
+    },
+    {
+      "id": "tano.data-tables",
+      "previous": "follow",
+      "registered": {
+        "regions": [
+          "data-table-block",
+          "data-table-chart"
+        ],
+        "fileHandlers": [
+          "data-tables"
+        ],
+        "viewActionItems": [
+          "data-table-controls"
+        ],
+        "commands": [
+          "workbench.table"
+        ],
+        "uiTreeProviders": [
+          "data-tables"
+        ]
+      },
+      "removed": [
+        "cmd:workbench.table",
+        "module:data-tables"
+      ],
+      "missing": [],
+      "counts": [
+        76,
+        75,
+        76
+      ]
+    },
+    {
+      "id": "tano.attachments",
+      "previous": "follow",
+      "registered": {
+        "fileHandlers": [
+          "attachment-preview"
+        ]
+      },
+      "removed": [
+        "module:attachments"
+      ],
+      "missing": [],
+      "counts": [
+        76,
+        75,
+        76
+      ]
+    },
+    {
+      "id": "tano.objects",
+      "previous": "follow",
+      "registered": {
+        "regions": [
+          "object-detail",
+          "reference-connections",
+          "reference-graph"
+        ]
+      },
+      "removed": [
+        "module:objects"
+      ],
+      "missing": [],
+      "counts": [
+        76,
+        75,
+        76
+      ]
+    },
+    {
+      "id": "tano.suggestions",
+      "previous": "follow",
+      "registered": {
+        "services": [
+          "suggestions"
+        ],
+        "viewActionItems": [
+          "suggestion-mode"
+        ]
+      },
+      "removed": [
+        "module:suggestions"
+      ],
+      "missing": [],
+      "counts": [
+        76,
+        75,
+        76
+      ]
+    },
+    {
+      "id": "tano.import",
+      "previous": "follow",
+      "registered": {
+        "regions": [
+          "import-panel"
+        ],
+        "commands": [
+          "workbench.import"
+        ],
+        "services": [
+          "import"
+        ]
+      },
+      "removed": [
+        "cmd:workbench.import",
+        "module:import"
+      ],
+      "missing": [],
+      "counts": [
+        76,
+        75,
+        76
+      ]
+    },
+    {
+      "id": "tano.workspace",
+      "previous": "follow",
+      "registered": {
+        "resources": [
+          "file"
+        ],
+        "services": [
+          "workspace-attachments"
+        ],
+        "buffers": [
+          "workspace.buffers"
+        ],
+        "navigation": [
+          "search"
+        ],
+        "viewStatusItems": [
+          "breadcrumb"
+        ],
+        "regions": [
+          "capability-syntax",
+          "document-file-icon",
+          "file-metadata-panel",
+          "resource-icon",
+          "workspace-deletion-settings",
+          "workspace-file-tree",
+          "workspace-general-settings",
+          "workspace-icon",
+          "workspace-picker-menu"
+        ],
+        "uiTreeProviders": [
+          "sidebar-files"
+        ]
+      },
+      "removed": [
+        "sidebar:btn:search",
+        "sidebar:btn:graph",
+        "sidebar:nav:repository",
+        "sidebar:nav:events",
+        "sidebar:nav:assistant",
+        "sidebar:nav:plugin-views",
+        "sidebar:files",
+        "sidebar:btn:new-document",
+        "sidebar:btn:new-folder",
+        "tab:d95d61",
+        "cmd:workbench.new",
+        "cmd:workbench.save",
+        "cmd:workbench.saveAs",
+        "cmd:workbench.folder",
+        "cmd:workbench.templates",
+        "cmd:workbench.new-from-template",
+        "cmd:workbench.table",
+        "cmd:workbench.import",
+        "cmd:workbench.export.markdown",
+        "cmd:workbench.export.docx",
+        "cmd:workbench.export.pdf",
+        "cmd:workbench.export.html",
+        "cmd:workbench.export.png",
+        "cmd:workbench.print",
+        "cmd:workbench.find",
+        "cmd:workbench.replace",
+        "cmd:workbench.assistant",
+        "cmd:workbench.reading",
+        "cmd:workbench.width",
+        "cmd:workbench.properties",
+        "cmd:workbench.discussion",
+        "cmd:workbench.graph",
+        "cmd:workbench.updates",
+        "cmd:workbench.settings.workspace",
+        "cmd:editor.object-reference",
+        "module:workspace",
+        "module:editor.markdown",
+        "module:graph",
+        "module:templates",
+        "module:data-tables",
+        "module:attachments",
+        "module:objects",
+        "module:suggestions",
+        "module:import"
+      ],
+      "missing": [],
+      "counts": [
+        76,
+        34,
+        76
+      ]
+    }
+  ],
+  "plan": [
+    {
+      "before": {
+        "revision": 26,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "name": "日历与计划",
+      "choice": "off",
+      "state": {
+        "revision": 116,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": false
+      }
+    },
+    {
+      "cancelled": {
+        "outcome": [
+          "rejected",
+          "rejected"
+        ],
+        "pending": 0,
+        "unchanged": true,
+        "removed": true
+      }
+    },
+    {
+      "name": "日历与计划",
+      "choice": "on",
+      "state": {
+        "revision": 199,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "resumed": {
+        "fresh": true,
+        "stale": "rejected",
+        "unchanged": true,
+        "restored": true
+      }
+    },
+    {
+      "name": "同页助手",
+      "choice": "off",
+      "state": {
+        "revision": 247,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "name": "同页助手",
+      "choice": "on",
+      "state": {
+        "revision": 294,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "name": "关系图谱",
+      "choice": "off",
+      "state": {
+        "revision": 305,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "name": "关系图谱",
+      "choice": "on",
+      "state": {
+        "revision": 343,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    }
+  ],
+  "decline": [
+    {
+      "before": {
+        "revision": 33,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "declined": [
+        "folder"
+      ],
+      "unchanged": true,
+      "state": {
+        "revision": 199,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    }
+  ]
+}

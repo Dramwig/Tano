@@ -1,0 +1,170 @@
+{
+  "initial": {
+    "authorized": false,
+    "capabilities": {
+      "agent.harness": "agent.suite",
+      "app.data": "seed.shell",
+      "assistant.conversation": "seed.session",
+      "assistant.session": "seed.session",
+      "models.completion": "tano.models",
+      "models.providers": "tano.models",
+      "workbench.autp": "seed.shell",
+      "workbench.views": "seed.shell"
+    },
+    "distro": "tano.seed",
+    "missing": [],
+    "modules": [
+      {
+        "canRollback": false,
+        "domain": "trusted",
+        "id": "seed.shell",
+        "origin": "factory",
+        "state": "active",
+        "version": "1.0.0"
+      },
+      {
+        "canRollback": false,
+        "domain": "trusted",
+        "id": "tano.models",
+        "origin": "factory",
+        "state": "active",
+        "version": "1.0.0"
+      },
+      {
+        "canRollback": false,
+        "domain": "trusted",
+        "id": "seed.session",
+        "origin": "factory",
+        "state": "active",
+        "version": "1.0.0"
+      },
+      {
+        "canRollback": false,
+        "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "domain": "sandboxed",
+        "id": "agent.suite",
+        "origin": "factory",
+        "state": "active",
+        "version": "1.4.1"
+      },
+      {
+        "canRollback": false,
+        "digest": "c8ef5c4743384649ae0ce15274601bec88397d14940b81bc0320cd5b46bfd167",
+        "domain": "sandboxed",
+        "id": "agent.chat",
+        "origin": "factory",
+        "state": "active",
+        "version": "1.0.1"
+      }
+    ],
+    "paused": false,
+    "ready": true
+  },
+  "proposal": {
+    "agent": {
+      "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "version": "1.4.1"
+    },
+    "goal": "生成一个可持久化的看板与当日日报应用。在空数据中建立待办和已完成两列，创建校对、备份、复盘三项，移动并完成备份。重启后仍能核对三项位置与完成状态，当日日报列明已完成及待办。拒绝新版不应丢数据。",
+    "model": "gpt-6.1-sol",
+    "plan": {
+      "id": "local.persistent-kanban",
+      "steps": [
+        {
+          "action": "press",
+          "node": "column-add",
+          "value": "待办"
+        },
+        {
+          "action": "press",
+          "node": "column-add",
+          "value": "已完成"
+        },
+        {
+          "action": "press",
+          "node": "todo-task-add",
+          "value": "校对"
+        },
+        {
+          "action": "press",
+          "node": "todo-task-add",
+          "value": "备份"
+        },
+        {
+          "action": "press",
+          "node": "todo-task-add",
+          "value": "复盘"
+        },
+        {
+          "action": "press",
+          "node": "backup-task-move",
+          "value": "已完成"
+        },
+        {
+          "action": "press",
+          "node": "backup-task-complete"
+        },
+        {
+          "label": "校对｜待办｜未完成",
+          "node": "proofreading-task-status"
+        },
+        {
+          "label": "备份｜已完成｜已完成",
+          "node": "backup-task-status"
+        },
+        {
+          "label": "复盘｜待办｜未完成",
+          "node": "retrospective-task-status"
+        },
+        {
+          "action": "restart",
+          "node": "host"
+        },
+        {
+          "label": "待办、已完成",
+          "node": "board-columns"
+        },
+        {
+          "label": "任务总数：3",
+          "node": "board-task-count"
+        },
+        {
+          "label": "校对｜待办｜未完成",
+          "node": "proofreading-task-status"
+        },
+        {
+          "label": "备份｜已完成｜已完成",
+          "node": "backup-task-status"
+        },
+        {
+          "label": "复盘｜待办｜未完成",
+          "node": "retrospective-task-status"
+        },
+        {
+          "action": "press",
+          "node": "daily-report-generate"
+        },
+        {
+          "label": "当日日报｜已完成：备份｜待办：校对、复盘",
+          "node": "daily-report"
+        }
+      ]
+    }
+  },
+  "receipts": [
+    {
+      "agent": {
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "version": "1.4.1"
+      },
+      "completed": true,
+      "inputTokens": 395,
+      "model": "gpt-6.1-sol",
+      "outputTokens": 524,
+      "pendingUsage": false,
+      "requests": 1,
+      "tools": []
+    }
+  ],
+  "restored": true
+}

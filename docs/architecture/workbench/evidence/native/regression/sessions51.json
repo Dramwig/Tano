@@ -1,0 +1,294 @@
+{
+  "scope": "0.22.1 Chromium isolated migration. No power loss or physical disk cache failure.",
+  "date": "2026-12-18",
+  "scriptSHA256": "4bf569d977eb3f55c13195dbd85c1b12c04344055d60576f89f47ce2d71d94b2",
+  "dev": {
+    "builds": [
+      "513b53b620c54570a9e612fdb71a12ba63bc889e55da24a0970319690c470e2a",
+      "23dbf6846d8a82b575db3c6e3e828e785044625779173af36f93a5dd12451f21"
+    ],
+    "selectionCounts": {
+      "session": 43,
+      "empty": 43,
+      "manual": 43,
+      "disabled": 43,
+      "domain-change": 43,
+      "explicit-off": 43,
+      "explicit-on": 43
+    },
+    "events": [
+      {
+        "locale": "en-us",
+        "reviewed": false,
+        "lateEdit": "preserved",
+        "head": "d561f7053e507f134d8dbc24fdef78e3c5b0169c974b2818f893fced295382d3"
+      },
+      {
+        "locale": "en-us",
+        "reviewed": true,
+        "lateEdit": "preserved",
+        "head": "d561f7053e507f134d8dbc24fdef78e3c5b0169c974b2818f893fced295382d3"
+      },
+      {
+        "locale": "en-us",
+        "boundary": "staged",
+        "rendererCrash": true,
+        "head": "1e25bd8c4986cde1639deca96402c137509e994afa9120af081bba4d26bbd822",
+        "expected": {
+          "workspace": "demo-en-us",
+          "file": "76e9e7"
+        }
+      },
+      {
+        "locale": "en-us",
+        "boundary": "published",
+        "rendererCrash": true,
+        "head": "1e25bd8c4986cde1639deca96402c137509e994afa9120af081bba4d26bbd822",
+        "expected": {
+          "workspace": "demo-en-us",
+          "file": "76e9e7"
+        }
+      },
+      {
+        "locale": "en-us",
+        "conflict": "reported",
+        "head": "1e25bd8c4986cde1639deca96402c137509e994afa9120af081bba4d26bbd822"
+      },
+      {
+        "locale": "en-us",
+        "phase": "migrated",
+        "expected": {
+          "workspace": "demo-en-us",
+          "file": "76e9e7"
+        },
+        "actual": {
+          "workspace": "demo-en-us",
+          "file": "76e9e7"
+        }
+      },
+      {
+        "locale": "en-us",
+        "phase": "restarted",
+        "expected": {
+          "workspace": "demo-en-us",
+          "file": "76e9e7"
+        },
+        "actual": {
+          "workspace": "demo-en-us",
+          "file": "76e9e7"
+        }
+      },
+      {
+        "locale": "zh-cn",
+        "reviewed": false,
+        "lateEdit": "preserved",
+        "head": "d561f7053e507f134d8dbc24fdef78e3c5b0169c974b2818f893fced295382d3"
+      },
+      {
+        "locale": "zh-cn",
+        "reviewed": true,
+        "lateEdit": "preserved",
+        "head": "d561f7053e507f134d8dbc24fdef78e3c5b0169c974b2818f893fced295382d3"
+      },
+      {
+        "locale": "zh-cn",
+        "boundary": "staged",
+        "rendererCrash": true,
+        "head": "1e25bd8c4986cde1639deca96402c137509e994afa9120af081bba4d26bbd822",
+        "expected": {
+          "workspace": "demo-zh-cn",
+          "file": "9af58f"
+        }
+      },
+      {
+        "locale": "zh-cn",
+        "boundary": "published",
+        "rendererCrash": true,
+        "head": "1e25bd8c4986cde1639deca96402c137509e994afa9120af081bba4d26bbd822",
+        "expected": {
+          "workspace": "demo-zh-cn",
+          "file": "9af58f"
+        }
+      },
+      {
+        "locale": "zh-cn",
+        "conflict": "reported",
+        "head": "1e25bd8c4986cde1639deca96402c137509e994afa9120af081bba4d26bbd822"
+      },
+      {
+        "locale": "zh-cn",
+        "phase": "migrated",
+        "expected": {
+          "workspace": "demo-zh-cn",
+          "file": "9af58f"
+        },
+        "actual": {
+          "workspace": "demo-zh-cn",
+          "file": "9af58f"
+        }
+      },
+      {
+        "locale": "zh-cn",
+        "phase": "restarted",
+        "expected": {
+          "workspace": "demo-zh-cn",
+          "file": "9af58f"
+        },
+        "actual": {
+          "workspace": "demo-zh-cn",
+          "file": "9af58f"
+        }
+      }
+    ]
+  },
+  "stable": {
+    "builds": [
+      "f6b385640d9fadb0a5fb921da9c4add544de06bed75445a2a82ac0221aad2163",
+      "23dbf6846d8a82b575db3c6e3e828e785044625779173af36f93a5dd12451f21"
+    ],
+    "selectionCounts": {
+      "session": 43,
+      "empty": 43,
+      "manual": 43,
+      "disabled": 43,
+      "domain-change": 43
+    },
+    "events": [
+      {
+        "locale": "en-us",
+        "reviewed": false,
+        "lateEdit": "preserved",
+        "head": "d561f7053e507f134d8dbc24fdef78e3c5b0169c974b2818f893fced295382d3"
+      },
+      {
+        "locale": "en-us",
+        "reviewed": true,
+        "lateEdit": "preserved",
+        "head": "d561f7053e507f134d8dbc24fdef78e3c5b0169c974b2818f893fced295382d3"
+      },
+      {
+        "locale": "en-us",
+        "boundary": "staged",
+        "rendererCrash": true,
+        "head": "8ff6d7d2baba916dfe86bdde6e4c5abdb91e7bf576365882fae118206e338c89",
+        "expected": {
+          "workspace": "demo-en-us",
+          "file": "d0ed49"
+        }
+      },
+      {
+        "locale": "en-us",
+        "boundary": "published",
+        "rendererCrash": true,
+        "head": "8ff6d7d2baba916dfe86bdde6e4c5abdb91e7bf576365882fae118206e338c89",
+        "expected": {
+          "workspace": "demo-en-us",
+          "file": "d0ed49"
+        }
+      },
+      {
+        "locale": "en-us",
+        "conflict": "reported",
+        "head": "8ff6d7d2baba916dfe86bdde6e4c5abdb91e7bf576365882fae118206e338c89"
+      },
+      {
+        "locale": "en-us",
+        "phase": "migrated",
+        "expected": {
+          "workspace": "demo-en-us",
+          "file": "d0ed49"
+        },
+        "actual": {
+          "workspace": "demo-en-us",
+          "file": "d0ed49"
+        }
+      },
+      {
+        "locale": "en-us",
+        "phase": "restarted",
+        "expected": {
+          "workspace": "demo-en-us",
+          "file": "d0ed49"
+        },
+        "actual": {
+          "workspace": "demo-en-us",
+          "file": "d0ed49"
+        }
+      },
+      {
+        "locale": "zh-cn",
+        "reviewed": false,
+        "lateEdit": "preserved",
+        "head": "d561f7053e507f134d8dbc24fdef78e3c5b0169c974b2818f893fced295382d3"
+      },
+      {
+        "locale": "zh-cn",
+        "reviewed": true,
+        "lateEdit": "preserved",
+        "head": "d561f7053e507f134d8dbc24fdef78e3c5b0169c974b2818f893fced295382d3"
+      },
+      {
+        "locale": "zh-cn",
+        "boundary": "staged",
+        "rendererCrash": true,
+        "head": "8ff6d7d2baba916dfe86bdde6e4c5abdb91e7bf576365882fae118206e338c89",
+        "expected": {
+          "workspace": "demo-zh-cn",
+          "file": "b02ae1"
+        }
+      },
+      {
+        "locale": "zh-cn",
+        "boundary": "published",
+        "rendererCrash": true,
+        "head": "8ff6d7d2baba916dfe86bdde6e4c5abdb91e7bf576365882fae118206e338c89",
+        "expected": {
+          "workspace": "demo-zh-cn",
+          "file": "b02ae1"
+        }
+      },
+      {
+        "locale": "zh-cn",
+        "conflict": "reported",
+        "head": "8ff6d7d2baba916dfe86bdde6e4c5abdb91e7bf576365882fae118206e338c89"
+      },
+      {
+        "locale": "zh-cn",
+        "phase": "migrated",
+        "expected": {
+          "workspace": "demo-zh-cn",
+          "file": "b02ae1"
+        },
+        "actual": {
+          "workspace": "demo-zh-cn",
+          "file": "b02ae1"
+        }
+      },
+      {
+        "locale": "zh-cn",
+        "phase": "restarted",
+        "expected": {
+          "workspace": "demo-zh-cn",
+          "file": "b02ae1"
+        },
+        "actual": {
+          "workspace": "demo-zh-cn",
+          "file": "b02ae1"
+        }
+      }
+    ]
+  },
+  "logSHA256": {
+    "session48before": "2f5306698c7edbbdcf2e45b6a62bda1ca78e45d67078d12e046e7f172c097afc",
+    "race49before2": "aee7ef49105c98eb3221eac5517a978c8a12b724cc055bed329d3e336b584ea6",
+    "late51before": "b5195c8e3394c78c3a5a0b1bd85fa55e49184f11a8060e0eef30234ac1350210",
+    "build51": "f7dde144455deff8ff0a327bc4c3df885b0bbe3da8f8cf94e579f43d6b28f4dc",
+    "types51": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "profiles51": "57e64c415dddd6df05dda346340d21eaf48b833991311ef9c6cd2448715e098d",
+    "profileWindows51": "5ac7b55e42d9aa409f153521ca1d23da03d9ef98bc755687638b0cf90c9ce736",
+    "session51finaldev": "688829bf175c34601ded217d6ced6ed2c3855c366c4008af671e8ce490bbaf2a",
+    "upgrade51dev": "a10662deed62ee192c1fe1d83fc3ae762a35642b7984a2ceaaabad4b39582c90",
+    "session51finalstable": "67250aa3a23aefd5593649d25e52190950a0abda5386b5ebdfde68428faa1fc1",
+    "upgrade51stable": "a7c2228191586c21177218c2f9eafb685a26e4cdb3cfd024a9b83de5aabe6cc4"
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "sourceAfterTests": "18e0ddd5b1c117283e43bd7a3569a582a2e57038dd3e11d74f2ee51b4d5e6be6",
+  "mail": [
+    {
+      "digest": "7806ded951f18112bde2525c821b23bc565999d154c0c142129ac8709e561660",
+      "generation": 15,
+      "revoked": true,
+      "editorRetained": true,
+      "viewRemounted": true,
+      "attachmentVisible": true,
+      "saveAndSendDisabled": true,
+      "offAfterClose": true,
+      "errors": []
+    },
+    {
+      "digest": "8937ed133c64599900565c0237e80b284c5b4e50b8ec62d553af17e3c2a96a28",
+      "generation": 15,
+      "revoked": true,
+      "editorRetained": true,
+      "sameEditor": true,
+      "viewRemounted": true,
+      "attachmentVisible": true,
+      "saveAndSendDisabled": true,
+      "offAfterClose": true,
+      "errors": []
+    }
+  ],
+  "git": [
+    {
+      "initial": {
+        "tano.browser": 2,
+        "tano.terminal": 8,
+        "tano.plans": 13,
+        "tano.mail": 15,
+        "tano.agent-harness": 16,
+        "tano.model-gateway": 7,
+        "tano.models-extensions": 6,
+        "tano.models": 1,
+        "tano.agent-gateway": 11,
+        "tano.ssh": 3,
+        "tano.execution": 14,
+        "tano.git": 9,
+        "tano.import": 10,
+        "tano.workspace": 5
+      },
+      "dataHash": "2d2ec5979216a6124729c92ea1e151adcff97e1b00309b4af8b1a68427c6a222"
+    },
+    {
+      "before": [
+        {
+          "ticks": 1,
+          "cleared": false
+        }
+      ],
+      "stopped": [
+        {
+          "ticks": 1,
+          "cleared": true
+        }
+      ]
+    },
+    {
+      "digest": "0d20af12dd191b4c7a852e7e6fdbe47b5e71eea1d21f176f1e0b923a66468053",
+      "renewal": {
+        "generation": 17,
+        "prior": 9,
+        "sessions": null
+      },
+      "resumed": [
+        {
+          "ticks": 1,
+          "cleared": true
+        },
+        {
+          "ticks": 1,
+          "cleared": false
+        }
+      ],
+      "dataHash": "2d2ec5979216a6124729c92ea1e151adcff97e1b00309b4af8b1a68427c6a222",
+      "errors": []
+    }
+  ],
+  "gitRestart": {
+    "digest": "0d20af12dd191b4c7a852e7e6fdbe47b5e71eea1d21f176f1e0b923a66468053",
+    "revision": 3,
+    "reopened": [
+      "tano.agent-gateway",
+      "tano.agent-harness",
+      "tano.assistant",
+      "tano.attachments",
+      "tano.browser",
+      "tano.data-tables",
+      "tano.editor.markdown",
+      "tano.execution",
+      "tano.git",
+      "tano.graph",
+      "tano.import",
+      "tano.mail",
+      "tano.model-gateway",
+      "tano.models",
+      "tano.models-extensions",
+      "tano.objects",
+      "tano.plans",
+      "tano.plugins",
+      "tano.session",
+      "tano.ssh",
+      "tano.suggestions",
+      "tano.templates",
+      "tano.terminal",
+      "tano.ui-tree-inspector",
+      "tano.updates",
+      "tano.workspace"
+    ],
+    "errors": [],
+    "dataHash": "2d2ec5979216a6124729c92ea1e151adcff97e1b00309b4af8b1a68427c6a222",
+    "nodes": 65,
+    "tree": [
+      20,
+      20
+    ],
+    "members": 25
+  },
+  "suites": {
+    "suite170": {
+      "files": 16,
+      "passed": 86
+    },
+    "clientTypecheck": 0
+  },
+  "corrections": {
+    "163": "Remount lost edits and pending operation locks. During refactoring two templates and a Bcc binding were corrected before passing.",
+    "165": "Post-send folder listing failure was misreported as failed submission.",
+    "166": "Opening a second editor replaced the existing session.",
+    "167": "Corrected mock sync state, reproduced active poll after renewal loss.",
+    "168": "Retired Git store could restart a timer."
+  },
+  "scope": "Empty Windows release fixtures. Test-only native release and 3 s renewal schedule. Git poll interval unchanged. No live SMTP/IMAP, remote Git transfer or durable draft recovery. Attachment bytes and pending submissions tested in Vue with controlled transport only.",
+  "logHashes": {
+    "before163": "4bd84f24fc09ea568fea3cd543a554243581cbb9d91edf036d855257c6a11c28",
+    "after163": "1ffa30826fbd1c997af259be7c386dc14ab38f68f973659f76796332e60c3503",
+    "retry163": "c3b38b49d476cb91fc65b055ce9d861ede744fbc77eafc14c995038d559a7d2c",
+    "final163": "6e93b0c1a2f8d1db731cf43f68424726004acd31fdf407a9b70a8ea8920e8ce7",
+    "type163": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "front164": "cb9198db849c306dace952a955d31da281d0a3fb6cb79ef242df8bfdf6c2f466",
+    "build164": "6c0d3c45efbc3e99fafad4bc59e3ec31cab949645e7fa07c87e4c98095c49371",
+    "mail164": "8d60e76eb4c9f3770f7882fba0905b248f4187bc9459724349cc69581863e69e",
+    "before165": "ee5a95d3e2ce56bdbc35c91ab6cc24e3bebf3db315070b761c482826a2addee2",
+    "after165": "39b66c38e9f6133435ab7c5e3e6abe9d09e652834907c00f2d8b0903bd333da6",
+    "before166": "faaaed5508c7193d8be735dc62fb683b0d5ac30908036cd4bd5cb6dca058b278",
+    "after166": "78bd7621d3d2483d3af0c236873a2576b997f0b7bed36e60a9156831e0486683",
+    "before167": "5837b76548e475320051a8413e2a2515e8c23f2fcc9e1be038f928815cff8c7f",
+    "red167": "944bd0a8070497c0768a9c8ebcad52975f700516406892d982b0682f9bd21eac",
+    "after167": "5c88bee568a5847355f4f8678428fd1d5b83e7421c0f2a39a8d514b9a9353851",
+    "red168": "0b7e2dad2703ad4083d22b15178125e7882132c2544c631a1c911dc28e5c5815",
+    "after168": "afece03426896c76a58159d16777c530c76d60f27f2055af2aa7cab37122a432",
+    "type169": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "front169": "b799ad1e5e9e4aa2af3ce3391bf336bb7e9ee38bda74b6567dcd11b3abdbaf63",
+    "build169": "bb8e9b7051cafe0722308386431afb22f08e979a10ea21d453b0727df014c2fc",
+    "git169": "7b399511e90191321f581aaea10fa78d09af5754b90a5d4c3df3e21edffd4911",
+    "reboot169": "d7cb3ebe0df16bfe30995f950b7a997568908d6a5756452b273b03ac74614c4b",
+    "front170": "a2c8e21bfe932ed3d30fcea6ed94cee2b01dc33b9b400d24fbd3337f9dbc42bb",
+    "build170": "2d1f1b5c2b9c6f0abb8720d608a0274d48275cae9f6159e9ebe46fd23f983d1b",
+    "mail170": "5bbfea297ccfeff5f6babb5ed169987a196019e8e6ee19c3804859f75a69524d",
+    "suite170": "156f1db5fc0d73efb9f52c4da7ee1501e60cdefb8bfda8469e183b538735b917"
+  }
+}

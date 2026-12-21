@@ -1,0 +1,2857 @@
+{
+  "label": "data",
+  "samples": [
+    {
+      "mask": 0,
+      "active": [
+        "tano.models",
+        "tano.plugins",
+        "tano.updates"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": false,
+      "editor": false,
+      "blank": true,
+      "root": false,
+      "panel": false,
+      "data": {
+        "untouched": true
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 1,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.plugins",
+        "tano.updates",
+        "tano.suggestions"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "57173d7a-fc8b-470d-9768-9c1063cc8475",
+        "file": "3c8209",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 2,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.models",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.import"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "layout": [
+        "name",
+        "modified",
+        "type",
+        "size"
+      ],
+      "data": {
+        "workspace": "48d7cab6-5d96-4909-8cb8-dd1b81c829d9",
+        "file": "e9126e",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 3,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "ec29b1d1-6408-4b11-a3f3-435a89b43ebc",
+        "file": "1447c4",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 4,
+      "active": [
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.plugins",
+        "tano.updates"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": false,
+      "editor": false,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "untouched": true
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 5,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.plugins",
+        "tano.updates",
+        "tano.suggestions"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "d744d2e8-7d0e-4b8d-88d8-be84a0046cb3",
+        "file": "703acb",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 6,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.import"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "f7af1e6b-a99d-48a4-a996-28b59013e1de",
+        "file": "0d8926",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 7,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "592db168-c019-416a-8943-0a492c0a31c4",
+        "file": "29011a",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 8,
+      "active": [
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.plugins",
+        "tano.updates",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": false,
+      "editor": false,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "untouched": true
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 9,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.plugins",
+        "tano.updates",
+        "tano.suggestions",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "939654ba-ef53-432d-88c3-40732ebb15a6",
+        "file": "fa8705",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 10,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.import",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "eca051ac-99e7-4b61-b6fc-cab4065be058",
+        "file": "69984a",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 11,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "7cdf235d-9e71-4df7-8a2c-803fd4e247fc",
+        "file": "9e7a9d",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 12,
+      "active": [
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.plugins",
+        "tano.updates",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": false,
+      "editor": false,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "untouched": true
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 13,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.plugins",
+        "tano.updates",
+        "tano.suggestions",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "04f8e966-4756-432b-a1ab-af660d99780c",
+        "file": "2c735e",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 14,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.import",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "79a54590-9cbd-4c4c-8512-049325b1e20a",
+        "file": "40fbde",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 15,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "c0674d96-ca27-41b7-8d8b-8e0cf6e4c2e1",
+        "file": "7e61bd",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 16,
+      "active": [
+        "tano.workspace",
+        "tano.models",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": false,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "6c3834cb-2cf9-42a0-b88e-d66f3c872e9c",
+        "file": "0d24bd",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 17,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "fa1e6cfa-4211-4c25-bcf4-7cfa02e4a9dc",
+        "file": "d3b906",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 18,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.models",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.import",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "f85ee88c-01b8-435c-a50b-34cc94339ea2",
+        "file": "3b3cee",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 19,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "6183cab1-5a79-4c9a-a32e-5c0051fbbb1b",
+        "file": "ca09ba",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 20,
+      "active": [
+        "tano.workspace",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": false,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "cd42e82b-5137-4db7-8473-e560c7822f64",
+        "file": "191c91",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 21,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "6de49400-c853-4e91-9417-25b896dd8677",
+        "file": "0d984a",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 22,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.import",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "ee855d55-7848-49f4-b56a-2a1c2e1593cb",
+        "file": "4454b3",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 23,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "368f6f15-8db5-43d1-af8a-19f2a6a71aa5",
+        "file": "d57eca",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 24,
+      "active": [
+        "tano.workspace",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": false,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "4eff1955-b307-4d98-b8ef-4469dcb418e9",
+        "file": "c53a6e",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 25,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "8166bbff-75af-4e7d-85ec-7bdef6d5c2b9",
+        "file": "497e37",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 26,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.import",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "f921ffc8-b2fc-4bd7-bde1-25d3d6862a57",
+        "file": "3135a2",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 27,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "2db1f006-e941-4e17-ba86-fd9e1ea86925",
+        "file": "e24947",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 28,
+      "active": [
+        "tano.workspace",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": false,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "cc43adc8-09fe-4e26-8f56-9e12f0549bdf",
+        "file": "a966d6",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 29,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "4c1491fe-374a-4e6d-b7b8-ebf91e31cbad",
+        "file": "e274d2",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 30,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.import",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "d43d9248-c844-4d76-99f9-b3d3a10ef2fb",
+        "file": "2bce04",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 31,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "fd4b0dd0-26da-4b8f-b8b5-87d725f26a5a",
+        "file": "e7ffc2",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 32,
+      "active": [
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.updates"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": false,
+      "editor": false,
+      "blank": false,
+      "root": true,
+      "panel": true,
+      "gateway": {
+        "panel": "unconfigured",
+        "listening": false,
+        "clientIssuanceDisabled": true,
+        "managementClosed": true
+      },
+      "data": {
+        "untouched": true
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 33,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.updates",
+        "tano.suggestions"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "be2bf946-2e82-403e-9d58-d45029d54336",
+        "file": "beea5e",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 34,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.import"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "4b64551e-adfe-40c2-94ee-6e7792b63699",
+        "file": "83a460",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 35,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "142add61-ac9f-49d8-a7a4-8f1a322ba316",
+        "file": "65f69e",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 36,
+      "active": [
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.updates"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": false,
+      "editor": false,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "untouched": true
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 37,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.updates",
+        "tano.suggestions"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "1cd8cff1-fe41-41e1-b396-4b7e3b583322",
+        "file": "32ea60",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 38,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.import"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "29df0a2d-3c4c-4505-af77-6b3c2a8a8418",
+        "file": "d48650",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 39,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "a5174110-2361-4c55-b510-482927984eb9",
+        "file": "9f857a",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 40,
+      "active": [
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.updates",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": false,
+      "editor": false,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "untouched": true
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 41,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.updates",
+        "tano.suggestions",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "25718159-86a7-437a-aab0-11a9f2e50a61",
+        "file": "8cc200",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 42,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.import",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "c059c14d-1597-493c-b61c-14eefeacf62d",
+        "file": "94daa9",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 43,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "06ffeab8-14ad-44e6-8e73-c837b1ce6579",
+        "file": "487e4f",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 44,
+      "active": [
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.updates",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": false,
+      "editor": false,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "untouched": true
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 45,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.updates",
+        "tano.suggestions",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "624af5cd-9a65-4ee2-82f1-39dd380ebd0c",
+        "file": "dde141",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 46,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.import",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "6b9fb08b-ec5a-4e08-af8c-d8dd15d1cca1",
+        "file": "59ecc1",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 47,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "1bf8fef9-cac4-4970-9a8a-426b409cf277",
+        "file": "3625e6",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 48,
+      "active": [
+        "tano.workspace",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": false,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "15f91082-0b51-4a16-8b71-e029956af043",
+        "file": "eb6c38",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 49,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "ddd6576b-e0bf-4103-bc89-ed1eedf0ebca",
+        "file": "47009b",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 50,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.import",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "aac3c93a-cada-4244-b630-9743634c0c43",
+        "file": "a200b4",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 51,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "a95774d5-a60b-44f7-81ad-c3a60be5d0fd",
+        "file": "4a1872",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 52,
+      "active": [
+        "tano.workspace",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": false,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "d798201d-eb03-43a0-9f99-5c672d8e23b5",
+        "file": "5a745b",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 53,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "95631f41-3cb6-4b3a-9a3b-48d0a0beb447",
+        "file": "20e0f7",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 54,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.import",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "ece46ceb-99e8-4e17-8cd1-95cbdcbdb742",
+        "file": "24f5b7",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 55,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import",
+        "tano.ui-tree-inspector"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "ac2eaca7-1dd9-4ee0-add2-9a8816c0fdb1",
+        "file": "a4df9c",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 56,
+      "active": [
+        "tano.workspace",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": false,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "55cf980f-1319-46b3-8d28-5b6cdbc5e138",
+        "file": "c8dafa",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 57,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "2f4e2ce7-8100-417a-a380-377c5a49d619",
+        "file": "efc5de",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 58,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.import",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "4db7b05f-a10a-436f-8741-e3a54c106bf8",
+        "file": "3808f4",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 59,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "b1e29c01-443c-474c-a383-d9b211beb895",
+        "file": "fa348f",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 60,
+      "active": [
+        "tano.workspace",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": false,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "48aa6171-50fd-4888-ba8c-dab3a2b2ec11",
+        "file": "7e16a9",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 61,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "c6f8b303-c85d-4bec-accc-366313dd8264",
+        "file": "56ddef",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 62,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.import",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "dd2eaeab-b2e0-4944-8b33-bc7677fac32f",
+        "file": "ed1a32",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    },
+    {
+      "mask": 63,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "649a3a6e-3514-4533-b0fe-3e097449aa14",
+        "file": "e71b79",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json"
+        ]
+      },
+      "recovery": {
+        "ready": true,
+        "authorized": false,
+        "modules": 5
+      }
+    }
+  ]
+}

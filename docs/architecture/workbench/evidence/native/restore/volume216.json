@@ -1,0 +1,68 @@
+{
+  "scope": "Windows NTFS temporary fixtures. Same machine. No power interruption or synchronization.",
+  "command": "node scripts/bench/cross-volume-native.mjs <volume-root>",
+  "originalFailure": {
+    "reason": "incomplete fixture missing identities.json",
+    "sha256": "d17961b67f35d77f1de4280d779429c8e186d09b1e34927202545edf4956dcd8"
+  },
+  "sameVolumeNegativeControl": "f0985f279b6e0d8a769591ee732ea4d8274b373487786b0849ba30ae612c29f9",
+  "runs": [
+    {
+      "volume": "D",
+      "at": "2026-12-19T15:39:19.747Z",
+      "logSha256": "579248997851af27532d49a78b45ac61fde8dee52ea4c742f35635330d070768"
+    },
+    {
+      "volume": "E",
+      "at": "2026-12-19T15:39:21.243Z",
+      "logSha256": "37dff243d9d76cc537a352ccfbb7346213759d3cf353cf1af4196e34c1feb0b5"
+    },
+    {
+      "volume": "F",
+      "at": "2026-12-19T15:39:22.886Z",
+      "logSha256": "4c4558e53aa7662a4149cf3789c577e0401845994887e56d2b165f60c5c613fe"
+    }
+  ],
+  "checks": {
+    "ambiguousMovesDoNotAlias": true,
+    "externalEditProtected": true,
+    "firstOpenWithEmptyCache": true,
+    "freshCachePreservesIdentities": true,
+    "missingIdentityManifestRejected": true,
+    "portableFiles": [
+      "config.json",
+      "identities.json"
+    ],
+    "renameAndEditDoesNotGuessIdentity": true,
+    "samePathIdentityPreserved": true,
+    "searchRenamedUpdatedAndDeleted": true,
+    "uniqueHashRenamePreserved": true,
+    "versionAdvanced": true
+  },
+  "sources": {
+    "crates/tano-native/src/storage/cross_volume_tests.rs": "0f32a7331cf30ddb08393e71a814713d06da8c996a1086cb0f9612ed9984c6f3",
+    "scripts/bench/cross-volume-native.mjs": "7f7b91a6b757a07da280d40b10c88cc317459c20462275a36868d4efcb01b875"
+  },
+  "priorRegression": {
+    "snapshot": "2fb6180889199ccdf0f562638c80bcc307f6e41887ad1c7132ae13103cca2386",
+    "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+    "check": {
+      "files": 623,
+      "passed": 4769,
+      "skipped": 1
+    },
+    "nativePassedIgnored": [
+      317,
+      13
+    ],
+    "native215PassedIgnored": [
+      317,
+      13
+    ],
+    "hashes": {
+      "check214": "37ff941de8f0a0291eb73cce6b1686629a6f0a6f0a0a25f7974fca8986df74f1",
+      "native214": "7757625a46b5b89dd46eaea48544cc9b3dfcee3464f6b224c3fe11dcdf083216",
+      "native215": "081b87467c9cd3bb1a8865051497eed63226cbfdb96a2abdd19f15beb2a397a8"
+    }
+  }
+}

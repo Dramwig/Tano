@@ -1,0 +1,46 @@
+{
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "source": "4daeb619840012322872d97e42ec5d9bbd764212ae4bec9a17920a20b6d0a91c",
+  "scope": "Controlled execution backend, no native jobs or external SSH commands",
+  "command": "npm test -- packages/distro-docs/src/execution packages/execution packages/workbench/src/kernel-host/factory",
+  "testFiles": 10,
+  "passed": 49,
+  "clientTypecheck": true,
+  "logs": {
+    "before191": "954388b8c7ca3712b8dd9a0c22ed8d519beab8b822ead2cb782e93a3debbc831",
+    "exec191": "d12786de7252b4fc275922a399207a7dff7bb0789c0ef3c07050885f7746262f",
+    "types191": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "before192": "7a2057a5f81d17b976a48a659f4cba622b640af6a07c81402c1a152a7ccadcfd",
+    "after192": "a0a763f98497cf8b07c8f2b47cc57ade9390f61690eb749a28f9aeb4416535fe",
+    "retry192": "8fee05159bcf58c1d17963bc1abc1b4c7150bfaa13e7f45273ad48d50ece8460",
+    "types192": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "before193": "b6cb0c3d7fff65424768004ce9085411a2ddae4df0fbc2a54578370369d570b6",
+    "exec193": "22b57cd34e06d64f9e8a4bddf8fc37bf283820f1d2af8a82cbab0be34a8fdcd3",
+    "types193": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "before194": "086ee26ac64d7d136b8744996d5f282e3bb1340f43a28f2583689344d57a9850",
+    "exec194": "ef033dd5317cb4c252a78d19c78e7857bcdf6085bd36bc223d1bb5e745cd599c",
+    "types194": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90"
+  },
+  "refusals": {
+    "source": "04cafce349b0d9b055399734104b9c2be5f81e36f851f8c8d8e0b8e0565784f5",
+    "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+    "beforeFailed": 3,
+    "afterPassed": 52,
+    "clientTypecheck": true,
+    "feature195": 9,
+    "logs": {
+      "before195": "c7898e9768ce2ceea3377560c62ed854eca2d70b0bafd9003f1580ae085bb81f",
+      "after195": "b7748a77dfd5cb8df1af2a01bbe1a7a180207a8d8ad0f22f878538fa8bf10e30",
+      "suite195": "880c4d3b29b0b3c2ba27cc504871102802ba803d18a78362555e7f0b837279fa",
+      "types195": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+      "rust195": "b98f99a130d72af0544f5d8f13ba619861ab093b0b7acbc3e295f2966a0d1a4f",
+      "feature195": "3dcb566bbed29b54e7e8db15d8982685801daec492c4eeb263ba5fdda2015c72"
+    },
+    "native196": {
+      "command": "cargo test --release --locked --features tauri/custom-protocol,execution --manifest-path crates/tano-native/Cargo.toml --lib",
+      "passed": 296,
+      "ignored": 12,
+      "logSha256": "428b289f8a06231aff3f62309b6ef0e45e4450f2ea6a977b29374c1587995611"
+    }
+  }
+}

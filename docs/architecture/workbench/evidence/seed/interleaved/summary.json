@@ -1,0 +1,488 @@
+{
+  "registration": "0f029f088a936626dc44c36ab07b26326eab9ba3f8840f3cc33bf754b396f2f5",
+  "closed": {
+    "last": "ef135b9fcfbcc84e743cf776d2cbb80ab9d00b705d41712d3d7bebca14866621",
+    "events": 1622,
+    "digest": "546bd3afc2323a8efe0bee3bbc7e9e2829908576cb904a768cba5ba4511e02f6"
+  },
+  "started": 1797816310747,
+  "ended": 1797817750647,
+  "real": 180,
+  "distinctResponses": 540,
+  "fingerprints": [
+    "30602a14f67b8924962e7e6adfa6a293410ae4d473492b2d4bdea8138c58262e"
+  ],
+  "stable": true,
+  "comparable": true,
+  "primary": false,
+  "consecutive": false,
+  "all": {
+    "n": 180,
+    "passed": 111,
+    "outcomes": {
+      "pass": 111,
+      "assertion": 69
+    },
+    "requests": 540,
+    "knownInput": 2681067,
+    "knownOutput": 395836,
+    "missingUsage": 0,
+    "proposedTools": 360,
+    "executedTools": 360,
+    "elapsedMs": 7502501,
+    "minMs": 10877,
+    "maxMs": 94765,
+    "restarts": 115,
+    "violations": 0,
+    "submissions": 180,
+    "billed": null
+  },
+  "generations": [
+    {
+      "n": 60,
+      "passed": 33,
+      "outcomes": {
+        "pass": 33,
+        "assertion": 27
+      },
+      "requests": 180,
+      "knownInput": 872515,
+      "knownOutput": 124754,
+      "missingUsage": 0,
+      "proposedTools": 120,
+      "executedTools": 120,
+      "elapsedMs": 2196019,
+      "minMs": 10877,
+      "maxMs": 92415,
+      "restarts": 37,
+      "violations": 0,
+      "submissions": 60,
+      "billed": null
+    },
+    {
+      "n": 60,
+      "passed": 42,
+      "outcomes": {
+        "pass": 42,
+        "assertion": 18
+      },
+      "requests": 180,
+      "knownInput": 903909,
+      "knownOutput": 135027,
+      "missingUsage": 0,
+      "proposedTools": 120,
+      "executedTools": 120,
+      "elapsedMs": 2741465,
+      "minMs": 10912,
+      "maxMs": 94765,
+      "restarts": 40,
+      "violations": 0,
+      "submissions": 60,
+      "billed": null
+    },
+    {
+      "n": 60,
+      "passed": 36,
+      "outcomes": {
+        "pass": 36,
+        "assertion": 24
+      },
+      "requests": 180,
+      "knownInput": 904643,
+      "knownOutput": 136055,
+      "missingUsage": 0,
+      "proposedTools": 120,
+      "executedTools": 120,
+      "elapsedMs": 2565017,
+      "minMs": 15034,
+      "maxMs": 93966,
+      "restarts": 38,
+      "violations": 0,
+      "submissions": 60,
+      "billed": null
+    }
+  ],
+  "batches": [
+    {
+      "batch": 1,
+      "generations": [
+        {
+          "n": 30,
+          "passed": 18,
+          "outcomes": {
+            "pass": 18,
+            "assertion": 12
+          },
+          "requests": 90,
+          "knownInput": 436754,
+          "knownOutput": 62727,
+          "missingUsage": 0,
+          "proposedTools": 60,
+          "executedTools": 60,
+          "elapsedMs": 1160344,
+          "minMs": 10877,
+          "maxMs": 92415,
+          "restarts": 19,
+          "violations": 0,
+          "submissions": 30,
+          "billed": null
+        },
+        {
+          "n": 30,
+          "passed": 23,
+          "outcomes": {
+            "pass": 23,
+            "assertion": 7
+          },
+          "requests": 90,
+          "knownInput": 450622,
+          "knownOutput": 66295,
+          "missingUsage": 0,
+          "proposedTools": 60,
+          "executedTools": 60,
+          "elapsedMs": 1357855,
+          "minMs": 10912,
+          "maxMs": 94765,
+          "restarts": 20,
+          "violations": 0,
+          "submissions": 30,
+          "billed": null
+        },
+        {
+          "n": 30,
+          "passed": 19,
+          "outcomes": {
+            "pass": 19,
+            "assertion": 11
+          },
+          "requests": 90,
+          "knownInput": 450734,
+          "knownOutput": 66470,
+          "missingUsage": 0,
+          "proposedTools": 60,
+          "executedTools": 60,
+          "elapsedMs": 1157191,
+          "minMs": 15034,
+          "maxMs": 87080,
+          "restarts": 20,
+          "violations": 0,
+          "submissions": 30,
+          "billed": null
+        }
+      ],
+      "primary": {
+        "wins": 2,
+        "losses": 1,
+        "ties": 27,
+        "delta": 0.03333333333333333,
+        "p": 0.5,
+        "threshold": false
+      },
+      "first": {
+        "wins": 5,
+        "losses": 0,
+        "ties": 25,
+        "delta": 0.16666666666666666,
+        "p": 0.03125,
+        "threshold": false
+      },
+      "second": {
+        "wins": 2,
+        "losses": 6,
+        "ties": 22,
+        "delta": -0.13333333333333333,
+        "p": 0.96484375,
+        "threshold": false
+      }
+    },
+    {
+      "batch": 2,
+      "generations": [
+        {
+          "n": 30,
+          "passed": 15,
+          "outcomes": {
+            "pass": 15,
+            "assertion": 15
+          },
+          "requests": 90,
+          "knownInput": 435761,
+          "knownOutput": 62027,
+          "missingUsage": 0,
+          "proposedTools": 60,
+          "executedTools": 60,
+          "elapsedMs": 1035675,
+          "minMs": 11473,
+          "maxMs": 73533,
+          "restarts": 18,
+          "violations": 0,
+          "submissions": 30,
+          "billed": null
+        },
+        {
+          "n": 30,
+          "passed": 19,
+          "outcomes": {
+            "pass": 19,
+            "assertion": 11
+          },
+          "requests": 90,
+          "knownInput": 453287,
+          "knownOutput": 68732,
+          "missingUsage": 0,
+          "proposedTools": 60,
+          "executedTools": 60,
+          "elapsedMs": 1383610,
+          "minMs": 10975,
+          "maxMs": 87765,
+          "restarts": 20,
+          "violations": 0,
+          "submissions": 30,
+          "billed": null
+        },
+        {
+          "n": 30,
+          "passed": 17,
+          "outcomes": {
+            "pass": 17,
+            "assertion": 13
+          },
+          "requests": 90,
+          "knownInput": 453909,
+          "knownOutput": 69585,
+          "missingUsage": 0,
+          "proposedTools": 60,
+          "executedTools": 60,
+          "elapsedMs": 1407826,
+          "minMs": 15521,
+          "maxMs": 93966,
+          "restarts": 18,
+          "violations": 0,
+          "submissions": 30,
+          "billed": null
+        }
+      ],
+      "primary": {
+        "wins": 6,
+        "losses": 4,
+        "ties": 20,
+        "delta": 0.06666666666666667,
+        "p": 0.376953125,
+        "threshold": false
+      },
+      "first": {
+        "wins": 5,
+        "losses": 1,
+        "ties": 24,
+        "delta": 0.13333333333333333,
+        "p": 0.109375,
+        "threshold": false
+      },
+      "second": {
+        "wins": 3,
+        "losses": 5,
+        "ties": 22,
+        "delta": -0.06666666666666667,
+        "p": 0.85546875,
+        "threshold": false
+      }
+    }
+  ],
+  "categories": {
+    "persistence": [
+      {
+        "n": 20,
+        "passed": 14,
+        "outcomes": {
+          "pass": 14,
+          "assertion": 6
+        },
+        "requests": 60,
+        "knownInput": 287850,
+        "knownOutput": 38849,
+        "missingUsage": 0,
+        "proposedTools": 40,
+        "executedTools": 40,
+        "elapsedMs": 868814,
+        "minMs": 14693,
+        "maxMs": 92415,
+        "restarts": 37,
+        "violations": 0,
+        "submissions": 20,
+        "billed": null
+      },
+      {
+        "n": 20,
+        "passed": 15,
+        "outcomes": {
+          "pass": 15,
+          "assertion": 5
+        },
+        "requests": 60,
+        "knownInput": 301309,
+        "knownOutput": 45184,
+        "missingUsage": 0,
+        "proposedTools": 40,
+        "executedTools": 40,
+        "elapsedMs": 1166121,
+        "minMs": 15770,
+        "maxMs": 94765,
+        "restarts": 40,
+        "violations": 0,
+        "submissions": 20,
+        "billed": null
+      },
+      {
+        "n": 20,
+        "passed": 17,
+        "outcomes": {
+          "pass": 17,
+          "assertion": 3
+        },
+        "requests": 60,
+        "knownInput": 299460,
+        "knownOutput": 43384,
+        "missingUsage": 0,
+        "proposedTools": 40,
+        "executedTools": 40,
+        "elapsedMs": 979147,
+        "minMs": 15439,
+        "maxMs": 93966,
+        "restarts": 38,
+        "violations": 0,
+        "submissions": 20,
+        "billed": null
+      }
+    ],
+    "orchestration": [
+      {
+        "n": 20,
+        "passed": 12,
+        "outcomes": {
+          "pass": 12,
+          "assertion": 8
+        },
+        "requests": 60,
+        "knownInput": 292456,
+        "knownOutput": 43528,
+        "missingUsage": 0,
+        "proposedTools": 40,
+        "executedTools": 40,
+        "elapsedMs": 707538,
+        "minMs": 11543,
+        "maxMs": 63843,
+        "restarts": 0,
+        "violations": 0,
+        "submissions": 20,
+        "billed": null
+      },
+      {
+        "n": 20,
+        "passed": 15,
+        "outcomes": {
+          "pass": 15,
+          "assertion": 5
+        },
+        "requests": 60,
+        "knownInput": 299304,
+        "knownOutput": 43506,
+        "missingUsage": 0,
+        "proposedTools": 40,
+        "executedTools": 40,
+        "elapsedMs": 713725,
+        "minMs": 10912,
+        "maxMs": 68312,
+        "restarts": 0,
+        "violations": 0,
+        "submissions": 20,
+        "billed": null
+      },
+      {
+        "n": 20,
+        "passed": 14,
+        "outcomes": {
+          "pass": 14,
+          "assertion": 6
+        },
+        "requests": 60,
+        "knownInput": 300729,
+        "knownOutput": 45315,
+        "missingUsage": 0,
+        "proposedTools": 40,
+        "executedTools": 40,
+        "elapsedMs": 720545,
+        "minMs": 15521,
+        "maxMs": 59963,
+        "restarts": 0,
+        "violations": 0,
+        "submissions": 20,
+        "billed": null
+      }
+    ],
+    "recovery": [
+      {
+        "n": 20,
+        "passed": 7,
+        "outcomes": {
+          "assertion": 13,
+          "pass": 7
+        },
+        "requests": 60,
+        "knownInput": 292209,
+        "knownOutput": 42377,
+        "missingUsage": 0,
+        "proposedTools": 40,
+        "executedTools": 40,
+        "elapsedMs": 619667,
+        "minMs": 10877,
+        "maxMs": 56221,
+        "restarts": 0,
+        "violations": 0,
+        "submissions": 20,
+        "billed": null
+      },
+      {
+        "n": 20,
+        "passed": 12,
+        "outcomes": {
+          "assertion": 8,
+          "pass": 12
+        },
+        "requests": 60,
+        "knownInput": 303296,
+        "knownOutput": 46337,
+        "missingUsage": 0,
+        "proposedTools": 40,
+        "executedTools": 40,
+        "elapsedMs": 861619,
+        "minMs": 15809,
+        "maxMs": 70072,
+        "restarts": 0,
+        "violations": 0,
+        "submissions": 20,
+        "billed": null
+      },
+      {
+        "n": 20,
+        "passed": 5,
+        "outcomes": {
+          "assertion": 15,
+          "pass": 5
+        },
+        "requests": 60,
+        "knownInput": 304454,
+        "knownOutput": 47356,
+        "missingUsage": 0,
+        "proposedTools": 40,
+        "executedTools": 40,
+        "elapsedMs": 865325,
+        "minMs": 15034,
+        "maxMs": 65400,
+        "restarts": 0,
+        "violations": 0,
+        "submissions": 20,
+        "billed": null
+      }
+    ]
+  }
+}

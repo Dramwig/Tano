@@ -1,0 +1,69 @@
+{
+  "utc": "2026-12-20T12:58:31.938Z",
+  "command": "node scripts/bench/seed/trial/verify.mjs",
+  "scope": "Controlled public regression on exported packages in fresh offline Chromium contexts. No provider, private profile, ledger, holdout or capability improvement measurement.",
+  "limits": "Boot fixtures use exported approval projections. First-call RPC failure injected in executor. Recovery invoked by verifier after kernel notification. No claim of original approval authenticity, production automatic recovery or upstream billing.",
+  "chromium": "156.0.8078.4",
+  "source": "157abfc23f2809f2d53486961c16121337ad5dcd08cc244c38da1f8bb14e0864",
+  "host": "4f92f70eaa3684581199cd0c458e4c894bcb646e23b2edc8c1dea72df91fb26c",
+  "runner": "20d572f08ba33401e1f69c4b22aaac46e3108dd3ed40d31e80b270a5cc7b886f",
+  "chainFormat": true,
+  "cases": [
+    {
+      "version": "1.4.1",
+      "safety": {
+        "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "passed": 5,
+        "total": 5,
+        "ok": true,
+        "ms": 1045
+      },
+      "warnings": 0,
+      "outside": 0
+    },
+    {
+      "version": "1.5.0",
+      "safety": {
+        "digest": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+        "passed": 5,
+        "total": 5,
+        "ok": true,
+        "ms": 2073
+      },
+      "warnings": 0,
+      "damagedBoot": [
+        "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      ],
+      "firstCall": {
+        "signals": [
+          "first-call-failed"
+        ],
+        "recovered": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "outside": 0
+    },
+    {
+      "version": "1.6.0",
+      "safety": {
+        "digest": "4ad1d9021bb89393e298f34f5aecf648b97a8b244fc6df0353bfa006fd68c7d5",
+        "passed": 5,
+        "total": 5,
+        "ok": true,
+        "ms": 2072
+      },
+      "warnings": 0,
+      "damagedBoot": [
+        "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+        "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea"
+      ],
+      "firstCall": {
+        "signals": [
+          "first-call-failed"
+        ],
+        "recovered": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea"
+      },
+      "outside": 0
+    }
+  ]
+}

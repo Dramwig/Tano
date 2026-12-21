@@ -1,0 +1,46 @@
+{
+  "scope": "offline receipt consistency",
+  "files": {
+    "dev.json": "6a3d4d18bd5a686d7d492f325b68f20f6f7ca9d10643a86adf5bfbb2fa65d31f",
+    "session-dev.jsonl": "73e110b1b743fc067b7aca01a28d56fc503ef962fb3468eddc3742eaf3cb3c03",
+    "stable.json": "f9949f7151af446aa239a8ab6ac6b7bfb343dfc9d514cc997862eeba39725c06",
+    "session-stable.jsonl": "258b585fa4d014de6a13ea12b249e6df574e829bed6dd99dd401b90bab3aa3f2",
+    "switch363.jsonl": "57d1ecda1b5e27a86677fa5f682e717c902fe7e3c8e6cd0041a8d4fadf731a3b",
+    "run355.jsonl": "f197e86e139276ed7c3f3791ae993fae2f4325f703c7ef6538ce8e6086353823",
+    "pair356.jsonl": "26843f5a2173ddf5471fb0e0651d9e68221bda2c0d52e07ef46e8efb2979a8ba",
+    "dev356.jsonl": "9dd86bff8b1e5d32c4370fc2bdb9bb8fb695f86c24ab3fcfa129bfaceb18c97b",
+    "stable356.jsonl": "99602582447a4c4348d1ed206f07393be857a30b3febc571122331f479731981"
+  },
+  "store": "cc233ed2c9b6233986d237d5cf9f12bd38719ffd97a6698a8114d5ee6ffe881d",
+  "runner": "692eb1692ef13e0785e38d01a8e2644a60aa79f7cb8abb4190fa6dc9e322dd33",
+  "cancelledAndReopened": 12,
+  "deniedAndRolledBack": 2,
+  "target": "ee8d2a9d21d2564f89d19eaf655d62d2d95d39bf1185ed8482c144e25af620aa",
+  "flags": 516,
+  "matrix": {
+    "run355": {
+      "total": 32,
+      "committed": 18,
+      "retried": 14,
+      "renamePending": 2
+    },
+    "pair356": {
+      "total": 32,
+      "committed": 18,
+      "retried": 14,
+      "renamePending": 2
+    },
+    "dev356": {
+      "total": 84,
+      "committed": 35,
+      "retried": 49,
+      "renamePending": 7
+    },
+    "stable356": {
+      "total": 60,
+      "committed": 25,
+      "retried": 35,
+      "renamePending": 5
+    }
+  }
+}

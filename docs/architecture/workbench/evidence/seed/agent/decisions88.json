@@ -1,0 +1,271 @@
+{
+  "rounds": [
+    85,
+    86,
+    87,
+    88
+  ],
+  "date": "2026-12-19",
+  "head": "53c902fb9356575097b244600e29e63ec4fdcb34",
+  "base": "ae15595881ee407774c9ceb03a9c978082dbd98a",
+  "finalSnapshot": "e39e3f07bcc2992d976c9eb2d22e33a7b78aaed7929077c3e276b012f78f8609",
+  "reviewExe": "d5a47fcfaac44e17045344c514aa34c6e9f74f4d85fe11a563143ad81f648972",
+  "controlled": true,
+  "paidRequests": 0,
+  "formalBatches": 0,
+  "commands": {
+    "feedback85": "node scripts/smoke/seed.mjs",
+    "type85": "npm run typecheck -w @tano/client",
+    "units85": "npx vitest run packages/workbench/src/seed packages/workbench/src/kernel-host --maxWorkers=2",
+    "review86": "node scripts/smoke/seed.mjs --interrupt-approval --dismiss-review",
+    "approve86": "node scripts/smoke/seed.mjs --interrupt-approval --accept-review",
+    "agent86": "node scripts/smoke/seed.mjs --agent --first-failure --check-connection",
+    "unit86": "npx vitest run packages/workbench/src/seed packages/workbench/src/kernel-host --maxWorkers=2",
+    "type86": "npm run typecheck -w @tano/client",
+    "review87": "node scripts/smoke/seed.mjs --interrupt-approval --dismiss-review",
+    "feedback87": "node scripts/smoke/seed.mjs",
+    "priv87": "node scripts/bench/seed/private.mjs --review",
+    "integrity87": "node scripts/bench/seed/agent-integrity.mjs",
+    "unit87": "npx vitest run packages/workbench/src/seed packages/workbench/src/kernel-host --maxWorkers=2",
+    "type87": "npm run typecheck -w @tano/client",
+    "scope88": "node scripts/smoke/seed.mjs --cancel-scope",
+    "rollback88": "node scripts/smoke/seed.mjs --decline-rollback",
+    "priv88": "node scripts/bench/seed/private.mjs --review",
+    "type88": "npm run typecheck -w @tano/client",
+    "review88": "node scripts/smoke/seed.mjs --interrupt-approval --dismiss-review",
+    "unit88": "npx vitest run packages/workbench/src/seed packages/workbench/src/kernel-host --maxWorkers=2",
+    "mail87": "node scripts/bench/seed/review-mail.mjs",
+    "desktop88": "node scripts/bench/seed/build-review.mjs && node scripts/smoke/seed-review.mjs",
+    "full88": "npm run check"
+  },
+  "failures": {
+    "feedback85red": "agent.suite digest mismatch after concurrent shell guidance change",
+    "feedback85red2": "approval feedback textbox absent",
+    "unit86": "Vitest replaced the raw chat stylesheet with an empty string",
+    "css86": "empty CSS confirmed",
+    "review86": "test incorrectly expected a stale review proof after another isolated evaluation",
+    "scope88red": "native scope dismissal stored as rejection",
+    "rollback88red": "denied rollback inherited affirmative recovery text"
+  },
+  "logSha256": {
+    "agent86": "6fb43b4f41ea6863411f6ef2ca9be2d43c4ff4b91121ccff4ccf34eaf886ae15",
+    "approve86": "9a040186a99eedd9d0a6c44d7a7b731c1567f4ce42310b6538ac649e35d5502c",
+    "css86": "572d0db6ff3a7c91bc9824f48df083dc6a9165e669e547e369d578b3e177a07a",
+    "desktop88": "46796d19d856902d609f60e85de9507cb6870d1a8da2e10f741311237b7cf7a1",
+    "feedback85": "47d5b0403519179083830ca80486fb83720e014759cfa0fdf4438a2b853b9b59",
+    "feedback85red": "087d1f298cce1e4bc1f09b49e3b944c0098f609f43be2c43ce5e4f8f5ce07c0a",
+    "feedback85red2": "adcf7b45c100b2bbe51628cfcb270289a87eab0064f498f55565f02dce4a06dd",
+    "feedback87": "b7e37260823a823e07b81a38828e61191e71b2f6a7cc93ffde5632ddfb8cf774",
+    "integrity87": "e0c268f426ce44192006b2ae7359a6ad117e6bf448769cdebc34f384709835cf",
+    "mail87": "76a7dd792477914360a6dfc76b0f61626a682a91ae9dbdd2393aedacc407b8c0",
+    "priv87": "ba07a808006b5252d83e93bf3d4601c5d79a124ad5ec041819d0744e3a2ff012",
+    "priv88": "c05384edfcebe6508b1dd51650780a4fcde526e1f88799cd37553cfdc26e29a5",
+    "review86": "48b9bd0fe76f539f095dde305de38446ac40b7db88c63711cc9244f0b7d0b324",
+    "review87": "60e0a28af407235a45204063548d1ac0bb427c895e1ba32a1af6c43071a5341d",
+    "review88": "43b94ffe12a2292bc5644417f6abc4e60ef9f97517c7f2d2d7105a197e117da1",
+    "rollback88": "6fbec2defccfc96745ce7c8c086c5830eed00ac2cfa48134ee65578973da9ac2",
+    "rollback88red": "df4c0a56e8fe245128dc8ba62d8377e7fbbcb35834406a095e194dbeb720b568",
+    "scope88": "0646dbf6fa7cf540a517020f488d4c4ceab731f69a9133d428489e64fb6e1be7",
+    "scope88red": "f92cfd20e585daaccc9eca866aabfaaf58eacbafa655736b5a47371f0fad116f",
+    "type85": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "type86": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "type87": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "type88": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "unit86": "6755470c0682514c84be2339a8c9a1a8d08395c7400d8ef5c1ccad82588c7517",
+    "unit87": "5f5c7bc596956c822bfd96122331a2d2b708906481b3688088054fe7cf807816",
+    "unit88": "e6f89219d7996045bc3ae8da64a0cf066c168506036bc253ceca7d58fa603639",
+    "units85": "b3c5c705398e508973646b0a43ff0c58e276ced3c5b9850e699f5ee50bf049b6",
+    "full88": "16c92d15bfc68f87872ef3f22b423e54d8dbd56284a58100f8ecac4d9519aef5"
+  },
+  "decisions": [
+    {
+      "id": "example.counter",
+      "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "decision": "approved",
+      "reason": "首次验收符合目标",
+      "committed": true
+    },
+    {
+      "id": "example.counter",
+      "digest": "beb7e6c5e42fbb9b596cc622af4536a11f186e83d3f8532f0d67a97b67132a9c",
+      "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "decision": "rejected",
+      "reason": "保留原版",
+      "committed": false
+    },
+    {
+      "id": "example.counter",
+      "digest": "f6dd1ac7ca040954850aa73626e91dee8b14dc7ed3de15fc7c93117bf8e6a6d8",
+      "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "decision": "approved",
+      "committed": true
+    },
+    {
+      "id": "example.counter",
+      "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "decision": "rejected",
+      "committed": false,
+      "parent": "f6dd1ac7ca040954850aa73626e91dee8b14dc7ed3de15fc7c93117bf8e6a6d8"
+    },
+    {
+      "id": "example.counter",
+      "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "decision": "rollback",
+      "reason": "恢复至 1.0.1",
+      "committed": true,
+      "parent": "f6dd1ac7ca040954850aa73626e91dee8b14dc7ed3de15fc7c93117bf8e6a6d8"
+    },
+    {
+      "id": "example.counter",
+      "digest": "f6dd1ac7ca040954850aa73626e91dee8b14dc7ed3de15fc7c93117bf8e6a6d8",
+      "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "decision": "rollback",
+      "committed": true,
+      "reason": "恢复至 1.0.3"
+    }
+  ],
+  "scope": {
+    "scopeDismissed": true,
+    "pending": "awaiting-approval",
+    "committed": false,
+    "calls": 5
+  },
+  "rejectedAfterDismissal": {
+    "interrupted": true,
+    "calls": 9,
+    "preserved": true,
+    "tamperRejected": true,
+    "meterEditRejected": true,
+    "decision": "rejected",
+    "committed": false
+  },
+  "approvedAfterRestart": {
+    "interrupted": true,
+    "calls": 9,
+    "preserved": true,
+    "tamperRejected": true,
+    "meterEditRejected": true,
+    "decision": "approved",
+    "committed": true
+  },
+  "agent": [
+    {
+      "id": "example.counter",
+      "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "decision": "approved",
+      "reason": "首次验收符合目标",
+      "committed": true
+    },
+    {
+      "id": "example.counter",
+      "digest": "beb7e6c5e42fbb9b596cc622af4536a11f186e83d3f8532f0d67a97b67132a9c",
+      "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "decision": "rejected",
+      "reason": "保留原版",
+      "committed": false
+    },
+    {
+      "id": "example.counter",
+      "digest": "f6dd1ac7ca040954850aa73626e91dee8b14dc7ed3de15fc7c93117bf8e6a6d8",
+      "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "decision": "approved",
+      "committed": true
+    },
+    {
+      "id": "example.counter",
+      "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "decision": "rollback",
+      "reason": "恢复至 1.0.1",
+      "committed": true,
+      "parent": "f6dd1ac7ca040954850aa73626e91dee8b14dc7ed3de15fc7c93117bf8e6a6d8"
+    },
+    {
+      "id": "example.counter",
+      "digest": "f6dd1ac7ca040954850aa73626e91dee8b14dc7ed3de15fc7c93117bf8e6a6d8",
+      "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "decision": "rollback",
+      "committed": true,
+      "reason": "恢复至 1.0.3"
+    },
+    {
+      "id": "agent.suite",
+      "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+      "parent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "decision": "approved",
+      "committed": true
+    },
+    {
+      "id": "agent.suite",
+      "digest": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+      "parent": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+      "decision": "approved",
+      "committed": true
+    },
+    {
+      "id": "agent.suite",
+      "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+      "parent": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+      "decision": "rollback",
+      "committed": true,
+      "reason": "首次调用失败，按安装审批恢复已验证父版本，不恢复授权"
+    }
+  ],
+  "privateReview": [
+    {
+      "test": "interrupt",
+      "ok": false,
+      "pending": true,
+      "committed": 0,
+      "installed": 0
+    },
+    {
+      "test": "absent",
+      "ok": false,
+      "pending": true,
+      "committed": 0,
+      "installed": 0
+    },
+    {
+      "test": "removed",
+      "ok": false,
+      "pending": true,
+      "committed": 0,
+      "installed": 0
+    },
+    {
+      "test": "resume",
+      "ok": true,
+      "pending": false,
+      "committed": 1,
+      "installed": 1
+    }
+  ],
+  "mail": {
+    "bytes": 6687,
+    "outside": 0,
+    "original": {
+      "digest": "719f021c036b937cf720fbdb9622a1cb911b716ee109407117ee41941079f482",
+      "total": 10,
+      "passed": 10,
+      "ms": 3632,
+      "ok": true
+    },
+    "multiline": true,
+    "visible": true,
+    "denied": true
+  },
+  "regression": {
+    "files": 617,
+    "passed": 4634,
+    "skipped": 1,
+    "exitCode": 0,
+    "productionBuild": true,
+    "documents": 172,
+    "directories": 366,
+    "l2": [
+      0,
+      0,
+      0
+    ]
+  }
+}

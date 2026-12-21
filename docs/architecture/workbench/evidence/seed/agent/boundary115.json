@@ -1,0 +1,148 @@
+{
+  "scope": "隔离 Chromium + 受控模型响应与 Windows 独立验收壳离线检查。非真实模型、非用户审批、非真实邮箱。",
+  "sourceSnapshot": "392ddd93e84ad2b700e438cfa1516f39cb4618effafc5376fb70f2d425df9270",
+  "unit": [
+    {
+      "name": "surface112before",
+      "command": "npm test -- packages/workbench/src/seed/surface.test.ts",
+      "exitCode": 1,
+      "logSha256": "b49df8aa1e7ed755634de34a590105d6bdcc6eeedd6e26f68fe9afac59884965",
+      "tests": "3 failed | 1 passed"
+    },
+    {
+      "name": "surface112",
+      "command": "npm test -- packages/workbench/src/seed/surface.test.ts",
+      "exitCode": 0,
+      "logSha256": "8800d8ed7d87d5f29279e28b00971da4cb32d627c32802a8ad2203f1b78d6152",
+      "tests": "4 passed"
+    },
+    {
+      "name": "approval113before",
+      "command": "npm test -- packages/workbench/src/kernel-host/kernel/approval.test.ts packages/workbench/src/kernel-host/trust-surface",
+      "exitCode": 1,
+      "logSha256": "32ae880e7867bcb3c86ac84fd9882f03aac054c5a108eebb1964c2a51e77d0c6",
+      "tests": "1 failed | 16 passed"
+    },
+    {
+      "name": "approval113",
+      "command": "npm test -- packages/workbench/src/kernel-host/kernel/approval.test.ts packages/workbench/src/kernel-host/trust-surface",
+      "exitCode": 0,
+      "logSha256": "30b7856116f2ffa0c6b9ec7089ba048ddc6079a644398e057c1ca9d681694387",
+      "tests": "17 passed"
+    },
+    {
+      "name": "suite113",
+      "command": "npm test -- packages/workbench/src/seed packages/workbench/src/kernel-host/kernel/approval.test.ts packages/workbench/src/kernel-host/trust-surface scripts/bench/seed",
+      "exitCode": 0,
+      "logSha256": "2b6bc523f3ebc04afdd959d83142cf74f1823a6b886ecc38bc6426a14f34d0db",
+      "tests": "154 passed"
+    }
+  ],
+  "fixtureFailure": {
+    "name": "inert114",
+    "command": "node scripts/bench/seed/inert.mjs",
+    "exitCode": 1,
+    "logSha256": "0d4539ea28e4f471deaf761c25035365b86c62d73614ce3f733fdfad62b5f521",
+    "cause": "读取其他脚本的模板源码时包含未展开的插值表达式。提取共享测试模块后原断言不变。"
+  },
+  "browser": [
+    {
+      "name": "inert115",
+      "command": "node scripts/bench/seed/inert.mjs",
+      "exitCode": 0,
+      "logSha256": "bd516aee97d1c33ed90bdebd27d6db4c1dc0c2267bc0c50af49cb51a681f4610",
+      "result": {
+        "results": {
+          "result": {
+            "digest": "b20e8c9907806e684dcbfea7472d1a76975f101e85d25c98ff207cb5fffbc631",
+            "passed": 0,
+            "phase": "view",
+            "issue": "view missing",
+            "node": "add",
+            "total": 4,
+            "ok": false,
+            "ms": 5718,
+            "semanticPassed": 4,
+            "viewPassed": 0
+          },
+          "repeated": {
+            "digest": "d1eb2c5e7a397f4f87b5cdbc324736176905a21ae3c1eb2d3ce7b5b78a87a9ae",
+            "passed": 10,
+            "total": 10,
+            "ok": true,
+            "ms": 4352,
+            "semanticPassed": 10,
+            "viewPassed": 10
+          },
+          "persisted": 0
+        },
+        "outside": []
+      }
+    },
+    {
+      "name": "boundary115",
+      "command": "node scripts/smoke/seed.mjs --approval-boundary",
+      "exitCode": 0,
+      "logSha256": "a8b2c8a5a58fdd2fca349e4ba4f8573af2917e4bd60312b3d3fd66d44c484c19",
+      "result": {
+        "isolated": true,
+        "origin": "user",
+        "parent": "81847f8bd43179e1da831b876e5dcc5d78c95dbc4fee8e3732038b53d4e416a3",
+        "refused": "36e7c26632ba9dce9da7256cd5c260c4bb84bd487de5909e5bc1165d4205b31c",
+        "originalHistoryUnchanged": true,
+        "afterReopen": 3,
+        "calls": 9
+      }
+    },
+    {
+      "name": "conflict115",
+      "command": "node scripts/smoke/seed.mjs --data-conflict",
+      "exitCode": 0,
+      "logSha256": "46291d520b74e66a02d01aea163dcde96a72129ced9a2bf954ff44bfaefa42af",
+      "result": {
+        "conflict": true,
+        "external": 41,
+        "afterExplicitRetry": 42,
+        "afterReload": 42,
+        "calls": 5
+      }
+    },
+    {
+      "name": "smoke115",
+      "command": "node scripts/smoke/seed.mjs",
+      "exitCode": 0,
+      "logSha256": "7464de073c08c9713180dfe1d70943a4c888b5a6ff5def647adfcba3b5778703",
+      "result": {
+        "calls": 14,
+        "staleRevoked": true,
+        "readOnlyRecovery": true
+      }
+    }
+  ],
+  "desktop": {
+    "name": "build113",
+    "command": "node scripts/bench/seed/build-review.mjs && node scripts/smoke/seed-review.mjs",
+    "exitCode": 0,
+    "logSha256": "82219eff5114b9ed6aa7aa5a36ebdebfddb97450a4db9699f368c9978edcfbf5",
+    "binarySha256": "7618c52f9990c21d436f1d9297334ded9a94404eb216b091a6bc9b6c060ba0d2",
+    "checks": [
+      "Chromium: original 18-step review cancelled, no upstream traffic",
+      "WebView2: original receipt selected, generation denied without a grant"
+    ]
+  },
+  "check": {
+    "command": "npm run check",
+    "exitCode": 0,
+    "logSha256": "7930c7ac89bb9de12e80083618f284cb5332625fc91b78376cea89bc3688a7f7",
+    "filesPassed": 618,
+    "testsPassed": 4682,
+    "skipped": 1,
+    "docs": 172,
+    "directories": 366,
+    "l2": [
+      0,
+      0,
+      0
+    ]
+  }
+}

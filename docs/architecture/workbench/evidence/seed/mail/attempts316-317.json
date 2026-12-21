@@ -1,0 +1,90 @@
+{
+  "receipts": [
+    {
+      "requestUsage": [
+        {
+          "inputTokens": 541,
+          "outputTokens": 1034,
+          "responseDigest": "09b2e8b88ee8c5cb8a4afec0f1156b04c4df36ce7e3ffb014ab1e242b4ac63a5"
+        },
+        {
+          "inputTokens": 3517,
+          "outputTokens": 73,
+          "responseDigest": "2e0914a4eb791af6dc4ec07672804c38b81349b55dd41f368bc18c1246f376ed"
+        },
+        {
+          "inputTokens": 4742,
+          "outputTokens": 8192,
+          "responseDigest": "8310ccc9d4467220296e51e6809ed3b63f6a11371c699c076dfc9d78160d0638"
+        }
+      ],
+      "turnId": "1eb035ea-88b1-473e-9b13-39ade86af9ee",
+      "startedAt": 1797771373326,
+      "agent": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "requests": 3,
+      "tools": [
+        "kernel_capabilities"
+      ],
+      "inputTokens": 8800,
+      "outputTokens": 9299,
+      "completed": false,
+      "pendingUsage": false,
+      "planningUsage": {
+        "inputTokens": 541,
+        "outputTokens": 1034,
+        "turnId": "34de2232-c0f0-47dd-8bcf-210bb351c83c",
+        "startedAt": 1797657196181,
+        "elapsedMs": 4310,
+        "proposalDigest": "f0be7e4c95f0a15e5d1107445270894b6abded8dfdd13400d60b5da8b77322f1"
+      },
+      "model": "deepseek-flash",
+      "outputLimitAtRequest": 3,
+      "elapsedMs": 35085
+    },
+    {
+      "requestUsage": [
+        {
+          "inputTokens": 591,
+          "outputTokens": 728,
+          "responseDigest": "2dec3b05530728f01ac359581110a40b096dfe8d0e0a3e3539ab6dec35382f4d"
+        },
+        {
+          "inputTokens": 3574,
+          "outputTokens": 58,
+          "responseDigest": "29a9950cbfb26d488a9421442c9a73edf679213c9f0d2dce5fae8b3c55a78884"
+        },
+        {
+          "inputTokens": 4784,
+          "outputTokens": 8192,
+          "responseDigest": "ccfdf65cc1bb78365f144efdea67c7c42a1c6824300ced3da9ecdc287b090447"
+        }
+      ],
+      "turnId": "c6a77351-1946-4767-bf88-a642194154ba",
+      "startedAt": 1797771454577,
+      "agent": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "requests": 3,
+      "tools": [
+        "kernel_capabilities"
+      ],
+      "inputTokens": 8949,
+      "outputTokens": 8978,
+      "completed": false,
+      "pendingUsage": false,
+      "model": "deepseek-flash",
+      "outputLimitAtRequest": 3,
+      "elapsedMs": 28029
+    }
+  ],
+  "meter": {
+    "first": 36,
+    "last": 40,
+    "requests": 5,
+    "additionalMicroCNY": 172360
+  }
+}

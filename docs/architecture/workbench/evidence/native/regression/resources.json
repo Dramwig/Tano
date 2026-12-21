@@ -1,0 +1,622 @@
+{
+  "platform": "Windows WebView2, isolated desktop release, dev channel",
+  "initialFailures": [
+    {
+      "digest": "43c836ccc22bbd63a43ed6ce86cc15464c51161d79543dbad6fa801c5cf1d241",
+      "observation": "PTY child observed, blank view creation timed out (9 s)"
+    },
+    {
+      "digest": "6c148055675cd41b41870dc28c1cf9b7a2a0a2edddf4b680d482ae26a56c6bf7",
+      "observation": "View appeared after async dispatch. Wrong home screen selector. Retried at revision 1."
+    }
+  ],
+  "runs": {
+    "resources3": {
+      "digest": "6c148055675cd41b41870dc28c1cf9b7a2a0a2edddf4b680d482ae26a56c6bf7",
+      "initial": {
+        "active": [
+          "tano.models",
+          "tano.plugins",
+          "tano.terminal",
+          "tano.browser",
+          "tano.updates"
+        ],
+        "problems": [],
+        "browser": [
+          "agentTools",
+          "commands",
+          "resources",
+          "views"
+        ],
+        "terminal": [
+          "agentTools",
+          "commands",
+          "resources",
+          "views"
+        ],
+        "leases": []
+      },
+      "childViews": 1,
+      "terminalChildren": 1,
+      "steps": [
+        {
+          "moduleId": "tano.browser",
+          "revision": 2,
+          "pointsBefore": [
+            "agentTools",
+            "commands",
+            "resources",
+            "views"
+          ],
+          "pointsAfter": [],
+          "renewal": "absent",
+          "terminalAlive": true,
+          "childViews": 0,
+          "terminalChildren": 1
+        },
+        {
+          "moduleId": "tano.terminal",
+          "revision": 3,
+          "pointsBefore": [
+            "agentTools",
+            "commands",
+            "resources",
+            "views"
+          ],
+          "pointsAfter": [],
+          "renewal": "absent",
+          "terminalAlive": false,
+          "childViews": 0,
+          "terminalChildren": 0
+        }
+      ],
+      "errors": []
+    },
+    "resources4": {
+      "digest": "5633881d650f2d5a239f16a06f1413a35777deba897a91d911ae25e5838ac3f9",
+      "initial": {
+        "active": [
+          "tano.models",
+          "tano.plugins",
+          "tano.terminal",
+          "tano.browser",
+          "tano.updates"
+        ],
+        "problems": [],
+        "browser": [
+          "agentTools",
+          "commands",
+          "resources",
+          "views"
+        ],
+        "terminal": [
+          "agentTools",
+          "commands",
+          "resources",
+          "views"
+        ],
+        "leases": [],
+        "retiredCommands": []
+      },
+      "childViews": 1,
+      "terminalChildren": 1,
+      "steps": [
+        {
+          "moduleId": "tano.terminal",
+          "revision": 2,
+          "pointsBefore": [
+            "agentTools",
+            "commands",
+            "resources",
+            "views"
+          ],
+          "pointsAfter": [],
+          "renewal": "absent",
+          "deniedCommand": "terminal_list",
+          "terminalAlive": false,
+          "childViews": 1,
+          "terminalChildren": 0
+        },
+        {
+          "moduleId": "tano.browser",
+          "revision": 3,
+          "pointsBefore": [
+            "agentTools",
+            "commands",
+            "resources",
+            "views"
+          ],
+          "pointsAfter": [],
+          "renewal": "absent",
+          "deniedCommand": "browser_list",
+          "terminalAlive": false,
+          "childViews": 0,
+          "terminalChildren": 0
+        }
+      ],
+      "errors": []
+    },
+    "resources4restart": {
+      "digest": "5633881d650f2d5a239f16a06f1413a35777deba897a91d911ae25e5838ac3f9",
+      "disabledAfterRestart": true,
+      "initial": {
+        "active": [
+          "tano.models",
+          "tano.plugins",
+          "tano.updates"
+        ],
+        "problems": [],
+        "browser": [],
+        "terminal": [],
+        "leases": [],
+        "retiredCommands": []
+      },
+      "childViews": 0,
+      "terminalChildren": 0,
+      "errors": []
+    },
+    "resources5": {
+      "digest": "e29780df78c50e06cba101d6bbfc8a191e8bdce63869fdb05ca4928514e1babf",
+      "initial": {
+        "active": [
+          "tano.models",
+          "tano.plugins",
+          "tano.terminal",
+          "tano.browser",
+          "tano.updates"
+        ],
+        "problems": [],
+        "browser": [
+          "agentTools",
+          "commands",
+          "resources",
+          "views"
+        ],
+        "terminal": [
+          "agentTools",
+          "commands",
+          "resources",
+          "views"
+        ],
+        "leases": [],
+        "retiredCommands": []
+      },
+      "childViews": 1,
+      "terminalChildren": 1,
+      "steps": [
+        {
+          "moduleId": "tano.browser",
+          "revision": 2,
+          "pointsBefore": [
+            "agentTools",
+            "commands",
+            "resources",
+            "views"
+          ],
+          "pointsAfter": [],
+          "renewal": "absent",
+          "deniedCommand": "browser_list",
+          "terminalAlive": true,
+          "childViews": 0,
+          "terminalChildren": 1
+        },
+        {
+          "moduleId": "tano.terminal",
+          "revision": 3,
+          "pointsBefore": [
+            "agentTools",
+            "commands",
+            "resources",
+            "views"
+          ],
+          "pointsAfter": [],
+          "renewal": "absent",
+          "deniedCommand": "terminal_list",
+          "terminalAlive": false,
+          "childViews": 0,
+          "terminalChildren": 0
+        }
+      ],
+      "errors": []
+    },
+    "resources5restart": {
+      "digest": "e29780df78c50e06cba101d6bbfc8a191e8bdce63869fdb05ca4928514e1babf",
+      "disabledAfterRestart": true,
+      "initial": {
+        "active": [
+          "tano.models",
+          "tano.plugins",
+          "tano.updates"
+        ],
+        "problems": [],
+        "browser": [],
+        "terminal": [],
+        "leases": [],
+        "retiredCommands": []
+      },
+      "childViews": 0,
+      "terminalChildren": 0,
+      "errors": []
+    },
+    "resources6": {
+      "digest": "13490db215be883692b7b0de9bbddc0a646dde7c53d0d6684238ab69134b199a",
+      "initial": {
+        "active": [
+          "tano.models",
+          "tano.plugins",
+          "tano.terminal",
+          "tano.browser",
+          "tano.updates"
+        ],
+        "problems": [],
+        "browser": [
+          "agentTools",
+          "commands",
+          "resources",
+          "views"
+        ],
+        "terminal": [
+          "agentTools",
+          "commands",
+          "resources",
+          "views"
+        ],
+        "leases": [],
+        "retiredCommands": []
+      },
+      "races": {
+        "rejected": 3
+      },
+      "releasedBeforeUI": false,
+      "childViews": 1,
+      "terminalChildren": 1,
+      "steps": [
+        {
+          "moduleId": "tano.browser",
+          "revision": 2,
+          "pointsBefore": [
+            "agentTools",
+            "commands",
+            "resources",
+            "views"
+          ],
+          "pointsAfter": [],
+          "renewal": "absent",
+          "deniedCommand": "browser_list",
+          "terminalAlive": true,
+          "childViews": 0,
+          "terminalChildren": 1
+        },
+        {
+          "moduleId": "tano.terminal",
+          "revision": 3,
+          "pointsBefore": [
+            "agentTools",
+            "commands",
+            "resources",
+            "views"
+          ],
+          "pointsAfter": [],
+          "renewal": "absent",
+          "deniedCommand": "terminal_list",
+          "terminalAlive": false,
+          "childViews": 0,
+          "terminalChildren": 0
+        }
+      ],
+      "errors": []
+    },
+    "resources6restart": {
+      "digest": "13490db215be883692b7b0de9bbddc0a646dde7c53d0d6684238ab69134b199a",
+      "disabledAfterRestart": true,
+      "initial": {
+        "active": [
+          "tano.models",
+          "tano.plugins",
+          "tano.updates"
+        ],
+        "problems": [],
+        "browser": [],
+        "terminal": [],
+        "leases": [],
+        "retiredCommands": []
+      },
+      "childViews": 0,
+      "terminalChildren": 0,
+      "errors": []
+    },
+    "resources7": {
+      "digest": "70485e51d4df98e24bea90925edc4cbd8448574b68f7aba5cff71de11d1d788f",
+      "initial": {
+        "active": [
+          "tano.models",
+          "tano.plugins",
+          "tano.terminal",
+          "tano.browser",
+          "tano.updates"
+        ],
+        "problems": [],
+        "browser": [
+          "agentTools",
+          "commands",
+          "resources",
+          "views"
+        ],
+        "terminal": [
+          "agentTools",
+          "commands",
+          "resources",
+          "views"
+        ],
+        "leases": [],
+        "retiredCommands": []
+      },
+      "races": {
+        "rejected": 3
+      },
+      "releasedBeforeUI": true,
+      "childViews": 1,
+      "terminalChildren": 1,
+      "steps": [
+        {
+          "moduleId": "tano.terminal",
+          "revision": 2,
+          "pointsBefore": [
+            "agentTools",
+            "commands",
+            "resources",
+            "views"
+          ],
+          "pointsAfter": [],
+          "renewal": "absent",
+          "deniedCommand": "terminal_list",
+          "terminalAlive": false,
+          "childViews": 1,
+          "terminalChildren": 0
+        },
+        {
+          "moduleId": "tano.browser",
+          "revision": 3,
+          "pointsBefore": [
+            "agentTools",
+            "commands",
+            "resources",
+            "views"
+          ],
+          "pointsAfter": [],
+          "renewal": "absent",
+          "deniedCommand": "browser_list",
+          "terminalAlive": false,
+          "childViews": 0,
+          "terminalChildren": 0
+        }
+      ],
+      "errors": []
+    },
+    "resources7restart": {
+      "digest": "70485e51d4df98e24bea90925edc4cbd8448574b68f7aba5cff71de11d1d788f",
+      "disabledAfterRestart": true,
+      "initial": {
+        "active": [
+          "tano.models",
+          "tano.plugins",
+          "tano.updates"
+        ],
+        "problems": [],
+        "browser": [],
+        "terminal": [],
+        "leases": [],
+        "retiredCommands": []
+      },
+      "childViews": 0,
+      "terminalChildren": 0,
+      "errors": []
+    },
+    "resources9": {
+      "digest": "13490db215be883692b7b0de9bbddc0a646dde7c53d0d6684238ab69134b199a",
+      "nativeReauthorization": true,
+      "revision": 3,
+      "terminalChildren": 0,
+      "errors": []
+    },
+    "resources9restart": {
+      "digest": "13490db215be883692b7b0de9bbddc0a646dde7c53d0d6684238ab69134b199a",
+      "disabledAfterRestart": true,
+      "initial": {
+        "active": [
+          "tano.models",
+          "tano.plugins",
+          "tano.updates"
+        ],
+        "problems": [],
+        "browser": [],
+        "terminal": [],
+        "leases": [],
+        "retiredCommands": []
+      },
+      "childViews": 0,
+      "terminalChildren": 0,
+      "errors": []
+    },
+    "resources10": {
+      "digest": "08bf70341d61cf5d0f695be6a35c4cdd2a580fb6f7c1ce25f1c4724ce06c8efa",
+      "initial": {
+        "active": [
+          "tano.models",
+          "tano.plugins",
+          "tano.terminal",
+          "tano.browser",
+          "tano.updates"
+        ],
+        "problems": [],
+        "browser": [
+          "agentTools",
+          "commands",
+          "resources",
+          "views"
+        ],
+        "terminal": [
+          "agentTools",
+          "commands",
+          "resources",
+          "views"
+        ],
+        "leases": [],
+        "retiredCommands": []
+      },
+      "races": {
+        "rejected": 3
+      },
+      "releasedBeforeUI": true,
+      "childViews": 1,
+      "terminalChildren": 1,
+      "steps": [
+        {
+          "moduleId": "tano.browser",
+          "revision": 2,
+          "pointsBefore": [
+            "agentTools",
+            "commands",
+            "resources",
+            "views"
+          ],
+          "pointsAfter": [],
+          "renewal": "absent",
+          "deniedCommand": "browser_list",
+          "terminalAlive": true,
+          "childViews": 0,
+          "terminalChildren": 1
+        },
+        {
+          "moduleId": "tano.terminal",
+          "revision": 3,
+          "pointsBefore": [
+            "agentTools",
+            "commands",
+            "resources",
+            "views"
+          ],
+          "pointsAfter": [],
+          "renewal": "absent",
+          "deniedCommand": "terminal_list",
+          "terminalAlive": false,
+          "childViews": 0,
+          "terminalChildren": 0
+        }
+      ],
+      "errors": []
+    },
+    "resources10restart": {
+      "digest": "08bf70341d61cf5d0f695be6a35c4cdd2a580fb6f7c1ce25f1c4724ce06c8efa",
+      "disabledAfterRestart": true,
+      "initial": {
+        "active": [
+          "tano.models",
+          "tano.plugins",
+          "tano.updates"
+        ],
+        "problems": [],
+        "browser": [],
+        "terminal": [],
+        "leases": [],
+        "retiredCommands": []
+      },
+      "childViews": 0,
+      "terminalChildren": 0,
+      "errors": []
+    }
+  },
+  "logs": {
+    "resources3": {
+      "sha256": "e4d341177ef5dc242e5626b6da681e1f27a2462812348ecdb15d0e8a0970c634"
+    },
+    "resources4": {
+      "sha256": "0c2daf16aec8de3963171c0fd9aca17a03e697787f69cc1db43e707e2bc60d48"
+    },
+    "resources4restart": {
+      "sha256": "f02097283308b3ea8eff3868c1c47006f78fc8149cf66dfdc00d28e3c180ca4a"
+    },
+    "resources5": {
+      "sha256": "9f52ee4c4fd1834850f9921801cbc3e06a489ae062c1daadaa89b957eb7ea0a3"
+    },
+    "resources5restart": {
+      "sha256": "9bdd5e88c5b7bb66f1bbabbf785b5ccb572e303ab10587afab150b8d165b17a7"
+    },
+    "native24": {
+      "sha256": "8d0dfe9195e871a0bc5f61cae0facbbeb36be0fe48e1a9a4c8ac6730ad24f8c9",
+      "summary": [
+        "test result: ok. 300 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 17.12s"
+      ]
+    },
+    "native25": {
+      "sha256": "1f5ccb405139cf71c77e9798db531987a2057f09ff2c3c2449698c8e431bc2f1",
+      "summary": [
+        "test result: ok. 301 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 29.72s"
+      ]
+    },
+    "resources6": {
+      "sha256": "ec5c3fddc66b68e946a0e30174db466b5f8ddaac7c6b631b22dac99bc541ba1e"
+    },
+    "resources6restart": {
+      "sha256": "67bf12e5d5b0f5ed711f15adfd57c5e0ad349b57f41d08b03c8073e95ddf4bfd"
+    },
+    "resources7": {
+      "sha256": "c60eca95ee4e4c6e28f73894e9053a0da172e8adc8f26f5549557f65f934779a"
+    },
+    "resources7restart": {
+      "sha256": "078edcf47d77ecdc7311b5a5aaf321bf9edffc03d8026c1c96870df13181dca7"
+    },
+    "resources9": {
+      "sha256": "490c6fc334d9a1f59c42a9fa2e56eee56a3178c0272f7b9a217e5cad41da58de"
+    },
+    "resources9restart": {
+      "sha256": "67bf12e5d5b0f5ed711f15adfd57c5e0ad349b57f41d08b03c8073e95ddf4bfd"
+    },
+    "native26": {
+      "sha256": "7334ad11d3385df9cd4f4858f644ed63e5d263f4d42ddcb992a878a9afc50cb7",
+      "summary": [
+        "test result: ok. 301 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 16.86s"
+      ]
+    },
+    "native27": {
+      "sha256": "c33b922de3e8fb0cfb1909d5d699217346b97448d6880ab5585ad8d11d91a8a5",
+      "summary": [
+        "test result: ok. 302 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 25.64s"
+      ]
+    },
+    "resources10": {
+      "sha256": "cc3e883dc4d1b037eb8a75af77297292c431abaf6b2f9b12457d9268428906cc"
+    },
+    "resources10restart": {
+      "sha256": "09ecac274fe14f543c276175a0be14eb19f9d3337287260a195cac219b2518f6"
+    },
+    "resources8": {
+      "sha256": "57a845f8c2ec94e8095499afa39eb987f902925b3f7cf24000b10e5cb8ad530d",
+      "result": "restore timeout before OS prompt detection"
+    },
+    "resources8b": {
+      "sha256": "314f3c7b5aa8a39914ce037b7ae5e5ac6d599042b1a747f57bf11b15fa67d528",
+      "result": "restore timeout before OS prompt detection"
+    },
+    "resources8c": {
+      "sha256": "22bb9d7fec7347efa280f6e0698a3eb4313603ed0dfbecdd8b22070c50eed595",
+      "result": "restore timeout before OS prompt detection"
+    },
+    "resources8d": {
+      "sha256": "486df5df1849cf18d7a4e2e7db98c0317c1214c2fd91a998ab54d4ab1c913d66",
+      "result": "restore timeout before OS prompt detection"
+    },
+    "full25": {
+      "sha256": "54481dce2e710307d8a9ed5d2751cfe8a4fa46bbd34f950d0f92e3940563fa4d",
+      "result": "npm run check exit 0, 609 files, 4551 passed, 1 skipped"
+    },
+    "full27": {
+      "sha256": "35cabec83918f1a1844c5fd6e7642fe91c84bdc78946ee69b84f3e13647f9a42",
+      "result": "npm run check exit 1, i18n missing, 4551 passed, 1 failed, 1 skipped"
+    },
+    "full28": {
+      "sha256": "42b801beb65411eb3b91eb61961b8048935124db52a390374f95352407d74e70",
+      "result": "npm run check exit 0, 609 files, 4552 passed, 1 skipped"
+    }
+  }
+}

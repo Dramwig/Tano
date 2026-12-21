@@ -1,0 +1,35 @@
+{
+  "scope": "A4 native submission identity and cancellation. No WebView2 transport loss or real SSH test.",
+  "snapshot": "1fed8c7151b275c8b18e50cee507e71541acf3b94cbda900122876872ccf6aaf",
+  "checks": [
+    {
+      "command": "cargo test --release --locked --features tauri/custom-protocol,execution --manifest-path crates/tano-native/Cargo.toml --lib",
+      "exitCode": 0,
+      "sha256": "733dd54e7616bf1249fd34e6fdd81cc151ad725fb90b6c8442d511fdab15b4b1",
+      "result": [
+        "test execution::tests::retirement::lost_duplicate_refusal_cannot_cancel_another_submission ... ok",
+        "test execution::tests::retirement::duplicate_submission_is_refused_without_disturbing_original_confirmation ... ok",
+        "test execution::tests::retirement::client_cancellation_waits_for_spawn_registration ... ok",
+        "test execution::tests::retirement::retirement_precedes_spawn_even_after_confirmation ... ok",
+        "test execution::tests::retirement::retirement_cancels_real_running_process_and_pending_confirmation ... ok",
+        "test result: ok. 298 passed; 0 failed; 12 ignored; 0 measured; 0 filtered out; finished in 26.08s"
+      ]
+    },
+    {
+      "command": "npm test -- packages/execution packages/distro-docs/src/execution",
+      "exitCode": 0,
+      "sha256": "233c07ebf175a0b7a78735857712afa39b55031f04aa96cf3b59f08f919dc843",
+      "result": [
+        "Tests  29 passed (29)"
+      ]
+    },
+    {
+      "command": "npm run typecheck -w @tano/client",
+      "exitCode": 0,
+      "sha256": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+      "result": [
+        "> vue-tsc --noEmit"
+      ]
+    }
+  ]
+}

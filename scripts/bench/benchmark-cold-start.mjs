@@ -60,18 +60,53 @@ async function serve(directory) {
 
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 const browser = await chromium.launch();
+const profile = option('profile', '');
+if (profile && !['writing', 'blank'].includes(profile)) throw new Error('Unknown benchmark profile');
+
+// Persist only the product selection and the factory seed choices confirmed in
+// this same isolated benchmark. Demo files and sessions must start empty.
+async function onboard(url) {
+  const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 1440, height: 940 } });
+  const button = name => page.getByRole('button', { name, exact: true });
+  try {
+    await page.goto(url);
+    if (profile === 'writing') await page.locator('.cards button').first().click();
+    await button(profile === 'writing' ? '预览并应用' : '跳过').click();
+    await button('确认应用').click();
+    if (profile === 'writing') await button('批准').click();
+    await page.locator('.composition-backdrop').waitFor({ state: 'detached' });
+    const state = await page.context().storageState();
+    for (const origin of state.origins) {
+      origin.localStorage = origin.localStorage.filter(item =>
+        item.name.startsWith('tano.profiles.v1:') || item.name === 'tano.kernel.modules.v1');
+    }
+    return state;
+  } finally { await page.context().close(); }
+}
 // Repeat --compare <dist> for alternating, same-browser measurements.
 const servers = [];
 try {
   for (const directory of [dist, ...args.flatMap((arg, i) => arg === '--compare' ? [path.resolve(args[i + 1])] : [])]) {
-    servers.push(await serve(directory));
+    const server = await serve(directory);
+    servers.push(server);
+    if (profile && directory === dist) server.storageState = await onboard(server.url);
   }
   for (let i = 0; i <= runs; i++) {
-    for (const { url, workspaceTimes, editorTimes } of servers) {
-      const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 940 } });
+    for (const { url, workspaceTimes, editorTimes, storageState } of servers) {
+      const context = await browser.newContext({ storageState, locale: 'zh-CN', viewport: { width: 1440, height: 940 } });
       const page = await context.newPage();
       const start = performance.now();
       await page.goto(url);
+      if (profile === 'blank') {
+        await page.locator('.composition-home').waitFor({ state: 'visible' });
+        if (i > 0) editorTimes.push(Math.round(performance.now() - start));
+        if (await page.locator('.ProseMirror').count() ||
+            await page.evaluate(() => performance.getEntriesByType('resource').some(entry => entry.name.includes('/MarkdownEditor')))) {
+          throw new Error('Blank profile unexpectedly requested the editor');
+        }
+        await context.close();
+        continue;
+      }
       await page.waitForFunction(
         () => {
           const store = document
@@ -105,9 +140,10 @@ try {
 for (const { directory, editorTimes, workspaceTimes } of servers) {
   console.log(JSON.stringify({
     label: directory === dist ? label : directory,
+    ...(profile && directory === dist && { profile }),
     runs: editorTimes,
     workspaceTimes,
-    medianEditorMs: median(editorTimes),
+    [profile === 'blank' ? 'medianHomeMs' : 'medianEditorMs']: median(editorTimes),
     medianWorkspaceMs: median(workspaceTimes),
   }));
 }

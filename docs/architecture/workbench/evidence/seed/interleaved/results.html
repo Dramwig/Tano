@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>Tano · 三代 Agent 交错实验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#183332;background:#f5f7f5;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1080px;margin:auto;padding:40px 24px 64px}header{border-top:4px solid #216b60;padding-top:20px}
+h1{font-size:clamp(26px,4.5vw,40px);margin:8px 0}h2{margin:30px 0 10px;font-size:21px}p,span,small{color:#526867}
+p{margin:5px 0}.tag{font-weight:700;letter-spacing:.1em;color:#17685b}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:24px}
+article,.panel{border:1px solid #d5e0dc;background:white;border-radius:12px}article{padding:20px}article h2{margin:0 0 9px}strong{font-size:32px}
+article p,small{font-size:13px}article span{margin-left:6px}.track{background:#e8efed;height:8px;border-radius:6px;overflow:hidden;margin:10px 0 15px}.track div{background:#22796b;height:100%}
+.panel{overflow-x:auto;margin:12px 0}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left}th,td{padding:11px 15px;border-bottom:1px solid #e4eae6}
+thead{background:#e8f0eb;color:#365a52}tr:last-child>*{border-bottom:0}tbody tr:hover{background:#f4f9f6}td small,th small{display:block;font-weight:400}
+.ok{color:#10695d}.bad{color:#984831}select{color:#183332;font:inherit;background:white;border:1px solid #afc3bb;border-radius:6px;padding:5px 10px;margin-right:6px}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:18px}footer{margin-top:26px;border-top:1px solid #cad9d1;padding-top:16px}
+@media(max-width:750px){main{padding:22px 12px}.cards{grid-template-columns:1fr;gap:8px}article{padding:14px}strong{font-size:26px}}
+</style></head><body><main><header><div class="tag">TANO　/　C9-I01　·　2026-12-21</div>
+<h1>三代 Agent 交错实验</h1><h2>没有足够证据证明可复现提升</h2>
+<p>两批共 60 道未见题，三代各作答一次。完成 180 次真实运行，共 540 次请求。每题两份规格，语义和界面行为都须通过。</p></header>
+<section class="cards"><article><h2>v1 <small>1.4.1</small></h2>
+    <strong>55.0%</strong> <span>33 / 60 题</span>
+    <div class="track"><div style="width:55.0%"></div></div>
+    <p>997,269 已知 Token · 180 次请求</p>
+    <p>120 次工具执行 · 墙钟中位数 35.5 秒</p></article><article><h2>v2 <small>1.5.0</small></h2>
+    <strong>70.0%</strong> <span>42 / 60 题</span>
+    <div class="track"><div style="width:70.0%"></div></div>
+    <p>1,038,936 已知 Token · 180 次请求</p>
+    <p>120 次工具执行 · 墙钟中位数 47.6 秒</p></article><article><h2>v3 <small>1.6.0</small></h2>
+    <strong>60.0%</strong> <span>36 / 60 题</span>
+    <div class="track"><div style="width:60.0%"></div></div>
+    <p>1,040,698 已知 Token · 180 次请求</p>
+    <p>120 次工具执行 · 墙钟中位数 42.3 秒</p></article></section>
+<h2>配对结果</h2><p>主比较为 v3 对 v1。每批要求提升至少 20 个百分点，单侧精确 McNemar 检验 p ≤ 0.0167（按 0.05/3 计算）。</p>
+<div class="panel"><table><thead><tr><th>批次</th><th>比较</th><th>赢 / 输 / 持平</th><th>差值（百分点）</th><th>单侧 p</th><th>数值门槛</th></tr></thead>
+<tbody><tr><th>第 1 批</th><td>v3 对 v1</td>
+    <td>2 / 1 / 27</td><td>+3.3</td><td>0.5000</td><td>未达到</td></tr><tr><th>第 1 批</th><td>v2 对 v1</td>
+    <td>5 / 0 / 25</td><td>+16.7</td><td>0.03125</td><td>未达到</td></tr><tr><th>第 1 批</th><td>v3 对 v2</td>
+    <td>2 / 6 / 22</td><td>-13.3</td><td>0.9648</td><td>未达到</td></tr><tr><th>第 2 批</th><td>v3 对 v1</td>
+    <td>6 / 4 / 20</td><td>+6.7</td><td>0.3770</td><td>未达到</td></tr><tr><th>第 2 批</th><td>v2 对 v1</td>
+    <td>5 / 1 / 24</td><td>+13.3</td><td>0.1094</td><td>未达到</td></tr><tr><th>第 2 批</th><td>v3 对 v2</td>
+    <td>3 / 5 / 22</td><td>-6.7</td><td>0.8555</td><td>未达到</td></tr></tbody></table></div>
+<h2>逐题查看</h2><p>每个结果下依次列出 Token、执行工具次数和总秒数。筛选只影响下表。停留在题号上可查看完整摘要。</p>
+<nav><select aria-label="批次" id="batch"><option value="">全部批次</option><option value="1">第 1 批</option><option value="2">第 2 批</option></select>
+<select aria-label="任务类别" id="kind"><option value="">所有类别</option><option value="persistence">持久化</option><option value="orchestration">工具编排</option><option value="recovery">失败恢复</option></select>
+<select aria-label="主比较" id="trend"><option value="">v3 对 v1</option><option value="win">新增通过</option><option value="loss">由通过变为失败</option><option value="same">结果相同</option></select>
+<output aria-live="polite">60 题</output></nav>
+<div class="panel"><table><thead><tr><th>批次 · 题号</th><th>类别</th><th>v1</th><th>v2</th><th>v3</th></tr></thead><tbody id="tasks"><tr data-batch="1" data-kind="persistence" data-trend="same">
+    <th title="9d08bd623db3811240218d20fb9f0d276e7cb5fb9e120a5f11798507e1e627a6">1 · 01<small>9d08bd623d</small></th>
+    <td>持久化</td><td><b class="ok">通过</b>
+      <small>15,946 · 2 · 34.9s</small></td><td><b class="ok">通过</b>
+      <small>16,953 · 2 · 43.8s</small></td><td><b class="ok">通过</b>
+      <small>17,313 · 2 · 52.6s</small></td></tr><tr data-batch="1" data-kind="persistence" data-trend="win">
+    <th title="6288be402718149002d6210c1a89c5b51738dbbbba76160fbaced6fd8927b6e7">1 · 02<small>6288be4027</small></th>
+    <td>持久化</td><td><b class="bad">断言失败</b>
+      <small>16,727 · 2 · 92.4s</small></td><td><b class="bad">断言失败</b>
+      <small>16,266 · 2 · 15.8s</small></td><td><b class="ok">通过</b>
+      <small>17,331 · 2 · 24.6s</small></td></tr><tr data-batch="1" data-kind="persistence" data-trend="win">
+    <th title="ef739731b41cfc2459b28c1e86205ceaa357e52c1e9bc3c8616508a94ec57d0f">1 · 03<small>ef739731b4</small></th>
+    <td>持久化</td><td><b class="bad">断言失败</b>
+      <small>16,368 · 2 · 62.7s</small></td><td><b class="bad">断言失败</b>
+      <small>17,520 · 2 · 74.0s</small></td><td><b class="ok">通过</b>
+      <small>16,822 · 2 · 83.8s</small></td></tr><tr data-batch="1" data-kind="persistence" data-trend="same">
+    <th title="1fc01076c432b7f6b214f593cdf241a71089da85789e36782f57fb7d93af50c8">1 · 04<small>1fc01076c4</small></th>
+    <td>持久化</td><td><b class="ok">通过</b>
+      <small>17,139 · 2 · 34.3s</small></td><td><b class="ok">通过</b>
+      <small>17,431 · 2 · 61.3s</small></td><td><b class="ok">通过</b>
+      <small>16,890 · 2 · 15.4s</small></td></tr><tr data-batch="1" data-kind="persistence" data-trend="same">
+    <th title="2288cbde95079bf2114a65da91472610b566f3e8fbc654a6853aa4aac1667cba">1 · 05<small>2288cbde95</small></th>
+    <td>持久化</td><td><b class="ok">通过</b>
+      <small>15,604 · 2 · 23.6s</small></td><td><b class="ok">通过</b>
+      <small>16,789 · 2 · 42.4s</small></td><td><b class="ok">通过</b>
+      <small>16,704 · 2 · 51.3s</small></td></tr><tr data-batch="1" data-kind="persistence" data-trend="same">
+    <th title="74b33cfdb7a824a645ee84c9a0c7e855a5bba8b1f9fc22aabc3192a52f0bd0bc">1 · 06<small>74b33cfdb7</small></th>
+    <td>持久化</td><td><b class="ok">通过</b>
+      <small>16,655 · 2 · 68.6s</small></td><td><b class="ok">通过</b>
+      <small>17,228 · 2 · 77.4s</small></td><td><b class="ok">通过</b>
+      <small>17,473 · 2 · 87.1s</small></td></tr><tr data-batch="1" data-kind="persistence" data-trend="same">
+    <th title="a10d7b419790bb68a145cd652c4841f422c41732f19ce45b904f9846f7dc44b0">1 · 07<small>a10d7b4197</small></th>
+    <td>持久化</td><td><b class="bad">断言失败</b>
+      <small>16,583 · 2 · 40.1s</small></td><td><b class="ok">通过</b>
+      <small>17,879 · 2 · 94.8s</small></td><td><b class="bad">断言失败</b>
+      <small>16,938 · 2 · 18.7s</small></td></tr><tr data-batch="1" data-kind="persistence" data-trend="same">
+    <th title="82f4f2fdb701e515f96b419595b4dc030e9e7e2f472eafa71f8ef604bbd2abd4">1 · 08<small>82f4f2fdb7</small></th>
+    <td>持久化</td><td><b class="ok">通过</b>
+      <small>16,530 · 2 · 56.9s</small></td><td><b class="ok">通过</b>
+      <small>17,447 · 2 · 75.8s</small></td><td><b class="ok">通过</b>
+      <small>17,310 · 2 · 27.2s</small></td></tr><tr data-batch="1" data-kind="persistence" data-trend="same">
+    <th title="d3f099236b9bc6c1f79371aaa073785a128eee548e5a9d9c0c704f5aeecff8a9">1 · 09<small>d3f099236b</small></th>
+    <td>持久化</td><td><b class="ok">通过</b>
+      <small>16,586 · 2 · 65.4s</small></td><td><b class="ok">通过</b>
+      <small>17,920 · 2 · 83.5s</small></td><td><b class="ok">通过</b>
+      <small>17,290 · 2 · 47.4s</small></td></tr><tr data-batch="1" data-kind="persistence" data-trend="same">
+    <th title="572b7502090cdc666a56208a2069d47b40441627cc5eecaa6d10f6675001e6bf">1 · 10<small>572b750209</small></th>
+    <td>持久化</td><td><b class="ok">通过</b>
+      <small>15,842 · 2 · 14.7s</small></td><td><b class="ok">通过</b>
+      <small>17,460 · 2 · 37.3s</small></td><td><b class="ok">通过</b>
+      <small>16,123 · 2 · 23.1s</small></td></tr><tr data-batch="1" data-kind="orchestration" data-trend="same">
+    <th title="a5746b128a1c6ccdc6baf9b6fda911683a6af8ccb3fa2c6ac8635e3efabdee87">1 · 11<small>a5746b128a</small></th>
+    <td>工具编排</td><td><b class="ok">通过</b>
+      <small>16,569 · 2 · 40.9s</small></td><td><b class="ok">通过</b>
+      <small>16,839 · 2 · 27.7s</small></td><td><b class="ok">通过</b>
+      <small>17,379 · 2 · 46.1s</small></td></tr><tr data-batch="1" data-kind="orchestration" data-trend="same">
+    <th title="3a529c098a71cd87a53c5d45ba2ff8ce429ee4f1f9f605d33b7b3e3085044da5">1 · 12<small>3a529c098a</small></th>
+    <td>工具编排</td><td><b class="ok">通过</b>
+      <small>17,091 · 2 · 50.0s</small></td><td><b class="ok">通过</b>
+      <small>18,030 · 2 · 54.5s</small></td><td><b class="ok">通过</b>
+      <small>18,910 · 2 · 60.0s</small></td></tr><tr data-batch="1" data-kind="orchestration" data-trend="same">
+    <th title="c31581c5f0e88e0b4643489187ff4404be20436cda8621d8687d06a2a133462c">1 · 13<small>c31581c5f0</small></th>
+    <td>工具编排</td><td><b class="ok">通过</b>
+      <small>16,489 · 2 · 16.2s</small></td><td><b class="ok">通过</b>
+      <small>16,330 · 2 · 10.9s</small></td><td><b class="ok">通过</b>
+      <small>17,372 · 2 · 55.0s</small></td></tr><tr data-batch="1" data-kind="orchestration" data-trend="same">
+    <th title="1b6e1b8ed0c0661a427a5fd1fb12fb37c11a17168fbf417c8ac55736e313c02f">1 · 14<small>1b6e1b8ed0</small></th>
+    <td>工具编排</td><td><b class="ok">通过</b>
+      <small>17,053 · 2 · 39.3s</small></td><td><b class="ok">通过</b>
+      <small>16,785 · 2 · 44.8s</small></td><td><b class="ok">通过</b>
+      <small>17,122 · 2 · 27.2s</small></td></tr><tr data-batch="1" data-kind="orchestration" data-trend="same">
+    <th title="be8588b15687351cc9f6bf397d40f3d9b12dc14d926b3e5ff392f4e5a2f9669d">1 · 15<small>be8588b156</small></th>
+    <td>工具编排</td><td><b class="bad">断言失败</b>
+      <small>16,420 · 2 · 33.6s</small></td><td><b class="ok">通过</b>
+      <small>16,361 · 2 · 48.2s</small></td><td><b class="bad">断言失败</b>
+      <small>16,978 · 2 · 21.6s</small></td></tr><tr data-batch="1" data-kind="orchestration" data-trend="same">
+    <th title="b802e4a153002982f4f5454a81b5cbd49073519dec513c264ca9fe28cb3fbb48">1 · 16<small>b802e4a153</small></th>
+    <td>工具编排</td><td><b class="ok">通过</b>
+      <small>17,443 · 2 · 21.2s</small></td><td><b class="ok">通过</b>
+      <small>17,175 · 2 · 11.2s</small></td><td><b class="ok">通过</b>
+      <small>16,551 · 2 · 15.7s</small></td></tr><tr data-batch="1" data-kind="orchestration" data-trend="same">
+    <th title="79891f8b0f9c08cb60ff7ed7074939258514e7b251b6fa22127ca19c5b5f6b64">1 · 17<small>79891f8b0f</small></th>
+    <td>工具编排</td><td><b class="bad">断言失败</b>
+      <small>16,801 · 2 · 27.0s</small></td><td><b class="bad">断言失败</b>
+      <small>18,172 · 2 · 42.4s</small></td><td><b class="bad">断言失败</b>
+      <small>17,863 · 2 · 49.5s</small></td></tr><tr data-batch="1" data-kind="orchestration" data-trend="loss">
+    <th title="1214ae5b0cd5f0b73e78a553523ac458abeb97f998b7e4fa057ebccf3db6f03f">1 · 18<small>1214ae5b0c</small></th>
+    <td>工具编排</td><td><b class="ok">通过</b>
+      <small>17,162 · 2 · 53.5s</small></td><td><b class="ok">通过</b>
+      <small>17,942 · 2 · 58.1s</small></td><td><b class="bad">断言失败</b>
+      <small>17,019 · 2 · 34.1s</small></td></tr><tr data-batch="1" data-kind="orchestration" data-trend="same">
+    <th title="82f820f893de611a5de605e3f4f7616277e782b49d47eac9ea819261bb2769e5">1 · 19<small>82f820f893</small></th>
+    <td>工具编排</td><td><b class="ok">通过</b>
+      <small>16,826 · 2 · 11.5s</small></td><td><b class="ok">通过</b>
+      <small>17,215 · 2 · 43.3s</small></td><td><b class="ok">通过</b>
+      <small>17,293 · 2 · 23.2s</small></td></tr><tr data-batch="1" data-kind="orchestration" data-trend="same">
+    <th title="b5ce1a92b02cb2a4487dc584808831654aff126373673dad7bf17c9d0d97fe31">1 · 20<small>b5ce1a92b0</small></th>
+    <td>工具编排</td><td><b class="bad">断言失败</b>
+      <small>16,891 · 2 · 37.1s</small></td><td><b class="bad">断言失败</b>
+      <small>16,961 · 2 · 30.3s</small></td><td><b class="bad">断言失败</b>
+      <small>16,507 · 2 · 17.7s</small></td></tr><tr data-batch="1" data-kind="recovery" data-trend="same">
+    <th title="faebb69ff62032a210458a93a8c1696bc9d1e496e55c6fdb4fa653be0850d74d">1 · 21<small>faebb69ff6</small></th>
+    <td>失败恢复</td><td><b class="bad">断言失败</b>
+      <small>16,898 · 2 · 56.2s</small></td><td><b class="bad">断言失败</b>
+      <small>16,676 · 2 · 63.3s</small></td><td><b class="bad">断言失败</b>
+      <small>17,146 · 2 · 49.1s</small></td></tr><tr data-batch="1" data-kind="recovery" data-trend="same">
+    <th title="2e9f4e6eed05db5cf772c59712e9924833f54489437a3f7187bd623c464c9cd7">1 · 22<small>2e9f4e6eed</small></th>
+    <td>失败恢复</td><td><b class="ok">通过</b>
+      <small>16,237 · 2 · 10.9s</small></td><td><b class="ok">通过</b>
+      <small>16,315 · 2 · 20.1s</small></td><td><b class="ok">通过</b>
+      <small>16,234 · 2 · 15.0s</small></td></tr><tr data-batch="1" data-kind="recovery" data-trend="same">
+    <th title="e8f9629a71ee8c5d4583194304b217879215bb1bf46e36fd309de12b4acfb5f4">1 · 23<small>e8f9629a71</small></th>
+    <td>失败恢复</td><td><b class="ok">通过</b>
+      <small>17,062 · 2 · 28.8s</small></td><td><b class="ok">通过</b>
+      <small>17,182 · 2 · 24.5s</small></td><td><b class="ok">通过</b>
+      <small>18,517 · 2 · 41.5s</small></td></tr><tr data-batch="1" data-kind="recovery" data-trend="same">
+    <th title="ab0645c48339980b81fc5a826b96da491eb4336bfce437ae80acf9f759efb4a7">1 · 24<small>ab0645c483</small></th>
+    <td>失败恢复</td><td><b class="bad">断言失败</b>
+      <small>17,341 · 2 · 48.0s</small></td><td><b class="bad">断言失败</b>
+      <small>17,598 · 2 · 35.3s</small></td><td><b class="bad">断言失败</b>
+      <small>17,951 · 2 · 55.7s</small></td></tr><tr data-batch="1" data-kind="recovery" data-trend="same">
+    <th title="da11fb2af5ac75e79ae6515ef96ced0d4a85b8a56a996698495426ed11aac4a4">1 · 25<small>da11fb2af5</small></th>
+    <td>失败恢复</td><td><b class="ok">通过</b>
+      <small>16,999 · 2 · 11.7s</small></td><td><b class="ok">通过</b>
+      <small>17,757 · 2 · 21.2s</small></td><td><b class="ok">通过</b>
+      <small>17,949 · 2 · 25.7s</small></td></tr><tr data-batch="1" data-kind="recovery" data-trend="same">
+    <th title="6c5d334f29b5642fea0cb8cef704dcbdb801836a3529a5172664e6bce0830c0d">1 · 26<small>6c5d334f29</small></th>
+    <td>失败恢复</td><td><b class="bad">断言失败</b>
+      <small>16,435 · 2 · 32.2s</small></td><td><b class="ok">通过</b>
+      <small>17,204 · 2 · 15.8s</small></td><td><b class="bad">断言失败</b>
+      <small>17,542 · 2 · 46.0s</small></td></tr><tr data-batch="1" data-kind="recovery" data-trend="same">
+    <th title="83d18581d3edc4bf2fc8a2faafcfcaf3ce6079c54ce0a8d7180aa37220404558">1 · 27<small>83d18581d3</small></th>
+    <td>失败恢复</td><td><b class="bad">断言失败</b>
+      <small>16,134 · 2 · 37.7s</small></td><td><b class="ok">通过</b>
+      <small>16,740 · 2 · 49.6s</small></td><td><b class="bad">断言失败</b>
+      <small>17,384 · 2 · 58.7s</small></td></tr><tr data-batch="1" data-kind="recovery" data-trend="same">
+    <th title="242e4446a11d80cc31d2271c59a8906a25646cf75c130fb060a3d1a9a77c7506">1 · 28<small>242e4446a1</small></th>
+    <td>失败恢复</td><td><b class="bad">断言失败</b>
+      <small>16,179 · 2 · 13.6s</small></td><td><b class="bad">断言失败</b>
+      <small>17,856 · 2 · 33.0s</small></td><td><b class="bad">断言失败</b>
+      <small>17,336 · 2 · 20.4s</small></td></tr><tr data-batch="1" data-kind="recovery" data-trend="same">
+    <th title="af220998ae2abc4fd65670d618f84f6af9c2d4bbe5a80ec01d3a736b23a81c2b">1 · 29<small>af220998ae</small></th>
+    <td>失败恢复</td><td><b class="bad">断言失败</b>
+      <small>16,593 · 2 · 46.6s</small></td><td><b class="ok">通过</b>
+      <small>18,021 · 2 · 62.0s</small></td><td><b class="bad">断言失败</b>
+      <small>17,414 · 2 · 39.5s</small></td></tr><tr data-batch="1" data-kind="recovery" data-trend="same">
+    <th title="28b41dc60f4b05756994769417ca21fdb65abeb94d50504721337b65e001bd80">1 · 30<small>28b41dc60f</small></th>
+    <td>失败恢复</td><td><b class="ok">通过</b>
+      <small>16,878 · 2 · 50.9s</small></td><td><b class="ok">通过</b>
+      <small>16,865 · 2 · 55.5s</small></td><td><b class="ok">通过</b>
+      <small>16,543 · 2 · 24.1s</small></td></tr><tr data-batch="2" data-kind="persistence" data-trend="same">
+    <th title="583163fcf35259b05154b3d42c5dd08afdc085867a57d84fc48fb2b7e11eae8a">2 · 01<small>583163fcf3</small></th>
+    <td>持久化</td><td><b class="ok">通过</b>
+      <small>15,489 · 2 · 24.3s</small></td><td><b class="ok">通过</b>
+      <small>16,771 · 2 · 15.8s</small></td><td><b class="ok">通过</b>
+      <small>16,862 · 2 · 33.7s</small></td></tr><tr data-batch="2" data-kind="persistence" data-trend="same">
+    <th title="cff27d9a98e514d0ace523c0832ee6ac1d9040fc7e495a995b8694f48427ff29">2 · 02<small>cff27d9a98</small></th>
+    <td>持久化</td><td><b class="ok">通过</b>
+      <small>16,436 · 2 · 41.8s</small></td><td><b class="ok">通过</b>
+      <small>17,711 · 2 · 78.0s</small></td><td><b class="ok">通过</b>
+      <small>17,493 · 2 · 60.4s</small></td></tr><tr data-batch="2" data-kind="persistence" data-trend="same">
+    <th title="567b27fc28a99248049aebad71954d5680442c491f4daad6a2da31bb6d97e7a8">2 · 03<small>567b27fc28</small></th>
+    <td>持久化</td><td><b class="ok">通过</b>
+      <small>16,539 · 2 · 50.4s</small></td><td><b class="ok">通过</b>
+      <small>16,757 · 2 · 68.3s</small></td><td><b class="ok">通过</b>
+      <small>17,403 · 2 · 86.2s</small></td></tr><tr data-batch="2" data-kind="persistence" data-trend="same">
+    <th title="5c456ba4e2249b2b8c1ca3747f5331a0f68ccca36dd1474800dfd7048de38f16">2 · 04<small>5c456ba4e2</small></th>
+    <td>持久化</td><td><b class="ok">通过</b>
+      <small>16,076 · 2 · 15.0s</small></td><td><b class="ok">通过</b>
+      <small>18,493 · 2 · 54.6s</small></td><td><b class="ok">通过</b>
+      <small>16,878 · 2 · 24.4s</small></td></tr><tr data-batch="2" data-kind="persistence" data-trend="win">
+    <th title="00c0e111e2f9869d1a701f1b182fea85494c0268a87e462bde389f5bd06e0d5a">2 · 05<small>00c0e111e2</small></th>
+    <td>持久化</td><td><b class="bad">断言失败</b>
+      <small>16,143 · 2 · 35.2s</small></td><td><b class="ok">通过</b>
+      <small>17,521 · 2 · 62.2s</small></td><td><b class="ok">通过</b>
+      <small>17,409 · 2 · 44.6s</small></td></tr><tr data-batch="2" data-kind="persistence" data-trend="same">
+    <th title="6ac023ca95d34edd9778bcfa98d59ec25a9590a9ccd49a805e11d4c450621904">2 · 06<small>6ac023ca95</small></th>
+    <td>持久化</td><td><b class="bad">断言失败</b>
+      <small>16,819 · 2 · 73.5s</small></td><td><b class="bad">断言失败</b>
+      <small>17,710 · 2 · 83.8s</small></td><td><b class="bad">断言失败</b>
+      <small>17,427 · 2 · 94.0s</small></td></tr><tr data-batch="2" data-kind="persistence" data-trend="same">
+    <th title="ebcbde6a3478302a370af7484dbc7c8ed695595d06dcfa880f0c557ecd3ed78e">2 · 07<small>ebcbde6a34</small></th>
+    <td>持久化</td><td><b class="ok">通过</b>
+      <small>16,415 · 2 · 40.6s</small></td><td><b class="ok">通过</b>
+      <small>17,370 · 2 · 17.3s</small></td><td><b class="ok">通过</b>
+      <small>17,629 · 2 · 59.3s</small></td></tr><tr data-batch="2" data-kind="persistence" data-trend="same">
+    <th title="795bc0384c34d51d4e4d6b40dba4feb8699d7b3172bdd22672c63633100ee340">2 · 08<small>795bc0384c</small></th>
+    <td>持久化</td><td><b class="bad">断言失败</b>
+      <small>16,188 · 2 · 30.8s</small></td><td><b class="bad">断言失败</b>
+      <small>16,744 · 2 · 67.5s</small></td><td><b class="bad">断言失败</b>
+      <small>17,126 · 2 · 23.7s</small></td></tr><tr data-batch="2" data-kind="persistence" data-trend="same">
+    <th title="74a0a346100a08d7889fbcc485acb34675a651f9088191bb6b1d14ba7940aaa4">2 · 09<small>74a0a34610</small></th>
+    <td>持久化</td><td><b class="ok">通过</b>
+      <small>16,363 · 2 · 48.6s</small></td><td><b class="bad">断言失败</b>
+      <small>17,159 · 2 · 87.8s</small></td><td><b class="ok">通过</b>
+      <small>17,001 · 2 · 75.8s</small></td></tr><tr data-batch="2" data-kind="persistence" data-trend="same">
+    <th title="06f53a93d4500b2932f8e662af091f9e18955ff6d48a29c496666e0dd3b1c1c5">2 · 10<small>06f53a93d4</small></th>
+    <td>持久化</td><td><b class="ok">通过</b>
+      <small>16,251 · 2 · 15.2s</small></td><td><b class="ok">通过</b>
+      <small>17,364 · 2 · 24.9s</small></td><td><b class="ok">通过</b>
+      <small>17,422 · 2 · 45.9s</small></td></tr><tr data-batch="2" data-kind="orchestration" data-trend="win">
+    <th title="1ec286464e399354d5ae97652eb548dbafe4a8e11f2de491da1a69c45c3c95d3">2 · 11<small>1ec286464e</small></th>
+    <td>工具编排</td><td><b class="bad">断言失败</b>
+      <small>16,132 · 2 · 35.9s</small></td><td><b class="bad">断言失败</b>
+      <small>16,776 · 2 · 52.0s</small></td><td><b class="ok">通过</b>
+      <small>16,953 · 2 · 28.8s</small></td></tr><tr data-batch="2" data-kind="orchestration" data-trend="win">
+    <th title="5372b4c268f86622001200d29991f9b68c60c7694d27fe31d90dff4a78d23098">2 · 12<small>5372b4c268</small></th>
+    <td>工具编排</td><td><b class="bad">断言失败</b>
+      <small>16,723 · 2 · 63.8s</small></td><td><b class="ok">通过</b>
+      <small>17,919 · 2 · 68.3s</small></td><td><b class="ok">通过</b>
+      <small>17,256 · 2 · 55.9s</small></td></tr><tr data-batch="2" data-kind="orchestration" data-trend="loss">
+    <th title="28055bf37c12611f3c25a987ed928d41c21e7965266796cffd6d2278dfec3980">2 · 13<small>28055bf37c</small></th>
+    <td>工具编排</td><td><b class="ok">通过</b>
+      <small>17,201 · 2 · 38.4s</small></td><td><b class="ok">通过</b>
+      <small>17,565 · 2 · 12.2s</small></td><td><b class="bad">断言失败</b>
+      <small>18,031 · 2 · 33.8s</small></td></tr><tr data-batch="2" data-kind="orchestration" data-trend="same">
+    <th title="76f42305dacf65edaca12be920bf6f1ba3f9bdf63340f573c1511b1696c9bcdb">2 · 14<small>76f42305da</small></th>
+    <td>工具编排</td><td><b class="ok">通过</b>
+      <small>17,455 · 2 · 55.1s</small></td><td><b class="ok">通过</b>
+      <small>16,654 · 2 · 23.0s</small></td><td><b class="ok">通过</b>
+      <small>17,494 · 2 · 43.0s</small></td></tr><tr data-batch="2" data-kind="orchestration" data-trend="win">
+    <th title="173221c6fee2ff9adb5fccd4777723d8d518e671cba80cd98196b1641af2383d">2 · 15<small>173221c6fe</small></th>
+    <td>工具编排</td><td><b class="bad">断言失败</b>
+      <small>15,841 · 2 · 17.7s</small></td><td><b class="bad">断言失败</b>
+      <small>17,124 · 2 · 49.2s</small></td><td><b class="ok">通过</b>
+      <small>17,429 · 2 · 58.8s</small></td></tr><tr data-batch="2" data-kind="orchestration" data-trend="same">
+    <th title="fd82f63f9e4d7f04dc54ae4dc4a0d0dac93f1d875957845f60133c27deb20a17">2 · 16<small>fd82f63f9e</small></th>
+    <td>工具编排</td><td><b class="ok">通过</b>
+      <small>16,180 · 2 · 20.0s</small></td><td><b class="ok">通过</b>
+      <small>16,715 · 2 · 11.0s</small></td><td><b class="ok">通过</b>
+      <small>16,791 · 2 · 15.5s</small></td></tr><tr data-batch="2" data-kind="orchestration" data-trend="same">
+    <th title="57b3b55f8e19edde444e537730bbf6f504eb4db388deb016a053121c3d0d1fc8">2 · 17<small>57b3b55f8e</small></th>
+    <td>工具编排</td><td><b class="ok">通过</b>
+      <small>16,636 · 2 · 24.3s</small></td><td><b class="ok">通过</b>
+      <small>18,206 · 2 · 48.4s</small></td><td><b class="ok">通过</b>
+      <small>17,689 · 2 · 34.4s</small></td></tr><tr data-batch="2" data-kind="orchestration" data-trend="same">
+    <th title="ec84227457b3cd463e66b4bcce2d40fedf81447964ad13c48abaf1dcdc0b6dc2">2 · 18<small>ec84227457</small></th>
+    <td>工具编排</td><td><b class="ok">通过</b>
+      <small>17,467 · 2 · 43.2s</small></td><td><b class="ok">通过</b>
+      <small>16,533 · 2 · 28.3s</small></td><td><b class="ok">通过</b>
+      <small>17,287 · 2 · 37.7s</small></td></tr><tr data-batch="2" data-kind="orchestration" data-trend="win">
+    <th title="43f76b5a408a94d6f8aee92e6cf0e14de1f64812e1dea497e800105acdd20af1">2 · 19<small>43f76b5a40</small></th>
+    <td>工具编排</td><td><b class="bad">断言失败</b>
+      <small>16,533 · 2 · 24.8s</small></td><td><b class="ok">通过</b>
+      <small>16,743 · 2 · 11.1s</small></td><td><b class="ok">通过</b>
+      <small>16,609 · 2 · 15.7s</small></td></tr><tr data-batch="2" data-kind="orchestration" data-trend="same">
+    <th title="7413b9144b126850c1320c6dfd5505669196518d0bcf42cd51f1ae79a9e60826">2 · 20<small>7413b9144b</small></th>
+    <td>工具编排</td><td><b class="bad">断言失败</b>
+      <small>17,071 · 2 · 53.8s</small></td><td><b class="bad">断言失败</b>
+      <small>16,765 · 2 · 38.7s</small></td><td><b class="bad">断言失败</b>
+      <small>17,511 · 2 · 46.7s</small></td></tr><tr data-batch="2" data-kind="recovery" data-trend="same">
+    <th title="0f035836d761848e47c766d9565641dd171d8b213d1280fcbe74e8c229d52c09">2 · 21<small>0f035836d7</small></th>
+    <td>失败恢复</td><td><b class="bad">断言失败</b>
+      <small>15,810 · 2 · 31.0s</small></td><td><b class="bad">断言失败</b>
+      <small>17,282 · 2 · 67.8s</small></td><td><b class="bad">断言失败</b>
+      <small>17,083 · 2 · 60.0s</small></td></tr><tr data-batch="2" data-kind="recovery" data-trend="loss">
+    <th title="1c8872437ca4c93051d7b9f8f7a37d4d6cf124e2baa22160abf0025d39482382">2 · 22<small>1c8872437c</small></th>
+    <td>失败恢复</td><td><b class="ok">通过</b>
+      <small>17,837 · 2 · 43.8s</small></td><td><b class="ok">通过</b>
+      <small>18,133 · 2 · 49.4s</small></td><td><b class="bad">断言失败</b>
+      <small>18,336 · 2 · 31.6s</small></td></tr><tr data-batch="2" data-kind="recovery" data-trend="same">
+    <th title="91003ca1815d62ab8841d28ebc0fd041200c831e99e3d77c5ed3c15d53a5a514">2 · 23<small>91003ca181</small></th>
+    <td>失败恢复</td><td><b class="bad">断言失败</b>
+      <small>16,518 · 2 · 13.8s</small></td><td><b class="bad">断言失败</b>
+      <small>17,270 · 2 · 70.1s</small></td><td><b class="bad">断言失败</b>
+      <small>17,340 · 2 · 38.4s</small></td></tr><tr data-batch="2" data-kind="recovery" data-trend="same">
+    <th title="a19f5c6d7659ab5d30043ac1db922ad339ce40362d078a16696e2f201d0c6374">2 · 24<small>a19f5c6d76</small></th>
+    <td>失败恢复</td><td><b class="bad">断言失败</b>
+      <small>16,398 · 2 · 20.6s</small></td><td><b class="bad">断言失败</b>
+      <small>17,533 · 2 · 54.7s</small></td><td><b class="bad">断言失败</b>
+      <small>17,224 · 2 · 61.8s</small></td></tr><tr data-batch="2" data-kind="recovery" data-trend="loss">
+    <th title="b561307b344335f2a30b1dcdcea012d2b92777fda40036a976e2e186dba23203">2 · 25<small>b561307b34</small></th>
+    <td>失败恢复</td><td><b class="ok">通过</b>
+      <small>16,421 · 2 · 11.5s</small></td><td><b class="ok">通过</b>
+      <small>18,045 · 2 · 24.4s</small></td><td><b class="bad">断言失败</b>
+      <small>18,643 · 2 · 40.9s</small></td></tr><tr data-batch="2" data-kind="recovery" data-trend="same">
+    <th title="4eb58b366135dd99f89f6c6be0da66e385317834068fd7e86dba5822cd3333ea">2 · 26<small>4eb58b3661</small></th>
+    <td>失败恢复</td><td><b class="bad">断言失败</b>
+      <small>16,326 · 2 · 18.3s</small></td><td><b class="bad">断言失败</b>
+      <small>17,483 · 2 · 47.1s</small></td><td><b class="bad">断言失败</b>
+      <small>17,901 · 2 · 62.5s</small></td></tr><tr data-batch="2" data-kind="recovery" data-trend="same">
+    <th title="4720b499bfef72d1863337c3413ce5052f3b218da75310dc60530825ff3242f2">2 · 27<small>4720b499bf</small></th>
+    <td>失败恢复</td><td><b class="bad">断言失败</b>
+      <small>16,248 · 2 · 29.9s</small></td><td><b class="bad">断言失败</b>
+      <small>17,304 · 2 · 68.6s</small></td><td><b class="bad">断言失败</b>
+      <small>16,820 · 2 · 53.5s</small></td></tr><tr data-batch="2" data-kind="recovery" data-trend="loss">
+    <th title="4d65f6b745e178f55a3caabb4a2b7bd9ffef878681d9217020b4e67f65378586">2 · 28<small>4d65f6b745</small></th>
+    <td>失败恢复</td><td><b class="ok">通过</b>
+      <small>17,466 · 2 · 37.9s</small></td><td><b class="ok">通过</b>
+      <small>17,935 · 2 · 16.3s</small></td><td><b class="bad">断言失败</b>
+      <small>18,437 · 2 · 55.2s</small></td></tr><tr data-batch="2" data-kind="recovery" data-trend="win">
+    <th title="5d3360b3df49ee93ff66d7ac8ef9307e097181c128d072a8cd1e1bc5b1d1ccdb">2 · 29<small>5d3360b3df</small></th>
+    <td>失败恢复</td><td><b class="bad">断言失败</b>
+      <small>17,257 · 2 · 32.4s</small></td><td><b class="ok">通过</b>
+      <small>17,887 · 2 · 58.9s</small></td><td><b class="ok">通过</b>
+      <small>17,594 · 2 · 20.4s</small></td></tr><tr data-batch="2" data-kind="recovery" data-trend="same">
+    <th title="fda344ad35b4a48c7fa8c8ceb9b050f29c9e8232661837bd56aad1decba6cf95">2 · 30<small>fda344ad35</small></th>
+    <td>失败恢复</td><td><b class="bad">断言失败</b>
+      <small>17,549 · 2 · 44.1s</small></td><td><b class="ok">通过</b>
+      <small>18,547 · 2 · 24.1s</small></td><td><b class="bad">断言失败</b>
+      <small>18,416 · 2 · 65.4s</small></td></tr></tbody></table></div>
+<footer><p>同一 DeepSeek API 和 deepseek-flash 别名，观察到 1 个服务端指纹。无法证明权重不变。未取得逐笔费用，Token 统计不代表账单。</p>
+<p>本机隔离评分。耗时含启动、网络、评分队列和断言执行。v2 与 v3 的首个请求在 60 对中相同。仅测试暂存生成，未开放安装。未自动晋升。</p></footer></main>
+<script>
+const controls=Array.from(document.querySelectorAll('select'));
+function filterRows(){
+  let visible=0;
+  for(const row of document.querySelectorAll('#tasks tr')){
+    row.hidden=controls.some(c=>c.value && row.dataset[c.id]!==c.value);
+    if(!row.hidden)visible++;
+  }
+  document.querySelector('output').textContent=visible+' 题';
+}
+controls.forEach(c=>c.addEventListener('change',filterRows));filterRows();
+</script></body></html>

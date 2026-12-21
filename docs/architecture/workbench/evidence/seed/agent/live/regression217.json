@@ -1,0 +1,52 @@
+{
+  "snapshot": "b5b436b5304bd9a2fdc3a2dfc472c8af35165440395a91e1cbf25b7092ab70c3",
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "nativePassedIgnored": [
+    318,
+    13
+  ],
+  "seedTests": 80,
+  "budgetTests": 7,
+  "logs": {
+    "native217": "5eac26efe5435e1e19ae9ebba510d85c6aba6be542bfdfbbfd32ecf3fe9f8e2d",
+    "test217": "ca2df374bcc4ad90d068b6b8b7896e3181d356b42fd0b4fc1d0dc731fbbc86fd",
+    "limit216": "45b97e492a29122d9a5207d4bccc68ad57f2f7d9c35dbfe3dfc399a883dcae36",
+    "build217": "49377b854c071bcb9845e01fa9cb1dcbdd6bd10b7f7b0598d1944d2264707abc",
+    "smoke217": "f708c6f1f3c925bf2b543153d82aac9b8dc12481b485e2f75707a4f622494d64"
+  },
+  "binarySha256": "a5692ae348c9d2caa53d2c6174d49eca9b06226d09f1d9e1882bafa37c29103a",
+  "offline": [
+    {
+      "browser": "Chromium",
+      "entry": "/assets/index-ZvVmlKhA.js",
+      "cancelled": true,
+      "upstream": 0,
+      "steps": 5
+    },
+    {
+      "webviewOffline": true,
+      "entry": "/assets/index-ZvVmlKhA.js",
+      "agent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "privateTransport": false,
+      "authorized": false,
+      "receipts": 0
+    }
+  ],
+  "limits": "No external generation by offline checks. Native totals exclude filtered subprocesses. Limit changes require process restart. Offline replacement of both sidecars cannot be detected.",
+  "check": {
+    "files": 623,
+    "passed": 4770,
+    "skipped": 1,
+    "exit": 0
+  },
+  "verification": {
+    "docs": 172,
+    "directories": 371,
+    "boundary": "0/0/0",
+    "diff": "ae15595"
+  },
+  "additionalLogs": {
+    "check217": "1058e09471362ed6776574490a03c9db11f4964eece288b3a7420ea99bb32c82",
+    "verify217": "de80c5a48c86cc2805c7193d461621f1744d6f3385a10f6c3f5fea2d6185fe0b"
+  }
+}

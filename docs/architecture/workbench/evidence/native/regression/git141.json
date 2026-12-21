@@ -1,0 +1,111 @@
+{
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "sourceAfterFixes": "52450f56956a55cfe363425aff729bebfce5df7ee7fffdfbc33e281dccd422d6",
+  "platform": "Windows 11 x64",
+  "commands": {
+    "check": "npm run check",
+    "native": "npm run test:native",
+    "git137clean": "npm test -- packages/distro-docs/src/git/git.test.ts",
+    "git137after": "npm test -- packages/distro-docs/src/git",
+    "type": "npm run typecheck --workspace @tano/client",
+    "138-139": "npm test -- packages/distro-docs/src/git packages/workbench/src/shell/sync-backend.test.ts",
+    "git140": "cargo test --release --locked --features tauri/custom-protocol --manifest-path crates/tano-native/Cargo.toml --lib workspace::sync::tests",
+    "before141": "git140 filter restricted to backend_selection_is_durable_and_exclusive"
+  },
+  "note": "git137before includes fixture errors. check139 predates native-only edits. before141 reproduces stale disable. native141 includes both native fixes.",
+  "logs": {
+    "check133": {
+      "sha256": "a7fa33e7538d5426375f1aefecdb89b2674eb16d486a282c0f69291858cb3882",
+      "summary": [
+        "Test Files  618 passed (618)",
+        "Tests  4688 passed | 1 skipped (4689)"
+      ]
+    },
+    "native135": {
+      "sha256": "5a8ffbcf18d6d15a286e835e2aa4c1a2107e0c671431d0a7a57c8b0344cc14f4",
+      "passed": 309,
+      "failed": 0,
+      "ignored": 12
+    },
+    "git137before": {
+      "sha256": "40daf37710e691867695a4e7bc548af334e07180267f5244b11b43d86a1e9d4a",
+      "summary": [
+        "Test Files  1 failed (1)",
+        "Tests  5 failed | 4 passed (9)"
+      ]
+    },
+    "git137clean": {
+      "sha256": "a68c534db2b59704eb4593f70fa8bf4c39e4c46448cba77c529f580b8f124efc",
+      "summary": [
+        "Test Files  1 failed (1)",
+        "Tests  5 failed | 4 passed (9)"
+      ]
+    },
+    "git137after": {
+      "sha256": "773d4fcd24e2282602eaa5f311abc4efbcdad291240e240c4c85b780cefcef12",
+      "summary": [
+        "Test Files  2 passed (2)",
+        "Tests  10 passed (10)"
+      ]
+    },
+    "type137": {
+      "sha256": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90"
+    },
+    "before138": {
+      "sha256": "f6cb3c9d71e471a155b7c5be574b15fb4df8b13e2299d75cbae1a6b9dd60e8af",
+      "summary": [
+        "Test Files  2 failed | 1 passed (3)",
+        "Tests  9 failed | 10 passed (19)"
+      ]
+    },
+    "after138": {
+      "sha256": "2cf6160bfba0e02f722b1aafd8e7236bbf9760b21f561126017d12eff5f7a0d8",
+      "summary": [
+        "Test Files  3 passed (3)",
+        "Tests  19 passed (19)"
+      ]
+    },
+    "type138": {
+      "sha256": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90"
+    },
+    "before139": {
+      "sha256": "a137c2e8499048cb624b7abfe3fe53092f8176cebfd00487aef7fdbc62993f6d",
+      "summary": [
+        "Test Files  1 failed | 2 passed (3)",
+        "Tests  1 failed | 20 passed (21)"
+      ]
+    },
+    "after139": {
+      "sha256": "a91ec52194683791643fa2f07f9c5b01a5a89801d35650a05a334a4fe634fd41",
+      "summary": [
+        "Test Files  3 passed (3)",
+        "Tests  21 passed (21)"
+      ]
+    },
+    "check139": {
+      "sha256": "05c49ea3f229f50061daae36bb0a465fc37f6308c03a5e7b57ed983b4c3e894a",
+      "summary": [
+        "Test Files  619 passed (619)",
+        "Tests  4704 passed | 1 skipped (4705)"
+      ]
+    },
+    "git140": {
+      "sha256": "88e77cd623c52c9f2d27d9edea0f14908b4d5c19e1589762b1253dec31580163",
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    },
+    "before141": {
+      "sha256": "8506619ac1301dbf612bf1aceaa7fe45eb479c8223f97f65c3e741f903eef4bf",
+      "passed": 0,
+      "failed": 1,
+      "ignored": 0
+    },
+    "native141": {
+      "sha256": "68b45631396c8538aa8a9a24ff593e2044c053ccbe2f57aaad95463798d39122",
+      "passed": 310,
+      "failed": 0,
+      "ignored": 12
+    }
+  }
+}

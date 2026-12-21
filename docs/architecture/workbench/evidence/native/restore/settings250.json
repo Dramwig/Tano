@@ -1,0 +1,358 @@
+{
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "scope": "Windows x64. Isolated app data. No user accounts, generation or install approval.",
+  "finalSource": "e456fbdc14b417681d106bdf3d0958b59ae16bcfb49d46b7dcc2de1ece088c2e",
+  "commands": [
+    "npm run check",
+    "node scripts/bench/composition/retention.mjs",
+    "node scripts/bench/composition-desktop-build.mjs --revision=retention",
+    "node scripts/bench/composition/build-resources.mjs --retention",
+    "node scripts/bench/composition/resources.mjs <fixture> --retention --mirror",
+    "node scripts/bench/composition/resources.mjs <fixture> --retention --mirror --restart",
+    "npx vitest run --maxWorkers=2 packages/workbench/src/settings packages/distro-docs/src/composables packages/distro-docs/src/plugins/runtime/settings-lifecycle.test.ts packages/workbench/src/plugins/workspace-plugins.test.ts packages/distro-docs/src/plugins/kernel/factory-sandbox-migration.test.ts"
+  ],
+  "negative": {
+    "ret249": "Shared test extraction omitted the browser mirror hook. Restored and reran in round 250.",
+    "before238": "Typeset old field accepted get/set while disabled and after reactivation. Saved false was replaced by true.",
+    "before241": "Queue reached changeWorkspace after detach. Older loads invoked sync or dispose after newer success.",
+    "ret241": "Initial array identity check rejected valid writes when an equivalent installation was reloaded.",
+    "before243": "Delayed committed policy published after workspace switch. A queued write survived transient disable.",
+    "before246": "Queued write survived changed mode, source or path scopes. Same-tick restoration revalidated a held callback.",
+    "before248": "Settings service retained retired getter until next Vue update."
+  },
+  "tests": {
+    "plugins243": {
+      "files": 56,
+      "passed": 303,
+      "skipped": 0
+    },
+    "check244": {
+      "files": 624,
+      "passed": 4786,
+      "skipped": 1
+    },
+    "after246": {
+      "files": 3,
+      "passed": 24,
+      "skipped": 0
+    },
+    "check247": {
+      "files": 624,
+      "passed": 4790,
+      "skipped": 1
+    },
+    "target249": {
+      "files": 10,
+      "passed": 118,
+      "skipped": 0
+    }
+  },
+  "browser": [
+    {
+      "written": 45
+    },
+    {
+      "id": "typeset",
+      "off": 24,
+      "restored": 24,
+      "preserved": 45
+    },
+    {
+      "id": "kanban",
+      "off": 4,
+      "restored": 4,
+      "preserved": 45
+    },
+    {
+      "id": "zotero-citations",
+      "off": 12,
+      "restored": 12,
+      "preserved": 45
+    },
+    {
+      "id": "periodic-notes",
+      "off": 48,
+      "restored": 48,
+      "preserved": 45
+    },
+    {
+      "id": "daily-report",
+      "off": 2,
+      "restored": 2,
+      "preserved": 45
+    },
+    {
+      "mirror": 45,
+      "reopened": false
+    },
+    {
+      "restart": 45
+    },
+    {
+      "mirror": 45,
+      "reopened": true
+    },
+    {
+      "outside": [],
+      "errors": []
+    }
+  ],
+  "desktop": {
+    "245": {
+      "writes": [
+        {
+          "written": 45
+        },
+        {
+          "id": "typeset",
+          "off": 24,
+          "restored": 24,
+          "preserved": 45
+        },
+        {
+          "id": "kanban",
+          "off": 4,
+          "restored": 4,
+          "preserved": 45
+        },
+        {
+          "id": "zotero-citations",
+          "off": 12,
+          "restored": 12,
+          "preserved": 45
+        },
+        {
+          "id": "periodic-notes",
+          "off": 48,
+          "restored": 48,
+          "preserved": 45
+        },
+        {
+          "id": "daily-report",
+          "off": 2,
+          "restored": 2,
+          "preserved": 45
+        },
+        {
+          "digest": "34e73cdd188e6673cf27e6cc423c5afde14dabee983b4c171f716af1adc5399c",
+          "revision": 12,
+          "unchanged": true,
+          "errors": []
+        }
+      ],
+      "restart": [
+        {
+          "restart": 45
+        },
+        {
+          "digest": "34e73cdd188e6673cf27e6cc423c5afde14dabee983b4c171f716af1adc5399c",
+          "revision": 12,
+          "unchanged": true,
+          "errors": []
+        }
+      ],
+      "policy": {
+        "executable": "34e73cdd188e6673cf27e6cc423c5afde14dabee983b4c171f716af1adc5399c",
+        "sha256": "346b39923e4831b76b50d51f22effbb601ec58b9e6edf9de0d9b9d5b71753a19",
+        "counts": {
+          "user": 16,
+          "workspace": 28,
+          "device": 1
+        },
+        "manifestCount": 5,
+        "localSettingsInPolicy": 0
+      }
+    },
+    "247": {
+      "writes": [
+        {
+          "written": 45
+        },
+        {
+          "id": "typeset",
+          "off": 24,
+          "restored": 24,
+          "preserved": 45
+        },
+        {
+          "id": "kanban",
+          "off": 4,
+          "restored": 4,
+          "preserved": 45
+        },
+        {
+          "id": "zotero-citations",
+          "off": 12,
+          "restored": 12,
+          "preserved": 45
+        },
+        {
+          "id": "periodic-notes",
+          "off": 48,
+          "restored": 48,
+          "preserved": 45
+        },
+        {
+          "id": "daily-report",
+          "off": 2,
+          "restored": 2,
+          "preserved": 45
+        },
+        {
+          "digest": "5f4e89e3a25686ed8bd804403682aaf52dcf363548d436e9409d892a2eda1350",
+          "revision": 12,
+          "unchanged": true,
+          "errors": [],
+          "policy": "d896f9895ab7913ec10cbf13eb48388985544e974e92b1cf7c6f39a87a7778a1",
+          "byScope": {
+            "device": 1,
+            "user": 16,
+            "workspace": 28
+          }
+        }
+      ],
+      "restart": [
+        {
+          "restart": 45
+        },
+        {
+          "digest": "5f4e89e3a25686ed8bd804403682aaf52dcf363548d436e9409d892a2eda1350",
+          "revision": 12,
+          "unchanged": true,
+          "errors": [],
+          "policy": "d896f9895ab7913ec10cbf13eb48388985544e974e92b1cf7c6f39a87a7778a1",
+          "byScope": {
+            "device": 1,
+            "user": 16,
+            "workspace": 28
+          }
+        }
+      ],
+      "policy": {
+        "executable": "5f4e89e3a25686ed8bd804403682aaf52dcf363548d436e9409d892a2eda1350",
+        "sha256": "d896f9895ab7913ec10cbf13eb48388985544e974e92b1cf7c6f39a87a7778a1",
+        "counts": {
+          "user": 16,
+          "workspace": 28,
+          "device": 1
+        },
+        "manifestCount": 5,
+        "localSettingsInPolicy": 0
+      }
+    },
+    "249": {
+      "writes": [
+        {
+          "written": 45
+        },
+        {
+          "id": "typeset",
+          "off": 24,
+          "restored": 24,
+          "preserved": 45
+        },
+        {
+          "id": "kanban",
+          "off": 4,
+          "restored": 4,
+          "preserved": 45
+        },
+        {
+          "id": "zotero-citations",
+          "off": 12,
+          "restored": 12,
+          "preserved": 45
+        },
+        {
+          "id": "periodic-notes",
+          "off": 48,
+          "restored": 48,
+          "preserved": 45
+        },
+        {
+          "id": "daily-report",
+          "off": 2,
+          "restored": 2,
+          "preserved": 45
+        },
+        {
+          "mirror": 45,
+          "reopened": false
+        },
+        {
+          "digest": "09581ad8e0a326e173b461c2ec8cf2e950030200a90e623f6c3a0d58d9d99075",
+          "revision": 12,
+          "unchanged": true,
+          "errors": [],
+          "policy": "f9cf298add9e4e85051efe008e2bfe5583eae070bcc0a13bd022b2b5ddc56bd9",
+          "byScope": {
+            "device": 1,
+            "user": 16,
+            "workspace": 28
+          }
+        }
+      ],
+      "restart": [
+        {
+          "restart": 45
+        },
+        {
+          "mirror": 45,
+          "reopened": true
+        },
+        {
+          "digest": "09581ad8e0a326e173b461c2ec8cf2e950030200a90e623f6c3a0d58d9d99075",
+          "revision": 12,
+          "unchanged": true,
+          "errors": [],
+          "policy": "f9cf298add9e4e85051efe008e2bfe5583eae070bcc0a13bd022b2b5ddc56bd9",
+          "byScope": {
+            "device": 1,
+            "user": 16,
+            "workspace": 28
+          }
+        }
+      ],
+      "policy": {
+        "executable": "09581ad8e0a326e173b461c2ec8cf2e950030200a90e623f6c3a0d58d9d99075",
+        "sha256": "f9cf298add9e4e85051efe008e2bfe5583eae070bcc0a13bd022b2b5ddc56bd9",
+        "counts": {
+          "user": 16,
+          "workspace": 28,
+          "device": 1
+        },
+        "manifestCount": 5,
+        "localSettingsInPolicy": 0
+      }
+    }
+  },
+  "limits": [
+    "check247 started before synchronous settings mirror adjustment",
+    "Direct field backings. Actual settings service reads after equivalent array refresh in 249. No per-widget UI edits.",
+    "No evidence of undoing already committed effects. No external plugin services."
+  ],
+  "sha256": {
+    "ret249": "9703075a0aecbe7de4b82855b75defeb96062f66e350409b7b94b260b32a2cca",
+    "before238": "4f307bacd55c5e7547e6a1f9e663ee91a6e32364e9e33ac4809f617f98b5bf0b",
+    "before241": "fc39189327ce78ab7b04c7ed563e2e6539b84c7e586ee96c6f2e6bfbb6495749",
+    "ret241": "b60cf70f27dc90fe34f696abe2e9386c6de11d540abc8302d730de1cc8c79e03",
+    "before243": "cc8a29ec85d6af08b69c0b4031d1a7ebf9682de4625de95c496ce5a8f366d656",
+    "before246": "b62e95bc5b79ba1274c9cd9c2da295425d3c5bf94b9c93cfe624a3e38d7e1412",
+    "before248": "168adc3be44f77aeb9b205136c8d9f6abc88dca77ea016f6cd0e786e830999d7",
+    "plugins243": "93b6cddfd9a7bd5cc3c6ac6b2f020501aaa647cb3e11288bec28c680e22f0c21",
+    "check244": "868f01ceac734240a321036c1092e6ab7a3db47dd29e34bf954693a765736ced",
+    "after246": "b40bf2d09555f6a9ec905a299ca3a0e6a09057b9ab74f20f9b870b0757d9f688",
+    "check247": "145d383ace3cc2acee5bf880f0d7af9b834315c71775a1b328443f93744e41d1",
+    "target249": "2da814dd45b0f57b96330931f1123580ace4239c0c8ea1c55c1ef0f6c905d3da",
+    "ret250": "c4c10bfe2e0f46f3358951d540bc27d6bbfe4885a2a21a678b7b58d808b6676a",
+    "build245": "aede41944b7ebc9ee6c05f2dbd064e738915d81374575effe1906a7db1d197e2",
+    "desk245": "5af99596a9e2d7f56557814eb02435cc3c3e3341a82cb0c8e75c0fc9c1f0f94f",
+    "desk245restart": "c22fc6d85d72a265ed1c9f33a615f96f5462e636418f54052bf2ab3c3db06203",
+    "build247": "44b94c28ab20443cd7d489f9d34a3b6b7a93835ed889f9e09df6a61288116d23",
+    "desk247": "97fe9220676ed37ebf793890fba989c93346b430284ef7d4dbb01dac378a04f4",
+    "desk247restart": "a7cfa550c44cede93eff2f8365fb96df5a779b67a0160c780eb32981c2680852",
+    "build249": "d6b6759e6c0b02ac68b4bdae8adb67721bb7a2feb234ba4552f30a28a9b8e600",
+    "desk249": "b459636d69410a3eec05ee82aec26ac4b0cf4ae293831ac8d483a0ef128ef131",
+    "desk249restart": "2c5ec8b167a59f5417d889dc4636b2f068313e276cca8173bcb739e595a76d4d"
+  }
+}

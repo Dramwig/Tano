@@ -1,0 +1,775 @@
+{
+  "matrix": [
+    {
+      "id": "tano.browser",
+      "registered": {
+        "resources": [
+          "browser"
+        ],
+        "views": [
+          "view:browser"
+        ],
+        "commands": [
+          "browser.new"
+        ],
+        "agentTools": [
+          "browser.close",
+          "browser.list",
+          "browser.navigate",
+          "browser.open"
+        ]
+      },
+      "removed": [
+        [
+          "module:browser"
+        ]
+      ],
+      "counts": [
+        63,
+        62
+      ]
+    },
+    {
+      "id": "tano.terminal",
+      "registered": {
+        "resources": [
+          "terminal"
+        ],
+        "views": [
+          "view:terminal"
+        ],
+        "commands": [
+          "terminal.new"
+        ],
+        "agentTools": [
+          "terminal.create",
+          "terminal.list",
+          "terminal.read",
+          "terminal.write"
+        ]
+      },
+      "removed": [
+        [
+          "module:terminal"
+        ]
+      ],
+      "counts": [
+        62,
+        61
+      ]
+    },
+    {
+      "id": "tano.assistant",
+      "registered": {
+        "views": [
+          "view:assistant"
+        ],
+        "navigation": [
+          "assistant"
+        ],
+        "regions": [
+          "agent-panel",
+          "assistant-butterfly",
+          "assistant-inline",
+          "assistant-launcher",
+          "assistant-panel",
+          "assistant-window",
+          "settings-page-assistant"
+        ],
+        "services": [
+          "assistant"
+        ],
+        "commands": [
+          "workbench.assistant"
+        ]
+      },
+      "removed": [
+        [
+          "assistant_panel",
+          "new_session",
+          "open",
+          "set_display_mode"
+        ],
+        [
+          "module:assistant"
+        ]
+      ],
+      "counts": [
+        61,
+        59
+      ]
+    },
+    {
+      "id": "tano.session",
+      "registered": {},
+      "removed": [],
+      "counts": [
+        59,
+        59
+      ]
+    },
+    {
+      "id": "tano.agent-harness",
+      "registered": {
+        "commands": [
+          "agent-harness.gateway"
+        ]
+      },
+      "removed": [
+        [
+          "cmd:agent-harness.gateway",
+          "run"
+        ],
+        [
+          "module:agent-harness"
+        ]
+      ],
+      "counts": [
+        59,
+        57
+      ]
+    },
+    {
+      "id": "tano.agent-gateway",
+      "registered": {},
+      "removed": [],
+      "counts": [
+        57,
+        57
+      ]
+    },
+    {
+      "id": "tano.model-gateway",
+      "registered": {
+        "commands": [
+          "models.gateway.manage"
+        ]
+      },
+      "removed": [
+        [
+          "cmd:models.gateway.manage",
+          "run"
+        ],
+        [
+          "module:model-gateway"
+        ]
+      ],
+      "counts": [
+        57,
+        55
+      ]
+    },
+    {
+      "id": "tano.models-extensions",
+      "registered": {},
+      "removed": [],
+      "counts": [
+        55,
+        55
+      ]
+    },
+    {
+      "id": "tano.models",
+      "registered": {
+        "commands": [
+          "models.connection"
+        ]
+      },
+      "removed": [
+        [
+          "cmd:models.connection",
+          "run"
+        ],
+        [
+          "module:models"
+        ]
+      ],
+      "counts": [
+        55,
+        53
+      ]
+    },
+    {
+      "id": "tano.mail",
+      "registered": {
+        "views": [
+          "view:mail"
+        ],
+        "navigation": [
+          "view:mail"
+        ]
+      },
+      "removed": [
+        [
+          "sidebar:btn:mail",
+          "activate"
+        ],
+        [
+          "sidebar:nav:view:mail",
+          "activate"
+        ],
+        [
+          "module:mail"
+        ]
+      ],
+      "counts": [
+        53,
+        50
+      ]
+    },
+    {
+      "id": "tano.plans",
+      "registered": {
+        "settingSections": [
+          "module.calendar"
+        ],
+        "settings": [
+          "calendar.panMode"
+        ],
+        "views": [
+          "view:calendar"
+        ],
+        "viewStatusItems": [
+          "calendar-events",
+          "calendar-leading",
+          "calendar-mode",
+          "calendar-period"
+        ],
+        "viewActionItems": [
+          "calendar-trailing"
+        ],
+        "navigation": [
+          "events",
+          "plan"
+        ],
+        "regions": [
+          "plan-archive",
+          "plan-connections",
+          "plan-detail",
+          "selection-todo",
+          "settings-appearance-calendar"
+        ],
+        "services": [
+          "plans"
+        ],
+        "commands": [
+          "workbench.calendar",
+          "workbench.plan"
+        ]
+      },
+      "removed": [
+        [
+          "sidebar:nav"
+        ],
+        [
+          "sidebar:nav:plan"
+        ],
+        [
+          "sidebar:plan",
+          "open_calendar"
+        ],
+        [
+          "cmd:workbench.plan",
+          "run"
+        ],
+        [
+          "cmd:workbench.calendar",
+          "run"
+        ],
+        [
+          "module:plans"
+        ]
+      ],
+      "counts": [
+        50,
+        44
+      ]
+    },
+    {
+      "id": "tano.graph",
+      "registered": {
+        "views": [
+          "view:graph"
+        ],
+        "viewActionItems": [
+          "graph-controls"
+        ],
+        "navigation": [
+          "graph"
+        ],
+        "commands": [
+          "workbench.graph"
+        ]
+      },
+      "removed": [
+        [
+          "cmd:workbench.graph",
+          "run"
+        ],
+        [
+          "module:graph"
+        ]
+      ],
+      "counts": [
+        44,
+        42
+      ]
+    },
+    {
+      "id": "tano.templates",
+      "registered": {
+        "services": [
+          "templates"
+        ],
+        "commands": [
+          "workbench.new-from-template",
+          "workbench.templates"
+        ]
+      },
+      "removed": [
+        [
+          "module:templates"
+        ]
+      ],
+      "counts": [
+        42,
+        41
+      ]
+    },
+    {
+      "id": "tano.data-tables",
+      "registered": {
+        "regions": [
+          "data-table-block",
+          "data-table-chart"
+        ],
+        "fileHandlers": [
+          "data-tables"
+        ],
+        "viewActionItems": [
+          "data-table-controls"
+        ],
+        "commands": [
+          "workbench.table"
+        ],
+        "uiTreeProviders": [
+          "data-tables"
+        ]
+      },
+      "removed": [
+        [
+          "module:data-tables"
+        ]
+      ],
+      "counts": [
+        41,
+        40
+      ]
+    },
+    {
+      "id": "tano.attachments",
+      "registered": {
+        "fileHandlers": [
+          "attachment-preview"
+        ]
+      },
+      "removed": [
+        [
+          "module:attachments"
+        ]
+      ],
+      "counts": [
+        40,
+        39
+      ]
+    },
+    {
+      "id": "tano.git",
+      "registered": {
+        "status": [
+          "git-status"
+        ],
+        "regions": [
+          "git-modals"
+        ],
+        "uiTreeProviders": [
+          "git"
+        ],
+        "commands": [
+          "workbench.git.diff-active",
+          "workbench.git.open",
+          "workbench.git.refresh",
+          "workbench.git.sync-now",
+          "workbench.git.sync-settings"
+        ]
+      },
+      "removed": [
+        [
+          "module:git"
+        ]
+      ],
+      "counts": [
+        39,
+        38
+      ]
+    },
+    {
+      "id": "tano.execution",
+      "registered": {
+        "agentTools": [
+          "execution"
+        ]
+      },
+      "removed": [
+        [
+          "module:execution"
+        ]
+      ],
+      "counts": [
+        38,
+        37
+      ]
+    },
+    {
+      "id": "tano.ssh",
+      "registered": {
+        "status": [
+          "ssh-status"
+        ],
+        "regions": [
+          "settings-page-ssh",
+          "ssh-modals"
+        ],
+        "commands": [
+          "workbench.settings.ssh",
+          "workbench.ssh-connect",
+          "workbench.ssh-disconnect",
+          "workbench.ssh-reconnect",
+          "workbench.ssh-terminal"
+        ]
+      },
+      "removed": [
+        [
+          "cmd:workbench.ssh-connect",
+          "run"
+        ],
+        [
+          "cmd:workbench.settings.ssh",
+          "run"
+        ],
+        [
+          "module:ssh"
+        ]
+      ],
+      "counts": [
+        37,
+        34
+      ]
+    },
+    {
+      "id": "tano.import",
+      "registered": {
+        "regions": [
+          "import-panel"
+        ],
+        "commands": [
+          "workbench.import"
+        ],
+        "services": [
+          "import"
+        ]
+      },
+      "removed": [
+        [
+          "module:import"
+        ]
+      ],
+      "counts": [
+        34,
+        33
+      ]
+    },
+    {
+      "id": "tano.suggestions",
+      "registered": {
+        "services": [
+          "suggestions"
+        ],
+        "viewActionItems": [
+          "suggestion-mode"
+        ]
+      },
+      "removed": [
+        [
+          "module:suggestions"
+        ]
+      ],
+      "counts": [
+        33,
+        32
+      ]
+    },
+    {
+      "id": "tano.ui-tree-inspector",
+      "registered": {
+        "regions": [
+          "ui-tree-inspector-window"
+        ],
+        "commands": [
+          "workbench.ui-tree-inspector"
+        ]
+      },
+      "removed": [
+        [
+          "cmd:workbench.ui-tree-inspector",
+          "run"
+        ],
+        [
+          "module:ui-tree-inspector"
+        ]
+      ],
+      "counts": [
+        32,
+        30
+      ]
+    },
+    {
+      "id": "tano.objects",
+      "registered": {
+        "regions": [
+          "object-detail",
+          "reference-connections",
+          "reference-graph"
+        ]
+      },
+      "removed": [
+        [
+          "module:objects"
+        ]
+      ],
+      "counts": [
+        30,
+        29
+      ]
+    },
+    {
+      "id": "tano.editor.markdown",
+      "registered": {
+        "settingSections": [
+          "workspace.markdown"
+        ],
+        "settings": [
+          "markdown.bulletListMarker",
+          "markdown.dialect",
+          "markdown.feature.callout",
+          "markdown.feature.embed",
+          "markdown.feature.enhanced",
+          "markdown.feature.footnotes",
+          "markdown.feature.highlight",
+          "markdown.feature.html",
+          "markdown.feature.inlineComment",
+          "markdown.feature.math",
+          "markdown.feature.mermaid",
+          "markdown.feature.objectReferences",
+          "markdown.feature.subscript",
+          "markdown.feature.superscript",
+          "markdown.feature.underline",
+          "markdown.feature.wikiLink",
+          "markdown.mathRecognition",
+          "markdown.mathSyntax"
+        ],
+        "services": [
+          "editor-input-rules"
+        ],
+        "fileHandlers": [
+          "editor.markdown"
+        ],
+        "regions": [
+          "block-example",
+          "capability-example",
+          "diff-dialog",
+          "document-comments",
+          "document-history-panel",
+          "document-inspector",
+          "document-loading",
+          "editor-tools",
+          "empty-editor",
+          "setting-example"
+        ],
+        "viewStatusItems": [
+          "document-status"
+        ],
+        "viewActionItems": [
+          "document-actions",
+          "markdown-reveal",
+          "source-mode"
+        ],
+        "commandSources": [
+          "editor.markdown"
+        ],
+        "uiTreeProviders": [
+          "document-outline"
+        ]
+      },
+      "removed": [
+        [
+          "module:editor.markdown"
+        ]
+      ],
+      "counts": [
+        29,
+        28
+      ]
+    },
+    {
+      "id": "tano.workspace",
+      "registered": {
+        "resources": [
+          "file"
+        ],
+        "services": [
+          "workspace-attachments"
+        ],
+        "buffers": [
+          "workspace.buffers"
+        ],
+        "navigation": [
+          "search"
+        ],
+        "viewStatusItems": [
+          "breadcrumb"
+        ],
+        "regions": [
+          "capability-syntax",
+          "document-file-icon",
+          "file-metadata-panel",
+          "resource-icon",
+          "workspace-deletion-settings",
+          "workspace-file-tree",
+          "workspace-general-settings",
+          "workspace-icon",
+          "workspace-picker-menu"
+        ],
+        "uiTreeProviders": [
+          "sidebar-files"
+        ]
+      },
+      "removed": [
+        [
+          "sidebar:header"
+        ],
+        [
+          "sidebar:btn:app-menu",
+          "activate"
+        ],
+        [
+          "module:workspace"
+        ]
+      ],
+      "counts": [
+        28,
+        25
+      ]
+    }
+  ],
+  "retirement": {
+    "digest": "0acfca4cad155cbfa1ee78d126c8a39a9eaeb542c69b7c109e6bdf3b6d65bf87",
+    "leases": [
+      [
+        "tano.browser",
+        "absent"
+      ],
+      [
+        "tano.terminal",
+        "absent"
+      ],
+      [
+        "tano.agent-harness",
+        "absent"
+      ],
+      [
+        "tano.agent-gateway",
+        "absent"
+      ],
+      [
+        "tano.model-gateway",
+        "absent"
+      ],
+      [
+        "tano.models-extensions",
+        "absent"
+      ],
+      [
+        "tano.models",
+        "absent"
+      ],
+      [
+        "tano.mail",
+        "absent"
+      ],
+      [
+        "tano.plans",
+        "absent"
+      ],
+      [
+        "tano.git",
+        "absent"
+      ],
+      [
+        "tano.execution",
+        "absent"
+      ],
+      [
+        "tano.ssh",
+        "absent"
+      ],
+      [
+        "tano.import",
+        "absent"
+      ],
+      [
+        "tano.workspace",
+        "absent"
+      ]
+    ],
+    "commands": [
+      [
+        "browser_list",
+        true
+      ],
+      [
+        "terminal_list",
+        true
+      ]
+    ],
+    "errors": []
+  },
+  "restart": {
+    "digest": "0acfca4cad155cbfa1ee78d126c8a39a9eaeb542c69b7c109e6bdf3b6d65bf87",
+    "restart": true,
+    "emptyHome": true,
+    "shellMounted": false,
+    "treeMounted": false,
+    "members": [
+      "shell",
+      "plugins",
+      "updates"
+    ],
+    "live": [
+      "tano.plugins",
+      "tano.updates"
+    ],
+    "errors": []
+  },
+  "logs": {
+    "matrix89": "1661bdc9c0df6c859f46fe50f9209d7c4dc883af45c391ad157a2324e651ca9c",
+    "matrix89b": "784c01a6443595faddbb4055ccb59157420cc4ca19d469fb763186b21dcaa41e",
+    "matrix90": "1a10a0853ea9daac9ef8fdb2c88f8884184ac69bbfc505009818eab0837c9a24",
+    "matrix91": "5dc0d35cc190f9d38ba44df64d8ebe665a7c9ab7b19121b5138fc762608efd7e",
+    "restart91": "3ab64fb5bf108e2cdb7f49f7bf81de8ea91aaae5ecdd415b410eff18d5c26ad1",
+    "restart91b": "950386ab35fc4833dfe6248d43181603af59d3f52193637e9bb6167071a12a7e",
+    "restart91c": "57e941016389db3b26688c62b4e26116ddad73f99e9b3ab65c8d2fa149ff24a1",
+    "preflight92red": "a567d8525c504d2f1c6ba72658578bdf38278047e00dc7c7475d2dcfc4103b72",
+    "preflight92green": "dd63d0abed0561d38fa06a286d436494cf6c1f087bcd8720ed7f141622cf766d"
+  }
+}

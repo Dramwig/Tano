@@ -1,0 +1,39 @@
+{
+  "receipt": {
+    "requestUsage": [
+      {
+        "inputTokens": 324,
+        "outputTokens": 40,
+        "responseDigest": "fc8dbb253a03a5cf4f09ae1a9e8a6ed9f8a9d267c5a5aefa1743f745ff2221fd"
+      },
+      {
+        "inputTokens": 408,
+        "outputTokens": 28,
+        "responseDigest": "d42b341c59715c8257416a96832911accd80045857179a58e13579736e9acbf7"
+      }
+    ],
+    "turnId": "d268f04b-28e9-4ef8-97c4-754a630000ab",
+    "startedAt": 1797773077238,
+    "agent": {
+      "version": "1.6.0",
+      "hash": "4ad1d9021bb89393e298f34f5aecf648b97a8b244fc6df0353bfa006fd68c7d5"
+    },
+    "requests": 2,
+    "tools": [
+      "kernel_inspect"
+    ],
+    "inputTokens": 732,
+    "outputTokens": 68,
+    "completed": true,
+    "pendingUsage": false,
+    "model": "deepseek-flash",
+    "elapsedMs": 744
+  },
+  "meter": {
+    "first": 98,
+    "last": 99,
+    "requests": 2,
+    "additionalMicroCNY": 2008
+  },
+  "scope": "Restarted active third generation, local development reviewer with thinking disabled. Separate compatibility check, not a held-out task."
+}

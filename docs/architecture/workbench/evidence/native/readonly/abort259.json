@@ -1,0 +1,71 @@
+{
+  "source": "de84137adaf91620c6eb2c0795e36731a973ee6e95b0901f62cf671ae041d706",
+  "date": "2026-12-20",
+  "platform": "Windows",
+  "scope": "Local TCP loopback and Tokio duplex with synthetic protocol only. No real mailbox, TLS exchange or approval.",
+  "commands": [
+    "cargo test --release --locked --features tauri/custom-protocol,readonly-transport --manifest-path crates/tano-native/Cargo.toml --lib readonly::",
+    "cargo test --release --locked --features tauri/custom-protocol,readonly-transport --manifest-path crates/tano-native/Cargo.toml --lib",
+    "node scripts/bench/seed/build-review.mjs --snapshot",
+    "node scripts/smoke/seed-review.mjs --snapshot=review-t3IWIh --mail"
+  ],
+  "results": {
+    "q257red": {
+      "sha256": "7896207a74c9181708dd2525cb3cbe34af5b12b2f6333c90ff0ec1db01ff30c4",
+      "outcome": "test result: FAILED. 7 passed; 2 failed; 0 ignored; 0 measured; 306 filtered out; finished in 0.00s"
+    },
+    "q257green": {
+      "sha256": "cca55d76622c51fe849990923a10e68a5551823212fa54c48f5567c3d9c278bb",
+      "outcome": "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 306 filtered out; finished in 0.00s"
+    },
+    "q258": {
+      "sha256": "c6022c624624b8936d3895b72e9b48ed147999afe0aefad16aaa80feb677c439",
+      "outcome": "test result: ok. 306 passed; 0 failed; 12 ignored; 0 measured; 0 filtered out; finished in 26.04s"
+    },
+    "q259": {
+      "sha256": "640f9063b4c319a9153cc76b11af7f1d429dc2fadf70991637eecab4d03b87db",
+      "outcome": "test result: ok. 307 passed; 0 failed; 12 ignored; 0 measured; 0 filtered out; finished in 22.94s"
+    }
+  },
+  "cases": [
+    "test readonly::desktop::cancellation::aborted_fetch_cannot_release_new_slot ... ok",
+    "test readonly::desktop::cancellation::aborted_search_keeps_charge_and_releases_slot ... ok",
+    "test readonly::tests::approval_pins_identity_and_missing_or_unverifiable_uids_require_fresh_approval ... ok",
+    "test readonly::tests::bounded_bytes_and_call_count_are_reserved_before_io ... ok",
+    "test readonly::tests::fetch_requires_top_level_identity_and_unambiguous_flags ... ok",
+    "test readonly::tests::imap_only_examines_searches_and_peeks_exact_message ... ok",
+    "test readonly::tests::rejects_scope_escalation_unknown_fields_and_unapproved_targets ... ok",
+    "test readonly::tests::restart_rejects_previous_receipt_with_same_generation_and_identity ... ok",
+    "test readonly::tests::revoked_and_expired_work_cannot_publish_even_after_reactivation ... ok",
+    "test readonly::tests::revoked_or_expired_between_commands_does_not_emit_fetch_or_login ... ok",
+    "test readonly::tests::revoked_partial_command_does_not_resume_after_backpressure ... ok",
+    "test readonly::tests::search_does_not_authorize_other_messages_or_a_reused_uid ... ok",
+    "test readonly::desktop::cancellation::aborted_fetch_invalidates_selection ... ok"
+  ],
+  "red": [
+    "test readonly::desktop::cancellation::aborted_fetch_invalidates_selection ... FAILED",
+    "test readonly::desktop::cancellation::aborted_search_keeps_charge_and_releases_slot ... FAILED"
+  ],
+  "review": {
+    "binary": "dec20742d730d88a8e792ba7acc4f1eba7924c878e4b92df908a563e3ccc36e3",
+    "buildLog": "403efc2edf5c905d77495843d06b64bc1b1975ef9ed0a41f1e0663aea1fb6fed",
+    "smokeLog": "6d276b958f8ebbf1b1dfbe5ccbe38dab2a8dca34d5fee7553e648bcd14f1ea79",
+    "smoke": [
+      {
+        "browser": "Chromium",
+        "entry": "/assets/index-HLI5bJJg.js",
+        "transportAbsent": true,
+        "upstream": 0,
+        "steps": 5
+      },
+      {
+        "webviewOffline": true,
+        "entry": "/assets/index-HLI5bJJg.js",
+        "agent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "privateTransport": true,
+        "authorized": false,
+        "receipts": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,168 @@
+{
+  "lineage": [
+    {
+      "id": "local.persistent-kanban",
+      "goal": "生成一个可持久化的看板与当日日报应用。在空数据中建立待办和已完成两列，创建校对、备份、复盘三项，移动并完成备份。重启后仍能核对三项位置与完成状态，当日日报列明已完成及待办。拒绝新版不应丢数据。",
+      "turnId": "05cf7032-c063-46ed-9d1c-8b6d57b2f28d",
+      "evaluator": "seed-autp/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "gpt-6.1-sol",
+      "plan": {
+        "id": "local.persistent-kanban",
+        "steps": [
+          {
+            "action": "press",
+            "node": "column-add",
+            "value": "待办"
+          },
+          {
+            "action": "press",
+            "node": "column-add",
+            "value": "已完成"
+          },
+          {
+            "action": "press",
+            "node": "todo-task-add",
+            "value": "校对"
+          },
+          {
+            "action": "press",
+            "node": "todo-task-add",
+            "value": "备份"
+          },
+          {
+            "action": "press",
+            "node": "todo-task-add",
+            "value": "复盘"
+          },
+          {
+            "action": "press",
+            "node": "backup-task-move",
+            "value": "已完成"
+          },
+          {
+            "action": "press",
+            "node": "backup-task-complete"
+          },
+          {
+            "label": "校对｜待办｜未完成",
+            "node": "proofreading-task-status"
+          },
+          {
+            "label": "备份｜已完成｜已完成",
+            "node": "backup-task-status"
+          },
+          {
+            "label": "复盘｜待办｜未完成",
+            "node": "retrospective-task-status"
+          },
+          {
+            "action": "restart",
+            "node": "host"
+          },
+          {
+            "label": "待办、已完成",
+            "node": "board-columns"
+          },
+          {
+            "label": "任务总数：3",
+            "node": "board-task-count"
+          },
+          {
+            "label": "校对｜待办｜未完成",
+            "node": "proofreading-task-status"
+          },
+          {
+            "label": "备份｜已完成｜已完成",
+            "node": "backup-task-status"
+          },
+          {
+            "label": "复盘｜待办｜未完成",
+            "node": "retrospective-task-status"
+          },
+          {
+            "action": "press",
+            "node": "daily-report-generate"
+          },
+          {
+            "label": "当日日报｜已完成：备份｜待办：校对、复盘",
+            "node": "daily-report"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "challengeDigest": "1bcf7e4c3e502ed69b3ccee68aaa9edcbb5f2b3f63fba40278639669e04ec849",
+      "permissions": [
+        "{\"name\":\"workbench.views\",\"optional\":true,\"config\":{\"views\":[{\"id\":\"kanban\",\"label\":\"看板与当日日报\",\"icon\":\"ListTodo\",\"home\":true}]}}",
+        "{\"name\":\"workbench.autp\",\"optional\":true,\"config\":{}}",
+        "{\"name\":\"app.data\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/initial",
+      "digest": "e1437ae5258af905d2cffde53ad50fa0306fab1dd552066af89ea06f30cb3ab6",
+      "time": 1797563616226,
+      "candidate": [
+        {
+          "digest": "e1437ae5258af905d2cffde53ad50fa0306fab1dd552066af89ea06f30cb3ab6",
+          "passed": 18,
+          "total": 18,
+          "ok": true,
+          "ms": 4441,
+          "semanticPassed": 18,
+          "viewPassed": 18
+        },
+        {
+          "digest": "e1437ae5258af905d2cffde53ad50fa0306fab1dd552066af89ea06f30cb3ab6",
+          "passed": 18,
+          "total": 18,
+          "ok": true,
+          "ms": 4442,
+          "semanticPassed": 18,
+          "viewPassed": 18
+        }
+      ],
+      "decision": "approved",
+      "committed": true
+    }
+  ],
+  "receipts": [
+    {
+      "turnId": "05cf7032-c063-46ed-9d1c-8b6d57b2f28d",
+      "startedAt": 1797563369064,
+      "agent": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "requests": 10,
+      "tools": [
+        "kernel_capabilities",
+        "kernel_create_module",
+        "kernel_write_module_file",
+        "kernel_write_module_file",
+        "kernel_read_module_source",
+        "kernel_write_module_file",
+        "kernel_write_module_file",
+        "kernel_stage",
+        "kernel_install"
+      ],
+      "inputTokens": 50848,
+      "outputTokens": 4210,
+      "completed": true,
+      "pendingUsage": false,
+      "model": "gpt-6.1-sol",
+      "planningUsage": {
+        "inputTokens": 395,
+        "outputTokens": 524
+      },
+      "elapsedMs": 270919
+    }
+  ]
+}

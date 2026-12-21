@@ -1,0 +1,386 @@
+{
+  "sourceAfterChanges": "e82e94e55691c653e060961ee377fc67968df4204bbc653cddd2590c9efd5446",
+  "scope": "Isolated Windows release binaries. Loopback fixture. Probe injects temporary client and starts listener. Not evidence of remote billing, startup consent, account proxy authorization, or cross-process persistence.",
+  "observations": {
+    "run176": {
+      "digest": "85804a3c9238fbbdbcce559eddc0a66e41abf709526cd2082b282981f61e2848",
+      "renewal": {
+        "generation": 17,
+        "prior": 7,
+        "sessions": null
+      },
+      "tcp": {
+        "port": 64026,
+        "partial": true,
+        "downstreamClosed": true,
+        "upstreamClosed": true,
+        "rebound": true,
+        "sameClient": true,
+        "loopbackRequests": 2
+      },
+      "revoked": true,
+      "removed": true,
+      "oldIgnored": true,
+      "newOpened": true,
+      "dataHash": "dd13ccf22e9f1c83e1ff8b4c06d5a632bb1a0d9aa22b6711fe22926f16b59d0c",
+      "errors": []
+    },
+    "run177": {
+      "digest": "f5173a4f3beb198960a5781f25a741060a67db6fc4dbc305cf15f4b4aaee7980",
+      "renewal": {
+        "generation": 17,
+        "prior": 7,
+        "sessions": null
+      },
+      "tcp": {
+        "port": 62460,
+        "partial": true,
+        "downstreamClosed": true,
+        "upstreamClosed": true,
+        "interruptionError": false,
+        "afterInterruption": 48367,
+        "afterSuccess": 46733,
+        "denied": 401,
+        "rebound": true,
+        "sameClient": true,
+        "loopbackRequests": 2
+      },
+      "revoked": true,
+      "removed": true,
+      "oldIgnored": true,
+      "newOpened": true,
+      "dataHash": "1c5862e4a1ec6ff0a64e69bc71e6017795c71a7f9e46c32872c3817c8257ac13",
+      "errors": []
+    },
+    "run179": {
+      "digest": "716df1b5ef1e50d0a9f63aa523da1d9cbd1010e6bd46148176fab9a8d96d8180",
+      "renewal": {
+        "generation": 17,
+        "prior": 7,
+        "sessions": null
+      },
+      "tcp": {
+        "port": 64954,
+        "partial": true,
+        "downstreamClosed": true,
+        "upstreamClosed": true,
+        "interruptionError": true,
+        "afterInterruption": 48367,
+        "afterSuccess": 46733,
+        "denied": 401,
+        "rebound": true,
+        "sameClient": true,
+        "transport": "loopback fixture",
+        "loopbackRequests": 2
+      },
+      "revoked": true,
+      "removed": true,
+      "oldIgnored": true,
+      "newOpened": true,
+      "dataHash": "19522c3bd929a6840fb27ce6d5c42f2ba16f825210945989cdaed0d984f78f43",
+      "errors": []
+    },
+    "run182": {
+      "digest": "660739feee8fcb56a247a1219ae6e0d946e33744e0504237bee9e34c428160e0",
+      "renewal": {
+        "generation": 17,
+        "prior": 7,
+        "sessions": null
+      },
+      "tcp": {
+        "port": 50945,
+        "partial": true,
+        "downstreamClosed": true,
+        "upstreamClosed": true,
+        "interruptionError": true,
+        "afterInterruption": 48367,
+        "afterSuccess": 46733,
+        "afterTerminal": 45100,
+        "terminalBeforeEof": true,
+        "denied": 401,
+        "rebound": true,
+        "sameClient": true,
+        "transport": "loopback fixture",
+        "loopbackRequests": 3
+      },
+      "revoked": true,
+      "removed": true,
+      "oldIgnored": true,
+      "newOpened": true,
+      "dataHash": "f3572085f75e1b84646ef013da161a30988168190a64e10f1287010ed0a2265c",
+      "errors": []
+    }
+  },
+  "observationsNote": "Removed synthetic externalCalls constant from early logs. Reported usage and reservation are separate. In 182 the client had 50000 token budget initially, reported usage 0 then 5 then 13; one interrupted call remained unknown.",
+  "native": {
+    "native175": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "ng175": [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "gateway175": [
+      [
+        37,
+        0,
+        3
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "before178": [
+      [
+        0,
+        1,
+        0
+      ]
+    ],
+    "after178": [
+      [
+        37,
+        0,
+        3
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "full178": [
+      [
+        321,
+        1,
+        14
+      ]
+    ],
+    "before180": [
+      [
+        37,
+        2,
+        3
+      ]
+    ],
+    "full181": [
+      [
+        325,
+        0,
+        14
+      ],
+      [
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "full183": [
+      [
+        326,
+        0,
+        14
+      ],
+      [
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "native183": [
+      [
+        17,
+        0,
+        0
+      ],
+      [
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        286,
+        0,
+        11
+      ],
+      [
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "repeat183": [
+      [
+        5,
+        0,
+        0
+      ],
+      [
+        5,
+        0,
+        0
+      ],
+      [
+        5,
+        0,
+        0
+      ],
+      [
+        5,
+        0,
+        0
+      ],
+      [
+        5,
+        0,
+        0
+      ],
+      [
+        5,
+        0,
+        0
+      ],
+      [
+        5,
+        0,
+        0
+      ],
+      [
+        5,
+        0,
+        0
+      ],
+      [
+        5,
+        0,
+        0
+      ],
+      [
+        5,
+        0,
+        0
+      ]
+    ]
+  },
+  "nativeColumns": [
+    "passed",
+    "failed",
+    "ignored"
+  ],
+  "failures": {
+    "native175": "Default build without gateway. No tests matched.",
+    "run177": "Socket closed after partial response without error frame.",
+    "before178": "No HTTP 502 before response.",
+    "full178": "Import OAuth test, Windows 10054 then timeout.",
+    "before180": "Accepted terminal line without blank separator, waited for EOF after complete terminal event.",
+    "check183": "Plugin dialog test attempted to deliver a message before onMessage had been registered."
+  },
+  "tests": {
+    "check183": [
+      "Test Files  1 failed | 619 passed (620)",
+      "Tests  1 failed | 4729 passed | 1 skipped (4731)"
+    ],
+    "ui184": [
+      "Test Files  1 passed (1)",
+      "Tests  7 passed (7)"
+    ],
+    "check184": [
+      "Test Files  620 passed (620)",
+      "Tests  4730 passed | 1 skipped (4731)"
+    ]
+  },
+  "logHashes": {
+    "native175": "f351c04d2ea01fe9d74bec40ff9b1f67b4921d5f27e6e03fc3a2054db7b9fc8e",
+    "ng175": "9a517de732e2b4b1f70dc110849de0c9e836f99415a044ecd4a5b7be53a80563",
+    "gateway175": "bda56f5e1bc4e80e04f72230c8b585e0eabaa9bbbf5071ca4bc1f217a8d24ea8",
+    "front176": "9a5a1f5c0d463fab5f231f91662b812a0a01ecc9c6bf0efe8661b7d3d5e1841f",
+    "build176": "2c7c3e2c3a3282cbcaaa4b6eac9c82a747fa4490d0ef1553e185b803b5cc80b6",
+    "run176": "14764a9b84aaf2b9b3034c3179031150c932a5b6159ef8078c0e425b80f0cbdc",
+    "build177": "3f78b2911ad30ad7ace1b0aa99db561f0b4456edeba65620976b354faf8cb336",
+    "run177": "2d62d5941e7c1bab48523d365bcf525a305dc16b1a2ed281603f3b6762c18271",
+    "before178": "df94e8aa8d753a53ef1fbb55c120cf9ca65e5b2061c3a3bf9f34399bd3ef3e09",
+    "after178": "68ed917b689b5d33d5d9278b0de98e10b1b06936a6f451841677c34790118bdd",
+    "full178": "90c07ac00dbd9358422140bf4137293081ef7d0b3312470d4539bca71d1dddac",
+    "build179": "98716f6617d3c0a7ca00288bbcf9a641d9797f4b102d7c6491148a680742c14c",
+    "run179": "55b9c71b0626f155cff4d6a3da7b497b5431c1fcc5bfd7b54dad7aa30eadca5b",
+    "before180": "37ab0d4f3b6efd23581e421208da07c99c11160747d4d1e2f3160c7d26034ffe",
+    "full181": "4e713d4c3b8ecaca2699b6b8d0ce3d562691ef2057fb78dc6884cb8b58aa8da2",
+    "build182": "22fb065b6c7c2c59c1fcdad3030c1b342943b27f73663e4531cbb82787d66fad",
+    "run182": "034a9ec22da45a2c8d6c1e441fca5eec137846f3672d1b7c140bcedecddcd940",
+    "full183": "cdffa81be9fe016ff4d78d56445233e095fb28370156718ba6e84c9edeb98937",
+    "native183": "1cfd3130c6bf9cd23940624bedbfd35f3d13652b6b7ae714c52062f4f75f161b",
+    "check183": "8b730a370bd8bd3cc10827c840d3931ef5f649438519eedc33c588913b370a29",
+    "repeat183": "9cdf54cab8ed9e16e15a23c6367db80a5fc08787234b4e8685a1b54a06dbc8d9",
+    "ui184": "85dbc7d207aac26ac77eef44d8ddebd0b247ecaae724d3db6784d1d1f1eca95f",
+    "check184": "3e751b58e302b4926171d15e26b0e0105600dd469bfcb1bca4616e87a8e90f2d"
+  }
+}

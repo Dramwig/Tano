@@ -1,0 +1,10 @@
+test model_gateway::process_tests::dual::sdk ... DUAL attempt=1 upstream=a http=200
+{"protocol":"responses","stream":false,"alias":true,"done":true,"ok":true}
+{"protocol":"responses","stream":true,"ok":false,"status":429}
+SDK protocol=responses success=false calls=Some(1) usage=Some((4165, 0))
+DUAL attempt=1 upstream=a http=200
+{"protocol":"messages","stream":false,"alias":true,"done":true,"ok":true}
+DUAL attempt=2 upstream=a http=200
+{"protocol":"messages","stream":true,"alias":true,"done":true,"ok":true}
+SDK protocol=messages success=true calls=Some(2) usage=Some((48, 0))
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 76 filtered out; finished in 9.36s

@@ -1,0 +1,61 @@
+{
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "finalSource": "5f882c690b6a7c0d4de8824c138235519aa4deae0c1833dc4d9bd86d8f39ca06",
+  "scope": "Controlled tests only. No held-out trials or live inference. Chromium runs preceded final scoring edits.",
+  "runs": {
+    "before142": {
+      "command": "npm test -- scripts/bench/seed/experiment.test.mjs",
+      "exit": 1,
+      "logSHA256": "2351d1bad8238e4f6da4e9550386542e9a197bf8669c7a141f30d75f8d0c837f",
+      "summary": "Tests  2 failed | 43 passed (45)"
+    },
+    "after142": {
+      "command": "npm test -- scripts/bench/seed",
+      "exit": 0,
+      "logSHA256": "570ed98d5f220228c092e55271b3eccff9496427142d487e67f6a48094edfe24",
+      "summary": "Tests  73 passed (73)"
+    },
+    "agent142": {
+      "command": "node scripts/smoke/seed.mjs --agent",
+      "exit": 0,
+      "logSHA256": "4605d4e9ebdd7b3b326226bdcd766dd01a1299e7c76c297999c3263bd059e0fc",
+      "controlledCalls": 28,
+      "readOnlyRecovery": true,
+      "staleRevoked": true,
+      "assertedWorkerChanges": [
+        false,
+        false
+      ]
+    },
+    "agentFail142": {
+      "command": "node scripts/smoke/seed.mjs --agent --first-failure",
+      "exit": 0,
+      "logSHA256": "109abbdfe5bdde0c6ee923266b295585afa796814afd08fd9b4ac1e843b26259",
+      "controlledCalls": 32,
+      "readOnlyRecovery": true,
+      "staleRevoked": true,
+      "assertedWorkerChanges": [
+        false,
+        true
+      ]
+    },
+    "before143": {
+      "command": "npm test -- scripts/bench/seed/paired.test.mjs",
+      "exit": 1,
+      "logSHA256": "9639cfbbdc55234ef04369c96536cc372b6f0eda620a35a80316ff2abf3a19db",
+      "summary": "Tests  1 failed | 6 passed (7)"
+    },
+    "after143": {
+      "command": "npm test -- scripts/bench/seed",
+      "exit": 0,
+      "logSHA256": "ddda3adfcb26ba609381b657669ce8865fa7981dde188ddbdce9a9630f3f6845",
+      "summary": "Tests  74 passed (74)"
+    },
+    "final143": {
+      "command": "npm test -- scripts/bench/seed",
+      "exit": 0,
+      "logSHA256": "1e201a51237dcb67aee282463ddf406110f3e3ae836eaab5bf0018d7a14e5ea3",
+      "summary": "Tests  74 passed (74)"
+    }
+  }
+}

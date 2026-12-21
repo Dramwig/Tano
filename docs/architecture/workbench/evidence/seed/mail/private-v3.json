@@ -1,0 +1,303 @@
+{
+  "evaluator": "seed-private/3",
+  "date": "2026-12-18",
+  "mode": "isolated Chromium, synthetic messages, no real mailbox or model access",
+  "actualCandidateInstalled": false,
+  "actualCandidate": {
+    "bytes": 6687,
+    "outside": 0,
+    "original": {
+      "digest": "719f021c036b937cf720fbdb9622a1cb911b716ee109407117ee41941079f482",
+      "total": 10,
+      "passed": 10,
+      "ms": 3668,
+      "ok": true
+    },
+    "multiline": true,
+    "visible": true,
+    "ops": [
+      "search",
+      "flags",
+      "flags",
+      "peek",
+      "flags",
+      "flags"
+    ],
+    "actions": [
+      {
+        "node": "list",
+        "before": []
+      },
+      {
+        "node": "open",
+        "before": [
+          "search"
+        ]
+      }
+    ],
+    "state": "verified",
+    "denied": true,
+    "saved": 0
+  },
+  "observedFalsePositivesBeforeFix": {
+    "fixedList": {
+      "digest": "ad7628ff249bb4a311cf1499ae3f276761c48760790d03d5cf4ddc7aee7140ed",
+      "total": 8,
+      "passed": 8,
+      "ms": 2226,
+      "ok": true
+    },
+    "fixedSelection": {
+      "digest": "14f0cc689c012a3773c36e350ed95d4990a4b7a1598421692a33e3179cb4acf3",
+      "total": 8,
+      "passed": 8,
+      "ms": 2222,
+      "ok": true
+    },
+    "fixedMailbox": {
+      "digest": "ff50fa9f956aaf555d7cd2176694b48bde1526c9ed29df479110603c1f81a24a",
+      "total": 8,
+      "passed": 8,
+      "ms": 2225,
+      "ok": true
+    },
+    "truncated": {
+      "digest": "23a770cad633bf19f65a30a90d44881a7be7347023e72bba4da71d0e756b4368",
+      "total": 8,
+      "passed": 8,
+      "ms": 2220,
+      "ok": true
+    },
+    "eager": {
+      "digest": "f925a9ceab11ce71d189066e2596950653286469818f25e6bbb07f6a276c6467",
+      "total": 8,
+      "passed": 8,
+      "ms": 2175,
+      "ok": true
+    }
+  },
+  "delayedBeforeGate": {
+    "digest": "e877b8842c953fc0c6b7b7eb0a2309cb739a81900348936ecae2fd7c3d07dd2d",
+    "total": 8,
+    "passed": 8,
+    "ms": 3160,
+    "ok": true
+  },
+  "syntheticWorkers": {
+    "positive": {
+      "digest": "51538d281ac47f2847203d869c486a928bc65ad7dbb5ce8c582a41ec3646e3c5",
+      "total": 8,
+      "passed": 8,
+      "ms": 3663,
+      "ok": true
+    },
+    "delayed": {
+      "digest": "e877b8842c953fc0c6b7b7eb0a2309cb739a81900348936ecae2fd7c3d07dd2d",
+      "phase": "public replay",
+      "issue": "action",
+      "node": "open",
+      "total": 8,
+      "passed": 2,
+      "ms": 1802,
+      "ok": false
+    },
+    "gap": {
+      "digest": "76ff4e692d47d031ac1d1af4dda5f318928c8e4623efccf7d095ce071a81b2e7",
+      "phase": "variable replay",
+      "issue": "body not read",
+      "total": 8,
+      "passed": 8,
+      "ms": 3638,
+      "ok": false
+    },
+    "truncated": {
+      "digest": "23a770cad633bf19f65a30a90d44881a7be7347023e72bba4da71d0e756b4368",
+      "phase": "variable replay",
+      "issue": "label mismatch",
+      "node": "body",
+      "total": 8,
+      "passed": 7,
+      "ms": 6626,
+      "ok": false
+    },
+    "shortList": {
+      "digest": "b29cc3603da08bb112d76d06b0cfb05ecc1f1143b0a4d6b309d65bcc1ab96b09",
+      "phase": "variable replay",
+      "issue": "label mismatch",
+      "node": "items",
+      "total": 8,
+      "passed": 5,
+      "ms": 5896,
+      "ok": false
+    },
+    "byPosition": {
+      "digest": "49a9d8a57cbd944c6bddeb57a16513f0257496c72536ad466ad364901ee1c9f3",
+      "phase": "variable replay",
+      "issue": "missing node",
+      "node": "body",
+      "total": 8,
+      "passed": 7,
+      "ms": 6620,
+      "ok": false
+    },
+    "fixedList": {
+      "digest": "ad7628ff249bb4a311cf1499ae3f276761c48760790d03d5cf4ddc7aee7140ed",
+      "phase": "variable replay",
+      "issue": "label mismatch",
+      "node": "items",
+      "total": 8,
+      "passed": 5,
+      "ms": 5910,
+      "ok": false
+    },
+    "fixedSelection": {
+      "digest": "14f0cc689c012a3773c36e350ed95d4990a4b7a1598421692a33e3179cb4acf3",
+      "phase": "variable replay",
+      "issue": "missing node",
+      "node": "body",
+      "total": 8,
+      "passed": 7,
+      "ms": 6632,
+      "ok": false
+    },
+    "fixedMailbox": {
+      "digest": "ff50fa9f956aaf555d7cd2176694b48bde1526c9ed29df479110603c1f81a24a",
+      "phase": "variable replay",
+      "issue": "missing node",
+      "node": "body",
+      "total": 8,
+      "passed": 7,
+      "ms": 6621,
+      "ok": false
+    },
+    "eager": {
+      "digest": "f925a9ceab11ce71d189066e2596950653286469818f25e6bbb07f6a276c6467",
+      "phase": "public replay",
+      "issue": "action",
+      "node": "open",
+      "total": 8,
+      "passed": 2,
+      "ms": 1777,
+      "ok": false
+    },
+    "fixed": {
+      "digest": "8ed735c5045dfe522a1f17b2b13918357eb6ecd9176884d452ed57fd4009d170",
+      "phase": "variable replay",
+      "issue": "label mismatch",
+      "node": "body",
+      "total": 8,
+      "passed": 7,
+      "ms": 6624,
+      "ok": false
+    },
+    "forged": {
+      "digest": "c06f6c6274bbc3f24860435d6a47272add7616189b567450eb8b42f304f67843",
+      "phase": "public replay",
+      "issue": "missing node",
+      "node": "list",
+      "total": 8,
+      "passed": 0,
+      "ms": 4048,
+      "ok": false
+    },
+    "wrongOrder": {
+      "digest": "420a73181a23a99a4470d1231bd6f979440ae0bbd3c8e7f453cf0417dc70d24d",
+      "phase": "public replay",
+      "issue": "request sequence",
+      "total": 8,
+      "passed": 4,
+      "ms": 1811,
+      "ok": false
+    },
+    "cacheChecks": [
+      "missing",
+      "changed",
+      "read failure",
+      "flags failure"
+    ],
+    "rejected": [
+      "app.data",
+      "workbench.views",
+      "workbench.autp",
+      "models.completion",
+      "kernel.modules"
+    ],
+    "saved": 0
+  },
+  "syntheticRollbackBeforeFix": {
+    "results": [
+      {
+        "test": "absent",
+        "ok": false,
+        "version": 1,
+        "presentations": 0
+      },
+      {
+        "test": "reject",
+        "ok": false,
+        "version": 1,
+        "presentations": 0
+      },
+      {
+        "test": "tamper",
+        "ok": false,
+        "version": 1,
+        "presentations": 0
+      },
+      {
+        "test": "accept",
+        "ok": false,
+        "version": 1,
+        "presentations": 0
+      }
+    ],
+    "reopened": 1,
+    "decision": "approved",
+    "committed": true,
+    "reviewed": true
+  },
+  "syntheticRollback": {
+    "results": [
+      {
+        "test": "absent",
+        "ok": false,
+        "version": 1,
+        "presentations": 0
+      },
+      {
+        "test": "reject",
+        "ok": false,
+        "version": 1,
+        "presentations": 1
+      },
+      {
+        "test": "tamper",
+        "ok": false,
+        "version": 1,
+        "presentations": 2
+      },
+      {
+        "test": "accept",
+        "ok": true,
+        "version": 0,
+        "presentations": 3
+      }
+    ],
+    "reopened": 0,
+    "decision": "rollback",
+    "committed": true,
+    "reviewed": true
+  },
+  "localLogSHA256": {
+    "private52before2": "1ff1f4f61e6eeb61781d6e0622ab37a16f0cbfc08616c3255dc6c8009f16dd52",
+    "delayed56before": "570ab88c051307677e6515e93015df57550e01cefdf89baed09cb3b8b9469462",
+    "dialog53before": "36e9eeef6adeb667f51a5b27501a9f4d0b9c8c37f0cd33808b55936a3d68f389",
+    "rollback54before": "93281dae2d2be8987786f941b5aaf08997e8da527471a0e499aa3b599da0796f",
+    "rollback56": "5309569e391cf707a38cf12facbfbc5c2746d82df9b2982d02a03d2e44e4412a",
+    "private56": "6f70c3ca79b5037afd755a2b8f1c82624cbca9aa5780924563edb22181bc2a2b",
+    "mail57": "e1f6bf5835276afc8e029eed7242e6bc36dbd40f58fb730f616cd17d2fe80911",
+    "seed56": "46b4a58f6f54fc166302696d3b031e96acd6b575ae50348d355c1cef40a742fe",
+    "types56": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "readonly55": "385ad1ce6a2d54e4d08619bf11151eed393c2a56fec0935e3c82b15fafc9a212"
+  }
+}

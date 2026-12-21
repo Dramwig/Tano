@@ -1,0 +1,989 @@
+{
+  "scope": "Windows isolated WebView2, factory module reactivation only. No paid calls or user approvals.",
+  "failures": [
+    "185: modal opened after lease loss during import",
+    "185: expected Git factory prompt not found on restoration, run aborted; cause unconfirmed"
+  ],
+  "reproduction": [
+    "node scripts/bench/composition-desktop-build.mjs --revision=surface119 --withdrawal --restore --models-command",
+    "node scripts/bench/composition/build-resources.mjs --surface --expanded",
+    "node scripts/bench/composition/resources.mjs <fixture> --surface --expanded --restore --generations --models-command",
+    "node scripts/bench/composition/resources.mjs <fixture> --surface --expanded --restored-restart"
+  ],
+  "commands": [
+    {
+      "key": "models.connection",
+      "oldOpened": false,
+      "currentOpened": true
+    },
+    {
+      "key": "agent-harness.gateway",
+      "oldOpened": false,
+      "currentOpened": true
+    }
+  ],
+  "desktop": {
+    "stops": [
+      {
+        "id": "tano.browser",
+        "coverage": {
+          "revisions": [
+            [
+              20,
+              20
+            ],
+            [
+              65,
+              65
+            ]
+          ],
+          "expandedCounts": [
+            65,
+            64
+          ],
+          "stale": 1
+        }
+      },
+      {
+        "id": "tano.terminal",
+        "coverage": {
+          "revisions": [
+            [
+              65,
+              65
+            ],
+            [
+              110,
+              110
+            ]
+          ],
+          "expandedCounts": [
+            64,
+            63
+          ],
+          "stale": 1
+        }
+      },
+      {
+        "id": "tano.assistant",
+        "coverage": {
+          "revisions": [
+            [
+              110,
+              110
+            ],
+            [
+              167,
+              167
+            ]
+          ],
+          "expandedCounts": [
+            63,
+            61
+          ],
+          "stale": 2
+        }
+      },
+      {
+        "id": "tano.session",
+        "coverage": {
+          "revisions": [
+            [
+              167,
+              167
+            ],
+            [
+              167,
+              167
+            ]
+          ],
+          "expandedCounts": [
+            61,
+            61
+          ],
+          "stale": 0
+        }
+      },
+      {
+        "id": "tano.agent-harness",
+        "coverage": {
+          "revisions": [
+            [
+              167,
+              167
+            ],
+            [
+              179,
+              179
+            ]
+          ],
+          "expandedCounts": [
+            61,
+            59
+          ],
+          "stale": 2
+        }
+      },
+      {
+        "id": "tano.agent-gateway",
+        "coverage": {
+          "revisions": [
+            [
+              179,
+              179
+            ],
+            [
+              179,
+              179
+            ]
+          ],
+          "expandedCounts": [
+            59,
+            59
+          ],
+          "stale": 0
+        }
+      },
+      {
+        "id": "tano.model-gateway",
+        "coverage": {
+          "revisions": [
+            [
+              179,
+              179
+            ],
+            [
+              191,
+              191
+            ]
+          ],
+          "expandedCounts": [
+            59,
+            57
+          ],
+          "stale": 2
+        }
+      },
+      {
+        "id": "tano.models-extensions",
+        "coverage": {
+          "revisions": [
+            [
+              191,
+              191
+            ],
+            [
+              191,
+              191
+            ]
+          ],
+          "expandedCounts": [
+            57,
+            57
+          ],
+          "stale": 0
+        }
+      },
+      {
+        "id": "tano.models",
+        "coverage": {
+          "revisions": [
+            [
+              191,
+              191
+            ],
+            [
+              203,
+              203
+            ]
+          ],
+          "expandedCounts": [
+            57,
+            55
+          ],
+          "stale": 2
+        }
+      },
+      {
+        "id": "tano.mail",
+        "coverage": {
+          "revisions": [
+            [
+              203,
+              203
+            ],
+            [
+              237,
+              237
+            ]
+          ],
+          "expandedCounts": [
+            55,
+            52
+          ],
+          "stale": 3
+        }
+      },
+      {
+        "id": "tano.plans",
+        "coverage": {
+          "revisions": [
+            [
+              237,
+              237
+            ],
+            [
+              338,
+              338
+            ]
+          ],
+          "expandedCounts": [
+            52,
+            46
+          ],
+          "stale": 6
+        }
+      },
+      {
+        "id": "tano.graph",
+        "coverage": {
+          "revisions": [
+            [
+              338,
+              338
+            ],
+            [
+              350,
+              350
+            ]
+          ],
+          "expandedCounts": [
+            46,
+            44
+          ],
+          "stale": 2
+        }
+      },
+      {
+        "id": "tano.templates",
+        "coverage": {
+          "revisions": [
+            [
+              350,
+              350
+            ],
+            [
+              373,
+              373
+            ]
+          ],
+          "expandedCounts": [
+            44,
+            43
+          ],
+          "stale": 1
+        }
+      },
+      {
+        "id": "tano.data-tables",
+        "coverage": {
+          "revisions": [
+            [
+              373,
+              373
+            ],
+            [
+              420,
+              420
+            ]
+          ],
+          "expandedCounts": [
+            43,
+            42
+          ],
+          "stale": 1
+        }
+      },
+      {
+        "id": "tano.attachments",
+        "coverage": {
+          "revisions": [
+            [
+              420,
+              420
+            ],
+            [
+              430,
+              430
+            ]
+          ],
+          "expandedCounts": [
+            42,
+            41
+          ],
+          "stale": 1
+        }
+      },
+      {
+        "id": "tano.git",
+        "coverage": {
+          "revisions": [
+            [
+              430,
+              430
+            ],
+            [
+              462,
+              462
+            ]
+          ],
+          "expandedCounts": [
+            41,
+            40
+          ],
+          "stale": 1
+        }
+      },
+      {
+        "id": "tano.execution",
+        "coverage": {
+          "revisions": [
+            [
+              462,
+              462
+            ],
+            [
+              470,
+              470
+            ]
+          ],
+          "expandedCounts": [
+            40,
+            39
+          ],
+          "stale": 1
+        }
+      },
+      {
+        "id": "tano.ssh",
+        "coverage": {
+          "revisions": [
+            [
+              470,
+              470
+            ],
+            [
+              492,
+              492
+            ]
+          ],
+          "expandedCounts": [
+            39,
+            36
+          ],
+          "stale": 3
+        }
+      },
+      {
+        "id": "tano.import",
+        "coverage": {
+          "revisions": [
+            [
+              492,
+              492
+            ],
+            [
+              514,
+              514
+            ]
+          ],
+          "expandedCounts": [
+            36,
+            35
+          ],
+          "stale": 1
+        }
+      },
+      {
+        "id": "tano.suggestions",
+        "coverage": {
+          "revisions": [
+            [
+              514,
+              514
+            ],
+            [
+              529,
+              529
+            ]
+          ],
+          "expandedCounts": [
+            35,
+            34
+          ],
+          "stale": 1
+        }
+      },
+      {
+        "id": "tano.ui-tree-inspector",
+        "coverage": {
+          "revisions": [
+            [
+              529,
+              529
+            ],
+            [
+              544,
+              544
+            ]
+          ],
+          "expandedCounts": [
+            34,
+            32
+          ],
+          "stale": 2
+        }
+      },
+      {
+        "id": "tano.objects",
+        "coverage": {
+          "revisions": [
+            [
+              544,
+              544
+            ],
+            [
+              552,
+              552
+            ]
+          ],
+          "expandedCounts": [
+            32,
+            31
+          ],
+          "stale": 1
+        }
+      },
+      {
+        "id": "tano.editor.markdown",
+        "coverage": {
+          "revisions": [
+            [
+              552,
+              552
+            ],
+            [
+              599,
+              599
+            ]
+          ],
+          "expandedCounts": [
+            31,
+            30
+          ],
+          "stale": 1
+        }
+      },
+      {
+        "id": "tano.workspace",
+        "coverage": {
+          "revisions": [
+            [
+              599,
+              599
+            ],
+            [
+              622,
+              622
+            ]
+          ],
+          "expandedCounts": [
+            30,
+            25
+          ],
+          "stale": 5
+        }
+      }
+    ],
+    "starts": [
+      {
+        "restored": "tano.workspace",
+        "revision": 26,
+        "oldLease": "absent",
+        "renewal": {
+          "generation": 17,
+          "prior": 5,
+          "sessions": null
+        },
+        "nodes": 30,
+        "tree": [
+          645,
+          645
+        ],
+        "members": 5
+      },
+      {
+        "restored": "tano.editor.markdown",
+        "revision": 27,
+        "oldLease": null,
+        "nodes": 31,
+        "tree": [
+          692,
+          692
+        ],
+        "members": 6
+      },
+      {
+        "restored": "tano.objects",
+        "revision": 28,
+        "oldLease": null,
+        "nodes": 32,
+        "tree": [
+          700,
+          700
+        ],
+        "members": 7
+      },
+      {
+        "restored": "tano.ui-tree-inspector",
+        "revision": 29,
+        "oldLease": null,
+        "nodes": 34,
+        "tree": [
+          715,
+          715
+        ],
+        "members": 8
+      },
+      {
+        "restored": "tano.suggestions",
+        "revision": 30,
+        "oldLease": null,
+        "nodes": 35,
+        "tree": [
+          730,
+          730
+        ],
+        "members": 9
+      },
+      {
+        "restored": "tano.import",
+        "revision": 31,
+        "oldLease": "absent",
+        "renewal": {
+          "generation": 18,
+          "prior": 10,
+          "sessions": null
+        },
+        "nodes": 36,
+        "tree": [
+          752,
+          752
+        ],
+        "members": 10
+      },
+      {
+        "restored": "tano.ssh",
+        "revision": 32,
+        "oldLease": "absent",
+        "renewal": {
+          "generation": 19,
+          "prior": 3,
+          "sessions": null
+        },
+        "nodes": 39,
+        "tree": [
+          774,
+          774
+        ],
+        "members": 11
+      },
+      {
+        "restored": "tano.execution",
+        "revision": 33,
+        "oldLease": "absent",
+        "renewal": {
+          "generation": 20,
+          "prior": 14,
+          "sessions": null
+        },
+        "nodes": 40,
+        "tree": [
+          782,
+          782
+        ],
+        "members": 12
+      },
+      {
+        "restored": "tano.git",
+        "revision": 34,
+        "oldLease": "absent",
+        "renewal": {
+          "generation": 21,
+          "prior": 9,
+          "sessions": null
+        },
+        "nodes": 41,
+        "tree": [
+          814,
+          814
+        ],
+        "members": 13
+      },
+      {
+        "restored": "tano.attachments",
+        "revision": 35,
+        "oldLease": null,
+        "nodes": 42,
+        "tree": [
+          824,
+          824
+        ],
+        "members": 14
+      },
+      {
+        "restored": "tano.data-tables",
+        "revision": 36,
+        "oldLease": null,
+        "nodes": 43,
+        "tree": [
+          871,
+          871
+        ],
+        "members": 15
+      },
+      {
+        "restored": "tano.templates",
+        "revision": 37,
+        "oldLease": null,
+        "nodes": 44,
+        "tree": [
+          894,
+          894
+        ],
+        "members": 16
+      },
+      {
+        "restored": "tano.graph",
+        "revision": 38,
+        "oldLease": null,
+        "nodes": 46,
+        "tree": [
+          939,
+          939
+        ],
+        "members": 17
+      },
+      {
+        "restored": "tano.plans",
+        "revision": 39,
+        "oldLease": "absent",
+        "plan": {
+          "fresh": true,
+          "old": "rejected",
+          "count": 1,
+          "intact": true
+        },
+        "renewal": {
+          "generation": 22,
+          "prior": 12,
+          "sessions": null
+        },
+        "nodes": 52,
+        "tree": [
+          1040,
+          1040
+        ],
+        "members": 18
+      },
+      {
+        "restored": "tano.mail",
+        "revision": 40,
+        "oldLease": "absent",
+        "renewal": {
+          "generation": 23,
+          "prior": 15,
+          "sessions": null
+        },
+        "nodes": 55,
+        "tree": [
+          1074,
+          1074
+        ],
+        "members": 19
+      },
+      {
+        "restored": "tano.models",
+        "revision": 41,
+        "oldLease": "absent",
+        "renewal": {
+          "generation": 24,
+          "prior": 1,
+          "sessions": null
+        },
+        "nodes": 57,
+        "tree": [
+          1086,
+          1086
+        ],
+        "members": 20
+      },
+      {
+        "restored": "tano.models-extensions",
+        "revision": 42,
+        "oldLease": "absent",
+        "renewal": {
+          "generation": 25,
+          "prior": 6,
+          "sessions": null
+        },
+        "nodes": 57,
+        "tree": [
+          1086,
+          1086
+        ],
+        "members": 20
+      },
+      {
+        "restored": "tano.model-gateway",
+        "revision": 43,
+        "oldLease": "absent",
+        "renewal": {
+          "generation": 26,
+          "prior": 7,
+          "sessions": null
+        },
+        "nodes": 59,
+        "tree": [
+          1098,
+          1098
+        ],
+        "members": 21
+      },
+      {
+        "restored": "tano.agent-gateway",
+        "revision": 44,
+        "oldLease": "absent",
+        "renewal": {
+          "generation": 27,
+          "prior": 11,
+          "sessions": null
+        },
+        "nodes": 59,
+        "tree": [
+          1098,
+          1098
+        ],
+        "members": 21
+      },
+      {
+        "restored": "tano.agent-harness",
+        "revision": 45,
+        "oldLease": "absent",
+        "renewal": {
+          "generation": 28,
+          "prior": 16,
+          "sessions": null
+        },
+        "nodes": 61,
+        "tree": [
+          1110,
+          1110
+        ],
+        "members": 22
+      },
+      {
+        "restored": "tano.session",
+        "revision": 46,
+        "oldLease": null,
+        "nodes": 61,
+        "tree": [
+          1110,
+          1110
+        ],
+        "members": 22
+      },
+      {
+        "restored": "tano.assistant",
+        "revision": 47,
+        "oldLease": null,
+        "nodes": 63,
+        "tree": [
+          1167,
+          1167
+        ],
+        "members": 23
+      },
+      {
+        "restored": "tano.terminal",
+        "revision": 48,
+        "oldLease": "absent",
+        "renewal": {
+          "generation": 29,
+          "prior": 8,
+          "sessions": 0
+        },
+        "nodes": 64,
+        "tree": [
+          1212,
+          1212
+        ],
+        "members": 24
+      },
+      {
+        "restored": "tano.browser",
+        "revision": 49,
+        "oldLease": "absent",
+        "renewal": {
+          "generation": 30,
+          "prior": 2,
+          "sessions": 0
+        },
+        "nodes": 65,
+        "tree": [
+          1257,
+          1257
+        ],
+        "members": 25
+      }
+    ],
+    "final": {
+      "digest": "a034f3f1659d057ca9f058823da373ff73355a147cbdfc826088b9f47ef4f7fe",
+      "dataHash": "21b9f5e6066afa57fd9be1a0969e87c5ba51eedbb34b33b74459dc98cf134b03",
+      "leases": [
+        [
+          "tano.browser",
+          "absent"
+        ],
+        [
+          "tano.terminal",
+          "absent"
+        ],
+        [
+          "tano.agent-harness",
+          "absent"
+        ],
+        [
+          "tano.agent-gateway",
+          "absent"
+        ],
+        [
+          "tano.model-gateway",
+          "absent"
+        ],
+        [
+          "tano.models-extensions",
+          "absent"
+        ],
+        [
+          "tano.models",
+          "absent"
+        ],
+        [
+          "tano.mail",
+          "absent"
+        ],
+        [
+          "tano.plans",
+          "absent"
+        ],
+        [
+          "tano.git",
+          "absent"
+        ],
+        [
+          "tano.execution",
+          "absent"
+        ],
+        [
+          "tano.ssh",
+          "absent"
+        ],
+        [
+          "tano.import",
+          "absent"
+        ],
+        [
+          "tano.workspace",
+          "absent"
+        ]
+      ],
+      "commands": [
+        [
+          "browser_list",
+          true
+        ],
+        [
+          "terminal_list",
+          true
+        ]
+      ],
+      "errors": [],
+      "staleAtEnd": 40
+    },
+    "restart": {
+      "digest": "a034f3f1659d057ca9f058823da373ff73355a147cbdfc826088b9f47ef4f7fe",
+      "revision": 49,
+      "reopened": [
+        "tano.agent-gateway",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.attachments",
+        "tano.browser",
+        "tano.data-tables",
+        "tano.editor.markdown",
+        "tano.execution",
+        "tano.git",
+        "tano.graph",
+        "tano.import",
+        "tano.mail",
+        "tano.model-gateway",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.objects",
+        "tano.plans",
+        "tano.plugins",
+        "tano.session",
+        "tano.ssh",
+        "tano.suggestions",
+        "tano.templates",
+        "tano.terminal",
+        "tano.ui-tree-inspector",
+        "tano.updates",
+        "tano.workspace"
+      ],
+      "errors": [],
+      "dataHash": "21b9f5e6066afa57fd9be1a0969e87c5ba51eedbb34b33b74459dc98cf134b03",
+      "nodes": 65,
+      "tree": [
+        20,
+        20
+      ],
+      "members": 25
+    }
+  },
+  "logsSha256": {
+    "before185": "7926a317c0e510d546d0a93202cbf365ae4b4720299bbae8f27d03beb9d1c8c8",
+    "after185": "c22808d3289343772b7c3f03763f2a9a555d9bac51e5916d1a934b54bb795e36",
+    "all185": "d0b63b163a8116b20592687ec466b5871a850559b5d4996fbd8760f23ac6c532",
+    "front185": "399547e780efc87ce2edce4174d6f62f0215b0a5a91d595c68458757d0a26742",
+    "build185": "261dd435f93e54633bb2f6636f8aa8d366a5d7ae97299efea21a28b797b89f94",
+    "restore185": "9e558e5a673d65ceb9a166829801c2dd8f251655b2b52cfb157abb7a2f0d0e8d",
+    "front186": "929d5ff6e90c5385a891ed5c278bea23a729c4abbc62cbad72f9b7bf47412811",
+    "build186": "6c3794bfb8abc5d6c652da4e19c8786356e3da91195fff08a62694ee682df4d9",
+    "restore186": "b5fd8245b68d829ace805fa9fbc02fd4687e45990b228ccfc2de02ee76b976b3",
+    "restart186": "a62fe4809f147d1f2929d16a4d3b34b42cda377a12faa35683a4ab398064be13",
+    "all186": "0a80756451293ece3580621f1a07a88af9f5bfc6354121d1433f036d265da7cb",
+    "types186": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90"
+  },
+  "laterRegression": {
+    "sourceDigest": "8d8ebd98d969b4d738c4fe3dc4d4d90b6429960768cadab75ac90de4bb5cdd80",
+    "files": 106,
+    "passed": 727,
+    "clientTypecheck": true,
+    "logsSha256": {
+      "types188": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+      "all188": "52d92bc528d2d28a3b87e0376abd586d8a9f28f2266473756e219c118481128e"
+    }
+  }
+}

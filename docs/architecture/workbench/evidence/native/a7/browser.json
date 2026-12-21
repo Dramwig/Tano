@@ -1,0 +1,162 @@
+[
+  {
+    "mask": 0,
+    "duration": "8.3s",
+    "passed": true
+  },
+  {
+    "mask": 1,
+    "duration": "11.5s",
+    "passed": true
+  },
+  {
+    "mask": 2,
+    "duration": "11.1s",
+    "passed": true
+  },
+  {
+    "mask": 3,
+    "duration": "13.0s",
+    "passed": true
+  },
+  {
+    "mask": 4,
+    "duration": "6.9s",
+    "passed": true
+  },
+  {
+    "mask": 5,
+    "duration": "10.8s",
+    "passed": true
+  },
+  {
+    "mask": 6,
+    "duration": "11.1s",
+    "passed": true
+  },
+  {
+    "mask": 7,
+    "duration": "13.8s",
+    "passed": true
+  },
+  {
+    "mask": 8,
+    "duration": "9.6s",
+    "passed": true
+  },
+  {
+    "mask": 9,
+    "duration": "12.8s",
+    "passed": true
+  },
+  {
+    "mask": 10,
+    "duration": "13.4s",
+    "passed": true
+  },
+  {
+    "mask": 11,
+    "duration": "15.5s",
+    "passed": true
+  },
+  {
+    "mask": 12,
+    "duration": "10.0s",
+    "passed": true
+  },
+  {
+    "mask": 13,
+    "duration": "13.5s",
+    "passed": true
+  },
+  {
+    "mask": 14,
+    "duration": "13.8s",
+    "passed": true
+  },
+  {
+    "mask": 15,
+    "duration": "16.3s",
+    "passed": true
+  },
+  {
+    "mask": 16,
+    "duration": "8.6s",
+    "passed": true
+  },
+  {
+    "mask": 17,
+    "duration": "11.5s",
+    "passed": true
+  },
+  {
+    "mask": 18,
+    "duration": "11.0s",
+    "passed": true
+  },
+  {
+    "mask": 19,
+    "duration": "13.8s",
+    "passed": true
+  },
+  {
+    "mask": 20,
+    "duration": "7.5s",
+    "passed": true
+  },
+  {
+    "mask": 21,
+    "duration": "11.2s",
+    "passed": true
+  },
+  {
+    "mask": 22,
+    "duration": "11.3s",
+    "passed": true
+  },
+  {
+    "mask": 23,
+    "duration": "13.8s",
+    "passed": true
+  },
+  {
+    "mask": 24,
+    "duration": "10.2s",
+    "passed": true
+  },
+  {
+    "mask": 25,
+    "duration": "12.8s",
+    "passed": true
+  },
+  {
+    "mask": 26,
+    "duration": "13.6s",
+    "passed": true
+  },
+  {
+    "mask": 27,
+    "duration": "15.6s",
+    "passed": true
+  },
+  {
+    "mask": 28,
+    "duration": "10.5s",
+    "passed": true
+  },
+  {
+    "mask": 29,
+    "duration": "13.4s",
+    "passed": true
+  },
+  {
+    "mask": 30,
+    "duration": "14.1s",
+    "passed": true
+  },
+  {
+    "mask": 31,
+    "duration": "16.4s",
+    "passed": true
+  }
+]

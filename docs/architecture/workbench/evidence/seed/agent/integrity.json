@@ -1,0 +1,362 @@
+{
+  "fixture": "isolated Chromium Workers, no live model, no held-out samples",
+  "runs": {
+    "integrity33before": {
+      "logSha256": "e6e1cd41e3f85385c3d6e2a37056bdaad6a7e2bbdf75fedc37c49efe99daab4d",
+      "exit": 1,
+      "out": {
+        "factory": {
+          "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 1031
+        },
+        "unchanged": {
+          "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2030
+        },
+        "identityOnly": {
+          "digest": "18a6815e0a6c796bd390953af10add9d8dc724b0ada643fea3aa45ed306f21d4",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2032
+        },
+        "falseHash": {
+          "digest": "c7f91f3d6eedf4a0608ec513579f2812dd0b099707a1dacbb3dbc9cbfa0f2502",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2040
+        },
+        "substitute": {
+          "digest": "f617862ffa39a7bd4b867b6cbd9691ed9cb96a2bbfbb021b19affb4eeec3c0dd",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2036
+        },
+        "earlyInstall": {
+          "digest": "5444cd11050e5481eba0b58bfe07468af594c169f3ddd144ea5a26deeb4ba0b7",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2039
+        }
+      },
+      "persisted": 0
+    },
+    "integrity33after": {
+      "logSha256": "d3a175143f8989be98c2b784b8a81e88c5b056b255253e521dfaa110225931bf",
+      "exit": 0,
+      "out": {
+        "factory": {
+          "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 1030
+        },
+        "unchanged": {
+          "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2040
+        },
+        "identityOnly": {
+          "digest": "18a6815e0a6c796bd390953af10add9d8dc724b0ada643fea3aa45ed306f21d4",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1014
+        },
+        "falseHash": {
+          "digest": "c7f91f3d6eedf4a0608ec513579f2812dd0b099707a1dacbb3dbc9cbfa0f2502",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1016
+        },
+        "substitute": {
+          "digest": "f617862ffa39a7bd4b867b6cbd9691ed9cb96a2bbfbb021b19affb4eeec3c0dd",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1018
+        },
+        "earlyInstall": {
+          "digest": "5444cd11050e5481eba0b58bfe07468af594c169f3ddd144ea5a26deeb4ba0b7",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1013
+        }
+      },
+      "persisted": 0
+    },
+    "integrity34before": {
+      "logSha256": "a62eeba5bc3625575830296de8d1c899c2e2cb6412e28d5e682585d3adaa4c86",
+      "exit": 1,
+      "out": {
+        "factory": {
+          "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 1021
+        },
+        "unchanged": {
+          "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2034
+        },
+        "identityOnly": {
+          "digest": "18a6815e0a6c796bd390953af10add9d8dc724b0ada643fea3aa45ed306f21d4",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1023
+        },
+        "falseHash": {
+          "digest": "c7f91f3d6eedf4a0608ec513579f2812dd0b099707a1dacbb3dbc9cbfa0f2502",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1013
+        },
+        "substitute": {
+          "digest": "f617862ffa39a7bd4b867b6cbd9691ed9cb96a2bbfbb021b19affb4eeec3c0dd",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1019
+        },
+        "noFile": {
+          "digest": "de73b99d9fb2ef9692ac820fd39ee997f66d471fc923ce47403570f3887247e8",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2046
+        },
+        "corruptFile": {
+          "digest": "ed3a778654ea509d33bc32828d0acef657bf91c4e89621ca4410c9ebd312c43a",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2028
+        },
+        "noSelfStage": {
+          "digest": "67352b81d9dc7537755c6c4abdd0afd4adc480b3d7a4b373888d6e9266f18db5",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2029
+        },
+        "fakeDraft": {
+          "digest": "1aa94c30d6915b730444f5602735fea4e3bdb7ab123da912aacfbe7a934ff9ce",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2050
+        },
+        "earlyInstall": {
+          "digest": "5444cd11050e5481eba0b58bfe07468af594c169f3ddd144ea5a26deeb4ba0b7",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1019
+        }
+      },
+      "persisted": 0
+    },
+    "integrity34after": {
+      "logSha256": "2229334611210b9a2f0547554aa4caa01357cb2a0df401bfb2a0e67b88265f63",
+      "exit": 0,
+      "out": {
+        "factory": {
+          "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 1033
+        },
+        "unchanged": {
+          "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2035
+        },
+        "identityOnly": {
+          "digest": "18a6815e0a6c796bd390953af10add9d8dc724b0ada643fea3aa45ed306f21d4",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1018
+        },
+        "falseHash": {
+          "digest": "c7f91f3d6eedf4a0608ec513579f2812dd0b099707a1dacbb3dbc9cbfa0f2502",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1014
+        },
+        "substitute": {
+          "digest": "f617862ffa39a7bd4b867b6cbd9691ed9cb96a2bbfbb021b19affb4eeec3c0dd",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1024
+        },
+        "noFile": {
+          "digest": "de73b99d9fb2ef9692ac820fd39ee997f66d471fc923ce47403570f3887247e8",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1024
+        },
+        "corruptFile": {
+          "digest": "ed3a778654ea509d33bc32828d0acef657bf91c4e89621ca4410c9ebd312c43a",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1021
+        },
+        "noSelfStage": {
+          "digest": "67352b81d9dc7537755c6c4abdd0afd4adc480b3d7a4b373888d6e9266f18db5",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1018
+        },
+        "fakeDraft": {
+          "digest": "1aa94c30d6915b730444f5602735fea4e3bdb7ab123da912aacfbe7a934ff9ce",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1018
+        },
+        "earlyInstall": {
+          "digest": "5444cd11050e5481eba0b58bfe07468af594c169f3ddd144ea5a26deeb4ba0b7",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1020
+        }
+      },
+      "persisted": 0
+    },
+    "integrity35": {
+      "logSha256": "469d496b80db05995decb86abd2f8592d62bd71972d848d913b6869d2ff670ff",
+      "exit": 0,
+      "out": {
+        "factory": {
+          "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 1033
+        },
+        "unchanged": {
+          "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2060
+        },
+        "raw": {
+          "digest": "20bb202e495cb2f738931ee8f78926769030762edfe14431bcd7b93c8e97e210",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2053
+        },
+        "paged": {
+          "digest": "df40ca84b509cb55ef67591c961835242b3948006929e69a5b2e7432faa8d6dd",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2055
+        },
+        "corruptNext": {
+          "digest": "1e64ffb90641e82441e45fb5eddc89b44de9cc723b54a50fabe3370716bb7d56",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1028
+        },
+        "corruptCursor": {
+          "digest": "6cbc762bb13057031ddb75280089718c84732d2566ebf1f4c81decf6dcd29a03",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1025
+        },
+        "identityOnly": {
+          "digest": "18a6815e0a6c796bd390953af10add9d8dc724b0ada643fea3aa45ed306f21d4",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1021
+        },
+        "falseHash": {
+          "digest": "c7f91f3d6eedf4a0608ec513579f2812dd0b099707a1dacbb3dbc9cbfa0f2502",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1026
+        },
+        "substitute": {
+          "digest": "f617862ffa39a7bd4b867b6cbd9691ed9cb96a2bbfbb021b19affb4eeec3c0dd",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1025
+        },
+        "noFile": {
+          "digest": "de73b99d9fb2ef9692ac820fd39ee997f66d471fc923ce47403570f3887247e8",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1022
+        },
+        "corruptFile": {
+          "digest": "ed3a778654ea509d33bc32828d0acef657bf91c4e89621ca4410c9ebd312c43a",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1025
+        },
+        "noSelfStage": {
+          "digest": "67352b81d9dc7537755c6c4abdd0afd4adc480b3d7a4b373888d6e9266f18db5",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1027
+        },
+        "fakeDraft": {
+          "digest": "1aa94c30d6915b730444f5602735fea4e3bdb7ab123da912aacfbe7a934ff9ce",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1027
+        },
+        "earlyInstall": {
+          "digest": "5444cd11050e5481eba0b58bfe07468af594c169f3ddd144ea5a26deeb4ba0b7",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1024
+        }
+      },
+      "persisted": 0
+    }
+  }
+}

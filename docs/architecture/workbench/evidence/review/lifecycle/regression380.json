@@ -1,0 +1,190 @@
+{
+  "recordedAt": "2026-12-20T19:09:25.539Z",
+  "baseCommit": "9eff787f1ba100160bee59317b32921e0fe3fb61",
+  "branch": "dev",
+  "platform": "win32 x64",
+  "node": "v24.12.0",
+  "dirty": true,
+  "trackedDiffAgainstHead": "042d0bc5f69c9d2813b1e57312e84ab2d6e9ddc250c4f3d631fb3d9147bb3611",
+  "workingFiles": {
+    "crates/tano-native/src/plans/connections.rs": "657409b303210f7c8188292c74909f68a8040383e84af20f95908548f635cb43",
+    "crates/tano-native/src/plans/device.rs": "ea7a7ed90bef8da7a9d455946929f4d0dec28f542c52d9c157db1066bf2c53cf",
+    "crates/tano-native/src/plans/mod.rs": "299cc7e865b4123c9b0b094ddd6d8e3864043c051f89c0bd5110ce32ae79d177",
+    "apps/client/src-tauri/tests/activation_smoke.rs": "a4d83a7eb3593c7cc707222e84a47493841a1f66636298dc36e56b7627e5b752",
+    "apps/client/src-tauri/tests/activation_smoke/retention.rs": "7bb813a2ab75ee3c1d95ca7a1be1c1210c17f47714028d5d4b465ad9ebf2b879",
+    "apps/client/src-tauri/tests/activation_smoke/retention.js": "62d8bb4a222723bcddec18a4293e64035a686350b4d186af2b5c524d023f3c97",
+    "apps/client/src-tauri/tests/activation_smoke/audit.py": "b3b407450e61838fa2fe319d75a1f44808bd3de546c64d5a6bb64b01c4eb2473",
+    "packages/distro-docs/src/assistant/components/VoiceInputBar.vue": "dbf598a8ddabb0b7c878a256fabefff0ec77fcfbc661f58e838bd0324998d1f7",
+    "packages/distro-docs/src/assistant/components/AssistantPanel.vue": "562496406bae813e701be49c83ba67c5ff1be955e7d5711fefa6ceee20d9662e",
+    "packages/distro-docs/src/assistant/components/InlineAssistantInput.vue": "5cf1219b35d69e8e50d7a8ab02a410e67c141ef92f37721209943f2375ba5ab5",
+    "packages/distro-docs/src/assistant/composer/voice-input.ts": "5eb6d1dd8562dd537637c34cff4bc822eeda12cc5e21f37405cd452f4a834f02",
+    "packages/distro-docs/src/assistant/composer/voice-input.test.ts": "09536b7d7052fe60b3fce74b8122dcc06fa2fb9144f72952578e18a10f98f998",
+    "packages/workbench/src/kernel-host/factory/modules.ts": "b6420552a9524ed24b3c1712b3e211a507c8d837d1007f6d2698a126f2691385",
+    "packages/workbench/src/kernel-host/factory/agent-tools.ts": "b5cc304f898aefcbc60e6f2dc38df085900bf6b3e0b11f7812059c38a1b1417d",
+    "packages/workbench/src/kernel-host/factory/modules.test.ts": "b76dd6ff2531f9b07ace466bfd3cd06f8f036e0a7ef28d81c17a218abc130ff3",
+    "scripts/bench/composition-desktop-build.mjs": "507f8839d09b9c425abd332f18e221d996cf61121fc988cd3ff839773894869c",
+    "scripts/bench/composition/withdraw-navigation.mjs": "77fc3ec2e29da48e383ac4298226b2d8c1b820124498ee6fb178cf332421ec73",
+    "scripts/bench/composition/voice/withdraw.mjs": "3a7839ab29d285191e7c3b9e0d66ba12251108edac9e971ae03aa5a21ac52469",
+    "scripts/bench/composition/withdraw-members.mjs": "8e2c81efbfad8b28e554eef53a634da9b182d1e74fc1b3177ae90fe7d1e5c5f3",
+    "scripts/bench/composition/build-resources.mjs": "2b1046a516b5fea1edf2f098a801c2138d4bb1fa51594c80aa64ecf1949d5095",
+    "scripts/bench/composition/surface.mjs": "9fd9dd662bdc4899fb41afebcf4f7d3db966e156188169759de0ae95fb269549",
+    "scripts/bench/composition/expanded-probe.mjs": "a819e46690f45b2c7870bc77c48f76da3d2b1e38ef58420720b68a72751e1a28",
+    "scripts/bench/local-dev/lifecycle-audit.mjs": "93eb0b98629f0dd5d5f21fd5d91b931f50ca2c0d73fd668cfeb599a975f87423",
+    "scripts/bench/local-dev/lifecycle-controls.py": "903f0597e2fd79f3da9b0cf511287a6e01a8fcaadf6a662e1fb7c6f7ee4425f7",
+    "scripts/bench/local-dev/audit.mjs": "8b869503ad686b929b9963e6cd4ff7f8c79c34247ed37dba8d35a3c704311bb0"
+  },
+  "check": {
+    "command": "npm run check",
+    "exit": 0,
+    "files": 628,
+    "passed": 4853,
+    "skipped": 1,
+    "productionBuild": true,
+    "l2": [
+      0,
+      0,
+      0
+    ]
+  },
+  "native": {
+    "command": "npm run test:native",
+    "RUST_TEST_THREADS": 2,
+    "exit": 0,
+    "passed": 329,
+    "failed": 0,
+    "ignored": 15,
+    "excludesFilteredChild": true
+  },
+  "receipts": {
+    "workspaces": 3,
+    "fields": 7,
+    "denied": 54,
+    "browser": [
+      {
+        "round": 374,
+        "groups": 9,
+        "references": 121,
+        "calls": 404
+      },
+      {
+        "round": 376,
+        "groups": 9,
+        "references": 121,
+        "calls": 404
+      },
+      {
+        "round": 380,
+        "groups": 9,
+        "references": 121,
+        "calls": 404
+      }
+    ],
+    "desktop": [
+      {
+        "round": 376,
+        "registrations": 142,
+        "groups": 10,
+        "references": 40,
+        "calls": 72,
+        "rejectedTools": null
+      },
+      {
+        "round": 379,
+        "registrations": 142,
+        "groups": 10,
+        "references": 40,
+        "calls": 72,
+        "rejectedTools": 18
+      }
+    ],
+    "ipc": [
+      {
+        "retired": 191,
+        "replaced": 191,
+        "crossGroup": 2674
+      },
+      {
+        "retired": 197,
+        "replaced": 197,
+        "crossGroup": 2955
+      }
+    ],
+    "voice": [
+      "requesting",
+      "recording",
+      "transcribing"
+    ]
+  },
+  "controls": {
+    "unchangedAccepted": 2,
+    "mutationsRejected": 8
+  },
+  "preflight": {
+    "exit": 2,
+    "offline": true,
+    "studyStarted": false,
+    "C9": {
+      "status": "incomplete",
+      "missing": [
+        "C9_MODEL_VERSION",
+        "C9_INPUT",
+        "C9_ENTRY",
+        "C9_WORK_DIR",
+        "C9_LEDGER",
+        "C9_REGISTERED"
+      ]
+    }
+  },
+  "externalModelRequestsThisSeries": 0,
+  "evidence": {
+    "actions374.jsonl": "b7bf33679241b6cf64480756d47f35951697d44d08f9eb352050e530bd67ed8a",
+    "actions376.jsonl": "0748c35742929c81b7501780659d803e3fcccda71276e52fb27078fb7d988eeb",
+    "actions380.jsonl": "4bebd6a68ba578fbe21afce49852d1eab37c56a69f7fc6f34d7b5b98765e41fa",
+    "ipc372.json": "aa31094ed93d59c6fcd7212e78e3c1b0b6d38dbea7a6e169b35904c6a3da1258",
+    "ipc373.json": "000f84a56f0a3445e98b90e75a36171c70f50b881a3921ed4806d6cdb6edaabf",
+    "restart376.jsonl": "d3b97d23dfbaa668d82bf05dafb401938a2740fb4faff142977359c1f127a4e2",
+    "restart379.jsonl": "582821297d9e8a1b0bf91ce5f69c0611786445af2fa389148b56993fe54d18a8",
+    "storage373.jsonl": "9b7d3cf9eea65de5542cf4ce1e2018b9497fc41c4d2933b53f62fbed45735134",
+    "surface376.jsonl": "702bfa5296cb56a500ac7683c8f932ee7e98d5b33fb6fc6df8b168ed35c7ec32",
+    "surface379.jsonl": "1ec297540aa3b69227130a01b3e72931ac25e1012e62c3266410d3d3d9dba725",
+    "voice370.jsonl": "84bd59e9ae8a5d02a81149175ac66226167e47ffdf488c76984f69bc8f859981",
+    "voice372.jsonl": "e5e8c3b9e5a51882f192fcb9607ba8074d67eeeacca13cf410e804183763cb4f",
+    "voice373.jsonl": "e5e8c3b9e5a51882f192fcb9607ba8074d67eeeacca13cf410e804183763cb4f"
+  },
+  "localLogSHA256": {
+    "tools377.log": "6e06bb7ca01400fee9fd4ba65a99452420456dd5c98b322d1c47257f94784995",
+    "tools378.log": "138c369d6262ff02274894149abe85bcc09f7463075378540eaae9a9947e591d",
+    "tools379.log": "20c1bd0172589ea1e51aa27f56468202fcf86c49f35f1dc94b0daa6aaaa291b5",
+    "native364.log": "ac7e2a3569b8b0411a727f599379a3e1b942731df2ee34e99aad07915b7dbd0d",
+    "native365.log": "00b13c1384d8a3f362954a341223c317051abeb50685ec787f326f837c9dd391",
+    "native367.log": "4735ddb1c70680a87ef3714df012615392011ff1cdc6c5fb456a4843283b99f7",
+    "native371.log": "7e14ee634baaefc2428574ff6bc247de388ab4ce4b8e60ac2173d3f77c1d5611",
+    "full-native371.log": "086b55b65c964f3d02ae3a0dcaa36d7e925cb680d0d77917c8ccf34f7fa0478b",
+    "repeat372.log": "f4a7424c258b280082b09cf285973d906607e5240acd5a0bf641d1ab71d9336f",
+    "stable373.log": "c2a306528d8921451e0f810de1a3537bef8144b404c08462322b5b97013aca28",
+    "ipc372.log": "d40a42e572073d13c0b1fc4a33821227f71af1b9f89dff7b84dba5393d72492c",
+    "ipc373.log": "1a41b7f59be3ce7bb9f6fdb1da53ac0d88d723f32443259735f804b8e55ee85a",
+    "voice364.log": "61bbf4b79584c16753d5d437797306b49ba9a5b854c3405d77463c4546a36787",
+    "voice369.log": "938bd73027fb7de1ca4f5c7ea911864c428e04a780806f01c6ec9d78db0a3759",
+    "voice370.jsonl": "84bd59e9ae8a5d02a81149175ac66226167e47ffdf488c76984f69bc8f859981",
+    "voice372.jsonl": "e5e8c3b9e5a51882f192fcb9607ba8074d67eeeacca13cf410e804183763cb4f",
+    "voice373.jsonl": "e5e8c3b9e5a51882f192fcb9607ba8074d67eeeacca13cf410e804183763cb4f",
+    "actions374.jsonl": "b7bf33679241b6cf64480756d47f35951697d44d08f9eb352050e530bd67ed8a",
+    "actions375.log": "4dcf3fa1d134cb9a61ffdf3c83b853dd817961d08b25fedae3c368f57537b789",
+    "actions376.jsonl": "0748c35742929c81b7501780659d803e3fcccda71276e52fb27078fb7d988eeb",
+    "actions380.jsonl": "4bebd6a68ba578fbe21afce49852d1eab37c56a69f7fc6f34d7b5b98765e41fa",
+    "web375.log": "c60467d887748f9c2aec1bf2f33c52b613537c0ba6149e6c3f02353706a344c2",
+    "web379.log": "d0885990bd870f2f81a3f4cd40f82aeba8ee2d7d94360b82900c0ece7a2a9322",
+    "build375.log": "0f21258aa5fc83517425ae5dca0f6db86e61a1970dbe1eda327d13d63580c56f",
+    "build379.log": "7f192648664d26173ea51759d50ffad81d28744e41f2f033e9ddae76e2b9c959",
+    "surface376.jsonl": "702bfa5296cb56a500ac7683c8f932ee7e98d5b33fb6fc6df8b168ed35c7ec32",
+    "surface379.jsonl": "1ec297540aa3b69227130a01b3e72931ac25e1012e62c3266410d3d3d9dba725",
+    "restart376.jsonl": "d3b97d23dfbaa668d82bf05dafb401938a2740fb4faff142977359c1f127a4e2",
+    "restart379.jsonl": "582821297d9e8a1b0bf91ce5f69c0611786445af2fa389148b56993fe54d18a8",
+    "check370.log": "e5fd52b1c48bd6a29ae9524fdb0e15b8023305407a86ad7733eb5d9296200f2b",
+    "check379.log": "47573ebd392c1d55d9f7fc2c00ee343ab1dec8d2e66994fccf9f3569aae6b222",
+    "audit380.json": "49920f05d35c9a9c2574e193206ecf0d96722e9c2518f0ac6418440e855e4162",
+    "power373.json": "ec17682cc40212e572ebb7b773135c6cb4b85b5beeef6817e21b4ac9d407d232",
+    "preflight373.json": "0f3dc9a7a9091e27d9b9a46d4c7bf05d9a2a150de35e7661d2303dd8040dbd9e"
+  }
+}

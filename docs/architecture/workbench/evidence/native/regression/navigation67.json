@@ -1,0 +1,422 @@
+{
+  "base": "ae15595881ee407774c9ceb03a9c978082dbd98a",
+  "platform": "Windows x64, isolated Chromium, Vite dev",
+  "script": "node scripts/bench/composition/withdraw-navigation.mjs",
+  "switches": [
+    {
+      "before": {
+        "revision": 29,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "name": "日历与计划",
+      "choice": "off",
+      "state": {
+        "revision": 115,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": false
+      }
+    },
+    {
+      "name": "日历与计划",
+      "choice": "on",
+      "state": {
+        "revision": 197,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "name": "同页助手",
+      "choice": "off",
+      "state": {
+        "revision": 243,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "name": "同页助手",
+      "choice": "on",
+      "state": {
+        "revision": 289,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "name": "关系图谱",
+      "choice": "off",
+      "state": {
+        "revision": 299,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "name": "关系图谱",
+      "choice": "on",
+      "state": {
+        "revision": 336,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    }
+  ],
+  "decline": [
+    {
+      "before": {
+        "revision": 26,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "declined": [
+        "folder"
+      ],
+      "unchanged": true,
+      "state": {
+        "revision": 197,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    }
+  ],
+  "logs": {
+    "full60": "5291c7c1d622badd2a06879b72ad51612446678e846f1b26f6348493dfc48b6d",
+    "full63": "078b79496aa960194bf2bbfdaf3a388ed578dc85538ecbb48ec3c1a58408af0a",
+    "tree61before": "e37796997fa91474a159c6a0b86c44cec876add5abf68d196cc0e673282b7146",
+    "tree62before": "fb6cab1fa141bb781d1a25c895448e514b06dd67d557d4ed3b0aa1da3dc4c6c9",
+    "tree63before": "8298efa2713af9b2a081ff9746ad97eb57c057222298c7e3ae25914101a25182",
+    "tree63": "45aebd27bc79f4ec31ef0575ef97e72739bcfda31437ce968c1b28b6d590a5be",
+    "a64e": "3304c120eaf90a19a2a2752d0575025b92b7a1ef7255b231187a1a11d73e4f9c",
+    "inactive66before": "dc49904690854f77ef244af757307acf552445f82c18faeae8baa5141f643d12",
+    "inactive66": "e73f4eb6c5bf31040666280e5c5cb9c34d00dbe2993f6a75a25b978ac7457241",
+    "types66": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "a67": "7e459d015e01a54e6ad1bb7b2ae3988fd9c4c1bfb1b35c3738dff940ea194763",
+    "decline67": "b0e3ba654759127adb22db529957cfff197275f3645e7eb9f1f1b97467b4f157"
+  },
+  "round68": {
+    "switches": [
+      {
+        "before": {
+          "revision": 32,
+          "ids": [
+            "sidebar:header",
+            "sidebar:btn:search",
+            "sidebar:btn:graph",
+            "sidebar:nav",
+            "sidebar:nav:repository",
+            "sidebar:nav:events",
+            "sidebar:nav:assistant",
+            "sidebar:nav:plugin-views",
+            "sidebar:files",
+            "sidebar:btn:new-document",
+            "sidebar:btn:new-folder",
+            "sidebar:footer"
+          ],
+          "calendar": true
+        }
+      },
+      {
+        "name": "日历与计划",
+        "choice": "off",
+        "state": {
+          "revision": 115,
+          "ids": [
+            "sidebar:header",
+            "sidebar:btn:search",
+            "sidebar:btn:graph",
+            "sidebar:nav",
+            "sidebar:nav:repository",
+            "sidebar:nav:assistant",
+            "sidebar:nav:plugin-views",
+            "sidebar:files",
+            "sidebar:btn:new-document",
+            "sidebar:btn:new-folder",
+            "sidebar:footer"
+          ],
+          "calendar": false
+        }
+      },
+      {
+        "name": "日历与计划",
+        "choice": "on",
+        "state": {
+          "revision": 197,
+          "ids": [
+            "sidebar:header",
+            "sidebar:btn:search",
+            "sidebar:btn:graph",
+            "sidebar:nav",
+            "sidebar:nav:repository",
+            "sidebar:nav:events",
+            "sidebar:nav:assistant",
+            "sidebar:nav:plugin-views",
+            "sidebar:files",
+            "sidebar:btn:new-document",
+            "sidebar:btn:new-folder",
+            "sidebar:footer"
+          ],
+          "calendar": true
+        }
+      },
+      {
+        "name": "同页助手",
+        "choice": "off",
+        "state": {
+          "revision": 243,
+          "ids": [
+            "sidebar:header",
+            "sidebar:btn:search",
+            "sidebar:btn:graph",
+            "sidebar:nav",
+            "sidebar:nav:repository",
+            "sidebar:nav:events",
+            "sidebar:nav:plugin-views",
+            "sidebar:files",
+            "sidebar:btn:new-document",
+            "sidebar:btn:new-folder",
+            "sidebar:footer"
+          ],
+          "calendar": true
+        }
+      },
+      {
+        "name": "同页助手",
+        "choice": "on",
+        "state": {
+          "revision": 289,
+          "ids": [
+            "sidebar:header",
+            "sidebar:btn:search",
+            "sidebar:btn:graph",
+            "sidebar:nav",
+            "sidebar:nav:repository",
+            "sidebar:nav:events",
+            "sidebar:nav:assistant",
+            "sidebar:nav:plugin-views",
+            "sidebar:files",
+            "sidebar:btn:new-document",
+            "sidebar:btn:new-folder",
+            "sidebar:footer"
+          ],
+          "calendar": true
+        }
+      },
+      {
+        "name": "关系图谱",
+        "choice": "off",
+        "state": {
+          "revision": 299,
+          "ids": [
+            "sidebar:header",
+            "sidebar:btn:search",
+            "sidebar:nav",
+            "sidebar:nav:repository",
+            "sidebar:nav:events",
+            "sidebar:nav:assistant",
+            "sidebar:nav:plugin-views",
+            "sidebar:files",
+            "sidebar:btn:new-document",
+            "sidebar:btn:new-folder",
+            "sidebar:footer"
+          ],
+          "calendar": true
+        }
+      },
+      {
+        "name": "关系图谱",
+        "choice": "on",
+        "state": {
+          "revision": 336,
+          "ids": [
+            "sidebar:header",
+            "sidebar:btn:search",
+            "sidebar:btn:graph",
+            "sidebar:nav",
+            "sidebar:nav:repository",
+            "sidebar:nav:events",
+            "sidebar:nav:assistant",
+            "sidebar:nav:plugin-views",
+            "sidebar:files",
+            "sidebar:btn:new-document",
+            "sidebar:btn:new-folder",
+            "sidebar:footer"
+          ],
+          "calendar": true
+        }
+      }
+    ],
+    "decline": [
+      {
+        "before": {
+          "revision": 24,
+          "ids": [
+            "sidebar:header",
+            "sidebar:btn:search",
+            "sidebar:btn:graph",
+            "sidebar:nav",
+            "sidebar:nav:repository",
+            "sidebar:nav:events",
+            "sidebar:nav:assistant",
+            "sidebar:nav:plugin-views",
+            "sidebar:files",
+            "sidebar:btn:new-document",
+            "sidebar:btn:new-folder",
+            "sidebar:footer"
+          ],
+          "calendar": true
+        }
+      },
+      {
+        "declined": [
+          "folder"
+        ],
+        "unchanged": true,
+        "state": {
+          "revision": 197,
+          "ids": [
+            "sidebar:header",
+            "sidebar:btn:search",
+            "sidebar:btn:graph",
+            "sidebar:nav",
+            "sidebar:nav:repository",
+            "sidebar:nav:events",
+            "sidebar:nav:assistant",
+            "sidebar:nav:plugin-views",
+            "sidebar:files",
+            "sidebar:btn:new-document",
+            "sidebar:btn:new-folder",
+            "sidebar:footer"
+          ],
+          "calendar": true
+        }
+      }
+    ],
+    "logs": {
+      "busy68before": "14210bad5d260d804cae3bf862de68a4be5fdb553bbb3e10dd56c4b3a8be8095",
+      "busy68": "dd79340d13429cba7073ff9216e645cf994206f9241be04502519dc8433a0707",
+      "types68": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+      "a68": "761638f11f06128838c15acf100f45119b2e55f0041f7efa2c36e8c3c3448f8f",
+      "decline68": "011f213a3cc1af77936b7d98c884b1bbf2d54cd36acc7bf5f4d86de85327c674"
+    }
+  }
+}

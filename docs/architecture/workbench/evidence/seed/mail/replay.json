@@ -1,0 +1,27 @@
+{
+  "mode": "isolated-chromium-synthetic-mail",
+  "installed": false,
+  "evaluator": "seed-autp/6",
+  "bytes": 6687,
+  "outside": 0,
+  "original": {
+    "digest": "719f021c036b937cf720fbdb9622a1cb911b716ee109407117ee41941079f482",
+    "total": 10,
+    "passed": 10,
+    "ms": 2227,
+    "ok": true
+  },
+  "multiline": true,
+  "visible": true,
+  "ops": [
+    "search",
+    "flags",
+    "flags",
+    "peek",
+    "flags",
+    "flags"
+  ],
+  "state": "verified",
+  "denied": true,
+  "saved": 0
+}

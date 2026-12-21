@@ -1,0 +1,54 @@
+{
+  "scope": "record consistency only",
+  "files": {
+    "seed/agent/chain/generations.json": "157abfc23f2809f2d53486961c16121337ad5dcd08cc244c38da1f8bb14e0864",
+    "seed/agent/chain/verification.json": "a52af620e6bab6d2a680ae43af9486afa2151a8ac47892f88f5faa50b3bdf749",
+    "seed/board-attempt-4.json": "bd5feed0953f2246f1dbb99bd2d6b06650236e0beea4fadab46a3e94c6d32b18",
+    "seed/board/rejected.json": "43054c488a5e5e06339678ba06b4df2c8182015e8ee254a4bb8aa6a1a37dc74a",
+    "seed/board-desktop.jsonl": "498b79a9d1d023d95995efd4282272d3141c260cfb00b2e10bebd96cc63cf574",
+    "seed/mail/live/attempts326-330.json": "3d3fa6d0c61b33f22837563240a18859d46a59dae03802c110643870cf3d24f1",
+    "seed/mail/live/package.json": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+    "seed/mail/live/selection336-342.json": "84b6b25bad1c698535d5d73a6f2b072b8da567f63daa3eb11914286ae03dce07",
+    "review/replace348.jsonl": "d8255393cac18eafebb429cdf4b85a3ad83b46c3d216e89c80edde07cff13348",
+    "review/dual348.txt": "a1f6779b7925c682de5661ed9e8d3853b57d8974d97f06fdbecaf2d7b3eee99a",
+    "review/public348.jsonl": "35f7aa7e5e0aece32838ec1cd036a28b90541c3e785e692f2fd02fc556960ad2",
+    "review/matrix349.jsonl": "de1fa563cbeeafb7d73bae700f9ec0390f7cfdd67917385b3683436be79fff92",
+    "review/sdk2.txt": "98e528b2ae46df7b63c82201e83376b545177b8857e209b33b01c6be70957124",
+    "review/sdk.txt": "5ff8a8cd1317dd80525ebc6af8f5c5b91663331ed803537bd07976c25b2fbfcf",
+    "review/sdk-loop.txt": "5df44f5616aa7d7108e04d57f517be30ed2a2fab693206de4f1ca35a314e2f68"
+  },
+  "hashes": [
+    "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+    "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+    "4ad1d9021bb89393e298f34f5aecf648b97a8b244fc6df0353bfa006fd68c7d5"
+  ],
+  "board": "e1437ae5258af905d2cffde53ad50fa0306fab1dd552066af89ea06f30cb3ab6",
+  "mail": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+  "browser": {
+    "groups": 15,
+    "registrations": 104,
+    "stale": 121
+  },
+  "sdk": {
+    "first": {
+      "requests": 3,
+      "tokens": 4213
+    },
+    "second": {
+      "requests": 4,
+      "tokens": 8378
+    }
+  },
+  "uniqueResponseDigests": 29,
+  "compatibility": {
+    "requests": 12,
+    "input": 65473,
+    "output": 1808
+  },
+  "gateway": {
+    "requests": 5,
+    "input": 71,
+    "output": 37
+  },
+  "studySamples": 0
+}

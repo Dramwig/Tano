@@ -1,0 +1,362 @@
+{
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "snapshot": "3033286e539480dc663e4d78b15c4ca67b4d01b1bbdf10a94fb041820f566376",
+  "model": "deepseek-flash",
+  "reviewExe": "064734e506733cf1e7b788226c5fbf680549d44afd6fe3311e39ab25e94b6283",
+  "browser129": [
+    {
+      "stage": "inspect",
+      "network": [
+        200,
+        200,
+        200,
+        200
+      ],
+      "calls": [
+        "inspect",
+        "inspect"
+      ],
+      "row": {
+        "requestUsage": [
+          {
+            "inputTokens": 349,
+            "outputTokens": 62,
+            "responseDigest": "c7ff0656a156ae0d1735dcf50522928fa38b73ffd08d63cb9f6d2d0033756e3f"
+          },
+          {
+            "inputTokens": 457,
+            "outputTokens": 31,
+            "responseDigest": "91a8657eaa64bc6fddaafcf8556c56d220b6312269a1b00ee555b0297e890ed9"
+          }
+        ],
+        "turnId": "6b5b6bc8-bee2-46b1-8ec5-d12c3d57bd08",
+        "startedAt": 1797657922185,
+        "agent": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "requests": 2,
+        "tools": [
+          "kernel_inspect"
+        ],
+        "inputTokens": 806,
+        "outputTokens": 93,
+        "completed": true,
+        "pendingUsage": false,
+        "model": "deepseek-flash",
+        "elapsedMs": 798
+      }
+    },
+    {
+      "stage": "offline",
+      "restored": true,
+      "authorized": false,
+      "modules": [
+        "seed.shell",
+        "tano.models",
+        "seed.session",
+        "agent.suite",
+        "agent.chat"
+      ],
+      "calls": [
+        "inspect",
+        "inspect"
+      ]
+    }
+  ],
+  "browser130": [
+    {
+      "stage": "inspect",
+      "network": [
+        200,
+        200,
+        200,
+        200
+      ],
+      "calls": [
+        "inspect",
+        "inspect"
+      ],
+      "row": {
+        "requestUsage": [
+          {
+            "inputTokens": 349,
+            "outputTokens": 41,
+            "responseDigest": "f590c57b98841cf512376a347528d07931580c75b4ce265a4222665c32ef10e5"
+          },
+          {
+            "inputTokens": 434,
+            "outputTokens": 29,
+            "responseDigest": "e44959f42c3f5dda076c72580aa3d713d89ae2776e77739a93bc3bacf4ee3944"
+          }
+        ],
+        "turnId": "aa2f70b0-6d48-4704-bdf0-bbc952cd9efa",
+        "startedAt": 1797657990081,
+        "agent": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "requests": 2,
+        "tools": [
+          "kernel_inspect"
+        ],
+        "inputTokens": 783,
+        "outputTokens": 70,
+        "completed": true,
+        "pendingUsage": false,
+        "model": "deepseek-flash",
+        "elapsedMs": 720
+      }
+    },
+    {
+      "stage": "chat",
+      "reviewed": true,
+      "calls": [
+        "inspect",
+        "inspect",
+        "chat"
+      ],
+      "plan": {
+        "requestUsage": [
+          {
+            "inputTokens": 503,
+            "outputTokens": 573,
+            "responseDigest": "b1a461aa9387043aa4867709329abf0c79f16dc7bde323e6086e72327bfe984f"
+          }
+        ],
+        "turnId": "696ba1e2-eaac-4674-aa64-f460fe535578",
+        "startedAt": 1797657991048,
+        "agent": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "requests": 1,
+        "tools": [],
+        "inputTokens": 503,
+        "outputTokens": 573,
+        "completed": false,
+        "pendingUsage": false,
+        "model": "deepseek-flash",
+        "elapsedMs": 2809
+      }
+    },
+    {
+      "stage": "offline",
+      "restored": true,
+      "authorized": false,
+      "modules": [
+        "seed.shell",
+        "tano.models",
+        "seed.session",
+        "agent.suite",
+        "agent.chat"
+      ],
+      "calls": [
+        "inspect",
+        "inspect",
+        "chat"
+      ]
+    }
+  ],
+  "desktopOffline": {
+    "deniedBeforeAndAfterRestore": true,
+    "initial": {
+      "authorized": false,
+      "capabilities": {
+        "agent.harness": "agent.suite",
+        "app.data": "seed.shell",
+        "assistant.conversation": "seed.session",
+        "assistant.session": "seed.session",
+        "models.completion": "tano.models",
+        "models.providers": "tano.models",
+        "workbench.autp": "seed.shell",
+        "workbench.views": "seed.shell"
+      },
+      "distro": "tano.seed",
+      "missing": [],
+      "modules": [
+        {
+          "canRollback": false,
+          "domain": "trusted",
+          "id": "seed.shell",
+          "origin": "factory",
+          "privateView": false,
+          "state": "active",
+          "version": "1.0.0"
+        },
+        {
+          "canRollback": false,
+          "domain": "trusted",
+          "id": "tano.models",
+          "origin": "factory",
+          "privateView": false,
+          "state": "active",
+          "version": "1.0.0"
+        },
+        {
+          "canRollback": false,
+          "domain": "trusted",
+          "id": "seed.session",
+          "origin": "factory",
+          "privateView": false,
+          "state": "active",
+          "version": "1.0.0"
+        },
+        {
+          "canRollback": false,
+          "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "domain": "sandboxed",
+          "id": "agent.suite",
+          "origin": "factory",
+          "privateView": false,
+          "state": "active",
+          "version": "1.4.1"
+        },
+        {
+          "canRollback": false,
+          "digest": "c8ef5c4743384649ae0ce15274601bec88397d14940b81bc0320cd5b46bfd167",
+          "domain": "sandboxed",
+          "id": "agent.chat",
+          "origin": "factory",
+          "privateView": false,
+          "state": "active",
+          "version": "1.0.1"
+        }
+      ],
+      "paused": false,
+      "privateTransport": false,
+      "readOnly": false,
+      "ready": true
+    },
+    "receipts": [],
+    "restored": true,
+    "sent": 0
+  },
+  "desktopLive": {
+    "deniedBeforeAndAfterRestore": true,
+    "initial": {
+      "authorized": false,
+      "capabilities": {
+        "agent.harness": "agent.suite",
+        "app.data": "seed.shell",
+        "assistant.conversation": "seed.session",
+        "assistant.session": "seed.session",
+        "models.completion": "tano.models",
+        "models.providers": "tano.models",
+        "workbench.autp": "seed.shell",
+        "workbench.views": "seed.shell"
+      },
+      "distro": "tano.seed",
+      "missing": [],
+      "modules": [
+        {
+          "canRollback": false,
+          "domain": "trusted",
+          "id": "seed.shell",
+          "origin": "factory",
+          "privateView": false,
+          "state": "active",
+          "version": "1.0.0"
+        },
+        {
+          "canRollback": false,
+          "domain": "trusted",
+          "id": "tano.models",
+          "origin": "factory",
+          "privateView": false,
+          "state": "active",
+          "version": "1.0.0"
+        },
+        {
+          "canRollback": false,
+          "domain": "trusted",
+          "id": "seed.session",
+          "origin": "factory",
+          "privateView": false,
+          "state": "active",
+          "version": "1.0.0"
+        },
+        {
+          "canRollback": false,
+          "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "domain": "sandboxed",
+          "id": "agent.suite",
+          "origin": "factory",
+          "privateView": false,
+          "state": "active",
+          "version": "1.4.1"
+        },
+        {
+          "canRollback": false,
+          "digest": "c8ef5c4743384649ae0ce15274601bec88397d14940b81bc0320cd5b46bfd167",
+          "domain": "sandboxed",
+          "id": "agent.chat",
+          "origin": "factory",
+          "privateView": false,
+          "state": "active",
+          "version": "1.0.1"
+        }
+      ],
+      "paused": false,
+      "privateTransport": false,
+      "readOnly": false,
+      "ready": true
+    },
+    "receipts": [
+      {
+        "agent": {
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "version": "1.4.1"
+        },
+        "completed": true,
+        "elapsedMs": 2271,
+        "inputTokens": 787,
+        "model": "deepseek-flash",
+        "outputTokens": 74,
+        "pendingUsage": false,
+        "requestUsage": [
+          {
+            "inputTokens": 349,
+            "outputTokens": 41,
+            "responseDigest": "4c4f7b3553d4484b871e9a7c49d855a626913f9a1cb32604e157d82bee700a53"
+          },
+          {
+            "inputTokens": 438,
+            "outputTokens": 33,
+            "responseDigest": "2999f14cc5afc68e3efe230f9ddca0027d08ede7727c483146843d237437fba8"
+          }
+        ],
+        "requests": 2,
+        "startedAt": 1797658144572,
+        "tools": [
+          "kernel_inspect"
+        ],
+        "turnId": "91f687c8-d23c-481e-ab74-37f03e4854be"
+      }
+    ],
+    "restored": true,
+    "sent": 2
+  },
+  "gateway128": {
+    "http": [
+      200,
+      200
+    ],
+    "stream": true,
+    "verified": true,
+    "totalTokens": 400
+  },
+  "tokensThrough131": 9104,
+  "upperCNY": 0.072832,
+  "followup133": {
+    "snapshot": "36e9879bc19a03009468a6381602b301cf9a449c8f35b837847669adebd8a365",
+    "logSha256": "17eedd89635be844b2390af72633a9445bd0cb7d1dfba98b6ab16f52ef265628",
+    "command": "node scripts/smoke/seed-review.mjs",
+    "result": {
+      "webviewOffline": true,
+      "agent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "authorized": false,
+      "receipts": 0
+    }
+  }
+}

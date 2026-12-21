@@ -1,0 +1,392 @@
+{
+  "initial": {
+    "distro": "tano.seed",
+    "readOnly": false,
+    "privateTransport": false,
+    "ready": true,
+    "paused": false,
+    "authorized": false,
+    "missing": [],
+    "capabilities": {
+      "app.data": "seed.shell",
+      "workbench.views": "seed.shell",
+      "workbench.autp": "seed.shell",
+      "models.providers": "tano.models",
+      "models.completion": "tano.models",
+      "assistant.session": "seed.session",
+      "assistant.conversation": "seed.session",
+      "agent.harness": "agent.suite"
+    },
+    "modules": [
+      {
+        "id": "seed.shell",
+        "version": "1.0.0",
+        "domain": "trusted",
+        "origin": "factory",
+        "state": "active",
+        "privateView": false,
+        "canRollback": false
+      },
+      {
+        "id": "tano.models",
+        "version": "1.0.0",
+        "domain": "trusted",
+        "origin": "factory",
+        "state": "active",
+        "privateView": false,
+        "canRollback": false
+      },
+      {
+        "id": "seed.session",
+        "version": "1.0.0",
+        "domain": "trusted",
+        "origin": "factory",
+        "state": "active",
+        "privateView": false,
+        "canRollback": false
+      },
+      {
+        "id": "agent.suite",
+        "version": "1.4.1",
+        "domain": "sandboxed",
+        "origin": "factory",
+        "state": "active",
+        "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "privateView": false,
+        "canRollback": false
+      },
+      {
+        "id": "agent.chat",
+        "version": "1.0.1",
+        "domain": "sandboxed",
+        "origin": "factory",
+        "state": "active",
+        "digest": "c8ef5c4743384649ae0ce15274601bec88397d14940b81bc0320cd5b46bfd167",
+        "privateView": false,
+        "canRollback": false
+      }
+    ],
+    "receipts": [],
+    "notices": [],
+    "lineage": []
+  },
+  "calls": 15,
+  "staleRevoked": true,
+  "readOnlyRecovery": true,
+  "lineage": [
+    {
+      "id": "example.counter",
+      "goal": "创建工具",
+      "turnId": "f889ca49-e3b0-4df7-b497-99e13f8c4bd9",
+      "evaluator": "seed-autp/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "fixture",
+      "plan": {
+        "id": "example.counter",
+        "steps": [
+          {
+            "node": "add",
+            "action": "press"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          },
+          {
+            "node": "host",
+            "action": "restart"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "challengeDigest": "c2be39d952404f98bae0d4f78c9c2d32b2f342a7b1bfcc25e87294fe7812c092",
+      "permissions": [
+        "{\"name\":\"workbench.views\",\"optional\":true,\"config\":{\"views\":[{\"id\":\"counter\",\"label\":\"计数器\"}]}}",
+        "{\"name\":\"workbench.autp\",\"optional\":true,\"config\":{}}",
+        "{\"name\":\"app.data\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/initial",
+      "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "time": 1797551442311,
+      "candidate": [
+        {
+          "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+          "passed": 4,
+          "total": 4,
+          "ok": true,
+          "ms": 4365,
+          "semanticPassed": 4,
+          "viewPassed": 4
+        }
+      ],
+      "decision": "approved",
+      "committed": true
+    },
+    {
+      "id": "example.counter",
+      "goal": "尝试更新",
+      "turnId": "a301f00b-3177-4fca-9d34-560801e06ac4",
+      "evaluator": "seed-autp/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "fixture",
+      "plan": {
+        "id": "example.counter",
+        "steps": [
+          {
+            "node": "add",
+            "action": "press"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          },
+          {
+            "node": "host",
+            "action": "restart"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "challengeDigest": "49113e504b64698b333cd710620cfe2195496bab7d748fac69ff4958838538b4",
+      "permissions": [
+        "{\"name\":\"workbench.views\",\"optional\":true,\"config\":{\"views\":[{\"id\":\"counter\",\"label\":\"计数器\"}]}}",
+        "{\"name\":\"workbench.autp\",\"optional\":true,\"config\":{}}",
+        "{\"name\":\"app.data\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/03998993-8f2a-496b-b245-b51b4ae4f8eb",
+      "digest": "beb7e6c5e42fbb9b596cc622af4536a11f186e83d3f8532f0d67a97b67132a9c",
+      "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "time": 1797551456628,
+      "baseline": [
+        {
+          "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+          "passed": 4,
+          "total": 4,
+          "ok": true,
+          "ms": 4347,
+          "semanticPassed": 4,
+          "viewPassed": 4
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "beb7e6c5e42fbb9b596cc622af4536a11f186e83d3f8532f0d67a97b67132a9c",
+          "passed": 4,
+          "total": 4,
+          "ok": true,
+          "ms": 4347,
+          "semanticPassed": 4,
+          "viewPassed": 4
+        }
+      ],
+      "decision": "rejected",
+      "reason": "保留原版",
+      "committed": false
+    },
+    {
+      "id": "example.counter",
+      "goal": "再次更新",
+      "turnId": "918f9ab4-bd39-4b4e-9d72-8343285be2bb",
+      "evaluator": "seed-autp/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "fixture",
+      "plan": {
+        "id": "example.counter",
+        "steps": [
+          {
+            "node": "add",
+            "action": "press"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          },
+          {
+            "node": "host",
+            "action": "restart"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "challengeDigest": "a35530300235fab7a64af150b2db010ead48f476545dc3a198e43e5aa83c51ee",
+      "permissions": [
+        "{\"name\":\"workbench.views\",\"optional\":true,\"config\":{\"views\":[{\"id\":\"counter\",\"label\":\"计数器\"}]}}",
+        "{\"name\":\"workbench.autp\",\"optional\":true,\"config\":{}}",
+        "{\"name\":\"app.data\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/03998993-8f2a-496b-b245-b51b4ae4f8eb",
+      "digest": "f6dd1ac7ca040954850aa73626e91dee8b14dc7ed3de15fc7c93117bf8e6a6d8",
+      "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "time": 1797551466009,
+      "baseline": [
+        {
+          "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+          "passed": 4,
+          "total": 4,
+          "ok": true,
+          "ms": 4346,
+          "semanticPassed": 4,
+          "viewPassed": 4
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "f6dd1ac7ca040954850aa73626e91dee8b14dc7ed3de15fc7c93117bf8e6a6d8",
+          "passed": 4,
+          "total": 4,
+          "ok": true,
+          "ms": 4363,
+          "semanticPassed": 4,
+          "viewPassed": 4
+        }
+      ],
+      "decision": "approved",
+      "committed": true
+    },
+    {
+      "id": "example.counter",
+      "goal": "创建工具",
+      "turnId": "f889ca49-e3b0-4df7-b497-99e13f8c4bd9",
+      "evaluator": "seed-autp/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "fixture",
+      "plan": {
+        "id": "example.counter",
+        "steps": [
+          {
+            "node": "add",
+            "action": "press"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          },
+          {
+            "node": "host",
+            "action": "restart"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "challengeDigest": "c2be39d952404f98bae0d4f78c9c2d32b2f342a7b1bfcc25e87294fe7812c092",
+      "permissions": [
+        "{\"name\":\"workbench.views\",\"optional\":true,\"config\":{\"views\":[{\"id\":\"counter\",\"label\":\"计数器\"}]}}",
+        "{\"name\":\"workbench.autp\",\"optional\":true,\"config\":{}}",
+        "{\"name\":\"app.data\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/2126a57f-be1c-44c0-9766-568cb4eec246",
+      "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "time": 1797551467993,
+      "candidate": [],
+      "decision": "rollback",
+      "committed": true,
+      "parent": "f6dd1ac7ca040954850aa73626e91dee8b14dc7ed3de15fc7c93117bf8e6a6d8",
+      "reason": "恢复已验证的本地版本，不恢复授权"
+    },
+    {
+      "id": "example.counter",
+      "goal": "再次更新",
+      "turnId": "918f9ab4-bd39-4b4e-9d72-8343285be2bb",
+      "evaluator": "seed-autp/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "fixture",
+      "plan": {
+        "id": "example.counter",
+        "steps": [
+          {
+            "node": "add",
+            "action": "press"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          },
+          {
+            "node": "host",
+            "action": "restart"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "challengeDigest": "a35530300235fab7a64af150b2db010ead48f476545dc3a198e43e5aa83c51ee",
+      "permissions": [
+        "{\"name\":\"workbench.views\",\"optional\":true,\"config\":{\"views\":[{\"id\":\"counter\",\"label\":\"计数器\"}]}}",
+        "{\"name\":\"workbench.autp\",\"optional\":true,\"config\":{}}",
+        "{\"name\":\"app.data\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/073867c1-1150-4259-8652-fe417109a164",
+      "digest": "f6dd1ac7ca040954850aa73626e91dee8b14dc7ed3de15fc7c93117bf8e6a6d8",
+      "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "time": 1797551470010,
+      "candidate": [],
+      "decision": "rollback",
+      "committed": true,
+      "reason": "恢复已验证的本地版本，不恢复授权"
+    }
+  ]
+}

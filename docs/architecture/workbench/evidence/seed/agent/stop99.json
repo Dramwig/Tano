@@ -1,0 +1,375 @@
+{
+  "scope": "受控 Chromium，隔离计数器和合成私有回放，未运行真实邮箱或付费模型。桌面独立壳只检查未经授权拒绝。",
+  "red": {
+    "cancel96red0": {
+      "exit": 1,
+      "calls": 5,
+      "sha256": "21d438fb606c8c8190ef5b1c907fc0bfec8bad581d97822479ae4ae14f68b740"
+    },
+    "cancel96red1": {
+      "exit": 1,
+      "calls": 10,
+      "sha256": "02327af34c3b31c238610f5a383520f9b78754a7fe0f979ebf8f0a170e632d79"
+    },
+    "escape97red": {
+      "exit": 1,
+      "calls": 10,
+      "sha256": "78c093e4e76005943d0a23ba4266570edb50a37e7069679e9ad82417a009474a"
+    },
+    "conflict98red": {
+      "exit": 1,
+      "calls": 10,
+      "sha256": "e3dbdef32be4eda419e5c8e07fdc54194f054c2867dc84d0d1d7f38262208e3a"
+    },
+    "rollback99red": {
+      "exit": 1,
+      "calls": 17,
+      "sha256": "d4bc05187fa7d583dd8aa9ccd3401e7962bf11d66221695b0331d77b7dd859c4"
+    }
+  },
+  "green": {
+    "cancel99": {
+      "command": "node scripts/smoke/seed.mjs --cancel-scope",
+      "exit": 0,
+      "sha256": "cb3fe63b5a9db40be48233ab8c95179d33d4bd94378672146bd03fe82f3586f7",
+      "calls": 4,
+      "scopeDismissed": true,
+      "pending": "awaiting-approval",
+      "committed": false
+    },
+    "escape99": {
+      "command": "node scripts/smoke/seed.mjs --dismiss-install",
+      "exit": 0,
+      "sha256": "c221531c49470bd2dc0e9f465cd3ba19d88f6adb759475b54b0c4908ee543bf6",
+      "calls": 9,
+      "receipt": {
+        "turnId": "4406928a-b3f8-4851-a3ea-599eb4244e07",
+        "startedAt": 1797616811389,
+        "agent": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "requests": 4,
+        "tools": [
+          "kernel_read_module_source",
+          "kernel_stage",
+          "kernel_install"
+        ],
+        "inputTokens": 400,
+        "outputTokens": 80,
+        "completed": false,
+        "pendingUsage": false,
+        "model": "fixture",
+        "elapsedMs": 9094
+      },
+      "dismissed": true
+    },
+    "conflict99": {
+      "command": "node scripts/smoke/seed.mjs --changed-at-denial",
+      "exit": 0,
+      "sha256": "a8c551adfbdf22933f971013954270bc4bf163d97677a501fcc5ea8b73885c93",
+      "calls": 9,
+      "receipt": {
+        "turnId": "8c923735-876b-469a-ac74-85fac059f1c1",
+        "startedAt": 1797616843003,
+        "agent": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "requests": 4,
+        "tools": [
+          "kernel_read_module_source",
+          "kernel_stage",
+          "kernel_install"
+        ],
+        "inputTokens": 400,
+        "outputTokens": 80,
+        "completed": false,
+        "pendingUsage": false,
+        "model": "fixture",
+        "elapsedMs": 9010
+      },
+      "conflict": true
+    },
+    "rollback99green": {
+      "command": "node scripts/smoke/seed.mjs --model-rollback",
+      "exit": 0,
+      "sha256": "112d90422f46302779e4515b05dac71d6f15871e349d0fd8ebc8ae779fb4f423",
+      "calls": 16,
+      "row": {
+        "turnId": "d656672e-f1d4-4b5e-93c1-f144006149dd",
+        "startedAt": 1797616754332,
+        "agent": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "requests": 2,
+        "tools": [
+          "kernel_rollback"
+        ],
+        "inputTokens": 200,
+        "outputTokens": 40,
+        "completed": false,
+        "pendingUsage": false,
+        "model": "fixture",
+        "elapsedMs": 66
+      },
+      "modelRollback": true
+    },
+    "uiRollback99": {
+      "command": "node scripts/smoke/seed.mjs --decline-rollback",
+      "exit": 0,
+      "sha256": "7f4cfb1a9b56f3fde6c97407e2dce6eb16c56e57f9ab8dcee7f59c344b98ffc7",
+      "calls": 14,
+      "staleRevoked": true,
+      "readOnlyRecovery": true,
+      "decisions": [
+        {
+          "id": "example.counter",
+          "decision": "approved",
+          "committed": true
+        },
+        {
+          "id": "example.counter",
+          "decision": "rejected",
+          "committed": false
+        },
+        {
+          "id": "example.counter",
+          "decision": "approved",
+          "committed": true
+        },
+        {
+          "id": "example.counter",
+          "decision": "rejected",
+          "committed": false
+        },
+        {
+          "id": "example.counter",
+          "decision": "rollback",
+          "committed": true
+        },
+        {
+          "id": "example.counter",
+          "decision": "rollback",
+          "committed": true
+        }
+      ]
+    },
+    "review99": {
+      "command": "node scripts/smoke/seed.mjs --interrupt-approval --accept-review",
+      "exit": 0,
+      "sha256": "5fc3860f0464e4f49b06b53894727b4197ca91600f2a35666660fbe021106f16",
+      "calls": 9,
+      "preserved": true,
+      "tamperRejected": true,
+      "meterEditRejected": true
+    },
+    "agent99": {
+      "command": "node scripts/smoke/seed.mjs --agent",
+      "exit": 0,
+      "sha256": "73b25fce052351090c4574f9ecd55fa9c8fbddd7e6a7cbadd79bd6bd3e11cf11",
+      "calls": 28,
+      "staleRevoked": true,
+      "readOnlyRecovery": true,
+      "decisions": [
+        {
+          "id": "example.counter",
+          "decision": "approved",
+          "committed": true
+        },
+        {
+          "id": "example.counter",
+          "decision": "rejected",
+          "committed": false
+        },
+        {
+          "id": "example.counter",
+          "decision": "approved",
+          "committed": true
+        },
+        {
+          "id": "example.counter",
+          "decision": "rollback",
+          "committed": true
+        },
+        {
+          "id": "example.counter",
+          "decision": "rollback",
+          "committed": true
+        },
+        {
+          "id": "agent.suite",
+          "decision": "approved",
+          "committed": true
+        },
+        {
+          "id": "agent.suite",
+          "decision": "approved",
+          "committed": true
+        }
+      ]
+    },
+    "agentFailure99": {
+      "command": "node scripts/smoke/seed.mjs --agent --first-failure --check-connection",
+      "exit": 0,
+      "sha256": "9425753f0d8c64e29f772140d55777661f2fa4b471e3a84016898c77da5d99d8",
+      "calls": 31,
+      "staleRevoked": true,
+      "readOnlyRecovery": true,
+      "decisions": [
+        {
+          "id": "example.counter",
+          "decision": "approved",
+          "committed": true
+        },
+        {
+          "id": "example.counter",
+          "decision": "rejected",
+          "committed": false
+        },
+        {
+          "id": "example.counter",
+          "decision": "approved",
+          "committed": true
+        },
+        {
+          "id": "example.counter",
+          "decision": "rollback",
+          "committed": true
+        },
+        {
+          "id": "example.counter",
+          "decision": "rollback",
+          "committed": true
+        },
+        {
+          "id": "agent.suite",
+          "decision": "approved",
+          "committed": true
+        },
+        {
+          "id": "agent.suite",
+          "decision": "approved",
+          "committed": true
+        },
+        {
+          "id": "agent.suite",
+          "decision": "rollback",
+          "committed": true
+        }
+      ]
+    },
+    "private99": {
+      "command": "node scripts/bench/seed/private.mjs --rollback",
+      "exit": 0,
+      "result": {
+        "results": [
+          {
+            "test": "absent",
+            "ok": false,
+            "version": 1,
+            "presentations": 0
+          },
+          {
+            "test": "reject",
+            "ok": false,
+            "version": 1,
+            "presentations": 1
+          },
+          {
+            "test": "tamper",
+            "ok": false,
+            "version": 1,
+            "presentations": 2
+          },
+          {
+            "test": "accept",
+            "ok": true,
+            "version": 0,
+            "presentations": 3
+          }
+        ],
+        "reopened": 0,
+        "decision": "rollback",
+        "committed": true,
+        "reviewed": true
+      },
+      "sha256": "498fbe6a37acd8ffcba75d611ad984d6458fd11c255ead71f934b2a737e5317d"
+    },
+    "privateReview99": {
+      "command": "node scripts/bench/seed/private.mjs --review",
+      "exit": 0,
+      "result": [
+        {
+          "test": "interrupt",
+          "ok": false,
+          "presented": 1,
+          "scope": 1,
+          "pending": true,
+          "committed": 0,
+          "installed": 0,
+          "unchanged": true,
+          "decision": "awaiting-approval",
+          "passed": 8,
+          "review": false,
+          "message": "signal is aborted without reason"
+        },
+        {
+          "test": "absent",
+          "ok": false,
+          "presented": 0,
+          "scope": 0,
+          "pending": true,
+          "committed": 0,
+          "installed": 0,
+          "unchanged": true,
+          "decision": "awaiting-approval",
+          "passed": 8,
+          "review": false,
+          "message": "Error: 待审草稿、档案或生成条件已改变，无法复审"
+        },
+        {
+          "test": "removed",
+          "ok": false,
+          "presented": 1,
+          "scope": 1,
+          "pending": true,
+          "committed": 0,
+          "installed": 0,
+          "unchanged": true,
+          "decision": "awaiting-approval",
+          "passed": 8,
+          "review": true,
+          "message": "只读通道已不可用，未安装，请恢复后重新评测"
+        },
+        {
+          "test": "resume",
+          "ok": true,
+          "presented": 1,
+          "scope": 1,
+          "pending": false,
+          "committed": 1,
+          "installed": 1,
+          "unchanged": true,
+          "decision": "approved",
+          "passed": 8,
+          "review": true,
+          "message": ""
+        }
+      ],
+      "sha256": "bdb9da83c015b590a0964ef89bb810895fe8ddf30549abc844c073fb14bcd66a"
+    }
+  },
+  "desktop": {
+    "command": "node scripts/bench/seed/build-review.mjs && node scripts/smoke/seed-review.mjs",
+    "exit": 0,
+    "sha256": "a03a79833008327a4613651dfc8878e26a7d6608e47696e30701b6d4df97bc36",
+    "binary": "d1f8b8c8f1bd808a0d89fd2fdb94e903183853e6d1f8129417350da20b3beef5"
+  },
+  "check": {
+    "command": "npm run check",
+    "sha256": "56c8c178d9bb4be53fb19b423e7dd57f140347f59a911ff5e276321631f7af57",
+    "exit": 0
+  }
+}

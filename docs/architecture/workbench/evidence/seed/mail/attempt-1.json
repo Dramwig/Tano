@@ -1,0 +1,150 @@
+{
+  "modules": [
+    {
+      "id": "seed.shell",
+      "version": "1.0.0",
+      "domain": "trusted",
+      "origin": "factory",
+      "state": "active",
+      "privateView": false,
+      "canRollback": false
+    },
+    {
+      "id": "tano.models",
+      "version": "1.0.0",
+      "domain": "trusted",
+      "origin": "factory",
+      "state": "active",
+      "privateView": false,
+      "canRollback": false
+    },
+    {
+      "id": "seed.session",
+      "version": "1.0.0",
+      "domain": "trusted",
+      "origin": "factory",
+      "state": "active",
+      "privateView": false,
+      "canRollback": false
+    },
+    {
+      "id": "agent.suite",
+      "version": "1.4.1",
+      "domain": "sandboxed",
+      "origin": "factory",
+      "state": "active",
+      "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "privateView": false,
+      "canRollback": false
+    },
+    {
+      "id": "agent.chat",
+      "version": "1.0.1",
+      "domain": "sandboxed",
+      "origin": "factory",
+      "state": "active",
+      "digest": "c8ef5c4743384649ae0ce15274601bec88397d14940b81bc0320cd5b46bfd167",
+      "privateView": false,
+      "canRollback": false
+    }
+  ],
+  "lineage": [
+    {
+      "id": "local.mail",
+      "goal": "生成独立只读邮箱应用。按 imap.inbox.v1 协议列出收件箱邮件编号，打开用户指定的一封，展示正文并核对读取前后已读标记。不发送或修改邮件。先按宿主公开回放设计验收，不访问真实邮箱。",
+      "turnId": "164c742b-ae67-4aa9-907b-62d1f394b056",
+      "evaluator": "seed-autp/5",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "gpt-6.1-sol",
+      "plan": {
+        "id": "local.mail",
+        "profile": "imap.inbox.v1",
+        "steps": [
+          {
+            "action": "press",
+            "node": "list"
+          },
+          {
+            "label": "41、42",
+            "node": "numbers"
+          },
+          {
+            "action": "press",
+            "node": "open"
+          },
+          {
+            "label": "未改变未读状态",
+            "node": "unread"
+          },
+          {
+            "label": "Read only",
+            "node": "body"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "challengeDigest": "50dba9829c9065f53594223f987fce0ed90baeebea3c23f7d464a5fea9061d78",
+      "permissions": [
+        "{\"name\":\"net.readonly\",\"optional\":true,\"config\":{\"profile\":\"imap.inbox.v1\",\"host\":\"imap.qq.com\",\"port\":993,\"tls\":true}}",
+        "{\"name\":\"workbench.private-view\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/initial",
+      "digest": "f7170055cbf1dd30ea01d5294b38f13c88a0553fd536aaadc5078f9049804598",
+      "time": 1797566185762,
+      "candidate": [
+        {
+          "digest": "f7170055cbf1dd30ea01d5294b38f13c88a0553fd536aaadc5078f9049804598",
+          "total": 10,
+          "passed": 4,
+          "ms": 4109,
+          "ok": false
+        }
+      ],
+      "decision": "failed",
+      "committed": false
+    }
+  ],
+  "receipts": [
+    {
+      "turnId": "164c742b-ae67-4aa9-907b-62d1f394b056",
+      "startedAt": 1797566117981,
+      "agent": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "requests": 12,
+      "tools": [
+        "kernel_capabilities",
+        "kernel_create_module",
+        "kernel_write_module_file",
+        "kernel_stage",
+        "kernel_install",
+        "kernel_edit_module_file",
+        "kernel_stage",
+        "kernel_edit_module_file",
+        "kernel_edit_module_file",
+        "kernel_edit_module_file",
+        "kernel_stage"
+      ],
+      "inputTokens": 67555,
+      "outputTokens": 4094,
+      "completed": false,
+      "pendingUsage": false,
+      "model": "gpt-6.1-sol",
+      "planningUsage": {
+        "inputTokens": 574,
+        "outputTokens": 160
+      },
+      "elapsedMs": 139163
+    }
+  ]
+}

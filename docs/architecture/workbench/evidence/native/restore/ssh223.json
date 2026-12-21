@@ -1,0 +1,73 @@
+{
+  "snapshot": "c4bfeeb445bc7adb07673bc26337dcdd298b2c067da17efad40a301d85f9b099",
+  "base": "ae15595881ee407774c9ceb03a9c978082dbd98a",
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "scope": "Windows, loopback SSH + SFTP, temporary server root, test-only injected activation retirement. Not evidence of power loss, POSIX shell or interrupted server recovery.",
+  "command": "$env:CARGO_TARGET_DIR=(Resolve-Path 'apps/client/src-tauri/target').Path; $env:TANO_SECOND_VOLUME='D:\\'; cargo test --release --locked --features tauri/custom-protocol --manifest-path crates/tano-native/Cargo.toml --lib ssh::",
+  "targeted": [
+    {
+      "round": 219,
+      "passed": 27,
+      "hash": "2e4f446c4bf6f7ca0d769ebb0ddac96ba42648895b89fcba3eb5fb2da6da9397"
+    },
+    {
+      "round": 220,
+      "passed": 27,
+      "hash": "7925122c71ee2ba525d6ac1bb441bae8ee15c7dc6f8ec4c326fb4444005d1b1b"
+    },
+    {
+      "round": 221,
+      "passed": 27,
+      "hash": "3a34c178e3e9d32726f75ca4962cff1ac2588bf259bd2626679413abb1e2aca7"
+    }
+  ],
+  "previousRegression": {
+    "snapshot": "6c2ab1e4e2f2c804f71e615c7522314aaa40583c352ccf8ddf86f5fe1d9bfc8a",
+    "check": "1 failed | 4770 passed | 1 skipped. Plugin factory restart expected 2, observed 1.",
+    "nativePassedIgnored": [
+      318,
+      13
+    ],
+    "checkHash": "1a67e4fb7ad082d5224932b6beecb964e7c66039956885dfe2b0d3bbe0a09c7c",
+    "nativeHash": "f4cb353458d02f81eea9e6fdc17f55b457b55e2d0684a3dc982be5f920e81793",
+    "settingsRetest": "a49fc85bb8eba31146f7403a61bd2bc5579f714a1c903d4cd5949b8236a5a475"
+  },
+  "latest": {
+    "nativeTest": "ssh::tests::remote_workspace_storage_preserves_identities_dotfile_boundary_code_editing_trash_and_assets",
+    "checks": [
+      "temporary file has bytes at revocation",
+      "original content intact",
+      "no temporary file remains",
+      "late rename, mkdir, recursive delete, read, scan, list denied",
+      "watch sender dropped while handle retained",
+      "normal save and stale conflict preserved"
+    ],
+    "nativePassedIgnored": [
+      318,
+      13
+    ],
+    "nativeHash": "9a9c955b19cf5a455223736ef566d0a36b246a79eddab74aff7da40aed62e7d4",
+    "additionalOptIn": {
+      "cross223D": "ebe2aff6c04cd2457ce9e0ee669a01e15c461555198c675ca3723bf8defc5087",
+      "cross223E": "232aa0fc91a70a04d7ea0f4afc16af45cd011477d003300a52426a74cf25ec54",
+      "cross223F": "008df7c6834dd923819b16c73b0641939988ded1987d3d91f2f53b0d0d59a753",
+      "inbox223": "0a36ff924a1aeaa4aaa0b56bf219a58e425135f63556e2306fb344f669315d01"
+    },
+    "scope": "Three target volumes rerun separately. Inbox reserve, begin and recovery reopened at revisions 3, 5 and 6. No aggregate double counting.",
+    "check": {
+      "exit": 0,
+      "files": 623,
+      "passed": 4771,
+      "skipped": 1,
+      "productionBuild": true,
+      "sha256": "28a2e7e95b738a29c39474dd9113d91ed785a798bd1b597e0428ec5b7958e950"
+    },
+    "verification": {
+      "docs": 172,
+      "directories": 371,
+      "boundary": "0/0/0",
+      "gitDiffCheck": "ae15595",
+      "sha256": "de80c5a48c86cc2805c7193d461621f1744d6f3385a10f6c3f5fea2d6185fe0b"
+    }
+  }
+}

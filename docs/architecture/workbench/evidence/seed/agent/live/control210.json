@@ -1,0 +1,73 @@
+{
+  "snapshot": "f39ce4aa2f78104ea3a9322fcd569de647c457b16ad34e21e160755a3da27ec1",
+  "scope": "Fixture-only control flow, no evidence of model capability gain or real self-generation.",
+  "checks": [
+    {
+      "command": "node scripts/smoke/seed.mjs --agent",
+      "logSha256": "2b97bf627c122fcbd67bd0075b23faf35bba866cd2d17cee6700a4b9db9138d1",
+      "fixtureRequests": 28,
+      "events": [
+        {
+          "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "decision": "approved",
+          "committed": true,
+          "parent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        {
+          "digest": "69f3b39fefeaadf9362878e5b1c496db0f60793840345a964b3ee42d01fea28a",
+          "decision": "approved",
+          "committed": true,
+          "parent": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc"
+        }
+      ]
+    },
+    {
+      "command": "node scripts/smoke/seed.mjs --agent --resume-agent --first-failure --check-connection",
+      "logSha256": "f1d0ba0275e76e840c437a8a944d5bc25354b58db843dce7b5cdafaa375c46c0",
+      "fixtureRequests": 29,
+      "events": [
+        {
+          "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "decision": "approved",
+          "committed": true,
+          "parent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        {
+          "digest": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+          "decision": "approved",
+          "committed": true,
+          "parent": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc"
+        },
+        {
+          "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "decision": "rollback",
+          "committed": true,
+          "parent": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49"
+        }
+      ]
+    }
+  ],
+  "build": {
+    "command": "node scripts/bench/seed/build-review.mjs --snapshot",
+    "exeSha256": "ae4a07903440d7c9298bcd8cae4d2fc473c2ac1a602d10dad37a562ace6b6d6e"
+  },
+  "offline": {
+    "command": "node scripts/smoke/seed-review.mjs --snapshot=review-6PxPLJ --agent",
+    "observations": [
+      {
+        "browser": "Chromium",
+        "entry": "/assets/index-B5BB1iDU.js",
+        "cancelled": true,
+        "upstream": 0,
+        "steps": 5
+      },
+      {
+        "webviewOffline": true,
+        "entry": "/assets/index-B5BB1iDU.js",
+        "agent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "authorized": false,
+        "receipts": 0
+      }
+    ]
+  }
+}

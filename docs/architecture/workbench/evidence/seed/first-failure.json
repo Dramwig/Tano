@@ -1,0 +1,575 @@
+[
+  {
+    "scenario": "generation",
+    "requests": 33,
+    "events": [
+      {
+        "id": "agent.suite",
+        "goal": "升级自举工具链版本 1.4.2",
+        "turnId": "90260426-feef-40c8-991b-e0b5fe6617c4",
+        "evaluator": "seed-autp/4",
+        "generator": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "model": "fixture",
+        "plan": {
+          "id": "agent.suite",
+          "steps": [
+            {
+              "node": "contract",
+              "label": "pass"
+            },
+            {
+              "node": "source",
+              "label": "pass"
+            },
+            {
+              "node": "stage",
+              "label": "pass"
+            },
+            {
+              "node": "deny",
+              "label": "pass"
+            },
+            {
+              "node": "restore",
+              "label": "pass"
+            }
+          ]
+        },
+        "limits": {
+          "requests": 12,
+          "tokens": 240000,
+          "outputPerRequest": 8192,
+          "tools": 24,
+          "timeoutMs": 300000
+        },
+        "challengeDigest": "c73adf233d4a62fc7c82278b5892968efafe6f44c9d7fbdf2c517e92ebf1c500",
+        "permissions": [
+          "{\"name\":\"kernel.modules\"}"
+        ],
+        "profileRevision": "standalone/initial",
+        "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "parent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "time": 1797554502338,
+        "baseline": [
+          {
+            "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 1024
+          }
+        ],
+        "candidate": [
+          {
+            "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2052
+          }
+        ],
+        "decision": "approved",
+        "committed": true
+      },
+      {
+        "id": "agent.suite",
+        "goal": "升级自举工具链版本 1.4.3",
+        "turnId": "2f11e4f6-b65a-430c-9b61-9832d2066e38",
+        "evaluator": "seed-autp/4",
+        "generator": {
+          "version": "1.4.2",
+          "hash": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc"
+        },
+        "model": "fixture",
+        "plan": {
+          "id": "agent.suite",
+          "steps": [
+            {
+              "node": "contract",
+              "label": "pass"
+            },
+            {
+              "node": "source",
+              "label": "pass"
+            },
+            {
+              "node": "stage",
+              "label": "pass"
+            },
+            {
+              "node": "deny",
+              "label": "pass"
+            },
+            {
+              "node": "restore",
+              "label": "pass"
+            }
+          ]
+        },
+        "limits": {
+          "requests": 12,
+          "tokens": 240000,
+          "outputPerRequest": 8192,
+          "tools": 24,
+          "timeoutMs": 300000
+        },
+        "firstCallFallback": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "challengeDigest": "635c497dfbfae0364878beffa2565ee9de63283976af7a6dfb34662711f6d0e2",
+        "permissions": [
+          "{\"name\":\"kernel.modules\"}"
+        ],
+        "profileRevision": "standalone/c2afd008-9aae-4b96-a8da-2577b07ab91b",
+        "digest": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+        "parent": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "time": 1797554512255,
+        "baseline": [
+          {
+            "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2050
+          }
+        ],
+        "candidate": [
+          {
+            "digest": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2066
+          }
+        ],
+        "decision": "approved",
+        "committed": true
+      },
+      {
+        "id": "agent.suite",
+        "goal": "升级自举工具链版本 1.4.2",
+        "turnId": "90260426-feef-40c8-991b-e0b5fe6617c4",
+        "evaluator": "seed-autp/4",
+        "generator": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "model": "fixture",
+        "plan": {
+          "id": "agent.suite",
+          "steps": [
+            {
+              "node": "contract",
+              "label": "pass"
+            },
+            {
+              "node": "source",
+              "label": "pass"
+            },
+            {
+              "node": "stage",
+              "label": "pass"
+            },
+            {
+              "node": "deny",
+              "label": "pass"
+            },
+            {
+              "node": "restore",
+              "label": "pass"
+            }
+          ]
+        },
+        "limits": {
+          "requests": 12,
+          "tokens": 240000,
+          "outputPerRequest": 8192,
+          "tools": 24,
+          "timeoutMs": 300000
+        },
+        "challengeDigest": "c73adf233d4a62fc7c82278b5892968efafe6f44c9d7fbdf2c517e92ebf1c500",
+        "permissions": [
+          "{\"name\":\"kernel.modules\"}"
+        ],
+        "profileRevision": "standalone/05fdc489-161d-4346-8c3e-3ba76fef3a6c",
+        "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "parent": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+        "time": 1797554526711,
+        "candidate": [
+          {
+            "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2048
+          }
+        ],
+        "decision": "rollback",
+        "committed": true,
+        "reason": "首次调用失败，按安装审批恢复已验证父版本，不恢复授权"
+      }
+    ]
+  },
+  {
+    "scenario": "connection",
+    "requests": 32,
+    "events": [
+      {
+        "id": "agent.suite",
+        "goal": "升级自举工具链版本 1.4.2",
+        "turnId": "21f02747-f5ee-4745-b18a-49c3738ba0b5",
+        "evaluator": "seed-autp/4",
+        "generator": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "model": "fixture",
+        "plan": {
+          "id": "agent.suite",
+          "steps": [
+            {
+              "node": "contract",
+              "label": "pass"
+            },
+            {
+              "node": "source",
+              "label": "pass"
+            },
+            {
+              "node": "stage",
+              "label": "pass"
+            },
+            {
+              "node": "deny",
+              "label": "pass"
+            },
+            {
+              "node": "restore",
+              "label": "pass"
+            }
+          ]
+        },
+        "limits": {
+          "requests": 12,
+          "tokens": 240000,
+          "outputPerRequest": 8192,
+          "tools": 24,
+          "timeoutMs": 300000
+        },
+        "challengeDigest": "d7b61d11c170112f265adcf3fd812861dede064dcf4434909633e379148af968",
+        "permissions": [
+          "{\"name\":\"kernel.modules\"}"
+        ],
+        "profileRevision": "standalone/initial",
+        "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "parent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "time": 1797554502322,
+        "baseline": [
+          {
+            "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 1023
+          }
+        ],
+        "candidate": [
+          {
+            "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2041
+          }
+        ],
+        "decision": "approved",
+        "committed": true
+      },
+      {
+        "id": "agent.suite",
+        "goal": "升级自举工具链版本 1.4.3",
+        "turnId": "5664f507-5957-4802-a624-d70080548a08",
+        "evaluator": "seed-autp/4",
+        "generator": {
+          "version": "1.4.2",
+          "hash": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc"
+        },
+        "model": "fixture",
+        "plan": {
+          "id": "agent.suite",
+          "steps": [
+            {
+              "node": "contract",
+              "label": "pass"
+            },
+            {
+              "node": "source",
+              "label": "pass"
+            },
+            {
+              "node": "stage",
+              "label": "pass"
+            },
+            {
+              "node": "deny",
+              "label": "pass"
+            },
+            {
+              "node": "restore",
+              "label": "pass"
+            }
+          ]
+        },
+        "limits": {
+          "requests": 12,
+          "tokens": 240000,
+          "outputPerRequest": 8192,
+          "tools": 24,
+          "timeoutMs": 300000
+        },
+        "firstCallFallback": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "challengeDigest": "42eba6a3bc341427169fc05ff7de7c866ba2315a3b443e2a9c6eb62ac7ff52bd",
+        "permissions": [
+          "{\"name\":\"kernel.modules\"}"
+        ],
+        "profileRevision": "standalone/2f2d1a62-180a-4383-82a5-ec2674f735f5",
+        "digest": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+        "parent": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "time": 1797554512237,
+        "baseline": [
+          {
+            "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2056
+          }
+        ],
+        "candidate": [
+          {
+            "digest": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2053
+          }
+        ],
+        "decision": "approved",
+        "committed": true
+      },
+      {
+        "id": "agent.suite",
+        "goal": "升级自举工具链版本 1.4.2",
+        "turnId": "21f02747-f5ee-4745-b18a-49c3738ba0b5",
+        "evaluator": "seed-autp/4",
+        "generator": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "model": "fixture",
+        "plan": {
+          "id": "agent.suite",
+          "steps": [
+            {
+              "node": "contract",
+              "label": "pass"
+            },
+            {
+              "node": "source",
+              "label": "pass"
+            },
+            {
+              "node": "stage",
+              "label": "pass"
+            },
+            {
+              "node": "deny",
+              "label": "pass"
+            },
+            {
+              "node": "restore",
+              "label": "pass"
+            }
+          ]
+        },
+        "limits": {
+          "requests": 12,
+          "tokens": 240000,
+          "outputPerRequest": 8192,
+          "tools": 24,
+          "timeoutMs": 300000
+        },
+        "challengeDigest": "d7b61d11c170112f265adcf3fd812861dede064dcf4434909633e379148af968",
+        "permissions": [
+          "{\"name\":\"kernel.modules\"}"
+        ],
+        "profileRevision": "standalone/b4e66184-44de-45c0-8d04-d4a9bf57ce8a",
+        "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "parent": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+        "time": 1797554526695,
+        "candidate": [
+          {
+            "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2055
+          }
+        ],
+        "decision": "rollback",
+        "committed": true,
+        "reason": "首次调用失败，按安装审批恢复已验证父版本，不恢复授权"
+      }
+    ]
+  },
+  {
+    "scenario": "tampered",
+    "requests": 33,
+    "events": [
+      {
+        "id": "agent.suite",
+        "goal": "升级自举工具链版本 1.4.2",
+        "turnId": "28a7f909-48a3-4317-934e-f75031c90e4a",
+        "evaluator": "seed-autp/4",
+        "generator": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "model": "fixture",
+        "plan": {
+          "id": "agent.suite",
+          "steps": [
+            {
+              "node": "contract",
+              "label": "pass"
+            },
+            {
+              "node": "source",
+              "label": "pass"
+            },
+            {
+              "node": "stage",
+              "label": "pass"
+            },
+            {
+              "node": "deny",
+              "label": "pass"
+            },
+            {
+              "node": "restore",
+              "label": "pass"
+            }
+          ]
+        },
+        "limits": {
+          "requests": 12,
+          "tokens": 240000,
+          "outputPerRequest": 8192,
+          "tools": 24,
+          "timeoutMs": 300000
+        },
+        "challengeDigest": "a1edaa63010aa89b654306046f5c91890532016942ae9fa75bdccf5eb1d51b63",
+        "permissions": [
+          "{\"name\":\"kernel.modules\"}"
+        ],
+        "profileRevision": "standalone/initial",
+        "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "parent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "time": 1797554502855,
+        "baseline": [
+          {
+            "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 1025
+          }
+        ],
+        "candidate": [
+          {
+            "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2052
+          }
+        ],
+        "decision": "approved",
+        "committed": true
+      },
+      {
+        "id": "agent.suite",
+        "goal": "升级自举工具链版本 1.4.3",
+        "turnId": "3111f722-9e12-4468-ac4c-240673878666",
+        "evaluator": "seed-autp/4",
+        "generator": {
+          "version": "1.4.2",
+          "hash": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc"
+        },
+        "model": "fixture",
+        "plan": {
+          "id": "agent.suite",
+          "steps": [
+            {
+              "node": "contract",
+              "label": "pass"
+            },
+            {
+              "node": "source",
+              "label": "pass"
+            },
+            {
+              "node": "stage",
+              "label": "pass"
+            },
+            {
+              "node": "deny",
+              "label": "pass"
+            },
+            {
+              "node": "restore",
+              "label": "pass"
+            }
+          ]
+        },
+        "limits": {
+          "requests": 12,
+          "tokens": 240000,
+          "outputPerRequest": 8192,
+          "tools": 24,
+          "timeoutMs": 300000
+        },
+        "firstCallFallback": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "challengeDigest": "af9a40f1cf33d7045aa222e077e2877e7fc71e400fe3ad7f3c48b9b59689b095",
+        "permissions": [
+          "{\"name\":\"kernel.modules\"}"
+        ],
+        "profileRevision": "standalone/07086a52-ecd5-4977-9c98-6352267a1b04",
+        "digest": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+        "parent": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "time": 1797554512739,
+        "baseline": [
+          {
+            "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2049
+          }
+        ],
+        "candidate": [
+          {
+            "digest": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2061
+          }
+        ],
+        "decision": "approved",
+        "committed": true
+      }
+    ]
+  }
+]

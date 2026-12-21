@@ -1,0 +1,166 @@
+{
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "source": "7e37137c12bbbd10285aa5d57a6631710c3a3c1ad73716b752042bdbdb814fe7",
+  "desktopPaid": {
+    "model": "deepseek-flash",
+    "exe": "0e8719b7e39929e04744549ac13136ed08c77bbecb671aa0bdfc90e77621ff56",
+    "fixtureSources": {
+      "model_gateway/management.rs": "c40232099cc1e5dd6d823f141127adb8c150e8773d3557b9176ba8d6395022ea",
+      "model_gateway/server.rs": "efaf36c14a356efdaebab03c2037fb7c747e38c4a1a9d759c4b9a34282cd0143",
+      "models/mod.rs": "97732b9c1e16470b31c771f8a91f3fced1009723f268fcd5c7c76ab879ed2c48",
+      "models/local_dev.rs": "261b0bd51d316c81f72394566a712ca297ebe41f018669187071c4ab6a467aec",
+      "activation.rs": "0271565158b72518a1a907fbd192bce326e2b4f61e10872e10cdd5d9d4ca5da6"
+    },
+    "configReceipts": [
+      [
+        "f7dc33ca0ed9638735845f421696ee979c663d08bd6213ab9a20899d3d18fc0b",
+        "56785"
+      ],
+      [
+        "f7dc33ca0ed9638735845f421696ee979c663d08bd6213ab9a20899d3d18fc0b",
+        "56785"
+      ]
+    ],
+    "activeAfterSwitch": [
+      [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.attachments",
+        "tano.updates",
+        "tano.suggestions"
+      ],
+      [
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.updates"
+      ]
+    ],
+    "checks": [
+      "DeepSeek tool continuation verified added writing flashflash",
+      "DeepSeek tool continuation verified removed writing flashflashflashflash",
+      "released 56785",
+      "passed"
+    ],
+    "meterMicroCNY": [
+      {
+        "reserve": 1,
+        "ceiling": 6407552
+      },
+      {
+        "settled": 1,
+        "input": 278,
+        "output": 17,
+        "ceiling": 4299912
+      },
+      {
+        "reserve": 2,
+        "ceiling": 6409912
+      },
+      {
+        "settled": 2,
+        "input": 79,
+        "output": 24,
+        "ceiling": 4300736
+      },
+      {
+        "reserve": 3,
+        "ceiling": 6410736
+      },
+      {
+        "settled": 3,
+        "input": 278,
+        "output": 17,
+        "ceiling": 4303096
+      },
+      {
+        "reserve": 4,
+        "ceiling": 6413096
+      },
+      {
+        "settled": 4,
+        "input": 76,
+        "output": 21,
+        "ceiling": 4303872
+      }
+    ],
+    "priorCeiling": 4297552,
+    "newInput": 711,
+    "newOutput": 79,
+    "ceiling": 4303872,
+    "actualInvoice": null
+  },
+  "workspace": {
+    "exe": "25582c9fba367ad8f04ba3502a379d6110fc09209b8ec31e1fecd62d55410ac9",
+    "bundle": "a8a40a84eb731df1f549015de3c979d6327dedb4eaa3b113a9d0f3b6616ffd40",
+    "active": [
+      [
+        "tano.workspace",
+        "tano.models",
+        "tano.agent-gateway",
+        "tano.plugins",
+        "tano.updates"
+      ]
+    ],
+    "calls": [
+      "tano_gateway_capabilities ok",
+      "tano_live_status ok",
+      "tano_query_files ok",
+      "tano_read_file ok",
+      "tano_propose_changes ok",
+      "tano_get_operation ok",
+      "tano_write_document ok",
+      "tano_write_document rejected",
+      "tano_read_file ok",
+      "tano_live_status ok"
+    ]
+  },
+  "desktopLoopback": {
+    "exe": "25582c9fba367ad8f04ba3502a379d6110fc09209b8ec31e1fecd62d55410ac9",
+    "active": [
+      [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.attachments",
+        "tano.updates",
+        "tano.suggestions"
+      ],
+      [
+        "tano.models",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.plugins",
+        "tano.updates"
+      ]
+    ],
+    "checks": [
+      "Controlled tool continuation verified added writing aa",
+      "Controlled tool continuation verified removed writing aabb",
+      "released 61553",
+      "passed"
+    ]
+  },
+  "logs": {
+    "frontend144.log": "40008eeb6cd8347dc613e66b3f266cc3c3f4e7580af12561a4d77c8c0767fb55",
+    "build144.log": "257b92d9bb3bbe4fcb36d4a77ffdd8351554e12703b81bcfafffd0ca3fc63c0b",
+    "build144b.log": "ef49024207e1909acb16e8af876a5662516aa80e4e3d839820ec0745ebd87823",
+    "build144c.log": "4f18352d8ec3767b0d4b8793190b64724fb023fd9275f285730f4d3e40a4d327",
+    "live144.log": "f73a9027dee583341e018058b1879f7140fcc96199c0e4cac392b999419f5cad",
+    "flash-a5-144.jsonl": "b9656011a1dbe7e5d10efff7e8e7548a9c9827ddb6dd0023858dae001f21e9ab",
+    "mcp145.log": "d8727d7e80239e7a8a011979cbe13be6be4157f1c731e82898cecef18898fa74",
+    "build145.log": "a81cf8dc507d8e1d7425026ae8e3b7b62a46cf65fd976f0d09862894558045a7",
+    "agent145.log": "ecd5433abf4e7f6529c1f9115bfa5759a19de34aae0b9badfd6e78dfbcdda84c",
+    "controlled145.log": "c57636797b3cb2249d6e9132942c948e352303bf18c6e09c15ed7e0af0234e67"
+  }
+}

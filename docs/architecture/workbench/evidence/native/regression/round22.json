@@ -1,0 +1,55 @@
+{
+  "regression22": {
+    "command": "npm run check",
+    "exit": 0,
+    "localLogSha256": "93184ab64a5efc57c6f5aede42db99142cddfe05d28ebba944e261cea6b35c0a",
+    "summary": [
+      "Test Files  609 passed (609)",
+      "Tests  4549 passed | 1 skipped (4550)",
+      "Documentation links checked: 171 Markdown files, no missing targets.",
+      "Pinned distro digests verified.",
+      "L2 domain ratchet: 0 files, 0 edges, 0 directed domain pairs.",
+      "Directory structure verified: 360 directories checked (default max 15 non-test files, 0 ratcheted).",
+      "Appearance axis check passed (8 axis modules verified)."
+    ]
+  },
+  "native22b": {
+    "command": "cargo test --release --locked --features tauri/custom-protocol,execution,model-gateway,terminal,browser --manifest-path crates/tano-native/Cargo.toml --lib",
+    "exit": 0,
+    "localLogSha256": "4b4067fa9d5d13aac4f02ddba5554a55e4d9f968b5404c2d331ccbb94a48160a",
+    "summary": [
+      "test browser::tests::retirement_rejects_late_child_without_replacing_a_new_session ... ok",
+      "test browser::tests::sanitizes_webview_labels ... ok",
+      "test browser::tests::validates_and_normalizes_browser_urls ... ok",
+      "test terminal::tests::resolves_default_shell_and_cwd ... ok",
+      "test terminal::tests::retirement_during_pty_setup_prevents_spawn ... ok",
+      "test terminal::tests::retirement_stops_live_terminals_and_refuses_old_ids ... ok",
+      "test terminal::tests::spawns_writes_resizes_and_kills_pty_session ... ok",
+      "test result: ok. 300 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 16.90s"
+    ]
+  },
+  "native23b": {
+    "command": "cargo test --release --locked --features tauri/custom-protocol,execution,model-gateway,terminal,browser --manifest-path crates/tano-native/Cargo.toml --lib",
+    "exit": 0,
+    "localLogSha256": "2a3997c4536476942036632b37000dc5197611fb969191c82fdd3506cea5f0ff",
+    "summary": [
+      "test browser::tests::retirement_rejects_late_child_without_replacing_a_new_session ... ok",
+      "test browser::tests::sanitizes_webview_labels ... ok",
+      "test browser::tests::validates_and_normalizes_browser_urls ... ok",
+      "test terminal::tests::resolves_default_shell_and_cwd ... ok",
+      "test terminal::tests::retirement_during_pty_setup_prevents_spawn ... ok",
+      "test terminal::tests::retirement_stops_live_terminals_and_refuses_old_ids ... ok",
+      "test terminal::tests::spawns_writes_resizes_and_kills_pty_session ... ok",
+      "test result: ok. 300 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 16.96s"
+    ]
+  },
+  "supplement23": {
+    "command": "npx vitest run packages/distro-docs/src/browser packages/distro-docs/src/terminal packages/workbench/src/seed apps/client/src/distro/seed-profiles.test.ts packages/workbench/src/tabs/components/NewTabPicker.test.ts packages/workbench/src/i18n scripts/check/i18n-audit.test.mjs --maxWorkers=3",
+    "exit": 0,
+    "localLogSha256": "38c7605df60523cc3a8540fbfbf542a6e9ea2d6106640e1452a56f9622c9ab4b",
+    "summary": [
+      "Test Files  19 passed (19)",
+      "Tests  103 passed (103)"
+    ]
+  }
+}

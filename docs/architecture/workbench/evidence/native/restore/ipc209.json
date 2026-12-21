@@ -1,0 +1,140 @@
+{
+  "sourceSnapshot": "e24f5da8418fc4dc464bcefe8e8fd8d8257193c09edd2bd848b67d964ac5b0b8",
+  "scope": "Independent Windows WebView2 fixture. Dropped renderer callbacks, not a network interruption. No permission to run a process.",
+  "runs": [
+    {
+      "command": "cargo test --release --locked --features tauri/custom-protocol,dev-execution --manifest-path apps/client/src-tauri/Cargo.toml --test activation_smoke desktop_activation_and_revocation -- --ignored --nocapture",
+      "logSha256": "abedb81af8a230b99a12b2dcb6029cbfc7d3d28f81b70f5dc79f43da93a65b39",
+      "result": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.90s",
+      "coverage": {
+        "executionLoss": {
+          "dropped": [
+            "duplicate",
+            "accepted"
+          ],
+          "duplicateControl": true,
+          "replies": 0,
+          "mismatches": 8,
+          "retired": 3
+        },
+        "leases": 16,
+        "retired": 197,
+        "disabled": 9,
+        "crossGroup": 2955,
+        "replaced": 188,
+        "previous": 15,
+        "product": 223,
+        "independent": [
+          "host_capabilities",
+          "runtime_platform",
+          "tab_drag_release",
+          "open_external_url",
+          "document_print_printers",
+          "document_print_preview",
+          "document_print_submit",
+          "main_webview_heartbeat",
+          "open_devtools",
+          "window_list_descriptors",
+          "window_capture_snapshot",
+          "window_set_minimize_to_tray",
+          "window_hide_to_tray",
+          "host_claim_activation",
+          "host_release_activation",
+          "host_renew_activation",
+          "host_profile_store",
+          "models_authorize",
+          "models_forget",
+          "models_cancel",
+          "models_complete"
+        ],
+        "productOnly": [
+          "startup_ready",
+          "shell_take_workspace",
+          "standalone_read",
+          "standalone_write",
+          "standalone_copy"
+        ],
+        "owners": {
+          "tano.execution": 6,
+          "tano.models": 4,
+          "tano.updates": 4,
+          "tano.workspace": 36,
+          "tano.plugins": 10,
+          "tano.import": 6,
+          "tano.ssh": 20,
+          "tano.git": 2,
+          "tano.plans": 14,
+          "tano.terminal": 5,
+          "tano.browser": 7,
+          "tano.agent-harness": 32,
+          "tano.models-extensions": 12,
+          "tano.mail": 25,
+          "tano.agent-gateway": 5,
+          "tano.model-gateway": 9
+        }
+      }
+    },
+    {
+      "command": "cargo test --release --locked --features tauri/custom-protocol --manifest-path apps/client/src-tauri/Cargo.toml --test activation_smoke desktop_activation_and_revocation -- --ignored --nocapture",
+      "logSha256": "4bb9b260ad28fefb36196a4589b7420c8cfa718a7f0fc36bc14a3a5ce4d88b90",
+      "result": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.26s",
+      "coverage": {
+        "executionLoss": null,
+        "leases": 15,
+        "retired": 191,
+        "disabled": 9,
+        "crossGroup": 2674,
+        "replaced": 182,
+        "previous": 14,
+        "product": 217,
+        "independent": [
+          "host_capabilities",
+          "runtime_platform",
+          "tab_drag_release",
+          "open_external_url",
+          "document_print_printers",
+          "document_print_preview",
+          "document_print_submit",
+          "main_webview_heartbeat",
+          "open_devtools",
+          "window_list_descriptors",
+          "window_capture_snapshot",
+          "window_set_minimize_to_tray",
+          "window_hide_to_tray",
+          "host_claim_activation",
+          "host_release_activation",
+          "host_renew_activation",
+          "host_profile_store",
+          "models_authorize",
+          "models_forget",
+          "models_cancel",
+          "models_complete"
+        ],
+        "productOnly": [
+          "startup_ready",
+          "shell_take_workspace",
+          "standalone_read",
+          "standalone_write",
+          "standalone_copy"
+        ],
+        "owners": {
+          "tano.models": 4,
+          "tano.updates": 4,
+          "tano.workspace": 36,
+          "tano.plugins": 10,
+          "tano.import": 6,
+          "tano.ssh": 20,
+          "tano.git": 2,
+          "tano.plans": 14,
+          "tano.terminal": 5,
+          "tano.browser": 7,
+          "tano.agent-harness": 32,
+          "tano.models-extensions": 12,
+          "tano.mail": 25,
+          "tano.agent-gateway": 5,
+          "tano.model-gateway": 9
+        }
+      }
+    }
+  ]
+}

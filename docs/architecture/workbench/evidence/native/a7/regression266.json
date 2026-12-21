@@ -1,0 +1,19 @@
+{
+  "source": "f4db285baf9366ff46799cb49d5a7efb13f8b362783f94192e883701024fa163",
+  "command": "npm run check",
+  "exit": 0,
+  "summary": [
+    "Test Files  624 passed (624)",
+    "Tests  4799 passed | 1 skipped (4800)",
+    "Documentation links checked: 172 Markdown files, no missing targets.",
+    "L2 domain ratchet: 0 files, 0 edges, 0 directed domain pairs.",
+    "Directory structure verified: 372 directories checked (default max 15 non-test files, 0 ratcheted).",
+    "Appearance axis check passed (8 axis modules verified)."
+  ],
+  "failedFirst": "Missing locale entry for the import error, 4798 passed, 1 failed, 1 skipped",
+  "logs": {
+    "check265": "99b1837f9bacc9e72487e4b1ff41b74f29fe49e136b50221d1cfe644ce725c84",
+    "locale266": "346e9165ac8a74346573e96fe725f7bbbca2fefdf7f44e517977c901d90f4f93",
+    "check266": "b07136b9ce5a60468f7f94f4d94f3a15a5065c5c7dea4c3120bb329d716c0b3a"
+  }
+}

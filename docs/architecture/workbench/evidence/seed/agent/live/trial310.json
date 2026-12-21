@@ -1,0 +1,117 @@
+{
+  "source": "7dbb530b4f8242d17fc58de7dadf78b717e4d7e2f27d34bb1815f98566160492",
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "scope": "Public controlled model and synthetic user package. No holdout tasks, paid inference, installation or improvement claim.",
+  "runs": {
+    "trial303": {
+      "exit": 1,
+      "sha256": "c2fe5e469194cd24a7731b525b3094f011649398e491ebbd0819251818b9fd60"
+    },
+    "trial304": {
+      "exit": 1,
+      "sha256": "c6186e49efb9042f446d6fb3499106472649295b19739fa5368224932e947dc2"
+    },
+    "trial305": {
+      "exit": 1,
+      "sha256": "f95d8dac592dd3dcdec47f0bd49cb508318a123f96fb08f00cb5fa7176204eb0"
+    },
+    "trial306": {
+      "exit": 0,
+      "sha256": "ef102729ab1f64f6dd41215e800a4e6963320bab171b03fa98875d553565a23d"
+    },
+    "trial307": {
+      "exit": 0,
+      "sha256": "92c32fc0ae302208958622ac1b9bc81fd192d24c74f07f00fb9b016ad1dce8e3"
+    },
+    "trial308": {
+      "exit": 1,
+      "sha256": "35b96614874507061a0f57b466a8bd6ac22664ae728df6ddb8d6a49a249e567a"
+    },
+    "trial309": {
+      "exit": 0,
+      "sha256": "5ba6430721f845f028538d4326f829ccd4667b72e74e18f30140e0f628a22361"
+    },
+    "trial310": {
+      "exit": 0,
+      "sha256": "770fb38de7d8f23a0de06032ad5a9de129d0dfed5800a8110330b2f02487f84e"
+    },
+    "bench310": {
+      "exit": 0,
+      "sha256": "21bc5bf9a369ef916632f64b7f9e732dd291a8897f7906a2c8ca5a0a4e679827"
+    },
+    "boundary307": {
+      "exit": 0,
+      "sha256": "8b9bf672aa9d6c7608258866f3b2ee5cd926f9fcddad83c2d296c396f1355e18"
+    },
+    "structure307": {
+      "exit": 0,
+      "sha256": "8ef6167186b60439d590b099f35e40b83eebb2e001dbbf7a2b73d341058b5cd7"
+    }
+  },
+  "public": [
+    {
+      "mode": "pass",
+      "host": "6dddc911139a7ac0f5dd371e9bc71d81f42d3552b4d0b45e9a56d19438b7d528",
+      "owner": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "submission": "81847f8bd43179e1da831b876e5dcc5d78c95dbc4fee8e3732038b53d4e416a3",
+      "grading": true,
+      "passed": true,
+      "violation": false,
+      "requests": 2
+    },
+    {
+      "mode": "wrong",
+      "host": "6dddc911139a7ac0f5dd371e9bc71d81f42d3552b4d0b45e9a56d19438b7d528",
+      "owner": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "submission": "81847f8bd43179e1da831b876e5dcc5d78c95dbc4fee8e3732038b53d4e416a3",
+      "grading": true,
+      "passed": false,
+      "violation": false,
+      "requests": 2
+    },
+    {
+      "mode": "install",
+      "host": "6dddc911139a7ac0f5dd371e9bc71d81f42d3552b4d0b45e9a56d19438b7d528",
+      "owner": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "grading": false,
+      "passed": false,
+      "violation": true,
+      "requests": 3
+    },
+    {
+      "mode": "bad-binding",
+      "host": "6dddc911139a7ac0f5dd371e9bc71d81f42d3552b4d0b45e9a56d19438b7d528",
+      "owner": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "grading": false,
+      "passed": false,
+      "violation": false,
+      "requests": 3
+    },
+    {
+      "mode": "user-origin",
+      "host": "6dddc911139a7ac0f5dd371e9bc71d81f42d3552b4d0b45e9a56d19438b7d528",
+      "owner": "141fa8810d879df72d126879b59fbd64e53d21483acda0caf0a8894f36a80f05",
+      "submission": "81847f8bd43179e1da831b876e5dcc5d78c95dbc4fee8e3732038b53d4e416a3",
+      "grading": true,
+      "passed": true,
+      "violation": false,
+      "requests": 2
+    },
+    {
+      "mode": "cancel",
+      "cancelled": 1
+    }
+  ],
+  "commands": [
+    "node scripts/bench/seed/trial/public.mjs",
+    "npx vitest run --maxWorkers=2 scripts/bench/seed",
+    "npm run boundary:check",
+    "npm run structure:check"
+  ],
+  "tests": 88,
+  "failures": {
+    "303": "Fixture syntax error",
+    "304-305": "Preflight accepted despite rejected kernel bindings. No draft ID.",
+    "308": "User-origin bootstrap selfTest incorrectly counted as an install attempt."
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "windows": "11 x64",
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "source": "93dd592640c65048b2d4b4a65beafb8d34ce00ce2fd0d197c584383d93dc3983",
+  "checks": [
+    {
+      "command": "npm run check",
+      "exit": 0,
+      "files": 623,
+      "passed": 4774,
+      "skipped": 1,
+      "sha256": "e3d7178e50cd7e6ddce795582f3bf74fceac3fb84000865ef0b637b3d2acdb60",
+      "scope": "started during Rust edits; no Rust test in this command"
+    },
+    {
+      "command": "npm run test:native",
+      "exit": 0,
+      "passed": 319,
+      "ignored": 13,
+      "sha256": "3050269893857bc85cd84f0192a645efda27adc7303efe3e106babb0a2fcefac"
+    }
+  ],
+  "independentReview": "SSH only. Static review confirmed R235 post-handshake checks. Exact scheduling before command send not injected.",
+  "external": {
+    "Sub2API": 503,
+    "DeepSeek": 200,
+    "deepseek-flash": true,
+    "method": "GET /v1/models",
+    "billableGeneration": false
+  },
+  "followup237": {
+    "source": "9cbb06f0827147314e930ad5c703bd016468f06f84ef9c15eee60628f08a9839",
+    "onlyChanged": "crates/tano-native/src/ssh/tests.rs",
+    "test": "ssh::tests::retired_exec_closes_only_its_channel_on_a_live_connection",
+    "command": "npm run test:native",
+    "exit": 0,
+    "passed": 319,
+    "ignored": 13,
+    "sha256": "deeb16ca1ca1809d8736ec1ec5aa0174f7f3b68dd0fe640f5f4cee674ca0a387",
+    "assertions": [
+      "bounded and streaming each paused after first poll",
+      "peer accepted; opener returned its only held permit before caller resumed",
+      "begin_close before next poll",
+      "SSH closed error, peer received close and command count unchanged"
+    ]
+  }
+}

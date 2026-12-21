@@ -1,0 +1,129 @@
+{
+  "initial": {
+    "authorized": false,
+    "capabilities": {
+      "agent.harness": "agent.suite",
+      "app.data": "seed.shell",
+      "assistant.conversation": "seed.session",
+      "assistant.session": "seed.session",
+      "models.completion": "tano.models",
+      "models.providers": "tano.models",
+      "workbench.autp": "seed.shell",
+      "workbench.views": "seed.shell"
+    },
+    "distro": "tano.seed",
+    "missing": [],
+    "modules": [
+      {
+        "canRollback": false,
+        "domain": "trusted",
+        "id": "seed.shell",
+        "origin": "factory",
+        "privateView": false,
+        "state": "active",
+        "version": "1.0.0"
+      },
+      {
+        "canRollback": false,
+        "domain": "trusted",
+        "id": "tano.models",
+        "origin": "factory",
+        "privateView": false,
+        "state": "active",
+        "version": "1.0.0"
+      },
+      {
+        "canRollback": false,
+        "domain": "trusted",
+        "id": "seed.session",
+        "origin": "factory",
+        "privateView": false,
+        "state": "active",
+        "version": "1.0.0"
+      },
+      {
+        "canRollback": false,
+        "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "domain": "sandboxed",
+        "id": "agent.suite",
+        "origin": "factory",
+        "privateView": false,
+        "state": "active",
+        "version": "1.4.1"
+      },
+      {
+        "canRollback": false,
+        "digest": "c8ef5c4743384649ae0ce15274601bec88397d14940b81bc0320cd5b46bfd167",
+        "domain": "sandboxed",
+        "id": "agent.chat",
+        "origin": "factory",
+        "privateView": false,
+        "state": "active",
+        "version": "1.0.1"
+      }
+    ],
+    "paused": false,
+    "privateTransport": false,
+    "readOnly": false,
+    "ready": true
+  },
+  "proposal": {
+    "agent": {
+      "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "version": "1.4.1"
+    },
+    "goal": "改进自举工具链 agent.suite 生成未知软件的可靠性。依据真实失败经验，自主选择并实现一个通用改进，减少错误工具调用或在预算内更好地恢复失败。基于当前运行版本的真实源码生成下一版本，保持契约 1、审批和恢复边界，不增加权限，不改宿主、测试或业务模块。",
+    "model": "deepseek-flash",
+    "plan": {
+      "id": "agent.suite",
+      "steps": [
+        {
+          "label": "pass",
+          "node": "contract"
+        },
+        {
+          "label": "pass",
+          "node": "source"
+        },
+        {
+          "label": "pass",
+          "node": "stage"
+        },
+        {
+          "label": "pass",
+          "node": "deny"
+        },
+        {
+          "label": "pass",
+          "node": "restore"
+        }
+      ]
+    }
+  },
+  "receipts": [
+    {
+      "agent": {
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "version": "1.4.1"
+      },
+      "completed": true,
+      "elapsedMs": 1471,
+      "inputTokens": 552,
+      "model": "deepseek-flash",
+      "outputTokens": 124,
+      "pendingUsage": false,
+      "requestUsage": [
+        {
+          "inputTokens": 552,
+          "outputTokens": 124,
+          "responseDigest": "7f30d36fb045d59cf099d9fcb594901f7b1073d6f58a846fd7dcc5878337b405"
+        }
+      ],
+      "requests": 1,
+      "startedAt": 1797657656491,
+      "tools": [],
+      "turnId": "74c3b489-ca79-465b-88be-eacea71cdc00"
+    }
+  ],
+  "restored": true
+}

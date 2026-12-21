@@ -1,0 +1,41 @@
+{
+  "snapshot": "a2c77b521e7c05926e94ba303a9b793effa453aa6c2150d718a8485658e16f28",
+  "command": "$env:TANO_LOCAL_SEED_DEV='tano-seed-review';cargo test --release --locked --manifest-path crates/tano-native/Cargo.toml --no-default-features --features tauri/custom-protocol,models,readonly-transport --lib models::",
+  "nativeLog": "78a46790da087e2b617b6971073275324a55271e5064b0bab2dab9fb649973c4",
+  "results": [
+    "test models::review_budget::tests::refusal_precedes_network_on_damaged_or_insufficient_journal ... ok",
+    "test models::review_budget::tests::unsupported_requests_never_acquire_a_reservation ... ok",
+    "test models::review_budget::tests::rejects_whole_row_rollback_policy_changes_and_locked_replacement ... ok",
+    "test models::review_budget::tests::lock_survives_concurrent_open_and_process_exit_keeps_hold ... ok",
+    "test models::review_budget::tests::settlement_preserves_prior_and_never_stores_content ... ok",
+    "test models::review_budget::tests::lock_survives_concurrent_open_and_process_exit_keeps_hold ... ok",
+    "test models::review_budget::tests::cancellation_and_malformed_usage_keep_full_reservation ... ok",
+    "test result: ok. 11 passed; 0 failed; 2 ignored; 0 measured; 15 filtered out; finished in 0.11s"
+  ],
+  "initialization": {
+    "event": "Open",
+    "cap": 10000000,
+    "prior": 6673152
+  },
+  "initialHash": "eefe12c3dc8b21e5d5244014e3cf4f8c3018f3b7f9881d0407806743f982f17d",
+  "build": "node scripts/bench/seed/build-review.mjs --snapshot",
+  "binaryHash": "730999b417dfa52d382dd43ce6f81ec2d0b9126448393574188bb1e8708fc68a",
+  "smoke": "node scripts/smoke/seed-review.mjs --snapshot=review-ziZ2TS --agent",
+  "offline": [
+    {
+      "browser": "Chromium",
+      "entry": "/assets/index-B5BB1iDU.js",
+      "cancelled": true,
+      "upstream": 0,
+      "steps": 5
+    },
+    {
+      "webviewOffline": true,
+      "entry": "/assets/index-B5BB1iDU.js",
+      "agent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "authorized": false,
+      "receipts": 0
+    }
+  ],
+  "scope": "Windows local seed review only. No invoice or real inference from tests."
+}
