@@ -566,8 +566,72 @@ if (fs.existsSync(workbenchSrcDir)) {
   }
 }
 
+// 9. Rust tano-native trusted primitives must not import business domain modules (Wave 4 / ADR 0006).
+const nativeSrcDir = path.join(root, 'crates/tano-native/src');
+if (fs.existsSync(nativeSrcDir)) {
+  const nativePrimitivePaths = [
+    'storage',
+    'execution',
+    'terminal',
+    'browser',
+    'readonly',
+    'profiles',
+    'plugins',
+    'models',
+    'activation.rs',
+    'process_tree.rs',
+    'temporary.rs',
+    'error.rs',
+    'workspace/identity.rs',
+    'workspace/identity_manifest.rs',
+    'workspace/lock.rs',
+  ];
+  const nativeDomainRe = /\bcrate::(mail|plans|ssh|assistant|import|model_gateway|live_bridge|readonly_imap)\b/g;
+  // Only-shrink allowlist for the two remaining SSH storage/plugin bridge hooks.
+  const nativePrimitiveDomainRatchet = new Map([
+    ['storage/session.rs', new Set(['ssh'])],
+    ['plugins/native.rs', new Set(['ssh'])],
+  ]);
+  const seenNativeRatchet = new Set();
+
+  for (const rel of nativePrimitivePaths) {
+    const full = path.join(nativeSrcDir, rel);
+    if (!fs.existsSync(full)) continue;
+    const files = fs.statSync(full).isDirectory() ? walk(full) : [full];
+    for (const f of files) {
+      if (!f.endsWith('.rs') || f.endsWith('_tests.rs') || path.basename(f) === 'tests.rs' || f.replaceAll('\\', '/').includes('/tests/')) {
+        continue;
+      }
+      const sourceRel = path.relative(nativeSrcDir, f).replaceAll('\\', '/');
+      const raw = fs.readFileSync(f, 'utf8');
+      const testIdx = raw.indexOf('#[cfg(test)]');
+      const nonTest = testIdx === -1 ? raw : raw.slice(0, testIdx);
+      const allowed = nativePrimitiveDomainRatchet.get(sourceRel) ?? new Set();
+      for (const match of nonTest.matchAll(nativeDomainRe)) {
+        const domain = match[1];
+        if (allowed.has(domain)) {
+          seenNativeRatchet.add(`${sourceRel} -> ${domain}`);
+        } else {
+          failures.push(
+            `crates/tano-native/src/${sourceRel}: trusted primitive must not import business domain crate::${domain}`,
+          );
+        }
+      }
+    }
+  }
+  for (const [sourceRel, domains] of nativePrimitiveDomainRatchet) {
+    for (const domain of domains) {
+      if (!seenNativeRatchet.has(`${sourceRel} -> ${domain}`)) {
+        failures.push(
+          `scripts/check/check-boundaries.mjs: stale nativePrimitiveDomainRatchet entry (${sourceRel} -> ${domain}); remove it`,
+        );
+      }
+    }
+  }
+}
+
 if (failures.length) throw new Error([...new Set(failures)].join('\n'));
 const pairs = [...l2Edges].flatMap(([file, targets]) => [...targets].map(target => `${file.split('/')[0]} -> ${target}`));
 console.log(`L2 domain ratchet: ${l2Edges.size} files, ${pairs.length} edges, ${new Set(pairs).size} directed domain pairs.`);
 console.log(`ADR 0006 T1 trusted host: ${substrate.t1.hits.length} business-term hits (${substrate.t1.fileCount} files / ${substrate.t1.totalLoc} LOC).`);
-console.log('Public, DAG, zero-dependency kernel, explicit-exports, phantom-dependency, store-acyclic, shell-isolation, plugin-sandbox-unification, l1-layer-isolation, l2-domain-isolation, trusted-host-t1, replaceable-shell-s1, and protocol-barrel boundaries verified.');
+console.log('Public, DAG, zero-dependency kernel, explicit-exports, phantom-dependency, store-acyclic, shell-isolation, plugin-sandbox-unification, l1-layer-isolation, l2-domain-isolation, trusted-host-t1, replaceable-shell-s1, native-primitive-isolation, and protocol-barrel boundaries verified.');
