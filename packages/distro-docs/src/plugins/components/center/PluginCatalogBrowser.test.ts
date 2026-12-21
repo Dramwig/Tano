@@ -7,7 +7,7 @@ import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { createWorkspacePluginsState } from '../../runtime/workspace-plugins-state';
-import type { PluginCatalogProvider } from '@tano.page/workbench/plugins/catalog/catalog';
+import type { PluginCatalogProvider } from '@tano.page/workbench/plugins/catalog';
 import PluginCatalogBrowser from './PluginCatalogBrowser.vue';
 
 let app: App, root: HTMLElement, store: ReturnType<typeof useWorkspaceStore>;

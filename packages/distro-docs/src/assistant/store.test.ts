@@ -1293,6 +1293,6 @@ describe('assistant session coordination', () => {
 });
 
 beforeAll(async () => {
-  const { uiLocales } = await import('@tano.page/workbench/i18n/locale');
+  const { uiLocales } = await import('@tano.page/workbench/locale');
   await Promise.all(uiLocales.map(preloadUiLocale));
 });

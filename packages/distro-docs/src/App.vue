@@ -4,7 +4,7 @@ import { PanelLeftOpen } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import { mobile } from '@tano.page/workbench/platform/platform';
 import AppMenu from '@tano.page/workbench/shell/components/AppMenu.vue';
-import AppTooltip from '@tano.page/workbench/shell/components/AppTooltip.vue';
+import AppTooltip from '@tano.page/workbench/app-tooltip';
 import WorkbenchContextMenus from '@tano.page/workbench/shell/components/WorkbenchContextMenus.vue';
 import WorkbenchModals from '@tano.page/workbench/shell/components/WorkbenchModals.vue';
 import WorkbenchPanes from '@tano.page/workbench/shell/components/WorkbenchPanes.vue';

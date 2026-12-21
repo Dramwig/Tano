@@ -2,16 +2,9 @@ import { blockTypes, commandEnabled, inlineTypes, insertionCommands, wrappingCom
 import type { EditorSelectionContext } from '@tano.page/editor/selection-context';
 import type { DocumentFeatures } from '@tano.page/editor/runtime';
 import { t } from '../../../i18n/i18n';
+import type { WorkbenchCommand } from '../../../shell/contracts/commands';
 
-export interface WorkbenchCommand {
-  id: string;
-  label: string;
-  category?: string;
-  keywords?: string;
-  shortcut?: string | readonly string[] | null;
-  available?: boolean;
-  run: () => unknown;
-}
+export type { WorkbenchCommand };
 
 export function matchesCommand(command: { id: string; label: string; source?: string; keywords?: string; available?: boolean }, query: string) {
   if (command.available === false) return false;
