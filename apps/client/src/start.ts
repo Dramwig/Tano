@@ -10,7 +10,7 @@ import { HttpPluginCatalog } from '@tano.page/workbench/plugins/catalog';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { startDocumentPrintWindow } from '@tano.page/distro-docs/print-window';
 import { showWatchdogRecovery, startMainWebviewHeartbeat } from './distro/watchdog';
-import { featureChannel, isFeatureEnabled } from '@tano.page/workbench/features';
+import { isFeatureEnabled } from '@tano.page/workbench/features';
 
 export async function start(signal?: AbortSignal) {
   await initializeUiLocale();
@@ -28,7 +28,7 @@ export async function start(signal?: AbortSignal) {
   const eligible = !mobile && (!native || windowLabel === 'main') && !watchdogRecovery &&
     !/^\/(?:zh-cn|en-us)\/demo\/?$/.test(window.location.pathname) &&
     !new URLSearchParams(window.location.search).has('distro');
-  const device = eligible && featureChannel === 'dev' && isFeatureEnabled('composableDistro')
+  const device = eligible && isFeatureEnabled('composableDistro')
     ? await import('./distro/composable').then(module => module.openDeviceComposition(native, signal))
     : undefined;
   if (device === 'review-upgrade') return;
