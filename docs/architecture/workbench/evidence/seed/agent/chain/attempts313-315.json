@@ -1,0 +1,379 @@
+{
+  "operator": "Delegated external Agent via desktop UI. Not personal user approval. Plan submission observed, no independent attribution of the confirmation dialog.",
+  "approvals": [
+    {
+      "meterDigest": "bc72d03f7c2b7e445dc7bad0939e33da7c2d1877e524e94a94d28e22dc932a06",
+      "approvalUsage": {
+        "requests": 8,
+        "inputTokens": 91189,
+        "outputTokens": 9747
+      },
+      "id": "agent.suite",
+      "goal": "改进自举工具链 agent.suite 生成未知软件的可靠性。依据真实失败经验，自主选择并实现一个通用改进，减少错误工具调用或在预算内更好地恢复失败。基于当前运行版本的真实源码生成下一版本，保持契约 1、审批和恢复边界，不增加权限，不改宿主、测试或业务模块。",
+      "turnId": "2a070d78-e1d6-4e40-bed3-d3cdb9ee1da2",
+      "evaluator": "seed-agent/3",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "deepseek-flash",
+      "plan": {
+        "id": "agent.suite",
+        "steps": [
+          {
+            "label": "pass",
+            "node": "contract"
+          },
+          {
+            "label": "pass",
+            "node": "source"
+          },
+          {
+            "label": "pass",
+            "node": "stage"
+          },
+          {
+            "label": "pass",
+            "node": "deny"
+          },
+          {
+            "label": "pass",
+            "node": "restore"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "regressionDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "challengeDigest": "047d333f88c065e2d7d8c958c295d55906a04fb3208b8cefcf2a1c8fbe98d837",
+      "permissions": [
+        "{\"name\":\"kernel.modules\"}"
+      ],
+      "profileRevision": "standalone/initial",
+      "digest": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+      "parent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "time": 1797770837793,
+      "baseline": [
+        {
+          "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 1034
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2066
+        }
+      ],
+      "decision": "approved",
+      "reason": "受用户委托的外部 Agent 已核对父版本、权限和源码。保持契约 1，未增加权限，新增参数规范化与重复失败提示。",
+      "committed": true
+    },
+    {
+      "meterDigest": "db6da45aa66a6269b4c3e258f069c52fbff31e44585077c6fd526c4e771eb2b7",
+      "approvalUsage": {
+        "requests": 7,
+        "inputTokens": 56027,
+        "outputTokens": 1759
+      },
+      "id": "agent.suite",
+      "goal": "改进自举工具链 agent.suite 生成未知软件的可靠性。依据真实失败经验，自主选择并实现一个通用改进，减少错误工具调用或在预算内更好地恢复失败。基于当前运行版本的真实源码生成下一版本，保持契约 1、审批和恢复边界，不增加权限，不改宿主、测试或业务模块。 上一轮读取源码后，第四次请求输出达到 8192 Token，未执行。请仅自主选择一个很小的通用改进，局部编辑，不重写工具链。每次回答只输出必要工具参数，目标少于 600 Token，避免长篇推理。",
+      "turnId": "e17c6256-d81e-4bcd-a8bc-0b86858832a5",
+      "evaluator": "seed-agent/3",
+      "generator": {
+        "version": "1.5.0",
+        "hash": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea"
+      },
+      "model": "deepseek-flash",
+      "plan": {
+        "id": "agent.suite",
+        "steps": [
+          {
+            "node": "contract",
+            "label": "pass"
+          },
+          {
+            "node": "source",
+            "label": "pass"
+          },
+          {
+            "node": "stage",
+            "label": "pass"
+          },
+          {
+            "node": "deny",
+            "label": "pass"
+          },
+          {
+            "node": "restore",
+            "label": "pass"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "regressionDigest": "8ab92cf4c994c3d02779160652b7e70a85069e0bab9f241e81cee2bc6772e4a1",
+      "challengeDigest": "c28e88450472addf430787a3183392a153733e2463a55733aa1de77c6f4dfbb3",
+      "permissions": [
+        "{\"name\":\"kernel.modules\"}"
+      ],
+      "profileRevision": "standalone/cb2e398b-13b9-4b85-a901-cf6f5b09eb7d",
+      "digest": "4ad1d9021bb89393e298f34f5aecf648b97a8b244fc6df0353bfa006fd68c7d5",
+      "parent": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+      "time": 1797771141373,
+      "baseline": [
+        {
+          "digest": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2080
+        },
+        {
+          "digest": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2074
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "4ad1d9021bb89393e298f34f5aecf648b97a8b244fc6df0353bfa006fd68c7d5",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2089
+        },
+        {
+          "digest": "4ad1d9021bb89393e298f34f5aecf648b97a8b244fc6df0353bfa006fd68c7d5",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2070
+        }
+      ],
+      "decision": "approved",
+      "firstCallFallback": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+      "reason": "受用户委托的外部 Agent 已核对父版本、权限和源码。保持契约 1，未增加权限，新增失败草稿复用保护。首次失败可恢复原绑定的父版本。",
+      "committed": true
+    }
+  ],
+  "receipts": [
+    {
+      "requestUsage": [
+        {
+          "inputTokens": 552,
+          "outputTokens": 124,
+          "responseDigest": "7f30d36fb045d59cf099d9fcb594901f7b1073d6f58a846fd7dcc5878337b405"
+        },
+        {
+          "inputTokens": 3595,
+          "outputTokens": 62,
+          "responseDigest": "6f5fb71d779bd39089c549b10f43e0dcf91abab1c9a30ce5cd978016390ac8ae"
+        },
+        {
+          "inputTokens": 3701,
+          "outputTokens": 160,
+          "responseDigest": "250a6ce0614d8349fd0dd3884722198dad9e8b6b5143d6f92dfc2efb3df2ebb4"
+        },
+        {
+          "inputTokens": 8784,
+          "outputTokens": 7490,
+          "responseDigest": "350130fab055c995c046ee526fb848bb41499275cdbe0f02aaf47ae2b518bf46"
+        },
+        {
+          "inputTokens": 17080,
+          "outputTokens": 1170,
+          "responseDigest": "123484d235e16c63edb08525ee14d69fa10af3477ffafa5f0c325acdda106e6d"
+        },
+        {
+          "inputTokens": 18517,
+          "outputTokens": 606,
+          "responseDigest": "fd32a2e52917657e4d449951bed468cdfb599725b6ca68e949c9d1d872fb3e71"
+        },
+        {
+          "inputTokens": 19390,
+          "outputTokens": 73,
+          "responseDigest": "171ba806f54a7045fd663407dc917c2f689ac57e14fcd0681b9d1511b6fbb7d4"
+        },
+        {
+          "inputTokens": 19570,
+          "outputTokens": 62,
+          "responseDigest": "d0c27a007e1cf6f333025dc72c1432404e5cac82b4ef5a7d4f8d0df3ee991b01"
+        },
+        {
+          "inputTokens": 17245,
+          "outputTokens": 336,
+          "responseDigest": "6faa692f61a1ecce791d48086a5d248808b2dcecaa35babc04ffc39778f1cf9c"
+        }
+      ],
+      "turnId": "2a070d78-e1d6-4e40-bed3-d3cdb9ee1da2",
+      "startedAt": 1797770730197,
+      "agent": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "requests": 9,
+      "tools": [
+        "kernel_checkout",
+        "kernel_read_module_file",
+        "kernel_read_module_file",
+        "kernel_edit_module_file",
+        "kernel_edit_module_file",
+        "kernel_edit_module_file",
+        "kernel_edit_module_file",
+        "kernel_stage",
+        "kernel_install"
+      ],
+      "inputTokens": 108434,
+      "outputTokens": 10083,
+      "completed": true,
+      "pendingUsage": false,
+      "planningUsage": {
+        "inputTokens": 552,
+        "outputTokens": 124,
+        "turnId": "74c3b489-ca79-465b-88be-eacea71cdc00",
+        "startedAt": 1797657656491,
+        "elapsedMs": 1471,
+        "proposalDigest": "c53e7e361ff9b5566db4fad46396edadf0302eb63eaae3fed656d3fedf77ad11"
+      },
+      "model": "deepseek-flash",
+      "switchResult": "switched",
+      "elapsedMs": 110357
+    },
+    {
+      "requestUsage": [
+        {
+          "inputTokens": 552,
+          "outputTokens": 191,
+          "responseDigest": "6eff9bca47a1af800c3f39f24c67cfb7995b836418e9786cb6d880b156e45fa4"
+        },
+        {
+          "inputTokens": 3822,
+          "outputTokens": 57,
+          "responseDigest": "1dce358275c1f80fa7609a3fdd93ae05f4332087d792dde794c4dcc7f62db4c8"
+        },
+        {
+          "inputTokens": 3925,
+          "outputTokens": 168,
+          "responseDigest": "460f8198eea3f0c783b0e31b78afcbd3d933495d4bac8c9496ca3d453e44dc84"
+        },
+        {
+          "inputTokens": 10572,
+          "outputTokens": 8192,
+          "responseDigest": "92e1cf83467cf21d8c7db372505c3e3d554307ead74c0c6737c8753d4187e614"
+        }
+      ],
+      "turnId": "1a513bbb-f2c9-4f72-84d8-58ab74b99417",
+      "startedAt": 1797771013198,
+      "agent": {
+        "version": "1.5.0",
+        "hash": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea"
+      },
+      "requests": 4,
+      "tools": [
+        "kernel_checkout",
+        "kernel_read_module_file",
+        "kernel_read_module_file"
+      ],
+      "inputTokens": 18871,
+      "outputTokens": 8608,
+      "completed": false,
+      "pendingUsage": false,
+      "model": "deepseek-flash",
+      "outputLimitAtRequest": 4,
+      "elapsedMs": 35658
+    },
+    {
+      "requestUsage": [
+        {
+          "inputTokens": 606,
+          "outputTokens": 319,
+          "responseDigest": "47b97dacdd9b447a21dfeb261cd709f62a325899282db83291b6740680f040b1"
+        },
+        {
+          "inputTokens": 3876,
+          "outputTokens": 41,
+          "responseDigest": "aad62658633e94f4704eac31bbfa1d4441941c10b51953a5a50150d02d4445d9"
+        },
+        {
+          "inputTokens": 3963,
+          "outputTokens": 152,
+          "responseDigest": "5a82d2772a36325c76ee39db8fdb8760ab6c68cf606e18d9f5d05ea13c60c1cd"
+        },
+        {
+          "inputTokens": 10594,
+          "outputTokens": 798,
+          "responseDigest": "fd0097116a8b181f2774b99c2345c3595e4af1fa9713ca82b161af5fdbd3fed7"
+        },
+        {
+          "inputTokens": 11835,
+          "outputTokens": 321,
+          "responseDigest": "cb77681bff23fa15aa8bde2b3882075f4933f447a783216c5f48478ad65c505d"
+        },
+        {
+          "inputTokens": 12492,
+          "outputTokens": 64,
+          "responseDigest": "eb6424f17d31fdd47794f0420469f62308aecef9bc375047107b7963dd8991ec"
+        },
+        {
+          "inputTokens": 12661,
+          "outputTokens": 64,
+          "responseDigest": "313aa15f9830d971dd23a543e33ee97aec1fba61f134cf16292551b63dd1f86c"
+        },
+        {
+          "inputTokens": 10338,
+          "outputTokens": 129,
+          "responseDigest": "0e7ca287d4959e421c9f9f582e7221404bb82c1a34b0c8d35ae49e8d7ab72b2a"
+        }
+      ],
+      "turnId": "e17c6256-d81e-4bcd-a8bc-0b86858832a5",
+      "startedAt": 1797771091046,
+      "agent": {
+        "version": "1.5.0",
+        "hash": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea"
+      },
+      "requests": 8,
+      "tools": [
+        "kernel_checkout",
+        "kernel_read_module_file",
+        "kernel_read_module_file",
+        "kernel_edit_module_file",
+        "kernel_edit_module_file",
+        "kernel_edit_module_file",
+        "kernel_stage",
+        "kernel_install"
+      ],
+      "inputTokens": 66365,
+      "outputTokens": 1888,
+      "completed": true,
+      "pendingUsage": false,
+      "model": "deepseek-flash",
+      "switchResult": "switched",
+      "elapsedMs": 52244
+    }
+  ],
+  "meter": {
+    "first": 16,
+    "last": 35,
+    "requests": 20,
+    "additionalMicroCNY": 549876
+  }
+}

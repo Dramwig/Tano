@@ -14,32 +14,52 @@
 //!   **Third-party hosts built against `tano-native = "0.22.0"` should upgrade to
 //!   `>= 0.22.1` immediately.**
 //!
+#[cfg(desktop)]
+pub mod activation;
+#[cfg(all(windows, feature = "readonly-transport"))]
+mod readonly;
+#[cfg(desktop)]
+pub use tano_host::activation::CommandBinding;
 #[cfg(feature = "storage")]
 #[path = "assistant/agent.rs"]
 mod agent;
-#[cfg(all(desktop, feature = "assistant"))]
+#[cfg(all(desktop, any(feature = "models-extensions", feature = "agent-harness")))]
 mod assistant;
 #[cfg(feature = "storage")]
 #[path = "assistant/files.rs"]
 mod assistant_files;
+#[cfg(all(desktop, feature = "browser"))]
+pub mod browser;
 pub mod error;
 #[cfg(all(desktop, feature = "execution"))]
 pub mod execution;
 #[cfg(all(desktop, feature = "import"))]
 mod import;
 mod ipc;
-#[cfg(all(desktop, feature = "live-bridge"))]
+#[cfg(all(desktop, feature = "agent-gateway"))]
 pub(crate) mod live_bridge;
 #[cfg(all(desktop, feature = "mail"))]
 pub mod mail;
+#[cfg(all(desktop, feature = "model-gateway"))]
+pub mod model_gateway;
+#[cfg(all(desktop, feature = "models"))]
+mod models;
 #[cfg(feature = "plans")]
 mod plans;
 #[cfg(all(desktop, feature = "plugins"))]
 mod plugins;
+#[cfg(all(windows, any(feature = "git", feature = "agent-harness")))]
+mod process_tree;
+#[cfg(desktop)]
+mod profiles;
 #[cfg(all(desktop, feature = "ssh"))]
 pub(crate) mod ssh;
 #[cfg(feature = "storage")]
 pub mod storage;
+#[cfg(any(feature = "storage", all(desktop, feature = "mail")))]
+mod temporary;
+#[cfg(all(desktop, feature = "terminal"))]
+pub mod terminal;
 #[cfg(all(test, feature = "storage"))]
 mod tests;
 #[cfg(feature = "storage")]
@@ -56,7 +76,7 @@ pub use tano_host::{auxiliary_windows, window_tray};
 #[cfg(feature = "storage")]
 pub use workspace::identity_manifest;
 
-#[cfg(all(desktop, feature = "assistant"))]
+#[cfg(all(desktop, any(feature = "models-extensions", feature = "agent-harness")))]
 pub(crate) use assistant::cli as assistant_cli;
 #[cfg(all(desktop, feature = "import"))]
 pub(crate) use import::connections as import_connections;
@@ -120,14 +140,47 @@ impl ActiveSession {
 #[cfg(feature = "storage")]
 #[derive(Default)]
 pub struct AppState {
-    pub(crate) session: Mutex<Option<ActiveSession>>,
+    pub(crate) session: Mutex<SessionSlot>,
+}
+
+// Even an empty slot has an identity. Every write replaces it under the same
+// mutex so pending SSH opens can detect close/reopen without holding a session.
+#[cfg(feature = "storage")]
+#[derive(Default)]
+pub(crate) struct SessionSlot {
+    active: Option<ActiveSession>,
+    #[cfg(all(desktop, feature = "ssh"))]
+    incarnation: Arc<()>,
+}
+
+#[cfg(feature = "storage")]
+impl SessionSlot {
+    pub(crate) fn as_ref(&self) -> Option<&ActiveSession> {
+        self.active.as_ref()
+    }
+
+    fn replace(&mut self, next: Option<ActiveSession>) -> Option<ActiveSession> {
+        #[cfg(all(desktop, feature = "ssh"))]
+        {
+            self.incarnation = Arc::new(());
+        }
+        std::mem::replace(&mut self.active, next)
+    }
+
+    pub(crate) fn take(&mut self) -> Option<ActiveSession> {
+        self.replace(None)
+    }
+
+    pub(crate) fn install(&mut self, next: ActiveSession) {
+        drop(self.replace(Some(next)));
+    }
 }
 
 #[cfg(all(desktop, feature = "ssh"))]
 pub(crate) fn remote_session(state: &AppState) -> Option<Arc<ssh::session::RemoteSession>> {
     let guard = state.session.lock().ok()?;
     match guard.as_ref()? {
-        ActiveSession::Remote(remote) => Some(remote.clone()),
+        ActiveSession::Remote(remote) => (remote.check)().ok().map(|_| remote.clone()),
         ActiveSession::Local(_) => None,
     }
 }
@@ -140,6 +193,7 @@ pub(crate) fn remote_workspace_session(
     let guard = state.session.lock().map_err(|e| e.to_string())?;
     match guard.as_ref() {
         Some(ActiveSession::Remote(remote)) => {
+            (remote.check)()?;
             if remote.id != workspace_id {
                 return Err(
                     NativeError::WorkspaceSwitched("所属工作空间已切换，操作已取消").into(),
@@ -253,11 +307,36 @@ pub fn configure_with_commands(
     commands: &'static [&'static str],
     extra: impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static,
 ) -> tauri::Builder<tauri::Wry> {
-    #[allow(unused_mut)]
-    let mut host = registered_host_builder();
+    configure_host(builder, commands, extra, registered_host_builder())
+}
 
-    #[cfg(all(desktop, feature = "assistant"))]
+#[cfg(desktop)]
+pub fn configure_with_activations(
+    builder: tauri::Builder<tauri::Wry>,
+    commands: &'static [&'static str],
+    extra: impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static,
+    policy: &'static [activation::FactoryActivation],
+) -> tauri::Builder<tauri::Wry> {
+    let mut host = registered_host_builder();
+    let state = activation::NativeActivations::bind(&mut host, policy)
+        .expect("invalid native activation bindings");
+    configure_host(activation::attach(builder, state), commands, extra, host)
+}
+
+fn configure_host(
+    builder: tauri::Builder<tauri::Wry>,
+    commands: &'static [&'static str],
+    extra: impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync + 'static,
+    #[allow(unused_mut)] mut host: HostBuilder,
+) -> tauri::Builder<tauri::Wry> {
+    #[cfg(all(desktop, feature = "agent-harness"))]
     let builder = builder.manage(assistant::AssistantState::default());
+    #[cfg(all(desktop, feature = "models-extensions"))]
+    let builder = builder.manage(assistant::CatalogState::default());
+    #[cfg(all(desktop, feature = "models"))]
+    let builder = builder.manage(models::ModelState::default());
+    #[cfg(all(desktop, feature = "model-gateway"))]
+    let builder = builder.manage(model_gateway::GatewayState::default());
     #[cfg(all(desktop, feature = "plugins"))]
     let builder = builder
         .manage(plugin_native::PluginNativeState::default())
@@ -268,21 +347,24 @@ pub fn configure_with_commands(
     let builder = builder.manage(ssh::SshState::default());
     #[cfg(all(desktop, feature = "execution"))]
     let builder = builder.manage(execution::ExecutionState::default());
-    #[cfg(all(desktop, feature = "live-bridge"))]
-    let builder = builder
-        .manage(live_bridge::LiveBridgeState::default())
-        .plugin(
-            tauri::plugin::Builder::<tauri::Wry, ()>::new("tano-live-bridge")
-                .setup(|app, _| {
-                    live_bridge::start(app.clone());
-                    Ok(())
-                })
-                .build(),
-        );
+    #[cfg(all(desktop, feature = "agent-gateway"))]
+    let builder = builder.manage(live_bridge::LiveBridgeState::default());
+    #[cfg(all(desktop, feature = "terminal"))]
+    let builder = builder.manage(terminal::TerminalState::default());
+    #[cfg(all(desktop, feature = "browser"))]
+    let builder = builder.manage(browser::BrowserState::default());
     #[cfg(feature = "storage")]
     let builder = builder.manage(AppState::default());
 
-    #[cfg(all(desktop, feature = "assistant"))]
+    #[cfg(all(desktop, feature = "models"))]
+    {
+        host = host
+            .on_window_destroyed(|window| {
+                window.state::<models::ModelState>().close(window.label())
+            })
+            .on_main_recovery(|app| app.state::<models::ModelState>().close("main"));
+    }
+    #[cfg(all(desktop, feature = "agent-harness"))]
     {
         host = host
             .on_window_destroyed(|window| {
@@ -327,20 +409,51 @@ pub fn configure_with_commands(
                 app.state::<execution::ExecutionState>().cancel_all();
             });
     }
-    #[cfg(all(desktop, feature = "live-bridge"))]
+    #[cfg(all(desktop, feature = "terminal"))]
     {
-        host = host.on_window_destroyed(|window| {
-            if window.label() == "main" {
-                window.state::<live_bridge::LiveBridgeState>().cleanup();
-            }
-        });
+        host = host
+            .on_window_destroyed(|window| {
+                if window.label() == "main" {
+                    window.state::<terminal::TerminalState>().kill_all();
+                }
+            })
+            .on_main_recovery(|app| {
+                app.state::<terminal::TerminalState>().kill_all();
+            });
     }
-
+    #[cfg(all(desktop, feature = "browser"))]
+    {
+        host = host
+            .on_window_destroyed(|window| {
+                if window.label() == "main" {
+                    window
+                        .state::<browser::BrowserState>()
+                        .close_all(window.app_handle());
+                }
+            })
+            .on_main_recovery(|app| {
+                app.state::<browser::BrowserState>().close_all(app);
+            });
+    }
     #[cfg(feature = "storage")]
     let builder = builder.register_asynchronous_uri_scheme_protocol(
         "tano-asset",
         |context, request, responder| {
             let app = context.app_handle().clone();
+            #[cfg(desktop)]
+            let check = activation::NativeActivations::storage_guard(&app, context.webview_label());
+            #[cfg(mobile)]
+            let check = || Ok::<(), String>(());
+            let denied = || {
+                tauri::http::Response::builder()
+                    .status(403)
+                    .body(b"Workspace unavailable".to_vec())
+                    .expect("static response")
+            };
+            if check().is_err() {
+                responder.respond(denied());
+                return;
+            }
             #[cfg(all(desktop, feature = "ssh"))]
             let remote_opt = remote_session(&app.state::<AppState>());
             #[cfg(all(desktop, feature = "ssh"))]
@@ -354,7 +467,7 @@ pub fn configure_with_commands(
                         &request,
                     )
                     .await;
-                    responder.respond(response);
+                    responder.respond(if check().is_ok() { response } else { denied() });
                 });
                 return;
             }
@@ -375,7 +488,7 @@ pub fn configure_with_commands(
                         .body(b"No workspace".to_vec())
                         .expect("static response"),
                 };
-                responder.respond(response);
+                responder.respond(if check().is_ok() { response } else { denied() });
             });
         },
     );

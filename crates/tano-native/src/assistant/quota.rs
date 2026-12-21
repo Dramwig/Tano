@@ -1,4 +1,5 @@
 use super::*;
+mod adapter;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -120,148 +121,9 @@ fn item(
         resets_at: reset,
     })
 }
+#[cfg(test)]
 fn parse(mode: &str, v: &Value, config: Option<&Config>) -> Result<Vec<Item>, String> {
-    let mut items = vec![];
-    if v.get("success").and_then(Value::as_bool) == Some(false)
-        || v.get("isValid").and_then(Value::as_bool) == Some(false)
-    {
-        return Err("服务商拒绝额度查询，请检查账号和密钥".into());
-    }
-    if mode == "codex" || mode == "claude" {
-        let windows = if mode == "codex" {
-            vec![
-                ("主额度窗口", "/rate_limit/primary_window"),
-                ("次额度窗口", "/rate_limit/secondary_window"),
-            ]
-        } else {
-            vec![
-                ("5 小时", "/five_hour"),
-                ("7 天", "/seven_day"),
-                ("Sonnet 7 天", "/seven_day_sonnet"),
-                ("Opus 7 天", "/seven_day_opus"),
-            ]
-        };
-        for (label, path) in windows {
-            if let Some(w) = v.pointer(path) {
-                let used = number(
-                    w,
-                    if mode == "codex" {
-                        "/used_percent"
-                    } else {
-                        "/utilization"
-                    },
-                );
-                let reset = w
-                    .get("resets_at")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned)
-                    .or_else(|| {
-                        w.get("reset_at")
-                            .and_then(Value::as_i64)
-                            .map(|n| n.to_string())
-                    });
-                if let Some(i) = item(
-                    label,
-                    used.map(|n| (100.0 - n).max(0.0)),
-                    used,
-                    used.map(|_| 100.0),
-                    "%",
-                    reset,
-                ) {
-                    items.push(i);
-                }
-            }
-        }
-    } else {
-        let (path, unit) = match mode {
-            "deepseek" => (
-                "/balance_infos/0/total_balance",
-                v.pointer("/balance_infos/0/currency")
-                    .and_then(Value::as_str)
-                    .unwrap_or("CNY"),
-            ),
-            "siliconflow" => ("/data/totalBalance", "CNY"),
-            "openrouter" => ("/data/limit_remaining", "USD"),
-            "sub2api" | "generic" => ("/remaining", "USD"),
-            "newapi" => ("/data/quota", "USD"),
-            _ => (
-                config
-                    .and_then(|c| c.remaining_path.as_deref())
-                    .unwrap_or(""),
-                config.and_then(|c| c.unit.as_deref()).unwrap_or(""),
-            ),
-        };
-        let remaining = number(v, path).or_else(|| {
-            if mode == "generic" {
-                number(v, "/quota/remaining").or_else(|| number(v, "/balance"))
-            } else {
-                None
-            }
-        });
-        let used = if mode == "openrouter" {
-            number(v, "/data/usage")
-        } else {
-            config
-                .and_then(|c| c.used_path.as_deref())
-                .and_then(|p| number(v, p))
-        };
-        let total = if mode == "openrouter" {
-            number(v, "/data/limit")
-        } else {
-            config
-                .and_then(|c| c.total_path.as_deref())
-                .and_then(|p| number(v, p))
-        };
-        let (remaining, used, total) = if mode == "newapi" {
-            let used = number(v, "/data/used_quota");
-            (
-                remaining.map(|n| n / 500000.0),
-                used.map(|n| n / 500000.0),
-                remaining.zip(used).map(|(r, u)| (r + u) / 500000.0),
-            )
-        } else {
-            (remaining, used, total)
-        };
-        if let Some(i) = item("账户额度", remaining, used, total, unit, None) {
-            items.push(i);
-        }
-    }
-    if mode == "sub2api" {
-        for (label, key) in [
-            ("每日额度", "daily"),
-            ("每周额度", "weekly"),
-            ("每月额度", "monthly"),
-        ] {
-            let used = number(v, &format!("/subscription/{key}_usage_usd"));
-            let total = number(v, &format!("/subscription/{key}_limit_usd"));
-            if let Some(i) = item(
-                label,
-                used.zip(total).map(|(u, t)| (t - u).max(0.0)),
-                used,
-                total,
-                "USD",
-                None,
-            ) {
-                items.push(i);
-            }
-        }
-    }
-    if mode == "codex" {
-        if let Some(i) = item(
-            "额外积分",
-            number(v, "/credits/balance"),
-            None,
-            None,
-            "credits",
-            None,
-        ) {
-            items.push(i);
-        }
-    }
-    if items.is_empty() {
-        return Err("接口未返回可识别的额度；请检查查询方式和字段映射".into());
-    }
-    Ok(items)
+    adapter::decode(mode, v, config, None)
 }
 fn read_login(codex: bool) -> Result<Value, String> {
     let home = std::env::var_os("USERPROFILE")
@@ -289,8 +151,20 @@ fn read_login(codex: bool) -> Result<Value, String> {
 
 #[tauri::command]
 pub async fn assistant_quota(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     connection_id: String,
+    quota_formats: Option<adapter::Formats>,
+) -> Result<Quota, String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "assistant_quota");
+    crate::activation::while_active(check, read_quota(app, connection_id, quota_formats)).await
+}
+
+async fn read_quota(
+    app: tauri::AppHandle,
+    connection_id: String,
+    quota_formats: Option<adapter::Formats>,
 ) -> Result<Quota, String> {
     let stored = load_connection(&app, &connection_id)?;
     let config = stored.config.quota.as_ref();
@@ -420,7 +294,7 @@ pub async fn assistant_quota(
         bytes.extend_from_slice(&chunk);
     }
     let value: Value = serde_json::from_slice(&bytes).map_err(|_| "额度接口未返回有效 JSON")?;
-    let items = parse(mode, &value, config)?;
+    let items = adapter::decode(mode, &value, config, quota_formats.as_ref())?;
     Ok(Quota {
         checked_at: std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

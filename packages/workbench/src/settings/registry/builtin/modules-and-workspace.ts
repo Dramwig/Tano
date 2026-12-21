@@ -8,8 +8,7 @@ import {
   Terminal,
 } from 'lucide-vue-next';
 import SettingsModulesPage from '../../components/SettingsModulesPage.vue';
-import { isFeatureEnabled } from '../../../features';
-import { shortcutDefinitions, shortcutPreferenceKey, type ShortcutBindings } from '../../../shell/navigation/shortcuts';
+import { shortcutDefinitions, shortcutPreferenceKey, type ShortcutBindings } from '../../../shells/workbench/navigation/shortcuts';
 import {
   defaultWorkspaceSettings,
   type WorkspaceSettingKey,
@@ -72,7 +71,7 @@ export function createModulesAndWorkspaceSections(
       order: 30,
       owner: { kind: 'builtin', id: 'tano.ssh', name: 'SSH 远程' },
       legacyPage: 'ssh',
-      isVisible: () => isFeatureEnabled('sshRemoteWorkspace') && bindings.isSshVisible(),
+      isVisible: () => bindings.isSshVisible(),
     },
     {
       id: 'workspace.general',
@@ -185,7 +184,7 @@ export function createModulesAndWorkspaceSettings(
       platforms: ['desktop'],
       legacySearchId: 'ssh-hosts',
       legacyPage: 'ssh',
-      isVisible: () => isFeatureEnabled('sshRemoteWorkspace') && bindings.isSshVisible(),
+      isVisible: () => bindings.isSshVisible(),
     },
     {
       key: 'ssh.trashMode',
@@ -199,7 +198,7 @@ export function createModulesAndWorkspaceSettings(
       platforms: ['desktop'],
       legacySearchId: 'ssh-trash-mode',
       legacyPage: 'ssh',
-      isVisible: () => isFeatureEnabled('sshRemoteWorkspace') && bindings.isSshVisible(),
+      isVisible: () => bindings.isSshVisible(),
     },
     {
       key: 'workspace.name',

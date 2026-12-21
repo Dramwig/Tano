@@ -30,6 +30,7 @@ import {
 } from '../../shell/contracts/buffers';
 import { deferredEntries, watchRestoredTabs } from './deferred-entries';
 import { afterEditorPaint } from './activation-policy';
+import { bindAgentTool } from './agent-tools';
 import { version } from '../../../package.json';
 import { isFeatureEnabled as defaultIsFeatureEnabled } from '../../features';
 import { useTrustedAssistantTools } from '../../shell/contributions/assistant-tools';
@@ -50,6 +51,8 @@ import {
 } from './capability-bridge';
 import {
   FACTORY_CAPABILITY_NAMES,
+  INTENT_CONTRIBUTION_CAPABILITIES,
+  SHELL_WORKBENCH_REGIONS_CAPABILITY,
   getDefaultDistroManifest,
   getDefaultFactoryModuleLoaders,
   resolveDistroPlatform,
@@ -57,7 +60,37 @@ import {
 
 type ContributionPoint = keyof WorkbenchContributions;
 
-export const factoryCapabilityNames = Object.values(FACTORY_CAPABILITY_NAMES);
+/**
+ * Additional canonical intent-based capability aliases provided alongside
+ * `FACTORY_CAPABILITY_NAMES` so modules can migrate without breaking 0.x consumers.
+ */
+const CANONICAL_POINT_ALIASES: Readonly<Partial<Record<ContributionPoint, string>>> = {
+  views: INTENT_CONTRIBUTION_CAPABILITIES.views,
+  tabViews: INTENT_CONTRIBUTION_CAPABILITIES.views,
+  navigation: INTENT_CONTRIBUTION_CAPABILITIES.navigation,
+  sidebarItems: INTENT_CONTRIBUTION_CAPABILITIES.navigation,
+  headerItems: INTENT_CONTRIBUTION_CAPABILITIES.navigation,
+  status: INTENT_CONTRIBUTION_CAPABILITIES.status,
+  topbarItems: INTENT_CONTRIBUTION_CAPABILITIES.status,
+  viewToolbarItems: INTENT_CONTRIBUTION_CAPABILITIES.viewActions,
+  documentToolItems: INTENT_CONTRIBUTION_CAPABILITIES.viewActions,
+  commands: INTENT_CONTRIBUTION_CAPABILITIES.commands,
+  commandSources: INTENT_CONTRIBUTION_CAPABILITIES.commandSources,
+  settingsPages: INTENT_CONTRIBUTION_CAPABILITIES.settingsPages,
+  settingSections: INTENT_CONTRIBUTION_CAPABILITIES.settingSections,
+  settings: INTENT_CONTRIBUTION_CAPABILITIES.settings,
+  services: INTENT_CONTRIBUTION_CAPABILITIES.services,
+  uiTreeProviders: INTENT_CONTRIBUTION_CAPABILITIES.uiTreeProviders,
+  fileHandlers: INTENT_CONTRIBUTION_CAPABILITIES.fileHandlers,
+  regions: SHELL_WORKBENCH_REGIONS_CAPABILITY,
+};
+
+export const factoryCapabilityNames = [
+  ...new Set([
+    ...Object.values(FACTORY_CAPABILITY_NAMES),
+    ...Object.values(CANONICAL_POINT_ALIASES).filter((name): name is string => Boolean(name)),
+  ]),
+];
 
 const scopedToken = Symbol('workbench scoped contribution handle');
 
@@ -67,15 +100,10 @@ export interface ScopedContributionHandle<K extends ContributionPoint> {
   register(
     groupId: string,
     items: readonly WorkbenchContributions[K][],
-    options?: { keepUnavailable?: boolean; managedPreflight?: boolean },
+    options?: { keepUnavailable?: boolean; managedPreflight?: boolean; targetPoint?: ContributionPoint },
   ): () => Promise<void>;
 }
 
-/**
- * Provides one least-privilege registration handle per contribution point.
- * Factory modules never receive the full WorkbenchContributionRegistry and
- * can only register into contribution points declared in their manifest `requires`.
- */
 function createScopedHandle<K extends ContributionPoint>(
   registry: WorkbenchContributionRegistry,
   point: K,
@@ -86,18 +114,37 @@ function createScopedHandle<K extends ContributionPoint>(
     register: (
       groupId: string,
       items: readonly WorkbenchContributions[K][],
-      options?: { keepUnavailable?: boolean },
-    ) => registry.registerPoint(groupId, point, items, options),
+      options?: { keepUnavailable?: boolean; managedPreflight?: boolean; targetPoint?: ContributionPoint },
+    ) => registry.registerPoint(groupId, (options?.targetPoint ?? point) as K, items, options),
   });
+}
+
+export function attachScopedContributionHandle<T extends object, K extends ContributionPoint>(
+  target: T,
+  registry: WorkbenchContributionRegistry,
+  point: K,
+): T & ScopedContributionHandle<K> {
+  const handle = createScopedHandle(registry, point);
+  Object.defineProperty(target, scopedToken, { value: true, enumerable: false });
+  Object.defineProperty(target, 'point', { value: handle.point, enumerable: false });
+  Object.defineProperty(target, 'register', { value: handle.register, enumerable: false });
+  return target as T & ScopedContributionHandle<K>;
 }
 
 export function provideFactoryContributionCapabilities(
   ctx: ModuleContext,
   registry: WorkbenchContributionRegistry,
   pinia?: Pinia,
+  skipNames?: ReadonlySet<string>,
 ) {
-  for (const point of Object.keys(FACTORY_CAPABILITY_NAMES) as ContributionPoint[]) {
+  const provided = new Set<string>(skipNames ?? []);
+  const allPoints = Object.keys(FACTORY_CAPABILITY_NAMES) as ContributionPoint[];
+  // Register primary capability names first so canonical points (e.g. viewActionItems -> workbench.view-actions)
+  // are never shadowed by deprecated aliases (e.g. viewToolbarItems -> workbench.view-actions).
+  for (const point of allPoints) {
     const name = FACTORY_CAPABILITY_NAMES[point];
+    if (provided.has(name)) continue;
+    provided.add(name);
     ctx.provide(
       name,
       createScopedHandle(registry, point),
@@ -109,6 +156,12 @@ export function provideFactoryContributionCapabilities(
           }
         : undefined,
     );
+  }
+  for (const point of allPoints) {
+    const alias = CANONICAL_POINT_ALIASES[point];
+    if (!alias || provided.has(alias)) continue;
+    provided.add(alias);
+    ctx.provide(alias, createScopedHandle(registry, point));
   }
   if (pinia) {
     const detach = useTrustedAssistantTools(pinia).setBeforeExecuteDispatcher((payload) =>
@@ -188,6 +241,7 @@ interface ResolvedFactoryTarget {
 interface ActiveFactoryModule {
   domain: ExecutionDomain;
   sandboxPluginManaged?: boolean;
+  resourceLost?: boolean;
   contributions?: WorkbenchContributionGroup['contributions'];
   withdrawAll: () => Promise<void>;
 }
@@ -356,7 +410,9 @@ export function createFactoryModuleLoader(
     if (!group) return false; // No discovery contract: keep the original eager behavior.
     const required = new Set(entry.requires?.map(item => normalizeDistroRequirement(item).name));
     for (const point of Object.keys(group.contributions) as ContributionPoint[]) {
-      if (!required.has(FACTORY_CAPABILITY_NAMES[point])) return false;
+      const legacyName = FACTORY_CAPABILITY_NAMES[point];
+      const canonicalName = CANONICAL_POINT_ALIASES[point];
+      if (!required.has(legacyName) && !(canonicalName && required.has(canonicalName))) return false;
     }
     const withdraw = registry.registerPreview(group);
     const stop = watchRestoredTabs(context, group, activate);
@@ -391,28 +447,37 @@ export function createFactoryModuleLoader(
       log: ctx.log,
       reportFailure: ctx.reportFailure,
       provide(name, impl, effects) {
+        ctx.signal.throwIfAborted();
         const unregister = capabilityBridge.registerTrustedCapability(moduleId, name, effects?.sandbox);
-        ctx.onDispose(unregister);
+        ctx.signal.addEventListener('abort', unregister, { once: true });
         ctx.provide(name, impl, effects);
       },
-      callSandboxService(targetModuleId, serviceName, payload, callOptions) {
-        return capabilityBridge.callSandboxService(
-          moduleId,
-          declaredRequireNames,
-          targetModuleId,
-          serviceName,
-          payload,
-          callOptions,
+      async callSandboxService<T>(...args: Parameters<FactoryCapabilityContext['callSandboxService']>) {
+        ctx.signal.throwIfAborted();
+        const [target, service, payload, options] = args;
+        const result = await capabilityBridge.callSandboxService<T>(
+          moduleId, declaredRequireNames, target, service, payload, { ...options, signal: ctx.signal },
         );
+        ctx.signal.throwIfAborted();
+        return result;
       },
       isSandboxServiceAvailable(targetModuleId, serviceName) {
-        return capabilityBridge.isSandboxServiceAvailable(targetModuleId, serviceName);
+        return !ctx.signal.aborted && capabilityBridge.isSandboxServiceAvailable(targetModuleId, serviceName);
       },
       listSandboxServiceProviders(serviceName) {
+        if (ctx.signal.aborted) return [];
         return capabilityBridge.listSandboxServiceProviders(serviceName);
       },
       onSandboxServiceProvidersChanged(listener) {
-        return capabilityBridge.onSandboxServiceProvidersChanged(listener);
+        ctx.signal.throwIfAborted();
+        const detach = capabilityBridge.onSandboxServiceProvidersChanged(() => {
+          if (!ctx.signal.aborted) listener();
+        });
+        ctx.signal.addEventListener('abort', detach, { once: true });
+        return () => {
+          ctx.signal.removeEventListener('abort', detach);
+          detach();
+        };
       },
     };
   }
@@ -472,6 +537,9 @@ export function createFactoryModuleLoader(
   async function load(id: string) {
     const target = targets.get(id);
     if (!target) throw new Error('Unknown factory contribution module: ' + id);
+    // A veto leaves the old contributions attached to protect dirty data.
+    // Explicit retry must complete that withdrawal before activating again.
+    if (active.get(id)?.resourceLost) await unload(id, 'unload');
     if (active.has(id)) return;
     if (target.domain === 'sandboxed') {
       await loadSandboxed(id, target);
@@ -506,11 +574,25 @@ export function createFactoryModuleLoader(
           requires: declaredRequires,
           ...(declaredProvides.length > 0 && { provides: declaredProvides }),
         },
-        activate(ctx) {
+        async activate(ctx) {
           previews.get(id)?.();
-          const moduleCtx = createModuleCapabilityContext(id, ctx, declaredRequireNames);
+          const startup: Promise<void>[] = [];
+          const moduleCtx: FactoryCapabilityContext = {
+            ...createModuleCapabilityContext(id, ctx, declaredRequireNames),
+            waitUntilReady(ready) { startup.push(ready); },
+            requestDeactivation() {
+              const current = active.get(id);
+              if (ctx.signal.aborted || !current || current.resourceLost) return;
+              active.set(id, { ...current, resourceLost: true });
+              // A queued reload may already have replaced the caller by the
+              // time its request reaches the front of the lifecycle queue.
+              void serialize(async () => {
+                if (!ctx.signal.aborted) await unload(id, 'unload');
+              }).catch(error => options.onError(id, error));
+            },
+          };
           // Execute module create() inside the kernel activation scope.
-          const contributions = definition.create(activationContext);
+          const contributions = definition.create(activationContext, ctx.signal);
           createdContributions = contributions;
 
           const pointDisposers: Array<{ point: ContributionPoint; withdraw: () => Promise<void> }> = [];
@@ -520,29 +602,53 @@ export function createFactoryModuleLoader(
             );
             // Resolve ONLY the point-scoped capability handles this module actually needs.
             // Undeclared points are rejected by the kernel's requires enforcement.
-            const scopedHandles = points.map((point) => {
-              const capName = FACTORY_CAPABILITY_NAMES[point];
-              const handle = ctx.capability<ScopedContributionHandle<typeof point>>(capName);
-              if (!handle || handle[scopedToken] !== true || handle.point !== point) {
+            const declaredMap = new Map(declaredRequires.map((item) => [item.name, item]));
+            const scopedHandles: Array<{ point: ContributionPoint; handle: ScopedContributionHandle<ContributionPoint> }> = [];
+            for (const point of points) {
+              const canonicalName = CANONICAL_POINT_ALIASES[point];
+              const legacyName = FACTORY_CAPABILITY_NAMES[point];
+              const capName =
+                canonicalName && declaredMap.has(canonicalName)
+                  ? canonicalName
+                  : legacyName;
+              const req = declaredMap.get(capName);
+              const handle = req?.optional
+                ? ctx.optionalCapability<ScopedContributionHandle<ContributionPoint>>(capName)
+                : ctx.capability<ScopedContributionHandle<ContributionPoint>>(capName);
+              if (!handle) {
+                if (req?.optional) continue;
                 throw new Error(`Factory contribution capability is unavailable: ${id} (${capName})`);
               }
-              return { point, handle };
-            });
+              if (handle[scopedToken] !== true) {
+                throw new Error(`Factory contribution capability is unavailable: ${id} (${capName})`);
+              }
+              scopedHandles.push({ point, handle });
+            }
 
             try {
               for (const { point, handle } of scopedHandles) {
-                const items = contributions[point]!;
+                // Deprecated positional points keep their own key; the registry
+                // folds them into the intent-based lists (ADR 0007 S2.3).
+                const items = point === 'agentTools'
+                  ? contributions.agentTools!.map(tool => bindAgentTool(tool, ctx.signal))
+                  : contributions[point]!;
                 const withdraw = handle.register(
                   definition.id,
                   items as never,
-                  { keepUnavailable: true, managedPreflight: !!detachPreflight },
+                  {
+                    keepUnavailable: true,
+                    managedPreflight: !!detachPreflight,
+                    targetPoint: point,
+                  },
                 );
                 pointDisposers.push({ point, withdraw });
               }
             } catch (error) {
+              const failures: unknown[] = [error];
               for (const entry of pointDisposers.reverse()) {
-                void entry.withdraw().catch(() => {});
+                try { await entry.withdraw(); } catch (cause) { failures.push(cause); }
               }
+              if (failures.length > 1) throw new AggregateError(failures, '模块注册失败且撤回异常：' + id);
               throw error;
             }
           }
@@ -552,8 +658,15 @@ export function createFactoryModuleLoader(
           const withdrawAll = async () => {
             if (disposed) return;
             disposed = true;
-            for (const entry of [...pointDisposers].reverse()) await entry.withdraw();
-            await activateCleanup?.();
+            // Preflight already accepted deactivation. A failing observer must
+            // not strand other registrations, native leases or the instance.
+            const failures: unknown[] = [];
+            for (const entry of [...pointDisposers].reverse()) {
+              try { await entry.withdraw(); } catch (error) { failures.push(error); }
+            }
+            try { await activateCleanup?.(); } catch (error) { failures.push(error); }
+            if (failures.length === 1) throw failures[0];
+            if (failures.length) throw new AggregateError(failures, '模块释放时发生多个错误：' + id);
           };
 
           active.set(id, { domain: 'trusted', contributions: contributions ?? undefined, withdrawAll });
@@ -567,11 +680,13 @@ export function createFactoryModuleLoader(
 
           try {
             activateCleanup = definition.activate?.(activationContext, moduleCtx);
+            if (startup.length) await Promise.all(startup);
           } catch (error) {
+            // activate() can throw before Promise.all subscribes to pending claims.
+            // Observe their settlement without delaying withdrawal or replacing the cause.
+            void Promise.allSettled(startup);
             active.delete(id);
-            for (const entry of [...pointDisposers].reverse()) {
-              void entry.withdraw().catch(() => {});
-            }
+            await withdrawAll();
             throw error;
           }
         },
@@ -608,6 +723,7 @@ export function createFactoryModuleLoader(
     if (entry.domain === 'sandboxed') {
       await kernel.unload(id);
       active.delete(id);
+      await entry.withdrawAll();
       return;
     }
     if (!detachPreflight) await preflight([id], reason);
@@ -749,9 +865,10 @@ export function createFactoryModuleLoader(
       return [...targets.values()].map((target) => {
         const { entry, domain } = target;
         const runtime = inspected.get(entry.id);
-        const isActive = runtime ? runtime.state === 'active' : active.has(entry.id);
+        const resourceLost = active.get(entry.id)?.resourceLost;
+        const isActive = !resourceLost && (runtime ? runtime.state === 'active' : active.has(entry.id));
         const blocked = suspended.get(entry.id);
-        const state: ListedFactoryModule['state'] = blocked ? 'waiting' :
+        const state: ListedFactoryModule['state'] = resourceLost ? 'failed' : blocked ? 'waiting' :
           runtime?.state ?? (active.has(entry.id) ? 'active' : 'disabled');
         const missing = blocked ?? runtime?.missing;
         const possibleProviders = missing?.length
@@ -763,7 +880,7 @@ export function createFactoryModuleLoader(
         if (!isActive) {
           if (runtime?.needsReapproval) inactiveReason = 'needs-reapproval';
           else if (state === 'waiting') inactiveReason = 'no-provider';
-          else if (runtime?.state === 'failed') inactiveReason = 'failed';
+          else if (state === 'failed') inactiveReason = 'failed';
           else if (domain === 'trusted' && !shouldEnableOnStart(target)) inactiveReason = 'user-disabled';
         }
         return {
@@ -782,7 +899,8 @@ export function createFactoryModuleLoader(
           ...(possibleProviders ? { possibleProviders } : {}),
           ...(runtime?.waitingReason !== undefined && { waitingReason: runtime.waitingReason }),
           ...(runtime?.needsReapproval ? { needsReapproval: true } : {}),
-          ...(runtime?.lastError !== undefined && { lastError: runtime.lastError }),
+          ...(resourceLost ? { lastError: '模块所需资源已失效，请保存修改后重新启用' } :
+            runtime?.lastError !== undefined && { lastError: runtime.lastError }),
           ...(inactiveReason !== undefined && { inactiveReason }),
         };
       });

@@ -15,7 +15,7 @@ let pinia: ReturnType<typeof createPinia>;
 let workspace: ReturnType<typeof useWorkspaceStore>;
 afterEach(() => { workspace?.dispose(); if (pinia) disposePinia(pinia); vi.restoreAllMocks(); localStorage.clear(); });
 
-async function fixture(question = false, signal?: AbortSignal) {
+async function fixture(question = false, signal?: AbortSignal, catalogCurrent?: () => boolean) {
   const adapter = new DemoAdapter({ files: { 'note.md': '请审阅这份计划。' } });
   const sessions: AssistantSession[] = [];
   const request = vi.fn(async (_id, _request, _signal, chunk) => {
@@ -42,9 +42,9 @@ async function fixture(question = false, signal?: AbortSignal) {
   const comments = await saveCommentChange(adapter, 'discussion', fileId, { type: 'start', id: 'thread-0001',
     author: { id: 'human', name: '用户' }, body: '@审阅员 请检查', mentions: [{ personId: 'a00001', text: '@审阅员', id: 'mention-0001' }] });
   await queue.reconcile(workspaceId, { kind: 'discussion', fileId }, commentMentionEvents(workspaceId, comments, 'hash'));
-  const task = (await queue.claim(workspaceId, 'runner'))!;
+  const task = (await queue.reserve(workspaceId, 'runner'))!;
   return { adapter, fileId, sessions, task, request, queue, workspaceId, state: () => state,
-    run: createAgentTaskRunner(queue, adapter, { workspace, runtime }, signal) };
+    run: createAgentTaskRunner(queue, adapter, { workspace, runtime }, signal, catalogCurrent) };
 }
 
 it('runs the existing engine with a task-owned session and replies to the original comment', async () => {
@@ -84,9 +84,20 @@ it('persists clarification in the original discussion and releases execution ins
     expect(request.messages.at(-1)?.content).toContain('面向团队成员');
     chunk(new TextEncoder().encode('data: {"choices":[{"index":0,"delta":{"content":"已按团队读者完成检查"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'));
   });
-  const resumed = (await f.queue.claim(f.workspaceId, 'runner'))!;
+  const resumed = (await f.queue.reserve(f.workspaceId, 'runner'))!;
   await f.run(resumed, '审阅员', f.sessions.at(-1));
   expect(f.state().tasks[0].status).toBe('succeeded');
   const updated = await loadCommentFile(f.adapter, 'discussion', f.fileId);
   expect(updated.file.threads[0].messages.at(-1)).toMatchObject({ replyTo: 'answer-00001', body: '已按团队读者完成检查' });
+});
+
+it('returns an unstarted claim when its catalog changes during connection loading', async () => {
+  let current = true;
+  const f = await fixture(false, undefined, () => current);
+  const pending = f.run(f.task, '审阅员');
+  current = false;
+  await pending;
+  expect(f.request).not.toHaveBeenCalled();
+  expect(f.state().tasks[0].status).toBe('queued');
+  expect(f.state().tasks[0].claim).toBeUndefined();
 });

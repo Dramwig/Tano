@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { DataTable } from '@tano.page/protocol';
 import { buttonRecordValues } from './data-table-actions';
-import { parseDataTableTarget } from '../documents/host-blocks';
+import { parseDataTableTarget } from '@tano.page/workspace/documents/host-blocks';
 
 const table: DataTable = {
   version: 1, id: 'abc123', name: '收支', archived: false, rows: [], views: [],

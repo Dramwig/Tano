@@ -1,0 +1,19 @@
+{
+  "id": "example.minimal-shell",
+  "version": "0.1.0",
+  "origin": "community",
+  "domain": "trusted",
+  "label": "极简替代外壳",
+  "description": "ADR 0007 S3 极简替代外壳示例：提供 shell.host，仅消费意图型贡献点，不含 IDE 侧栏、分屏停靠或外壳私有区域。",
+  "entry": "./src/minimal-shell.ts",
+  "provides": [
+    "shell.host"
+  ],
+  "consumes": [
+    "workbench.views",
+    "workbench.navigation",
+    "workbench.status",
+    "workbench.view-status",
+    "workbench.view-actions"
+  ]
+}

@@ -220,6 +220,9 @@ export function createKernel(options: KernelOptions = {}) {
     const missing: string[] = [];
     for (const req of manifest.requires ?? []) {
       if (!isBlockingRequirement(req)) continue;
+      // bind() creates this scoped provider per sandbox. It is never
+      // registered globally. Restore still checks the privileged approval.
+      if (req.name === MODULES_CAPABILITY && manifest.domain === 'sandboxed' && requestsModulePrivilege(manifest)) continue;
       if (!capabilities.has(req.name)) missing.push(req.name);
     }
     return missing;

@@ -47,19 +47,17 @@ npm run mcp:smoke
 npm run core:export
 npm run template:smoke -- artifacts/core
 npm run distros:smoke -- artifacts/core
-npm run cloud:compat:smoke -- artifacts/core
 npm run core:registry:prepare
 npm run core:registry:smoke
 npm run core:publish -- --dry-run
 ```
 
 The preparation command creates `artifacts/core-registry/core-registry.json`,
-eight `.tgz` archives and two `.crate` archives. Cargo packages both crates together using
+nine `.tgz` archives and two `.crate` archives. Cargo packages both crates together using
 `crates/Cargo.lock` so it can resolve the unpublished host locally. Preparation may preview dirty
 development sources, but publication rejects them. The smoke commands serve these exact
 archives from a temporary local registry, install the packages in isolated directories,
-verify `create-tano-app`, the `board` / `csv-viewer` reference distros, the `Tano-cloud`
-dual-path compatibility/new-export builds, and exercise the shipped MCP executable.
+verify `create-tano-app`, the `board` / `csv-viewer` reference distros, and exercise the shipped MCP executable.
 
 Follow [release automation](release-automation.md) for changelog review, release
 integration, local acceptance and the immutable `core-vX.Y.Z` tag. Publishing an

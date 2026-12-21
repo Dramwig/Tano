@@ -7,15 +7,13 @@ import { resizeHeight, settleHeight } from '@tano.page/editor/motion';
 import { t, uiLocale } from '@tano.page/workbench/i18n/i18n';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { AlertTriangle, CalendarDays, Check, ChevronLeft, ChevronRight, ListTodo, RefreshCw, Trash2, Unlink, X } from 'lucide-vue-next';
-import { nativeInvoke as invoke } from '@tano.page/workbench/platform/native-bridge';
-import { usePlanSyncStore } from '../../plan-sync/store';
+import { usePlanSyncStore } from '../sync/store';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { usePlanStore } from '../../stores/plans';
-import { parseCalendar } from '../../plan-sync/ical';
-import type { ImportPreview } from '../../plan-sync/ical';
-import { CONNECTION_COLORS, connectionColorCss, defaultConnectionColor, providers } from '../../plan-sync/types';
-import type { Account, Collection, ConnectionColor, ProviderId, SyncKind } from '../../plan-sync/types';
-import { remoteAdapter } from '../../plan-sync/providers';
+import { usePlanStore } from '../state/store';
+import { parseCalendar } from '../sync/ical';
+import type { ImportPreview } from '../sync/ical';
+import { CONNECTION_COLORS, connectionColorCss, defaultConnectionColor, providers } from '../sync/types';
+import type { Account, Collection, ConnectionColor, ProviderId, SyncKind } from '../sync/types';
 import ModalBackdrop from '@tano.page/workbench/shell/components/ModalBackdrop.vue';
 import PlanProviderIcon from './PlanProviderIcon.vue';
 
@@ -157,7 +155,7 @@ async function run(action: () => Promise<unknown>) {
 async function selectAccount(value: Account) {
   reset(); selectedWorkspaceId.value = workspace.workspace?.id;
   selectedProvider.value = value.provider; account.value = value;
-  collections.value = await remoteAdapter(value, kind.value).collections();
+  collections.value = await sync.collections(value, kind.value);
   if (!collections.value.length) throw new Error(kind.value === 'todo' ? t('此账号未提供可用的任务清单，请确认服务支持 VTODO 或已有任务列表。') : t('此账号没有可用日历，请核对访问权限。'));
   collectionId.value = collections.value[0]!.id;
 }
@@ -166,7 +164,7 @@ async function connect() {
   await run(async () => {
     let result: Account;
     if (isOAuthProvider(provider.value!.id)) {
-      result = await invoke<Account>('plan_account_oauth', {
+      result = await sync.accountRequest('plan_account_oauth', {
         provider: provider.value!.id,
         label: label.value,
         clientId: clientId.value.trim(),
@@ -177,7 +175,7 @@ async function connect() {
         provider.value!.id === 'ics'
           ? server.value.trim().replace(/^webcal:\/\//i, 'https://')
           : server.value.trim();
-      result = await invoke<Account>('plan_account_save', {
+      result = await sync.accountRequest('plan_account_save', {
         account: { id: '', label: label.value, provider: provider.value!.id, server: normalizedServer },
         credentials:
           provider.value!.id === 'todoist'

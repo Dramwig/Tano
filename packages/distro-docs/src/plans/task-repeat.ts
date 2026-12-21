@@ -1,8 +1,8 @@
 import ICAL from 'ical.js';
 import { isPlanCompleted, parseTaskRepeat, referenceKey, validateObjectProperties, validEventDate, withPlanCompleted } from '@tano.page/protocol';
 import type { WorkspaceObject, WorkspaceRelation } from '@tano.page/protocol';
-import type { ObjectRecord } from '../objects/workspace-objects';
-import { assistantHash } from '../assistant/context/hash';
+import type { ObjectRecord } from '@tano.page/protocol';
+import { assistantHash } from '@tano.page/protocol/plugin-data';
 
 export interface RepeatPreview { sourceId: string; sourceHash: string; seriesId: string; seriesHash: string; relationBase: string; object: WorkspaceObject; relations: WorkspaceRelation[] }
 export function nextRepeatDate(object: WorkspaceObject) {

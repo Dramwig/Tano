@@ -1,0 +1,56 @@
+{
+  "source": "WebView2 agent local storage, final matching checkpoint recovered after exit",
+  "observedError": "SeedModelError: models.completion: budget",
+  "receipt": {
+    "requestUsage": [
+      {
+        "inputTokens": 552,
+        "outputTokens": 124,
+        "responseDigest": "7f30d36fb045d59cf099d9fcb594901f7b1073d6f58a846fd7dcc5878337b405"
+      },
+      {
+        "inputTokens": 3380,
+        "outputTokens": 66,
+        "responseDigest": "485158ef767541036cc191cfb5483946b5c8fe1972b199bd2520ae06cb1bf17b"
+      },
+      {
+        "inputTokens": 4388,
+        "outputTokens": 52,
+        "responseDigest": "cdac60023150e23b94311059ce179dd1f393eca8e646ee1b7cfb13fcd2a4cd7b"
+      },
+      {
+        "inputTokens": 4658,
+        "outputTokens": 108,
+        "responseDigest": "af96c66e04932e5c4f55c4664c3f686a25de335565e24851c0192f6e496c8d80"
+      }
+    ],
+    "turnId": "4d792f7a-e59a-43e2-9cee-c9d555d0cbb3",
+    "startedAt": 1797677747116,
+    "agent": {
+      "version": "1.4.1",
+      "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+    },
+    "requests": 5,
+    "tools": [
+      "kernel_capabilities",
+      "kernel_inspect",
+      "kernel_read_module_source",
+      "kernel_read_module_file",
+      "kernel_read_module_file"
+    ],
+    "inputTokens": 12978,
+    "outputTokens": 350,
+    "completed": false,
+    "pendingUsage": true,
+    "planningUsage": {
+      "inputTokens": 552,
+      "outputTokens": 124,
+      "turnId": "74c3b489-ca79-465b-88be-eacea71cdc00",
+      "startedAt": 1797657656491,
+      "elapsedMs": 1471,
+      "proposalDigest": "c53e7e361ff9b5566db4fad46396edadf0302eb63eaae3fed656d3fedf77ad11"
+    },
+    "model": "deepseek-flash",
+    "elapsedMs": 32225
+  }
+}

@@ -9,13 +9,21 @@ import type { AgentTaskQueue } from './inbox';
 
 /** Uses the same session persistence, tools, conflict handling and receipts as interactive chat. */
 export function createAgentTaskRunner(queue: AgentTaskQueue, adapter: WorkspaceAdapter,
-  context: Pick<BackgroundAssistantHooks, 'workspace' | 'runtime'>, signal?: AbortSignal) {
+  context: Pick<BackgroundAssistantHooks, 'workspace' | 'runtime'>, signal?: AbortSignal, catalogCurrent: () => boolean = () => true) {
   return async (task: AgentTask, name: string, restored?: AssistantSession) => {
     const scope = effectScope();
     const token = task.claim!.token;
     const workspaceId = task.event.workspaceId;
     let question = '';
     let enteredExecution = false;
+    const begin = async () => {
+      signal?.throwIfAborted();
+      if (!catalogCurrent()) throw new Error('模型目录已停用');
+      await queue.beginExecution(workspaceId, task.id, token, signal);
+      enteredExecution = true;
+      signal?.throwIfAborted();
+      if (!catalogCurrent()) throw new Error('模型目录已停用');
+    };
     const guard = () => { signal?.throwIfAborted(); return queue.renew(workspaceId, task.id, token); };
     const runner = scope.run(() => createAssistantState(false, {
       ...context,
@@ -33,8 +41,9 @@ export function createAgentTaskRunner(queue: AgentTaskQueue, adapter: WorkspaceA
         const stop = watch(runner.loading, loading => { if (!loading) { stop(); resolve(); } });
       });
       await guard();
+      if (!catalogCurrent()) throw new Error('模型目录已停用');
       if (task.result) {
-        enteredExecution = true;
+        await begin();
         await publishAgentTaskReply(task, name, task.result, adapter, guard);
         await queue.settle(workspaceId, task.id, token, task.result.outcome ?? 'succeeded');
         return;
@@ -55,7 +64,7 @@ export function createAgentTaskRunner(queue: AgentTaskQueue, adapter: WorkspaceA
       runner.session.value!.id = task.sessionId;
       runner.files.value = [task.event.source.fileId];
       runner.prompt.value = await agentTaskPrompt(task, name, adapter);
-      enteredExecution = true;
+      await begin();
       await runner.send();
       await guard();
       const reply = runner.session.value?.messages.at(-1);
@@ -73,7 +82,7 @@ export function createAgentTaskRunner(queue: AgentTaskQueue, adapter: WorkspaceA
       await publishAgentTaskReply(task, name, result, adapter, guard);
       await queue.settle(workspaceId, task.id, token, outcome);
     } catch (error) {
-      if (signal?.aborted && !enteredExecution) await queue.releaseUnstarted(workspaceId, task.id, token);
+      if (!enteredExecution && (signal?.aborted || !catalogCurrent())) await queue.releaseUnstarted(workspaceId, task.id, token);
       else throw error;
     } finally {
       clearInterval(heartbeat);

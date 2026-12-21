@@ -27,6 +27,17 @@ pub struct Session {
 }
 static ACCOUNTS: Mutex<BTreeMap<String, Session>> = Mutex::new(BTreeMap::new());
 static FLOWS: Mutex<BTreeMap<String, Arc<AtomicBool>>> = Mutex::new(BTreeMap::new());
+pub(crate) fn retire() {
+    if let Ok(mut flows) = FLOWS.lock() {
+        for cancel in flows.values() {
+            cancel.store(true, Ordering::SeqCst);
+        }
+        flows.clear();
+    }
+    if let Ok(mut accounts) = ACCOUNTS.lock() {
+        accounts.clear();
+    }
+}
 pub const PROVIDERS: &[&str] = &[
     "notion",
     "confluence",
@@ -86,7 +97,13 @@ pub struct ConnectInput {
     pub oauth: bool,
 }
 #[tauri::command]
-pub async fn import_connect(app: tauri::AppHandle, input: ConnectInput) -> Result<Account, String> {
+pub async fn import_connect(
+    app: tauri::AppHandle,
+    input: ConnectInput,
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
+) -> Result<Account, String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "import_connect");
     if !PROVIDERS.contains(&input.provider.as_str())
         || input.label.trim().is_empty()
         || input.label.len() > 200
@@ -98,6 +115,7 @@ pub async fn import_connect(app: tauri::AppHandle, input: ConnectInput) -> Resul
     let cancel = Arc::new(AtomicBool::new(false));
     {
         let mut flows = FLOWS.lock().map_err(|_| "授权暂不可用")?;
+        check()?;
         if flows.len() >= 8 || flows.contains_key(&input.flow_id) {
             return Err("请先完成或取消已有授权".into());
         }
@@ -117,7 +135,11 @@ pub async fn import_connect(app: tauri::AppHandle, input: ConnectInput) -> Resul
             client_secret: String::new(),
         };
         if input.oauth {
-            session = super::import_oauth::authorize(&app, session, cancel.clone()).await?;
+            session = crate::activation::while_active(
+                &check,
+                super::import_oauth::authorize(&app, session, cancel.clone()),
+            )
+            .await?;
         } else if !token_allowed(&input.provider)
             || session.token.is_empty()
             || session.token.len() > 16384
@@ -152,17 +174,20 @@ pub async fn import_connect(app: tauri::AppHandle, input: ConnectInput) -> Resul
             return Err("授权已取消".into());
         }
         let account = session.account.clone();
-        ACCOUNTS
-            .lock()
-            .map_err(|_| "连接暂不可用")?
-            .insert(account.id.clone(), session);
+        let mut accounts = ACCOUNTS.lock().map_err(|_| "连接暂不可用")?;
+        check()?;
+        accounts.insert(account.id.clone(), session);
         Ok(account)
     }
     .await;
-    FLOWS
-        .lock()
-        .map_err(|_| "授权暂不可用")?
-        .remove(&input.flow_id);
+    cancel.store(true, Ordering::SeqCst);
+    let mut flows = FLOWS.lock().map_err(|_| "授权暂不可用")?;
+    if flows
+        .get(&input.flow_id)
+        .is_some_and(|value| Arc::ptr_eq(value, &cancel))
+    {
+        flows.remove(&input.flow_id);
+    }
     result
 }
 #[tauri::command]
@@ -264,7 +289,17 @@ pub fn request_url(session: &Session, request: &Request) -> Result<tauri::Url, S
     Ok(url)
 }
 #[tauri::command]
-pub async fn import_request(account_id: String, request: Request) -> Result<Value, String> {
+pub async fn import_request(
+    account_id: String,
+    request: Request,
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
+) -> Result<Value, String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "import_request");
+    crate::activation::while_active(check, request_account(account_id, request)).await
+}
+
+async fn request_account(account_id: String, request: Request) -> Result<Value, String> {
     let session = ACCOUNTS
         .lock()
         .map_err(|_| "连接暂不可用")?

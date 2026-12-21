@@ -4,10 +4,7 @@ use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Mutex,
-    },
+    sync::Mutex,
     time::Duration,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -67,7 +64,7 @@ struct RpcRequestBody {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct FrontendBridgeEvent {
+pub(crate) struct FrontendBridgeEvent {
     request_id: String,
     method: String,
     params: Value,
@@ -76,41 +73,49 @@ struct FrontendBridgeEvent {
     access: String,
 }
 
+#[derive(Default)]
 pub struct LiveBridgeState {
-    pending: Mutex<HashMap<String, oneshot::Sender<LiveBridgeResponse>>>,
-    info: Mutex<Option<LiveBridgeInfo>>,
-    info_path: Mutex<Option<PathBuf>>,
-    enabled: AtomicBool,
+    pending: Mutex<HashMap<String, PendingRequest>>,
+    server: Mutex<Option<Server>>,
 }
 
-impl Default for LiveBridgeState {
-    fn default() -> Self {
-        Self {
-            pending: Mutex::new(HashMap::new()),
-            info: Mutex::new(None),
-            info_path: Mutex::new(None),
-            enabled: AtomicBool::new(true),
-        }
-    }
+struct PendingRequest {
+    request: Option<FrontendBridgeEvent>,
+    reply: oneshot::Sender<LiveBridgeResponse>,
+}
+
+struct Server {
+    info: LiveBridgeInfo,
+    path: PathBuf,
+    stop: oneshot::Sender<()>,
+    done: std::sync::mpsc::Receiver<()>,
 }
 
 impl LiveBridgeState {
-    pub fn is_enabled(&self) -> bool {
-        self.enabled.load(Ordering::Relaxed)
+    fn is_current(&self, token: &str) -> bool {
+        self.server.lock().is_ok_and(|s| {
+            s.as_ref().is_some_and(|server| {
+                constant_time_eq(server.info.token.as_bytes(), token.as_bytes())
+            })
+        })
     }
-
-    pub fn set_enabled(&self, enabled: bool) {
-        self.enabled.store(enabled, Ordering::Relaxed);
-    }
-
     pub fn cleanup(&self) {
+        let server = self.server.lock().ok().and_then(|mut guard| guard.take());
+        if let Some(server) = server {
+            let _ = server.stop.send(());
+            // The listener and all accepted sockets belong to a dedicated
+            // runtime. Waiting here never blocks its executor.
+            let _ = server.done.recv_timeout(Duration::from_secs(2));
+            if std::fs::read(&server.path)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<LiveBridgeInfo>(&bytes).ok())
+                .is_some_and(|file| file.token == server.info.token)
+            {
+                let _ = std::fs::remove_file(&server.path);
+            }
+        }
         if let Ok(mut pending) = self.pending.lock() {
             pending.clear();
-        }
-        if let Ok(guard) = self.info_path.lock() {
-            if let Some(path) = guard.as_ref() {
-                let _ = std::fs::remove_file(path);
-            }
         }
     }
 }
@@ -140,62 +145,102 @@ fn write_info_file(path: &Path, info: &LiveBridgeInfo) -> Result<(), String> {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     let bytes = serde_json::to_vec_pretty(info).map_err(|e| e.to_string())?;
-    let temp = path.with_extension("json.tmp");
-    std::fs::write(&temp, &bytes).map_err(|e| e.to_string())?;
+    let temp = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+    let mut options = std::fs::OpenOptions::new();
+    options.create_new(true).write(true);
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&temp, std::fs::Permissions::from_mode(0o600));
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
     }
-    std::fs::rename(&temp, path).map_err(|e| e.to_string())?;
+    let mut file = options.open(&temp).map_err(|e| e.to_string())?;
+    let result = std::io::Write::write_all(&mut file, &bytes);
+    drop(file);
+    if let Err(error) = result.and_then(|_| std::fs::rename(&temp, path)) {
+        let _ = std::fs::remove_file(&temp);
+        return Err(error.to_string());
+    }
     Ok(())
 }
 
-pub fn start(app: AppHandle) {
-    tauri::async_runtime::spawn(async move {
-        let Ok(data_dir) = crate::app_data(&app) else {
-            return;
-        };
-        let Ok(listener) = TcpListener::bind("127.0.0.1:0").await else {
-            return;
-        };
-        let Ok(addr) = listener.local_addr() else {
-            return;
-        };
-        let token = generate_token();
-        let info = LiveBridgeInfo {
-            version: 1,
-            pid: std::process::id(),
-            port: addr.port(),
-            token: token.clone(),
-            started_at: time::OffsetDateTime::now_utc()
-                .format(&time::format_description::well_known::Rfc3339)
-                .unwrap_or_else(|_| "unknown".into()),
-        };
-        let info_path = data_dir.join("live-bridge.json");
-        if write_info_file(&info_path, &info).is_err() {
-            return;
-        }
-        {
-            let state = app.state::<LiveBridgeState>();
-            if let Ok(mut guard) = state.info.lock() {
-                *guard = Some(info);
+async fn serve<F, Fut>(listener: TcpListener, mut stop: oneshot::Receiver<()>, handler: F)
+where
+    F: Fn(TcpStream) -> Fut,
+    Fut: std::future::Future<Output = ()> + Send + 'static,
+{
+    let mut tasks = tokio::task::JoinSet::new();
+    loop {
+        tokio::select! {
+            biased;
+            _=&mut stop=>break,
+            _=tasks.join_next(),if !tasks.is_empty()=>{},
+            result=listener.accept(),if tasks.len()<32=>{
+                match result {
+                    Ok((stream,_))=>{ tasks.spawn(handler(stream)); },
+                    Err(_)=>tokio::time::sleep(Duration::from_millis(100)).await,
+                }
             }
-            if let Ok(mut guard) = state.info_path.lock() {
-                *guard = Some(info_path);
-            };
         }
-        loop {
-            let Ok((stream, _)) = listener.accept().await else {
-                continue;
+    }
+    drop(listener);
+    tasks.shutdown().await;
+}
+
+pub fn start(app: AppHandle) -> Result<(), String> {
+    let state = app.state::<LiveBridgeState>();
+    let mut guard = state.server.lock().map_err(|_| "活体桥状态锁异常")?;
+    if guard.is_some() {
+        return Err("活体桥已在运行".into());
+    }
+    let path = crate::app_data(&app)?.join("live-bridge.json");
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
+    listener.set_nonblocking(true).map_err(|e| e.to_string())?;
+    let token = generate_token();
+    let info = LiveBridgeInfo {
+        version: 1,
+        pid: std::process::id(),
+        port: listener.local_addr().map_err(|e| e.to_string())?.port(),
+        token: token.clone(),
+        started_at: time::OffsetDateTime::now_utc()
+            .format(&time::format_description::well_known::Rfc3339)
+            .unwrap_or_else(|_| "unknown".into()),
+    };
+    let (stop, stopped) = oneshot::channel();
+    let (done_tx, done) = std::sync::mpsc::channel();
+    let (ready_tx, ready) = std::sync::mpsc::channel();
+    let handle = app.clone();
+    std::thread::Builder::new()
+        .name("tano-live-bridge".into())
+        .spawn(move || {
+            let run = || -> std::io::Result<()> {
+                let rt = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()?;
+                rt.block_on(async move {
+                    let listener = TcpListener::from_std(listener)?;
+                    let _ = ready_tx.send(());
+                    serve(listener, stopped, |stream| {
+                        handle_connection(stream, handle.clone(), token.clone())
+                    })
+                    .await;
+                    Ok(())
+                })
             };
-            let app_clone = app.clone();
-            let expected_token = token.clone();
-            tauri::async_runtime::spawn(async move {
-                handle_connection(stream, app_clone, expected_token).await;
-            });
-        }
+            let _ = run();
+            let _ = done_tx.send(());
+        })
+        .map_err(|e| e.to_string())?;
+    ready
+        .recv_timeout(Duration::from_secs(2))
+        .map_err(|_| "活体桥监听启动失败")?;
+    write_info_file(&path, &info)?;
+    *guard = Some(Server {
+        info,
+        path,
+        stop,
+        done,
     });
+    Ok(())
 }
 
 async fn write_http_json(stream: &mut TcpStream, status: u16, reason: &str, body: &Value) {
@@ -319,7 +364,7 @@ async fn handle_connection(mut stream: TcpStream, app: AppHandle, expected_token
     }
 
     let bridge = app.state::<LiveBridgeState>();
-    if !bridge.is_enabled() {
+    if !bridge.is_current(&expected_token) {
         write_http_json(
             &mut stream,
             503,
@@ -379,9 +424,7 @@ async fn handle_connection(mut stream: TcpStream, app: AppHandle, expected_token
         }
     }
 
-    let target_window = app
-        .get_webview_window("main")
-        .or_else(|| app.webview_windows().into_values().next());
+    let target_window = app.get_webview_window("main");
     let Some(window) = target_window else {
         write_http_json(
             &mut stream,
@@ -405,7 +448,22 @@ async fn handle_connection(mut stream: TcpStream, app: AppHandle, expected_token
                     "活体桥并发请求过多",
                 ))
             } else {
-                map.insert(request_id.clone(), tx);
+                let event = FrontendBridgeEvent {
+                    request_id: request_id.clone(),
+                    method: rpc.method,
+                    params: rpc.params,
+                    workspace_id: rpc.workspace_id,
+                    client_name: rpc.client_name.unwrap_or_else(|| "external-mcp".into()),
+                    access: rpc.access.unwrap_or_else(|| "review".into()),
+                };
+
+                map.insert(
+                    request_id.clone(),
+                    PendingRequest {
+                        request: Some(event),
+                        reply: tx,
+                    },
+                );
                 None
             }
         }
@@ -427,16 +485,8 @@ async fn handle_connection(mut stream: TcpStream, app: AppHandle, expected_token
         return;
     }
 
-    let event = FrontendBridgeEvent {
-        request_id: request_id.clone(),
-        method: rpc.method,
-        params: rpc.params,
-        workspace_id: rpc.workspace_id,
-        client_name: rpc.client_name.unwrap_or_else(|| "external-mcp".into()),
-        access: rpc.access.unwrap_or_else(|| "review".into()),
-    };
-
-    if window.emit("live-bridge:request", &event).is_err() {
+    // Wakeup only. An event payload cannot supply a trusted RPC.
+    if window.emit("live-bridge:request", &request_id).is_err() {
         if let Ok(mut map) = bridge.pending.lock() {
             map.remove(&request_id);
         }
@@ -480,6 +530,19 @@ async fn handle_connection(mut stream: TcpStream, app: AppHandle, expected_token
 }
 
 #[tauri::command]
+pub(crate) fn live_bridge_take(
+    state: State<'_, LiveBridgeState>,
+    request_id: String,
+) -> Result<Option<FrontendBridgeEvent>, String> {
+    Ok(state
+        .pending
+        .lock()
+        .map_err(|_| "活体桥状态锁异常")?
+        .get_mut(&request_id)
+        .and_then(|item| item.request.take()))
+}
+
+#[tauri::command]
 pub fn live_bridge_respond(
     state: State<'_, LiveBridgeState>,
     request_id: String,
@@ -491,28 +554,19 @@ pub fn live_bridge_respond(
         .map_err(|_| "活体桥状态锁异常")?
         .remove(&request_id);
     if let Some(tx) = sender {
-        let _ = tx.send(response);
+        let _ = tx.reply.send(response);
     }
     Ok(())
 }
 
 #[tauri::command]
 pub fn live_bridge_status(state: State<'_, LiveBridgeState>) -> Result<Value, String> {
-    let info = state.info.lock().map_err(|_| "活体桥状态锁异常")?.clone();
+    let server = state.server.lock().map_err(|_| "活体桥状态锁异常")?;
     Ok(json!({
-        "enabled": state.is_enabled(),
-        "running": info.is_some(),
-        "port": info.as_ref().map(|i| i.port),
+        "enabled":server.is_some(),
+        "running":server.is_some(),
+        "port":server.as_ref().map(|item|item.info.port),
     }))
-}
-
-#[tauri::command]
-pub fn live_bridge_set_enabled(
-    state: State<'_, LiveBridgeState>,
-    enabled: bool,
-) -> Result<bool, String> {
-    state.set_enabled(enabled);
-    Ok(state.is_enabled())
 }
 
 fn malleable_file_path(app: &AppHandle, name: &str) -> Result<PathBuf, String> {
@@ -562,6 +616,36 @@ pub fn live_bridge_malleable_write(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn shutdown_drops_the_listener_and_in_flight_connections() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (stop, stopped) = oneshot::channel();
+        let (started, mut accepted) = tokio::sync::mpsc::channel(1);
+        let task = tokio::spawn(serve(listener, stopped, move |mut stream| {
+            let started = started.clone();
+            async move {
+                started.send(()).await.unwrap();
+                let _ = stream.read_u8().await;
+            }
+        }));
+        let mut peer = TcpStream::connect(address).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(2), accepted.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        stop.send(()).unwrap();
+        tokio::time::timeout(Duration::from_secs(2), task)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(tokio::time::timeout(Duration::from_secs(2), peer.read_u8())
+            .await
+            .unwrap()
+            .is_err());
+        assert!(TcpStream::connect(address).await.is_err());
+    }
 
     #[test]
     fn validates_constant_time_token_and_http_parser() {

@@ -126,6 +126,13 @@ describe('factory sandbox module upgrade migration (F0)', () => {
     const requiredAdapter = new DemoAdapter({ files: { [workspacePluginPath]: policyFor('required', { theme: 'dark' }) } });
     const requiredWorkspace = { ...(await requiredAdapter.open()), id: 'ws-gov-required', canManagePlugins: false };
     const member = newHost();
+    // ADR 0005 D12: portable rules cannot activate an unselected module.
+    member.profileEnabled = id => id === 'excalidraw' ? false : undefined;
+    expect((await member.loadWorkspace(requiredAdapter, requiredWorkspace))
+      .find(item => item.manifest.id === 'excalidraw')).toMatchObject({
+        enabled: false, rule: { mode:'required', settings:{theme:'dark'} },
+      });
+    member.profileEnabled = undefined;
     const required = (await member.loadWorkspace(requiredAdapter, requiredWorkspace)).find(
       (item) => item.manifest.id === 'excalidraw',
     );
@@ -156,6 +163,7 @@ describe('factory sandbox module upgrade migration (F0)', () => {
     const disabledAdapter = new DemoAdapter({ files: { [workspacePluginPath]: policyFor('disabled') } });
     const disabledWorkspace = { ...(await disabledAdapter.open()), id: 'ws-gov-disabled', canManagePlugins: false };
     const blocked = newHost();
+    blocked.profileEnabled = id => id === 'excalidraw' ? true : undefined;
     expect(
       (await blocked.loadWorkspace(disabledAdapter, disabledWorkspace)).find((item) => item.manifest.id === 'excalidraw'),
     ).toMatchObject({ enabled: false, rule: { mode: 'disabled' } });

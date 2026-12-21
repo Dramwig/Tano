@@ -5,9 +5,10 @@ import { dataEvaluator, dataValueText, dataViewRows, parseDataTable } from '@tan
 import type { DataField, DataValue } from '@tano.page/protocol';
 import type { ExternalBlockContext } from '@tano.page/editor/external-decorations';
 import { t } from '@tano.page/workbench/i18n/i18n';
-import { parseDataTableTarget } from '../../documents/host-blocks';
-import { optionStyle } from '../../data-tables/data-table-properties';
-import DataTableChartView from '../../data-tables/components/DataTableChartView.vue';
+import { parseDataTableTarget } from '@tano.page/workspace/documents/host-blocks';
+import { optionStyle } from '@tano.page/workspace/documents/option-style';
+import { useOptionalRegion } from '@tano.page/workbench/shell/contributions/registry';
+const DataTableChartView = useOptionalRegion('data-table-chart');
 import type { TemplateFile } from '../workspace-templates';
 import { previewTableContent } from '../template-catalog';
 
@@ -55,7 +56,8 @@ function chips(field: DataField, value: DataValue) {
       <nav v-if="!target?.view" class="template-block-views" aria-hidden="true">
         <span v-for="item in table.views" :key="item.id" :class="{ active: item.id === view.id }"><component :is="icon(item.type)" :size="13" />{{ item.name }}</span>
       </nav>
-      <DataTableChartView v-if="view.type === 'chart'" :table="table" :view="view" :rows="rows" :evaluate="evaluate!" compact />
+      <component :is="DataTableChartView" v-if="DataTableChartView && view.type === 'chart'" :table="table" :view="view" :rows="rows" :evaluate="evaluate!" compact />
+      <span v-else-if="view.type === 'chart'">{{ t('启用数据表后可预览图表') }}</span>
       <div v-else-if="view.type === 'board' || view.type === 'cards'" class="template-block-board" :class="{ 'is-cards': view.type === 'cards' }">
         <section v-for="column in columns" :key="column.label">
           <h4 v-if="view.type === 'board'">{{ column.label || t('未设置') }}<span>{{ column.rows.length }}</span></h4>

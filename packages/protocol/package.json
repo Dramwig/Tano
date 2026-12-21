@@ -1,6 +1,6 @@
 {
   "name": "@tano.page/protocol",
-  "version": "0.22.1",
+  "version": "0.23.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -16,8 +16,11 @@
     "./assistant-language": "./src/domain/assistant/assistant-language.ts",
     "./assistant-prompts": "./src/domain/assistant/assistant-prompts.ts",
     "./assistant-structures": "./src/domain/assistant/assistant-structures.ts",
+    "./plan-date": "./src/planning/plan-date.ts",
     "./assistant-tasks": "./src/domain/assistant/assistant-tasks.ts",
     "./distro": "./src/modules/distro.ts",
+    "./contributions": "./src/modules/contributions.ts",
+    "./shell-host": "./src/modules/shell-host.ts",
     "./execution": "./src/execution/index.ts",
     "./features": "./src/features.ts",
     "./frontmatter": "./src/files/frontmatter.ts",

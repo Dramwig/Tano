@@ -9,7 +9,7 @@ import { createWorkspaceObjectsRuntime } from '../../objects/runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { calendarEvents } from '../calendar';
 import SidebarPlan from './SidebarPlan.vue';
-import { usePlanStore } from '../../stores/plans';
+import { usePlanStore } from '../state/store';
 import { BrowserPersonalPlans } from '../personal-plans';
 import { animate } from 'motion/mini';
 
@@ -25,7 +25,7 @@ const selectEvent = vi.fn();
 beforeEach(async () => {
   localStorage.clear();
   workspaceOnly.value = false;
-  vi.stubGlobal('navigator', { locks: { request: async (_name: string, run: () => unknown) => run() } });
+  vi.stubGlobal('navigator', { locks: { request: async (_name: string, options: LockOptions | (() => unknown), callback?: () => unknown) => (typeof options === 'function' ? options : callback!)() } });
   vi.stubGlobal(
     'ResizeObserver',
     class {

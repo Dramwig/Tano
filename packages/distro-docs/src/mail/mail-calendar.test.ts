@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+import { parseInvitation } from '../plans/distro/calendar-port';
 import { describe, expect, it } from 'vitest';
-import type { ObjectRecord } from '../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import {
   buildEventDraftFromInvite,
   buildPlanDraftFromEmail,
@@ -86,7 +87,7 @@ describe('mail-calendar integration', () => {
       },
     } as unknown as ObjectRecord;
 
-    const preview = parseInvitePreview(sampleInvite, [conflictingRecord]);
+    const preview = parseInvitePreview(sampleInvite, { parse: text => parseInvitation(text, [conflictingRecord]) });
     expect(preview.summary).toBe('Tano 架构评审');
     expect(preview.organizerEmail).toBe('alice@example.com');
     expect(preview.conflicts).toHaveLength(1);
@@ -94,7 +95,7 @@ describe('mail-calendar integration', () => {
   });
 
   it('builds calendar event and todo drafts without altering object schema', () => {
-    const fromInvite = buildEventDraftFromInvite(sampleInvite, sampleDetail, []);
+    const fromInvite = buildEventDraftFromInvite(sampleInvite, sampleDetail, { parse: text => parseInvitation(text, []) });
     expect(fromInvite.type).toBe('event');
     expect(fromInvite.name).toBe('Tano 架构评审');
     expect(fromInvite.description).toContain('msg-10@example.com');

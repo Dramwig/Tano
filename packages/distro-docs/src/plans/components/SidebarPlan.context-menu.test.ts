@@ -7,7 +7,7 @@ import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import { createWorkspaceObjectsRuntime } from '../../objects/runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { usePlanStore } from '../../stores/plans';
+import { usePlanStore } from '../state/store';
 import { planKey } from '../personal-plans';
 import SidebarPlan from './SidebarPlan.vue';
 
@@ -28,7 +28,7 @@ const select = vi.fn();
 beforeEach(async () => {
   localStorage.clear();
   vi.stubGlobal('navigator', {
-    locks: { request: async (_name: string, run: () => unknown) => run() },
+    locks: { request: async (_name: string, options: LockOptions | (() => unknown), callback?: () => unknown) => (typeof options === 'function' ? options : callback!)() },
   });
   vi.stubGlobal(
     'ResizeObserver',

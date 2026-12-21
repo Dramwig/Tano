@@ -11,7 +11,7 @@ import {
 } from '@tano.page/protocol';
 import { isTableTab, tableFileId, tableTabId, type WorkspaceDataTableHost } from '@tano.page/workbench/stores/ports/workspace-data-table-port';
 import type { useDocumentIndex } from '../documents/document-index';
-import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
+import { conflictCopyPath, documentDirty as dirty, type OpenDocument } from '../documents/document-session';
 import { layoutPanes, restoreLayout } from '@tano.page/workbench/shell/layout/pane-layout';
 import { SessionJournal } from '@tano.page/workbench/shell/session-journal';
 import type { createWorkspaceTabsLayout } from './workspace-tabs-layout';
@@ -36,7 +36,7 @@ export interface WorkspaceSessionDeps {
   readOpenDocument: (file: FileEntry) => Promise<OpenDocument>;
   openInternal: (file: FileEntry, replaceId?: string, current?: () => boolean) => Promise<void>;
   hydrateDocumentLayout: (doc: OpenDocument) => Promise<void>;
-  reconcile: (doc: OpenDocument, snapshot: FileSnapshot) => Promise<void>;
+  reconcile: (doc: OpenDocument, snapshot: FileSnapshot, preserved?: { path: string; content: string }) => Promise<void>;
   saveInternal: (doc: OpenDocument) => Promise<void>;
   activity: (label: string, detail: string, kind: Activity['kind'], change?: Activity['change']) => void;
   report: (error: unknown) => void;
@@ -99,7 +99,10 @@ export function createWorkspaceSession(deps: WorkspaceSessionDeps) {
           snapshot = computed(() => ({
             id: doc.id,
             path: doc.path,
-            ...(dirty(doc) ? { draft: { content: doc.content, base: { ...doc.base } } } : {}),
+            ...(dirty(doc) ? { draft: {
+              content: doc.content, base: { ...doc.base },
+              ...(doc.conflict && { conflictCopyId: fileRegistry.value?.at(doc.conflict.copyPath)?.id }),
+            } } : {}),
           }));
           recoveryDocuments.set(doc, snapshot);
         }
@@ -223,16 +226,24 @@ export function createWorkspaceSession(deps: WorkspaceSessionDeps) {
         };
         if (!doc.creating && !code) await hydrateDocumentLayout(doc);
         documents.value.push(doc);
-        activity('已恢复未保存草稿', doc.path, 'file');
+        const restored = documentIndex.byId.value.get(doc.id)!;
+        activity('已恢复未保存草稿', restored.path, 'file');
         if (file) {
           try {
-            if (!doc.creating) await reconcile(doc, await adapter.read(file.path));
-            await saveInternal(documentIndex.byId.value.get(doc.id)!);
+            if (!restored.creating) {
+              const copy = tab.draft.conflictCopyId && fileRegistry.value?.get(tab.draft.conflictCopyId);
+              const stamp = copy && /[.]conflict-([0-9TZ-]+-[a-f0-9]{6})(?:[.][^/]*)?$/i.exec(copy.path)?.[1];
+              const preserved = copy && stamp && copy.id !== id && conflictCopyPath(file.path, stamp) === copy.path
+                ? await adapter.read(copy.path).then(snapshot => ({ path: copy.path, content: snapshot.content }), () => undefined)
+                : undefined;
+              await reconcile(restored, await adapter.read(file.path), preserved);
+            }
+            await saveInternal(restored);
           } catch (error) {
-            doc.error = String(error);
+            restored.error = String(error);
             report(error);
           }
-        } else doc.error = '原文件已不存在，恢复草稿已保留，请另存副本';
+        } else restored.error = '原文件已不存在，恢复草稿已保留，请另存副本';
       } catch (error) {
         report(error);
       } finally {

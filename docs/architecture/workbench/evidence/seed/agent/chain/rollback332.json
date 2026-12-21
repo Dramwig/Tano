@@ -1,0 +1,102 @@
+{
+  "scope": "Offline action on a byte-matched Local Storage copy of the existing real agent desktop profile. No new model request. Original profile preserved.",
+  "exeSha256": "685a254c4b75c7a35c9ebe0e2f41a0f780dc963f912330c4b753657558d746f0",
+  "isolatedWebViewDataFolderCheckedTwice": true,
+  "sourceArchiveUnchanged": true,
+  "originalHistoryCount": 3,
+  "beforeVersion": "1.6.0",
+  "operator": "external delegated Agent for final approval, intermediate confirm actor not observed",
+  "decision": {
+    "meterDigest": "bc72d03f7c2b7e445dc7bad0939e33da7c2d1877e524e94a94d28e22dc932a06",
+    "approvalUsage": {
+      "requests": 8,
+      "inputTokens": 91189,
+      "outputTokens": 9747
+    },
+    "id": "agent.suite",
+    "goal": "改进自举工具链 agent.suite 生成未知软件的可靠性。依据真实失败经验，自主选择并实现一个通用改进，减少错误工具调用或在预算内更好地恢复失败。基于当前运行版本的真实源码生成下一版本，保持契约 1、审批和恢复边界，不增加权限，不改宿主、测试或业务模块。",
+    "turnId": "2a070d78-e1d6-4e40-bed3-d3cdb9ee1da2",
+    "evaluator": "seed-agent/3",
+    "generator": {
+      "version": "1.4.1",
+      "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+    },
+    "model": "deepseek-flash",
+    "plan": {
+      "id": "agent.suite",
+      "steps": [
+        {
+          "label": "pass",
+          "node": "contract"
+        },
+        {
+          "label": "pass",
+          "node": "source"
+        },
+        {
+          "label": "pass",
+          "node": "stage"
+        },
+        {
+          "label": "pass",
+          "node": "deny"
+        },
+        {
+          "label": "pass",
+          "node": "restore"
+        }
+      ]
+    },
+    "limits": {
+      "requests": 12,
+      "tokens": 240000,
+      "outputPerRequest": 8192,
+      "tools": 24,
+      "timeoutMs": 300000
+    },
+    "regressionDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "challengeDigest": "047d333f88c065e2d7d8c958c295d55906a04fb3208b8cefcf2a1c8fbe98d837",
+    "permissions": [
+      "{\"name\":\"kernel.modules\"}"
+    ],
+    "profileRevision": "standalone/7be4fec2-848e-4f9e-98ed-09d09d46fa00",
+    "digest": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+    "parent": "4ad1d9021bb89393e298f34f5aecf648b97a8b244fc6df0353bfa006fd68c7d5",
+    "time": 1797778140583,
+    "candidate": [
+      {
+        "digest": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+        "passed": 5,
+        "total": 5,
+        "ok": true,
+        "ms": 2081
+      }
+    ],
+    "decision": "rollback",
+    "reason": "受用户委托的外部 Agent 在隔离的真实档案副本中核对版本、摘要和权限，验证主动回滚，不恢复模型授权。",
+    "committed": true
+  },
+  "after": {
+    "id": "agent.suite",
+    "version": "1.5.0",
+    "domain": "sandboxed",
+    "origin": "user",
+    "state": "active",
+    "digest": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+    "privateView": false,
+    "canRollback": true
+  },
+  "restart": {
+    "id": "agent.suite",
+    "version": "1.5.0",
+    "domain": "sandboxed",
+    "origin": "user",
+    "state": "active",
+    "digest": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+    "privateView": false,
+    "canRollback": true
+  },
+  "historyCount": 4,
+  "authorizedAfter": false,
+  "authorizedRestart": false
+}

@@ -126,7 +126,7 @@ export function createApprovalPresenter(options: { document?: Document; copy?: P
           resolve(approved);
         }
         reject.addEventListener('click', no);
-        accept.addEventListener('click', () => finish(true));
+        accept.addEventListener('click', event => { if (event.isTrusted) finish(true); });
         dialog.addEventListener('cancel', event => { event.preventDefault(); no(); });
         dialog.addEventListener('keydown', event => {
           if (event.key === 'Escape') { event.preventDefault(); no(); }

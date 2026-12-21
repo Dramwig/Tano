@@ -56,6 +56,12 @@ pub struct SessionTableDraft {
 }
 #[derive(Serialize, Deserialize)]
 pub struct Draft {
+    #[serde(
+        rename = "conflictCopyId",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    conflict_copy_id: Option<String>,
     content: String,
     base: DraftBase,
 }
@@ -396,7 +402,11 @@ fn validate(session: &WorkspaceSession) -> Result<(), String> {
             return Err("会话中的文档身份或路径无效".into());
         }
         if let Some(draft) = &doc.draft {
-            if draft.content.len() > 8 * 1024 * 1024
+            if draft
+                .conflict_copy_id
+                .as_ref()
+                .is_some_and(|id| id.is_empty() || id.len() > 128 || id == &doc.id)
+                || draft.content.len() > 8 * 1024 * 1024
                 || draft.base.content.len() > 8 * 1024 * 1024
                 || storage::hash(draft.base.content.as_bytes()) != draft.base.hash
             {
@@ -748,6 +758,7 @@ mod tests {
                 id: "file-id".into(),
                 path: "note.md".into(),
                 draft: Some(Draft {
+                    conflict_copy_id: None,
                     content: "unsaved human edit".into(),
                     base: DraftBase {
                         content: "base".into(),
@@ -784,6 +795,29 @@ mod tests {
         assert!(save(data.path(), &id, &session()).is_err());
         assert_eq!(fs::read(&record).unwrap(), b"corrupted bytes");
     }
+    #[test]
+    fn conflict_copy_identity_survives_restart_and_rejects_invalid_references() {
+        let data = tempfile::tempdir().unwrap();
+        let id = uuid::Uuid::new_v4().to_string();
+        let mut state = session();
+        state.documents[0].draft.as_mut().unwrap().conflict_copy_id = Some("abc123".into());
+        save(data.path(), &id, &state).unwrap();
+        for invalid in [String::new(), "file-id".into(), "a".repeat(129)] {
+            state.documents[0].draft.as_mut().unwrap().conflict_copy_id = Some(invalid);
+            assert!(save(data.path(), &id, &state).is_err());
+        }
+        let restored = load(data.path(), &id).unwrap().unwrap();
+        assert_eq!(
+            restored.documents[0]
+                .draft
+                .as_ref()
+                .unwrap()
+                .conflict_copy_id
+                .as_deref(),
+            Some("abc123")
+        );
+    }
+
     #[test]
     fn restores_nested_layout_in_application_session() {
         let data = tempfile::tempdir().unwrap();

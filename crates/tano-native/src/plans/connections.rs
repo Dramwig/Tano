@@ -1,4 +1,5 @@
 //! Device-local connection configuration. Passwords and OAuth tokens never enter workspace files.
+use super::device::{DeviceFile, State};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, sync::Mutex};
@@ -128,32 +129,32 @@ fn save_secret(account: &str, value: &Secret) -> Result<(), String> {
     }
     Ok(())
 }
-fn file(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    Ok(crate::app_data(app)?.join("planning-connections.json"))
-}
-fn accounts(app: &tauri::AppHandle) -> Result<BTreeMap<String, Account>, String> {
-    let path = file(app)?;
-    if !path.exists() {
-        return Ok(BTreeMap::new());
-    }
-    serde_json::from_str(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)
-        .map_err(|_| "连接配置损坏，原文件已保留".into())
-}
-fn write_accounts(
-    app: &tauri::AppHandle,
-    values: &BTreeMap<String, Account>,
-) -> Result<(), String> {
-    let path = file(app)?;
-    let body = serde_json::to_string_pretty(values).map_err(|e| e.to_string())?;
-    if path.exists() {
-        let base = crate::storage::read(&path)?;
-        match crate::storage::write(&path, &body, &base.hash)? {
-            crate::storage::WriteResult::Saved { .. } => Ok(()),
-            _ => Err("连接配置已变化，请重试".into()),
-        }
+fn accounts(data: &std::path::Path) -> Result<(BTreeMap<String, Account>, State), String> {
+    let snapshot = DeviceFile::Accounts.read(data)?;
+    let values = if snapshot.hash.is_empty() {
+        BTreeMap::new()
     } else {
-        crate::storage::create(&path, &body)
+        serde_json::from_str(&snapshot.content).map_err(|_| "连接配置损坏，原文件已保留")?
+    };
+    Ok((values, snapshot))
+}
+fn add_account(
+    app: &tauri::AppHandle,
+    account: Account,
+    credentials: &Secret,
+) -> Result<Account, String> {
+    let _guard = STATE_LOCK.lock().map_err(|e| e.to_string())?;
+    let data = crate::app_data(app)?;
+    let (mut values, snapshot) = accounts(&data)?;
+    values.insert(account.id.clone(), account.clone());
+    let body = serde_json::to_string_pretty(&values).map_err(|e| e.to_string())?;
+    save_secret(&account.id, credentials)?;
+    if let Err(error) = DeviceFile::Accounts.write(&data, &snapshot.hash, body) {
+        // This ID was generated for this attempt and never published.
+        remove_secret(&account.id)?;
+        return Err(error);
     }
+    Ok(account)
 }
 fn normalize_ics_url(server: &str) -> String {
     let trimmed = server.trim();
@@ -230,7 +231,7 @@ fn client() -> Result<reqwest::Client, String> {
 #[tauri::command]
 pub fn plan_accounts_list(app: tauri::AppHandle) -> Result<Vec<Account>, String> {
     let _guard = STATE_LOCK.lock().map_err(|e| e.to_string())?;
-    Ok(accounts(&app)?.into_values().collect())
+    Ok(accounts(&crate::app_data(&app)?)?.0.into_values().collect())
 }
 #[tauri::command]
 pub fn plan_account_save(
@@ -249,28 +250,35 @@ pub fn plan_account_save(
         return Err("请填写连接名称".into());
     }
     account.id = uuid::Uuid::new_v4().to_string();
-    save_secret(&account.id, &credentials)?;
-    let _guard = STATE_LOCK.lock().map_err(|e| e.to_string())?;
-    let mut values = accounts(&app)?;
-    values.insert(account.id.clone(), account.clone());
-    write_accounts(&app, &values)?;
-    Ok(account)
+    add_account(&app, account, &credentials)
 }
 #[tauri::command]
 pub fn plan_account_remove(app: tauri::AppHandle, account_id: String) -> Result<(), String> {
     let _guard = STATE_LOCK.lock().map_err(|e| e.to_string())?;
-    let mut values = accounts(&app)?;
+    let data = crate::app_data(&app)?;
+    let (mut values, snapshot) = accounts(&data)?;
+    if values.remove(&account_id).is_none() {
+        return Ok(());
+    }
+    let body = serde_json::to_string_pretty(&values).map_err(|e| e.to_string())?;
+    let updated = DeviceFile::Accounts.write(&data, &snapshot.hash, body)?;
+    if let Err(error) = remove_secret(&account_id) {
+        DeviceFile::Accounts.write(&data, &updated.hash, snapshot.content)?;
+        return Err(error);
+    }
+    Ok(())
+}
+fn remove_secret(account_id: &str) -> Result<(), String> {
     let _credentials = CREDENTIAL_LOCK.lock().map_err(|_| "无法访问系统凭据库")?;
-    let manifest = read_manifest(&account_id).ok();
-    match entry(&account_id)?.delete_credential() {
+    let manifest = read_manifest(account_id).ok();
+    match entry(account_id)?.delete_credential() {
         Ok(_) | Err(keyring::Error::NoEntry) => {}
         Err(_) => return Err("无法移除系统凭据，请重试".into()),
     }
     if let Some(manifest) = manifest {
-        remove_parts(&account_id, &manifest);
+        remove_parts(account_id, &manifest);
     }
-    values.remove(&account_id);
-    write_accounts(&app, &values)
+    Ok(())
 }
 fn oauth_endpoints(
     provider: &str,
@@ -313,6 +321,8 @@ async fn exchange(
 }
 #[tauri::command]
 pub async fn plan_account_oauth(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     provider: String,
     label: String,
@@ -322,6 +332,8 @@ pub async fn plan_account_oauth(
     use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
     use sha2::{Digest, Sha256};
     use tauri_plugin_opener::OpenerExt;
+    let check = crate::activation::operation_guard(&webview, &invocation, "plan_account_oauth");
+    check()?;
     let (authorize, _, scope, server) = oauth_endpoints(&provider)?;
     if client_id.trim().is_empty() || label.trim().is_empty() {
         return Err("请先填写应用 Client ID 和连接名称".into());
@@ -365,13 +377,16 @@ pub async fn plan_account_oauth(
             ]);
         }
     }
+    check()?;
     app.opener()
         .open_url(url.as_str(), None::<String>)
         .map_err(|_| "无法打开系统浏览器")?;
+    let listener_guard = check.clone();
     let code = tauri::async_runtime::spawn_blocking(move || {
         use std::io::{Read, Write};
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
         while std::time::Instant::now() < deadline {
+            listener_guard()?;
             match listener.accept() {
                 Ok((mut stream, _)) => {
                     stream.set_read_timeout(Some(std::time::Duration::from_secs(2))).ok();
@@ -412,22 +427,20 @@ pub async fn plan_account_oauth(
     if !client_secret.is_empty() {
         form.push(("client_secret", client_secret));
     }
-    exchange(&provider, form, &mut credentials).await?;
+    crate::activation::while_active(&check, exchange(&provider, form, &mut credentials)).await?;
     let account = Account {
         id: uuid::Uuid::new_v4().to_string(),
         provider,
         label,
         server: server.into(),
     };
-    save_secret(&account.id, &credentials)?;
-    let _guard = STATE_LOCK.lock().map_err(|e| e.to_string())?;
-    let mut values = accounts(&app)?;
-    values.insert(account.id.clone(), account.clone());
-    write_accounts(&app, &values)?;
-    Ok(account)
+    check()?;
+    add_account(&app, account, &credentials)
 }
 #[tauri::command]
 pub async fn plan_remote_request(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     account_id: String,
     path: String,
@@ -435,7 +448,25 @@ pub async fn plan_remote_request(
     headers: BTreeMap<String, String>,
     body: Option<String>,
 ) -> Result<Value, String> {
-    let account = accounts(&app)?.remove(&account_id).ok_or("连接已移除")?;
+    let check = crate::activation::operation_guard(&webview, &invocation, "plan_remote_request");
+    crate::activation::while_active(
+        check,
+        remote_request(app, account_id, path, method, headers, body),
+    )
+    .await
+}
+async fn remote_request(
+    app: tauri::AppHandle,
+    account_id: String,
+    path: String,
+    method: String,
+    headers: BTreeMap<String, String>,
+    body: Option<String>,
+) -> Result<Value, String> {
+    let account = accounts(&crate::app_data(&app)?)?
+        .0
+        .remove(&account_id)
+        .ok_or("连接已移除")?;
     let mut credentials = secret(&account_id)?;
     if [
         "google",
@@ -544,12 +575,7 @@ pub async fn plan_remote_request(
 #[tauri::command]
 pub fn plan_sync_state_read(app: tauri::AppHandle) -> Result<Value, String> {
     let _guard = STATE_LOCK.lock().map_err(|e| e.to_string())?;
-    let path = crate::app_data(&app)?.join("planning-sync.json");
-    if !path.exists() {
-        return Ok(json!({ "content": "", "hash": "" }));
-    }
-    let snapshot = crate::storage::read(&path)?;
-    Ok(json!({ "content": snapshot.content, "hash": snapshot.hash }))
+    Ok(json!(DeviceFile::Sync.read(&crate::app_data(&app)?)?))
 }
 #[tauri::command]
 pub fn plan_sync_state_write(
@@ -558,26 +584,40 @@ pub fn plan_sync_state_write(
     expected_hash: String,
 ) -> Result<Value, String> {
     let _guard = STATE_LOCK.lock().map_err(|e| e.to_string())?;
-    if content.len() > 32_000_000 {
-        return Err("同步状态过大".into());
-    }
-    serde_json::from_str::<Value>(&content).map_err(|_| "同步状态无效")?;
-    let path = crate::app_data(&app)?.join("planning-sync.json");
-    if !path.exists() && expected_hash.is_empty() {
-        crate::storage::create(&path, &content)?;
-    } else if !matches!(
-        crate::storage::write(&path, &content, &expected_hash)?,
-        crate::storage::WriteResult::Saved { .. }
-    ) {
-        return Err("另一窗口已更新同步状态，请重试".into());
-    }
-    let snapshot = crate::storage::read(&path)?;
-    Ok(json!({ "content": snapshot.content, "hash": snapshot.hash }))
+    Ok(json!(DeviceFile::Sync.write(
+        &crate::app_data(&app)?,
+        &expected_hash,
+        content
+    )?))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reads_existing_application_accounts_and_keeps_malformed_or_diverged_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path();
+        let path = data.join("planning-connections.json");
+        let initial = r#"{"a":{"id":"a","provider":"ics","label":"日历","server":"https://example.invalid/test.ics"}}"#;
+        std::fs::write(&path, initial).unwrap();
+        let (values, base) = accounts(data).unwrap();
+        assert_eq!(values["a"].label, "日历");
+        let saved = DeviceFile::Accounts
+            .write(
+                data,
+                &base.hash,
+                serde_json::to_string_pretty(&values).unwrap(),
+            )
+            .unwrap();
+        assert_eq!(accounts(data).unwrap().1.hash, saved.hash);
+        std::fs::write(&path, "bad").unwrap();
+        assert!(accounts(data).is_err());
+        assert!(DeviceFile::Accounts
+            .write(data, &saved.hash, "{}".into())
+            .is_err());
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "bad");
+    }
     #[test]
     fn rejects_credential_leaks_and_provider_escape() {
         let a = Account {

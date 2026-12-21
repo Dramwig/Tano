@@ -6,7 +6,7 @@ import { MOTION_DURATION, canAnimate, springEasing } from '@tano.page/editor/mot
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
-import { usePlanSyncStore } from '../../../plan-sync/store';
+import { usePlanSyncStore } from '../../sync/store';
 import type { CalendarViewMode, PlanViewKind } from '../../calendar';
 
 const { window, document } = useWindowContext();

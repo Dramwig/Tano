@@ -1,5 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
 import { ASSISTANT_TAB_ID } from '@tano.page/workbench/stores/ports/workspace-assistant-port';
+import { resolveCompositionSession } from '@tano.page/workbench/distro/composition';
 import { tableFileId } from '@tano.page/workbench/shell/navigation/view-tabs';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import { nativeInvoke, nativeListen as listen } from '@tano.page/workbench/platform/native-bridge';
@@ -164,6 +165,7 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
     }
   });
 
+  const composition = resolveCompositionSession();
   onMounted(async () => {
     if (history.webPageRouting) {
       history.initializePageHistory();
@@ -171,6 +173,7 @@ export function useWorkbenchLifecycle(deps: WorkbenchLifecycleDeps) {
     }
     try {
       await workbenchSession.initialize(async () => {
+        if (composition && (!composition.enabled.includes('tano.workspace') || store.workspace)) return;
         if (props.createWorkspace) await modals.createNewWorkspace();
         else
           await store.initialize(

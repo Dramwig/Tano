@@ -1,4 +1,4 @@
-import type { FileEntry } from '../types';
+import type { FileEntry, FileSnapshot, WorkspaceAdapter } from '../types';
 import { isMarkdown } from '../paths';
 import { isWorkspaceInternalPath, objectDirectory } from '../files/workspace-paths';
 import { isShortId } from '../files/short-id';
@@ -9,6 +9,19 @@ import { validateTaskRepeat } from '../planning/task-repeat';
 export const objectTypes = coreObjectTypes;
 export type ObjectType = string;
 export type ReferenceType = string;
+export interface ObjectRecord {
+  object: WorkspaceObject;
+  path: string;
+  snapshot: FileSnapshot;
+  /** View metadata only; never serialized into a workspace object. */
+  source?: { scope: 'personal' | 'workspace'; id: string; name: string };
+}
+
+export type ObjectStorage = Pick<
+  WorkspaceAdapter,
+  'read' | 'readBatch' | 'write' | 'create' | 'refresh' | 'reserveObjectId'
+>;
+
 export interface WorkspaceObject {
   version: 1;
   id: string;

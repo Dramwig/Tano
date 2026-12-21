@@ -50,10 +50,10 @@ const fileId = 'a00001';
 const author = { id: 'local', name: '本机用户' };
 const original = 'One\nTwo\nThree\n';
 const sidecar = suggestionDataPath(fileId);
-async function boot() {
+async function boot(withAssistant = true) {
   setActivePinia(configureWorkbench(createPinia(), { adapter, native: false, mobile: false }));
   workspace = useWorkspaceStore();
-  workspace.attachAssistantBridge(createWorkspaceAssistantBridge);
+  if (withAssistant) workspace.attachAssistantBridge(createWorkspaceAssistantBridge);
   await workspace.initialize();
   await workspace.openFileInNewTab(workspace.workspace!.files.find(file => file.id === fileId)!);
   suggestions = useSuggestionStore();
@@ -69,6 +69,14 @@ async function edit(content: string) {
 const savedRecords = () => parseSuggestionFile(adapter.files.get(sidecar)!.content, 'test', fileId).suggestions;
 
 describe('suggestion persistence and acceptance', () => {
+  it('supports editing and accepting with only the writing suite', async () => {
+    workspace.dispose();
+    await boot(false);
+    await edit('Writing\nTwo\nThree\n');
+    await suggestions.accept(fileId, suggestions.get(fileId)!.records[0]!.id);
+    expect(adapter.files.get('note.md')!.content).toBe('Writing\nTwo\nThree\n');
+    expect(savedRecords()[0].status).toBe('accepted');
+  });
   it('persists replies through shared comment edits and deletions without modifying Markdown', async () => {
     await edit('First\nTwo\nThree\n');
     const id = suggestions.get(fileId)!.records[0]!.id;

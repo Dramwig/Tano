@@ -1,20 +1,31 @@
 // SPDX-License-Identifier: Apache-2.0
 import { buildDependencyGraph, type ExecutionDomain, type ModuleOrigin } from '@tano.page/kernel';
 import {
+  INTENT_CONTRIBUTION_CAPABILITIES,
+  SHELL_WORKBENCH_REGIONS_CAPABILITY,
+} from '@tano.page/protocol/contributions';
+import {
   WORKBENCH_API_VERSION,
   isCompatibleWorkbenchApi,
   type DistroDefaultLayout,
+  type DistroActivationHints,
+  type DistroSuite,
   type DistroFeatureDeclaration,
   type DistroManifestMetadata,
   type DistroNativeRequirements,
   type DistroProductIdentity,
 } from '@tano.page/protocol/distro';
 import { version } from '../../../package.json';
+import { MODULE_ID_RE, PLATFORMS, validateActivationHints, validateCompositionMetadata } from './composition-schema';
 
 export {
+  INTENT_CONTRIBUTION_CAPABILITIES,
+  SHELL_WORKBENCH_REGIONS_CAPABILITY,
   WORKBENCH_API_VERSION,
   isCompatibleWorkbenchApi,
   type DistroDefaultLayout,
+  type DistroActivationHints,
+  type DistroSuite,
   type DistroFeatureDeclaration,
   type DistroManifestMetadata,
   type DistroNativeRequirements,
@@ -64,6 +75,7 @@ export interface DistroModuleEntry {
   readonly order?: number;
   /** Omitted entries follow the original critical startup path. */
   readonly activation?: 'critical' | 'after-first-paint' | 'on-demand';
+  readonly activationHints?: DistroActivationHints;
   /** Factory-owned, static discovery data. Does not grant any capabilities. */
   readonly preview?:
     | {
@@ -110,10 +122,8 @@ export interface DistroResolutionEnv {
   isFeatureEnabled?(feature: string): boolean;
 }
 
-const MODULE_ID_RE = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
 /** Standard capability name (`<domain>.<noun>` or `tano.service.<moduleId>.<serviceName>`). */
 export const CAPABILITY_NAME_RE = /^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$/;
-const PLATFORMS = new Set<DistroPlatform>(['desktop', 'web', 'mobile']);
 const ORIGINS = new Set<ModuleOrigin>(['factory', 'user', 'workspace', 'community']);
 const DOMAINS = new Set<ExecutionDomain>(['trusted', 'sandboxed']);
 const SANDBOX_FORMATS = new Set<DistroSandboxPackageFormat>(['plugin-v2', 'kernel-sandbox']);
@@ -298,6 +308,9 @@ export function validateDistroManifest(manifest: DistroManifest): DistroManifest
       }
     }
 
+    const preview = entry.sandboxLoader?.pluginManifest;
+    const hints = entry.activationHints !== undefined ? entry.activationHints :
+      preview?.manifestVersion === 2 ? preview.activationHints : undefined;
     normalizedModules.push(
       Object.freeze({
         id: entry.id,
@@ -309,6 +322,7 @@ export function validateDistroManifest(manifest: DistroManifest): DistroManifest
         ...(entry.domain !== undefined && { domain: entry.domain }),
         ...(entry.preview && { preview: Object.freeze({ ...entry.preview }) }),
         ...(entry.activation !== undefined && { activation: entry.activation }),
+        ...(hints !== undefined && { activationHints: validateActivationHints(hints, entry.id) }),
         ...(entry.order !== undefined && { order: entry.order }),
         ...(entry.platforms !== undefined && { platforms: Object.freeze([...entry.platforms]) }),
         ...(entry.localWorkspaceOnly !== undefined && { localWorkspaceOnly: entry.localWorkspaceOnly }),
@@ -356,6 +370,7 @@ export function validateDistroManifest(manifest: DistroManifest): DistroManifest
     version: manifest.version,
     shell: Object.freeze([...manifest.shell]),
     modules: Object.freeze(normalizedModules),
+    ...validateCompositionMetadata(manifest, normalizedModules),
     ...(manifest.product !== undefined && { product: Object.freeze({ ...manifest.product }) }),
     ...(manifest.workbenchApi !== undefined && { workbenchApi: manifest.workbenchApi }),
     ...(manifest.rootView !== undefined && { rootView: manifest.rootView }),
@@ -389,6 +404,9 @@ export function resolveDistroModules(
 }
 
 export const FACTORY_CAPABILITY_NAMES = {
+  views: INTENT_CONTRIBUTION_CAPABILITIES.views,
+  navigation: INTENT_CONTRIBUTION_CAPABILITIES.navigation,
+  status: INTENT_CONTRIBUTION_CAPABILITIES.status,
   tabViews: 'workbench.factory.tab-views',
   fileHandlers: 'workbench.factory.file-handlers',
   resources: 'workbench.resources',

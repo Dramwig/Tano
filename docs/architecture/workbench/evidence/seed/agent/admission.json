@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-18",
+  "scope": "controlled Chromium and local coordinator tests only",
+  "liveDispatches": 0,
+  "formalBatches": 0,
+  "promoted": false,
+  "agent": [
+    {
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+      "approvalUsage": {
+        "requests": 6,
+        "inputTokens": 600,
+        "outputTokens": 120
+      },
+      "meterDigest": "96ce8adba3b21adaf92217e192cb3f318366ff55d2b6cf8b3607acd37a43e096",
+      "evaluator": "seed-agent/3",
+      "committed": true,
+      "model": "fixture"
+    },
+    {
+      "generator": {
+        "version": "1.4.2",
+        "hash": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc"
+      },
+      "digest": "69f3b39fefeaadf9362878e5b1c496db0f60793840345a964b3ee42d01fea28a",
+      "approvalUsage": {
+        "requests": 6,
+        "inputTokens": 600,
+        "outputTokens": 120
+      },
+      "meterDigest": "8e40ca553a4f509d424636b38e166c91fe1242209cc125496f2ef415f369ce85",
+      "evaluator": "seed-agent/3",
+      "committed": true,
+      "model": "fixture"
+    }
+  ],
+  "checks": {
+    "full37": "npm run check, 610 files, 4559 passed, 1 skipped, before export",
+    "admission41": "npx vitest run scripts/bench/seed --maxWorkers=2, 27 passed",
+    "types41": "npm run typecheck -w @tano/client, exit 0",
+    "agent41": "node scripts/smoke/seed.mjs --agent, export after restart, shared chain check, omitted final request refused, unknown fields excluded, exit 0"
+  },
+  "localLogSHA256": {
+    "full37": "368c494b4a18153c61209e13855b51665201321201374162aa69578f258ddd5e",
+    "admission41": "8aa56385387d61cd023d3b33287029f84751004a34a077cfe40232711c2109b0",
+    "types41": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "agent41": "74fdb9961259cbdae62d9f411008cf4e2952b7edeaf0e2cadfd3daed6c5e0684"
+  }
+}

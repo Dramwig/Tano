@@ -62,6 +62,7 @@
       ".tano/plugins.tano.json",
       ".tano/relations.tano-relations.json",
       ".tano/rules/assistant.md",
+      ".tano/rules/recommended-modules.json",
       ".tano/templates/a1b2c3.md",
       ".tano/views/research_view-1.tano.json",
       ".tano/objects/a1b2c3.tano.json",
@@ -86,6 +87,8 @@
       ".tano/files/nothex.tano.json",
       ".tano/files/A1B2C3.tano.json",
       ".tano/rules/other.md",
+      ".tano/rules/recommended-modules.js",
+      ".tano/rules/../recommended-modules.json",
       "notes/welcome.md"
     ]
   }

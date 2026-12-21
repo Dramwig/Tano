@@ -13,6 +13,9 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const artifacts = join(root, 'artifacts');
 await mkdir(artifacts, { recursive: true });
 console.log('Testing real cross-volume moves in isolated temporary directories…');
+const evidence = join(artifacts, 'cross-volume-native.json');
+const startedAt = new Date().toISOString();
+await writeFile(evidence, JSON.stringify({ startedAt, status: 'running' }) + '\n');
 let result;
 try {
   result = await promisify(execFile)(
@@ -43,22 +46,25 @@ try {
     join(artifacts, 'cross-volume-native.log'),
     `${error.stdout ?? ''}${error.stderr ?? ''}`,
   );
+  await writeFile(evidence, JSON.stringify({ startedAt, status: 'failed' }) + '\n');
   throw error;
 }
 await writeFile(join(artifacts, 'cross-volume-native.log'), `${result.stdout}${result.stderr}`);
 const line = result.stdout.split(/\r?\n/).find((line) => line.startsWith('TANO_CROSS_VOLUME '));
 if (!line) throw new Error('Cross-volume test did not report evidence');
 const report = {
+  startedAt,
+  status: 'passed',
   checkedAt: new Date().toISOString(),
   ...JSON.parse(line.slice('TANO_CROSS_VOLUME '.length)),
   limits: [
     'Native storage test; not desktop UI or live File Sync/Yjs migration',
-    'Reuses the same external metadata cache; lost cache cannot recover all file UUIDs',
+    'Cold and warm migration use separate copies on the same destination volume',
     'Ambiguous identical content or simultaneous cross-volume rename and edit receives new identity',
   ],
 };
 await writeFile(
-  join(artifacts, 'cross-volume-native.json'),
+  evidence,
   JSON.stringify(report, null, 2) + '\n',
 );
 console.log(JSON.stringify(report, null, 2));

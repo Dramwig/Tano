@@ -44,12 +44,12 @@ import {
   shortcutLabel,
   shortcutPreferenceKey,
   type ShortcutId,
-} from '../shell/navigation/shortcuts';
+} from '../shells/workbench/navigation/shortcuts';
 import type { WorkbenchPreferencesStorePort } from '../shell/contracts/workbench-store';
 import { applyAppearance, applyTheme, resolveThemeMode, type ThemePreference } from '../appearance/theme';
-import { parseToolbarMode, toolbarPreferenceKey } from '../shell/layout/toolbar-preference';
+import { parseToolbarMode, toolbarPreferenceKey } from '../shells/workbench/layout/toolbar-preference';
 import { useEditorFontFamily } from '../appearance/use-editor-font';
-import type { WindowContext } from '../windows/context';
+import type { WindowContext } from '../shells/workbench/windows/context';
 
 export const SIDEBAR_MIN_WIDTH = 180;
 export const SIDEBAR_MAX_WIDTH = 480;

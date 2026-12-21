@@ -10,7 +10,7 @@ export const graphContribution: FactoryContributionDefinition = {
   id: 'graph',
   create({ store }) {
     return {
-      tabViews: [{
+      views: [{
         id: GRAPH_TAB_ID,
         component: GraphPane,
         lifetime: 'cached',
@@ -22,12 +22,13 @@ export const graphContribution: FactoryContributionDefinition = {
           surfaceRole: 'card',
         },
       }],
-      topbarItems: [{ id: 'graph-controls', section: 'trailing', component: GraphToolbarHost }],
-      headerItems: [{
+      viewActionItems: [{ id: 'graph-controls', component: GraphToolbarHost }],
+      navigation: [{
         id: 'graph',
         get label() { return t('关系图谱'); },
         get available() { return store.workspaceSettings.showGraph; },
         component: GraphHeaderItem,
+        hints: { priority: 'secondary' },
       }],
       commands: [{
         id: 'workbench.graph',

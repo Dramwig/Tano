@@ -148,7 +148,7 @@ export interface RecentWorkspace {
 export interface SessionDocument {
   id: string;
   path: string;
-  draft?: { content: string; base: FileSnapshot };
+  draft?: { content: string; base: FileSnapshot; conflictCopyId?: string };
 }
 
 export interface WorkspaceSession {

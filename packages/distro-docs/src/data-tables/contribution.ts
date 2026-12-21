@@ -6,6 +6,7 @@ import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributio
 import { createDataTableUiProvider } from '@tano.page/workbench/ui-tree/providers/table-provider';
 import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
 import { createDataTablesAssistantToolsProvider } from './assistant-tools';
+import { defineAsyncComponent } from 'vue';
 import DataTablePane from './components/DataTablePane.vue';
 import DataTableToolbarHost from './components/DataTableToolbarHost.vue';
 import { createDataTableController } from './data-table-controller';
@@ -28,15 +29,18 @@ export const dataTablesContribution: FactoryContributionDefinition = {
   id: 'data-tables',
   provides: [DATA_TABLES_QUERY_CAPABILITY, DATA_TABLES_LIST_CAPABILITY],
   create: () => ({
+    regions: [
+      { id: 'data-table-block', component: defineAsyncComponent(() => import('./components/DataTableBlock.vue')) },
+      { id: 'data-table-chart', component: defineAsyncComponent(() => import('./components/DataTableChartView.vue')) },
+    ],
     fileHandlers: [{
       id: 'data-tables',
       component: DataTablePane,
       renderWhileLoading: true,
       matches: ({ tabId, file }) => isTableTab(tabId) && (!file || isDataTableFilePath(file.path)),
     }],
-    topbarItems: [{
+    viewActionItems: [{
       id: 'data-table-controls',
-      section: 'trailing',
       component: DataTableToolbarHost,
       matches: ({ tabId }) => isTableTab(tabId),
     }],

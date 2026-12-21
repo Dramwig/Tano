@@ -98,7 +98,10 @@ async function setupRunningPlugin(
     rule: { manifest, mode: 'recommended', integrity, settings: {} },
   };
   host.sync(sampleWorkspace, [installed]);
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await vi.waitFor(() => {
+    expect(onMessage).toBeDefined();
+    expect(lastStates[0]?.status).toBe('running');
+  });
   let callId = 0;
   const rpc = async (method: string, params: Record<string, unknown> = {}) => {
     const id = ++callId;
@@ -240,8 +243,7 @@ describe('Phase 1.1 runtime statusBar and ui dialogs', () => {
       method: 'ui.pick',
       params: { options: { title: '选择一个选项', items: [{ id: 'opt-1', label: '选项一' }] } },
     });
-    await new Promise((resolve) => setTimeout(resolve, 15));
-    expect(capturedSignal?.aborted).toBe(false);
+    await vi.waitFor(() => expect(capturedSignal?.aborted).toBe(false));
 
     // Concurrent second dialog from same plugin must be rejected immediately
     const second = await rpc('ui.confirm', { options: { title: '弹窗轰炸' } });
@@ -249,11 +251,10 @@ describe('Phase 1.1 runtime statusBar and ui dialogs', () => {
 
     // Finish first dialog
     releasePick!('opt-1');
-    await new Promise((resolve) => setTimeout(resolve, 15));
-    const pickReply = sent.slice(before).find((msg) => (msg as { id?: number }).id === 100) as {
-      result?: unknown;
-    };
-    expect(pickReply?.result).toBe('opt-1');
+    await vi.waitFor(() => {
+      const pickReply = sent.slice(before).find((msg) => (msg as { id?: number }).id === 100);
+      expect(pickReply).toMatchObject({ id: 100, result: 'opt-1' });
+    });
 
     // Sequential prompt, confirm, and toast succeed
     expect((await rpc('ui.prompt', { options: { title: '请输入' } })).result).toBe('新标题');

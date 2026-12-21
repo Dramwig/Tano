@@ -248,38 +248,46 @@ fn authorize(
 }
 #[tauri::command]
 pub async fn plugin_native_request(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     window: WebviewWindow,
     request: NativeRequest,
 ) -> Result<Value, String> {
+    let guard = crate::activation::operation_guard(&webview, &invocation, "plugin_native_request");
+    guard()?;
     valid_request(&request)?;
     let args = crate::workspace_git::parse_args(&request.command, request.args.clone())?;
     #[cfg(desktop)]
     if let Some(remote) =
         crate::remote_workspace_session(&request.workspace_id, &app.state::<crate::AppState>())?
     {
-        let policy_path =
-            crate::ssh::uri::join_remote_posix(&remote.remote_root, ".tano/plugins.tano.json")
-                .map_err(|e| e.to_string())?;
-        let (policy_bytes, _) = remote
-            .transport
-            .read_bytes(&policy_path, 16 * 1024 * 1024)
+        return crate::activation::while_active(&guard, async {
+            let policy_path =
+                crate::ssh::uri::join_remote_posix(&remote.remote_root, ".tano/plugins.tano.json")
+                    .map_err(|e| e.to_string())?;
+            let (policy_bytes, _) = remote
+                .transport
+                .read_bytes(&policy_path, 16 * 1024 * 1024)
+                .await
+                .map_err(|_| "无法读取远端插件规则 .tano/plugins.tano.json")?;
+            policy_for_bytes(
+                &policy_bytes,
+                &request.plugin_id,
+                &request.integrity,
+                "native",
+                "nativeCommands",
+                &request.command,
+            )?;
+            guard()?;
+            crate::ssh::remote_git::query_remote_git(
+                remote.transport.as_ref(),
+                &remote.remote_root,
+                &request.command,
+                args,
+            )
             .await
-            .map_err(|_| "无法读取远端插件规则 .tano/plugins.tano.json")?;
-        policy_for_bytes(
-            &policy_bytes,
-            &request.plugin_id,
-            &request.integrity,
-            "native",
-            "nativeCommands",
-            &request.command,
-        )?;
-        return crate::ssh::remote_git::query_remote_git(
-            remote.transport.as_ref(),
-            &remote.remote_root,
-            &request.command,
-            args,
-        )
+        })
         .await;
     }
     let initial = authorize(&app, &request)?;
@@ -292,6 +300,7 @@ pub async fn plugin_native_request(
         .start(&key)?;
     // Keep the IPC entry future small; Tauri constructs it on the Windows UI thread.
     let result = Box::pin(async {
+        guard()?;
         let root = initial.0.clone();
         let directory = crate::app_data(&app)?.join("plugin-native");
         let stop = stopped.clone();

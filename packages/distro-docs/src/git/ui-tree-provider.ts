@@ -14,14 +14,13 @@ const GIT_NODE_ID = 'git:workspace';
  * `sync_now`, `show_diff`, `enable_sync!confirm`, `disable_sync!confirm`).
  * Automatically withdrawn when `tano.git` is unloaded.
  */
-export function createGitUiTreeProvider(pinia: Pinia): UiTreeSubtreeProvider {
+export function createGitUiTreeProvider(pinia: Pinia, git = useGitStore(pinia)): UiTreeSubtreeProvider {
   return {
     id: 'git',
     mountNodeId: 'workbench',
     ownsNode: (nodeId) => nodeId === GIT_NODE_ID,
     provideChildren(): UiTreeNode[] {
       const store = useWorkspaceStore(pinia);
-      const git = useGitStore(pinia);
       if (!git.started || !store.workspace || store.isWeb || store.isDemo) return [];
 
       const canSync = git.canSync;
@@ -115,7 +114,6 @@ export function createGitUiTreeProvider(pinia: Pinia): UiTreeSubtreeProvider {
         throw new UiTreeError('node_not_found', `未找到 Git 节点：${nodeId}`);
       }
       const store = useWorkspaceStore(pinia);
-      const git = useGitStore(pinia);
       const arbitrator = useWorkspaceSyncArbitrator(pinia);
       const workspaceId = store.workspace?.id;
       if (!workspaceId || !git.started) {

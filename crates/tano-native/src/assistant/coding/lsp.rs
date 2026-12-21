@@ -444,62 +444,74 @@ fn resolve_workspace_file(root: &Path, rel: &str) -> Result<PathBuf, String> {
 
 #[tauri::command]
 pub async fn assistant_lsp_diagnostics(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     workspace_id: String,
     path: String,
     state: State<'_, AppState>,
     assistant_state: State<'_, crate::assistant::AssistantState>,
 ) -> Result<LspDiagnosticsResult, String> {
-    let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
-    let Some(spec) = server_spec_for_path(&path) else {
-        return Ok(LspDiagnosticsResult {
-            path,
-            available: false,
-            server: None,
-            note: Some("当前文件类型未配置 LSP 映射".into()),
-            diagnostics: Vec::new(),
-        });
-    };
+    let check =
+        crate::activation::operation_guard(&webview, &invocation, "assistant_lsp_diagnostics");
+    crate::activation::while_active(&check, async {
+        let root = with_workspace_session(&workspace_id, state, |s| Ok(s.root.clone()))?;
+        let Some(spec) = server_spec_for_path(&path) else {
+            return Ok(LspDiagnosticsResult {
+                path,
+                available: false,
+                server: None,
+                note: Some("当前文件类型未配置 LSP 映射".into()),
+                diagnostics: Vec::new(),
+            });
+        };
 
-    let root_for_read = root.clone();
-    let path_for_read = path.clone();
-    let (full_path, text) = tokio::task::spawn_blocking(move || {
-        let full_path = resolve_workspace_file(&root_for_read, &path_for_read)?;
-        let text = std::fs::read_to_string(&full_path).map_err(|_| "无法读取文件内容")?;
-        Ok::<(PathBuf, String), String>((full_path, text))
+        let root_for_read = root.clone();
+        let path_for_read = path.clone();
+        let (full_path, text) = tokio::task::spawn_blocking(move || {
+            let full_path = resolve_workspace_file(&root_for_read, &path_for_read)?;
+            let text = std::fs::read_to_string(&full_path).map_err(|_| "无法读取文件内容")?;
+            Ok::<(PathBuf, String), String>((full_path, text))
+        })
+        .await
+        .map_err(|_| "读取 LSP 诊断文件任务异常中止".to_string())??;
+        let uri = path_to_file_uri(&full_path);
+        let key = format!("{workspace_id}:{}", spec.id);
+
+        let handle = match assistant_state.lsp.get(&key) {
+            Some(existing) => existing,
+            None => match LspClientHandle::spawn(&spec, &root).await {
+                Ok(spawned) => {
+                    let arc = Arc::new(spawned);
+                    let _gate = assistant_state
+                        .admission
+                        .lock()
+                        .map_err(|_| "任务注册失败")?;
+                    check()?;
+                    assistant_state.lsp.insert(key, arc.clone());
+                    arc
+                }
+                Err(note) => {
+                    return Ok(LspDiagnosticsResult {
+                        path,
+                        available: false,
+                        server: Some(spec.id.to_owned()),
+                        note: Some(note),
+                        diagnostics: Vec::new(),
+                    });
+                }
+            },
+        };
+
+        let diagnostics = handle.sync_and_query(&uri, spec.language_id, &text).await?;
+        Ok(LspDiagnosticsResult {
+            path,
+            available: true,
+            server: Some(handle.server_id.clone()),
+            note: None,
+            diagnostics,
+        })
     })
     .await
-    .map_err(|_| "读取 LSP 诊断文件任务异常中止".to_string())??;
-    let uri = path_to_file_uri(&full_path);
-    let key = format!("{workspace_id}:{}", spec.id);
-
-    let handle = match assistant_state.lsp.get(&key) {
-        Some(existing) => existing,
-        None => match LspClientHandle::spawn(&spec, &root).await {
-            Ok(spawned) => {
-                let arc = Arc::new(spawned);
-                assistant_state.lsp.insert(key, arc.clone());
-                arc
-            }
-            Err(note) => {
-                return Ok(LspDiagnosticsResult {
-                    path,
-                    available: false,
-                    server: Some(spec.id.to_owned()),
-                    note: Some(note),
-                    diagnostics: Vec::new(),
-                });
-            }
-        },
-    };
-
-    let diagnostics = handle.sync_and_query(&uri, spec.language_id, &text).await?;
-    Ok(LspDiagnosticsResult {
-        path,
-        available: true,
-        server: Some(handle.server_id.clone()),
-        note: None,
-        diagnostics,
-    })
 }
 
 #[cfg(test)]

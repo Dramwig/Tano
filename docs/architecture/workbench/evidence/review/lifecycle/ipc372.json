@@ -1,0 +1,71 @@
+{
+  "executionLoss": {
+    "dropped": [
+      "duplicate",
+      "accepted"
+    ],
+    "duplicateControl": true,
+    "replies": 0,
+    "mismatches": 8,
+    "retired": 3
+  },
+  "leases": 16,
+  "retired": 197,
+  "disabled": 9,
+  "crossGroup": 2955,
+  "replaced": 197,
+  "previous": 16,
+  "product": 227,
+  "independent": [
+    "host_capabilities",
+    "runtime_platform",
+    "tab_drag_release",
+    "open_external_url",
+    "document_print_printers",
+    "document_print_preview",
+    "document_print_submit",
+    "main_webview_heartbeat",
+    "open_devtools",
+    "window_list_descriptors",
+    "window_capture_snapshot",
+    "window_set_minimize_to_tray",
+    "window_hide_to_tray",
+    "host_claim_activation",
+    "host_release_activation",
+    "host_renew_activation",
+    "host_profile_store",
+    "models_authorize",
+    "models_forget",
+    "models_cancel",
+    "models_complete",
+    "readonly_configured",
+    "readonly_authorize",
+    "readonly_request",
+    "readonly_revoke"
+  ],
+  "productOnly": [
+    "startup_ready",
+    "shell_take_workspace",
+    "standalone_read",
+    "standalone_write",
+    "standalone_copy"
+  ],
+  "owners": {
+    "tano.execution": 6,
+    "tano.models": 4,
+    "tano.updates": 4,
+    "tano.workspace": 36,
+    "tano.plugins": 10,
+    "tano.import": 6,
+    "tano.ssh": 20,
+    "tano.git": 2,
+    "tano.plans": 14,
+    "tano.terminal": 5,
+    "tano.browser": 7,
+    "tano.agent-harness": 32,
+    "tano.models-extensions": 12,
+    "tano.mail": 25,
+    "tano.agent-gateway": 5,
+    "tano.model-gateway": 9
+  }
+}

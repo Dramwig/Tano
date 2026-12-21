@@ -14,6 +14,7 @@ export const objectsContribution: FactoryContributionDefinition = {
   create: () => ({
     regions: [
       { id: 'object-detail', component: ObjectDetailModal },
+      { id: 'reference-connections', component: defineAsyncComponent(() => import('../components/ReferenceConnections.vue')) },
       { id: 'reference-graph', component: ReferenceGraphPopover },
     ],
   }),

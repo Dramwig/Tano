@@ -31,7 +31,7 @@ function setup() {
 let context: ReturnType<typeof setup>;
 beforeEach(() => {
   localStorage.clear();
-  vi.stubGlobal('navigator', { locks: { request: (_: string, run: () => unknown) => Promise.resolve(run()) } });
+  vi.stubGlobal('navigator', { locks: { request: (_: string, options: LockOptions | (() => unknown), callback?: () => unknown) => Promise.resolve((typeof options === 'function' ? options : callback!)()) } });
   context = setup();
 });
 afterEach(() => {

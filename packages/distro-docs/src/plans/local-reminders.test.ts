@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { ObjectRecord } from '../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { computePendingReminders, LocalReminderScheduler, REMINDER_STORAGE_KEY } from './local-reminders';
 
 const make = (id: string, name: string, properties: Record<string, unknown>, archived = false): ObjectRecord => ({

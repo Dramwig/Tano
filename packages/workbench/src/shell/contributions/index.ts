@@ -4,6 +4,8 @@ export {
   WORKBENCH_API_VERSION,
   isCompatibleWorkbenchApi,
   type DistroDefaultLayout,
+  type DistroActivationHints,
+  type DistroSuite,
   type DistroFeatureDeclaration,
   type DistroManifestMetadata,
   type DistroNativeRequirements,
@@ -84,7 +86,9 @@ export {
   DISTRO_OVERLAY_VERSION,
   type ComposedDistro,
   type DistroOverlay,
+  type DistroSuiteOperation,
 } from '../../kernel-host/factory/distro-overlay';
+export * from '../../kernel-host/factory/composition';
 export {
   describeWorkbenchDistro,
   type DescribedWorkbenchDistro,

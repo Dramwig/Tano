@@ -15,7 +15,7 @@
     "mind-map": "466caa970a2a62518dd6ec79ec7844a5cba389f94d92135cad1c6473274fff43",
     "periodic-notes": "6228c1c022fb0e7cf5e955bf3a412278a905d6d43907f75bb440b233ab42c3ba",
     "presentation-preview": "f68910086830c18ed4993c2f995ea50b8cdb6354ca75c5872b5c8120b9ad17c2",
-    "task-insights": "32abc4d8003368ce3e12380b26126b3f62eaf706f6106ccb9998d56d759ec436",
+    "task-insights": "b4cef79bb63e83746f69396e837acf3934aa0259c0be0592d95b994bb5ac7507",
     "theme-contrast": "39036d25faa342e37d89021ee09aeaa8ff2d01bcd6f6e9ad82655c8c16c87c7e",
     "theme-layouts": "39c97e3ac17d35913607521f07724051f0bd54fc2a84138fb5c370104ef5309b",
     "theme-paper": "d2a5192cbd09c2d99adac2fe490e28466d0fa4ae82adb87ad183d386c49964a1",
@@ -24,8 +24,20 @@
     "vscode-icons": "6104c3ae9acf31f484ed226a235ee0a42032e09fe22580522b5747f53a53d617",
     "word-preview": "8a6fa94ff47f240c5c7c5e5a3e2d11c6f036c79516026f607bb1af4faaa2d088",
     "zotero-citations": "c4e97346bdb0a6bd6d0bb96c24a4c83b6ef4d14bc2ebc5b19141983decc79255",
-    "agent.chat": "3eb6e0f3ce4ac9b17534e795c3a3dd001c31cd3359a04f125bd5e47087c22edc",
+    "agent.chat": "c8ef5c4743384649ae0ce15274601bec88397d14940b81bc0320cd5b46bfd167",
     "agent.suite": "5a23b60c036b7f20713e23feb2b3aadfccaadc4a0e0d90e1495f0ec74ce2e4d4",
-    "tano.editor.chinese-input": "654045fdb6d723927fe89763d839cccc939e27f1888cf86e5602573e50cc4346"
+    "tano.editor.chinese-input": "654045fdb6d723927fe89763d839cccc939e27f1888cf86e5602573e50cc4346",
+    "tano.folder-home": "7e272296e914c46596c5a3e97f0263dab3117238686706d376b40ab2c7ce32df",
+    "tano.mail-rules": "4e17643736aeaf8e0cbfd75b019ee3d494a6b121298c9e1fde47265e7e42b41b",
+    "tano.model-gateway-panel": "1c0fb0fb9f5d8145d0558ea3fef1e7c3f642bf3e973aa7868e81b49d7cfa7841",
+    "tano.models-provider": "fb0bfc42b8b9bedde5fbdb0db2617bfdc976165f8d7ffe18c8aed057128baeef",
+    "tano.plans-provider-caldav": "f3250e3e6ea1c130b339ca915c829209f10fcb1b9e1d99bd8085ca81327a9bf5",
+    "tano.plans-provider-google": "b3be781219779ca79cdadb5805252396204e92f61cc869cd359d14f89f689786",
+    "tano.plans-provider-google-tasks": "5c9b3a8bbe0c1e48b212e41d3cb5d955e84f977199648e39aafe90c31290b66a",
+    "tano.plans-provider-ics": "25c609e892a9419210643c38e429927afa97af701cfb4d45220433e337d7537c",
+    "tano.plans-provider-microsoft": "087f65e018cc682f77cedf3de86ba94264ae0b04d72c8040fcc43bbd2db8e2a7",
+    "tano.plans-provider-outlook": "c6ceba4a2e4b3596f52ba747856889687e491b3560ebad352fae15ca938c7ae5",
+    "tano.plans-provider-ticktick": "474ec3e200210f552ca92cf86e05543c243ca1527c9087a2e883a060c7120272",
+    "tano.plans-provider-todoist": "8371688fd653a3fbe0fa444bfb4107dc0823eb5c375867d04b5424ea0285e041"
   }
 }

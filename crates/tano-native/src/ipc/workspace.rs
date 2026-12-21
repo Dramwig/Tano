@@ -49,16 +49,35 @@ pub(crate) fn stop_workspace_plugin_calls(_app: &tauri::AppHandle) {
 
 #[tauri::command]
 pub(crate) async fn open_workspace(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     path: String,
     app: tauri::AppHandle,
 ) -> Result<storage::Workspace, String> {
     #[cfg(all(desktop, feature = "ssh"))]
     if crate::ssh::uri::is_remote_workspace_uri(&path) {
-        return crate::ssh::session::open_remote_workspace(path, app).await;
+        // Scoped products must go through the SSH module's own lease.
+        if app
+            .try_state::<crate::activation::NativeActivations>()
+            .is_some_and(|s| s.protects("ssh_open_workspace"))
+        {
+            return Err(
+                tano_host::HostError::CapabilityAbsent("ssh_open_workspace".into())
+                    .to_client_message(),
+            );
+        }
+        return crate::ssh::session::open_remote_workspace(path, app, || Ok(())).await;
     }
+    #[cfg(desktop)]
+    let check = crate::activation::operation_guard(&webview, &invocation, "open_workspace");
+    #[cfg(mobile)]
+    let check = {
+        let _ = (webview, invocation);
+        || Ok(())
+    };
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        open_workspace_blocking(path, app.clone(), state)
+        open_workspace_blocking(path, app.clone(), state, check)
     })
     .await
     .map_err(|e| format!("打开工作空间任务失败：{e}"))?
@@ -116,10 +135,13 @@ pub(crate) fn unregister_workspace(
 
 fn open_workspace_blocking(
     path: String,
+
     app: tauri::AppHandle,
     state: State<AppState>,
+    check: impl Fn() -> Result<(), String>,
 ) -> Result<storage::Workspace, String> {
     let mut guard = state.session.lock().map_err(|e| e.to_string())?;
+    check()?;
     let root = std::fs::canonicalize(&path)
         .map_err(|e| format!("无法打开工作文件夹，请确认目录仍然存在：{e}"))?;
     #[cfg(mobile)]
@@ -209,7 +231,7 @@ fn open_workspace_blocking(
         },
     };
     stop_workspace_plugin_calls(&app);
-    *guard = Some(ActiveSession::Local(Session {
+    guard.install(ActiveSession::Local(Session {
         root_key: storage::native_key(&root),
         root,
         id,
@@ -304,6 +326,8 @@ pub(crate) fn recent_workspaces(
 
 #[tauri::command]
 pub(crate) async fn open_mobile_workspace(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     name: Option<String>,
     app: tauri::AppHandle,
 ) -> Result<storage::Workspace, String> {
@@ -315,7 +339,7 @@ pub(crate) async fn open_mobile_workspace(
         Some(name) => mobile_storage::create(&data, &name)?,
         None => mobile_storage::default_workspace(&data)?,
     };
-    open_workspace(path.to_string_lossy().to_string(), app).await
+    open_workspace(webview, invocation, path.to_string_lossy().to_string(), app).await
 }
 
 #[tauri::command(async)]

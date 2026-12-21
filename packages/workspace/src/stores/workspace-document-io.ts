@@ -1,7 +1,10 @@
 import { ref, shallowRef, type Ref } from 'vue';
+import { getActivePinia } from 'pinia';
+import { resolveCompositionSession, suggestResource } from '@tano.page/workbench/distro/composition';
 import {
   documentLayoutPath,
   editableDocumentKind,
+  fileHandlers,
   isDataTableFilePath,
   isMarkdown,
   parentPath,
@@ -14,13 +17,12 @@ import {
   type Workspace,
   type WorkspaceAdapter,
 } from '@tano.page/protocol';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import type { WorkspaceSettings } from '../workspace/workspace-settings';
 import type { WorkspaceAssistantHost } from '@tano.page/workbench/stores/ports/workspace-assistant-port';
 import { isTableTab, tableTabId, type WorkspaceDataTableHost } from '@tano.page/workbench/stores/ports/workspace-data-table-port';
 import { GRAPH_TAB_ID } from '../documents/document-graph';
 import type { useDocumentIndex } from '../documents/document-index';
-import { documentDirty as dirty, type OpenDocument } from '../documents/document-session';
+import { conflictCopyPath, documentDirty as dirty, type OpenDocument } from '../documents/document-session';
 import { indexFolderHomes } from '../files/folder-home';
 import type { optimisticFiles } from '../files/optimistic-files';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
@@ -81,6 +83,7 @@ export interface WorkspaceDocumentIODeps {
 }
 
 export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
+  const pinia = getActivePinia();
   const {
     adapter,
     workspace,
@@ -129,7 +132,10 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
       tabsLayout.createBlankTab();
       return;
     }
-    await openPageTab(tableTabId(dataTableFileId(id)), options);
+    const fileId = dataTableFileId(id);
+    const path = workspace.value?.files.find(entry => entry.id === fileId)?.path;
+    if (pinia && path && options?.historyIndex === undefined) suggestResource(resolveCompositionSession(pinia), path, false);
+    await openPageTab(tableTabId(fileId), options);
   }
 
   async function createDataTable(template: 'blank' | 'parts' = 'blank', parent = '') {
@@ -180,7 +186,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
 
   function documentKindForEntry(file: FileEntry): OpenDocument['format'] {
     if (file.kind !== 'file') return;
-    const kind = editableDocumentKind(file.path, isFeatureEnabled('codeFileEditing'));
+    const kind = editableDocumentKind(file.path, true);
     if (kind === 'code' && file.size > 2 * 1024 * 1024) return;
     return kind ?? undefined;
   }
@@ -461,6 +467,9 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     const handler = filePreviewHandler(file);
     const usePlugin =
       !!handler && plugins.pluginViews.value.some((view) => view.key === handler.viewKey);
+    if (pinia && !usePlugin && options?.historyIndex === undefined && fileHandlers.resolve(file.path).preview === 'binary') {
+      suggestResource(resolveCompositionSession(pinia), file.path);
+    }
     const id = usePlugin && handler ? handler.viewKey : target;
     const opened = await openPageTab(id, {
       ...options,
@@ -723,6 +732,33 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     }
   }
 
+  // An unresolved conflict freezes the original tab, but the copy is an ordinary
+  // editable file. Never discard the frozen draft on the strength of its path.
+  async function preserveConflictCopy(doc: OpenDocument) {
+    const conflict = doc.conflict;
+    if (!conflict) return;
+    const path = conflict.copyPath;
+    let stored: string | undefined;
+    try {
+      stored = (await adapter.read(path)).content;
+    } catch (error) {
+      // A transient read failure must not create a new copy on each autosave.
+      workspace.value = await adapter.refresh();
+      if (fileRegistry.value?.at(path)) throw error;
+    }
+    const entry = fileRegistry.value?.at(path);
+    const opened = entry && documentIndex.byId.value.get(entry.id);
+    if (stored === doc.content && (!opened || opened.content === doc.content)) return;
+
+    const copyPath = conflictCopyPath(doc.path);
+    const draft = doc.content;
+    await adapter.create(copyPath, draft);
+    doc.conflict = { ...conflict, copyPath };
+    workspace.value = await adapter.refresh();
+    if ((await adapter.read(copyPath)).content !== doc.content)
+      throw new Error('冲突副本已再次变化，已保留当前草稿，请重试。');
+  }
+
   async function flush(): Promise<boolean> {
     await fileMutations.flush();
     return flushDocuments();
@@ -742,6 +778,14 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
       for (const doc of documents.value) {
         await saveInternal(doc);
         await saveTableLayout(doc);
+      }
+      // A later tab may itself have just saved edits to the conflict copy.
+      try {
+        for (const doc of documents.value)
+          if (doc.conflict) await preserveConflictCopy(doc);
+      } catch (error) {
+        report(error);
+        return false;
       }
       return (
         tablesSaved &&
@@ -783,6 +827,15 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     }
     const target = tabsLayout.tabTarget(id);
     const doc = documentIndex.byId.value.get(target);
+    if (doc?.conflict) {
+      try {
+        // The close hook runs after flush and can change or remove the copy.
+        await serial(() => preserveConflictCopy(doc));
+      } catch (error) {
+        report(error);
+        return;
+      }
+    }
     if (doc && ((dirty(doc) && !doc.conflict) || layoutPending(doc))) {
       report('此文档尚未保存，请先另存副本或解决保存错误。');
       return;
@@ -798,22 +851,24 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
   async function resolveConflict(doc: OpenDocument, openCopy: boolean) {
     await serial(async () => {
       if (!doc.conflict) return;
-      const copy = doc.conflict.copyPath;
       const latest = await adapter.read(doc.path);
+      if (openCopy) workspace.value = await adapter.refresh();
+      await preserveConflictCopy(doc);
+      if (openCopy) {
+        const file = fileRegistry.value?.at(doc.conflict.copyPath);
+        if (!file) throw new Error('无法打开冲突副本，已保留当前草稿。');
+        await openInternal(file);
+        tabsLayout.ensureTabNavigation(file.id, file.id);
+        tabsLayout.touchNavigation();
+        if (documentIndex.byId.value.get(file.id)?.content !== doc.content ||
+            (await adapter.read(file.path)).content !== doc.content)
+          throw new Error('冲突副本已变化，已保留当前草稿，请重试。');
+      }
       doc.base = latest;
       doc.content = latest.content;
       doc.conflict = undefined;
       doc.missing = false;
       doc.error = undefined;
-      if (openCopy) {
-        workspace.value = await adapter.refresh();
-        const file = fileRegistry.value?.at(copy);
-        if (file) {
-          await openInternal(file);
-          tabsLayout.ensureTabNavigation(file.id, file.id);
-          tabsLayout.touchNavigation();
-        }
-      }
     }).catch(report);
   }
 
@@ -825,9 +880,18 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
         const previousDisk = doc.conflict.disk.content;
         doc.saving = true;
         try {
+          await preserveConflictCopy(doc);
           const result = await adapter.write(doc.path, mergedContent, expectedHash);
           if (result.status === 'saved') {
             invalidate(doc.id);
+            // The external write may have raced the conditional save. If
+            // preservation now fails, keep the draft and the new disk hash.
+            try {
+              await preserveConflictCopy(doc);
+            } catch (error) {
+              doc.conflict.disk = result.snapshot;
+              throw new Error(`合并已写入原文件，但无法确认冲突副本，已保留当前草稿：${String(error)}`);
+            }
             doc.base = result.snapshot;
             doc.content = result.snapshot.content;
             doc.conflict = undefined;
@@ -844,6 +908,7 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
             report('磁盘文件在合并期间再次发生变化，已更新外部版本，请重新确认合并结果。');
             return false;
           }
+          await preserveConflictCopy(doc);
           doc.missing = true;
           doc.conflict = undefined;
           doc.content = mergedContent;

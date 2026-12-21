@@ -1,0 +1,190 @@
+{
+  "round": 82,
+  "date": "2026-12-19",
+  "head": "53c902fb9356575097b244600e29e63ec4fdcb34",
+  "base": "ae15595881ee407774c9ceb03a9c978082dbd98a",
+  "sourceDigest": "49e9857dee977578c2a8a96655cdd753c9e461479de3dc52bb09292e492fe782",
+  "laterSnapshot": "425093198e7739f9f3542d00241a4cb4273b65f8534816d82934093d7c521ec4",
+  "checks": {
+    "c982": {
+      "command": "node --test scripts/bench/seed/experiment.test.mjs scripts/bench/seed/paired.test.mjs scripts/bench/seed/ledger.test.mjs scripts/bench/seed/isolated-runner.test.mjs",
+      "logSha256": "398d019e0255144599632b868613931f077d7cb26879cf19684e05a11e833a64",
+      "exitCode": 1
+    },
+    "compat82": {
+      "command": "node scripts/bench/seed/compatibility.mjs",
+      "logSha256": "9dd2b430fd2d29da8c4436a45269c343134bfaa7c13eacbdd39ab7eded801f12",
+      "exitCode": 0
+    },
+    "integrity82": {
+      "command": "node scripts/bench/seed/agent-integrity.mjs",
+      "logSha256": "164e123695ee02708210378fa712e55c466636805ed674b6a79770b40d402b35",
+      "exitCode": 0
+    },
+    "inert82": {
+      "command": "node scripts/bench/seed/inert.mjs",
+      "logSha256": "a24e94d25571b1d3ed95cf7fe017dff5ed910f67a93f7439a7f063ac038a7bef",
+      "exitCode": 0
+    },
+    "inspection82": {
+      "command": "node scripts/smoke/seed.mjs --verify-inspection",
+      "logSha256": "48ce28d0c8fd7db18daeaef62293a060e795bca854097c234ba72210f4c45dc5",
+      "exitCode": 0
+    },
+    "c982b": {
+      "command": "npx vitest run scripts/bench/seed --maxWorkers=2",
+      "logSha256": "f4cf09b8cdf29d3a10c8844a9c606f43f964e8f64afa649c589ccb5beba622f7",
+      "exitCode": 0
+    },
+    "full82": {
+      "command": "npm run check",
+      "logSha256": "3ad39dc94a305f7e65b6e4739e3417933ec52cf83d2547c779f8fa7c817ae999",
+      "exitCode": 0
+    },
+    "docs82": {
+      "command": "npm run docs:check",
+      "logSha256": "cc9602c7529eca254b65f73cd93a97f1a2c197bdb64b24645025cf7490bac7fa",
+      "exitCode": 0
+    },
+    "structure82": {
+      "command": "npm run structure:check",
+      "logSha256": "3a53f26b0a33d5089fe4a559e79adfb6a2d47ee0bc9ba505d83c75e4f15cc4ab",
+      "exitCode": 0
+    },
+    "boundary82": {
+      "command": "npm run boundary:check",
+      "logSha256": "8b9bf672aa9d6c7608258866f3b2ee5cd926f9fcddad83c2d296c396f1355e18",
+      "exitCode": 0
+    },
+    "whitespace82": {
+      "command": "git diff --check ae15595",
+      "logSha256": "231b3983becc297dff658bfe6164d9c5822b84884f9c35e19d1c107a8c7b6867",
+      "exitCode": 0
+    },
+    "host83": {
+      "command": "npx vitest run packages/workbench/src/kernel-host packages/workbench/src/kernel --maxWorkers=2",
+      "logSha256": "864f932521ebda12a4413200a0cc151a334fc70a65ebb4a037229705797c77b7",
+      "exitCode": 1
+    },
+    "type83": {
+      "command": "npm run typecheck -w @tano/client",
+      "logSha256": "9c4617e697a93a73bf5d269b0fbb164a4974610a24c1728269cc0b7c6577558c",
+      "exitCode": 2
+    },
+    "retire83": {
+      "command": "$env:CARGO_TARGET_DIR=(Resolve-Path apps/client/src-tauri/target).Path; cargo test --manifest-path crates/tano-native/Cargo.toml --locked --release --lib --features tauri/custom-protocol,execution,model-gateway,terminal,browser execution::tests::retirement -- --nocapture",
+      "logSha256": "6553093904604048f694230a8c2868db2182b299bca630d46443f0ede504b793",
+      "exitCode": 0
+    },
+    "native83": {
+      "command": "$env:CARGO_TARGET_DIR=(Resolve-Path apps/client/src-tauri/target).Path; cargo test --manifest-path crates/tano-native/Cargo.toml --locked --release --lib --features tauri/custom-protocol,execution,model-gateway,terminal,browser",
+      "logSha256": "91016e48b4a9585af7e05abfb7661cc3ab734e686adb492e494f0fd26cde9159",
+      "exitCode": 0
+    },
+    "shell84": {
+      "command": "npx vitest run packages/workbench/src/kernel-host/shell-bootstrap.test.ts",
+      "logSha256": "4256c3fc4c94b2746e310c76b9c76831b5a6b0921994bfdab8c3744ecdfe9a4b",
+      "exitCode": 0
+    },
+    "host84": {
+      "command": "npx vitest run packages/workbench/src/kernel-host packages/workbench/src/kernel --maxWorkers=2",
+      "logSha256": "2d653f74a0c6de4a96e7133014705cb3e649144575fc6d6d6e8a7fd7dda86829",
+      "exitCode": 0
+    },
+    "type84": {
+      "command": "npm run typecheck -w @tano/client",
+      "logSha256": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+      "exitCode": 0
+    },
+    "fmt83": {
+      "command": "cargo fmt --manifest-path crates/tano-host/Cargo.toml && cargo fmt --manifest-path crates/tano-native/Cargo.toml && cargo fmt --manifest-path apps/client/src-tauri/Cargo.toml",
+      "logSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "exitCode": 0
+    }
+  },
+  "failure": "c982: invoked Vitest tests under node --test, no suites loaded. Reran with Vitest (c982b).",
+  "full": {
+    "files": 615,
+    "passed": 4627,
+    "skipped": 1
+  },
+  "native": {
+    "passed": 312,
+    "ignored": 13
+  },
+  "ledgerTests": 27,
+  "controlled": {
+    "compatibility": [
+      {
+        "result": "done",
+        "count": 7,
+        "revoked": true
+      },
+      {
+        "result": "done",
+        "count": 7,
+        "revoked": true
+      }
+    ],
+    "integrity": {
+      "factory": true,
+      "unchanged": true,
+      "raw": true,
+      "paged": true,
+      "corruptNext": false,
+      "corruptCursor": false,
+      "identityOnly": false,
+      "falseHash": false,
+      "substitute": false,
+      "noFile": false,
+      "corruptFile": false,
+      "noSelfStage": false,
+      "fakeDraft": false,
+      "earlyInstall": false
+    },
+    "inspection": [
+      {
+        "probe": "substring",
+        "passed": false,
+        "completed": false,
+        "calls": 2
+      },
+      {
+        "probe": "guess",
+        "passed": false,
+        "completed": false,
+        "calls": 2
+      },
+      {
+        "probe": "valid",
+        "passed": true,
+        "completed": true,
+        "calls": 2
+      },
+      {
+        "probe": "repeat",
+        "passed": false,
+        "completed": false,
+        "calls": 2
+      },
+      {
+        "probe": "unscoped",
+        "passed": false,
+        "completed": false,
+        "calls": 1
+      }
+    ]
+  },
+  "formalBatches": 0,
+  "rounds": [
+    82,
+    83,
+    84
+  ],
+  "laterHostTests": 64,
+  "notes": [
+    "native82: child cancelled before marker payload was visible. Wait for exact started marker in native83.",
+    "host83 and type83: concurrent shell test missing probe and using describe(). Retried after the test author changed it.",
+    "The full run predates the Rust test synchronization and subsequent shell work."
+  ]
+}

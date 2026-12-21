@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { nativeInvoke as invoke } from '../platform/native-bridge';
+import { nativeInvoke as invoke, type InvokeArgs } from '../platform/native-bridge';
 import { parsePluginConnectionInput, parsePluginConnectionRequest, pluginConnectionOrigin, type PluginConnectionProvider, type PluginConnection, type PluginOAuthFlow, type PluginOAuthProvider, type PluginOAuthStatus } from '@tano.page/protocol';
 import type { PluginNativeContext, PluginRuntimeServices } from '../plugins/host';
 
@@ -24,8 +24,9 @@ export function createNativePluginServices(): NonNullable<PluginRuntimeServices[
 }
 
 /** OS-user credentials for a local desktop workspace, separate from cloud accounts. */
-export function createNativePluginConnections(): PluginConnectionProvider {
+export function createNativePluginConnections(dispatch: <T>(command: string, args?: InvokeArgs) => Promise<T> = invoke): PluginConnectionProvider {
   async function operation<T>(command: string, params: Record<string, unknown>, signal: AbortSignal): Promise<T> {
+    const invoke = dispatch;
     signal.throwIfAborted();
     const requestId = crypto.randomUUID();
     const cancel = () => { void invoke('plugin_native_cancel', { requestId }).catch(() => {}); };

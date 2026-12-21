@@ -6,7 +6,7 @@ import {
   validEventTime,
   validateObjectProperties,
 } from '@tano.page/protocol';
-import type { ObjectRecord } from '../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import {
   localDayKey,
   type CalendarDayEntry,

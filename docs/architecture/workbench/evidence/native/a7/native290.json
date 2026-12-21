@@ -1,0 +1,35 @@
+{
+  "source": "e7b9742937964c1ee94a2b40aad7dca81d43b4f2cbba961db0a8d5d5cea2d516",
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "runs": [
+    {
+      "command": "$env:RUST_TEST_THREADS='2'; $env:TANO_SECOND_VOLUME='D:\\'; npm run test:native",
+      "exit": 0,
+      "sha256": "be9160139f2f2a8335103704bf347845d4e26beacfabe85d06b368bb2636b7a9",
+      "results": [
+        "test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s",
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 307 filtered out; finished in 0.00s",
+        "test result: ok. 296 passed; 0 failed; 12 ignored; 0 measured; 0 filtered out; finished in 49.10s",
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    {
+      "command": "$env:TANO_TEST_RELOAD_ROUTER='1'; cargo test --release --locked --features tauri/custom-protocol --manifest-path apps/client/src-tauri/Cargo.toml --test activation_smoke desktop_activation_and_revocation -- --ignored --nocapture",
+      "exit": 0,
+      "sha256": "7a82b4f1024ba045c37a7c1244132b105e90bbcc503878cb4a19aaed2bd1b1d8",
+      "results": [
+        "retired command coverage {\"executionLoss\":null,\"leases\":15,\"retired\":191,\"disabled\":9,\"crossGroup\":2674,\"replaced\":191,\"previous\":15,\"product\":217,\"independent\":[\"host_capabilities\",\"runtime_platform\",\"tab_drag_release\",\"open_external_url\",\"document_print_printers\",\"document_print_preview\",\"document_print_submit\",\"main_webview_heartbeat\",\"open_devtools\",\"window_list_descriptors\",\"window_capture_snapshot\",\"window_set_minimize_to_tray\",\"window_hide_to_tray\",\"host_claim_activation\",\"host_release_activation\",\"host_renew_activation\",\"host_profile_store\",\"models_authorize\",\"models_forget\",\"models_cancel\",\"models_complete\"],\"productOnly\":[\"startup_ready\",\"shell_take_workspace\",\"standalone_read\",\"standalone_write\",\"standalone_copy\"],\"owners\":{\"tano.models\":4,\"tano.updates\":4,\"tano.workspace\":36,\"tano.plugins\":10,\"tano.import\":6,\"tano.ssh\":20,\"tano.git\":2,\"tano.plans\":14,\"tano.terminal\":5,\"tano.browser\":7,\"tano.agent-harness\":32,\"tano.models-extensions\":12,\"tano.mail\":25,\"tano.agent-gateway\":5,\"tano.model-gateway\":9}}",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.20s"
+      ]
+    }
+  ]
+}

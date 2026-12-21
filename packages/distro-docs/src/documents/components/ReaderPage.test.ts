@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, onBeforeUnmount, type App } from 'vue';
-import ReaderPage from './ReaderPage.vue';
+import ReaderPage from '@tano.page/workspace/documents/components/ReaderPage.vue';
 
 let app: App | undefined;
 afterEach(() => { app?.unmount(); app = undefined; document.body.replaceChildren(); vi.unstubAllGlobals(); });

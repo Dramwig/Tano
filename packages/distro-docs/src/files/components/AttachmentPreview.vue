@@ -1,23 +1,20 @@
 <script setup lang="ts">
-import PreviewSkeleton from './PreviewSkeleton.vue';
+import PreviewSkeleton from '@tano.page/workspace/documents/components/PreviewSkeleton.vue';
 import { t } from '@tano.page/workbench/i18n/i18n';
-import { computed, defineAsyncComponent, ref, shallowRef, watch } from 'vue';
+import { computed, type Component, ref, shallowRef, watch } from 'vue';
 import type { FileEntry } from '@tano.page/protocol';
 import { basename, fileHandlers, isEditableCodePath } from '@tano.page/protocol';
 import { codePreviewTokens } from '@tano.page/editor/code-preview';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { csvPreview, verifyPreviewBytes } from '@tano.page/workspace/files/file-preview';
-import PdfPreview from './PdfPreview.vue';
+import PdfPreview from '@tano.page/workspace/files/components/PdfPreview.vue';
 import ImagePreview from './image/ImagePreview.vue';
 import { nativeAttachments } from '@tano.page/workspace/files/attachments';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import type { AttachmentStatusUpdate } from '@tano.page/workspace/files/attachment-status';
-const OfficePreview = defineAsyncComponent({ loader: () => import('./OfficePreview.vue'), loadingComponent: PreviewSkeleton, delay: 0 });
 
-const props = defineProps<{ file?: FileEntry; url: string | null; workspaceId?: string; controlsTarget?: string; readOnly?: boolean; statusManaged?: boolean }>();
+const props = defineProps<{ officeRenderer?: Component; file?: FileEntry; url: string | null; workspaceId?: string; controlsTarget?: string; readOnly?: boolean; statusManaged?: boolean }>();
 const emit = defineEmits<{ status: [update: AttachmentStatusUpdate]; editSource: [file: FileEntry] }>();
 const canEditCode = computed(() =>
-  isFeatureEnabled('codeFileEditing') &&
   !!props.file &&
   props.file.kind === 'file' &&
   isEditableCodePath(props.file.path) &&
@@ -162,7 +159,7 @@ watch([() => props.workspaceId, () => props.file?.id, () => props.file?.path, li
       <component :is="type" v-show="!mediaLoading" :key="url" :src="url" controls preload="metadata" @loadedmetadata="mediaLoading = false" @error="failed = true; mediaLoading = false" />
     </div>
     <PdfPreview v-else-if="type === 'pdf' && pdfBytes" :bytes="pdfBytes" :controls-target="controlsTarget" />
-    <OfficePreview v-else-if="type === 'office' && officeBytes" :bytes="officeBytes" :path="file.path" :controls-target="controlsTarget" :controls="!controlsTarget" :draft-key="`${workspaceId}:${file.id}`" :save="spreadsheetSave" :read-latest="spreadsheetRead" :status-managed="statusManaged" @status="emit('status', $event)" />
+    <component :is="officeRenderer" v-else-if="type === 'office' && officeBytes" :bytes="officeBytes" :path="file.path" :controls-target="controlsTarget" :controls="!controlsTarget" :draft-key="`${workspaceId}:${file.id}`" :save="spreadsheetSave" :read-latest="spreadsheetRead" :status-managed="statusManaged" @status="emit('status', $event)" />
     <p v-else role="status">{{ failed ? t('附件暂不可用，可导出后查看。') : t('此文件暂不支持预览。') }}</p>
   </main>
 </template>

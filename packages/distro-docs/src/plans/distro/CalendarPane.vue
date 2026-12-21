@@ -3,7 +3,7 @@ import { computed, inject } from 'vue';
 import type { WorkspacePane } from '@tano.page/protocol';
 import { loadingComponent } from '@tano.page/workbench/shell/loading-component';
 import { workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
-import { usePlanSyncStore } from '../../plan-sync/store';
+import { usePlanSyncStore } from '../sync/store';
 import { usePlanStore } from '../state/store';
 import { getPlansPeriodicBridge } from './periodic-bridge';
 

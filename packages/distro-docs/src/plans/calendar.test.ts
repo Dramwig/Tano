@@ -16,7 +16,7 @@ import {
   visibleCalendarDays,
   weekDays,
 } from './calendar';
-import type { ObjectRecord } from '../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 const event = (id: string, start: string, end: string, archived = false): ObjectRecord => ({
   path: `${id}.tano.json`,
   snapshot: { hash: 'h', content: '', modified: 0 },

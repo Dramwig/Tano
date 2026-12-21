@@ -5,7 +5,7 @@ import type { App } from 'vue';
 import type { CalendarViewMode } from '../../calendar';
 import { PLAN_DRAG_MIME } from '../../calendar-interaction';
 import { setCalendarPanMode } from '../../calendar-preferences';
-import type { ObjectRecord } from '../../../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import CalendarView from './CalendarView.vue';
 
 const planFixture = vi.hoisted(() => ({
@@ -20,7 +20,7 @@ const planFixture = vi.hoisted(() => ({
   create: vi.fn(async (value: unknown) => value),
   update: vi.fn(async (record: ObjectRecord, value: ObjectRecord['object']) => ({ ...record, object: value })),
 }));
-vi.mock('../../../stores/plans', () => ({ usePlanStore: () => planFixture }));
+vi.mock('../../state/store', () => ({ usePlanStore: () => planFixture }));
 
 let app: App;
 let root: HTMLElement;

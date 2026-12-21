@@ -4,12 +4,7 @@ import { computed, ref, shallowRef, watch } from 'vue';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { useWorkspaceSyncArbitrator, type SyncBackendStatus } from '@tano.page/workbench/shell/sync-backend';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import {
-  invokeWorkspaceSync,
-  queryGitDiff,
-  queryGitLog,
-  queryGitStatus,
-} from './client';
+import { createGitClient } from './client';
 import {
   GIT_DIFF_PREVIEW_MAX_BYTES,
   GIT_POLL_INTERVAL_MS,
@@ -39,6 +34,7 @@ export const useGitStore = defineStore('git', () => {
   const runtime = useWorkbenchRuntime();
   const arbitrator = useWorkspaceSyncArbitrator();
 
+  let client = createGitClient();
   const started = ref(false);
   const panelOpen = ref(false);
   const activeTab = ref<'git' | 'sync'>('git');
@@ -61,6 +57,7 @@ export const useGitStore = defineStore('git', () => {
   let pollTimer: ReturnType<typeof setInterval> | undefined;
   let stopWorkspaceWatch: (() => void) | undefined;
   let listenersAttached = false;
+  let retired = false;
 
   const canInspect = computed(
     () =>
@@ -118,8 +115,8 @@ export const useGitStore = defineStore('git', () => {
     inspectionError.value = '';
     try {
       const [nextStatus, nextLog] = await Promise.all([
-        queryGitStatus(id),
-        queryGitLog(id, { limit: 30 }),
+        client.queryGitStatus(id),
+        client.queryGitLog(id, { limit: 30 }),
       ]);
       if (isCurrent()) {
         status.value = nextStatus;
@@ -150,7 +147,7 @@ export const useGitStore = defineStore('git', () => {
     inspectionBusy.value = true;
     inspectionError.value = '';
     try {
-      const result = await queryGitDiff(id, path, staged, GIT_DIFF_PREVIEW_MAX_BYTES);
+      const result = await client.queryGitDiff(id, path, staged, GIT_DIFF_PREVIEW_MAX_BYTES);
       if (isCurrent()) {
         diff.value = result;
       }
@@ -172,14 +169,18 @@ export const useGitStore = defineStore('git', () => {
     options?: { workspaceId?: string; remote?: string },
   ): Promise<SyncBackendStatus> {
     const id = options?.workspaceId ?? store.workspace?.id;
-    if (!id || !started.value || store.isWeb || store.isDemo || store.workspace?.remote?.kind === 'ssh') {
-      return toSyncBackendStatus();
+    if (!id || id !== store.workspace?.id || !started.value || store.isWeb || store.isDemo || store.workspace?.remote?.kind === 'ssh') {
+      throw new Error('同步后端或工作区已切换');
     }
     if (syncBusy.value) {
-      return toSyncBackendStatus();
+      if (kind === 'status') return toSyncBackendStatus();
+      throw new Error('同步操作正在进行');
     }
     const token = syncGen;
     const isCurrent = () => started.value && token === syncGen && store.workspace?.id === id;
+    function checkCurrent() {
+      if (!isCurrent() || !canSync.value) throw new Error('同步后端或工作区已切换');
+    }
     syncBusy.value = true;
     syncOperation.value = kind;
     syncError.value = '';
@@ -193,15 +194,21 @@ export const useGitStore = defineStore('git', () => {
         if (!(await store.flush())) {
           throw new Error('请先处理未保存修改');
         }
+        checkCurrent();
         await extensions?.editing.flush();
+        checkCurrent();
+        if (currentExtensions()?.editing.active) throw new Error('请先断开云端文件同步与实时协作，再启用 Git 同步');
+        arbitrator.assertExclusive(id, 'git');
       }
-      if (!isCurrent()) return toSyncBackendStatus();
-      const result = await invokeWorkspaceSync(id, kind, options?.remote);
-      if (!isCurrent()) return toSyncBackendStatus();
+      checkCurrent();
+      const result = await client.invokeWorkspaceSync(id, kind, options?.remote);
+      checkCurrent();
       syncState.value = result;
-      arbitrator.observeActive(id, result.backend);
+      const owner = arbitrator.activeBackendId(id);
+      if (!owner || owner === 'git') arbitrator.observeActive(id, result.backend);
       if (kind === 'run') {
         await store.refresh();
+        checkCurrent();
         void refreshInspection(id).catch(() => {});
       }
       return toSyncBackendStatus(result);
@@ -229,9 +236,12 @@ export const useGitStore = defineStore('git', () => {
 
   async function enableSync(remote: string, workspaceId?: string): Promise<SyncBackendStatus> {
     const trimmed = remote.trim();
-    const configured = await runSyncAction('configure', { workspaceId, remote: trimmed });
-    if (configured.backend === 'git') {
-      return runSyncAction('run', { workspaceId });
+    const id = workspaceId ?? store.workspace?.id;
+    const generation = syncGen;
+    if (!id || id !== store.workspace?.id) throw new Error('同步后端或工作区已切换');
+    const configured = await runSyncAction('configure', { workspaceId: id, remote: trimmed });
+    if (generation === syncGen && started.value && store.workspace?.id === id && configured.backend === 'git') {
+      return runSyncAction('run', { workspaceId: id });
     }
     return configured;
   }
@@ -257,15 +267,24 @@ export const useGitStore = defineStore('git', () => {
       return;
     }
     if (typeof document !== 'undefined' && document.hidden) return;
-    const statusSnapshot = await refreshSyncStatus();
-    if (!started.value) return;
+    const id = store.workspace.id;
+    const generation = syncGen;
+    let statusSnapshot: SyncBackendStatus;
+    try {
+      statusSnapshot = await runSyncAction('status', { workspaceId: id });
+    } catch {
+      // Never auto-sync from the cached status when this poll failed.
+      return;
+    }
+    // An old poll may finish after the same workspace has been reopened.
+    if (!started.value || generation !== syncGen || store.workspace?.id !== id || statusSnapshot.error) return;
     if (
       statusSnapshot.backend === 'git' &&
       statusSnapshot.conflicts.length === 0 &&
       !currentExtensions()?.editing.active
     ) {
       try {
-        await syncNow();
+        await syncNow(id);
       } catch {
         // Error is captured in syncError/syncState.message for the UI.
       }
@@ -275,13 +294,15 @@ export const useGitStore = defineStore('git', () => {
   async function hydrateFromWorkspace(workspaceId: string | undefined) {
     resetTransientState();
     if (!started.value || !workspaceId || store.isWeb || store.isDemo) return;
+    const generation = inspectionGen;
+    const isCurrent = () => started.value && generation === inspectionGen && store.workspace?.id === workspaceId;
     if (store.workspace?.remote?.kind !== 'ssh') {
       await refreshSyncStatus(workspaceId);
     }
-    if (!started.value || store.workspace?.id !== workspaceId) return;
+    if (!isCurrent()) return;
     try {
-      const nextStatus = await queryGitStatus(workspaceId);
-      if (started.value && store.workspace?.id === workspaceId) {
+      const nextStatus = await client.queryGitStatus(workspaceId);
+      if (isCurrent()) {
         status.value = nextStatus;
       }
     } catch {
@@ -330,15 +351,16 @@ export const useGitStore = defineStore('git', () => {
     }
   }
 
-  function start() {
-    if (started.value) return;
+  function start(bound = createGitClient()) {
+    if (retired || started.value) return;
+    client = bound;
     started.value = true;
     stopWorkspaceWatch = watch(
       () => store.workspace?.id,
       (workspaceId) => {
         void hydrateFromWorkspace(workspaceId);
       },
-      { immediate: true },
+      { immediate: true, flush: 'sync' },
     );
     if (typeof window !== 'undefined' && !listenersAttached) {
       window.addEventListener(GIT_SYNC_EVENT, onSyncEvent);
@@ -395,6 +417,7 @@ export const useGitStore = defineStore('git', () => {
     refreshInspection,
     showDiff,
     refreshSyncStatus,
+    querySyncStatus: (workspaceId: string) => runSyncAction('status', { workspaceId }),
     enableSync,
     disableSync,
     syncNow,
@@ -404,5 +427,11 @@ export const useGitStore = defineStore('git', () => {
     openDiffForFile,
     start,
     dispose,
+    // A disposed client may be rebound within this activation. A retired
+    // factory instance must never reattach listeners or resume polling.
+    retire() {
+      retired = true;
+      dispose();
+    },
   };
 });

@@ -6,7 +6,7 @@ import { parseObject } from '@tano.page/protocol';
 import type { AssistantProposal, ReferenceIdentity } from '@tano.page/protocol';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { isTaskTarget, possibleDuplicateTasks, taskCompleted } from '../../tasks';
-import { readPlanDate } from '../../../plans/plan-date';
+import { readPlanDate } from '@tano.page/protocol/plan-date';
 
 const props = defineProps<{ proposal: AssistantProposal }>();
 const emit = defineEmits<{ openReference: [identity: ReferenceIdentity]; ready: [value: boolean] }>();

@@ -6,18 +6,18 @@ import type { DocumentExportFormat } from '../shell/contracts/attachments';
 import type { WorkbenchSelectionTodoSession as SelectionTodoSession } from '../shell/contributions/types';
 import type { WorkbenchExtensions } from '../runtime';
 import type { SettingsPageId } from '../settings/settings-window';
-import type PageSearch from '../shell/components/PageSearch.vue';
-import type { ShortcutBindings } from '../shell/navigation/shortcuts';
-import { useSurfaceDismissal } from '../shell/navigation/use-surface-dismissal';
-import { useWorkbenchCommands } from '../shell/navigation/use-workbench-commands';
-import { useWorkbenchKeybindings } from '../shell/navigation/use-workbench-keybindings';
+import type PageSearch from '../shells/workbench/components/PageSearch.vue';
+import type { ShortcutBindings } from '../shells/workbench/navigation/shortcuts';
+import { useSurfaceDismissal } from '../shells/workbench/navigation/use-surface-dismissal';
+import { useWorkbenchCommands } from '../shells/workbench/navigation/use-workbench-commands';
+import { useWorkbenchKeybindings } from '../shells/workbench/navigation/use-workbench-keybindings';
 import type { MarkdownEditor } from '../shell/workbench-async-components';
 import type { WorkbenchShortcutsStorePort } from '../shell/contracts/workbench-store';
-import type { WindowContext } from '../windows/context';
-import type { useAuxiliaryWindows } from '../windows/manager';
-import { useWindowEventBridge } from '../windows/use-window-event-bridge';
+import type { WindowContext } from '../shells/workbench/windows/context';
+import type { useAuxiliaryWindows } from '../shells/workbench/windows/manager';
+import { useWindowEventBridge } from '../shells/workbench/windows/use-window-event-bridge';
 
-export { runWorkbenchCommandOrPlugin } from '../shell/navigation/use-workbench-commands';
+export { runWorkbenchCommandOrPlugin } from '../shells/workbench/navigation/use-workbench-commands';
 
 export interface WorkbenchShortcutsDeps {
   store: WorkbenchShortcutsStorePort;

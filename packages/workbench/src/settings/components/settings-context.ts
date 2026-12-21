@@ -4,9 +4,9 @@ import type { AppearanceSelection, AppearanceSnapshot } from '../../appearance/a
 import type { SplitFontSettings, VisualFontChoice } from '../../appearance/editor-font';
 import type { PluginInteraction, PluginSettingsPage } from '../../stores/ports/workspace-plugins-port';
 import type { SettingsPage, SettingsPageContext } from '../../runtime';
-import type { ShortcutBindings } from '../../shell/navigation/shortcuts';
+import type { ShortcutBindings } from '../../shells/workbench/navigation/shortcuts';
 import type { ThemePreference } from '../../appearance/theme';
-import type { ToolbarMode } from '../../shell/layout/toolbar-preference';
+import type { ToolbarMode } from '../../shells/workbench/layout/toolbar-preference';
 import type { CapabilityPatch, WorkspaceSettings, WorkspaceSettingsPatch } from '../../shell/contracts/workspace-settings';
 
 export type SettingsAction =

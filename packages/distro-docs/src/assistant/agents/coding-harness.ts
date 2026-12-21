@@ -1,4 +1,4 @@
-import { nativeInvoke as invoke } from '@tano.page/workbench/platform/native-bridge';
+import { invokeHarness as invoke } from '../distro/native';
 import {
   lintMarkdown,
   type AssistantMediaAttachment,
@@ -9,7 +9,7 @@ import {
 } from '@tano.page/protocol';
 import { isAssistantFile, validateAssistantContent } from '../context/files';
 import { assistantHash } from '../context/hash';
-import { extractOfficeOrPdfText, isReadableOfficeOrPdfPath } from './office-reader';
+import { isReadableOfficeOrPdfPath } from './office-reader';
 import type { AssistantExecutionResult } from '../execution';
 
 export const CODING_EXTENSION_NAMESPACE = 'coding';
@@ -205,6 +205,7 @@ export interface ManagedDocumentBridge {
   findFiles: (glob?: string, path?: string, limit?: number) => Promise<{ files: string[]; totalMatched: number; truncated: boolean }>;
   grepFiles: (pattern: string, path?: string, glob?: string, limit?: number, caseSensitive?: boolean) => Promise<{ matches: { path: string; line: number; text: string }[]; scannedFiles: number; truncated: boolean }>;
   readByPath: (path: string) => Promise<AssistantSource | null>;
+  extractText?: (bytes: Uint8Array, name: string) => Promise<string>;
   readAttachmentBytes?: (path: string) => Promise<Uint8Array | null>;
   applyProposal: (proposal: AssistantProposal, direct: boolean) => Promise<AssistantExecutionResult>;
 }
@@ -373,7 +374,8 @@ export async function executeCodingHarnessTool(
     if (isReadableOfficeOrPdfPath(relPath) && context.managedDocs?.readAttachmentBytes) {
       const bytes = await context.managedDocs.readAttachmentBytes(relPath);
       if (bytes) {
-        const extracted = await extractOfficeOrPdfText(bytes, relPath);
+        if (!context.managedDocs.extractText) throw new Error('附件文本提取不可用');
+        const extracted = await context.managedDocs.extractText(bytes, relPath);
         const hash = await assistantHash(extracted);
         return {
           kind: 'result',

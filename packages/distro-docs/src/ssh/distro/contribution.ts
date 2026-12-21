@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { defineAsyncComponent } from 'vue';
+import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
+import { registerWorkspaceOpener } from '@tano.page/workspace/workspace/adapter';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
-import { sshClient } from '../client';
+import { claimNativeActivation, isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
+import { createSshClient } from '../client';
 import { useSshStore } from '../store';
 import SshModalsHost from './SshModalsHost.vue';
 import SshStatusTopbarItem from './SshStatusTopbarItem.vue';
@@ -14,12 +16,11 @@ export const sshContribution: FactoryContributionDefinition = {
   id: 'ssh',
   provides: ['ssh.hosts'],
   create: ({ pinia, store, native, mobile }) => {
-    if (!native || mobile || !isFeatureEnabled('sshRemoteWorkspace')) return;
+    if (!native || mobile) return;
     const ssh = useSshStore(pinia);
     return {
-      topbarItems: [{
+      status: [{
         id: 'ssh-status',
-        section: 'trailing',
         component: SshStatusTopbarItem,
         matches: () => store.workspace?.remote?.kind === 'ssh',
       }],
@@ -56,7 +57,7 @@ export const sshContribution: FactoryContributionDefinition = {
             available: store.workspace?.remote?.kind === 'ssh',
             run: () => {
               const remote = store.workspace?.remote;
-              if (remote) return sshClient.openTerminal(remote.hostId, remote.remotePath);
+              if (remote) return ssh.client().openTerminal(remote.hostId, remote.remotePath);
             },
           }),
         },
@@ -103,16 +104,34 @@ export const sshContribution: FactoryContributionDefinition = {
       ],
     };
   },
-  activate: ({ pinia }, moduleCtx) => {
+  activate: ({ pinia, native, mobile }, moduleCtx) => {
+    if (!native || mobile) return;
     const ssh = useSshStore(pinia);
+    const lease = isNativeRuntime() ? claimNativeActivation('tano.ssh', () => {
+      ssh.disposeListeners();
+      ssh.closeConnectModal();
+      moduleCtx?.reportFailure(new Error('SSH 原生授权已失效'));
+    }) : undefined;
+    const unregister = lease && registerWorkspaceOpener(useWorkbenchRuntime(pinia).adapter, 'ssh',
+      path => lease.invoke('ssh_open_workspace', { path }));
+    if (lease) {
+      ssh.bind(createSshClient(lease.invoke));
+      moduleCtx?.waitUntilReady?.(lease.ready);
+    }
     moduleCtx?.provide('ssh.hosts', {
       listHosts: () => ssh.savedHosts,
-      client: sshClient,
+      allHosts: () => ssh.allHosts,
+      loadHosts: () => ssh.loadHosts(),
+      client: ssh.client(),
     });
     void ssh.initListeners();
     return () => {
       ssh.disposeListeners();
       ssh.closeConnectModal();
+      unregister?.();
+      ssh.$dispose();
+      delete pinia.state.value[ssh.$id];
+      return lease?.release();
     };
   },
 };

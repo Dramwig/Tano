@@ -31,7 +31,8 @@ import DocumentExportMenu from './DocumentExportMenu.vue';
 import DocumentGlobalMenu from './DocumentGlobalMenu.vue';
 import DocumentPrintButton from './DocumentPrintButton.vue';
 import PageDisplayOptions from '@tano.page/workbench/shell/components/toolbar/PageDisplayOptions.vue';
-import PluginMenu from '../../../plugins/components/PluginMenu.vue';
+import { useOptionalRegion } from '@tano.page/workbench/shell/contributions/registry';
+const PluginMenu = useOptionalRegion('plugin-menu');
 
 defineProps<{
   paneId: string;
@@ -122,7 +123,7 @@ const { historyPage, historyPanel, removeDocument } = toRefs(modals);
       data-surface-role="popover"
       @keydown="documentMenuKeydown"
     >
-      <PluginMenu location="document" :file-id="active.id" @selected="menu = false" />
+      <component :is="PluginMenu" v-if="PluginMenu" location="document" :file-id="active.id" @selected="menu = false" />
       <button type="button" @click="openPaneSearch(paneId)">
         <Search :size="15" />{{ t('页内搜索') }}<span class="menu-shortcut"><ShortcutHint :label="shortcutHint('pageSearch')" /></span>
       </button>

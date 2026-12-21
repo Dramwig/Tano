@@ -1,4 +1,4 @@
-import type { ObjectRecord } from '../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { eventsOnDay } from './calendar';
 
 export interface TimedEventBlock {

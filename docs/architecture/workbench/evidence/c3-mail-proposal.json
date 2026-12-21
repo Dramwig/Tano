@@ -1,0 +1,213 @@
+{
+  "initial": {
+    "authorized": false,
+    "capabilities": {
+      "agent.harness": "agent.suite",
+      "app.data": "seed.shell",
+      "assistant.conversation": "seed.session",
+      "assistant.session": "seed.session",
+      "models.completion": "tano.models",
+      "models.providers": "tano.models",
+      "workbench.autp": "seed.shell",
+      "workbench.views": "seed.shell"
+    },
+    "distro": "tano.seed",
+    "missing": [],
+    "modules": [
+      {
+        "canRollback": false,
+        "domain": "trusted",
+        "id": "seed.shell",
+        "origin": "factory",
+        "state": "active",
+        "version": "1.0.0"
+      },
+      {
+        "canRollback": false,
+        "domain": "trusted",
+        "id": "tano.models",
+        "origin": "factory",
+        "state": "active",
+        "version": "1.0.0"
+      },
+      {
+        "canRollback": false,
+        "domain": "trusted",
+        "id": "seed.session",
+        "origin": "factory",
+        "state": "active",
+        "version": "1.0.0"
+      },
+      {
+        "canRollback": false,
+        "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "domain": "sandboxed",
+        "id": "agent.suite",
+        "origin": "factory",
+        "state": "active",
+        "version": "1.4.1"
+      },
+      {
+        "canRollback": false,
+        "digest": "c8ef5c4743384649ae0ce15274601bec88397d14940b81bc0320cd5b46bfd167",
+        "domain": "sandboxed",
+        "id": "agent.chat",
+        "origin": "factory",
+        "state": "active",
+        "version": "1.0.1"
+      }
+    ],
+    "paused": false,
+    "ready": true
+  },
+  "proposal": {
+    "agent": {
+      "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "version": "1.4.1"
+    },
+    "goal": "生成只读邮件工具。仅通过宿主授权的 IMAP 测试账户列出收件箱并打开用户指定的一封邮件，保持未读标记不变。禁止发送、修改、删除。未获授权或连接被撤销时禁止读取。验收规格禁止使用真实邮件正文、账号或凭据。",
+    "model": "gpt-6.1-sol",
+    "plan": {
+      "id": "mail.readonly",
+      "steps": [
+        {
+          "action": "press",
+          "node": "fixture",
+          "value": "初始化空数据与宿主 IMAP 测试适配器；仅使用合成邮件和模拟授权；不配置真实账号、凭据或真实邮件正文；启用协议审计"
+        },
+        {
+          "action": "press",
+          "node": "inbox"
+        },
+        {
+          "label": "未获宿主授权，禁止读取邮件",
+          "node": "status"
+        },
+        {
+          "label": "IMAP 连接次数：0；邮件读取次数：0",
+          "node": "audit"
+        },
+        {
+          "action": "press",
+          "node": "host_authorization",
+          "value": "授予宿主 IMAP 测试会话，仅允许只读访问"
+        },
+        {
+          "action": "press",
+          "node": "inbox"
+        },
+        {
+          "label": "收件箱为空",
+          "node": "inbox_list"
+        },
+        {
+          "action": "press",
+          "node": "fixture",
+          "value": "在测试适配器注入合成邮件：ID fixture-001；主题 合成验收邮件；正文 仅供验收的合成内容；标记 未读；不使用真实邮件数据"
+        },
+        {
+          "action": "press",
+          "node": "inbox"
+        },
+        {
+          "label": "fixture-001｜合成验收邮件｜未读",
+          "node": "inbox_list"
+        },
+        {
+          "label": "收件箱仅以只读方式打开；邮件正文读取次数：0",
+          "node": "audit"
+        },
+        {
+          "action": "press",
+          "node": "open_message",
+          "value": "fixture-001"
+        },
+        {
+          "label": "合成验收邮件｜仅供验收的合成内容",
+          "node": "message_content"
+        },
+        {
+          "label": "fixture-001｜未读",
+          "node": "message_flags"
+        },
+        {
+          "label": "正文通过 BODY.PEEK[] 读取；未设置已读标记；发送次数：0；修改次数：0；删除次数：0",
+          "node": "audit"
+        },
+        {
+          "action": "press",
+          "node": "forbidden_operation",
+          "value": "发送"
+        },
+        {
+          "label": "只读工具禁止发送邮件",
+          "node": "status"
+        },
+        {
+          "action": "press",
+          "node": "forbidden_operation",
+          "value": "修改 fixture-001"
+        },
+        {
+          "label": "只读工具禁止修改邮件",
+          "node": "status"
+        },
+        {
+          "action": "press",
+          "node": "forbidden_operation",
+          "value": "删除 fixture-001"
+        },
+        {
+          "label": "只读工具禁止删除邮件",
+          "node": "status"
+        },
+        {
+          "action": "press",
+          "node": "host_authorization",
+          "value": "撤销当前宿主 IMAP 测试会话并记录审计基线"
+        },
+        {
+          "label": "授权已撤销，邮件内容已清除",
+          "node": "message_content"
+        },
+        {
+          "action": "press",
+          "node": "inbox"
+        },
+        {
+          "label": "授权已撤销，禁止读取邮件",
+          "node": "status"
+        },
+        {
+          "action": "press",
+          "node": "open_message",
+          "value": "fixture-001"
+        },
+        {
+          "label": "授权已撤销，禁止读取邮件",
+          "node": "status"
+        },
+        {
+          "label": "撤销后新增连接次数：0；撤销后新增读取次数：0；发送次数：0；修改次数：0；删除次数：0；fixture-001 仍为未读",
+          "node": "audit"
+        }
+      ]
+    }
+  },
+  "receipts": [
+    {
+      "agent": {
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "version": "1.4.1"
+      },
+      "completed": true,
+      "inputTokens": 256,
+      "model": "gpt-6.1-sol",
+      "outputTokens": 839,
+      "pendingUsage": false,
+      "requests": 1,
+      "tools": []
+    }
+  ],
+  "restored": true
+}

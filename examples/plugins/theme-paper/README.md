@@ -16,7 +16,7 @@
 ## 给开发者
 
 配色、形态、图标与预设遵循[主题契约](../../../docs/plugins/theme-plugins.md)。原创 Apache-2.0。
-requires 为 tano.appearance.theme，provides 为空。v1 纯声明包没有 activationEvents、服务或助手工具。Agent 可通过 AUTP 开关和设置选用主题，也可签出 manifest.json 修改颜色和版本，经 stage、批准安装后生效。详见[迁移报告](../../../docs/plugins/p7-b-appearance.md)。
+requires 为 tano.appearance.theme，provides 为空。v1 纯声明包没有 activationEvents、服务或助手工具。Agent 可通过 AUTP 开关和设置选用主题，也可签出 manifest.json 修改颜色和版本，经 stage、批准安装后生效。详见[迁移报告](../../../docs/archive/p7-b-appearance-2026-12-15.md)。
 
 ```sh
 node scripts/build/build-appearance.mjs theme-paper

@@ -1,0 +1,103 @@
+{
+  "initial": {
+    "authorized": false,
+    "capabilities": {
+      "agent.harness": "agent.suite",
+      "app.data": "seed.shell",
+      "assistant.conversation": "seed.session",
+      "assistant.session": "seed.session",
+      "models.completion": "tano.models",
+      "models.providers": "tano.models",
+      "workbench.autp": "seed.shell",
+      "workbench.views": "seed.shell"
+    },
+    "distro": "tano.seed",
+    "missing": [],
+    "modules": [
+      {
+        "canRollback": false,
+        "domain": "trusted",
+        "id": "seed.shell",
+        "origin": "factory",
+        "privateView": false,
+        "state": "active",
+        "version": "1.0.0"
+      },
+      {
+        "canRollback": false,
+        "domain": "trusted",
+        "id": "tano.models",
+        "origin": "factory",
+        "privateView": false,
+        "state": "active",
+        "version": "1.0.0"
+      },
+      {
+        "canRollback": false,
+        "domain": "trusted",
+        "id": "seed.session",
+        "origin": "factory",
+        "privateView": false,
+        "state": "active",
+        "version": "1.0.0"
+      },
+      {
+        "canRollback": false,
+        "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "domain": "sandboxed",
+        "id": "agent.suite",
+        "origin": "factory",
+        "privateView": false,
+        "state": "active",
+        "version": "1.4.1"
+      },
+      {
+        "canRollback": false,
+        "digest": "c8ef5c4743384649ae0ce15274601bec88397d14940b81bc0320cd5b46bfd167",
+        "domain": "sandboxed",
+        "id": "agent.chat",
+        "origin": "factory",
+        "privateView": false,
+        "state": "active",
+        "version": "1.0.1"
+      }
+    ],
+    "paused": false,
+    "privateTransport": false,
+    "readOnly": false,
+    "ready": true
+  },
+  "receipts": [
+    {
+      "agent": {
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "version": "1.4.1"
+      },
+      "completed": true,
+      "elapsedMs": 974,
+      "inputTokens": 797,
+      "model": "deepseek-flash",
+      "outputTokens": 84,
+      "pendingUsage": false,
+      "requestUsage": [
+        {
+          "inputTokens": 349,
+          "outputTokens": 53,
+          "responseDigest": "14f2ddcf57f52b65b4a26ed2ffd48e348cabc894ac98abae92ede4dcf0265871"
+        },
+        {
+          "inputTokens": 448,
+          "outputTokens": 31,
+          "responseDigest": "66b15248a48bf94d3893ab230e9ca46d4573c30d42639431ef9717def7750095"
+        }
+      ],
+      "requests": 2,
+      "startedAt": 1797657162954,
+      "tools": [
+        "kernel_inspect"
+      ],
+      "turnId": "60a865a2-e819-4b45-bb83-f27c1e265bed"
+    }
+  ],
+  "restored": true
+}

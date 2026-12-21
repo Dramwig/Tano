@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // SPDX-License-Identifier: Apache-2.0
 import { defineAsyncComponent } from 'vue';
-import { usePlanSyncStore } from '../../plan-sync/store';
+import { usePlanSyncStore } from '../sync/store';
 
 const PlanConnectionsDialog = defineAsyncComponent(
   () => import('../components/PlanConnectionsDialog.vue'),

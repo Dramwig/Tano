@@ -5795,7 +5795,7 @@ dependencies = [
 
 [[package]]
 name = "tano-host"
-version = "0.22.1"
+version = "0.23.0"
 dependencies = [
  "base64 0.22.1",
  "keyring",
@@ -5818,7 +5818,7 @@ dependencies = [
 
 [[package]]
 name = "tano-native"
-version = "0.22.1"
+version = "0.23.0"
 dependencies = [
  "ammonia",
  "async-trait",
@@ -5852,12 +5852,15 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "tokio-rustls",
  "toml 0.9.12+spec-1.1.0",
  "trash",
  "uuid",
+ "webpki-roots",
  "webview2-com",
  "windows 0.61.3",
  "windows-sys 0.61.2",
+ "zeroize",
 ]
 
 [[package]]

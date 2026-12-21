@@ -2,7 +2,7 @@
 import { defineComponent, h, watch } from 'vue';
 import type { DocumentTab } from '../../shell/contracts/workbench-session';
 import { t } from '../../i18n/i18n';
-import LoadingSkeleton from '../../shell/components/LoadingSkeleton.vue';
+import LoadingSkeleton from '../../shells/workbench/components/LoadingSkeleton.vue';
 import type {
   FactoryContributionContext, WorkbenchContributionGroup,
 } from '../../shell/contributions/types';
@@ -28,7 +28,7 @@ export function deferredEntries(
   });
   if (entry.id === 'tano.graph' && 'tabId' in preview) {
     return { id, contributions: {
-      tabViews: [{
+      views: [{
         // KeepAlive keys are tab IDs. Caching the transient skeleton would
         // reuse that key with a different component when the graph arrives.
         id: preview.tabId, component,
@@ -38,9 +38,9 @@ export function deferredEntries(
           get navigationLabel() { return t('图谱导航'); },
         },
       }],
-      topbarItems: [{ id: 'graph-controls', section: 'trailing', component: preview.toolbar }],
-      headerItems: [{
-        id: preview.headerId, component: preview.header,
+      viewActionItems: [{ id: 'graph-controls', component: preview.toolbar }],
+      navigation: [{
+        id: preview.headerId, component: preview.header, hints: { priority: 'secondary' },
         get label() { return t('关系图谱'); },
         get available() { return store.workspaceSettings.showGraph; },
       }],
@@ -57,11 +57,11 @@ export function deferredEntries(
       }],
     } };
   }
-  if ('handlerId' in preview && (entry.id === 'tano.folder-home' || entry.id === 'tano.attachments')) {
+  if ('handlerId' in preview && entry.id === 'tano.attachments') {
     return { id, contributions: { fileHandlers: [{
       id: preview.handlerId, component, renderWhileLoading: preview.renderWhileLoading,
       matches: ({ tab, tabId }) => tabId.startsWith(preview.tabPrefix)
-        || (entry.id === 'tano.folder-home' ? !!tab?.directory : !!tab?.attachmentPreview),
+        || !!tab?.attachmentPreview,
     }] } };
   }
 }
@@ -74,7 +74,8 @@ export function watchRestoredTabs(
   // Include inactive tabs and handle both synchronous and async session restore.
   return watch(() => store?.tabs?.some((tab: DocumentTab) => {
     const context = { tabId: tab.id, tab };
-    return group.contributions.tabViews?.some(view => view.id === tab.id || view.matches?.(context))
+    const views = [...(group.contributions.views ?? []), ...(group.contributions.tabViews ?? [])];
+    return views.some(view => view.id === tab.id || view.matches?.(context))
       || group.contributions.fileHandlers?.some(handler => handler.matches(context));
   }), restored => {
     if (restored) void activate().catch(() => {});

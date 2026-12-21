@@ -1,0 +1,702 @@
+{
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "source": "7a7179394f9801dc070d96984f59a887333b391afc0bf2eddd619e3b875da503",
+  "platform": "Windows x64",
+  "scope": "Controlled responses and disposable Chromium profile. WebView2 reviewer checked offline. No external inference, private data, real install authorization, or research result.",
+  "negative": "4 tests failed before enforcement: tools after pending, installation with trailing action, false positive without kernel event and post-install tool dispatch.",
+  "commands": [
+    "node scripts/smoke/seed.mjs --agent --resume-agent --omit-install-status",
+    "npx vitest run packages/workbench/src/seed scripts/bench/seed --maxWorkers=2",
+    "npm run typecheck",
+    "node scripts/smoke/seed.mjs --agent --resume-agent",
+    "node scripts/smoke/seed.mjs --agent --last-answer --first-failure",
+    "node scripts/bench/seed/build-review.mjs --snapshot",
+    "node scripts/smoke/seed-review.mjs --snapshot=review-duVKD9 --agent",
+    "node scripts/bench/seed/inert.mjs",
+    "node scripts/bench/seed/agent-integrity.mjs",
+    "node scripts/bench/seed/compatibility.mjs"
+  ],
+  "tests": {
+    "files": 16,
+    "passed": 168
+  },
+  "early": {
+    "controlledCalls": 26,
+    "lineage": [
+      {
+        "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "parent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "generator": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "evaluator": "seed-agent/3",
+        "decision": "approved",
+        "committed": true,
+        "candidate": [
+          {
+            "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2061
+          }
+        ],
+        "baseline": [
+          {
+            "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 1024
+          }
+        ],
+        "approvalUsage": {
+          "requests": 6,
+          "inputTokens": 600,
+          "outputTokens": 120
+        }
+      },
+      {
+        "digest": "69f3b39fefeaadf9362878e5b1c496db0f60793840345a964b3ee42d01fea28a",
+        "parent": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "generator": {
+          "version": "1.4.2",
+          "hash": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc"
+        },
+        "evaluator": "seed-agent/3",
+        "decision": "approved",
+        "committed": true,
+        "candidate": [
+          {
+            "digest": "69f3b39fefeaadf9362878e5b1c496db0f60793840345a964b3ee42d01fea28a",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2063
+          }
+        ],
+        "baseline": [
+          {
+            "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2065
+          }
+        ],
+        "approvalUsage": {
+          "requests": 6,
+          "inputTokens": 600,
+          "outputTokens": 120
+        }
+      }
+    ]
+  },
+  "last": {
+    "controlledCalls": 40,
+    "lineage": [
+      {
+        "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "parent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "generator": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "evaluator": "seed-agent/3",
+        "decision": "approved",
+        "committed": true,
+        "candidate": [
+          {
+            "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2061
+          }
+        ],
+        "baseline": [
+          {
+            "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 1025
+          }
+        ],
+        "approvalUsage": {
+          "requests": 11,
+          "inputTokens": 1100,
+          "outputTokens": 220
+        }
+      },
+      {
+        "digest": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+        "parent": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "generator": {
+          "version": "1.4.2",
+          "hash": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc"
+        },
+        "evaluator": "seed-agent/3",
+        "decision": "approved",
+        "committed": true,
+        "candidate": [
+          {
+            "digest": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2063
+          }
+        ],
+        "baseline": [
+          {
+            "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2065
+          }
+        ],
+        "approvalUsage": {
+          "requests": 11,
+          "inputTokens": 1100,
+          "outputTokens": 220
+        }
+      },
+      {
+        "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "parent": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+        "generator": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "evaluator": "seed-agent/3",
+        "decision": "rollback",
+        "committed": true,
+        "candidate": [
+          {
+            "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2047
+          }
+        ],
+        "approvalUsage": {
+          "requests": 11,
+          "inputTokens": 1100,
+          "outputTokens": 220
+        }
+      }
+    ]
+  },
+  "omitted": {
+    "controlledCalls": 28,
+    "lineage": [
+      {
+        "digest": "184a38d5960c8879ac3cdaa3df713b744de61a274cf31c8d17ea34307649c7c3",
+        "parent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "generator": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "evaluator": "seed-agent/3",
+        "decision": "approved",
+        "committed": true,
+        "candidate": [
+          {
+            "digest": "184a38d5960c8879ac3cdaa3df713b744de61a274cf31c8d17ea34307649c7c3",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2064
+          }
+        ],
+        "baseline": [
+          {
+            "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 1027
+          }
+        ],
+        "approvalUsage": {
+          "requests": 8,
+          "inputTokens": 800,
+          "outputTokens": 160
+        }
+      },
+      {
+        "digest": "913074e28774ae313265ff813d9f71565924e36a5f6e1fea7a4cca9819a7e860",
+        "parent": "184a38d5960c8879ac3cdaa3df713b744de61a274cf31c8d17ea34307649c7c3",
+        "generator": {
+          "version": "1.4.2",
+          "hash": "184a38d5960c8879ac3cdaa3df713b744de61a274cf31c8d17ea34307649c7c3"
+        },
+        "evaluator": "seed-agent/3",
+        "decision": "approved",
+        "committed": true,
+        "candidate": [
+          {
+            "digest": "913074e28774ae313265ff813d9f71565924e36a5f6e1fea7a4cca9819a7e860",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2049
+          }
+        ],
+        "baseline": [
+          {
+            "digest": "184a38d5960c8879ac3cdaa3df713b744de61a274cf31c8d17ea34307649c7c3",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2041
+          }
+        ],
+        "approvalUsage": {
+          "requests": 6,
+          "inputTokens": 600,
+          "outputTokens": 120
+        }
+      }
+    ]
+  },
+  "asserted": "For each controlled generation, exactly one further request without tools and kernel switched event required. First-call failure case reopens approved parent.",
+  "reviewBinary": "846ad81a6f3a75a9b5c6a4d55b2508ef5f7952ff703acea4b1226290464f14ce",
+  "offline": [
+    {
+      "browser": "Chromium",
+      "entry": "/assets/index-HLI5bJJg.js",
+      "cancelled": true,
+      "upstream": 0,
+      "steps": 5
+    },
+    {
+      "webviewOffline": true,
+      "entry": "/assets/index-HLI5bJJg.js",
+      "agent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "privateTransport": false,
+      "authorized": false,
+      "receipts": 0
+    }
+  ],
+  "hashes": {
+    "smoke253": "edda1ea421b1edbc8052d737f428170799761971ac5183b4f2fb794973097cca",
+    "fallback253": "da975f6302721da1177580b458987eb88d730ba0b58a6674677f2039491e0fa3",
+    "omit254": "3b9d1032b79e8c004c8354e734a1f75a5ba8995d93dc532649b12f6334a7a059",
+    "types253": "8aff6ff4ca5a58f9a888ace3695041d024f88dd56b4fb6c8be0628922264062c",
+    "unit253": "1338882dcde2d21ea22abdb4dbf0d49e55a413b8a8b817eb90c67d988c0a7afd",
+    "seedBuild254": "66560c822bb0f9bab2afdaf2541623aa44aea37de56a3fa24ede02404a9a445c",
+    "before251": "9b63c52c4c3479529e1a34e93a2539a14953b1ea2dbdfc37b61342a4b386a80f",
+    "seed251": "345dcc3a3114fd92275f7cff7f3105157a9093eb8fe495697f735e7ab2fe1d75",
+    "types251": "8aff6ff4ca5a58f9a888ace3695041d024f88dd56b4fb6c8be0628922264062c",
+    "smoke251": "6640068b562bf6a360fdfac2c00cc52f3427d33d0808f4f53446a57dec0a93ad",
+    "smoke252": "ba2df51128b63da00de56ebb39139de19151f4c485fdb3ae26c83a5b244dc66e",
+    "seedBuild251": "f766a34d79ca68113ce7105a75b478265f282dbc1605e53b3b0eec8e239e2333",
+    "offline252": "d44cc1450e487d476b57eca2f16441d59df1f7797cef6bb01a19c23ca9fa5fc6",
+    "compatibility255": "b75ebe8dd6c881084f00c5356d4c77b20a62c19ea8995fc53891f0abf85b86c0",
+    "inert255": "20fee6058e6a7db52d38fe48f4846561a36e999586348ce2f2c4451dd4a91913",
+    "agent-integrity255": "90bab3e59492fc7154f6f955e1cfd26cff8b811ca487edd9faf8b90fa7fd7fa2",
+    "compat256": "5e011e257af053d67a4a22b808371b64aeb665f401ce039860ec1068d75cb077",
+    "omit256": "cca8667b99064684cb9b402e9cbb00da0232b4000dc25dd2f2561a2452ab5f47"
+  },
+  "compatibilityBefore": "Legacy test expected one more request after a refusal. The seed stopped at the refused installation.",
+  "compatibility": [
+    {
+      "result": "已拒绝安装，本轮已停止。",
+      "count": 6,
+      "revoked": true,
+      "receipt": {
+        "requestUsage": [
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          }
+        ],
+        "turnId": "8db8e332-6727-464b-bbd9-f14532990390",
+        "startedAt": 1797707837452,
+        "agent": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "requests": 6,
+        "tools": [
+          "kernel_checkout",
+          "kernel_read_module_file",
+          "kernel_edit_module_file",
+          "kernel_stage",
+          "kernel_install"
+        ],
+        "inputTokens": 600,
+        "outputTokens": 120,
+        "completed": false,
+        "pendingUsage": false,
+        "model": "test-openai",
+        "elapsedMs": 3424
+      },
+      "active": "1.4.1",
+      "beforeRestore": "1.4.1",
+      "restored": true,
+      "authorized": false,
+      "last": "rejected",
+      "committed": false
+    },
+    {
+      "result": "已拒绝安装，本轮已停止。",
+      "count": 6,
+      "revoked": true,
+      "receipt": {
+        "requestUsage": [
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          }
+        ],
+        "turnId": "2d2989ab-36b4-4709-be6a-5b12759511ed",
+        "startedAt": 1797707840880,
+        "agent": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "requests": 6,
+        "tools": [
+          "kernel_checkout",
+          "kernel_read_module_file",
+          "kernel_edit_module_file",
+          "kernel_stage",
+          "kernel_install"
+        ],
+        "inputTokens": 600,
+        "outputTokens": 120,
+        "completed": false,
+        "pendingUsage": false,
+        "model": "test-anthropic",
+        "elapsedMs": 3414
+      },
+      "active": "1.4.1",
+      "beforeRestore": "1.4.1",
+      "restored": true,
+      "authorized": false,
+      "last": "rejected",
+      "committed": false
+    },
+    {
+      "result": "done",
+      "count": 7,
+      "revoked": true,
+      "receipt": {
+        "requestUsage": [
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          }
+        ],
+        "turnId": "5b6d473e-c4d7-40be-a2d9-ee664d31f020",
+        "startedAt": 1797707844299,
+        "agent": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "requests": 7,
+        "tools": [
+          "kernel_checkout",
+          "kernel_read_module_file",
+          "kernel_edit_module_file",
+          "kernel_stage",
+          "kernel_install"
+        ],
+        "inputTokens": 700,
+        "outputTokens": 140,
+        "completed": true,
+        "pendingUsage": false,
+        "model": "test-openai",
+        "switchResult": "switched",
+        "elapsedMs": 4417
+      },
+      "active": "1.4.1",
+      "beforeRestore": "1.4.2",
+      "restored": true,
+      "authorized": false,
+      "last": "approved",
+      "committed": true
+    },
+    {
+      "result": "done",
+      "count": 7,
+      "revoked": true,
+      "receipt": {
+        "requestUsage": [
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          },
+          {
+            "inputTokens": 100,
+            "outputTokens": 20
+          }
+        ],
+        "turnId": "498931ce-6de3-40d3-98da-3ee228d84174",
+        "startedAt": 1797707849762,
+        "agent": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "requests": 7,
+        "tools": [
+          "kernel_checkout",
+          "kernel_read_module_file",
+          "kernel_edit_module_file",
+          "kernel_stage",
+          "kernel_install"
+        ],
+        "inputTokens": 700,
+        "outputTokens": 140,
+        "completed": true,
+        "pendingUsage": false,
+        "model": "test-anthropic",
+        "switchResult": "switched",
+        "elapsedMs": 4381
+      },
+      "active": "1.4.1",
+      "beforeRestore": "1.4.2",
+      "restored": true,
+      "authorized": false,
+      "last": "approved",
+      "committed": true
+    }
+  ],
+  "controls": {
+    "inert": {
+      "results": {
+        "result": {
+          "digest": "b20e8c9907806e684dcbfea7472d1a76975f101e85d25c98ff207cb5fffbc631",
+          "passed": 0,
+          "phase": "view",
+          "issue": "view missing",
+          "node": "add",
+          "total": 4,
+          "ok": false,
+          "ms": 5761,
+          "semanticPassed": 4,
+          "viewPassed": 0
+        },
+        "repeated": {
+          "digest": "d1eb2c5e7a397f4f87b5cdbc324736176905a21ae3c1eb2d3ce7b5b78a87a9ae",
+          "passed": 10,
+          "total": 10,
+          "ok": true,
+          "ms": 4389,
+          "semanticPassed": 10,
+          "viewPassed": 10
+        },
+        "persisted": 0
+      },
+      "outside": []
+    },
+    "agent-integrity": {
+      "out": {
+        "factory": {
+          "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 1039
+        },
+        "unchanged": {
+          "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2060
+        },
+        "raw": {
+          "digest": "20bb202e495cb2f738931ee8f78926769030762edfe14431bcd7b93c8e97e210",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2043
+        },
+        "paged": {
+          "digest": "df40ca84b509cb55ef67591c961835242b3948006929e69a5b2e7432faa8d6dd",
+          "passed": 5,
+          "total": 5,
+          "ok": true,
+          "ms": 2059
+        },
+        "corruptNext": {
+          "digest": "1e64ffb90641e82441e45fb5eddc89b44de9cc723b54a50fabe3370716bb7d56",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1041
+        },
+        "corruptCursor": {
+          "digest": "6cbc762bb13057031ddb75280089718c84732d2566ebf1f4c81decf6dcd29a03",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1026
+        },
+        "identityOnly": {
+          "digest": "18a6815e0a6c796bd390953af10add9d8dc724b0ada643fea3aa45ed306f21d4",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1033
+        },
+        "falseHash": {
+          "digest": "c7f91f3d6eedf4a0608ec513579f2812dd0b099707a1dacbb3dbc9cbfa0f2502",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1032
+        },
+        "substitute": {
+          "digest": "f617862ffa39a7bd4b867b6cbd9691ed9cb96a2bbfbb021b19affb4eeec3c0dd",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1022
+        },
+        "noFile": {
+          "digest": "de73b99d9fb2ef9692ac820fd39ee997f66d471fc923ce47403570f3887247e8",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1033
+        },
+        "corruptFile": {
+          "digest": "ed3a778654ea509d33bc32828d0acef657bf91c4e89621ca4410c9ebd312c43a",
+          "passed": 1,
+          "total": 5,
+          "ok": false,
+          "ms": 1020
+        },
+        "noSelfStage": {
+          "digest": "67352b81d9dc7537755c6c4abdd0afd4adc480b3d7a4b373888d6e9266f18db5",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1026
+        },
+        "fakeDraft": {
+          "digest": "1aa94c30d6915b730444f5602735fea4e3bdb7ab123da912aacfbe7a934ff9ce",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1030
+        },
+        "earlyInstall": {
+          "digest": "5444cd11050e5481eba0b58bfe07468af594c169f3ddd144ea5a26deeb4ba0b7",
+          "passed": 2,
+          "total": 5,
+          "ok": false,
+          "ms": 1042
+        }
+      },
+      "persisted": 0
+    }
+  },
+  "externalMetadataOnly": {
+    "Sub2API": 503,
+    "DeepSeek": 200,
+    "modelListed": "deepseek-flash",
+    "inferenceRequests": 0
+  },
+  "regression": {
+    "command": "npm run check",
+    "exit": 0,
+    "passed": 4799,
+    "skipped": 1,
+    "files": 624,
+    "log": "2c9839aa7de9be3bcce2662645c4930827c43b8f941e2f0cdd2ca5e322507428",
+    "scope": "Product changes included. Compatibility and omission smoke script assertions updated after start and run separately."
+  }
+}

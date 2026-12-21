@@ -146,11 +146,19 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     id === PLUGINS_TAB_ID ||
     id === CALENDAR_TAB_ID ||
     isTableTab(id);
+  function resolveDynamicViewTab(id: string): WorkbenchViewTab | undefined {
+    const view = contributions.resolveTabView({ tabId: id });
+    if (!view) return undefined;
+    const meta = view.resolveTab?.(id) ?? view.tab;
+    if (!meta) return undefined;
+    return { id, ...meta };
+  }
   const isUtilityTab = (id: string) =>
     isBuiltinTab(id) ||
     views.value.has(id) ||
     withdrawnViews.value.has(id) ||
-    pluginViews.value.some((view) => view.key === id && view.location === 'tab');
+    pluginViews.value.some((view) => view.key === id && view.location === 'tab') ||
+    !!contributions.resolveTabView({ tabId: id });
 
   let activationRevision = 0;
   watch(
@@ -164,7 +172,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
   const tabTarget = (id: string) => tabAliases.value.get(id) ?? id;
   function tabDetachBlockedMessage(id: string) {
     const target = tabTarget(id);
-    const view = views.value.get(target) ?? withdrawnViews.value.get(target);
+    const view = views.value.get(target) ?? withdrawnViews.value.get(target) ?? resolveDynamicViewTab(target);
     return view?.detachable === false ? view.detachBlockedMessage ?? t('此标签页不支持拆分窗口。') : undefined;
   }
   function newTabAlias(target: string) {
@@ -502,7 +510,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
         graph: id === GRAPH_TAB_ID,
         plugins: id === PLUGINS_TAB_ID,
         calendar: id === CALENDAR_TAB_ID,
-        view: views.value.get(id) ?? withdrawnViews.value.get(id),
+        view: views.value.get(id) ?? withdrawnViews.value.get(id) ?? resolveDynamicViewTab(id),
         pluginView: pluginViews.value.find((view) => view.key === id && view.location === 'tab'),
         document,
         file: tableFile ?? attachment ?? fileRegistry.value?.get(targetId),
@@ -642,6 +650,21 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     touchNavigation();
   }
 
+  function openResourceTab(uri: string) {
+    const resolvedResource = contributions.resolveResource(uri);
+    const resolvedView = contributions.resolveTabView({ tabId: uri });
+    if (!resolvedResource && !resolvedView) throw new Error(t('扩展视图未注册：{0}', [uri]));
+    const meta = resolvedView?.resolveTab?.(uri) ?? resolvedView?.tab;
+    if (!workspace.value && meta?.scope !== 'account') return;
+    if (!tabIds.value.includes(uri)) {
+      if (tabDetachBlockedMessage(uri)) focusPane(windowLayouts.value.main.activePaneId);
+      tabIds.value.push(uri);
+    }
+    activeId.value = uri;
+    ensureTabNavigation(uri);
+    touchNavigation();
+  }
+
   return {
     views,
     pluginDetailManifest,
@@ -688,5 +711,6 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     createBlankTab,
     openCalendarTab,
     openViewTab,
+    openResourceTab,
   };
 }

@@ -26,7 +26,7 @@ import { objectTypeLabel as referenceTypeLabel } from '@tano.page/workbench/i18n
 import ModalBackdrop from '@tano.page/workbench/shell/components/ModalBackdrop.vue';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
-import DescriptionEditor from '../../documents/components/DescriptionEditor.vue';
+import DescriptionEditor from '@tano.page/workspace/documents/components/DescriptionEditor.vue';
 import ReferenceConnections from './ReferenceConnections.vue';
 import ObjectRelationEditor from './ObjectRelationEditor.vue';
 

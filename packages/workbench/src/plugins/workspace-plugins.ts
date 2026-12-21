@@ -95,6 +95,8 @@ export type PluginChange =
 
 /** Portable administrator rules and device/account-scoped activation and authorization. */
 export class WorkspacePluginHost {
+  /** Device intent never replaces workspace policy, integrity or grant checks. */
+  profileEnabled?: (id: string) => boolean | undefined;
   private disposers: (() => void)[] = [];
   private owned = new Set<string>();
   private applied = '';
@@ -102,6 +104,8 @@ export class WorkspacePluginHost {
   private readonly trustManager: PluginKernelTrustManager;
   private shared: PluginPolicySnapshot | null = null;
   private workspaceId = '';
+  private pendingLoad?: AbortController;
+  private workspaceGeneration = 0;
   private factoryIds: readonly string[];
   constructor(
     private registry = objectTypeRegistry,
@@ -156,7 +160,7 @@ export class WorkspacePluginHost {
   private apply(plugins: InstalledObjectPlugin[]) {
     const serialized = JSON.stringify(plugins);
     if (serialized === this.applied) return;
-    this.dispose();
+    this.clearRegistrations();
     for (const { manifest, enabled } of plugins)
       if (enabled)
         for (const definition of manifest.objectTypes) {
@@ -168,6 +172,7 @@ export class WorkspacePluginHost {
     this.applied = serialized;
   }
   load(workspace: string) {
+    this.pendingLoad?.abort();
     const plugins = this.read(workspace).filter(item => !retiredSystemPlugin(item.manifest.id));
     this.validate(plugins);
     this.apply(plugins);
@@ -280,22 +285,56 @@ export class WorkspacePluginHost {
   }
   private lastResolvedUserManifests = new Map<string, PluginManifest>();
   /** Shared workspace rule governing a non-system factory sandboxed module, if any. */
-  private factoryWorkspaceRule(id: string): WorkspacePluginRule | undefined {
-    if (!this.shared?.snapshot || this.systemIds.includes(id)) return undefined;
-    return this.shared.policy.plugins.find(row => row.manifest.id === id);
+  private factoryWorkspaceRule(id: string, shared = this.shared): WorkspacePluginRule | undefined {
+    if (!shared?.snapshot || this.systemIds.includes(id)) return undefined;
+    return shared.policy.plugins.find(row => row.manifest.id === id);
   }
   personalCodePluginPolicy(): WorkspacePersonalPluginPolicy {
     return this.shared?.policy.personalCodePlugins ?? 'allow';
   }
-  async loadWorkspace(adapter: WorkspaceAdapter, workspace: Workspace, repository?: PluginPackageRepository) {
+  async loadWorkspace(
+    adapter: WorkspaceAdapter, workspace: Workspace, repository?: PluginPackageRepository, isCurrent?: () => boolean,
+  ) {
+    const load = new AbortController();
+    const { signal } = load;
+    const assertCurrent = () => {
+      if (signal.aborted || (isCurrent && !isCurrent())) throw new Error('插件加载已失效');
+    };
+    // A retired caller must not cancel a newer workspace's pending load.
+    assertCurrent();
+    const previous = this.pendingLoad;
+    this.pendingLoad = load;
+    previous?.abort();
+    try {
+      assertCurrent();
+      const { plugins, shared, manifests } = await this.prepareWorkspace(adapter, workspace, repository, signal, assertCurrent);
+      assertCurrent();
+      this.validate(plugins);
+      this.apply(plugins);
+      if (this.workspaceId !== workspace.id) this.workspaceGeneration++;
+      this.workspaceId = workspace.id;
+      this.shared = shared;
+      this.lastResolvedUserManifests = manifests;
+      return plugins;
+    } catch (error) {
+      try { assertCurrent(); } finally { load.abort(); }
+      throw error;
+    } finally {
+      if (this.pendingLoad === load) this.pendingLoad = undefined;
+    }
+  }
+  private async prepareWorkspace(
+    adapter: WorkspaceAdapter, workspace: Workspace, repository: PluginPackageRepository | undefined,
+    signal: AbortSignal, assertCurrent: () => void,
+  ) {
     const shared = await loadPluginPolicy(adapter, workspace);
-    this.workspaceId = workspace.id;
-    this.shared = shared;
+    assertCurrent();
     const personalPolicy = shared.policy.personalCodePlugins ?? 'allow';
     const preferences = this.preferences(workspace.id);
     const cache = new PluginPackageCache(this.storage);
     const resolvedUserPlugins = await resolveUserPlugins(this.storage, this.principal);
-    this.lastResolvedUserManifests = new Map(
+    assertCurrent();
+    const manifests = new Map(
       resolvedUserPlugins.map(({ record, pkg }) => [record.id, pkg.manifest]),
     );
 
@@ -341,7 +380,8 @@ export class WorkspacePluginHost {
             .map(async rule => {
               let manifest = rule.manifest;
               if (rule.manifest.appearance?.iconRefs?.length && rule.integrity) {
-                const pkg = await cache.resolve(workspace.id, rule, AbortSignal.timeout(15000), repository).catch(() => null);
+                const pkg = await cache.resolve(workspace.id, rule, AbortSignal.any([signal, AbortSignal.timeout(15000)]), repository).catch(() => null);
+                assertCurrent();
                 if (pkg) manifest = hydratePluginPackageAssets(rule.manifest, pkg);
               }
               const trust =
@@ -364,6 +404,7 @@ export class WorkspacePluginHost {
       : this.read(workspace.id)
           .filter(item => !retiredSystemPlugin(item.manifest.id) && !factoryIdSet.has(item.manifest.id))
           .map(item => ({ ...item, scope: 'workspace' as const }));
+    assertCurrent();
     const workspaceById = new Map(plugins.map(item => [item.manifest.id, item]));
     const canUseGlobalAuth = canManageWorkspacePlugins(adapter, workspace) && personalPolicy === 'allow';
     for (const { record, pkg } of resolvedUserPlugins) {
@@ -417,7 +458,7 @@ export class WorkspacePluginHost {
       // required / disabled are enforced for every member and shared settings and path scopes
       // come from `.tano/plugins.tano.json`. The rule's manifest and digest are ignored because
       // the code always comes from the application's own distro bundle.
-      const governing = isSystem ? undefined : this.factoryWorkspaceRule(id);
+      const governing = isSystem ? undefined : this.factoryWorkspaceRule(id, shared);
       const distroEntry = findDistroSandboxModule(id);
       const defaultEnabled = distroEntry ? distroEntryEnabledByDefault(distroEntry) : false;
       // A workspace can already have the F0 marker when a formerly imported theme ships.
@@ -430,7 +471,10 @@ export class WorkspacePluginHost {
               record.id === id && pkg.manifest.manifestVersion === 1 && pkg.manifest.appearance,
             )?.record.enabled
         : undefined;
-      const enabled = isSystem
+      const profileChoice = this.profileEnabled?.(id);
+      const enabled = profileChoice !== undefined
+        ? profileChoice && governing?.mode !== 'disabled'
+        : isSystem
         ? (saved?.enabled ?? preferences[id]?.enabled ?? true)
         : governing?.mode === 'required'
           ? true
@@ -454,6 +498,7 @@ export class WorkspacePluginHost {
         integrity = loader.expectedDigest;
       } else {
         const loaded = await factorySandboxPlugin(id);
+        assertCurrent();
         manifest = loaded.pkg.manifest;
         display = hydratePluginPackageAssets(manifest, loaded.pkg);
         integrity = loaded.integrity;
@@ -476,17 +521,27 @@ export class WorkspacePluginHost {
         },
       });
     }
-    this.validate(plugins);
-    this.apply(plugins);
-    return plugins;
+    return { plugins, shared, manifests };
   }
   async changeWorkspace(adapter: WorkspaceAdapter, workspace: Workspace, change: PluginChange,
-    assertCurrent: () => void, repository?: PluginPackageRepository) {
+    checkCaller: () => void, repository?: PluginPackageRepository) {
     if (this.workspaceId !== workspace.id || !this.shared) throw new Error('请先载入工作区插件规则');
+    const generation = this.workspaceGeneration;
+    const prior = this.shared;
+    const assertCurrent = () => {
+      checkCaller();
+      if (generation !== this.workspaceGeneration) throw new Error('工作区已切换，请重新读取插件规则');
+    };
+    const publish = (saved: PluginPolicySnapshot) => {
+      // A write may already have reached disk. Never install its delayed
+      // acknowledgement over a newer policy or another workspace.
+      assertCurrent();
+      if (prior === this.shared) this.shared = saved;
+    };
     if ('personalCodePlugins' in change) {
       if (!canManageWorkspacePlugins(adapter, workspace)) throw new Error('仅工作区管理员可以修改插件规则');
       assertCurrent();
-      this.shared = await saveWorkspacePersonalPluginPolicy(adapter, this.shared, change.personalCodePlugins, assertCurrent);
+      publish(await saveWorkspacePersonalPluginPolicy(adapter, this.shared, change.personalCodePlugins, assertCurrent));
       return;
     }
     const id = 'install' in change ? change.install.id : 'uninstall' in change ? change.uninstall : change.id;
@@ -518,7 +573,7 @@ export class WorkspacePluginHost {
         };
         const base = this.shared.snapshot ? this.shared : { ...this.shared, policy: { version: 1 as const,
           plugins: this.read(workspace.id).map(row => ({ manifest: row.manifest, mode: (row.enabled ? 'recommended' : 'optional') as PluginMode, settings: {} })) } };
-        this.shared = await savePluginRule(adapter, base, id, desired, assertCurrent);
+        publish(await savePluginRule(adapter, base, id, desired, assertCurrent));
         return;
       }
       const locked = governing?.mode === 'required' || governing?.mode === 'disabled';
@@ -637,9 +692,17 @@ export class WorkspacePluginHost {
     const next = parsePluginPolicy(JSON.stringify({ version: 1, plugins: [...base.policy.plugins.filter(row => row.manifest.id !== id), ...(desired ? [desired] : [])] }));
     this.validate(next.plugins.filter(row => row.mode !== 'disabled').map(row => ({ manifest: row.manifest, enabled: true })));
     assertCurrent();
-    this.shared = await savePluginRule(adapter, base, id, desired, assertCurrent);
+    publish(await savePluginRule(adapter, base, id, desired, assertCurrent));
   }
   dispose() {
+    this.workspaceGeneration++;
+    this.pendingLoad?.abort();
+    this.workspaceId = '';
+    this.shared = null;
+    this.lastResolvedUserManifests.clear();
+    this.clearRegistrations();
+  }
+  private clearRegistrations() {
     for (const unregister of this.disposers) unregister();
     this.disposers = [];
     this.owned.clear();

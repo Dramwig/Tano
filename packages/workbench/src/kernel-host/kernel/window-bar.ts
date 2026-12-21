@@ -17,8 +17,9 @@ export const createTakeoverBar = (native?: WindowControls, restoreAgent?: () => 
 
 export function createKernelHostChrome(doc = document, restoreAgent?: () => void) {
   const style = doc.createElement('style');
-  style.textContent = ':root[data-kernel-root-taken] body > :not(#app):not([data-kernel-chrome]),' +
-    ':root[data-kernel-root-taken] .desktop-window-actions { display:none!important; }';
+  style.textContent =
+    ':root[data-kernel-root-taken] body > :not(#app):not([data-kernel-chrome]):not([data-tano-trust-surface]),' +
+    ':root[data-kernel-root-taken] [data-shell-window-actions] { display:none!important; }';
   doc.head.append(style);
   let notice: HTMLElement | undefined;
   return {
@@ -28,7 +29,7 @@ export function createKernelHostChrome(doc = document, restoreAgent?: () => void
       notice = doc.createElement('div');
       notice.dataset.kernelChrome = 'notice';
       notice.setAttribute('role', 'status');
-      notice.style.cssText = 'position:fixed;inset:48px 16px auto auto;max-width:min(440px,85vw);z-index:2147483647;padding:12px;border:1px solid var(--line,#aaa);border-radius:6px;background:var(--paper,#fff);color:var(--text,#222);font:14px system-ui,sans-serif';
+      notice.style.cssText = 'position:fixed;inset:48px 16px auto auto;max-width:min(440px,85vw);z-index:2147483647;padding:12px;border:1px solid ButtonBorder;border-radius:6px;background:Canvas;color:CanvasText;font:14px system-ui,sans-serif';
       const text = doc.createElement('span');
       text.textContent = event.kind === 'boot-skip'
         ? `上次启动中断，已跳过模块「${event.id}」。`

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive, type App } from 'vue';
-import DocumentStatus from './DocumentStatus.vue';
+import DocumentStatus from '@tano.page/workspace/documents/components/DocumentStatus.vue';
 import type { DocumentStatusItem } from '../document-status';
 let app: App;
 let root: HTMLElement;

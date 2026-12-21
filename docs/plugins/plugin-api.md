@@ -117,11 +117,13 @@ npm run plugin -- verify ./artifacts/my-vue-plugin/my-vue-plugin-1.0.0.tano-plug
 | `editor.setDecorations(fileId, items)` | `void` | `documents.read`，声明式行内高亮与行尾徽章（每文档最多 200 项，单插件最多 20 篇文档，可绑定已声明命令） |
 | `editor.clearDecorations(fileId?)` | `void` | `documents.read`，清除指定或全部文档的插件装饰；停用时自动清空 |
 
+可组合发行版可从 Plugin V2 清单读取 `"activationHints":{"schemes":["board"],"extensions":[".board.json"],"commands":["board.open"]}`。每组最多 50 个互不重复的标识，每项最长 128 字符。宿主根据未处理的资源或用户的命令搜索显示启用建议。提示本身不会激活插件、执行命令或授予权限。
+
 清单还支持 `slashCommands`（最多 20 项，每项 `{ id, label, command, description?, keywords? }`，`command` 须已在 `commands` 中声明）；用户在富文本空段落输入 `/` 搜索并选中时，宿主先删除 `/query` 文本再调用对应命令并传入 `{ workspaceId, fileId, source: 'slash' }`。支持 `activationEvents: ["onSlashCommand:<id>"]` 静态登记斜杠菜单项并在用户首次选中时按需唤醒插件。
 
 ### 输入规则（`inputRules`）
 
-`tano.editor.markdown` 提供声明式能力 `editor.input-rules`（当前由 `dev` 特性开关 `editorInputRules` 门控）。模块不需要在按键路径上运行代码：只需在 Plugin V2 清单声明 `inputRules`（或在 `@tano/kernel` 模块的 `requires` 中绑定 `editor.input-rules`），编辑器即会在富文本与源码模式的按键、合成提交路径上同步执行映射，保留撤销合并、只读与代码/公式/行内代码/链接上下文保护。
+`tano.editor.markdown` 提供声明式能力 `editor.input-rules`。模块不需要在按键路径上运行代码：只需在 Plugin V2 清单声明 `inputRules`（或在 `@tano/kernel` 模块的 `requires` 中绑定 `editor.input-rules`），编辑器即会在富文本与源码模式的按键、合成提交路径上同步执行映射，保留撤销合并、只读与代码/公式/行内代码/链接上下文保护。
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |

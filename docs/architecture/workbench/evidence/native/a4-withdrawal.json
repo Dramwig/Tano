@@ -1,0 +1,613 @@
+{
+  "label": "withdrawal",
+  "samples": [
+    {
+      "mask": 63,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.plans",
+        "tano.mail-rules",
+        "tano.mail",
+        "tano.models",
+        "tano.models-extensions",
+        "tano.session",
+        "tano.agent-harness",
+        "tano.assistant",
+        "tano.agent-gateway",
+        "tano.model-gateway",
+        "tano.model-gateway-panel",
+        "tano.templates",
+        "tano.plugins",
+        "tano.data-tables",
+        "tano.folder-home",
+        "tano.objects",
+        "tano.ssh",
+        "tano.execution",
+        "tano.git",
+        "tano.updates",
+        "tano.suggestions",
+        "tano.import",
+        "tano.ui-tree-inspector",
+        "agent.chat"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "withdrawal": {
+        "results": [
+          {
+            "id": "tano.models-provider",
+            "registered": [],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "theme-paper",
+            "registered": [
+              "appearance:d2a5192cbd09c2d99adac2fe490e28466d0fa4ae82adb87ad183d386c49964a1"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "theme-tide",
+            "registered": [
+              "appearance:ee0eb698fec45a2c623a546f25d3d28a38434f21a24e2369f1c5b2c647d30ff0"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "theme-contrast",
+            "registered": [
+              "appearance:39036d25faa342e37d89021ee09aeaa8ff2d01bcd6f6e9ad82655c8c16c87c7e"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "theme-layouts",
+            "registered": [
+              "appearance:39c97e3ac17d35913607521f07724051f0bd54fc2a84138fb5c370104ef5309b"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "material-icon-theme",
+            "registered": [
+              "appearance:49b3bbf8c4842595a08188df8ab7eb31adb97b19b43aa70aa7213a62321352bd"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "vscode-icons",
+            "registered": [
+              "appearance:6104c3ae9acf31f484ed226a235ee0a42032e09fe22580522b5747f53a53d617"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "presentation-preview",
+            "registered": [
+              "pluginViews",
+              "pluginCommands",
+              "pluginFileHandlers"
+            ],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "word-preview",
+            "registered": [
+              "pluginViews",
+              "pluginCommands",
+              "pluginFileHandlers"
+            ],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "import-source-markdown",
+            "registered": [],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "import-source-evernote",
+            "registered": [],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "import-source-documents",
+            "registered": [],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "import-source-accounts",
+            "registered": [],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "import-source-siyuan",
+            "registered": [],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "excalidraw",
+            "registered": [
+              "pluginViews",
+              "pluginCommands",
+              "pluginFileHandlers"
+            ],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "typeset",
+            "registered": [
+              "pluginViews",
+              "pluginCommands",
+              "assistantTools"
+            ],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "mind-map",
+            "registered": [
+              "pluginViews",
+              "pluginCommands",
+              "pluginFileHandlers",
+              "pluginSlashCommands",
+              "pluginCodeBlockRenderers",
+              "assistantTools",
+              "assistantContextProviders"
+            ],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "periodic-notes",
+            "registered": [
+              "pluginViews",
+              "pluginCommands",
+              "pluginSettingsPages",
+              "assistantTools",
+              "assistantContextProviders"
+            ],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "charts",
+            "registered": [
+              "pluginViews",
+              "pluginCommands",
+              "pluginSlashCommands",
+              "pluginCodeBlockRenderers",
+              "assistantTools"
+            ],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "zotero-citations",
+            "registered": [
+              "pluginViews",
+              "pluginCommands",
+              "pluginFileHandlers",
+              "pluginSlashCommands",
+              "assistantTools",
+              "assistantContextProviders"
+            ],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "kanban",
+            "registered": [
+              "pluginViews",
+              "pluginCommands",
+              "assistantTools",
+              "assistantContextProviders",
+              "uiTreeProviders"
+            ],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "task-insights",
+            "registered": [
+              "pluginViews",
+              "pluginCommands",
+              "assistantTools",
+              "assistantContextProviders"
+            ],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "github-importer",
+            "registered": [
+              "pluginViews",
+              "pluginCommands",
+              "assistantTools",
+              "assistantContextProviders"
+            ],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "daily-report",
+            "registered": [
+              "pluginViews",
+              "pluginCommands",
+              "assistantTools",
+              "assistantContextProviders"
+            ],
+            "withdrawn": true,
+            "restored": true,
+            "replacedInstance": true
+          },
+          {
+            "id": "tano.editor.markdown",
+            "registered": [
+              "commandSources",
+              "fileHandlers",
+              "regions",
+              "services",
+              "settingSections",
+              "settings",
+              "uiTreeProviders",
+              "viewActionItems",
+              "viewStatusItems",
+              "viewToolbarItems"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.editor.chinese-input",
+            "registered": [],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.plans",
+            "registered": [
+              "commands",
+              "regions",
+              "services",
+              "settingSections",
+              "settings",
+              "sidebarItems",
+              "tabViews",
+              "topbarItems"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.mail-rules",
+            "registered": [],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.mail",
+            "registered": [
+              "sidebarItems",
+              "tabViews"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.graph",
+            "registered": [
+              "commands",
+              "headerItems",
+              "tabViews",
+              "topbarItems"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.models",
+            "registered": [
+              "commands"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.models-extensions",
+            "registered": [],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.session",
+            "registered": [],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.agent-harness",
+            "registered": [
+              "commands"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.assistant",
+            "registered": [
+              "commands",
+              "regions",
+              "services",
+              "sidebarItems",
+              "tabViews"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.agent-gateway",
+            "registered": [],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.model-gateway",
+            "registered": [
+              "commands"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.model-gateway-panel",
+            "registered": [
+              "commands",
+              "sidebarItems",
+              "tabViews"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.templates",
+            "registered": [
+              "commands",
+              "services"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.data-tables",
+            "registered": [
+              "commands",
+              "fileHandlers",
+              "regions",
+              "topbarItems",
+              "uiTreeProviders"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.folder-home",
+            "registered": [
+              "fileHandlers"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.attachments",
+            "registered": [
+              "fileHandlers"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.objects",
+            "registered": [
+              "regions"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.ssh",
+            "registered": [
+              "commands",
+              "regions",
+              "topbarItems"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.execution",
+            "registered": [
+              "agentTools"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.git",
+            "registered": [
+              "commands",
+              "regions",
+              "topbarItems",
+              "uiTreeProviders"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.suggestions",
+            "registered": [
+              "services",
+              "topbarItems"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.import",
+            "registered": [
+              "commands",
+              "regions",
+              "services"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.ui-tree-inspector",
+            "registered": [
+              "commands",
+              "regions"
+            ],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "agent.chat",
+            "registered": [],
+            "withdrawn": true,
+            "restored": true
+          },
+          {
+            "id": "tano.workspace",
+            "registered": [
+              "buffers",
+              "headerItems",
+              "regions",
+              "resources",
+              "services",
+              "topbarItems",
+              "uiTreeProviders"
+            ],
+            "withdrawn": true,
+            "restored": true
+          }
+        ],
+        "leases": [
+          [
+            "tano.plans",
+            "absent"
+          ],
+          [
+            "tano.mail",
+            "absent"
+          ],
+          [
+            "tano.agent-harness",
+            "absent"
+          ],
+          [
+            "tano.model-gateway",
+            "absent"
+          ],
+          [
+            "tano.models-extensions",
+            "absent"
+          ],
+          [
+            "tano.models",
+            "absent"
+          ],
+          [
+            "tano.models-extensions",
+            "absent"
+          ],
+          [
+            "tano.agent-harness",
+            "absent"
+          ],
+          [
+            "tano.agent-gateway",
+            "absent"
+          ],
+          [
+            "tano.model-gateway",
+            "absent"
+          ],
+          [
+            "tano.ssh",
+            "absent"
+          ],
+          [
+            "tano.execution",
+            "absent"
+          ],
+          [
+            "tano.git",
+            "absent"
+          ],
+          [
+            "tano.import",
+            "absent"
+          ],
+          [
+            "tano.import",
+            "absent"
+          ],
+          [
+            "tano.git",
+            "absent"
+          ],
+          [
+            "tano.workspace",
+            "absent"
+          ]
+        ],
+        "unchangedFiles": {
+          "README.md": "a727a395063a2b5c13ec036e1902063e36ff50a74b3704ed18d30b5367c3f029",
+          "notes.md": "5d45f4e3b446cf9cd946951e96af6b472165692a947295300f18410bc9efec9c",
+          "tasks.md": "7a9986135ddc49c74e41fff1c6a2b5f57ac42888dffd6f2bc501d9a2525281e5",
+          ".tano/config.json": "e7b981a548724a839f5bb201154ec5d774c6ad58429bbe273e52fec4b6bae1da"
+        },
+        "revision": 117,
+        "head": "cdbe188195ab28009e981106a053d15b22a924f3fc519fb5b5147c1699e42bc7"
+      }
+    }
+  ]
+}

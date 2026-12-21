@@ -2,11 +2,11 @@ import { nextTick, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } fro
 import { animate } from 'motion/mini';
 import { ownerWindow } from '@tano.page/editor/dom-realm';
 import { springEasing } from '@tano.page/editor/motion';
-import { tabLayoutRect } from '../../tabs/tab-layout';
-import { settlingTab } from '../../tabs/tab-settle';
+import { tabLayoutRect } from '../../shells/workbench/tabs/tab-layout';
+import { settlingTab } from '../../shells/workbench/tabs/tab-settle';
 import type { DocumentTab } from '../../shell/contracts/workbench-session';
 import type { DesktopTabLayoutStorePort } from '../../shell/contracts/workbench-store';
-import type { useWindowContext } from '../../windows/context';
+import type { useWindowContext } from '../../shells/workbench/windows/context';
 
 export type TabLayoutMotion = 'open' | 'close' | 'reflow';
 

@@ -3,7 +3,8 @@ import { shallowRef, type InjectionKey } from 'vue';
 import { parsePluginAppearance, type PluginAppearance } from '@tano.page/protocol';
 import type { InstalledObjectPlugin } from '../stores/ports/workspace-plugins-port';
 
-export const appearanceOverridesKey: InjectionKey<ReturnType<typeof createAppearanceOverrides>> =
+export type AppearanceOverrides = ReturnType<typeof createAppearanceOverrides>;
+export const appearanceOverridesKey: InjectionKey<AppearanceOverrides> =
   Symbol('appearanceOverrides');
 
 /** Committed kernel bindings overlay enabled factory declarations in this workbench only. */

@@ -40,7 +40,7 @@ import {
   createBuiltinSettingsBundle,
   createWorkbenchBuiltinBindings,
 } from '../registry/builtin';
-import { vEnterStagger } from '../../shell/layout/enter-stagger';
+import { vEnterStagger } from '../../shells/workbench/layout/enter-stagger';
 import { readSettingsPage, rememberSettingsPage } from '../settings-preference';
 import {
   AssistantSettings,
@@ -55,13 +55,13 @@ import {
   SettingsWorkspacePage,
   ShortcutSettings,
 } from '../settings-pages';
-import { defaultShortcutBindings, type ShortcutBindings } from '../../shell/navigation/shortcuts';
+import { defaultShortcutBindings, type ShortcutBindings } from '../../shells/workbench/navigation/shortcuts';
 import { fixedColorMode, type ThemePreference } from '../../appearance/theme';
-import type { ToolbarMode } from '../../shell/layout/toolbar-preference';
-import { useWindowContext } from '../../windows/context';
+import type { ToolbarMode } from '../../shells/workbench/layout/toolbar-preference';
+import { useWindowContext } from '../../shells/workbench/windows/context';
 import type { CapabilityPatch, WorkspaceSettingsPatch } from '../../shell/contracts/workspace-settings';
 import '../../styles/settings.css';
-import ModalBackdrop from '../../shell/components/ModalBackdrop.vue';
+import ModalBackdrop from '../../shells/workbench/components/ModalBackdrop.vue';
 import {
   settingsPanelContextKey,
   type SettingsAction,
@@ -368,7 +368,8 @@ if (workbenchService) {
       () => contributionRegistry?.entries('settings'),
     ],
     syncExternalContributions,
-    { immediate: true },
+    // The previous setting callbacks are retired synchronously on replacement.
+    { immediate: true, flush: 'sync' },
   );
 
   settingsService = createSettingsService({
@@ -417,7 +418,7 @@ const availablePages = computed(() => [
   ...pages.filter(
     (item) =>
       (props.workspace || (item.id !== 'workspace' && item.id !== 'documents')) &&
-      (item.id !== 'ssh' || (isFeatureEnabled('sshRemoteWorkspace') && props.native && !props.mobile)),
+      (item.id !== 'ssh' || (props.native && !props.mobile)),
   ),
   ...availableExtraPages.value.map((item) => ({ ...item, group: t(item.group), icon: item.icon ?? UserRound })),
   ...availablePluginPages.value.map((item) => ({

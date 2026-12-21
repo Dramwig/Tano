@@ -2,7 +2,7 @@
 import { computed, markRaw, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { openExternalUrl } from '@tano.page/workspace/files/attachments';
-import { createNativeChannel, nativeInvoke as invoke } from '@tano.page/workbench/platform/native-bridge';
+import { createNativeChannel, nativeInvoke, type InvokeArgs } from '@tano.page/workbench/platform/native-bridge';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { UpdateController, type UpdateCandidate, type UpdateProgress, type UpdateStatus } from './controller';
@@ -10,6 +10,7 @@ import { UpdateController, type UpdateCandidate, type UpdateProgress, type Updat
 export const useUpdatesStore = defineStore('updates', () => {
   const workspace = useWorkspaceStore();
   const runtime = useWorkbenchRuntime();
+  let invoke: <T>(command: string, args?: InvokeArgs) => Promise<T> = nativeInvoke;
   const revision = ref(0);
   const controller = markRaw(
     new UpdateController(
@@ -47,6 +48,7 @@ export const useUpdatesStore = defineStore('updates', () => {
   });
   return {
     state,
+    bind(dispatch: typeof invoke) { invoke = dispatch; },
     initialize: () => controller.initialize(),
     check: () => controller.check(),
     download: () => controller.download(),

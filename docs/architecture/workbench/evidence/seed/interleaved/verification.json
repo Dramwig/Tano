@@ -1,0 +1,153 @@
+{
+  "study": "c9-interleaved-01",
+  "reviewedAt": "2026-12-21T01:57:22.821Z",
+  "description": "Post-run checks of registered study. The original protocol and plan are separately frozen in registration.json.",
+  "sha256": {
+    "custody.json": "322aa73aa18665f2895b5f9119a345bb1454f78becebf7fc699a3a64975a2c22",
+    "diagnostics.json": "3eefa308b2ecee9fc919d828b6c5ed4a65b98499933a2cc289392df3b71c6131",
+    "events.jsonl": "546bd3afc2323a8efe0bee3bbc7e9e2829908576cb904a768cba5ba4511e02f6",
+    "pilot.jsonl": "0971fe393ebf9a536964dff0efde7f68e3878397700906abf54deaed2b016e22",
+    "protocol.md": "e83d3558a0115935c145774f73b7e957b1b806e3342b89a5a369547cd5cbc7a1",
+    "README.md": "f34b8199d9541d0f32f46b3165718fe784b880401bd4ab7581cb7248f82ea633",
+    "registration.json": "0f029f088a936626dc44c36ab07b26326eab9ba3f8840f3cc33bf754b396f2f5",
+    "results.html": "1f6e0483c9288d9febd9dc289aca3c6aff72b407604a1d9c968cd29d84fedf2e",
+    "samples.jsonl": "1238b30d4b48b8d56b237ca8c643999d3bae3e98533e46f5a06c9e6ead80ed53",
+    "summary.json": "98679c865e20bf51d7a90df2c39a1ed0db0bbf0f7c109da531182b01bee5877b"
+  },
+  "analysisScripts": {
+    "diagnostics.mjs": "f8d078bbfa1827257e4570753a2ef296e796d6ded91e7daf7b6d1351dee59669",
+    "report.mjs": "be9fbba361f0d0a33ddad1c86db2127360002b9584c150b487d9c37dedd2a998",
+    "interleaved.test.mjs": "723068d4d96c5b5570ad0495a4c5e15143be59be7899dee8fe2d87373a02bba9"
+  },
+  "independentCustodianReview": {
+    "scope": "Independent evaluator agent, separate context on the same machine and OS account. Post-run file and event reconciliation. No rerun of grading.",
+    "matchedCommitments": 60,
+    "matchedOriginals": 120,
+    "indexSHA256": "1b043281397a37dcfa845b03e1c47c882e7fcf245433786f6bb4cbd00646d95e",
+    "matchedExamScripts": 4,
+    "readOnly": 127,
+    "events": 1622,
+    "slots": 180,
+    "byBatch": [
+      {
+        "passed": [
+          18,
+          23,
+          19
+        ],
+        "primaryWinLossTie": [
+          2,
+          1,
+          27
+        ]
+      },
+      {
+        "passed": [
+          15,
+          19,
+          17
+        ],
+        "primaryWinLossTie": [
+          6,
+          4,
+          20
+        ]
+      }
+    ],
+    "limits": "Read-only attributes do not establish absence of prior reads or changes. No independent freeze-time digests for exam README.md and seal.json."
+  },
+  "independentCalculation": {
+    "command": "python -I scripts/bench/seed/interleaved/audit.py",
+    "exit": 0,
+    "slots": 180,
+    "served": 180,
+    "uniqueResponses": 540,
+    "fingerprints": 1,
+    "pairs": 60,
+    "comparisons": 6,
+    "knownInput": 2681067,
+    "knownOutput": 395836,
+    "chain": "ef135b9fcfbcc84e743cf776d2cbb80ab9d00b705d41712d3d7bebca14866621"
+  },
+  "checks": [
+    {
+      "command": "node scripts/bench/seed/trial/public.mjs",
+      "exit": 0,
+      "candidates": 3,
+      "controls": [
+        "pass",
+        "wrong",
+        "install",
+        "bad-binding",
+        "cancel"
+      ]
+    },
+    {
+      "command": "npx vitest run scripts/bench/seed packages/workbench/src/seed --maxWorkers=2",
+      "exit": 0,
+      "files": 20,
+      "passed": 211
+    },
+    {
+      "test": "Offline Chromium report checks",
+      "cards": 3,
+      "comparisons": 6,
+      "filters": [
+        "all",
+        "1",
+        "2",
+        "all",
+        "win",
+        "loss",
+        "same",
+        "all",
+        "recovery",
+        "recovery+1"
+      ],
+      "visibleRows": [
+        60,
+        30,
+        30,
+        60,
+        8,
+        5,
+        47,
+        60,
+        20,
+        10
+      ],
+      "noPageOverflowAtWidths": [
+        1280,
+        375
+      ],
+      "pageErrors": 0
+    },
+    {
+      "command": "npm run docs:check",
+      "exit": 0,
+      "files": 178
+    },
+    {
+      "command": "npm run structure:check",
+      "exit": 0,
+      "directories": 385
+    },
+    {
+      "command": "npm run boundary:check",
+      "exit": 0
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0,
+      "scope": "tracked diff only"
+    },
+    {
+      "test": "Rederive full summary and every sample using registered analysis from public registration and closed events",
+      "passed": true
+    }
+  ],
+  "evidenceScan": {
+    "files": 10,
+    "matchedCommonSecretOrPayloadPatterns": 0
+  }
+}

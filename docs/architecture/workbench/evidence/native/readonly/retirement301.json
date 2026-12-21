@@ -1,0 +1,187 @@
+{
+  "source": "81abe66ad853eb71b44d59e5cff1481004b6474d44842c2dd42c77d0ac0f4085",
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "models": [
+    {
+      "host": "<redacted-sub2api-host>",
+      "model": "gpt-6.1-sol",
+      "utc": "2026-12-20T11:42:02.638904+00:00",
+      "status": 503
+    },
+    {
+      "host": "api.deepseek.com",
+      "model": "deepseek-flash",
+      "utc": "2026-12-20T11:42:03.519454+00:00",
+      "status": 200,
+      "listed": true
+    }
+  ],
+  "runs": {
+    "red301": {
+      "command": "npx vitest run packages/workbench/src/seed/transport/view.test.ts",
+      "exit": 1,
+      "logSha256": "bed8af5d05e277428d09c100b056fbb4f05dc4aad60b69620e03df0bd5e9a649",
+      "results": []
+    },
+    "green301": {
+      "command": "npx vitest run --maxWorkers=2 packages/workbench/src/seed/transport",
+      "exit": 0,
+      "logSha256": "0f1d0bc9f930141fa682ed64a65c828b56e9ada4d1b539054b1f540ac422b0a2",
+      "results": []
+    },
+    "seed302": {
+      "command": "npx vitest run --maxWorkers=2 packages/workbench/src/seed scripts/bench/seed",
+      "exit": 0,
+      "logSha256": "ed1201b4312f2ffa2a7ee49cd7f4b868e697b25c74a36cc9d51d6fd053b723bd",
+      "results": []
+    },
+    "browser302": {
+      "command": "node scripts/bench/seed/private.mjs --retire",
+      "exit": 0,
+      "logSha256": "897e8cbbc9922b2a6e52de0fd63cb757311ec9602c36363a77f091b83a5501fc",
+      "results": [
+        {
+          "reads": 2,
+          "revokes": 1,
+          "outcome": "核验失败，已停止读取",
+          "workers": 0
+        }
+      ]
+    },
+    "missing302": {
+      "command": "node scripts/bench/seed/private.mjs --missing",
+      "exit": 0,
+      "logSha256": "216cb3d45c804da43453c204f9f3cf8bde72c8721498a42bfcf59294acae064c",
+      "results": [
+        {
+          "reads": 1,
+          "revokes": 1,
+          "outcome": "核验失败，已停止读取",
+          "workers": 0
+        }
+      ]
+    },
+    "type302": {
+      "command": "npm run typecheck -w @tano/client",
+      "exit": 0,
+      "logSha256": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+      "results": []
+    },
+    "build302": {
+      "command": "node scripts/bench/seed/build-review.mjs --snapshot",
+      "exit": 0,
+      "logSha256": "8ac7acc856050058b5be2ce2e4123c4f6eb9baa0ff9f35fcc175016758dfdd19",
+      "results": []
+    },
+    "agent302": {
+      "command": "node scripts/smoke/seed-review.mjs --snapshot=review-IaLM4v --agent",
+      "exit": 0,
+      "logSha256": "2201d08f957b7c89d9a738413c9efe93ba5f3cbaf7cb7081004ab89aa0241db7",
+      "results": [
+        {
+          "browser": "Chromium",
+          "entry": "/assets/index-AKrdT6G_.js",
+          "cancelled": true,
+          "upstream": 0,
+          "steps": 5
+        },
+        {
+          "webviewOffline": true,
+          "entry": "/assets/index-AKrdT6G_.js",
+          "agent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "privateTransport": false,
+          "authorized": false,
+          "receipts": 0
+        }
+      ]
+    },
+    "mail302": {
+      "command": "node scripts/smoke/seed-review.mjs --snapshot=review-IaLM4v --mail",
+      "exit": 0,
+      "logSha256": "24e3bc651e01d474af34ae538841949e2bc56fb114a306f3f7612e5611c361fe",
+      "results": [
+        {
+          "browser": "Chromium",
+          "entry": "/assets/index-AKrdT6G_.js",
+          "transportAbsent": true,
+          "upstream": 0,
+          "steps": 5
+        },
+        {
+          "webviewOffline": true,
+          "entry": "/assets/index-AKrdT6G_.js",
+          "agent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "privateTransport": true,
+          "authorized": false,
+          "receipts": 0
+        }
+      ]
+    },
+    "archive302": {
+      "command": "node scripts/bench/seed/review-mail.mjs",
+      "exit": 0,
+      "logSha256": "836653238c974d4efdd6e9cd4d8b143806727d8d38a7646084598e8486b58615",
+      "results": [
+        {
+          "bytes": 6687,
+          "outside": 0,
+          "original": {
+            "digest": "719f021c036b937cf720fbdb9622a1cb911b716ee109407117ee41941079f482",
+            "total": 10,
+            "passed": 10,
+            "ms": 3653,
+            "ok": true
+          },
+          "multiline": true,
+          "visible": true,
+          "ops": [
+            "search",
+            "flags",
+            "flags",
+            "peek",
+            "flags",
+            "flags"
+          ],
+          "actions": [
+            {
+              "node": "list",
+              "before": []
+            },
+            {
+              "node": "open",
+              "before": [
+                "search"
+              ]
+            }
+          ],
+          "state": "verified",
+          "denied": true,
+          "saved": 0
+        }
+      ]
+    }
+  },
+  "exe": "2e0c43c00e776c24cf77fda8df8a67f293b71130b0535f80f1c4ccf5747933fa",
+  "snapshot": "review-IaLM4v",
+  "counts": {
+    "red301": "4 failed, 4 passed",
+    "green301": "22 passed",
+    "seed302": "191 passed"
+  },
+  "scope": "Synthetic IPC and public replay only. No paid inference, mailbox access, approval, or self-install.",
+  "boardProof": "a4d0d6c92c33a8aa1cc78c531b5445713342a17b64eab65bedd20c74be0f5204",
+  "v1": {
+    "version": "1.4.1",
+    "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+  },
+  "agent": {
+    "plan": "flash-v2-plan.json",
+    "sha256": "919546cec2d1a22f9f4ab3394dc916648f140b93435a497d2c4a25f7d86d6ec2",
+    "steps": 5
+  },
+  "mail": {
+    "plan": "flash-plan.json",
+    "sha256": "1a9bf1014795eb17e6ae26830aa9af832551c16e6ed11dd9d0c4aa094a969682",
+    "steps": 5
+  }
+}

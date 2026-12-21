@@ -18,7 +18,7 @@ import {
   createPluginToolProposal,
   describeInstalledPluginsForAssistant,
   wrapUntrustedPluginData,
-} from '../../plugins/runtime/assistant-bridge';
+} from '@tano.page/workbench/plugins/agent-tools/contracts';
 import {
   resolveAssistantExtension,
   resolveWorkbenchUiTreeHost,
@@ -259,7 +259,7 @@ export function buildAssistantPluginBridge(options: {
     }
   }
   const uiTreeHost =
-    !inline && !background && isFeatureEnabled('workbenchUiTree')
+    !inline && !background
       ? resolveWorkbenchUiTreeHost()
       : undefined;
   const eagerUiTreeTools: NonNullable<AssistantRequest['tools']> = [];

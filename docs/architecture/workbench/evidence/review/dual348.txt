@@ -1,0 +1,16 @@
+test model_gateway::process_tests::dual::ordered ... DUAL attempt=1 upstream=a http=200
+GATEWAY_METER input=Some(19) output=Some(17) cached=Some(0) reasoning=Some(13)
+DUAL verified=true match=Some(("a", "ordered")) calls={"a": 1} usage={"a": (36, 0)}
+DUAL attempt=2 upstream=b http=200
+GATEWAY_METER input=Some(13) output=Some(5) cached=None reasoning=None
+DUAL verified=true match=Some(("b", "crossProvider")) calls={"a": 1, "b": 1} usage={"a": (36, 0), "b": (18, 0)}
+test model_gateway::process_tests::dual::weighted ... DUAL attempt=1 upstream=a http=200
+GATEWAY_METER input=Some(13) output=Some(5) cached=None reasoning=None
+DUAL verified=true match=Some(("a", "weighted")) calls={"a": 1} usage={"a": (18, 0)}
+DUAL attempt=2 upstream=b http=200
+GATEWAY_METER input=Some(13) output=Some(5) cached=None reasoning=None
+DUAL verified=true match=Some(("b", "weighted")) calls={"a": 1, "b": 1} usage={"a": (18, 0), "b": (18, 0)}
+DUAL attempt=3 upstream=a http=200
+GATEWAY_METER input=Some(13) output=Some(5) cached=None reasoning=None
+DUAL verified=true match=Some(("a", "weighted")) calls={"a": 2, "b": 1} usage={"a": (36, 0), "b": (18, 0)}
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 74 filtered out; finished in 12.36s

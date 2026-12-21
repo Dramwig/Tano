@@ -11,6 +11,7 @@ import {
 import type { WindowControls } from '@tano.page/kernel/dom';
 import { convertPluginPackageToKernelPackage, EDITOR_INPUT_RULES_CAPABILITY, type WorkspaceAdapter } from '@tano.page/protocol';
 import type { Pinia } from 'pinia';
+import type { CompositionRuntime, CompositionSession } from '../composition/session';
 import { nextTick, watch, type Component } from 'vue';
 import { isFeatureEnabled } from '../features';
 import { t } from '../i18n/i18n';
@@ -21,6 +22,7 @@ import {
   composeUserDistroOverlay,
   createFactoryModulesController,
   isTrustedDistroModuleEnabled,
+  readTrustedModulePreferences,
   registerFactoryModulesController,
 } from './factory/module-controller';
 import { createFactoryModuleLoader, type ListedFactoryModule } from './factory/modules';
@@ -43,6 +45,10 @@ export interface BootKernelWorkbenchOptions {
   desktopWindow?: WindowControls;
   adapter?: WorkspaceAdapter;
   distroManifest?: DistroManifest;
+  composition?: {
+    session: CompositionSession;
+    lifecycle(pinia: Pinia): Pick<CompositionRuntime, 'beforeSwitch' | 'startSwitch' | 'afterSwitch' | 'sessions'>;
+  };
   watchdogRecovery?: boolean;
   signal?: AbortSignal;
   startTitleEffect(): Disposer;
@@ -70,7 +76,9 @@ export async function bootKernelWorkbench(
     desktopWindow, adapter, distroManifest, watchdogRecovery = false, signal,
     startTitleEffect, configurePinia,
   } = options;
-  const manifest = distroManifest ?? resolveDefaultDistroManifest();
+  const session = options.composition?.session;
+  if (session) session.restoring.value = enableSandbox;
+  const manifest = session?.composed.manifest ?? distroManifest ?? resolveDefaultDistroManifest();
   const recoveryCopy = tanoRecoveryCopy(locale);
   const platform = resolveDistroPlatform(native, mobile);
   let factorySeeds: SandboxedModulePackage[] = [];
@@ -102,7 +110,8 @@ export async function bootKernelWorkbench(
     signal?.throwIfAborted();
   }
   const sandbox = enableSandbox
-    ? createClientKernel(native, recoveryCopy, desktopWindow, factorySeeds)
+    ? createClientKernel(native, recoveryCopy, desktopWindow, factorySeeds,
+        session && (id => !manifest.modules.some(entry => entry.id === id) || session.enabled.includes(id)))
     : undefined;
   signal?.throwIfAborted();
 
@@ -122,7 +131,7 @@ export async function bootKernelWorkbench(
     moduleId: string,
     fallbackName: string,
     origin: ModuleOrigin,
-    pkg: SandboxedModulePackage | undefined,
+    pkg: Pick<SandboxedModulePackage, 'manifest'> | undefined,
   ) => {
     const requirement = pkg?.manifest.requires?.find(item => item.name === EDITOR_INPUT_RULES_CAPABILITY);
     const config = requirement?.config;
@@ -142,7 +151,7 @@ export async function bootKernelWorkbench(
   };
   // Compose the user overlay layer (`base -> product -> dev -> user`) at boot so startup
   // consumes the effective composed manifest rather than bypassing D11 overlay composition.
-  const bootComposed = composeUserDistroOverlay(manifest);
+  const bootComposed = session?.composed ?? composeUserDistroOverlay(manifest);
   const modules = createFactoryModuleLoader(kernel, registry, contributionContext, {
     manifest: bootComposed.manifest,
     // Default kernel-sandbox seeds load after the first mount (see `sandbox.restore` below);
@@ -150,7 +159,7 @@ export async function bootKernelWorkbench(
     conversation: sandbox?.conversation,
     confirmFlush: dirty => window.confirm(t('保存 {0} 项未保存的修改并停用模块？', [String(dirty.length)])),
     isModuleEnabled: (entry) =>
-      distroEntryDomain(entry) === 'trusted'
+      session ? session.enabled.includes(entry.id) : distroEntryDomain(entry) === 'trusted'
         ? isTrustedDistroModuleEnabled(entry)
         : (entry.enabledByDefault ?? true),
     onError(id, error) {
@@ -167,12 +176,45 @@ export async function bootKernelWorkbench(
     },
   });
   const moduleController = createFactoryModulesController({
+    composition: session,
     manifest,
     list: modules.list,
     load: modules.load,
     unload: modules.unload,
   });
   const detachModuleController = registerFactoryModulesController(pinia, moduleController);
+  function bindSelectedRules(id: string) {
+    const active = kernel.inspect().modules.find(entry => entry.manifest.id === id && entry.state === 'active');
+    if (!active || preboundInputRules.has(id)) return;
+    const label = manifest.modules.find(item => item.id === id)?.name ?? id;
+    const dispose = bindDeclarativeInputRules(id, label, active.manifest.origin, active);
+    if (dispose) preboundInputRules.set(id, dispose);
+  }
+  const enableSelectedSeed = async (id: string) => {
+    // An inactive replacement has no current kernel hash. Rollback rechecks
+    // its most recent approved version and asks before granting it access.
+    const result = sandbox?.selectedReplacement(id) ? await kernel.rollback(id) : await kernel.enableFactorySeed(id);
+    if (!result.ok) throw new Error(`${id} 未授权或无法启动 · ${result.error}`);
+    bindSelectedRules(id);
+  };
+  const detachComposition = session?.bind(pinia, {
+    ...options.composition?.lifecycle(pinia),
+    list: modules.list,
+    async load(id) {
+      const entry = manifest.modules.find(item => item.id === id);
+      if (entry?.sandboxLoader?.format === 'kernel-sandbox' && sandbox) {
+        await enableSelectedSeed(id);
+      } else await modules.load(id);
+    },
+    async unload(id) {
+      await modules.unload(id);
+      if (kernel.inspect().modules.some(item => item.manifest.id === id && item.state === 'active')) {
+        await kernel.unload(id, { reason: 'disable' });
+      }
+      preboundInputRules.get(id)?.();
+      preboundInputRules.delete(id);
+    },
+  });
 
   const workspaceModules =
     sandbox && adapter
@@ -198,7 +240,8 @@ export async function bootKernelWorkbench(
   let disposeFallbackInputRules: (() => void) | undefined;
 
   let mountWorkbench: (() => void) | undefined;
-  const clearEnable = registry.setEnableGroup(id => modules.load('tano.' + id));
+  const clearEnable = registry.setEnableGroup(id => session
+    ? moduleController.setEnabled('tano.' + id, true) : modules.load('tano.' + id));
   kernel.attachRoot(root);
   const workbench = createTanoWorkbenchModule({
     view,
@@ -207,6 +250,7 @@ export async function bootKernelWorkbench(
     startTitleEffect,
     contributions: { registry, context: contributionContext },
     describeDistro: moduleController.describe,
+    composition: session,
     sandboxWorkbench: sandbox?.workbenchContributions,
     deferRender(mount) { mountWorkbench = mount; },
     ...(sandbox && adapter ? { workspaceSource: sandbox.workspaceSource(pinia, adapter) } : {}),
@@ -225,6 +269,7 @@ export async function bootKernelWorkbench(
     sandbox?.setWorkspaceApprovalGate(undefined);
     await workspaceModules?.dispose();
     clearEnable();
+    detachComposition?.();
     detachModuleController();
     await modules.stop();
     await kernel.unload(workbench.manifest.id);
@@ -243,11 +288,13 @@ export async function bootKernelWorkbench(
         for (const pkg of factorySeeds) {
           const id = pkg.manifest.id;
           const entry = manifest.modules.find(item => item.id === id);
-          if (!entry || !distroEntryEnabledByDefault(entry) || sandbox.isFactorySeedDisabled(id)) continue;
+          // Profiles may carry a replacement or an interrupted boot guard.
+          // Do not bind any rules until its selected package is actually active.
+          if (session || !entry || !distroEntryEnabledByDefault(entry) || sandbox.isFactorySeedDisabled(id)) continue;
           const dispose = bindDeclarativeInputRules(id, entry.name ?? id, entry.origin ?? 'factory', pkg);
           if (dispose) preboundInputRules.set(id, dispose);
         }
-      } else if (isFeatureEnabled('editorInputRules')) {
+      } else {
         // Environments without a sandbox worker (e.g. mobile or standalone file windows) still
         // register the factory Chinese input rules declaratively into the editor registry.
         const dispose = await registry.service('editor-input-rules')?.bindFallbackChineseInput();
@@ -289,19 +336,30 @@ export async function bootKernelWorkbench(
 
       sandbox.restore(watchdogRecovery, async () => {
         if (unloaded || signal?.aborted) return;
+        const oldChoices = !session && readTrustedModulePreferences();
         for (const seedId of defaultKernelSandboxIds) {
           if (unloaded || signal?.aborted) return;
-          if (sandbox.isFactorySeedDisabled(seedId)) continue;
+          if (oldChoices && oldChoices[seedId] === false && !sandbox.hasPersistedModuleState(seedId)) continue;
+          if (sandbox.isFactorySeedDisabled(seedId) || (session && !session.enabled.includes(seedId))) continue;
           const active = kernel.inspect().modules.some((m) => m.manifest.id === seedId && m.state === 'active');
-          if (active) continue;
+          if (active) {
+            if (session) bindSelectedRules(seedId);
+            continue;
+          }
           try {
-            await modules.load(seedId);
+            if (session) {
+              // A profile restored on another device is never proof of approval. Keep
+              // waiting or failed user replacements intact instead of overwriting them.
+              if (!sandbox.hasPersistedModuleState(seedId)) await enableSelectedSeed(seedId);
+            } else await modules.load(seedId);
           } catch (error) {
             preboundInputRules.get(seedId)?.();
             preboundInputRules.delete(seedId);
+            if (session) session.error.value = String(error);
             console.error('Failed to load default factory sandbox module', seedId, error);
           }
         }
+        if (session) session.restoring.value = false;
       });
     }
     if (workspaceModules) {

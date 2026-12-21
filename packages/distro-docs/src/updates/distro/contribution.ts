@@ -2,6 +2,7 @@
 import { defineAsyncComponent } from 'vue';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
+import { claimNativeActivation, isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
 import { useUpdatesStore } from '../store';
 import SidebarUpdateHost from './SidebarUpdateHost.vue';
 
@@ -43,12 +44,20 @@ export const updatesContribution: FactoryContributionDefinition = {
       }],
     };
   },
-  activate: ({ pinia, native, mobile }) => {
+  activate: ({ pinia, native, mobile }, ctx) => {
     if (!native || mobile) return;
     const updates = useUpdatesStore(pinia);
+    if (ctx && isNativeRuntime()) {
+      const lease = claimNativeActivation('tano.updates', () => ctx.reportFailure(new Error('更新原生授权已失效')));
+      ctx.onDispose(lease.release);
+      ctx.waitUntilReady?.(lease.ready);
+      updates.bind(lease.invoke);
+    }
     void updates.initialize();
     return () => {
       updates.dispose();
+      updates.$dispose();
+      delete pinia.state.value[updates.$id];
     };
   },
 };

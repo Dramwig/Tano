@@ -5,8 +5,8 @@ import type { SettingsPageContext } from '../runtime';
 import type { EditorPreferences, WorkspaceCapabilities } from '@tano.page/editor/runtime';
 import type { ThemePreference } from '../appearance/theme';
 import type { SplitFontSettings, VisualFontChoice } from '../appearance/editor-font';
-import type { ToolbarMode } from '../shell/layout/toolbar-preference';
-import type { ShortcutBindings } from '../shell/navigation/shortcuts';
+import type { ToolbarMode } from '../shells/workbench/layout/toolbar-preference';
+import type { ShortcutBindings } from '../shells/workbench/navigation/shortcuts';
 import type { UpdateCandidate, UpdatePhase, UpdateProgress, UpdateStatus } from '../shell/contracts/updates';
 
 /** Built-in pages and IDs registered by a product's settings extension. */

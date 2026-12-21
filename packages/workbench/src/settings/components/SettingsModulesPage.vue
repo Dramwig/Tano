@@ -62,12 +62,20 @@ const modules = computed(() => {
           : waiting && item.missing?.length
             ? t('等待能力 {0}', [item.missing.join('、')])
             : item.deferred ? t('按需加载') : '';
+        const isBase = Boolean(controller.value?.composition?.context.baseModules?.includes(item.id));
+        const badges = [
+          isBase && t('基座'),
+          devOverride && t('开发覆盖'),
+          status,
+        ].filter(Boolean) as string[];
         return {
           id: item.id,
           name: item.name ?? item.id,
-          description: item.description ?? '',
+          description: (item.description ?? '').replace(/（ADR\s+\d+[^）]*）|\(ADR\s+\d+[^)]*\)/g, '').trim(),
           active: item.active || !!item.deferred || waiting,
+          isBase,
           needsReapproval: Boolean(item.needsReapproval),
+          badges,
           detail: [origin, devOverride && t('开发覆盖'), personal && t('个人设置'), status, info?.recoveryHint].filter(Boolean).join(' · '),
         };
       });
@@ -80,9 +88,11 @@ const modules = computed(() => {
     .map((entry) => ({
       id: entry.id,
       name: entry.name ?? entry.id,
-      description: entry.description ?? '',
+      description: (entry.description ?? '').replace(/（ADR\s+\d+[^）]*）|\(ADR\s+\d+[^)]*\)/g, '').trim(),
       active: isTrustedDistroModuleEnabled(entry),
+      isBase: false,
       needsReapproval: false,
+      badges: [] as string[],
       detail: '',
     }));
 });
@@ -188,6 +198,19 @@ async function unloadSandboxModule(id: string) {
     <p class="settings-lead">
       {{ t('停用模块前会检查并保存相关修改。依赖它的模块将在重新启用后自动恢复。') }}
     </p>
+    <div v-if="controller?.composition" class="settings-composition-card">
+      <div class="settings-composition-copy">
+        <strong>{{ t('套件与档案') }}</strong>
+        <p>{{ controller.composition.revision?.current.name || t('切换与管理档案') }}</p>
+      </div>
+      <button
+        type="button"
+        class="settings-action-btn"
+        @click="controller.composition.open.value = true"
+      >
+        {{ t('选择套件与模块') }}
+      </button>
+    </div>
     <p v-if="errorMessage" class="settings-module-error" role="alert">
       {{ errorMessage }}
     </p>
@@ -197,92 +220,117 @@ async function unloadSandboxModule(id: string) {
       class="settings-section"
       :aria-label="t('沙箱与待批准模块')"
     >
-      <div
-        v-for="item in sandboxModules"
-        :key="item.id"
-        class="settings-row"
-        :data-settings-key="`sandbox-module.${item.id}`"
-      >
-        <div class="settings-module-copy">
-          <div class="settings-module-heading">
-            <strong>{{ item.id }}</strong>
-            <span v-if="item.needsReapproval" class="settings-module-badge">{{ t('需要重新批准') }}</span>
+      <div class="settings-section-heading">
+        <h3>{{ t('沙箱与待批准模块') }}</h3>
+        <span class="settings-modules-count">{{ sandboxModules.length }}</span>
+      </div>
+      <div class="settings-modules-list">
+        <div
+          v-for="item in sandboxModules"
+          :key="item.id"
+          class="settings-row settings-module-row"
+          :data-settings-key="`sandbox-module.${item.id}`"
+        >
+          <div class="settings-module-copy">
+            <div class="settings-module-heading">
+              <strong>{{ item.id }}</strong>
+              <span v-if="item.needsReapproval" class="settings-module-badge warn">{{ t('需要重新批准') }}</span>
+            </div>
+            <p
+              :id="`sandbox-module-info-${item.id}`"
+              :data-autp-id="`settings-sandbox-module-info-${item.id}`"
+              role="status"
+              :aria-label="item.detail"
+            >
+              {{ item.detail }}
+            </p>
           </div>
-          <p
-            :id="`sandbox-module-info-${item.id}`"
-            :data-autp-id="`settings-sandbox-module-info-${item.id}`"
-            role="status"
-            :aria-label="item.detail"
-          >
-            {{ item.detail }}
-          </p>
-        </div>
-        <div class="settings-module-actions">
-          <button
-            v-if="item.canReapprove"
-            type="button"
-            class="settings-action-btn primary"
-            :data-autp-id="`settings-module-reapprove-${item.id}`"
-            :disabled="!!busyId"
-            @click="reapproveModule(item.id)"
-          >
-            {{ t('重新批准') }}
-          </button>
-          <button
-            v-if="item.canUnload"
-            type="button"
-            class="settings-action-btn"
-            :data-autp-id="`settings-module-unload-${item.id}`"
-            :disabled="!!busyId"
-            @click="unloadSandboxModule(item.id)"
-          >
-            {{ t('停用') }}
-          </button>
+          <div class="settings-module-actions">
+            <button
+              v-if="item.canReapprove"
+              type="button"
+              class="settings-action-btn primary"
+              :data-autp-id="`settings-module-reapprove-${item.id}`"
+              :disabled="!!busyId"
+              @click="reapproveModule(item.id)"
+            >
+              {{ t('重新批准') }}
+            </button>
+            <button
+              v-if="item.canUnload"
+              type="button"
+              class="settings-action-btn"
+              :data-autp-id="`settings-module-unload-${item.id}`"
+              :disabled="!!busyId"
+              @click="unloadSandboxModule(item.id)"
+            >
+              {{ t('停用') }}
+            </button>
+          </div>
         </div>
       </div>
     </section>
 
     <section class="settings-section" :aria-label="t('出厂受信模块')">
-      <div
-        v-for="item in modules"
-        :key="item.id"
-        class="settings-row"
-        :data-settings-key="`module-toggle.${item.id}`"
-      >
-        <div class="settings-module-copy">
-          <div class="settings-module-heading">
-            <strong>{{ t(item.name) }}</strong>
-            <span class="settings-module-id">{{ item.id }}</span>
+      <div class="settings-section-heading">
+        <h3>{{ t('内置模块') }}</h3>
+        <span class="settings-modules-count">{{ modules.length }}</span>
+      </div>
+      <div class="settings-modules-list">
+        <div
+          v-for="item in modules"
+          :key="item.id"
+          class="settings-row settings-module-row"
+          :data-settings-key="`module-toggle.${item.id}`"
+        >
+          <div class="settings-module-copy">
+            <div class="settings-module-heading">
+              <strong>{{ t(item.name) }}</strong>
+              <span
+                v-for="badge in item.badges"
+                :key="badge"
+                class="settings-module-badge"
+                :class="{ warn: item.needsReapproval && badge === t('需要重新批准') }"
+              >
+                {{ badge }}
+              </span>
+            </div>
+            <p v-if="item.description" class="settings-module-desc">{{ t(item.description) }}</p>
+            <span
+              v-if="item.detail"
+              :id="`module-info-${item.id}`"
+              :data-autp-id="`settings-module-info-${item.id}`"
+              class="sr-only"
+              role="status"
+              :aria-label="item.detail"
+            >{{ item.detail }}</span>
           </div>
-          <p v-if="item.description">{{ t(item.description) }}</p>
-          <p v-if="item.detail" :id="`module-info-${item.id}`" :data-autp-id="`settings-module-info-${item.id}`"
-             role="status" :aria-label="item.detail">{{ item.detail }}</p>
-        </div>
-        <div class="settings-module-actions">
-          <button
-            v-if="item.needsReapproval && kernelBridge?.reapprove"
-            type="button"
-            class="settings-action-btn primary"
-            :data-autp-id="`settings-module-reapprove-${item.id}`"
-            :disabled="!!busyId"
-            @click="reapproveModule(item.id)"
-          >
-            {{ t('重新批准') }}
-          </button>
-          <button
-            type="button"
-            class="settings-switch"
-            :class="{ on: item.active }"
-            role="switch"
-            :aria-checked="item.active"
-            :aria-describedby="item.detail ? `module-info-${item.id}` : undefined"
-            :aria-label="t(item.active ? '停用{0}' : '启用{0}', [t(item.name)])"
-            :data-autp-id="`settings-module-toggle-${item.id}`"
-            :disabled="!!busyId"
-            @click="toggleModule(item.id, !item.active)"
-          >
-            <span />
-          </button>
+          <div class="settings-module-actions">
+            <button
+              v-if="item.needsReapproval && kernelBridge?.reapprove"
+              type="button"
+              class="settings-action-btn primary"
+              :data-autp-id="`settings-module-reapprove-${item.id}`"
+              :disabled="!!busyId"
+              @click="reapproveModule(item.id)"
+            >
+              {{ t('重新批准') }}
+            </button>
+            <button
+              type="button"
+              class="settings-switch"
+              :class="{ on: item.active }"
+              role="switch"
+              :aria-checked="item.active"
+              :aria-describedby="item.detail ? `module-info-${item.id}` : undefined"
+              :aria-label="t(item.active ? '停用{0}' : '启用{0}', [t(item.name)])"
+              :data-autp-id="`settings-module-toggle-${item.id}`"
+              :disabled="!!busyId || (item.active && item.isBase)"
+              @click="toggleModule(item.id, !item.active)"
+            >
+              <span />
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -293,60 +341,138 @@ async function unloadSandboxModule(id: string) {
 .settings-modules-page {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+}
+.settings-composition-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  margin-bottom: 24px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.settings-composition-copy {
+  min-width: 0;
+}
+.settings-composition-copy strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.settings-composition-copy p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.settings-modules-count {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.settings-modules-list {
+  display: flex;
+  flex-direction: column;
+}
+.settings-module-row {
+  min-height: 58px;
+  padding: 13px 0;
+  gap: 20px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+}
+.settings-module-row:last-child {
+  border-bottom: 0;
 }
 .settings-module-copy {
   min-width: 0;
+  flex: 1;
 }
 .settings-module-heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
-.settings-module-id {
+.settings-module-desc {
+  margin: 4px 0 0;
   color: var(--muted);
-  font-family: var(--font-mono, monospace);
-  font-size: 11.5px;
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 .settings-module-badge {
-  padding: 1px 6px;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
   border-radius: 999px;
-  background: var(--warning-bg, rgba(217, 119, 6, 0.14));
-  color: var(--warning, #b45309);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.settings-module-badge.warn {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+  color: var(--warning);
 }
 .settings-module-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-shrink: 0;
 }
 .settings-action-btn {
-  padding: 4px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: 1px solid var(--control-border);
+  background: var(--paper);
   color: var(--text);
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 500;
   cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.settings-action-btn:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--muted);
 }
 .settings-action-btn.primary {
-  background: var(--accent, #262626);
-  border-color: var(--accent, #262626);
-  color: var(--accent-contrast, #fff);
+  background: var(--green-fill);
+  border-color: var(--green-fill);
+  color: var(--paper);
+}
+.settings-action-btn.primary:hover:not(:disabled) {
+  background: var(--green-fill-hover);
+  border-color: var(--green-fill-hover);
 }
 .settings-action-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 .settings-module-error {
-  margin: 0;
-  padding: 8px 10px;
-  border-radius: 6px;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 8px;
   background: var(--danger-bg);
   color: var(--danger);
   font-size: 12.5px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 </style>

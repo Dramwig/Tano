@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { sshClient, type SshUnlisten } from './client';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
+import { sshClient as initialClient, type SshUnlisten } from './client';
 import { mobile } from '@tano.page/workbench/platform/platform';
 import type {
   KnownHostRecord,
@@ -38,8 +37,13 @@ function writeImportedConfigIds(ids: string[]) {
 }
 
 export const useSshStore = defineStore('ssh', () => {
+  let sshClient = initialClient;
+  function bind(client: typeof initialClient) {
+    if (sshClient !== initialClient) throw new Error('SSH 实例已绑定');
+    sshClient = client;
+  }
   const available = computed(
-    () => isFeatureEnabled('sshRemoteWorkspace') && sshClient.available() && !mobile,
+    () => sshClient.available() && !mobile,
   );
   const connectModalOpen = ref(false);
   const preselectedHostId = ref<string | null>(null);
@@ -266,6 +270,8 @@ export const useSshStore = defineStore('ssh', () => {
   }
 
   return {
+    bind,
+    client: () => sshClient,
     available,
     connectModalOpen,
     preselectedHostId,

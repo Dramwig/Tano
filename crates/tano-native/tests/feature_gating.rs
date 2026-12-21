@@ -60,3 +60,53 @@ fn register_modules_gates_native_execution_by_cargo_feature() {
         }
     }
 }
+
+#[test]
+#[cfg(desktop)]
+fn assistant_features_register_independent_native_command_groups() {
+    let snapshot = registered_host_builder().snapshot(&[]);
+    for (id, linked, commands) in [
+        (
+            "native.models",
+            cfg!(feature = "models"),
+            &["models_complete", "models_cancel"][..],
+        ),
+        (
+            "native.models-extensions",
+            cfg!(feature = "models-extensions"),
+            &[
+                "assistant_models",
+                "assistant_cc_switch_scan",
+                "assistant_quota",
+                "assistant_connection_key",
+                "assistant_catalog_cancel",
+            ][..],
+        ),
+        (
+            "native.agent-harness",
+            cfg!(feature = "agent-harness"),
+            &[
+                "assistant_mcp_servers_list",
+                "assistant_cli_models",
+                "assistant_request",
+                "assistant_pty_spawn",
+                "assistant_cancel",
+            ][..],
+        ),
+        (
+            "native.live-bridge",
+            cfg!(feature = "agent-gateway"),
+            &["live_bridge_take", "live_bridge_status"][..],
+        ),
+    ] {
+        assert_eq!(snapshot.modules.iter().any(|m| m == id), linked, "{id}");
+        for command in commands {
+            assert_eq!(
+                snapshot.commands.iter().filter(|c| *c == command).count(),
+                usize::from(linked),
+                "{command}"
+            );
+        }
+    }
+    assert!(!snapshot.modules.iter().any(|m| m == "native.assistant"));
+}

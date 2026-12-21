@@ -16,7 +16,7 @@ import {
 } from '@tano.page/protocol';
 import type { InstalledObjectPlugin } from './workspace-plugins';
 import type { PluginRuntimeState } from './host';
-import { shortcutBindingFromEvent, shortcutKeys, shortcutDefinitions, type ShortcutBindings } from '../shell/navigation/shortcuts';
+import { shortcutBindingFromEvent, shortcutKeys, shortcutDefinitions, type ShortcutBindings } from '../shells/workbench/navigation/shortcuts';
 
 export interface PluginWorkbenchView extends PluginViewDefinition {
   key: string; pluginId: string; pluginName: string;

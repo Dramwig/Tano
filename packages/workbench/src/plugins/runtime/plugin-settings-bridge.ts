@@ -178,6 +178,7 @@ export async function writeEffectivePluginFieldValue(
 export function buildPluginSettingsContributions(
   deps: PluginSettingsBridgeDeps,
   installations: readonly InstalledObjectPlugin[],
+  isCurrent: () => boolean = () => true,
 ): {
   sections: SettingsSectionDefinition[];
   settings: TrustedSettingDefinition[];
@@ -188,6 +189,11 @@ export function buildPluginSettingsContributions(
   for (const installation of installations) {
     if (!installation.enabled || installation.manifest.manifestVersion !== 2) continue;
     const manifest = installation.manifest;
+    function requireCurrent() {
+      if (!isCurrent() || !installation.enabled) {
+        throw new PluginError('settings_forbidden', '插件设置已失效，请重新打开设置');
+      }
+    }
     const schema = manifest.settingsSchema ?? [];
     const hasSettingsViews = manifest.views.some((view) => view.location === 'settings');
     if (!schema.length && !hasSettingsViews) continue;
@@ -263,8 +269,14 @@ export function buildPluginSettingsContributions(
             ? (ctx) => !canManageWorkspaceSettings(ctx) || !deps.canManagePlugins()
             : undefined,
         backing: {
-          get: () => readEffectivePluginFieldValue(deps, installation, field),
-          set: (val) => writeEffectivePluginFieldValue(deps, installation, field, val),
+          get: () => {
+            requireCurrent();
+            return readEffectivePluginFieldValue(deps, installation, field);
+          },
+          set: async (val) => {
+            requireCurrent();
+            await writeEffectivePluginFieldValue(deps, installation, field, val);
+          },
         },
       });
     }

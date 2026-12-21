@@ -1,6 +1,6 @@
-import { nativeInvoke as invoke } from '@tano.page/workbench/platform/native-bridge';
+import { invokeHarness as invoke } from '../distro/native';
 import type { AssistantRequest } from '@tano.page/protocol';
-import { wrapUntrustedPluginData } from '../../plugins/runtime/assistant-bridge';
+import { wrapUntrustedPluginData } from '@tano.page/workbench/plugins/agent-tools/contracts';
 import type { AssistantDeferredToolGroup } from '../engine';
 
 export interface McpToolDescriptor {

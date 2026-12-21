@@ -14,6 +14,7 @@ export const workspaceRelationPath = '.tano/relations.tano-relations.json';
 export const annotationDirectory = '.tano/annotations';
 export const discussionDirectory = '.tano/discussions';
 export const assistantRulesPath = '.tano/rules/assistant.md';
+export const recommendedModulesPath = '.tano/rules/recommended-modules.json';
 export const templateDirectory = '.tano/templates';
 export const workspaceViewDirectory = '.tano/views';
 export const isWorkspaceViewPath = (path: string) =>
@@ -40,6 +41,7 @@ export function isWorkspaceDataPath(path: string) {
     path === workspacePluginPath ||
     path === workspaceRelationPath ||
     path === assistantRulesPath ||
+    path === recommendedModulesPath ||
     isTemplatePath(path) ||
     isWorkspaceViewPath(path) ||
     isWorkspaceModuleDataPath(path) ||

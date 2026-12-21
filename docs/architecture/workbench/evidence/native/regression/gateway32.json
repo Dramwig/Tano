@@ -1,0 +1,188 @@
+{
+  "platform": "Windows WebView2, isolated test builds",
+  "inference": "controlled loopback only",
+  "external": "usage29: read-only aggregate field presence, no inference",
+  "logs": {
+    "native29": {
+      "sha256": "34f8e170cf00b689b7915f09804a334ca88b3f0b1456d5f2ef43c5cf7c09ef40",
+      "exit": 0,
+      "result": "test result: ok. 304 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 17.88s",
+      "cases": [
+        "test model_gateway::client_config::tests::blocked_restore_head_keeps_original_bytes ... ok",
+        "test model_gateway::client_config::tests::conditional_restore_preserves_external_edits ... ok",
+        "test model_gateway::client_config::tests::external_reversion_and_deletion_do_not_reopen_old_receipts ... ok",
+        "test model_gateway::client_config::tests::unusable_restore_index_never_replaces_client_or_loses_previous_restore ... ok",
+        "test model_gateway::client_config::tests::interrupted_configuration_is_recoverable ... ok"
+      ]
+    },
+    "usage29": {
+      "sha256": "536b465ad5abf1960e113f0f0a5d78857a1438e5e15389d627db1a653b79fbee",
+      "exit": 0,
+      "result": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 316 filtered out; finished in 2.96s",
+      "cases": [
+        "GATEWAY_USAGE http=200",
+        "GATEWAY_USAGE /remaining=present",
+        "GATEWAY_USAGE /balance=present",
+        "GATEWAY_USAGE /usage/today/cost=present",
+        "GATEWAY_USAGE /usage/today/actual_cost=present",
+        "GATEWAY_USAGE /usage/total/cost=present",
+        "GATEWAY_USAGE /usage/total/actual_cost=present",
+        "GATEWAY_USAGE usd=false pricing=false subscription=false"
+      ]
+    },
+    "native30": {
+      "sha256": "9b68f5b91dc69cc9636b9966aec9417c8daaeeac096dcaf2cce6d43a1bda3df6",
+      "exit": 0,
+      "result": "test result: ok. 306 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 24.29s",
+      "cases": [
+        "test model_gateway::client_config::tests::blocked_restore_head_keeps_original_bytes ... ok",
+        "test model_gateway::client_config::tests::conditional_restore_preserves_external_edits ... ok",
+        "test model_gateway::client_config::tests::edited_backup_invalidates_reviewed_restore ... ok",
+        "test model_gateway::client_config::tests::external_reversion_and_deletion_do_not_reopen_old_receipts ... ok",
+        "test model_gateway::client_config::tests::oversized_edit_during_rename_is_preserved_at_original_path ... ok",
+        "test model_gateway::client_config::tests::unusable_restore_index_never_replaces_client_or_loses_previous_restore ... ok",
+        "test model_gateway::client_config::tests::interrupted_configuration_is_recoverable ... ok"
+      ]
+    },
+    "g3client30": {
+      "sha256": "d365d1fd8cb1d11c74bfa4ca9246a4181f85709e1a0e5751b983d2cb74bc299a",
+      "exit": 0,
+      "exe": "85057b1126992ba73b36029e8fae73a334b903e0a75b2b835c3f0ddb10fc5735",
+      "events": [
+        "gateway alone HTTP 200 59067 a",
+        "native test client diff approved",
+        "native test client diff approved",
+        "client configuration, external conflict and byte-exact restore verified",
+        "passed"
+      ]
+    },
+    "a5run31": {
+      "sha256": "05bfccad37b8bc214b800eab3610b5d5d946959d68bc39c14efe2450cd96bb9f",
+      "exit": 1,
+      "exe": "ffc09ec4ae0e36feafa088c6c114f8032abc0d726b73fa405ef06bc53caf83a4",
+      "error": "obsolete selector button.manage timed out before first continuation"
+    },
+    "a5run31b": {
+      "sha256": "6dc54ea58a456ffa98a64540b5a89e4e75c727b1cfba672c481dee4196402e00",
+      "exit": 0,
+      "exe": "ffc09ec4ae0e36feafa088c6c114f8032abc0d726b73fa405ef06bc53caf83a4",
+      "events": [
+        "native test workspace approved",
+        "active [",
+        "  'tano.workspace',",
+        "  'tano.editor.markdown',",
+        "  'tano.editor.chinese-input',",
+        "  'tano.models',",
+        "  'tano.model-gateway',",
+        "  'tano.model-gateway-panel',",
+        "  'tano.plugins',",
+        "  'tano.attachments',",
+        "  'tano.updates',",
+        "  'tano.suggestions'",
+        "]",
+        "Controlled tool continuation verified added writing aa",
+        "active [",
+        "  'tano.models',",
+        "  'tano.model-gateway',",
+        "  'tano.model-gateway-panel',",
+        "  'tano.plugins',",
+        "  'tano.updates'",
+        "]",
+        "Controlled tool continuation verified removed writing aabb",
+        "released 55697",
+        "passed"
+      ]
+    },
+    "native31": {
+      "sha256": "0f0562db8d60b57b276b778828254d457ae773821c195b3278d47bb275d863db",
+      "exit": 0,
+      "result": "test result: ok. 308 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 17.71s",
+      "cases": [
+        "test model_gateway::client_config::tests::blocked_restore_head_keeps_original_bytes ... ok",
+        "test model_gateway::client_config::tests::compatible_with_existing_two_hash_receipts ... ok",
+        "test model_gateway::client_config::tests::edited_backup_invalidates_reviewed_restore ... ok",
+        "test model_gateway::client_config::tests::conditional_restore_preserves_external_edits ... ok",
+        "test model_gateway::client_config::tests::external_reversion_and_deletion_do_not_reopen_old_receipts ... ok",
+        "test model_gateway::client_config::tests::oversized_edit_during_rename_is_preserved_at_original_path ... ok",
+        "test model_gateway::client_config::tests::locked_client_keeps_prior_undo ... ok",
+        "test model_gateway::client_config::tests::unusable_restore_index_never_replaces_client_or_loses_previous_restore ... ok",
+        "test model_gateway::client_config::tests::interrupted_configuration_is_recoverable ... ok"
+      ]
+    },
+    "gateway32-client": {
+      "sha256": "857e52965f2c83354e15b1c8dc9d8e733f348fb919d8a9ea9809c86160d7af82",
+      "exit": 0,
+      "exe": "9c60177181a8e76cab633b8fcda998ac0669875a2a0d423263ec78d6e0b8ec03",
+      "events": [
+        "gateway alone HTTP 200 61813 a",
+        "native test client diff approved",
+        "native test client diff approved",
+        "client configuration, external conflict and byte-exact restore verified",
+        "passed"
+      ]
+    },
+    "gateway32-model": {
+      "sha256": "2621c26f86f4f15bd7f6a4c9ddff04cc07b2fe756507e7e69225e6be300ee93c",
+      "exit": 0,
+      "exe": "9c60177181a8e76cab633b8fcda998ac0669875a2a0d423263ec78d6e0b8ec03",
+      "events": [
+        "gateway alone HTTP 200 52080 a",
+        "native test workspace approved",
+        "active [",
+        "  'tano.workspace',",
+        "  'tano.editor.markdown',",
+        "  'tano.editor.chinese-input',",
+        "  'tano.models',",
+        "  'tano.model-gateway',",
+        "  'tano.model-gateway-panel',",
+        "  'tano.plugins',",
+        "  'tano.attachments',",
+        "  'tano.updates',",
+        "  'tano.suggestions'",
+        "]",
+        "with writing HTTP 200 52080 ab",
+        "active [",
+        "  'tano.models',",
+        "  'tano.model-gateway',",
+        "  'tano.model-gateway-panel',",
+        "  'tano.plugins',",
+        "  'tano.updates'",
+        "]",
+        "writing removed HTTP 200 52080 aba",
+        "released 52080",
+        "passed"
+      ]
+    },
+    "gateway32-continuity": {
+      "sha256": "df4bc575776ac7099153e306af29e383d5739dc4da71a15ba824c6fe5375eccc",
+      "exit": 0,
+      "exe": "9c60177181a8e76cab633b8fcda998ac0669875a2a0d423263ec78d6e0b8ec03",
+      "events": [
+        "native test workspace approved",
+        "active [",
+        "  'tano.workspace',",
+        "  'tano.editor.markdown',",
+        "  'tano.editor.chinese-input',",
+        "  'tano.models',",
+        "  'tano.model-gateway',",
+        "  'tano.model-gateway-panel',",
+        "  'tano.plugins',",
+        "  'tano.attachments',",
+        "  'tano.updates',",
+        "  'tano.suggestions'",
+        "]",
+        "Controlled tool continuation verified added writing aa",
+        "active [",
+        "  'tano.models',",
+        "  'tano.model-gateway',",
+        "  'tano.model-gateway-panel',",
+        "  'tano.plugins',",
+        "  'tano.updates'",
+        "]",
+        "Controlled tool continuation verified removed writing aabb",
+        "released 61827",
+        "passed"
+      ]
+    }
+  }
+}

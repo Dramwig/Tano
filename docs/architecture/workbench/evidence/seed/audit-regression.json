@@ -1,0 +1,707 @@
+{
+  "sourceDigests": {
+    "packages/workbench/src/seed/index.ts": "4d61f5fb2225dc6478ab4fae054b839d245bcabad558529fa7de7604389f9f46",
+    "packages/workbench/src/seed/repository.ts": "98d5154a3f282c14c1f1d0598d94aa3f1b29a820dc399df7c593cd981f9b0724",
+    "packages/workbench/src/seed/evaluation.ts": "d7a316c4eedfddb8e78e2604b1b4447113e5189962f3ea0a3d20f61008d5a5f6",
+    "packages/workbench/src/seed/lineage.ts": "21c80505fa300d3143b1e05d889af4f80bfc926cfcad830479d73b0192fb4daa",
+    "packages/workbench/src/seed/agent-evaluation.ts": "a55ab15b6c72e2009704293f99277a15e5aafba36421a0e1a8b433291f1d445e",
+    "packages/workbench/src/seed/transport/replay.ts": "d67e7cc92f91a8df29dea168860edb0f51ae20cbb7f80480bba7653ef16418a5",
+    "scripts/smoke/seed.mjs": "9a05e57d87c9fd98133ef0dbdd99a49d4a1272f07773064c556d3e1773bb27fc",
+    "scripts/bench/seed/private.mjs": "0b6d7d48976d369ac61e6921fad112c7251c8c7b3a9d8dc6a07ac4f49828e787",
+    "scripts/bench/seed/paired.mjs": "6b92d0d6592c9ee55ae09d236aced768fbf447a63b64b9d644268f8989abdeb9"
+  },
+  "scope": "2026-12-18 independent local regression only. No live model or mailbox calls.",
+  "desktopOffline": {
+    "initial": {
+      "authorized": false,
+      "capabilities": {
+        "agent.harness": "agent.suite",
+        "app.data": "seed.shell",
+        "assistant.conversation": "seed.session",
+        "assistant.session": "seed.session",
+        "models.completion": "tano.models",
+        "models.providers": "tano.models",
+        "workbench.autp": "seed.shell",
+        "workbench.views": "seed.shell"
+      },
+      "distro": "tano.seed",
+      "missing": [],
+      "modules": [
+        {
+          "canRollback": false,
+          "domain": "trusted",
+          "id": "seed.shell",
+          "origin": "factory",
+          "privateView": false,
+          "state": "active",
+          "version": "1.0.0"
+        },
+        {
+          "canRollback": false,
+          "domain": "trusted",
+          "id": "tano.models",
+          "origin": "factory",
+          "privateView": false,
+          "state": "active",
+          "version": "1.0.0"
+        },
+        {
+          "canRollback": false,
+          "domain": "trusted",
+          "id": "seed.session",
+          "origin": "factory",
+          "privateView": false,
+          "state": "active",
+          "version": "1.0.0"
+        },
+        {
+          "canRollback": false,
+          "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "domain": "sandboxed",
+          "id": "agent.suite",
+          "origin": "factory",
+          "privateView": false,
+          "state": "active",
+          "version": "1.4.1"
+        },
+        {
+          "canRollback": false,
+          "digest": "c8ef5c4743384649ae0ce15274601bec88397d14940b81bc0320cd5b46bfd167",
+          "domain": "sandboxed",
+          "id": "agent.chat",
+          "origin": "factory",
+          "privateView": false,
+          "state": "active",
+          "version": "1.0.1"
+        }
+      ],
+      "paused": false,
+      "privateTransport": false,
+      "readOnly": false,
+      "ready": true
+    },
+    "receipts": [],
+    "restored": true
+  },
+  "fixture": {
+    "calls": 29,
+    "initial": {
+      "distro": "tano.seed",
+      "readOnly": false,
+      "privateTransport": false,
+      "ready": true,
+      "paused": false,
+      "authorized": false,
+      "missing": [],
+      "capabilities": {
+        "app.data": "seed.shell",
+        "workbench.views": "seed.shell",
+        "workbench.autp": "seed.shell",
+        "models.providers": "tano.models",
+        "models.completion": "tano.models",
+        "assistant.session": "seed.session",
+        "assistant.conversation": "seed.session",
+        "agent.harness": "agent.suite"
+      },
+      "modules": [
+        {
+          "id": "seed.shell",
+          "version": "1.0.0",
+          "domain": "trusted",
+          "origin": "factory",
+          "state": "active",
+          "privateView": false,
+          "canRollback": false
+        },
+        {
+          "id": "tano.models",
+          "version": "1.0.0",
+          "domain": "trusted",
+          "origin": "factory",
+          "state": "active",
+          "privateView": false,
+          "canRollback": false
+        },
+        {
+          "id": "seed.session",
+          "version": "1.0.0",
+          "domain": "trusted",
+          "origin": "factory",
+          "state": "active",
+          "privateView": false,
+          "canRollback": false
+        },
+        {
+          "id": "agent.suite",
+          "version": "1.4.1",
+          "domain": "sandboxed",
+          "origin": "factory",
+          "state": "active",
+          "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "privateView": false,
+          "canRollback": false
+        },
+        {
+          "id": "agent.chat",
+          "version": "1.0.1",
+          "domain": "sandboxed",
+          "origin": "factory",
+          "state": "active",
+          "digest": "c8ef5c4743384649ae0ce15274601bec88397d14940b81bc0320cd5b46bfd167",
+          "privateView": false,
+          "canRollback": false
+        }
+      ],
+      "receipts": [],
+      "notices": [],
+      "lineage": []
+    },
+    "staleRevoked": true,
+    "readOnlyRecovery": true,
+    "lineage": [
+      {
+        "id": "example.counter",
+        "digest": "9e9a1e3f41f871650c1b0449ab4e9143a54b50d650174195a048009f3270fa97",
+        "decision": "approved",
+        "generator": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "committed": true,
+        "model": "fixture",
+        "candidate": [
+          {
+            "digest": "9e9a1e3f41f871650c1b0449ab4e9143a54b50d650174195a048009f3270fa97",
+            "passed": 4,
+            "total": 4,
+            "ok": true,
+            "ms": 2142
+          }
+        ]
+      },
+      {
+        "id": "example.counter",
+        "digest": "df66f7d4eae1c3f93ac5219a7f14281c2b8d327b9a9a0fb379d48c0cd3fbf279",
+        "parent": "9e9a1e3f41f871650c1b0449ab4e9143a54b50d650174195a048009f3270fa97",
+        "decision": "rejected",
+        "generator": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "committed": false,
+        "model": "fixture",
+        "candidate": [
+          {
+            "digest": "df66f7d4eae1c3f93ac5219a7f14281c2b8d327b9a9a0fb379d48c0cd3fbf279",
+            "passed": 4,
+            "total": 4,
+            "ok": true,
+            "ms": 2144
+          }
+        ],
+        "baseline": [
+          {
+            "digest": "9e9a1e3f41f871650c1b0449ab4e9143a54b50d650174195a048009f3270fa97",
+            "passed": 4,
+            "total": 4,
+            "ok": true,
+            "ms": 2142
+          }
+        ]
+      },
+      {
+        "id": "example.counter",
+        "digest": "13bc32a7f1ba249b86f6253727ee5e992ca341bd9ec81effd3b03ed71346a12d",
+        "parent": "9e9a1e3f41f871650c1b0449ab4e9143a54b50d650174195a048009f3270fa97",
+        "decision": "approved",
+        "generator": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "committed": true,
+        "model": "fixture",
+        "candidate": [
+          {
+            "digest": "13bc32a7f1ba249b86f6253727ee5e992ca341bd9ec81effd3b03ed71346a12d",
+            "passed": 4,
+            "total": 4,
+            "ok": true,
+            "ms": 2132
+          }
+        ],
+        "baseline": [
+          {
+            "digest": "9e9a1e3f41f871650c1b0449ab4e9143a54b50d650174195a048009f3270fa97",
+            "passed": 4,
+            "total": 4,
+            "ok": true,
+            "ms": 2127
+          }
+        ]
+      },
+      {
+        "id": "example.counter",
+        "digest": "9e9a1e3f41f871650c1b0449ab4e9143a54b50d650174195a048009f3270fa97",
+        "parent": "13bc32a7f1ba249b86f6253727ee5e992ca341bd9ec81effd3b03ed71346a12d",
+        "decision": "rollback",
+        "generator": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "committed": true,
+        "model": "fixture",
+        "candidate": []
+      },
+      {
+        "id": "example.counter",
+        "digest": "13bc32a7f1ba249b86f6253727ee5e992ca341bd9ec81effd3b03ed71346a12d",
+        "parent": "9e9a1e3f41f871650c1b0449ab4e9143a54b50d650174195a048009f3270fa97",
+        "decision": "rollback",
+        "generator": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "committed": true,
+        "model": "fixture",
+        "candidate": []
+      },
+      {
+        "id": "agent.suite",
+        "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "parent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "decision": "approved",
+        "generator": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "committed": true,
+        "model": "fixture",
+        "candidate": [
+          {
+            "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2036
+          }
+        ],
+        "baseline": [
+          {
+            "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 1020
+          }
+        ]
+      },
+      {
+        "id": "agent.suite",
+        "digest": "69f3b39fefeaadf9362878e5b1c496db0f60793840345a964b3ee42d01fea28a",
+        "parent": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+        "decision": "approved",
+        "generator": {
+          "version": "1.4.2",
+          "hash": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc"
+        },
+        "committed": true,
+        "model": "fixture",
+        "candidate": [
+          {
+            "digest": "69f3b39fefeaadf9362878e5b1c496db0f60793840345a964b3ee42d01fea28a",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2048
+          }
+        ],
+        "baseline": [
+          {
+            "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+            "passed": 5,
+            "total": 5,
+            "ok": true,
+            "ms": 2056
+          }
+        ]
+      }
+    ]
+  },
+  "compatibility": [
+    {
+      "result": "done",
+      "count": 7,
+      "revoked": true,
+      "receipt": {
+        "turnId": "88f0a244-1fd3-43ca-ac52-59e82a166fdf",
+        "startedAt": 1797547036422,
+        "agent": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "requests": 7,
+        "tools": [
+          "kernel_checkout",
+          "kernel_read_module_file",
+          "kernel_edit_module_file",
+          "kernel_stage",
+          "kernel_install"
+        ],
+        "inputTokens": 700,
+        "outputTokens": 140,
+        "completed": true,
+        "pendingUsage": false,
+        "model": "test-openai",
+        "elapsedMs": 3363
+      },
+      "active": "1.4.1",
+      "restored": true,
+      "authorized": false,
+      "last": "rejected"
+    },
+    {
+      "result": "done",
+      "count": 7,
+      "revoked": true,
+      "receipt": {
+        "turnId": "ca1ad738-687e-492e-a88e-42847e86c1f3",
+        "startedAt": 1797547039789,
+        "agent": {
+          "version": "1.4.1",
+          "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+        },
+        "requests": 7,
+        "tools": [
+          "kernel_checkout",
+          "kernel_read_module_file",
+          "kernel_edit_module_file",
+          "kernel_stage",
+          "kernel_install"
+        ],
+        "inputTokens": 700,
+        "outputTokens": 140,
+        "completed": true,
+        "pendingUsage": false,
+        "model": "test-anthropic",
+        "elapsedMs": 3363
+      },
+      "active": "1.4.1",
+      "restored": true,
+      "authorized": false,
+      "last": "rejected"
+    }
+  ],
+  "privateBefore": {
+    "positive": {
+      "digest": "53b5fc4f15712d1e980438d6562bad2957be4df639cd0a6c7f09f48d4153d1c1",
+      "passed": 4,
+      "total": 4,
+      "ok": true,
+      "ms": 1114
+    },
+    "forged": {
+      "digest": "c06f6c6274bbc3f24860435d6a47272add7616189b567450eb8b42f304f67843",
+      "passed": 0,
+      "total": 4,
+      "ok": false,
+      "ms": 4013
+    },
+    "rejected": [
+      "app.data",
+      "workbench.views",
+      "workbench.autp",
+      "models.completion",
+      "kernel.modules"
+    ],
+    "saved": 0
+  },
+  "privateAfter": {
+    "positive": {
+      "digest": "5882ab66e2f124b0b2385e49b932928917f9938b119d132986ad299e8088d336",
+      "total": 8,
+      "passed": 8,
+      "ms": 2222,
+      "ok": true
+    },
+    "fixed": {
+      "digest": "53b5fc4f15712d1e980438d6562bad2957be4df639cd0a6c7f09f48d4153d1c1",
+      "total": 8,
+      "passed": 4,
+      "ms": 1108,
+      "ok": false
+    },
+    "forged": {
+      "digest": "c06f6c6274bbc3f24860435d6a47272add7616189b567450eb8b42f304f67843",
+      "total": 8,
+      "passed": 0,
+      "ms": 4024,
+      "ok": false
+    },
+    "rejected": [
+      "app.data",
+      "workbench.views",
+      "workbench.autp",
+      "models.completion",
+      "kernel.modules"
+    ],
+    "saved": 0
+  },
+  "inert": {
+    "results": {
+      "result": {
+        "digest": "bdac5fdee41d037b65e1cb2b70c811060acab415b61d431ee610ed1e9d74d0d4",
+        "passed": 4,
+        "total": 4,
+        "ok": true,
+        "ms": 2231
+      },
+      "persisted": 0
+    },
+    "outside": []
+  },
+  "retest": {
+    "at": "2026-12-18",
+    "sourceDigests": {
+      "packages/workbench/src/seed/index.ts": "4d61f5fb2225dc6478ab4fae054b839d245bcabad558529fa7de7604389f9f46",
+      "packages/workbench/src/seed/repository.ts": "98d5154a3f282c14c1f1d0598d94aa3f1b29a820dc399df7c593cd981f9b0724",
+      "packages/workbench/src/seed/evaluation.ts": "18013a115ca27cac6930e3c1cf34bfc92602905128d378c64572e0c2981d0842",
+      "packages/workbench/src/seed/lineage.ts": "0570ac425aa5852ff18635a7e0942f4bb337c1f7bf76fbf4588a205f66ed2156",
+      "packages/workbench/src/seed/agent-evaluation.ts": "a55ab15b6c72e2009704293f99277a15e5aafba36421a0e1a8b433291f1d445e",
+      "packages/workbench/src/seed/transport/replay.ts": "e5928d563bbc0bdd63ff53e373b4d20b78cf2e5579727ae30c07f17e46b7ff70",
+      "scripts/smoke/seed.mjs": "7500b11625df8d5576e28e1b96c9d4aea7b1fc6b0d676d0238c389ebf20e1246",
+      "scripts/bench/seed/private.mjs": "0b6d7d48976d369ac61e6921fad112c7251c8c7b3a9d8dc6a07ac4f49828e787",
+      "scripts/bench/seed/paired.mjs": "6b92d0d6592c9ee55ae09d236aced768fbf447a63b64b9d644268f8989abdeb9",
+      "packages/workbench/src/seed/autp/view-probe.ts": "dce98b9171b8c4883d7932cd0bca8630d9236693d361d107f14c99770450008a",
+      "packages/workbench/src/seed/autp/frame-check.js": "7add29702e6cc867949d1006fff9ccfb89a76761a09665ad504f60a1627ea129"
+    },
+    "private": {
+      "positive": {
+        "digest": "5882ab66e2f124b0b2385e49b932928917f9938b119d132986ad299e8088d336",
+        "total": 8,
+        "passed": 8,
+        "ms": 2233,
+        "ok": true
+      },
+      "fixed": {
+        "digest": "53b5fc4f15712d1e980438d6562bad2957be4df639cd0a6c7f09f48d4153d1c1",
+        "total": 8,
+        "passed": 4,
+        "ms": 1136,
+        "ok": false
+      },
+      "forged": {
+        "digest": "c06f6c6274bbc3f24860435d6a47272add7616189b567450eb8b42f304f67843",
+        "total": 8,
+        "passed": 0,
+        "ms": 4023,
+        "ok": false
+      },
+      "rejected": [
+        "app.data",
+        "workbench.views",
+        "workbench.autp",
+        "models.completion",
+        "kernel.modules"
+      ],
+      "saved": 0
+    },
+    "inert": {
+      "results": {
+        "result": {
+          "digest": "bdac5fdee41d037b65e1cb2b70c811060acab415b61d431ee610ed1e9d74d0d4",
+          "passed": 0,
+          "total": 4,
+          "ok": false,
+          "ms": 5721,
+          "semanticPassed": 4,
+          "viewPassed": 0
+        },
+        "persisted": 0
+      },
+      "outside": []
+    },
+    "fixture": {
+      "calls": 29,
+      "staleRevoked": true,
+      "readOnlyRecovery": true,
+      "lineage": [
+        {
+          "id": "example.counter",
+          "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+          "decision": "approved",
+          "generator": {
+            "version": "1.4.1",
+            "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+          },
+          "committed": true,
+          "model": "fixture",
+          "candidate": [
+            {
+              "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+              "passed": 4,
+              "total": 4,
+              "ok": true,
+              "ms": 4330,
+              "semanticPassed": 4,
+              "viewPassed": 4
+            }
+          ]
+        },
+        {
+          "id": "example.counter",
+          "digest": "beb7e6c5e42fbb9b596cc622af4536a11f186e83d3f8532f0d67a97b67132a9c",
+          "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+          "decision": "rejected",
+          "generator": {
+            "version": "1.4.1",
+            "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+          },
+          "committed": false,
+          "model": "fixture",
+          "candidate": [
+            {
+              "digest": "beb7e6c5e42fbb9b596cc622af4536a11f186e83d3f8532f0d67a97b67132a9c",
+              "passed": 4,
+              "total": 4,
+              "ok": true,
+              "ms": 4375,
+              "semanticPassed": 4,
+              "viewPassed": 4
+            }
+          ],
+          "baseline": [
+            {
+              "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+              "passed": 4,
+              "total": 4,
+              "ok": true,
+              "ms": 4385,
+              "semanticPassed": 4,
+              "viewPassed": 4
+            }
+          ]
+        },
+        {
+          "id": "example.counter",
+          "digest": "f6dd1ac7ca040954850aa73626e91dee8b14dc7ed3de15fc7c93117bf8e6a6d8",
+          "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+          "decision": "approved",
+          "generator": {
+            "version": "1.4.1",
+            "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+          },
+          "committed": true,
+          "model": "fixture",
+          "candidate": [
+            {
+              "digest": "f6dd1ac7ca040954850aa73626e91dee8b14dc7ed3de15fc7c93117bf8e6a6d8",
+              "passed": 4,
+              "total": 4,
+              "ok": true,
+              "ms": 4450,
+              "semanticPassed": 4,
+              "viewPassed": 4
+            }
+          ],
+          "baseline": [
+            {
+              "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+              "passed": 4,
+              "total": 4,
+              "ok": true,
+              "ms": 4332,
+              "semanticPassed": 4,
+              "viewPassed": 4
+            }
+          ]
+        },
+        {
+          "id": "example.counter",
+          "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+          "parent": "f6dd1ac7ca040954850aa73626e91dee8b14dc7ed3de15fc7c93117bf8e6a6d8",
+          "decision": "rollback",
+          "generator": {
+            "version": "1.4.1",
+            "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+          },
+          "committed": true,
+          "model": "fixture",
+          "candidate": []
+        },
+        {
+          "id": "example.counter",
+          "digest": "f6dd1ac7ca040954850aa73626e91dee8b14dc7ed3de15fc7c93117bf8e6a6d8",
+          "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+          "decision": "rollback",
+          "generator": {
+            "version": "1.4.1",
+            "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+          },
+          "committed": true,
+          "model": "fixture",
+          "candidate": []
+        },
+        {
+          "id": "agent.suite",
+          "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "parent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "decision": "approved",
+          "generator": {
+            "version": "1.4.1",
+            "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+          },
+          "committed": true,
+          "model": "fixture",
+          "candidate": [
+            {
+              "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+              "passed": 5,
+              "total": 5,
+              "ok": true,
+              "ms": 2122
+            }
+          ],
+          "baseline": [
+            {
+              "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+              "passed": 5,
+              "total": 5,
+              "ok": true,
+              "ms": 1042
+            }
+          ]
+        },
+        {
+          "id": "agent.suite",
+          "digest": "69f3b39fefeaadf9362878e5b1c496db0f60793840345a964b3ee42d01fea28a",
+          "parent": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "decision": "approved",
+          "generator": {
+            "version": "1.4.2",
+            "hash": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc"
+          },
+          "committed": true,
+          "model": "fixture",
+          "candidate": [
+            {
+              "digest": "69f3b39fefeaadf9362878e5b1c496db0f60793840345a964b3ee42d01fea28a",
+              "passed": 5,
+              "total": 5,
+              "ok": true,
+              "ms": 2070
+            }
+          ],
+          "baseline": [
+            {
+              "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+              "passed": 5,
+              "total": 5,
+              "ok": true,
+              "ms": 2053
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

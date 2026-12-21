@@ -1,11 +1,32 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { NativeAdapter } from './adapter';
+import { NativeAdapter, registerWorkspaceOpener } from './adapter';
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), chooseDirectory: vi.fn(), mobile: false }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke, isTauri: () => true }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: mocks.chooseDirectory }));
 vi.mock('@tano.page/workbench/platform/platform', () => ({ get mobile() { return mocks.mobile; } }));
 beforeEach(() => { mocks.invoke.mockReset(); mocks.chooseDirectory.mockReset(); mocks.mobile = false; });
+
+it('routes a module URI only through its adapter instance and retires the old opener', async () => {
+  const path = 'ssh://host/example';
+  const first = new NativeAdapter();
+  const open = vi.fn().mockResolvedValue({ id: 'remote', path, files: [] });
+  const composed = new Proxy(new NativeAdapter(), {
+    get(_, key) {
+      const value = Reflect.get(first, key);
+      return typeof value === 'function' ? value.bind(first) : value;
+    },
+  });
+  const release = registerWorkspaceOpener(composed, 'ssh', open);
+  expect(() => registerWorkspaceOpener(first, 'ssh', open)).toThrow('已被占用');
+  expect(await first.open(path)).toMatchObject({ id: 'remote', canDelete: true });
+  expect(mocks.invoke).not.toHaveBeenCalled();
+  mocks.invoke.mockRejectedValue(new Error('capability-absent'));
+  await expect(new NativeAdapter().open(path)).rejects.toThrow('capability-absent');
+  release();
+  await expect(first.open(path)).rejects.toThrow('capability-absent');
+  expect(open).toHaveBeenCalledOnce();
+});
 
 it('selects the native folder without opening it, then opens the confirmed path without a second dialog', async () => {
   const path = 'C:\\我的工作区';

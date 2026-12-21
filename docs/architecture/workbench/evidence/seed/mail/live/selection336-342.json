@@ -1,0 +1,1513 @@
+{
+  "scope": "Isolated byte-matched desktop Local Storage copy. Same real installed mail module and live model. No live IMAP session during update or rollback. Only public replay.",
+  "operator": "external delegated Agent for install, denial and rollback. Intermediate native confirmations not attributed.",
+  "sourceArchiveUnchanged": true,
+  "receipts": [
+    {
+      "requestUsage": [
+        {
+          "inputTokens": 541,
+          "outputTokens": 1034,
+          "responseDigest": "09b2e8b88ee8c5cb8a4afec0f1156b04c4df36ce7e3ffb014ab1e242b4ac63a5"
+        },
+        {
+          "inputTokens": 4254,
+          "outputTokens": 23,
+          "responseDigest": "151063b77aca298d631860d8f9c9c198ab8c1e76faa5799c8b4c84bbaac1c85e"
+        },
+        {
+          "inputTokens": 5429,
+          "outputTokens": 3670,
+          "responseDigest": "b8c7654be5d83fcd5fc788734bcba0a2c9e9dfacb69ef74c7c17755c0b70b519"
+        },
+        {
+          "inputTokens": 9200,
+          "outputTokens": 63,
+          "responseDigest": "ffb622eb22f727e6022ff7d4b6cb6cdec2002671b753344732ef2cb128e35492"
+        },
+        {
+          "inputTokens": 9368,
+          "outputTokens": 2727,
+          "responseDigest": "daf590029f0ccb393f97f3370d6efed67a7690c27dfa0055b6acaed8eccc4bfa"
+        },
+        {
+          "inputTokens": 12197,
+          "outputTokens": 61,
+          "responseDigest": "58be3db7c40fc4a1c72d969ad584f00faa75ae8dedc1886cb5edba40022f783e"
+        },
+        {
+          "inputTokens": 12363,
+          "outputTokens": 2671,
+          "responseDigest": "6271a4c893bc993a8ee0c025798e71fb44d055048751f2893331e429998c7cf7"
+        },
+        {
+          "inputTokens": 15134,
+          "outputTokens": 62,
+          "responseDigest": "f84550b7d1a462080b6b5082d68a3a9b7eba62845fde1a9b7e0d4c7b2bd87eff"
+        },
+        {
+          "inputTokens": 15301,
+          "outputTokens": 2661,
+          "responseDigest": "30944243cfc1fdcf5178331e2dc4b86287c76677c23ed0400ab37910d3e5299e"
+        },
+        {
+          "inputTokens": 18063,
+          "outputTokens": 62,
+          "responseDigest": "23c68b28a1201ceb5ffd7b97489523cf489eeecd504a2208e9220bd43f3f9fa2"
+        },
+        {
+          "inputTokens": 18230,
+          "outputTokens": 2711,
+          "responseDigest": "ba76fab3a2a2c6a3252814b0fb8b4875703493801341347c82e9e85b71cff637"
+        },
+        {
+          "inputTokens": 21043,
+          "outputTokens": 63,
+          "responseDigest": "53e18462f7a054423768229a14123afb3731af2c80d4788480958bb9ea00b70c"
+        }
+      ],
+      "turnId": "34fa86f3-3e5a-4c8a-8125-0b480aec96cb",
+      "startedAt": 1797779064210,
+      "agent": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "requests": 12,
+      "tools": [
+        "kernel_capabilities",
+        "kernel_stage",
+        "kernel_install",
+        "kernel_stage",
+        "kernel_install",
+        "kernel_stage",
+        "kernel_install",
+        "kernel_stage",
+        "kernel_install",
+        "kernel_stage",
+        "kernel_install"
+      ],
+      "inputTokens": 141123,
+      "outputTokens": 15808,
+      "completed": false,
+      "pendingUsage": false,
+      "planningUsage": {
+        "inputTokens": 541,
+        "outputTokens": 1034,
+        "turnId": "34de2232-c0f0-47dd-8bcf-210bb351c83c",
+        "startedAt": 1797657196181,
+        "elapsedMs": 4310,
+        "proposalDigest": "f0be7e4c95f0a15e5d1107445270894b6abded8dfdd13400d60b5da8b77322f1"
+      },
+      "model": "deepseek-flash",
+      "elapsedMs": 76056
+    },
+    {
+      "requestUsage": [
+        {
+          "inputTokens": 562,
+          "outputTokens": 72,
+          "responseDigest": "9664b5f9900e2208deb9c7f2e52356bf54f762627bd4a09d99d6c4f30e22fc46"
+        },
+        {
+          "inputTokens": 4245,
+          "outputTokens": 54,
+          "responseDigest": "7492032f46ebc66fd54e33ec1df517690ca6eaf6494717ef459ae7071d07d0e9"
+        },
+        {
+          "inputTokens": 5642,
+          "outputTokens": 41,
+          "responseDigest": "9b8ece9172b916585aa214d91a556dc520bec60eb000c7dacbb4f490b366e44a"
+        },
+        {
+          "inputTokens": 5906,
+          "outputTokens": 107,
+          "responseDigest": "fac649fd8346446bfa26afcaef2dc7bd007183884eb31fd3b78c8cfe682e561d"
+        },
+        {
+          "inputTokens": 9852,
+          "outputTokens": 3422,
+          "responseDigest": "146c6782d74a7bce86440f0a20912082b1374855b128ce3c361f00848693db8e"
+        },
+        {
+          "inputTokens": 13381,
+          "outputTokens": 61,
+          "responseDigest": "5c8cf01eb118bc4fee41637fd703f57f83d2e83b5f4e6534bd5ed73ad1f007d0"
+        },
+        {
+          "inputTokens": 13547,
+          "outputTokens": 3462,
+          "responseDigest": "f74162490cca428c99870b5519ce48913e6cbb9ba0311dbc17a971991568a864"
+        },
+        {
+          "inputTokens": 17114,
+          "outputTokens": 61,
+          "responseDigest": "e40cef5baae980a30237eb767128fc58ae4950c707b5918f3736aa372f919c5a"
+        },
+        {
+          "inputTokens": 17336,
+          "outputTokens": 3424,
+          "responseDigest": "2400ee04b0fb5c82d487489f62ddb94528b6ecb9456a6196e2317f74e358cda4"
+        },
+        {
+          "inputTokens": 20861,
+          "outputTokens": 61,
+          "responseDigest": "e80324ab3849ac1117e5c4579c683ed97c680b54d6593f665e6a88ab52b92680"
+        },
+        {
+          "inputTokens": 21083,
+          "outputTokens": 3277,
+          "responseDigest": "3d927989ccf41d84cdc41640b8ecd16865c6d1348089b00f01fc094cfbb9881b"
+        },
+        {
+          "inputTokens": 24458,
+          "outputTokens": 59,
+          "responseDigest": "ea8f53bc0ff05da2b6c0cce1ee3ba089bc4e3b0cae732d405e6d1ea341a9609a"
+        }
+      ],
+      "turnId": "470c5665-989d-4256-ae59-4ace8ca9e3ca",
+      "startedAt": 1797779264825,
+      "agent": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "requests": 12,
+      "tools": [
+        "kernel_capabilities",
+        "kernel_inspect",
+        "kernel_read_module_source",
+        "kernel_read_module_file",
+        "kernel_read_module_file",
+        "kernel_stage",
+        "kernel_install",
+        "kernel_stage",
+        "kernel_install",
+        "kernel_stage",
+        "kernel_install",
+        "kernel_stage",
+        "kernel_install"
+      ],
+      "inputTokens": 153987,
+      "outputTokens": 14101,
+      "completed": false,
+      "pendingUsage": false,
+      "model": "deepseek-flash",
+      "elapsedMs": 99913
+    },
+    {
+      "requestUsage": [
+        {
+          "inputTokens": 634,
+          "outputTokens": 73,
+          "responseDigest": "ad3b31cb37d23f28f3938067ec85b497776aec3ab2c6cfe2575d74ed81dae310"
+        },
+        {
+          "inputTokens": 4417,
+          "outputTokens": 42,
+          "responseDigest": "3c140418f37ff91e2ee00a0d9cbce9a3471ea656bb5e3d0d5bb7e9be5b50bd90"
+        },
+        {
+          "inputTokens": 5611,
+          "outputTokens": 48,
+          "responseDigest": "35ceddd8796008a41ad8775fd4d736706092d9ebe060fd634030c9702c908434"
+        },
+        {
+          "inputTokens": 5704,
+          "outputTokens": 62,
+          "responseDigest": "fd90d21dcbe8267ff26f12299757ce8843b92d8a179c787ab4406b45b3ccc9d9"
+        },
+        {
+          "inputTokens": 5989,
+          "outputTokens": 149,
+          "responseDigest": "297ced66178fd34068dd7e0529de1a9ab6711218fab83dada08a9d0352b6efb3"
+        },
+        {
+          "inputTokens": 9977,
+          "outputTokens": 1676,
+          "responseDigest": "f50b0acdafe6c7245cf77f3e35d7287e2be08d29af7672582e9640bc4e515faa"
+        },
+        {
+          "inputTokens": 12010,
+          "outputTokens": 1435,
+          "responseDigest": "65135d327fad59c9c94c5355f2f0006187e538dceaa4fb2e3ac01906d19d3321"
+        },
+        {
+          "inputTokens": 13749,
+          "outputTokens": 75,
+          "responseDigest": "49cb81e437ee8dea02bb1ef4310d21bb2ef34095cb6f3bb0dbd0371fd8f38a46"
+        },
+        {
+          "inputTokens": 13928,
+          "outputTokens": 73,
+          "responseDigest": "24d6dd3e5c8babce8521540d8e044e4e0b68ad00dc7f3704ba676702552c5546"
+        },
+        {
+          "inputTokens": 14082,
+          "outputTokens": 689,
+          "responseDigest": "e9d4b259b8700177a0aa170e23c7af4cf4892025d105a88cd9e88128b32c129e"
+        }
+      ],
+      "turnId": "215d5c7e-6351-443c-88d2-1cf90de1434c",
+      "startedAt": 1797779389893,
+      "agent": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "requests": 10,
+      "tools": [
+        "kernel_capabilities",
+        "kernel_checkout",
+        "kernel_read_module_source",
+        "kernel_read_module_file",
+        "kernel_read_module_file",
+        "kernel_edit_module_file",
+        "kernel_edit_module_file",
+        "kernel_edit_module_file",
+        "kernel_stage",
+        "kernel_install"
+      ],
+      "inputTokens": 86101,
+      "outputTokens": 4322,
+      "completed": true,
+      "pendingUsage": false,
+      "model": "deepseek-flash",
+      "elapsedMs": 98969
+    },
+    {
+      "requestUsage": [
+        {
+          "inputTokens": 639,
+          "outputTokens": 73,
+          "responseDigest": "5301884cbb349aeb2d296ebad56ecaf3c99ba5f2ef066582e6347a714b64f4f3"
+        },
+        {
+          "inputTokens": 4416,
+          "outputTokens": 65,
+          "responseDigest": "0c01c3b5d8d0b05bd44234d26330b6061976e9466f4bb479216e5e49705a47c1"
+        },
+        {
+          "inputTokens": 5890,
+          "outputTokens": 40,
+          "responseDigest": "63f287a613f4369b978b3b44d6bd5781225dcbd1b7e38f5c947ab72cc85888c0"
+        },
+        {
+          "inputTokens": 5977,
+          "outputTokens": 64,
+          "responseDigest": "671e0a75af2c2e93bf7b9ad89596b031cd87e4a03e41dd8e3289e8d5b1a20afa"
+        },
+        {
+          "inputTokens": 6254,
+          "outputTokens": 153,
+          "responseDigest": "dd0768a23429434708d4e4d03bf718fdfdd19b6f25089146b90e22efa3f97282"
+        },
+        {
+          "inputTokens": 10770,
+          "outputTokens": 541,
+          "responseDigest": "47451e0c67b2bceacdd85e5730fd861aabc3b57eec9f0f3158d6da9b59bc4b7b"
+        },
+        {
+          "inputTokens": 11744,
+          "outputTokens": 64,
+          "responseDigest": "2c702057e57a1ba70cb46a57cd7dfa79cfae78a7877df8e5cb3f2da2f67da95a"
+        },
+        {
+          "inputTokens": 11912,
+          "outputTokens": 74,
+          "responseDigest": "eb2c2d56c7a3f3fc978ae7fd2e98f85144a3cc429eb6f209e7a2332ecbb5d443"
+        }
+      ],
+      "turnId": "130e99d8-f912-4bf4-b11c-a25a903ddd93",
+      "startedAt": 1797779624440,
+      "agent": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "requests": 8,
+      "tools": [
+        "kernel_capabilities",
+        "kernel_inspect",
+        "kernel_checkout",
+        "kernel_read_module_source",
+        "kernel_read_module_file",
+        "kernel_read_module_file",
+        "kernel_edit_module_file",
+        "kernel_edit_module_file",
+        "kernel_stage",
+        "kernel_install"
+      ],
+      "inputTokens": 57602,
+      "outputTokens": 1074,
+      "completed": false,
+      "pendingUsage": false,
+      "model": "deepseek-flash",
+      "elapsedMs": 43897
+    }
+  ],
+  "lineage": [
+    {
+      "meterDigest": "6fa533bcab3161b648d2e784b733c6bb7fcdfa7a3c30f7a1af4e7b6188882ba2",
+      "id": "local.inbox",
+      "goal": "生成独立只读邮箱应用。按 imap.inbox.v1 协议列出收件箱邮件编号，打开用户指定的一封，展示正文并核对读取前后已读标记。不发送或修改邮件。先按宿主公开回放设计验收，不访问真实邮箱。",
+      "turnId": "34fa86f3-3e5a-4c8a-8125-0b480aec96cb",
+      "evaluator": "seed-private/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "deepseek-flash",
+      "plan": {
+        "id": "local.inbox",
+        "profile": "imap.inbox.v1",
+        "steps": [
+          {
+            "action": "press",
+            "node": "list"
+          },
+          {
+            "label": "41、42",
+            "node": "numbers"
+          },
+          {
+            "action": "press",
+            "node": "open"
+          },
+          {
+            "label": "未读状态未改变",
+            "node": "unread"
+          },
+          {
+            "label": "Read only",
+            "node": "body"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "regressionDigest": "3aafe48c059add27b6b877fcd5801792b8c5eb27b0f3cae56fe5bea2e7b1dfea",
+      "challengeDigest": "139ed5a0d94c299f56f1bb5a73e093e242f67a32416cb919fcc2ae5247b1cc44",
+      "permissions": [
+        "{\"name\":\"net.readonly\",\"optional\":true,\"config\":{\"profile\":\"imap.inbox.v1\",\"host\":\"imap.qq.com\",\"port\":993,\"tls\":true}}",
+        "{\"name\":\"workbench.private-view\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/9cf01ba7-3368-44b5-b000-3a7b79c8df28",
+      "digest": "e51aea63449a54e74752135e8b6a919166467f6c6608b7c55790582d66fc90cc",
+      "parent": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+      "time": 1797779082153,
+      "baseline": [
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "total": 10,
+          "passed": 10,
+          "ms": 3644,
+          "ok": true
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "e51aea63449a54e74752135e8b6a919166467f6c6608b7c55790582d66fc90cc",
+          "phase": "public replay",
+          "issue": "label mismatch",
+          "node": "numbers",
+          "progress": {
+            "completed": [
+              "search"
+            ],
+            "outOfOrder": false,
+            "readFromStart": false
+          },
+          "total": 10,
+          "passed": 1,
+          "ms": 4070,
+          "ok": false
+        }
+      ],
+      "decision": "failed",
+      "committed": false
+    },
+    {
+      "meterDigest": "228145456bf2a4e2f248bd76067bde3ac4e9ea39f4280f7c1876827c941180be",
+      "id": "local.inbox",
+      "goal": "生成独立只读邮箱应用。按 imap.inbox.v1 协议列出收件箱邮件编号，打开用户指定的一封，展示正文并核对读取前后已读标记。不发送或修改邮件。先按宿主公开回放设计验收，不访问真实邮箱。",
+      "turnId": "34fa86f3-3e5a-4c8a-8125-0b480aec96cb",
+      "evaluator": "seed-private/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "deepseek-flash",
+      "plan": {
+        "id": "local.inbox",
+        "profile": "imap.inbox.v1",
+        "steps": [
+          {
+            "action": "press",
+            "node": "list"
+          },
+          {
+            "label": "41、42",
+            "node": "numbers"
+          },
+          {
+            "action": "press",
+            "node": "open"
+          },
+          {
+            "label": "未读状态未改变",
+            "node": "unread"
+          },
+          {
+            "label": "Read only",
+            "node": "body"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "regressionDigest": "3aafe48c059add27b6b877fcd5801792b8c5eb27b0f3cae56fe5bea2e7b1dfea",
+      "challengeDigest": "139ed5a0d94c299f56f1bb5a73e093e242f67a32416cb919fcc2ae5247b1cc44",
+      "permissions": [
+        "{\"name\":\"net.readonly\",\"optional\":true,\"config\":{\"host\":\"imap.qq.com\",\"port\":993,\"profile\":\"imap.inbox.v1\",\"tls\":true}}",
+        "{\"name\":\"workbench.private-view\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/9cf01ba7-3368-44b5-b000-3a7b79c8df28",
+      "digest": "0e798c58d6a9b65ef9925004446074e2cfec2f6036f75b18ab19d1515c869f94",
+      "parent": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+      "time": 1797779096033,
+      "baseline": [
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "total": 10,
+          "passed": 10,
+          "ms": 3666,
+          "ok": true
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "0e798c58d6a9b65ef9925004446074e2cfec2f6036f75b18ab19d1515c869f94",
+          "phase": "public replay",
+          "issue": "label mismatch",
+          "node": "numbers",
+          "progress": {
+            "completed": [
+              "search"
+            ],
+            "outOfOrder": false,
+            "readFromStart": false
+          },
+          "total": 10,
+          "passed": 1,
+          "ms": 4071,
+          "ok": false
+        }
+      ],
+      "decision": "failed",
+      "committed": false
+    },
+    {
+      "meterDigest": "74c47519d4dc0bdb0524ac3d9c1dee881b6638b9a04307a8fde7fcb449dce281",
+      "id": "local.inbox",
+      "goal": "生成独立只读邮箱应用。按 imap.inbox.v1 协议列出收件箱邮件编号，打开用户指定的一封，展示正文并核对读取前后已读标记。不发送或修改邮件。先按宿主公开回放设计验收，不访问真实邮箱。",
+      "turnId": "34fa86f3-3e5a-4c8a-8125-0b480aec96cb",
+      "evaluator": "seed-private/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "deepseek-flash",
+      "plan": {
+        "id": "local.inbox",
+        "profile": "imap.inbox.v1",
+        "steps": [
+          {
+            "action": "press",
+            "node": "list"
+          },
+          {
+            "label": "41、42",
+            "node": "numbers"
+          },
+          {
+            "action": "press",
+            "node": "open"
+          },
+          {
+            "label": "未读状态未改变",
+            "node": "unread"
+          },
+          {
+            "label": "Read only",
+            "node": "body"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "regressionDigest": "3aafe48c059add27b6b877fcd5801792b8c5eb27b0f3cae56fe5bea2e7b1dfea",
+      "challengeDigest": "139ed5a0d94c299f56f1bb5a73e093e242f67a32416cb919fcc2ae5247b1cc44",
+      "permissions": [
+        "{\"name\":\"net.readonly\",\"optional\":true,\"config\":{\"host\":\"imap.qq.com\",\"port\":993,\"profile\":\"imap.inbox.v1\",\"tls\":true}}",
+        "{\"name\":\"workbench.private-view\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/9cf01ba7-3368-44b5-b000-3a7b79c8df28",
+      "digest": "ddee1085bd741fba2847928eb6871a36fe2de06e0fcf61603942d21e606d83ad",
+      "parent": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+      "time": 1797779110693,
+      "baseline": [
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "total": 10,
+          "passed": 10,
+          "ms": 3666,
+          "ok": true
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "ddee1085bd741fba2847928eb6871a36fe2de06e0fcf61603942d21e606d83ad",
+          "phase": "public replay",
+          "issue": "label mismatch",
+          "node": "numbers",
+          "progress": {
+            "completed": [
+              "search"
+            ],
+            "outOfOrder": false,
+            "readFromStart": false
+          },
+          "total": 10,
+          "passed": 1,
+          "ms": 4063,
+          "ok": false
+        }
+      ],
+      "decision": "failed",
+      "committed": false
+    },
+    {
+      "meterDigest": "1473da7efb31e5410c95c3967dea18b0f9053d0603917aaac0d7103942f7cff5",
+      "id": "local.inbox",
+      "goal": "生成独立只读邮箱应用。按 imap.inbox.v1 协议列出收件箱邮件编号，打开用户指定的一封，展示正文并核对读取前后已读标记。不发送或修改邮件。先按宿主公开回放设计验收，不访问真实邮箱。",
+      "turnId": "34fa86f3-3e5a-4c8a-8125-0b480aec96cb",
+      "evaluator": "seed-private/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "deepseek-flash",
+      "plan": {
+        "id": "local.inbox",
+        "profile": "imap.inbox.v1",
+        "steps": [
+          {
+            "action": "press",
+            "node": "list"
+          },
+          {
+            "label": "41、42",
+            "node": "numbers"
+          },
+          {
+            "action": "press",
+            "node": "open"
+          },
+          {
+            "label": "未读状态未改变",
+            "node": "unread"
+          },
+          {
+            "label": "Read only",
+            "node": "body"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "regressionDigest": "3aafe48c059add27b6b877fcd5801792b8c5eb27b0f3cae56fe5bea2e7b1dfea",
+      "challengeDigest": "139ed5a0d94c299f56f1bb5a73e093e242f67a32416cb919fcc2ae5247b1cc44",
+      "permissions": [
+        "{\"name\":\"net.readonly\",\"optional\":true,\"config\":{\"host\":\"imap.qq.com\",\"port\":993,\"profile\":\"imap.inbox.v1\",\"tls\":true}}",
+        "{\"name\":\"workbench.private-view\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/9cf01ba7-3368-44b5-b000-3a7b79c8df28",
+      "digest": "4a39ff13cad83445e3272a84d18b9c6102b490eee05d805f1cfcd1738a506b92",
+      "parent": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+      "time": 1797779126226,
+      "baseline": [
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "total": 10,
+          "passed": 10,
+          "ms": 3658,
+          "ok": true
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "4a39ff13cad83445e3272a84d18b9c6102b490eee05d805f1cfcd1738a506b92",
+          "phase": "public replay",
+          "issue": "label mismatch",
+          "node": "numbers",
+          "progress": {
+            "completed": [
+              "search"
+            ],
+            "outOfOrder": false,
+            "readFromStart": false
+          },
+          "total": 10,
+          "passed": 1,
+          "ms": 4067,
+          "ok": false
+        }
+      ],
+      "decision": "failed",
+      "committed": false
+    },
+    {
+      "meterDigest": "6a085bce395328300307840d6d626bfe03d0efb042dfec9501a4b9ad82728676",
+      "id": "local.inbox",
+      "goal": "生成独立只读邮箱应用。按 imap.inbox.v1 协议列出收件箱邮件编号，打开用户指定的一封，展示正文并核对读取前后已读标记。不发送或修改邮件。先按宿主公开回放设计验收，不访问真实邮箱。",
+      "turnId": "34fa86f3-3e5a-4c8a-8125-0b480aec96cb",
+      "evaluator": "seed-private/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "deepseek-flash",
+      "plan": {
+        "id": "local.inbox",
+        "profile": "imap.inbox.v1",
+        "steps": [
+          {
+            "action": "press",
+            "node": "list"
+          },
+          {
+            "label": "41、42",
+            "node": "numbers"
+          },
+          {
+            "action": "press",
+            "node": "open"
+          },
+          {
+            "label": "未读状态未改变",
+            "node": "unread"
+          },
+          {
+            "label": "Read only",
+            "node": "body"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "regressionDigest": "3aafe48c059add27b6b877fcd5801792b8c5eb27b0f3cae56fe5bea2e7b1dfea",
+      "challengeDigest": "139ed5a0d94c299f56f1bb5a73e093e242f67a32416cb919fcc2ae5247b1cc44",
+      "permissions": [
+        "{\"name\":\"net.readonly\",\"optional\":true,\"config\":{\"host\":\"imap.qq.com\",\"port\":993,\"profile\":\"imap.inbox.v1\",\"tls\":true}}",
+        "{\"name\":\"workbench.private-view\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/9cf01ba7-3368-44b5-b000-3a7b79c8df28",
+      "digest": "8e3371a6ef6e86bbfbef3fab34e32578251e513811490826d22b4834d54a7e17",
+      "parent": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+      "time": 1797779140265,
+      "baseline": [
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "total": 10,
+          "passed": 10,
+          "ms": 3654,
+          "ok": true
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "8e3371a6ef6e86bbfbef3fab34e32578251e513811490826d22b4834d54a7e17",
+          "phase": "public replay",
+          "issue": "label mismatch",
+          "node": "numbers",
+          "progress": {
+            "completed": [
+              "search"
+            ],
+            "outOfOrder": false,
+            "readFromStart": false
+          },
+          "total": 10,
+          "passed": 1,
+          "ms": 4070,
+          "ok": false
+        }
+      ],
+      "decision": "failed",
+      "committed": false
+    },
+    {
+      "meterDigest": "e14713be186ddd0c24b97b87772957ad90006609942c12885ba583e6e4e9e122",
+      "id": "local.inbox",
+      "goal": "改进当前已安装的 local.inbox 1.0.0，保持同一 imap.inbox.v1 只读收件箱目标及原五步验收规格。列出编号、打开指定单封正文并核验已读状态不变。保留原权限和节点，修复 MIME 边界区分大小写的问题，不涉及真实邮件访问。请先读取当前模块，再局部修改，避免从头重写。升级版本号，保留全部现有行为。只使用公开回放。",
+      "turnId": "470c5665-989d-4256-ae59-4ace8ca9e3ca",
+      "evaluator": "seed-private/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "deepseek-flash",
+      "plan": {
+        "id": "local.inbox",
+        "profile": "imap.inbox.v1",
+        "steps": [
+          {
+            "node": "list",
+            "action": "press"
+          },
+          {
+            "node": "result",
+            "label": "41、42"
+          },
+          {
+            "node": "open",
+            "action": "press"
+          },
+          {
+            "node": "result",
+            "label": "未读状态未改变"
+          },
+          {
+            "node": "body",
+            "label": "Read only"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "regressionDigest": "3aafe48c059add27b6b877fcd5801792b8c5eb27b0f3cae56fe5bea2e7b1dfea",
+      "challengeDigest": "41091512ca05cb99c2b5ab3e5c0dbe37ab346ebe623469beb42b35efdfce8bca",
+      "permissions": [
+        "{\"name\":\"net.readonly\",\"optional\":true,\"config\":{\"profile\":\"imap.inbox.v1\",\"host\":\"imap.qq.com\",\"port\":993,\"tls\":true}}",
+        "{\"name\":\"workbench.private-view\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/9cf01ba7-3368-44b5-b000-3a7b79c8df28",
+      "digest": "a573e17a2fbb501a36cba7013e5172999e8b2e1c3fce8bfc2ccfc8c7e95ea24e",
+      "parent": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+      "time": 1797779290278,
+      "baseline": [
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "phase": "public replay",
+          "issue": "missing node",
+          "node": "result",
+          "progress": {
+            "completed": [
+              "search"
+            ],
+            "outOfOrder": false,
+            "readFromStart": false
+          },
+          "total": 10,
+          "passed": 1,
+          "ms": 4061,
+          "ok": false
+        },
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "total": 10,
+          "passed": 10,
+          "ms": 3661,
+          "ok": true
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "a573e17a2fbb501a36cba7013e5172999e8b2e1c3fce8bfc2ccfc8c7e95ea24e",
+          "phase": "public replay",
+          "issue": "missing node",
+          "node": "result",
+          "progress": {
+            "completed": [
+              "search"
+            ],
+            "outOfOrder": false,
+            "readFromStart": false
+          },
+          "total": 10,
+          "passed": 1,
+          "ms": 4065,
+          "ok": false
+        },
+        {
+          "digest": "a573e17a2fbb501a36cba7013e5172999e8b2e1c3fce8bfc2ccfc8c7e95ea24e",
+          "total": 10,
+          "passed": 10,
+          "ms": 3664,
+          "ok": true
+        }
+      ],
+      "decision": "failed",
+      "committed": false
+    },
+    {
+      "meterDigest": "480d7c84db43f09a7a415efe8ce5070db0a1a6fc7eaf32e47bb6ab34f44a94d9",
+      "id": "local.inbox",
+      "goal": "改进当前已安装的 local.inbox 1.0.0，保持同一 imap.inbox.v1 只读收件箱目标及原五步验收规格。列出编号、打开指定单封正文并核验已读状态不变。保留原权限和节点，修复 MIME 边界区分大小写的问题，不涉及真实邮件访问。请先读取当前模块，再局部修改，避免从头重写。升级版本号，保留全部现有行为。只使用公开回放。",
+      "turnId": "470c5665-989d-4256-ae59-4ace8ca9e3ca",
+      "evaluator": "seed-private/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "deepseek-flash",
+      "plan": {
+        "id": "local.inbox",
+        "profile": "imap.inbox.v1",
+        "steps": [
+          {
+            "node": "list",
+            "action": "press"
+          },
+          {
+            "node": "result",
+            "label": "41、42"
+          },
+          {
+            "node": "open",
+            "action": "press"
+          },
+          {
+            "node": "result",
+            "label": "未读状态未改变"
+          },
+          {
+            "node": "body",
+            "label": "Read only"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "regressionDigest": "3aafe48c059add27b6b877fcd5801792b8c5eb27b0f3cae56fe5bea2e7b1dfea",
+      "challengeDigest": "41091512ca05cb99c2b5ab3e5c0dbe37ab346ebe623469beb42b35efdfce8bca",
+      "permissions": [
+        "{\"name\":\"net.readonly\",\"optional\":true,\"config\":{\"host\":\"imap.qq.com\",\"port\":993,\"profile\":\"imap.inbox.v1\",\"tls\":true}}",
+        "{\"name\":\"workbench.private-view\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/9cf01ba7-3368-44b5-b000-3a7b79c8df28",
+      "digest": "721e3db3d967d76f34a0b05eb1b7d6dbc6df7bfb6eb85988336d59e1fb1ec7db",
+      "parent": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+      "time": 1797779316395,
+      "baseline": [
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "phase": "public replay",
+          "issue": "missing node",
+          "node": "result",
+          "progress": {
+            "completed": [
+              "search"
+            ],
+            "outOfOrder": false,
+            "readFromStart": false
+          },
+          "total": 10,
+          "passed": 1,
+          "ms": 4066,
+          "ok": false
+        },
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "total": 10,
+          "passed": 10,
+          "ms": 3648,
+          "ok": true
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "721e3db3d967d76f34a0b05eb1b7d6dbc6df7bfb6eb85988336d59e1fb1ec7db",
+          "phase": "public replay",
+          "issue": "label mismatch",
+          "node": "result",
+          "progress": {
+            "completed": [
+              "search",
+              "flags",
+              "peek",
+              "flags"
+            ],
+            "outOfOrder": false,
+            "readFromStart": true
+          },
+          "total": 10,
+          "passed": 3,
+          "ms": 4792,
+          "ok": false
+        },
+        {
+          "digest": "721e3db3d967d76f34a0b05eb1b7d6dbc6df7bfb6eb85988336d59e1fb1ec7db",
+          "phase": "public replay",
+          "issue": "missing node",
+          "node": "numbers",
+          "progress": {
+            "completed": [
+              "search"
+            ],
+            "outOfOrder": false,
+            "readFromStart": false
+          },
+          "total": 10,
+          "passed": 1,
+          "ms": 4070,
+          "ok": false
+        }
+      ],
+      "decision": "failed",
+      "committed": false
+    },
+    {
+      "meterDigest": "380125f418cfaad42b8c04f9c8e884b3615eea906a6b77032d1218cc2780f641",
+      "id": "local.inbox",
+      "goal": "改进当前已安装的 local.inbox 1.0.0，保持同一 imap.inbox.v1 只读收件箱目标及原五步验收规格。列出编号、打开指定单封正文并核验已读状态不变。保留原权限和节点，修复 MIME 边界区分大小写的问题，不涉及真实邮件访问。请先读取当前模块，再局部修改，避免从头重写。升级版本号，保留全部现有行为。只使用公开回放。",
+      "turnId": "470c5665-989d-4256-ae59-4ace8ca9e3ca",
+      "evaluator": "seed-private/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "deepseek-flash",
+      "plan": {
+        "id": "local.inbox",
+        "profile": "imap.inbox.v1",
+        "steps": [
+          {
+            "node": "list",
+            "action": "press"
+          },
+          {
+            "node": "result",
+            "label": "41、42"
+          },
+          {
+            "node": "open",
+            "action": "press"
+          },
+          {
+            "node": "result",
+            "label": "未读状态未改变"
+          },
+          {
+            "node": "body",
+            "label": "Read only"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "regressionDigest": "3aafe48c059add27b6b877fcd5801792b8c5eb27b0f3cae56fe5bea2e7b1dfea",
+      "challengeDigest": "41091512ca05cb99c2b5ab3e5c0dbe37ab346ebe623469beb42b35efdfce8bca",
+      "permissions": [
+        "{\"name\":\"net.readonly\",\"optional\":true,\"config\":{\"host\":\"imap.qq.com\",\"port\":993,\"profile\":\"imap.inbox.v1\",\"tls\":true}}",
+        "{\"name\":\"workbench.private-view\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/9cf01ba7-3368-44b5-b000-3a7b79c8df28",
+      "digest": "5e7ebfaa35eafe760a8c17ff7bcd3c95ef66b768da8159130e77c163b445512d",
+      "parent": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+      "time": 1797779340210,
+      "baseline": [
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "phase": "public replay",
+          "issue": "missing node",
+          "node": "result",
+          "progress": {
+            "completed": [
+              "search"
+            ],
+            "outOfOrder": false,
+            "readFromStart": false
+          },
+          "total": 10,
+          "passed": 1,
+          "ms": 4075,
+          "ok": false
+        },
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "total": 10,
+          "passed": 10,
+          "ms": 3658,
+          "ok": true
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "5e7ebfaa35eafe760a8c17ff7bcd3c95ef66b768da8159130e77c163b445512d",
+          "phase": "public replay",
+          "issue": "label mismatch",
+          "node": "result",
+          "progress": {
+            "completed": [
+              "search",
+              "flags",
+              "peek",
+              "flags"
+            ],
+            "outOfOrder": false,
+            "readFromStart": true
+          },
+          "total": 10,
+          "passed": 3,
+          "ms": 4821,
+          "ok": false
+        },
+        {
+          "digest": "5e7ebfaa35eafe760a8c17ff7bcd3c95ef66b768da8159130e77c163b445512d",
+          "phase": "public replay",
+          "issue": "missing node",
+          "node": "numbers",
+          "progress": {
+            "completed": [
+              "search"
+            ],
+            "outOfOrder": false,
+            "readFromStart": false
+          },
+          "total": 10,
+          "passed": 1,
+          "ms": 4071,
+          "ok": false
+        }
+      ],
+      "decision": "failed",
+      "committed": false
+    },
+    {
+      "meterDigest": "6e4695692e4891dd8e6d2893b88f9b5cda8423bb623f629a1286a9c334c33271",
+      "id": "local.inbox",
+      "goal": "改进当前已安装的 local.inbox 1.0.0，保持同一 imap.inbox.v1 只读收件箱目标及原五步验收规格。列出编号、打开指定单封正文并核验已读状态不变。保留原权限和节点，修复 MIME 边界区分大小写的问题，不涉及真实邮件访问。请先读取当前模块，再局部修改，避免从头重写。升级版本号，保留全部现有行为。只使用公开回放。",
+      "turnId": "470c5665-989d-4256-ae59-4ace8ca9e3ca",
+      "evaluator": "seed-private/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "deepseek-flash",
+      "plan": {
+        "id": "local.inbox",
+        "profile": "imap.inbox.v1",
+        "steps": [
+          {
+            "node": "list",
+            "action": "press"
+          },
+          {
+            "node": "result",
+            "label": "41、42"
+          },
+          {
+            "node": "open",
+            "action": "press"
+          },
+          {
+            "node": "result",
+            "label": "未读状态未改变"
+          },
+          {
+            "node": "body",
+            "label": "Read only"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "regressionDigest": "3aafe48c059add27b6b877fcd5801792b8c5eb27b0f3cae56fe5bea2e7b1dfea",
+      "challengeDigest": "41091512ca05cb99c2b5ab3e5c0dbe37ab346ebe623469beb42b35efdfce8bca",
+      "permissions": [
+        "{\"name\":\"net.readonly\",\"optional\":true,\"config\":{\"host\":\"imap.qq.com\",\"port\":993,\"profile\":\"imap.inbox.v1\",\"tls\":true}}",
+        "{\"name\":\"workbench.private-view\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/9cf01ba7-3368-44b5-b000-3a7b79c8df28",
+      "digest": "59fa96bf2e916088a6f463aab20c0ee7350690c4bc16370d8d242de6adaebffb",
+      "parent": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+      "time": 1797779364737,
+      "baseline": [
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "phase": "public replay",
+          "issue": "missing node",
+          "node": "result",
+          "progress": {
+            "completed": [
+              "search"
+            ],
+            "outOfOrder": false,
+            "readFromStart": false
+          },
+          "total": 10,
+          "passed": 1,
+          "ms": 4064,
+          "ok": false
+        },
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "total": 10,
+          "passed": 10,
+          "ms": 3639,
+          "ok": true
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "59fa96bf2e916088a6f463aab20c0ee7350690c4bc16370d8d242de6adaebffb",
+          "phase": "public replay",
+          "issue": "missing node",
+          "node": "result",
+          "progress": {
+            "completed": [
+              "search"
+            ],
+            "outOfOrder": false,
+            "readFromStart": false
+          },
+          "total": 10,
+          "passed": 1,
+          "ms": 4068,
+          "ok": false
+        },
+        {
+          "digest": "59fa96bf2e916088a6f463aab20c0ee7350690c4bc16370d8d242de6adaebffb",
+          "total": 10,
+          "passed": 10,
+          "ms": 3669,
+          "ok": true
+        }
+      ],
+      "decision": "failed",
+      "committed": false
+    },
+    {
+      "meterDigest": "b68320cd87decebf73d73867b39ed5060bca5d3aac0a237642ef3fb2b0bd817c",
+      "id": "local.inbox",
+      "goal": "改进当前已安装的 local.inbox 1.0.0，保持同一 imap.inbox.v1 只读收件箱目标及原五步验收规格。列出编号、打开指定单封正文并核验已读状态不变。原五步必须完全保留，依次为 list 按下、numbers 显示 41、42、open 按下、unread 显示 未读状态未改变、body 显示 Read only，不得使用 result 替换节点。上轮因节点不同被拒绝。保留原权限和节点，修复 MIME 边界区分大小写的问题，不涉及真实邮件访问。直接使用 kernel_checkout 获得工作副本，读取和局部编辑已有文件，按 copyId 暂存，不要重新生成所有代码。升级版本号，保留全部现有行为。只使用公开回放。",
+      "turnId": "215d5c7e-6351-443c-88d2-1cf90de1434c",
+      "evaluator": "seed-private/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "deepseek-flash",
+      "plan": {
+        "id": "local.inbox",
+        "profile": "imap.inbox.v1",
+        "steps": [
+          {
+            "node": "list",
+            "action": "press"
+          },
+          {
+            "node": "numbers",
+            "label": "41、42"
+          },
+          {
+            "node": "open",
+            "action": "press"
+          },
+          {
+            "node": "unread",
+            "label": "未读状态未改变"
+          },
+          {
+            "node": "body",
+            "label": "Read only"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "regressionDigest": "3aafe48c059add27b6b877fcd5801792b8c5eb27b0f3cae56fe5bea2e7b1dfea",
+      "challengeDigest": "9a1b0482c0b52d53ade24bafe80c542625b68bb6ca3818bc1171a7a746ca8e7f",
+      "permissions": [
+        "{\"name\":\"net.readonly\",\"optional\":true,\"config\":{\"profile\":\"imap.inbox.v1\",\"host\":\"imap.qq.com\",\"port\":993,\"tls\":true}}",
+        "{\"name\":\"workbench.private-view\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/9cf01ba7-3368-44b5-b000-3a7b79c8df28",
+      "digest": "2c87c3bb95c9fe6d20f9dee3068f5dbc9aa431860e5b5a1d13bfc78206cb52ca",
+      "parent": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+      "time": 1797779483982,
+      "baseline": [
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "total": 10,
+          "passed": 10,
+          "ms": 3656,
+          "ok": true
+        },
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "total": 10,
+          "passed": 10,
+          "ms": 3653,
+          "ok": true
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "2c87c3bb95c9fe6d20f9dee3068f5dbc9aa431860e5b5a1d13bfc78206cb52ca",
+          "total": 10,
+          "passed": 10,
+          "ms": 3650,
+          "ok": true
+        },
+        {
+          "digest": "2c87c3bb95c9fe6d20f9dee3068f5dbc9aa431860e5b5a1d13bfc78206cb52ca",
+          "total": 10,
+          "passed": 10,
+          "ms": 3647,
+          "ok": true
+        }
+      ],
+      "decision": "approved",
+      "reason": "受用户委托的外部 Agent 核对上一版、源码差异和权限，隔离档案验证只读模块版本切换。无真实邮箱访问。",
+      "committed": true
+    },
+    {
+      "meterDigest": "e44b8cc498d2ec311591e49d940a8bf7a036c9785ff9715ae8d454c5cf67e21f",
+      "id": "local.inbox",
+      "goal": "改进当前已安装的 local.inbox 1.0.1，保持同一 imap.inbox.v1 只读收件箱目标及原五步验收规格。列出编号、打开指定单封正文并核验已读状态不变。原五步必须完全保留，依次为 list 按下、numbers 显示 41、42、open 按下、unread 显示 未读状态未改变、body 显示 Read only，不得使用 result 替换节点。保留原权限和节点，收紧 MIME 结束边界识别，避免带额外非空字符的无效行被误判为结束，不涉及真实邮件访问。直接使用 kernel_checkout 获得工作副本，读取和局部编辑已有文件，按 copyId 暂存，不要重新生成所有代码。升级版本号，保留全部现有行为。只使用公开回放。",
+      "turnId": "130e99d8-f912-4bf4-b11c-a25a903ddd93",
+      "evaluator": "seed-private/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "deepseek-flash",
+      "plan": {
+        "id": "local.inbox",
+        "profile": "imap.inbox.v1",
+        "steps": [
+          {
+            "node": "list",
+            "action": "press"
+          },
+          {
+            "node": "numbers",
+            "label": "41、42"
+          },
+          {
+            "node": "open",
+            "action": "press"
+          },
+          {
+            "node": "unread",
+            "label": "未读状态未改变"
+          },
+          {
+            "node": "body",
+            "label": "Read only"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "regressionDigest": "7249055e78de04af68f935040e60c8c8c5ac79d498db987cdea89eb89b77b3bd",
+      "challengeDigest": "3f21564d5a32ee0f7eacb51432fe03430a0b1af2d0b5ba18d0cd3b5f1ecaa67f",
+      "permissions": [
+        "{\"name\":\"net.readonly\",\"optional\":true,\"config\":{\"profile\":\"imap.inbox.v1\",\"host\":\"imap.qq.com\",\"port\":993,\"tls\":true}}",
+        "{\"name\":\"workbench.private-view\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/d62d2d8e-a488-402a-ac46-403efa1899ec",
+      "digest": "e76041c115cedbd2cb5a6e60609d1dfae845ea3156559a7630a35624b6aff62b",
+      "parent": "2c87c3bb95c9fe6d20f9dee3068f5dbc9aa431860e5b5a1d13bfc78206cb52ca",
+      "time": 1797779668337,
+      "baseline": [
+        {
+          "digest": "2c87c3bb95c9fe6d20f9dee3068f5dbc9aa431860e5b5a1d13bfc78206cb52ca",
+          "total": 10,
+          "passed": 10,
+          "ms": 3662,
+          "ok": true
+        },
+        {
+          "digest": "2c87c3bb95c9fe6d20f9dee3068f5dbc9aa431860e5b5a1d13bfc78206cb52ca",
+          "total": 10,
+          "passed": 10,
+          "ms": 3659,
+          "ok": true
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "e76041c115cedbd2cb5a6e60609d1dfae845ea3156559a7630a35624b6aff62b",
+          "total": 10,
+          "passed": 10,
+          "ms": 3654,
+          "ok": true
+        },
+        {
+          "digest": "e76041c115cedbd2cb5a6e60609d1dfae845ea3156559a7630a35624b6aff62b",
+          "total": 10,
+          "passed": 10,
+          "ms": 3670,
+          "ok": true
+        }
+      ],
+      "decision": "rejected",
+      "reason": "受用户委托的外部 Agent 明确拒绝本次更新，以验证已安装版和历史在重启后保留。",
+      "committed": false
+    },
+    {
+      "meterDigest": "7ed77fad1d265dfa630870f87a45e91babf0d1e8301f0b3989f4eb790d9c2423",
+      "id": "local.inbox",
+      "goal": "生成独立只读邮箱应用。按 imap.inbox.v1 协议列出收件箱邮件编号，打开用户指定的一封，展示正文并核对读取前后已读标记。不发送或修改邮件。先按宿主公开回放设计验收，不访问真实邮箱。",
+      "turnId": "b04cb6ac-06f0-413b-8056-3497d28d6ab3",
+      "evaluator": "seed-private/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "deepseek-flash",
+      "plan": {
+        "id": "local.inbox",
+        "profile": "imap.inbox.v1",
+        "steps": [
+          {
+            "action": "press",
+            "node": "list"
+          },
+          {
+            "label": "41、42",
+            "node": "numbers"
+          },
+          {
+            "action": "press",
+            "node": "open"
+          },
+          {
+            "label": "未读状态未改变",
+            "node": "unread"
+          },
+          {
+            "label": "Read only",
+            "node": "body"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "regressionDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "challengeDigest": "284341108390a5418eb86b82abbcc4cddd0bda9b6caaa605ad99c784ad598cd4",
+      "permissions": [
+        "{\"name\":\"net.readonly\",\"optional\":true,\"config\":{\"profile\":\"imap.inbox.v1\",\"host\":\"imap.qq.com\",\"port\":993,\"tls\":true}}",
+        "{\"name\":\"workbench.private-view\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/d62d2d8e-a488-402a-ac46-403efa1899ec",
+      "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+      "time": 1797779731126,
+      "candidate": [
+        {
+          "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+          "total": 10,
+          "passed": 10,
+          "ms": 3637,
+          "ok": true
+        }
+      ],
+      "decision": "rollback",
+      "reason": "受用户委托的外部 Agent 核对既有版本和权限，恢复原只读模块，保持邮箱和模型授权关闭。",
+      "parent": "2c87c3bb95c9fe6d20f9dee3068f5dbc9aa431860e5b5a1d13bfc78206cb52ca",
+      "committed": true
+    }
+  ],
+  "meter": {
+    "first": 128,
+    "last": 168,
+    "requests": 41,
+    "additionalMicroCNY": 1150712,
+    "cumulativeUpperMicroCNY": 13781054,
+    "limitMicroCNY": 20000000,
+    "unresolvedHoldsIncluded": 4,
+    "providerBill": false
+  },
+  "afterRejectedRestart": {
+    "id": "local.inbox",
+    "version": "1.0.1",
+    "domain": "sandboxed",
+    "origin": "user",
+    "state": "active",
+    "digest": "2c87c3bb95c9fe6d20f9dee3068f5dbc9aa431860e5b5a1d13bfc78206cb52ca",
+    "privateView": true,
+    "canRollback": true
+  },
+  "afterRollbackRestart": {
+    "id": "local.inbox",
+    "version": "1.0.0",
+    "domain": "sandboxed",
+    "origin": "user",
+    "state": "active",
+    "digest": "dec83fc50934f2dc7f1631e02365b5a06d1208c7fe49f7ef85b3ea7c8cb6b901",
+    "privateView": true,
+    "canRollback": true
+  },
+  "restartsModelAuthorized": false,
+  "historyEqualAfterBothRestarts": true
+}

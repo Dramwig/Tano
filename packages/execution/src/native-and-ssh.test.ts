@@ -75,6 +75,9 @@ describe('ADR 0004 X2/X3: Native adapter & Remote SSH execution backend', () => 
     const bytes = await backend.readArtifact!('j1', 'out.txt');
     await backend.cancel('j1', 'done');
 
+    const ids = vi.mocked(invoke).mock.calls.map(([, args]) => args?.submissionId);
+    expect(ids[0]).toEqual(expect.any(String));
+    expect(new Set(ids).size).toBe(1);
     expect(status.state).toBe('succeeded');
     expect(logs.done).toBe(true);
     expect(new TextDecoder().decode(bytes)).toBe('ABC');
@@ -258,4 +261,73 @@ describe('ADR 0004 X2/X3: Native adapter & Remote SSH execution backend', () => 
     await job2.cancel('ssh-2', 'abort');
     expect(cancelledCalls).toEqual([{ hostId: 'gpu-node-1', jobId: 'ssh-2' }]);
   });
+});
+
+it.each(['Duplicate native execution jobId: shared', '[tano-execution:not-accepted] invalid staging'])(
+  'never cancels or reads another job on explicit refusal: %s', async reason => {
+    const invoke = vi.fn(async () => { throw reason; });
+    const backend = createNativeExecutionBackend({
+      descriptor: {
+        id: 'local-process',
+        kind: 'local-process',
+        label: 'Local Process',
+        available: true,
+        platforms: ['desktop'],
+        capabilities: {
+          gpu: false,
+          networkPolicies: ['full'],
+          workspaceAccessModes: ['none', 'read-only-mount'],
+          supportsReconnect: true,
+        },
+      },
+      invoke,
+    });
+    const controller = createExecutionController({ platform: 'desktop', createJobId: () => 'shared' });
+    controller.registerBackend(backend);
+    await controller.submit(sshRequest({ backendId: 'local-process', backendKind: 'local-process' }));
+    await controller.logs('shared');
+    const approved = controller.approve('shared', 'human');
+    const cancelled = controller.cancelAllActive();
+    await cancelled;
+    expect((await approved).state).toBe('failed');
+    await controller.logs('shared');
+    await expect(controller.readArtifact('shared', 'out')).rejects.toThrow();
+    expect(invoke).toHaveBeenCalledOnce();
+    expect(invoke).toHaveBeenCalledWith('execution_submit', expect.anything());
+  },
+);
+
+it('binds compensating cancellation to its own submission across adapters and retries', async () => {
+  const descriptor = {
+    id: 'local-process', kind: 'local-process', label: 'Local Process', available: true, platforms: ['desktop'],
+    capabilities: { gpu: false, networkPolicies: ['full'], workspaceAccessModes: ['none'], supportsReconnect: true },
+  } as const;
+  let owner: unknown;
+  const attempts: unknown[] = [];
+  const invoke = vi.fn(async (command: string, args: Record<string, unknown>) => {
+    expect(args.submissionId).toEqual(expect.any(String));
+    if (command === 'execution_submit') {
+      if (owner) throw new Error('IPC reply lost');
+      owner = args.submissionId;
+    } else if (command === 'execution_cancel') {
+      attempts.push(args.submissionId);
+      if (args.submissionId !== owner) throw new Error('Execution submission does not match');
+    } else throw new Error('Unexpected command');
+  }) as unknown as import('./index').NativeExecutionInvoke;
+  const first = createNativeExecutionBackend({ descriptor, invoke });
+  const second = createNativeExecutionBackend({ descriptor, invoke });
+  const request = sshRequest({ backendId: descriptor.id, backendKind: descriptor.kind });
+  await first.submit('same', request);
+  await expect(first.submit('same', request)).rejects.toThrow('Duplicate');
+  await expect(second.cancel('same')).rejects.toThrow('Unknown');
+  const c = createExecutionController({ platform: 'desktop', createJobId: () => 'same' });
+  c.registerBackend(second);
+  await c.submit(request);
+  await expect(c.approve('same', 'human')).rejects.toThrow('does not match');
+  await expect(c.cancel('same')).rejects.toThrow('does not match');
+  expect(c.getJob('same')?.state).toBe('queued');
+  await first.cancel('same');
+  expect(attempts).toHaveLength(3);
+  expect(attempts[0]).not.toBe(owner);
+  expect(attempts).toEqual([attempts[0], attempts[0], owner]);
 });

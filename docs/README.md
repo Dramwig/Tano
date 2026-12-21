@@ -19,6 +19,11 @@ Tano is a File-Native Workspace: real files remain the source of truth while peo
 | [ADR 0002: Full modularization (ZH)](architecture/agent-kernel-full-modularization.md) | Workspace Core boundary, module-owned state, distro manifest, Plugin V2 unification |
 | [ADR 0003: General workbench platform (ZH, accepted)](architecture/workbench-platform.md) | Kernel → workbench base → optional domain modules → distros; workspace as an optional module, public workbench API |
 | [ADR 0004: Execution service & agent runtime (ZH, accepted)](architecture/execution/execution-service.md) | Isolated execution backends (container/process/SSH/cloud), job lifecycle, risk approvals, conditional artifact writeback & provenance |
+| [ADR 0005: Strong self-hosting & composable product (ZH, accepted)](architecture/workbench/composable-product.md) | Generability boundary and seed (incl. minimal model connection), generic native primitives, unified stage → approve → user-layer path, selection pressure, suites/profiles, dual acceptance |
+| [ADR 0006: End state & guiding principles (ZH, accepted)](architecture/vision/regenerable-substrate.md) | Regenerable personal software substrate: priority order, four kinds of things, five end-state tests, model-optional, design principles |
+| [ADR 0007: Intent contribution points & replaceable shell (ZH, accepted)](architecture/workbench/replaceable-shell.md) | Split the workbench base into trust mechanisms, neutral protocols and a replaceable shell module; intent-based contributions before API 1.0 |
+| [Workbench distro host API (ZH)](architecture/workbench/distro-api.md) | Versioned workbench host, contribution, and distro composition API surface |
+| [Agent UI Tree Protocol v0.1 (AUTP)](architecture/agent-ui-tree-protocol.md) | Semantic UI tree contract for the built-in assistant and external harness agents |
 | [W3.5 implementation plan (ZH)](development/workbench-module-composition.md) | Step-by-step implementation and acceptance for dynamic dependencies, capability events and distro overlays |
 | [Standalone kernel](../packages/kernel/README.md) · [Public ABI](../packages/kernel/ABI.md) | Module and harness compatibility, host adapters and executor conformance |
 | [Git and version history (ZH)](architecture/git.md) | Local Git inspection and cloud history boundary |
@@ -35,11 +40,13 @@ Tano is a File-Native Workspace: real files remain the source of truth while peo
 | [Agent workflow](ai/agent-workflow.md) | Local MCP server and conditional writes |
 | [Agent Gateway v1 (ZH)](ai/agent-gateway.md) | Unified stdio MCP gateway protocol and proposal flow |
 | [Tano Assistant (ZH)](ai/assistant.md) | BYOK connections, references, review, and external proposals |
+| [Agent Skills (`SKILL.md`) (ZH)](ai/skills.md) | Three-layer progressive `SKILL.md` discovery and injection for Tano Assistant |
 | [Assistant evaluation (ZH)](ai/assistant-evaluation.md) | Real-model acceptance and scoring rubric |
 | [AI / LLM collaboration plan (ZH)](ai/ai-collaboration.md) | Current implementation, boundaries, and roadmap |
 | [Assistant conversation view protocol (ZH)](ai/assistant-conversation.md) | Host-owned conversations, candidate probes, sandbox events and intents |
 | [Chat and assistant boundary (ZH)](ai/chat-and-assistant.md) | Boundary between cloud chat and local agents |
 | [Agent Core contribution guide (ZH)](ai/agent-core-contribution.md) | Sanitized diagnostics and open-source Core issue/PR workflow |
+| [Official CLI Engine Mode (E0/E1)](ai/cli-engine-mode.md) | Verified Codex `app-server`, Claude Code `stream-json`, and Gemini ACP engine protocol design, `tano-mcp` injection, and approval routing |
 
 ## Plugins (`plugins/`)
 
@@ -54,6 +61,7 @@ A plugin is a sandboxed module in the Plugin V2 author format, not a system sepa
 | [Plugin ecosystem blueprint (ZH)](plugins/plugin-ecosystem-blueprint.md) | Tiered trust, dual scope, extension surfaces, and Plugin Forge |
 | [Theme plugins contract v2 (ZH)](plugins/theme-plugins.md) | Theme tokens, layout slots, and style contract |
 | [Excalidraw plugin (ZH)](plugins/excalidraw.md) | Built-in offline whiteboard plugin and `.excalidraw.md` format |
+| [Draw.io feasibility (ZH)](plugins/drawio-feasibility.md) | Offline diagram format, sandboxing, and licensing feasibility analysis |
 
 ## Features (`features/`)
 
@@ -103,3 +111,12 @@ A plugin is a sandboxed module in the Plugin V2 author format, not a system sepa
 | [Tano Local privacy policy](policy/local-privacy.md) ([中文](policy/local-privacy.zh.md)) | Local data, requests, and optional connections |
 | [SignPath application materials](policy/signpath-application.md) | Historical SignPath submission materials and checklist |
 | [Third-party notices](policy/THIRD_PARTY_NOTICES.md) | Third-party licenses and attributions |
+
+## Archive (`archive/`)
+
+Historical migration audits, one-off browser diagnostics, and point-in-time performance traces:
+
+- [Browser cold-start trace (2026-12-16, ZH)](archive/cold-start-trace-2026-12-16.md)
+- [P7 Group A sandbox module migration report (2026-12-15, ZH)](archive/p7-a-report-2026-12-15.md)
+- [P7 Group B appearance module migration report (2026-12-15, ZH)](archive/p7-b-appearance-2026-12-15.md)
+- [Plugin browser failure classification (2026-12-12, ZH)](archive/plugin-browser-failure-classification-2026-12-12.md)

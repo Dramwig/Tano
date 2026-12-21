@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-20",
+  "source": "7293ad19a5ecf69fcd59f5c9b9cd7db42802a1ba9a14ca86d9a5d738df8aafc2",
+  "scope": "Isolated Chromium with controlled model and test-only decisions. No real installation, paid model, mailbox or recursive improvement claim. Round 270 precedes orphan index and shared receipt validator changes.",
+  "before": "Editing the parent plan during approval allowed module storage to change.",
+  "beforeLog": "407a26d7349ac884ca74d80c7e8263ff7d05b07c05f9e65260d5f2ab42492e2c",
+  "earlyProbe": "Parent change before plan confirmation stopped before first tool. Moved edit into tool dispatch to exercise recovery.",
+  "earlyLog": "f0bb1944d1f50aabebb7eade94022cd53fd81ee85febb0cd385a94015c9b73c2",
+  "command": "node scripts/smoke/seed.mjs",
+  "conflict": {
+    "args": "--regression-conflict",
+    "result": {
+      "regressionConflict": true,
+      "calls": 9,
+      "parentPreserved": true,
+      "dataPreserved": true,
+      "externalEditPreserved": true,
+      "restartDenied": true
+    },
+    "log": "dfa26592a497209aef6936a20bdc21e5cc4a2459002d0621dc3dbc195b33e7e8"
+  },
+  "review": {
+    "args": "--interrupt-approval --accept-review",
+    "calls": 9,
+    "digest": "1653b5cc54662efa5e2ccb911840810e73bff2909e378eb2c587fa8eb467a963",
+    "log": "8db79495ef1e8a8930f38a3ee063bea9b582c4a99c4afa07963451d9ad6ff5ea"
+  },
+  "recovery": {
+    "parent271": {
+      "args": "--agent --first-failure --alter-parent",
+      "calls": 32,
+      "result": "factory",
+      "log": "5802c41b83597335da7445fe6a64f70e84acc6e7e25cc8668581dc965eabbc64"
+    },
+    "normal271": {
+      "args": "--agent --first-failure",
+      "calls": 32,
+      "result": "previous",
+      "log": "06414e089c4bf57dc65b6eb7a22559a7cf0cfb9e66b04bdad2d4fc55637b9333"
+    },
+    "child270": {
+      "args": "--agent --first-failure --alter-receipt --check-connection",
+      "calls": 31,
+      "result": "factory",
+      "log": "23475a70b3e701ceebeebb1848ca19cb3cf76e5aac170862ad6a034701bb350f"
+    },
+    "basic270": {
+      "args": "",
+      "calls": 14,
+      "result": "ordinary rollback",
+      "log": "1af21204993aadd30dee39275325f5048a5815f2f045b2e784cf300ac8c2c7f8"
+    }
+  },
+  "tests": {
+    "command": "npx vitest run packages/workbench/src/seed apps/client/src/distro/seed-profiles.test.ts",
+    "passed": 100,
+    "log": "81afad4b6771d66d6fff7f0c77584b0032e732e3d436ae4af3d1c97578aa5920"
+  },
+  "typecheck": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90"
+}

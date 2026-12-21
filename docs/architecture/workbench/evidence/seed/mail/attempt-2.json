@@ -1,0 +1,91 @@
+{
+  "modules": [
+    {
+      "id": "seed.shell",
+      "version": "1.0.0",
+      "domain": "trusted",
+      "origin": "factory",
+      "state": "active",
+      "privateView": false,
+      "canRollback": false
+    },
+    {
+      "id": "tano.models",
+      "version": "1.0.0",
+      "domain": "trusted",
+      "origin": "factory",
+      "state": "active",
+      "privateView": false,
+      "canRollback": false
+    },
+    {
+      "id": "seed.session",
+      "version": "1.0.0",
+      "domain": "trusted",
+      "origin": "factory",
+      "state": "active",
+      "privateView": false,
+      "canRollback": false
+    },
+    {
+      "id": "agent.suite",
+      "version": "1.4.1",
+      "domain": "sandboxed",
+      "origin": "factory",
+      "state": "active",
+      "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "privateView": false,
+      "canRollback": false
+    },
+    {
+      "id": "agent.chat",
+      "version": "1.0.1",
+      "domain": "sandboxed",
+      "origin": "factory",
+      "state": "active",
+      "digest": "c8ef5c4743384649ae0ce15274601bec88397d14940b81bc0320cd5b46bfd167",
+      "privateView": false,
+      "canRollback": false
+    }
+  ],
+  "lineageCount": 1,
+  "receipts": [
+    {
+      "turnId": "48f2f4ee-80e1-4a7a-b1a4-d951b709a446",
+      "startedAt": 1797566565018,
+      "agent": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "requests": 8,
+      "tools": [
+        "kernel_capabilities",
+        "kernel_create_module",
+        "kernel_write_module_file",
+        "kernel_stage",
+        "kernel_install",
+        "kernel_stage",
+        "kernel_install"
+      ],
+      "inputTokens": 34425,
+      "outputTokens": 3112,
+      "completed": false,
+      "pendingUsage": false,
+      "model": "gpt-6.1-sol",
+      "planningUsage": {
+        "inputTokens": 574,
+        "outputTokens": 160
+      },
+      "elapsedMs": 300007
+    }
+  ],
+  "approvalPreview": [
+    "local.mail · 1.0.0 · 来源：用户",
+    "申请能力：net.readonly（可选）、workbench.private-view（可选）",
+    "仅读 imap.qq.com:993 TLS 收件箱最近 20 个编号和指定一封，须另行授权",
+    "隔离评测 · 首次生成 · 候选 1/1",
+    "预算 {\"requests\":12,\"tokens\":240000,\"outputPerRequest\":8192,\"tools\":24,\"timeoutMs\":300000}",
+    "SHA-256：719f021c036b937cf720fbdb9622a1cb911b716ee109407117ee41941079f482"
+  ],
+  "error": "TimeoutError: signal timed out"
+}

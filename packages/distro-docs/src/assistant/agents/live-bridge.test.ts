@@ -1,10 +1,37 @@
 // @vitest-environment jsdom
 import { createPinia, setActivePinia } from 'pinia';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as native from '@tano.page/workbench/platform/native-bridge';
 import type { AssistantProposal } from '@tano.page/protocol';
 import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
-import { dispatchLiveBridgeRequest, updateTrackedLiveProposalStatus } from './live-bridge';
+import { dispatchLiveBridgeRequest, startDesktopLiveBridge, updateTrackedLiveProposalStatus } from './live-bridge';
 import { WorkbenchUiTreeHost } from '@tano.page/workbench/ui-tree';
+
+describe('leased live bridge', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+  it('takes authenticated requests only and revokes the original listener and handle', async () => {
+    vi.spyOn(native, 'isNativeRuntime').mockReturnValue(true);
+    const unlisten = vi.fn();
+    const listen = vi.spyOn(native, 'nativeListen').mockResolvedValue(unlisten);
+    const invoke = vi.fn().mockResolvedValue(null);
+    const release = vi.fn().mockResolvedValue(undefined);
+    const claim = vi.spyOn(native, 'claimNativeActivation').mockReturnValue({ ready: Promise.resolve(), invoke, release });
+    const { ready, stop } = startDesktopLiveBridge(createPinia(), () => false, vi.fn());
+    await ready;
+    expect(claim).toHaveBeenCalledWith('tano.agent-gateway', expect.any(Function));
+    const event = listen.mock.calls[0]![1];
+    await event({ event: 'live-bridge:request', id: 1, payload: { method: 'ui.inspect', requestId: 'bogus' } });
+    expect(invoke).not.toHaveBeenCalled();
+    await event({ event: 'live-bridge:request', id: 2, payload: 'unknown' });
+    expect(invoke).toHaveBeenCalledWith('live_bridge_take', { requestId: 'unknown' });
+    await stop();
+    await stop();
+    await event({ event: 'live-bridge:request', id: 3, payload: 'late' });
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(unlisten).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledOnce();
+  });
+});
 
 function createDeps(overrides?: { readOnly?: boolean; safeMode?: boolean }) {
   const sampleProposal: AssistantProposal = {

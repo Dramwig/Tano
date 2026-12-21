@@ -7,10 +7,10 @@ import { markdownDemoLocaleFromPath } from '@tano.page/workspace/markdown-demo-r
 import { initializePlatform, mobile } from '@tano.page/workbench/platform';
 import '@tano.page/workbench/styles.css';
 import { HttpPluginCatalog } from '@tano.page/workbench/plugins/catalog';
-import { createNativePluginConnections } from '@tano.page/workbench/distro/plugin-host';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { startDocumentPrintWindow } from '@tano.page/distro-docs/print-window';
 import { showWatchdogRecovery, startMainWebviewHeartbeat } from './distro/watchdog';
+import { isFeatureEnabled } from '@tano.page/workbench/features';
 
 export async function start(signal?: AbortSignal) {
   await initializeUiLocale();
@@ -25,13 +25,21 @@ export async function start(signal?: AbortSignal) {
   const watchdogRecovery = await startMainWebviewHeartbeat({ native, mobile, label: windowLabel }, document, signal);
   signal?.throwIfAborted();
   const standalone = windowLabel.startsWith('file-');
+  const eligible = !mobile && (!native || windowLabel === 'main') && !watchdogRecovery &&
+    !/^\/(?:zh-cn|en-us)\/demo\/?$/.test(window.location.pathname) &&
+    !new URLSearchParams(window.location.search).has('distro');
+  const device = eligible && isFeatureEnabled('composableDistro')
+    ? await import('./distro/composable').then(module => module.openDeviceComposition(native, signal))
+    : undefined;
+  if (device === 'review-upgrade') return;
   const [view, desktopFrame, storage] = await Promise.all([
-    standalone ? import('./StandaloneFile.vue')
+    device ? import('./distro/CompositionRoot.vue')
+      : standalone ? import('./StandaloneFile.vue')
       : windowLabel === 'main' ? import('./WorkspaceShell.vue') : import('@tano.page/distro-docs'),
     native
       ? import('@tano.page/workbench/desktop-window')
       : null,
-    native
+    device ? device.storage : native
       ? { adapter: new NativeAdapter() }
       : import('@tano.page/workspace/markdown-demo').then(({ createMarkdownDemo }) =>
         createMarkdownDemo(markdownDemoLocaleFromPath(window.location.pathname) ?? 'zh-cn')),
@@ -41,8 +49,7 @@ export async function start(signal?: AbortSignal) {
   const locale = markdownDemoLocaleFromPath(window.location.pathname) ?? 'zh-cn';
   const extensions = createLocalExtensions();
   const catalogUrl = import.meta.env.VITE_TANO_PLUGIN_CATALOG_URL?.trim();
-  const plugins = { ...(catalogUrl ? { catalog: new HttpPluginCatalog(catalogUrl) } : {}),
-    ...(native && !mobile ? { connections: createNativePluginConnections() } : {}) };
+  const plugins = catalogUrl ? { catalog: new HttpPluginCatalog(catalogUrl) } : {};
   const runtime = { ...storage, native, mobile, plugins, extensions: () => extensions };
   const startTitleEffect = () => watchEffect(() => {
     document.documentElement.lang = uiLocale.value;
@@ -55,6 +62,7 @@ export async function start(signal?: AbortSignal) {
   const root = document.getElementById('app');
   if (!root) throw new Error('找不到工作台根元素');
   const booted = await bootKernelWorkbench({
+    composition: device?.composition,
     root,
     view: view.default,
     desktopFrame: native && !mobile ? desktopFrame!.default : undefined,

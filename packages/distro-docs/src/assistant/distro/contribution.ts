@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+import { resolveCompositionSession } from '@tano.page/workbench/distro/composition';
 import { provide } from 'vue';
+import { attachDocumentPorts } from './ports/document-ports';
+import { attachRemoteMcp } from './ports/remote-mcp';
 import { Bot } from 'lucide-vue-next';
 import { defineAsyncComponent } from 'vue';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
-import { agentInboxKey, useAgentInboxController } from '../agents/agent-controller';
+import { attachInbox, inboxView } from './inbox-view';
+import { agentInboxKey } from '../agents/agent-controller';
 import { butterflyScope } from '../butterfly/butterfly';
 import {
   butterflyPerchDirective,
@@ -31,16 +35,17 @@ const AssistantSettings = defineAsyncComponent(() => import('../components/setti
 
 export const assistantContribution: FactoryContributionDefinition = {
   id: 'assistant',
-  provides: ['assistant.session', 'assistant.conversation'],
+  requires: ['assistant.session', 'assistant.conversation', 'agent.inbox', 'agent.tasks', 'ssh.hosts', 'models.catalog', 'models.providers', 'models.completion', 'attachments.text', 'suggestions.publish'].map(name => ({ name, optional: true })),
   create: ({ pinia, store }) => {
     const getAssistant = () => useAssistantStore(pinia);
     return {
-      tabViews: [{
+      views: [{
         id: ASSISTANT_TAB_ID,
+        home: true,
         component: AssistantPagePane,
         tab: { get label() { return t('助手'); }, icon: Bot },
       }],
-      sidebarItems: [{
+      navigation: [{
         id: 'assistant',
         sidebar: AssistantSidebar,
         workspaceIcon: Bot,
@@ -63,7 +68,7 @@ export const assistantContribution: FactoryContributionDefinition = {
           const targetStore = (storeArg ?? store) as typeof store;
           const assistant = getAssistant();
           const inlineRunner = useInlineAssistantStore(pinia);
-          const agentInbox = useAgentInboxController();
+          const agentInbox = inboxView(pinia);
           provide(agentInboxKey, agentInbox);
           const butterfly = provideButterflyController();
           const vButterflyPerch = butterflyPerchDirective(butterfly);
@@ -104,31 +109,26 @@ export const assistantContribution: FactoryContributionDefinition = {
       }],
     };
   },
-  activate: ({ pinia, store, native, mobile, conversation }, moduleCtx) => {
-    if (conversation && moduleCtx) {
-      conversation.provide(moduleCtx, pinia);
-    }
-    let disposed = false;
-    let stopLiveBridge: (() => void) | undefined;
-    if (native && !mobile) {
-      void import('../agents/live-bridge')
-        .then((mod) => {
-          if (disposed) return;
-          stopLiveBridge = mod.startDesktopLiveBridge(pinia);
-        })
-        .catch(() => {});
-    }
+  activate: ({ pinia, store }, moduleCtx) => {
+    if (moduleCtx) attachDocumentPorts(pinia, 'panel', moduleCtx);
+    const untrack = resolveCompositionSession(pinia)?.trackWork('tano.assistant', () =>
+      [useAssistantStore(pinia), useInlineAssistantStore(pinia)].some(runner => runner.busy || runner.applying));
+    const detachInbox = attachInbox(pinia, moduleCtx);
+    const detachMcp = attachRemoteMcp(pinia, moduleCtx);
     const detachBridge = store.attachAssistantBridge(createWorkspaceAssistantBridge);
     return () => {
-      disposed = true;
-      stopLiveBridge?.();
-      stopLiveBridge = undefined;
+      untrack?.();
+      detachInbox();
+      detachMcp();
       detachBridge();
       const assistant = useAssistantStore(pinia);
       assistant.stop();
+      assistant.stopAll();
       assistant.opened = false;
       const inlineRunner = useInlineAssistantStore(pinia);
-      inlineRunner.stop();
+      inlineRunner.stopAll();
+      inlineRunner.$dispose();
+      delete pinia.state.value[inlineRunner.$id];
     };
   },
 };

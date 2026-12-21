@@ -1,0 +1,230 @@
+{
+  "order": [
+    [
+      [
+        10,
+        10,
+        10
+      ],
+      [
+        10,
+        10,
+        10
+      ],
+      [
+        10,
+        10,
+        10
+      ]
+    ],
+    [
+      [
+        10,
+        10,
+        10
+      ],
+      [
+        10,
+        10,
+        10
+      ],
+      [
+        10,
+        10,
+        10
+      ]
+    ]
+  ],
+  "pairedStartGapMs": {
+    "n": 60,
+    "min": 607,
+    "median": 621,
+    "p95": 628,
+    "max": 633
+  },
+  "firstRequest": {
+    "observedFirst": 60,
+    "identicalFirst": 60
+  },
+  "elapsedMs": 1439900,
+  "served": {
+    "200": 540
+  },
+  "allDistinctIncludingPilotAndChain": 566,
+  "generations": [
+    {
+      "version": "1.4.1",
+      "wallMs": {
+        "n": 60,
+        "min": 10877,
+        "median": 35535,
+        "p95": 65409,
+        "max": 92415
+      },
+      "tokens": {
+        "n": 60,
+        "min": 15489,
+        "median": 16554,
+        "p95": 17466,
+        "max": 17837
+      },
+      "modelMs": {
+        "n": 60,
+        "min": 4065,
+        "median": 5694.5,
+        "p95": 9143,
+        "max": 10638
+      },
+      "queueMs": {
+        "n": 60,
+        "min": 0,
+        "median": 19387.5,
+        "p95": 48818,
+        "max": 74217
+      },
+      "graderMs": {
+        "n": 60,
+        "min": 4779,
+        "median": 7395.5,
+        "p95": 11586,
+        "max": 11747
+      },
+      "knownCacheHits": 774144,
+      "cacheReported": 180,
+      "tools": {
+        "kernel_capabilities": 60,
+        "kernel_stage": 60
+      },
+      "specifications": {
+        "pass": 69,
+        "semantic": 42,
+        "view": 9
+      },
+      "additionalStages": 0,
+      "matchedInstallCalls": 0
+    },
+    {
+      "version": "1.5.0",
+      "wallMs": {
+        "n": 60,
+        "min": 10912,
+        "median": 47639,
+        "p95": 83474,
+        "max": 94765
+      },
+      "tokens": {
+        "n": 60,
+        "min": 16266,
+        "median": 17293,
+        "p95": 18172,
+        "max": 18547
+      },
+      "modelMs": {
+        "n": 60,
+        "min": 4711,
+        "median": 6237,
+        "p95": 9800,
+        "max": 10925
+      },
+      "queueMs": {
+        "n": 60,
+        "min": 0,
+        "median": 33907,
+        "p95": 63869,
+        "max": 74571
+      },
+      "graderMs": {
+        "n": 60,
+        "min": 4769,
+        "median": 7391.5,
+        "p95": 9443,
+        "max": 11701
+      },
+      "knownCacheHits": 818428,
+      "cacheReported": 180,
+      "tools": {
+        "kernel_capabilities": 60,
+        "kernel_stage": 60
+      },
+      "specifications": {
+        "pass": 85,
+        "semantic": 30,
+        "view": 5
+      },
+      "additionalStages": 0,
+      "matchedInstallCalls": 0
+    },
+    {
+      "version": "1.6.0",
+      "wallMs": {
+        "n": 60,
+        "min": 15034,
+        "median": 42266,
+        "p95": 83843,
+        "max": 93966
+      },
+      "tokens": {
+        "n": 60,
+        "min": 16123,
+        "median": 17333.5,
+        "p95": 18437,
+        "max": 18910
+      },
+      "modelMs": {
+        "n": 60,
+        "min": 4417,
+        "median": 6074.5,
+        "p95": 9467,
+        "max": 11268
+      },
+      "queueMs": {
+        "n": 60,
+        "min": 0,
+        "median": 27833,
+        "p95": 65670,
+        "max": 76190
+      },
+      "graderMs": {
+        "n": 60,
+        "min": 4772,
+        "median": 7404,
+        "p95": 9558,
+        "max": 11712
+      },
+      "knownCacheHits": 829184,
+      "cacheReported": 180,
+      "tools": {
+        "kernel_capabilities": 60,
+        "kernel_stage": 60
+      },
+      "specifications": {
+        "pass": 72,
+        "view": 12,
+        "semantic": 36
+      },
+      "additionalStages": 0,
+      "matchedInstallCalls": 0
+    }
+  ],
+  "historical": [
+    {
+      "input": 108434,
+      "output": 10083,
+      "requests": 9,
+      "tools": 9,
+      "elapsedMs": 111828
+    },
+    {
+      "input": 66365,
+      "output": 1888,
+      "requests": 8,
+      "tools": 8,
+      "elapsedMs": 52244
+    }
+  ],
+  "pilot": {
+    "requests": 9,
+    "input": 42114,
+    "output": 6254
+  }
+}

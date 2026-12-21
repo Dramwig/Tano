@@ -1,0 +1,73 @@
+{
+  "platform": "Windows x64",
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "finalSource": "93dd592640c65048b2d4b4a65beafb8d34ce00ce2fd0d197c584383d93dc3983",
+  "scenario": "ssh::tests::retired_exec_closes_only_its_channel_on_a_live_connection",
+  "command": "cargo test --release --locked --features tauri/custom-protocol --manifest-path crates/tano-native/Cargo.toml --lib ssh::",
+  "targeted": "before runs select the scenario only",
+  "environment": "localhost ephemeral russh SSH/SFTP with sentinel exec responses, no shell process, synthetic session revocation, no credentials or model requests",
+  "negative": {
+    "before230": "idle command not interrupted within 3s",
+    "after230": "async borrowing compile error",
+    "before232": "no close after delayed acknowledgement within 3s",
+    "before235": "second line delivered after local disconnect"
+  },
+  "phases": [
+    "pending open",
+    "idle channel"
+  ],
+  "events": [
+    "bounded retirement",
+    "stream retirement",
+    "stream cancellation",
+    "aborted bounded caller",
+    "aborted stream caller"
+  ],
+  "assertions": [
+    "close observed on wire and same connection reusable in all ten cases",
+    "delayed confirm with no command",
+    "prefilled watcher queue with stop and retirement",
+    "one pending plus seven reserved permits, timed wait then recovery",
+    "disconnect with eight pending open slots, no confirmation required to drain slots",
+    "disconnect during callback suppresses second line in same frame"
+  ],
+  "limits": [
+    "No external inotify, shell, process termination or undo of already issued effects",
+    "Full queue held for 100ms, no direct poll instrumentation",
+    "Eight pending local slots do not imply eight requests received by the server"
+  ],
+  "runs": {
+    "before230": {
+      "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 305 filtered out; finished in 3.04s",
+      "sha256": "74910b3c3b8b128d2eb8cb07841705bd32a0f931e8a75481ae496ca23480e8cf"
+    },
+    "after230": {
+      "result": "compilation failed",
+      "sha256": "1c0aa7f436e64d79419729c9dd1ae9be79aea431b6a66ae6062cc6a8076e7ed1"
+    },
+    "ssh231": {
+      "result": "test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 278 filtered out; finished in 2.28s",
+      "sha256": "d8d223da37a9ff1e78983dc2d7a53f7a60a35ff80c46fd0fd0539c5d2cf10cc9"
+    },
+    "before232": {
+      "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 305 filtered out; finished in 3.07s",
+      "sha256": "5a73752c2028cf2f521a91c2d47b785dfcc1f8d80f1e70fa300a465e07608665"
+    },
+    "ssh232": {
+      "result": "test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 278 filtered out; finished in 2.28s",
+      "sha256": "c22abd6c9c0b3ef02ecc9d117822dc60e0e32d60ca9d58a8df984be5aa67e101"
+    },
+    "ssh233": {
+      "result": "test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 278 filtered out; finished in 0.50s",
+      "sha256": "dd35ccaf053316a5235832c375a0865652e7d806fa73db88e31798b06934be7a"
+    },
+    "before235": {
+      "result": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 305 filtered out; finished in 0.50s",
+      "sha256": "8215de9e6d1e67375f708dd61f51e55b8ade397a9b1f735a6f1e65ca8cc377d2"
+    },
+    "ssh235": {
+      "result": "test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 278 filtered out; finished in 0.53s",
+      "sha256": "7dc5a26b94699d37f4db3c183a3edc6366ce00d3098a7ce4897bf1bf8fd5660d"
+    }
+  }
+}

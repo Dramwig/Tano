@@ -1,6 +1,6 @@
 import { referenceMarkdown } from '@tano.page/protocol';
 import type { ReferenceTarget, WorkspaceObject } from '@tano.page/protocol';
-import type { ObjectRecord } from '../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { writePlanDate, type PlanDateValue } from './plan-date';
 
 export interface SelectionPlanOptions {

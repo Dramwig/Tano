@@ -66,12 +66,18 @@ fn verify_resolved_host(host: &str, port: u16) -> Result<(), String> {
     Ok(())
 }
 
-fn connect_session(account: &MailAccount, creds: &MailCredentials) -> Result<ImapSession, String> {
+fn connect_session(
+    check: &impl Fn() -> Result<(), String>,
+    account: &MailAccount,
+    creds: &MailCredentials,
+) -> Result<ImapSession, String> {
+    check()?;
     verify_resolved_host(&account.imap_host, account.imap_port)?;
     let mut builder = imap::ClientBuilder::new(&account.imap_host, account.imap_port);
     if matches!(account.imap_tls, TlsMode::Starttls) {
         builder = builder.mode(imap::ConnectionMode::StartTls);
     }
+    check()?;
     let client = builder
         .connect()
         .map_err(|err| format!("无法连接 IMAP 服务器：{}", summarize_imap_error(&err)))?;
@@ -80,6 +86,7 @@ fn connect_session(account: &MailAccount, creds: &MailCredentials) -> Result<Ima
     } else {
         creds.username.as_str()
     };
+    check()?;
     let mut session = match account.auth_kind {
         MailAuthKind::Password => client
             .login(username, &creds.password)
@@ -107,12 +114,14 @@ fn connect_session(account: &MailAccount, creds: &MailCredentials) -> Result<Ima
     };
 
     // NetEase 163/126/Yeah reject SELECT with "Unsafe Login" unless RFC 2971 ID is sent.
+    check()?;
     let should_send_id = account.send_imap_id
         || session
             .capabilities()
             .map(|caps| caps.has_str("ID"))
             .unwrap_or(false);
     if should_send_id {
+        check()?;
         let id_cmd = format!(
             "ID (\"name\" \"Tano\" \"version\" \"{}\" \"vendor\" \"Tano\" \"support-email\" \"support@tano.page\")",
             env!("CARGO_PKG_VERSION")
@@ -142,21 +151,30 @@ fn summarize_imap_error(err: &imap::Error) -> String {
     }
 }
 
-pub fn test_imap(account: &MailAccount, creds: &MailCredentials) -> Result<usize, String> {
-    let mut session = connect_session(account, creds)?;
+pub fn test_imap(
+    check: &impl Fn() -> Result<(), String>,
+    account: &MailAccount,
+    creds: &MailCredentials,
+) -> Result<usize, String> {
+    let mut session = connect_session(check, account, creds)?;
+    check()?;
     let names = session
         .list(None, Some("*"))
         .map_err(|err| format!("读取邮箱文件夹失败：{}", summarize_imap_error(&err)))?;
     let count = names.len();
-    let _ = session.logout();
+    if check().is_ok() {
+        let _ = session.logout();
+    }
     Ok(count)
 }
 
 pub fn list_remote_folders(
+    check: &impl Fn() -> Result<(), String>,
     account: &MailAccount,
     creds: &MailCredentials,
 ) -> Result<Vec<FolderUpsert>, String> {
-    let mut session = connect_session(account, creds)?;
+    let mut session = connect_session(check, account, creds)?;
+    check()?;
     let names = session
         .list(None, Some("*"))
         .map_err(|err| format!("读取邮箱文件夹失败：{}", summarize_imap_error(&err)))?;
@@ -180,6 +198,7 @@ pub fn list_remote_folders(
 
     let mut folders = Vec::with_capacity(classified.len());
     for item in classified {
+        check()?;
         let (uid_validity, uid_next, unread_count, total_count) =
             match session.status(&item.remote_name, "(MESSAGES UNSEEN UIDNEXT UIDVALIDITY)") {
                 Ok(status) => (
@@ -204,7 +223,9 @@ pub fn list_remote_folders(
             total_count,
         });
     }
-    let _ = session.logout();
+    if check().is_ok() {
+        let _ = session.logout();
+    }
     Ok(folders)
 }
 
@@ -223,13 +244,15 @@ pub struct FolderSyncBatch {
 }
 
 pub fn sync_folder_headers(
+    check: &impl Fn() -> Result<(), String>,
     account: &MailAccount,
     creds: &MailCredentials,
     remote_folder: &str,
     known_uid_validity: Option<u32>,
     last_uid: u32,
 ) -> Result<FolderSyncBatch, String> {
-    let mut session = connect_session(account, creds)?;
+    let mut session = connect_session(check, account, creds)?;
+    check()?;
     let mailbox = session
         .examine(remote_folder)
         .map_err(|err| format!("打开文件夹失败：{}", summarize_imap_error(&err)))?;
@@ -241,12 +264,14 @@ pub fn sync_folder_headers(
         (Some(prev), Some(curr)) if prev != curr
     );
 
+    check()?;
     let unread_count = session
         .uid_search("UNSEEN")
         .map(|set| set.len() as u32)
         .unwrap_or(0);
 
     let effective_last_uid = if uid_validity_changed { 0 } else { last_uid };
+    check()?;
     let all_search = session.uid_search("ALL");
     let (present_uids, target_uids): (Option<Vec<u32>>, Vec<u32>) = match all_search {
         Ok(set) => {
@@ -273,6 +298,7 @@ pub fn sync_folder_headers(
         Err(_) => {
             // Fall back to incremental range search without pruning if `UID SEARCH ALL` failed.
             let mut targets = if effective_last_uid > 0 {
+                check()?;
                 let query = format!("UID {}:*", effective_last_uid.saturating_add(1));
                 session
                     .uid_search(&query)
@@ -301,6 +327,7 @@ pub fn sync_folder_headers(
         if seq.is_empty() {
             continue;
         }
+        check()?;
         let fetched = session
             .uid_fetch(
                 &seq,
@@ -331,6 +358,7 @@ pub fn sync_folder_headers(
     if effective_last_uid > 0 && !uid_validity_changed {
         let window_start = effective_last_uid.saturating_sub(80).max(1);
         let range = format!("{window_start}:{effective_last_uid}");
+        check()?;
         if let Ok(flag_fetches) = session.uid_fetch(&range, "(UID FLAGS)") {
             for item in flag_fetches.iter() {
                 if let Some(uid) = item.uid {
@@ -340,7 +368,9 @@ pub fn sync_folder_headers(
         }
     }
 
-    let _ = session.logout();
+    if check().is_ok() {
+        let _ = session.logout();
+    }
     Ok(FolderSyncBatch {
         uid_validity,
         uid_next,
@@ -356,27 +386,33 @@ pub fn sync_folder_headers(
 const MAX_RAW_MESSAGE_BYTES: u32 = 30 * 1024 * 1024;
 
 pub fn fetch_message_raw(
+    check: &impl Fn() -> Result<(), String>,
     account: &MailAccount,
     creds: &MailCredentials,
     remote_folder: &str,
     uid: u32,
 ) -> Result<Vec<u8>, String> {
-    let mut session = connect_session(account, creds)?;
+    let mut session = connect_session(check, account, creds)?;
+    check()?;
     session
         .examine(remote_folder)
         .map_err(|err| format!("打开文件夹失败：{}", summarize_imap_error(&err)))?;
+    check()?;
     let size_fetch = session
         .uid_fetch(uid.to_string(), "RFC822.SIZE")
         .map_err(|err| format!("检查邮件体积失败：{}", summarize_imap_error(&err)))?;
     if let Some(size) = size_fetch.iter().next().and_then(|item| item.size) {
         if size > MAX_RAW_MESSAGE_BYTES {
-            let _ = session.logout();
+            if check().is_ok() {
+                let _ = session.logout();
+            }
             return Err(format!(
                 "邮件原始体积（{:.1} MB）超过 30 MB 上限，已停止加载",
                 size as f64 / (1024.0 * 1024.0)
             ));
         }
     }
+    check()?;
     let fetched = session
         .uid_fetch(uid.to_string(), "BODY.PEEK[]")
         .map_err(|err| format!("拉取邮件正文失败：{}", summarize_imap_error(&err)))?;
@@ -386,7 +422,9 @@ pub fn fetch_message_raw(
         .and_then(|item| item.body())
         .map(|bytes| bytes.to_vec())
         .ok_or_else(|| "服务器上找不到该邮件正文".to_string())?;
-    let _ = session.logout();
+    if check().is_ok() {
+        let _ = session.logout();
+    }
     if raw.len() > MAX_RAW_MESSAGE_BYTES as usize {
         return Err("邮件原始体积超过 30 MB 上限，已停止加载".into());
     }
@@ -394,6 +432,7 @@ pub fn fetch_message_raw(
 }
 
 pub fn update_remote_flags(
+    check: &impl Fn() -> Result<(), String>,
     account: &MailAccount,
     creds: &MailCredentials,
     remote_folder: &str,
@@ -401,10 +440,12 @@ pub fn update_remote_flags(
     seen: Option<bool>,
     flagged: Option<bool>,
 ) -> Result<(), String> {
-    let mut session = connect_session(account, creds)?;
+    let mut session = connect_session(check, account, creds)?;
+    check()?;
     session
         .select(remote_folder)
         .map_err(|err| format!("打开文件夹失败：{}", summarize_imap_error(&err)))?;
+    check()?;
     let uid_str = uid.to_string();
     if let Some(val) = seen {
         let query = if val {
@@ -416,6 +457,7 @@ pub fn update_remote_flags(
             .uid_store(&uid_str, query)
             .map_err(|err| format!("更新已读状态失败：{}", summarize_imap_error(&err)))?;
     }
+    check()?;
     if let Some(val) = flagged {
         let query = if val {
             "+FLAGS.SILENT (\\Flagged)"
@@ -426,81 +468,106 @@ pub fn update_remote_flags(
             .uid_store(&uid_str, query)
             .map_err(|err| format!("更新星标状态失败：{}", summarize_imap_error(&err)))?;
     }
-    let _ = session.logout();
+    if check().is_ok() {
+        let _ = session.logout();
+    }
     Ok(())
 }
 
 pub fn move_remote_message(
+    check: &impl Fn() -> Result<(), String>,
     account: &MailAccount,
     creds: &MailCredentials,
     from_folder: &str,
     to_folder: &str,
     uid: u32,
 ) -> Result<(), String> {
-    let mut session = connect_session(account, creds)?;
+    let mut session = connect_session(check, account, creds)?;
+    check()?;
     session
         .select(from_folder)
         .map_err(|err| format!("打开原文件夹失败：{}", summarize_imap_error(&err)))?;
+    check()?;
     let uid_str = uid.to_string();
     if session.uid_mv(&uid_str, to_folder).is_err() {
+        check()?;
         session
             .uid_copy(&uid_str, to_folder)
             .map_err(|err| format!("移动邮件失败：{}", summarize_imap_error(&err)))?;
+        check()?;
         session
             .uid_store(&uid_str, "+FLAGS.SILENT (\\Deleted)")
             .map_err(|err| format!("标记删除原邮件失败：{}", summarize_imap_error(&err)))?;
+        check()?;
         let _ = session.expunge();
     }
-    let _ = session.logout();
+    if check().is_ok() {
+        let _ = session.logout();
+    }
     Ok(())
 }
 
 /// Permanently deletes a single message from a remote IMAP folder by marking `\Deleted`
 /// and expunging (preferring RFC 4315 `UID EXPUNGE` when advertised by the server).
 pub fn delete_remote_message(
+    check: &impl Fn() -> Result<(), String>,
     account: &MailAccount,
     creds: &MailCredentials,
     remote_folder: &str,
     uid: u32,
 ) -> Result<(), String> {
-    let mut session = connect_session(account, creds)?;
+    let mut session = connect_session(check, account, creds)?;
+    check()?;
     session
         .select(remote_folder)
         .map_err(|err| format!("打开文件夹失败：{}", summarize_imap_error(&err)))?;
+    check()?;
     let uid_str = uid.to_string();
     session
         .uid_store(&uid_str, "+FLAGS.SILENT (\\Deleted)")
         .map_err(|err| format!("标记永久删除失败：{}", summarize_imap_error(&err)))?;
+    check()?;
     let has_uidplus = session
         .capabilities()
         .map(|caps| caps.has_str("UIDPLUS"))
         .unwrap_or(false);
+    check()?;
     let expunge_res = if has_uidplus {
         let cmd = format!("UID EXPUNGE {uid_str}");
-        session
-            .run_command_and_check_ok(&cmd)
-            .or_else(|_| session.expunge().map(|_| ()))
+        match session.run_command_and_check_ok(&cmd) {
+            Ok(_) => Ok(()),
+            Err(_) => {
+                check()?;
+                session.expunge().map(|_| ())
+            }
+        }
     } else {
         session.expunge().map(|_| ())
     };
     expunge_res.map_err(|err| format!("永久删除邮件失败：{}", summarize_imap_error(&err)))?;
-    let _ = session.logout();
+    if check().is_ok() {
+        let _ = session.logout();
+    }
     Ok(())
 }
 
 pub fn append_to_sent(
+    check: &impl Fn() -> Result<(), String>,
     account: &MailAccount,
     creds: &MailCredentials,
     sent_folder: &str,
     raw_message: &[u8],
 ) -> Result<(), String> {
-    let mut session = connect_session(account, creds)?;
+    let mut session = connect_session(check, account, creds)?;
+    check()?;
     session
         .append(sent_folder, raw_message)
         .flag(Flag::Seen)
         .finish()
         .map_err(|err| format!("同步到已发送文件夹失败：{}", summarize_imap_error(&err)))?;
-    let _ = session.logout();
+    if check().is_ok() {
+        let _ = session.logout();
+    }
     Ok(())
 }
 

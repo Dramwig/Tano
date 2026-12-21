@@ -18,3 +18,7 @@ export const previewLoadingLabels: Record<PreviewSkeletonKind, string> = {
   presentation: '正在加载演示文稿…', image: '正在加载图片…', video: '正在加载视频…',
   audio: '正在加载音频…', code: '正在加载代码…', text: '正在加载文本…',
 };
+
+export const officeDefaultColumnWidth = 72;
+export const officeRowNumberWidth = 44;
+export const officeRowHeight = 22;

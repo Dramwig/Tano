@@ -6,7 +6,7 @@ import {
 } from '../../platform/native-bridge';
 import { startDragWheelScroll } from '../../platform/drag-wheel-scroll';
 import { isNode } from '@tano.page/editor/dom-realm';
-import type { DetachedDropPoint } from '../../windows/position';
+import type { DetachedDropPoint } from '../../shells/workbench/windows/position';
 import {
   NEAR_TAB_STRIP_BELOW,
   finishedTabDrag,
@@ -16,17 +16,17 @@ import {
   tabDragSlot,
   type TabDragGeometry,
   type TabDragMeta,
-} from '../../tabs/tab-docking';
-import { paneDropAt as hitTestPane } from '../../shell/layout/pane-docking';
-import { tabLayoutRect } from '../../tabs/tab-layout';
-import { TAB_DRAG_IMAGE_INSET, encodeTabDragImage, tabDragImage } from '../../tabs/tab-drag-image';
-import { resolveTabRelease, type TabRelease } from '../../tabs/tab-release';
-import { useTabReleaseMotion } from '../../tabs/use-tab-release-motion';
-import { isNoopPaneDrop, type PaneDrop } from '../../shell/layout/pane-layout';
+} from '../../shells/workbench/tabs/tab-docking';
+import { paneDropAt as hitTestPane } from '../../shells/workbench/layout/pane-docking';
+import { tabLayoutRect } from '../../shells/workbench/tabs/tab-layout';
+import { TAB_DRAG_IMAGE_INSET, encodeTabDragImage, tabDragImage } from '../../shells/workbench/tabs/tab-drag-image';
+import { resolveTabRelease, type TabRelease } from '../../shells/workbench/tabs/tab-release';
+import { useTabReleaseMotion } from '../../shells/workbench/tabs/use-tab-release-motion';
+import { isNoopPaneDrop, type PaneDrop } from '../../shells/workbench/layout/pane-layout';
 import { nativeOs } from '../../platform/platform';
 import type { DocumentTab } from '../../shell/contracts/workbench-session';
 import type { DesktopTabDragStorePort } from '../../shell/contracts/workbench-store';
-import type { useWindowContext } from '../../windows/context';
+import type { useWindowContext } from '../../shells/workbench/windows/context';
 import type { TabLayoutMotion, TabSnapLayout } from './use-desktop-tab-layout';
 
 export interface DesktopTabDragProps {

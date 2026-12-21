@@ -1,0 +1,9 @@
+{
+  "id": "tano.folder-home",
+  "version": "1.0.0",
+  "abi": 1,
+  "origin": "factory",
+  "domain": "sandboxed",
+  "requires": [{ "name": "workbench.collections", "optional": true, "config": { "slot": "directory" } }],
+  "provides": ["collection.directory"]
+}

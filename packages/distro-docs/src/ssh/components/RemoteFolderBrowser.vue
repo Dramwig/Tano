@@ -15,9 +15,10 @@ import {
   RefreshCw,
 } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n/i18n';
-import { sshClient } from '../client';
+import { useSshStore } from '../store';
 import type { RemoteDirEntry } from '../types';
 
+const sshClient = useSshStore().client();
 const props = defineProps<{
   hostId: string;
   initialPath?: string | null;

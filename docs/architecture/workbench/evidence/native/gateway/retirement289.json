@@ -1,0 +1,145 @@
+{
+  "source": "e7b9742937964c1ee94a2b40aad7dca81d43b4f2cbba961db0a8d5d5cea2d516",
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "scope": "Windows, isolated loopback. No paid inference. The busy-handle test directly invokes kill_all and waits for the direct child; no descendant or full window retirement assertion.",
+  "command": "$env:CARGO_TARGET_DIR=(Resolve-Path 'apps/client/src-tauri/target').Path; $env:TANO_SECOND_VOLUME='D:\\'; cargo test --release --locked --features tauri/custom-protocol,execution,model-gateway,terminal,browser --manifest-path crates/tano-native/Cargo.toml --lib",
+  "runs": {
+    "red283": {
+      "logSHA256": "716fc81a2e0c74bf45cac82915e34339a8874ab0852cdd4d294b5d4c5fc5491f",
+      "summary": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 366 filtered out; finished in 3.02s",
+      "failures": [
+        "test model_gateway::wire_tests::revoke_while_receiving_body_closes_only_the_old_upload ... FAILED"
+      ],
+      "selected": [
+        "test model_gateway::wire_tests::revoke_while_receiving_body_closes_only_the_old_upload ... FAILED",
+        "---- model_gateway::wire_tests::revoke_while_receiving_body_closes_only_the_old_upload stdout ----",
+        "    model_gateway::wire_tests::revoke_while_receiving_body_closes_only_the_old_upload"
+      ]
+    },
+    "green283": {
+      "logSHA256": "b8d264224dd230effae437b2866d6711e76ff4bcdbb17f8e70c1ac944c23d60a",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 366 filtered out; finished in 0.00s",
+      "failures": [],
+      "selected": [
+        "test model_gateway::wire_tests::revoke_while_receiving_body_closes_only_the_old_upload ... ok"
+      ]
+    },
+    "green284": {
+      "logSHA256": "bf0e1939c3176773104666618ca65b052a30547ccca8a65dd37292ce8f28438b",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 366 filtered out; finished in 0.02s",
+      "failures": [
+        "test assistant::coding::runtime::tests::background_process_spawns_captures_logs_and_kills ... FAILED",
+        "test assistant::coding::tests::shell_exec_runs_command_and_captures_output ... FAILED"
+      ],
+      "selected": [
+        "test model_gateway::wire_tests::revoke_while_receiving_body_closes_only_the_old_upload ... ok"
+      ]
+    },
+    "coding284": {
+      "logSHA256": "e35e37cda3b962d5ec29b4e18b7d8bb928c7f290e1ca8ed784aa0de7349e5e79",
+      "summary": "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 356 filtered out; finished in 5.77s",
+      "failures": [],
+      "selected": []
+    },
+    "native285": {
+      "logSHA256": "43e54223790ad1528e85e00f062c6cad0c16c8935fb1f9d840af8cc3b59665b2",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 366 filtered out; finished in 0.03s",
+      "failures": [
+        "test assistant::coding::runtime::tests::background_process_spawns_captures_logs_and_kills ... FAILED"
+      ],
+      "selected": [
+        "test model_gateway::wire_tests::revoke_while_receiving_body_closes_only_the_old_upload ... ok"
+      ]
+    },
+    "red286": {
+      "logSHA256": "6ad8db71317452d723da934c409a9e12df3381f5ab0dec7dd0111a061744a0b3",
+      "summary": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 367 filtered out; finished in 0.09s",
+      "failures": [
+        "test assistant::coding::runtime::tests::stop_window_takes_background_child_even_during_status_poll ... FAILED"
+      ],
+      "selected": [
+        "test assistant::coding::runtime::tests::stop_window_takes_background_child_even_during_status_poll ... FAILED",
+        "---- assistant::coding::runtime::tests::stop_window_takes_background_child_even_during_status_poll stdout ----",
+        "    assistant::coding::runtime::tests::stop_window_takes_background_child_even_during_status_poll"
+      ]
+    },
+    "native287": {
+      "logSHA256": "971accf75f0af9853145c2b6d08cea4473e8b8fb175ed67c37861a7b62f3a6b3",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 367 filtered out; finished in 0.00s",
+      "failures": [],
+      "selected": [
+        "test assistant::coding::runtime::tests::stop_window_takes_background_child_even_during_status_poll ... ok",
+        "test model_gateway::wire_tests::revoke_while_receiving_body_closes_only_the_old_upload ... ok"
+      ]
+    },
+    "native288": {
+      "logSHA256": "db0ad30d83b995c15fa92ebf03c3c0ee83cfb1fcd92e3a198d71a43f84a5bbe4",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 368 filtered out; finished in 0.00s",
+      "failures": [],
+      "selected": [
+        "test assistant::coding::runtime::tests::dropping_stop_request_does_not_strand_running_task ... ok",
+        "test assistant::coding::runtime::tests::stop_window_takes_background_child_even_during_status_poll ... ok",
+        "test model_gateway::wire_tests::revoke_while_receiving_body_closes_only_the_old_upload ... ok"
+      ]
+    },
+    "sdk288": {
+      "logSHA256": "06bdd7f6fc578a40fff175c5262046728b344c8e477d4f0bf4052d98547855bd",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 368 filtered out; finished in 2.62s",
+      "failures": [],
+      "selected": [
+        "chat json and stream verified",
+        "responses json and stream verified",
+        "messages json and stream verified"
+      ]
+    },
+    "default288": {
+      "logSHA256": "2672a8286240f8bfa4e1880722bfc9a3995f9c5500af56ea7e5bc88427e27e6b",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 368 filtered out; finished in 0.02s",
+      "failures": [
+        "test assistant::coding::runtime::tests::background_process_spawns_captures_logs_and_kills ... FAILED",
+        "test assistant::coding::tests::shell_exec_runs_command_and_captures_output ... FAILED"
+      ],
+      "selected": [
+        "test assistant::coding::runtime::tests::dropping_stop_request_does_not_strand_running_task ... ok",
+        "test assistant::coding::runtime::tests::stop_window_takes_background_child_even_during_status_poll ... ok",
+        "test model_gateway::wire_tests::revoke_while_receiving_body_closes_only_the_old_upload ... ok"
+      ]
+    },
+    "trace289": {
+      "logSHA256": "261c9b5bc3f8191c74bb64943a206c34fd684ea8e767fce3dad1391e153644d6",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 368 filtered out; finished in 0.01s",
+      "failures": [
+        "test assistant::coding::runtime::tests::background_process_spawns_captures_logs_and_kills ... FAILED",
+        "test assistant::coding::tests::shell_exec_runs_command_and_captures_output ... FAILED"
+      ],
+      "selected": [
+        "test assistant::coding::runtime::tests::stop_window_takes_background_child_even_during_status_poll ... ok",
+        "test assistant::coding::runtime::tests::dropping_stop_request_does_not_strand_running_task ... ok",
+        "test model_gateway::wire_tests::revoke_while_receiving_body_closes_only_the_old_upload ... ok"
+      ]
+    }
+  },
+  "arguments": {
+    "native287": "-- --test-threads=2",
+    "native288": "-- --test-threads=2",
+    "sdk288": "model_gateway::process_tests::client_sdk_matrix -- --ignored --exact",
+    "coding284": "assistant::coding:: -- --test-threads=1",
+    "red283": "revoke_while_receiving_body",
+    "red286": "stop_window_takes_background_child"
+  },
+  "trace289": {
+    "exit": 101,
+    "observations": [
+      {
+        "command": "echo bg-hello",
+        "aliveMs": 6117,
+        "cpuMs": 1641
+      },
+      {
+        "command": "echo hello-tano-coding",
+        "aliveMs": 10001,
+        "cpuMs": 1703
+      }
+    ]
+  }
+}

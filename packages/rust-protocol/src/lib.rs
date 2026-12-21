@@ -47,6 +47,7 @@ pub fn is_workspace_data_path(path: &str) -> bool {
             | "plugins.tano.json"
             | "relations.tano-relations.json"
             | "rules/assistant.md"
+            | "rules/recommended-modules.json"
     ) || (relative.starts_with("objects/") && relative.ends_with(".tano.json"))
         || (relative.starts_with("conflicts/") && relative.ends_with(".json"))
         || relative

@@ -40,6 +40,36 @@ describe('tano.plans <-> periodic-notes bidirectional capability bridge', () => 
     localStorage.clear();
   });
 
+  it('stops all plan clocks at revocation before final teardown', async () => {
+    const pinia = configureWorkbench(createPinia(), { adapter: new DemoAdapter(), native: false, mobile: false });
+    piniaInstances.push(pinia);
+    setActivePinia(pinia);
+    const store = useWorkspaceStore(pinia);
+    await store.initialize();
+    vi.useFakeTimers();
+    const signal = new AbortController();
+    const schedule = vi.spyOn(globalThis, 'setInterval');
+    const cancel = vi.spyOn(globalThis, 'clearInterval');
+    const context = { pinia, store, native: false, mobile: false } as FactoryContributionContext;
+    const activate = plansContribution.activate!;
+    const dispose = activate(context, { signal: signal.signal, provide: vi.fn(), onDispose: vi.fn() } as unknown as Parameters<typeof activate>[1]);
+    try {
+      const reminders = vi.spyOn(usePlanStore(pinia), 'recordsFor');
+      const clocks = schedule.mock.results.map(row => row.value);
+      expect(clocks).toHaveLength(3);
+      signal.abort();
+      const cancelled = clocks.filter(clock => cancel.mock.calls.some(([id]) => id === clock));
+      expect(cancelled).toHaveLength(3);
+      for (const [run] of schedule.mock.calls) if (typeof run === 'function') run();
+      expect(reminders).not.toHaveBeenCalled();
+    } finally {
+      await dispose?.();
+      schedule.mockRestore();
+      cancel.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   async function setupPlansWithBridge(files: Record<string, string>) {
     const adapter = new DemoAdapter({ files });
     const pinia = configureWorkbench(createPinia(), { adapter, native: false, mobile: false });
@@ -133,6 +163,13 @@ describe('tano.plans <-> periodic-notes bidirectional capability bridge', () => 
     expect(periodicBridge.isAvailable()).toBe(false);
     const afterDisable = await periodicBridge.openDailyNote(new Date(2026, 11, 11));
     expect(afterDisable.opened).toBe(false);
+
+    enabled = true;
+    const before = invokeSpy.mock.calls.length;
+    await loader.unload('tano.plans');
+    expect.soft(periodicBridge.isAvailable()).toBe(false);
+    expect.soft((await periodicBridge.openDailyNote(new Date(2026, 11, 11))).opened).toBe(false);
+    expect(invokeSpy).toHaveBeenCalledTimes(before);
 
     detach();
     await loader.stop();

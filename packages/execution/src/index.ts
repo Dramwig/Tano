@@ -12,6 +12,7 @@ export {
 } from './proposal-bridge';
 export {
   createExecutionController,
+  ExecutionSubmissionRejected,
   type ExecutionBeforeSubmitDecision,
   type ExecutionController,
   type ExecutionControllerOptions,

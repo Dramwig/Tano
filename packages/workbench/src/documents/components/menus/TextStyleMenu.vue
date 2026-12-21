@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { useWindowContext } from '../../../windows/context';
+import { useWindowContext } from '../../../shells/workbench/windows/context';
 const { window, document } = useWindowContext();
 
 import { isNode } from '@tano.page/editor/dom-realm';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '../../../i18n/i18n';
-import { useFormattingShortcuts } from '../../../shell/navigation/use-formatting-shortcuts';
+import { useFormattingShortcuts } from '../../../shells/workbench/navigation/use-formatting-shortcuts';
 const formattingShortcuts = useFormattingShortcuts();
 import { nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import {
@@ -20,7 +20,7 @@ import {
   Sigma,
   Palette,
 } from 'lucide-vue-next';
-import { announceToolbarMenuOpen, isAnotherToolbarMenu, toolbarMenuOpenEvent } from '../../../shell/layout/toolbar-menu';
+import { announceToolbarMenuOpen, isAnotherToolbarMenu, toolbarMenuOpenEvent } from '../../../shells/workbench/layout/toolbar-menu';
 
 const props = defineProps<{
   disabled?: boolean;

@@ -156,7 +156,7 @@ export interface WorkbenchAssistantExtension {
   }): readonly WorkbenchAssistantCapabilityNote[];
 }
 export interface WorkbenchExtensions {
-  commands?: import('./shell/navigation/command-palette').WorkbenchCommand[];
+  commands?: import('./shells/workbench/navigation/command-palette').WorkbenchCommand[];
   editing: EditingSession;
   /** Per-document persistence state, supplied by hosts that synchronize content. */
   documentStatus?(id: string): DocumentSyncStatus | undefined;

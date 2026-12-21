@@ -4,8 +4,8 @@ import type { Pinia } from 'pinia';
 import { t } from '../../i18n/i18n';
 import { mobile } from '../../platform/platform';
 import { native } from '../../platform/platform';
-import type { WorkbenchCommand } from '../navigation/command-palette';
-import type { WorkbenchCommandsDeps } from '../navigation/use-workbench-commands';
+import type { WorkbenchCommand } from '../../shells/workbench/navigation/command-palette';
+import type { WorkbenchCommandsDeps } from '../../shells/workbench/navigation/use-workbench-commands';
 import type { WorkbenchContributionRegistry } from './registry';
 
 export function createShellCommands(

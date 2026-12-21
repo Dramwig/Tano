@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
-import { createNativePluginConnections, createNativePluginServices } from './native';
+import { createNativePluginConnections, createNativePluginServices } from '../distro-api/plugin-host';
 import { parsePluginPackage } from '@tano.page/protocol';
 import { PluginPackageCache } from './catalog/packages';
 import { PluginExecutionHost, type PluginNativeContext } from './host';

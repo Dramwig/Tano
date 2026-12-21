@@ -1,0 +1,245 @@
+{
+  "platform": "Windows x64，临时目录、本机回环 SSH/SFTP、测试凭据，未使用真实远程账号",
+  "runs": [
+    {
+      "name": "ssh107",
+      "command": "$env:CARGO_TARGET_DIR=(Resolve-Path apps/client/src-tauri/target).Path; cargo test --release --locked --offline --features tauri/custom-protocol --manifest-path crates/tano-native/Cargo.toml --lib ssh::",
+      "logSha256": "c786aea99cb44fa97c360de846e6e4d05d4ddea268a0cd46633b15ebcda57fdf",
+      "passed": 20,
+      "failed": 0,
+      "ignored": 0,
+      "targeted": [
+        "ssh::challenges::tests::failed_or_dropped_prompt_returns_capacity_and_rechecks_response",
+        "ssh::tests::late_loopback_handshake_cannot_prompt_after_retirement"
+      ]
+    },
+    {
+      "name": "ssh108",
+      "command": "$env:CARGO_TARGET_DIR=(Resolve-Path apps/client/src-tauri/target).Path; cargo test --release --locked --offline --features tauri/custom-protocol --manifest-path crates/tano-native/Cargo.toml --lib ssh::",
+      "logSha256": "a2c15532947f7a32d3edc13b823a567ba8def7688b0a5a0d0e260ccac16d728a",
+      "passed": 23,
+      "failed": 0,
+      "ignored": 0,
+      "targeted": [
+        "ssh::session::tests::late_event_and_losing_open_cannot_match_replacement_even_for_same_uri",
+        "ssh::challenges::tests::failed_or_dropped_prompt_returns_capacity_and_rechecks_response",
+        "ssh::tests::late_status_does_not_overwrite_a_replacement_connection",
+        "ssh::session::tests::same_uri_reconnect_keeps_os_lock_until_last_session_drops",
+        "ssh::tests::late_loopback_handshake_cannot_prompt_after_retirement"
+      ]
+    },
+    {
+      "name": "ssh109",
+      "command": "$env:CARGO_TARGET_DIR=(Resolve-Path apps/client/src-tauri/target).Path; cargo test --release --locked --offline --features tauri/custom-protocol --manifest-path crates/tano-native/Cargo.toml --lib ssh::",
+      "logSha256": "d12cc44f68c7168c849c14c97094fd6f395d50c801c4751995a60db6f78a4fb8",
+      "passed": 24,
+      "failed": 0,
+      "ignored": 0,
+      "targeted": [
+        "ssh::operations::tests::disconnect_cancels_running_and_queued_handshakes_without_affecting_other_hosts",
+        "ssh::challenges::tests::failed_or_dropped_prompt_returns_capacity_and_rechecks_response",
+        "ssh::session::tests::late_event_and_losing_open_cannot_match_replacement_even_for_same_uri",
+        "ssh::tests::late_status_does_not_overwrite_a_replacement_connection",
+        "ssh::session::tests::same_uri_reconnect_keeps_os_lock_until_last_session_drops",
+        "ssh::tests::late_loopback_handshake_cannot_prompt_after_retirement"
+      ]
+    },
+    {
+      "name": "native110",
+      "command": "npm run test:native",
+      "logSha256": "a55d44bab9843ec4a4613c047893d9d1c61d8599c6734ed883746256e6658173",
+      "passed": 306,
+      "failed": 0,
+      "ignored": 11,
+      "targeted": [
+        "activation::tests::rejects_unlinked_ambiguous_or_unapproved_groups",
+        "ssh::challenges::tests::disconnect_drops_prompt_before_next_handshake_enters",
+        "ssh::challenges::tests::failed_or_dropped_prompt_returns_capacity_and_rechecks_response",
+        "ssh::operations::tests::disconnect_cancels_running_and_queued_handshakes_without_affecting_other_hosts",
+        "ssh::session::tests::late_event_and_losing_open_cannot_match_replacement_even_for_same_uri",
+        "ssh::session::tests::pending_remote_open_rejects_empty_after_intervening_local_session",
+        "ssh::tests::late_status_does_not_overwrite_a_replacement_connection",
+        "ssh::session::tests::pending_remote_open_rejects_same_local_workspace_reopened",
+        "ssh::session::tests::same_uri_reconnect_keeps_os_lock_until_last_session_drops",
+        "ssh::tests::late_loopback_handshake_cannot_prompt_after_retirement"
+      ]
+    },
+    {
+      "name": "ipc110",
+      "command": "cargo test --release --offline --locked --features tauri/custom-protocol,dev-execution,dev-readonly --manifest-path apps/client/src-tauri/Cargo.toml --test activation_smoke desktop_activation_and_revocation -- --ignored --nocapture",
+      "logSha256": "44443de8600bcd467c29db96584acc742924e6106e08f83d47d2b39375727a94",
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0,
+      "targeted": []
+    },
+    {
+      "name": "native111",
+      "command": "npm run test:native",
+      "logSha256": "11498fdae9a075857cfcb9ef971fd8724edf0675d0dcc0c924fb2871b3b998bf",
+      "passed": 306,
+      "failed": 0,
+      "ignored": 11,
+      "targeted": [
+        "activation::tests::rejects_unlinked_ambiguous_or_unapproved_groups",
+        "ssh::challenges::tests::failed_or_dropped_prompt_returns_capacity_and_rechecks_response",
+        "ssh::challenges::tests::disconnect_drops_prompt_before_next_handshake_enters",
+        "ssh::operations::tests::disconnect_cancels_running_and_queued_handshakes_without_affecting_other_hosts",
+        "ssh::session::tests::late_event_and_losing_open_cannot_match_replacement_even_for_same_uri",
+        "ssh::session::tests::pending_remote_open_rejects_same_local_workspace_reopened",
+        "ssh::session::tests::pending_remote_open_rejects_empty_after_intervening_local_session",
+        "ssh::session::tests::same_uri_reconnect_keeps_os_lock_until_last_session_drops",
+        "ssh::tests::late_status_does_not_overwrite_a_replacement_connection",
+        "ssh::tests::late_loopback_handshake_cannot_prompt_after_retirement"
+      ]
+    },
+    {
+      "name": "ipc111",
+      "command": "cargo test --release --offline --locked --features tauri/custom-protocol,dev-execution,dev-readonly --manifest-path apps/client/src-tauri/Cargo.toml --test activation_smoke desktop_activation_and_revocation -- --ignored --nocapture",
+      "logSha256": "3ce5756577a6e7415064c0ec04a417226de290ac5ab277dd8d69ed439f94af2a",
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0,
+      "targeted": []
+    }
+  ],
+  "ipc110": {
+    "leases": 16,
+    "retired": 197,
+    "disabled": 9,
+    "crossGroup": 2955,
+    "replaced": 188,
+    "previous": 15,
+    "product": 227,
+    "independent": [
+      "host_capabilities",
+      "runtime_platform",
+      "tab_drag_release",
+      "open_external_url",
+      "document_print_printers",
+      "document_print_preview",
+      "document_print_submit",
+      "main_webview_heartbeat",
+      "open_devtools",
+      "window_list_descriptors",
+      "window_capture_snapshot",
+      "window_set_minimize_to_tray",
+      "window_hide_to_tray",
+      "host_claim_activation",
+      "host_release_activation",
+      "host_renew_activation",
+      "host_profile_store",
+      "models_authorize",
+      "models_forget",
+      "models_cancel",
+      "models_complete",
+      "readonly_configured",
+      "readonly_authorize",
+      "readonly_request",
+      "readonly_revoke"
+    ],
+    "productOnly": [
+      "startup_ready",
+      "shell_take_workspace",
+      "standalone_read",
+      "standalone_write",
+      "standalone_copy"
+    ],
+    "owners": {
+      "tano.execution": 6,
+      "tano.models": 4,
+      "tano.updates": 4,
+      "tano.workspace": 36,
+      "tano.plugins": 10,
+      "tano.import": 6,
+      "tano.ssh": 20,
+      "tano.git": 2,
+      "tano.plans": 14,
+      "tano.terminal": 5,
+      "tano.browser": 7,
+      "tano.agent-harness": 32,
+      "tano.models-extensions": 12,
+      "tano.mail": 25,
+      "tano.agent-gateway": 5,
+      "tano.model-gateway": 9
+    }
+  },
+  "ipc111": {
+    "leases": 16,
+    "retired": 197,
+    "disabled": 9,
+    "crossGroup": 2955,
+    "replaced": 188,
+    "previous": 15,
+    "product": 227,
+    "independent": [
+      "host_capabilities",
+      "runtime_platform",
+      "tab_drag_release",
+      "open_external_url",
+      "document_print_printers",
+      "document_print_preview",
+      "document_print_submit",
+      "main_webview_heartbeat",
+      "open_devtools",
+      "window_list_descriptors",
+      "window_capture_snapshot",
+      "window_set_minimize_to_tray",
+      "window_hide_to_tray",
+      "host_claim_activation",
+      "host_release_activation",
+      "host_renew_activation",
+      "host_profile_store",
+      "models_authorize",
+      "models_forget",
+      "models_cancel",
+      "models_complete",
+      "readonly_configured",
+      "readonly_authorize",
+      "readonly_request",
+      "readonly_revoke"
+    ],
+    "productOnly": [
+      "startup_ready",
+      "shell_take_workspace",
+      "standalone_read",
+      "standalone_write",
+      "standalone_copy"
+    ],
+    "owners": {
+      "tano.execution": 6,
+      "tano.models": 4,
+      "tano.updates": 4,
+      "tano.workspace": 36,
+      "tano.plugins": 10,
+      "tano.import": 6,
+      "tano.ssh": 20,
+      "tano.git": 2,
+      "tano.plans": 14,
+      "tano.terminal": 5,
+      "tano.browser": 7,
+      "tano.agent-harness": 32,
+      "tano.models-extensions": 12,
+      "tano.mail": 25,
+      "tano.agent-gateway": 5,
+      "tano.model-gateway": 9
+    }
+  },
+  "sourceSnapshot": "2dc32ba5186cb1c7026d66d4e363e12b22fa82b2a602d9e43e16221f50590a06",
+  "scope": "前三轮为修复过程的重叠样本。第 110 轮编译时仍有变更。第 111 轮最终原生回归含默认配置，另显式运行原生桌面分发测试。连接交接和同路径重开未以真实远端存量会话进行端到端升级。",
+  "check": {
+    "command": "npm run check",
+    "exitCode": 0,
+    "logSha256": "0346b8f7b4af370da24095c9ea5187859f9bf223fb1a7cc497a933e227153470",
+    "filesPassed": 617,
+    "testsPassed": 4677,
+    "skipped": 1,
+    "docs": 172,
+    "directories": 366,
+    "l2": [
+      0,
+      0,
+      0
+    ]
+  }
+}

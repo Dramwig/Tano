@@ -1,5 +1,5 @@
 import { t } from '@tano.page/workbench/i18n/i18n';
-import { localDayKey } from '../plans/calendar';
+import { localDayKey } from '@tano.page/protocol/assistant-tasks';
 import { builtinTemplates, renderTemplate, renderTemplateTable, templateFiles, templateShape, templateVariables } from './workspace-templates';
 import type { DocumentTemplate } from './workspace-templates';
 import { pathKey } from '@tano.page/protocol';

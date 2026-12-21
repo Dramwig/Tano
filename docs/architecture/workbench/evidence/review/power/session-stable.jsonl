@@ -1,0 +1,15 @@
+{"builds":["6ed145e6dec1a6b156ef77ba261795a64fbb83fda53ae021b2192bf2aeeb7fb1","ee8d2a9d21d2564f89d19eaf655d62d2d95d39bf1185ed8482c144e25af620aa"]}
+{"locale":"en-us","reviewed":false,"lateEdit":"preserved","head":"d561f7053e507f134d8dbc24fdef78e3c5b0169c974b2818f893fced295382d3"}
+{"locale":"en-us","reviewed":true,"lateEdit":"preserved","head":"d561f7053e507f134d8dbc24fdef78e3c5b0169c974b2818f893fced295382d3"}
+{"locale":"en-us","boundary":"staged","rendererCrash":true,"head":"8ff6d7d2baba916dfe86bdde6e4c5abdb91e7bf576365882fae118206e338c89","expected":{"workspace":"demo-en-us","file":"5b5ac9"}}
+{"locale":"en-us","boundary":"published","rendererCrash":true,"head":"8ff6d7d2baba916dfe86bdde6e4c5abdb91e7bf576365882fae118206e338c89","expected":{"workspace":"demo-en-us","file":"5b5ac9"}}
+{"locale":"en-us","conflict":"reported","head":"8ff6d7d2baba916dfe86bdde6e4c5abdb91e7bf576365882fae118206e338c89"}
+{"locale":"en-us","phase":"migrated","expected":{"workspace":"demo-en-us","file":"5b5ac9"},"actual":{"workspace":"demo-en-us","file":"5b5ac9"}}
+{"locale":"en-us","phase":"restarted","expected":{"workspace":"demo-en-us","file":"5b5ac9"},"actual":{"workspace":"demo-en-us","file":"5b5ac9"}}
+{"locale":"zh-cn","reviewed":false,"lateEdit":"preserved","head":"d561f7053e507f134d8dbc24fdef78e3c5b0169c974b2818f893fced295382d3"}
+{"locale":"zh-cn","reviewed":true,"lateEdit":"preserved","head":"d561f7053e507f134d8dbc24fdef78e3c5b0169c974b2818f893fced295382d3"}
+{"locale":"zh-cn","boundary":"staged","rendererCrash":true,"head":"8ff6d7d2baba916dfe86bdde6e4c5abdb91e7bf576365882fae118206e338c89","expected":{"workspace":"demo-zh-cn","file":"3e0bc0"}}
+{"locale":"zh-cn","boundary":"published","rendererCrash":true,"head":"8ff6d7d2baba916dfe86bdde6e4c5abdb91e7bf576365882fae118206e338c89","expected":{"workspace":"demo-zh-cn","file":"3e0bc0"}}
+{"locale":"zh-cn","conflict":"reported","head":"8ff6d7d2baba916dfe86bdde6e4c5abdb91e7bf576365882fae118206e338c89"}
+{"locale":"zh-cn","phase":"migrated","expected":{"workspace":"demo-zh-cn","file":"3e0bc0"},"actual":{"workspace":"demo-zh-cn","file":"3e0bc0"}}
+{"locale":"zh-cn","phase":"restarted","expected":{"workspace":"demo-zh-cn","file":"3e0bc0"},"actual":{"workspace":"demo-zh-cn","file":"3e0bc0"}}

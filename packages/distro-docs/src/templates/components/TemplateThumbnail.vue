@@ -6,7 +6,7 @@ import { parseDataTable, resolveWorkspaceReference } from '@tano.page/protocol';
 import type { DocumentTemplate } from '../workspace-templates';
 import { templateFiles, templateShape } from '../workspace-templates';
 import { previewTableContent, templateInfo, templatePreview } from '../template-catalog';
-import { templateStarterBody } from '../../documents/document-starters';
+import { templateStarterBody } from '../document-starters';
 import { appearanceText } from '@tano.page/workspace/documents/document-appearance';
 import TemplateCover from './TemplateCover.vue';
 import WorkspaceIcon from '@tano.page/workspace/workspace/components/WorkspaceIcon.vue';

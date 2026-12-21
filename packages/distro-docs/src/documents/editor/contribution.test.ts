@@ -58,7 +58,7 @@ describe('markdownEditorContribution lifecycle', () => {
     expect(registry.get('fileHandlers', 'editor.markdown')).toBeUndefined();
     expect(registry.get('regions', 'document-inspector')).toBeUndefined();
     expect(registry.get('regions', 'editor-tools')).toBeUndefined();
-    expect(registry.get('viewToolbarItems', 'source-mode')).toBeUndefined();
+    expect(registry.get('viewActionItems', 'source-mode')).toBeUndefined();
     expect(registry.get('viewStatusItems', 'document-status')).toBeUndefined();
     expect(registry.get('viewActionItems', 'document-actions')).toBeUndefined();
     expect(registry.get('uiTreeProviders', 'document-outline')).toBeUndefined();
@@ -69,8 +69,8 @@ describe('markdownEditorContribution lifecycle', () => {
     expect(registry.get('fileHandlers', 'editor.markdown')).toBeDefined();
     expect(registry.get('regions', 'document-inspector')).toBeDefined();
     expect(registry.get('regions', 'editor-tools')).toBeDefined();
-    expect(registry.get('viewToolbarItems', 'markdown-reveal')).toBeDefined();
-    expect(registry.get('viewToolbarItems', 'source-mode')).toBeDefined();
+    expect(registry.get('viewActionItems', 'markdown-reveal')).toBeDefined();
+    expect(registry.get('viewActionItems', 'source-mode')).toBeDefined();
     expect(registry.get('viewStatusItems', 'document-status')).toBeDefined();
     expect(registry.get('viewActionItems', 'document-actions')).toBeDefined();
     expect(registry.get('uiTreeProviders', 'document-outline')).toBeDefined();

@@ -97,7 +97,7 @@ async function setupPlugin(
     rule: { manifest, mode: 'recommended', integrity, settings: {} },
   };
   host.sync(sampleWorkspace, [installed]);
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await vi.waitFor(() => expect(onMessage).toBeTypeOf('function'));
   let callId = 0;
   const rpc = async (method: string, params: Record<string, unknown> = {}) => {
     const id = ++callId;

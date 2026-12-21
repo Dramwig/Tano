@@ -1,0 +1,50 @@
+{
+  "source": "37a2f2be9c356ca59eeb4829522a76548adaa9d4207699b237ed4c44f4e9c5e8",
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "test": "assistant::inbox::tests::inbox_fences_interrupted_runner_across_sqlite_reopen",
+  "command": "cargo test --release --locked --features tauri/custom-protocol --manifest-path crates/tano-native/Cargo.toml --lib inbox_fences_interrupted_runner -- --ignored --nocapture",
+  "platform": "Windows x64",
+  "scope": "Production queue and parser; native SQLite load/save; child Node process killed after commit before CAS response; parent and OS remain alive. No WebView2 IPC or external model calls.",
+  "observations": [
+    {
+      "revision": 3,
+      "phase": "reserved",
+      "outcome": "first child killed, expired reservation recovered with new token"
+    },
+    {
+      "revision": 5,
+      "phase": "started",
+      "outcome": "old token rejected, second child killed after begin commit"
+    },
+    {
+      "revision": 6,
+      "status": "uncertain",
+      "outcome": "third child denied automatic retry"
+    }
+  ],
+  "logs": {
+    "before189": "dec9eef9cb12748c61d87d748259887c7c0ab7796c1fc5568f59b2826a483060",
+    "after189": "ffec77abf294c4735b00c65d5f8565cca8e0a97df2cd36d08fefe8c551eb174d",
+    "all189": "7429eaab4cd602ef81b84497629a84f8e396ff533e3f5c4f00064d80dd69528d",
+    "types189": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "native189": "8aa6362b357af94be5f5d3230c2059f00c32780a362ea67878f3778fad563369",
+    "before190": "cb31a1cdd897392ee19856f9f5016e473fb59a5d6c6c634f5f3a3667154d99e2",
+    "queue190": "c0fd3a9c2d7f40b4dde93911debf4fac05286ffb64f3000ca9faa977240b1776",
+    "native190": "7c18da832f17ac62de17ab193c0d7ee39187f38b0b31e8a9ad5b6690612496ac",
+    "check190": "d752688f83ed7b3580111ed74d3cebc744289c4fde76a4c1a7446ddeb18408fd",
+    "rust190": "34a2f53999fcf574938be90a3ff40d2e63489460daf4120edd3e51fa6e56df7f"
+  },
+  "regression": {
+    "npm run check": {
+      "exit": 0,
+      "files": 623,
+      "passed": 4748,
+      "skipped": 1
+    },
+    "npm run test:native": {
+      "exit": 0,
+      "passed": 311,
+      "ignored": 12
+    }
+  }
+}

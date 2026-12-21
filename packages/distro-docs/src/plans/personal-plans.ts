@@ -2,7 +2,7 @@ import { nativeInvoke as invoke } from '@tano.page/workbench/platform/native-bri
 import { newShortId, parseObject, validateObjectProperties } from '@tano.page/protocol';
 import type { BatchReadItem, FileSnapshot, Workspace, WriteResult } from '@tano.page/protocol';
 import { sha256 } from '@tano.page/workspace/workspace/adapter';
-import type { ObjectRecord, ObjectStorage } from '../objects/workspace-objects';
+import type { ObjectRecord, ObjectStorage } from '@tano.page/protocol';
 import { t } from '@tano.page/workbench/i18n/i18n';
 
 export const PERSONAL_PLANS_KEY = 'tano.personal-plans.v1';
@@ -41,6 +41,7 @@ interface PersonalData {
 
 /** Separate from demo/workspace storage. Read fresh inside every write lock. */
 export class BrowserPersonalPlans implements ObjectStorage {
+  constructor(private readonly signal?: AbortSignal) {}
   private load(): PersonalData {
     const text = localStorage.getItem(PERSONAL_PLANS_KEY);
     if (!text) return { version: 1, id: 'browser-personal', files: {}, reserved: [] };
@@ -69,7 +70,11 @@ export class BrowserPersonalPlans implements ObjectStorage {
   private async mutate<T>(operation: () => Promise<T> | T): Promise<T> {
     if (!navigator.locks)
       throw new Error('此浏览器不支持安全保存个人计划，请使用支持 Web Locks 的浏览器');
-    return navigator.locks.request(PERSONAL_PLANS_KEY, operation);
+    if (!this.signal) return navigator.locks.request(PERSONAL_PLANS_KEY, operation);
+    return navigator.locks.request(PERSONAL_PLANS_KEY, { signal: this.signal }, () => {
+      this.signal?.throwIfAborted();
+      return operation();
+    });
   }
   async refresh(): Promise<Workspace> {
     const data = this.load();
@@ -124,6 +129,7 @@ export class BrowserPersonalPlans implements ObjectStorage {
       ]);
       const id = newShortId(used);
       data.reserved = [...used, id];
+      this.signal?.throwIfAborted();
       localStorage.setItem(PERSONAL_PLANS_KEY, JSON.stringify(data));
       return id;
     });
@@ -135,6 +141,7 @@ export class BrowserPersonalPlans implements ObjectStorage {
       const data = this.load();
       if (data.files[path]) throw new Error('个人事项已存在');
       data.files[path] = { content, modified: Date.now() };
+      this.signal?.throwIfAborted();
       localStorage.setItem(PERSONAL_PLANS_KEY, JSON.stringify(data));
     });
   }
@@ -149,6 +156,7 @@ export class BrowserPersonalPlans implements ObjectStorage {
       if (snapshot.hash !== expectedHash) return { status: 'conflict', snapshot };
       const saved = { content, modified: Date.now() };
       data.files[path] = saved;
+      this.signal?.throwIfAborted();
       localStorage.setItem(PERSONAL_PLANS_KEY, JSON.stringify(data));
       return { status: 'saved', snapshot: { ...saved, hash: await sha256(content) } };
     });
@@ -156,13 +164,14 @@ export class BrowserPersonalPlans implements ObjectStorage {
 }
 
 export class NativePersonalPlans implements ObjectStorage {
-  refresh = () => invoke<Workspace>('personal_plans_list');
-  reserveObjectId = (occupied: string[]) => invoke<string>('personal_plans_reserve', { occupied });
-  read = (path: string) => invoke<FileSnapshot>('personal_plans_read', { path });
+  constructor(private readonly call = invoke) {}
+  refresh = () => this.call<Workspace>('personal_plans_list');
+  reserveObjectId = (occupied: string[]) => this.call<string>('personal_plans_reserve', { occupied });
+  read = (path: string) => this.call<FileSnapshot>('personal_plans_read', { path });
   readBatch = (paths: string[]) =>
-    invoke<Record<string, BatchReadItem>>('personal_plans_read_batch', { paths });
+    this.call<Record<string, BatchReadItem>>('personal_plans_read_batch', { paths });
   create = (path: string, content: string) =>
-    invoke<void>('personal_plans_create', { path, content });
+    this.call<void>('personal_plans_create', { path, content });
   write = (path: string, content: string, expectedHash: string) =>
-    invoke<WriteResult>('personal_plans_write', { path, content, expectedHash });
+    this.call<WriteResult>('personal_plans_write', { path, content, expectedHash });
 }

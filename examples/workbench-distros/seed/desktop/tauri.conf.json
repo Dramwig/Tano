@@ -1,0 +1,30 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Tano Seed Review",
+  "version": "0.0.0",
+  "identifier": "app.tano.seed.review",
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "requireSignedVersion": true
+    }
+  },
+  "build": {
+    "frontendDist": "../../../../artifacts/adr5-seed-review/web"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "dangerousDisableAssetCspModification": [
+        "style-src"
+      ],
+      "csp": "default-src 'self'; script-src 'self' 'sha256-8uwCEjktGw3SUIGoQYbNNVXl/pwk+fiVdOEI9G0PxIg=' 'sha256-wtE8Dds/kP88bVOgeS39++BL74UubvyPojYKMQHNPsQ=' 'sha256-P5ZdN4WrfG4W8bRc6EVq4b3kO6ADXLEDtdOYQg0IEzE=' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' tano-asset: http://tano-asset.localhost https: data: blob:; connect-src ipc: http://ipc.localhost; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-src 'self' blob:"
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": [
+      "../../../../apps/client/src-tauri/icons/icon.ico"
+    ]
+  }
+}

@@ -39,3 +39,29 @@ it('shares a reserved identity across concurrent scans and isolates unavailable 
   expect((await adapter.refresh()).files.some(file => file.path === path)).toBe(false);
   expect(inbox.bindings.find(binding => binding.connectionId === 'working')?.enabled).toBe(false);
 });
+
+it.each(['connections', 'load', 'retry'])('preserves bindings after cancellation during %s', async stage => {
+  const adapter = new DemoAdapter();
+  const { id } = await adapter.open();
+  const current = emptyAgentInbox(id);
+  current.bindings.push({ personId: 'a00001', connectionId: 'original', model: 'test', enabled: true });
+  const controller = new AbortController();
+  const load = vi.fn(async () => {
+    if (stage === 'load') controller.abort();
+    return structuredClone(current);
+  });
+  const compareExchange = vi.fn(async () => {
+    controller.abort();
+    return false;
+  });
+  const connections = async () => {
+    if (stage === 'connections') controller.abort();
+    return [];
+  };
+  await expect(ensureAgentIdentities(id, adapter, {
+    inbox: { load, compareExchange }, connections, models: vi.fn(),
+  }, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+  expect(load).toHaveBeenCalledTimes(stage === 'connections' ? 0 : 1);
+  expect(compareExchange).toHaveBeenCalledTimes(stage === 'retry' ? 1 : 0);
+  expect(current.bindings[0].enabled).toBe(true);
+});

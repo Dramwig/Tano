@@ -6,6 +6,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { createFactoryModulesController, createTanoWorkbenchModule } from '@tano.page/workbench/kernel-host';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
+import * as native from '@tano.page/workbench/platform/native-bridge';
 import {
   createWorkbenchContributionRegistry,
   shellContribution,
@@ -92,6 +93,32 @@ afterEach(() => {
 });
 
 describe('M4 distribution manifest & scoped least-privilege capabilities', () => {
+  it('boots the Agent gateway independently and withdraws its listener on unload', async () => {
+    const entry = tanoWorkbenchDistroManifest.modules.find(item => item.id === 'tano.agent-gateway')!;
+    expect(entry).toMatchObject({ domain: 'trusted', origin: 'factory', platforms: ['desktop'], provides: ['agent.gateway'] });
+    const unlisten = vi.fn();
+    const release = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(native, 'isNativeRuntime').mockReturnValue(true);
+    vi.spyOn(native, 'nativeListen').mockResolvedValue(unlisten);
+    vi.spyOn(native, 'claimNativeActivation').mockReturnValue({
+      ready: Promise.resolve(), invoke: vi.fn(), release,
+    });
+    const manifest = { ...tanoWorkbenchDistroManifest, modules: [entry] };
+    const { loader, store, onError, kernel } = await bootWithManifest(manifest, { native: true });
+    try {
+      expect(onError).not.toHaveBeenCalled();
+      expect(kernel.inspect().modules.filter(item => item.state === 'active').map(item => item.manifest.id))
+        .toEqual(['tano.workbench', 'tano.agent-gateway']);
+      expect(native.claimNativeActivation).toHaveBeenCalledWith('tano.agent-gateway', expect.any(Function));
+      await loader.unload('tano.agent-gateway');
+      expect(unlisten).toHaveBeenCalledOnce();
+      expect(release).toHaveBeenCalledOnce();
+    } finally {
+      await loader.stop();
+      store.dispose();
+    }
+  });
+
   it('boots the minimal distro (shell + editor only) without dynamically importing any other business module', async () => {
     const spyLoaders: Record<string, () => Promise<never>> = {};
     for (const id of Object.keys(tanoFactoryModuleLoaders)) {
@@ -333,11 +360,13 @@ describe('deferred factory activation', () => {
   it('activates restored tabs, including inactive panes, without a click', async () => {
     const { loader, registry, store } = await bootWithManifest(manifest);
     try {
-      expect(registry.resolveFileHandler({ tabId: 'directory:/' })?.id).toBe('folder-home');
+      // This reduced image has no sandbox or collection provider. No trusted
+      // directory policy may silently replace the missing module.
+      expect(registry.resolveFileHandler({ tabId: 'directory:/' })).toBeUndefined();
       await store.openDirectory('', { newTab: true });
       await store.openGraphTab({ newTab: true });
       await vi.waitFor(() => expect(loader.list().filter(item => item.active).map(item => item.id))
-        .toEqual(['tano.workspace', 'tano.graph', 'tano.folder-home']));
+        .toEqual(['tano.workspace', 'tano.graph']));
     } finally {
       await loader.stop();
       store.dispose();

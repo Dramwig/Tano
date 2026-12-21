@@ -1,0 +1,90 @@
+{
+  "utc": "2026-12-20T12:33:05.602324+00:00",
+  "source": "66546c2511facc5da7279c774a0e1f2b9c325a0d1c7969babcf3075e8fe7f8e7",
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "scope": "Read-only state inspection and launch of two local profiles. No approvals, inference, inbox access or live study.",
+  "runs": {
+    "types311": {
+      "command": "npm run typecheck -w @tano/client",
+      "exit": 0,
+      "sha256": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90"
+    },
+    "seed311": {
+      "command": "npx vitest run --maxWorkers=2 packages/workbench/src/seed",
+      "exit": 1,
+      "sha256": "0cab26be732bbc300be61c10b34d0829b84bb505d883fdf94806a16716cbc544"
+    },
+    "seed312": {
+      "command": "npx vitest run --maxWorkers=2 packages/workbench/src/seed",
+      "exit": 0,
+      "sha256": "dfb945c189f1c12f8eb2333cc10b9db1e869ad3404ba0aa1f1981fd96a007c5a"
+    },
+    "build312": {
+      "command": "node scripts/bench/seed/build-review.mjs --snapshot",
+      "exit": 0,
+      "sha256": "4b70e0ac1a057a92d49a4a91fd458b08927b2950e14519a4d4cbc0c4fb56a7fc"
+    },
+    "verify312": {
+      "command": "node scripts/smoke/seed-review.mjs --snapshot=review-1yXwuO --agent",
+      "exit": 0,
+      "sha256": "1817e173b871a163fc5080240fee0ab0cdd23e227214bd9552ffd2ffbf808138"
+    }
+  },
+  "offline": [
+    {
+      "browser": "Chromium",
+      "entry": "/assets/index-YaF4d4Sx.js",
+      "cancelled": true,
+      "upstream": 0,
+      "steps": 5
+    },
+    {
+      "webviewOffline": true,
+      "entry": "/assets/index-YaF4d4Sx.js",
+      "agent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "privateTransport": false,
+      "authorized": false,
+      "receipts": 0
+    }
+  ],
+  "tests": {
+    "seed311": "106 passed, 1 failed due to a noncanonical fixture URL",
+    "seed312": "108 passed, 13 files"
+  },
+  "prior": {
+    "snapshot": "review-AeOTQC",
+    "displayedAuthorized": true,
+    "lastTurnStartedAt": 1797697338852,
+    "elapsedMs": 34449,
+    "lastBudgetSequence": 15,
+    "nativeTTLSeconds": 1800,
+    "note": "Last metered request over 19 hours old. No call was sent to test the stale token."
+  },
+  "binary": "0cc221e1a0494c76b94d3a58462409bafb7a3f373642f931fc38da56018ab4c1",
+  "profiles": [
+    {
+      "mode": "agent",
+      "plan": "flash-v2-plan.json",
+      "sha256": "919546cec2d1a22f9f4ab3394dc916648f140b93435a497d2c4a25f7d86d6ec2",
+      "ready": true,
+      "authorized": false,
+      "agent": "1.4.1",
+      "privateTransport": false,
+      "activeModules": 5,
+      "lastDecision": "awaiting-approval",
+      "committed": false
+    },
+    {
+      "mode": "mail",
+      "plan": "flash-plan.json",
+      "sha256": "1a9bf1014795eb17e6ae26830aa9af832551c16e6ed11dd9d0c4aa094a969682",
+      "ready": true,
+      "authorized": false,
+      "agent": "1.4.1",
+      "privateTransport": true,
+      "activeModules": 5,
+      "lastDecision": "failed",
+      "committed": false
+    }
+  ]
+}

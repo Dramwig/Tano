@@ -1,0 +1,53 @@
+{
+  "mode": "synthetic-private-channel",
+  "positive": {
+    "digest": "5882ab66e2f124b0b2385e49b932928917f9938b119d132986ad299e8088d336",
+    "total": 8,
+    "passed": 8,
+    "ms": 2243,
+    "ok": true
+  },
+  "fixed": {
+    "digest": "f753377cc210b374cd0c76e4a302a1527a6dcf27a80ce050049773f671dd83a9",
+    "phase": "variable replay",
+    "issue": "label mismatch",
+    "node": "body",
+    "total": 8,
+    "passed": 7,
+    "ms": 5232,
+    "ok": false
+  },
+  "forged": {
+    "digest": "c06f6c6274bbc3f24860435d6a47272add7616189b567450eb8b42f304f67843",
+    "phase": "public replay",
+    "issue": "missing node",
+    "node": "list",
+    "total": 8,
+    "passed": 0,
+    "ms": 4028,
+    "ok": false
+  },
+  "wrongOrder": {
+    "digest": "e1de0ff9b896c898ddb112d64548b7baf4c264f61610cd3410178d385c062abf",
+    "phase": "public replay",
+    "issue": "request sequence",
+    "total": 8,
+    "passed": 4,
+    "ms": 1113,
+    "ok": false
+  },
+  "cacheChecks": [
+    "missing",
+    "changed",
+    "read failure",
+    "flags failure"
+  ],
+  "rejected": [
+    "app.data",
+    "workbench.views",
+    "workbench.autp",
+    "models.completion",
+    "kernel.modules"
+  ],
+  "saved": 0
+}

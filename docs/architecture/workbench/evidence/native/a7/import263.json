@@ -1,0 +1,123 @@
+{
+  "platform": "Windows Chromium",
+  "date": "2026-12-20",
+  "source": "834a68899d7856999db0065d80cd7d96df4ba44af650c9b643262d030c55d46d",
+  "commands": [
+    "node scripts/bench/composition/portable.mjs",
+    "npx vitest run packages/workbench/src/kernel-host/trust-surface packages/workbench/src/composition packages/distro-docs/src/kernel-host/factory/suites.test.ts",
+    "npm run typecheck -w @tano/client"
+  ],
+  "before": "The older file replaced the latest preview with old.choice after its delayed read completed.",
+  "diagnostic": "Waiting for the module center to disappear was invalid. The observed transaction committed, released locks, and fell back to the module center for an absent home.",
+  "logs": {
+    "portable260red": "291f8ed96de6560ef08a36f5a76329b6c2d2483cccb7f928c2d9563bfd393398",
+    "portable261b": "400e87885dd82b4c03f443671797b2873cea0b1b4bf78377f1ab109a3069d676",
+    "portable262-2": "c1b8fd51c6372944ca7d36c2b8d88f407fa5e1ae9e02cacb0ea929425ca1d001",
+    "portable262-3": "c1b8fd51c6372944ca7d36c2b8d88f407fa5e1ae9e02cacb0ea929425ca1d001",
+    "trace263": "66a5ec64f53254cf9445192dd73d53a76c3a39953f10a03690f95b3e62819c80",
+    "profiles260": "ccf84960f51a41e523b3b6d6b3fa75eb9479e9d656b06fae2becaab185f8fac9",
+    "type261": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "portable263-1": "4e9dd93ee43701b53c29ab4c6b62aacb6a947ea883ae850e4820eec5ac1fb7a1",
+    "portable263-2": "0705cd71ab930025dd4b5aed9e4ca431545991c4fb216be188e884589a7ac592",
+    "portable263-3": "0705cd71ab930025dd4b5aed9e4ca431545991c4fb216be188e884589a7ac592"
+  },
+  "runs": [
+    {
+      "contexts": 2,
+      "reloads": 2,
+      "downloads": 2,
+      "selection": {
+        "version": 1,
+        "distroId": "tano.document-workbench",
+        "suites": [
+          "tano.suite.model-gateway",
+          "future.suite"
+        ],
+        "modules": {
+          "tano.plans": false,
+          "future.enabled": true,
+          "future.disabled": false
+        },
+        "home": "view:future"
+      },
+      "outside": [],
+      "errors": []
+    },
+    {
+      "contexts": 2,
+      "reloads": 2,
+      "downloads": 2,
+      "selection": {
+        "version": 1,
+        "distroId": "tano.document-workbench",
+        "suites": [
+          "tano.suite.model-gateway",
+          "future.suite"
+        ],
+        "modules": {
+          "tano.plans": false,
+          "future.enabled": true,
+          "future.disabled": false
+        },
+        "home": "view:future"
+      },
+      "outside": [],
+      "errors": []
+    },
+    {
+      "contexts": 2,
+      "reloads": 2,
+      "downloads": 2,
+      "selection": {
+        "version": 1,
+        "distroId": "tano.document-workbench",
+        "suites": [
+          "tano.suite.model-gateway",
+          "future.suite"
+        ],
+        "modules": {
+          "tano.plans": false,
+          "future.enabled": true,
+          "future.disabled": false
+        },
+        "home": "view:future"
+      },
+      "outside": [],
+      "errors": []
+    }
+  ],
+  "scope": "Actual file selection, import and browser download in isolated app storage. The delay is injected only in the test. Shared writing/knowledge preview cancelled before activation. No module installation or external approval.",
+  "followUp264": {
+    "source": "f872757cc390ee5b9fedd8d38f8375cfe05e2e4ff22d384c143b719b5a42be19",
+    "run": {
+      "contexts": 2,
+      "reloads": 2,
+      "downloads": 2,
+      "selection": {
+        "version": 1,
+        "distroId": "tano.document-workbench",
+        "suites": [
+          "tano.suite.model-gateway",
+          "future.suite"
+        ],
+        "modules": {
+          "tano.plans": false,
+          "future.enabled": true,
+          "future.disabled": false
+        },
+        "home": "view:future"
+      },
+      "outside": [],
+      "errors": []
+    },
+    "logs": {
+      "portable264": "0705cd71ab930025dd4b5aed9e4ca431545991c4fb216be188e884589a7ac592",
+      "type264": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90"
+    },
+    "changes": [
+      "compare all profile storage entries on cancellation and invalid import",
+      "verify published predecessor and exact saved selection",
+      "identify retained draft in failure notice"
+    ]
+  }
+}

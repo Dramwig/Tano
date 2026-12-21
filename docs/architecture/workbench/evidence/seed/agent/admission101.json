@@ -1,0 +1,58 @@
+{
+  "mode": "controlled admission and export regression only",
+  "liveTrials": 0,
+  "registered": false,
+  "runs": [
+    {
+      "log": "admission100red",
+      "command": "npx vitest run scripts/bench/seed/experiment.test.mjs",
+      "failed": 12,
+      "passed": 4,
+      "sha256": "6d6e0b25c3229330b608153a3a62a789550ae377cc539deb55e95057bda8b99b"
+    },
+    {
+      "log": "admission100green",
+      "command": "npx vitest run scripts/bench/seed/experiment.test.mjs",
+      "failed": 0,
+      "passed": 16,
+      "sha256": "0d3b28efd3978e2a10ea7949e44a9396cfa96a714bfb7043ee104560f0b9ff3e"
+    },
+    {
+      "log": "admission101red",
+      "command": "npx vitest run scripts/bench/seed/experiment.test.mjs",
+      "failed": 18,
+      "passed": 17,
+      "sha256": "96091694709c4761a53a11b3f7c2d84b0b6a1a1ed17f8ddcd338c33f8530d720"
+    },
+    {
+      "log": "admission101green",
+      "command": "npx vitest run scripts/bench/seed/experiment.test.mjs",
+      "failed": 0,
+      "passed": 35,
+      "sha256": "aec93986aa79072cfca6e7f79b3582b9b08abb537531e722410da1abd2344d99"
+    },
+    {
+      "log": "c9101",
+      "command": "npx vitest run scripts/bench/seed packages/workbench/src/seed/image.test.ts",
+      "failed": 0,
+      "passed": 61,
+      "sha256": "2639f55ba07ccbace519242d8ff7ccd4729996f4da3ff61b6281d725a2dd0f2f"
+    },
+    {
+      "log": "agent101",
+      "command": "node scripts/smoke/seed.mjs --agent",
+      "exit": 0,
+      "requests": 28,
+      "factory": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "sha256": "f86b368f00fe82ec18ddf27d7c062f4c639d123e22e81f0c8777e1f9e7f1f914"
+    },
+    {
+      "log": "failure101",
+      "command": "node scripts/smoke/seed.mjs --agent --first-failure --check-connection",
+      "exit": 0,
+      "requests": 31,
+      "factory": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "sha256": "1e14bb8dd33cc3f8055891bb8e9267b05e0cea3ac3f6e133331c9dfd87f12fb6"
+    }
+  ]
+}

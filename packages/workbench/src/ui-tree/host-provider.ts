@@ -17,8 +17,8 @@ import {
   type UiActionDescriptor,
   type UiTreeNode,
 } from '@tano.page/protocol/ui-tree';
-import type { WorkbenchCommand } from '../shell/navigation/command-palette';
-import type { DockSide } from '../shell/layout/pane-layout';
+import type { WorkbenchCommand } from '../shells/workbench/navigation/command-palette';
+import type { DockSide } from '../shells/workbench/layout/pane-layout';
 import type { UiTreeRootProvider } from './registry';
 
 export type WorkbenchUiTabKind =
@@ -104,6 +104,7 @@ export interface WorkbenchUiTreeAdapter {
     layout: WorkspaceLayout;
     tabs: Map<string, WorkbenchUiTabSnapshot>;
     homePage?: WorkbenchUiHomePageSnapshot | null;
+    planAvailable?: boolean;
     calendarMode?: string;
     auxiliaryWindows?: readonly WorkbenchUiAuxWindowSnapshot[];
     assistantPanel?: WorkbenchUiAssistantPanelSnapshot;
@@ -139,6 +140,24 @@ export interface WorkbenchUiTreeAdapter {
   openFile(file: FileEntry): Promise<void> | void;
   createBlankTab(): string | undefined;
   closeModal(modalId: string): void;
+}
+
+function navigationItems(adapter: WorkbenchUiTreeAdapter, state: ReturnType<WorkbenchUiTreeAdapter['getState']>) {
+  return state.sidebarNavItems ?? [
+    ...(state.context === 'workspace' && state.workspaceId
+      ? [
+          { id: 'repository', label: '文件', active: state.sidebarSection === 'repository' || state.sidebarSection === 'files' },
+          { id: 'events', label: '计划', active: state.sidebarSection === 'events' },
+          { id: 'assistant', label: '助手', active: state.sidebarSection === 'assistant' },
+          { id: 'plugin-views', label: '插件', active: state.sidebarSection === 'plugin-views' },
+        ]
+      : state.context === 'home'
+        ? [
+            { id: 'plan', label: '计划', active: state.sidebarSection === 'plan' || !state.sidebarSection },
+            ...(adapter.openMail ? [{ id: 'view:mail', label: '邮箱', active: state.sidebarSection === 'view:mail' }] : []),
+          ]
+        : []),
+  ];
 }
 
 function safeSegment(raw: string): string {
@@ -235,7 +254,7 @@ export function createWorkbenchShellProvider(adapter: WorkbenchUiTreeAdapter): U
           risk: 'reversible',
         });
       }
-      if (tabKind === 'calendar' && adapter.setCalendarMode) {
+      if (tabKind === 'calendar' && state.planAvailable !== false && adapter.setCalendarMode) {
         actions.push({
           name: 'set_calendar_mode',
           description: '切换日历视图模式（month / week / day / year / timeline）',
@@ -287,7 +306,7 @@ export function createWorkbenchShellProvider(adapter: WorkbenchUiTreeAdapter): U
           ...(info?.path ? { path: info.path } : {}),
           ...(isDirty ? { dirty: true } : {}),
           ...(tabKind === 'document' ? { mode: info?.sourceMode ? 'source' : 'wysiwyg' } : {}),
-          ...(tabKind === 'calendar' && state.calendarMode ? { calendarMode: state.calendarMode } : {}),
+          ...(tabKind === 'calendar' && state.planAvailable !== false && state.calendarMode ? { calendarMode: state.calendarMode } : {}),
         },
         visualFallback: !!adapter.supportsVisualFallback,
         actions,
@@ -367,23 +386,13 @@ export function createWorkbenchShellProvider(adapter: WorkbenchUiTreeAdapter): U
         ...(state.workspaceId && adapter.openGraph ? [{ id: 'graph', label: '关系图谱' }] : []),
         ...(adapter.openMail ? [{ id: 'mail', label: '邮箱' }] : []),
       ];
-      const navItems = state.sidebarNavItems ?? [
-        ...(state.context === 'workspace' && state.workspaceId
-          ? [
-              { id: 'repository', label: '文件', active: state.sidebarSection === 'repository' || state.sidebarSection === 'files' },
-              { id: 'events', label: '计划', active: state.sidebarSection === 'events' },
-              { id: 'assistant', label: '助手', active: state.sidebarSection === 'assistant' },
-              { id: 'plugin-views', label: '插件', active: state.sidebarSection === 'plugin-views' },
-            ]
-          : state.context === 'home'
-            ? [
-                { id: 'plan', label: '计划', active: state.sidebarSection === 'plan' || !state.sidebarSection },
-                ...(adapter.openMail ? [{ id: 'view:mail', label: '邮箱', active: state.sidebarSection === 'view:mail' }] : []),
-              ]
-            : []),
-      ];
+      const navItems = navigationItems(adapter, state);
       const visibleFiles = state.files.filter(f => !f.path.startsWith('.tano/'));
-      const activeSection = state.sidebarSection || (state.context === 'home' ? 'plan' : 'repository');
+      const selected = state.sidebarSection || (state.context === 'home' ? 'plan' : 'repository');
+      const activeSection = !state.sidebarNavItems || navItems.some(item => item.id === selected)
+        || (selected === 'events' && state.planAvailable === true && state.context === 'workspace' && state.workspaceId)
+        || (selected === 'files' && navItems.some(item => item.id === 'repository'))
+        ? selected : '';
 
       const sidebarChildren: UiTreeNode[] = [];
       if (headerButtons.length) {
@@ -583,17 +592,17 @@ export function createWorkbenchShellProvider(adapter: WorkbenchUiTreeAdapter): U
               description: state.sidebarOpen ? '收起侧边栏' : '展开侧边栏',
               risk: 'reversible',
             },
-            {
+            ...(navItems.length ? [{
               name: 'switch_section',
-              description: '切换侧边栏工作区分区（如 repository / events / assistant / plugin-views）',
-              risk: 'reversible',
+              description: '切换至当前可用的侧边栏分区',
+              risk: 'reversible' as const,
               paramsSchema: {
                 type: 'object',
                 additionalProperties: false,
                 required: ['section'],
-                properties: { section: { type: 'string' } },
+                properties: { section: { type: 'string', enum: navItems.map(item => item.id) } },
               },
-            },
+            }] : []),
           ],
           ...(state.sidebarOpen ? { children: sidebarChildren } : {}),
         },
@@ -752,7 +761,7 @@ export function createWorkbenchShellProvider(adapter: WorkbenchUiTreeAdapter): U
           },
           ...(state.workspaceId
             ? [
-                { name: 'open_calendar', description: '打开工作区计划/日历视图', risk: 'reversible' as const },
+                ...(state.planAvailable !== false ? [{ name: 'open_calendar', description: '打开工作区计划/日历视图', risk: 'reversible' as const }] : []),
                 { name: 'open_marketplace', description: '打开插件中心', risk: 'reversible' as const },
               ]
             : []),
@@ -788,7 +797,7 @@ export function createWorkbenchShellProvider(adapter: WorkbenchUiTreeAdapter): U
           adapter.openSettings(typeof args.page === 'string' ? args.page : undefined);
           return { message: '已打开设置' };
         }
-        if (action === 'open_calendar') {
+        if (state.workspaceId && state.planAvailable !== false && action === 'open_calendar') {
           adapter.openCalendar();
           return { message: '已打开计划/日历视图' };
         }
@@ -808,13 +817,16 @@ export function createWorkbenchShellProvider(adapter: WorkbenchUiTreeAdapter): U
           return { message: '已展开侧边栏' };
         }
         if (action === 'switch_section' && typeof args.section === 'string') {
+          if (!navigationItems(adapter, state).some(item => item.id === args.section)) throw new Error('侧栏分区不可用');
           adapter.selectSidebarSection(args.section);
           return { message: `已切换侧边栏分区：${args.section}` };
         }
       }
 
       if (nodeId.startsWith('sidebar:nav:') && action === 'activate') {
-        const sectionId = nodeId.slice('sidebar:nav:'.length);
+        const matches = navigationItems(adapter, state).filter(item => 'sidebar:nav:' + safeSegment(item.id) === nodeId);
+        if (matches.length !== 1) throw new Error('侧栏分区不可用');
+        const sectionId = matches[0]!.id;
         adapter.selectSidebarSection(sectionId);
         return { message: `已切换侧栏分区：${sectionId}` };
       }
@@ -854,7 +866,7 @@ export function createWorkbenchShellProvider(adapter: WorkbenchUiTreeAdapter): U
         }
       }
 
-      if (nodeId === 'sidebar:plan' && action === 'open_calendar') {
+      if (state.planAvailable !== false && nodeId === 'sidebar:plan' && action === 'open_calendar') {
         adapter.openCalendar();
         return { message: '已打开计划/日历视图' };
       }
@@ -899,7 +911,7 @@ export function createWorkbenchShellProvider(adapter: WorkbenchUiTreeAdapter): U
         }
       }
 
-      if (nodeId.startsWith('home:') && action === 'set_calendar_mode' && typeof args.mode === 'string' && adapter.setCalendarMode) {
+      if (state.planAvailable !== false && nodeId.startsWith('home:') && action === 'set_calendar_mode' && typeof args.mode === 'string' && adapter.setCalendarMode) {
         adapter.setCalendarMode(args.mode);
         return { message: `已切换主页日历模式为 ${args.mode}` };
       }
@@ -976,7 +988,7 @@ export function createWorkbenchShellProvider(adapter: WorkbenchUiTreeAdapter): U
           adapter.setTabSourceMode(rawTabId, !current);
           return { message: !current ? '已切换至源码模式' : '已切换至所见即所得模式' };
         }
-        if (action === 'set_calendar_mode' && typeof args.mode === 'string' && adapter.setCalendarMode) {
+        if (state.planAvailable !== false && action === 'set_calendar_mode' && typeof args.mode === 'string' && adapter.setCalendarMode) {
           adapter.activateTab(rawTabId);
           adapter.setCalendarMode(args.mode);
           return { message: `已切换日历模式为 ${args.mode}` };

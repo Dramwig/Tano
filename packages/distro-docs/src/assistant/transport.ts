@@ -1,4 +1,7 @@
-import { createNativeChannel, nativeInvoke as invoke } from '@tano.page/workbench/platform/native-bridge';
+import type { Pinia } from 'pinia';
+import { assistantInvoker, assistantOwner } from './distro/native';
+import { catalogArgs, quotaArgs } from './distro/catalog-adapter/consumer';
+import { createNativeChannel } from '@tano.page/workbench/platform/native-bridge';
 import { splitFrontmatter } from '@tano.page/editor/syntax';
 import { ASSISTANT_PROTOCOL_VERSION, parseAssistantSession, isDataTableFilePath, parseDataTable, parseAgentInbox } from '@tano.page/protocol';
 import { browserAgentInbox } from './agents/browser-inbox';
@@ -8,16 +11,26 @@ import { assistantCopy, assistantRequestLocale, assistantSourceSeparator, assist
 import { loadLocaleCatalogs } from '@tano.page/workbench/i18n/locale-catalogs';
 import { demoKernelFrame } from '../kernel/demo';
 
-export function nativeAssistantTransport(): AssistantTransport {
-  let compatible: Promise<void> | undefined;
+export function nativeAssistantTransport(pinia?: Pinia): AssistantTransport {
+  const invoke = assistantInvoker(pinia);
+  const compatible = new Map<string, Promise<void>>();
   async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
-    compatible ??= invoke<number>('assistant_protocol_version').catch(() => {
+    const protocol = pinia && assistantOwner(command) === 'tano.agent-harness'
+      ? 'assistant_harness_protocol_version' : 'assistant_protocol_version';
+    const check = compatible.get(protocol) ?? invoke<number>(protocol).catch(reason => {
+      if (String(reason).includes('[tano-host:capability-absent]')) throw reason;
       throw new Error('桌面助手后端版本过旧或不可用。请保存文档并完全退出同页，再通过 local-desktop.bat 重新启动；仅刷新页面不会更新桌面后端。');
     }).then(version => {
       if (version !== ASSISTANT_PROTOCOL_VERSION)
         throw new Error(`助手前端与桌面后端版本不一致（前端协议 ${ASSISTANT_PROTOCOL_VERSION}，桌面后端协议 ${version}）。请保存文档并完全退出同页，再通过 local-desktop.bat 重新启动。`);
     });
-    await compatible;
+    compatible.set(protocol, check);
+    try { await check; } catch (error) {
+      if (String(error).includes('[tano-host:capability-absent]') && compatible.get(protocol) === check) {
+        compatible.delete(protocol);
+      }
+      throw error;
+    }
     return invoke<T>(command, args);
   }
   return {
@@ -41,15 +54,23 @@ export function nativeAssistantTransport(): AssistantTransport {
     readConnectionKey: connectionId => call('assistant_connection_key', { connectionId }),
     scanCcSwitch: path => call('assistant_cc_switch_scan', { path: path ?? null }),
     importCcSwitch: (ids, path) => call('assistant_cc_switch_import', { ids, path: path ?? null }),
-    quota: connectionId => call('assistant_quota', { connectionId }),
+    quota: async connectionId => call('assistant_quota', { connectionId, ...await quotaArgs(pinia) }),
     saveQuota: (connectionId, config, key) => call('assistant_quota_save', { connectionId, config, key: key ?? null }),
     async models(connectionId, signal) {
       signal.throwIfAborted();
+      const adapter = await catalogArgs(pinia);
+      signal.throwIfAborted();
       const requestId = crypto.randomUUID();
-      const cancel = () => { void call('assistant_cancel', { requestId }).catch(() => {}); };
+      let cancelCommand = 'assistant_catalog_cancel';
+      const cancel = () => { void call(cancelCommand, { requestId }).catch(() => {}); };
       signal.addEventListener('abort', cancel, { once: true });
       try {
-        const models = await call<string[]>('assistant_models', { connectionId, requestId });
+        const models = await call<string[]>('assistant_models', { connectionId, requestId, ...adapter }).catch(reason => {
+          if (reason !== '[tano:cli-catalog]') throw reason;
+          signal.throwIfAborted();
+          cancelCommand = 'assistant_cancel';
+          return call<string[]>('assistant_cli_models', { connectionId, requestId });
+        });
         signal.throwIfAborted();
         return models;
       } finally { signal.removeEventListener('abort', cancel); }
@@ -57,7 +78,7 @@ export function nativeAssistantTransport(): AssistantTransport {
     async transcribe(connectionId: string, request: AssistantTranscriptionRequest, signal: AbortSignal) {
       signal.throwIfAborted();
       const requestId = crypto.randomUUID();
-      const cancel = () => { void call('assistant_cancel', { requestId }).catch(() => {}); };
+      const cancel = () => { void call('assistant_catalog_cancel', { requestId }).catch(() => {}); };
       signal.addEventListener('abort', cancel, { once: true });
       try {
         const text = await call<string>('assistant_transcribe', { connectionId, requestId, request });

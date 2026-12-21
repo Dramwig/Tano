@@ -32,7 +32,8 @@ import {
 } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import { useMailStore } from '../store';
-import { usePlanStore } from '../../stores/plans';
+import { useCalendarPort } from '../distro/calendar';
+import { filterLabels, useMailRules } from '../rules/consumer';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import {
   buildEventDraftFromInvite,
@@ -51,7 +52,6 @@ import {
   type MailAttachmentInfo,
   type MailCalendarInvite,
   type MailDraft,
-  type MailFilter,
   type MailMessageSummary,
   type RsvpResponseStatus,
 } from '../types';
@@ -63,7 +63,7 @@ import MailMoveFolderPopover from './MailMoveFolderPopover.vue';
 import MailProviderIcon from './MailProviderIcon.vue';
 
 const mail = useMailStore();
-const plans = usePlanStore();
+const plans = useCalendarPort();
 const workspace = useWorkspaceStore();
 
 const searchInput = ref('');
@@ -159,13 +159,8 @@ watch(actionFeedback, (msg) => {
   if (msg) feedbackTimer = setTimeout(() => (actionFeedback.value = ''), 4000);
 });
 
-const filters: { id: MailFilter; label: string }[] = [
-  { id: 'all', label: t('全部') },
-  { id: 'unread', label: t('未读') },
-  { id: 'flagged', label: t('星标') },
-  { id: 'calendar', label: t('日程') },
-  { id: 'attachments', label: t('附件') },
-];
+const { rules, refresh: refreshRules } = useMailRules();
+const filters = computed(() => rules.value.filters.map(id => ({ id, label: t(filterLabels[id]) })));
 
 const detail = computed(() => mail.currentDetail);
 const currentAccount = computed(() =>
@@ -180,10 +175,9 @@ const sandboxSrcdoc = computed(() =>
 
 const invitePreviews = computed(() => {
   if (!detail.value) return [];
-  const existing = plans.recordsFor('all');
   return detail.value.invites.map((invite) => ({
     invite,
-    preview: parseInvitePreview(invite, existing),
+    preview: parseInvitePreview(invite, plans),
   }));
 });
 
@@ -370,8 +364,10 @@ function handleMoveToFolder(targetFolderId: string) {
   });
 }
 
-function openReply(replyAll: boolean) {
-  if (!detail.value || !currentAccount.value) return;
+async function openReply(replyAll: boolean) {
+  const original = detail.value;
+  await refreshRules();
+  if (!detail.value || detail.value !== original || !currentAccount.value || mail.composerOpen) return;
   const sender =
     detail.value.replyTo[0]?.address || detail.value.summary.from[0]?.address || '';
   const selfEmail = currentAccount.value.email.toLowerCase();
@@ -383,7 +379,7 @@ function openReply(replyAll: boolean) {
   const subj = detail.value.summary.subject;
   const quoted = (detail.value.textBody || detail.value.summary.snippet)
     .split('\n')
-    .slice(0, 40)
+    .slice(0, rules.value.reply.lines)
     .map((line) => `> ${line}`)
     .join('\n');
   const refs = detail.value.summary.messageId
@@ -393,25 +389,30 @@ function openReply(replyAll: boolean) {
     accountId: currentAccount.value.id,
     to: sender ? [sender] : [],
     cc,
-    subject: /^re:/i.test(subj) ? subj : `Re: ${subj}`,
+    subject: /^(re|回复):/i.test(subj) ? subj : `${rules.value.reply.prefix}: ${subj}`,
     markdownBody: `\n\n---\n${t('原邮件发件人：')}${formatMailAddressList(detail.value.summary.from)}\n\n${quoted}`,
     inReplyTo: detail.value.summary.messageId || null,
     references: refs,
   });
 }
 
-function openForward() {
-  if (!detail.value || !currentAccount.value) return;
+async function openForward() {
+  const original = detail.value;
+  await refreshRules();
+  if (!detail.value || detail.value !== original || !currentAccount.value || mail.composerOpen) return;
   const subj = detail.value.summary.subject;
+  const headers = {
+    from: `${t('发件人：')}${formatMailAddressList(detail.value.summary.from)}`,
+    date: `${t('时间：')}${formatFullDate(detail.value.summary.dateTs)}`,
+    subject: `${t('主题：')}${subj}`,
+  };
   mail.openComposer({
     accountId: currentAccount.value.id,
-    subject: /^(fwd|fw):/i.test(subj) ? subj : `Fwd: ${subj}`,
+    subject: /^(fwd|fw|转发):/i.test(subj) ? subj : `${rules.value.forward.prefix}: ${subj}`,
     markdownBody: [
       '',
       `---------- ${t('转发的邮件')} ----------`,
-      `${t('发件人：')}${formatMailAddressList(detail.value.summary.from)}`,
-      `${t('时间：')}${formatFullDate(detail.value.summary.dateTs)}`,
-      `${t('主题：')}${subj}`,
+      ...rules.value.forward.headers.map(key => headers[key]),
       '',
       detail.value.textBody || detail.value.summary.snippet,
     ].join('\n'),
@@ -421,7 +422,7 @@ function openForward() {
 async function importInvite(invite: MailCalendarInvite, scope: 'personal' | 'workspace') {
   if (!detail.value) return;
   await runAction(`import-${invite.id}`, async () => {
-    const draft = buildEventDraftFromInvite(invite, detail.value!, plans.recordsFor('all'));
+    const draft = buildEventDraftFromInvite(invite, detail.value!, plans);
     const created = await plans.create(
       draft,
       scope,
@@ -435,7 +436,7 @@ async function importInvite(invite: MailCalendarInvite, scope: 'personal' | 'wor
 async function respondInvite(invite: MailCalendarInvite, status: RsvpResponseStatus) {
   if (!detail.value || !currentAccount.value) return;
   await runAction(`rsvp-${invite.id}`, async () => {
-    const preview = parseInvitePreview(invite, plans.recordsFor('all'));
+    const preview = parseInvitePreview(invite, plans);
     const organizer = preview.organizerEmail || detail.value!.summary.from[0]?.address;
     if (!organizer) throw new Error(t('无法识别会议组织者邮箱，无法发送回执'));
     const replyIcs = buildRsvpReplyIcs(
@@ -459,9 +460,9 @@ async function respondInvite(invite: MailCalendarInvite, status: RsvpResponseSta
       inReplyTo: detail.value!.summary.messageId || undefined,
     });
     let importedId = invite.importedObjectId;
-    if (status !== 'DECLINED' && !importedId) {
+    if (plans.available && status !== 'DECLINED' && !importedId) {
       const targetScope = plans.workspaceWritable ? 'workspace' : 'personal';
-      const draft = buildEventDraftFromInvite(invite, detail.value!, plans.recordsFor('all'));
+      const draft = buildEventDraftFromInvite(invite, detail.value!, plans);
       const created = await plans.create(
         draft,
         targetScope,
@@ -520,8 +521,8 @@ async function downloadAttachment(att: MailAttachmentInfo) {
   <div class="mail-workspace">
     <div v-if="!mail.available" class="mail-hero">
       <span class="mail-hero-icon"><Mail :size="26" /></span>
-      <h2>{{ t('原生邮箱直连仅支持桌面端') }}</h2>
-      <p>{{ t('为了保护你的邮箱凭据与邮件隐私，Tano 仅在桌面客户端通过本机加密直连 IMAP/SMTP，不在云端代管邮箱。') }}</p>
+      <h2>{{ mail.error || t('原生邮箱直连仅支持桌面端') }}</h2>
+      <p v-if="!mail.error">{{ t('为了保护你的邮箱凭据与邮件隐私，Tano 仅在桌面客户端通过本机加密直连 IMAP/SMTP，不在云端代管邮箱。') }}</p>
     </div>
 
     <div v-else-if="!mail.accounts.length" class="mail-welcome">
@@ -613,7 +614,8 @@ async function downloadAttachment(att: MailAttachmentInfo) {
           </span>
         </div>
 
-        <div v-if="!mail.isLocalDrafts" class="mail-filter-bar" role="toolbar">
+        <p v-if="rules.degraded" role="status">{{ t('邮箱规则不可用，已使用默认筛选和模板。') }}</p>
+        <div v-if="!mail.isLocalDrafts" class="mail-filter-bar" role="toolbar" @pointerenter="refreshRules" @focusin="refreshRules">
           <button
             v-for="item in filters"
             :key="item.id"
@@ -869,7 +871,8 @@ async function downloadAttachment(att: MailAttachmentInfo) {
                 class="icon-button"
                 :aria-label="t('加入日历')"
                 :data-tooltip="t('加入日历')"
-                :disabled="!!busyAction"
+                :disabled="!!busyAction || !plans.available"
+                :title="plans.available ? undefined : t('请先启用日历与计划模块')"
                 @click="addEmailToPlans('calendar')"
               >
                 <CalendarPlus :size="16" />
@@ -879,7 +882,8 @@ async function downloadAttachment(att: MailAttachmentInfo) {
                 class="icon-button"
                 :aria-label="t('转为待办')"
                 :data-tooltip="t('转为待办')"
-                :disabled="!!busyAction"
+                :disabled="!!busyAction || !plans.available"
+                :title="plans.available ? undefined : t('请先启用日历与计划模块')"
                 @click="addEmailToPlans('todo')"
               >
                 <ListTodo :size="16" />
@@ -1050,7 +1054,7 @@ async function downloadAttachment(att: MailAttachmentInfo) {
                   <button
                     type="button"
                     class="mail-btn-secondary mail-btn-sm"
-                    :disabled="!!busyAction || !!invite.importedObjectId"
+                    :disabled="!plans.available || !!busyAction || !!invite.importedObjectId"
                     @click="importInvite(invite, 'personal')"
                   >
                     <Check v-if="invite.importedObjectId" :size="13" />

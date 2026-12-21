@@ -16,7 +16,12 @@ export default defineConfig({
     // Vite then re-optimized and reloaded the whole page, losing in-memory state
     // such as the print preview's scroll position. Pre-bundle them at startup.
     include: [
+      '@milkdown/kit/ctx',
+      '@xmldom/xmldom',
+      'cfb',
+      'd3-force',
       'html-to-image',
+      'ical.js',
       'jspdf',
       'js-md5',
       'mammoth/mammoth.browser',
@@ -25,6 +30,7 @@ export default defineConfig({
       'pdfjs-dist',
       'turndown',
       'turndown-plugin-gfm',
+      'xlsx',
     ],
   },
   resolve: {
@@ -40,7 +46,8 @@ export default defineConfig({
         // Fetch and compile in parallel with startup paint. Execution stays behind
         // the existing dynamic import and its recovery boundary.
         return Object.values(bundle ?? {}).flatMap(chunk =>
-          chunk.type === 'chunk' && /^(workbench|start|MarkdownEditor(?:\.vue.*)?)$/.test(chunk.name)
+          chunk.type === 'chunk' && (/^(workbench|start)$/.test(chunk.name) ||
+            (process.env.VITE_TANO_CHANNEL !== 'dev' && /^MarkdownEditor(?:\.vue.*)?$/.test(chunk.name)))
             ? [{ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: '/' + chunk.fileName } }]
             : []);
       },

@@ -14,7 +14,7 @@ const props = defineProps<{ provider: { id: ImportProviderId; name: string; deta
 const emit = defineEmits<{ file: []; prepared: [result: PreparedImport, sourceCount: number] }>();
 const runtime = useWorkbenchRuntime();
 const importService = resolveWorkbenchImportService();
-const host = runtime.accountImports ?? (runtime.native && !runtime.mobile ? nativeImportHost() : undefined);
+const host = runtime.accountImports ?? (runtime.native && !runtime.mobile ? nativeImportHost(runtime) : undefined);
 const service = host
   ? createAccountImportService(host, {
       convertAccountData: importService

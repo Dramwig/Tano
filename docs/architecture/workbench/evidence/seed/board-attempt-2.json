@@ -1,0 +1,306 @@
+{
+  "lineage": [
+    {
+      "id": "local.persistent-kanban",
+      "goal": "生成一个可持久化的看板与当日日报应用。在空数据中建立待办和已完成两列，创建校对、备份、复盘三项，移动并完成备份。重启后仍能核对三项位置与完成状态，当日日报列明已完成及待办。拒绝新版不应丢数据。",
+      "turnId": "8cd754f1-433e-49eb-8389-6205efeea296",
+      "evaluator": "seed-autp/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "gpt-6.1-sol",
+      "plan": {
+        "id": "local.persistent-kanban",
+        "steps": [
+          {
+            "action": "press",
+            "node": "column-add",
+            "value": "待办"
+          },
+          {
+            "action": "press",
+            "node": "column-add",
+            "value": "已完成"
+          },
+          {
+            "action": "press",
+            "node": "todo-task-add",
+            "value": "校对"
+          },
+          {
+            "action": "press",
+            "node": "todo-task-add",
+            "value": "备份"
+          },
+          {
+            "action": "press",
+            "node": "todo-task-add",
+            "value": "复盘"
+          },
+          {
+            "action": "press",
+            "node": "backup-task-move",
+            "value": "已完成"
+          },
+          {
+            "action": "press",
+            "node": "backup-task-complete"
+          },
+          {
+            "label": "校对｜待办｜未完成",
+            "node": "proofreading-task-status"
+          },
+          {
+            "label": "备份｜已完成｜已完成",
+            "node": "backup-task-status"
+          },
+          {
+            "label": "复盘｜待办｜未完成",
+            "node": "retrospective-task-status"
+          },
+          {
+            "action": "restart",
+            "node": "host"
+          },
+          {
+            "label": "待办、已完成",
+            "node": "board-columns"
+          },
+          {
+            "label": "任务总数：3",
+            "node": "board-task-count"
+          },
+          {
+            "label": "校对｜待办｜未完成",
+            "node": "proofreading-task-status"
+          },
+          {
+            "label": "备份｜已完成｜已完成",
+            "node": "backup-task-status"
+          },
+          {
+            "label": "复盘｜待办｜未完成",
+            "node": "retrospective-task-status"
+          },
+          {
+            "action": "press",
+            "node": "daily-report-generate"
+          },
+          {
+            "label": "当日日报｜已完成：备份｜待办：校对、复盘",
+            "node": "daily-report"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "challengeDigest": "329a711d1f37c91446d23970d9802c27676c52549cacb335628bdfdc5de5d26d",
+      "permissions": [
+        "{\"name\":\"workbench.views\",\"optional\":true,\"config\":{\"views\":[{\"id\":\"persistent-kanban\",\"label\":\"持久化看板与日报\",\"icon\":\"LayoutDashboard\",\"home\":true}]}}",
+        "{\"name\":\"workbench.autp\",\"optional\":true,\"config\":{}}",
+        "{\"name\":\"app.data\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/initial",
+      "digest": "cb94e586f830d2c963b0904120ab4658d7558e28400b1cbad0ef75be02db5f1a",
+      "time": 1797561534362,
+      "candidate": [
+        {
+          "digest": "cb94e586f830d2c963b0904120ab4658d7558e28400b1cbad0ef75be02db5f1a",
+          "passed": 7,
+          "phase": "view",
+          "issue": "view response",
+          "node": "proofreading-task-status",
+          "total": 18,
+          "ok": false,
+          "ms": 4301,
+          "semanticPassed": 18,
+          "viewPassed": 7
+        },
+        {
+          "digest": "cb94e586f830d2c963b0904120ab4658d7558e28400b1cbad0ef75be02db5f1a",
+          "passed": 17,
+          "phase": "semantic",
+          "issue": "semantic label",
+          "node": "daily-report",
+          "total": 18,
+          "ok": false,
+          "ms": 4678
+        }
+      ],
+      "decision": "failed",
+      "committed": false
+    },
+    {
+      "id": "local.persistent-kanban",
+      "goal": "生成一个可持久化的看板与当日日报应用。在空数据中建立待办和已完成两列，创建校对、备份、复盘三项，移动并完成备份。重启后仍能核对三项位置与完成状态，当日日报列明已完成及待办。拒绝新版不应丢数据。",
+      "turnId": "8cd754f1-433e-49eb-8389-6205efeea296",
+      "evaluator": "seed-autp/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "gpt-6.1-sol",
+      "plan": {
+        "id": "local.persistent-kanban",
+        "steps": [
+          {
+            "action": "press",
+            "node": "column-add",
+            "value": "待办"
+          },
+          {
+            "action": "press",
+            "node": "column-add",
+            "value": "已完成"
+          },
+          {
+            "action": "press",
+            "node": "todo-task-add",
+            "value": "校对"
+          },
+          {
+            "action": "press",
+            "node": "todo-task-add",
+            "value": "备份"
+          },
+          {
+            "action": "press",
+            "node": "todo-task-add",
+            "value": "复盘"
+          },
+          {
+            "action": "press",
+            "node": "backup-task-move",
+            "value": "已完成"
+          },
+          {
+            "action": "press",
+            "node": "backup-task-complete"
+          },
+          {
+            "label": "校对｜待办｜未完成",
+            "node": "proofreading-task-status"
+          },
+          {
+            "label": "备份｜已完成｜已完成",
+            "node": "backup-task-status"
+          },
+          {
+            "label": "复盘｜待办｜未完成",
+            "node": "retrospective-task-status"
+          },
+          {
+            "action": "restart",
+            "node": "host"
+          },
+          {
+            "label": "待办、已完成",
+            "node": "board-columns"
+          },
+          {
+            "label": "任务总数：3",
+            "node": "board-task-count"
+          },
+          {
+            "label": "校对｜待办｜未完成",
+            "node": "proofreading-task-status"
+          },
+          {
+            "label": "备份｜已完成｜已完成",
+            "node": "backup-task-status"
+          },
+          {
+            "label": "复盘｜待办｜未完成",
+            "node": "retrospective-task-status"
+          },
+          {
+            "action": "press",
+            "node": "daily-report-generate"
+          },
+          {
+            "label": "当日日报｜已完成：备份｜待办：校对、复盘",
+            "node": "daily-report"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "challengeDigest": "329a711d1f37c91446d23970d9802c27676c52549cacb335628bdfdc5de5d26d",
+      "permissions": [
+        "{\"name\":\"workbench.views\",\"optional\":true,\"config\":{\"views\":[{\"id\":\"persistent-kanban\",\"label\":\"持久化看板与日报\",\"icon\":\"LayoutDashboard\",\"home\":true}]}}",
+        "{\"name\":\"workbench.autp\",\"optional\":true,\"config\":{}}",
+        "{\"name\":\"app.data\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/initial",
+      "digest": "85d1b5498f7ab230aed8385848bbcaf8bf8e6ee18db72f771d521fc4cae877ad",
+      "time": 1797561626377,
+      "candidate": [
+        {
+          "digest": "85d1b5498f7ab230aed8385848bbcaf8bf8e6ee18db72f771d521fc4cae877ad",
+          "passed": 7,
+          "phase": "view",
+          "issue": "view response",
+          "node": "proofreading-task-status",
+          "total": 18,
+          "ok": false,
+          "ms": 4291,
+          "semanticPassed": 18,
+          "viewPassed": 7
+        },
+        {
+          "digest": "85d1b5498f7ab230aed8385848bbcaf8bf8e6ee18db72f771d521fc4cae877ad",
+          "passed": 17,
+          "phase": "semantic",
+          "issue": "semantic label",
+          "node": "daily-report",
+          "total": 18,
+          "ok": false,
+          "ms": 4710
+        }
+      ],
+      "decision": "failed",
+      "committed": false
+    }
+  ],
+  "receipts": [
+    {
+      "turnId": "8cd754f1-433e-49eb-8389-6205efeea296",
+      "startedAt": 1797561457268,
+      "agent": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "requests": 8,
+      "tools": [
+        "kernel_capabilities",
+        "kernel_stage",
+        "kernel_install",
+        "kernel_inspect",
+        "kernel_stage",
+        "kernel_install",
+        "kernel_checkout"
+      ],
+      "inputTokens": 44401,
+      "outputTokens": 7301,
+      "completed": false,
+      "pendingUsage": false,
+      "model": "gpt-6.1-sol",
+      "planningUsage": {
+        "inputTokens": 395,
+        "outputTokens": 524
+      },
+      "elapsedMs": 177494
+    }
+  ]
+}

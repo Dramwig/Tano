@@ -17,6 +17,9 @@ import net from 'node:net';
 import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inspectDesktop, inspectHints, inspectWithdrawal, seedDeviceProfile } from './composition-desktop.mjs';
+import { watchOpen } from './composition/watch-open.mjs';
+import { prepareDataProbe } from './composition-data.mjs';
 import { chromium } from '@playwright/test';
 
 if (process.platform !== 'win32') {
@@ -33,7 +36,11 @@ const option = (name, fallback = '') => {
 
 const shouldBuild = hasFlag('build');
 const buildOnly = hasFlag('build-only');
-const runs = Number(option('runs', '9'));
+const matrix = option('matrix', '');
+const selection = option('profile', '');
+if (selection && !['blank', 'writing'].includes(selection)) throw new Error('Unknown benchmark profile');
+const masks = matrix === 'all' ? Array.from({ length: 64 }, (_, i) => i) : matrix.split(',').map(Number);
+const runs = matrix ? masks.length - 1 : Number(option('runs', '9'));
 const identifier = option('identifier', 'app.tano.cold-start-bench');
 if (!/^app\.tano\.cold-start-bench(?:[.-][a-z0-9-]+)*$/.test(identifier)) {
   throw new Error('Use an isolated app.tano.cold-start-bench identifier for disposable benchmark data.');
@@ -176,24 +183,40 @@ try {
   const cdpTimes = [];
   const workspaceTimes = [];
   const editorTimes = [];
+  const moduleSamples = [];
+  const samples = [];
+  if ((matrix || selection) && !/^app\.tano\.cold-start-bench\.c6(?:-[a-z0-9-]+)?$/.test(identifier)) {
+    throw new Error('Use only a dedicated c6 benchmark identifier');
+  }
 
   for (let i = 0; i <= runs; i++) {
     if (appDataDir) await rm(appDataDir, { recursive: true, force: true });
     if (localAppDataDir) await rm(localAppDataDir, { recursive: true, force: true });
 
+    const mask = matrix ? masks[i] : selection === 'writing' ? 1 : 0;
+    if (matrix || selection) await seedDeviceProfile(appDataDir, mask);
     const runDir = join(scratchDir, `run-${i}`);
     const workspace = join(runDir, 'workspace');
     const webviewData = join(runDir, 'webview');
     await createFixtureWorkspace(workspace);
+    if (hasFlag('hints')) {
+      if (!matrix || mask !== 1) throw new Error('Hints require the writing-only desktop matrix');
+      await writeFile(join(workspace, 'sample.eml'), 'Subject: Sample\r\n\r\nPrivate fixture\r\n');
+      await writeFile(join(workspace, 'sample.table.json'), '{}');
+    }
 
+    const watched = hasFlag('watch-open');
+    if (watched && !(matrix && hasFlag('portable-data'))) throw new Error('Use --watch-open with --portable-data --matrix');
+    const probe = matrix && (hasFlag('data') || hasFlag('portable-data')) && await prepareDataProbe(workspace, hasFlag('portable-data'), watched);
     const port = await freePort();
     let app;
     let browser;
     let hostOutput = '';
+    const verifyOpen = watched && await watchOpen(join(runDir, 'other', 'outside.md'));
     try {
       const epoch = Date.now();
       const start = performance.now();
-      app = spawn(executable, ['--open-folder', workspace], {
+      app = spawn(executable, (matrix || selection) && !(mask & 19) ? [] : ['--open-folder', workspace], {
         cwd: runDir,
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -241,6 +264,47 @@ try {
       if (!page) page = await context.waitForEvent('page', { timeout: 15_000 });
       const cdpReady = performance.now();
 
+      if (matrix) {
+        const sample = await inspectDesktop(page, mask);
+        if (probe) sample.data = await probe(page, sample.workspace);
+        if (hasFlag('recovery')) {
+          await page.locator('[data-seed-recovery]').click({ timeout: 8000 });
+          const root = page.locator('.seed-page');
+          await root.locator('output').filter({ hasText: '模型未授权' }).waitFor({ timeout: 16000 });
+          const state = JSON.parse(await root.locator('pre').textContent());
+          if (!state.ready || state.authorized || state.modules.length !== 5 ||
+              !await root.locator('#reset').isEnabled() || !await root.locator('#recover').isEnabled()) {
+            throw new Error('Recovery unavailable for selection ' + mask);
+          }
+          sample.recovery = { ready: state.ready, authorized: state.authorized, modules: state.modules.length };
+        }
+        if (hasFlag('hints')) sample.hints = await inspectHints(page, workspace);
+        if (hasFlag('withdrawal')) {
+          if (identifier !== 'app.tano.cold-start-bench.c6' || executable !== resolve(root, 'artifacts/adr5-c6/withdrawal.exe')) {
+            throw new Error('Use only the dedicated withdrawal fixture');
+          }
+          const grants = spawn('pwsh', ['-NoProfile','-NonInteractive','-File',
+            join(root,'scripts/bench/gateways/withdrawal.ps1'), '-HostPid', String(app.pid)],
+          { windowsHide: true, stdio: ['ignore','pipe','inherit'] });
+          grants.stdout.pipe(process.stderr, { end: false });
+          try { sample.withdrawal = await inspectWithdrawal(page, mask, workspace, appDataDir); }
+          finally { grants.kill(); }
+        }
+        samples.push(sample);
+        console.error('Desktop mask', mask, sample.active.length, 'active');
+        continue;
+      }
+      if (selection === 'blank') {
+        await page.locator('.composition-home').waitFor({ timeout: 20000 });
+        const created = windows.get(app.pid);
+        if (!created) throw new Error('Missing HWND event');
+        if (i > 0) windowToEditorTimes.push(Math.round(performance.now() - start) - (created - epoch));
+        continue;
+      }
+      if (selection === 'writing') {
+        const approve = page.getByRole('button', { name: /^(批准|Approve)$/ });
+        void approve.click({ timeout: 10000 }).catch(() => {});
+      }
       await page.waitForFunction(
         (targetPath) => {
           const store = document
@@ -262,6 +326,15 @@ try {
 
       await page.locator('.ProseMirror, .cm-content').first().waitFor({ state: 'visible', timeout: 60_000 });
       const editorReady = performance.now();
+      if (hasFlag('module-marks')) {
+        await page.waitForTimeout(5000);
+        const marks = await page.evaluate(() => performance.getEntriesByType('mark')
+          .filter(mark => mark.name.startsWith('c0:')).map(mark => [mark.name, mark.startTime]));
+        if (!marks.some(([name]) => name === 'c0:active:tano.workspace')) {
+          throw new Error('Expected an instrumented desktop build with C0 marks');
+        }
+        if (i > 0) moduleSamples.push({ marks, workers: page.workers().length, browser: browser.version() });
+      }
 
       const created = windows.get(app.pid);
       if (!created) throw new Error('Missing Tauri HWND event for ' + app.pid);
@@ -281,6 +354,14 @@ try {
       }
       if (app?.pid) killProcessTree(app.pid);
       await new Promise((r) => setTimeout(r, 200));
+      if (verifyOpen) {
+        try {
+          if (app && app.exitCode === null && app.signalCode === null) {
+            await once(app, 'exit', { signal: AbortSignal.timeout(5000) });
+          }
+        } finally { await verifyOpen(); }
+        if (samples.length === i + 1) samples[i].data.externalOpenControl = 'passed';
+      }
       await rm(runDir, { recursive: true, force: true }).catch(() => {});
     }
   }
@@ -289,8 +370,9 @@ try {
   if (localAppDataDir) await rm(localAppDataDir, { recursive: true, force: true }).catch(() => {});
 
   console.log(
-    JSON.stringify({
-      label,
+    JSON.stringify(matrix ? { label, samples } : selection === 'blank'
+      ? { label, selection, runsWindowToHomeMs: windowToEditorTimes, medianWindowToHomeMs: median(windowToEditorTimes) } : {
+      label, ...(selection && { selection }),
       executable,
       runsWindowMs: windowTimes,
       runsWindowToEditorMs: windowToEditorTimes,
@@ -301,6 +383,7 @@ try {
       medianCdpMs: median(cdpTimes),
       medianWorkspaceMs: median(workspaceTimes),
       medianEditorMs: median(editorTimes),
+      ...(moduleSamples.length && { moduleSamples }),
     }),
   );
 } finally {

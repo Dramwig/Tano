@@ -106,6 +106,7 @@ export function createExecutionKernelModule(
     },
     activate(ctx) {
       const controller = createExecutionController({
+        signal: ctx.signal,
         platform: options.platform,
         isReadOnlySessionAutoApproved: options.isReadOnlySessionAutoApproved,
         createJobId: options.createJobId,

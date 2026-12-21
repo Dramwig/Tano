@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+import { isNativeRuntime, hasNativeCommand, getNativeCurrentWindow } from '@tano.page/workbench/platform/native-bridge';
+import { activateNativeWorkspace } from './native';
 import type { FileEntry } from '@tano.page/protocol';
+import { resolveCompositionSession } from '@tano.page/workbench/distro/composition';
+import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
+import { watchRecommendations } from './recommendations';
 import { documentDirty } from '../../documents/document-session';
 import DocumentFileIcon from '../../documents/components/DocumentFileIcon.vue';
 import { nativeAttachments } from '../../files/attachments';
+import { bindDirectoryRenderer } from '../../files/folder-home/contribution';
 import FileMetadataPanel from '../../files/components/FileMetadataPanel.vue';
 import FileTree from '../../files/components/FileTree.vue';
 import ResourceIcon from '../../files/components/ResourceIcon.vue';
@@ -33,6 +39,11 @@ export const WORKSPACE_CAPABILITY_NAMES = {
 
 export const workspaceContribution: FactoryContributionDefinition<ReturnType<typeof useWorkspaceStore>> = {
   id: 'workspace',
+  requires: [
+    'workbench.factory.file-handlers',
+    { name: 'workbench.collections', optional: true },
+    { name: 'collection.directory', optional: true },
+  ],
   provides: Object.values(WORKSPACE_CAPABILITY_NAMES),
   create: ({ store }) => ({
     resources: [
@@ -79,10 +90,10 @@ export const workspaceContribution: FactoryContributionDefinition<ReturnType<typ
         },
       },
     ],
-    headerItems: [
-      { id: 'search', get label() { return t('查找文档'); }, component: SearchHeaderItem },
+    navigation: [
+      { id: 'search', get label() { return t('查找文档'); }, component: SearchHeaderItem, hints: { priority: 'secondary' } },
     ],
-    topbarItems: [
+    viewStatusItems: [
       { id: 'breadcrumb', get label() { return t('面包屑'); } },
     ],
     regions: [
@@ -106,8 +117,19 @@ export const workspaceContribution: FactoryContributionDefinition<ReturnType<typ
       },
     ],
   }),
-  activate: ({ pinia, store }, moduleCtx) => {
+  activate: ({ pinia, store, native, mobile }, moduleCtx) => {
     if (!moduleCtx) return;
+    bindDirectoryRenderer(moduleCtx, mobile || (native && isNativeRuntime() && getNativeCurrentWindow().label !== 'main'));
+    if (native && !mobile && isNativeRuntime() && getNativeCurrentWindow().label === 'main') {
+      moduleCtx.waitUntilReady?.(hasNativeCommand('host_claim_activation').then(async scoped => {
+        if (!scoped || moduleCtx.signal.aborted) return;
+        const lease = activateNativeWorkspace(() => moduleCtx.reportFailure(new Error('文件工作区原生授权已失效')));
+        moduleCtx.onDispose(lease.release);
+        await lease.ready;
+      }));
+    }
+    const session = resolveCompositionSession(pinia);
+    if (session) moduleCtx.onDispose(watchRecommendations(session, () => store.workspace, useWorkbenchRuntime(pinia).adapter));
 
     moduleCtx.provide(
       WORKSPACE_CAPABILITY_NAMES.session,

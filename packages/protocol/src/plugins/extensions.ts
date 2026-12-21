@@ -1,5 +1,6 @@
 import { parseFileIconTheme, type FileIconTheme, type FileIconThemeRef } from '../appearance';
 import { parseObjectPlugin, type ObjectPluginManifest } from './plugins';
+import { validateActivationHints, type DistroActivationHints } from '../modules/distro';
 import {
   SETTING_COLOR_PATTERN,
   SETTING_SCOPES,
@@ -318,6 +319,7 @@ export interface ExecutablePluginManifest extends Omit<ObjectPluginManifest, 'ma
   settingsSections?: PluginSettingsSectionDefinition[];
   /** Optional lazy activation triggers; omitting activates on workspace startup. */
   activationEvents?: PluginActivationEvent[];
+  activationHints?: DistroActivationHints;
   /** Server entry points require separate workspace authorization; installation never schedules them. */
   automations?: PluginAutomationDefinition[];
 }
@@ -493,7 +495,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
   keys(value, ['manifestVersion', 'apiVersion', 'id', 'name', 'version', 'description', 'objectTypes',
     'relationTypes', 'permissions', 'networkOrigins', 'nativeCommands', 'commands', 'slashCommands', 'inputRules', 'views',
     'codeBlockRenderers', 'fileHandlers', 'assistantToolGroups', 'assistantTools', 'assistantContextProviders', 'assistantSkills', 'memoryProvider', 'services', 'usesServices',
-    'settingsSchema', 'settingsSections', 'activationEvents', 'automations', 'appearance', 'engines', 'platforms']);
+    'settingsSchema', 'settingsSections', 'activationEvents', 'activationHints', 'automations', 'appearance', 'engines', 'platforms']);
   if (value.manifestVersion !== 2 || value.apiVersion !== 1) throw new Error('不支持此插件 API 版本');
   const base = parseObjectPlugin(JSON.stringify({ manifestVersion: 1, id: value.id, name: value.name,
     version: value.version, description: value.description, objectTypes: value.objectTypes ?? [], relationTypes: value.relationTypes ?? [],
@@ -1074,6 +1076,7 @@ export function parsePluginManifest(value: unknown): PluginManifest {
     ...(settingsSchema ? { settingsSchema } : {}),
     ...(settingsSections ? { settingsSections } : {}),
     ...(activationEvents ? { activationEvents } : {}),
+    ...(value.activationHints !== undefined && { activationHints: validateActivationHints(value.activationHints, base.id) }),
     ...(automations ? { automations } : {}) };
 }
 export function resolvePluginSettingsWithDefaults(

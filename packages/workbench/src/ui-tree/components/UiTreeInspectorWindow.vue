@@ -15,7 +15,7 @@ import {
 import type { UiActResponse, UiCaptureResponse, UiStatePrimitive, UiTreeNode } from '@tano.page/protocol/ui-tree';
 import { resolveWorkbenchUiTreeHost } from '../../runtime';
 import { t } from '../../i18n/i18n';
-import { useWindowContext } from '../../windows/context';
+import { useWindowContext } from '../../shells/workbench/windows/context';
 import {
   buildElementIndex,
   createDomHighlighter,
@@ -144,7 +144,7 @@ let expandMatchesOnce = false;
 
 async function refresh() {
   if (!host) {
-    statusError.value = '当前工作台未启用语义化 UI 树宿主（workbenchUiTree）';
+    statusError.value = '当前工作台未挂载语义化 UI 树宿主';
     return;
   }
   statusError.value = '';

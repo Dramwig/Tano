@@ -32,7 +32,7 @@ export interface DocumentSessionHost {
 /** Conditional saves and three-way reconciliation, independent of tabs and Vue. */
 export function createDocumentSession(host: DocumentSessionHost) {
 
-  async function reconcile(doc: OpenDocument, disk: FileSnapshot): Promise<void> {
+  async function reconcile(doc: OpenDocument, disk: FileSnapshot, preserved?: { path: string; content: string }): Promise<void> {
     if (doc.conflict) { doc.conflict.disk = disk; return; }
     if (disk.hash === doc.base.hash) return;
     host.invalidate(doc.id);
@@ -45,6 +45,12 @@ export function createDocumentSession(host: DocumentSessionHost) {
       doc.error = undefined;
       host.activity('外部修改已载入', doc.path, 'external', change);
     } else {
+      // The recovered document can be edited during either asynchronous read.
+      // Compare its live bytes only after the merge has actually found a conflict.
+      if (preserved && preserved.content === doc.content) {
+        doc.conflict = { copyPath: preserved.path, disk };
+        return;
+      }
       const copyPath = conflictCopyPath(doc.path);
       // Freeze editing before the asynchronous copy so further input cannot be lost.
       doc.conflict = { copyPath, disk };

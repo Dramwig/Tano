@@ -6,8 +6,6 @@ import type {
   FileSnapshot,
   PluginManifest,
   SuggestionFile,
-  WorkspaceAdapter,
-  WorkspaceObject,
 } from '@tano.page/protocol';
 import type { WorkbenchViewTab } from '../../runtime';
 import type { PluginWorkbenchView } from '../../stores/ports/workspace-plugins-port';
@@ -31,14 +29,6 @@ export interface OpenDocument {
   conflict?: { copyPath: string; disk: FileSnapshot };
   error?: string;
   tableLayout?: DocumentLayoutState;
-}
-
-export interface ObjectRecord {
-  object: WorkspaceObject;
-  path: string;
-  snapshot: FileSnapshot;
-  /** View metadata only; never serialized into a workspace object. */
-  source?: { scope: 'personal' | 'workspace'; id: string; name: string };
 }
 
 export interface DocumentTab {
@@ -97,11 +87,6 @@ export interface SuggestionState {
   file: SuggestionFile;
   base: FileSnapshot | null;
 }
-
-export type ObjectStorage = Pick<
-  WorkspaceAdapter,
-  'read' | 'readBatch' | 'write' | 'create' | 'refresh' | 'reserveObjectId'
->;
 
 export type ImportProviderId =
   | 'notion'
@@ -167,3 +152,5 @@ export interface ImportAccountHost {
   disconnect(accountId: string): Promise<void>;
   request(account: ImportAccount, request: ImportRequest, signal: AbortSignal): Promise<ImportResponse>;
 }
+
+export type { ObjectRecord, ObjectStorage } from '@tano.page/protocol';

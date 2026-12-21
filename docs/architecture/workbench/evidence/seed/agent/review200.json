@@ -1,0 +1,46 @@
+{
+  "build": "node scripts/bench/seed/build-review.mjs --snapshot",
+  "snapshot": "review-DQfy3a",
+  "sha256": {
+    "tano-seed-review.exe": "c409896afbc32392611ad77c95434cfbee25858f13e72220e7f1ecab6de8ca9a",
+    "web/index.html": "460fc47b7ac9819a21fb34cfbcd77f0a981eae068dac79d8299bc3c2326c0b8a",
+    "web/assets/index-u-rKVkM8.js": "973d9ff1e06509149bcc5553f25de583df1084954ba1dedb577d9922ca93f5fd"
+  },
+  "checks": [
+    {
+      "command": "node scripts/smoke/seed-review.mjs --snapshot=review-DQfy3a --agent",
+      "browser": {
+        "browser": "Chromium",
+        "entry": "/assets/index-u-rKVkM8.js",
+        "cancelled": true,
+        "upstream": 0,
+        "steps": 5
+      },
+      "native": {
+        "webviewOffline": true,
+        "entry": "/assets/index-u-rKVkM8.js",
+        "agent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "authorized": false,
+        "receipts": 0
+      }
+    },
+    {
+      "command": "node scripts/smoke/seed-review.mjs --snapshot=review-DQfy3a",
+      "browser": {
+        "browser": "Chromium",
+        "entry": "/assets/index-u-rKVkM8.js",
+        "cancelled": true,
+        "upstream": 0,
+        "steps": 18
+      },
+      "native": {
+        "webviewOffline": true,
+        "entry": "/assets/index-u-rKVkM8.js",
+        "agent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "authorized": false,
+        "receipts": 0
+      }
+    }
+  ],
+  "scope": "离线核对构建入口、浏览器取消和桌面未授权拒绝。未验证真实代际生成。"
+}

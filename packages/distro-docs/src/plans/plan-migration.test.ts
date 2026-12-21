@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import type { ObjectRecord } from '../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { movePlanBetweenScopes, prepareMigratedObject } from './plan-migration';
 
 const makeRecord = (

@@ -1,0 +1,32 @@
+<style>
+*{box-sizing:border-box}:host{display:block;overflow:auto;height:100%;margin:0;background:#f6f6f3;color:#21342f;font:15px/1.6 system-ui}
+header,main{max-width:1200px;margin:auto;padding:18px 24px}header,form,nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{border-bottom:1px solid #dadeda}strong{font-size:19px;margin-right:auto}
+input,button,select{font:inherit;padding:6px 12px;border-radius:8px;border:1px solid #c7d1cb;background:white;color:inherit}
+button{cursor:pointer}button:disabled{opacity:.55}button[type=submit]{background:#13684e;color:white}
+#chat,#views section{position:relative;background:white;height:58vh;border:1px solid #dadeda;border-radius:12px;overflow:hidden;margin:16px 0}
+iframe{width:100%;height:100%;border:none}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+summary{cursor:pointer}small{color:#50615c}output{display:block;margin-top:10px}
+</style>
+<header><strong>同页 · 种子工作台</strong><button id="pause" disabled>暂停 Agent</button><button id="recover" disabled>恢复出厂 Agent</button><button id="reset">恢复初始组合</button></header>
+<main>
+<small>浏览器演示 · 模块和数据仅保存在此浏览器。密钥仅在本次页面有效，刷新后需重新授权。直连需服务商允许当前来源的跨域请求。</small>
+<form autocomplete="off">
+<select aria-label="协议"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option></select>
+<input aria-label="服务地址" type="url" placeholder="https://…/v1" required>
+<input aria-label="模型" placeholder="模型名" required>
+<input aria-label="密钥" type="password" placeholder="API Key" required autocomplete="off">
+<button type="submit" disabled>授权本次会话</button><button type="button" id="revoke" disabled>撤销授权</button>
+<button type="button" id="forget" hidden>删除保存的密钥</button>
+<button type="button" id="verify" disabled>验证工具回合</button>
+</form>
+<div id="grant" role="status"></div>
+<div id="goal" hidden><p></p><button type="button">按此目标生成</button></div>
+<details><summary>复核已生成的验收规格</summary>
+<label>导入含规划回执的 JSON 文件 <input id="plan" type="file" accept=".json"></label>
+<button id="resume" disabled>核对目标和预算</button></details>
+<div id="readonly"></div><div role="alert" id="unsettled"></div>
+<output>正在验证出厂镜像…</output>
+<div id="chat"></div><nav id="versions"></nav><div id="views"></div>
+<details><summary>运行清单与用量</summary><button type="button" id="export-agent" disabled>导出三代 Agent 源码及回执</button><pre></pre></details>
+</main>

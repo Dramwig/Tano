@@ -1,0 +1,78 @@
+{
+  "receipt": {
+    "requestUsage": [
+      {
+        "inputTokens": 552,
+        "outputTokens": 124,
+        "responseDigest": "7f30d36fb045d59cf099d9fcb594901f7b1073d6f58a846fd7dcc5878337b405"
+      },
+      {
+        "inputTokens": 3558,
+        "outputTokens": 58,
+        "responseDigest": "80c8e5200025eca678e71d01c13e425ed383d35993b5edf48dc088e36717ff85"
+      },
+      {
+        "inputTokens": 3661,
+        "outputTokens": 150,
+        "responseDigest": "cee1dc5ee34e64ce14426a2de178916c39707c27d64ccc64548724eb506bceaf"
+      },
+      {
+        "inputTokens": 8734,
+        "outputTokens": 8192,
+        "responseDigest": "ff25cf6fce01b2d446316ea0318afa56ba17c4b9dfd2e3c7f5a00d73afd534a0"
+      }
+    ],
+    "turnId": "7b79d192-78fd-4ff4-a4e1-88a310bd2736",
+    "startedAt": 1797697338852,
+    "agent": {
+      "version": "1.4.1",
+      "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+    },
+    "requests": 4,
+    "tools": [
+      "kernel_checkout",
+      "kernel_read_module_file",
+      "kernel_read_module_file"
+    ],
+    "inputTokens": 16505,
+    "outputTokens": 8524,
+    "completed": false,
+    "pendingUsage": false,
+    "planningUsage": {
+      "inputTokens": 552,
+      "outputTokens": 124,
+      "turnId": "74c3b489-ca79-465b-88be-eacea71cdc00",
+      "startedAt": 1797657656491,
+      "elapsedMs": 1471,
+      "proposalDigest": "c53e7e361ff9b5566db4fad46396edadf0302eb63eaae3fed656d3fedf77ad11"
+    },
+    "model": "deepseek-flash",
+    "elapsedMs": 34449
+  },
+  "nativeMeter": [
+    {
+      "event": "Settle",
+      "seq": 13,
+      "input": 3558,
+      "output": 58,
+      "digest": "80c8e5200025eca678e71d01c13e425ed383d35993b5edf48dc088e36717ff85"
+    },
+    {
+      "event": "Settle",
+      "seq": 14,
+      "input": 3661,
+      "output": 150,
+      "digest": "cee1dc5ee34e64ce14426a2de178916c39707c27d64ccc64548724eb506bceaf"
+    },
+    {
+      "event": "Settle",
+      "seq": 15,
+      "input": 8734,
+      "output": 8192,
+      "digest": "ff25cf6fce01b2d446316ea0318afa56ba17c4b9dfd2e3c7f5a00d73afd534a0"
+    }
+  ],
+  "error": "SeedModelError: models.completion: budget (output limit)",
+  "exposureMicroCNY": 9405504,
+  "limits": "Same plan as attempt201. No candidate or installation. 3 new settled requests. No retry."
+}

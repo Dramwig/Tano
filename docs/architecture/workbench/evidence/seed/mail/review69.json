@@ -1,0 +1,135 @@
+{
+  "base": "ae15595881ee407774c9ceb03a9c978082dbd98a",
+  "platform": "Windows x64, isolated Chromium",
+  "external": false,
+  "model": "local-fixture",
+  "nativeMail": false,
+  "command": "node scripts/bench/seed/private.mjs --review",
+  "before": [
+    {
+      "test": "interrupt",
+      "ok": false,
+      "presented": 1,
+      "scope": 1,
+      "pending": true,
+      "committed": 0,
+      "installed": 0,
+      "unchanged": true,
+      "decision": "awaiting-approval",
+      "passed": 8,
+      "review": false,
+      "message": "signal is aborted without reason"
+    },
+    {
+      "test": "absent",
+      "ok": true,
+      "presented": 1,
+      "scope": 1,
+      "pending": false,
+      "committed": 1,
+      "installed": 1,
+      "unchanged": true,
+      "decision": "approved",
+      "passed": 8,
+      "review": true,
+      "message": ""
+    }
+  ],
+  "after": [
+    {
+      "test": "interrupt",
+      "ok": false,
+      "presented": 1,
+      "scope": 1,
+      "pending": true,
+      "committed": 0,
+      "installed": 0,
+      "unchanged": true,
+      "decision": "awaiting-approval",
+      "passed": 8,
+      "review": false,
+      "message": "signal is aborted without reason"
+    },
+    {
+      "test": "absent",
+      "ok": false,
+      "presented": 0,
+      "scope": 0,
+      "pending": true,
+      "committed": 0,
+      "installed": 0,
+      "unchanged": true,
+      "decision": "awaiting-approval",
+      "passed": 8,
+      "review": false,
+      "message": "Error: 待审草稿、档案或生成条件已改变，无法复审"
+    },
+    {
+      "test": "removed",
+      "ok": false,
+      "presented": 1,
+      "scope": 1,
+      "pending": true,
+      "committed": 0,
+      "installed": 0,
+      "unchanged": true,
+      "decision": "awaiting-approval",
+      "passed": 8,
+      "review": true,
+      "message": "只读通道已不可用，未安装，请恢复后重新评测"
+    },
+    {
+      "test": "resume",
+      "ok": true,
+      "presented": 1,
+      "scope": 1,
+      "pending": false,
+      "committed": 1,
+      "installed": 1,
+      "unchanged": true,
+      "decision": "approved",
+      "passed": 8,
+      "review": true,
+      "message": ""
+    }
+  ],
+  "rollback": {
+    "results": [
+      {
+        "test": "absent",
+        "ok": false,
+        "version": 1,
+        "presentations": 0
+      },
+      {
+        "test": "reject",
+        "ok": false,
+        "version": 1,
+        "presentations": 1
+      },
+      {
+        "test": "tamper",
+        "ok": false,
+        "version": 1,
+        "presentations": 2
+      },
+      {
+        "test": "accept",
+        "ok": true,
+        "version": 0,
+        "presentations": 3
+      }
+    ],
+    "reopened": 0,
+    "decision": "rollback",
+    "committed": true,
+    "reviewed": true
+  },
+  "logs": {
+    "review69before": "58a9b2f6ae19ebfb0dde36861b8e33a9f28833b37ccfaeaf367d065dab8a0422",
+    "review69": "31b8b54eaf2221a11fc55e521371513d8e07f7c0e80cc3ea927d162a74373532",
+    "rollback69": "222659e1dfc3ef14aae0f9bfe0a9becf4ab6d23dd5dca1cb9693fd91ed524319",
+    "seed69": "8e423a958a36d93600ee4ff7deaf8980d02de502d922aa95f31a22c5b5b6650f",
+    "type69": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90"
+  }
+}

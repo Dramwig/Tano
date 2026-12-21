@@ -12,7 +12,6 @@ import {
   selectionWrappingOptions,
   type EditorPreferences,
 } from '@tano.page/editor/runtime';
-import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import { settingHint } from '../setting-examples';
 import { settingsPanelContextKey } from './settings-context';
@@ -45,7 +44,6 @@ function setWrapping(key: keyof typeof wrapping.value, enabled: boolean) {
 const autocomplete = computed(() =>
   normalizeMarkdownAutocomplete(display.value.markdownAutocomplete),
 );
-const spacingAutocompleteAvailable = isFeatureEnabled('markdownSpacingAutocomplete');
 function setMarkdownAutocomplete(key: keyof typeof autocomplete.value, enabled: boolean) {
   ctx!.emitUpdateEditorPreferences({
     ...display.value,
@@ -328,7 +326,7 @@ const previewOptions = [
             <span />
           </button>
         </div>
-        <div v-if="spacingAutocompleteAvailable" class="settings-row" data-settings-key="editing-autocomplete-spacing" v-bind="settingHint('editing-autocomplete-spacing')">
+        <div class="settings-row" data-settings-key="editing-autocomplete-spacing" v-bind="settingHint('editing-autocomplete-spacing')">
           <div>
             <strong>{{ t('输入时自动补空格') }}</strong>
             <p>{{ t('输入时在中文与英文、数字、行内公式及引用之间补空格，写入 Markdown 原文。可视化与源码模式通用。') }}</p>

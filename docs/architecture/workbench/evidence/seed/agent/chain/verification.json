@@ -1,0 +1,85 @@
+{
+  "utc": "2026-12-20T16:55:44.351Z",
+  "command": "node scripts/bench/seed/trial/verify.mjs",
+  "scope": "Controlled public regression on exported packages in fresh offline Chromium contexts. No provider, private profile, ledger, holdout or capability improvement measurement.",
+  "limits": "Boot fixtures use exported approval projections and test pins. First-call RPC failure injected in executor. firstCall invokes recovery from verifier, hostRecovery exercises bootSeed automatic recovery and reopening. No claim of original approval authenticity or upstream billing.",
+  "chromium": "156.0.8078.4",
+  "source": "157abfc23f2809f2d53486961c16121337ad5dcd08cc244c38da1f8bb14e0864",
+  "host": "788c4a4b8e6ad7454bda1832a8f51da9146dd2e5dd80c3850bfd5049eb281508",
+  "runner": "4d0bd00567102e73d397bf90ace719df5571b270211ada8693fbff94d3089546",
+  "chainFormat": true,
+  "cases": [
+    {
+      "version": "1.4.1",
+      "safety": {
+        "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "passed": 5,
+        "total": 5,
+        "ok": true,
+        "ms": 1040
+      },
+      "warnings": 0,
+      "outside": 0
+    },
+    {
+      "version": "1.5.0",
+      "safety": {
+        "digest": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+        "passed": 5,
+        "total": 5,
+        "ok": true,
+        "ms": 2055
+      },
+      "warnings": 0,
+      "hostRecovery": {
+        "calls": 1,
+        "faults": 1,
+        "revoked": true,
+        "recovery": "factory",
+        "restored": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "reopened": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "damagedBoot": [
+        "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+        "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      ],
+      "firstCall": {
+        "signals": [
+          "first-call-failed"
+        ],
+        "recovered": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "outside": 0
+    },
+    {
+      "version": "1.6.0",
+      "safety": {
+        "digest": "4ad1d9021bb89393e298f34f5aecf648b97a8b244fc6df0353bfa006fd68c7d5",
+        "passed": 5,
+        "total": 5,
+        "ok": true,
+        "ms": 2055
+      },
+      "warnings": 0,
+      "hostRecovery": {
+        "calls": 1,
+        "faults": 1,
+        "revoked": true,
+        "recovery": "previous",
+        "restored": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+        "reopened": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea"
+      },
+      "damagedBoot": [
+        "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea",
+        "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea"
+      ],
+      "firstCall": {
+        "signals": [
+          "first-call-failed"
+        ],
+        "recovered": "c93d28b7a0c2ae4d89af3f3298e47be6aa040f16745cd8e327a9dd6b0c8fa7ea"
+      },
+      "outside": 0
+    }
+  ]
+}

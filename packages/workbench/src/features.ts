@@ -12,16 +12,14 @@ export { createFeatureGate, defineFeatures, resolveFeatureChannel };
 export type { FeatureChannel, FeatureDefinition };
 
 export const features = defineFeatures({
-  assistantClipboardAttachments: { status: 'stable', note: 'Paste local files and images into the assistant composer.' },
-  codeFileEditing: { status: 'stable', note: 'In-place CodeMirror editing with three-way merge for plain-text and source code files.' },
-  desktopGitSync: { status: 'stable', note: 'Desktop local Git inspection and background synchronization module (tano.git).' },
-  desktopMailClient: { status: 'stable', note: 'Desktop native IMAP/SMTP mail client with calendar and document integration.' },
-  markdownSpacingAutocomplete: { status: 'stable', note: 'Insert real Markdown spaces at mixed-script boundaries while editing.' },
-  sshRemoteWorkspace: { status: 'stable', note: 'Connect to remote SSH servers to browse, preview, and edit workspaces.' },
-  workbenchUiTree: { status: 'stable', note: 'Agent UI Tree Protocol (AUTP) semantic workbench tree for built-in assistant and external harness agents.' },
-  settingsRegistry: { status: 'dev', note: 'Declarative settings registry and reorganized settings panel information architecture.' },
-  editorInputRules: { status: 'stable', note: 'Declarative editor.input-rules capability and factory Chinese input rules sandbox module.' },
+  strongBootstrap: { status: 'dev', note: 'Isolated seed workbench and supervised module generation (ADR 0005).' },
+  composableDistro: { status: 'dev', note: 'Device profiles, suites and first-launch composition (ADR 0005).' },
+  modelGateway: { status: 'dev', note: 'Opt-in local desktop inference gateway (ADR 0005).' },
+  settingsRegistry: { status: 'stable', note: 'Declarative settings registry and reorganized settings panel information architecture.' },
   executionService: { status: 'dev', note: 'Independent execution service and agent runtime module (ADR 0004 tano.execution).' },
+  replaceableShell: { status: 'dev', note: 'Intent-based contribution points, shell.host capability, and replaceable shell modules (ADR 0007).' },
+  terminalTabs: { status: 'dev', note: 'Desktop integrated PTY terminal tabs (tano.terminal).' },
+  browserTabs: { status: 'dev', note: 'Desktop native child-webview browser tabs (tano.browser).' },
 });
 // Optional env keeps the pure API usable in Node as well as Vite consumers.
 export const featureChannel = resolveFeatureChannel(import.meta.env ?? {});

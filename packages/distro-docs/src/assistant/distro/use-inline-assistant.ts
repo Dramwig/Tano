@@ -14,12 +14,14 @@ import {
 import { createButterflyIdleTrigger } from '../butterfly/butterfly-idle';
 import { inlineAssistantResult } from '../context/inline-result';
 import { assistantDiscussionPrompt } from '../language';
-import { assistantSourceRange } from '../../documents/source-selection';
+import { assistantSourceRange } from '../context/source-selection';
 import { useAssistantStore, useInlineAssistantStore } from '../store';
 import type { InlineAssistantAnchor } from '../components/InlineAssistantInput.vue';
-import { isTableTab, tableFileId } from '@tano.page/workbench/shell/navigation/view-tabs';
+import { isTableTab, tableFileId } from '../context/data-tables';
 import { t } from '@tano.page/workbench/i18n/i18n';
-import type { WorkbenchExtensions } from '@tano.page/workbench/runtime';
+import { panelCapabilities } from './ports/document-ports';
+import { inlineModel, rewriteSelection } from './ports/inline-model';
+import { useWorkbenchRuntime, type WorkbenchExtensions } from '@tano.page/workbench/runtime';
 import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
 import type {
   WorkbenchButterflyHandle,
@@ -81,6 +83,7 @@ export function useInlineAssistant(deps: InlineAssistantDeps) {
     paneButterflyScope,
   } = deps;
   const contributions = useWorkbenchContributions();
+  const runtime = useWorkbenchRuntime();
   const getAssistant = () => (contributions.service('assistant') ? useAssistantStore() : undefined);
   const getInlineRunner = () => (contributions.service('assistant') ? useInlineAssistantStore() : undefined);
   const { workspace } = storeToRefs(store);
@@ -91,6 +94,9 @@ export function useInlineAssistant(deps: InlineAssistantDeps) {
   const inlineAssistantError = ref('');
   const inlineAssistantMessage = ref('');
   let inlineAssistantProposal: AssistantProposal | undefined;
+  let direct: ReturnType<typeof inlineModel>;
+  let cancellation: AbortController | undefined;
+  let undoRewrite: (() => Promise<void>) | undefined;
 
   watch(
     () => [store.activePaneId, store.activeId, store.workspace?.id, store.workspace?.path],
@@ -113,6 +119,10 @@ export function useInlineAssistant(deps: InlineAssistantDeps) {
   }
 
   function closeInlineAssistant() {
+    cancellation?.abort();
+    cancellation = undefined;
+    direct = undefined;
+    undoRewrite = undefined;
     inlineAssistant.value?.anchor.dispose();
     inlineAssistant.value = undefined;
     inlineAssistantPrompt.value = '';
@@ -136,11 +146,14 @@ export function useInlineAssistant(deps: InlineAssistantDeps) {
     }
     const assistant = getAssistant();
     const anchor = options.anchor ?? paneEditors.get(paneId)?.captureVisualAnchor({ highlight: true });
-    if (!anchor || (!text.trim() && !options.blankBlock) || !assistant?.connection || !assistant.modelId) {
+    const seed = !assistant?.connection || !assistant.modelId || !panelCapabilities(runtime)?.optionalCapability('agent.tasks')
+      ? inlineModel(runtime) : undefined;
+    if (!anchor || (!text.trim() && !options.blankBlock) || (!seed && (!assistant?.connection || !assistant.modelId))) {
       anchor?.dispose();
       return openAssistant(paneId, fileId, { forcePanel: true });
     }
     closeInlineAssistant();
+    direct = seed;
     inlineAssistant.value = {
       paneId,
       fileId,
@@ -164,6 +177,17 @@ export function useInlineAssistant(deps: InlineAssistantDeps) {
     inlineAssistantState.value = 'loading';
     inlineAssistantError.value = '';
     try {
+      if (direct) {
+        const doc = store.documentForTab(target.fileId);
+        if (!doc || paneReadonly(doc) || editing.isManaging(doc.id)) throw new Error(t('原文档已关闭或不可编辑，请重新打开原文档'));
+        cancellation = new AbortController();
+        const undo = await rewriteSelection(store, direct, target.fileId, target.sourceSelection, request, cancellation.signal);
+        if (inlineAssistant.value !== target) return;
+        undoRewrite = undo;
+        inlineAssistantMessage.value = t('改写已保存');
+        inlineAssistantState.value = 'completed';
+        return;
+      }
       // Keep this one-shot path out of the visible conversation while reusing the
       // same guarded direct-edit execution and conflict checks as the full panel.
       const wholeEmptyDocument =
@@ -196,6 +220,7 @@ export function useInlineAssistant(deps: InlineAssistantDeps) {
       inlineAssistantState.value = result.state;
     } catch (error) {
       if (inlineAssistant.value !== target) return;
+      if (inlineAssistant.value !== target) return;
       inlineAssistantError.value = error instanceof Error ? error.message : String(error);
       inlineAssistantState.value = 'error';
     }
@@ -222,7 +247,14 @@ export function useInlineAssistant(deps: InlineAssistantDeps) {
 
   async function undoInlineAssistant() {
     const inlineRunner = getInlineRunner();
-    if (inlineAssistantProposal && inlineRunner) await inlineRunner.undo(inlineAssistantProposal);
+    if (undoRewrite) {
+      try { await undoRewrite(); }
+      catch (error) {
+        inlineAssistantError.value = String(error);
+        inlineAssistantState.value = 'error';
+        return;
+      }
+    } else if (inlineAssistantProposal && inlineRunner) await inlineRunner.undo(inlineAssistantProposal);
     closeInlineAssistant();
   }
 
@@ -323,7 +355,7 @@ export function useInlineAssistant(deps: InlineAssistantDeps) {
     () => butterflyIdle?.refresh(),
     { flush: 'post' },
   );
-  onBeforeUnmount(() => butterflyIdle?.dispose());
+  onBeforeUnmount(() => { butterflyIdle?.dispose(); closeInlineAssistant(); });
 
   // Selection-to-todo dialog
   const selectionTodo = shallowRef<SelectionTodoSession>();

@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 import { getActivePinia, type Pinia } from 'pinia';
-import { readonly, shallowRef } from 'vue';
+import { computed, readonly, shallowRef } from 'vue';
 import {
   describeWorkbenchBufferConflict,
   flushWorkbenchBuffers,
   hasDirtyWorkbenchBuffer,
   listWorkbenchBuffers,
 } from '../contracts/buffers';
-import { resolveResourceUri } from '../contracts/resources';
+import { parseResourceUri, resolveResourceUri } from '../contracts/resources';
+import { suggestResource } from '../../composition/discovery';
+import { resolveCompositionSession } from '../../composition/session';
 import type {
   BufferProviderContribution,
   FileHandlerContribution,
@@ -36,7 +38,7 @@ function contributionItemId(item: unknown): string | undefined {
   return undefined;
 }
 
-export function createWorkbenchContributionRegistry() {
+export function createWorkbenchContributionRegistry(pinia?: Pinia) {
   const groups = shallowRef<readonly RegisteredGroup[]>([]);
   const unavailableGroups = shallowRef<readonly UnavailableGroup[]>([]);
   const enableGroup = shallowRef<(id: string) => Promise<void>>();
@@ -61,7 +63,8 @@ export function createWorkbenchContributionRegistry() {
 
   function rememberUnavailable(group: WorkbenchContributionGroup) {
     const { id, contributions } = group;
-    const tabs = (contributions.tabViews ?? []).map(({ id: tabId, matches }) =>
+    const allViews = [...(contributions.views ?? []), ...(contributions.tabViews ?? [])];
+    const tabs = allViews.map(({ id: tabId, matches }) =>
       (context: PaneContentContext) => context.tabId === tabId || !!matches?.(context),
     );
     const files = (contributions.fileHandlers ?? []).map(({ matches }) => ({ matches }));
@@ -86,8 +89,38 @@ export function createWorkbenchContributionRegistry() {
     return unavailableGroups.value.find(group => group.files.some(handler => handler.matches(context)))?.id;
   }
 
-  function entries<K extends ContributionPoint>(point: K): readonly WorkbenchContributions[K][] {
+  function rawEntries<K extends ContributionPoint>(point: K): readonly WorkbenchContributions[K][] {
     return groups.value.flatMap(group => group.contributions[point] ?? []);
+  }
+
+  // Deprecated positional points (ADR 0007 S2.3) are folded into their
+  // intent-based points so every shell reads one list. Legacy header items
+  // become secondary navigation; no layout position is recorded.
+  const mergedViews = () => [...rawEntries('views'), ...rawEntries('tabViews')];
+  const mergedStatus = () => [...rawEntries('status'), ...rawEntries('topbarItems')];
+  const mergedNavigation = () => [
+    ...rawEntries('navigation'),
+    ...rawEntries('sidebarItems'),
+    ...rawEntries('headerItems').map(item => (item.hints?.priority ? item : { ...item, hints: { ...item.hints, priority: 'secondary' as const } })),
+  ];
+  const merged: { [K in ContributionPoint]?: () => readonly WorkbenchContributions[K][] } = {
+    views: mergedViews, tabViews: mergedViews,
+    status: mergedStatus, topbarItems: mergedStatus,
+    navigation: mergedNavigation,
+    /** @deprecated Compatibility view for 0.x consumers; shells should read `navigation`. */
+    sidebarItems: () => mergedNavigation().filter(item => item.hints?.priority !== 'secondary'),
+    /** @deprecated Compatibility view for 0.x consumers; shells should read `navigation`. */
+    headerItems: () => mergedNavigation().filter(item => item.hints?.priority === 'secondary'),
+  };
+
+  function entries<K extends ContributionPoint>(point: K): readonly WorkbenchContributions[K][] {
+    return merged[point]?.() ?? rawEntries(point);
+  }
+
+  /** Active registrations only. Never expose the component, handler or service object. */
+  function activePoints(groupId: string): readonly string[] {
+    const items = groups.value.find(group => group.id === groupId)?.contributions;
+    return items ? Object.entries(items).filter(([, values]) => values?.length).map(([point]) => point).sort() : [];
   }
 
   function get<K extends ContributionPoint>(point: K, id: string) {
@@ -232,7 +265,7 @@ export function createWorkbenchContributionRegistry() {
       if (!withdrawing) {
         const remove = () => {
           withdrawn = true;
-          if (options?.keepUnavailable && (point === 'tabViews' || point === 'fileHandlers')) {
+          if (options?.keepUnavailable && (point === 'views' || point === 'tabViews' || point === 'fileHandlers')) {
             rememberUnavailable({ id: groupId, contributions: { [point]: addition } });
           }
           groups.value = groups.value.flatMap(entry => {
@@ -294,9 +327,13 @@ export function createWorkbenchContributionRegistry() {
   }
 
   function resolveTabView(context: PaneContentContext) {
-    const views = entries('tabViews');
+    const views = entries('views');
     return views.find(view => view.id === context.tabId)
       ?? views.find(view => view.matches?.(context));
+  }
+
+  function resolveView(context: PaneContentContext) {
+    return resolveTabView(context);
   }
 
   function resolveFileHandler(context: PaneContentContext) {
@@ -310,7 +347,13 @@ export function createWorkbenchContributionRegistry() {
   }
 
   function resolveResource(uri: string) {
-    return resolveResourceUri(entries('resources'), uri);
+    const schemes = entries('resources');
+    const resolved = resolveResourceUri(schemes, uri);
+    const parsed = !resolved && pinia && parseResourceUri(uri);
+    if (parsed && !schemes.some(s => s.scheme === parsed.scheme)) {
+      suggestResource(resolveCompositionSession(pinia), uri);
+    }
+    return resolved;
   }
 
   function listBuffers(uri?: string) {
@@ -329,13 +372,35 @@ export function createWorkbenchContributionRegistry() {
     return describeWorkbenchBufferConflict(entries('buffers'), uri);
   }
 
+  /** Label-only view actions (named controls rendered by another contribution) plus 0.x toolbar entries. */
   function viewToolbarItems() {
-    return [...entries('viewToolbarItems'), ...entries('documentToolItems')];
+    const labelOnlyActions = entries('viewActionItems')
+      .filter(item => !item.component && item.label)
+      .map(item => ({ id: item.id, label: item.label! }));
+    return [...labelOnlyActions, ...entries('viewToolbarItems'), ...entries('documentToolItems')];
+  }
+
+  function views() {
+    return entries('views');
+  }
+
+  function navigation() {
+    return entries('navigation');
+  }
+
+  function statusItems() {
+    return entries('status');
+  }
+
+  function groupIds() {
+    return groups.value.map(group => group.id);
   }
 
   return {
-    entries, get, service, register, registerPreview, registerPoint, resolveTabView, resolveFileHandler, setFileHandlerFlush, setGroupOrder,
-    preflightFileHandlers, resolveResource, listBuffers, isBufferDirty, flushBuffers, describeBufferConflict, viewToolbarItems,
+    entries, activePoints, get, service, register, registerPreview, registerPoint, groupIds,
+    resolveTabView, resolveView, resolveFileHandler, setFileHandlerFlush, setGroupOrder,
+    preflightFileHandlers, resolveResource, listBuffers, isBufferDirty, flushBuffers, describeBufferConflict,
+    viewToolbarItems, views, navigation, statusItems,
     unavailableTabOwner, unavailableFileOwner, rememberUnavailable, isGroupUnavailable,
     enableGroup: readonly(enableGroup), setEnableGroup,
   };
@@ -348,8 +413,15 @@ export function useWorkbenchContributions(pinia = getActivePinia()): WorkbenchCo
   if (!pinia) throw new Error('工作台贡献注册表需要 Pinia 实例');
   let registry = registries.get(pinia);
   if (!registry) {
-    registry = createWorkbenchContributionRegistry();
+    registry = createWorkbenchContributionRegistry(pinia);
     registries.set(pinia, registry);
   }
   return registry;
+}
+
+/** Re-resolve on registration and disposal, never retain a removed component. */
+export function useOptionalRegion(id: string) {
+  const pinia = getActivePinia();
+  const registry = pinia && useWorkbenchContributions(pinia);
+  return computed(() => registry?.get('regions', id)?.component);
 }

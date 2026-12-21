@@ -431,6 +431,7 @@ export function createWorkspacePluginsHost(deps: WorkspacePluginsStateDeps) {
         if (active.value) active.value.pluginRuntime.value = value;
       },
     }),
+    pluginConnectionStorageLabel: computed(() => active.value ? deps.runtime.plugins?.connections?.storageLabel ?? '' : ''),
     pluginHostEnvironment: computed(() => active.value?.pluginHostEnvironment ?? pluginHostEnvironment),
     canManagePlugins: computed(() => active.value?.canManagePlugins.value ?? false),
     installedPluginWorkspace: computed(() => active.value?.installedPluginWorkspace.value ?? ''),

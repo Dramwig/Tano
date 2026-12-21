@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-20",
+  "source": "65d4c6a4872bad07b553d72f44835aa78d95bc19209acb3c2542340f8b1d8fb4",
+  "command": "$env:CARGO_TARGET_DIR=(Resolve-Path 'apps/client/src-tauri/target').Path; $env:TANO_SECOND_VOLUME='D:\\'; cargo test --release --locked --features tauri/custom-protocol,execution,model-gateway,terminal,browser --manifest-path crates/tano-native/Cargo.toml --lib",
+  "sdkFilter": "model_gateway::process_tests::client_sdk_matrix -- --ignored --exact",
+  "before": "response.created input and response.completed output incorrectly combined as 15 tokens",
+  "passed": 351,
+  "ignored": 15,
+  "cases": [
+    "test model_gateway::protocol_tests::a_terminal_data_line_is_not_an_event_until_the_blank_line ... ok",
+    "test model_gateway::protocol_tests::chat_only_accepts_explicit_thinking_opt_out ... ok",
+    "test model_gateway::protocol_tests::messages_cache_counts_once_and_delta_replaces_prior_output ... ok",
+    "test model_gateway::protocol_tests::messages_stream_requires_one_start_and_monotone_counters ... ok",
+    "test model_gateway::protocol_tests::native_protocols_never_switch_or_execute_hosted_tools ... ok",
+    "test model_gateway::protocol_tests::nonstream_usage_uses_only_the_protocol_receipt ... ok",
+    "test model_gateway::protocol_tests::partial_or_cross_protocol_events_cannot_settle_a_stream ... ok",
+    "test model_gateway::protocol_tests::reject_unrecognized_nested_extensions_and_pin_all_tool_histories ... ok",
+    "test model_gateway::protocol_tests::split_stream_terminal_frames_record_usage_and_redact_model ... ok"
+  ],
+  "logs": {
+    "usage272red": "7e4c84101fa9c054beb84ce4896e03536fa7ba2bb9797d60f61a4aaf4f6b0bba",
+    "usage272": "c19d462894977505e8bd7757f3b29cadddabf66ce27166bd105517024ea9312b",
+    "usage272sdk": "20ca763d06b3c58a7862151d748841310c70b044c30720ae3a978fb5b81b7512",
+    "usage273": "5d762adf8dc3db45c7761bb0ac6d5f65ddea8068653c9c31f731b43cb8583522",
+    "usage273sdk": "8bcd1051cecba695b6ec5f6efab509f8942b1a1ab2cfa8a02a2fd081f43f2a7a"
+  },
+  "scope": "Token aggregation, synthetic loopback only. No subscription provider registered, no external inference or actual billing."
+}

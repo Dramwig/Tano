@@ -1,0 +1,269 @@
+{
+  "platform": "Windows 11, local development tree, Chromium disposable context",
+  "rounds": [
+    76,
+    77,
+    78
+  ],
+  "base": "ae15595881ee407774c9ceb03a9c978082dbd98a",
+  "commands": {
+    "plans76red": "npx vitest run packages/distro-docs/src/plans/personal-plans.test.ts packages/distro-docs/src/plans/distro/contribution.test.ts --maxWorkers=2",
+    "calendar76red": "npx vitest run packages/distro-docs/src/mail/distro/calendar.test.ts",
+    "bridges76red": "npx vitest run packages/workbench/src/kernel-host/factory/modules.test.ts packages/distro-docs/src/plans/distro/periodic-bridge.test.ts --maxWorkers=2",
+    "teardown78red": "npx vitest run packages/workbench/src/kernel-host/factory/modules.test.ts packages/distro-docs/src/plans/distro/periodic-bridge.test.ts --maxWorkers=2",
+    "modules78": "npx vitest run packages/distro-docs/src/plans packages/distro-docs/src/mail packages/distro-docs/src/distro-api packages/workbench/src/help --maxWorkers=3 packages/workbench/src/kernel-host/factory packages/workbench/src/shell/contributions",
+    "chrom78": "node scripts/bench/composition/withdraw-navigation.mjs --retire-plans",
+    "decline77": "node scripts/bench/composition/withdraw-navigation.mjs --decline",
+    "api77": "npm run distro:api:check",
+    "types77": "npm run typecheck -w @tano/client"
+  },
+  "failures": {
+    "plans76red": 4,
+    "bridges76red": 2,
+    "calendar76red": 1,
+    "teardown78red": 1,
+    "chrom77": "syncDialogOpen getter threw during withdrawal",
+    "chrom77b": "two page errors",
+    "chrom77c": "personalWritable getter threw during withdrawal"
+  },
+  "logSha256": {
+    "plans76red": "f83b7fb76c1a643b1499d5a4432203bcf95950eedbbea558c697df661c87e232",
+    "calendar76red": "33190aece499bfc47286b274081ca11432316bfddaf46f902614b61bc658ebfd",
+    "bridges76red": "e803d2c56e8b4f8634d3a2007204f5bf172098e3c46548da4f878288e8e07ac4",
+    "teardown78red": "9586e0066899d8773d63684fa6b6520423b1335d4375263cc8a14bb39875a021",
+    "modules78": "ffd1dc7341c775be2eb8e3aaee8f081997a96d43fa672792c0580251c83ba392",
+    "chrom77": "3cc674e9bd082cef2ad91ecd87896d37a9844cb980ba63b076e152194d1509af",
+    "chrom77b": "0ce95e926ac4f615685875701d71a03cc8415b6b69e0794fcdf3142631738ea5",
+    "chrom77c": "df5f53a85bd534cd739626e7e8580e6a35f5c30c0484f65544fdcf0d93d89650",
+    "chrom77d": "3fa6115f2dfab89ca9ec6e3a1dc224768ab1dd516165711ac5484b2a93faf5b8",
+    "decline77": "19b4cf0ff5bb6505f42df7d48227c6bf13d01fd8555e4ab00d5780d1e9462c15",
+    "chrom78": "68c3713cf009f463e9a281a43b1132a426da7b26103588f5b343f3f14f09819c",
+    "api77": "47788ac2a9ebce55b1e06682eff84d3cf4285075c8e626e9a6f46d27f8584b02",
+    "types77": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90"
+  },
+  "tests": {
+    "files": 47,
+    "passed": 334
+  },
+  "browser": [
+    {
+      "before": {
+        "revision": 24,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "name": "日历与计划",
+      "choice": "off",
+      "state": {
+        "revision": 114,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": false
+      }
+    },
+    {
+      "cancelled": {
+        "outcome": [
+          "rejected",
+          "rejected"
+        ],
+        "pending": 0,
+        "unchanged": true,
+        "removed": true
+      }
+    },
+    {
+      "name": "日历与计划",
+      "choice": "on",
+      "state": {
+        "revision": 197,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "resumed": {
+        "fresh": true,
+        "stale": "rejected",
+        "unchanged": true,
+        "restored": true
+      }
+    },
+    {
+      "name": "同页助手",
+      "choice": "off",
+      "state": {
+        "revision": 243,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "name": "同页助手",
+      "choice": "on",
+      "state": {
+        "revision": 289,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "name": "关系图谱",
+      "choice": "off",
+      "state": {
+        "revision": 299,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "name": "关系图谱",
+      "choice": "on",
+      "state": {
+        "revision": 336,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    }
+  ],
+  "decline": [
+    {
+      "before": {
+        "revision": 32,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    },
+    {
+      "declined": [
+        "folder"
+      ],
+      "unchanged": true,
+      "state": {
+        "revision": 196,
+        "ids": [
+          "sidebar:header",
+          "sidebar:btn:search",
+          "sidebar:btn:graph",
+          "sidebar:nav",
+          "sidebar:nav:repository",
+          "sidebar:nav:events",
+          "sidebar:nav:assistant",
+          "sidebar:nav:plugin-views",
+          "sidebar:files",
+          "sidebar:btn:new-document",
+          "sidebar:btn:new-folder",
+          "sidebar:footer"
+        ],
+        "calendar": true
+      }
+    }
+  ],
+  "limits": [
+    "No real mail or remote plan accounts",
+    "No claim of undoing dispatched operations",
+    "No user data or paid inference"
+  ]
+}

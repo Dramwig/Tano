@@ -1,0 +1,69 @@
+{
+  "source": "5abb615d9c038af846f4ee76c60ef2988f3fb2d1fa4d911f5b08ac65aff9151b",
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "scope": "Isolated Chromium. Synthetic model for upgrade and recovery tests. Original public v2 proposal reviewed offline and dismissed. No live implementation or held-out evaluation.",
+  "latestTests": {
+    "files": 16,
+    "passed": 148,
+    "clientTypecheck": true
+  },
+  "commands": [
+    "npm test -- packages/workbench/src/seed scripts/bench/seed",
+    "node scripts/smoke/seed.mjs --review-agent-plan",
+    "node scripts/smoke/seed.mjs --agent --resume-agent --first-failure --check-connection"
+  ],
+  "controlled": {
+    "agent197": {
+      "calls": 28,
+      "staleRevoked": true,
+      "readOnlyRecovery": true
+    },
+    "resumed197": {
+      "calls": 26,
+      "staleRevoked": true,
+      "readOnlyRecovery": true
+    },
+    "resumed198": {
+      "calls": 26,
+      "staleRevoked": true,
+      "readOnlyRecovery": true
+    },
+    "recovery199": {
+      "calls": 29,
+      "staleRevoked": true,
+      "readOnlyRecovery": true
+    }
+  },
+  "offlineReview": {
+    "verified": true,
+    "approved": false,
+    "calls": 0,
+    "proposalDigest": "c53e7e361ff9b5566db4fad46396edadf0302eb63eaae3fed656d3fedf77ad11",
+    "planningMs": 1471,
+    "inputTokens": 552,
+    "outputTokens": 124,
+    "agent": {
+      "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "version": "1.4.1"
+    }
+  },
+  "originalFileSha256": "919546cec2d1a22f9f4ab3394dc916648f140b93435a497d2c4a25f7d86d6ec2",
+  "logs": {
+    "before197": "9311a27279059a3e7dad898ba8f458003f6fe3cdc21a0c0dfb225b2f81b6e507",
+    "after197": "da5d26b93203aecf1c9aa2879a4777c9142cc2b60fc1984ec704846f1dfde248",
+    "suite197": "05aef492c47d5dba771d7447c10585f5d71e3c3efce49b472828f6e491118413",
+    "types197": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "agent197": "badefb109e57fb0b51284e411515e6902fe56926e2ce2907a9f190d4611d887a",
+    "resumed197": "3207da7e2a2b3484ed9c96cc66be5451604e4478affb11d7c9bf0345ea631584",
+    "before198": "fd8db5530177fdb356b325e04c7c9eacffab9424e6374946abd1865cd645eff7",
+    "suite198": "d660e762ff121c952ba87da2dc4ce16930a2079547c17e07e855d78718c36908",
+    "retry198": "a8cefed95a14b90c95f755e1e2baaeeb5af843f85b0d838b115ae67daa0bc77c",
+    "types198": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "resumed198": "1a5e62ccb4f62d20c9e6b6a4a95f36912a2be06b633fac9cffebf88b6d4847aa",
+    "offline198": "4a764d522ddfac70088c6ee7e8f5d3046366f452c8b383eb7ff09507d098683b",
+    "offline199": "4a764d522ddfac70088c6ee7e8f5d3046366f452c8b383eb7ff09507d098683b",
+    "recovery199": "2f3071de3ff0b2276a21dd33764aa92545bb7b67d73dec66d5beaaf87b045d10",
+    "types199": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+    "suite199": "9cecad5179845d072ff50e06e5576adb28e6b31d769f585986d5086e9b2ccdc2"
+  }
+}

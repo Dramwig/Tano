@@ -342,7 +342,7 @@ describe('Phase 1.4 end-to-end pathScopes, move/trash/attachments.write, and per
       },
     );
     execHost.sync(refreshed1, installedRoAuth);
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.waitFor(() => expect(onMessage).toBeTypeOf('function'));
     let callId = 0;
     const rpc = async (method: string, params: Record<string, unknown> = {}) => {
       const id = ++callId;

@@ -1,0 +1,102 @@
+{
+  "snapshotAfterTests": "c0c0d5aed1a972e21605438ac3ab7b523ef56b50d6abb7cec64218daf3491387",
+  "baseline": "223 full check predates these seed changes. Only tests changed after 228.",
+  "scope": "Controlled fixtures only. No external model, user approval, target app, private mailbox or measured improvement.",
+  "commands": [
+    "node scripts/smoke/seed.mjs --agent --last-answer",
+    "node scripts/smoke/seed.mjs --agent --last-answer --first-failure",
+    "npx vitest run packages/workbench/src/seed scripts/bench/seed",
+    "npm run typecheck",
+    "node scripts/bench/seed/build-review.mjs --snapshot",
+    "node scripts/smoke/seed-review.mjs --snapshot=review-zffbNb --agent"
+  ],
+  "observed": [
+    {
+      "run": "agent227",
+      "firstCallFailure": false,
+      "callsIncludingOtherScenarios": 38,
+      "approvedRequests": [
+        11,
+        11
+      ],
+      "meteredFinalRequests": [
+        12,
+        12
+      ],
+      "candidateSteps": [
+        5,
+        5
+      ]
+    },
+    {
+      "run": "recover227",
+      "firstCallFailure": true,
+      "callsIncludingOtherScenarios": 40,
+      "approvedRequests": [
+        11,
+        11
+      ],
+      "meteredFinalRequests": [
+        12,
+        12
+      ],
+      "candidateSteps": [
+        5,
+        5
+      ]
+    },
+    {
+      "run": "recover228",
+      "firstCallFailure": true,
+      "callsIncludingOtherScenarios": 40,
+      "approvedRequests": [
+        11,
+        11
+      ],
+      "meteredFinalRequests": [
+        12,
+        12
+      ],
+      "candidateSteps": [
+        5,
+        5
+      ]
+    }
+  ],
+  "seedTests": 159,
+  "offline": [
+    {
+      "browser": "Chromium",
+      "entry": "/assets/index-DJlb1ue1.js",
+      "cancelled": true,
+      "upstream": 0,
+      "steps": 5
+    },
+    {
+      "webviewOffline": true,
+      "entry": "/assets/index-DJlb1ue1.js",
+      "agent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "privateTransport": false,
+      "authorized": false,
+      "receipts": 0
+    }
+  ],
+  "binary": "09922063e745677b5ad1cb04bdb5c9c6c4868c4393a983cdfd6924a5564189d5",
+  "fixtureErrors": {
+    "224": "missing provider response id",
+    "225": "probe branch assumed tools present",
+    "226": "old call total excluded extra reads"
+  },
+  "logDigests": {
+    "agent224": "1df7696f901b11b9c9415b13fd2e76816a35a9a8c1ae9011adc9b05e1c6d9686",
+    "agent225": "523b6441a0a35e5fbb29530203fb58e45f693d560099a8459a9202076cd56634",
+    "agent226": "a47d57344ceeeac46b723a63f994f71886ea55fdc5e1256b1c47b6a876f98492",
+    "agent227": "a1fc1d5ec4dfb9067cc8533c9d5fdb883114e33bfdefd546e8a7308722b1034d",
+    "recover227": "22058ec6cfe83f7c9ca5a73f2e9e7ceaee3b5fb26eed5d83ca7b285ce612dddc",
+    "recover228": "f939152c4f1ca226f8651ca79c4c483f1b2f42417b15e3fa40d0e5a95be70390",
+    "types228": "8aff6ff4ca5a58f9a888ace3695041d024f88dd56b4fb6c8be0628922264062c",
+    "build228": "39268af908e65fe95614a3e4a96511e5112937e84aa0454cbe875001548be8e5",
+    "smoke228": "8840971d1895f8d4b20a6d9248c9e8dad1fdd7629777e68d5f8a5d44a3633a73",
+    "seed229": "50348c57415432e8dec59bd52959531e9a7711fe4014d97252b536787676b755"
+  }
+}

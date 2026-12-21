@@ -25,7 +25,7 @@ const { prefs, shell, documents, treeMenus, modals } = provideWorkbenchContexts(
   useWorkbench(props, emit),
 );
 const contributions = useWorkbenchContributions();
-const homeView = computed(() => contributions.entries('tabViews').find(view => view.home && view.id === shell.homeContent));
+const homeView = computed(() => contributions.entries('views').find(view => view.home && view.id === shell.homeContent));
 
 const {
   native,

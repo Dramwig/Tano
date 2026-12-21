@@ -1,0 +1,67 @@
+{
+  "scope": "Controlled Chromium and fixture models only. No live claim, no holdout or paid run.",
+  "source": "17d8357c4712b66b98a7c84ec3d8088defac25340c5deb06d0dcbcfe017348ad",
+  "red274": "7 of 18 counter and lineage cases failed before admission patch",
+  "red275": "Missing second pin: no refusal within 5000ms before strict export check.",
+  "checks": [
+    {
+      "command": "npx vitest run scripts/bench/seed packages/workbench/src/seed",
+      "files": 16,
+      "passed": 177
+    },
+    {
+      "command": "npm run typecheck -w @tano/client",
+      "exitCode": 0
+    }
+  ],
+  "runs": [
+    {
+      "command": "node scripts/smoke/seed.mjs --agent --resume-agent",
+      "exitCode": 0,
+      "logSHA256": "2bdd58bbdad5de8ac7f3514bc00092374c9c3bcc4bde7a012c729745d59bcf0c",
+      "calls": 26,
+      "missingSecondPinExportDenied": true,
+      "chain": [
+        {
+          "decision": "approved",
+          "parent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "regressionDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        {
+          "decision": "approved",
+          "parent": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "digest": "69f3b39fefeaadf9362878e5b1c496db0f60793840345a964b3ee42d01fea28a",
+          "regressionDigest": "285ffb990f0ebba4888b20db57ea2d3a7f172efe7d65dc0a67b282f8eb8ce73e"
+        }
+      ]
+    },
+    {
+      "command": "node scripts/smoke/seed.mjs --agent --last-answer --first-failure",
+      "exitCode": 0,
+      "logSHA256": "1c153fd7126253ec680c28f58df2db7d3f5c99b597f6bddd8b6e4b0bba11a602",
+      "calls": 40,
+      "missingSecondPinExportDenied": true,
+      "chain": [
+        {
+          "decision": "approved",
+          "parent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "regressionDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        {
+          "decision": "approved",
+          "parent": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "digest": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+          "regressionDigest": "a25b462e51e60935d74cbdea77e8210176a8c82320de9114e715881128bb9bb6"
+        },
+        {
+          "decision": "rollback",
+          "parent": "57144c8a8335847c0d8e418b24d5188ce7a3f413de057819d25161e7e705af49",
+          "digest": "70f5273e4606791ecd8f202e9549a2e159478c890ef414dcd60ba8b79e6969cc",
+          "regressionDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        }
+      ]
+    }
+  ]
+}

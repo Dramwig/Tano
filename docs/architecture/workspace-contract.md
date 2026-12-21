@@ -15,6 +15,10 @@ File 是工作区中的真实文件，也是内容事实源。Markdown、PDF、�
 
 引用使用 `workspaceId + fileId`，路径只用于显示和打开文件。文件发生外部修改时，写入方必须带上读取时的 hash；hash 不匹配就重新读取、合并或保留冲突，不得静默覆盖。
 
+## 工作区模块推荐
+
+可选规则 `.tano/rules/recommended-modules.json` 示例为 `{"modules":["tano.plans","kanban"],"reason":"团队共用看板"}`。文件上限 16 KiB，最多 50 个互不重复的模块 ID，理由可省略，最长 500 字符。推荐只显示提示，确认后才修改本机用户档案。工作区模块仍需单独信任。忽略记录保存在本机，按工作区 UUID 和规则内容 SHA-256 区分。
+
 ## Object
 
 Object 是文件之上的稳定语义层，用来表达类型、属性和关系。Object 自身可以是 `.tano/objects/<id>.tano.json` 中的结构化记录，也可以是由工作区文件派生的资源投影，例如 Markdown 文档和图片资产。

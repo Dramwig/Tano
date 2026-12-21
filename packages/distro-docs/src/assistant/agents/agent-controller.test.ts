@@ -8,6 +8,8 @@ import type { AssistantTransport } from '@tano.page/protocol';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { configureWorkbench } from '@tano.page/workbench/runtime';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import * as transports from '../transport';
+import { AgentTaskQueue } from './inbox';
 import { useAgentInboxController } from './agent-controller';
 
 let pinia: ReturnType<typeof createPinia> | undefined;
@@ -188,4 +190,88 @@ it('stops scheduling document reads as soon as workspace switching begins', asyn
   await vi.advanceTimersByTimeAsync(2000);
   await vi.waitFor(() => expect(f.read.mock.calls.some(([path]) => path === 'b.md')).toBe(true), { timeout: 6000 });
   await f.controller.settle();
+});
+
+it('does not continue polling after a hosted connection outlives its scope', async () => {
+  const adapter = new DemoAdapter({ files: { 'doc.md': 'test' } });
+  let finish!: () => void;
+  const connect = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+  const list = vi.fn();
+  const load = vi.fn();
+  const assistant = { hostedInbox: { connect, list }, inbox: { load } } as unknown as AssistantTransport;
+  pinia = configureWorkbench(createPinia(), { adapter, native: false, mobile: false, assistant });
+  setActivePinia(pinia);
+  workspace = useWorkspaceStore();
+  await workspace.openWorkspace();
+  vi.useFakeTimers();
+  scope = effectScope();
+  const controller = scope.run(useAgentInboxController)!;
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(connect).toHaveBeenCalledOnce();
+  scope.stop();
+  finish();
+  await controller.settle();
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(connect).toHaveBeenCalledOnce();
+  expect(list).not.toHaveBeenCalled();
+  expect(load).not.toHaveBeenCalled();
+});
+
+it('reads the original inbox while catalog is absent and rebinds on the next scan', async () => {
+  const adapter = new DemoAdapter({ files: { 'doc.md': 'test' } });
+  pinia = configureWorkbench(createPinia(), { adapter, native: true, mobile: false });
+  setActivePinia(pinia);
+  workspace = useWorkspaceStore();
+  await workspace.openWorkspace();
+  const snapshot = emptyAgentInbox(workspace.workspace!.id);
+  const load = vi.fn(async () => structuredClone(snapshot));
+  const inbox = { load, compareExchange: vi.fn(async () => true) };
+  const gone = vi.fn(async () => { throw Error('[tano-host:capability-absent] tano.models-extensions'); });
+  const fresh = vi.fn(async () => []);
+  const create = vi.spyOn(transports, 'nativeAssistantTransport')
+    .mockReturnValueOnce({ inbox, connections: gone } as unknown as AssistantTransport)
+    .mockReturnValueOnce({ connections: gone } as unknown as AssistantTransport)
+    .mockReturnValue({ connections: fresh } as unknown as AssistantTransport);
+  Object.defineProperty(adapter, 'mode', { value: 'desktop', configurable: true });
+  vi.useFakeTimers();
+  scope = effectScope();
+  const controller = scope.run(() => useAgentInboxController(pinia))!;
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(gone).toHaveBeenCalledOnce();
+  expect(load).toHaveBeenCalledOnce();
+  expect(inbox.compareExchange).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(create).toHaveBeenCalledTimes(3);
+  expect(fresh).toHaveBeenCalledOnce();
+  expect(controller.error.value).toBe('');
+  await controller.settle();
+});
+
+it('tracks and releases a committed claim if the controller stops before execution', async () => {
+  const f = await pollingFixture({});
+  const claim = AgentTaskQueue.prototype.reserve;
+  let finish!: () => void;
+  const held = new Promise<void>(resolve => { finish = resolve; });
+  vi.spyOn(AgentTaskQueue.prototype, 'reserve').mockImplementationOnce(async function (
+    this: AgentTaskQueue, workspaceId, owner, lease, signal,
+  ) {
+    const source = { kind: 'discussion', fileId: 'f00001', threadId: 'thread-0001', messageId: 'message-0001' } as const;
+    await this.update(workspaceId, state => { state.bindings[0].enabled = true; });
+    await this.reconcile(workspaceId, source, [{ id: 'during-scan', workspaceId, personId: 'a00001',
+      actorId: 'user', source, body: 'request', revision: 'one', createdAt: 1 }]);
+    const result = await claim.call(this, workspaceId, owner, lease, signal);
+    await held;
+    return result;
+  });
+  await vi.advanceTimersByTimeAsync(2000);
+  await vi.waitFor(() => expect(f.inbox().tasks[0]?.status).toBe('running'));
+  expect(f.controller.hasRunning()).toBe(true);
+  scope!.stop();
+  const settled = f.controller.settle();
+  expect(f.controller.hasRunning()).toBe(true);
+  finish();
+  await settled;
+  expect(f.controller.hasRunning()).toBe(false);
+  expect(f.inbox().tasks[0].status).toBe('queued');
+  expect(f.inbox().tasks[0].claim).toBeUndefined();
 });

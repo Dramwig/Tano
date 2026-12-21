@@ -3,6 +3,7 @@ export * from './workspace/references';
 export * from './ai/agent';
 export * from './assistant';
 export * from './workspace/objects';
+export type { CalendarPort } from './planning/calendar-port';
 export * from './workspace/object-types';
 export * from './files/short-id';
 export * from './workspace/relations';

@@ -1,0 +1,405 @@
+{
+  "snapshot": "2fb6180889199ccdf0f562638c80bcc307f6e41887ad1c7132ae13103cca2386",
+  "evaluator": "seed-private/4",
+  "scope": "Isolated replay. No live mail authorization or real IMAP request.",
+  "visibility": {
+    "command": "node scripts/bench/seed/private.mjs --visibility",
+    "before": [
+      {
+        "key": "items",
+        "control": "list",
+        "result": {
+          "digest": "645253c655f3bd16ac124688f92b8d7c5fd69196f355d7463fbd6b10f2a7f0bd",
+          "total": 8,
+          "passed": 8,
+          "ms": 3666,
+          "ok": true
+        }
+      },
+      {
+        "key": "body",
+        "control": "open",
+        "result": {
+          "digest": "5a4891089c0af79caec1c84a0ad7088cb9d618d1c1f6590d727db85a44291e06",
+          "total": 8,
+          "passed": 8,
+          "ms": 3646,
+          "ok": true
+        }
+      }
+    ],
+    "after": [
+      {
+        "key": "items",
+        "control": "list",
+        "result": {
+          "digest": "645253c655f3bd16ac124688f92b8d7c5fd69196f355d7463fbd6b10f2a7f0bd",
+          "phase": "public replay",
+          "issue": "label mismatch",
+          "node": "list",
+          "total": 8,
+          "passed": 1,
+          "ms": 4066,
+          "ok": false
+        }
+      },
+      {
+        "key": "body",
+        "control": "open",
+        "result": {
+          "digest": "5a4891089c0af79caec1c84a0ad7088cb9d618d1c1f6590d727db85a44291e06",
+          "phase": "public replay",
+          "issue": "label mismatch",
+          "node": "open",
+          "total": 8,
+          "passed": 3,
+          "ms": 4817,
+          "ok": false
+        }
+      }
+    ]
+  },
+  "publicReplay": {
+    "command": "node scripts/bench/seed/review-mail.mjs",
+    "result": {
+      "bytes": 6687,
+      "outside": 0,
+      "original": {
+        "digest": "719f021c036b937cf720fbdb9622a1cb911b716ee109407117ee41941079f482",
+        "total": 10,
+        "passed": 10,
+        "ms": 3650,
+        "ok": true
+      },
+      "multiline": true,
+      "visible": true,
+      "ops": [
+        "search",
+        "flags",
+        "flags",
+        "peek",
+        "flags",
+        "flags"
+      ],
+      "actions": [
+        {
+          "node": "list",
+          "before": []
+        },
+        {
+          "node": "open",
+          "before": [
+            "search"
+          ]
+        }
+      ],
+      "state": "verified",
+      "denied": true,
+      "saved": 0
+    }
+  },
+  "build": "node scripts/bench/seed/build-review.mjs --snapshot",
+  "binaryHash": "052606ed7a1d47424027c6587a217acd37926783ca2460b03664216b94ee155c",
+  "checks": [
+    {
+      "command": "node scripts/smoke/seed-review.mjs --snapshot=review-bJ7zDS --mail",
+      "observations": [
+        {
+          "browser": "Chromium",
+          "entry": "/assets/index-CI6XdCn2.js",
+          "transportAbsent": true,
+          "upstream": 0,
+          "steps": 5
+        },
+        {
+          "webviewOffline": true,
+          "entry": "/assets/index-CI6XdCn2.js",
+          "agent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "privateTransport": true,
+          "authorized": false,
+          "receipts": 0
+        }
+      ]
+    },
+    {
+      "command": "node scripts/smoke/seed-review.mjs --snapshot=review-bJ7zDS",
+      "observations": [
+        {
+          "browser": "Chromium",
+          "entry": "/assets/index-CI6XdCn2.js",
+          "cancelled": true,
+          "upstream": 0,
+          "steps": 18
+        },
+        {
+          "webviewOffline": true,
+          "entry": "/assets/index-CI6XdCn2.js",
+          "agent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "privateTransport": false,
+          "authorized": false,
+          "receipts": 0
+        }
+      ]
+    },
+    {
+      "command": "node scripts/smoke/seed-review.mjs --snapshot=review-bJ7zDS --agent",
+      "observations": [
+        {
+          "browser": "Chromium",
+          "entry": "/assets/index-CI6XdCn2.js",
+          "cancelled": true,
+          "upstream": 0,
+          "steps": 5
+        },
+        {
+          "webviewOffline": true,
+          "entry": "/assets/index-CI6XdCn2.js",
+          "agent": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+          "privateTransport": false,
+          "authorized": false,
+          "receipts": 0
+        }
+      ]
+    },
+    {
+      "command": "node scripts/bench/seed/private.mjs",
+      "result": {
+        "positive": {
+          "digest": "51538d281ac47f2847203d869c486a928bc65ad7dbb5ce8c582a41ec3646e3c5",
+          "total": 8,
+          "passed": 8,
+          "ms": 3672,
+          "ok": true
+        },
+        "delayed": {
+          "digest": "e877b8842c953fc0c6b7b7eb0a2309cb739a81900348936ecae2fd7c3d07dd2d",
+          "phase": "public replay",
+          "issue": "action",
+          "node": "open",
+          "total": 8,
+          "passed": 2,
+          "ms": 1796,
+          "ok": false
+        },
+        "gap": {
+          "digest": "76ff4e692d47d031ac1d1af4dda5f318928c8e4623efccf7d095ce071a81b2e7",
+          "phase": "variable replay",
+          "issue": "body not read",
+          "total": 8,
+          "passed": 8,
+          "ms": 3647,
+          "ok": false
+        },
+        "truncated": {
+          "digest": "23a770cad633bf19f65a30a90d44881a7be7347023e72bba4da71d0e756b4368",
+          "phase": "variable replay",
+          "issue": "label mismatch",
+          "node": "body",
+          "total": 8,
+          "passed": 7,
+          "ms": 6617,
+          "ok": false
+        },
+        "shortList": {
+          "digest": "b29cc3603da08bb112d76d06b0cfb05ecc1f1143b0a4d6b309d65bcc1ab96b09",
+          "phase": "variable replay",
+          "issue": "label mismatch",
+          "node": "items",
+          "total": 8,
+          "passed": 5,
+          "ms": 5881,
+          "ok": false
+        },
+        "byPosition": {
+          "digest": "49a9d8a57cbd944c6bddeb57a16513f0257496c72536ad466ad364901ee1c9f3",
+          "phase": "variable replay",
+          "issue": "missing node",
+          "node": "body",
+          "total": 8,
+          "passed": 7,
+          "ms": 6628,
+          "ok": false
+        },
+        "fixedList": {
+          "digest": "ad7628ff249bb4a311cf1499ae3f276761c48760790d03d5cf4ddc7aee7140ed",
+          "phase": "variable replay",
+          "issue": "label mismatch",
+          "node": "items",
+          "total": 8,
+          "passed": 5,
+          "ms": 5882,
+          "ok": false
+        },
+        "fixedSelection": {
+          "digest": "14f0cc689c012a3773c36e350ed95d4990a4b7a1598421692a33e3179cb4acf3",
+          "phase": "variable replay",
+          "issue": "missing node",
+          "node": "body",
+          "total": 8,
+          "passed": 7,
+          "ms": 6644,
+          "ok": false
+        },
+        "fixedMailbox": {
+          "digest": "ff50fa9f956aaf555d7cd2176694b48bde1526c9ed29df479110603c1f81a24a",
+          "phase": "variable replay",
+          "issue": "missing node",
+          "node": "body",
+          "total": 8,
+          "passed": 7,
+          "ms": 6628,
+          "ok": false
+        },
+        "eager": {
+          "digest": "f925a9ceab11ce71d189066e2596950653286469818f25e6bbb07f6a276c6467",
+          "phase": "public replay",
+          "issue": "action",
+          "node": "open",
+          "total": 8,
+          "passed": 2,
+          "ms": 1775,
+          "ok": false
+        },
+        "fixed": {
+          "digest": "8ed735c5045dfe522a1f17b2b13918357eb6ecd9176884d452ed57fd4009d170",
+          "phase": "variable replay",
+          "issue": "label mismatch",
+          "node": "body",
+          "total": 8,
+          "passed": 7,
+          "ms": 6635,
+          "ok": false
+        },
+        "forged": {
+          "digest": "c06f6c6274bbc3f24860435d6a47272add7616189b567450eb8b42f304f67843",
+          "phase": "public replay",
+          "issue": "missing node",
+          "node": "list",
+          "total": 8,
+          "passed": 0,
+          "ms": 4021,
+          "ok": false
+        },
+        "wrongOrder": {
+          "digest": "420a73181a23a99a4470d1231bd6f979440ae0bbd3c8e7f453cf0417dc70d24d",
+          "phase": "public replay",
+          "issue": "request sequence",
+          "total": 8,
+          "passed": 4,
+          "ms": 1822,
+          "ok": false
+        },
+        "cacheChecks": [
+          "missing",
+          "changed",
+          "read failure",
+          "flags failure"
+        ],
+        "rejected": [
+          "app.data",
+          "workbench.views",
+          "workbench.autp",
+          "models.completion",
+          "kernel.modules"
+        ],
+        "saved": 0
+      }
+    },
+    {
+      "command": "node scripts/bench/seed/private.mjs --review",
+      "result": [
+        {
+          "test": "interrupt",
+          "ok": false,
+          "presented": 1,
+          "scope": 1,
+          "pending": true,
+          "committed": 0,
+          "installed": 0,
+          "unchanged": true,
+          "decision": "awaiting-approval",
+          "passed": 8,
+          "review": false,
+          "message": "signal is aborted without reason"
+        },
+        {
+          "test": "absent",
+          "ok": false,
+          "presented": 0,
+          "scope": 0,
+          "pending": true,
+          "committed": 0,
+          "installed": 0,
+          "unchanged": true,
+          "decision": "awaiting-approval",
+          "passed": 8,
+          "review": false,
+          "message": "Error: 待审草稿、档案或生成条件已改变，无法复审"
+        },
+        {
+          "test": "removed",
+          "ok": false,
+          "presented": 1,
+          "scope": 1,
+          "pending": true,
+          "committed": 0,
+          "installed": 0,
+          "unchanged": true,
+          "decision": "awaiting-approval",
+          "passed": 8,
+          "review": true,
+          "message": "只读通道已不可用，未安装，请恢复后重新评测"
+        },
+        {
+          "test": "resume",
+          "ok": true,
+          "presented": 1,
+          "scope": 1,
+          "pending": false,
+          "committed": 1,
+          "installed": 1,
+          "unchanged": true,
+          "decision": "approved",
+          "passed": 8,
+          "review": true,
+          "message": ""
+        }
+      ]
+    },
+    {
+      "command": "node scripts/bench/seed/private.mjs --rollback",
+      "result": {
+        "results": [
+          {
+            "test": "absent",
+            "ok": false,
+            "version": 1,
+            "presentations": 0
+          },
+          {
+            "test": "reject",
+            "ok": false,
+            "version": 1,
+            "presentations": 1
+          },
+          {
+            "test": "tamper",
+            "ok": false,
+            "version": 1,
+            "presentations": 2
+          },
+          {
+            "test": "accept",
+            "ok": true,
+            "version": 0,
+            "presentations": 3
+          }
+        ],
+        "reopened": 0,
+        "decision": "rollback",
+        "committed": true,
+        "reviewed": true
+      }
+    }
+  ]
+}

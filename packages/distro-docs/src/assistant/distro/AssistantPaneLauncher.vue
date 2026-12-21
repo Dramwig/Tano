@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue';
-import { isTableTab } from '../../data-tables/data-tables';
+import { isTableTab } from '../context/data-tables';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import { workbenchDocumentsKey, workbenchPrefsKey, workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
 import AssistantLauncher from '../components/AssistantLauncher.vue';

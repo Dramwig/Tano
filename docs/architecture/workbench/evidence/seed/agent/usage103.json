@@ -1,0 +1,115 @@
+{
+  "mode": "Controlled local tests. Provider metadata read separately, no paid inference.",
+  "liveTrials": 0,
+  "metadata": {
+    "date": "2026-12-19",
+    "tls": "TLSv1.3",
+    "usage": [
+      200,
+      200
+    ],
+    "models": [
+      503,
+      503
+    ],
+    "aggregate": [
+      "daily_usage",
+      "model_stats"
+    ],
+    "requestAttribution": false
+  },
+  "binary": "c152211ef94a70475a05c4f8cbcc3125feaa01a63821f0fc989750cb1c358648",
+  "tests": {
+    "trace102red": {
+      "command": "npx vitest run packages/workbench/src/seed/models/models.test.ts packages/workbench/src/seed/turn.test.ts",
+      "failed": 4,
+      "logSHA256": "ceea55ff983c41d9045c0e4ff1028451c76d1373eaaa59771fd48347ed5b82b7"
+    },
+    "trace102green": {
+      "command": "npx vitest run packages/workbench/src/seed/models/models.test.ts packages/workbench/src/seed/turn.test.ts",
+      "failed": 0,
+      "logSHA256": "c93a2ea28ca8e507ec272a0bf7863a49fdd11d7677469743acfa7aab1c4bf496"
+    },
+    "resume103red": {
+      "command": "npx vitest run packages/workbench/src/seed/turn.test.ts",
+      "failed": 1,
+      "logSHA256": "ec85b81d17bfe7c693c4168d6c90213c499f7be6b2539681556101c177ee8148"
+    },
+    "seed103": {
+      "command": "npx vitest run packages/workbench/src/seed scripts/bench/seed",
+      "failed": 0,
+      "logSHA256": "a2020aee16989488048287cd3c9839f34ec3aa8597b494dab8b16ed5efe76f2f"
+    },
+    "reviewBuild103": {
+      "command": "node scripts/bench/seed/build-review.mjs && node scripts/smoke/seed-review.mjs",
+      "failed": 0,
+      "logSHA256": "84c58e4761d37a0057296c63ed9bf0a678b46fc92b2d0977230e5eb864db0847"
+    },
+    "check103": {
+      "command": "npm run check",
+      "failed": 0,
+      "logSHA256": "567551048436a449589fbe4196176c6ded25d41f790afa02c8e989ae1343a761",
+      "exit": 0,
+      "files": 617,
+      "passed": 4677,
+      "skipped": 1
+    },
+    "agent102": {
+      "command": "node scripts/smoke/seed.mjs --agent",
+      "exit": 0,
+      "logSHA256": "983b26afb39e3a810a9b49a866b6f94ee5e07e8d2eb55729a31cf7eb04a08ea0",
+      "calls": 28,
+      "staleRevoked": true,
+      "readOnlyRecovery": true
+    },
+    "failure102": {
+      "command": "node scripts/smoke/seed.mjs --agent --first-failure --check-connection",
+      "exit": 0,
+      "logSHA256": "94192ef6e33613dc3b67c58ccc565fe95fc25bf5590eb54ece8bbfbe72004bad",
+      "calls": 31,
+      "staleRevoked": true,
+      "readOnlyRecovery": true
+    },
+    "review102": {
+      "command": "node scripts/smoke/seed.mjs --interrupt-approval --accept-review",
+      "exit": 0,
+      "logSHA256": "fb0292341905d0f41f7e17c39551a4d30b3e728de81bc93d8b5a41e6e9b43bbd",
+      "calls": 9,
+      "interrupted": true,
+      "preserved": true,
+      "tamperRejected": true,
+      "meterEditRejected": true
+    },
+    "reject102": {
+      "command": "node scripts/smoke/seed.mjs --interrupt-approval --invalidate-review",
+      "exit": 0,
+      "logSHA256": "58b7f93c27c17a7f8ddd62acf3b6eaae68771b8d1076950e00e3c0ef9efd6f29",
+      "calls": 9,
+      "invalidatedDuringApproval": true,
+      "committed": false,
+      "preserved": true
+    },
+    "review103": {
+      "command": "node scripts/smoke/seed.mjs --interrupt-approval --accept-review",
+      "exit": 0,
+      "logSHA256": "68646eec1b6f0d88c6c90fa27403b259be683e3271066af35d3e8270205c5783",
+      "calls": 9,
+      "interrupted": true,
+      "preserved": true,
+      "tamperRejected": true,
+      "meterEditRejected": true,
+      "individualEditRejected": true
+    },
+    "reject103": {
+      "command": "node scripts/smoke/seed.mjs --interrupt-approval",
+      "exit": 0,
+      "logSHA256": "0ab0b8af5ae6307d4134dea698527d7a5ad3a31e07d4aaf6d42e820f3bca90b6",
+      "calls": 9,
+      "interrupted": true,
+      "preserved": true,
+      "tamperRejected": true,
+      "meterEditRejected": true,
+      "individualEditRejected": true
+    }
+  }
+}

@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
+import { claimNativeActivation, isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
+import { createNativePluginConnections } from '@tano.page/workbench/distro/plugin-host';
 import { Puzzle, Store } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import type { ShortcutBindings } from '@tano.page/workbench/shell/navigation/shortcuts';
@@ -12,6 +15,7 @@ import PluginIcon from '../components/PluginIcon.vue';
 import PluginMenu from '../components/PluginMenu.vue';
 import PluginUiDialog from '../components/PluginUiDialog.vue';
 import PluginStatusBar from '../components/views/PluginStatusBar.vue';
+import PluginDocumentSlot from '../components/views/PluginDocumentSlot.vue';
 import PluginSurface from '../components/views/PluginSurface.vue';
 import PluginView from '../components/views/PluginView.vue';
 import PluginViewHeader from '../components/views/PluginViewHeader.vue';
@@ -25,8 +29,9 @@ import PluginPane from './PluginPane.vue';
 
 export const pluginsContribution: FactoryContributionDefinition = {
   id: 'plugins',
+  requires: [{ name: 'objects.store', optional: true }],
   create: ({ store }) => ({
-    tabViews: [
+    views: [
       {
         id: PLUGINS_TAB_ID,
         component: MarketplacePane,
@@ -47,7 +52,7 @@ export const pluginsContribution: FactoryContributionDefinition = {
         auxiliaryTopbarMatches: ({ tab }) => !!tab?.pluginView,
       },
     ],
-    sidebarItems: [{
+    navigation: [{
       id: 'plugin-views',
       sidebar: PluginExplorer,
       workspaceIcon: Puzzle,
@@ -58,6 +63,7 @@ export const pluginsContribution: FactoryContributionDefinition = {
       { id: 'plugin-status-bar', component: PluginStatusBar },
       { id: 'plugin-ui-dialog', component: PluginUiDialog, isModalOpen: () => Boolean(store.activePluginDialog) },
       { id: 'plugin-menu', component: PluginMenu },
+      { id: 'plugin-document-slot', component: PluginDocumentSlot },
       { id: 'plugin-surface', component: PluginSurface },
       { id: 'plugin-sidebar-view', component: PluginView },
       { id: 'plugin-view-header', component: PluginViewHeader },
@@ -232,5 +238,22 @@ export const pluginsContribution: FactoryContributionDefinition = {
       },
     }],
   }),
-  activate: ({ store }) => store.attachPluginsRuntime(createWorkspacePluginsState),
+  activate({ store, native, mobile, pinia }, ctx) {
+    const create = (deps: Parameters<typeof createWorkspacePluginsState>[0]) => createWorkspacePluginsState(deps, ctx);
+    if (!native || mobile || !ctx || !isNativeRuntime()) return store.attachPluginsRuntime(create);
+    const runtime = useWorkbenchRuntime(pinia);
+    const prior = runtime.plugins;
+    if (prior?.connections) return store.attachPluginsRuntime(create);
+    const lease = claimNativeActivation('tano.plugins', () => ctx.reportFailure(new Error('插件原生授权失效')));
+    const plugins = { ...prior, connections: createNativePluginConnections(lease.invoke) };
+    runtime.plugins = plugins;
+    ctx.onDispose(() => {
+      if (runtime.plugins === plugins) runtime.plugins = prior;
+      return lease.release();
+    });
+    ctx.waitUntilReady?.(lease.ready);
+    return store.attachPluginsRuntime((deps: Parameters<typeof createWorkspacePluginsState>[0]) => create({
+      ...deps, runtime: { ...deps.runtime, plugins },
+    }));
+  },
 };

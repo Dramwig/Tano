@@ -5,21 +5,27 @@ import type { AgentInbox, AgentInboxStorage, AgentTask, MentionEvent, MentionSou
 export class AgentTaskQueue {
   constructor(private readonly storage: AgentInboxStorage, private readonly now = Date.now) {}
 
-  async update<T>(workspaceId: string, change: (inbox: AgentInbox) => T): Promise<T> {
+  async update<T>(workspaceId: string, change: (inbox: AgentInbox) => T, signal?: AbortSignal): Promise<T> {
     for (let attempt = 0; attempt < 12; attempt++) {
+      signal?.throwIfAborted();
       const current = await this.storage.load(workspaceId);
+      signal?.throwIfAborted();
       const next = structuredClone(current);
       const result = change(next);
       if (JSON.stringify(current) === JSON.stringify(next)) return result;
       next.revision = current.revision + 1;
+      signal?.throwIfAborted();
+      // A successful CAS must return its receipt even after cancellation:
+      // a caller that obtained a claim still needs the token to release it.
       if (await this.storage.compareExchange(next, current.revision)) return result;
+      signal?.throwIfAborted();
     }
     throw new Error('机器人收件箱正在其他窗口更新，请稍后重试');
   }
 
   /** Supply a complete, committed snapshot of this source, including an empty deleted source. */
   async reconcile(workspaceId: string, source: Pick<MentionSource, 'kind' | 'fileId'>, events: MentionEvent[],
-    accept: (event: MentionEvent) => boolean = () => true) {
+    accept: (event: MentionEvent) => boolean = () => true, signal?: AbortSignal) {
     if (events.some(event => event.workspaceId !== workspaceId || event.source.fileId !== source.fileId || event.source.kind !== source.kind) ||
         new Set(events.map(event => event.id)).size !== events.length) throw new Error('提及事件来源无效');
     await this.update(workspaceId, inbox => {
@@ -49,16 +55,27 @@ export class AgentTaskQueue {
           task.error = '原提及已移除'; delete task.claim;
         }
       }
-    });
+    }, signal);
   }
 
-  async claim(workspaceId: string, owner: string, leaseMs = 60_000): Promise<AgentTask | undefined> {
+  async claim(workspaceId: string, owner: string, leaseMs = 60_000, signal?: AbortSignal): Promise<AgentTask | undefined> {
+    // Legacy callers can execute immediately. Their expired claims must never replay.
+    return this.take(workspaceId, owner, leaseMs, signal, false);
+  }
+
+  /** Preparation only. The runner must persist beginExecution before issuing work. */
+  async reserve(workspaceId: string, owner: string, leaseMs = 60_000, signal?: AbortSignal) {
+    return this.take(workspaceId, owner, leaseMs, signal, true);
+  }
+
+  private async take(workspaceId: string, owner: string, leaseMs: number, signal: AbortSignal | undefined, reserved: boolean) {
     if (!owner || !Number.isFinite(leaseMs) || leaseMs < 1000) throw new Error('任务租约无效');
     return this.update(workspaceId, inbox => {
       const now = this.now();
       for (const task of inbox.tasks) {
         if (task.status === 'running' && (!task.claim || task.claim.until <= now)) {
-          task.status = 'uncertain'; task.error = '执行进程中断，请核对操作回执';
+          if (task.claim?.executionPhase === 'reserved') task.status = 'queued';
+          else { task.status = 'uncertain'; task.error = '执行进程中断，请核对操作回执'; }
           task.updatedAt = now; delete task.claim;
         }
       }
@@ -70,8 +87,19 @@ export class AgentTaskQueue {
       if (!task) return;
       task.status = 'running'; task.attempts++; task.updatedAt = now;
       task.claim = { owner, token: crypto.randomUUID(), until: now + leaseMs };
+      if (reserved) task.claim.executionPhase = 'reserved';
       return structuredClone(task);
-    });
+    }, signal);
+  }
+
+  async beginExecution(workspaceId: string, taskId: string, token: string, signal?: AbortSignal) {
+    const until = await this.update(workspaceId, inbox => {
+      const task = this.owned(inbox, taskId, token);
+      if (task.claim!.executionPhase !== 'reserved') throw new Error('任务未处于预留阶段');
+      task.claim!.executionPhase = 'started';
+      return task.claim!.until;
+    }, signal);
+    if (until <= this.now()) throw new Error('任务执行权已失效');
   }
 
   async renew(workspaceId: string, taskId: string, token: string, leaseMs = 60_000) {
@@ -87,6 +115,7 @@ export class AgentTaskQueue {
     if (!body.trim() || body.length > 20_000) throw new Error('机器人回复长度无效');
     return this.update(workspaceId, inbox => {
       const task = this.owned(inbox, taskId, token);
+      if (task.claim!.executionPhase === 'reserved') throw new Error('任务尚未开始执行');
       task.result ??= { messageId: crypto.randomUUID(), body, outcome };
       task.updatedAt = this.now();
       return { ...task.result };
@@ -110,14 +139,14 @@ export class AgentTaskQueue {
     });
   }
 
-  async resume(workspaceId: string, taskId: string, reply: NonNullable<AgentTask['continuation']>, questionId: string) {
+  async resume(workspaceId: string, taskId: string, reply: NonNullable<AgentTask['continuation']>, questionId: string, signal?: AbortSignal) {
     await this.update(workspaceId, inbox => {
       const task = inbox.tasks.find(item => item.id === taskId);
       if (!task || task.status !== 'waiting' || task.result?.messageId !== questionId) return;
       task.continuation = { ...reply };
       task.status = 'queued'; task.updatedAt = this.now();
       delete task.result; delete task.error;
-    });
+    }, signal);
   }
 
   async retry(workspaceId: string, taskId: string, updatedAt: number) {
@@ -133,6 +162,9 @@ export class AgentTaskQueue {
   async releaseUnstarted(workspaceId: string, taskId: string, token: string) {
     await this.update(workspaceId, inbox => {
       const task = this.owned(inbox, taskId, token);
+      // Legacy claim() owners may still explicitly attest they never started.
+      // An expired unmarked claim never receives that presumption.
+      if (task.claim!.executionPhase === 'started') throw new Error('不能释放已开始执行的任务');
       task.status = 'queued'; task.updatedAt = this.now(); delete task.claim;
     });
   }

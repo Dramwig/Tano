@@ -1,4 +1,21 @@
 fn main() {
+    println!("cargo:rustc-check-cfg=cfg(tano_local_seed_dev)");
+    println!("cargo:rerun-if-env-changed=TANO_LOCAL_SEED_DEV");
+    // Never apply the local review profile to the product or a partial feature build.
+    let mut features: Vec<_> = std::env::vars_os()
+        .filter_map(|(k, _)| {
+            k.to_str()?
+                .strip_prefix("CARGO_FEATURE_")
+                .map(str::to_owned)
+        })
+        .collect();
+    features.sort();
+    if std::env::var("TANO_LOCAL_SEED_DEV").as_deref() == Ok("tano-seed-review")
+        && std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+        && features == ["MODELS", "READONLY_TRANSPORT"]
+    {
+        println!("cargo:rustc-cfg=tano_local_seed_dev");
+    }
     println!("cargo:rustc-check-cfg=cfg(desktop)");
     println!("cargo:rustc-check-cfg=cfg(mobile)");
     let target = std::env::var("CARGO_CFG_TARGET_OS").unwrap();

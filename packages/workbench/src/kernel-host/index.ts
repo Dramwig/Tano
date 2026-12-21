@@ -59,6 +59,8 @@ export {
   tanoBaseDistroManifest,
   validateDistroManifest,
   type DistroCapabilityRequirement,
+  type DistroActivationHints,
+  type DistroSuite,
   type DistroManifest,
   type DistroModuleEntry,
   type DistroPlatform,
@@ -90,8 +92,10 @@ export {
   type DistroOverlay,
   type DistroOverlayLayer,
   type DistroOverlayOperation,
+  type DistroSuiteOperation,
   type DistroProvenance,
 } from './factory/distro-overlay';
+export * from './factory/composition';
 export {
   describeWorkbenchDistro,
   type DescribedDistroModule,
@@ -134,3 +138,30 @@ export {
 } from '../plugins/runtime/kernel-plugin-bridge';
 export { factoryAgentSuite } from './agent-suite';
 export { createSandboxWorkbench, sandboxWorkbenchCapabilities } from './sandbox-workbench';
+export {
+  activateInstalledGeneratedShell,
+  createKernelShellDefinition,
+  preflightGeneratedShell,
+  reportGeneratedShellFault,
+  stageAndActivateGeneratedShell,
+  type GeneratedShellCandidate,
+  type SandboxedShellHostBridge,
+  type ShellSwapOutcome,
+} from './shell-bootstrap';
+export {
+  createShellManager,
+  type MountedShellInstance,
+  type ShellManager,
+  type ShellManagerOptions,
+  type ShellModuleDefinition,
+  type ShellMountContext,
+  type ShellSwitchResult,
+} from './shell-manager';
+export {
+  createTrustedMinimalSurface,
+  presentTrustedDecision,
+  type TrustedApprovalHost,
+  type TrustedDecisionRequest,
+  type TrustedMinimalSurface,
+  type TrustedSurfaceTrigger,
+} from './trust-surface';

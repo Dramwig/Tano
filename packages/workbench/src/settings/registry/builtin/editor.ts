@@ -9,8 +9,7 @@ import {
   type CopyFormat,
   type EditorPreferences,
 } from '@tano.page/editor/runtime';
-import { isFeatureEnabled } from '../../../features';
-import { toolbarPreferenceKey, type ToolbarMode } from '../../../shell/layout/toolbar-preference';
+import { toolbarPreferenceKey, type ToolbarMode } from '../../../shells/workbench/layout/toolbar-preference';
 import type { SettingsSectionDefinition, TrustedSettingDefinition } from '../types';
 
 export interface EditorSettingsBindings {
@@ -79,7 +78,7 @@ export function createEditorSections(): SettingsSectionDefinition[] {
       label: '中文输入优化',
       order: 45,
       legacyPage: 'editing',
-      isVisible: () => !isFeatureEnabled('editorInputRules'),
+      isVisible: () => false,
     },
     {
       id: 'editor.elements',
@@ -330,7 +329,6 @@ export function createEditorSettings(
       storage: { legacyKey: 'tano.preference.completeTextSpacing' },
       legacySearchId: 'editing-autocomplete-spacing',
       legacyPage: 'editing',
-      isVisible: () => isFeatureEnabled('markdownSpacingAutocomplete'),
       backing: {
         get: () => bindings.getEditorPreferences().completeTextSpacing === true,
         set: (value) =>
@@ -366,42 +364,29 @@ export function createEditorSettings(
         },
       },
     })),
-    ...[...chineseSyntaxOptions, ...chineseInputOptions].map<TrustedSettingDefinition>((option, idx) => {
-      const modularInputRules = isFeatureEnabled('editorInputRules');
-      return {
-        key: `editor.chineseInput.${option.key}`,
-        type: 'boolean',
-        scope: 'user',
-        section: 'editor.chinese-input',
-        order: 10 + idx,
-        label: option.label,
-        description: `${option.input} → ${option.output}`,
-        keywords: '中文输入优化 输入法 标点 符号映射 Chinese IME punctuation',
-        default: Boolean(defaultEditorPreferences.chineseInput?.[option.key]),
-        legacySearchId: `editing-chinese-input-${option.key}`,
-        legacyPage: 'editing',
-        ...(modularInputRules ? { deprecated: true } : {}),
-        backing: {
-          get: () =>
-            (bindings.getEditorPreferences().chineseInput ?? defaultEditorPreferences.chineseInput!)[
-              option.key
-            ],
-          set: (value) => {
-            // Once `editorInputRules` is active, legacy `editor.chineseInput.*` keys are read-only
-            // for one release cycle; rule toggles are persisted under `editor.inputRule.*`.
-            if (isFeatureEnabled('editorInputRules')) return;
-            const prefs = bindings.getEditorPreferences();
-            const current = {
-              ...defaultEditorPreferences.chineseInput!,
-              ...prefs.chineseInput,
-            };
-            bindings.updateEditorPreferences({
-              chineseInput: { ...current, [option.key]: Boolean(value) },
-            });
-          },
+    ...[...chineseSyntaxOptions, ...chineseInputOptions].map<TrustedSettingDefinition>((option, idx) => ({
+      key: `editor.chineseInput.${option.key}`,
+      type: 'boolean',
+      scope: 'user',
+      section: 'editor.chinese-input',
+      order: 10 + idx,
+      label: option.label,
+      description: `${option.input} → ${option.output}`,
+      keywords: '中文输入优化 输入法 标点 符号映射 Chinese IME punctuation',
+      default: Boolean(defaultEditorPreferences.chineseInput?.[option.key]),
+      legacySearchId: `editing-chinese-input-${option.key}`,
+      legacyPage: 'editing',
+      deprecated: true,
+      backing: {
+        get: () =>
+          (bindings.getEditorPreferences().chineseInput ?? defaultEditorPreferences.chineseInput!)[
+            option.key
+          ],
+        set: () => {
+          // Legacy `editor.chineseInput.*` keys are read-only; rule toggles are persisted under `editor.inputRule.*`.
         },
-      };
-    }),
+      },
+    })),
     {
       key: 'editor.showPageTitle',
       type: 'boolean',

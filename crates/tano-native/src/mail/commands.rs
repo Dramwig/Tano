@@ -30,7 +30,52 @@ pub struct MailState {
     oauth_cancel: Mutex<Option<Arc<AtomicBool>>>,
 }
 
+fn send_result_after_retirement<T>(
+    result: Result<T, String>,
+    check: impl FnOnce() -> Result<(), String>,
+) -> Result<T, String> {
+    result.map_err(|error| {
+        if check().is_err() {
+            format!("{error}。发送结果未知，请检查发件箱后再重试")
+        } else {
+            error
+        }
+    })
+}
+
+#[cfg(test)]
+mod retirement_tests {
+    use super::*;
+
+    #[test]
+    fn retirement_send_error_reports_unknown_outcome_without_changing_other_results() {
+        let retired = || Err("retired".to_string());
+        let active = || Ok(());
+        assert!(
+            send_result_after_retirement::<()>(Err("retired".into()), retired)
+                .unwrap_err()
+                .contains("发送结果未知")
+        );
+        assert_eq!(
+            send_result_after_retirement::<()>(Err("network".into()), active),
+            Err("network".into())
+        );
+        assert_eq!(send_result_after_retirement(Ok(42), active), Ok(42));
+    }
+}
+
 impl MailState {
+    pub(crate) fn retire(&self) {
+        self.cancel_oauth();
+        // Keep locks shared with any in-flight blocking IMAP call. A later
+        // generation must not race that call by acquiring a different lock.
+        for locks in [&self.account_locks, &self.token_locks] {
+            if let Ok(mut locks) = locks.lock() {
+                locks.retain(|_, lock| Arc::strong_count(lock) > 1);
+            }
+        }
+    }
+
     fn lock_for(&self, account_id: &str) -> Arc<tokio::sync::Mutex<()>> {
         let mut map = self
             .account_locks
@@ -90,12 +135,15 @@ impl MailState {
         &self,
         data_dir: &Path,
         account: &MailAccount,
+        check: &(impl Fn() -> Result<(), String> + Sync),
     ) -> Result<MailCredentials, String> {
+        check()?;
         if account.auth_kind == MailAuthKind::Password {
             return accounts::read_credentials(&account.id);
         }
         let lock = self.token_lock_for(&account.id);
         let _guard = lock.lock().await;
+        check()?;
         let creds = accounts::read_credentials(&account.id)?;
         let now = unix_timestamp_secs();
         if !oauth::token_needs_refresh(&creds, now) {
@@ -126,10 +174,14 @@ pub fn mail_oauth_cancel(state: State<'_, MailState>) {
 
 #[tauri::command]
 pub async fn mail_oauth_authorize(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     state: State<'_, MailState>,
     input: MailOAuthInput,
 ) -> Result<MailAccount, String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "mail_oauth_authorize");
+    check()?;
     let provider = input.provider.trim();
     if provider != "outlook" {
         return Err("目前仅 Outlook / Microsoft 365 使用 OAuth 2.0 授权登录".into());
@@ -170,6 +222,7 @@ pub async fn mail_oauth_authorize(
     let bundle_res = oauth::authorize_microsoft(&app, &config, login_hint, cancel.clone()).await;
     state.clear_oauth_if_current(&cancel);
     let bundle = bundle_res?;
+    check()?;
 
     let email = bundle
         .email
@@ -288,9 +341,13 @@ pub fn mail_accounts_list(app: tauri::AppHandle) -> Result<Vec<MailAccount>, Str
 
 #[tauri::command]
 pub async fn mail_account_test(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     input: MailAccountInput,
     credentials: MailCredentials,
 ) -> Result<MailTestResult, String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "mail_account_test");
+    check()?;
     let validated = validate_account_input(&input)?;
     if validated.auth_kind == MailAuthKind::Oauth2Microsoft {
         return Err("Outlook 账号请点击「使用 Microsoft 账号登录」完成授权与连接".into());
@@ -326,12 +383,15 @@ pub async fn mail_account_test(
 
     let imap_account = account.clone();
     let imap_creds = creds.clone();
-    let folder_count =
-        tokio::task::spawn_blocking(move || imap_client::test_imap(&imap_account, &imap_creds))
-            .await
-            .map_err(|_| "IMAP 测试任务意外中断".to_string())??;
+    let test_guard = check.clone();
+    let folder_count = tokio::task::spawn_blocking(move || {
+        imap_client::test_imap(&test_guard, &imap_account, &imap_creds)
+    })
+    .await
+    .map_err(|_| "IMAP 测试任务意外中断".to_string())??;
 
-    smtp_client::test_smtp(&account, &creds).await?;
+    check()?;
+    crate::activation::while_active(&check, smtp_client::test_smtp(&account, &creds)).await?;
 
     Ok(MailTestResult {
         imap_ok: true,
@@ -353,12 +413,17 @@ pub fn mail_account_save(
 
 #[tauri::command]
 pub async fn mail_account_remove(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     state: State<'_, MailState>,
     account_id: String,
 ) -> Result<(), String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "mail_account_remove");
+    check()?;
     let lock = state.lock_for(&account_id);
     let _guard = lock.lock().await;
+    check()?;
     let dir = data_dir(&app)?;
     let store = MailStore::open(&dir)?;
     store.delete_account_data(&account_id)?;
@@ -377,20 +442,26 @@ pub fn mail_folders_list(
 
 #[tauri::command]
 pub async fn mail_sync_account(
+    webview: tauri::Webview,
+    request: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     state: State<'_, MailState>,
     account_id: String,
 ) -> Result<MailSyncSummary, String> {
+    let check = crate::activation::operation_guard(&webview, &request, "mail_sync_account");
     let lock = state.lock_for(&account_id);
     let _guard = lock.lock().await;
+    check()?;
     let dir = data_dir(&app)?;
     let account = accounts::get_account(&dir, &account_id)?;
-    let creds = state.resolve_credentials(&dir, &account).await?;
+    let creds = state.resolve_credentials(&dir, &account, &check).await?;
 
     let sync_dir = dir.clone();
     tokio::task::spawn_blocking(move || {
+        check()?;
         let store = MailStore::open(&sync_dir)?;
-        let remote_folders = imap_client::list_remote_folders(&account, &creds)?;
+        let remote_folders = imap_client::list_remote_folders(&check, &account, &creds)?;
+        check()?;
         let stored_folders = store.upsert_folders(&account.id, &remote_folders)?;
 
         let mut messages_added = 0usize;
@@ -406,14 +477,17 @@ pub async fn mail_sync_account(
         };
 
         for folder in sync_list {
+            check()?;
             let last_uid = store.max_uid_in_folder(&folder.id)?;
             let batch = imap_client::sync_folder_headers(
+                &check,
                 &account,
                 &creds,
                 &folder.remote_name,
                 folder.uid_validity,
                 last_uid,
             )?;
+            check()?;
             if batch.uid_validity_changed {
                 if let Some(new_val) = batch.uid_validity {
                     store.reset_folder_on_uidvalidity_change(&folder.id, new_val)?;
@@ -451,29 +525,37 @@ pub async fn mail_sync_account(
 
 #[tauri::command]
 pub async fn mail_sync_folder(
+    webview: tauri::Webview,
+    request: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     state: State<'_, MailState>,
     folder_id: String,
 ) -> Result<MailSyncSummary, String> {
+    let check = crate::activation::operation_guard(&webview, &request, "mail_sync_folder");
+    check()?;
     let dir = data_dir(&app)?;
     let store = MailStore::open(&dir)?;
     let folder = store.get_folder(&folder_id)?;
     let lock = state.lock_for(&folder.account_id);
     let _guard = lock.lock().await;
+    check()?;
     let account = accounts::get_account(&dir, &folder.account_id)?;
-    let creds = state.resolve_credentials(&dir, &account).await?;
+    let creds = state.resolve_credentials(&dir, &account, &check).await?;
 
     let sync_dir = dir.clone();
     tokio::task::spawn_blocking(move || {
+        check()?;
         let store = MailStore::open(&sync_dir)?;
         let last_uid = store.max_uid_in_folder(&folder.id)?;
         let batch = imap_client::sync_folder_headers(
+            &check,
             &account,
             &creds,
             &folder.remote_name,
             folder.uid_validity,
             last_uid,
         )?;
+        check()?;
         if batch.uid_validity_changed {
             if let Some(new_val) = batch.uid_validity {
                 store.reset_folder_on_uidvalidity_change(&folder.id, new_val)?;
@@ -551,11 +633,15 @@ pub fn mail_messages_search(
 
 #[tauri::command]
 pub async fn mail_message_get(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     state: State<'_, MailState>,
     message_id: String,
     force_refresh: Option<bool>,
 ) -> Result<MailMessageDetail, String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "mail_message_get");
+    check()?;
     let dir = data_dir(&app)?;
     let store = MailStore::open(&dir)?;
     let existing = store.get_message_detail(&message_id)?;
@@ -565,14 +651,16 @@ pub async fn mail_message_get(
 
     let folder = store.get_folder(&existing.summary.folder_id)?;
     let account = accounts::get_account(&dir, &existing.summary.account_id)?;
-    let creds = state.resolve_credentials(&dir, &account).await?;
+    let creds = state.resolve_credentials(&dir, &account, &check).await?;
     let uid = existing.summary.uid;
     let msg_id = message_id.clone();
 
     tokio::task::spawn_blocking(move || {
-        let raw = imap_client::fetch_message_raw(&account, &creds, &folder.remote_name, uid)?;
+        let raw =
+            imap_client::fetch_message_raw(&check, &account, &creds, &folder.remote_name, uid)?;
         let parsed = mime::parse_rfc822_body(&raw);
         let store = MailStore::open(&dir)?;
+        check()?;
         store.store_message_body(&account.id, &msg_id, &parsed)?;
         store.get_message_detail(&msg_id)
     })
@@ -582,23 +670,36 @@ pub async fn mail_message_get(
 
 #[tauri::command]
 pub async fn mail_message_flags_update(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     state: State<'_, MailState>,
     message_id: String,
     patch: MailFlagsPatch,
 ) -> Result<MailMessageDetail, String> {
+    let check =
+        crate::activation::operation_guard(&webview, &invocation, "mail_message_flags_update");
+    check()?;
     let dir = data_dir(&app)?;
     let store = MailStore::open(&dir)?;
     let (folder_id, uid, _next_flags) =
         store.update_flags_local(&message_id, patch.seen, patch.flagged)?;
     let folder = store.get_folder(&folder_id)?;
     let account = accounts::get_account(&dir, &folder.account_id)?;
-    let creds = state.resolve_credentials(&dir, &account).await?;
+    let creds = state.resolve_credentials(&dir, &account, &check).await?;
 
     let seen = patch.seen;
     let flagged = patch.flagged;
     tokio::task::spawn_blocking(move || {
-        imap_client::update_remote_flags(&account, &creds, &folder.remote_name, uid, seen, flagged)
+        imap_client::update_remote_flags(
+            &check,
+            &account,
+            &creds,
+            &folder.remote_name,
+            uid,
+            seen,
+            flagged,
+        )
     })
     .await
     .map_err(|_| "更新邮件状态中断".to_string())??;
@@ -608,11 +709,15 @@ pub async fn mail_message_flags_update(
 
 #[tauri::command]
 pub async fn mail_message_move(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     state: State<'_, MailState>,
     message_id: String,
     target_folder_id: String,
 ) -> Result<(), String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "mail_message_move");
+    check()?;
     let dir = data_dir(&app)?;
     let store = MailStore::open(&dir)?;
     let detail = store.get_message_detail(&message_id)?;
@@ -627,13 +732,13 @@ pub async fn mail_message_move(
     let lock = state.lock_for(&from_folder.account_id);
     let _guard = lock.lock().await;
     let account = accounts::get_account(&dir, &from_folder.account_id)?;
-    let creds = state.resolve_credentials(&dir, &account).await?;
+    let creds = state.resolve_credentials(&dir, &account, &check).await?;
     let uid = detail.summary.uid;
     let from_remote = from_folder.remote_name.clone();
     let to_remote = to_folder.remote_name.clone();
 
     tokio::task::spawn_blocking(move || {
-        imap_client::move_remote_message(&account, &creds, &from_remote, &to_remote, uid)
+        imap_client::move_remote_message(&check, &account, &creds, &from_remote, &to_remote, uid)
     })
     .await
     .map_err(|_| "移动邮件中断".to_string())??;
@@ -644,10 +749,14 @@ pub async fn mail_message_move(
 
 #[tauri::command]
 pub async fn mail_message_delete(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     state: State<'_, MailState>,
     message_id: String,
 ) -> Result<(), String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "mail_message_delete");
+    check()?;
     let dir = data_dir(&app)?;
     let store = MailStore::open(&dir)?;
     let detail = store.get_message_detail(&message_id)?;
@@ -655,12 +764,12 @@ pub async fn mail_message_delete(
     let lock = state.lock_for(&folder.account_id);
     let _guard = lock.lock().await;
     let account = accounts::get_account(&dir, &folder.account_id)?;
-    let creds = state.resolve_credentials(&dir, &account).await?;
+    let creds = state.resolve_credentials(&dir, &account, &check).await?;
     let uid = detail.summary.uid;
     let remote_folder = folder.remote_name.clone();
 
     tokio::task::spawn_blocking(move || {
-        imap_client::delete_remote_message(&account, &creds, &remote_folder, uid)
+        imap_client::delete_remote_message(&check, &account, &creds, &remote_folder, uid)
     })
     .await
     .map_err(|_| "永久删除邮件中断".to_string())??;
@@ -687,10 +796,15 @@ pub fn mail_invite_update(
 
 #[tauri::command]
 pub async fn mail_attachment_download(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     state: State<'_, MailState>,
     attachment_id: String,
 ) -> Result<MailDownloadedAttachment, String> {
+    let check =
+        crate::activation::operation_guard(&webview, &invocation, "mail_attachment_download");
+    check()?;
     let dir = data_dir(&app)?;
     let dir_for_lookup = dir.clone();
     let att_id_for_lookup = attachment_id.clone();
@@ -760,13 +874,15 @@ pub async fn mail_attachment_download(
         ),
     };
 
-    let creds = state.resolve_credentials(&dir, &account).await?;
+    let creds = state.resolve_credentials(&dir, &account, &check).await?;
     let att_id = attachment_id.clone();
 
     let bytes = tokio::task::spawn_blocking(move || {
-        let raw = imap_client::fetch_message_raw(&account, &creds, &folder_remote_name, uid)?;
+        let raw =
+            imap_client::fetch_message_raw(&check, &account, &creds, &folder_remote_name, uid)?;
         let bytes = mime::extract_attachment_bytes(&raw, part_index)?;
         let store = MailStore::open(&dir)?;
+        check()?;
         store.save_attachment_bytes(&account.id, &att_id, &bytes)?;
         Ok::<Vec<u8>, String>(bytes)
     })
@@ -784,14 +900,25 @@ pub async fn mail_attachment_download(
 
 #[tauri::command]
 pub async fn mail_send(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     state: State<'_, MailState>,
     request: MailSendRequest,
 ) -> Result<MailSendResult, String> {
+    let check = crate::activation::operation_guard(&webview, &invocation, "mail_send");
+    check()?;
     let dir = data_dir(&app)?;
     let account = accounts::get_account(&dir, &request.account_id)?;
-    let creds = state.resolve_credentials(&dir, &account).await?;
-    let (message_id, formatted_raw) = smtp_client::send_mail(&account, &creds, &request).await?;
+    let creds = state.resolve_credentials(&dir, &account, &check).await?;
+    check()?;
+    // Cancellation may race an SMTP server accepting DATA. Surface that
+    // ambiguity rather than presenting an interrupted send as safe to retry.
+    let (message_id, formatted_raw) = send_result_after_retirement(
+        crate::activation::while_active(&check, smtp_client::send_mail(&account, &creds, &request))
+            .await,
+        &check,
+    )?;
 
     let should_append = match account.append_sent {
         AppendSentPolicy::Never => false,
@@ -805,13 +932,14 @@ pub async fn mail_send(
         .flatten();
 
     let mut appended_to_sent = false;
-    if should_append {
+    if should_append && check().is_ok() {
         if let Some(ref sent) = sent_folder {
             let append_account = account.clone();
             let append_creds = creds.clone();
             let remote_name = sent.remote_name.clone();
             let res = tokio::task::spawn_blocking(move || {
                 imap_client::append_to_sent(
+                    &check,
                     &append_account,
                     &append_creds,
                     &remote_name,

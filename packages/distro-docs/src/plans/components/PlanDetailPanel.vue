@@ -8,19 +8,19 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId,
 import { Archive, ArrowRightLeft, Bell, CalendarDays, Check, Circle, CircleCheck, CircleDot, Copy, ExternalLink, Flag, ListTodo, LoaderCircle, MapPin, RotateCcw, Save, SignalHigh, X } from 'lucide-vue-next';
 import type { ReferenceIdentity, ReferenceTarget, WorkspaceObject } from '@tano.page/protocol';
 import { isPlanCompletionLocked, resolveWorkspaceReference, withPlanCompleted, withPlanStatus } from '@tano.page/protocol';
-import type { ObjectRecord } from '../../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { isCheckableEvent, isEventCompleted } from '../calendar';
 import { readPlanDate, writePlanDate } from '../plan-date';
 import type { PlanDateValue } from '../plan-date';
-import { usePlanStore } from '../../stores/plans';
-import { usePlanSyncStore } from '../../plan-sync/store';
+import { usePlanStore } from '../state/store';
+import { usePlanSyncStore } from '../sync/store';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { openExternalUrl } from '@tano.page/workspace/files/attachments';
-import { resolveWikiLink } from '../../objects/wiki-links';
-import DescriptionEditor from '../../documents/components/DescriptionEditor.vue';
+import { resolveWikiLink } from '@tano.page/editor/content-references';
+import DescriptionEditor from '@tano.page/workspace/documents/components/DescriptionEditor.vue';
 import PlanDateField from './PlanDateField.vue';
 import ModalBackdrop from '@tano.page/workbench/shell/components/ModalBackdrop.vue';
-import ReferenceConnections from '../../objects/components/ReferenceConnections.vue';
+import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
 import TaskRepeatControls from './TaskRepeatControls.vue';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { planDocumentSource } from '../selection-todo';
@@ -110,6 +110,7 @@ async function copyToWorkspace() {
     busy.value = false;
   }
 }
+const contributions = useWorkbenchContributions();
 const objectDetails = useWorkbenchRuntime().extensions?.().objectDetails;
 const personal = props.record.source?.scope === 'personal';
 const scopeId = props.record.source?.id ?? store.workspace?.id;
@@ -476,7 +477,7 @@ onBeforeUnmount(() => { nameResize?.disconnect(); if (previousFocus?.isConnected
         </div>
         <DescriptionEditor v-model="draft.description" :disabled="disabled" :targets="previewTargets" preview @open-reference="requestNavigation({ kind: 'reference', identity: $event })" @open-link="openDescriptionLink" @open-wiki-link="openDescriptionWiki" />
         <component :is="objectDetails" v-if="objectDetails && !personal && latest && scopeId" :workspace-id="scopeId" :object="latest.object" :disabled="disabled || dirty" @open-reference="requestNavigation({ kind: 'reference', identity: $event })" />
-        <ReferenceConnections class="plan-detail-references" :identity="draft" :draft="draft.description" :local-targets="personalTargets" :active="inScope" @open="requestNavigation({ kind: 'reference', identity: $event })" />
+        <component :is="contributions.get('regions', 'reference-connections')?.component" v-if="contributions.get('regions', 'reference-connections')" class="plan-detail-references" :identity="draft" :draft="draft.description" :local-targets="personalTargets" :active="inScope" @open="requestNavigation({ kind: 'reference', identity: $event })" />
         <p v-if="error" class="detail-error" role="alert">{{ error }}</p>
         <div v-if="saveFailed" class="plan-detail-recovery">
           <button type="button" :disabled="!canCopy" @click="save(true)"><Copy :size="15" />{{ t('另存副本') }}</button>

@@ -6,11 +6,10 @@ import {
 } from '@tano.page/protocol';
 import {
   isNativeRuntime,
-  nativeInvoke,
+  claimNativeActivation,
   nativeListen,
-  type UnlistenFn,
 } from '@tano.page/workbench/platform/native-bridge';
-import { pluginAssistantWireName, wrapUntrustedPluginData } from '../../plugins/runtime/assistant-bridge';
+import { pluginAssistantWireName, wrapUntrustedPluginData } from '@tano.page/workbench/plugins/agent-tools/contracts';
 import {
   resolveAssistantExtension,
   resolveOverlayExtension,
@@ -537,34 +536,68 @@ export async function dispatchLiveBridgeRequest(
   }
 }
 
-let activeUnlisten: UnlistenFn | undefined;
-
-export function startDesktopLiveBridge(pinia: Pinia): () => void {
-  if (!isNativeRuntime()) return () => {};
-  activeUnlisten?.();
-  activeUnlisten = undefined;
+export function startDesktopLiveBridge(
+  pinia: Pinia, workspaceAvailable: () => boolean, onLost: () => void,
+) {
+  if (!isNativeRuntime()) throw new Error('外部 Agent 网关仅支持桌面端');
+  const controller = new AbortController();
   let disposed = false;
-  void nativeListen<LiveBridgeIncomingRequest>('live-bridge:request', async event => {
-    if (disposed) return;
-    const payload = event.payload;
-    if (!payload || typeof payload.requestId !== 'string') return;
-    const runtime = useWorkbenchRuntime(pinia);
-    const workspace = useWorkspaceStore(pinia);
-    const response = await dispatchLiveBridgeRequest(payload, { runtime, workspace });
-    await nativeInvoke('live_bridge_respond', {
+  let activation: ReturnType<typeof claimNativeActivation> | undefined;
+  const listening = nativeListen<string>('live-bridge:request', async event => {
+    const lease = activation;
+    if (disposed || !lease || typeof event.payload !== 'string') return;
+    // Only the native listener supplies authenticated payloads. A forged,
+    // delayed or replayed event cannot inject a tool request.
+    const payload = await lease.invoke<LiveBridgeIncomingRequest | null>(
+      'live_bridge_take', { requestId: event.payload },
+    ).catch(() => null);
+    if (!payload || disposed || payload.requestId !== event.payload) return;
+    const response = workspaceAvailable()
+      ? await dispatchLiveBridgeRequest(payload, {
+        runtime: useWorkbenchRuntime(pinia), workspace: useWorkspaceStore(pinia), signal: controller.signal,
+      })
+      : payload.method === 'live.status'
+        ? { ok: true, data: { online: true, workspaceId: null, extensionTools: [] } }
+        : { ok: false, code: 'no_active_workspace', error: '当前工作区不可用' };
+    if (!disposed) await lease.invoke('live_bridge_respond', {
       requestId: payload.requestId,
       response,
     }).catch(() => {});
-  }).then(unlisten => {
-    if (disposed) {
-      unlisten();
-    } else {
-      activeUnlisten = unlisten;
-    }
   });
-  return () => {
+  const started = listening.then(async unlisten => {
+    if (disposed) { unlisten(); return; }
+    activation = claimNativeActivation('tano.agent-gateway', () => {
+      void stop().catch(() => {});
+      onLost();
+    });
+    try {
+      await activation.ready;
+    } catch (error) {
+      unlisten();
+      throw error;
+    }
+    return unlisten;
+  });
+  let closing: Promise<void> | undefined;
+  function stop(): Promise<void> {
     disposed = true;
-    activeUnlisten?.();
-    activeUnlisten = undefined;
+    controller.abort();
+    return closing ??= (async () => {
+      try {
+        await activation?.release();
+      } finally {
+        const unlisten = await started.catch(() => undefined);
+        unlisten?.();
+      }
+    })();
+  }
+  return {
+    ready: started.then(() => {}),
+    async status() {
+      if (!activation || disposed) return { running: false };
+      const result = await activation.invoke<{ running: boolean }>('live_bridge_status');
+      return { running: result.running === true };
+    },
+    stop,
   };
 }

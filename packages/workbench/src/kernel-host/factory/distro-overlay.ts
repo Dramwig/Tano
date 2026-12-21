@@ -5,7 +5,10 @@ import {
   validateDistroManifest,
   type DistroManifest,
   type DistroModuleEntry,
+  type DistroSuite,
 } from './distro-manifest-schema';
+import { validateIds } from './composition-schema';
+export * from './composition';
 
 export const DISTRO_OVERLAY_VERSION = 1 as const;
 
@@ -18,6 +21,7 @@ const LAYER_RANK: Record<DistroOverlayLayer, number> = {
 };
 
 const PRODUCT_DEV_SET_WHITELIST = new Set<keyof DistroModuleEntry>([
+  'activationHints',
   'name',
   'description',
   'enabledByDefault',
@@ -30,8 +34,12 @@ const PRODUCT_DEV_SET_WHITELIST = new Set<keyof DistroModuleEntry>([
 
 const USER_SET_WHITELIST = new Set<keyof DistroModuleEntry>([
   'enabledByDefault',
-  'feature',
 ]);
+
+export type DistroSuiteOperation =
+  | { readonly op: 'add'; readonly entry: DistroSuite }
+  | { readonly op: 'remove'; readonly id: string }
+  | { readonly op: 'replace'; readonly id: string; readonly entry: DistroSuite };
 
 export type DistroOverlayOperation =
   | { readonly op: 'add'; readonly entry: DistroModuleEntry; readonly after?: string }
@@ -48,6 +56,9 @@ export interface DistroOverlay {
   readonly name?: string;
   readonly version?: string;
   readonly operations: readonly DistroOverlayOperation[];
+  readonly suites?: readonly DistroSuiteOperation[];
+  /** A product may extend, never shrink, the protected factory recovery set. */
+  readonly seedModules?: readonly string[];
 }
 
 export interface DistroFieldProvenance {
@@ -64,6 +75,7 @@ export interface DistroProvenance {
   readonly baseId: string;
   readonly layers: readonly { readonly id: string; readonly layer: 'base' | DistroOverlayLayer }[];
   readonly modules: Readonly<Record<string, DistroModuleProvenance>>;
+  readonly suites?: Readonly<Record<string, DistroFieldProvenance>>;
 }
 
 export interface ComposeDistroOptions {
@@ -110,7 +122,8 @@ export function composeDistro(
 ): ComposedDistro {
   const validatedBase = validateDistroManifest(base);
   const shellIds = new Set(validatedBase.shell);
-  const protectedIds = new Set<string>([...shellIds, ...(options.protectedModuleIds ?? [])]);
+  const seed = new Set(validatedBase.seedModules);
+  const protectedIds = new Set<string>([...shellIds, ...seed, ...(options.protectedModuleIds ?? [])]);
   const registeredLoaders = options.registeredLoaderIds
     ? new Set<string>(options.registeredLoaderIds)
     : undefined;
@@ -127,6 +140,8 @@ export function composeDistro(
 
   const inherited = sources.get(base);
   const baseSource: DistroFieldProvenance = Object.freeze({ layer: 'base', overlayId: validatedBase.id });
+  const suites = new Map((validatedBase.suites ?? []).map(suite => [suite.id, suite]));
+  const suiteSources = new Map([...suites.keys()].map(id => [id, inherited?.suites?.[id] ?? baseSource]));
   for (const entry of validatedBase.modules) {
     const fields: Record<string, DistroFieldProvenance> = {};
     for (const key of Object.keys(entry)) {
@@ -188,6 +203,37 @@ export function composeDistro(
 
     const source: DistroFieldProvenance = Object.freeze({ layer: overlay.layer, overlayId: overlay.id });
     const removedInOverlay = new Set<string>();
+    if (overlay.seedModules !== undefined || overlay.suites !== undefined) {
+      if (overlay.layer !== 'product') {
+        throw new Error(`Overlay "${overlay.id}" cannot change suites or seedModules outside the product layer`);
+      }
+      if (overlay.seedModules !== undefined) {
+        for (const id of validateIds(overlay.seedModules, overlay.id)) {
+          seed.add(id);
+          protectedIds.add(id);
+        }
+      }
+      if (overlay.suites !== undefined && !Array.isArray(overlay.suites)) {
+        throw new Error(`Overlay "${overlay.id}" must declare an array of suite operations`);
+      }
+      const touched = new Set<string>();
+      for (const op of overlay.suites ?? []) {
+        const id = op?.op === 'add' ? op.entry?.id : op?.id;
+        if (!id || touched.has(id) || (op.op === 'add' ? suites.has(id) : !suites.has(id))) {
+          throw new Error(`Overlay "${overlay.id}" has unknown or duplicate suite ${id}`);
+        }
+        touched.add(id);
+        if (op.op === 'remove') {
+          suites.delete(id);
+          suiteSources.delete(id);
+        } else if ((op.op === 'add' || op.op === 'replace') && op.entry?.id === id) {
+          suites.set(id, op.entry);
+          suiteSources.set(id, source);
+        } else {
+          throw new Error(`Overlay "${overlay.id}" has invalid operation on suite ${id}`);
+        }
+      }
+    }
 
     for (const op of overlay.operations) {
       if (op.op === 'add') {
@@ -293,6 +339,9 @@ export function composeDistro(
               `Overlay "${overlay.id}" (layer "${overlay.layer}") is not permitted to modify field "${key}" on module "${op.id}"`,
             );
           }
+          if (key === 'enabledByDefault' && typeof value !== 'boolean') {
+            throw new Error(`Overlay "${overlay.id}" must use a boolean enabledByDefault for ${op.id}`);
+          }
           target[key] = Array.isArray(value) ? [...value] : value;
           prov.fields[key] = source;
         }
@@ -367,6 +416,8 @@ export function composeDistro(
     version: currentVersion,
     shell: [...validatedBase.shell],
     modules: moduleList as unknown as readonly DistroModuleEntry[],
+    ...((validatedBase.suites || suites.size) && { suites: [...suites.values()] }),
+    ...((validatedBase.seedModules || seed.size) && { seedModules: [...seed] }),
   });
 
   const frozenModules: Record<string, DistroModuleProvenance> = {};
@@ -381,6 +432,7 @@ export function composeDistro(
     baseId: inherited?.baseId ?? validatedBase.id,
     layers: Object.freeze(layers.map((item) => Object.freeze({ ...item }))),
     modules: Object.freeze(frozenModules),
+    ...(suiteSources.size > 0 && { suites: Object.freeze(Object.fromEntries(suiteSources)) }),
   });
   sources.set(finalManifest, provenance);
   return Object.freeze({ manifest: finalManifest, provenance });

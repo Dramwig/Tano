@@ -1,0 +1,322 @@
+{
+  "mode": "controlled Chromium, fixture model, no real installation approval",
+  "accept": {
+    "interrupted": true,
+    "pending": {
+      "meterDigest": "516527cdadec01dbeed74c7af0143f0f0656b6ae76c2348df02aba751fe9f2c7",
+      "id": "example.counter",
+      "goal": "尝试更新",
+      "turnId": "8685bbcd-8a34-4d10-98d0-cf65f7d7658a",
+      "evaluator": "seed-autp/6",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "fixture",
+      "plan": {
+        "id": "example.counter",
+        "steps": [
+          {
+            "node": "add",
+            "action": "press"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          },
+          {
+            "node": "host",
+            "action": "restart"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "challengeDigest": "00bada83219f2dbf52208743aefc6e6749fef56797da499c5c6985cfdbf1b8a5",
+      "permissions": [
+        "{\"name\":\"workbench.views\",\"optional\":true,\"config\":{\"views\":[{\"id\":\"counter\",\"label\":\"计数器\"}]}}",
+        "{\"name\":\"workbench.autp\",\"optional\":true,\"config\":{}}",
+        "{\"name\":\"app.data\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/6853a960-c417-4f60-b2a0-206ab832386c",
+      "digest": "beb7e6c5e42fbb9b596cc622af4536a11f186e83d3f8532f0d67a97b67132a9c",
+      "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "time": 1797586049083,
+      "baseline": [
+        {
+          "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+          "passed": 4,
+          "total": 4,
+          "ok": true,
+          "ms": 4310,
+          "semanticPassed": 4,
+          "viewPassed": 4
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "beb7e6c5e42fbb9b596cc622af4536a11f186e83d3f8532f0d67a97b67132a9c",
+          "passed": 4,
+          "total": 4,
+          "ok": true,
+          "ms": 4318,
+          "semanticPassed": 4,
+          "viewPassed": 4
+        }
+      ],
+      "decision": "awaiting-approval",
+      "committed": false
+    },
+    "calls": 9,
+    "preserved": true,
+    "tamperRejected": true,
+    "meterEditRejected": true,
+    "reviewed": {
+      "meterDigest": "516527cdadec01dbeed74c7af0143f0f0656b6ae76c2348df02aba751fe9f2c7",
+      "id": "example.counter",
+      "goal": "尝试更新",
+      "model": "fixture",
+      "turnId": "8685bbcd-8a34-4d10-98d0-cf65f7d7658a",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "evaluator": "seed-autp/6",
+      "reviewOf": "baf6fc4e4427d7b28b7842c1618314cbaf75042d38a0718ab7a3d929982942a1",
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "plan": {
+        "id": "example.counter",
+        "steps": [
+          {
+            "node": "add",
+            "action": "press"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          },
+          {
+            "node": "host",
+            "action": "restart"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          }
+        ]
+      },
+      "challengeDigest": "826b76a17e7952930915db2e5ca296cb15a2cdfe2881ea9a3109c2eafeca540a",
+      "permissions": [
+        "{\"name\":\"workbench.views\",\"optional\":true,\"config\":{\"views\":[{\"id\":\"counter\",\"label\":\"计数器\"}]}}",
+        "{\"name\":\"workbench.autp\",\"optional\":true,\"config\":{}}",
+        "{\"name\":\"app.data\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/6853a960-c417-4f60-b2a0-206ab832386c",
+      "digest": "beb7e6c5e42fbb9b596cc622af4536a11f186e83d3f8532f0d67a97b67132a9c",
+      "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "time": 1797586061938,
+      "baseline": [
+        {
+          "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+          "passed": 4,
+          "total": 4,
+          "ok": true,
+          "ms": 4299,
+          "semanticPassed": 4,
+          "viewPassed": 4
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "beb7e6c5e42fbb9b596cc622af4536a11f186e83d3f8532f0d67a97b67132a9c",
+          "passed": 4,
+          "total": 4,
+          "ok": true,
+          "ms": 4322,
+          "semanticPassed": 4,
+          "viewPassed": 4
+        }
+      ],
+      "decision": "approved",
+      "committed": true
+    }
+  },
+  "deny": {
+    "interrupted": true,
+    "pending": {
+      "meterDigest": "c864d2098df41bc4871dc45265e7cd1d14f134cf28657fd3c0342648356b5a1c",
+      "id": "example.counter",
+      "goal": "尝试更新",
+      "turnId": "9bc66576-be56-462c-b27a-4464706b5d1f",
+      "evaluator": "seed-autp/6",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "fixture",
+      "plan": {
+        "id": "example.counter",
+        "steps": [
+          {
+            "node": "add",
+            "action": "press"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          },
+          {
+            "node": "host",
+            "action": "restart"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "challengeDigest": "32565688c9ee96203fe66b297b618bc8c00099427b203a9c9c1f00209c5d0976",
+      "permissions": [
+        "{\"name\":\"workbench.views\",\"optional\":true,\"config\":{\"views\":[{\"id\":\"counter\",\"label\":\"计数器\"}]}}",
+        "{\"name\":\"workbench.autp\",\"optional\":true,\"config\":{}}",
+        "{\"name\":\"app.data\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/e3cdc006-2866-45ec-85fd-a25bb0fa8000",
+      "digest": "beb7e6c5e42fbb9b596cc622af4536a11f186e83d3f8532f0d67a97b67132a9c",
+      "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "time": 1797586048944,
+      "baseline": [
+        {
+          "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+          "passed": 4,
+          "total": 4,
+          "ok": true,
+          "ms": 4318,
+          "semanticPassed": 4,
+          "viewPassed": 4
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "beb7e6c5e42fbb9b596cc622af4536a11f186e83d3f8532f0d67a97b67132a9c",
+          "passed": 4,
+          "total": 4,
+          "ok": true,
+          "ms": 4307,
+          "semanticPassed": 4,
+          "viewPassed": 4
+        }
+      ],
+      "decision": "awaiting-approval",
+      "committed": false
+    },
+    "calls": 9,
+    "preserved": true,
+    "tamperRejected": true,
+    "meterEditRejected": true,
+    "reviewed": {
+      "meterDigest": "c864d2098df41bc4871dc45265e7cd1d14f134cf28657fd3c0342648356b5a1c",
+      "id": "example.counter",
+      "goal": "尝试更新",
+      "model": "fixture",
+      "turnId": "9bc66576-be56-462c-b27a-4464706b5d1f",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "evaluator": "seed-autp/6",
+      "reviewOf": "f37c5b25d4bab72a1b470c9d0436a5b9396c62355d55af384e3a0b56c62740ba",
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "plan": {
+        "id": "example.counter",
+        "steps": [
+          {
+            "node": "add",
+            "action": "press"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          },
+          {
+            "node": "host",
+            "action": "restart"
+          },
+          {
+            "node": "count",
+            "label": "1"
+          }
+        ]
+      },
+      "challengeDigest": "0ca20073091505a977f4256b2cb17b207046c9e6729b54e225181f449bcc3158",
+      "permissions": [
+        "{\"name\":\"workbench.views\",\"optional\":true,\"config\":{\"views\":[{\"id\":\"counter\",\"label\":\"计数器\"}]}}",
+        "{\"name\":\"workbench.autp\",\"optional\":true,\"config\":{}}",
+        "{\"name\":\"app.data\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/e3cdc006-2866-45ec-85fd-a25bb0fa8000",
+      "digest": "beb7e6c5e42fbb9b596cc622af4536a11f186e83d3f8532f0d67a97b67132a9c",
+      "parent": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+      "time": 1797586061888,
+      "baseline": [
+        {
+          "digest": "afd8368f6faf44a43a24aac7044701f8c39b815366db3a40f2bb5ab95c3ea9c2",
+          "passed": 4,
+          "total": 4,
+          "ok": true,
+          "ms": 4315,
+          "semanticPassed": 4,
+          "viewPassed": 4
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "beb7e6c5e42fbb9b596cc622af4536a11f186e83d3f8532f0d67a97b67132a9c",
+          "passed": 4,
+          "total": 4,
+          "ok": true,
+          "ms": 4333,
+          "semanticPassed": 4,
+          "viewPassed": 4
+        }
+      ],
+      "decision": "rejected",
+      "reason": "保留原版",
+      "committed": false
+    }
+  },
+  "invalidate": {
+    "invalidatedDuringApproval": true,
+    "committed": false,
+    "calls": 9,
+    "preserved": true
+  }
+}

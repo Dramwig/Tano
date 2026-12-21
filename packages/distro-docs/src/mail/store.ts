@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { computed, reactive, ref } from 'vue';
 import { defineStore } from 'pinia';
-import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
-import { mailBridge } from './mail-bridge';
+import type { claimNativeActivation } from '@tano.page/workbench/platform/native-bridge';
+import { createMailBridge } from './mail-bridge';
 import { shouldAutoSyncFolder } from './mail-folders';
 import {
   LOCAL_DRAFTS_ID,
@@ -28,8 +28,26 @@ const INITIAL_STALE_SECS = 120;
 
 export const useMailStore = defineStore('mail', () => {
   const runtime = useWorkbenchRuntime();
+  const bound = ref(false);
+  let retired = false;
+  let mailBridge: ReturnType<typeof createMailBridge>;
+  // A store is bound only once. Check the lifetime in the continuation
+  // that publishes a result, even if the native lease was valid on return.
+  function publish<T>(target: { value: T }, value: T) {
+    if (retired) return false;
+    target.value = value;
+    return !retired;
+  }
+  function requireLive() {
+    if (retired) throw new Error('邮箱已停用，请核实操作结果，避免重复提交');
+  }
+  function bind(invoke: ReturnType<typeof claimNativeActivation>['invoke']) {
+    if (bound.value || retired) throw new Error('此邮箱实例已绑定或已释放');
+    mailBridge = createMailBridge(invoke);
+    bound.value = true;
+  }
   const available = computed(
-    () => isFeatureEnabled('desktopMailClient') && runtime.native && !runtime.mobile,
+    () => bound.value && runtime.native && !runtime.mobile,
   );
 
   const presets = ref<MailPreset[]>([]);
@@ -64,6 +82,7 @@ export const useMailStore = defineStore('mail', () => {
   let lifecycleEpoch = 0;
   let pollTimer: ReturnType<typeof setInterval> | undefined;
   let startupSyncTimer: ReturnType<typeof setTimeout> | undefined;
+  const sentTimers = new Set<ReturnType<typeof setTimeout>>();
   let visibilityBound = false;
   let lastPollAt = 0;
 
@@ -235,8 +254,19 @@ export const useMailStore = defineStore('mail', () => {
   }
 
   function dispose() {
+    revokeAccess();
+    closeComposer();
+  }
+
+  // Revoke access immediately. An open editor and its seed stay local until
+  // the user closes it and the loader can finish removing this instance.
+  function revokeAccess() {
+    retired = true;
+    bound.value = false;
     lifecycleEpoch += 1;
     stopPolling();
+    for (const timer of sentTimers) clearTimeout(timer);
+    sentTimers.clear();
     initPromise = null;
     initialized.value = false;
     loading.value = false;
@@ -246,26 +276,41 @@ export const useMailStore = defineStore('mail', () => {
     syncingFolderIds.clear();
     autoSyncedFolders.clear();
     accountDialogOpen.value = false;
-    composerOpen.value = false;
+    accountDialogPreset.value = '';
+    searchQuery.value = '';
+    filter.value = 'all';
+    cacheStats.value = null;
+    presets.value = [];
+    accounts.value = [];
+    folders.value = [];
+    messages.value = [];
+    drafts.value = [];
+    currentDetail.value = null;
+    selectedFolderId.value = '';
+    selectedMessageId.value = '';
   }
 
   async function refreshAccounts() {
     if (!available.value) return;
-    accounts.value = await mailBridge.accountsList();
-    folders.value = await mailBridge.foldersList();
-    drafts.value = await mailBridge.draftsList();
-    cacheStats.value = await mailBridge.cacheStats();
+    if (!publish(accounts, await mailBridge.accountsList())) return;
+    if (!publish(folders, await mailBridge.foldersList())) return;
+    if (!publish(drafts, await mailBridge.draftsList())) return;
+    publish(cacheStats, await mailBridge.cacheStats());
   }
 
   async function testAccount(input: MailAccountInput, credentials: MailCredentials) {
     if (!available.value) throw new Error('仅桌面端支持原生邮箱连接');
-    return mailBridge.accountTest(input, credentials);
+    const result = await mailBridge.accountTest(input, credentials);
+    requireLive();
+    return result;
   }
 
   async function saveAccount(input: MailAccountInput, credentials?: MailCredentials) {
     if (!available.value) throw new Error('仅桌面端支持原生邮箱连接');
     const saved = await mailBridge.accountSave(input, credentials);
+    requireLive();
     await refreshAccounts();
+    requireLive();
     startPolling();
     return saved;
   }
@@ -273,7 +318,9 @@ export const useMailStore = defineStore('mail', () => {
   async function authorizeOAuth(input: MailOAuthInput) {
     if (!available.value) throw new Error('仅桌面端支持原生邮箱连接');
     const saved = await mailBridge.oauthAuthorize(input);
+    requireLive();
     await refreshAccounts();
+    requireLive();
     startPolling();
     return saved;
   }
@@ -293,6 +340,7 @@ export const useMailStore = defineStore('mail', () => {
     }
     syncingAccountIds.delete(accountId);
     await mailBridge.accountRemove(accountId);
+    if (retired) return;
     if (selectedFolder.value?.accountId === accountId) {
       selectedFolderId.value = '';
       selectedMessageId.value = '';
@@ -300,6 +348,7 @@ export const useMailStore = defineStore('mail', () => {
       messages.value = [];
     }
     await refreshAccounts();
+    if (retired) return;
     if (!accounts.value.length) {
       selectedFolderId.value = '';
       selectedMessageId.value = '';
@@ -329,7 +378,8 @@ export const useMailStore = defineStore('mail', () => {
     if (!options.silent) error.value = '';
     try {
       await mailBridge.syncAccount(accountId);
-      folders.value = await mailBridge.foldersList();
+      if (retired) return;
+      if (!publish(folders, await mailBridge.foldersList())) return;
       // Allow previously skipped/offline folders in this account to retry auto-sync if still unsynced.
       for (const folder of folders.value) {
         if (folder.accountId === accountId && folder.syncedAt === null) {
@@ -361,8 +411,9 @@ export const useMailStore = defineStore('mail', () => {
           }
         }
       }
-      cacheStats.value = await mailBridge.cacheStats();
+      if (!retired) publish(cacheStats, await mailBridge.cacheStats());
     } catch (err) {
+      if (retired) return;
       if (!options.silent) {
         error.value = err instanceof Error ? err.message : String(err);
         throw err;
@@ -379,6 +430,7 @@ export const useMailStore = defineStore('mail', () => {
     const results = await Promise.allSettled(
       accounts.value.map((acc) => syncAccount(acc.id, { silent: true })),
     );
+    if (retired) return;
     if (!options.silent) {
       const firstRejected = results.find(
         (res): res is PromiseRejectedResult => res.status === 'rejected',
@@ -405,9 +457,10 @@ export const useMailStore = defineStore('mail', () => {
     if (selectedFolderId.value === folderId && !options.silent) error.value = '';
     try {
       await mailBridge.syncFolder(folderId);
+      if (retired) return;
       autoSyncedFolders.add(folderId);
-      folders.value = await mailBridge.foldersList();
-      cacheStats.value = await mailBridge.cacheStats();
+      if (!publish(folders, await mailBridge.foldersList())) return;
+      if (!publish(cacheStats, await mailBridge.cacheStats())) return;
       if (selectedFolderId.value === folderId) {
         await reloadMessages();
         if (
@@ -420,6 +473,7 @@ export const useMailStore = defineStore('mail', () => {
         await reloadMessages();
       }
     } catch (err) {
+      if (retired) return;
       const msg = err instanceof Error ? err.message : String(err);
       if (selectedFolderId.value === folderId) {
         error.value = msg;
@@ -437,7 +491,7 @@ export const useMailStore = defineStore('mail', () => {
       return;
     }
     if (isLocalDrafts.value) {
-      drafts.value = await mailBridge.draftsList();
+      publish(drafts, await mailBridge.draftsList());
       return;
     }
     await syncFolder(selectedFolderId.value);
@@ -482,7 +536,7 @@ export const useMailStore = defineStore('mail', () => {
     messages.value = [];
     selectedMessageId.value = '';
     currentDetail.value = null;
-    drafts.value = await mailBridge.draftsList();
+    publish(drafts, await mailBridge.draftsList());
   }
 
   async function selectFolder(folderId: string) {
@@ -542,41 +596,43 @@ export const useMailStore = defineStore('mail', () => {
     if (!available.value) return;
     if (isLocalDrafts.value) {
       messages.value = [];
-      drafts.value = await mailBridge.draftsList();
+      publish(drafts, await mailBridge.draftsList());
       return;
     }
     if (searchQuery.value.trim()) {
-      messages.value = await mailBridge.messagesSearch(
+      publish(messages, await mailBridge.messagesSearch(
         searchQuery.value.trim(),
         isUnifiedInbox.value ? undefined : selectedFolder.value?.accountId,
-      );
+      ));
       return;
     }
     if (isUnifiedInbox.value) {
-      messages.value = await mailBridge.messagesListInbox({
+      publish(messages, await mailBridge.messagesListInbox({
         limit: 80,
         offset: 0,
         filter: filter.value,
-      });
+      }));
       return;
     }
     if (!selectedFolderId.value) {
       messages.value = [];
       return;
     }
-    messages.value = await mailBridge.messagesList(selectedFolderId.value, {
+    publish(messages, await mailBridge.messagesList(selectedFolderId.value, {
       limit: 80,
       offset: 0,
       filter: filter.value,
-    });
+    }));
   }
 
   async function setFilter(next: MailFilter) {
+    if (!available.value) return;
     filter.value = next;
     await reloadMessages();
   }
 
   async function search(query: string) {
+    if (!available.value) return;
     searchQuery.value = query;
     await reloadMessages();
   }
@@ -588,18 +644,20 @@ export const useMailStore = defineStore('mail', () => {
     error.value = '';
     try {
       const detail = await mailBridge.messageGet(messageId, forceRefresh);
-      if (selectedMessageId.value !== messageId) return;
+      if (retired || selectedMessageId.value !== messageId) return;
       currentDetail.value = detail;
       if (!detail.summary.seen) {
         const updated = await mailBridge.updateFlags(messageId, { seen: true });
+        if (retired) return;
         if (selectedMessageId.value === messageId) currentDetail.value = updated;
         syncSummaryInList(updated.summary);
-        folders.value = await mailBridge.foldersList();
+        if (!publish(folders, await mailBridge.foldersList())) return;
       } else {
         syncSummaryInList(detail.summary);
       }
-      cacheStats.value = await mailBridge.cacheStats();
+      publish(cacheStats, await mailBridge.cacheStats());
     } catch (err) {
+      if (retired) return;
       error.value = err instanceof Error ? err.message : String(err);
     } finally {
       loadingMessage.value = false;
@@ -613,14 +671,16 @@ export const useMailStore = defineStore('mail', () => {
   async function toggleSeen(messageId: string, nextSeen: boolean) {
     if (!available.value) return;
     const updated = await mailBridge.updateFlags(messageId, { seen: nextSeen });
+    if (retired) return;
     syncSummaryInList(updated.summary);
     if (currentDetail.value?.summary.id === messageId) currentDetail.value = updated;
-    folders.value = await mailBridge.foldersList();
+    publish(folders, await mailBridge.foldersList());
   }
 
   async function toggleFlagged(messageId: string, nextFlagged: boolean) {
     if (!available.value) return;
     const updated = await mailBridge.updateFlags(messageId, { flagged: nextFlagged });
+    if (retired) return;
     syncSummaryInList(updated.summary);
     if (currentDetail.value?.summary.id === messageId) currentDetail.value = updated;
   }
@@ -638,6 +698,7 @@ export const useMailStore = defineStore('mail', () => {
     }
     if (target.id === summary.folderId) return null;
     await mailBridge.moveMessage(messageId, target.id);
+    if (retired) return null;
     messages.value = messages.value.filter((m) => m.id !== messageId);
     if (selectedMessageId.value === messageId) {
       selectedMessageId.value = '';
@@ -645,7 +706,7 @@ export const useMailStore = defineStore('mail', () => {
     }
     // Allow destination folder to auto-sync the newly moved message on next visit.
     autoSyncedFolders.delete(target.id);
-    folders.value = await mailBridge.foldersList();
+    if (!publish(folders, await mailBridge.foldersList())) return null;
     return target;
   }
 
@@ -674,13 +735,14 @@ export const useMailStore = defineStore('mail', () => {
   async function deleteMessage(messageId: string) {
     if (!available.value) return;
     await mailBridge.deleteMessage(messageId);
+    if (retired) return;
     messages.value = messages.value.filter((m) => m.id !== messageId);
     if (selectedMessageId.value === messageId) {
       selectedMessageId.value = '';
       currentDetail.value = null;
     }
-    folders.value = await mailBridge.foldersList();
-    cacheStats.value = await mailBridge.cacheStats();
+    if (!publish(folders, await mailBridge.foldersList())) return;
+    publish(cacheStats, await mailBridge.cacheStats());
   }
 
   async function markInviteState(
@@ -690,6 +752,7 @@ export const useMailStore = defineStore('mail', () => {
   ) {
     if (!available.value) return;
     await mailBridge.updateInvite(inviteId, importedObjectId, rsvpStatus);
+    if (retired) return;
     if (currentDetail.value) {
       currentDetail.value = {
         ...currentDetail.value,
@@ -709,6 +772,7 @@ export const useMailStore = defineStore('mail', () => {
   async function downloadAttachment(attachmentId: string) {
     if (!available.value) throw new Error('仅桌面端支持下载邮件附件');
     const result = await mailBridge.downloadAttachment(attachmentId);
+    requireLive();
     if (currentDetail.value) {
       currentDetail.value = {
         ...currentDetail.value,
@@ -717,13 +781,15 @@ export const useMailStore = defineStore('mail', () => {
         ),
       };
     }
-    cacheStats.value = await mailBridge.cacheStats();
+    publish(cacheStats, await mailBridge.cacheStats());
+    requireLive();
     return result;
   }
 
   async function sendMail(request: MailSendRequest, options?: { draftId?: string }) {
     if (!available.value) throw new Error('仅桌面端支持原生发信');
     const result = await mailBridge.sendMail(request);
+    requireLive();
     if (options?.draftId) {
       try {
         await deleteDraft(options.draftId);
@@ -731,25 +797,34 @@ export const useMailStore = defineStore('mail', () => {
         // Sending already succeeded; draft cleanup failure should not surface as send error.
       }
     }
+    requireLive();
     const sentFolder = folders.value.find(
       (f) => f.accountId === request.accountId && f.specialUse === 'sent',
     );
     if (sentFolder) {
       autoSyncedFolders.delete(sentFolder.id);
-      folders.value = await mailBridge.foldersList();
+      try {
+        publish(folders, await mailBridge.foldersList());
+      } catch {
+        // SMTP has already accepted the message. Preserve its receipt even
+        // if the separate folder refresh fails. The sync below retries it.
+      }
+      requireLive();
       // Give provider SMTP-to-Sent ingestion a brief moment, then refresh Sent in the background.
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        sentTimers.delete(timer);
         if (available.value && folders.value.some((f) => f.id === sentFolder.id)) {
           void syncFolder(sentFolder.id, { silent: true });
         }
       }, 1200);
+      sentTimers.add(timer);
     }
     return result;
   }
 
   async function clearCache() {
     if (!available.value) return;
-    cacheStats.value = await mailBridge.cacheClear();
+    if (!publish(cacheStats, await mailBridge.cacheClear())) return;
     currentDetail.value = null;
     selectedMessageId.value = '';
   }
@@ -757,6 +832,7 @@ export const useMailStore = defineStore('mail', () => {
   async function saveDraft(draft: MailDraft) {
     if (!available.value) return;
     const saved = await mailBridge.draftSave(draft);
+    if (retired) return;
     drafts.value = [saved, ...drafts.value.filter((d) => d.id !== saved.id)];
     return saved;
   }
@@ -764,11 +840,14 @@ export const useMailStore = defineStore('mail', () => {
   async function deleteDraft(draftId: string) {
     if (!available.value) return;
     await mailBridge.draftDelete(draftId);
+    if (retired) return;
     drafts.value = drafts.value.filter((d) => d.id !== draftId);
   }
 
   function openComposer(seed: MailComposeSeed = {}) {
-    if (!available.value) return;
+    // The sidebar can reopen the view while the current editor is hidden.
+    // Only closeComposer releases that session for another message.
+    if (!available.value || composerOpen.value) return;
     composeSeed.value = {
       accountId: seed.accountId ?? selectedFolder.value?.accountId ?? accounts.value[0]?.id,
       ...seed,
@@ -796,6 +875,7 @@ export const useMailStore = defineStore('mail', () => {
   }
 
   return {
+    bind,
     available,
     presets,
     accounts,
@@ -829,6 +909,7 @@ export const useMailStore = defineStore('mail', () => {
     composeSeed,
     init,
     dispose,
+    revokeAccess,
     startPolling,
     stopPolling,
     refreshAccounts,

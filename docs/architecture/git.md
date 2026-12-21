@@ -2,7 +2,7 @@
 
 桌面本地工作区通过工作区菜单、顶栏状态入口或命令中心打开“Git 与同步”。Git 由出厂受信模块 `tano.git` 随应用提供，无需安装插件。
 
-> **架构归属**：按 [ADR 0002](agent-kernel-full-modularization.md)，`tano.git` 是登记在发行版清单中的出厂受信模块（`origin: factory`、`domain: trusted`、`platforms: ['desktop']`、`localWorkspaceOnly: true`、`feature: 'desktopGitSync'`）。它需要原生 Git 写操作、系统认证与 `.tano/identities.json` 等工作区契约数据，因此运行在受信域，并通过以下两项内核能力对外协作：
+> **架构归属**：按 [ADR 0002](agent-kernel-full-modularization.md)，`tano.git` 是登记在发行版清单中的出厂受信模块（`origin: factory`、`domain: trusted`、`platforms: ['desktop']`、`localWorkspaceOnly: true`）。它需要原生 Git 写操作、系统认证与 `.tano/identities.json` 等工作区契约数据，因此运行在受信域，并通过以下两项内核能力对外协作：
 >
 > - `git.query`（只读，对沙箱开放）：提供 `status`、`diff`、`log` 查询。沙箱模块可通过 `usesServices`（经能力桥与内核审批）调用；旧版 `native.invoke('git.status' | 'git.diff' | 'git.log')` 保持兼容，内部改为经 `git.query` 路由。
 > - `sync.backend`（不对沙箱开放）：提供同步后端接口（启用、停用、立即同步、状态、冲突列表）。外壳“工作区同步”入口通过可选依赖使用它，并由外壳仲裁同一工作区只允许启用一个同步后端的互斥规则。

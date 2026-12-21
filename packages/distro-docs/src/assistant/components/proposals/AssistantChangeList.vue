@@ -6,7 +6,7 @@ import { markdownDiff } from '@tano.page/markdown';
 import type { AssistantProposal, ReferenceIdentity } from '@tano.page/protocol';
 import { isDataTableFilePath } from '@tano.page/protocol';
 import { resolveAssistantExtension, useWorkbenchRuntime, type WorkbenchAssistantProposalCardDescriptor } from '@tano.page/workbench/runtime';
-import ChangeDiff from './ChangeDiff.vue';
+import ChangeDiff from '@tano.page/workbench/shell/components/diff/ChangeDiff.vue';
 import PluginToolProposalCard from './PluginToolProposalCard.vue';
 import TaskProposalPreview from './TaskProposalPreview.vue';
 

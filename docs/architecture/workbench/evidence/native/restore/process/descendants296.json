@@ -1,0 +1,136 @@
+{
+  "source296": "2991cf004b54cd00bdf060432dac18f23f378275d2a737918a346efd9ad18a73",
+  "command": "$env:CARGO_TARGET_DIR=(Resolve-Path 'apps/client/src-tauri/target').Path; $env:TANO_SECOND_VOLUME='D:\\'; cargo test --release --locked --features tauri/custom-protocol,execution,model-gateway,terminal,browser --manifest-path crates/tano-native/Cargo.toml --lib",
+  "scope": "Windows PowerShell in isolated temporary folders. Timing observations are sampled lower bounds. Source applies to round 296 only.",
+  "runs": {
+    "trace291": {
+      "logSha256": "089b5a36d4ece87562ce1682ae20f8221af1971303afa51a322706c643fa35ac",
+      "args": "",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 368 filtered out; finished in 0.01s",
+      "observed": [
+        "test assistant::coding::runtime::tests::background_process_spawns_captures_logs_and_kills ... FAILED"
+      ],
+      "exit": 101,
+      "observations": [
+        {
+          "command": "echo bg-hello",
+          "aliveMs": 6364,
+          "cpuMs": 1812
+        },
+        {
+          "command": "echo hello-tano-coding",
+          "aliveMs": 7287,
+          "cpuMs": 2406
+        }
+      ]
+    },
+    "red292": {
+      "logSha256": "9828085b22765c21f26d4e9559f5fa02305f24dc2d20557216e3ceab6bdfb38d",
+      "args": "completed_task_history_cannot_keep_descendants_running",
+      "summary": "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 369 filtered out; finished in 4.43s",
+      "observed": [
+        "test assistant::coding::runtime::tests::completed_task_history_cannot_keep_descendants_running ... FAILED",
+        "assertion `left == right` failed: finished task retained a live descendant"
+      ]
+    },
+    "native293": {
+      "logSha256": "4731eccab11d4ea85d29eff635722620aa5e776ee6d9877dd605f594442801f1",
+      "args": "-- --test-threads=2",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 369 filtered out; finished in 0.00s",
+      "observed": [
+        "test assistant::coding::runtime::tests::completed_task_history_cannot_keep_descendants_running ... ok"
+      ]
+    },
+    "trace293": {
+      "logSha256": "ec490604bb4283fbc3eb773533bb41c90d269e2e6977cb74f389fc2a15d6352c",
+      "args": "",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 369 filtered out; finished in 0.00s",
+      "observed": [
+        "test assistant::coding::runtime::tests::completed_task_history_cannot_keep_descendants_running ... ok"
+      ],
+      "exit": 0,
+      "observations": [
+        {
+          "command": "echo bg-hello",
+          "aliveMs": 1933,
+          "cpuMs": 1953
+        },
+        {
+          "command": "echo hello-tano-coding",
+          "aliveMs": 1891,
+          "cpuMs": 1766
+        }
+      ]
+    },
+    "native294": {
+      "logSha256": "4a04bc240032d0fa9cd949b31009aa2f937ff24c9f99bcd4e6042431f1772242",
+      "args": "-- --test-threads=2",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 369 filtered out; finished in 0.00s",
+      "observed": [
+        "test assistant::coding::runtime::tests::completed_task_history_cannot_keep_descendants_running ... FAILED",
+        "assertion `left == right` failed: finished task retained a live descendant"
+      ]
+    },
+    "native295": {
+      "logSha256": "bd0697089d453b2a2a39967423b866cc4b77fef0c5ec23c6f30029ffe7867fbc",
+      "args": "-- --test-threads=2",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 369 filtered out; finished in 0.00s",
+      "observed": [
+        "test assistant::coding::runtime::tests::completed_task_history_cannot_keep_descendants_running ... ok"
+      ]
+    },
+    "native296": {
+      "logSha256": "7f6d7071fae406eb7bffbdc51e03fa38fc4e5ee4873bf2306a4add5350e2dd72",
+      "args": "-- --test-threads=2",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 369 filtered out; finished in 0.00s",
+      "observed": [
+        "test assistant::coding::runtime::tests::completed_task_history_cannot_keep_descendants_running ... ok"
+      ]
+    },
+    "trace296": {
+      "logSha256": "72caa980eee78e86f39d238a0926d842cf68654d35df2f603598ff34c9495788",
+      "args": "",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 369 filtered out; finished in 0.00s",
+      "observed": [
+        "test assistant::coding::runtime::tests::completed_task_history_cannot_keep_descendants_running ... ok"
+      ],
+      "exit": 0,
+      "observations": [
+        {
+          "command": "echo bg-hello",
+          "aliveMs": 1522,
+          "cpuMs": 1688
+        },
+        {
+          "command": "echo hello-tano-coding",
+          "aliveMs": 1491,
+          "cpuMs": 1609
+        }
+      ]
+    },
+    "child2961": {
+      "logSha256": "89b5a3a004112a8f5b715d4e166a4f8d89462201f49abb833be9faf56eea8d26",
+      "args": "completed_task_history_cannot_keep_descendants_running",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 369 filtered out; finished in 3.60s",
+      "observed": [
+        "test assistant::coding::runtime::tests::completed_task_history_cannot_keep_descendants_running ... ok"
+      ]
+    },
+    "child2962": {
+      "logSha256": "a25105b5a7da990cfe00cbfe110b2f094d5cc185638b508c411d3cbd5aead599",
+      "args": "completed_task_history_cannot_keep_descendants_running",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 369 filtered out; finished in 3.07s",
+      "observed": [
+        "test assistant::coding::runtime::tests::completed_task_history_cannot_keep_descendants_running ... ok"
+      ]
+    },
+    "child2963": {
+      "logSha256": "3d15a141a55c80ca9a42de9b8c5deada407c895aaebce2d6b2428b670e87974c",
+      "args": "completed_task_history_cannot_keep_descendants_running",
+      "summary": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 369 filtered out; finished in 3.36s",
+      "observed": [
+        "test assistant::coding::runtime::tests::completed_task_history_cannot_keep_descendants_running ... ok"
+      ]
+    }
+  }
+}

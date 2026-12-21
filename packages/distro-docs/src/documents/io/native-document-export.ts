@@ -1,4 +1,5 @@
-import { nativeInvoke as invoke, nativeSaveDialog as save } from '@tano.page/workbench/platform/native-bridge';
+import { workspaceInvoke as invoke } from '@tano.page/workspace/adapter';
+import { nativeSaveDialog as save } from '@tano.page/workbench/platform/native-bridge';
 import type { DocumentExportFormat } from './document-export';
 
 export async function saveDocumentExport(blob: Blob, filename: string, format: DocumentExportFormat | 'zip' | 'csv') {

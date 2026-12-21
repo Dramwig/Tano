@@ -1,0 +1,4 @@
+{
+  "$comment": "ADR 0005 D4. Baseline ae15595, source file relative to packages/distro-docs/src -> target domains. Remove resolved edges only.",
+  "entries": {}
+}

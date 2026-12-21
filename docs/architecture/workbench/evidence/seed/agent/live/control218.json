@@ -1,0 +1,12 @@
+{
+  "snapshot": "4c96109ace906feab0ed879064ae629d2c94792dfc5657e42bd27bd4f426a234",
+  "hashes": {
+    "turn": "0de1c1fb250cc3264858f2039196660f91705f5bd3f6dd7c5d94fbd9270460bf",
+    "types": "8aff6ff4ca5a58f9a888ace3695041d024f88dd56b4fb6c8be0628922264062c",
+    "agent": "8a3023b4faee77ce5ff6a403d639758d2ddd70b2dcfabd6f9b8f2932ef2a4134",
+    "smoke": "85288068d82d95ace70ae86b80a22a2984bda582612d0fa2d9895aa25c744009",
+    "build": "701f9ed11271b4a6a63d8cbd86473845945f1824b676c432cc38a953d819a11e"
+  },
+  "binary": "01886d008110af48291b7d4fe1b4dcaee348bae3a08283c1517f6b8752200a19",
+  "scope": "Typecheck, 18 tests, controlled 1.4.1 to 1.4.2 to 1.4.3 and offline checks. No paid inference by these checks."
+}

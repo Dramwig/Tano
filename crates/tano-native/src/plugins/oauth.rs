@@ -100,12 +100,19 @@ fn begin(
 }
 #[tauri::command]
 pub async fn plugin_connections_oauth_providers(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     window: WebviewWindow,
     workspace_id: String,
     request_id: String,
 ) -> Result<Vec<Value>, String> {
     let call = begin(&app, &window, &workspace_id, &request_id)?;
+    crate::activation::operation_guard(
+        &webview,
+        &invocation,
+        "plugin_connections_oauth_providers",
+    )()?;
     crate::with_workspace_session(&workspace_id, app.state(), |_| {
         call.check()?;
         Ok(providers(&app)?.iter().map(Provider::metadata).collect())
@@ -113,6 +120,8 @@ pub async fn plugin_connections_oauth_providers(
 }
 #[tauri::command]
 pub async fn plugin_connections_oauth_status(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     window: WebviewWindow,
     workspace_id: String,
@@ -121,6 +130,7 @@ pub async fn plugin_connections_oauth_status(
 ) -> Result<Status, String> {
     valid_flow_id(&flow_id)?;
     let call = begin(&app, &window, &workspace_id, &request_id)?;
+    crate::activation::operation_guard(&webview, &invocation, "plugin_connections_oauth_status")()?;
     call.check()?;
     let state = app.state::<PluginOAuthState>();
     let flows = state.flows.lock().map_err(|_| "账号连接正忙")?;
@@ -139,6 +149,8 @@ pub async fn plugin_connections_oauth_status(
 }
 #[tauri::command]
 pub async fn plugin_connections_oauth_cancel(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     window: WebviewWindow,
     workspace_id: String,
@@ -147,6 +159,7 @@ pub async fn plugin_connections_oauth_cancel(
 ) -> Result<(), String> {
     valid_flow_id(&flow_id)?;
     let call = begin(&app, &window, &workspace_id, &request_id)?;
+    crate::activation::operation_guard(&webview, &invocation, "plugin_connections_oauth_cancel")()?;
     call.check()?;
     let state = app.state::<PluginOAuthState>();
     let flows = state.flows.lock().map_err(|_| "账号连接正忙")?;
@@ -210,6 +223,8 @@ impl Binding {
 }
 #[tauri::command]
 pub async fn plugin_connections_oauth_start(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
     window: WebviewWindow,
     workspace_id: String,
@@ -217,6 +232,7 @@ pub async fn plugin_connections_oauth_start(
     mut input: Value,
 ) -> Result<Started, String> {
     let call = begin(&app, &window, &workspace_id, &request_id)?;
+    crate::activation::operation_guard(&webview, &invocation, "plugin_connections_oauth_start")()?;
     let object = input.as_object_mut().ok_or("账号连接设置无效")?;
     if object.contains_key("secret") || object.contains_key("authentication") {
         return Err("账号连接设置无效".into());

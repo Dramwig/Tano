@@ -38,7 +38,19 @@ use std::{
 };
 use tokio::net::TcpListener;
 
+#[derive(Default)]
+struct ExecProbe {
+    delay_open: AtomicBool,
+    open_arrived: tokio::sync::Notify,
+    release_open: tokio::sync::Notify,
+    commands: AtomicUsize,
+    started: tokio::sync::Notify,
+    closed: tokio::sync::Notify,
+    waiting: Mutex<Option<ChannelId>>,
+}
+
 struct LoopbackConfig {
+    exec_probe: Option<Arc<ExecProbe>>,
     root: PathBuf,
     allowed_user: String,
     allowed_password: Option<String>,
@@ -139,6 +151,13 @@ impl server::Handler for LoopbackConnHandler {
         reply: ChannelOpenHandle,
         _session: &mut Session,
     ) -> Result<(), Self::Error> {
+        if let Some(probe) = &self.cfg.exec_probe {
+            if probe.delay_open.swap(false, Ordering::SeqCst) {
+                *probe.waiting.lock().unwrap() = Some(channel.id());
+                probe.open_arrived.notify_one();
+                probe.release_open.notified().await;
+            }
+        }
         self.channels.insert(channel.id(), channel);
         reply.accept().await;
         Ok(())
@@ -162,12 +181,58 @@ impl server::Handler for LoopbackConnHandler {
         Ok(())
     }
 
+    async fn channel_close(
+        &mut self,
+        channel: ChannelId,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        if let Some(probe) = &self.cfg.exec_probe {
+            let mut waiting = probe.waiting.lock().unwrap();
+            if *waiting == Some(channel) {
+                *waiting = None;
+                probe.closed.notify_one();
+            }
+        }
+        self.channels.remove(&channel);
+        Ok(())
+    }
+
     async fn exec_request(
         &mut self,
         channel_id: ChannelId,
         _data: &[u8],
         session: &mut Session,
     ) -> Result<(), Self::Error> {
+        // An opt-in fake command peer, never a system shell.
+        if let Some(probe) = &self.cfg.exec_probe {
+            session.channel_success(channel_id)?;
+            probe.commands.fetch_add(1, Ordering::SeqCst);
+            if _data.starts_with(b"sh -c '") {
+                session.data(channel_id, b"WATCH:1\n".to_vec())?;
+            }
+            if _data.starts_with(b"if command -v inotifywait") {
+                session.data(channel_id, b"fixture-change\n".to_vec())?;
+                *probe.waiting.lock().unwrap() = Some(channel_id);
+                probe.started.notify_one();
+                return Ok(());
+            }
+            if _data == b"hold-open" {
+                *probe.waiting.lock().unwrap() = Some(channel_id);
+                probe.started.notify_one();
+                return Ok(());
+            }
+            if _data == b"two-lines" {
+                session.data(channel_id, b"first\nsecond\n".to_vec())?;
+            }
+            if _data == b"check-reuse" {
+                session.data(channel_id, b"fresh".to_vec())?;
+            }
+            session.exit_status_request(channel_id, 0)?;
+            session.eof(channel_id)?;
+            session.close(channel_id)?;
+            self.channels.remove(&channel_id);
+            return Ok(());
+        }
         // Simulates an SFTP-only server where POSIX shell is unavailable (exit 127),
         // ensuring our pure-SFTP path is thoroughly exercised on all platforms including Windows.
         session.channel_success(channel_id)?;
@@ -532,6 +597,333 @@ fn target_for_port(
 }
 
 #[tokio::test]
+async fn retired_exec_closes_only_its_channel_on_a_live_connection() {
+    use std::time::Duration;
+    use tokio::time::timeout;
+
+    let root = tempfile::tempdir().unwrap();
+    let app_data = tempfile::tempdir().unwrap();
+    let probe = Arc::new(ExecProbe::default());
+    let (port, server) = spawn_loopback_server(
+        [91; 32],
+        LoopbackConfig {
+            exec_probe: Some(probe.clone()),
+            root: fs::canonicalize(root.path()).unwrap(),
+            allowed_user: "tester".into(),
+            allowed_password: Some("fixture".into()),
+            allowed_key: None,
+            require_kb_code: None,
+        },
+    )
+    .await;
+    let connect = || async {
+        SshSftpTransport::connect(
+            target_for_port(port, SshAuthMethod::Password, None),
+            ConnectOptions {
+                app_data: app_data.path().into(),
+                prompter: TestPrompter::trusting(Some("fixture"), None),
+                secrets_override: Some(SshSecrets::default()),
+                use_keyring: false,
+                use_os_agent: false,
+            },
+        )
+        .await
+        .unwrap()
+        .0
+    };
+    let transport = connect().await;
+    let deadline = Duration::from_secs(3);
+    for late_open in [true, false] {
+        for (streaming, stop) in [
+            (false, "retire"),
+            (true, "retire"),
+            (true, "cancel"),
+            (false, "drop"),
+            (true, "drop"),
+        ] {
+            let retired = Arc::new(AtomicBool::new(false));
+            let flag = retired.clone();
+            let lease = transport.for_session(move || {
+                if flag.load(Ordering::SeqCst) {
+                    Err("retired".into())
+                } else {
+                    Ok(())
+                }
+            });
+            let before = probe.commands.load(Ordering::SeqCst);
+            probe.delay_open.store(late_open, Ordering::SeqCst);
+            let (cancel, rx) = tokio::sync::watch::channel(false);
+            let request = tokio::spawn(async move {
+                if streaming {
+                    lease
+                        .exec_stream_lines(
+                            "hold-open",
+                            vec![],
+                            256,
+                            rx,
+                            Box::new(|_| panic!("retired output")),
+                        )
+                        .await
+                        .map(|_| ())
+                } else {
+                    lease
+                        .exec_bounded("hold-open", None, 256, 256, Duration::from_secs(30))
+                        .await
+                        .map(|_| ())
+                }
+            });
+            let boundary = if late_open {
+                &probe.open_arrived
+            } else {
+                &probe.started
+            };
+            timeout(deadline, boundary.notified())
+                .await
+                .expect("server did not receive exec");
+            match stop {
+                "cancel" => cancel.send(true).unwrap(),
+                "drop" => request.abort(),
+                _ => retired.store(true, Ordering::SeqCst),
+            }
+            let result = timeout(deadline, request)
+                .await
+                .expect("retirement did not interrupt exec");
+            if stop == "drop" {
+                assert!(result.unwrap_err().is_cancelled());
+            } else {
+                let reason = if stop == "cancel" {
+                    "已停止远端生成"
+                } else {
+                    "retired"
+                };
+                assert_eq!(result.unwrap().unwrap_err().to_string(), reason);
+            }
+            if late_open {
+                probe.release_open.notify_one();
+            }
+            timeout(deadline, probe.closed.notified())
+                .await
+                .expect("peer did not observe channel close");
+            assert_eq!(
+                probe.commands.load(Ordering::SeqCst),
+                before + usize::from(!late_open)
+            );
+            assert_eq!(*cancel.borrow(), stop == "cancel");
+            let output = transport
+                .exec_bounded("check-reuse", None, 256, 256, deadline)
+                .await
+                .unwrap();
+            assert_eq!(output.exit_code, 0);
+            assert_eq!(output.stdout, b"fresh");
+        }
+    }
+
+    assert!(transport.capabilities().inotify);
+    for retire in [false, true] {
+        let retired = Arc::new(AtomicBool::new(false));
+        let flag = retired.clone();
+        let lease = transport.for_session(move || {
+            if flag.load(Ordering::SeqCst) {
+                Err("retired".into())
+            } else {
+                Ok(())
+            }
+        });
+        let (tx, mut rx) = tokio::sync::mpsc::channel(1);
+        tx.try_send(super::transport::RemoteWatchEvent::Changed)
+            .unwrap();
+        let watch = lease
+            .start_watch("/project", Duration::from_secs(60), tx)
+            .await
+            .unwrap();
+        timeout(deadline, probe.started.notified())
+            .await
+            .expect("missing watch");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(probe.waiting.lock().unwrap().is_some());
+        if retire {
+            retired.store(true, Ordering::SeqCst);
+        } else {
+            watch.stop();
+        }
+        timeout(deadline, probe.closed.notified())
+            .await
+            .expect("blocked watch leaked channel");
+        assert!(rx.recv().await.is_some());
+        assert!(timeout(deadline, rx.recv()).await.unwrap().is_none());
+    }
+
+    // Keep all but one slot occupied. A cancelled opener still owns the
+    // remaining slot until the peer replies or the connection shuts down.
+    let slots = transport.pending_opens();
+    let count = slots.available_permits();
+    assert_eq!(count, 8);
+    for shutdown in [false, true] {
+        let reserved = if shutdown {
+            None
+        } else {
+            Some(slots.acquire_many((count - 1) as u32).await.unwrap())
+        };
+        probe.delay_open.store(true, Ordering::SeqCst);
+        let lease = transport.clone();
+        let request = tokio::spawn(async move {
+            lease
+                .exec_bounded("hold-open", None, 256, 256, deadline)
+                .await
+                .map(|_| ())
+        });
+        timeout(deadline, probe.open_arrived.notified())
+            .await
+            .unwrap();
+        request.abort();
+        assert!(request.await.unwrap_err().is_cancelled());
+        if shutdown {
+            // One abandoned handshake plus seven callers blocked behind the
+            // stalled peer. Shutdown must terminate all before it answers.
+            assert_eq!(slots.available_permits(), count - 1);
+            let mut requests = Vec::new();
+            for _ in 1..count {
+                let lease = transport.clone();
+                requests.push(tokio::spawn(async move {
+                    lease
+                        .exec_bounded("hold-open", None, 256, 256, Duration::from_secs(30))
+                        .await
+                        .map(|_| ())
+                }));
+            }
+            timeout(deadline, async {
+                while slots.available_permits() != 0 {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .expect("pending limit not reached");
+            let closing = tokio::spawn(async move { transport.close().await });
+            timeout(deadline, async {
+                while !slots.is_closed() || slots.available_permits() != count {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            })
+            .await
+            .expect("pending handshake outlived shutdown");
+            for request in requests {
+                assert_eq!(
+                    timeout(deadline, request)
+                        .await
+                        .unwrap()
+                        .unwrap()
+                        .unwrap_err()
+                        .to_string(),
+                    "SSH 连接已关闭"
+                );
+            }
+            probe.release_open.notify_one();
+            timeout(deadline, closing).await.unwrap().unwrap();
+            break;
+        }
+        assert_eq!(slots.available_permits(), 0);
+        assert!(transport
+            .exec_bounded("check-reuse", None, 256, 256, Duration::from_millis(100))
+            .await
+            .is_err());
+        probe.release_open.notify_one();
+        timeout(deadline, probe.closed.notified()).await.unwrap();
+        assert_eq!(slots.available_permits(), 1);
+        let output = transport
+            .exec_bounded("check-reuse", None, 256, 256, deadline)
+            .await
+            .unwrap();
+        assert_eq!(output.stdout, b"fresh");
+        drop(reserved);
+    }
+
+    // Pause the caller after its first poll. The opener sends the accepted
+    // guard before releasing its permit. Do not resume the caller until
+    // shutdown, even though its channel is ready.
+    for streaming in [false, true] {
+        let transport = connect().await;
+        let slots = transport.pending_opens();
+        let count = slots.available_permits();
+        let before = probe.commands.load(Ordering::SeqCst);
+        probe.delay_open.store(true, Ordering::SeqCst);
+        let (cancel, rx) = tokio::sync::watch::channel(false);
+        let request = async {
+            if streaming {
+                transport
+                    .exec_stream_lines(
+                        "hold-open",
+                        vec![],
+                        256,
+                        rx,
+                        Box::new(|_| panic!("unexpected output")),
+                    )
+                    .await
+                    .map(|_| ())
+            } else {
+                transport
+                    .exec_bounded("hold-open", None, 256, 256, deadline)
+                    .await
+                    .map(|_| ())
+            }
+        };
+        let mut request = Box::pin(request);
+        std::future::poll_fn(|cx| {
+            assert!(std::future::Future::poll(request.as_mut(), cx).is_pending());
+            std::task::Poll::Ready(())
+        })
+        .await;
+        timeout(deadline, probe.open_arrived.notified())
+            .await
+            .unwrap();
+        assert_eq!(slots.available_permits(), count - 1);
+        probe.release_open.notify_one();
+        timeout(deadline, async {
+            while slots.available_permits() != count {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("opener did not hand back channel");
+        transport.begin_close();
+        let result = timeout(deadline, request).await.unwrap();
+        assert_eq!(result.unwrap_err().to_string(), "SSH 连接已关闭");
+        timeout(deadline, probe.closed.notified())
+            .await
+            .expect("unclaimed channel leaked");
+        assert_eq!(probe.commands.load(Ordering::SeqCst), before);
+        drop(cancel);
+        transport.close().await;
+    }
+
+    // Initiate disconnect between two callbacks in the same data frame.
+    // Keep the SSH peer alive to distinguish local revocation from socket EOF.
+    let transport = connect().await;
+    let session = transport.clone();
+    let (cancel, rx) = tokio::sync::watch::channel(false);
+    let lines = Arc::new(AtomicUsize::new(0));
+    let received = lines.clone();
+    let result = transport
+        .exec_stream_lines(
+            "two-lines",
+            vec![],
+            256,
+            rx,
+            Box::new(move |line| {
+                assert_eq!(line, b"first\n");
+                received.fetch_add(1, Ordering::SeqCst);
+                session.begin_close();
+                Ok(())
+            }),
+        )
+        .await;
+    assert_eq!(lines.load(Ordering::SeqCst), 1);
+    assert_eq!(result.unwrap_err().to_string(), "SSH 连接已关闭");
+    drop(cancel);
+    transport.close().await;
+    server.abort();
+}
+
+#[tokio::test]
 async fn loopback_ssh_verifies_tofu_mitm_auth_sftp_scan_and_base_hash_writes() {
     let remote_root = tempfile::tempdir().unwrap();
     let canonical_root = fs::canonicalize(remote_root.path()).unwrap();
@@ -548,6 +940,7 @@ async fn loopback_ssh_verifies_tofu_mitm_auth_sftp_scan_and_base_hash_writes() {
     let (port, server_task) = spawn_loopback_server(
         [7u8; 32],
         LoopbackConfig {
+            exec_probe: None,
             root: canonical_root.clone(),
             allowed_user: "tester".into(),
             allowed_password: Some("s3cr3t!".into()),
@@ -628,6 +1021,7 @@ async fn loopback_ssh_verifies_tofu_mitm_auth_sftp_scan_and_base_hash_writes() {
     let (port2, server_task2) = spawn_loopback_server(
         [99u8; 32],
         LoopbackConfig {
+            exec_probe: None,
             root: canonical_root.clone(),
             allowed_user: "tester".into(),
             allowed_password: Some("s3cr3t!".into()),
@@ -666,6 +1060,7 @@ async fn loopback_ssh_verifies_tofu_mitm_auth_sftp_scan_and_base_hash_writes() {
     let (port3, server_task3) = spawn_loopback_server(
         [99u8; 32],
         LoopbackConfig {
+            exec_probe: None,
             root: canonical_root,
             allowed_user: "tester".into(),
             allowed_password: Some("s3cr3t!".into()),
@@ -719,6 +1114,7 @@ async fn loopback_ssh_authenticates_with_private_key_and_keyboard_interactive() 
     let (port, server_task) = spawn_loopback_server(
         [15u8; 32],
         LoopbackConfig {
+            exec_probe: None,
             root: canonical_root.clone(),
             allowed_user: "tester".into(),
             allowed_password: None,
@@ -748,6 +1144,7 @@ async fn loopback_ssh_authenticates_with_private_key_and_keyboard_interactive() 
     let (port_kb, server_task_kb) = spawn_loopback_server(
         [16u8; 32],
         LoopbackConfig {
+            exec_probe: None,
             root: canonical_root,
             allowed_user: "tester".into(),
             allowed_password: None,
@@ -809,6 +1206,7 @@ async fn remote_workspace_storage_preserves_identities_dotfile_boundary_code_edi
     let (port, server_task) = spawn_loopback_server(
         [23u8; 32],
         LoopbackConfig {
+            exec_probe: None,
             root: canonical_root.clone(),
             allowed_user: "tester".into(),
             allowed_password: Some("pw".into()),
@@ -910,6 +1308,112 @@ async fn remote_workspace_storage_preserves_identities_dotfile_boundary_code_edi
         .await
         .unwrap();
     assert_eq!(code_snap.content, "export const version = 1;\n");
+
+    // Retire after the temp file contains the new data, while the final
+    // identity check is still pending. The target must survive unchanged.
+    let folder = canonical_root.join("project");
+    let probe = folder.clone();
+    let retired = Arc::new(AtomicBool::new(false));
+    let flag = retired.clone();
+    let guarded = transport.for_session(move || {
+        if fs::read_dir(&probe).unwrap().flatten().any(|e| {
+            let name = e.file_name();
+            let name = name.to_string_lossy();
+            name.starts_with(".tano-")
+                && name.ends_with(".tmp")
+                && e.metadata().is_ok_and(|m| m.len() > 0)
+        }) {
+            flag.store(true, Ordering::SeqCst);
+        }
+        if flag.load(Ordering::SeqCst) {
+            Err("retired".into())
+        } else {
+            Ok(())
+        }
+    });
+    let denied = remote_storage::remote_write_document(
+        &guarded,
+        "/project",
+        &ws_id,
+        "app.ts",
+        "late write",
+        &code_snap.hash,
+    )
+    .await;
+    assert_eq!(denied.err().as_deref(), Some("retired"));
+    assert!(retired.load(Ordering::SeqCst));
+    assert_eq!(
+        fs::read_to_string(folder.join("app.ts")).unwrap(),
+        code_snap.content
+    );
+    assert!(!fs::read_dir(&folder)
+        .unwrap()
+        .flatten()
+        .any(|e| e.file_name().to_string_lossy().ends_with(".tmp")));
+    assert!(guarded.remove_file("/project/app.ts").await.is_err());
+    assert!(guarded.read_bytes("/project/app.ts", 1024).await.is_err());
+
+    // Retire between remote lookup and mutation. Only disposable test paths.
+    let until = |allowed| {
+        let checks = AtomicUsize::new(0);
+        transport.for_session(move || {
+            if checks.fetch_add(1, Ordering::SeqCst) < allowed {
+                Ok(())
+            } else {
+                Err("retired".into())
+            }
+        })
+    };
+    let result = until(2)
+        .rename_noclobber("/project/app.ts", "/project/renamed.ts")
+        .await;
+    assert_eq!(result.unwrap_err().to_string(), "retired");
+    assert!(folder.join("app.ts").exists() && !folder.join("renamed.ts").exists());
+    let result = until(3).mkdir_all("/project/late").await;
+    assert_eq!(result.unwrap_err().to_string(), "retired");
+    assert!(!folder.join("late").exists());
+    fs::create_dir(folder.join("retired")).unwrap();
+    let marker = folder.join("retired/a.txt");
+    fs::write(&marker, "keep").unwrap();
+    let result = until(2).remove_dir_recursive("/project/retired").await;
+    assert_eq!(result.unwrap_err().to_string(), "retired");
+    assert_eq!(fs::read_to_string(&marker).unwrap(), "keep");
+    fs::remove_file(marker).unwrap();
+    fs::remove_dir(folder.join("retired")).unwrap();
+    // Retire during the root listing. Neither a child traversal nor the
+    // already collected entries may be handed back to a retired session.
+    let result = until(2).scan_tree("/project", 1000).await;
+    assert_eq!(result.unwrap_err().to_string(), "retired");
+    let result = until(1).list_dir("/project", false).await;
+    assert_eq!(result.unwrap_err().to_string(), "retired");
+    let result = until(2).read_bytes("/project/app.ts", 1024).await;
+    assert_eq!(result.unwrap_err().to_string(), "retired");
+
+    // The watch task owns a sender even while no files change. Retirement
+    // must close it without waiting for the workspace handle to be dropped.
+    let watch_flag = Arc::new(AtomicBool::new(false));
+    let lease = watch_flag.clone();
+    let watching = transport.for_session(move || {
+        if lease.load(Ordering::SeqCst) {
+            Err("retired".into())
+        } else {
+            Ok(())
+        }
+    });
+    let (tx, mut rx) = tokio::sync::mpsc::channel(4);
+    let watch = watching
+        .start_watch("/project", std::time::Duration::from_secs(2), tx)
+        .await
+        .unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+    watch_flag.store(true, Ordering::SeqCst);
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_secs(5), rx.recv())
+            .await
+            .unwrap()
+            .is_none()
+    );
+    drop(watch);
 
     let saved_code = remote_storage::remote_write_document(
         &transport,
@@ -1236,4 +1740,152 @@ fn recent_workspaces_preserves_ssh_entries_without_local_fs_pruning() {
 
     session_storage::unregister_remote(&cache, &ws.id, &ws.path).unwrap();
     assert!(session_storage::recent(&cache).unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn late_loopback_handshake_cannot_prompt_after_retirement() {
+    use super::challenges::SshChallengeRegistry;
+    #[derive(Default)]
+    struct LatePrompt {
+        registry: SshChallengeRegistry,
+        retired: AtomicBool,
+        sent: AtomicUsize,
+    }
+    #[async_trait]
+    impl SshChallengePrompter for LatePrompt {
+        async fn prompt_host_key(&self, _: SshHostKeyPromptEvent) -> Result<bool, String> {
+            // Handshake reached host verification just after the old module
+            // retired. No prompt should escape from this delayed callback.
+            self.retired.store(true, Ordering::SeqCst);
+            self.registry.cancel_all();
+            let check = || {
+                if self.retired.load(Ordering::SeqCst) {
+                    Err("retired".to_owned())
+                } else {
+                    Ok(())
+                }
+            };
+            let reply = self
+                .registry
+                .ask(
+                    &check,
+                    |_| {
+                        self.sent.fetch_add(1, Ordering::SeqCst);
+                        Err("unexpected prompt".into())
+                    },
+                    "timeout",
+                )
+                .await?;
+            Ok(reply.trust_host_key)
+        }
+        async fn prompt_auth(
+            &self,
+            _: SshAuthPromptEvent,
+        ) -> Result<Option<(Vec<String>, bool)>, String> {
+            Err("authentication must not start".into())
+        }
+    }
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let (port, server) = spawn_loopback_server(
+        [35; 32],
+        LoopbackConfig {
+            exec_probe: None,
+            root: fs::canonicalize(root.path()).unwrap(),
+            allowed_user: "tester".into(),
+            allowed_password: Some("pw".into()),
+            allowed_key: None,
+            require_kb_code: None,
+        },
+    )
+    .await;
+    let old = Arc::new(LatePrompt::default());
+    let options = |prompter: Arc<dyn SshChallengePrompter>| ConnectOptions {
+        app_data: data.path().to_owned(),
+        prompter,
+        secrets_override: Some(SshSecrets::default()),
+        use_keyring: false,
+        use_os_agent: false,
+    };
+    let target = target_for_port(port, SshAuthMethod::Password, None);
+    assert!(
+        SshSftpTransport::connect(target.clone(), options(old.clone()))
+            .await
+            .is_err()
+    );
+    assert!(old.retired.load(Ordering::SeqCst));
+    assert_eq!(old.sent.load(Ordering::SeqCst), 0);
+    let fresh = TestPrompter::trusting(Some("pw"), None);
+    let (transport, _) = SshSftpTransport::connect(target.clone(), options(fresh.clone()))
+        .await
+        .unwrap();
+    assert_eq!(fresh.host_prompts.load(Ordering::SeqCst), 1);
+    transport.health_check().await.unwrap();
+    // A disconnect between home_dir and workspace reopen must invalidate
+    // the exact original transport even when a new one uses the same ID.
+    let state = super::SshState::default();
+    let host = target.host_id.clone();
+    let live = Arc::new(super::LiveSshConnection {
+        target: target.clone(),
+        transport: Arc::new(transport),
+        latency_ms: 0,
+    });
+    state
+        .connections
+        .lock()
+        .unwrap()
+        .insert(host.clone(), live.clone());
+    state.require_current(&live).unwrap();
+    live.transport.home_dir().await.unwrap();
+    state
+        .remove_connection(&host, Some(&live), &|| Ok(()))
+        .unwrap();
+    assert!(state.require_current(&live).is_err());
+    live.transport.close().await;
+    let (next, _) = SshSftpTransport::connect(target.clone(), options(fresh))
+        .await
+        .unwrap();
+    let replacement = Arc::new(super::LiveSshConnection {
+        target,
+        transport: Arc::new(next),
+        latency_ms: 0,
+    });
+    state
+        .connections
+        .lock()
+        .unwrap()
+        .insert(host.clone(), replacement.clone());
+    assert!(state.require_current(&live).is_err());
+    assert!(state
+        .remove_connection(&host, Some(&live), &|| Ok(()))
+        .is_err());
+    state.require_current(&replacement).unwrap();
+    replacement.transport.close().await;
+    server.abort();
+}
+
+#[test]
+fn late_status_does_not_overwrite_a_replacement_connection() {
+    use super::types::{RemoteConnectionPhase, SshConnectionStatusEvent};
+    let state = super::SshState::default();
+    let mut event = SshConnectionStatusEvent {
+        host_id: "fixture".into(),
+        host_label: "fixture".into(),
+        status: RemoteConnectionPhase::Connected,
+        latency_ms: None,
+        error: None,
+        capabilities: None,
+    };
+    let prior = state
+        .operations
+        .begin("fixture", false, &|| Ok(()))
+        .unwrap();
+    let next = state.operations.begin("fixture", true, &|| Ok(())).unwrap();
+    state.record_status(&event, &|| next.check()).unwrap();
+    event.status = RemoteConnectionPhase::Disconnected;
+    assert!(state.record_status(&event, &|| prior.check()).is_err());
+    assert_eq!(
+        state.status_snapshot("fixture").unwrap().status,
+        RemoteConnectionPhase::Connected
+    );
 }

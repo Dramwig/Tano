@@ -1,0 +1,42 @@
+{
+  "source": "cf03699ad77f9e16fb4a31cf07df43437205c903118b333ddf7a2992e5dc37bc",
+  "head": "33b3a1dc029038f4b07ee058325d468d59f5cde6",
+  "scope": "Isolated fixture, no live model or holdout.",
+  "runs": {
+    "red297": {
+      "command": "npx vitest run packages/workbench/src/seed/turn.test.ts scripts/bench/seed/experiment.test.mjs",
+      "exit": 1,
+      "logSha256": "c032c5462b773d0b552f9bc967a21b4dc82b98287103b10adbecc71caa8b2f41",
+      "summary": [
+        "Test Files  2 failed (2)",
+        "Tests  6 failed | 81 passed (87)"
+      ]
+    },
+    "green297": {
+      "command": "npx vitest run --maxWorkers=2 packages/workbench/src/seed scripts/bench/seed",
+      "exit": 0,
+      "logSha256": "a82ca460aacd397b0bb8836ed2ec4714e904a25551a528648203abb09360fca6",
+      "summary": [
+        "Test Files  16 passed (16)",
+        "Tests  182 passed (182)"
+      ]
+    },
+    "smoke297": {
+      "command": "node scripts/smoke/seed.mjs --agent --resume-agent",
+      "exit": 0,
+      "logSha256": "46f82d83d98496fae121820ebf6db8e95d0d645a842f31019b88e3e3fb91fdaa",
+      "summary": []
+    },
+    "type297": {
+      "command": "npm run typecheck -w @tano/client",
+      "exit": 0,
+      "logSha256": "a6f1f8d54f1e9384a4523fab8eec87c2a1c57f85f632d7f507eb6395d1b7df90",
+      "summary": []
+    }
+  },
+  "checks": [
+    "No implementation markers in imported plan",
+    "No unexpectedModel on planning or generation samples",
+    "Browser refuses model drift on final response without downloading; original export succeeds"
+  ]
+}

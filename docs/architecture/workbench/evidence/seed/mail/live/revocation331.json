@@ -1,0 +1,10 @@
+{
+  "exeSha256": "685a254c4b75c7a35c9ebe0e2f41a0f780dc963f912330c4b753657558d746f0",
+  "logs": [
+    "net.readonly retired receipt denied before I/O",
+    "net.readonly revoke generation=1 accepted=true"
+  ],
+  "retry": "Input::Search after revocation, identical real receipt, native Ledger.begin before I/O",
+  "mailReadDuringProbe": false,
+  "nativeDialogActor": "unobserved"
+}

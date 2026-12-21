@@ -1,0 +1,51 @@
+{
+  "receipt": {
+    "requestUsage": [
+      {
+        "inputTokens": 552,
+        "outputTokens": 124,
+        "responseDigest": "7f30d36fb045d59cf099d9fcb594901f7b1073d6f58a846fd7dcc5878337b405"
+      }
+    ],
+    "turnId": "a7d7ef46-69f3-4876-9a07-84e8d8475deb",
+    "startedAt": 1797694149448,
+    "agent": {
+      "version": "1.4.1",
+      "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+    },
+    "requests": 2,
+    "tools": [],
+    "inputTokens": 552,
+    "outputTokens": 124,
+    "completed": false,
+    "pendingUsage": true,
+    "planningUsage": {
+      "inputTokens": 552,
+      "outputTokens": 124,
+      "turnId": "74c3b489-ca79-465b-88be-eacea71cdc00",
+      "startedAt": 1797657656491,
+      "elapsedMs": 1471,
+      "proposalDigest": "c53e7e361ff9b5566db4fad46396edadf0302eb63eaae3fed656d3fedf77ad11"
+    },
+    "model": "deepseek-flash",
+    "elapsedMs": 10034
+  },
+  "observedError": "SeedModelError: models.completion: transport",
+  "source": "Windows WebView2 live reviewer, user authorized. Same planning receipt as attempt201. One new implementation request, unmetered. No candidate.",
+  "budgetMicroCNY": {
+    "prior": 6673152,
+    "additionalReserve": 2162688,
+    "exposure": 8835840,
+    "previousLimit": 10000000,
+    "approvedCumulativeLimit": 20000000,
+    "remainingAfterHolds": 11164160
+  },
+  "journalBefore": "8f84ab37ab77f475ff457158978538ddf11c67a0048e0452d7272149991daac7",
+  "journalAfter": "4d33ff1de8bf1440ea5fdde9973e2801c7bfd353cb1566198ce6ef31a29ae0d6",
+  "metadataGET": {
+    "DeepSeek models": 200,
+    "DeepSeek balance": 200,
+    "Sub2API models": 503
+  },
+  "limits": "Aggregate balance cannot reconcile a particular call. No inference retry."
+}

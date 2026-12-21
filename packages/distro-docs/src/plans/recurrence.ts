@@ -1,6 +1,6 @@
 import ICAL from 'ical.js';
 import { parseTaskRepeat, validEventDate, validEventTime } from '@tano.page/protocol';
-import type { ObjectRecord } from '../objects/workspace-objects';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { localDayKey } from './calendar';
 import { moveRecordToDay } from './calendar-interaction';
 

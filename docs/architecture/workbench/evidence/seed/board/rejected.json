@@ -1,0 +1,243 @@
+{
+  "modules": [
+    {
+      "id": "seed.shell",
+      "version": "1.0.0",
+      "domain": "trusted",
+      "origin": "factory",
+      "state": "active",
+      "privateView": false,
+      "canRollback": false
+    },
+    {
+      "id": "tano.models",
+      "version": "1.0.0",
+      "domain": "trusted",
+      "origin": "factory",
+      "state": "active",
+      "privateView": false,
+      "canRollback": false
+    },
+    {
+      "id": "seed.session",
+      "version": "1.0.0",
+      "domain": "trusted",
+      "origin": "factory",
+      "state": "active",
+      "privateView": false,
+      "canRollback": false
+    },
+    {
+      "id": "agent.suite",
+      "version": "1.4.1",
+      "domain": "sandboxed",
+      "origin": "factory",
+      "state": "active",
+      "digest": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2",
+      "privateView": false,
+      "canRollback": false
+    },
+    {
+      "id": "local.persistent-kanban",
+      "version": "1.0.0",
+      "domain": "sandboxed",
+      "origin": "user",
+      "state": "active",
+      "digest": "e1437ae5258af905d2cffde53ad50fa0306fab1dd552066af89ea06f30cb3ab6",
+      "privateView": false,
+      "canRollback": false
+    },
+    {
+      "id": "agent.chat",
+      "version": "1.0.1",
+      "domain": "sandboxed",
+      "origin": "factory",
+      "state": "active",
+      "digest": "c8ef5c4743384649ae0ce15274601bec88397d14940b81bc0320cd5b46bfd167",
+      "privateView": false,
+      "canRollback": false
+    }
+  ],
+  "lineage": [
+    {
+      "id": "local.persistent-kanban",
+      "goal": "生成一个可持久化的看板与当日日报应用。在空数据中建立待办和已完成两列，创建校对、备份、复盘三项，移动并完成备份。重启后仍能核对三项位置与完成状态，当日日报列明已完成及待办。拒绝新版不应丢数据。",
+      "turnId": "1c2acac3-0d6e-4659-925b-a04027ea21d4",
+      "evaluator": "seed-autp/4",
+      "generator": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "model": "gpt-6.1-sol",
+      "plan": {
+        "id": "local.persistent-kanban",
+        "steps": [
+          {
+            "action": "press",
+            "node": "column-add",
+            "value": "待办"
+          },
+          {
+            "action": "press",
+            "node": "column-add",
+            "value": "已完成"
+          },
+          {
+            "action": "press",
+            "node": "todo-task-add",
+            "value": "校对"
+          },
+          {
+            "action": "press",
+            "node": "todo-task-add",
+            "value": "备份"
+          },
+          {
+            "action": "press",
+            "node": "todo-task-add",
+            "value": "复盘"
+          },
+          {
+            "action": "press",
+            "node": "backup-task-move",
+            "value": "已完成"
+          },
+          {
+            "action": "press",
+            "node": "backup-task-complete"
+          },
+          {
+            "label": "校对｜待办｜未完成",
+            "node": "proofreading-task-status"
+          },
+          {
+            "label": "备份｜已完成｜已完成",
+            "node": "backup-task-status"
+          },
+          {
+            "label": "复盘｜待办｜未完成",
+            "node": "retrospective-task-status"
+          },
+          {
+            "action": "restart",
+            "node": "host"
+          },
+          {
+            "label": "待办、已完成",
+            "node": "board-columns"
+          },
+          {
+            "label": "任务总数：3",
+            "node": "board-task-count"
+          },
+          {
+            "label": "校对｜待办｜未完成",
+            "node": "proofreading-task-status"
+          },
+          {
+            "label": "备份｜已完成｜已完成",
+            "node": "backup-task-status"
+          },
+          {
+            "label": "复盘｜待办｜未完成",
+            "node": "retrospective-task-status"
+          },
+          {
+            "action": "press",
+            "node": "daily-report-generate"
+          },
+          {
+            "label": "当日日报｜已完成：备份｜待办：校对、复盘",
+            "node": "daily-report"
+          }
+        ]
+      },
+      "limits": {
+        "requests": 12,
+        "tokens": 240000,
+        "outputPerRequest": 8192,
+        "tools": 24,
+        "timeoutMs": 300000
+      },
+      "challengeDigest": "b29e81158ed4b25633a5b0abe83cf81f10db6ce696b48a9062aa9a07f8f99faa",
+      "permissions": [
+        "{\"name\":\"workbench.views\",\"optional\":true,\"config\":{\"views\":[{\"id\":\"kanban\",\"label\":\"持久化看板与日报\",\"icon\":\"ListTodo\",\"home\":true}]}}",
+        "{\"name\":\"workbench.autp\",\"optional\":true,\"config\":{}}",
+        "{\"name\":\"app.data\",\"optional\":true}"
+      ],
+      "profileRevision": "standalone/017878fd-9d31-499d-a1d0-1950502d0a93",
+      "digest": "9e124b7be1ece821f70a5bcdf2d1699ccc4b12acd2fd71f9f07d3f3ea965b839",
+      "parent": "e1437ae5258af905d2cffde53ad50fa0306fab1dd552066af89ea06f30cb3ab6",
+      "time": 1797565757052,
+      "baseline": [
+        {
+          "digest": "e1437ae5258af905d2cffde53ad50fa0306fab1dd552066af89ea06f30cb3ab6",
+          "passed": 18,
+          "total": 18,
+          "ok": true,
+          "ms": 4406,
+          "semanticPassed": 18,
+          "viewPassed": 18
+        },
+        {
+          "digest": "e1437ae5258af905d2cffde53ad50fa0306fab1dd552066af89ea06f30cb3ab6",
+          "passed": 18,
+          "total": 18,
+          "ok": true,
+          "ms": 4415,
+          "semanticPassed": 18,
+          "viewPassed": 18
+        }
+      ],
+      "candidate": [
+        {
+          "digest": "9e124b7be1ece821f70a5bcdf2d1699ccc4b12acd2fd71f9f07d3f3ea965b839",
+          "passed": 18,
+          "total": 18,
+          "ok": true,
+          "ms": 4408,
+          "semanticPassed": 18,
+          "viewPassed": 18
+        },
+        {
+          "digest": "9e124b7be1ece821f70a5bcdf2d1699ccc4b12acd2fd71f9f07d3f3ea965b839",
+          "passed": 18,
+          "total": 18,
+          "ok": true,
+          "ms": 4440,
+          "semanticPassed": 18,
+          "viewPassed": 18
+        }
+      ],
+      "decision": "rejected",
+      "reason": "验证拒绝更新后保留原数据",
+      "committed": false
+    }
+  ],
+  "receipts": [
+    {
+      "turnId": "1c2acac3-0d6e-4659-925b-a04027ea21d4",
+      "startedAt": 1797565611751,
+      "agent": {
+        "version": "1.4.1",
+        "hash": "6d11a52cfe426c4bcd2bb8dd3a15b1d795894ea604e0bbd37d5680297203bcd2"
+      },
+      "requests": 5,
+      "tools": [
+        "kernel_capabilities",
+        "kernel_stage",
+        "kernel_install"
+      ],
+      "inputTokens": 20590,
+      "outputTokens": 3759,
+      "completed": true,
+      "pendingUsage": false,
+      "model": "gpt-6.1-sol",
+      "planningUsage": {
+        "inputTokens": 395,
+        "outputTokens": 524
+      },
+      "elapsedMs": 151971
+    }
+  ]
+}

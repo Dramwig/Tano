@@ -13,7 +13,7 @@ import type {
   PluginWorkbenchView,
 } from '../../stores/ports/workspace-plugins-port';
 import type { WorkbenchUiTreeBindingDeps } from '../../ui-tree/workbench-binding';
-import type { DockSide, PaneDrop } from '../layout/pane-layout';
+import type { DockSide, PaneDrop } from '../../shells/workbench/layout/pane-layout';
 import type {
   Activity,
   DocumentTab,
@@ -106,6 +106,7 @@ export interface WorkbenchViewsStorePort extends WorkbenchCalendarStorePort {
   readonly pluginSettingsRequest?: { readonly key: string; readonly sequence: number };
   registerViews(views: readonly { id: string }[], options?: { preserveOpen?: boolean }): void;
   openViewTab(id: string): void;
+  openResourceTab?(uri: string): void;
 }
 
 export interface WorkbenchHistoryStorePort {

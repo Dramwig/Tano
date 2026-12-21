@@ -49,6 +49,7 @@ def is_workspace_data_path(path: str) -> bool:
             WORKSPACE_PLUGIN_PATH,
             WORKSPACE_RELATION_PATH,
             ASSISTANT_RULES_PATH,
+            ".tano/rules/recommended-modules.json",
         )
         or _TEMPLATE_PATH_RE.match(path) is not None
         or _WORKSPACE_VIEW_PATH_RE.match(path) is not None

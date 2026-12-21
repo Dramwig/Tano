@@ -5,6 +5,7 @@ import { distroEntryDomain, type DistroManifest, type DistroModuleEntry } from '
 import { composeDistro, DISTRO_OVERLAY_VERSION, type ComposedDistro } from './distro-overlay';
 import { describeWorkbenchDistro, type DescribedWorkbenchDistro } from './distro-describe';
 import type { ListedFactoryModule } from './modules';
+import type { CompositionSession } from '../../composition/session';
 
 const TRUSTED_MODULE_PREFS_KEY = 'tano.distro.trusted-modules.v1';
 
@@ -33,6 +34,7 @@ export function composeUserDistroOverlay(
 }
 
 export interface FactoryModulesController {
+  readonly composition?: CompositionSession;
   readonly version: Ref<number>;
   list(): readonly ListedFactoryModule[];
   setEnabled(id: string, enabled: boolean): Promise<void>;
@@ -91,6 +93,7 @@ export function isTrustedDistroModuleEnabled(
 }
 
 export function createFactoryModulesController(options: {
+  composition?: CompositionSession;
   manifest?: DistroManifest;
   list: () => readonly ListedFactoryModule[];
   load: (id: string) => Promise<void>;
@@ -101,10 +104,12 @@ export function createFactoryModulesController(options: {
   const { manifest } = options;
   function describe(base: DistroManifest) {
     void version.value;
-    const composed = composeUserDistroOverlay(base, options.storage);
-    return describeWorkbenchDistro({ ...composed, runtimeModules: options.list() });
+    const composition = options.composition;
+    const composed = composition?.composed ?? composeUserDistroOverlay(base, options.storage);
+    return describeWorkbenchDistro({ ...composed, runtimeModules: options.list(), composition });
   }
   return {
+    composition: options.composition,
     version,
     ...(manifest && { describe: () => describe(manifest) }),
     list: () => {
@@ -112,6 +117,12 @@ export function createFactoryModulesController(options: {
       return options.list();
     },
     async setEnabled(id: string, enabled: boolean) {
+      if (options.composition) {
+        const { selection } = options.composition;
+        await options.composition.save({ ...selection, modules: { ...selection.modules, [id]: enabled } }, '调整模块选择');
+        version.value++;
+        return;
+      }
       if (enabled) {
         await options.load(id);
       } else {
@@ -121,7 +132,9 @@ export function createFactoryModulesController(options: {
       version.value++;
     },
     async retry(id: string) {
-      await options.load(id);
+      if (options.composition) {
+        await options.composition.propose({ enable: [id], disable: [], reason: '重新启用模块' }, false);
+      } else await options.load(id);
       version.value++;
     },
   };

@@ -1,6 +1,6 @@
 [package]
 name = "tano-native"
-version = "0.22.1"
+version = "0.23.0"
 edition = "2021"
 license = "Apache-2.0"
 repository = "https://github.com/Dramwig/Tano"
@@ -18,21 +18,32 @@ default = [
   "assistant",
   "plugins",
   "live-bridge",
+  "terminal",
+  "browser",
 ]
 storage = []
-git = ["storage", "assistant"]
+git = ["storage"]
 mail = []
 plans = ["storage"]
 ssh = ["storage"]
 import = []
-assistant = ["storage"]
+# Compatibility bundles for existing 0.x consumers.
+assistant = ["models-extensions", "agent-harness"]
+models = []
+model-gateway = ["models"]
+models-extensions = ["models"]
+agent-harness = ["storage", "models"]
 plugins = []
-live-bridge = ["storage"]
+live-bridge = ["agent-gateway"]
+agent-gateway = ["storage"]
+terminal = []
+browser = []
 # Opt-in only as of 0.22.1 (never enabled in default or stable release builds).
 execution = []
+readonly-transport = ["dep:tokio-rustls", "dep:webpki-roots", "dep:zeroize"]
 
 [dependencies]
-tano-host = { version = "=0.22.1", path = "../tano-host" }
+tano-host = { version = "=0.23.0", path = "../tano-host" }
 tano_protocol = { package = "tano-page-protocol", version = "0.1.0-alpha.2", path = "../../packages/rust-protocol" }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
@@ -49,7 +60,7 @@ tauri-plugin-opener = "2"
 tauri-plugin-fs = "2"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-tauri = { version = "2", features = ["devtools", "tray-icon"] }
+tauri = { version = "2", features = ["devtools", "tray-icon", "unstable"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "form"] }
 hmac = "0.12"
 sha1 = "0.10"
@@ -71,12 +82,16 @@ async-trait = "0.1"
 portable-pty = "0.9"
 
 [target.'cfg(windows)'.dependencies]
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"], optional = true }
+webpki-roots = { version = "1", optional = true }
+zeroize = { version = "1", optional = true }
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_UI_Controls", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security"] }
 webview2-com = "0.38.2"
 windows = { version = "0.61", features = ["Win32_System_Com_StructuredStorage"] }
 
-[target.'cfg(any(target_os = "android", target_os = "linux"))'.dependencies]
+[target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [dev-dependencies]
+zeroize = "1"
 tauri = { version = "2", features = ["test"] }

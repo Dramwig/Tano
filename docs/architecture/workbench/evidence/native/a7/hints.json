@@ -1,0 +1,68 @@
+{
+  "label": "a7",
+  "samples": [
+    {
+      "mask": 1,
+      "active": [
+        "tano.workspace",
+        "tano.editor.markdown",
+        "tano.editor.chinese-input",
+        "tano.models",
+        "tano.plugins",
+        "tano.updates",
+        "tano.suggestions"
+      ],
+      "missing": [],
+      "failures": [],
+      "workspace": true,
+      "editor": true,
+      "blank": false,
+      "root": true,
+      "panel": false,
+      "data": {
+        "workspace": "7c94a4e4-a11f-4088-8b56-3b94438d3585",
+        "file": "96cda6",
+        "rename": true,
+        "merge": true,
+        "conflict": true,
+        "junctionNotListed": true,
+        "reopened": true,
+        "portable": [
+          "config.json",
+          "identities.json",
+          "objects",
+          "objects\\a71111.tano.json",
+          "objects\\a72222.tano.json",
+          "relations.tano-relations.json",
+          "rules",
+          "rules\\assistant.md"
+        ],
+        "junctionReadRefused": true,
+        "staleWriteRefused": true,
+        "fixtureFiles": 4
+      },
+      "hints": [
+        {
+          "recommendation": "changed",
+          "ignoredSame": true,
+          "excludedUnknown": true,
+          "active": false
+        },
+        {
+          "file": "sample.eml",
+          "id": "tano.mail",
+          "preview": true,
+          "cancelled": true,
+          "active": false
+        },
+        {
+          "file": "sample.table.json",
+          "id": "tano.data-tables",
+          "preview": true,
+          "cancelled": true,
+          "active": false
+        }
+      ]
+    }
+  ]
+}

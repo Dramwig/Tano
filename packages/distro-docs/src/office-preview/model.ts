@@ -5,9 +5,6 @@ export type OfficeBlock =
   | { kind: 'table'; rows: { blocks: OfficeBlock[]; colspan: number }[][] }
   | { kind: 'image'; src: string; alt: string };
 export interface OfficePage { name: string; blocks: OfficeBlock[] }
-export const officeDefaultColumnWidth = 72;
-export const officeRowNumberWidth = 44;
-export const officeRowHeight = 22;
 export interface OfficeSheet { name: string; rows: string[][]; columns: number; columnWidths?: number[]; truncated: boolean }
 export type OfficePreview =
   | { kind: 'spreadsheet'; sheets: OfficeSheet[] }
@@ -41,3 +38,5 @@ export function paragraphs(text: string): OfficeBlock[] {
     .replace(/[\x00-\x06\x08\x0e-\x1f]/g, '').split('\n')
     .filter(line => line.trim()).map(text => ({ kind: 'paragraph', runs: [{ text }] }));
 }
+
+export { officeDefaultColumnWidth, officeRowHeight, officeRowNumberWidth } from '@tano.page/workspace/files/preview-skeleton';

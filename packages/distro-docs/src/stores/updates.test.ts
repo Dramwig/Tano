@@ -11,7 +11,7 @@ vi.mock('@tano.page/workspace/stores/workspace', () => ({
   useWorkspaceStore: () => ({ flush: mocks.flush, documents: mocks.documents }),
 }));
 vi.mock('@tano.page/workbench/runtime', () => ({ useWorkbenchRuntime: () => ({ extensions: () => ({ disconnect: mocks.disconnect }) }) }));
-import { useUpdatesStore } from './updates';
+import { useUpdatesStore } from '../updates/store';
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.documents.length = 0;
