@@ -87,6 +87,26 @@ import { AssistantMarkdownEditor as MarkdownEditor } from '../distro/async-compo
 import { defaultShortcutBindings, shortcutAriaLabel, shortcutKeys } from '@tano.page/workbench/shortcuts';
 import type { ShortcutBinding } from '@tano.page/workbench/shortcuts';
 import { ASSISTANT_SIDEBAR_MIN_WIDTH, useAssistantSidebarResize } from '../panel/use-sidebar-resize';
+import {
+  attachmentChipLabel,
+  attachmentTokenPath,
+  useAssistantAttachmentPreviews,
+} from '../panel/attachment-previews';
+import {
+  buildUserMessageSegments,
+  type ComposerReference,
+  type UserMessageSegment,
+} from '../panel/user-message-segments';
+import {
+  clampFloatingPanelRect,
+  computePopoverMenuGeometry,
+  usePopoverHeightMotion,
+} from '../panel/popover-motion';
+import {
+  allAssistantDisplayModes,
+  formatAssistantHistoryTime,
+  formatAssistantMessageTime,
+} from '../panel/display-helpers';
 
 const AssistantQuestionCard = defineAsyncComponent(() => import('./AssistantQuestionCard.vue'));
 const VoiceInputBar = defineAsyncComponent(() => import('./VoiceInputBar.vue'));
@@ -179,19 +199,7 @@ const composerPlaceholder = computed(() => {
   if (assistant.busy) return t('助手正在回复… 输入下一条消息按 Enter 排队');
   return textareaFocused.value ? t('输入 @ 引用、/ 命令、$ 技能') : t('问问同页助手…');
 });
-function displayIcon(name: string, region: { x: string; y: string; width: string; height: string }) {
-  return createLucideIcon(name, [
-    ['rect', { x: '2', y: '4', width: '20', height: '16', rx: '2', key: 'frame' }],
-    ['rect', { ...region, rx: '0.5', fill: 'currentColor', stroke: 'none', class: 'assistant-mode-region', key: 'region' }],
-  ]);
-}
-const allDisplayModes = [
-  { id: 'sidebar', get label() { return t('侧栏'); }, icon: displayIcon('AssistantSidebar', { x: '15', y: '6', width: '5', height: '12' }) },
-  { id: 'floating', get label() { return t('浮动'); }, icon: displayIcon('AssistantFloating', { x: '15', y: '12', width: '5', height: '6' }) },
-  { id: 'fullscreen', get label() { return t('全屏'); }, icon: displayIcon('AssistantFullscreen', { x: '4', y: '6', width: '16', height: '12' }) },
-  { id: 'window', get label() { return t('独立窗口'); }, icon: ExternalLink },
-] as const;
-const displayModes = computed(() => props.canOpenWindow ? allDisplayModes : allDisplayModes.filter(mode => mode.id !== 'window'));
+const displayModes = computed(() => props.canOpenWindow ? allAssistantDisplayModes : allAssistantDisplayModes.filter(mode => mode.id !== 'window'));
 const floatingRect = ref<{ left: number; top: number; width: number; height: number }>();
 const floatingStyle = computed(() => !props.compact && assistant.displayMode === 'floating' && floatingRect.value ? {
   left: `${floatingRect.value.left}px`, top: `${floatingRect.value.top}px`,
@@ -336,97 +344,19 @@ const hasMentionSources = computed(
 );
 // 引用写进正文：`@路径` / `@插件` / `@附件` 文本串就是唯一事实来源；输入框把引用渲染成不可编辑的「图标/缩略图 + 名称」内联元素，
 // 并让 assistant.files / pluginContextKeys / attachments 跟着正文里的引用增删（支持撤销恢复）。
-type ComposerReference = InlineReferenceTarget & { label: string; path?: string; attaches: boolean; previewUrl?: string; dims?: string };
-interface ImagePreviewInfo {
-  url: string;
-  dims?: string;
-}
-const genericClipboardImageName = /^(?:image(?:\s*\((\d+)\))?\.(?:png|jpe?g|webp|gif)|blob(?:\s*\((\d+)\))?)$/i;
-function attachmentDisplayName(name: string): string {
-  const match = genericClipboardImageName.exec(name.trim());
-  if (!match) return name;
-  const index = Number(match[1] ?? match[2] ?? '1');
-  return t('图片 {0}', [index]);
-}
-function attachmentTokenPath(item: Pick<AssistantDraftAttachment, 'name' | 'workspacePath'>): string {
-  return item.workspacePath ?? item.name;
-}
-function attachmentChipLabel(item: Pick<AssistantDraftAttachment, 'name' | 'workspacePath'>): string {
-  return item.workspacePath ?? attachmentDisplayName(item.name);
-}
-function sentAttachmentLabel(attachment: Pick<AssistantAttachmentInfo, 'name'>): string {
-  const isWorkspaceFile = mentionFiles.value.some(file => file.path === attachment.name);
-  return isWorkspaceFile ? attachment.name : attachmentDisplayName(attachment.name);
-}
-// 记录当前草稿里粘贴过的附件与图片预览 URL，删除行内引用后再按 Ctrl+Z 撤销时可以还原。
-const knownAttachments = shallowRef(new Map<string, AssistantDraftAttachment>());
-const attachmentPreviews = shallowRef(new Map<string, ImagePreviewInfo>());
-const sentImagePreviews = shallowRef(new Map<string, ImagePreviewInfo>());
-const createdObjectUrls = new Set<string>();
-function ensureAttachmentPreviews(items: readonly AssistantDraftAttachment[]) {
-  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return;
-  let updated: Map<string, ImagePreviewInfo> | undefined;
-  for (const item of items) {
-    if (item.kind !== 'image' || attachmentPreviews.value.has(item.id)) continue;
-    const url = URL.createObjectURL(item.file);
-    createdObjectUrls.add(url);
-    updated ??= new Map(attachmentPreviews.value);
-    updated.set(item.id, { url });
-    if (typeof Image !== 'undefined') {
-      const probe = new Image();
-      probe.onload = () => {
-        if (!probe.naturalWidth || !probe.naturalHeight) return;
-        const dims = `${probe.naturalWidth}×${probe.naturalHeight}`;
-        const current = attachmentPreviews.value.get(item.id);
-        if (current && current.url === url && current.dims !== dims) {
-          const next = new Map(attachmentPreviews.value);
-          next.set(item.id, { url, dims });
-          attachmentPreviews.value = next;
-        }
-        let sentUpdated: Map<string, ImagePreviewInfo> | undefined;
-        for (const [key, info] of sentImagePreviews.value) {
-          if (info.url === url && info.dims !== dims) {
-            sentUpdated ??= new Map(sentImagePreviews.value);
-            sentUpdated.set(key, { url, dims });
-          }
-        }
-        if (sentUpdated) sentImagePreviews.value = sentUpdated;
-      };
-      probe.src = url;
-    }
-  }
-  if (updated) attachmentPreviews.value = updated;
-}
-function rememberAttachments(items: readonly AssistantDraftAttachment[]) {
-  ensureAttachmentPreviews(items);
-  if (!items.some(item => !knownAttachments.value.has(item.id))) return;
-  const next = new Map(knownAttachments.value);
-  for (const item of items) next.set(item.id, item);
-  knownAttachments.value = next;
-}
-// 附件变更时同步生成图片预览 URL，确保内联芯片首次渲染就能带上缩略图而不是先渲染普通图标再被节点池复用。
-watch(() => assistant.attachments, rememberAttachments, { immediate: true, flush: 'sync' });
-function clearKnownAttachments() {
-  if (knownAttachments.value.size) knownAttachments.value = new Map();
-}
-function captureSentImagePreviews(beforeCount: number, sentAttachments: readonly AssistantDraftAttachment[]) {
-  if (!sentAttachments.length) return;
-  const sessionMessages = assistant.session?.messages ?? [];
-  if (sessionMessages.length <= beforeCount) return;
-  const userMessage = sessionMessages.slice(beforeCount).find(message => message.role === 'user');
-  if (!userMessage?.attachments?.length) return;
-  let updated: Map<string, ImagePreviewInfo> | undefined;
-  for (const item of sentAttachments) {
-    const preview = attachmentPreviews.value.get(item.id);
-    if (!preview) continue;
-    updated ??= new Map(sentImagePreviews.value);
-    updated.set(`${userMessage.id}:${attachmentTokenPath(item)}`, preview);
-  }
-  if (updated) sentImagePreviews.value = updated;
-}
-onBeforeUnmount(() => {
-  for (const url of createdObjectUrls) URL.revokeObjectURL(url);
-  createdObjectUrls.clear();
+const {
+  knownAttachments,
+  attachmentPreviews,
+  sentImagePreviews,
+  sentAttachmentLabel,
+  rememberAttachments,
+  clearKnownAttachments,
+  captureSentImagePreviews,
+  sentAttachmentPreview,
+} = useAssistantAttachmentPreviews({
+  getAttachments: () => assistant.attachments,
+  getSessionMessages: () => assistant.session?.messages ?? [],
+  mentionFiles,
 });
 const composerReferenceTargets = computed<ComposerReference[]>(() => {
   const previews = attachmentPreviews.value;
@@ -913,92 +843,21 @@ const messageSources = computed(() => {
   }
   return sourcesByMessage;
 });
-type UserMessageSegment =
-  | { kind: 'text'; text: string }
-  | {
-      kind: 'reference';
-      targetKind: 'file' | 'plugin' | 'attachment';
-      targetId: string;
-      name: string;
-      path?: string;
-      tooltip?: string;
-      previewUrl?: string;
-      dims?: string;
-      source?: AssistantSource;
-      clickable: boolean;
-    };
 function userSelectionSources(message: AssistantMessage): AssistantSource[] {
   return (messageSources.value.get(message.id) ?? []).filter(source => !!source.selection);
 }
 function userMessageSegments(message: AssistantMessage): UserMessageSegment[] {
-  const sources = messageSources.value.get(message.id) ?? [];
-  const attachments = message.attachments ?? [];
-  const sentPreviews = sentImagePreviews.value;
-  const targets: ComposerReference[] = [];
-  const knownTokens = new Set<string>();
-  for (const [index, attachment] of attachments.entries()) {
-    const token = `@${attachment.name}`;
-    if (knownTokens.has(token)) continue;
-    knownTokens.add(token);
-    const preview = sentPreviews.get(`${message.id}:${attachment.name}`);
-    targets.push({
-      kind: 'attachment',
-      id: `attachment-${index}`,
-      token,
-      label: sentAttachmentLabel(attachment),
-      path: attachment.name,
-      attaches: true,
-      previewUrl: preview?.url,
-      dims: preview?.dims,
-    });
-  }
-  for (const target of composerReferenceTargets.value) {
-    if (knownTokens.has(target.token)) continue;
-    knownTokens.add(target.token);
-    targets.push(target);
-  }
-  for (const source of sources) {
-    const token = `@${source.path}`;
-    if (knownTokens.has(token)) continue;
-    knownTokens.add(token);
-    targets.push({ kind: 'file', id: source.fileId, token, label: source.path, path: source.path, attaches: true });
-  }
-  const index = attachments.length === 0 && targets.length === composerReferenceTargets.value.length
-    ? composerReferenceIndex.value
-    : indexInlineTargets(targets);
-  const ranges = paddedInlineRanges(message.content, findInlineReferences(message.content, index));
-  const sourceByFileId = new Map<string, AssistantSource>();
-  const sourceByPath = new Map<string, AssistantSource>();
-  for (const source of sources) {
-    if (!sourceByFileId.has(source.fileId)) sourceByFileId.set(source.fileId, source);
-    if (!sourceByPath.has(source.path)) sourceByPath.set(source.path, source);
-  }
-  return splitInlineReferences(message.content, ranges).map(segment => {
-    if (segment.kind === 'text') return segment;
-    const { target } = segment;
-    const source = target.kind === 'file'
-      ? (sourceByFileId.get(target.id) ?? (target.path ? sourceByPath.get(target.path) : undefined))
-      : undefined;
-    const name = target.kind === 'attachment' ? target.label : inlineReferenceDisplayName(segment.text);
-    const workspaceRef = target.kind === 'attachment' && target.path
-      ? workspace.referenceTargets.find(item => (item.type === 'document' || item.type === 'asset') && item.path === target.path)
-      : undefined;
-    return {
-      kind: 'reference',
-      targetKind: target.kind,
-      targetId: target.id,
-      name,
-      path: target.path,
-      tooltip: target.previewUrl ? undefined : composerReferenceLabel(target),
-      previewUrl: target.previewUrl,
-      dims: target.dims,
-      source,
-      clickable: target.kind === 'file' || !!target.previewUrl || !!workspaceRef,
-    };
+  return buildUserMessageSegments({
+    message,
+    sources: messageSources.value.get(message.id) ?? [],
+    sentPreviews: sentImagePreviews.value,
+    composerReferenceTargets: composerReferenceTargets.value,
+    composerReferenceIndex: composerReferenceIndex.value,
+    referenceTargets: workspace.referenceTargets,
+    sentAttachmentLabel,
+    inlineReferenceDisplayName,
+    composerReferenceLabel,
   });
-}
-function sentAttachmentPreview(message: AssistantMessage, attachment: AssistantAttachmentInfo): ImagePreviewInfo | undefined {
-  return sentImagePreviews.value.get(`${message.id}:${attachment.name}`);
 }
 function sentAttachmentReference(attachment: AssistantAttachmentInfo) {
   return workspace.referenceTargets.find(
@@ -1887,13 +1746,7 @@ function selectHistory(id: string) {
   assistant.selectSession(id); closePopover();
   void nextTick(() => composerEditor.value?.focus());
 }
-function historyTime(timestamp: number) {
-  const age = Math.max(0, Date.now() - timestamp);
-  if (age < 60_000) return t('刚刚');
-  if (age < 3_600_000) return t('{0} 分钟前', [Math.floor(age / 60_000)]);
-  if (age < 86_400_000) return t('{0} 小时前', [Math.floor(age / 3_600_000)]);
-  return new Date(timestamp).toLocaleDateString(uiLocale.value, { month: 'numeric', day: 'numeric' });
-}
+const historyTime = formatAssistantHistoryTime;
 function searchHistory() {
   searchingHistory.value = !searchingHistory.value;
   if (!searchingHistory.value) historyQuery.value = '';
@@ -2031,21 +1884,11 @@ function resizeInput() {
   updateMenuPosition();
 }
 function updateMenuPosition() {
-  if (!['model', 'reasoning', 'add'].includes(popover.value ?? '') || !popoverTrigger) return;
-  const element = panel.value;
-  const composer = element?.querySelector('.assistant-composer-area');
-  const menu = composer?.querySelector('.assistant-popover');
-  if (!element || !composer || !menu) return;
-  const composerBounds = composer.getBoundingClientRect();
-  const triggerBounds = popoverTrigger.getBoundingClientRect();
-  const menuWidth = menu.getBoundingClientRect().width;
-  const desiredLeft = triggerBounds.left - composerBounds.left;
-  menuPosition.value = {
-    left: `${Math.max(0, Math.min(desiredLeft, composerBounds.width - menuWidth))}px`,
-    bottom: `${composerBounds.bottom - triggerBounds.top + 8}px`,
-  };
-  const topBoundary = element.querySelector('.assistant-heading')?.getBoundingClientRect().bottom ?? element.getBoundingClientRect().top;
-  menuMaxHeight.value = Math.max(80, triggerBounds.top - topBoundary - 16);
+  if (!['model', 'reasoning', 'add'].includes(popover.value ?? '') || !popoverTrigger || !panel.value) return;
+  const geom = computePopoverMenuGeometry(panel.value, popoverTrigger);
+  if (!geom) return;
+  menuPosition.value = { left: geom.left, bottom: geom.bottom };
+  menuMaxHeight.value = geom.maxHeight;
 }
 // The chip row and the textarea tween their own heights, so whatever sits above
 // a change (chips, the composer's top edge) glides while the button row stays put.
@@ -2065,41 +1908,16 @@ watch(textareaReveal, element => {
 onBeforeUnmount(() => stopTextareaTween?.());
 const modelMenu = ref<HTMLElement>();
 const addMenu = ref<HTMLElement>();
-let popoverHeightMotion: ReturnType<typeof animate> | undefined;
-let popoverHeightElement: HTMLElement | undefined;
-let popoverHeightVersion = 0;
-function stopPopoverHeightMotion() {
-  popoverHeightMotion?.cancel();
-  popoverHeightMotion = undefined;
-  popoverHeightElement?.style.removeProperty('height');
-  popoverHeightElement = undefined;
-}
-async function animatePopoverHeight(element: HTMLElement | undefined) {
-  const version = ++popoverHeightVersion;
-  const from = element?.getBoundingClientRect().height ?? 0;
-  stopPopoverHeightMotion();
-  if (!element || !from) return;
-  await nextTick();
-  if (version !== popoverHeightVersion || !element.isConnected) return;
-  const to = element.getBoundingClientRect().height;
-  if (!canAnimate(element) || Math.abs(to - from) < 1) return;
-  popoverHeightElement = element;
-  const animation = animate(element, { height: [`${from}px`, `${to}px`] }, {
-    duration: MOTION_DURATION.smooth / 1000,
-    ease: springEasing('smooth'),
-  });
-  popoverHeightMotion = animation;
-  await animation.finished;
-  if (version === popoverHeightVersion) stopPopoverHeightMotion();
-}
-watch(popover, () => { ++popoverHeightVersion; stopPopoverHeightMotion(); });
-watch([modelView, () => listedModels.value.length, () => assistant.modelsLoading], () => {
-  if (popover.value === 'model') void animatePopoverHeight(modelMenu.value);
+usePopoverHeightMotion({
+  popover,
+  modelMenu,
+  addMenu,
+  modelView,
+  addView,
+  getListedModelCount: () => listedModels.value.length,
+  getModelsLoading: () => assistant.modelsLoading,
+  getPanelSkillCount: () => panelSkills.value.length,
 });
-watch([addView, () => panelSkills.value.length], () => {
-  if (popover.value === 'add') void animatePopoverHeight(addMenu.value);
-});
-onBeforeUnmount(() => { ++popoverHeightVersion; stopPopoverHeightMotion(); });
 function viewportResized() {
   cancelModeAnimation();
   constrainSidebarWidth();
@@ -2107,15 +1925,12 @@ function viewportResized() {
 }
 function resized() {
   if (floatingRect.value) {
-    const rect = floatingRect.value;
     // On touch browsers, an overflowing dragged panel can inflate innerWidth
     // beyond the layout viewport and prevent the compact layout from kicking in.
-    const { clientWidth, clientHeight } = (panel.value?.ownerDocument ?? document).documentElement;
-    const width = Math.min(rect.width, clientWidth - 16);
-    const height = Math.min(rect.height, clientHeight - 16);
-    floatingRect.value = { width, height,
-      left: Math.max(8, Math.min(rect.left, clientWidth - width - 8)),
-      top: Math.max(8, Math.min(rect.top, clientHeight - height - 8)) };
+    floatingRect.value = clampFloatingPanelRect(
+      floatingRect.value,
+      (panel.value?.ownerDocument ?? document).documentElement,
+    );
   }
   updateScroll(); updateMenuPosition(); updateSuggestionPosition();
 }
@@ -2127,9 +1942,7 @@ function scrollToLatest() {
   if (messages.value) messages.value.scrollTop = messages.value.scrollHeight;
   updateScroll();
 }
-function messageTime(timestamp: number) {
-  return new Date(timestamp).toLocaleTimeString(uiLocale.value, { hour: '2-digit', minute: '2-digit' });
-}
+const messageTime = formatAssistantMessageTime;
 function answerReady() {
   void nextTick(updateScroll);
 }
