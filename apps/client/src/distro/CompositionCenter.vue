@@ -194,7 +194,7 @@ function exportFile() {
           <button v-if="showSeedRecovery && !session.firstRun" type="button" class="ghost" data-seed-recovery @click="emit('openSeed')">{{ t('种子工作台与恢复') }}</button>
           <button v-if="session.pendingRefresh.value" :disabled="busy" @click="session.retryRefresh()">{{ t('重新载入档案') }}</button>
           <button v-if="session.firstRun" :disabled="busy" @click="skip">{{ t('跳过') }}</button>
-          <button class="primary" :disabled="busy || reading" @click="apply">{{ busy ? t('正在应用…') : t('预览并应用') }}</button>
+          <button class="primary" :disabled="busy || reading" @click="apply">{{ busy ? t('正在处理…') : t('预览并应用') }}</button>
         </footer>
       </section>
     </div>
