@@ -20,7 +20,7 @@ import {
   type PaneContentContext,
 } from '@tano.page/workbench/shell/contributions';
 import { useWorkspaceStore } from '../../stores/workspace';
-import { createSidebarFilesProvider } from '@tano.page/workbench/ui-tree/providers/sidebar-files-provider';
+import { createSidebarFilesProvider } from './sidebar-files-provider';
 import CapabilitySyntax from '../components/CapabilitySyntax.vue';
 import WorkspaceDeletionSettings from '../components/WorkspaceDeletionSettings.vue';
 import WorkspaceGeneralSettings from '../components/WorkspaceGeneralSettings.vue';

@@ -2,7 +2,7 @@
 import { computed, type ComputedRef, type Ref } from 'vue';
 import type { useDocumentActions } from '../../composables/use-document-actions';
 import type { useFileTreeController } from '../../composables/use-file-tree-controller';
-import type { useInlineAssistant } from '@tano.page/workbench/composables/use-inline-assistant';
+import type { useInlineAssistant } from '../use-inline-assistant';
 import type { useWorkbenchHelp } from '@tano.page/workbench/composables/use-workbench-help';
 import type { useWorkbenchHistory } from '@tano.page/workbench/composables/use-workbench-history';
 import type { useWorkbenchModals } from '../../composables/use-workbench-modals';

@@ -28,7 +28,7 @@ const workspaceDag = new Map([
   ['packages/execution', new Set(['@tano.page/kernel', '@tano.page/protocol'])],
   ['packages/markdown', new Set(['@tano.page/protocol'])],
   ['packages/editor', new Set(['@tano.page/protocol', '@tano.page/markdown'])],
-  ['packages/workbench', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/markdown', '@tano.page/editor'])],
+  ['packages/workbench', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/editor'])],
   ['packages/workspace', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/markdown', '@tano.page/editor', '@tano.page/workbench'])],
   ['packages/distro-docs', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/execution', '@tano.page/markdown', '@tano.page/editor', '@tano.page/workbench', '@tano.page/workspace'])],
   ['apps/client', new Set(['@tano.page/kernel', '@tano.page/protocol', '@tano.page/execution', '@tano.page/markdown', '@tano.page/editor', '@tano.page/workbench', '@tano.page/workspace', '@tano.page/distro-docs'])],
@@ -189,6 +189,9 @@ for (const [pkgRel, allowedInternal] of workspaceDag) {
       }
       if (!typeOnly && !declaredRuntime.has(dep)) {
         failures.push(`${relative}: undeclared runtime dependency ${dep} (from ${specifier})`);
+      }
+      if (pkgRel === 'packages/workbench' && (specifier === '@tano.page/editor/document-model' || specifier === '@tano.page/editor/block-icons')) {
+        failures.push(`${relative}: L1 workbench must not import Markdown editor internals (${specifier})`);
       }
       if (pkgRel === 'packages/workbench' && dep.startsWith('@tauri-apps/') && relative !== 'packages/workbench/src/platform/native-bridge.ts') {
         failures.push(`${relative}: direct Tauri import ${specifier} must go through platform/native-bridge.ts`);
@@ -433,8 +436,6 @@ if (fs.existsSync(workbenchSrcDir) && fs.existsSync(l1RatchetPath)) {
     'updates',
   ]);
   const l1AllowedHostTargets = new Set([
-    'documents/components/menus/TextStyleMenu',
-    'documents/components/DocumentScrollbar',
     'kernel/tool-definitions',
     'plugins/runtime/kernel-plugin-bridge',
     'plugins/kernel/capability-map',

@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { useWindowContext } from '../../windows/context';
+import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t } from '../../../../i18n/i18n';
+import { t } from '@tano.page/workbench/i18n/i18n';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { GripVertical } from 'lucide-vue-next';
-import type { ToolbarMode } from '../../layout/toolbar-preference';
-import { announceToolbarMenuOpen, isAnotherToolbarMenu, toolbarMenuOpenEvent } from '../../layout/toolbar-menu';
+import type { ToolbarMode } from '@tano.page/workbench/shell/layout/toolbar-preference';
+import { announceToolbarMenuOpen, isAnotherToolbarMenu, toolbarMenuOpenEvent } from './toolbar-menu';
 import ToolbarModeOptions from './ToolbarModeOptions.vue';
 
 const props = defineProps<{ mode?: ToolbarMode; open?: boolean }>();

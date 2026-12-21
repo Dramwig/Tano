@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { useWindowContext } from '../../windows/context';
+import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { window, document } = useWindowContext();
 const getComputedStyle = (element: Element, pseudo?: string | null) => window.getComputedStyle(element, pseudo);
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
-import { t } from '../../../../i18n/i18n';
+import { t } from '@tano.page/workbench/i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { animate } from 'motion/mini';
 import { springEasing } from '@tano.page/editor/motion';
@@ -39,10 +39,10 @@ import {
 import type { EditorSelectionContext } from '@tano.page/editor/selection-context';
 import type { DocumentFeatures } from '@tano.page/editor/runtime';
 import { blockIcons, headingIcons, customCalloutIcon, blockIconStrokeWidth } from '@tano.page/editor/block-icons';
-import TextStyleMenu from '../../../../documents/components/menus/TextStyleMenu.vue';
-import { useFormattingShortcuts } from '../../navigation/use-formatting-shortcuts';
+import TextStyleMenu from './TextStyleMenu.vue';
+import { useFormattingShortcuts } from './use-formatting-shortcuts';
 const formattingShortcuts = useFormattingShortcuts();
-import { announceToolbarMenuOpen, isAnotherToolbarMenu, toolbarMenuOpenEvent } from '../../layout/toolbar-menu';
+import { announceToolbarMenuOpen, isAnotherToolbarMenu, toolbarMenuOpenEvent } from './toolbar-menu';
 
 const props = defineProps<{
   context: EditorSelectionContext;

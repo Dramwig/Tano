@@ -39,7 +39,7 @@ import type { InstalledObjectPlugin } from '@tano.page/workbench/stores/ports/wo
 import type {
   WorkspaceDocumentTemplate,
   WorkspaceTemplatesRuntime,
-} from '@tano.page/workbench/stores/ports/workspace-templates-port';
+} from './ports/workspace-templates-port';
 import type { Activity, ObjectRecord } from './workspace-types';
 
 export type WorkspaceRelationChange =

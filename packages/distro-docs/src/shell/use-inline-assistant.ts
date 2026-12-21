@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ref, shallowRef, type Ref } from 'vue';
 import type { EditorSelectionContext } from '@tano.page/editor/selection-context';
-import type { WorkbenchExtensions } from '../runtime';
-import { useWorkbenchContributions } from '../shell/contributions/registry';
+import type { WorkbenchExtensions } from '@tano.page/workbench/runtime';
+import { useWorkbenchContributions } from '@tano.page/workbench/shell/contributions/registry';
 import type {
   WorkbenchButterflyHandle,
   WorkbenchInlineAssistantController,
   WorkbenchInlineAssistantTarget,
   WorkbenchSelectionTodoSession,
-} from '../shell/contributions/types';
-import type { OpenDocument } from '../shell/contracts/workbench-session';
-import type { WindowContext } from '../shells/workbench/windows/context';
-import type { DocumentComments, MarkdownEditor, SourceEditor } from '../shell/workbench-async-components';
+} from '@tano.page/workbench/shell/contributions/types';
+import type { OpenDocument } from '@tano.page/workbench/shell/contracts/workbench-session';
+import type { WindowContext } from '@tano.page/workbench/windows/context';
+import type { DocumentComments, MarkdownEditor, SourceEditor } from '@tano.page/workbench/shell/workbench-async-components';
 
 export type InlineAssistantTarget = WorkbenchInlineAssistantTarget;
 

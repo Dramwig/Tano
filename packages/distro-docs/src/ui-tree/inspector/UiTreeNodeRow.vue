@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { ChevronRight } from 'lucide-vue-next';
 import type { UiTreeNode } from '@tano.page/protocol/ui-tree';
-import { t } from '../../i18n/i18n';
+import { t } from '@tano.page/workbench/i18n/i18n';
 
 /** One flat row of the semantic tree (the list itself is flattened by the inspector). */
 const props = defineProps<{

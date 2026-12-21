@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import '@tano.page/workbench/styles/overlays/mail.css';
+import '../styles/mail.css';
 import { computed, onMounted, reactive, watch } from 'vue';
 import {
   ChevronRight,

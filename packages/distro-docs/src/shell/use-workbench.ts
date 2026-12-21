@@ -4,7 +4,7 @@ import { getActivePinia, storeToRefs } from 'pinia';
 import { version as appVersion } from '../../package.json';
 import { useDocumentActions } from '../composables/use-document-actions';
 import { useFileTreeController } from '../composables/use-file-tree-controller';
-import { useInlineAssistant } from '@tano.page/workbench/composables/use-inline-assistant';
+import { useInlineAssistant } from './use-inline-assistant';
 import { useWorkbenchHistory } from '@tano.page/workbench/composables/use-workbench-history';
 import { useWorkbenchModals } from '../composables/use-workbench-modals';
 import { useWorkbenchOutline } from '../composables/use-workbench-outline';

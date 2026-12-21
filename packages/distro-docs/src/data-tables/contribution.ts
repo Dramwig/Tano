@@ -3,7 +3,7 @@ import { isDataTableFilePath, type PluginJson } from '@tano.page/protocol';
 import { t } from '@tano.page/workbench/i18n/i18n';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { useTrustedAssistantTools } from '@tano.page/workbench/shell/contributions/assistant-tools';
-import { createDataTableUiProvider } from '@tano.page/workbench/ui-tree/providers/table-provider';
+import { createDataTableUiProvider } from './table-provider';
 import type { FactoryContributionDefinition } from '@tano.page/workbench/shell/contributions/types';
 import { createDataTablesAssistantToolsProvider } from './assistant-tools';
 import { defineAsyncComponent } from 'vue';

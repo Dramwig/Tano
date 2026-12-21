@@ -1,25 +1,25 @@
 <script setup lang="ts">
-import { useWindowContext } from '../../windows/context';
+import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { window, document } = useWindowContext();
 const requestAnimationFrame = (callback: FrameRequestCallback) => window.requestAnimationFrame(callback);
 const cancelAnimationFrame = (id: number) => window.cancelAnimationFrame(id);
 const ResizeObserver = (window as Window & typeof globalThis).ResizeObserver;
 import { isElement } from '@tano.page/editor/dom-realm';
-import { t } from '../../../../i18n/i18n';
+import { t } from '@tano.page/workbench/i18n/i18n';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import type { EditorSelectionContext } from '@tano.page/editor/document-model';
 import type { DocumentFeatures } from '@tano.page/editor/runtime';
 import EditorToolbar from './EditorToolbar.vue';
-import { defaultShortcutBindings, matchesShortcut, shortcutAriaLabel } from '../../navigation/shortcuts';
-import type { ShortcutBindings } from '../../navigation/shortcuts';
-import { selectionToolbarPosition, type ToolbarRect } from '../../layout/selection-toolbar-position';
-import type { ToolbarMode } from '../../layout/toolbar-preference';
+import { defaultShortcutBindings, matchesShortcut, shortcutAriaLabel } from '@tano.page/workbench/shell/navigation/shortcuts';
+import type { ShortcutBindings } from '@tano.page/workbench/shell/navigation/shortcuts';
+import { selectionToolbarPosition, type ToolbarRect } from './selection-toolbar-position';
+import type { ToolbarMode } from '@tano.page/workbench/shell/layout/toolbar-preference';
 import {
   dockedToolbarMenuPosition,
   dockedToolbarPosition,
   toolbarPaneBounds,
-} from '../../layout/toolbar-docking';
+} from './toolbar-docking';
 
 const props = defineProps<{
   context: EditorSelectionContext;

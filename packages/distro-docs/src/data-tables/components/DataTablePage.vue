@@ -36,7 +36,7 @@ import DataFieldCreate from './DataFieldCreate.vue';
 import DocumentAppearance from '@tano.page/workspace/documents/components/DocumentAppearance.vue';
 import { useOptionalRegion } from '@tano.page/workbench/shell/contributions/registry';
 const DocumentComments = useOptionalRegion('document-comments');
-import DocumentScrollbar from '@tano.page/workbench/documents/components/DocumentScrollbar.vue';
+import DocumentScrollbar from '@tano.page/workspace/documents/components/DocumentScrollbar.vue';
 import DataTableCardsView from './DataTableCardsView.vue';
 import DataTableChartView from './DataTableChartView.vue';
 import WorkspaceIcon from '@tano.page/workspace/workspace/components/WorkspaceIcon.vue';

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t } from '../../../../i18n/i18n';
+import { t } from '@tano.page/workbench/i18n/i18n';
 import { computed } from 'vue';
 import { markdownDiff } from '@tano.page/markdown';
 const props = withDefaults(

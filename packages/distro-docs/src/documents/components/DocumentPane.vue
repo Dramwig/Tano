@@ -25,11 +25,11 @@ import {
   workbenchShellKey,
 } from '@tano.page/workbench/shell/workbench-context';
 import ButtonVisibilityGroup from '@tano.page/workbench/shell/components/toolbar/ButtonVisibilityGroup.vue';
-import LayoutDocumentChrome from '@tano.page/workbench/shell/components/toolbar/LayoutDocumentChrome.vue';
+import LayoutDocumentChrome from './toolbar/LayoutDocumentChrome.vue';
 import PageSearch from '@tano.page/workbench/shell/components/PageSearch.vue';
 import { useOptionalRegion } from '@tano.page/workbench/shell/contributions/registry';
 const PluginDocumentSlot = useOptionalRegion('plugin-document-slot');
-import DocumentScrollbar from '@tano.page/workbench/documents/components/DocumentScrollbar.vue';
+import DocumentScrollbar from '@tano.page/workspace/documents/components/DocumentScrollbar.vue';
 import DocumentStarter from './DocumentStarter.vue';
 import DocumentConflictMerge from './review/DocumentConflictMerge.vue';
 import DocumentSuggestions from './review/DocumentSuggestions.vue';

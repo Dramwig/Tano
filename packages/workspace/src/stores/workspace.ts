@@ -26,7 +26,7 @@ import { createWorkspacePluginsHost, type InstalledObjectPlugin } from '@tano.pa
 import { createWorkspacePolicy } from './workspace-policy';
 import { createWorkspaceSession } from './workspace-session';
 import { createWorkspaceTabsLayout } from './workspace-tabs-layout';
-import type { WorkspaceTemplatesRuntime } from '@tano.page/workbench/stores/ports/workspace-templates-port';
+import type { WorkspaceTemplatesRuntime } from './ports/workspace-templates-port';
 import type {
   Activity,
   DocumentTab,

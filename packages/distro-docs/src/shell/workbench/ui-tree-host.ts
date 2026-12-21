@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { ComputedRef, Ref } from 'vue';
 import type { useDocumentActions } from '../../composables/use-document-actions';
-import type { useInlineAssistant } from '@tano.page/workbench/composables/use-inline-assistant';
+import type { useInlineAssistant } from '../use-inline-assistant';
 import type { useWorkbenchModals } from '../../composables/use-workbench-modals';
 import type { useWorkbenchOutline } from '../../composables/use-workbench-outline';
 import type { useWorkbenchPreferences } from '@tano.page/workbench/composables/use-workbench-preferences';

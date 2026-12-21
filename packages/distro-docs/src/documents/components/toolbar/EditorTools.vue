@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { useWindowContext } from '../../windows/context';
+import { useWindowContext } from '@tano.page/workbench/windows/context';
 const { window, document } = useWindowContext();
 
-import { t } from '../../../../i18n/i18n';
+import { t } from '@tano.page/workbench/i18n/i18n';
 import { computed, nextTick, ref, watch } from 'vue';
 import type { EditorSelectionContext } from '@tano.page/editor/document-model';
 import type { DocumentFeatures } from '@tano.page/editor/runtime';
-import type { ToolbarMode } from '../../layout/toolbar-preference';
-import { toolbarModeLabels } from '../../layout/toolbar-preference';
-import type { ShortcutBindings } from '../../navigation/shortcuts';
-import { useToolbarDrag } from '../../layout/use-toolbar-drag';
-import { dockedToolbarPosition } from '../../layout/toolbar-docking';
+import type { ToolbarMode } from '@tano.page/workbench/shell/layout/toolbar-preference';
+import { toolbarModeLabels } from '@tano.page/workbench/shell/layout/toolbar-preference';
+import type { ShortcutBindings } from '@tano.page/workbench/shell/navigation/shortcuts';
+import { useToolbarDrag } from './use-toolbar-drag';
+import { dockedToolbarPosition } from './toolbar-docking';
 import EditorToolbar from './EditorToolbar.vue';
 import SelectionToolbar from './SelectionToolbar.vue';
 import ToolbarDragHandle from './ToolbarDragHandle.vue';

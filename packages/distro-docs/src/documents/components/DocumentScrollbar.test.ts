@@ -5,7 +5,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, shallowRef } from 'vue';
 import type { App } from 'vue';
-import DocumentScrollbar from '@tano.page/workbench/documents/components/DocumentScrollbar.vue';
+import DocumentScrollbar from '@tano.page/workspace/documents/components/DocumentScrollbar.vue';
 
 let app: App | undefined;
 let root: HTMLElement;

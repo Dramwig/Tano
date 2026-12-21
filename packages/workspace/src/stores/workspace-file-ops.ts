@@ -27,7 +27,7 @@ import type { FileMutationPreview, optimisticFiles } from '../files/optimistic-f
 import type {
   WorkspaceTemplateFile,
   WorkspaceTemplatesRuntime,
-} from '@tano.page/workbench/stores/ports/workspace-templates-port';
+} from './ports/workspace-templates-port';
 import type { WorkspaceSettings } from '../workspace/workspace-settings';
 import type { Activity } from './workspace-types';
 

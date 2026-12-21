@@ -15,7 +15,7 @@ export const CalloutIconPicker = defineAsyncComponent(
 export const SourceEditor = loadingComponent(() => import('@tano.page/editor/source-editor'), 'editor');
 export const CodeEditor = loadingComponent(() => import('@tano.page/editor/code-editor'), 'editor');
 export const EditorTools = defineAsyncComponent(
-  () => import('@tano.page/workbench/shell/components/toolbar/EditorTools.vue'),
+  () => import('../components/toolbar/EditorTools.vue'),
 );
 export const DocumentComments = defineAsyncComponent(
   () => import('../components/review/DocumentComments.vue'),

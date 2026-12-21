@@ -13,15 +13,15 @@ import {
   SquareMousePointer,
 } from 'lucide-vue-next';
 import type { UiActResponse, UiCaptureResponse, UiStatePrimitive, UiTreeNode } from '@tano.page/protocol/ui-tree';
-import { resolveWorkbenchUiTreeHost } from '../../runtime';
-import { t } from '../../i18n/i18n';
-import { useWindowContext } from '../../shells/workbench/windows/context';
+import { resolveWorkbenchUiTreeHost } from '@tano.page/workbench/runtime';
+import { t } from '@tano.page/workbench/i18n/i18n';
+import { useWindowContext } from '@tano.page/workbench/windows/context';
 import {
   buildElementIndex,
   createDomHighlighter,
   pickNodeAt,
   resolveHighlight,
-} from '../dom-highlight';
+} from '@tano.page/workbench/ui-tree/dom-highlight';
 import UiTreeNodeRow from './UiTreeNodeRow.vue';
 
 type ViewMode = 'tree' | 'compact' | 'json' | 'log';

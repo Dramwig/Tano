@@ -8,7 +8,7 @@ export const UI_TREE_INSPECTOR_REGION = 'ui-tree-inspector-window';
 export const UI_TREE_INSPECTOR_COMMAND = 'workbench.ui-tree-inspector';
 
 const UiTreeInspectorWindow = defineAsyncComponent(
-  () => import('@tano.page/workbench/ui-tree/components/UiTreeInspectorWindow.vue'),
+  () => import('./UiTreeInspectorWindow.vue'),
 );
 
 /**

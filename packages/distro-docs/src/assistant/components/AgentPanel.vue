@@ -14,7 +14,7 @@ import { getActivePinia } from 'pinia';
 import { remoteMcp } from '../distro/ports/remote-mcp';
 import { native } from '@tano.page/workspace/workspace/adapter';
 import { mobile } from '@tano.page/workbench/platform/platform';
-import ChangeDiff from '@tano.page/workbench/shell/components/diff/ChangeDiff.vue';
+import ChangeDiff from '@tano.page/workspace/documents/components/ChangeDiff.vue';
 const props = defineProps<{ workspaceId: string }>();
 const emit = defineEmits<{ close: [] }>();
 const workspace = useWorkspaceStore();

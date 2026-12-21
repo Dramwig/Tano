@@ -13,7 +13,7 @@ import RenderedExample from './RenderedExample.vue';
 import SourceExample from './SourceExample.vue';
 import ExampleViewport from './ExampleViewport.vue';
 import InputSpacingExample from './InputSpacingExample.vue';
-import EditorToolbar from '@tano.page/workbench/shell/components/toolbar/EditorToolbar.vue';
+import EditorToolbar from '../../../documents/components/toolbar/EditorToolbar.vue';
 import DocumentTitle from '../../../documents/components/DocumentTitle.vue';
 import DocumentOutline from '../../../documents/components/DocumentOutline.vue';
 import DocumentDiscussionHeader from '../../../documents/components/review/DocumentDiscussionHeader.vue';

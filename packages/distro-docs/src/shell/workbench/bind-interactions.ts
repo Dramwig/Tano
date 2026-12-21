@@ -3,7 +3,7 @@ import type { ComputedRef, Ref } from 'vue';
 import type { WorkspaceAdapter } from '@tano.page/protocol';
 import type { useDocumentActions } from '../../composables/use-document-actions';
 import type { useFileTreeController } from '../../composables/use-file-tree-controller';
-import type { useInlineAssistant } from '@tano.page/workbench/composables/use-inline-assistant';
+import type { useInlineAssistant } from '../use-inline-assistant';
 import { useWorkbenchHelp } from '@tano.page/workbench/composables/use-workbench-help';
 import type { useWorkbenchHistory } from '@tano.page/workbench/composables/use-workbench-history';
 import { useWorkbenchLifecycle } from '../../composables/use-workbench-lifecycle';
