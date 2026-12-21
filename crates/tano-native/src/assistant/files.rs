@@ -55,7 +55,7 @@ fn change_checked(
     } else {
         storage::resolve(root, &request.path, false)?
     };
-    if !object_delete && !(storage::is_markdown(&source) || storage::is_data_table(&source)) {
+    if !object_delete && !(storage::is_markdown(&source) || storage::is_structured_doc(&source)) {
         return Err("只能操作普通 Markdown 文档或数据表".into());
     }
     let workspace = storage::scan(root, workspace_id, cache)?;
@@ -75,8 +75,8 @@ fn change_checked(
     }
     if let Some(destination) = &request.destination {
         let target = storage::resolve(root, destination, false)?;
-        if !(storage::is_markdown(&target) || storage::is_data_table(&target))
-            || storage::is_data_table(&source) != storage::is_data_table(&target)
+        if !(storage::is_markdown(&target) || storage::is_structured_doc(&target))
+            || storage::is_structured_doc(&source) != storage::is_structured_doc(&target)
             || destination == &request.path
         {
             return Err("目标文档路径无效".into());

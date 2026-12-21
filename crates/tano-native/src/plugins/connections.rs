@@ -54,23 +54,28 @@ fn factory_policy(plugin: &str, integrity: &str, origin: &str) -> Result<Option<
     Ok(Some(crate::storage::hash(PINS)))
 }
 
-#[test]
-fn factory_connections_pin_the_exact_package_and_service() {
-    let pins: Value = serde_json::from_str(include_str!("factory-connections.json")).unwrap();
-    for (id, service) in [
-        ("github-importer", "https://api.github.com"),
-        ("zotero-citations", "https://api.zotero.org"),
-    ] {
-        let digest = pins[id]["integrity"].as_str().unwrap();
-        assert!(factory_policy(id, digest, service).unwrap().is_some());
-        assert!(factory_policy(id, &"0".repeat(64), service).is_err());
-        assert!(factory_policy(id, digest, "https://other.example").is_err());
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn factory_connections_pin_the_exact_package_and_service() {
+        let pins: Value = serde_json::from_str(include_str!("factory-connections.json")).unwrap();
+        for (id, service) in [
+            ("github-importer", "https://api.github.com"),
+            ("zotero-citations", "https://api.zotero.org"),
+        ] {
+            let digest = pins[id]["integrity"].as_str().unwrap();
+            assert!(factory_policy(id, digest, service).unwrap().is_some());
+            assert!(factory_policy(id, &"0".repeat(64), service).is_err());
+            assert!(factory_policy(id, digest, "https://other.example").is_err());
+        }
+        assert!(
+            factory_policy("other-plugin", &"a".repeat(64), "https://api.github.com")
+                .unwrap()
+                .is_none()
+        );
     }
-    assert!(
-        factory_policy("other-plugin", &"a".repeat(64), "https://api.github.com")
-            .unwrap()
-            .is_none()
-    );
 }
 
 pub(crate) fn policy(session: &crate::Session, config: &types::Config) -> Result<String, String> {

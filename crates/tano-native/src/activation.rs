@@ -39,11 +39,16 @@ struct Decisions {
     revoked: HashSet<&'static str>,
 }
 
+pub type RetireHook = Arc<dyn Fn(&AppHandle, &Retirement) + Send + Sync>;
+pub type ClaimHook = Arc<dyn Fn(&AppHandle) -> Result<(), String> + Send + Sync>;
+
 #[derive(Clone)]
 pub struct NativeActivations {
     policy: &'static [FactoryActivation],
     registry: ActivationRegistry,
     decisions: Arc<Mutex<Decisions>>,
+    retire_hooks: Arc<HashMap<&'static str, RetireHook>>,
+    claim_hooks: Arc<HashMap<&'static str, ClaimHook>>,
 }
 
 fn absent(cmd: &str) -> String {
@@ -79,16 +84,8 @@ pub(crate) fn operation_guard(
 
 /// Drop cancellable network futures when the initiating lease is retired.
 /// The check also runs before the first poll, after scheduling delays.
-#[cfg(any(
-    feature = "plugins",
-    feature = "import",
-    feature = "git",
-    feature = "ssh",
-    feature = "plans",
-    feature = "mail",
-    feature = "models-extensions",
-    feature = "agent-harness"
-))]
+#[cfg(desktop)]
+#[allow(dead_code)]
 pub(crate) async fn while_active<T>(
     check: impl Fn() -> Result<(), String>,
     work: impl std::future::Future<Output = Result<T, String>>,
@@ -371,7 +368,19 @@ impl NativeActivations {
             policy,
             registry,
             decisions: Default::default(),
+            retire_hooks: Arc::new(HashMap::new()),
+            claim_hooks: Arc::new(HashMap::new()),
         })
+    }
+
+    pub fn with_lifecycle_hooks(
+        mut self,
+        retire_hooks: HashMap<&'static str, RetireHook>,
+        claim_hooks: HashMap<&'static str, ClaimHook>,
+    ) -> Self {
+        self.retire_hooks = Arc::new(retire_hooks);
+        self.claim_hooks = Arc::new(claim_hooks);
+        self
     }
 
     fn policy_for(&self, window: &str, module: &str) -> Result<FactoryActivation, String> {
@@ -413,44 +422,11 @@ impl NativeActivations {
                     .0
                     .close(&retired.window),
                 "host.updater" => app.state::<tano_host::updates::UpdateState>().retire(),
-                #[cfg(feature = "storage")]
-                "native.storage" => {
-                    crate::ipc::workspace::stop_workspace_plugin_calls(app);
-                    let state = app.state::<crate::AppState>();
-                    let mut session = state.session.lock().unwrap_or_else(|p| p.into_inner());
-                    session.take();
+                _ => {
+                    if let Some(hook) = self.retire_hooks.get(group) {
+                        hook(app, &retired);
+                    }
                 }
-                #[cfg(feature = "plugins")]
-                "native.plugins" => app
-                    .state::<crate::plugin_native::PluginNativeState>()
-                    .stop_window(&retired.window),
-                #[cfg(feature = "import")]
-                "native.import" => crate::import_connections::retire(),
-                #[cfg(all(desktop, feature = "terminal"))]
-                "native.terminal" => app.state::<crate::terminal::TerminalState>().kill_all(),
-                #[cfg(all(desktop, feature = "browser"))]
-                "native.browser" => app.state::<crate::browser::BrowserState>().close_all(app),
-                #[cfg(feature = "execution")]
-                "native.execution" => app.state::<crate::execution::ExecutionState>().cancel_all(),
-                #[cfg(feature = "model-gateway")]
-                "native.model-gateway" => app.state::<crate::model_gateway::GatewayState>().close(),
-                #[cfg(feature = "agent-harness")]
-                "native.agent-harness" => app
-                    .state::<crate::assistant::AssistantState>()
-                    .stop_window(&retired.window),
-                #[cfg(feature = "models-extensions")]
-                "native.models-extensions" => app
-                    .state::<crate::assistant::CatalogState>()
-                    .stop_window(&retired.window),
-                #[cfg(feature = "ssh")]
-                "native.ssh" => app.state::<crate::ssh::SshState>().retire(app),
-                #[cfg(feature = "mail")]
-                "native.mail" => app.state::<crate::mail::MailState>().retire(),
-                #[cfg(feature = "agent-gateway")]
-                "native.live-bridge" => {
-                    app.state::<crate::live_bridge::LiveBridgeState>().cleanup()
-                }
-                _ => {}
             }
         }
     }
@@ -549,9 +525,10 @@ fn host_claim_activation(
         p.requires,
     )?;
     let result = (|| -> Result<(), String> {
-        #[cfg(feature = "agent-gateway")]
-        if p.binding.groups.contains(&"native.live-bridge") {
-            crate::live_bridge::start(app.clone())?;
+        for &group in p.binding.groups {
+            if let Some(hook) = state.claim_hooks.get(group) {
+                hook(&app)?;
+            }
         }
         if needs_confirmation {
             match std::fs::remove_file(&marker) {

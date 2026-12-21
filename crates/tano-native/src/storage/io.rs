@@ -1,14 +1,32 @@
 use super::{
     hash,
     identity::{assert_workspace_identity, database},
-    is_data_table, is_markdown, modified,
+    is_markdown, is_structured_doc, modified,
     path_guard::{ensure_file_parent, is_workspace_data_path, resolve, resolve_storage},
     Snapshot, WriteResult, MAX_DOCUMENT_BYTES, MAX_WORKSPACE_ENTRIES,
 };
 use crate::error::NativeError;
 pub use crate::temporary::temporary;
 use rusqlite::params;
-use std::{fs, path::Path};
+use std::{fs, io::Read, path::Path};
+
+/// Bounded regular-file reader that rejects symlinks and oversized payloads.
+pub fn read_bounded(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
+    let metadata = fs::symlink_metadata(path).map_err(|_| "目标文件已不可用")?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() > limit as u64 {
+        return Err("需要普通文件，且文件不能超过容量限制".into());
+    }
+    let mut result = Vec::new();
+    fs::File::open(path)
+        .map_err(|_| "无法读取目标文件")?
+        .take(limit as u64 + 1)
+        .read_to_end(&mut result)
+        .map_err(|_| "无法读取目标文件")?;
+    if result.len() > limit {
+        return Err("目标文件超过容量限制".into());
+    }
+    Ok(result)
+}
 
 /// Unlike recycling a directory, this never removes hidden or concurrently added children.
 pub fn remove_empty_folder(root: &Path, workspace_id: &str, relative: &str) -> Result<(), String> {
@@ -58,7 +76,7 @@ pub(crate) fn read_workspace_input(path: &Path) -> Result<Snapshot, String> {
 
 pub fn read(path: &Path) -> Result<Snapshot, String> {
     if !is_markdown(path)
-        && !is_data_table(path)
+        && !is_structured_doc(path)
         && !is_workspace_module_package_file(path)
         && path.file_name().is_none_or(|name| {
             name != "capabilities.json"
@@ -119,7 +137,7 @@ pub(crate) fn validate_create_input(path: &Path, content: &str, code: bool) -> R
         return Ok(());
     }
     if !is_markdown(path)
-        && !is_data_table(path)
+        && !is_structured_doc(path)
         && !is_workspace_module_package_file(path)
         && path.file_name().is_none_or(|name| {
             name != "capabilities.json"
@@ -360,7 +378,7 @@ pub fn rename(
 ) -> Result<(), String> {
     let source = resolve(root, from, true)?;
     let destination = resolve(root, to, false)?;
-    if !source.is_file() || !(is_markdown(&destination) || is_data_table(&destination)) {
+    if !source.is_file() || !(is_markdown(&destination) || is_structured_doc(&destination)) {
         return Err(NativeError::UnsupportedFormat("只能重命名 Markdown 文件和数据表").into());
     }
     move_entry(root, workspace_id, from, to, cache)
@@ -467,7 +485,7 @@ pub fn duplicate_entry(root: &Path, from: &str) -> Result<String, String> {
         .file_name()
         .and_then(|name| name.to_str())
         .ok_or("文件名包含无法复制的字符")?;
-    let (stem, extension) = if metadata.is_file() && is_data_table(&source) {
+    let (stem, extension) = if metadata.is_file() && is_structured_doc(&source) {
         name.split_at(name.len() - ".table.json".len())
     } else if metadata.is_file() {
         match name.rfind('.') {

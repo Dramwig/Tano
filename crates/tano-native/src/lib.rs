@@ -18,6 +18,30 @@
 pub mod activation;
 #[cfg(all(windows, feature = "readonly-transport"))]
 mod readonly;
+#[cfg(all(windows, feature = "readonly-transport"))]
+#[path = "mail/readonly_imap.rs"]
+pub(crate) mod readonly_imap;
+#[cfg(any(tano_local_seed_dev, all(test, windows)))]
+pub(crate) const DELEGATED_REVIEW_PROFILES: &[&str] = &["agent", "mail"];
+
+#[cfg(all(windows, feature = "readonly-transport"))]
+pub(crate) fn readonly_transport_policy() -> &'static readonly::ReadonlyPolicy {
+    &readonly_imap::POLICY
+}
+
+#[cfg(all(windows, feature = "readonly-transport"))]
+pub(crate) async fn readonly_transport_execute<
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+>(
+    stream: S,
+    user: &str,
+    secret: &str,
+    input: readonly::Input,
+    quota: usize,
+    permit: readonly::Permit,
+) -> Result<(readonly::Reply, usize), String> {
+    readonly_imap::execute(stream, user, secret, input, quota, permit).await
+}
 #[cfg(desktop)]
 pub use tano_host::activation::CommandBinding;
 #[cfg(feature = "storage")]
@@ -311,6 +335,103 @@ pub fn configure_with_commands(
 }
 
 #[cfg(desktop)]
+fn default_activation_hooks() -> (
+    std::collections::HashMap<&'static str, activation::RetireHook>,
+    std::collections::HashMap<&'static str, activation::ClaimHook>,
+) {
+    use std::sync::Arc;
+    let mut retire: std::collections::HashMap<&'static str, activation::RetireHook> =
+        std::collections::HashMap::new();
+    let mut claim: std::collections::HashMap<&'static str, activation::ClaimHook> =
+        std::collections::HashMap::new();
+
+    #[cfg(feature = "storage")]
+    retire.insert(
+        "native.storage",
+        Arc::new(|app, _| {
+            crate::ipc::workspace::stop_workspace_plugin_calls(app);
+            let state = app.state::<crate::AppState>();
+            let mut session = state.session.lock().unwrap_or_else(|p| p.into_inner());
+            session.take();
+        }),
+    );
+    #[cfg(feature = "plugins")]
+    retire.insert(
+        "native.plugins",
+        Arc::new(|app, retired| {
+            app.state::<crate::plugin_native::PluginNativeState>()
+                .stop_window(&retired.window);
+        }),
+    );
+    #[cfg(feature = "import")]
+    retire.insert(
+        "native.import",
+        Arc::new(|_, _| crate::import_connections::retire()),
+    );
+    #[cfg(all(desktop, feature = "terminal"))]
+    retire.insert(
+        "native.terminal",
+        Arc::new(|app, _| app.state::<crate::terminal::TerminalState>().kill_all()),
+    );
+    #[cfg(all(desktop, feature = "browser"))]
+    retire.insert(
+        "native.browser",
+        Arc::new(|app, _| app.state::<crate::browser::BrowserState>().close_all(app)),
+    );
+    #[cfg(feature = "execution")]
+    retire.insert(
+        "native.execution",
+        Arc::new(|app, _| app.state::<crate::execution::ExecutionState>().cancel_all()),
+    );
+    #[cfg(feature = "model-gateway")]
+    retire.insert(
+        "native.model-gateway",
+        Arc::new(|app, _| app.state::<crate::model_gateway::GatewayState>().close()),
+    );
+    #[cfg(feature = "agent-harness")]
+    retire.insert(
+        "native.agent-harness",
+        Arc::new(|app, retired| {
+            app.state::<crate::assistant::AssistantState>()
+                .stop_window(&retired.window);
+        }),
+    );
+    #[cfg(feature = "models-extensions")]
+    retire.insert(
+        "native.models-extensions",
+        Arc::new(|app, retired| {
+            app.state::<crate::assistant::CatalogState>()
+                .stop_window(&retired.window);
+        }),
+    );
+    #[cfg(feature = "ssh")]
+    retire.insert(
+        "native.ssh",
+        Arc::new(|app, _| app.state::<crate::ssh::SshState>().retire(app)),
+    );
+    #[cfg(feature = "mail")]
+    retire.insert(
+        "native.mail",
+        Arc::new(|app, _| app.state::<crate::mail::MailState>().retire()),
+    );
+    #[cfg(feature = "agent-gateway")]
+    {
+        retire.insert(
+            "native.live-bridge",
+            Arc::new(|app, _| {
+                app.state::<crate::live_bridge::LiveBridgeState>().cleanup();
+            }),
+        );
+        claim.insert(
+            "native.live-bridge",
+            Arc::new(|app| crate::live_bridge::start(app.clone())),
+        );
+    }
+
+    (retire, claim)
+}
+
+#[cfg(desktop)]
 pub fn configure_with_activations(
     builder: tauri::Builder<tauri::Wry>,
     commands: &'static [&'static str],
@@ -318,8 +439,10 @@ pub fn configure_with_activations(
     policy: &'static [activation::FactoryActivation],
 ) -> tauri::Builder<tauri::Wry> {
     let mut host = registered_host_builder();
+    let (retire_hooks, claim_hooks) = default_activation_hooks();
     let state = activation::NativeActivations::bind(&mut host, policy)
-        .expect("invalid native activation bindings");
+        .expect("invalid native activation bindings")
+        .with_lifecycle_hooks(retire_hooks, claim_hooks);
     configure_host(activation::attach(builder, state), commands, extra, host)
 }
 

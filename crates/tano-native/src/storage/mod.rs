@@ -27,8 +27,8 @@ pub use identity::{
 };
 
 pub use io::{
-    create, create_atomic, duplicate_entry, move_entry, read, remove_empty_folder, rename,
-    temporary, write,
+    create, create_atomic, duplicate_entry, move_entry, read, read_bounded, remove_empty_folder,
+    rename, temporary, write,
 };
 pub(crate) use io::{
     create_code, read_code, read_workspace_input, validate_create_input, write_code,
@@ -135,7 +135,7 @@ pub(crate) fn is_markdown(path: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("md") || e.eq_ignore_ascii_case("markdown"))
 }
 
-pub(crate) fn is_data_table(path: &Path) -> bool {
+pub(crate) fn is_structured_doc(path: &Path) -> bool {
     path.file_name().is_some_and(|name| {
         name.to_string_lossy()
             .to_ascii_lowercase()
@@ -144,7 +144,7 @@ pub(crate) fn is_data_table(path: &Path) -> bool {
 }
 
 pub(crate) fn is_editable_code_path(path: &Path) -> bool {
-    if is_markdown(path) || is_data_table(path) {
+    if is_markdown(path) || is_structured_doc(path) {
         return false;
     }
     if let Some(ext) = path.extension().and_then(|e| e.to_str()) {

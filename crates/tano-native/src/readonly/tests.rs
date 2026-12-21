@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 use super::*;
+use crate::readonly_imap as imap;
 
 pub(super) fn binding() -> Binding {
     Binding {
@@ -201,7 +202,7 @@ async fn transcript(response: &str, input: Input) -> (Result<Reply, String>, Str
     let mut client = imap::Session::new(
         io,
         1024,
-        imap::Permit {
+        Permit {
             stop,
             deadline: Instant::now() + TTL,
         },
@@ -373,7 +374,7 @@ async fn revoked_or_expired_between_commands_does_not_emit_fetch_or_login() {
         } else {
             Instant::now() + TTL
         };
-        let mut client = imap::Session::new(io, 1024, imap::Permit { stop, deadline });
+        let mut client = imap::Session::new(io, 1024, Permit { stop, deadline });
         if !expire {
             let server = async {
                 let mut line = String::new();
@@ -413,7 +414,7 @@ async fn revoked_partial_command_does_not_resume_after_backpressure() {
     let mut client = imap::Session::new(
         io,
         1024,
-        imap::Permit {
+        Permit {
             stop,
             deadline: Instant::now() + TTL,
         },

@@ -276,14 +276,14 @@ fn open() -> Result<Journal> {
 // preference. Web content cannot set the launch arguments or renew a grant.
 const DELEGATION: &str = "--delegate-deepseek-micro-cny=";
 
-fn delegated_cap(args: &[String]) -> Result<Option<u64>> {
+fn delegated_cap(args: &[String], allowed_profiles: &[&str]) -> Result<Option<u64>> {
     if !args.iter().any(|s| s.starts_with(DELEGATION)) {
         return Ok(None);
     }
     let [profile, option] = args else {
         return Err(CLOSED);
     };
-    if !matches!(profile.as_str(), "agent" | "mail") {
+    if !allowed_profiles.contains(&profile.as_str()) {
         return Err(CLOSED);
     }
     let cap = option
@@ -298,7 +298,11 @@ fn delegated_cap(args: &[String]) -> Result<Option<u64>> {
 pub(super) fn claim(config: &super::Connection) -> Result<bool> {
     use std::sync::atomic::{AtomicBool, Ordering};
     static USED: AtomicBool = AtomicBool::new(false);
-    let Some(cap) = delegated_cap(&std::env::args().skip(1).collect::<Vec<_>>())? else {
+    let Some(cap) = delegated_cap(
+        &std::env::args().skip(1).collect::<Vec<_>>(),
+        crate::DELEGATED_REVIEW_PROFILES,
+    )?
+    else {
         return Ok(false);
     };
     let book = open()?;
@@ -382,17 +386,18 @@ mod tests {
     use std::fs;
     #[test]
     fn delegation_is_explicit_and_specific_to_the_review_process() {
+        let allowed = crate::DELEGATED_REVIEW_PROFILES;
         let flag = format!("{DELEGATION}20000000");
-        assert_eq!(delegated_cap(&["mail".into()]), Ok(None));
+        assert_eq!(delegated_cap(&["mail".into()], allowed), Ok(None));
         for name in ["agent", "mail"] {
             assert_eq!(
-                delegated_cap(&[name.into(), flag.clone()]),
+                delegated_cap(&[name.into(), flag.clone()], allowed),
                 Ok(Some(20_000_000))
             );
         }
-        assert!(delegated_cap(&["board".into(), flag.clone()]).is_err());
-        assert!(delegated_cap(&["agent".into(), flag.clone(), flag]).is_err());
-        assert!(delegated_cap(&["mail".into(), format!("{DELEGATION}0")]).is_err());
+        assert!(delegated_cap(&["board".into(), flag.clone()], allowed).is_err());
+        assert!(delegated_cap(&["agent".into(), flag.clone(), flag], allowed).is_err());
+        assert!(delegated_cap(&["mail".into(), format!("{DELEGATION}0")], allowed).is_err());
     }
     #[test]
     fn local_short_output_preserves_the_budget_and_tool_request() {

@@ -139,8 +139,18 @@ pub(crate) async fn write_spreadsheet(
         .await;
     }
     tauri::async_runtime::spawn_blocking(move || {
+        const WORKBOOK_FORMATS: &[assets::BinaryAssetFormat] = &[
+            assets::BinaryAssetFormat {
+                extension: "xlsx",
+                magic: b"PK\x03\x04",
+            },
+            assets::BinaryAssetFormat {
+                extension: "xls",
+                magic: b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",
+            },
+        ];
         with_workspace_mutating_session(&workspace_id, app.state::<AppState>(), &app, |s| {
-            assets::write_spreadsheet(
+            assets::write_conditional_binary(
                 &s.root,
                 &path,
                 &bytes,
@@ -148,6 +158,7 @@ pub(crate) async fn write_spreadsheet(
                 &app_data(&app)?
                     .join("spreadsheet-backups")
                     .join(storage::hash(s.id.as_bytes())),
+                WORKBOOK_FORMATS,
             )
         })
     })

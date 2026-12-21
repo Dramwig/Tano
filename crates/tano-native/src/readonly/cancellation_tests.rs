@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 use super::*;
 use crate::readonly::tests::{binding, issue};
+use crate::readonly_imap as imap;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 
 async fn interrupt(fetch: bool, replace: bool) {
     let host = Arc::new(Transport {
+        policy: crate::readonly_transport_policy(),
         ledger: Mutex::default(),
         account: None,
     });

@@ -1,18 +1,44 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Only the host emits commands. Never send strings received from a module.
-use super::{Input, Reply, DENIED, INVALID, QUOTA};
+use crate::readonly::{Input, Permit, ReadonlyPolicy, Reply, DENIED, INVALID, QUOTA};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use zeroize::Zeroizing;
 
-pub(super) struct Permit {
-    pub(super) stop: tokio::sync::watch::Receiver<bool>,
-    pub(super) deadline: std::time::Instant,
+pub(crate) const POLICY: ReadonlyPolicy = ReadonlyPolicy {
+    profile: "imap.inbox.v1",
+    host: "imap.qq.com",
+    port: 993,
+    tls: true,
+    credential_target: "Tano-ADR5-IMAP",
+    env_enable: "TANO_Q7_IMAP_ENABLE",
+    env_account: "TANO_Q7_IMAP_ACCOUNT",
+    account_suffix: "@qq.com",
+    env_local_account: "TANO_IMAP_ACCOUNT",
+    env_local_secret: "TANO_IMAP_PASSWORD",
+    dialog_title: "同页 · 测试收件箱只读授权",
+    dialog_summary: "仅限授权测试邮箱。允许此模块读取最近 20 个邮件编号和所选一封的标志及正文？（INBOX，不能发送、删除或标记已读）",
+};
+
+pub(crate) async fn execute<S: AsyncRead + AsyncWrite + Unpin>(
+    stream: S,
+    user: &str,
+    secret: &str,
+    input: Input,
+    quota: usize,
+    permit: Permit,
+) -> Result<(Reply, usize), String> {
+    let mut io = Session::new(stream, quota, permit);
+    io.greeting().await?;
+    io.login(user, secret).await?;
+    let reply = io.query(input).await?;
+    Ok((reply, quota - io.remaining))
 }
-pub(super) struct Session<S> {
+
+pub(crate) struct Session<S> {
     permit: Permit,
     io: BufReader<S>,
-    pub(super) remaining: usize,
+    pub(crate) remaining: usize,
 }
 fn uid(value: &str) -> Result<u32, String> {
     if value.starts_with('0') || !value.bytes().all(|b| b.is_ascii_digit()) {
@@ -92,15 +118,11 @@ fn attributes(meta: &str, target: u32) -> Result<Vec<String>, String> {
     }
     Ok(out)
 }
-pub(super) fn credential(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= 256
-        && value
-            .bytes()
-            .all(|b| b.is_ascii_graphic() && !matches!(b, b'"' | b'\\'))
+pub(crate) fn credential(value: &str) -> bool {
+    crate::readonly::valid_credential(value)
 }
 impl<S: AsyncRead + AsyncWrite + Unpin> Session<S> {
-    pub(super) fn new(io: S, quota: usize, permit: Permit) -> Self {
+    pub(crate) fn new(io: S, quota: usize, permit: Permit) -> Self {
         Self {
             permit,
             io: BufReader::new(io),
@@ -148,14 +170,14 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Session<S> {
         })
         .await
     }
-    pub(super) async fn greeting(&mut self) -> Result<(), String> {
+    pub(crate) async fn greeting(&mut self) -> Result<(), String> {
         let line = self.line().await?;
         if !line.starts_with("* OK ") {
             return Err(INVALID.into());
         }
         Ok(())
     }
-    pub(super) async fn login(&mut self, account: &str, secret: &str) -> Result<(), String> {
+    pub(crate) async fn login(&mut self, account: &str, secret: &str) -> Result<(), String> {
         if !credential(account) || !credential(secret) {
             return Err(DENIED.into());
         }
@@ -189,7 +211,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Session<S> {
             }
         }
     }
-    pub(super) async fn query(&mut self, input: Input) -> Result<Reply, String> {
+    pub(crate) async fn query(&mut self, input: Input) -> Result<Reply, String> {
         let validity = self.examine().await?;
         let mut reply = Reply {
             uid_validity: validity,
