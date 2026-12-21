@@ -1,0 +1,10 @@
+{
+  "experiment": "c9-i02",
+  "createdAt": "2026-12-21T03:40:44.729Z",
+  "indexDigest": "3c94b31c437e807478cec55f9fd516cefe9f37f8a7cbd0316b6d2080378069c5",
+  "filesCount": 122,
+  "verifiedTasks": 60,
+  "verifiedSpecs": 120,
+  "hostDigest": "291e8f049113d75ad15796ee8a3cfcaec133d1afb6cedf68d6321979245f7312",
+  "verifierScriptDigest": "c4e2c6d8b7ddae87f47d431b882c41303947100833ed99f20b2bdb5ec2ddfc26"
+}
