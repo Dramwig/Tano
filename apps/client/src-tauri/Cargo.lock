@@ -5795,7 +5795,7 @@ dependencies = [
 
 [[package]]
 name = "tano"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -5812,7 +5812,7 @@ dependencies = [
 
 [[package]]
 name = "tano-host"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "base64 0.22.1",
  "keyring",
@@ -5834,7 +5834,7 @@ dependencies = [
 
 [[package]]
 name = "tano-native"
-version = "0.23.0"
+version = "0.23.1"
 dependencies = [
  "ammonia",
  "async-trait",
