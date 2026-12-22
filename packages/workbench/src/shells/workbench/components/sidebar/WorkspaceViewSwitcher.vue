@@ -8,13 +8,17 @@ import { t } from '../../../../i18n/i18n';
 import { useWorkbenchStore, type WorkspaceViewSwitcherStorePort } from '../../../../shell/contracts/workbench-store';
 import { useWorkbenchContributions } from '../../../../shell/contributions/registry';
 import { sidebarNavigation } from '../../navigation/placement';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch, type Component } from 'vue';
 import { applyOverlayToWorkspaceViews } from '../../navigation/overlay-mapping';
 import { Check, Ellipsis, FolderOpen, Puzzle } from 'lucide-vue-next';
 import { vUiNode } from '../../../../ui-tree/vue';
 const store = useWorkbenchStore<WorkspaceViewSwitcherStorePort>();
 const contributions = useWorkbenchContributions();
-const props = defineProps<{ active: boolean; modelValue: string }>();
+const props = defineProps<{
+  active: boolean;
+  modelValue: string;
+  extraViews?: readonly { id: string; label: string; icon: Component }[];
+}>();
 const emit = defineEmits<{ open: []; 'update:modelValue': [value: string] }>();
 const views = computed(() => {
   const base = [
@@ -31,6 +35,7 @@ const views = computed(() => {
         icon: contributions.service('plugins')?.iconComponent ?? Puzzle,
         pluginId: view.pluginId,
       })),
+    ...(props.extraViews ?? []),
   ];
   const snapshot = store.overlaySnapshot;
   return applyOverlayToWorkspaceViews(base, snapshot?.hiddenSidebarItems, snapshot?.sidebarOrder);
@@ -78,7 +83,7 @@ function toggle() {
 function select(id: string, fromMenu = false) {
   if (fromMenu) close(true);
   const item = views.value.find(view => view.id === id);
-  if (item && 'open' in item && item.open) {
+  if (item && 'open' in item && typeof item.open === 'function') {
     item.open();
     return;
   }

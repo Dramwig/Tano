@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, ref, toRefs, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, toRefs, watch, type Component } from 'vue';
 import { FolderPlus, SquarePen } from 'lucide-vue-next';
 import { openExternalUrl } from '../../../../platform/native-bridge';
 import HelpLauncher from '../../../../help/components/HelpLauncher.vue';
@@ -128,18 +128,6 @@ const { modal, settingsPanel, showModal } = toRefs(modals);
 // does not play.
 const sidebarHeader = ref<HTMLElement | null>(null);
 let stopEntrance: (() => void) | undefined;
-watch(
-  () => `${navigationModule.value}\u0000${sidebarView.value}`,
-  async (_, __, onCleanup) => {
-    let cancelled = false;
-    onCleanup(() => { cancelled = true; });
-    stopEntrance?.();
-    stopEntrance = undefined;
-    await nextTick();
-    if (cancelled || !sidebar.value) return;
-    stopEntrance = playSidebarEntrance(sidebarHeader.value?.parentElement);
-  },
-);
 onBeforeUnmount(() => stopEntrance?.());
 
 const brandButton = ref<HTMLElement | null>(null);
@@ -163,6 +151,28 @@ const activeSidebarView = computed(() => {
   }
   return sidebarView.value;
 });
+watch(
+  () => `${navigationModule.value}\u0000${activeSidebarView.value}`,
+  async (_, __, onCleanup) => {
+    let cancelled = false;
+    onCleanup(() => { cancelled = true; });
+    stopEntrance?.();
+    stopEntrance = undefined;
+    await nextTick();
+    if (cancelled || !sidebar.value) return;
+    stopEntrance = playSidebarEntrance(sidebarHeader.value?.parentElement);
+  },
+);
+const unifiedExtensionViews = computed<{ id: string; label: string; icon: Component }[]>(() => {
+  if (!hasMountedSpaceTree.value || !store.value.workspaceSettings.showCollaborationViews) return [];
+  return extensionViews.value
+    .filter((view: { sidebar?: unknown; icon?: unknown }) => Boolean(view.sidebar && view.icon))
+    .map((view: { id: string; label: string; icon: Component }) => ({
+      id: view.id,
+      label: view.label,
+      icon: view.icon,
+    }));
+});
 const unifiedViewValue = computed(() => {
   if (!hasMountedSpaceTree.value) return workspaceView.value;
   if (activeSidebarView.value === 'plan') return 'events';
@@ -171,6 +181,11 @@ const unifiedViewValue = computed(() => {
 function selectUnifiedView(id: string) {
   if (!hasMountedSpaceTree.value) {
     selectWorkspaceView.value(id);
+    return;
+  }
+  if (unifiedExtensionViews.value.some((view) => view.id === id)) {
+    emptySpaceFilesMode.value = false;
+    selectModule.value(id);
     return;
   }
   if (!workspace.value) {
@@ -296,28 +311,11 @@ function selectUnifiedView(id: string) {
     <div v-show="hasMountedSpaceTree || navigationModule === 'workspace'" class="sidebar-view-header">
       <WorkspaceViewSwitcher
         :model-value="unifiedViewValue"
+        :extra-views="unifiedExtensionViews"
         @update:model-value="selectUnifiedView"
         :active="sidebar && !workspaceMenu && !modal && !settingsPanel"
         @open="closeButtonVisibilityMenus"
       />
-      <template v-if="hasMountedSpaceTree">
-        <template v-for="view in extensionViews" :key="`unified-ext-${view.id}`">
-          <button
-            v-if="store.workspaceSettings.showCollaborationViews && view.sidebar"
-            type="button"
-            class="icon-button"
-            :aria-label="view.label"
-            :data-tooltip="view.label"
-            :aria-pressed="activeSidebarView === view.id"
-            @click="
-              emptySpaceFilesMode = false;
-              selectModule(view.id);
-            "
-          >
-            <component :is="view.icon" :size="16" :stroke-width="1.7" aria-hidden="true" />
-          </button>
-        </template>
-      </template>
     </div>
 
     <div

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, reactive, ref, toRefs, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, provide, reactive, ref, toRefs, watch } from 'vue';
 import { getActivePinia } from 'pinia';
 import {
   ChevronDown,
@@ -12,6 +12,7 @@ import {
   SquarePen,
 } from 'lucide-vue-next';
 import type { FileEntry } from '@tano.page/protocol';
+import { captureList } from '@tano.page/editor/motion';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '@tano.page/workbench/i18n';
 import { mobile } from '@tano.page/workbench/platform';
@@ -102,6 +103,39 @@ const ssh = computed(
 const cachedEntries = reactive<Record<string, FileEntry[]>>({});
 const loadingIds = reactive(new Set<string>());
 
+// One shared FLIP + fold motion scope across the entire unified tree:
+// expanding/collapsing any mounted top-level folder OR any inner folder
+// smoothly glides all sibling roots and rows below it as one physical tree.
+const treeMotionKey = Symbol.for('tano-file-tree-motion');
+const rootTreeElement = ref<HTMLElement>();
+let pendingTreeMotion: (() => void) | undefined;
+function beginUnifiedTreeMotion(mode: 'fold' | 'slot' = 'fold') {
+  const root = rootTreeElement.value;
+  if (
+    pendingTreeMotion ||
+    !root?.querySelector('.tree-row[data-entry-id], .tree-row[data-mount-motion-id]')
+  ) {
+    return;
+  }
+  pendingTreeMotion = captureList(
+    root,
+    '.tree-row[data-entry-id], .tree-row[data-mount-motion-id]',
+    (row) => row.dataset.entryId ?? row.dataset.mountMotionId,
+    {
+      maxEnter: 28,
+      strip: ['data-entry-id', 'data-mount-motion-id'],
+      fold: mode === 'fold',
+      slot: mode === 'slot',
+    },
+  );
+  void nextTick(() => {
+    const play = pendingTreeMotion;
+    pendingTreeMotion = undefined;
+    play?.();
+  });
+}
+provide(treeMotionKey, beginUnifiedTreeMotion);
+
 function updateMountPrefs(next: MountedSpacePreferences) {
   mountPrefs.value = next;
   saveMountedSpacePreferences(next, storage);
@@ -122,7 +156,10 @@ watch(
   [() => workspace.value?.id, treeFiles],
   ([id, entries]) => {
     if (id && entries.length) {
-      cachedEntries[id] = [...entries];
+      cachedEntries[id] = (entries as FileEntry[]).map((entry: FileEntry) => ({
+        ...entry,
+        id: `cached:${id}:${entry.id}`,
+      }));
     }
   },
   { immediate: true },
@@ -181,8 +218,13 @@ async function peekLocalRoot(root: MountedRootItem) {
     const entries = await workspaceInvoke<FileEntry[]>('peek_workspace_entries', {
       path: root.path,
     });
-    cachedEntries[root.id] = entries;
+    beginUnifiedTreeMotion('fold');
+    cachedEntries[root.id] = entries.map((entry) => ({
+      ...entry,
+      id: `peek:${root.id}:${entry.path}`,
+    }));
   } catch {
+    beginUnifiedTreeMotion('fold');
     cachedEntries[root.id] = [];
   } finally {
     loadingIds.delete(root.id);
@@ -191,10 +233,12 @@ async function peekLocalRoot(root: MountedRootItem) {
 
 async function toggleMountFolder(root: MountedRootItem) {
   if (isExpanded(root.id)) {
+    beginUnifiedTreeMotion('fold');
     updateMountPrefs(toggleRootExpanded(mountPrefs.value, root.id));
     return;
   }
 
+  beginUnifiedTreeMotion('fold');
   updateMountPrefs(expandRoot(mountPrefs.value, root.id));
   if (root.active) return;
 
@@ -306,6 +350,7 @@ function triggerMountFolder() {
     <!-- Unified tree: mounted top-level folders rendered identically to internal folders -->
     <ul
       v-if="mountedRoots.length"
+      ref="rootTreeElement"
       class="file-tree"
       role="tree"
       :aria-label="t('文件和文件夹')"
@@ -327,6 +372,7 @@ function triggerMountFolder() {
             :style="{ paddingLeft: '4px', '--tree-depth': 0 }"
             :title="root.path"
             :data-workspace-entry-id="root.id"
+            :data-mount-motion-id="`mount:${root.id}`"
             :aria-level="1"
             :aria-expanded="isExpanded(root.id)"
             @click="toggleMountFolder(root)"
@@ -454,6 +500,7 @@ function triggerMountFolder() {
           type="button"
           class="tree-row space-mount-add-row"
           :style="{ paddingLeft: '4px', '--tree-depth': 0 }"
+          data-mount-motion-id="mount:__add__"
           :disabled="busy"
           :aria-expanded="ssh?.available ? sourceMenu : undefined"
           @click="toggleAddMenu"

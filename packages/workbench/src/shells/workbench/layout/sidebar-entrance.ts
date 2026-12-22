@@ -11,6 +11,7 @@ import { staggerIn } from '../../../primitives/motion';
 export const SIDEBAR_ENTRANCE_ITEMS = [
   // 文件
   '.workspace-root-header',
+  '.tree-row[data-mount-motion-id]',
   '.tree-row[data-entry-id]',
   '.tree-empty',
   // 事件与任务 / 计划
