@@ -313,14 +313,14 @@ function placeGhost(source: HTMLElement | undefined, rect: DOMRect, host: HTMLEl
 
 /** Ghost a departing element above its old place, then fade/shrink it away.
  * The ghost is a detached, inert clone; the real node is already gone. */
-export function ghostExit(source: HTMLElement | undefined, rect: DOMRect, host: HTMLElement, options: { scale?: number; y?: number; strip?: string[]; cover?: { edge: Edge; delay: number } } = {}) {
+export function ghostExit(source: HTMLElement | undefined, rect: DOMRect, host: HTMLElement, options: { scale?: number; y?: number; strip?: string[]; cover?: { edge: Edge; delay: number; kind?: SpringKind } } = {}) {
   const ghost = placeGhost(source, rect, host, options.strip);
   if (!ghost) return;
   const animation = ghost.animate([
     { opacity: 1, scale: '1', translate: '0 0', filter: 'blur(0px)' },
     { opacity: 0, scale: String(options.scale ?? 0.96), translate: `0 ${options.y ?? -2}px`, filter: 'blur(1.5px)' },
   ], { duration: 200, easing: EASE_EXIT, fill: 'forwards' });
-  if (options.cover) foldClip(ghost, rect.top, options.cover.edge, options.cover.delay);
+  if (options.cover) foldClip(ghost, rect.top, options.cover.edge, options.cover.delay, options.cover.kind);
   const remove = () => ghost.remove();
   animation.onfinish = remove;
   animation.oncancel = remove;
@@ -554,7 +554,7 @@ function scrollContainer(element: HTMLElement): HTMLElement | undefined {
 /** Snapshot keyed children before a render; call the returned `play()` after
  * the DOM has updated. Unchanged keys move with FLIP, new keys rise in and
  * removed keys leave through a ghost. Read-only between calls. */
-export function captureList(root: HTMLElement | null | undefined, selector: string, key: (element: HTMLElement) => string | undefined, options: { enter?: boolean; exit?: boolean; maxEnter?: number; strip?: string[]; fold?: boolean; slot?: boolean } = {}) {
+export function captureList(root: HTMLElement | null | undefined, selector: string, key: (element: HTMLElement) => string | undefined, options: { enter?: boolean; exit?: boolean; maxEnter?: number; strip?: string[]; fold?: boolean; slot?: boolean; kind?: SpringKind } = {}) {
   if (!root || !canAnimate(root) || !root.getClientRects().length) return () => {};
   const slotMode = !!options.slot;
   const allowExit = options.exit !== false && !slotMode;
@@ -611,7 +611,8 @@ export function captureList(root: HTMLElement | null | undefined, selector: stri
     const leavingAny = [...before.keys()].some(id => !seen.has(id));
     // Collapse: hold the followers while the leaving rows start fading.
     const delay = allowFold && allowExit && leavingAny ? FOLD_EXIT_DELAY : 0;
-    const flipKind: SpringKind = slotMode ? 'smooth' : 'snappy';
+    // Critically damped `smooth` prevents overshoot collisions when collapsing tall folders.
+    const flipKind: SpringKind = options.kind ?? (slotMode || allowFold ? 'smooth' : 'snappy');
     let below: string | undefined;
     const enterEdge = new Map<string, Edge>();
     if (allowFold || slotMode) for (let index = rows.length - 1; index >= 0; index--) {
@@ -647,7 +648,7 @@ export function captureList(root: HTMLElement | null | undefined, selector: stri
       if (!edge) { riseIn(element, Math.min(entering++, 10) * 14, 4); continue; }
       // Expand: uncovered in place by the rows moving down, fading in.
       entering++;
-      const clip = foldClip(element, rect.top, edge, delay);
+      const clip = foldClip(element, rect.top, edge, delay, flipKind);
       clip.onfinish = () => clip.cancel();
       element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOTION_DURATION.smooth, easing: spring('smooth'), delay, fill: 'backwards' });
     }
@@ -658,7 +659,7 @@ export function captureList(root: HTMLElement | null | undefined, selector: stri
       const [id, snapshot] = old[index];
       if (seen.has(id)) { below = id; continue; }
       const edge = allowFold ? edgeOf(below, 'top') : undefined;
-      ghostExit(snapshot.ghost, snapshot.rect, host, { strip: options.strip, cover: edge && { edge, delay } });
+      ghostExit(snapshot.ghost, snapshot.rect, host, { strip: options.strip, cover: edge && { edge, delay, kind: flipKind } });
     }
   };
 }
