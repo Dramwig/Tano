@@ -307,12 +307,12 @@ async function onSearchKeydown(event: KeyboardEvent) {
 @layer components {
 .new-tab-backdrop {
   position: fixed;
-  inset: 36px 0 0;
+  inset: 0;
   z-index: 65;
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: clamp(32px, 8vh, 72px) 16px 16px;
+  padding: clamp(68px, 11vh, 108px) 16px 16px;
 }
 .new-tab-picker {
   display: flex;
