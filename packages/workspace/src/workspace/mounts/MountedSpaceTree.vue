@@ -1,16 +1,29 @@
 <script setup lang="ts">
-import { computed, inject, reactive, ref, toRefs, watch } from 'vue';
-import { ChevronDown, ChevronRight, FolderOpen, LoaderCircle } from 'lucide-vue-next';
+import { computed, inject, onBeforeUnmount, reactive, ref, toRefs, watch } from 'vue';
+import { getActivePinia } from 'pinia';
+import {
+  ChevronDown,
+  ChevronRight,
+  FolderOpen,
+  FolderPlus,
+  LoaderCircle,
+  Plus,
+  Server,
+  SquarePen,
+} from 'lucide-vue-next';
 import type { FileEntry } from '@tano.page/protocol';
+import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '@tano.page/workbench/i18n';
 import { mobile } from '@tano.page/workbench/platform';
 import { isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
 import { useWorkbenchContributions } from '@tano.page/workbench/protocol-registry';
 import { vScrollFade } from '@tano.page/workbench/shell-workbench';
 import {
+  workbenchPrefsKey,
   workbenchShellKey,
   workbenchTreeMenusKey,
 } from '@tano.page/workbench/shell/workbench-context';
+import { vUiNode } from '@tano.page/workbench/ui-tree';
 import FileTree from '../../files/components/FileTree.vue';
 import WorkspaceIcon from '../components/WorkspaceIcon.vue';
 import { workspaceInvoke } from '../distro/native';
@@ -26,8 +39,9 @@ import {
 } from './mounted-roots';
 
 const shell = inject(workbenchShellKey);
+const prefs = inject(workbenchPrefsKey);
 const treeMenus = inject(workbenchTreeMenusKey);
-if (!shell || !treeMenus) {
+if (!shell || !prefs || !treeMenus) {
   throw new Error('Workbench context is required');
 }
 
@@ -37,10 +51,13 @@ const {
   busy,
   startupPending,
   filesPending,
+  createNewDocument,
+  createNewEntry,
   createNewWorkspace,
   extensions,
   extensionActions,
 } = toRefs(shell);
+const { shortcuts } = toRefs(prefs);
 
 const {
   setFileTree,
@@ -73,6 +90,13 @@ const contributions = useWorkbenchContributions();
 const storage = typeof window !== 'undefined' ? window.localStorage : null;
 const mountPrefs = ref<MountedSpacePreferences>(loadMountedSpacePreferences(storage));
 
+const ssh = computed(
+  () =>
+    (getActivePinia() as { _s?: Map<string, unknown> } | undefined)?._s?.get('ssh') as
+      | { available?: boolean; openConnectModal?: () => void }
+      | undefined,
+);
+
 // Read-only cached directory trees so multiple top-level folders stay expanded
 // simultaneously, behaving identically to internal folders.
 const cachedEntries = reactive<Record<string, FileEntry[]>>({});
@@ -83,7 +107,6 @@ function updateMountPrefs(next: MountedSpacePreferences) {
   saveMountedSpacePreferences(next, storage);
 }
 
-// Keep the active folder mounted, expanded, and cached for seamless multi-folder browsing.
 watch(
   () => workspace.value?.id,
   (id) => {
@@ -116,7 +139,6 @@ const mountedRoots = computed<MountedRootItem[]>(() =>
   }),
 );
 
-// Stabilize visual order as new roots appear.
 watch(
   mountedRoots,
   (roots) => {
@@ -127,7 +149,6 @@ watch(
         order: [...mountPrefs.value.order, ...missing],
       });
     }
-    // Warm up any previously expanded inactive local roots on mount.
     for (const root of roots) {
       if (
         !root.active &&
@@ -162,7 +183,6 @@ async function peekLocalRoot(root: MountedRootItem) {
     });
     cachedEntries[root.id] = entries;
   } catch {
-    // If peek fails (e.g., older host or non-local path), leave empty until clicked to open.
     cachedEntries[root.id] = [];
   } finally {
     loadingIds.delete(root.id);
@@ -170,15 +190,12 @@ async function peekLocalRoot(root: MountedRootItem) {
 }
 
 async function toggleMountFolder(root: MountedRootItem) {
-  const currentlyExpanded = isExpanded(root.id);
-  if (currentlyExpanded) {
+  if (isExpanded(root.id)) {
     updateMountPrefs(toggleRootExpanded(mountPrefs.value, root.id));
     return;
   }
 
-  // Expand in place without collapsing any other folder or closing open tabs.
   updateMountPrefs(expandRoot(mountPrefs.value, root.id));
-
   if (root.active) return;
 
   if (root.mode === 'local' && isNativeRuntime()) {
@@ -188,7 +205,6 @@ async function toggleMountFolder(root: MountedRootItem) {
     return;
   }
 
-  // Remote/SSH or non-native roots without local peek fall back to opening when no cache exists.
   if (!cachedEntries[root.id] && !busy.value) {
     loadingIds.add(root.id);
     try {
@@ -200,8 +216,7 @@ async function toggleMountFolder(root: MountedRootItem) {
 }
 
 async function openFileFromInactiveRoot(root: MountedRootItem, file: FileEntry) {
-  if (busy.value) return;
-  if (file.kind === 'directory') return;
+  if (busy.value || file.kind === 'directory') return;
   loadingIds.add(root.id);
   try {
     await store.value.openWorkspace(root.path);
@@ -223,7 +238,43 @@ function handleRootContextMenu(root: MountedRootItem, event: MouseEvent) {
   }
 }
 
+// Optional add-folder popover when SSH is also available
+const sourceMenu = ref(false);
+const sourceTrigger = ref<HTMLButtonElement>();
+const sourcePosition = ref<{ left: string; top: string }>();
+
+function toggleAddMenu() {
+  if (!ssh.value?.available || mobile || store.value.isDemo) {
+    triggerMountFolder();
+    return;
+  }
+  if (sourceMenu.value) {
+    sourceMenu.value = false;
+    return;
+  }
+  const rect = sourceTrigger.value?.getBoundingClientRect();
+  if (!rect) return;
+  sourcePosition.value = {
+    left: `${Math.max(8, Math.min(rect.left, window.innerWidth - 216))}px`,
+    top: `${Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 96))}px`,
+  };
+  sourceMenu.value = true;
+}
+
+function sourceOutside(event: PointerEvent) {
+  const target = event.target as Element | null;
+  if (target?.closest('.workspace-open-menu') || sourceTrigger.value?.contains(target)) return;
+  sourceMenu.value = false;
+}
+
+watch(sourceMenu, (open) => {
+  if (open) window.addEventListener('pointerdown', sourceOutside, true);
+  else window.removeEventListener('pointerdown', sourceOutside, true);
+});
+onBeforeUnmount(() => window.removeEventListener('pointerdown', sourceOutside, true));
+
 function triggerMountFolder() {
+  sourceMenu.value = false;
   if (store.value.isDemo && !workspace.value) {
     void store.value.openWorkspace();
   } else if (mobile) {
@@ -264,46 +315,90 @@ function triggerMountFolder() {
         :key="root.id"
         role="none"
       >
-        <button
-          type="button"
-          class="tree-row tree-row-expandable"
-          :class="{
-            'workspace-root-header': root.active,
-            'drop-target': root.active && draggedEntry && dropFolder === '',
-          }"
-          role="treeitem"
-          :style="{ paddingLeft: '4px', '--tree-depth': 0 }"
-          :title="root.path"
-          :data-workspace-entry-id="root.id"
-          :aria-level="1"
-          :aria-expanded="isExpanded(root.id)"
-          @click="toggleMountFolder(root)"
-          @contextmenu.prevent="handleRootContextMenu(root, $event)"
-          @dragover="root.active && fileDragOver('', $event)"
-          @dragleave="root.active && fileDragLeave('', $event)"
-          @drop="root.active && fileDrop('', $event)"
-        >
-          <span class="tree-icon tree-icon-expandable" aria-hidden="true">
-            <WorkspaceIcon
-              :icon="root.icon"
-              :mode="root.mode"
-              :size="16"
-              class="tree-item-icon"
-            />
-            <LoaderCircle
-              v-if="loadingIds.has(root.id)"
-              :size="13"
-              class="tree-chevron space-mount-spinner"
-            />
-            <component
-              :is="isExpanded(root.id) ? ChevronDown : ChevronRight"
-              v-else
-              :size="13"
-              class="tree-chevron"
-            />
-          </span>
-          <span class="tree-label">{{ root.name }}</span>
-        </button>
+        <div class="space-mount-row-wrap">
+          <button
+            type="button"
+            class="tree-row tree-row-expandable"
+            :class="{
+              'workspace-root-header': root.active,
+              'drop-target': root.active && draggedEntry && dropFolder === '',
+            }"
+            role="treeitem"
+            :style="{ paddingLeft: '4px', '--tree-depth': 0 }"
+            :title="root.path"
+            :data-workspace-entry-id="root.id"
+            :aria-level="1"
+            :aria-expanded="isExpanded(root.id)"
+            @click="toggleMountFolder(root)"
+            @contextmenu.prevent="handleRootContextMenu(root, $event)"
+            @dragover="root.active && fileDragOver('', $event)"
+            @dragleave="root.active && fileDragLeave('', $event)"
+            @drop="root.active && fileDrop('', $event)"
+          >
+            <span class="tree-icon tree-icon-expandable" aria-hidden="true">
+              <WorkspaceIcon
+                :icon="root.icon"
+                :mode="root.mode"
+                :size="16"
+                class="tree-item-icon"
+              />
+              <LoaderCircle
+                v-if="loadingIds.has(root.id)"
+                :size="13"
+                class="tree-chevron space-mount-spinner"
+              />
+              <component
+                :is="isExpanded(root.id) ? ChevronDown : ChevronRight"
+                v-else
+                :size="13"
+                class="tree-chevron"
+              />
+            </span>
+            <span class="tree-label">{{ root.name }}</span>
+          </button>
+
+          <!-- Hover-only create actions inside the active folder (invisible at rest) -->
+          <div
+            v-if="root.active && !draggedEntry"
+            class="space-mount-row-actions"
+          >
+            <button
+              v-ui-node="{
+                id: 'sidebar:btn:new-document',
+                parent: 'sidebar:files',
+                kind: 'item',
+                commandId: 'workbench.new',
+                label: t('新建文档'),
+              }"
+              type="button"
+              class="icon-button"
+              :aria-label="t('新建文档')"
+              :data-tooltip="t('新建文档')"
+              :data-tooltip-shortcut="shortcuts.newDocument"
+              :disabled="!workspace || workspace.readOnly || busy"
+              @click.stop="createNewDocument"
+            >
+              <SquarePen :size="14" :stroke-width="1.6" />
+            </button>
+            <button
+              v-ui-node="{
+                id: 'sidebar:btn:new-folder',
+                parent: 'sidebar:files',
+                kind: 'item',
+                commandId: 'workbench.folder',
+                label: t('新建文件夹'),
+              }"
+              type="button"
+              class="icon-button"
+              :aria-label="t('新建文件夹')"
+              :data-tooltip="t('新建文件夹')"
+              :disabled="!workspace || workspace.readOnly || busy"
+              @click.stop="createNewEntry('folder')"
+            >
+              <FolderPlus :size="14" :stroke-width="1.6" />
+            </button>
+          </div>
+        </div>
 
         <!-- Active root children (live editable FileTree at depth 1) -->
         <template v-if="root.active && isExpanded(root.id)">
@@ -351,6 +446,24 @@ function triggerMountFolder() {
           />
         </template>
       </li>
+
+      <!-- Subtle add-folder row at the bottom of the top-level folder list -->
+      <li v-if="!store.isDemo" role="none">
+        <button
+          ref="sourceTrigger"
+          type="button"
+          class="tree-row space-mount-add-row"
+          :style="{ paddingLeft: '4px', '--tree-depth': 0 }"
+          :disabled="busy"
+          :aria-expanded="ssh?.available ? sourceMenu : undefined"
+          @click="toggleAddMenu"
+        >
+          <span class="tree-icon" aria-hidden="true">
+            <Plus :size="14" :stroke-width="1.8" />
+          </span>
+          <span class="tree-label">{{ mobile ? t('新建文件夹') : t('添加文件夹') }}</span>
+        </button>
+      </li>
     </ul>
 
     <!-- Empty state when no folders are bound yet -->
@@ -364,9 +477,37 @@ function triggerMountFolder() {
       >
         <FolderOpen :size="14" />
         <span>{{
-          store.isDemo ? t('打开演示空间') : mobile ? t('新建手机空间') : t('绑定本地文件夹')
+          store.isDemo ? t('打开演示空间') : mobile ? t('新建手机空间') : t('添加本地文件夹')
         }}</span>
       </button>
     </div>
+
+    <Teleport to="body">
+      <div
+        v-if="sourceMenu"
+        v-surface-motion="'MountedSpaceTree:source'"
+        class="dropdown compact-action-menu workspace-open-menu"
+        data-surface-role="popover"
+        role="menu"
+        :aria-label="t('添加文件夹来源')"
+        :style="sourcePosition"
+        @keydown.esc.stop.prevent="sourceMenu = false"
+      >
+        <button type="button" role="menuitem" :disabled="busy" @click="triggerMountFolder">
+          <FolderOpen :size="14" /><span>{{ t('绑定本地文件夹…') }}</span>
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          :disabled="busy"
+          @click="
+            sourceMenu = false;
+            ssh?.openConnectModal?.();
+          "
+        >
+          <Server :size="14" /><span>{{ t('连接 SSH 目录…') }}</span>
+        </button>
+      </div>
+    </Teleport>
   </div>
 </template>
