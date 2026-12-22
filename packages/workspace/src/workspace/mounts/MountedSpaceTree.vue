@@ -90,6 +90,7 @@ const hasEntries = computed(() => treeFiles.value.length > 0);
 
 // Optional add-folder popover when SSH is also available
 const sourceMenu = ref(false);
+const hoverBelowTree = ref(false);
 const sourceTrigger = ref<HTMLButtonElement>();
 const sourcePosition = ref<{ left: string; top: string }>();
 
@@ -198,6 +199,7 @@ async function triggerMountFolder() {
             ref="sourceTrigger"
             type="button"
             class="tree-row space-mount-add-row"
+            :class="{ 'is-revealed': hoverBelowTree || sourceMenu }"
             data-tree-motion-id="space-mount:add-folder"
             :style="{ paddingLeft: '4px', '--tree-depth': 0 }"
             :disabled="busy"
@@ -211,6 +213,19 @@ async function triggerMountFolder() {
           </button>
         </template>
       </component>
+
+      <!-- Blank hit zone below existing directories: hovering here reveals "+ 添加文件夹" -->
+      <div
+        v-if="!store.isDemo && !filesPending && hasEntries"
+        class="space-mounts-below-zone"
+        aria-hidden="true"
+        @mouseenter="hoverBelowTree = true"
+        @mouseleave="hoverBelowTree = false"
+        @contextmenu.prevent="workspace && openDirectoryContextMenu('', $event)"
+        @dragover="workspace && fileDragOver('', $event)"
+        @dragleave="workspace && fileDragLeave('', $event)"
+        @drop="workspace && fileDrop('', $event)"
+      />
     </template>
 
     <!-- Empty state when no folders are bound yet -->

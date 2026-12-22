@@ -821,13 +821,31 @@ button:hover {
 .space-mount-add-row {
   color: var(--muted);
   margin-top: 2px;
+  opacity: 0;
+  transition: opacity 160ms var(--ease-standard), background-color 140ms ease, color 140ms ease;
+}
+.space-mount-add-row:hover,
+.space-mount-add-row:focus-visible,
+.space-mount-add-row.is-revealed {
+  opacity: 1;
 }
 .space-mount-add-row:hover {
   color: var(--text-secondary);
 }
+@media (hover: none) {
+  .space-mount-add-row {
+    opacity: 1;
+  }
+}
 .space-mounts-scroll {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
+}
+.space-mounts-below-zone {
+  flex: 1 0 32px;
+  min-height: 32px;
 }
 .space-cloud-mounts {
   margin-bottom: 6px;
