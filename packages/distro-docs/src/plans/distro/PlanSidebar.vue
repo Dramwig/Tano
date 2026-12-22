@@ -12,7 +12,7 @@ if (!shell) throw new Error('Workbench context is required');
 <template>
   <SidebarPlan
     :active="shell.sidebar && (shell.sidebarView === 'plan' || shell.sidebarView === 'events')"
-    :workspace-only="shell.navigationContext === 'workspace'"
+    :workspace-only="false"
     id="sidebar-plan-panel"
     :date="shell.sidebarCalendarDate"
     :viewport-range="shell.calendarViewportRange"

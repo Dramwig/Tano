@@ -769,6 +769,219 @@ button:hover {
 .workspace-root-header + .sidebar-content {
   margin-top: 0;
 }
+.space-mounts-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.space-mounts-header {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 2px 0 6px;
+  margin-bottom: 2px;
+  flex-shrink: 0;
+}
+.space-mounts-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.2px;
+}
+.space-mounts-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.space-mounts-add {
+  width: 24px;
+  height: 24px;
+  color: var(--muted);
+}
+.space-mounts-add:hover {
+  color: var(--text);
+}
+.space-mounts-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px 0 5px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.space-mounts-back:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.space-mounts-count {
+  font-size: 11px;
+  color: var(--muted);
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--hover);
+}
+.space-mounts-scroll {
+  flex: 1;
+  min-height: 0;
+}
+.space-cloud-mounts {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.space-mount-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.space-mount-group {
+  display: flex;
+  flex-direction: column;
+}
+.space-mount-row {
+  height: 28px;
+  margin: 0;
+  padding: 0 2px 0 2px;
+  border-radius: 6px;
+  gap: 2px;
+  transition: background-color 120ms ease;
+}
+.space-mount-row:hover {
+  background: var(--hover);
+}
+.space-mount-row--active {
+  color: var(--text);
+}
+.space-mount-row--inactive {
+  color: var(--text-secondary);
+}
+.space-mount-trigger {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px;
+  border-radius: 6px;
+  text-align: left;
+  color: inherit;
+}
+.space-mount-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.space-mount-spinner {
+  color: var(--green);
+  animation: space-mount-spin 1s linear infinite;
+}
+@keyframes space-mount-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.space-mount-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.space-mount-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.space-mount-row--active .space-mount-name {
+  font-weight: 600;
+}
+.space-mount-badge {
+  flex-shrink: 0;
+  font-size: 10px;
+  line-height: 16px;
+  padding: 0 5px;
+  border-radius: 4px;
+  color: var(--muted);
+  background: var(--hover);
+}
+.space-mount-children {
+  padding-left: 8px;
+  margin: 2px 0 6px 9px;
+  border-left: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+.space-mount-empty {
+  padding: 14px 8px;
+  font-size: 12px;
+  text-align: left;
+}
+.space-mount-inactive-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .space-mount-inactive-actions {
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+  .space-mount-row--inactive:hover .space-mount-inactive-actions,
+  .space-mount-row--inactive:focus-within .space-mount-inactive-actions {
+    opacity: 1;
+  }
+}
+.space-mounts-empty-state {
+  margin: 8px 4px;
+  padding: 14px 12px;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.space-mounts-empty-state p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.space-mounts-empty-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface, var(--workbench-sidebar));
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+.space-mounts-empty-btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+.workspace-utility-trigger {
+  color: var(--text-secondary);
+}
+.workspace-utility-trigger:hover {
+  color: var(--text);
+}
+.workspace-utility-trigger strong {
+  font-size: 12.5px;
+  font-weight: 500;
+}
 .assistant-page-placeholder { padding: 24px; }
 .section-label > span {
   min-width: 0;

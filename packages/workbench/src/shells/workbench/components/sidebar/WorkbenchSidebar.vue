@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, nextTick, onBeforeUnmount, ref, toRefs, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, toRefs, watch } from 'vue';
 import { FolderPlus, SquarePen } from 'lucide-vue-next';
 import { openExternalUrl } from '../../../../platform/native-bridge';
 import HelpLauncher from '../../../../help/components/HelpLauncher.vue';
@@ -146,6 +146,44 @@ function setBrandButton(el: unknown) {
   brandButton.value = (el as HTMLElement | null) ?? null;
   emit('brand-button', brandButton.value);
 }
+
+const mountedSpaceTreeRegion = computed(() => contributions.get('regions', 'workspace-space-tree'));
+const hasMountedSpaceTree = computed(() => Boolean(mountedSpaceTreeRegion.value));
+const emptySpaceFilesMode = ref(true);
+watch(
+  () => workspace.value?.id,
+  (id) => {
+    if (id) emptySpaceFilesMode.value = false;
+  },
+);
+const activeSidebarView = computed(() => {
+  if (hasMountedSpaceTree.value && !workspace.value && emptySpaceFilesMode.value) {
+    return 'repository';
+  }
+  return sidebarView.value;
+});
+const unifiedViewValue = computed(() => {
+  if (!hasMountedSpaceTree.value) return workspaceView.value;
+  if (activeSidebarView.value === 'plan') return 'events';
+  return activeSidebarView.value;
+});
+function selectUnifiedView(id: string) {
+  if (!hasMountedSpaceTree.value) {
+    selectWorkspaceView.value(id);
+    return;
+  }
+  if (!workspace.value) {
+    if (id === 'repository') {
+      emptySpaceFilesMode.value = true;
+      return;
+    }
+    emptySpaceFilesMode.value = false;
+    selectModule.value(id === 'events' ? 'plan' : id);
+    return;
+  }
+  emptySpaceFilesMode.value = false;
+  selectWorkspaceView.value(id);
+}
 </script>
 
 <template>
@@ -219,7 +257,7 @@ function setBrandButton(el: unknown) {
     </div>
 
     <SidebarNavigation
-      v-if="navigationContext === 'home'"
+      v-if="navigationContext === 'home' && !hasMountedSpaceTree"
       v-slot="{ isVisible, orderStyle }"
       :items="sidebarNavigationItems"
       :active="sidebar"
@@ -254,17 +292,36 @@ function setBrandButton(el: unknown) {
       </template>
     </SidebarNavigation>
 
-    <div v-show="navigationModule === 'workspace'" class="sidebar-view-header">
+    <div v-show="hasMountedSpaceTree || navigationModule === 'workspace'" class="sidebar-view-header">
       <WorkspaceViewSwitcher
-        :model-value="workspaceView"
-        @update:model-value="selectWorkspaceView"
+        :model-value="unifiedViewValue"
+        @update:model-value="selectUnifiedView"
         :active="sidebar && !workspaceMenu && !modal && !settingsPanel"
         @open="closeButtonVisibilityMenus"
       />
+      <template v-if="hasMountedSpaceTree">
+        <template v-for="view in extensionViews" :key="`unified-ext-${view.id}`">
+          <button
+            v-if="store.workspaceSettings.showCollaborationViews && view.sidebar"
+            type="button"
+            class="icon-button"
+            :aria-label="view.label"
+            :data-tooltip="view.label"
+            :aria-pressed="activeSidebarView === view.id"
+            @click="
+              emptySpaceFilesMode = false;
+              selectModule(view.id);
+            "
+          >
+            <component :is="view.icon" :size="16" :stroke-width="1.7" aria-hidden="true" />
+          </button>
+        </template>
+      </template>
     </div>
 
     <div
-      v-show="navigationModule === 'workspace' && sidebarView === 'repository'"
+      v-if="!hasMountedSpaceTree"
+      v-show="navigationModule === 'workspace' && activeSidebarView === 'repository'"
       class="section-label workspace-root-header"
       :class="{ 'drop-target': draggedEntry && dropFolder === '' }"
       @dragover="fileDragOver('', $event)"
@@ -282,7 +339,7 @@ function setBrandButton(el: unknown) {
         v-slot="{ isVisible }"
         v-show="!draggedEntry"
         :items="repositoryActionItems"
-        :active="sidebar && sidebarView === 'repository'"
+        :active="sidebar && activeSidebarView === 'repository'"
         preference-key="tano.preference.repositoryHiddenActions"
         group-class="repository-actions"
         :label="t('工作区按钮')"
@@ -319,16 +376,21 @@ function setBrandButton(el: unknown) {
 
     <component
       :is="contributions.get('regions', 'plugin-sidebar-view')?.component"
-      v-if="contributions.get('regions', 'plugin-sidebar-view') && sidebarView.startsWith('plugin-sidebar:')"
-      :view-key="sidebarView.slice(15)"
+      v-if="contributions.get('regions', 'plugin-sidebar-view') && activeSidebarView.startsWith('plugin-sidebar:')"
+      :view-key="activeSidebarView.slice(15)"
     />
     <div
-      v-show="sidebarView === 'repository'"
+      v-show="activeSidebarView === 'repository'"
       id="sidebar-repository-panel"
-      v-ui-node="sidebarView === 'repository' ? { id: 'sidebar:files', parent: 'sidebar', kind: 'section', label: t('工作区文件树'), defaultAction: false } : false"
+      v-ui-node="activeSidebarView === 'repository' ? { id: 'sidebar:files', parent: 'sidebar', kind: 'section', label: t('空间目录'), defaultAction: false } : false"
       class="sidebar-content"
     >
+      <component
+        :is="mountedSpaceTreeRegion?.component"
+        v-if="hasMountedSpaceTree"
+      />
       <div
+        v-else
         v-scroll-fade
         class="tree-scroll"
         :class="{ 'drop-root': draggedEntry && dropFolder === '' && !dropPlaceholders.length }"
@@ -380,14 +442,14 @@ function setBrandButton(el: unknown) {
     <template v-for="item in sidebarNavigation(contributions)" :key="item.id">
       <component
         :is="item.sidebar"
-        v-if="item.sidebar && item.available !== false && (item.retainSidebar || (item.sidebarMatches ? item.sidebarMatches(sidebarView) : item.id === sidebarView))"
-        v-show="item.sidebarMatches ? item.sidebarMatches(sidebarView) : item.id === sidebarView"
+        v-if="item.sidebar && item.available !== false && (item.retainSidebar || (item.sidebarMatches ? item.sidebarMatches(activeSidebarView) : item.id === activeSidebarView))"
+        v-show="item.sidebarMatches ? item.sidebarMatches(activeSidebarView) : item.id === activeSidebarView"
       />
     </template>
     <template v-for="view in extensionViews" :key="view.id">
       <div
         v-if="view.sidebar"
-        v-show="sidebarView === view.id"
+        v-show="activeSidebarView === view.id"
         :id="`sidebar-${view.id}`"
         class="extension-sidebar"
       >

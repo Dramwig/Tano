@@ -121,8 +121,8 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
     calendar.restoreCalendar();
     workspaceMenu.value = false;
   }
-  watch(navigationContext, (context) => {
-    plans.view = context === 'home' ? personalPlanScope : 'workspace';
+  watch(navigationContext, () => {
+    plans.view = personalPlanScope;
   });
 
   function selectWorkspaceView(id: string) {
@@ -130,7 +130,7 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
     if (navigationContext.value === 'home') personalPlanScope = plans.view;
     navigation.selectWorkspaceView(id as WorkspaceSidebarView);
     calendar.restoreCalendar();
-    if (id === 'events') plans.view = 'workspace';
+    if (id === 'events') plans.view = personalPlanScope;
   }
 
   function selectModule(id: string) {

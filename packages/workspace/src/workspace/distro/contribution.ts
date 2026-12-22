@@ -26,6 +26,7 @@ import WorkspaceDeletionSettings from '../components/WorkspaceDeletionSettings.v
 import WorkspaceGeneralSettings from '../components/WorkspaceGeneralSettings.vue';
 import WorkspaceIcon from '../components/WorkspaceIcon.vue';
 import WorkspacePickerMenu from '../components/WorkspacePickerMenu.vue';
+import { MountedSpaceTree } from '../mounts';
 
 export const WORKSPACE_CAPABILITY_NAMES = {
   session: 'workspace.session',
@@ -99,6 +100,7 @@ export const workspaceContribution: FactoryContributionDefinition<ReturnType<typ
     regions: [
       { id: 'file-metadata-panel', component: FileMetadataPanel },
       { id: 'workspace-file-tree', component: FileTree },
+      { id: 'workspace-space-tree', component: MountedSpaceTree },
       { id: 'workspace-picker-menu', component: WorkspacePickerMenu },
       { id: 'workspace-general-settings', component: WorkspaceGeneralSettings },
       { id: 'workspace-deletion-settings', component: WorkspaceDeletionSettings },
