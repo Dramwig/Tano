@@ -41,12 +41,45 @@ const views = computed(() => {
   return applyOverlayToWorkspaceViews(base, snapshot?.hiddenSidebarItems, snapshot?.sidebarOrder);
 });
 type View = (typeof views.value)[number];
-// Views are shown as one row of icon tabs. Plugin sidebars can add many entries, so anything past the
-// row's capacity moves into a trailing "more" menu instead of wrapping or scrolling the sidebar header.
-const MAX_TABS = 6;
-const tabs = computed(() => views.value.length <= MAX_TABS ? views.value : views.value.slice(0, MAX_TABS - 1));
-const overflow = computed(() => views.value.slice(tabs.value.length));
+// Views stay on one row of icon tabs. When the sidebar is narrower than the row needs,
+// trailing tabs automatically collapse into the overflow menu (VS Code activity-bar style)
+// and reappear as the sidebar widens.
+const FALLBACK_MAX_TABS = 6;
+const TAB_ICON_WIDTH = 28;
+const TAB_GAP = 2;
+const TAB_STEP = TAB_ICON_WIDTH + TAB_GAP;
+
+function estimateActiveTabWidth(label: string): number {
+  let textWidth = 0;
+  for (const ch of label) {
+    textWidth += ch.charCodeAt(0) > 0x2e7f ? 13 : 7.5;
+  }
+  // Icon slot (28px) + label margin-left (6px) + text width + breathing room (4px)
+  return Math.ceil(TAB_ICON_WIDTH + 10 + textWidth);
+}
+
+const availableWidth = ref(0);
 const selected = computed(() => views.value.find(view => view.id === props.modelValue) ?? views.value[0]);
+
+const visibleTabCount = computed(() => {
+  const total = views.value.length;
+  if (total <= 1) return total;
+  const width = availableWidth.value;
+  if (width <= 0) {
+    return total <= FALLBACK_MAX_TABS ? total : FALLBACK_MAX_TABS - 1;
+  }
+  const activeWidth = estimateActiveTabWidth(selected.value?.label ?? '');
+  const fullRowWidth = activeWidth + (total - 1) * TAB_STEP;
+  if (fullRowWidth <= width) return total;
+  // When overflowing, the trailing overflow button occupies either one icon slot (if active tab
+  // is visible) or the active tab width (if active tab is in overflow); in both cases the row
+  // takes `activeWidth + leadingCount * TAB_STEP`.
+  const leading = Math.floor((width - activeWidth) / TAB_STEP);
+  return Math.max(1, Math.min(total - 1, leading));
+});
+
+const tabs = computed(() => views.value.slice(0, visibleTabCount.value));
+const overflow = computed(() => views.value.slice(tabs.value.length));
 const selectedInOverflow = computed(() => overflow.value.some(view => view.id === selected.value.id));
 const pluginId = (view: View) => ('pluginId' in view ? String(view.pluginId) : undefined);
 
@@ -55,6 +88,14 @@ const tablist = ref<HTMLElement>();
 const trigger = ref<HTMLButtonElement>();
 const menuElement = ref<HTMLElement>();
 const position = ref<{ left: number; top: number; width: number; maxHeight: number }>();
+let widthObserver: ResizeObserver | undefined;
+
+function measureAvailableWidth() {
+  const el = tablist.value;
+  if (!el) return;
+  const width = el.clientWidth || el.getBoundingClientRect().width;
+  if (width > 0) availableWidth.value = width;
+}
 function close(restoreFocus = false) {
   position.value = undefined;
   if (restoreFocus) trigger.value?.focus({ preventScroll: true });
@@ -128,9 +169,23 @@ function outside(event: Event) {
 function dismiss() {
   close();
 }
-watch(() => props.active, (active) => { if (!active) close(); });
+watch(() => props.active, (active) => {
+  if (!active) close();
+  else void nextTick(measureAvailableWidth);
+});
 watch(() => props.modelValue, dismiss);
+watch(() => overflow.value.length, (count) => {
+  if (count === 0) close();
+});
 onMounted(() => {
+  measureAvailableWidth();
+  if (typeof ResizeObserver !== 'undefined' && tablist.value) {
+    widthObserver = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? tablist.value?.clientWidth ?? 0;
+      if (width > 0) availableWidth.value = width;
+    });
+    widthObserver.observe(tablist.value);
+  }
   window.addEventListener('pointerdown', outside, true);
   window.addEventListener('click', outside, true);
   window.addEventListener('contextmenu', outside, true);
@@ -138,6 +193,8 @@ onMounted(() => {
   window.addEventListener('resize', dismiss);
 });
 onBeforeUnmount(() => {
+  widthObserver?.disconnect();
+  widthObserver = undefined;
   window.removeEventListener('pointerdown', outside, true);
   window.removeEventListener('click', outside, true);
   window.removeEventListener('contextmenu', outside, true);
@@ -235,9 +292,11 @@ onBeforeUnmount(() => {
 .workspace-view-tabs {
   display: flex;
   align-items: center;
+  flex: 1 1 0;
   gap: 2px;
   min-width: 0;
   margin-left: -4px;
+  overflow: hidden;
 }
 .workspace-view-tab {
   display: inline-flex;

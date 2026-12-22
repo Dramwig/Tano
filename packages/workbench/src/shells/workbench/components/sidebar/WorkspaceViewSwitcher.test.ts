@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { createApp, h, reactive } from 'vue';
+import { createApp, h, nextTick, reactive } from 'vue';
 import { createPinia } from 'pinia';
-import { Mail } from 'lucide-vue-next';
+import { Mail, MessageCircle } from 'lucide-vue-next';
 import { plansContribution } from '@tano.page/distro-docs/plans/distro/contribution';
 import { assistantContribution } from '@tano.page/distro-docs/assistant/distro/contribution';
 import { pluginsContribution } from '@tano.page/distro-docs/plugins/distro/contribution';
@@ -19,7 +19,7 @@ const state = reactive({
   pluginViews: [] as object[],
   pluginCommands: [] as object[],
 });
-function createSwitcher(options?: { native?: boolean }) {
+function createSwitcher(options?: { native?: boolean; extraViews?: { id: string; label: string; icon: typeof MessageCircle }[] }) {
   const pinia = createPinia();
   const registry = useWorkbenchContributions(pinia);
   const context = { pinia, store: useWorkspaceStore(pinia), native: options?.native ?? false, mobile: false };
@@ -35,7 +35,11 @@ function createSwitcher(options?: { native?: boolean }) {
       });
     }
   }
-  return createApp(() => h(WorkspaceViewSwitcher, { active: true, modelValue: 'repository' })).use(pinia);
+  return createApp(() => h(WorkspaceViewSwitcher, {
+    active: true,
+    modelValue: 'repository',
+    extraViews: options?.extraViews,
+  })).use(pinia);
 }
 
 for (const showPlugins of [false, true]) for (const content of ['none', 'views', 'commands']) {
@@ -84,6 +88,47 @@ it('shows both Plans and Mail tabs on desktop unified space even when legacy sho
     const entries = [...root.querySelectorAll('[role="tab"]')].map(item => item.getAttribute('aria-label'));
     expect(entries).toEqual(['文件', '计划', '邮箱', '助手', '插件']);
   } finally {
+    app.unmount();
+    root.remove();
+    state.workspace = null;
+    state.workspaceSettings.showPlan = true;
+  }
+});
+
+it('collapses trailing tabs into overflow menu when sidebar width is narrow and restores them when widened', async () => {
+  state.workspace = { id: 'tano-personal-space' };
+  state.workspaceSettings.showPlugins = true;
+  state.workspaceSettings.showPlan = false;
+  state.pluginViews = [];
+  let resizeCallback: ResizeObserverCallback | undefined;
+  const OriginalResizeObserver = globalThis.ResizeObserver;
+  class FakeResizeObserver {
+    constructor(cb: ResizeObserverCallback) { resizeCallback = cb; }
+    observe() {}
+    disconnect() {}
+  }
+  globalThis.ResizeObserver = FakeResizeObserver as unknown as typeof ResizeObserver;
+  const root = document.createElement('div');
+  document.body.append(root);
+  const app = createSwitcher({
+    native: true,
+    extraViews: [{ id: 'view:chat', label: '聊天', icon: MessageCircle }],
+  });
+  try {
+    app.mount(root);
+    // Narrow sidebar (~165px): only leading 3 tabs fit + trailing overflow "..." button
+    resizeCallback?.([{ contentRect: { width: 165 } } as ResizeObserverEntry], {} as ResizeObserver);
+    await nextTick();
+    expect([...root.querySelectorAll('[role="tab"]')].map(item => item.getAttribute('aria-label')))
+      .toEqual(['文件', '计划', '邮箱', '更多']);
+
+    // Wider sidebar (~230px): all 6 tabs fit cleanly without overflow button
+    resizeCallback?.([{ contentRect: { width: 230 } } as ResizeObserverEntry], {} as ResizeObserver);
+    await nextTick();
+    expect([...root.querySelectorAll('[role="tab"]')].map(item => item.getAttribute('aria-label')))
+      .toEqual(['文件', '计划', '邮箱', '助手', '插件', '聊天']);
+  } finally {
+    globalThis.ResizeObserver = OriginalResizeObserver;
     app.unmount();
     root.remove();
     state.workspace = null;
