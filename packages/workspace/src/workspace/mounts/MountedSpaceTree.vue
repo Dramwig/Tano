@@ -111,12 +111,13 @@ const TREE_MOTION_SELECTOR =
   '.space-mount-row-wrap[data-mount-motion-id], .tree-row[data-mount-motion-id], .tree-row[data-entry-id]';
 const rootTreeElement = ref<HTMLElement>();
 let pendingTreeMotion: (() => void) | undefined;
-function beginUnifiedTreeMotion(mode: 'fold' | 'slot' = 'fold') {
+
+function captureUnifiedTreeMotion(mode: 'fold' | 'slot' = 'fold'): (() => void) | undefined {
   const root = rootTreeElement.value;
-  if (pendingTreeMotion || !root?.querySelector(TREE_MOTION_SELECTOR)) {
-    return;
+  if (!root?.querySelector(TREE_MOTION_SELECTOR)) {
+    return undefined;
   }
-  pendingTreeMotion = captureList(
+  return captureList(
     root,
     TREE_MOTION_SELECTOR,
     (row) => row.dataset.entryId ?? row.dataset.mountMotionId,
@@ -127,10 +128,34 @@ function beginUnifiedTreeMotion(mode: 'fold' | 'slot' = 'fold') {
       slot: mode === 'slot',
     },
   );
+}
+
+/**
+ * Snapshot DOM BEFORE mutating reactive state, then schedule `play()` on
+ * `nextTick` AFTER the mutation so Vue's flush promise already exists and
+ * `play()` is guaranteed to run strictly after the DOM has updated.
+ */
+function runWithTreeMotion(mutate: () => void, mode: 'fold' | 'slot' = 'fold') {
+  const play = captureUnifiedTreeMotion(mode);
+  mutate();
+  if (!play) return;
+  pendingTreeMotion = play;
   void nextTick(() => {
-    const play = pendingTreeMotion;
+    const run = pendingTreeMotion;
     pendingTreeMotion = undefined;
-    play?.();
+    run?.();
+  });
+}
+
+function beginUnifiedTreeMotion(mode: 'fold' | 'slot' = 'fold') {
+  if (pendingTreeMotion) return;
+  const play = captureUnifiedTreeMotion(mode);
+  if (!play) return;
+  pendingTreeMotion = play;
+  void nextTick(() => {
+    const run = pendingTreeMotion;
+    pendingTreeMotion = undefined;
+    run?.();
   });
 }
 provide(treeMotionKey, beginUnifiedTreeMotion);
@@ -221,13 +246,14 @@ async function peekLocalRoot(root: MountedRootItem, expandAfter = false): Promis
       ...entry,
       id: `peek:${root.id}:${entry.path}`,
     }));
-    // Snapshot collapsed tree right before populating entries + expanding so
-    // foldClip & FLIP run in one synchronous render with zero skeleton flash.
-    beginUnifiedTreeMotion('fold');
-    cachedEntries[root.id] = normalized;
-    if (expandAfter) {
-      updateMountPrefs(expandRoot(mountPrefs.value, root.id));
-    }
+    // Snapshot collapsed tree BEFORE mutating state, then play on nextTick AFTER
+    // Vue commits the expanded rows so foldClip & FLIP run cleanly with zero skeleton flash.
+    runWithTreeMotion(() => {
+      cachedEntries[root.id] = normalized;
+      if (expandAfter) {
+        updateMountPrefs(expandRoot(mountPrefs.value, root.id));
+      }
+    }, 'fold');
     return true;
   } catch {
     return false;
@@ -238,14 +264,16 @@ async function peekLocalRoot(root: MountedRootItem, expandAfter = false): Promis
 
 async function toggleMountFolder(root: MountedRootItem) {
   if (isExpanded(root.id)) {
-    beginUnifiedTreeMotion('fold');
-    updateMountPrefs(toggleRootExpanded(mountPrefs.value, root.id));
+    runWithTreeMotion(() => {
+      updateMountPrefs(toggleRootExpanded(mountPrefs.value, root.id));
+    }, 'fold');
     return;
   }
 
   if (root.active || cachedEntries[root.id]) {
-    beginUnifiedTreeMotion('fold');
-    updateMountPrefs(expandRoot(mountPrefs.value, root.id));
+    runWithTreeMotion(() => {
+      updateMountPrefs(expandRoot(mountPrefs.value, root.id));
+    }, 'fold');
     return;
   }
 
@@ -258,8 +286,9 @@ async function toggleMountFolder(root: MountedRootItem) {
     loadingIds.add(root.id);
     try {
       await store.value.openWorkspace(root.path);
-      beginUnifiedTreeMotion('fold');
-      updateMountPrefs(expandRoot(mountPrefs.value, root.id));
+      runWithTreeMotion(() => {
+        updateMountPrefs(expandRoot(mountPrefs.value, root.id));
+      }, 'fold');
     } finally {
       loadingIds.delete(root.id);
     }
