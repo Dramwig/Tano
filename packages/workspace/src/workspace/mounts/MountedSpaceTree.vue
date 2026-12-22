@@ -148,9 +148,13 @@ function runWithTreeMotion(mutate: () => void, mode: 'fold' | 'slot' = 'fold') {
   });
 }
 
-function beginUnifiedTreeMotion(mode: 'fold' | 'slot' = 'fold') {
-  if (pendingTreeMotion) return;
+function beginUnifiedTreeMotion(mode: 'fold' | 'slot' = 'fold', mutate?: () => void) {
+  if (pendingTreeMotion) {
+    mutate?.();
+    return;
+  }
   const play = captureUnifiedTreeMotion(mode);
+  mutate?.();
   if (!play) return;
   pendingTreeMotion = play;
   void nextTick(() => {

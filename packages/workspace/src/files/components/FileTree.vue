@@ -102,15 +102,21 @@ const rows = computed(() => props.loading ? [] : virtual.value
       ({ file, depth: props.depth, position: index + 1, siblings: children.length })));
 // One motion scope per tree: nested folders report structure changes to the
 // root, which FLIPs moved rows, rises new rows in and ghosts removed rows out.
+type TreeMotionTrigger = (mode?: 'fold' | 'slot', mutate?: () => void) => void;
 const treeMotionKey = Symbol.for('tano-file-tree-motion');
-const parentTreeMotion = inject<((mode?: 'fold' | 'slot') => void) | undefined>(treeMotionKey, undefined);
+const parentTreeMotion = inject<TreeMotionTrigger | undefined>(treeMotionKey, undefined);
 let pendingTreeMotion: (() => void) | undefined;
-function beginRootTreeMotion(mode: 'fold' | 'slot' = 'fold') {
+function beginRootTreeMotion(mode: 'fold' | 'slot' = 'fold', mutate?: () => void) {
   const root = treeElement.value;
-  if (pendingTreeMotion || !root?.querySelector('.tree-row[data-entry-id]')) return;
-  pendingTreeMotion = captureList(root, '.tree-row[data-entry-id]', row => row.dataset.entryId,
+  if (pendingTreeMotion || !root?.querySelector('.tree-row[data-entry-id]')) {
+    mutate?.();
+    return;
+  }
+  const play = captureList(root, '.tree-row[data-entry-id]', row => row.dataset.entryId,
     { maxEnter: 24, strip: ['data-entry-id'], fold: mode === 'fold', slot: mode === 'slot' });
-  void nextTick(() => { const play = pendingTreeMotion; pendingTreeMotion = undefined; play?.(); });
+  mutate?.();
+  pendingTreeMotion = play;
+  void nextTick(() => { const run = pendingTreeMotion; pendingTreeMotion = undefined; run?.(); });
 }
 const beginTreeMotion = parentTreeMotion ?? beginRootTreeMotion;
 if (!parentTreeMotion) provide(treeMotionKey, beginRootTreeMotion);
@@ -210,10 +216,11 @@ function finishRename(file: FileEntry) {
   emit('renameFinished', file);
 }
 function toggle(path: string) {
-  beginTreeMotion();
-  const toggled = largeTree.value ? expanded.value : collapsed.value;
-  if (toggled.has(path)) toggled.delete(path);
-  else toggled.add(path);
+  beginTreeMotion('fold', () => {
+    const toggled = largeTree.value ? expanded.value : collapsed.value;
+    if (toggled.has(path)) toggled.delete(path);
+    else toggled.add(path);
+  });
 }
 function cancelHoverExpand(path?: string) {
   if (path && hoverExpandPath !== path) return;

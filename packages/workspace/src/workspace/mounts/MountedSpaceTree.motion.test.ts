@@ -172,5 +172,33 @@ describe('MountedSpaceTree fold/expand motion', () => {
     const expandClips = animateCalls.filter((c) => c.keyframes.some((k) => 'clipPath' in k));
     expect(expandFlips.length).toBeGreaterThan(0);
     expect(expandClips.length).toBeGreaterThan(0);
+
+    // 3. Repeatedly toggling a nested subfolder without changing selection MUST still animate!
+    treeFiles.value = [
+      { id: 'sub-dir', path: 'build-from-zero', name: 'build-from-zero', kind: 'directory', size: 0, modified: 1 },
+      { id: 'sub-doc', path: 'build-from-zero/00-system-design.md', name: '00-system-design.md', kind: 'file', size: 10, modified: 1 },
+      { id: 'doc-2', path: '新建文档 2.md', name: '新建文档 2.md', kind: 'file', size: 10, modified: 2 },
+    ];
+    await nextTick();
+    await nextTick();
+
+    const subFolderBtn = host.querySelector<HTMLButtonElement>('[data-entry-id="sub-dir"]')!;
+    expect(subFolderBtn.getAttribute('aria-expanded')).toBe('true');
+
+    animateCalls.length = 0;
+    subFolderBtn.click();
+    await nextTick();
+    await nextTick();
+    expect(subFolderBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(animateCalls.some((c) => c.keyframes.some((k) => 'translate' in k))).toBe(true);
+    expect(animateCalls.some((c) => c.keyframes.some((k) => 'clipPath' in k))).toBe(true);
+
+    animateCalls.length = 0;
+    subFolderBtn.click();
+    await nextTick();
+    await nextTick();
+    expect(subFolderBtn.getAttribute('aria-expanded')).toBe('true');
+    expect(animateCalls.some((c) => c.keyframes.some((k) => 'translate' in k))).toBe(true);
+    expect(animateCalls.some((c) => c.keyframes.some((k) => 'clipPath' in k))).toBe(true);
   });
 });
