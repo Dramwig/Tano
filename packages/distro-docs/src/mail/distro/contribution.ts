@@ -46,6 +46,7 @@ export const mailContribution: FactoryContributionDefinition = {
         get label() { return t('邮箱'); },
         component: MailNavigation,
         sidebar: MailSidebar,
+        workspaceIcon: Mail,
       }],
     };
   },

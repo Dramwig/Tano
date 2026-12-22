@@ -93,7 +93,9 @@ export const plansContribution: FactoryContributionDefinition = {
         id: 'events',
         get label() { return t('计划'); },
         workspaceIcon: CalendarDays,
-        get available() { return store.workspaceSettings.showPlan; },
+        get available() {
+          return store.workspace?.id === 'tano-personal-space' || store.workspaceSettings.showPlan;
+        },
       }],
       regions: [
         { id: 'plan-archive', component: PlanArchiveDialog },

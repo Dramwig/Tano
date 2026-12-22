@@ -43,7 +43,7 @@ const views = computed(() => {
 type View = (typeof views.value)[number];
 // Views are shown as one row of icon tabs. Plugin sidebars can add many entries, so anything past the
 // row's capacity moves into a trailing "more" menu instead of wrapping or scrolling the sidebar header.
-const MAX_TABS = 5;
+const MAX_TABS = 6;
 const tabs = computed(() => views.value.length <= MAX_TABS ? views.value : views.value.slice(0, MAX_TABS - 1));
 const overflow = computed(() => views.value.slice(tabs.value.length));
 const selected = computed(() => views.value.find(view => view.id === props.modelValue) ?? views.value[0]);

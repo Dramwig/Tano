@@ -65,6 +65,7 @@ const {
   sidebarNavigationItems,
   navigationModule,
   selectModule,
+  openHomeView,
   sidebarView,
   workspaceView,
   selectWorkspaceView,
@@ -186,6 +187,11 @@ function selectUnifiedView(id: string) {
   if (unifiedExtensionViews.value.some((view) => view.id === id)) {
     emptySpaceFilesMode.value = false;
     selectModule.value(id);
+    return;
+  }
+  if (id.startsWith('view:')) {
+    emptySpaceFilesMode.value = false;
+    openHomeView.value(id);
     return;
   }
   if (!workspace.value) {
