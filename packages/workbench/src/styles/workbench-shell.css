@@ -1081,8 +1081,8 @@ button:hover {
 .tree-icon > svg, .tree-icon > .document-file-icon, .tree-icon > .tree-item-icon {
   grid-area: 1 / 1;
 }
-.tree-icon > .workspace-default-icon {
-  color: inherit;
+.file-tree .tree-icon > .workspace-default-icon {
+  color: var(--muted);
 }
 .tree-chevron {
   color: var(--muted);

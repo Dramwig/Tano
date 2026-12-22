@@ -26,6 +26,7 @@ import {
 } from '@tano.page/workbench/shell/workbench-context';
 import { vUiNode } from '@tano.page/workbench/ui-tree';
 import FileTree from '../../files/components/FileTree.vue';
+import ResourceIcon from '../../files/components/ResourceIcon.vue';
 import WorkspaceIcon from '../components/WorkspaceIcon.vue';
 import { workspaceInvoke } from '../distro/native';
 import {
@@ -421,11 +422,21 @@ function triggerMountFolder() {
             @drop="root.active && fileDrop('', $event)"
           >
             <span class="tree-icon tree-icon-expandable" aria-hidden="true">
+              <ResourceIcon
+                v-if="!root.icon && root.mode === 'local'"
+                :path="root.name"
+                :name="root.name"
+                kind="directory"
+                :expanded="isExpanded(root.id)"
+                class="tree-item-icon"
+              />
               <WorkspaceIcon
+                v-else
                 :icon="root.icon"
                 :mode="root.mode"
                 :expanded="isExpanded(root.id)"
-                :size="16"
+                :size="14"
+                :stroke-width="1.5"
                 class="tree-item-icon"
               />
               <LoaderCircle
