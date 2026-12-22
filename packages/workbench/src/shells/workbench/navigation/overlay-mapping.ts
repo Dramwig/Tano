@@ -2,6 +2,7 @@
 const WORKSPACE_VIEW_OVERLAY_MAP: Record<string, readonly string[]> = {
   repository: ['files'],
   events: ['tasks', 'calendar'],
+  'view:mail': ['mail'],
   'plugin-views': ['plugins'],
 };
 

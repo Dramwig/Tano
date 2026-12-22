@@ -8,6 +8,7 @@ import {
   type RecentWorkspace,
   type Workspace,
 } from '@tano.page/protocol';
+import { NativeAdapter, UnifiedSpaceAdapter } from '../workspace/adapter';
 import { createSuggestionTransactions } from '../workspace/suggestions/transactions';
 import { createWorkspaceAssistantHost } from '@tano.page/workbench/stores/ports/workspace-assistant-port';
 import { createWorkspaceDataTableHost } from '@tano.page/workbench/stores/ports/workspace-data-table-port';
@@ -40,7 +41,14 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const helpEdits = createHelpEditQueue();
   onScopeDispose(helpEdits.dispose);
   const runtime = useWorkbenchRuntime();
-  const { adapter, mobile } = runtime;
+  const { mobile, native } = runtime;
+  const adapter =
+    native && !mobile && runtime.adapter instanceof NativeAdapter
+      ? new UnifiedSpaceAdapter()
+      : runtime.adapter;
+  if (adapter !== runtime.adapter) {
+    runtime.adapter = adapter;
+  }
   const isDemo = adapter.mode === 'demo';
   const isWeb = adapter.mode === 'web';
   const remembersStartupWorkspace = !isDemo && !isWeb;

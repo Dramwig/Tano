@@ -67,6 +67,8 @@ export const plansContribution: FactoryContributionDefinition = {
     const plans = () => { check(); return usePlanStore(pinia); };
     const planSync = () => { check(); return usePlanSyncStore(pinia); };
     const planSettings = createPlanSettingsContributions();
+    const planAvailable = () =>
+      store.workspace?.id === 'tano-personal-space' || store.workspaceSettings.showPlan;
     return {
       ...planSettings,
       views: [{
@@ -94,7 +96,7 @@ export const plansContribution: FactoryContributionDefinition = {
         get label() { return t('计划'); },
         workspaceIcon: CalendarDays,
         get available() {
-          return store.workspace?.id === 'tano-personal-space' || store.workspaceSettings.showPlan;
+          return planAvailable();
         },
       }],
       regions: [
@@ -148,7 +150,7 @@ export const plansContribution: FactoryContributionDefinition = {
           id: 'workbench.plan',
           category: t('工作区'),
           label: t('打开计划'),
-          available: !isAuxiliaryWindow && store.workspaceSettings.showPlan,
+          available: !isAuxiliaryWindow && planAvailable(),
           run: () => { check(); sidebar.value = true; selectModule('plan'); },
         }),
       }, {
@@ -157,7 +159,7 @@ export const plansContribution: FactoryContributionDefinition = {
           id: 'workbench.calendar',
           category: t('工作区'),
           label: t('打开日历'),
-          available: store.workspaceSettings.showPlan,
+          available: planAvailable(),
           run: () => { check(); return openCalendar(); },
         }),
       }],

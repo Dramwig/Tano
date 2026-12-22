@@ -2,7 +2,7 @@ import { watchEffect } from 'vue';
 import { createPinia } from 'pinia';
 import { initializeLocaleSync, initializeUiLocale, t, uiLocale } from '@tano.page/workbench/i18n';
 import { configureWorkbench, createLocalExtensions } from '@tano.page/workbench/runtime';
-import { NativeAdapter, native } from '@tano.page/workspace/adapter';
+import { NativeAdapter, UnifiedSpaceAdapter, native } from '@tano.page/workspace/adapter';
 import { markdownDemoLocaleFromPath } from '@tano.page/workspace/markdown-demo-routes';
 import { initializePlatform, mobile } from '@tano.page/workbench/platform';
 import '@tano.page/workbench/styles.css';
@@ -41,7 +41,7 @@ export async function start(signal?: AbortSignal) {
       ? import('@tano.page/workbench/desktop-window')
       : null,
     device ? device.storage : native
-      ? { adapter: new NativeAdapter() }
+      ? { adapter: mobile ? new NativeAdapter() : new UnifiedSpaceAdapter() }
       : import('@tano.page/workspace/markdown-demo').then(({ createMarkdownDemo }) =>
         createMarkdownDemo(markdownDemoLocaleFromPath(window.location.pathname) ?? 'zh-cn')),
   ]);

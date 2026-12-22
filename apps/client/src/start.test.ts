@@ -52,7 +52,7 @@ vi.mock('../../../packages/workbench/src/kernel-host/factory/modules', () => ({
 vi.mock('@tano.page/workspace/stores/workspace', () => ({
   useWorkspaceStore: () => ({ workspace: null, documents: [] }),
 }));
-vi.mock('@tano.page/workspace/adapter', () => ({ native: true, NativeAdapter: class {} }));
+vi.mock('@tano.page/workspace/adapter', () => ({ native: true, NativeAdapter: class {}, UnifiedSpaceAdapter: class {} }));
 vi.mock('@tano.page/workbench/platform', () => ({ mobile: false, initializePlatform: app.platform }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: app.windowLabel }) }));
 vi.mock('@tano.page/workbench/styles.css', () => ({}));
