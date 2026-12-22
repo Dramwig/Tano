@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, ref, toRefs, watch } from 'vue';
-import { FolderPlus, SquarePen } from 'lucide-vue-next';
+import { FolderPlus, Plus, SquarePen } from 'lucide-vue-next';
 import { openExternalUrl } from '../../../../platform/native-bridge';
 import HelpLauncher from '../../../../help/components/HelpLauncher.vue';
 import { t } from '../../../../i18n/i18n';
@@ -72,6 +72,7 @@ const {
   repositoryActionItems,
   createNewDocument,
   createNewEntry,
+  createNewWorkspace,
   noteCount,
   extensions,
   extensionActions,
@@ -299,6 +300,57 @@ function selectUnifiedView(id: string) {
         :active="sidebar && !workspaceMenu && !modal && !settingsPanel"
         @open="closeButtonVisibilityMenus"
       />
+      <div
+        v-if="hasMountedSpaceTree && activeSidebarView === 'repository'"
+        class="sidebar-view-header-actions"
+      >
+        <button
+          v-ui-node="{
+            id: 'sidebar:btn:new-document',
+            parent: 'sidebar:files',
+            kind: 'item',
+            commandId: 'workbench.new',
+            label: t('新建文档'),
+          }"
+          type="button"
+          class="icon-button"
+          :aria-label="t('新建文档')"
+          :data-tooltip="t('新建文档')"
+          :data-tooltip-shortcut="shortcuts.newDocument"
+          :disabled="!workspace || workspace.readOnly || busy"
+          @click="createNewDocument"
+        >
+          <SquarePen :size="14" :stroke-width="1.6" />
+        </button>
+        <button
+          v-ui-node="{
+            id: 'sidebar:btn:new-folder',
+            parent: 'sidebar:files',
+            kind: 'item',
+            commandId: 'workbench.folder',
+            label: t('新建文件夹'),
+          }"
+          type="button"
+          class="icon-button"
+          :aria-label="t('新建文件夹')"
+          :data-tooltip="t('新建文件夹')"
+          :disabled="!workspace || workspace.readOnly || busy"
+          @click="createNewEntry('folder')"
+        >
+          <FolderPlus :size="14" :stroke-width="1.6" />
+        </button>
+        <button
+          v-if="!store.isDemo"
+          type="button"
+          class="icon-button"
+          :aria-label="mobile ? t('新建手机空间') : t('绑定本地文件夹')"
+          :data-tooltip="mobile ? t('新建空间') : t('绑定本地文件夹')"
+          :disabled="busy"
+          @click="mobile ? createNewWorkspace() : store.openWorkspace()"
+        >
+          <Plus :size="14" :stroke-width="1.8" />
+        </button>
+      </div>
       <template v-if="hasMountedSpaceTree">
         <template v-for="view in extensionViews" :key="`unified-ext-${view.id}`">
           <button

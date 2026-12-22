@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { inject, toRefs } from 'vue';
+import { computed, inject, toRefs } from 'vue';
+import { getActivePinia } from 'pinia';
 import {
   ArrowDownToLine,
   ChevronDown,
@@ -8,6 +9,7 @@ import {
   FolderOpen,
   GitBranch,
   Search,
+  Server,
   Settings2,
   Store,
   Trash2,
@@ -49,6 +51,12 @@ const { workspaceDropdownContextMenu } = toRefs(treeMenus);
 const { commandPaletteOpened, recyclePanel } = toRefs(modals);
 const contributions = useWorkbenchContributions();
 const syncArbitrator = useWorkspaceSyncArbitrator();
+const ssh = computed(
+  () =>
+    (getActivePinia() as { _s?: Map<string, unknown> } | undefined)?._s?.get('ssh') as
+      | { available?: boolean; openConnectModal?: () => void }
+      | undefined,
+);
 </script>
 
 <template>
@@ -80,6 +88,29 @@ const syncArbitrator = useWorkspaceSyncArbitrator();
       :aria-label="t('空间与设置')"
       @contextmenu.stop.prevent="workspaceDropdownContextMenu"
     >
+      <button
+        v-if="!store.isDemo && !mobile"
+        role="menuitem"
+        :disabled="busy"
+        @click="
+          workspaceMenu = false;
+          store.openWorkspace();
+        "
+      >
+        <FolderOpen :size="16" />{{ t('绑定本地文件夹…') }}
+      </button>
+      <button
+        v-if="!store.isDemo && !mobile && ssh?.available"
+        role="menuitem"
+        :disabled="busy"
+        @click="
+          workspaceMenu = false;
+          ssh?.openConnectModal?.();
+        "
+      >
+        <Server :size="16" />{{ t('连接 SSH 目录…') }}
+      </button>
+      <div v-if="!store.isDemo && !mobile" class="menu-divider" />
       <button
         role="menuitem"
         @click="

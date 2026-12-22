@@ -120,6 +120,25 @@ pub fn scan(root: &Path, id: &str, cache: &Path) -> Result<Workspace, String> {
     scan_inner(root, id, cache, true)
 }
 
+/// Read-only directory listing for mounted roots in the unified sidebar tree.
+/// Never acquires workspace locks, mutates `.tano/`, or switches active sessions.
+pub fn peek_entries(root: &Path) -> Result<Vec<Entry>, String> {
+    let mut entries = Vec::new();
+    let mut visited = 0;
+    walk(
+        root,
+        root,
+        &mut entries,
+        MAX_WORKSPACE_ENTRIES,
+        &mut visited,
+    )?;
+    entries.retain(|entry| entry.path != ".tano" && !entry.path.starts_with(".tano/"));
+    for entry in &mut entries {
+        entry.id = format!("peek:{}", entry.path);
+    }
+    Ok(entries)
+}
+
 #[cfg(test)]
 pub(crate) fn scan_without_content_cache(
     root: &Path,

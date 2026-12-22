@@ -9,8 +9,7 @@ export interface MountedSpacePreferences {
   version: 1;
   order: string[];
   unmounted: string[];
-  collapsedActive: boolean;
-  focusedId: string | null;
+  expanded: string[];
 }
 
 export interface MountedRootItem {
@@ -31,8 +30,7 @@ export function defaultMountedSpacePreferences(): MountedSpacePreferences {
     version: 1,
     order: [],
     unmounted: [],
-    collapsedActive: false,
-    focusedId: null,
+    expanded: [],
   };
 }
 
@@ -45,10 +43,15 @@ export function loadMountedSpacePreferences(storage?: PreferenceStorage | null):
     if (!parsed || parsed.version !== 1) return defaultMountedSpacePreferences();
     return {
       version: 1,
-      order: Array.isArray(parsed.order) ? parsed.order.filter((item): item is string => typeof item === 'string' && item.length > 0) : [],
-      unmounted: Array.isArray(parsed.unmounted) ? parsed.unmounted.filter((item): item is string => typeof item === 'string' && item.length > 0) : [],
-      collapsedActive: Boolean(parsed.collapsedActive),
-      focusedId: typeof parsed.focusedId === 'string' && parsed.focusedId.length > 0 ? parsed.focusedId : null,
+      order: Array.isArray(parsed.order)
+        ? parsed.order.filter((item): item is string => typeof item === 'string' && item.length > 0)
+        : [],
+      unmounted: Array.isArray(parsed.unmounted)
+        ? parsed.unmounted.filter((item): item is string => typeof item === 'string' && item.length > 0)
+        : [],
+      expanded: Array.isArray(parsed.expanded)
+        ? parsed.expanded.filter((item): item is string => typeof item === 'string' && item.length > 0)
+        : [],
     };
   } catch {
     return defaultMountedSpacePreferences();
@@ -84,6 +87,31 @@ export function ensureRootMounted(
   };
 }
 
+export function expandRoot(
+  prefs: MountedSpacePreferences,
+  rootId: string,
+): MountedSpacePreferences {
+  if (!rootId || prefs.expanded.includes(rootId)) return prefs;
+  return {
+    ...prefs,
+    expanded: [...prefs.expanded, rootId],
+  };
+}
+
+export function toggleRootExpanded(
+  prefs: MountedSpacePreferences,
+  rootId: string,
+): MountedSpacePreferences {
+  if (!rootId) return prefs;
+  const expanded = prefs.expanded.includes(rootId)
+    ? prefs.expanded.filter((id) => id !== rootId)
+    : [...prefs.expanded, rootId];
+  return {
+    ...prefs,
+    expanded,
+  };
+}
+
 export function unmountRootFromSpace(
   prefs: MountedSpacePreferences,
   rootId: string,
@@ -93,12 +121,12 @@ export function unmountRootFromSpace(
     ? prefs.unmounted
     : [...prefs.unmounted, rootId];
   const order = prefs.order.filter((id) => id !== rootId);
-  const focusedId = prefs.focusedId === rootId ? null : prefs.focusedId;
+  const expanded = prefs.expanded.filter((id) => id !== rootId);
   return {
     ...prefs,
     order,
     unmounted,
-    focusedId,
+    expanded,
   };
 }
 
@@ -113,8 +141,8 @@ function resolveRootMode(
 }
 
 /**
- * Resolves the user's top-level mounted roots in stable visual order so clicking
- * another mounted folder expands it in place instead of reshuffling the tree.
+ * Resolves top-level mounted folders in stable visual order so expanding or
+ * opening files across folders never reshuffles the sidebar tree.
  */
 export function resolveMountedRoots(options: {
   workspace: Workspace | null;

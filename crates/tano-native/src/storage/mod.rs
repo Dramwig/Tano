@@ -38,7 +38,7 @@ pub use path_guard::{
     is_workspace_data_path, resolve, resolve_storage, MAX_DOCUMENT_PARENT_DEPTH,
 };
 pub(crate) use path_guard::{ignored_workspace_name, validate_relative_path};
-pub use scan::scan;
+pub use scan::{peek_entries, scan};
 #[cfg(test)]
 pub(crate) use scan::{scan_without_content_cache, take_scan_content_reads};
 

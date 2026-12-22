@@ -325,6 +325,44 @@ pub(crate) fn recent_workspaces(
 }
 
 #[tauri::command]
+pub(crate) async fn peek_workspace_entries(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
+    path: String,
+    app: tauri::AppHandle,
+) -> Result<Vec<storage::Entry>, String> {
+    #[cfg(desktop)]
+    let check = crate::activation::operation_guard(&webview, &invocation, "peek_workspace_entries");
+    #[cfg(mobile)]
+    let check = {
+        let _ = (webview, invocation);
+        || Ok(())
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        check()?;
+        let root = std::fs::canonicalize(&path)
+            .map_err(|e| format!("无法读取目录，请确认目录仍然存在：{e}"))?;
+        if !root.is_dir() {
+            return Err(NativeError::InvalidPath("请选择一个文件夹").into());
+        }
+        #[cfg(mobile)]
+        let root = mobile_storage::validate(&app_data(&app)?, &root)?;
+        let recent = session_storage::recent(&cache_path(&app)?)?;
+        let known = recent.iter().any(|entry| {
+            std::fs::canonicalize(&entry.path)
+                .map(|candidate| candidate == root)
+                .unwrap_or(false)
+        });
+        if !known {
+            return Err("只能预览已绑定的本地目录".into());
+        }
+        storage::peek_entries(&root)
+    })
+    .await
+    .map_err(|e| format!("读取目录失败：{e}"))?
+}
+
+#[tauri::command]
 pub(crate) async fn open_mobile_workspace(
     webview: tauri::Webview,
     invocation: tauri::ipc::Request<'_>,

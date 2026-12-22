@@ -5,9 +5,11 @@ import {
   MOUNTED_ROOTS_STORAGE_KEY,
   defaultMountedSpacePreferences,
   ensureRootMounted,
+  expandRoot,
   loadMountedSpacePreferences,
   resolveMountedRoots,
   saveMountedSpacePreferences,
+  toggleRootExpanded,
   unmountRootFromSpace,
 } from './mounted-roots';
 
@@ -46,13 +48,27 @@ describe('mounted-roots', () => {
     ]);
   });
 
+  it('supports expanding and collapsing multiple top-level folders independently', () => {
+    let prefs = defaultMountedSpacePreferences();
+    prefs = expandRoot(prefs, 'a');
+    prefs = expandRoot(prefs, 'b');
+    expect(prefs.expanded).toEqual(['a', 'b']);
+
+    prefs = toggleRootExpanded(prefs, 'a');
+    expect(prefs.expanded).toEqual(['b']);
+
+    prefs = toggleRootExpanded(prefs, 'c');
+    expect(prefs.expanded).toEqual(['b', 'c']);
+  });
+
   it('excludes unmounted folders without dropping active workspace and re-mounts on re-open', () => {
     const recent = [
       makeRecent('a', 'Alpha', '/docs/a', 200),
       makeRecent('b', 'Beta', '/docs/b', 100),
     ];
-    let prefs = { ...defaultMountedSpacePreferences(), order: ['a', 'b'] };
+    let prefs = { ...defaultMountedSpacePreferences(), order: ['a', 'b'], expanded: ['a', 'b'] };
     prefs = unmountRootFromSpace(prefs, 'b');
+    expect(prefs.expanded).toEqual(['a']);
 
     const afterUnmount = resolveMountedRoots({
       workspace: makeWorkspace('a', 'Alpha', '/docs/a'),
@@ -63,7 +79,6 @@ describe('mounted-roots', () => {
     });
     expect(afterUnmount.map((r) => r.id)).toEqual(['a']);
 
-    // Re-opening 'b' brings it back cleanly
     prefs = ensureRootMounted(prefs, 'b');
     const afterRemount = resolveMountedRoots({
       workspace: makeWorkspace('b', 'Beta', '/docs/b'),
@@ -76,23 +91,10 @@ describe('mounted-roots', () => {
     expect(afterRemount[1].active).toBe(true);
   });
 
-  it('clears focus when the focused root is unmounted', () => {
-    const prefs = {
-      ...defaultMountedSpacePreferences(),
-      order: ['a', 'b'],
-      focusedId: 'b',
-    };
-    const next = unmountRootFromSpace(prefs, 'b');
-    expect(next.focusedId).toBeNull();
-    expect(next.unmounted).toContain('b');
-  });
-
   it('classifies ssh, web, demo, and local mount modes accurately', () => {
     const roots = resolveMountedRoots({
       workspace: makeWorkspace('local-1', 'Local', '/docs/local'),
-      recent: [
-        makeRecent('ssh-1', 'Remote', 'ssh://dev@host/repo', 50),
-      ],
+      recent: [makeRecent('ssh-1', 'Remote', 'ssh://dev@host/repo', 50)],
       prefs: defaultMountedSpacePreferences(),
       isDemo: false,
       isWeb: false,
@@ -113,7 +115,7 @@ describe('mounted-roots', () => {
       ...defaultMountedSpacePreferences(),
       order: ['a', 'b'],
       unmounted: ['c'],
-      focusedId: 'a',
+      expanded: ['a', 'b'],
     };
     saveMountedSpacePreferences(saved, storage);
     expect(loadMountedSpacePreferences(storage)).toEqual(saved);
