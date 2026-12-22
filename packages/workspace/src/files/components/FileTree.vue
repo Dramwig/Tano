@@ -41,6 +41,7 @@ const props = withDefaults(
     canDrag?: (file: FileEntry) => boolean;
     renamingId?: string;
     renameEntry?: (file: FileEntry, name: string) => Promise<void>;
+    initialCollapsed?: readonly string[];
   }>(),
   {
     parent: '',
@@ -81,8 +82,23 @@ interface FileTreeIndexScope {
 }
 const treeIndexKey = Symbol.for('tano-file-tree-index');
 const parentIndex = props.depth > 0 ? inject<FileTreeIndexScope | undefined>(treeIndexKey, undefined) : undefined;
-const collapsed = parentIndex?.collapsed ?? ref(new Set<string>());
+const collapsed = parentIndex?.collapsed ?? ref(new Set<string>(props.initialCollapsed ?? []));
 const expanded = parentIndex?.expanded ?? ref(new Set<string>());
+const seededCollapsed = new Set<string>(props.initialCollapsed ?? []);
+if (!parentIndex) {
+  watch(
+    () => props.initialCollapsed,
+    (paths) => {
+      if (!paths?.length) return;
+      for (const path of paths) {
+        if (!seededCollapsed.has(path)) {
+          seededCollapsed.add(path);
+          collapsed.value.add(path);
+        }
+      }
+    },
+  );
+}
 const isCollapsed = (path: string) =>
   largeTree.value ? !expanded.value.has(path) : collapsed.value.has(path);
 const homes = parentIndex?.homes ?? computed(() => indexFolderHomes(props.entries, props.folderHomeFileName));

@@ -127,6 +127,7 @@ use error::NativeError;
 use std::sync::Arc;
 #[cfg(feature = "storage")]
 use std::{
+    collections::HashMap,
     path::{Path, PathBuf},
     sync::Mutex,
 };
@@ -167,12 +168,14 @@ pub struct AppState {
     pub(crate) session: Mutex<SessionSlot>,
 }
 
-// Even an empty slot has an identity. Every write replaces it under the same
-// mutex so pending SSH opens can detect close/reopen without holding a session.
+// Multi-mount session pool: every bound local or remote folder lives here
+// concurrently with its own watcher, lock, and `.tano/` boundary. `primary_id`
+// preserves backward compatibility for callers that omit `workspace_id`.
 #[cfg(feature = "storage")]
 #[derive(Default)]
 pub(crate) struct SessionSlot {
-    active: Option<ActiveSession>,
+    sessions: HashMap<String, ActiveSession>,
+    primary_id: Option<String>,
     #[cfg(all(desktop, feature = "ssh"))]
     incarnation: Arc<()>,
 }
@@ -180,23 +183,59 @@ pub(crate) struct SessionSlot {
 #[cfg(feature = "storage")]
 impl SessionSlot {
     pub(crate) fn as_ref(&self) -> Option<&ActiveSession> {
-        self.active.as_ref()
+        self.primary_id
+            .as_deref()
+            .and_then(|id| self.sessions.get(id))
+            .or_else(|| self.sessions.values().next())
     }
 
-    fn replace(&mut self, next: Option<ActiveSession>) -> Option<ActiveSession> {
+    pub(crate) fn get(&self, id: &str) -> Option<&ActiveSession> {
+        self.sessions.get(id)
+    }
+
+    pub(crate) fn find_local_by_root(&self, root: &Path) -> Option<&Session> {
+        self.sessions.values().find_map(|active| match active {
+            ActiveSession::Local(session) if session.root == root => Some(session),
+            _ => None,
+        })
+    }
+
+    pub(crate) fn mount(&mut self, next: ActiveSession) {
+        let id = next.id().to_string();
+        if self.primary_id.is_none() {
+            self.primary_id = Some(id.clone());
+        }
+        self.sessions.insert(id, next);
+    }
+
+    pub(crate) fn unmount(&mut self, id: &str) -> Option<ActiveSession> {
+        let removed = self.sessions.remove(id);
+        if self.primary_id.as_deref() == Some(id) {
+            self.primary_id = self.sessions.keys().next().cloned();
+        }
+        removed
+    }
+
+    pub(crate) fn take(&mut self) -> Option<ActiveSession> {
         #[cfg(all(desktop, feature = "ssh"))]
         {
             self.incarnation = Arc::new(());
         }
-        std::mem::replace(&mut self.active, next)
-    }
-
-    pub(crate) fn take(&mut self) -> Option<ActiveSession> {
-        self.replace(None)
+        let primary = self.primary_id.take();
+        let removed = primary.and_then(|id| self.sessions.remove(&id));
+        self.sessions.clear();
+        removed
     }
 
     pub(crate) fn install(&mut self, next: ActiveSession) {
-        drop(self.replace(Some(next)));
+        #[cfg(all(desktop, feature = "ssh"))]
+        {
+            self.incarnation = Arc::new(());
+        }
+        self.sessions.clear();
+        let id = next.id().to_string();
+        self.primary_id = Some(id.clone());
+        self.sessions.insert(id, next);
     }
 }
 
@@ -210,27 +249,59 @@ pub(crate) fn remote_session(state: &AppState) -> Option<Arc<ssh::session::Remot
 }
 
 #[cfg(all(desktop, feature = "ssh"))]
+pub(crate) fn remote_target_session(
+    workspace_id: Option<&str>,
+    state: &AppState,
+) -> Result<Option<Arc<ssh::session::RemoteSession>>, String> {
+    if let Some(id) = workspace_id {
+        return remote_workspace_session(id, state);
+    }
+    Ok(remote_session(state))
+}
+
+#[cfg(all(desktop, feature = "ssh"))]
 pub(crate) fn remote_workspace_session(
     workspace_id: &str,
     state: &AppState,
 ) -> Result<Option<Arc<ssh::session::RemoteSession>>, String> {
     let guard = state.session.lock().map_err(|e| e.to_string())?;
-    match guard.as_ref() {
+    match guard.get(workspace_id) {
         Some(ActiveSession::Remote(remote)) => {
             (remote.check)()?;
-            if remote.id != workspace_id {
+            Ok(Some(remote.clone()))
+        }
+        Some(ActiveSession::Local(_)) => Ok(None),
+        None => {
+            if let Some(ActiveSession::Remote(_)) = guard.as_ref() {
                 return Err(
                     NativeError::WorkspaceSwitched("所属工作空间已切换，操作已取消").into(),
                 );
             }
-            Ok(Some(remote.clone()))
+            Ok(None)
         }
-        _ => Ok(None),
     }
 }
 
 #[cfg(feature = "storage")]
+fn validate_local_session(session: &Session) -> Result<(), String> {
+    if !session.root_key.is_empty() && storage::native_key(&session.root) != session.root_key {
+        return Err(NativeError::WorkspaceSwitched("工作区根目录已替换，请重新打开工作区").into());
+    }
+    identity_manifest::require(&session.root, &session.id)
+}
+
+#[cfg(feature = "storage")]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn with_session<T>(
+    state: State<AppState>,
+    f: impl FnOnce(&Session) -> Result<T, String>,
+) -> Result<T, String> {
+    with_target_session(None, state, f)
+}
+
+#[cfg(feature = "storage")]
+pub(crate) fn with_target_session<T>(
+    workspace_id: Option<&str>,
     state: State<AppState>,
     f: impl FnOnce(&Session) -> Result<T, String>,
 ) -> Result<T, String> {
@@ -238,7 +309,12 @@ pub(crate) fn with_session<T>(
     // a workspace holds it during scanning; a synchronous IPC/asset callback
     // waiting here would stall the WebView and all window events.
     let guard = state.session.lock().map_err(|e| e.to_string())?;
-    let active = guard.as_ref().ok_or(NativeError::WorkspaceNotOpen)?;
+    let active = match workspace_id {
+        Some(id) => guard
+            .get(id)
+            .ok_or_else(|| NativeError::WorkspaceSwitched("所属工作空间已切换，操作已取消"))?,
+        None => guard.as_ref().ok_or(NativeError::WorkspaceNotOpen)?,
+    };
     let session = match active {
         ActiveSession::Local(s) => s,
         #[cfg(all(desktop, feature = "ssh"))]
@@ -246,10 +322,7 @@ pub(crate) fn with_session<T>(
             return Err("当前打开的是 SSH 远程工作区，此操作仅支持本地工作区".into());
         }
     };
-    if !session.root_key.is_empty() && storage::native_key(&session.root) != session.root_key {
-        return Err(NativeError::WorkspaceSwitched("工作区根目录已替换，请重新打开工作区").into());
-    }
-    identity_manifest::require(&session.root, &session.id)?;
+    validate_local_session(session)?;
     f(session)
 }
 
@@ -276,12 +349,7 @@ pub fn with_workspace_session<T>(
     state: State<AppState>,
     f: impl FnOnce(&Session) -> Result<T, String>,
 ) -> Result<T, String> {
-    with_session(state, |session| {
-        if session.id != workspace_id {
-            return Err(NativeError::WorkspaceSwitched("所属工作空间已切换，操作已取消").into());
-        }
-        f(session)
-    })
+    with_target_session(Some(workspace_id), state, f)
 }
 
 #[cfg(feature = "storage")]
@@ -577,8 +645,22 @@ fn configure_host(
                 responder.respond(denied());
                 return;
             }
+            let requested_ws_id = request
+                .uri()
+                .path()
+                .trim_start_matches('/')
+                .split('/')
+                .next()
+                .filter(|segment| !segment.is_empty())
+                .map(|segment| segment.to_string());
             #[cfg(all(desktop, feature = "ssh"))]
-            let remote_opt = remote_session(&app.state::<AppState>());
+            let remote_opt = {
+                let state = app.state::<AppState>();
+                match requested_ws_id.as_deref() {
+                    Some(id) => remote_workspace_session(id, &state).ok().flatten(),
+                    None => remote_session(&state),
+                }
+            };
             #[cfg(all(desktop, feature = "ssh"))]
             if let Some(remote) = remote_opt {
                 tauri::async_runtime::spawn(async move {
@@ -597,15 +679,21 @@ fn configure_host(
             tauri::async_runtime::spawn_blocking(move || {
                 let state = app.state::<AppState>();
                 let response = match state.session.lock() {
-                    Ok(guard) => match guard.as_ref() {
-                        Some(ActiveSession::Local(session)) => {
-                            assets::respond(&session.root, &session.id, &request)
+                    Ok(guard) => {
+                        let target = requested_ws_id
+                            .as_deref()
+                            .and_then(|id| guard.get(id))
+                            .or_else(|| guard.as_ref());
+                        match target {
+                            Some(ActiveSession::Local(session)) => {
+                                assets::respond(&session.root, &session.id, &request)
+                            }
+                            _ => tauri::http::Response::builder()
+                                .status(404)
+                                .body(b"No workspace".to_vec())
+                                .expect("static response"),
                         }
-                        _ => tauri::http::Response::builder()
-                            .status(404)
-                            .body(b"No workspace".to_vec())
-                            .expect("static response"),
-                    },
+                    }
                     _ => tauri::http::Response::builder()
                         .status(404)
                         .body(b"No workspace".to_vec())

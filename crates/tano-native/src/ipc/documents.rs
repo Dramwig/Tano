@@ -1,6 +1,6 @@
 use crate::{
-    assistant_files, cache_path, error::NativeError, identity_manifest, storage, with_session,
-    with_workspace_mutating_session, with_workspace_session, AppState,
+    assistant_files, cache_path, error::NativeError, identity_manifest, storage,
+    with_target_session, with_workspace_mutating_session, with_workspace_session, AppState,
 };
 use std::{collections::HashMap, path::Path};
 use tauri::{Manager, State};
@@ -33,10 +33,13 @@ impl BatchReadItem {
 #[tauri::command]
 pub(crate) async fn read_document<R: tauri::Runtime>(
     path: String,
+    workspace_id: Option<String>,
     app: tauri::AppHandle<R>,
 ) -> Result<storage::Snapshot, String> {
     #[cfg(all(desktop, feature = "ssh"))]
-    if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
+    if let Some(remote) =
+        crate::remote_target_session(workspace_id.as_deref(), &app.state::<AppState>())?
+    {
         return crate::ssh::storage::remote_read_document(
             remote.transport.as_ref(),
             &remote.remote_root,
@@ -46,7 +49,7 @@ pub(crate) async fn read_document<R: tauri::Runtime>(
         .await;
     }
     tauri::async_runtime::spawn_blocking(move || {
-        with_session(app.state::<AppState>(), |s| {
+        with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
             let target = storage::resolve_storage(&s.root, &path, true)?;
             if !storage::is_workspace_data_path(&path)
                 && storage::is_editable_code_path(Path::new(&path))
@@ -64,13 +67,16 @@ pub(crate) async fn read_document<R: tauri::Runtime>(
 #[tauri::command]
 pub(crate) async fn read_documents_batch(
     paths: Vec<String>,
+    workspace_id: Option<String>,
     app: tauri::AppHandle,
 ) -> Result<HashMap<String, BatchReadItem>, String> {
     if paths.is_empty() {
         return Ok(HashMap::new());
     }
     #[cfg(all(desktop, feature = "ssh"))]
-    if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
+    if let Some(remote) =
+        crate::remote_target_session(workspace_id.as_deref(), &app.state::<AppState>())?
+    {
         let mut result = HashMap::with_capacity(paths.len());
         for path in paths {
             let item = crate::ssh::storage::remote_read_document(
@@ -85,9 +91,10 @@ pub(crate) async fn read_documents_batch(
         return Ok(result);
     }
     tauri::async_runtime::spawn_blocking(move || {
-        let (root, workspace_id) = with_session(app.state::<AppState>(), |s| {
-            Ok((s.root.clone(), s.id.clone()))
-        })?;
+        let (root, workspace_id) =
+            with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
+                Ok((s.root.clone(), s.id.clone()))
+            })?;
         let cache = cache_path(&app)?;
         let results = storage::object_cache::read_batch_cached(
             &root,
@@ -119,10 +126,13 @@ pub(crate) async fn write_document<R: tauri::Runtime>(
     path: String,
     content: String,
     expected_hash: String,
+    workspace_id: Option<String>,
     app: tauri::AppHandle<R>,
 ) -> Result<storage::WriteResult, String> {
     #[cfg(all(desktop, feature = "ssh"))]
-    if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
+    if let Some(remote) =
+        crate::remote_target_session(workspace_id.as_deref(), &app.state::<AppState>())?
+    {
         return crate::ssh::storage::remote_write_document(
             remote.transport.as_ref(),
             &remote.remote_root,
@@ -134,7 +144,7 @@ pub(crate) async fn write_document<R: tauri::Runtime>(
         .await;
     }
     tauri::async_runtime::spawn_blocking(move || {
-        with_session(app.state::<AppState>(), |s| {
+        with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
             let target = storage::resolve_storage(&s.root, &path, false)?;
             if !storage::is_workspace_data_path(&path)
                 && storage::is_editable_code_path(Path::new(&path))
@@ -153,10 +163,13 @@ pub(crate) async fn write_document<R: tauri::Runtime>(
 pub(crate) async fn create_agent_record(
     path: String,
     content: String,
+    workspace_id: Option<String>,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
     #[cfg(all(desktop, feature = "ssh"))]
-    if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
+    if let Some(remote) =
+        crate::remote_target_session(workspace_id.as_deref(), &app.state::<AppState>())?
+    {
         let cache = cache_path(&app)?;
         return crate::ssh::storage::remote_create_agent_record(
             remote.transport.as_ref(),
@@ -181,7 +194,7 @@ pub(crate) async fn create_agent_record(
         {
             return Err(NativeError::InvalidPath("对象路径无效").into());
         }
-        with_session(app.state::<AppState>(), |s| {
+        with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
             let target = storage::ensure_file_parent(&s.root, &path)?;
             if target.exists() {
                 return Err(NativeError::AlreadyExists("对象路径已存在").into());
@@ -199,9 +212,12 @@ pub(crate) async fn create_agent_record(
 pub(crate) async fn reserve_reference_id(
     app: tauri::AppHandle,
     occupied: Vec<String>,
+    workspace_id: Option<String>,
 ) -> Result<String, String> {
     #[cfg(all(desktop, feature = "ssh"))]
-    if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
+    if let Some(remote) =
+        crate::remote_target_session(workspace_id.as_deref(), &app.state::<AppState>())?
+    {
         let cache = cache_path(&app)?;
         return crate::ssh::storage::remote_reserve_reference_id(
             remote.transport.as_ref(),
@@ -213,7 +229,7 @@ pub(crate) async fn reserve_reference_id(
         .await;
     }
     tauri::async_runtime::spawn_blocking(move || {
-        with_session(app.state::<AppState>(), |s| {
+        with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
             identity_manifest::reserve(&s.root, &s.id, &cache_path(&app)?, &occupied)
         })
     })
@@ -263,11 +279,14 @@ pub(crate) async fn create_document(
     path: String,
     content: String,
     create_parents: Option<bool>,
+    workspace_id: Option<String>,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
     let create_parents = create_parents.unwrap_or(false);
     #[cfg(all(desktop, feature = "ssh"))]
-    if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
+    if let Some(remote) =
+        crate::remote_target_session(workspace_id.as_deref(), &app.state::<AppState>())?
+    {
         return crate::ssh::storage::remote_create_document(
             remote.transport.as_ref(),
             &remote.remote_root,
@@ -279,7 +298,7 @@ pub(crate) async fn create_document(
         .await;
     }
     tauri::async_runtime::spawn_blocking(move || {
-        with_session(app.state::<AppState>(), |s| {
+        with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
             let cache = cache_path(&app)?;
             create_local_document(&s.root, &s.id, &cache, &path, &content, create_parents)
         })
@@ -291,10 +310,13 @@ pub(crate) async fn create_document(
 #[tauri::command]
 pub(crate) async fn create_folder<R: tauri::Runtime>(
     path: String,
+    workspace_id: Option<String>,
     app: tauri::AppHandle<R>,
 ) -> Result<(), String> {
     #[cfg(all(desktop, feature = "ssh"))]
-    if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
+    if let Some(remote) =
+        crate::remote_target_session(workspace_id.as_deref(), &app.state::<AppState>())?
+    {
         return crate::ssh::storage::remote_create_folder(
             remote.transport.as_ref(),
             &remote.remote_root,
@@ -304,7 +326,7 @@ pub(crate) async fn create_folder<R: tauri::Runtime>(
         .await;
     }
     tauri::async_runtime::spawn_blocking(move || {
-        with_session(app.state::<AppState>(), |s| {
+        with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
             std::fs::create_dir(storage::resolve(&s.root, &path, false)?).map_err(|e| e.to_string())
         })
     })
@@ -316,10 +338,13 @@ pub(crate) async fn create_folder<R: tauri::Runtime>(
 pub(crate) async fn rename_document(
     from: String,
     to: String,
+    workspace_id: Option<String>,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
     #[cfg(all(desktop, feature = "ssh"))]
-    if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
+    if let Some(remote) =
+        crate::remote_target_session(workspace_id.as_deref(), &app.state::<AppState>())?
+    {
         let cache = cache_path(&app)?;
         return crate::ssh::storage::remote_move_entry(
             remote.transport.as_ref(),
@@ -332,7 +357,7 @@ pub(crate) async fn rename_document(
         .await;
     }
     tauri::async_runtime::spawn_blocking(move || {
-        with_session(app.state::<AppState>(), |s| {
+        with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
             storage::rename(&s.root, &s.id, &from, &to, &cache_path(&app)?)
         })
     })
@@ -358,10 +383,7 @@ pub(crate) async fn remove_empty_folder(
         .await;
     }
     tauri::async_runtime::spawn_blocking(move || {
-        with_session(app.state::<AppState>(), |s| {
-            if s.id != workspace_id {
-                return Err(NativeError::WorkspaceSwitched("工作区已切换").into());
-            }
+        with_workspace_session(&workspace_id, app.state::<AppState>(), |s| {
             storage::remove_empty_folder(&s.root, &s.id, &path)
         })
     })
@@ -373,10 +395,13 @@ pub(crate) async fn remove_empty_folder(
 pub(crate) async fn move_entry(
     from: String,
     to: String,
+    workspace_id: Option<String>,
     app: tauri::AppHandle,
 ) -> Result<(), String> {
     #[cfg(all(desktop, feature = "ssh"))]
-    if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
+    if let Some(remote) =
+        crate::remote_target_session(workspace_id.as_deref(), &app.state::<AppState>())?
+    {
         let cache = cache_path(&app)?;
         return crate::ssh::storage::remote_move_entry(
             remote.transport.as_ref(),
@@ -389,7 +414,7 @@ pub(crate) async fn move_entry(
         .await;
     }
     tauri::async_runtime::spawn_blocking(move || {
-        with_session(app.state::<AppState>(), |s| {
+        with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
             storage::move_entry(&s.root, &s.id, &from, &to, &cache_path(&app)?)
         })
     })
@@ -398,9 +423,15 @@ pub(crate) async fn move_entry(
 }
 
 #[tauri::command]
-pub(crate) async fn remove_document(path: String, app: tauri::AppHandle) -> Result<(), String> {
+pub(crate) async fn remove_document(
+    path: String,
+    workspace_id: Option<String>,
+    app: tauri::AppHandle,
+) -> Result<(), String> {
     #[cfg(all(desktop, feature = "ssh"))]
-    if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
+    if let Some(remote) =
+        crate::remote_target_session(workspace_id.as_deref(), &app.state::<AppState>())?
+    {
         let res = crate::ssh::storage::remote_remove_entry(
             remote.transport.as_ref(),
             &remote.remote_root,
@@ -415,7 +446,7 @@ pub(crate) async fn remove_document(path: String, app: tauri::AppHandle) -> Resu
         return res;
     }
     tauri::async_runtime::spawn_blocking(move || {
-        with_session(app.state::<AppState>(), |s| {
+        with_target_session(workspace_id.as_deref(), app.state::<AppState>(), |s| {
             let target = storage::resolve_storage(&s.root, &path, true)?;
             #[cfg(mobile)]
             if !target.is_file() {
@@ -467,7 +498,7 @@ pub(crate) async fn change_assistant_file(
         .await;
     }
     tauri::async_runtime::spawn_blocking(move || {
-        with_session(app.state::<AppState>(), |s| {
+        with_workspace_session(&request.workspace_id, app.state::<AppState>(), |s| {
             assistant_files::change(&s.root, &s.id, &cache_path(&app)?, &request, |target| {
                 #[cfg(desktop)]
                 {
@@ -507,7 +538,7 @@ pub(crate) async fn delete_workspace_object(
         .await;
     }
     tauri::async_runtime::spawn_blocking(move || {
-        with_session(app.state::<AppState>(), |s| {
+        with_workspace_session(&request.workspace_id, app.state::<AppState>(), |s| {
             assistant_files::delete_object(&s.root, &s.id, &cache_path(&app)?, &request, |target| {
                 #[cfg(desktop)]
                 {
@@ -526,22 +557,25 @@ pub(crate) async fn delete_workspace_object(
 }
 
 #[tauri::command(async)]
-pub(crate) fn reveal_workspace(state: State<AppState>) -> Result<(), String> {
+pub(crate) fn reveal_workspace(
+    workspace_id: Option<String>,
+    state: State<AppState>,
+) -> Result<(), String> {
     #[cfg(mobile)]
     {
-        let _ = state;
+        let _ = (workspace_id, state);
         return Err(NativeError::PlatformUnavailable("手机空间保存在应用沙箱中").into());
     }
     #[cfg(desktop)]
     {
         #[cfg(feature = "ssh")]
-        if crate::remote_session(&state).is_some() {
+        if crate::remote_target_session(workspace_id.as_deref(), &state)?.is_some() {
             return Err(NativeError::PlatformUnavailable(
                 "SSH 远程工作区位于远端服务器，请使用「打开远端终端」访问目录",
             )
             .into());
         }
-        with_session(state, |s| {
+        with_target_session(workspace_id.as_deref(), state, |s| {
             #[cfg(windows)]
             let command = "explorer";
             #[cfg(target_os = "macos")]

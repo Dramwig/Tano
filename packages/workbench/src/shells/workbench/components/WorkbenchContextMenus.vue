@@ -207,6 +207,7 @@ const {
             <Table2 :size="15" />{{ t('在此新建数据表') }}
           </button>
           <button
+            v-if="!fileContextMenu.file.id.startsWith('mount:')"
             role="menuitem"
             :disabled="
               fileMutationDisabled(fileContextMenu.file) ||
@@ -417,13 +418,15 @@ const {
             @click="fileContextAction('delete')"
           >
             <Trash2 :size="15" />{{
-              store.isDemo
-                ? t('删除')
-                : store.isWeb
-                  ? fileContextMenu.file.kind === 'directory'
-                    ? t('删除在线文件夹')
-                    : t('删除在线文档')
-                  : t('移入回收站')
+              fileContextMenu.file.id.startsWith('mount:')
+                ? t('从空间移除（不删文件）')
+                : store.isDemo
+                  ? t('删除')
+                  : store.isWeb
+                    ? fileContextMenu.file.kind === 'directory'
+                      ? t('删除在线文件夹')
+                      : t('删除在线文档')
+                    : t('移入回收站')
             }}
             <kbd class="menu-shortcut" aria-hidden="true"
               ><ShortcutHint :label="shortcutHint('deleteFile')"

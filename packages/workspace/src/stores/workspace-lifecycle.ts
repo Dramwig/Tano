@@ -130,12 +130,13 @@ export function createWorkspaceLifecycle(deps: WorkspaceLifecycleDeps) {
     } else if (adapter.recent && (await refreshWorkspaces())) {
       const savedId = readStartupWorkspace();
       const candidates = recent.value;
+      const latest = candidates.reduce<RecentWorkspace | undefined>(
+        (acc, item) => (!acc || item.openedAt > acc.openedAt ? item : acc),
+        undefined,
+      );
       const previous =
-        savedId === undefined
-          ? candidates.reduce<RecentWorkspace | undefined>(
-              (latest, item) => (!latest || item.openedAt > latest.openedAt ? item : latest),
-              undefined,
-            )
+        savedId === undefined || savedId === 'tano-personal-space'
+          ? latest
           : candidates.find((item) => item.id === savedId);
       if (previous) await openWorkspace(previous.path);
       else if (savedId) rememberStartupWorkspace(null);

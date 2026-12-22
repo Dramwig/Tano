@@ -152,6 +152,7 @@ const viewStatusComponent = computed(() => contributions.get('viewStatusItems', 
       :workspace-name="workspace?.name ?? 'Tano'"
       :workspace-icon="store.workspaceSettings.icon"
       :workspace-mode="workspace?.remote?.kind === 'ssh' ? 'ssh' : store.isDemo ? 'demo' : store.isWeb ? 'web' : 'local'"
+      :hide-workspace="workspace?.id === 'tano-personal-space'"
       :entries="workspace?.files ?? []"
       :folder-home-file-name="store.workspaceSettings.folderHomeFileName"
       :document-icons="treeDocumentIcons"

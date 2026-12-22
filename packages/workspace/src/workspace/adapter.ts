@@ -35,6 +35,14 @@ import {
 } from '@tano.page/protocol';
 import { workspaceInvoke as invoke } from './distro/native';
 export { workspaceInvoke } from './distro/native';
+export {
+  UnifiedSpaceAdapter,
+  PERSONAL_SPACE_ID,
+  getActiveUnifiedSpace,
+  resolveUnifiedMountPath,
+  isMountRootEntryId,
+  mountIdFromEntryId,
+} from './mounts/unified-space-adapter';
 import { demoFiles } from './demo/demo';
 import { isAssistantFile, validAssistantDestination } from '@tano.page/protocol/assistant-files';
 

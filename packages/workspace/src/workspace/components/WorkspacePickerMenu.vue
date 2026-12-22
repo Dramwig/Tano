@@ -26,6 +26,7 @@ import {
   workbenchShellKey,
   workbenchTreeMenusKey,
 } from '@tano.page/workbench/shell/workbench-context';
+import { PERSONAL_SPACE_ID, getActiveUnifiedSpace } from '../mounts';
 
 const shell = inject(workbenchShellKey);
 const prefs = inject(workbenchPrefsKey);
@@ -57,6 +58,16 @@ const ssh = computed(
       | { available?: boolean; openConnectModal?: () => void }
       | undefined,
 );
+async function addLocalFolder() {
+  workspaceMenu.value = false;
+  const unified = getActiveUnifiedSpace();
+  if (unified && workspace.value?.id === PERSONAL_SPACE_ID) {
+    const mounted = await unified.mountFolder();
+    if (mounted) await store.value.refresh();
+    return;
+  }
+  await store.value.openWorkspace();
+}
 </script>
 
 <template>
@@ -92,10 +103,7 @@ const ssh = computed(
         v-if="!store.isDemo && !mobile"
         role="menuitem"
         :disabled="busy"
-        @click="
-          workspaceMenu = false;
-          store.openWorkspace();
-        "
+        @click="addLocalFolder"
       >
         <FolderOpen :size="16" />{{ t('绑定本地文件夹…') }}
       </button>

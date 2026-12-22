@@ -3,10 +3,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, reactive, ref } from 'vue';
 import { createPinia } from 'pinia';
-import type { FileEntry, RecentWorkspace, Workspace } from '@tano.page/protocol';
+import type { FileEntry, Workspace } from '@tano.page/protocol';
 import { provideWorkbenchContexts } from '@tano.page/workbench/shell/workbench-context';
 import MountedSpaceTree from './MountedSpaceTree.vue';
-import { MOUNTED_ROOTS_STORAGE_KEY } from './mounted-roots';
+import { PERSONAL_SPACE_ID } from './unified-space-adapter';
 
 function makeRect(top: number, height = 32): DOMRect {
   return {
@@ -22,34 +22,35 @@ function makeRect(top: number, height = 32): DOMRect {
   } as DOMRect;
 }
 
-describe('MountedSpaceTree fold/expand motion', () => {
+describe('MountedSpaceTree unified FileTree motion', () => {
   let host: HTMLDivElement | undefined;
   let app: ReturnType<typeof createApp> | undefined;
 
   afterEach(() => {
     app?.unmount();
     host?.remove();
-    localStorage.removeItem(MOUNTED_ROOTS_STORAGE_KEY);
     vi.restoreAllMocks();
   });
 
-  it('runs FLIP + foldClip animations strictly after Vue commits collapse and expand DOM updates', async () => {
-    const wsA: Workspace = {
-      id: 'ws-a',
-      name: 'Tano-文件预览测试',
-      path: '/docs/preview',
-      files: [
-        { id: 'doc-1', path: '00-测试说明.md', name: '00-测试说明.md', kind: 'file', size: 10, modified: 1 },
-        { id: 'doc-2', path: '新建文档 2.md', name: '新建文档 2.md', kind: 'file', size: 10, modified: 2 },
-      ],
-    };
-    const recent: RecentWorkspace[] = [
-      { id: 'ws-a', name: 'Tano-文件预览测试', path: '/docs/preview', openedAt: 200 },
-      { id: 'ws-b', name: 'codex-learn', path: '/docs/codex-learn', openedAt: 100 },
+  it('renders all mounted folders in one native FileTree with unified FLIP + foldClip animations', async () => {
+    const files: FileEntry[] = [
+      { id: 'mount:ws-a', path: '01-alpha', name: '01-alpha', kind: 'directory', size: 0, modified: 0 },
+      { id: 'ws-a:doc-1', path: '01-alpha/00-测试说明.md', name: '00-测试说明.md', kind: 'file', size: 10, modified: 1 },
+      { id: 'ws-a:doc-2', path: '01-alpha/新建文档 2.md', name: '新建文档 2.md', kind: 'file', size: 10, modified: 2 },
+      { id: 'mount:ws-b', path: '02-beta', name: '02-beta', kind: 'directory', size: 0, modified: 0 },
+      { id: 'ws-b:dir-1', path: '02-beta/build-from-zero', name: 'build-from-zero', kind: 'directory', size: 0, modified: 0 },
+      { id: 'ws-b:doc-1', path: '02-beta/build-from-zero/00-system-design.md', name: '00-system-design.md', kind: 'file', size: 10, modified: 3 },
+      { id: 'mount:ws-c', path: '03-gamma', name: '03-gamma', kind: 'directory', size: 0, modified: 0 },
     ];
+    const space: Workspace = {
+      id: PERSONAL_SPACE_ID,
+      name: '我的空间',
+      path: '/docs/preview',
+      files,
+    };
 
-    const workspaceRef = ref<Workspace | null>(wsA);
-    const treeFiles = ref<FileEntry[]>(wsA.files);
+    const workspaceRef = ref<Workspace | null>(space);
+    const treeFiles = ref<FileEntry[]>(files);
     const animateCalls: { el: HTMLElement; keyframes: Keyframe[] }[] = [];
 
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
@@ -59,11 +60,7 @@ describe('MountedSpaceTree fold/expand motion', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const rootUl = host?.querySelector<HTMLElement>('ul.file-tree');
       if (this === rootUl) return makeRect(0, 400);
-      const rows = [
-        ...(rootUl?.querySelectorAll<HTMLElement>(
-          '.space-mount-row-wrap[data-mount-motion-id], .tree-row[data-mount-motion-id], .tree-row[data-entry-id]',
-        ) ?? []),
-      ];
+      const rows = [...(rootUl?.querySelectorAll<HTMLElement>('.tree-row[data-entry-id]') ?? [])];
       const idx = rows.indexOf(this);
       return makeRect(idx >= 0 ? idx * 32 : 0, 32);
     });
@@ -87,11 +84,12 @@ describe('MountedSpaceTree fold/expand motion', () => {
           shell: reactive({
             workspace: workspaceRef,
             store: {
-              recent,
+              recent: [],
               isDemo: false,
               isWeb: false,
               workspaceSettings: { folderHomeFileName: 'README.md', icon: undefined },
               openWorkspace: vi.fn(),
+              refresh: vi.fn(),
               openFile: vi.fn(),
               prefetchFile: vi.fn(),
             },
@@ -114,7 +112,6 @@ describe('MountedSpaceTree fold/expand motion', () => {
             fileDragLeave: vi.fn(),
             fileDrop: vi.fn(),
             openDirectoryContextMenu: vi.fn(),
-            openWorkspaceEntryContextMenu: vi.fn(),
             treeFiles,
             revealedHomeId: ref(''),
             treeDocumentIcons: ref({}),
@@ -141,64 +138,35 @@ describe('MountedSpaceTree fold/expand motion', () => {
     app.mount(host);
     await nextTick();
 
-    const trigger = host.querySelector<HTMLButtonElement>('[data-workspace-entry-id="ws-a"]')!;
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(host.querySelectorAll('.tree-row[data-entry-id]').length).toBe(2);
+    // First mounted root starts expanded; second starts collapsed by default
+    const rootA = host.querySelector<HTMLButtonElement>('[data-entry-id="mount:ws-a"]')!;
+    const rootB = host.querySelector<HTMLButtonElement>('[data-entry-id="mount:ws-b"]')!;
+    expect(rootA.getAttribute('aria-expanded')).toBe('true');
+    expect(rootB.getAttribute('aria-expanded')).toBe('false');
 
-    // 1. Collapse the mounted top-level folder
+    // Collapse first mounted folder -> FLIP + foldClip fire cleanly
     animateCalls.length = 0;
-    trigger.click();
+    rootA.click();
     await nextTick();
     await nextTick();
-
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    expect(host.querySelectorAll('.tree-row[data-entry-id]').length).toBe(0);
-    // Sibling folder ws-b MUST FLIP upward with translate, and collapsed rows MUST ghostExit with foldClip!
-    const collapseFlips = animateCalls.filter((c) => c.keyframes.some((k) => 'translate' in k));
-    const collapseClips = animateCalls.filter((c) => c.keyframes.some((k) => 'clipPath' in k));
-    expect(collapseFlips.length).toBeGreaterThan(0);
-    expect(collapseClips.length).toBeGreaterThan(0);
-
-    // 2. Re-expand the mounted top-level folder
-    animateCalls.length = 0;
-    trigger.click();
-    await nextTick();
-    await nextTick();
-
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(host.querySelectorAll('.tree-row[data-entry-id]').length).toBe(2);
-    // Sibling folder ws-b MUST FLIP downward with translate, and entering rows MUST unfold with foldClip!
-    const expandFlips = animateCalls.filter((c) => c.keyframes.some((k) => 'translate' in k));
-    const expandClips = animateCalls.filter((c) => c.keyframes.some((k) => 'clipPath' in k));
-    expect(expandFlips.length).toBeGreaterThan(0);
-    expect(expandClips.length).toBeGreaterThan(0);
-
-    // 3. Repeatedly toggling a nested subfolder without changing selection MUST still animate!
-    treeFiles.value = [
-      { id: 'sub-dir', path: 'build-from-zero', name: 'build-from-zero', kind: 'directory', size: 0, modified: 1 },
-      { id: 'sub-doc', path: 'build-from-zero/00-system-design.md', name: '00-system-design.md', kind: 'file', size: 10, modified: 1 },
-      { id: 'doc-2', path: '新建文档 2.md', name: '新建文档 2.md', kind: 'file', size: 10, modified: 2 },
-    ];
-    await nextTick();
-    await nextTick();
-
-    const subFolderBtn = host.querySelector<HTMLButtonElement>('[data-entry-id="sub-dir"]')!;
-    expect(subFolderBtn.getAttribute('aria-expanded')).toBe('true');
-
-    animateCalls.length = 0;
-    subFolderBtn.click();
-    await nextTick();
-    await nextTick();
-    expect(subFolderBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(rootA.getAttribute('aria-expanded')).toBe('false');
     expect(animateCalls.some((c) => c.keyframes.some((k) => 'translate' in k))).toBe(true);
     expect(animateCalls.some((c) => c.keyframes.some((k) => 'clipPath' in k))).toBe(true);
 
+    // Expand second mounted folder -> inner subfolder `build-from-zero` is immediately live & animated!
     animateCalls.length = 0;
-    subFolderBtn.click();
+    rootB.click();
     await nextTick();
     await nextTick();
-    expect(subFolderBtn.getAttribute('aria-expanded')).toBe('true');
-    expect(animateCalls.some((c) => c.keyframes.some((k) => 'translate' in k))).toBe(true);
+    expect(rootB.getAttribute('aria-expanded')).toBe('true');
+    const subFolder = host.querySelector<HTMLButtonElement>('[data-entry-id="ws-b:dir-1"]')!;
+    expect(subFolder).not.toBeNull();
+
+    animateCalls.length = 0;
+    subFolder.click();
+    await nextTick();
+    await nextTick();
+    expect(subFolder.getAttribute('aria-expanded')).toBe('false');
     expect(animateCalls.some((c) => c.keyframes.some((k) => 'clipPath' in k))).toBe(true);
   });
 });

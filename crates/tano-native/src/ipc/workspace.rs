@@ -1,7 +1,7 @@
 use crate::{
     app_data, cache_path, error::NativeError, identity_manifest, mobile_storage, search,
-    session_storage, storage, with_session, with_session_id_for_journal, with_workspace_session,
-    workspace_identity, workspace_lock, ActiveSession, AppState, Session,
+    session_storage, storage, with_session_id_for_journal, with_target_session,
+    with_workspace_session, workspace_identity, workspace_lock, ActiveSession, AppState, Session,
 };
 use notify::{RecursiveMode, Watcher};
 use std::path::{Path, PathBuf};
@@ -242,9 +242,129 @@ fn open_workspace_blocking(
 }
 
 #[tauri::command]
-pub(crate) async fn refresh_workspace(app: tauri::AppHandle) -> Result<storage::Workspace, String> {
+pub(crate) async fn mount_workspace(
+    webview: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
+    path: String,
+    app: tauri::AppHandle,
+) -> Result<storage::Workspace, String> {
+    #[cfg(desktop)]
+    let check = crate::activation::operation_guard(&webview, &invocation, "mount_workspace");
+    #[cfg(mobile)]
+    let check = {
+        let _ = (webview, invocation);
+        || Ok(())
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        mount_workspace_blocking(path, app.clone(), state, check)
+    })
+    .await
+    .map_err(|e| format!("挂载目录任务失败：{e}"))?
+}
+
+#[tauri::command(async)]
+pub(crate) fn unmount_workspace(
+    workspace_id: String,
+    state: State<AppState>,
+) -> Result<(), String> {
+    let mut guard = state.session.lock().map_err(|e| e.to_string())?;
+    guard.unmount(&workspace_id);
+    Ok(())
+}
+
+fn mount_workspace_blocking(
+    path: String,
+    app: tauri::AppHandle,
+    state: State<AppState>,
+    check: impl Fn() -> Result<(), String>,
+) -> Result<storage::Workspace, String> {
+    let mut guard = state.session.lock().map_err(|e| e.to_string())?;
+    check()?;
+    let root = std::fs::canonicalize(&path)
+        .map_err(|e| format!("无法打开文件夹，请确认目录仍然存在：{e}"))?;
+    #[cfg(mobile)]
+    let root = mobile_storage::validate(&app_data(&app)?, &root)?;
+    if !root.is_dir() {
+        return Err(NativeError::InvalidPath("请选择一个文件夹").into());
+    }
+    let newly_created = storage::existing_workspace_identity(&root)?.is_none();
+    if let Some(existing) = guard.find_local_by_root(&root) {
+        if !newly_created {
+            identity_manifest::require(&root, &existing.id)?;
+            return storage::scan(&root, &existing.id, &cache_path(&app)?);
+        }
+    }
+    let data = app_data(&app)?;
+    let registered = workspace_identity::registered_identity(&data, &root)?;
+    let recent_id = if registered.is_none() {
+        session_storage::known_identity(&cache_path(&app)?, &root)?
+    } else {
+        None
+    };
+    let reinitialized = newly_created && (registered.is_some() || recent_id.is_some());
+    let id = workspace_identity::identity_for_open(
+        &data,
+        &root,
+        recent_id.as_deref(),
+        &cache_path(&app)?,
+    )?;
+    if let Some(ActiveSession::Local(existing)) = guard.get(&id) {
+        if existing.root == root && !newly_created {
+            identity_manifest::require(&root, &existing.id)?;
+            return storage::scan(&root, &existing.id, &cache_path(&app)?);
+        }
+    }
+    let lock = workspace_lock::acquire(&workspace_lock_directory(&app)?, &id)?;
+    storage::assert_workspace_identity(&root, &id)?;
+    let mut workspace = storage::scan(&root, &id, &cache_path(&app)?)?;
+    workspace.newly_created = newly_created.then_some(true);
+    workspace.reinitialized = reinitialized.then_some(true);
+    let handle = app.clone();
+    let watch_root = root.clone();
+    let mut watcher = notify::recommended_watcher(
+        move |event: Result<notify::Event, notify::Error>| match event {
+            Ok(event) => {
+                if matches!(event.kind, notify::EventKind::Access(_)) {
+                    return;
+                }
+                if event.paths.iter().any(|path| {
+                    path.strip_prefix(&watch_root)
+                        .is_ok_and(should_notify_workspace_change)
+                }) {
+                    let _ = handle.emit("workspace-changed", ());
+                }
+            }
+            Err(error) => {
+                let _ = handle.emit("workspace-watch-error", error.to_string());
+            }
+        },
+    )
+    .map_err(|e| e.to_string())?;
+    watcher
+        .watch(&root, RecursiveMode::Recursive)
+        .map_err(|e| e.to_string())?;
+    session_storage::record(&cache_path(&app)?, &workspace)?;
+    workspace_identity::register_identity(&data, &root, &id)?;
+    guard.mount(ActiveSession::Local(Session {
+        root_key: storage::native_key(&root),
+        root,
+        id,
+        _watcher: watcher,
+        _lock: lock,
+    }));
+    Ok(workspace)
+}
+
+#[tauri::command]
+pub(crate) async fn refresh_workspace(
+    workspace_id: Option<String>,
+    app: tauri::AppHandle,
+) -> Result<storage::Workspace, String> {
     #[cfg(all(desktop, feature = "ssh"))]
-    if let Some(remote) = crate::remote_session(&app.state::<AppState>()) {
+    if let Some(remote) =
+        crate::remote_target_session(workspace_id.as_deref(), &app.state::<AppState>())?
+    {
         let cache = cache_path(&app)?;
         let latency = remote.latency_ms.load(std::sync::atomic::Ordering::Relaxed);
         return crate::ssh::storage::remote_scan(
@@ -261,7 +381,9 @@ pub(crate) async fn refresh_workspace(app: tauri::AppHandle) -> Result<storage::
     }
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        with_session(state, |s| storage::scan(&s.root, &s.id, &cache_path(&app)?))
+        with_target_session(workspace_id.as_deref(), state, |s| {
+            storage::scan(&s.root, &s.id, &cache_path(&app)?)
+        })
     })
     .await
     .map_err(|e| format!("刷新工作空间任务失败：{e}"))?
@@ -409,12 +531,22 @@ pub(crate) fn mobile_recover(
     })
 }
 
+const PERSONAL_SPACE_SESSION_ID: &str = "tano-personal-space";
+
 #[tauri::command(async)]
 pub(crate) fn load_session(
     workspace_id: String,
     app: tauri::AppHandle,
     state: State<AppState>,
 ) -> Result<Option<session_storage::WorkspaceSession>, String> {
+    if workspace_id == PERSONAL_SPACE_SESSION_ID {
+        return session_storage::load(&app_data(&app)?, &workspace_id);
+    }
+    let guard = state.session.lock().map_err(|e| e.to_string())?;
+    if guard.get(&workspace_id).is_some() {
+        return session_storage::load(&app_data(&app)?, &workspace_id);
+    }
+    drop(guard);
     with_session_id_for_journal(state, |id| {
         if id != workspace_id {
             return Err(NativeError::WorkspaceSwitched("会话所属工作区已切换").into());
@@ -430,6 +562,14 @@ pub(crate) fn save_session(
     app: tauri::AppHandle,
     state: State<AppState>,
 ) -> Result<(), String> {
+    if workspace_id == PERSONAL_SPACE_SESSION_ID {
+        return session_storage::save(&app_data(&app)?, &workspace_id, &session);
+    }
+    let guard = state.session.lock().map_err(|e| e.to_string())?;
+    if guard.get(&workspace_id).is_some() {
+        return session_storage::save(&app_data(&app)?, &workspace_id, &session);
+    }
+    drop(guard);
     with_session_id_for_journal(state, |id| {
         if id != workspace_id {
             return Err(NativeError::WorkspaceSwitched("会话所属工作区已切换").into());
