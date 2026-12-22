@@ -19,7 +19,11 @@ const state = reactive({
   pluginViews: [] as object[],
   pluginCommands: [] as object[],
 });
-function createSwitcher(options?: { native?: boolean; extraViews?: { id: string; label: string; icon: typeof MessageCircle }[] }) {
+function createSwitcher(options?: {
+  native?: boolean;
+  modelValue?: { value: string };
+  extraViews?: { id: string; label: string; icon: typeof MessageCircle }[];
+}) {
   const pinia = createPinia();
   const registry = useWorkbenchContributions(pinia);
   const context = { pinia, store: useWorkspaceStore(pinia), native: options?.native ?? false, mobile: false };
@@ -35,9 +39,11 @@ function createSwitcher(options?: { native?: boolean; extraViews?: { id: string;
       });
     }
   }
+  const activeModel = options?.modelValue ?? reactive({ value: 'repository' });
   return createApp(() => h(WorkspaceViewSwitcher, {
     active: true,
-    modelValue: 'repository',
+    modelValue: activeModel.value,
+    'onUpdate:modelValue': (next: string) => { activeModel.value = next; },
     extraViews: options?.extraViews,
   })).use(pinia);
 }
@@ -110,8 +116,10 @@ it('collapses trailing tabs into overflow menu when sidebar width is narrow and 
   globalThis.ResizeObserver = FakeResizeObserver as unknown as typeof ResizeObserver;
   const root = document.createElement('div');
   document.body.append(root);
+  const model = reactive({ value: 'repository' });
   const app = createSwitcher({
     native: true,
+    modelValue: model,
     extraViews: [{ id: 'view:chat', label: '聊天', icon: MessageCircle }],
   });
   try {
@@ -121,6 +129,19 @@ it('collapses trailing tabs into overflow menu when sidebar width is narrow and 
     await nextTick();
     expect([...root.querySelectorAll('[role="tab"]')].map(item => item.getAttribute('aria-label')))
       .toEqual(['文件', '计划', '邮箱', '更多']);
+
+    // Selecting an overflow tab ('聊天') places it in the last visible slot (3rd),
+    // displaces '邮箱' into the overflow menu, and keeps the trailing '...' trigger.
+    model.value = 'view:chat';
+    await nextTick();
+    expect([...root.querySelectorAll('[role="tab"]')].map(item => item.getAttribute('aria-label')))
+      .toEqual(['文件', '计划', '聊天', '更多']);
+    const moreBtn = root.querySelector<HTMLButtonElement>('[aria-label="更多"]')!;
+    moreBtn.click();
+    await nextTick();
+    const overflowItems = [...document.body.querySelectorAll('[role="menuitemradio"]')]
+      .map(item => item.textContent?.trim());
+    expect(overflowItems).toEqual(['邮箱', '助手', '插件']);
 
     // Wider sidebar (~230px): all 6 tabs fit cleanly without overflow button
     resizeCallback?.([{ contentRect: { width: 230 } } as ResizeObserverEntry], {} as ResizeObserver);

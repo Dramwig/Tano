@@ -78,9 +78,27 @@ const visibleTabCount = computed(() => {
   return Math.max(1, Math.min(total - 1, leading));
 });
 
-const tabs = computed(() => views.value.slice(0, visibleTabCount.value));
-const overflow = computed(() => views.value.slice(tabs.value.length));
-const selectedInOverflow = computed(() => overflow.value.some(view => view.id === selected.value.id));
+const layout = computed(() => {
+  const all = views.value;
+  const count = visibleTabCount.value;
+  if (count >= all.length) {
+    return { tabs: all, overflow: [] as View[] };
+  }
+  const activeIndex = all.findIndex(view => view.id === selected.value?.id);
+  if (activeIndex < count) {
+    return { tabs: all.slice(0, count), overflow: all.slice(count) };
+  }
+  // VS Code activity-bar behavior: an active tab chosen from the overflow menu
+  // occupies the last visible slot while the displaced tab moves to the top of
+  // the overflow menu, and the trailing "..." trigger always remains "...".
+  return {
+    tabs: [...all.slice(0, Math.max(0, count - 1)), all[activeIndex]],
+    overflow: [...all.slice(Math.max(0, count - 1), activeIndex), ...all.slice(activeIndex + 1)],
+  };
+});
+
+const tabs = computed(() => layout.value.tabs);
+const overflow = computed(() => layout.value.overflow);
 const pluginId = (view: View) => ('pluginId' in view ? String(view.pluginId) : undefined);
 
 const menuId = useId();
@@ -241,24 +259,18 @@ onBeforeUnmount(() => {
       type="button"
       role="tab"
       class="workspace-view-tab"
-      :aria-selected="selectedInOverflow"
-      :tabindex="selectedInOverflow ? 0 : -1"
-      :aria-label="selectedInOverflow ? selected.label : t('更多')"
-      :data-tooltip="selectedInOverflow ? undefined : t('更多')"
+      :aria-selected="false"
+      tabindex="-1"
+      :aria-label="t('更多')"
+      :data-tooltip="t('更多')"
       aria-haspopup="menu"
       :aria-expanded="!!position"
       :aria-controls="menuId"
       @click="toggle"
       @keydown.down.prevent="open"
     >
-      <component
-        :is="selectedInOverflow ? selected.icon : Ellipsis"
-        :id="selectedInOverflow ? pluginId(selected) : undefined"
-        :size="16"
-        :stroke-width="1.7"
-        aria-hidden="true"
-      />
-      <span aria-hidden="true"><span>{{ selectedInOverflow ? selected.label : '' }}</span></span>
+      <Ellipsis :size="16" :stroke-width="1.7" aria-hidden="true" />
+      <span aria-hidden="true"><span /></span>
     </button>
   </div>
   <Teleport :to="document.body">
