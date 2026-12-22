@@ -49,3 +49,8 @@ export type UiLocale = typeof localeRegistry[number]['value'];
 export const uiLocales = localeRegistry.map(locale => locale.value);
 export const uiLocaleOptions = localeRegistry;
 export function localeDefinition(locale: UiLocale) { return localeRegistry.find(entry => entry.value === locale)!; }
+
+// Keep locale JSON edits from cascading HMR reloads into DesktopWindow / App roots.
+if (import.meta.hot) {
+  import.meta.hot.accept();
+}

@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { browserContribution } from './distro/contribution';
 import { useBrowserStore } from './store';
 import {
+  BROWSER_BLANK_URL,
+  BROWSER_SEARCH_ENGINE_STORAGE_KEY,
   browserTabId,
+  DEFAULT_BROWSER_URL,
   extractBrowserHostTitle,
+  isBrowserBlankUrl,
   isBrowserTab,
   normalizeBrowserUrl,
   parseBrowserSessionId,
+  resolveBrowserInput,
   type BrowserBackend,
   type BrowserStateEvent,
 } from './types';
@@ -60,7 +65,25 @@ function createMockBrowserBackend() {
 }
 
 describe('browser helpers, store, and contribution', () => {
-  it('normalizes valid http/https/about:blank URLs and rejects unsafe schemes', () => {
+  afterEach(() => {
+    if (typeof localStorage !== 'undefined') localStorage.clear();
+  });
+
+  it('defaults new browser tabs to the blank start page and detects blank URLs', () => {
+    expect(DEFAULT_BROWSER_URL).toBe(BROWSER_BLANK_URL);
+    expect(isBrowserBlankUrl('')).toBe(true);
+    expect(isBrowserBlankUrl('   ')).toBe(true);
+    expect(isBrowserBlankUrl('about:blank')).toBe(true);
+    expect(isBrowserBlankUrl('ABOUT:BLANK')).toBe(true);
+    expect(isBrowserBlankUrl('https://tano.page')).toBe(false);
+
+    const store = useBrowserStore(createPinia());
+    const session = store.prepareSession();
+    expect(session.url).toBe('about:blank');
+    expect(session.title).toBe('新网页');
+  });
+
+  it('normalizes valid http/https/about:blank URLs, resolves search queries, and rejects unsafe schemes', () => {
     expect(browserTabId('web1')).toBe('browser:web1');
     expect(isBrowserTab('browser:web1')).toBe(true);
     expect(isBrowserTab('browser:')).toBe(false);
@@ -68,12 +91,81 @@ describe('browser helpers, store, and contribution', () => {
 
     expect(normalizeBrowserUrl('tano.page/docs')).toEqual({ ok: true, url: 'https://tano.page/docs' });
     expect(normalizeBrowserUrl('http://localhost:3000')).toEqual({ ok: true, url: 'http://localhost:3000/' });
+    expect(normalizeBrowserUrl('localhost:5173/app')).toEqual({ ok: true, url: 'http://localhost:5173/app' });
+    expect(normalizeBrowserUrl('localhost')).toEqual({ ok: true, url: 'http://localhost/' });
+    expect(normalizeBrowserUrl('127.0.0.1:8080/health')).toEqual({
+      ok: true,
+      url: 'http://127.0.0.1:8080/health',
+    });
+    expect(normalizeBrowserUrl('[::1]:3000')).toEqual({ ok: true, url: 'http://[::1]:3000/' });
     expect(normalizeBrowserUrl('')).toEqual({ ok: true, url: 'about:blank' });
+
+    expect(resolveBrowserInput('test')).toEqual({
+      ok: true,
+      kind: 'search',
+      query: 'test',
+      url: 'https://www.bing.com/search?q=test',
+    });
+    expect(resolveBrowserInput('vue 3 watch', 'google')).toEqual({
+      ok: true,
+      kind: 'search',
+      query: 'vue 3 watch',
+      url: 'https://www.google.com/search?q=vue%203%20watch',
+    });
+    expect(resolveBrowserInput('今天天气', 'baidu')).toEqual({
+      ok: true,
+      kind: 'search',
+      query: '今天天气',
+      url: 'https://www.baidu.com/s?wd=%E4%BB%8A%E5%A4%A9%E5%A4%A9%E6%B0%94',
+    });
+    expect(resolveBrowserInput('rust: trait bounds', 'duckduckgo')).toEqual({
+      ok: true,
+      kind: 'search',
+      query: 'rust: trait bounds',
+      url: 'https://duckduckgo.com/?q=rust%3A%20trait%20bounds',
+    });
+    expect(resolveBrowserInput('3.14').ok && resolveBrowserInput('3.14')).toMatchObject({
+      ok: true,
+      kind: 'search',
+      query: '3.14',
+    });
+    expect(resolveBrowserInput('12:30')).toMatchObject({
+      ok: true,
+      kind: 'search',
+      query: '12:30',
+    });
+    expect(resolveBrowserInput('v1.2.3')).toMatchObject({
+      ok: true,
+      kind: 'search',
+      query: 'v1.2.3',
+    });
 
     expect(normalizeBrowserUrl('file:///etc/passwd').ok).toBe(false);
     expect(normalizeBrowserUrl('javascript:alert(1)').ok).toBe(false);
     expect(normalizeBrowserUrl('tauri://localhost').ok).toBe(false);
     expect(normalizeBrowserUrl('data:text/html,hi').ok).toBe(false);
+  });
+
+  it('navigates search queries using the selected search engine and supports returning to blank page', async () => {
+    const store = useBrowserStore(createPinia());
+    const mock = createMockBrowserBackend();
+    store.bind(mock.backend);
+
+    store.prepareSession({ id: 'search-tab' });
+    expect(store.sessions['search-tab'].url).toBe('about:blank');
+
+    store.setSearchEngine('google');
+    await store.navigate('search-tab', 'test');
+    expect(store.sessions['search-tab'].url).toBe('https://www.google.com/search?q=test');
+    expect(store.sessions['search-tab'].title).toBe('test');
+
+    await store.mountWebview('search-tab', { x: 0, y: 0, width: 800, height: 600 }, true);
+    await store.navigate('search-tab', 'about:blank');
+    expect(store.sessions['search-tab'].url).toBe('about:blank');
+    expect(store.sessions['search-tab'].title).toBe('新网页');
+    if (typeof localStorage !== 'undefined') {
+      expect(localStorage.getItem(BROWSER_SEARCH_ENGINE_STORAGE_KEY)).toBe('google');
+    }
   });
 
   it('blocks a blank replacement after a failed close until cleanup succeeds', async () => {
@@ -183,6 +275,7 @@ describe('browser helpers, store, and contribution', () => {
     expect(created?.resources?.[0]?.scheme).toBe('browser');
     expect(created?.views?.[0]?.multiInstance).toBe(true);
     expect(created?.views?.[0]?.lifetime).toBe('open');
+    expect(created?.views?.[0]?.topbar?.hidden).toBe(true);
     expect(created?.commands?.some((c) => c.id === 'browser.new' && c.placement === 'new-tab')).toBe(true);
     expect(
       created?.agentTools?.map((tool) => ('name' in tool ? tool.name : tool.id)),

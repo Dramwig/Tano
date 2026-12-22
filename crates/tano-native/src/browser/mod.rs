@@ -169,6 +169,7 @@ impl BrowserState {
             .drain();
         for entry in entries {
             if let Some(webview) = app.get_webview(&entry.webview_label) {
+                let _ = webview.hide();
                 if webview.close().is_err() {
                     eprintln!("tano.browser: child close failed during retirement");
                 }
@@ -333,6 +334,7 @@ pub fn browser_open(
                 {
                     entry.visible = visible;
                     entry.url = parsed_url.to_string();
+                    entry.title = default_title_for_url(&parsed_url);
                     entry.summary()
                 } else {
                     return Err(format!("未找到浏览器会话：{session_id}"));
@@ -381,7 +383,10 @@ pub fn browser_open(
         })
         .on_document_title_changed(move |_webview, title| {
             let clean = title.trim();
-            if check_title().is_err() || clean.is_empty() {
+            if check_title().is_err()
+                || clean.is_empty()
+                || clean.eq_ignore_ascii_case("about:blank")
+            {
                 return;
             }
             if let Some(evt) =
@@ -471,6 +476,7 @@ pub fn browser_navigate(
         .filter(|entry| entry.webview_label == label)
         .ok_or_else(|| format!("未找到浏览器会话：{id}"))?;
     entry.url = parsed_url.to_string();
+    entry.title = default_title_for_url(&parsed_url);
     Ok(entry.summary())
 }
 
@@ -566,6 +572,133 @@ pub fn browser_history(
     webview
         .eval(script)
         .map_err(|e| format!("页面历史导航失败：{e}"))
+}
+
+#[tauri::command]
+pub fn browser_set_zoom(
+    invoker: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
+    id: String,
+    zoom: f64,
+    app: AppHandle,
+    state: State<'_, BrowserState>,
+) -> Result<f64, String> {
+    let check = crate::activation::operation_guard(&invoker, &invocation, "browser_set_zoom");
+    let clamped = if zoom.is_finite() {
+        zoom.clamp(0.25, 3.0)
+    } else {
+        1.0
+    };
+    let label = {
+        let map = state.sessions.lock().map_err(|e| e.to_string())?;
+        check()?;
+        map.live
+            .get(&id)
+            .map(|entry| entry.webview_label.clone())
+            .ok_or_else(|| format!("未找到浏览器会话：{id}"))?
+    };
+    let webview = app
+        .get_webview(&label)
+        .ok_or_else(|| format!("浏览器视图不存在：{id}"))?;
+    check()?;
+    webview
+        .set_zoom(clamped)
+        .map_err(|e| format!("设置页面缩放失败：{e}"))?;
+    Ok(clamped)
+}
+
+#[tauri::command]
+pub fn browser_print(
+    invoker: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
+    id: String,
+    app: AppHandle,
+    state: State<'_, BrowserState>,
+) -> Result<(), String> {
+    let check = crate::activation::operation_guard(&invoker, &invocation, "browser_print");
+    let label = {
+        let map = state.sessions.lock().map_err(|e| e.to_string())?;
+        check()?;
+        map.live
+            .get(&id)
+            .map(|entry| entry.webview_label.clone())
+            .ok_or_else(|| format!("未找到浏览器会话：{id}"))?
+    };
+    let webview = app
+        .get_webview(&label)
+        .ok_or_else(|| format!("浏览器视图不存在：{id}"))?;
+    check()?;
+    webview
+        .print()
+        .map_err(|e| format!("打印页面失败：{e}"))
+}
+
+#[tauri::command]
+pub fn browser_find(
+    invoker: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
+    id: String,
+    query: String,
+    backwards: Option<bool>,
+    app: AppHandle,
+    state: State<'_, BrowserState>,
+) -> Result<(), String> {
+    let check = crate::activation::operation_guard(&invoker, &invocation, "browser_find");
+    let label = {
+        let map = state.sessions.lock().map_err(|e| e.to_string())?;
+        check()?;
+        map.live
+            .get(&id)
+            .map(|entry| entry.webview_label.clone())
+            .ok_or_else(|| format!("未找到浏览器会话：{id}"))?
+    };
+    let webview = app
+        .get_webview(&label)
+        .ok_or_else(|| format!("浏览器视图不存在：{id}"))?;
+    check()?;
+    let script = if query.is_empty() {
+        "window.getSelection && window.getSelection().removeAllRanges();".to_string()
+    } else {
+        let encoded = serde_json::to_string(&query).map_err(|e| e.to_string())?;
+        let backward_flag = if backwards.unwrap_or(false) {
+            "true"
+        } else {
+            "false"
+        };
+        format!("window.find && window.find({encoded}, false, {backward_flag}, true, false, false, false);")
+    };
+    webview
+        .eval(&script)
+        .map_err(|e| format!("页面查找失败：{e}"))
+}
+
+#[tauri::command]
+pub fn browser_clear_data(
+    invoker: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
+    id: Option<String>,
+    app: AppHandle,
+    state: State<'_, BrowserState>,
+) -> Result<(), String> {
+    let check = crate::activation::operation_guard(&invoker, &invocation, "browser_clear_data");
+    let label = {
+        let map = state.sessions.lock().map_err(|e| e.to_string())?;
+        check()?;
+        id.as_deref()
+            .and_then(|target| map.live.get(target))
+            .or_else(|| map.live.values().next())
+            .map(|entry| entry.webview_label.clone())
+    };
+    let Some(label) = label else {
+        return Ok(());
+    };
+    let Some(webview) = app.get_webview(&label) else {
+        return Ok(());
+    };
+    check()?;
+    webview
+        .clear_all_browsing_data()
+        .map_err(|e| format!("清除浏览数据失败：{e}"))
 }
 
 #[tauri::command]

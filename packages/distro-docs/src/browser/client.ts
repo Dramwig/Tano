@@ -32,6 +32,18 @@ export function createNativeBrowserBackend(invoke: BrowserNativeInvoke): Browser
     history(id, direction) {
       return invoke<void>('browser_history', { id, direction });
     },
+    setZoom(id, zoom) {
+      return invoke<number>('browser_set_zoom', { id, zoom });
+    },
+    print(id) {
+      return invoke<void>('browser_print', { id });
+    },
+    find(id, query, backwards = false) {
+      return invoke<void>('browser_find', { id, query, backwards });
+    },
+    clearData(id) {
+      return invoke<void>('browser_clear_data', id ? { id } : {});
+    },
     close(id) {
       return invoke<void>('browser_close', { id });
     },

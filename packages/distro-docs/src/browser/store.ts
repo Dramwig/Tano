@@ -1,22 +1,115 @@
 // SPDX-License-Identifier: Apache-2.0
-import { defineStore } from 'pinia';
+import { acceptHMRUpdate, defineStore } from 'pinia';
 import { ref } from 'vue';
 import { t } from '@tano.page/workbench/i18n';
 import type { UnlistenFn } from '@tano.page/workbench/platform/native-bridge';
 import {
+  BROWSER_BLANK_URL,
+  BROWSER_HISTORY_STORAGE_KEY,
+  BROWSER_SEARCH_ENGINE_STORAGE_KEY,
+  BROWSER_SHORTCUTS_STORAGE_KEY,
   browserTabId,
+  DEFAULT_BROWSER_SEARCH_ENGINE_ID,
+  DEFAULT_BROWSER_SHORTCUTS,
   DEFAULT_BROWSER_URL,
   extractBrowserHostTitle,
-  normalizeBrowserUrl,
+  isBrowserBlankUrl,
+  isBrowserSearchEngineId,
+  resolveBrowserInput,
   type BrowserBackend,
   type BrowserBounds,
+  type BrowserHistoryEntry,
+  type BrowserSearchEngineId,
   type BrowserSessionState,
   type BrowserSessionSummary,
+  type BrowserShortcut,
   type BrowserStateEvent,
 } from './types';
 
+const MAX_BROWSER_HISTORY = 50;
+const MAX_BROWSER_SHORTCUTS = 16;
+
+function readSavedSearchEngine(): BrowserSearchEngineId {
+  try {
+    if (typeof localStorage === 'undefined') return DEFAULT_BROWSER_SEARCH_ENGINE_ID;
+    const stored = localStorage.getItem(BROWSER_SEARCH_ENGINE_STORAGE_KEY);
+    return isBrowserSearchEngineId(stored) ? stored : DEFAULT_BROWSER_SEARCH_ENGINE_ID;
+  } catch {
+    return DEFAULT_BROWSER_SEARCH_ENGINE_ID;
+  }
+}
+
+function readSavedHistory(): BrowserHistoryEntry[] {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(BROWSER_HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is BrowserHistoryEntry =>
+          Boolean(item) &&
+          typeof item.url === 'string' &&
+          !isBrowserBlankUrl(item.url) &&
+          typeof item.title === 'string' &&
+          typeof item.visitedAt === 'number',
+      )
+      .slice(0, MAX_BROWSER_HISTORY);
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory(entries: readonly BrowserHistoryEntry[]) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(BROWSER_HISTORY_STORAGE_KEY, JSON.stringify(entries));
+    }
+  } catch {
+    // Ignore storage quota or sandbox failures.
+  }
+}
+
+function readSavedShortcuts(): BrowserShortcut[] {
+  try {
+    if (typeof localStorage === 'undefined') return [...DEFAULT_BROWSER_SHORTCUTS];
+    const raw = localStorage.getItem(BROWSER_SHORTCUTS_STORAGE_KEY);
+    if (raw === null) return [...DEFAULT_BROWSER_SHORTCUTS];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [...DEFAULT_BROWSER_SHORTCUTS];
+    return parsed
+      .filter(
+        (item): item is BrowserShortcut =>
+          Boolean(item) &&
+          typeof item.id === 'string' &&
+          item.id.length > 0 &&
+          typeof item.title === 'string' &&
+          item.title.trim().length > 0 &&
+          typeof item.url === 'string' &&
+          !isBrowserBlankUrl(item.url),
+      )
+      .slice(0, MAX_BROWSER_SHORTCUTS);
+  } catch {
+    return [...DEFAULT_BROWSER_SHORTCUTS];
+  }
+}
+
+function saveShortcuts(items: readonly BrowserShortcut[]) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(BROWSER_SHORTCUTS_STORAGE_KEY, JSON.stringify(items));
+    }
+  } catch {
+    // Ignore storage quota or sandbox failures.
+  }
+}
+
 export const useBrowserStore = defineStore('browser', () => {
   const sessions = ref<Record<string, BrowserSessionState>>({});
+  const searchEngineId = ref<BrowserSearchEngineId>(readSavedSearchEngine());
+  const historyEntries = ref<BrowserHistoryEntry[]>(readSavedHistory());
+  const shortcuts = ref<BrowserShortcut[]>(readSavedShortcuts());
   const error = ref('');
   let backend: BrowserBackend | undefined;
   let unlisten: UnlistenFn | undefined;
@@ -25,11 +118,49 @@ export const useBrowserStore = defineStore('browser', () => {
   const closing = new Map<string, Promise<void>>();
   const mounting = new Map<string, Promise<BrowserSessionState>>();
 
+  function setSearchEngine(next: BrowserSearchEngineId) {
+    if (!isBrowserSearchEngineId(next)) return;
+    searchEngineId.value = next;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(BROWSER_SEARCH_ENGINE_STORAGE_KEY, next);
+      }
+    } catch {
+      // Session selection still works when storage is unavailable.
+    }
+  }
+
+  function defaultBlankTitle(): string {
+    return t('新网页');
+  }
+
+  function recordHistory(url: string, title?: string) {
+    if (isBrowserBlankUrl(url)) return;
+    const cleanTitle = title?.trim() || extractBrowserHostTitle(url);
+    const next: BrowserHistoryEntry[] = [
+      { url, title: cleanTitle, visitedAt: Date.now() },
+      ...historyEntries.value.filter((entry) => entry.url !== url),
+    ].slice(0, MAX_BROWSER_HISTORY);
+    historyEntries.value = next;
+    saveHistory(next);
+  }
+
   function handleStateEvent(event: BrowserStateEvent) {
     const session = sessions.value[event.id];
     if (!session || !event.instanceId || instances.get(event.id) !== event.instanceId) return;
-    if (event.url) session.url = event.url;
-    if (event.title) session.title = event.title;
+    if (event.url) {
+      session.url = event.url;
+      if (isBrowserBlankUrl(event.url)) {
+        session.title = defaultBlankTitle();
+        return;
+      }
+    }
+    if (event.title && event.title.trim().toLowerCase() !== BROWSER_BLANK_URL) {
+      session.title = event.title;
+    }
+    if (!isBrowserBlankUrl(session.url)) {
+      recordHistory(session.url, session.title);
+    }
   }
 
   function bind(next: BrowserBackend) {
@@ -63,23 +194,32 @@ export const useBrowserStore = defineStore('browser', () => {
     const id = options.id?.trim() || crypto.randomUUID().replaceAll('-', '').slice(0, 12);
     const existing = sessions.value[id];
     if (existing) {
-      if (options.url) {
-        const normalized = normalizeBrowserUrl(options.url);
-        if (normalized.ok) existing.url = normalized.url;
+      if (options.url !== undefined) {
+        const resolved = resolveBrowserInput(options.url, searchEngineId.value);
+        if (resolved.ok) {
+          existing.url = resolved.url;
+          if (resolved.kind === 'blank') existing.title = options.title?.trim() || defaultBlankTitle();
+        }
       }
       return existing;
     }
-    const normalized = normalizeBrowserUrl(options.url ?? DEFAULT_BROWSER_URL);
-    const url = normalized.ok ? normalized.url : DEFAULT_BROWSER_URL;
+    const resolved = resolveBrowserInput(options.url ?? DEFAULT_BROWSER_URL, searchEngineId.value);
+    const url = resolved.ok ? resolved.url : DEFAULT_BROWSER_URL;
+    const fallbackTitle = !resolved.ok || resolved.kind === 'blank'
+      ? defaultBlankTitle()
+      : resolved.kind === 'search'
+        ? resolved.query
+        : extractBrowserHostTitle(url);
     const next: BrowserSessionState = {
       id,
       tabId: browserTabId(id),
       url,
-      title: options.title?.trim() || extractBrowserHostTitle(url),
+      title: options.title?.trim() || fallbackTitle,
+      zoom: 1,
       mounted: false,
       visible: false,
       createdAt: Date.now(),
-      error: normalized.ok ? '' : normalized.error,
+      error: resolved.ok ? '' : resolved.error,
     };
     sessions.value = { ...sessions.value, [id]: next };
     return next;
@@ -119,7 +259,11 @@ export const useBrowserStore = defineStore('browser', () => {
       if (backend !== activeBackend || sessions.value[id] !== session) throw new Error(t('命令已不可用'));
       if (summary.instanceId) instances.set(id, summary.instanceId);
       session.url = summary.url;
-      session.title = summary.title || session.title;
+      if (isBrowserBlankUrl(summary.url)) {
+        session.title = defaultBlankTitle();
+      } else if (summary.title) {
+        session.title = summary.title;
+      }
       session.visible = summary.visible;
       session.mounted = true;
       session.error = '';
@@ -140,29 +284,42 @@ export const useBrowserStore = defineStore('browser', () => {
     }
   }
 
-  async function navigate(id: string, rawUrl: string): Promise<BrowserSessionState> {
+  async function navigate(id: string, rawInput: string): Promise<BrowserSessionState> {
     const session = sessions.value[id] ?? prepareSession({ id });
-    const normalized = normalizeBrowserUrl(rawUrl);
-    if (!normalized.ok) {
-      session.error = normalized.error;
-      throw new Error(normalized.error);
+    const resolved = resolveBrowserInput(rawInput, searchEngineId.value);
+    if (!resolved.ok) {
+      session.error = resolved.error;
+      throw new Error(resolved.error);
     }
     session.error = '';
-    session.url = normalized.url;
-    session.title = extractBrowserHostTitle(normalized.url);
+    session.url = resolved.url;
+    session.title =
+      resolved.kind === 'blank'
+        ? defaultBlankTitle()
+        : resolved.kind === 'search'
+          ? resolved.query
+          : extractBrowserHostTitle(resolved.url);
     if (session.mounted) {
       const activeBackend = requireBackend();
-      const summary = await activeBackend.navigate(id, normalized.url);
+      const summary = await activeBackend.navigate(id, resolved.url);
       session.url = summary.url;
-      if (summary.title) session.title = summary.title;
+      if (isBrowserBlankUrl(summary.url)) {
+        session.title = defaultBlankTitle();
+      } else if (resolved.kind !== 'search' && summary.title) {
+        session.title = summary.title;
+      }
+    }
+    if (!isBrowserBlankUrl(session.url)) {
+      recordHistory(session.url, session.title);
     }
     return session;
   }
 
   async function setBounds(id: string, bounds: BrowserBounds, visible: boolean): Promise<void> {
     const session = sessions.value[id];
-    if (!session || !session.mounted || !backend) return;
-    session.visible = visible;
+    if (!backend) return;
+    if (visible && (!session || !session.mounted)) return;
+    if (session) session.visible = visible;
     await backend.setBounds(id, bounds, visible);
   }
 
@@ -182,6 +339,73 @@ export const useBrowserStore = defineStore('browser', () => {
     const session = sessions.value[id];
     if (!session || !session.mounted) return;
     await requireBackend().history(id, 'forward');
+  }
+
+  async function setZoom(id: string, zoom: number): Promise<number> {
+    const session = sessions.value[id];
+    const clamped = Math.min(3, Math.max(0.25, Number.isFinite(zoom) ? zoom : 1));
+    if (!session) return clamped;
+    session.zoom = clamped;
+    if (!session.mounted) return clamped;
+    const activeBackend = requireBackend();
+    if (!activeBackend.setZoom) return clamped;
+    const applied = await activeBackend.setZoom(id, clamped);
+    session.zoom = applied;
+    return applied;
+  }
+
+  async function printPage(id: string): Promise<void> {
+    const session = sessions.value[id];
+    if (!session || !session.mounted || isBrowserBlankUrl(session.url)) return;
+    const activeBackend = requireBackend();
+    if (!activeBackend.print) {
+      throw new Error(t('当前运行时不支持打印页面，请重启桌面端后重试。'));
+    }
+    await activeBackend.print(id);
+  }
+
+  async function findInPage(id: string, query: string, backwards = false): Promise<void> {
+    const session = sessions.value[id];
+    if (!session || !session.mounted || isBrowserBlankUrl(session.url)) return;
+    const activeBackend = requireBackend();
+    if (!activeBackend.find) {
+      throw new Error(t('当前运行时不支持页面查找，请重启桌面端后重试。'));
+    }
+    await activeBackend.find(id, query, backwards);
+  }
+
+  async function clearBrowsingData(id?: string): Promise<void> {
+    historyEntries.value = [];
+    saveHistory([]);
+    if (!backend?.clearData) return;
+    await backend.clearData(id);
+  }
+
+  function addShortcut(rawTitle: string, rawUrl: string): BrowserShortcut {
+    const resolved = resolveBrowserInput(rawUrl, searchEngineId.value);
+    if (!resolved.ok) {
+      throw new Error(resolved.error);
+    }
+    if (resolved.kind !== 'url') {
+      throw new Error(t('请输入有效的网页地址'));
+    }
+    const title = rawTitle.trim() || extractBrowserHostTitle(resolved.url);
+    const id = crypto.randomUUID().replaceAll('-', '').slice(0, 10);
+    const created: BrowserShortcut = { id, title, url: resolved.url };
+    const next = [
+      ...shortcuts.value.filter((item) => item.url !== resolved.url),
+      created,
+    ].slice(-MAX_BROWSER_SHORTCUTS);
+    shortcuts.value = next;
+    saveShortcuts(next);
+    return created;
+  }
+
+  function removeShortcut(id: string) {
+    const next = shortcuts.value.filter((item) => item.id !== id);
+    if (next.length === shortcuts.value.length) return;
+    shortcuts.value = next;
+    saveShortcuts(next);
   }
 
   async function closeSession(id: string): Promise<void> {
@@ -251,7 +475,13 @@ export const useBrowserStore = defineStore('browser', () => {
 
   return {
     sessions,
+    searchEngineId,
+    historyEntries,
+    shortcuts,
     error,
+    setSearchEngine,
+    addShortcut,
+    removeShortcut,
     bind,
     unbind,
     prepareSession,
@@ -261,8 +491,16 @@ export const useBrowserStore = defineStore('browser', () => {
     reload,
     goBack,
     goForward,
+    setZoom,
+    printPage,
+    findInPage,
+    clearBrowsingData,
     closeSession,
     listSummaries,
     disposeAll,
   };
 });
+
+if (import.meta.hot) {
+  import.meta.hot.accept(acceptHMRUpdate(useBrowserStore, import.meta.hot));
+}
