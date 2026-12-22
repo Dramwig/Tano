@@ -190,24 +190,27 @@ async function triggerMountFolder() {
         @drag-leave="fileDragLeave"
         @drop="fileDrop"
         @rename-finished="finishTreeRename"
-      />
-
-      <!-- Quiet add-folder row right below the unified tree -->
-      <button
-        v-if="!store.isDemo && !filesPending && hasEntries"
-        ref="sourceTrigger"
-        type="button"
-        class="tree-row space-mount-add-row"
-        :style="{ paddingLeft: '4px', '--tree-depth': 0 }"
-        :disabled="busy"
-        :aria-expanded="ssh?.available ? sourceMenu : undefined"
-        @click="toggleAddMenu"
       >
-        <span class="tree-icon" aria-hidden="true">
-          <Plus :size="14" :stroke-width="1.8" />
-        </span>
-        <span class="tree-label">{{ mobile ? t('新建文件夹') : t('添加文件夹') }}</span>
-      </button>
+        <template #after>
+          <!-- Quiet add-folder row inside the tree's FLIP motion scope so it glides with folder expand/collapse -->
+          <button
+            v-if="!store.isDemo && !filesPending && hasEntries"
+            ref="sourceTrigger"
+            type="button"
+            class="tree-row space-mount-add-row"
+            data-tree-motion-id="space-mount:add-folder"
+            :style="{ paddingLeft: '4px', '--tree-depth': 0 }"
+            :disabled="busy"
+            :aria-expanded="ssh?.available ? sourceMenu : undefined"
+            @click="toggleAddMenu"
+          >
+            <span class="tree-icon" aria-hidden="true">
+              <Plus :size="14" :stroke-width="1.8" />
+            </span>
+            <span class="tree-label">{{ mobile ? t('新建文件夹') : t('添加文件夹') }}</span>
+          </button>
+        </template>
+      </component>
     </template>
 
     <!-- Empty state when no folders are bound yet -->

@@ -128,8 +128,12 @@ function beginRootTreeMotion(mode: 'fold' | 'slot' = 'fold', mutate?: () => void
     mutate?.();
     return;
   }
-  const play = captureList(root, '.tree-row[data-entry-id]', row => row.dataset.entryId,
-    { maxEnter: 24, strip: ['data-entry-id'], fold: mode === 'fold', slot: mode === 'slot' });
+  const play = captureList(
+    root,
+    '.tree-row[data-entry-id], .tree-row[data-tree-motion-id]',
+    row => row.dataset.entryId ?? row.dataset.treeMotionId,
+    { maxEnter: 24, strip: ['data-entry-id', 'data-tree-motion-id'], fold: mode === 'fold', slot: mode === 'slot' },
+  );
   mutate?.();
   pendingTreeMotion = play;
   void nextTick(() => { const run = pendingTreeMotion; pendingTreeMotion = undefined; run?.(); });
@@ -416,7 +420,7 @@ function clickIcon(file: FileEntry, event: MouseEvent) {
     ref="treeElement"
     class="file-tree"
     :class="{ 'file-tree-virtual': virtual }"
-    :style="virtual ? { height: `${rows.length * treeRowHeight}px` } : undefined"
+    :style="virtual ? { height: `${(rows.length + ($slots.after ? 1 : 0)) * treeRowHeight}px` } : undefined"
     :role="depth === 0 ? 'tree' : 'group'"
     :aria-label="depth === 0 ? t('文件和文件夹') : undefined"
     @contextmenu.self.stop.prevent="emit('contextBlank', parent, $event)"
@@ -551,6 +555,14 @@ function clickIcon(file: FileEntry, event: MouseEvent) {
         @drop="(folder, event) => emit('drop', folder, event)"
         @rename-finished="emit('renameFinished', $event)"
       />
+    </li>
+    <li
+      v-if="depth === 0 && $slots.after"
+      role="none"
+      :class="{ 'file-tree-virtual-row': virtual }"
+      :style="virtual ? { top: `${rows.length * treeRowHeight}px`, height: `${treeRowHeight}px` } : undefined"
+    >
+      <slot name="after" />
     </li>
   </ul>
 </template>

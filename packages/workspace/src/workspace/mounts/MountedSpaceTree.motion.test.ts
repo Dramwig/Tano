@@ -60,7 +60,7 @@ describe('MountedSpaceTree unified FileTree motion', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const rootUl = host?.querySelector<HTMLElement>('ul.file-tree');
       if (this === rootUl) return makeRect(0, 400);
-      const rows = [...(rootUl?.querySelectorAll<HTMLElement>('.tree-row[data-entry-id]') ?? [])];
+      const rows = [...(rootUl?.querySelectorAll<HTMLElement>('.tree-row[data-entry-id], .tree-row[data-tree-motion-id]') ?? [])];
       const idx = rows.indexOf(this);
       return makeRect(idx >= 0 ? idx * 32 : 0, 32);
     });
@@ -144,13 +144,16 @@ describe('MountedSpaceTree unified FileTree motion', () => {
     expect(rootA.getAttribute('aria-expanded')).toBe('true');
     expect(rootB.getAttribute('aria-expanded')).toBe('false');
 
-    // Collapse first mounted folder -> FLIP + foldClip fire cleanly
+    // Collapse first mounted folder -> FLIP + foldClip fire cleanly (including trailing "+ 添加文件夹" row)
+    const addRow = host.querySelector<HTMLButtonElement>('[data-tree-motion-id="space-mount:add-folder"]')!;
+    expect(addRow).not.toBeNull();
     animateCalls.length = 0;
     rootA.click();
     await nextTick();
     await nextTick();
     expect(rootA.getAttribute('aria-expanded')).toBe('false');
     expect(animateCalls.some((c) => c.keyframes.some((k) => 'translate' in k))).toBe(true);
+    expect(animateCalls.some((c) => c.el === addRow && c.keyframes.some((k) => 'translate' in k))).toBe(true);
     expect(animateCalls.some((c) => c.keyframes.some((k) => 'clipPath' in k))).toBe(true);
 
     // Expand second mounted folder -> inner subfolder `build-from-zero` is immediately live & animated!
