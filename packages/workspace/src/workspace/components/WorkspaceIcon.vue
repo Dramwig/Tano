@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { BookOpen, Cloud, FolderOpen, Server } from 'lucide-vue-next';
+import { BookOpen, Cloud, Folder, FolderOpen, Server } from 'lucide-vue-next';
 import { builtinWorkspaceIcon } from '../icons/workspace-icons';
 import { workspaceIconComponents } from '../icons/workspace-icon-components';
 import { workspaceEmojiSprite } from '../icons/workspace-emoji';
-const props = withDefaults(defineProps<{ icon?: string; size?: number; mode?: 'demo' | 'web' | 'local' | 'ssh' }>(), {
-  size: 17,
-  mode: 'local',
-});
+const props = withDefaults(
+  defineProps<{ icon?: string; size?: number; mode?: 'demo' | 'web' | 'local' | 'ssh'; expanded?: boolean }>(),
+  {
+    size: 17,
+    mode: 'local',
+    expanded: true,
+  },
+);
 const builtin = computed(() => builtinWorkspaceIcon(props.icon));
 const emojiSprite = computed(() => props.icon && !props.icon.startsWith('data:') && !props.icon.startsWith('icon:')
   ? workspaceEmojiSprite(props.icon) : undefined);
@@ -22,7 +26,8 @@ const emojiSprite = computed(() => props.icon && !props.icon.startsWith('data:')
   <Server v-else-if="mode === 'ssh'" class="workspace-default-icon" :size="size" aria-hidden="true" />
   <Cloud v-else-if="mode === 'web'" class="workspace-default-icon" :size="size" aria-hidden="true" />
   <BookOpen v-else-if="mode === 'demo'" class="workspace-default-icon" :size="size" aria-hidden="true" />
-  <FolderOpen v-else class="workspace-default-icon" :size="size" aria-hidden="true" />
+  <FolderOpen v-else-if="expanded" class="workspace-default-icon" :size="size" aria-hidden="true" />
+  <Folder v-else class="workspace-default-icon" :size="size" aria-hidden="true" />
 </template>
 <style>
 .workspace-default-icon, .workspace-emoji-icon { color: var(--text); }

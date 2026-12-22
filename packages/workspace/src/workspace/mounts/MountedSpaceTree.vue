@@ -107,22 +107,21 @@ const loadingIds = reactive(new Set<string>());
 // expanding/collapsing any mounted top-level folder OR any inner folder
 // smoothly glides all sibling roots and rows below it as one physical tree.
 const treeMotionKey = Symbol.for('tano-file-tree-motion');
+const TREE_MOTION_SELECTOR =
+  '.space-mount-row-wrap[data-mount-motion-id], .tree-row[data-mount-motion-id], .tree-row[data-entry-id]';
 const rootTreeElement = ref<HTMLElement>();
 let pendingTreeMotion: (() => void) | undefined;
 function beginUnifiedTreeMotion(mode: 'fold' | 'slot' = 'fold') {
   const root = rootTreeElement.value;
-  if (
-    pendingTreeMotion ||
-    !root?.querySelector('.tree-row[data-entry-id], .tree-row[data-mount-motion-id]')
-  ) {
+  if (pendingTreeMotion || !root?.querySelector(TREE_MOTION_SELECTOR)) {
     return;
   }
   pendingTreeMotion = captureList(
     root,
-    '.tree-row[data-entry-id], .tree-row[data-mount-motion-id]',
+    TREE_MOTION_SELECTOR,
     (row) => row.dataset.entryId ?? row.dataset.mountMotionId,
     {
-      maxEnter: 28,
+      maxEnter: 40,
       strip: ['data-entry-id', 'data-mount-motion-id'],
       fold: mode === 'fold',
       slot: mode === 'slot',
@@ -211,21 +210,27 @@ function isExpanded(rootId: string): boolean {
   return mountPrefs.value.expanded.includes(rootId);
 }
 
-async function peekLocalRoot(root: MountedRootItem) {
-  if (loadingIds.has(root.id)) return;
+async function peekLocalRoot(root: MountedRootItem, expandAfter = false): Promise<boolean> {
+  if (loadingIds.has(root.id)) return false;
   loadingIds.add(root.id);
   try {
     const entries = await workspaceInvoke<FileEntry[]>('peek_workspace_entries', {
       path: root.path,
     });
-    beginUnifiedTreeMotion('fold');
-    cachedEntries[root.id] = entries.map((entry) => ({
+    const normalized = entries.map((entry) => ({
       ...entry,
       id: `peek:${root.id}:${entry.path}`,
     }));
-  } catch {
+    // Snapshot collapsed tree right before populating entries + expanding so
+    // foldClip & FLIP run in one synchronous render with zero skeleton flash.
     beginUnifiedTreeMotion('fold');
-    cachedEntries[root.id] = [];
+    cachedEntries[root.id] = normalized;
+    if (expandAfter) {
+      updateMountPrefs(expandRoot(mountPrefs.value, root.id));
+    }
+    return true;
+  } catch {
+    return false;
   } finally {
     loadingIds.delete(root.id);
   }
@@ -238,21 +243,23 @@ async function toggleMountFolder(root: MountedRootItem) {
     return;
   }
 
-  beginUnifiedTreeMotion('fold');
-  updateMountPrefs(expandRoot(mountPrefs.value, root.id));
-  if (root.active) return;
-
-  if (root.mode === 'local' && isNativeRuntime()) {
-    if (!cachedEntries[root.id]) {
-      await peekLocalRoot(root);
-    }
+  if (root.active || cachedEntries[root.id]) {
+    beginUnifiedTreeMotion('fold');
+    updateMountPrefs(expandRoot(mountPrefs.value, root.id));
     return;
   }
 
-  if (!cachedEntries[root.id] && !busy.value) {
+  if (root.mode === 'local' && isNativeRuntime()) {
+    const peeked = await peekLocalRoot(root, true);
+    if (peeked) return;
+  }
+
+  if (!busy.value) {
     loadingIds.add(root.id);
     try {
       await store.value.openWorkspace(root.path);
+      beginUnifiedTreeMotion('fold');
+      updateMountPrefs(expandRoot(mountPrefs.value, root.id));
     } finally {
       loadingIds.delete(root.id);
     }
@@ -360,7 +367,11 @@ function triggerMountFolder() {
         :key="root.id"
         role="none"
       >
-        <div class="space-mount-row-wrap">
+        <div
+          class="space-mount-row-wrap"
+          :class="{ 'is-loading': loadingIds.has(root.id) }"
+          :data-mount-motion-id="`mount:${root.id}`"
+        >
           <button
             type="button"
             class="tree-row tree-row-expandable"
@@ -372,7 +383,6 @@ function triggerMountFolder() {
             :style="{ paddingLeft: '4px', '--tree-depth': 0 }"
             :title="root.path"
             :data-workspace-entry-id="root.id"
-            :data-mount-motion-id="`mount:${root.id}`"
             :aria-level="1"
             :aria-expanded="isExpanded(root.id)"
             @click="toggleMountFolder(root)"
@@ -385,6 +395,7 @@ function triggerMountFolder() {
               <WorkspaceIcon
                 :icon="root.icon"
                 :mode="root.mode"
+                :expanded="isExpanded(root.id)"
                 :size="16"
                 class="tree-item-icon"
               />
@@ -485,7 +496,7 @@ function triggerMountFolder() {
         <template v-else-if="!root.active && isExpanded(root.id)">
           <component
             :is="fileTreeComponent"
-            :loading="loadingIds.has(root.id)"
+            :loading="false"
             :entries="cachedEntries[root.id] ?? []"
             :depth="1"
             @open="(file: FileEntry) => openFileFromInactiveRoot(root, file)"

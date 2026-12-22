@@ -781,6 +781,9 @@ button:hover {
   display: flex;
   align-items: center;
 }
+.space-mount-row-wrap.is-loading .tree-item-icon {
+  visibility: hidden;
+}
 .space-mount-row-wrap > .tree-row {
   flex: 1;
   min-width: 0;
