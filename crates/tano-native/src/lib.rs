@@ -181,6 +181,9 @@ pub(crate) struct SessionSlot {
 }
 
 #[cfg(feature = "storage")]
+pub(crate) const PERSONAL_SPACE_ID: &str = "tano-personal-space";
+
+#[cfg(feature = "storage")]
 impl SessionSlot {
     pub(crate) fn as_ref(&self) -> Option<&ActiveSession> {
         self.primary_id
@@ -190,6 +193,9 @@ impl SessionSlot {
     }
 
     pub(crate) fn get(&self, id: &str) -> Option<&ActiveSession> {
+        if id == PERSONAL_SPACE_ID {
+            return self.as_ref();
+        }
         self.sessions.get(id)
     }
 
@@ -310,10 +316,10 @@ pub(crate) fn with_target_session<T>(
     // waiting here would stall the WebView and all window events.
     let guard = state.session.lock().map_err(|e| e.to_string())?;
     let active = match workspace_id {
+        Some(PERSONAL_SPACE_ID) | None => guard.as_ref().ok_or(NativeError::WorkspaceNotOpen)?,
         Some(id) => guard
             .get(id)
             .ok_or_else(|| NativeError::WorkspaceSwitched("所属工作空间已切换，操作已取消"))?,
-        None => guard.as_ref().ok_or(NativeError::WorkspaceNotOpen)?,
     };
     let session = match active {
         ActiveSession::Local(s) => s,
