@@ -84,6 +84,7 @@ describe('instance-bound native activations', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     mock.invoke.mockReset();
+    mock.isTauri.mockReturnValue(true);
   });
   afterEach(() => { vi.useRealTimers(); });
 
@@ -131,5 +132,42 @@ describe('instance-bound native activations', () => {
     expect(lost).toHaveBeenCalledOnce();
     await expect(scope.invoke('read')).rejects.toThrow(NATIVE_CAPABILITY_ABSENT_PREFIX);
     expect(mock.invoke).toHaveBeenLastCalledWith('host_release_activation', { token: 'first' });
+  });
+
+  it('falls back to direct nativeInvoke when host binary does not link host_claim_activation', async () => {
+    resetNativeHostCapabilitiesCache();
+    mock.invoke
+      .mockRejectedValueOnce(new Error(`${NATIVE_CAPABILITY_ABSENT_PREFIX} host_claim_activation`))
+      .mockResolvedValueOnce({
+        hostVersion: '0.23.1',
+        platform: 'windows',
+        mobile: false,
+        modules: ['native.mail'],
+        capabilities: ['native.mail'],
+        commands: ['host_capabilities', 'mail_accounts_list'],
+      })
+      .mockResolvedValueOnce(['acc-1']);
+    const scope = claimNativeActivation('tano.mail');
+    await scope.ready;
+    expect(await scope.invoke('mail_accounts_list')).toEqual(['acc-1']);
+    expect(mock.invoke).toHaveBeenLastCalledWith('mail_accounts_list');
+    await scope.release();
+    expect(mock.invoke).toHaveBeenCalledTimes(3);
+  });
+
+  it('stays fail-closed when host links host_claim_activation and denies the claim', async () => {
+    resetNativeHostCapabilitiesCache();
+    mock.invoke
+      .mockRejectedValueOnce(new Error(`${NATIVE_CAPABILITY_ABSENT_PREFIX} tano.mail`))
+      .mockResolvedValueOnce({
+        hostVersion: '0.23.1',
+        platform: 'windows',
+        mobile: false,
+        modules: ['native.activation'],
+        capabilities: ['native.activation'],
+        commands: ['host_capabilities', 'host_claim_activation'],
+      });
+    const scope = claimNativeActivation('tano.mail');
+    await expect(scope.ready).rejects.toThrow(NATIVE_CAPABILITY_ABSENT_PREFIX);
   });
 });

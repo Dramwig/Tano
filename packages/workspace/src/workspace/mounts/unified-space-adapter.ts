@@ -94,6 +94,33 @@ function uniquePrefix(baseName: string, used: Set<string>): string {
   }
 }
 
+function allocateSpaceEntryId(rawId: string, used: Set<string>): string {
+  if (!used.has(rawId)) {
+    used.add(rawId);
+    return rawId;
+  }
+  // Keep 6-char hex document IDs valid for protocol consumers (suggestions/comments/layout).
+  const isHex6 = /^[0-9a-f]{6}$/i.test(rawId);
+  if (isHex6) {
+    let seed = Number.parseInt(rawId, 16);
+    for (let attempt = 1; attempt <= 4096; attempt += 1) {
+      seed = (seed + 0x9e3779) & 0xffffff;
+      const candidate = seed.toString(16).padStart(6, '0');
+      if (!used.has(candidate)) {
+        used.add(candidate);
+        return candidate;
+      }
+    }
+  }
+  for (let i = 2; ; i += 1) {
+    const candidate = `${rawId}-${i}`;
+    if (!used.has(candidate)) {
+      used.add(candidate);
+      return candidate;
+    }
+  }
+}
+
 /**
  * Single personal space backed by a concurrent multi-mount session pool.
  * Every bound local/remote folder is mounted as an equal top-level directory
@@ -103,6 +130,7 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
   readonly mode = 'desktop' as const;
   private mounts = new Map<string, MountedFolderState>();
   private prefixToMountId = new Map<string, string>();
+  private fileIdToMountId = new Map<string, string>();
   private watchCallbacks = new Set<() => void>();
 
   constructor() {
@@ -159,6 +187,14 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
 
   resolveMount(virtualPath: string): MountPathResolution | null {
     if (!virtualPath || isWorkspaceInternalPath(virtualPath)) {
+      if (virtualPath) {
+        const docIdMatch = /(?:^|\/)([0-9a-f]{6})\.(?:json|md)$/i.exec(virtualPath);
+        if (docIdMatch) {
+          const ownerId = this.fileIdToMountId.get(docIdMatch[1].toLowerCase());
+          const owner = ownerId ? this.mounts.get(ownerId) : undefined;
+          if (owner) return { mount: owner, relativePath: virtualPath, isRoot: false };
+        }
+      }
       const primary = this.primaryMount();
       return primary ? { mount: primary, relativePath: virtualPath, isRoot: false } : null;
     }
@@ -186,13 +222,17 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
 
   private buildUnifiedWorkspace(): Workspace {
     this.rebuildPrefixIndex();
+    this.fileIdToMountId.clear();
     const ordered = this.listMounts();
     const files: FileEntry[] = [];
+    const usedIds = new Set<string>();
     const primary = ordered[0];
 
     for (const mount of ordered) {
+      const rootId = `${MOUNT_ENTRY_ID_PREFIX}${mount.id}`;
+      usedIds.add(rootId);
       files.push({
-        id: `${MOUNT_ENTRY_ID_PREFIX}${mount.id}`,
+        id: rootId,
         path: mount.prefix,
         name: mount.prefix,
         kind: 'directory',
@@ -209,9 +249,11 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
           }
           continue;
         }
+        const entryId = allocateSpaceEntryId(entry.id, usedIds);
+        this.fileIdToMountId.set(entryId.toLowerCase(), mount.id);
         files.push({
           ...entry,
-          id: `${mount.id}:${entry.id}`,
+          id: entryId,
           path: `${mount.prefix}/${entry.path}`,
         });
       }
@@ -348,7 +390,6 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
         });
         return hits.map((hit) => ({
           ...hit,
-          id: `${mount.id}:${hit.id}`,
           path: `${mount.prefix}/${hit.path}`,
         }));
       }),

@@ -284,7 +284,9 @@ pub fn known_identity(cache: &Path, root: &Path) -> Result<Option<String>, Strin
     Ok(None)
 }
 fn path(app_data: &Path, workspace_id: &str) -> Result<PathBuf, String> {
-    uuid::Uuid::parse_str(workspace_id).map_err(|_| "无效的工作空间身份")?;
+    if workspace_id != "tano-personal-space" {
+        uuid::Uuid::parse_str(workspace_id).map_err(|_| "无效的工作空间身份")?;
+    }
     let directory = app_data.join("sessions");
     fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
     Ok(directory.join(format!("{workspace_id}.json")))

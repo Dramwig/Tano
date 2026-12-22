@@ -137,20 +137,40 @@ export function claimNativeActivation(moduleId: string, onLost?: () => void) {
       }
     }, Math.min(60_000, Math.max(1, lease.ttlMs / 3)));
   }
-  const claim = nativeInvoke<NativeLease>('host_claim_activation', { moduleId });
-  const ready = claim.then(lease => { schedule(lease); });
+  const claim = nativeInvoke<NativeLease>('host_claim_activation', { moduleId }).catch(
+    async (error) => {
+      if (isNativeCapabilityAbsentError(error)) {
+        const caps = await getNativeHostCapabilities();
+        if (caps && !caps.commands.includes('host_claim_activation')) {
+          return null;
+        }
+      }
+      throw error;
+    },
+  );
+  const ready = claim.then(lease => {
+    if (lease) schedule(lease);
+  });
   function release(): Promise<void> {
     closed = true;
     clearTimeout(renewal);
     return releasing ??= claim.then(
-      ({ token }) => nativeInvoke<void>('host_release_activation', { token }),
+      (lease) => (lease ? nativeInvoke<void>('host_release_activation', { token: lease.token }) : undefined),
       () => {},
     );
   }
   async function invoke<T>(command: string, args?: tauriCore.InvokeArgs): Promise<T> {
     if (closed) throw absent();
     const lease = await claim;
-    if (closed || !lease.commands.includes(command)) throw absent();
+    if (closed) throw absent();
+    if (!lease) {
+      const value = args === undefined
+        ? await nativeInvoke<T>(command)
+        : await nativeInvoke<T>(command, args);
+      if (closed) throw absent();
+      return value;
+    }
+    if (!lease.commands.includes(command)) throw absent();
     const value = await nativeInvoke<T>(command, args, { headers: { 'x-tano-activation': lease.token } });
     if (closed) throw absent();
     return value;
