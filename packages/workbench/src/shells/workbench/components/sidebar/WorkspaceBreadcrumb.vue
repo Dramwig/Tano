@@ -12,6 +12,7 @@ import { Check, ChevronRight } from 'lucide-vue-next';
 import { indexFolderHomes, type FolderHomeFileName } from '../../../../shell/contracts/workspace-settings';
 import { basename, isMarkdown, isDataTableFilePath, isWorkspaceInternalPath, parentPath, type FileEntry } from '@tano.page/protocol';
 import { useWorkbenchContributions } from '../../../../shell/contributions/registry';
+import { FILE_ICON_SIZES } from '../../../../file-icons/registry';
 import type { WorkbenchButterflyPerch } from '../../../../shell/contributions/types';
 import type { BreadcrumbContextTarget } from '../../navigation/breadcrumb-context';
 
@@ -243,7 +244,7 @@ onBeforeUnmount(() => {
       @click="close(); emit('openDirectory', '')"
       @contextmenu="openWorkspaceContext"
       @keydown="workspaceKeydown">
-      <span class="breadcrumb-workspace-icon" aria-hidden="true"><component :is="workspaceIconComponent" v-if="workspaceIconComponent" :icon="workspaceIcon" :mode="workspaceMode" :size="14" /></span>
+      <span class="breadcrumb-workspace-icon" aria-hidden="true"><component :is="workspaceIconComponent" v-if="workspaceIconComponent" :icon="workspaceIcon" :mode="workspaceMode" :size="FILE_ICON_SIZES.breadcrumb" :stroke-width="1.6" /></span>
       <span class="breadcrumb-workspace-label">{{ workspaceName }}</span>
     </button>
       <button v-if="!loading && !hideWorkspace" type="button" class="breadcrumb-separator breadcrumb-menu-trigger"
@@ -260,7 +261,7 @@ onBeforeUnmount(() => {
         :class="{ 'breadcrumb-current': page.current }" :type="page.current ? undefined : 'button'"
         :aria-current="page.current ? 'page' : undefined" :disabled="page.current ? undefined : page.disabled"
         :title="page.label" @click="!page.current && !page.disabled && emit('navigate', page.id)">
-        <component :is="page.icon" v-if="page.icon" :size="14" aria-hidden="true" />
+        <component :is="page.icon" v-if="page.icon" :size="FILE_ICON_SIZES.breadcrumb" :stroke-width="1.6" aria-hidden="true" />
         <span>{{ page.label }}</span>
       </component>
     </template>
@@ -277,6 +278,7 @@ onBeforeUnmount(() => {
           :is="documentFileIconComponent"
           v-if="part.home && documentFileIconComponent" :file="part.home" :icon="documentIcons?.[part.home.id]" :load="loadDocumentIcon"
           :resource="{ path: part.path, kind: 'directory', folderHome: true, expanded: true }"
+          :size="FILE_ICON_SIZES.breadcrumb"
         />
         <component
           :is="documentFileIconComponent"
@@ -284,8 +286,9 @@ onBeforeUnmount(() => {
           :key="`${workspaceId}:${currentFile.id}`"
           :file="currentFile" :icon="documentIcons?.[currentFile.id]"
           :load="isMarkdown(part.path) ? loadDocumentIcon : undefined"
+          :size="FILE_ICON_SIZES.breadcrumb"
         />
-        <component :is="resourceIconComponent" v-else-if="resourceIconComponent" :path="part.path" :kind="part.directory ? 'directory' : 'file'" :expanded="true" :size="14" />
+        <component :is="resourceIconComponent" v-else-if="resourceIconComponent" :path="part.path" :kind="part.directory ? 'directory' : 'file'" :expanded="true" :size="FILE_ICON_SIZES.breadcrumb" />
         <span>{{ !part.home && part.current && (isMarkdown(part.path) || isDataTableFilePath(part.path)) ? part.name.replace(/(\.table\.json|\.(md|markdown))$/i, '') : part.name }}</span>
       </button>
       <button v-if="part.directory" type="button" class="breadcrumb-separator breadcrumb-menu-trigger"
@@ -300,7 +303,7 @@ onBeforeUnmount(() => {
   </nav>
   <Teleport :to="document.body">
     <div v-surface-motion="'WorkspaceBreadcrumb:0'" v-if="opened" :id="menuId" ref="menu" class="breadcrumb-menu" data-surface-role="popover" :style="position"
-      role="menu" :aria-label="t('浏览目录：{0}', [folderLabel])" tabindex="-1" @keydown="menuKeydown">
+      role="menu" :aria-label="t('浏览目录：{0}', [folderLabel])" tabindex="-1" @contextmenu.stop.prevent @keydown="menuKeydown">
       <div class="breadcrumb-menu-list panel-scrollbar">
         <button v-for="entry in children" :key="entry.id" type="button" class="breadcrumb-menu-entry"
           :class="{ 'is-current': entry.path === path }" role="menuitem" :data-path="entry.path"
@@ -309,11 +312,20 @@ onBeforeUnmount(() => {
           @contextmenu="openMenuEntryContext(entry, $event)">
           <component
             :is="documentFileIconComponent"
-            v-if="entry.kind === 'file' && (isMarkdown(entry.path) || isDataTableFilePath(entry.path)) && documentFileIconComponent"
+            v-if="entry.kind === 'directory' && homes.get(entry.path) && documentFileIconComponent"
+            :file="homes.get(entry.path)!" :icon="documentIcons?.[homes.get(entry.path)!.id]"
+            :load="loadDocumentIcon"
+            :resource="{ path: entry.path, name: entry.name, kind: 'directory', folderHome: true, expanded: true }"
+            :size="FILE_ICON_SIZES.directory"
+          />
+          <component
+            :is="documentFileIconComponent"
+            v-else-if="entry.kind === 'file' && (isMarkdown(entry.path) || isDataTableFilePath(entry.path)) && documentFileIconComponent"
             :file="entry" :icon="documentIcons?.[entry.id]"
             :load="isMarkdown(entry.path) ? loadDocumentIcon : undefined"
+            :size="FILE_ICON_SIZES.directory"
           />
-          <component :is="resourceIconComponent" v-else-if="resourceIconComponent" :path="entry.path" :name="entry.name" :kind="entry.kind" :expanded="true" :size="17" />
+          <component :is="resourceIconComponent" v-else-if="resourceIconComponent" :path="entry.path" :name="entry.name" :kind="entry.kind" :expanded="true" :size="FILE_ICON_SIZES.directory" />
           <span>{{ fileLabel(entry) }}</span>
           <Check v-if="entry.kind === 'file' && entry.path === path" :size="14" class="breadcrumb-menu-trailing" />
         </button>
@@ -399,7 +411,7 @@ button.breadcrumb-trigger:hover, .breadcrumb-trigger[aria-expanded='true'] { bac
   overscroll-behavior: contain;
 }
 .breadcrumb-menu-entry { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 7px 9px; border-radius: 7px; text-align: left; }
-.breadcrumb-menu-entry > svg { flex-shrink: 0; color: var(--muted); }
+.breadcrumb-menu-entry > svg, .breadcrumb-menu-entry > .document-file-icon { flex-shrink: 0; color: var(--muted); }
 .breadcrumb-menu-entry > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .breadcrumb-menu-trailing { margin-left: auto; }
 .breadcrumb-menu-entry.is-current { background: var(--surface); }

@@ -14,6 +14,9 @@ export const graphContribution: FactoryContributionDefinition = {
         id: GRAPH_TAB_ID,
         component: GraphPane,
         lifetime: 'cached',
+        async refresh() {
+          await store.refreshWorkspaceIndex?.({ objects: true });
+        },
         topbar: {
           hideBreadcrumb: true,
           className: 'graph-topbar',

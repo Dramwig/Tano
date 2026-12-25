@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
   <Teleport :to="document.body">
     <div v-surface-motion="'DocumentExportMenu:0'" v-if="open" :id="panelId" ref="panel" class="dropdown compact-action-menu document-export-menu" data-surface-role="popover"
       :style="position" role="menu" :aria-label="t('导出格式')" tabindex="-1"
-      @pointerenter="cancelClose" @pointerleave="scheduleClose" @keydown="panelKeydown">
+      @contextmenu.stop.prevent @pointerenter="cancelClose" @pointerleave="scheduleClose" @keydown="panelKeydown">
       <button v-for="format in formats" :key="format.id" type="button" role="menuitem"
         @click="select(format.id)"><component :is="format.icon" :size="15" />{{ format.label }}</button>
     </div>

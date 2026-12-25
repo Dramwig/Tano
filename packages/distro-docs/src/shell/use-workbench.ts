@@ -326,6 +326,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     createNewEntry: (kind, parent) => modals.createNewEntry(kind, parent),
     removeDocument: (target) => modals.removeDocument(target),
     removeDocuments: (entries) => modals.removeDocuments(entries),
+    exportWorkspace: (id) => modals.exportWorkspace(id),
   });
 
   const modals = useWorkbenchModals({
@@ -389,7 +390,7 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     showDiff: (value) => { selectedDiff.value = value; },
   };
 
-  const { workbenchCommands, help } = bindWorkbenchInteractions({
+  const { workbenchCommands, help, reloadWorkbench, refreshTab, tabRefreshRevisions } = bindWorkbenchInteractions({
     props,
     emitReady: () => emit('ready'),
     mainWindow,
@@ -510,6 +511,9 @@ export function useWorkbench(props: WorkbenchProps, emit: (event: 'ready') => vo
     settingsCtrl,
     history,
     help,
+    reloadWorkbench,
+    refreshTab,
+    tabRefreshRevisions,
     workbenchCommands,
   });
 }

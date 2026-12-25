@@ -17,6 +17,7 @@ import {
   FolderPlus,
   FolderSearch,
   FolderTree,
+  GitBranch,
   House,
   LayoutTemplate,
   Link,
@@ -131,6 +132,7 @@ const {
           : t('{0} 操作', [fileContextMenu.file.name])
       "
       :style="{ left: `${fileContextMenu.x}px`, top: `${fileContextMenu.y}px` }"
+      @contextmenu.stop.prevent
       @keydown="fileContextKeydown"
     >
       <template v-if="multipleContextEntries">
@@ -353,6 +355,23 @@ const {
             <FileOutput :size="15" />{{ t('导出文件副本') }}
           </button>
         </template>
+        <template
+          v-else-if="
+            fileContextMenu.file.kind === 'directory' &&
+            fileContextMenu.file.id.startsWith('mount:')
+          "
+        >
+          <button role="menuitem" @click="fileContextAction('export-mount')">
+            <FileOutput :size="15" />{{ t('导出文件夹为 ZIP') }}
+          </button>
+          <button
+            v-if="localNative && !mobile"
+            role="menuitem"
+            @click="fileContextAction('git-mount')"
+          >
+            <GitBranch :size="15" />{{ t('Git 与同步') }}
+          </button>
+        </template>
         <!-- System actions stay together before file information. -->
         <template v-if="localNative && !mobile">
           <div class="menu-divider" role="separator" />
@@ -446,6 +465,7 @@ const {
       tabindex="-1"
       :aria-label="t('目录操作')"
       :style="{ left: `${directoryContextMenu.x}px`, top: `${directoryContextMenu.y}px` }"
+      @contextmenu.stop.prevent
       @keydown="fileContextKeydown"
     >
       <button
@@ -538,6 +558,7 @@ const {
       tabindex="-1"
       :aria-label="t('面包屑操作')"
       :style="{ left: `${breadcrumbContextMenu.x}px`, top: `${breadcrumbContextMenu.y}px` }"
+      @contextmenu.stop.prevent
       @keydown="fileContextKeydown"
     >
       <template v-if="breadcrumbContextMenu.target.kind === 'workspace'">
@@ -764,6 +785,7 @@ const {
       tabindex="-1"
       :aria-label="t('{0} 工作区操作', [workspaceEntryContextMenu.item.name])"
       :style="{ left: `${workspaceEntryContextMenu.x}px`, top: `${workspaceEntryContextMenu.y}px` }"
+      @contextmenu.stop.prevent
       @keydown="workspaceEntryContextKeydown"
     >
       <button role="menuitem" :disabled="busy" @click="workspaceEntryContextAction('open')">
@@ -797,6 +819,7 @@ const {
       :aria-label="t('页面显示选项')"
       tabindex="-1"
       :style="{ left: `${pageContextMenu.x}px`, top: `${pageContextMenu.y}px` }"
+      @contextmenu.stop.prevent
       @keydown="pageContextKeydown"
     >
       <PageDisplayOptions
@@ -825,6 +848,7 @@ const {
       :aria-label="t('目录显示选项')"
       tabindex="-1"
       :style="{ left: `${outlineContextMenu.x}px`, top: `${outlineContextMenu.y}px` }"
+      @contextmenu.stop.prevent
       @keydown="outlineContextKeydown"
     >
       <button

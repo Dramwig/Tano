@@ -8,7 +8,6 @@ import { defaultCapabilities } from '../../core/runtime';
 import { sourcePresentation } from '../runtime-views';
 import type { WorkspaceCapabilities } from '../../core/runtime';
 import type { MermaidRenderer } from './mermaid-preview';
-import { floatingPanelPosition, observePanelPosition } from '../../core/layout/panel-position';
 
 /** Preserve the rendered block's spacing and typography as its source grows. */
 export function sourceBlockStyle(element: globalThis.Node | null): Record<string, string> | null {
@@ -77,8 +76,12 @@ export function sourcePreviewView(
       if (node.attrs.origin === 'code_block' && style) {
         dom.style.setProperty('--tano-code-fence-line-height', style.paddingTop);
         dom.style.setProperty('--tano-code-body-line-height', style.lineHeight);
+        if (style.paddingLeft) dom.style.setProperty('--tano-code-padding-left', style.paddingLeft);
+        if (style.paddingRight) dom.style.setProperty('--tano-code-padding-right', style.paddingRight);
         dom.style.paddingTop = '0';
         dom.style.paddingBottom = '0';
+        dom.style.paddingLeft = '0';
+        dom.style.paddingRight = '0';
       }
     }
     if (node.attrs.origin !== expected) {
@@ -108,30 +111,23 @@ export function sourcePreviewView(
     let generation = 0;
     let diagramSource: string | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const position = () => {
+    const sizeDiagram = () => {
       if (!diagram || preview.hidden) return;
-      // Measure against the editor pane as well as the window, including split
-      // views and an open sidebar on a narrow display.
-      floatingPanelPosition(dom, preview);
-      const availableWidth = Math.min(640, parseFloat(preview.style.getPropertyValue('--tano-panel-available-width')));
-      const availableHeight = parseFloat(preview.style.getPropertyValue('--tano-panel-available-height'));
       const svg = preview.querySelector('svg');
       const box = svg?.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number);
-      if (svg && box && box[2]! > 0 && box[3]! > 0) {
-        const scale = Math.max(0.01, Math.min(1, (availableWidth - 24) / box[2]!, Math.min(320, window.innerHeight * 0.4, availableHeight - 16) / box[3]!));
-        // Mermaid emits width="100%". Give the shrink-to-fit tooltip an
-        // intrinsic size and preserve the diagram's aspect ratio on resize.
-        svg.style.width = `${box[2]! * scale}px`;
-        svg.style.height = `${box[3]! * scale}px`;
-      }
-      const offset = (dom.getBoundingClientRect().width - preview.getBoundingClientRect().width) / 2;
-      const { x, y } = floatingPanelPosition(dom, preview, offset);
-      preview.style.left = `${x}px`;
-      preview.style.top = `${y}px`;
+      if (!svg || !box || !(box[2]! > 0) || !(box[3]! > 0)) return;
+      const hostWidth = dom.clientWidth || (window.innerWidth > 32 ? window.innerWidth - 32 : 640);
+      const availableWidth = Math.max(1, Math.min(640, hostWidth) - 24);
+      const maxHeight = window.innerHeight > 0 ? Math.min(320, window.innerHeight * 0.4) : 320;
+      const availableHeight = Math.max(1, maxHeight);
+      const scale = Math.max(0.01, Math.min(1, availableWidth / box[2]!, availableHeight / box[3]!));
+      // Mermaid emits width="100%". Give the shrink-to-fit tooltip an
+      // intrinsic size and preserve the diagram's aspect ratio on resize.
+      svg.style.width = `${box[2]! * scale}px`;
+      svg.style.height = `${box[3]! * scale}px`;
     };
-    const stopPositioning = diagram ? observePanelPosition(position, window) : undefined;
-    const resizeObserver = diagram && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(position) : undefined;
-    resizeObserver?.observe(view.dom);
+    if (diagram) window.addEventListener('resize', sizeDiagram);
+    const resizeObserver = diagram && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sizeDiagram) : undefined;
     resizeObserver?.observe(dom);
     function hideDiagram() {
       generation++;
@@ -141,7 +137,7 @@ export function sourcePreviewView(
       preview.replaceChildren();
     }
     function renderDiagram(source: string) {
-      if (source === diagramSource) { position(); return; }
+      if (source === diagramSource) { sizeDiagram(); return; }
       diagramSource = source;
       clearTimeout(timer);
       const request = ++generation;
@@ -154,7 +150,7 @@ export function sourcePreviewView(
           preview.innerHTML = svg;
           preview.classList.remove('tano-mermaid-preview-stale');
           preview.hidden = false;
-          position();
+          sizeDiagram();
         } catch {
           if (request !== generation) return;
           // Retain the last valid diagram while its replacement is incomplete.
@@ -214,7 +210,7 @@ export function sourcePreviewView(
       destroy() {
         generation++;
         clearTimeout(timer);
-        stopPositioning?.();
+        if (diagram) window.removeEventListener('resize', sizeDiagram);
         resizeObserver?.disconnect();
         dom.removeEventListener('tano-math-refresh', refresh);
       },

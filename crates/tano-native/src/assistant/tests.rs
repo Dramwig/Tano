@@ -265,6 +265,36 @@ fn builds_only_authorized_requests_and_scopes_session_identity() {
     let session = json!({"version": 1, "id": uuid::Uuid::new_v4().to_string(), "workspaceId": "one", "messages": []});
     assert!(validate_session(&session, "two").is_err());
     assert!(validate_session(&session, "one").is_ok());
+
+    let mut bridged = json!({
+        "version": 1,
+        "id": uuid::Uuid::new_v4().to_string(),
+        "workspaceId": "one",
+        "messages": [{
+            "sources": [{"workspaceId": "one"}, {"workspaceId": "foreign"}],
+            "proposals": [{"workspaceId": "one"}]
+        }]
+    });
+    assert_eq!(accepted_workspace_id(&bridged, "one"), Some("one"));
+    assert_eq!(accepted_workspace_id(&bridged, "two"), None);
+    rewrite_session_workspace_id(&mut bridged, "one", crate::PERSONAL_SPACE_ID);
+    assert_eq!(bridged["workspaceId"], crate::PERSONAL_SPACE_ID);
+    assert_eq!(
+        bridged["messages"][0]["sources"][0]["workspaceId"],
+        crate::PERSONAL_SPACE_ID
+    );
+    assert_eq!(
+        bridged["messages"][0]["sources"][1]["workspaceId"],
+        "foreign"
+    );
+    assert_eq!(
+        bridged["messages"][0]["proposals"][0]["workspaceId"],
+        crate::PERSONAL_SPACE_ID
+    );
+    assert_eq!(
+        accepted_workspace_id(&bridged, "one"),
+        Some(crate::PERSONAL_SPACE_ID)
+    );
     let reference_request = json!({"model": "test", "messages": [{"role": "user", "content": "context"}],
         "tools": [{"type": "function", "function": {"name": "read_reference_context", "parameters": {"type": "object"}}}]});
     assert!(request_body(&connection, reference_request.clone()).is_err());

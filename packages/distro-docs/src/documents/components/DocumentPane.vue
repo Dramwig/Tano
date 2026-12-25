@@ -111,6 +111,9 @@ const {
   showAllLineNumbers,
   showDocumentProperties,
   showDocumentDiscussion,
+  workspaceLocked,
+  pageLocked,
+  togglePageLock,
 } = toRefs(prefs);
 const {
   openAssistant,
@@ -165,6 +168,14 @@ function switchCodeToPreview() {
 }
 
 const documentEditorPreferences = computed(() => editorPreferences.value);
+const canUnlockActivePage = computed(
+  () =>
+    Boolean(pageLocked.value) &&
+    !workspaceLocked.value &&
+    !workspace.value?.readOnly &&
+    !props.active.missing &&
+    !props.active.conflict,
+);
 
 const activePinia =
   (getCurrentInstance()?.appContext.config.globalProperties.$pinia as Pinia | undefined) ?? null;
@@ -504,6 +515,7 @@ const hostBlocks = createHostBlocks();
               :ref="(el) => setPaneEditor(pane.id, el)"
               :document-id="active.id"
               :readonly="suggestions.readonly"
+              :can-unlock-page="canUnlockActivePage && !suggestions.suggesting"
               :open-links-on-tap="touchLayout"
               :reveal-markdown="suggestions.suggesting ? false : revealMarkdown"
               :show-document-properties="showDocumentProperties"
@@ -537,6 +549,7 @@ const hostBlocks = createHostBlocks();
               @edit-source="setPaneSource(pane.activeId, true)"
               @selection-change="paneSelections[pane.id] = $event"
               @blank-block-ai="openBlankBlockAssistant(pane.id, active.id)"
+              @unlock-page="togglePageLock()"
             >
               <template
                 v-if="!suggestions.suggesting && !active.missing && !active.conflict && !active.error"

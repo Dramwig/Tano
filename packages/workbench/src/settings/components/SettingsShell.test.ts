@@ -627,4 +627,89 @@ describe('SettingsShell (P2 settingsRegistry)', () => {
     container.remove();
     service.dispose();
   });
+
+  it('dissolves workspace group in unified personal space, exposes migrated personal settings, and preserves web workspace group', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const { createMarkdownSettingsContributions } = await import('../../../../distro-docs/src/documents/editor/settings');
+    const storeStub = {
+      workspace: { id: 'tano-personal-space' } as { id: string } | null,
+      capabilities: structuredClone(defaultCapabilities),
+      updateCapabilities: vi.fn(),
+    };
+    const contributions = useWorkbenchContributions(pinia);
+    const mdContribs = createMarkdownSettingsContributions(storeStub);
+    contributions.register({
+      id: 'markdown-editor-test',
+      contributions: {
+        settingSections: mdContribs.settingSections,
+        settings: mdContribs.settings,
+      },
+    });
+
+    mountPanel({
+      pinia,
+      mode: 'local',
+      workspace: {
+        id: 'tano-personal-space',
+        name: '我的空间',
+        path: 'C:/notes',
+        canDelete: false,
+      },
+      initialPage: 'workspace',
+    });
+    await nextTick();
+
+    // Workspace nav group is dissolved in unified personal space.
+    expect(root!.querySelector('[data-settings-group="workspace"]')).toBeNull();
+    // Legacy 'workspace' page id routes smoothly to 'general'.
+    expect(root!.querySelector('[data-settings-nav="general"]')?.classList.contains('selected')).toBe(true);
+    // Markdown & Format is promoted to its own top-level nav page.
+    expect(root!.querySelector('[data-settings-nav="markdown"]')?.textContent).toContain('Markdown 与格式');
+    // Migrated personal space settings render under general.
+    expect(root!.querySelector('[data-settings-key="space.homePageId"]')).not.toBeNull();
+    expect(root!.querySelector('[data-settings-key="space.folderHomeFileName"]')).not.toBeNull();
+    expect(root!.querySelector('[data-settings-key="space.showPlan"]')).not.toBeNull();
+
+    // Switch to editor page and verify pageTitleSource migrated under editor.elements.
+    root!.querySelector<HTMLButtonElement>('[data-settings-nav="editor"]')!.click();
+    await nextTick();
+    expect(root!.querySelector('[data-settings-key="space.pageTitleSource"]')).not.toBeNull();
+
+    // Switch to markdown page and verify syntax & extensions sections render as editable personal settings.
+    root!.querySelector<HTMLButtonElement>('[data-settings-nav="markdown"]')!.click();
+    await nextTick();
+    expect(root!.querySelector('[data-settings-key="markdown.dialect"]')).not.toBeNull();
+    expect(root!.querySelector('[data-settings-key="markdown.feature.math"]')).not.toBeNull();
+
+    // Switch to assistant page and verify external Agent entry migrated there.
+    root!.querySelector<HTMLButtonElement>('[data-settings-nav="module.assistant"]')!.click();
+    await nextTick();
+    expect(root!.querySelector('[data-settings-key="assistant.externalAgent"]')).not.toBeNull();
+
+    // Clean unmount and verify Cloud web workspace still shows the workspace group intact.
+    app?.unmount();
+    root?.remove();
+    app = null;
+    root = null;
+
+    storeStub.workspace = { id: 'cloud-ws-1' };
+    mountPanel({
+      pinia,
+      mode: 'web',
+      workspace: {
+        id: 'cloud-ws-1',
+        name: '产品团队空间',
+        path: 'cloud://cloud-ws-1',
+        canManageSettings: true,
+      },
+      initialPage: 'workspace',
+    });
+    await nextTick();
+    const wsGroup = root!.querySelector('[data-settings-group="workspace"]');
+    expect(wsGroup).not.toBeNull();
+    expect(wsGroup?.textContent).toContain('产品团队空间');
+    expect(root!.querySelector('[data-settings-nav="workspace.general"]')).not.toBeNull();
+    expect(root!.querySelector('[data-settings-nav="workspace.markdown"]')).not.toBeNull();
+  });
 });

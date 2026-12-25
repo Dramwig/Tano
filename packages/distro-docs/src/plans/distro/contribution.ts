@@ -67,13 +67,18 @@ export const plansContribution: FactoryContributionDefinition = {
     const plans = () => { check(); return usePlanStore(pinia); };
     const planSync = () => { check(); return usePlanSyncStore(pinia); };
     const planSettings = createPlanSettingsContributions();
-    const planAvailable = () =>
-      store.workspace?.id === 'tano-personal-space' || store.workspaceSettings.showPlan;
+    const planAvailable = () => store.workspaceSettings.showPlan;
     return {
       ...planSettings,
       views: [{
         id: CALENDAR_TAB_ID, component: CalendarPane, auxiliaryTopbar: true, home: true,
         topbar: { hideBreadcrumb: true },
+        async refresh() {
+          await Promise.all([
+            planSync().refresh(),
+            store.refreshWorkspaceIndex?.({ objects: true }),
+          ]);
+        },
       }],
       viewStatusItems: [
         { id: 'calendar-leading', component: CalendarPeriodControls, matches: calendarTab },

@@ -2,11 +2,16 @@
 //! Assistant session persistence & external proposal synchronization extracted from `assistant/mod.rs`.
 use super::*;
 
-pub(super) fn session_directory(
+pub(super) struct SessionStorage {
+    pub(super) directory: PathBuf,
+    pub(super) workspace_id: String,
+}
+
+pub(super) fn session_storage(
     app: &tauri::AppHandle,
     workspace_id: &str,
     state: State<crate::AppState>,
-) -> Result<PathBuf, String> {
+) -> Result<SessionStorage, String> {
     crate::with_workspace_session(workspace_id, state, |session| {
         let location = format!(
             "{}:{}:{}",
@@ -14,10 +19,61 @@ pub(super) fn session_directory(
             session.root.to_string_lossy(),
             session.root_key
         );
-        Ok(assistant_dir(app)?
-            .join("sessions")
-            .join(crate::storage::hash(location.as_bytes())))
+        Ok(SessionStorage {
+            directory: assistant_dir(app)?
+                .join("sessions")
+                .join(crate::storage::hash(location.as_bytes())),
+            workspace_id: session.id.clone(),
+        })
     })
+}
+
+pub(super) fn accepted_workspace_id<'a>(
+    value: &Value,
+    canonical_workspace_id: &'a str,
+) -> Option<&'a str> {
+    match value.get("workspaceId").and_then(Value::as_str) {
+        Some(id) if id == canonical_workspace_id => Some(canonical_workspace_id),
+        Some(id) if id == crate::PERSONAL_SPACE_ID => Some(crate::PERSONAL_SPACE_ID),
+        _ => None,
+    }
+}
+
+pub(super) fn rewrite_session_workspace_id(
+    session: &mut Value,
+    from_workspace_id: &str,
+    to_workspace_id: &str,
+) {
+    if from_workspace_id == to_workspace_id {
+        return;
+    }
+    let Some(object) = session.as_object_mut() else {
+        return;
+    };
+    if object.get("workspaceId").and_then(Value::as_str) == Some(from_workspace_id) {
+        object.insert("workspaceId".into(), json!(to_workspace_id));
+    }
+    let Some(messages) = object.get_mut("messages").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for message in messages {
+        let Some(message) = message.as_object_mut() else {
+            continue;
+        };
+        for field in ["sources", "proposals"] {
+            if let Some(items) = message.get_mut(field).and_then(Value::as_array_mut) {
+                for item in items {
+                    if let Some(entry) = item.as_object_mut() {
+                        if entry.get("workspaceId").and_then(Value::as_str)
+                            == Some(from_workspace_id)
+                        {
+                            entry.insert("workspaceId".into(), json!(to_workspace_id));
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 pub(super) fn validate_session(session: &Value, workspace_id: &str) -> Result<String, String> {
@@ -68,7 +124,7 @@ pub fn assistant_external_sessions(
     crate::with_workspace_session(&workspace_id, state, |session| {
         let path = crate::app_data(&app)?
             .join("agents")
-            .join(format!("{workspace_id}.sqlite"));
+            .join(format!("{}.sqlite", session.id));
         if !path.exists() {
             return Ok(Vec::new());
         }
@@ -107,9 +163,10 @@ pub fn assistant_external_sessions(
             if body.len() > 2_000_000 {
                 return Err("外部提案超过大小限制".into());
             }
-            let value: Value =
+            let mut value: Value =
                 serde_json::from_str(&body).map_err(|_| "外部提案格式损坏，原记录已保留")?;
-            validate_session(&value, &workspace_id)?;
+            validate_session(&value, &session.id)?;
+            rewrite_session_workspace_id(&mut value, &session.id, &workspace_id);
             values.push(value);
         }
         Ok(values)
@@ -126,9 +183,10 @@ pub fn assistant_external_result(
 ) -> Result<(), String> {
     valid_id(&id)?;
     let _guard = SESSION_LOCK.lock().map_err(|_| "助手会话正忙")?;
-    let directory = session_directory(&app, &workspace_id, state.clone())?;
+    let storage = session_storage(&app, &workspace_id, state.clone())?;
     let value: Value = serde_json::from_slice(
-        &std::fs::read(directory.join(format!("{id}.json"))).map_err(|_| "请先保存助手提案结果")?,
+        &std::fs::read(storage.directory.join(format!("{id}.json")))
+            .map_err(|_| "请先保存助手提案结果")?,
     )
     .map_err(|_| "助手结果记录损坏")?;
     if value.get("revision").and_then(Value::as_u64) != Some(expected_revision)
@@ -156,7 +214,7 @@ pub fn assistant_external_result(
         let db = rusqlite::Connection::open(
             crate::app_data(&app)?
                 .join("agents")
-                .join(format!("{workspace_id}.sqlite")),
+                .join(format!("{}.sqlite", session.id)),
         )
         .map_err(|_| "无法记录外部提案结果")?;
         db.busy_timeout(Duration::from_secs(3))
@@ -192,12 +250,12 @@ pub fn assistant_sessions_load(
     workspace_id: String,
 ) -> Result<Vec<Value>, String> {
     let _guard = SESSION_LOCK.lock().map_err(|_| "助手会话正忙")?;
-    let directory = session_directory(&app, &workspace_id, state)?;
-    if !directory.exists() {
+    let storage = session_storage(&app, &workspace_id, state)?;
+    if !storage.directory.exists() {
         return Ok(Vec::new());
     }
     let mut sessions = Vec::new();
-    for entry in std::fs::read_dir(directory).map_err(|_| "无法读取助手会话")? {
+    for entry in std::fs::read_dir(&storage.directory).map_err(|_| "无法读取助手会话")? {
         let entry = entry.map_err(|_| "无法读取助手会话")?;
         if entry.path().extension().is_none_or(|ext| ext != "json") {
             continue;
@@ -210,10 +268,13 @@ pub fn assistant_sessions_load(
         {
             return Err("助手会话文件无效，原记录已保留".into());
         }
-        let value: Value =
+        let mut value: Value =
             serde_json::from_slice(&std::fs::read(entry.path()).map_err(|_| "无法读取助手会话")?)
                 .map_err(|_| "助手会话记录损坏，原记录已保留")?;
-        validate_session(&value, &workspace_id)?;
+        let stored_workspace_id = accepted_workspace_id(&value, &storage.workspace_id)
+            .ok_or_else(|| "助手会话身份或大小无效".to_string())?;
+        validate_session(&value, stored_workspace_id)?;
+        rewrite_session_workspace_id(&mut value, stored_workspace_id, &workspace_id);
         sessions.push(value);
         if sessions.len() > 200 {
             return Err("助手会话超过 200 条，请清理旧会话".into());
@@ -235,8 +296,8 @@ pub fn assistant_session_save(
         .ok_or("工作区身份无效")?
         .to_string();
     let id = validate_session(&session, &workspace_id)?;
-    let directory = session_directory(&app, &workspace_id, state)?;
-    let path = directory.join(format!("{id}.json"));
+    let storage = session_storage(&app, &workspace_id, state)?;
+    let path = storage.directory.join(format!("{id}.json"));
     let expected = session
         .get("revision")
         .and_then(Value::as_u64)
@@ -245,15 +306,17 @@ pub fn assistant_session_save(
         let old: Value =
             serde_json::from_slice(&std::fs::read(&path).map_err(|_| "无法读取助手会话")?)
                 .map_err(|_| "助手会话记录损坏，原记录已保留")?;
-        if validate_session(&old, &workspace_id)? != id {
+        let old_workspace_id = accepted_workspace_id(&old, &storage.workspace_id)
+            .ok_or_else(|| "助手会话身份或大小无效".to_string())?;
+        if validate_session(&old, old_workspace_id)? != id {
             return Err("助手会话身份损坏，原记录已保留".into());
         }
         old.get("revision")
             .and_then(Value::as_u64)
             .ok_or("助手会话版本损坏")?
     } else {
-        if directory.exists()
-            && std::fs::read_dir(&directory)
+        if storage.directory.exists()
+            && std::fs::read_dir(&storage.directory)
                 .map_err(|_| "无法读取助手会话")?
                 .filter_map(Result::ok)
                 .filter(|entry| {
@@ -272,6 +335,10 @@ pub fn assistant_session_save(
     if expected != current {
         return Err("助手会话已在其他窗口更新，请重新打开；当前记录已保留".into());
     }
+    if workspace_id != storage.workspace_id {
+        rewrite_session_workspace_id(&mut session, &workspace_id, &storage.workspace_id);
+        validate_session(&session, &storage.workspace_id)?;
+    }
     session["revision"] = json!(current + 1);
     atomic_json(&path, &session)?;
     Ok(current + 1)
@@ -287,12 +354,15 @@ pub fn assistant_session_delete(
 ) -> Result<(), String> {
     valid_id(&id)?;
     let _guard = SESSION_LOCK.lock().map_err(|_| "助手会话正忙")?;
-    let path = session_directory(&app, &workspace_id, state)?.join(format!("{id}.json"));
+    let storage = session_storage(&app, &workspace_id, state)?;
+    let path = storage.directory.join(format!("{id}.json"));
     if path.exists() {
         let value: Value =
             serde_json::from_slice(&std::fs::read(&path).map_err(|_| "无法读取助手会话")?)
                 .map_err(|_| "助手会话记录损坏，原记录已保留")?;
-        if validate_session(&value, &workspace_id)? != id {
+        let stored_workspace_id = accepted_workspace_id(&value, &storage.workspace_id)
+            .ok_or_else(|| "助手会话身份或大小无效".to_string())?;
+        if validate_session(&value, stored_workspace_id)? != id {
             return Err("助手会话身份损坏，原记录已保留".into());
         }
         if value.get("revision").and_then(Value::as_u64) != Some(expected_revision) {

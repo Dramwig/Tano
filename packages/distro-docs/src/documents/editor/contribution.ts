@@ -75,6 +75,9 @@ export const markdownEditorContribution: FactoryContributionDefinition = {
       id: 'editor.markdown',
       component: MarkdownPane,
       matches: ({ document }) => !!document,
+      async refresh({ document }) {
+        if (document) await store.refreshDocument?.(document.id);
+      },
     }],
     regions: [
       { id: 'document-comments', component: DocumentComments },

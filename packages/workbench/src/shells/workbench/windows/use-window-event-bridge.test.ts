@@ -177,4 +177,37 @@ describe('useWindowEventBridge', () => {
     env.entries.delete(entry.id);
     expect(env.activeWindow.value).toBe(env.mainWindow);
   });
+
+  it('guards unhandled chrome contextmenu events while running outsideContextMenu first and allowing inputs', () => {
+    const env = mountBridge();
+    const button = document.createElement('button');
+    const input = document.createElement('input');
+    input.type = 'text';
+    document.body.append(button, input);
+    let preventedDuringDismiss: boolean | undefined;
+    env.outsideContextMenu.mockImplementation((event: MouseEvent) => {
+      preventedDuringDismiss = event.defaultPrevented;
+    });
+
+    try {
+      const buttonEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      button.dispatchEvent(buttonEvent);
+      expect(preventedDuringDismiss).toBe(false);
+      expect(buttonEvent.defaultPrevented).toBe(true);
+
+      const inputEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      input.dispatchEvent(inputEvent);
+      expect(inputEvent.defaultPrevented).toBe(false);
+
+      // Auxiliary settings window suppresses chrome native menus without forwarding to main outsideContextMenu.
+      const { entry: settingsEntry, target: settingsTarget } = createAuxiliaryEntry('aux-settings', 'settings');
+      env.entries.set(settingsEntry.id, settingsEntry);
+      const settingsEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      settingsTarget.dispatchEvent(settingsEvent);
+      expect(settingsEvent.defaultPrevented).toBe(true);
+    } finally {
+      button.remove();
+      input.remove();
+    }
+  });
 });

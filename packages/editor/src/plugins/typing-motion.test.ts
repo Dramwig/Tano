@@ -41,6 +41,26 @@ function type(view: EditorView, text: string, at = view.state.selection.from) {
   view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + text.length)));
 }
 
+it('does not wake an unfocused caret or change editor classes on page scroll', () => {
+  const frame = vi.fn((callback: FrameRequestCallback) => { callback(16); return 1; });
+  vi.stubGlobal('requestAnimationFrame', frame);
+  const view = editor('hello');
+  const scroller = view.dom.parentElement!;
+  const observer = new MutationObserver(() => {});
+  observer.observe(view.dom, { attributeFilter: ['class'] });
+  try {
+    scroller.dispatchEvent(new Event('scroll'));
+    expect(frame).not.toHaveBeenCalled();
+
+    view.dom.querySelector('p')!.dispatchEvent(new Event('scroll'));
+    expect(frame).toHaveBeenCalledOnce(); // A nested scroller can move the caret.
+    expect(observer.takeRecords()).toEqual([]);
+  } finally {
+    observer.disconnect();
+    view.destroy();
+  }
+});
+
 it('recognises plain typing at the caret, not pastes, IME steps or block edits', () => {
   const base = EditorState.create({ doc: schema.node('doc', null, [schema.node('paragraph', null, [schema.text('ab')])]) });
   const state = base.apply(base.tr.setSelection(TextSelection.create(base.doc, 3)));

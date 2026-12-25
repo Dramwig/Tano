@@ -142,6 +142,16 @@ it('resolves a nested list fold control from the parent item gutter', () => {
   expect(items[1]!.querySelector(':scope > ul')?.classList.contains('tano-folded-list-content')).toBe(true);
 });
 
+it('does not measure fold controls for unrelated blocks when hovering paragraph text', () => {
+  const heading = view.dom.querySelector('h1')!;
+  const read = vi.fn(() => Element.prototype.getBoundingClientRect.call(heading));
+  Object.defineProperty(heading, 'getBoundingClientRect', { value: read });
+  const paragraph = view.dom.querySelector('p')!;
+  paragraph.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: 150, clientY: 160 }));
+  expect(read).not.toHaveBeenCalled();
+  expect(root.querySelector('.tano-fold-toggle')!.classList.contains('is-visible')).toBe(false);
+});
+
 it('skips offscreen control measurements and restores controls on scrolling into view', () => {
   const paragraph = root.querySelectorAll('p')[1]!;
   const handle = root.querySelectorAll<HTMLButtonElement>('.tano-block-handle')[2]!;

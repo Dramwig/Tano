@@ -298,8 +298,7 @@
   border-radius: 50%;
   background: var(--text);
 }
-.desktop-tab-close,
-.desktop-tab-add {
+.desktop-tab-close {
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -340,23 +339,39 @@
   opacity: 1;
   pointer-events: auto;
 }
-.desktop-tab-close:hover,
-.desktop-tab-add:not(:disabled):hover {
+.desktop-tab-close:hover {
   color: var(--text);
 }
-.desktop-tab-add:not(:disabled):hover {
-  background: var(--hover);
-}
 .desktop-tab-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   align-self: center;
-  width: 28px;
-  height: 28px;
-  margin: 0 7px;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin: 0 9px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--text-secondary);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.desktop-tab-add-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.desktop-tab-add:not(:disabled):hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
 }
 .desktop-tab-switch:focus-visible,
-.desktop-tab-close:focus-visible,
-.desktop-tab-add:focus-visible {
+.desktop-tab-close:focus-visible {
   outline-offset: -3px;
+}
+.desktop-tab-add:focus-visible {
+  outline-offset: -2px;
 }
 @container (max-width: 40px) {
   .desktop-tab-label,

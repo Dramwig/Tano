@@ -141,6 +141,34 @@ it('follows scrolling in the fallback path and survives children being replaced'
   expect(layer.parentNode).toBe(viewport);
 });
 
+it('publishes the final scroll-timeline position and keeps a focused track current', () => {
+  vi.stubGlobal('CSS', { supports: () => true });
+  vi.useFakeTimers();
+  const { track, thumb, layer } = mount({ focusable: true });
+  expect(layer.hasAttribute('data-driven')).toBe(true);
+  expect(track.getAttribute('aria-valuenow')).toBe('300');
+  viewport.scrollTop = 500;
+  viewport.dispatchEvent(new Event('scroll'));
+  viewport.scrollTop = 650;
+  viewport.dispatchEvent(new Event('scroll'));
+  expect(track.getAttribute('aria-valuenow')).toBe('300');
+  expect(thumb.style.transform).toBe('');
+  viewport.dispatchEvent(new Event('scrollend'));
+  expect(track.getAttribute('aria-valuenow')).toBe('650');
+  viewport.scrollTop = 700;
+  track.focus();
+  expect(track.getAttribute('aria-valuenow')).toBe('700');
+  viewport.scrollTop = 800;
+  viewport.dispatchEvent(new Event('scroll'));
+  expect(track.getAttribute('aria-valuenow')).toBe('800');
+  track.blur();
+  viewport.scrollTop = 900;
+  viewport.dispatchEvent(new Event('scroll'));
+  vi.advanceTimersByTime(900);
+  expect(track.getAttribute('aria-valuenow')).toBe('900');
+  expect(layer.hasAttribute('data-visible')).toBe(false);
+});
+
 it('cleans up the layer, observers and viewport class', () => {
   const { thumb, track } = mount();
   pointer(thumb, 'pointerdown', 794, 114);

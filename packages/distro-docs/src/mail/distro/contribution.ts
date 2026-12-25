@@ -40,7 +40,18 @@ export const mailContribution: FactoryContributionDefinition = {
           ? { status: 'failed', reason: t('请先处理写信窗口中的内容并关闭窗口，再停用邮箱。') }
           : { status: 'saved' },
       }],
-      views: [{ id: MAIL_TAB_ID, component: MailPane, tab: mailTabView, home: true }],
+      views: [{
+        id: MAIL_TAB_ID,
+        component: MailPane,
+        tab: mailTabView,
+        home: true,
+        async refresh() {
+          const mail = useMailStore(pinia);
+          if (mail.selectedFolderId) await mail.syncSelectedFolder();
+          else await mail.refreshAccounts();
+          if (open()) return 'handled';
+        },
+      }],
       navigation: [{
         id: MAIL_TAB_ID,
         get label() { return t('邮箱'); },

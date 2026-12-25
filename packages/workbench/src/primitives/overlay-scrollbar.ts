@@ -40,6 +40,7 @@ type Dir = 'y' | 'x';
 type Bar = {
   dir: Dir; track: HTMLElement; thumb: HTMLElement;
   viewport: number; extent: number; position: number; size: number; shown: boolean;
+  reportedPosition?: number;
 };
 type Gesture = { bar: Bar; pointer: number; origin: number; position: number; scale: number };
 
@@ -110,6 +111,7 @@ export function createOverlayScrollbar(viewport: HTMLElement, initial: OverlaySc
     track.addEventListener('mousedown', event => { event.preventDefault(); event.stopPropagation(); });
     track.addEventListener('click', event => event.stopPropagation());
     track.addEventListener('keydown', event => key(bar, event));
+    track.addEventListener('focus', () => sync());
     return bar;
   }
 
@@ -182,7 +184,11 @@ export function createOverlayScrollbar(viewport: HTMLElement, initial: OverlaySc
         const offset = max ? bar.position / max * travel(bar) : 0;
         bar.thumb.style.transform = bar.dir === 'y' ? `translateY(${offset}px)` : `translateX(${offset}px)`;
       }
-      bar.track.setAttribute('aria-valuenow', String(Math.round(bar.position)));
+      const position = Math.round(bar.position);
+      if (bar.reportedPosition !== position) {
+        bar.reportedPosition = position;
+        bar.track.setAttribute('aria-valuenow', String(position));
+      }
     }
   }
 
@@ -200,12 +206,24 @@ export function createOverlayScrollbar(viewport: HTMLElement, initial: OverlaySc
   }
 
   function onScroll() {
-    sync();
-    scrolling = true;
+    // Scroll timelines already move the thumb. Only a focused track needs
+    // every intermediate ARIA value while scrolling.
+    if (!driven || document.activeElement === bars.y.track || document.activeElement === bars.x.track)
+      sync();
+    if (!scrolling) {
+      scrolling = true;
+      render();
+    }
     if (idle !== undefined) window.clearTimeout(idle);
-    idle = window.setTimeout(() => { idle = undefined; scrolling = false; render(); }, IDLE_MS);
-    render();
+    idle = window.setTimeout(() => {
+      idle = undefined;
+      scrolling = false;
+      sync();
+      render();
+    }, IDLE_MS);
   }
+
+  const onScrollEnd = () => { if (driven) sync(); };
 
   function start(bar: Bar, event: PointerEvent) {
     event.stopPropagation();
@@ -271,6 +289,7 @@ export function createOverlayScrollbar(viewport: HTMLElement, initial: OverlaySc
   viewport.addEventListener('pointerenter', enter);
   viewport.addEventListener('pointerleave', leave);
   viewport.addEventListener('scroll', onScroll, { passive: true });
+  viewport.addEventListener('scrollend', onScrollEnd);
   window.addEventListener('blur', blur);
 
   const resize = new window.ResizeObserver(() => measure());
@@ -312,6 +331,7 @@ export function createOverlayScrollbar(viewport: HTMLElement, initial: OverlaySc
       viewport.removeEventListener('pointerenter', enter);
       viewport.removeEventListener('pointerleave', leave);
       viewport.removeEventListener('scroll', onScroll);
+      viewport.removeEventListener('scrollend', onScrollEnd);
       window.removeEventListener('blur', blur);
       viewport.classList.remove(VIEWPORT_CLASS);
       if (restorePosition !== undefined) viewport.style.position = restorePosition;
@@ -387,10 +407,12 @@ export function installOverlayScrollbars(root: Document = document): () => void 
   };
 
   const adopt = (element: HTMLElement) => {
+    const entry = adopted.get(element);
+    // Explicitly managed viewports already know their axis and label.
+    if (!entry && controllers.has(element)) return;
     let ok = checked.get(element);
     if (ok === undefined) { ok = adoptable(element, window); checked.set(element, ok); }
     if (!ok) return;
-    const entry = adopted.get(element);
     const options = optionsFor(element, window);
     const key = JSON.stringify(options ?? null);
     if (entry && entry.key === key) return;
@@ -399,8 +421,6 @@ export function installOverlayScrollbars(root: Document = document): () => void 
       adopted.delete(element);
       return;
     }
-    // Explicitly managed elements (e.g. document panes) keep their own options.
-    if (!entry && controllers.has(element)) return;
     if (entry) { entry.controller.setOptions(options); entry.key = key; return; }
     adopted.set(element, { controller: createOverlayScrollbar(element, options), key });
   };
@@ -417,7 +437,7 @@ export function installOverlayScrollbars(root: Document = document): () => void 
   const over = (event: Event) => adoptChain(event.target);
   const scroll = (event: Event) => {
     const target = event.target;
-    if (target instanceof window.HTMLElement && !adopted.has(target)) adoptChain(target);
+    if (target instanceof window.HTMLElement && !controllers.has(target)) adoptChain(target);
   };
 
   root.documentElement.toggleAttribute('data-overlay-scrollbars', true);

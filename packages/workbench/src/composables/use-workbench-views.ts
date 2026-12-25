@@ -244,8 +244,9 @@ export function useWorkbenchViews(deps: WorkbenchViewsDeps) {
   const documentToolItems = computed(() => contributions.viewToolbarItems());
 
   function topbarVisibilityItems(tabId: string, hasDocument: boolean, activePane: boolean) {
+    const viewTopbar = contributions.resolveTabView({ tabId })?.topbar;
     return [
-      ...contributions.entries('viewStatusItems').filter(item => item.id === 'breadcrumb' && !contributions.resolveTabView({ tabId })?.topbar?.hideBreadcrumb)
+      ...contributions.entries('viewStatusItems').filter(item => item.id === 'breadcrumb' && !viewTopbar?.hidden && !viewTopbar?.hideBreadcrumb)
         .map(item => ({ id: item.id, label: item.label! })),
       ...(hasDocument || tabId.startsWith('attachment:')
         ? [{ id: 'document-status', get label() { return t('文章状态'); } }]

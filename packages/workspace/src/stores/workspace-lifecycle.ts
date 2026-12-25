@@ -440,6 +440,61 @@ export function createWorkspaceLifecycle(deps: WorkspaceLifecycleDeps) {
     }
   }
 
+  async function refreshDocument(id: string) {
+    if (!workspace.value) return;
+    const expectedId = workspace.value.id;
+    const expectedPath = workspace.value.path;
+    try {
+      await serial(async () => {
+        if (workspace.value?.id !== expectedId || workspace.value.path !== expectedPath) return;
+        const doc = documents.value.find((item) => item.id === id);
+        if (!doc || doc.creating) return;
+        workspace.value = await adapter.refresh();
+        const entry = fileRegistry.value?.get(doc.id);
+        if (!entry) {
+          if (!doc.missing) activity('文件已在外部移除', doc.path, 'external');
+          doc.missing = true;
+          return;
+        }
+        if (doc.path !== entry.path) {
+          activity('文件已在外部重命名', `${doc.path} → ${entry.path}`, 'external');
+          doc.path = entry.path;
+        }
+        doc.missing = false;
+        knowledge.referenceDocumentCache.delete(doc.id);
+        await reconcile(doc, await adapter.read(doc.path));
+        await saveInternal(doc);
+        if (doc.format !== 'code') {
+          if (doc.tableLayout && !layoutDirty(doc.tableLayout)) await hydrateDocumentLayout(doc);
+          await saveTableLayout(doc);
+        }
+      });
+    } catch (error) {
+      knowledge.clearRevokedReferences(error);
+      report(error);
+    }
+  }
+
+  async function refreshWorkspaceIndex(options?: { objects?: boolean; dataTables?: boolean }) {
+    if (!workspace.value) return;
+    const expectedId = workspace.value.id;
+    const expectedPath = workspace.value.path;
+    try {
+      await serial(async () => {
+        if (workspace.value?.id !== expectedId || workspace.value.path !== expectedPath) return;
+        workspace.value = await adapter.refresh();
+        if (options?.objects) await knowledge.refreshObjects();
+        if (options?.dataTables) {
+          await dataTables.persistAll();
+          await dataTables.reload();
+        }
+      });
+    } catch (error) {
+      knowledge.clearRevokedReferences(error);
+      report(error);
+    }
+  }
+
   async function reveal() {
     try {
       await adapter.reveal();
@@ -456,6 +511,8 @@ export function createWorkspaceLifecycle(deps: WorkspaceLifecycleDeps) {
     leaveWorkspace,
     deleteWorkspace,
     refresh,
+    refreshDocument,
+    refreshWorkspaceIndex,
     reveal,
   };
 }

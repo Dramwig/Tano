@@ -691,6 +691,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     },
     flush: docIO.flush,
     refresh: lifecycle.refresh,
+    refreshDocument: lifecycle.refreshDocument,
+    refreshWorkspaceIndex: lifecycle.refreshWorkspaceIndex,
     enableWorkspacePolling,
     search: async (query: string, signal?: AbortSignal) => {
       const scope = workspace.value?.id;

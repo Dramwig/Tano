@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Circle, CircleCheck, FileText, Flag, Plus } from 'lucide-vue-next';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { t, uiLocale } from '@tano.page/workbench/i18n';
 import {
   isCheckableEvent,
@@ -33,6 +34,8 @@ const emit = defineEmits<{
   'open-day-popover': [day: Date, event: MouseEvent];
   'open-quick-create': [planDate: PlanDateValue, checkable?: boolean];
   'open-daily-note': [day: Date];
+  'context-event': [record: ObjectRecord, event: MouseEvent | KeyboardEvent];
+  'context-day': [day: Date, event: MouseEvent | KeyboardEvent];
 }>();
 
 const weekKey = localDayKey;
@@ -94,6 +97,7 @@ function weekCells(week: Date, rendered: boolean): CellDayView[] {
         :data-day="cell.key"
         :data-zoom-day="cell.key"
         @dblclick.self="emit('open-quick-create', { date: cell.key, time: '', end: '' }, false)"
+        @contextmenu.prevent="isWeekRendered(weekIdx) && emit('context-day', cell.day, $event)"
         @dragover="interactions.onDayDragOver(cell.day, $event)"
         @dragleave="interactions.onDragLeave('day', cell.key, $event)"
         @drop.prevent="interactions.onDayDrop(cell.day, $event)"
@@ -136,6 +140,7 @@ function weekCells(week: Date, rendered: boolean): CellDayView[] {
             v-bind="interactions.entryTooltipAttrs(entry, { surface: 'month', truncateSelector: '.calendar-item-trigger' })"
             @dragstart="interactions.onEventDragStart(entry.record, $event)"
             @dragend="interactions.onEventDragEnd"
+            @contextmenu.stop.prevent="emit('context-event', entry.record, $event)"
           >
             <button
               v-if="isCheckableEvent(entry.record)"

@@ -13,8 +13,9 @@ import {
   type WorkspaceAdapter,
 } from '@tano.page/protocol';
 import { openWorkspaceEntry, workspaceEntryPath, type AttachmentService } from '@tano.page/workspace/files/attachments';
+import { mountIdFromEntryId } from '@tano.page/workspace/workspace/mounts';
 import type FileTree from '@tano.page/workspace/files/components/FileTree.vue';
-import { tableFileId } from '@tano.page/workbench/shell-workbench';
+import { tableFileId, useWorkspaceSyncArbitrator } from '@tano.page/workbench/shell-workbench';
 import { appearanceText } from '@tano.page/workbench/appearance/frontmatter-text';
 import { fileDragImage, settleFileDragCard } from '@tano.page/workspace/files/file-drag-image';
 import { applyFileMovePreview, planFileMovePreview, type FileMovePreview } from '@tano.page/workspace/files/file-move';
@@ -59,6 +60,7 @@ export interface FileTreeControllerDeps {
   createNewEntry: (kind: 'document' | 'folder' | 'table', parent?: string) => Promise<void>;
   removeDocument: (target?: FileEntry) => Promise<void>;
   removeDocuments: (entries: FileEntry[]) => Promise<void>;
+  exportWorkspace?: (workspaceId: string) => Promise<void>;
 }
 
 export function useFileTreeController(deps: FileTreeControllerDeps) {
@@ -84,7 +86,9 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
     createNewEntry,
     removeDocument,
     removeDocuments,
+    exportWorkspace,
   } = deps;
+  const syncArbitrator = useWorkspaceSyncArbitrator();
   const { workspace, activeId, busy } = storeToRefs(store);
 
   const workspaceEntryContextMenu = ref<{ item: WorkspaceEntry; x: number; y: number } | null>(null);
@@ -1036,6 +1040,8 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
       | 'object'
       | 'metadata'
       | 'export'
+      | 'export-mount'
+      | 'git-mount'
       | 'reveal-entry',
   ) {
     const { window: activeWin } = activeWindow.value;
@@ -1083,6 +1089,20 @@ export function useFileTreeController(deps: FileTreeControllerDeps) {
     }
     if (action === 'metadata' && workspace.value && !isMarkdown(file.path)) {
       fileMetadataTarget.value = { fileId: file.id, workspaceId: workspace.value.id };
+      return;
+    }
+    if (action === 'export-mount') {
+      const mountId = mountIdFromEntryId(file.id);
+      if (mountId && exportWorkspace) {
+        void exportWorkspace(mountId);
+      }
+      return;
+    }
+    if (action === 'git-mount') {
+      const mountId = mountIdFromEntryId(file.id);
+      if (mountId) {
+        syncArbitrator.openPanel(mountId);
+      }
       return;
     }
     if (action === 'export' && workspace.value && attachments) {

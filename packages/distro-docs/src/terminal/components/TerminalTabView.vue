@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import '@xterm/xterm/css/xterm.css';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Plus, RotateCw, Trash2 } from 'lucide-vue-next';
 import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
@@ -11,7 +10,7 @@ import { openExternalUrl } from '@tano.page/workbench/platform/native-bridge';
 import { useWorkbenchStore } from '@tano.page/workbench/protocol-registry';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 import { useTerminalStore } from '../store';
-import { parseTerminalSessionId, terminalTabId } from '../types';
+import { parseTerminalSessionId } from '../types';
 
 const props = defineProps<{
   pane: WorkspacePane;
@@ -23,7 +22,6 @@ const { window: win, document: doc } = useWindowContext();
 const terminalStore = useTerminalStore();
 const workbenchStore = useWorkbenchStore<{
   readonly workspace: { readonly path?: string; readonly remote?: unknown } | null;
-  openResourceTab?: (uri: string) => void;
 }>();
 
 const effectiveTabId = computed(() => props.tabId || props.pane.activeId);
@@ -43,16 +41,21 @@ let fitTimer: number | undefined;
 function readThemePalette() {
   const styles = win.getComputedStyle(doc.documentElement);
   const read = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
-  const bg = read('--surface', read('--bg', '#1e1e1e'));
+  const bg = read('--paper', read('--workbench-front', '#ffffff'));
   const fg = read('--text', '#d4d4d4');
   const accent = read('--accent', '#3b82f6');
   const muted = read('--muted', '#888888');
+  const scrollbarThumb = read('--scrollbar-thumb', '#d3d2ce');
+  const scrollbarHover = read('--scrollbar-thumb-hover', '#787774');
   return {
     background: bg,
     foreground: fg,
     cursor: accent,
     cursorAccent: bg,
     selectionBackground: 'rgba(59, 130, 246, 0.28)',
+    scrollbarSliderBackground: scrollbarThumb,
+    scrollbarSliderHoverBackground: scrollbarHover,
+    scrollbarSliderActiveBackground: scrollbarHover,
     black: '#1f2328',
     brightBlack: muted,
   };
@@ -120,37 +123,6 @@ async function attachSession(id: string) {
     }
   }
   scheduleFit();
-}
-
-function clearTerminal() {
-  term?.clear();
-  term?.focus();
-}
-
-async function restartTerminal() {
-  const id = sessionId.value;
-  if (!id || !term) return;
-  localError.value = '';
-  term.reset();
-  try {
-    await terminalStore.restartSession(id, {
-      cwd: session.value?.cwd || defaultCwd(),
-      cols: term.cols || 80,
-      rows: term.rows || 24,
-    });
-    term.focus();
-  } catch (cause) {
-    localError.value = cause instanceof Error ? cause.message : String(cause);
-  }
-}
-
-async function openAnotherTerminal() {
-  try {
-    const created = await terminalStore.createSession({ cwd: defaultCwd() });
-    workbenchStore.openResourceTab?.(terminalTabId(created.id));
-  } catch (cause) {
-    localError.value = cause instanceof Error ? cause.message : String(cause);
-  }
 }
 
 onMounted(async () => {
@@ -231,55 +203,6 @@ onBeforeUnmount(() => {
     data-autp-id="terminal-view"
     :aria-label="session ? `${t('集成终端')} ${session.title}` : t('集成终端')"
   >
-    <header class="tano-terminal-header">
-      <div class="tano-terminal-meta">
-        <span
-          class="tano-terminal-status-dot"
-          :class="{ 'is-running': session?.running }"
-          :title="session?.running ? t('运行中') : t('已退出')"
-          aria-hidden="true"
-        />
-        <span class="tano-terminal-shell">{{ session?.title || t('终端') }}</span>
-        <span v-if="session?.cwd" class="tano-terminal-cwd" :title="session.cwd">
-          {{ session.cwd }}
-        </span>
-        <span v-if="session && !session.running" class="tano-terminal-exit">
-          {{ t('已退出（{0}）', [session.exitCode ?? 0]) }}
-        </span>
-      </div>
-      <div class="tano-terminal-actions">
-        <button
-          type="button"
-          class="icon-button tano-terminal-action"
-          data-autp-id="terminal-clear"
-          :aria-label="t('清空终端')"
-          :data-tooltip="t('清空终端')"
-          @click="clearTerminal"
-        >
-          <Trash2 :size="14" :stroke-width="1.7" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          class="icon-button tano-terminal-action"
-          data-autp-id="terminal-restart"
-          :aria-label="t('重启终端')"
-          :data-tooltip="t('重启终端')"
-          @click="restartTerminal"
-        >
-          <RotateCw :size="14" :stroke-width="1.7" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          class="icon-button tano-terminal-action"
-          data-autp-id="terminal-new"
-          :aria-label="t('新建终端')"
-          :data-tooltip="t('新建终端')"
-          @click="openAnotherTerminal"
-        >
-          <Plus :size="14" :stroke-width="1.8" aria-hidden="true" />
-        </button>
-      </div>
-    </header>
     <p v-if="localError || terminalStore.error" class="tano-terminal-error" role="alert">
       {{ localError || terminalStore.error }}
     </p>
@@ -293,67 +216,10 @@ onBeforeUnmount(() => {
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--surface, var(--bg));
-  color: var(--text);
-}
-
-.tano-terminal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
-  flex-shrink: 0;
-}
-
-.tano-terminal-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.tano-terminal-status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--muted);
-  flex-shrink: 0;
-}
-
-.tano-terminal-status-dot.is-running {
-  background: #22c55e;
-}
-
-.tano-terminal-shell {
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.tano-terminal-cwd {
-  color: var(--muted);
+  background: transparent;
+  border-top-left-radius: var(--workspace-pane-surface-radius, 0px);
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tano-terminal-exit {
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.tano-terminal-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.tano-terminal-action {
-  width: 24px;
-  height: 24px;
+  color: var(--text);
 }
 
 .tano-terminal-error {
@@ -361,17 +227,66 @@ onBeforeUnmount(() => {
   padding: 6px 12px;
   font-size: 12px;
   color: var(--danger, #ef4444);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line, var(--border));
 }
 
 .tano-terminal-canvas {
   flex: 1;
   min-height: 0;
-  padding: 8px 10px;
+  padding: 0;
+  background: var(--paper, var(--workbench-front, #ffffff));
   overflow: hidden;
+  --tano-scrollbar: none;
 }
 
 .tano-terminal-canvas :deep(.xterm) {
+  width: 100%;
   height: 100%;
+  box-sizing: border-box;
+  padding: 8px 0 8px 12px;
+}
+
+.tano-terminal-canvas :deep(.xterm .xterm-viewport) {
+  background-color: transparent !important;
+  overflow: hidden !important;
+}
+
+.tano-terminal-canvas :deep(.xterm .xterm-scrollable-element) {
+  width: 100%;
+  height: 100%;
+}
+
+.tano-terminal-canvas :deep(.xterm .xterm-scrollable-element > .scrollbar.vertical) {
+  --scrollbar-thumb-active-color: color-mix(in srgb, var(--scrollbar-thumb-hover) 45%, var(--scrollbar-thumb));
+  width: var(--scrollbar-hit, 12px) !important;
+  right: 0 !important;
+  background: transparent !important;
+}
+
+.tano-terminal-canvas :deep(.xterm .xterm-scrollable-element > .scrollbar.vertical.visible) {
+  transition: opacity var(--motion-quick, 140ms) var(--ease-standard, ease-out);
+}
+
+.tano-terminal-canvas :deep(.xterm .xterm-scrollable-element > .scrollbar.vertical.invisible.fade) {
+  transition: opacity 320ms var(--ease-exit, ease-in) 120ms;
+}
+
+.tano-terminal-canvas :deep(.xterm .xterm-scrollable-element > .scrollbar.vertical > .slider) {
+  left: calc(var(--scrollbar-hit, 12px) - var(--scrollbar-edge, 2px) - var(--scrollbar-thumb-rest, 4px)) !important;
+  width: var(--scrollbar-thumb-rest, 4px) !important;
+  min-height: 24px;
+  border-radius: 999px;
+  background: var(--scrollbar-thumb) !important;
+  transition:
+    width var(--motion-quick, 140ms) var(--ease-standard, ease-out),
+    left var(--motion-quick, 140ms) var(--ease-standard, ease-out),
+    background-color var(--motion-quick, 140ms) var(--ease-standard, ease-out);
+}
+
+.tano-terminal-canvas :deep(.xterm .xterm-scrollable-element > .scrollbar.vertical:hover > .slider),
+.tano-terminal-canvas :deep(.xterm .xterm-scrollable-element > .scrollbar.vertical > .slider.active) {
+  left: calc(var(--scrollbar-hit, 12px) - var(--scrollbar-edge, 2px) - var(--scrollbar-thumb-active, 8px)) !important;
+  width: var(--scrollbar-thumb-active, 8px) !important;
+  background: var(--scrollbar-thumb-active-color) !important;
 }
 </style>

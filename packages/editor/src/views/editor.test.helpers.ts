@@ -57,6 +57,7 @@ export async function mount(
   const value = ref(content);
   const editor = ref<InstanceType<typeof MarkdownEditor>>();
   const readonly = ref(false);
+  const canUnlockPage = ref(false);
   const revealMarkdown = ref(true);
   const showDocumentProperties = ref(initialShowDocumentProperties);
   const capabilities = ref(structuredClone(initialCapabilities));
@@ -68,6 +69,7 @@ export async function mount(
   const openedNewTabLinks: string[] = [];
   let selectionChanges = 0;
   let blankBlockAi = 0;
+  let unlockPageCalls = 0;
   Range.prototype.getBoundingClientRect = () => new DOMRect();
   Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
   app = createApp(
@@ -80,6 +82,7 @@ export async function mount(
             modelValue: value.value,
             documentId: 'document',
             readonly: readonly.value,
+            canUnlockPage: canUnlockPage.value,
             revealMarkdown: revealMarkdown.value,
             showDocumentProperties: showDocumentProperties.value,
             capabilities: capabilities.value,
@@ -103,6 +106,9 @@ export async function mount(
             onBlankBlockAi: () => {
               blankBlockAi++;
             },
+            onUnlockPage: () => {
+              unlockPageCalls++;
+            },
           },
           { 'empty-document': () => h('div', { class: 'test-document-starter' }, '开始使用') },
         ),
@@ -119,6 +125,7 @@ export async function mount(
     openedLinks,
     openedNewTabLinks,
     readonly,
+    canUnlockPage,
     revealMarkdown,
     showDocumentProperties,
     capabilities,
@@ -126,6 +133,7 @@ export async function mount(
     blockRenderers,
     selectionChangeCount: () => selectionChanges,
     blankBlockAiCount: () => blankBlockAi,
+    unlockPageCalls: () => unlockPageCalls,
   };
 }
 

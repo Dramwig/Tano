@@ -45,5 +45,9 @@ function openDailyNote(day: Date) {
     @select-month="shell.showCalendarMonth"
     @select-event="shell.showPlanEvent"
     @open-daily-note="openDailyNote"
+    @go-today="
+      shell.calendarDate = $event;
+      shell.sidebarCalendarDate = $event;
+    "
   />
 </template>

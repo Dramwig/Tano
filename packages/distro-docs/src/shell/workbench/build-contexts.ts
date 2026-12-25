@@ -75,6 +75,9 @@ export interface BuildWorkbenchContextsDeps<
   settingsCtrl: ReturnType<typeof useWorkbenchSettings>;
   history: ReturnType<typeof useWorkbenchHistory>;
   help: ReturnType<typeof useWorkbenchHelp>;
+  reloadWorkbench: () => Promise<void>;
+  refreshTab: (tabId: string, paneId?: string) => Promise<void>;
+  tabRefreshRevisions: Readonly<Record<string, number>>;
   workbenchCommands: ComputedRef<WorkbenchCommand[]>;
 }
 
@@ -128,6 +131,9 @@ export function buildWorkbenchContexts<TStore extends BuildContextsStorePort>(
     settingsCtrl,
     history,
     help,
+    reloadWorkbench,
+    refreshTab,
+    tabRefreshRevisions,
     workbenchCommands,
   } = deps;
   const workspace = computed(() => store.workspace);
@@ -264,6 +270,9 @@ export function buildWorkbenchContexts<TStore extends BuildContextsStorePort>(
       openBreadcrumbDirectory: entryNav.openBreadcrumbDirectory,
       openReference: entryNav.openReference,
       openSettings: settingsCtrl.openSettings,
+      reloadWorkbench,
+      refreshTab,
+      tabRefreshRevisions,
       openUiTreeInspector: entryNav.openUiTreeInspector,
       openImport: entryNav.openImport,
       openMarketplace: entryNav.openMarketplace,

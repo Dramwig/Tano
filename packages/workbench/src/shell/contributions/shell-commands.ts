@@ -284,7 +284,9 @@ export function createShellCommands(
         id: 'workbench.switch-workspace',
         category: t('导航'),
         get label() {
-          return t('切换工作区');
+          return workspace.value?.id === 'tano-personal-space'
+            ? t('空间与设置菜单')
+            : t('切换工作区');
         },
         available: !isAuxiliaryWindow,
         run: () => {
@@ -295,9 +297,9 @@ export function createShellCommands(
       ...registeredCommands('extension'),
       {
         id: 'workbench.repository',
-        category: t('工作区'),
+        category: workspace.value?.id === 'tano-personal-space' ? t('文件') : t('工作区'),
         get label() {
-          return t('打开仓库');
+          return workspace.value?.id === 'tano-personal-space' ? t('打开文件树') : t('打开仓库');
         },
         available: !isAuxiliaryWindow,
         run: () => {
@@ -359,10 +361,13 @@ export function createShellCommands(
         id: 'workbench.settings.workspace',
         category: t('设置'),
         get label() {
-          return t('工作区设置');
+          return workspace.value?.id === 'tano-personal-space'
+            ? t('目录与存储设置')
+            : t('工作区设置');
         },
         available: navigationContext.value === 'workspace' && !!workspace.value,
-        run: () => openSettings('workspace'),
+        run: () =>
+          openSettings(workspace.value?.id === 'tano-personal-space' ? 'general' : 'workspace'),
       },
       {
         id: 'workbench.settings.about',

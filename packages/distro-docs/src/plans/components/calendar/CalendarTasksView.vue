@@ -30,6 +30,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'select-event': [id: string];
   'open-quick-create': [planDate: PlanDateValue, checkable: boolean];
+  'context-event': [record: ObjectRecord, event: MouseEvent | KeyboardEvent];
 }>();
 
 const completedExpanded = ref(false);
@@ -167,6 +168,7 @@ function quickCreateForGroup(id: TaskGroupId) {
             class="calendar-tasks-row"
             :class="rowClasses(record)"
             :style="interactions.itemToneStyle(record)"
+            @contextmenu.stop.prevent="emit('context-event', record, $event)"
           >
             <button
               type="button"
@@ -227,6 +229,7 @@ function quickCreateForGroup(id: TaskGroupId) {
             class="calendar-tasks-row"
             :class="rowClasses(record)"
             :style="interactions.itemToneStyle(record)"
+            @contextmenu.stop.prevent="emit('context-event', record, $event)"
           >
             <button
               type="button"

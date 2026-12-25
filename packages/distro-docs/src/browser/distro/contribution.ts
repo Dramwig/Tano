@@ -12,6 +12,7 @@ import {
   BROWSER_SCHEME,
   BROWSER_VIEW_ID,
   browserTabId,
+  isBrowserBlankUrl,
   isBrowserTab,
   parseBrowserSessionId,
 } from '../types';
@@ -51,7 +52,16 @@ export const browserContribution: FactoryContributionDefinition = {
           component: BrowserTabView,
           multiInstance: true,
           lifetime: 'open',
+          topbar: { hidden: true },
           matches: ({ tabId }) => isBrowserTab(tabId),
+          async refresh({ tabId }) {
+            const id = parseBrowserSessionId(tabId);
+            const session = id ? browserStore.sessions[id] : undefined;
+            if (id && session?.mounted && !isBrowserBlankUrl(session.url)) {
+              await browserStore.reload(id);
+              return 'handled';
+            }
+          },
           resolveTab: (tabId) => {
             const id = parseBrowserSessionId(tabId);
             const session = id ? browserStore.sessions[id] : undefined;

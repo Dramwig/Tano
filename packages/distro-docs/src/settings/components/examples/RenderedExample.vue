@@ -71,7 +71,7 @@ watch(() => [props.markdown, props.source, props.folded, props.reveal], () => { 
 .rendered-example :deep(.tano-prose > :last-child) { margin-bottom: 0; }
 .rendered-example :deep(.frontmatter-panel) { margin: 0 0 16px; width: 100%; }
 .rendered-example[data-source] { padding-bottom: var(--preview-popup-height, 0px); }
-.rendered-example :deep(.tano-live-mermaid-preview) { position: absolute !important; left: 50% !important; top: calc(100% + 6px) !important; transform: translateX(-50%); max-width: 100%; }
+.rendered-example :deep(.tano-live-mermaid-preview),
 .rendered-example :deep(.tano-live-math-preview) { max-width: 100%; }
 .rendered-example[data-fold-demo] :deep(.tano-fold-toggle) { opacity: 1; pointer-events: none; }
 </style>

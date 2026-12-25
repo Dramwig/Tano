@@ -103,12 +103,23 @@ function showAuxiliaryTopbar(tabId: string, tab?: DocumentTab) {
   return view?.auxiliaryTopbar && (view.auxiliaryTopbarMatches?.(context) ?? true);
 }
 
+function showPaneTopbar(tabId: string, tab?: DocumentTab) {
+  if (unavailablePane(tabId, tab)) return false;
+  const context = { tabId, tab, document: tab?.document, file: tab?.file };
+  if (contributions.resolveTabView(context)?.topbar?.hidden) return false;
+  return !isAuxiliaryWindow || showAuxiliaryTopbar(tabId, tab);
+}
+
 function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: OpenDocument) {
   if (!workspace.value && !startupPending.value) return false;
   const context = { tabId: activeId, tab, document: active ?? tab?.document, file: tab?.file };
   return !unavailablePane(activeId, tab)
     && !contributions.resolveTabView(context)
     && !contributions.resolveFileHandler(context);
+}
+
+function tabRefreshRevision(paneId: string, tabId: string) {
+  return shell?.tabRefreshRevisions?.[`${paneId}:${tabId}`] ?? 0;
 }
 
 </script>
@@ -214,7 +225,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
         :class="{ 'workspace-card': tabsEnabled && !compactPanes }"
       >
         <PaneTopbar
-          v-if="!unavailablePane(pane.activeId, tab) && (!isAuxiliaryWindow || showAuxiliaryTopbar(pane.activeId, tab))"
+          v-if="showPaneTopbar(pane.activeId, tab)"
           :pane="pane"
           :active="active"
           :tab="tab"
@@ -273,7 +284,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
               >
                 <component
                   :is="contributions.get('regions', 'plugin-surface')?.component"
-                  :key="`${workspace.id}:${activeOverlayTabView(pane.activeId)!.key}`"
+                  :key="`${workspace.id}:${activeOverlayTabView(pane.activeId)!.key}:${tabRefreshRevision(pane.id, pane.activeId)}`"
                   :view="activeOverlayTabView(pane.activeId)!"
                   :workspace-id="workspace.id"
                   :runtime="
@@ -287,6 +298,7 @@ function showEmptyPaneFallback(activeId: string, tab?: DocumentTab, active?: Ope
               <component
                 :is="contributions.get('regions', 'empty-editor')?.component"
                 v-else-if="contributions.get('regions', 'empty-editor')"
+                :key="tabRefreshRevision(pane.id, pane.activeId)"
                 :create-disabled="busy || !workspace || workspace.readOnly || updateLock"
                 @create="createNewDocument"
                 @open="showModal('newTab')"

@@ -4,14 +4,13 @@ import { isElement, isHTMLElement, ownerWindow } from '../../../primitives/dom-r
 import { MOTION_DURATION, reducedMotion } from '../../../primitives/motion';
 import type { WorkspacePane } from '@tano.page/protocol';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { ArrowLeft, ArrowRight, CalendarDays, FilePlus2, GitFork, Plus, Puzzle } from 'lucide-vue-next';
+import { ArrowLeft, ArrowRight } from 'lucide-vue-next';
 import ButtonVisibilityGroup from './toolbar/ButtonVisibilityGroup.vue';
+import DesktopTabIcon from '../tabs/components/DesktopTabIcon.vue';
 import { isNoopPaneDrop, layoutGeometry, mapLayout, newPane, panePreviewRects } from '../layout/pane-layout';
 import type { LayoutRect } from '../layout/pane-layout';
 import { appearanceText } from '../../../appearance/frontmatter-text';
 import { documentTabLabel } from '../tabs/tab-label';
-import { getActivePinia } from 'pinia';
-import { useWorkbenchContributions } from '../../../shell/contributions/registry';
 import { useWorkbenchStore, type WorkspacePanesStorePort } from '../../../shell/contracts/workbench-store';
 import { ASSISTANT_TAB_ID } from '../../../stores/ports/workspace-assistant-port';
 import { useWindowContext } from '../windows/context';
@@ -20,10 +19,6 @@ const props = withDefaults(defineProps<{ compact?: boolean; tabsEnabled?: boolea
   tabsEnabled: true,
 });
 const store = useWorkbenchStore<WorkspacePanesStorePort>();
-const contributions = getActivePinia() ? useWorkbenchContributions() : undefined;
-const pluginIconComponent = computed(() => contributions?.service('plugins')?.iconComponent ?? Puzzle);
-const workspaceIconComponent = computed(() => contributions?.get('regions', 'workspace-icon')?.component);
-const resourceIconComponent = computed(() => contributions?.get('regions', 'resource-icon')?.component);
 const windowContext = useWindowContext();
 const loadingPane = newPane();
 const windowState = computed(() => store.windowLayouts?.[windowContext.id]);
@@ -390,23 +385,16 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
                   <span class="desktop-tab-corner-outline-right" />
                 </span>
                 <div class="desktop-tab-switch">
-                  <component :is="resourceIconComponent" v-if="previewTab.directory && resourceIconComponent" :path="previewTab.path" kind="directory" class="desktop-tab-icon" :size="15" />
-                  <GitFork v-else-if="previewTab.graph" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-                  <Puzzle v-else-if="previewTab.plugins" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-                  <CalendarDays v-else-if="previewTab.calendar" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-                  <component :is="pluginIconComponent" v-else-if="previewTab.pluginDetail" :id="previewTab.pluginDetail.id" :size="15" class="desktop-tab-icon" />
-                  <Puzzle v-else-if="previewTab.pluginView" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-                  <component :is="previewTab.view.icon" v-else-if="previewTab.view" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-                  <span v-else-if="!previewTab.blank && previewTabIcon" class="desktop-tab-icon desktop-tab-document-icon" aria-hidden="true">
-                    <component :is="workspaceIconComponent" v-if="workspaceIconComponent" :icon="previewTabIcon" :size="15" />
-                  </span>
-                  <FilePlus2 v-else-if="previewTab.blank" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-                  <component :is="resourceIconComponent" v-else-if="resourceIconComponent" :path="previewTab.path" class="desktop-tab-icon" :size="15" />
+                  <DesktopTabIcon :tab="previewTab" :icon="previewTabIcon" />
                   <span class="desktop-tab-label">{{ previewTabLabel }}</span>
                 </div>
               </div>
             </div>
-            <span class="desktop-tab-add" aria-hidden="true"><Plus :size="15" :stroke-width="1.75" /></span>
+            <span class="desktop-tab-add" aria-hidden="true">
+              <svg class="desktop-tab-add-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 4v8M4 8h8" />
+              </svg>
+            </span>
           </nav>
         </div>
       </div>
@@ -462,23 +450,16 @@ onBeforeUnmount(() => { clearLayoutMotion(); endResize(); resizeObserver?.discon
                       <span class="desktop-tab-corner-outline-right" />
                     </span>
                     <div class="desktop-tab-switch">
-                      <component :is="resourceIconComponent" v-if="previewTab.directory && resourceIconComponent" :path="previewTab.path" kind="directory" class="desktop-tab-icon" :size="15" />
-                      <GitFork v-else-if="previewTab.graph" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-                      <Puzzle v-else-if="previewTab.plugins" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-                      <CalendarDays v-else-if="previewTab.calendar" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-                      <component :is="pluginIconComponent" v-else-if="previewTab.pluginDetail" :id="previewTab.pluginDetail.id" :size="15" class="desktop-tab-icon" />
-                      <Puzzle v-else-if="previewTab.pluginView" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-                      <component :is="previewTab.view.icon" v-else-if="previewTab.view" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-                      <span v-else-if="!previewTab.blank && previewTabIcon" class="desktop-tab-icon desktop-tab-document-icon" aria-hidden="true">
-                        <component :is="workspaceIconComponent" v-if="workspaceIconComponent" :icon="previewTabIcon" :size="15" />
-                      </span>
-                      <FilePlus2 v-else-if="previewTab.blank" class="desktop-tab-icon" :size="15" :stroke-width="1.6" />
-                      <component :is="resourceIconComponent" v-else-if="resourceIconComponent" :path="previewTab.path" class="desktop-tab-icon" :size="15" />
+                      <DesktopTabIcon :tab="previewTab" :icon="previewTabIcon" />
                       <span class="desktop-tab-label">{{ previewTabLabel }}</span>
                     </div>
                   </div>
                 </div>
-                <span class="desktop-tab-add" aria-hidden="true"><Plus :size="15" :stroke-width="1.75" /></span>
+                <span class="desktop-tab-add" aria-hidden="true">
+                  <svg class="desktop-tab-add-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M8 4v8M4 8h8" />
+                  </svg>
+                </span>
               </nav>
             </div>
             <div class="pane-dock-preview-live">

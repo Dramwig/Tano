@@ -253,6 +253,7 @@ async function triggerMountFolder() {
         role="menu"
         :aria-label="t('添加文件夹来源')"
         :style="sourcePosition"
+        @contextmenu.stop.prevent
         @keydown.esc.stop.prevent="sourceMenu = false"
       >
         <button type="button" role="menuitem" :disabled="busy" @click="triggerMountFolder">

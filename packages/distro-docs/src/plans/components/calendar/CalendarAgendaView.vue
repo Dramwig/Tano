@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Circle, CircleCheck, FileText, Flag } from 'lucide-vue-next';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { t, uiLocale } from '@tano.page/workbench/i18n';
 import {
   isCheckableEvent,
@@ -27,6 +28,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   'select-event': [id: string];
   'open-daily-note': [day: Date];
+  'context-event': [record: ObjectRecord, event: MouseEvent | KeyboardEvent];
+  'context-day': [day: Date, event: MouseEvent | KeyboardEvent];
 }>();
 
 const DAY_HEADER_HEIGHT = 48;
@@ -141,6 +144,7 @@ const visibleWindow = computed(() => {
           class="calendar-agenda-day-header"
           :class="{ 'is-first': item.first }"
           :data-zoom-day="item.dayKey"
+          @contextmenu.stop.prevent="emit('context-day', item.day, $event)"
         >
           <time
             class="calendar-agenda-date"
@@ -170,6 +174,7 @@ const visibleWindow = computed(() => {
           data-zoom-scale
           :class="interactions.itemClasses(item.entry.record, item.entry.kind)"
           :style="interactions.itemToneStyle(item.entry.record)"
+          @contextmenu.stop.prevent="emit('context-event', item.entry.record, $event)"
         >
           <button
             v-if="isCheckableEvent(item.entry.record)"

@@ -4,12 +4,13 @@ const { window, document } = useWindowContext();
 
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t, uiLocale } from '@tano.page/workbench/i18n';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { workspaceInvoke as invoke } from '@tano.page/workspace/adapter';
 import { Bot, X, Terminal, RefreshCw, FileText, Copy, UploadCloud } from 'lucide-vue-next';
 import { workspaceAgentGuide, assistantRulesPath } from '@tano.page/protocol';
 import type { AgentChange, AgentChangeDetail, AgentSetup } from '@tano.page/protocol';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { PERSONAL_SPACE_ID, getActiveUnifiedSpace } from '@tano.page/workspace/workspace/mounts';
 import { getActivePinia } from 'pinia';
 import { remoteMcp } from '../distro/ports/remote-mcp';
 import { native } from '@tano.page/workspace/workspace/adapter';
@@ -19,6 +20,25 @@ const props = defineProps<{ workspaceId: string }>();
 const emit = defineEmits<{ close: [] }>();
 const workspace = useWorkspaceStore();
 const pinia = getActivePinia();
+const isUnifiedSpace = computed(() => workspace.workspace?.id === PERSONAL_SPACE_ID);
+const mountedFolders = computed(() => {
+  void workspace.workspace?.files;
+  return isUnifiedSpace.value ? (getActiveUnifiedSpace()?.listMounts() ?? []) : [];
+});
+const selectedMountId = ref(mountedFolders.value[0]?.id ?? '');
+const selectedMount = computed(
+  () =>
+    mountedFolders.value.find((m) => m.id === selectedMountId.value) ??
+    mountedFolders.value[0],
+);
+const targetWorkspaceId = computed(() =>
+  isUnifiedSpace.value ? (selectedMount.value?.id ?? props.workspaceId) : props.workspaceId,
+);
+const targetDisplayName = computed(() =>
+  isUnifiedSpace.value
+    ? (selectedMount.value?.name ?? workspace.workspace?.name ?? '')
+    : (workspace.workspace?.name ?? ''),
+);
 const localMcp = native && !mobile && !workspace.isWeb;
 const tab = ref<'guide' | 'changes' | 'mcp'>('guide');
 const mcpMode = ref<'direct' | 'bridge'>('direct');
@@ -26,12 +46,28 @@ const syncingMcp = ref(false);
 const purpose = ref('');
 const language = ref<'zh' | 'en'>('zh');
 const draft = computed(() =>
-  workspaceAgentGuide(workspace.workspace?.name ?? '', purpose.value, language.value),
+  workspaceAgentGuide(targetDisplayName.value, purpose.value, language.value),
 );
-const existing = computed(() =>
-  workspace.workspace?.files.find((file) => file.path === assistantRulesPath) ??
-    workspace.workspace?.files.find((file) => /^agents\.md$/i.test(file.path)),
+const targetRulesPath = computed(() =>
+  isUnifiedSpace.value && selectedMount.value
+    ? `${selectedMount.value.prefix}/${assistantRulesPath}`
+    : assistantRulesPath,
 );
+const existing = computed(() => {
+  if (isUnifiedSpace.value && selectedMount.value) {
+    const prefix = `${selectedMount.value.prefix}/`;
+    return (
+      workspace.workspace?.files.find((file) => file.path === targetRulesPath.value) ??
+      workspace.workspace?.files.find(
+        (file) => file.path.startsWith(prefix) && /^agents\.md$/i.test(file.path.slice(prefix.length)),
+      )
+    );
+  }
+  return (
+    workspace.workspace?.files.find((file) => file.path === assistantRulesPath) ??
+    workspace.workspace?.files.find((file) => /^agents\.md$/i.test(file.path))
+  );
+});
 const error = ref(''),
   notice = ref('');
 const busy = ref(false),
@@ -62,7 +98,7 @@ async function syncRemoteMcp() {
   notice.value = '';
   try {
     const res = await remoteMcp(pinia).syncMcp(setup.value.hostId);
-    const refreshed = await invoke<AgentSetup>('agent_setup', { workspaceId: props.workspaceId });
+    const refreshed = await invoke<AgentSetup>('agent_setup', { workspaceId: targetWorkspaceId.value });
     if (!disposed) {
       setup.value = refreshed;
       notice.value = res.uploaded
@@ -94,7 +130,7 @@ async function createGuide() {
     await workspace.refresh();
     if (workspace.workspace?.id !== props.workspaceId) throw new Error(t('工作区已切换'));
     if (existing.value) await workspace.openFile(existing.value);
-    else await workspace.create(assistantRulesPath, false, draft.value, props.workspaceId);
+    else await workspace.create(targetRulesPath.value, false, draft.value, props.workspaceId);
     emit('close');
   });
 }
@@ -102,16 +138,17 @@ async function terminal() {
   if (!localMcp) return;
   await run(async () => {
     if (!(await workspace.flush())) throw new Error(t('请先完成文档保存'));
-    await invoke('open_workspace_terminal', { workspaceId: props.workspaceId });
-    notice.value = t('已在当前工作文件夹打开系统终端。');
+    await invoke('open_workspace_terminal', { workspaceId: targetWorkspaceId.value });
+    notice.value = t('已在所选文件夹打开系统终端。');
   });
 }
 async function load() {
   if (!localMcp || loading.value) return;
+  if (isUnifiedSpace.value && mountedFolders.value.length === 0) return;
   loading.value = true;
   try {
     const result = await invoke<AgentChange[]>('agent_changes', {
-      workspaceId: props.workspaceId,
+      workspaceId: targetWorkspaceId.value,
       selected: null,
     });
     if (!disposed) changes.value = result;
@@ -128,7 +165,7 @@ async function preview(item: AgentChange) {
   error.value = '';
   try {
     const result = await invoke<AgentChangeDetail[]>('agent_changes', {
-      workspaceId: props.workspaceId,
+      workspaceId: targetWorkspaceId.value,
       selected: item.id,
     });
     if (!disposed && current === request) selected.value = result[0];
@@ -164,16 +201,31 @@ function trap(event: KeyboardEvent) {
     first?.focus();
   }
 }
+async function refreshSetup() {
+  if (!localMcp) return;
+  if (isUnifiedSpace.value && mountedFolders.value.length === 0) {
+    setup.value = undefined;
+    changes.value = [];
+    selected.value = undefined;
+    return;
+  }
+  error.value = '';
+  selected.value = undefined;
+  try {
+    const result = await invoke<AgentSetup>('agent_setup', { workspaceId: targetWorkspaceId.value });
+    if (!disposed) setup.value = result;
+  } catch (reason) {
+    if (!disposed) error.value = String(reason);
+  }
+  await load();
+}
+watch(selectedMountId, () => {
+  if (!disposed && localMcp) void refreshSetup();
+});
 onMounted(async () => {
   closeButton.value?.focus();
   if (localMcp) {
-    try {
-      const result = await invoke<AgentSetup>('agent_setup', { workspaceId: props.workspaceId });
-      if (!disposed) setup.value = result;
-    } catch (reason) {
-      if (!disposed) error.value = String(reason);
-    }
-    await load();
+    await refreshSetup();
     if (!disposed)
       timer = setInterval(() => {
         void load();
@@ -209,7 +261,20 @@ onBeforeUnmount(() => {
           <X :size="19" />
         </button>
       </div>
-      <p class="panel-hint">{{ workspace.workspace?.name }} {{ t('· 普通 Markdown，是共同的工作界面。') }}</p>
+      <p class="panel-hint">{{ targetDisplayName }} {{ t('· 普通 Markdown，是共同的工作界面。') }}</p>
+      <div v-if="isUnifiedSpace && mountedFolders.length > 1" class="agent-mount-selector">
+        <label>
+          <span>{{ t('目标目录') }}</span>
+          <select v-model="selectedMountId" :aria-label="t('选择目标目录')" :disabled="busy">
+            <option v-for="mount in mountedFolders" :key="mount.id" :value="mount.id">
+              {{ mount.name }}（{{ mount.path }}）
+            </option>
+          </select>
+        </label>
+      </div>
+      <p v-if="isUnifiedSpace && mountedFolders.length === 0" class="panel-hint">
+        {{ t('请先在侧栏或「通用 → 目录与存储」添加一个本地文件夹，即可配置外部 Agent 与 MCP。') }}
+      </p>
       <div class="agent-tabs">
         <button :class="{ active: tab === 'guide' }" @click="tab = 'guide'">{{ t('工作区指引') }}</button
         ><button
@@ -402,3 +467,26 @@ onBeforeUnmount(() => {
     </section>
   </div>
 </template>
+
+<style scoped>
+.agent-mount-selector {
+  margin: 8px 0 12px;
+}
+.agent-mount-selector label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.agent-mount-selector select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--control-border, var(--line));
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+</style>

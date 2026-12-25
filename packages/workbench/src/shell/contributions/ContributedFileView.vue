@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, inject } from 'vue';
 import type { WorkspacePane } from '@tano.page/protocol';
 import type { DocumentTab, OpenDocument } from '../contracts/workbench-session';
 import DisabledContributionPane from './DisabledContributionPane.vue';
+import { workbenchShellKey } from '../workbench-context';
 import { useWorkbenchContributions } from './registry';
 
 const props = defineProps<{
@@ -13,6 +14,10 @@ const props = defineProps<{
   isAuxiliaryWindow: boolean;
 }>();
 const registry = useWorkbenchContributions();
+const shell = inject(workbenchShellKey, null);
+const refreshRevision = computed(
+  () => shell?.tabRefreshRevisions?.[`${props.pane.id}:${props.pane.activeId}`] ?? 0,
+);
 const context = computed(() => ({
   tabId: props.pane.activeId,
   tab: props.tab,
@@ -29,7 +34,7 @@ const disabled = computed(() => handler.value ? undefined : registry.unavailable
   <component
     v-else-if="handler"
     :is="handler.component"
-    :key="handler.id"
+    :key="`${handler.id}:${refreshRevision}`"
     :pane="pane"
     :active="active"
     :tab="tab"

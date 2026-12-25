@@ -5,15 +5,26 @@ import { GitBranch, RefreshCw, X } from 'lucide-vue-next';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t, uiLocale } from '@tano.page/workbench/i18n';
 import { useWorkspaceSyncArbitrator } from '@tano.page/workbench/shell-workbench';
+import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { PERSONAL_SPACE_ID, getActiveUnifiedSpace } from '@tano.page/workspace/workspace/mounts';
 import { useGitStore } from '../store';
 import GitInspectionPanel from './GitInspectionPanel.vue';
 
 const props = defineProps<{ workspaceId: string }>();
 const emit = defineEmits<{ close: [] }>();
 
+const store = useWorkspaceStore();
 const git = useGitStore();
 const arbitrator = useWorkspaceSyncArbitrator();
 const remote = ref('');
+
+const isUnifiedSpace = computed(() => store.workspace?.id === PERSONAL_SPACE_ID);
+const localMounts = computed(() => {
+  void store.workspace?.files;
+  if (!isUnifiedSpace.value) return [];
+  return (getActiveUnifiedSpace()?.listMounts() ?? []).filter((m) => m.mode === 'local');
+});
+const effectiveWorkspaceId = computed(() => git.activeWorkspaceId || props.workspaceId);
 
 const syncAvailable = computed(() => git.canSync);
 const backendLabel = computed(() => {
@@ -27,7 +38,7 @@ async function handleEnable() {
   const value = remote.value.trim();
   if (!value) return;
   try {
-    await arbitrator.enable(props.workspaceId, 'git', { remote: value });
+    await arbitrator.enable(effectiveWorkspaceId.value, 'git', { remote: value });
   } catch {
     // Error is recorded in git.syncError.
   }
@@ -35,7 +46,7 @@ async function handleEnable() {
 
 async function handleSyncNow() {
   try {
-    await arbitrator.syncNow(props.workspaceId, 'git');
+    await arbitrator.syncNow(effectiveWorkspaceId.value, 'git');
   } catch {
     // Error is recorded in git.syncError.
   }
@@ -43,7 +54,7 @@ async function handleSyncNow() {
 
 async function handleDisable() {
   try {
-    await arbitrator.disable(props.workspaceId, 'git');
+    await arbitrator.disable(effectiveWorkspaceId.value, 'git');
   } catch {
     // Error is recorded in git.syncError.
   }
@@ -81,6 +92,22 @@ async function handleDisable() {
         </button>
       </header>
 
+      <div v-if="isUnifiedSpace && localMounts.length > 1" class="git-mount-switcher">
+        <label class="git-mount-label">
+          <span>{{ t('目标目录') }}</span>
+          <select
+            :value="effectiveWorkspaceId"
+            :aria-label="t('选择同步目录')"
+            :disabled="git.syncBusy || git.inspectionBusy"
+            @change="git.selectWorkspace(($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="mount in localMounts" :key="mount.id" :value="mount.id">
+              {{ mount.name }}（{{ mount.path }}）
+            </option>
+          </select>
+        </label>
+      </div>
+
       <nav class="git-panel-tabs" role="tablist" :aria-label="t('Git 功能')">
         <button
           type="button"
@@ -99,13 +126,13 @@ async function handleDisable() {
           class="secondary-button"
           data-autp-id="git.tab.sync"
           :aria-selected="git.activeTab === 'sync'"
-          @click="git.activeTab = 'sync'; git.refreshSyncStatus(workspaceId)"
+          @click="git.activeTab = 'sync'; git.refreshSyncStatus(effectiveWorkspaceId)"
         >
           {{ t('同步设置') }}
         </button>
       </nav>
 
-      <GitInspectionPanel v-if="git.activeTab === 'git' || !syncAvailable" :key="workspaceId" />
+      <GitInspectionPanel v-if="git.activeTab === 'git' || !syncAvailable" :key="effectiveWorkspaceId" />
 
       <div v-else class="git-sync-section" data-autp-id="git.sync-settings">
         <p class="git-backend-line">
@@ -197,7 +224,7 @@ async function handleDisable() {
             class="secondary-button"
             data-autp-id="git.sync.refresh"
             :disabled="git.syncBusy"
-            @click="git.refreshSyncStatus(workspaceId)"
+            @click="git.refreshSyncStatus(effectiveWorkspaceId)"
           >
             {{ t('刷新状态') }}
           </button>
@@ -227,6 +254,26 @@ async function handleDisable() {
   margin: 0;
   font-size: 17px;
   font-weight: 600;
+}
+.git-mount-switcher {
+  margin: 14px 0 4px;
+}
+.git-mount-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.git-mount-label select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line, var(--border));
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
 }
 .git-panel-tabs {
   display: flex;

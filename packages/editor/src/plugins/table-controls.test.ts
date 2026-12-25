@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, ref } from 'vue';
 import type { App } from 'vue';
 import { editorViewCtx } from '@milkdown/kit/core';
-import { CellSelection } from '@milkdown/kit/prose/tables';
+import { CellSelection, columnResizingPluginKey, TableMap } from '@milkdown/kit/prose/tables';
 import { TextSelection } from '@milkdown/kit/prose/state';
 import { parseDocumentLayout } from '@tano.page/protocol';
 import type { TableLayout } from '@tano.page/protocol';
@@ -55,6 +55,14 @@ function measureInsertionTable(left = 100) {
 function hoverInsertionTable(x = 260, y = 84) {
   root.querySelector('.tableWrapper')!.dispatchEvent(new MouseEvent('pointermove', {
     bubbles: true, clientX: x, clientY: y,
+  }));
+}
+
+function hoverTableCell(row = 0, column = 0) {
+  const cell = root.querySelectorAll('tr')[row]!.children[column]!;
+  const rect = cell.getBoundingClientRect();
+  cell.dispatchEvent(new MouseEvent('pointermove', {
+    bubbles: true, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2,
   }));
 }
 
@@ -223,7 +231,7 @@ it('hides quick insertion on leave, document changes, line menus, and in readonl
   expect(controls.hidden).toBe(false);
   root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 }));
   expect(controls.hidden).toBe(true);
-  hoverInsertionTable();
+  hoverTableCell(0, 0);
   root.querySelector<HTMLButtonElement>('.tano-table-grip.is-column')!.click();
   expect(controls.hidden).toBe(true);
   document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -514,10 +522,108 @@ it.each(['row', 'column'] as const)('restores the whole table width from the %s 
   expect(document.activeElement).toBe(automatic.menu.querySelector('button:not(:disabled)'));
 });
 
+it('keeps row and column grips hidden when hovering the table block outside any cell', async () => {
+  await mount();
+  measureInsertionTable();
+  const rowGrip = root.querySelector<HTMLButtonElement>('.tano-table-grip.is-row')!;
+  const colGrip = root.querySelector<HTMLButtonElement>('.tano-table-grip.is-column')!;
+  const insertions = root.querySelector<HTMLElement>('.tano-table-insert-controls')!;
+
+  // Hovering the table block edge/margin (left, top, bottom, right) must not default to row 0 / col 0 grips.
+  for (const [x, y] of [[84, 180], [260, 84], [260, 228], [588, 160]] as const) {
+    hoverInsertionTable(x, y);
+    expect(rowGrip.hidden).toBe(true);
+    expect(colGrip.hidden).toBe(true);
+    expect(insertions.hidden).toBe(false);
+  }
+
+  // Hovering a specific cell reveals grips aligned to that cell's row and column.
+  hoverTableCell(2, 1);
+  expect(rowGrip.hidden).toBe(false);
+  expect(colGrip.hidden).toBe(false);
+  expect(coordinate(rowGrip, 'top') + 14).toBe(200);
+  expect(coordinate(colGrip, 'left') + 14).toBe(340);
+
+  // Moving directly onto a grip keeps both grips anchored to that cell.
+  rowGrip.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 100, clientY: 200 }));
+  expect(rowGrip.hidden).toBe(false);
+  expect(colGrip.hidden).toBe(false);
+  expect(coordinate(rowGrip, 'top') + 14).toBe(200);
+  expect(coordinate(colGrip, 'left') + 14).toBe(340);
+
+  // Moving from a cell out to the table block margin hides grips instead of snapping to row 0 / col 0.
+  hoverInsertionTable(84, 180);
+  expect(rowGrip.hidden).toBe(true);
+  expect(colGrip.hidden).toBe(true);
+  expect(insertions.hidden).toBe(false);
+});
+
+it('renders a single continuous column-resize indicator aligned to the column seam and tracks drag updates', async () => {
+  const { view } = await mount();
+  measureInsertionTable();
+  const guide = root.querySelector<HTMLElement>('.tano-table-col-resize')!;
+  const rowGrip = root.querySelector<HTMLButtonElement>('.tano-table-grip.is-row')!;
+  const colGrip = root.querySelector<HTMLButtonElement>('.tano-table-grip.is-column')!;
+  const insertions = root.querySelector<HTMLElement>('.tano-table-insert-controls')!;
+  expect(guide.classList.contains('is-visible')).toBe(false);
+
+  const table = view.state.doc.firstChild!;
+  const map = TableMap.get(table);
+  const firstCellPos = 1 + map.map[0]!;
+  const lastCellPos = 1 + map.map[2]!;
+
+  // Hovering an inner column seam shows one continuous full-table guide and hides row/column grips.
+  hoverTableCell(0, 0);
+  expect(rowGrip.hidden).toBe(false);
+  expect(colGrip.hidden).toBe(false);
+  view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setHandle: firstCellPos }));
+  expect(guide.classList.contains('is-visible')).toBe(true);
+  expect(guide.classList.contains('is-dragging')).toBe(false);
+  expect(guide.classList.contains('is-last')).toBe(false);
+  expect(rowGrip.hidden).toBe(true);
+  expect(colGrip.hidden).toBe(true);
+  expect(coordinate(guide, 'left')).toBe(259.5);
+  expect(coordinate(guide, 'top')).toBe(100);
+  expect(guide.style.height).toBe('120px');
+  expect(guide.style.getPropertyValue('--tano-col-resize-pill-y')).toBe('60px');
+
+  // Leaving the column seam back into the cell restores row/column grips.
+  view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setHandle: -1 }));
+  expect(guide.classList.contains('is-visible')).toBe(false);
+  expect(rowGrip.hidden).toBe(false);
+  expect(colGrip.hidden).toBe(false);
+
+  // Entering active drag marks is-dragging, clears grip/insertion clutter, and follows live mousemove.
+  view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setHandle: firstCellPos }));
+  view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setDragging: { startX: 260, startWidth: 160 } }));
+  expect(guide.classList.contains('is-dragging')).toBe(true);
+  expect(rowGrip.hidden).toBe(true);
+  expect(colGrip.hidden).toBe(true);
+  expect(insertions.hidden).toBe(true);
+
+  root.querySelectorAll<HTMLTableRowElement>('tr').forEach((row, r) => {
+    (row.children[0] as HTMLElement).getBoundingClientRect = () => new DOMRect(100, 100 + r * 40, 210, 40);
+  });
+  window.dispatchEvent(new MouseEvent('mousemove', { clientX: 310 }));
+  await Promise.resolve();
+  expect(coordinate(guide, 'left')).toBe(309.5);
+
+  // Moving to the last column seam sets is-last; clearing activeHandle hides the guide.
+  view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setDragging: null }));
+  view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setHandle: lastCellPos }));
+  expect(guide.classList.contains('is-visible')).toBe(true);
+  expect(guide.classList.contains('is-dragging')).toBe(false);
+  expect(guide.classList.contains('is-last')).toBe(true);
+  expect(coordinate(guide, 'left')).toBe(579.5);
+
+  view.dispatch(view.state.tr.setMeta(columnResizingPluginKey, { setHandle: -1 }));
+  expect(guide.classList.contains('is-visible')).toBe(false);
+});
+
 it.each(['row', 'column'] as const)('waits for an arrow key before focusing a keyboard-opened %s menu item', async axis => {
   await mount();
   measureInsertionTable();
-  hoverInsertionTable();
+  hoverTableCell(0, 0);
   const grip = root.querySelector<HTMLButtonElement>(`.tano-table-grip.is-${axis}`)!;
   grip.focus();
   grip.click();

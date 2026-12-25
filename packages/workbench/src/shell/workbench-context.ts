@@ -9,6 +9,9 @@ export interface WorkbenchShellContext extends WorkbenchContextRecord {
   readonly store: any;
   readonly workspace: Workspace | null;
   readonly documentToolItems: Array<{ id: string; label: string; separatorBefore?: boolean }>;
+  readonly reloadWorkbench?: () => Promise<void>;
+  readonly refreshTab?: (tabId: string, paneId?: string) => Promise<void>;
+  readonly tabRefreshRevisions?: Readonly<Record<string, number>>;
 }
 
 export interface WorkbenchBundle {

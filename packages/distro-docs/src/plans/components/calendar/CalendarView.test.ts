@@ -1087,3 +1087,84 @@ it('limits calendar event tooltips to truncated labels or extra details', async 
   localApp.unmount();
   localRoot.remove();
 });
+
+it('opens event and date context menus across main calendar views', async () => {
+  const localRoot = document.createElement('div');
+  document.body.append(localRoot);
+  const onSelectEvent = vi.fn();
+  const onGoToday = vi.fn();
+  const onOpenDailyNote = vi.fn();
+  const start = new Date(2026, 8, 30, 10, 0).toISOString();
+  const end = new Date(2026, 8, 30, 11, 0).toISOString();
+  const records: ObjectRecord[] = [
+    {
+      path: 'task1.tano.json',
+      snapshot: { hash: 'h1', content: '', modified: 0 },
+      source: { scope: 'workspace', id: 'ws', name: 'ws' },
+      object: {
+        version: 1,
+        id: 't00001',
+        type: 'event',
+        name: '交付复盘',
+        archived: false,
+        description: '',
+        properties: { checkable: true, completed: false, start, end },
+      },
+    },
+  ];
+  const localMode = ref<CalendarViewMode>('week');
+  const localApp = createApp(() =>
+    h(CalendarView, {
+      date,
+      mode: localMode.value,
+      records,
+      canOpenDailyNote: true,
+      'onSelect-event': onSelectEvent,
+      'onGo-today': onGoToday,
+      'onOpen-daily-note': onOpenDailyNote,
+    }),
+  );
+  localApp.mount(localRoot);
+  await render();
+
+  // Right-click timeline event card -> PlanEventContextMenu
+  const card = localRoot.querySelector<HTMLElement>('.calendar-view-event[data-plan-key="t00001"]')!;
+  const cardEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 180 });
+  card.dispatchEvent(cardEvent);
+  await render();
+  expect(cardEvent.defaultPrevented).toBe(true);
+  const eventMenu = document.querySelector<HTMLElement>('.plan-event-context-menu')!;
+  expect(eventMenu).not.toBeNull();
+  const eventItems = [...eventMenu.querySelectorAll<HTMLButtonElement>('[role=menuitem]')];
+  expect(eventItems.map((b) => b.textContent?.trim())).toEqual(['编辑任务', '标记完成', '归档任务']);
+  eventItems[2]!.click();
+  await render();
+  expect(planFixture.update).toHaveBeenCalledWith(
+    records[0],
+    expect.objectContaining({ id: 't00001', archived: true }),
+  );
+
+  // Switch to month view and right-click an empty day cell -> PlanDateContextMenu
+  localMode.value = 'month';
+  await render();
+  const cell = localRoot.querySelector<HTMLElement>('.calendar-month-cell[data-day="2026-10-05"]')!;
+  const cellEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 220, clientY: 220 });
+  cell.dispatchEvent(cellEvent);
+  await render();
+  expect(cellEvent.defaultPrevented).toBe(true);
+  const dateMenu = document.querySelector<HTMLElement>('.plan-date-context-menu')!;
+  expect(dateMenu).not.toBeNull();
+  const dateItems = [...dateMenu.querySelectorAll<HTMLButtonElement>('[role=menuitem]')];
+  expect(dateItems.map((b) => b.textContent?.trim())).toEqual([
+    '在此日新建事件',
+    '在此日新建任务',
+    '打开当天笔记',
+    '回到今天',
+  ]);
+  dateItems[3]!.click();
+  await render();
+  expect(onGoToday).toHaveBeenCalledTimes(1);
+
+  localApp.unmount();
+  localRoot.remove();
+});

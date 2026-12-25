@@ -18,6 +18,7 @@ import {
   workbenchTreeMenusKey,
 } from '../../../../shell/workbench-context';
 import ButtonVisibilityGroup from '../toolbar/ButtonVisibilityGroup.vue';
+import ShortcutHint from '../../../../primitives/ShortcutHint.vue';
 import SidebarNavigation from './SidebarNavigation.vue';
 import WorkspaceSidebar from './WorkspaceSidebar.vue';
 import WorkspaceViewSwitcher from './WorkspaceViewSwitcher.vue';
@@ -49,6 +50,7 @@ const {
   compactPanes,
   isAuxiliaryWindow,
   sidebar,
+  toggleSidebar,
   store,
   busy,
   activeId,
@@ -86,6 +88,7 @@ const {
 
 const {
   shortcuts,
+  shortcutHint,
   sidebarWidth,
   defaultSidebarWidth,
   SIDEBAR_MIN_WIDTH,
@@ -128,8 +131,23 @@ const { modal, settingsPanel, showModal } = toRefs(modals);
 // Opening/closing the sidebar itself keeps its own slide, so a hidden sidebar
 // does not play.
 const sidebarHeader = ref<HTMLElement | null>(null);
+const sidebarHeaderActions = ref<InstanceType<typeof ButtonVisibilityGroup> | null>(null);
 let stopEntrance: (() => void) | undefined;
 onBeforeUnmount(() => stopEntrance?.());
+
+function onSidebarHeaderContextMenu(event: MouseEvent) {
+  if (event.defaultPrevented) return;
+  if (props.appMenuOpen) emit('toggle-app-menu');
+  sidebarHeaderActions.value?.openMenu(event);
+}
+
+function onSidebarHeaderKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented) return;
+  if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    if (props.appMenuOpen) emit('toggle-app-menu');
+    sidebarHeaderActions.value?.openMenu(event);
+  }
+}
 
 const brandButton = ref<HTMLElement | null>(null);
 function setBrandButton(el: unknown) {
@@ -220,6 +238,8 @@ function selectUnifiedView(id: string) {
       ref="sidebarHeader"
       v-ui-node="{ id: 'sidebar:header', parent: 'sidebar', kind: 'section', label: t('顶部快捷栏'), defaultAction: false }"
       class="sidebar-header"
+      @contextmenu="onSidebarHeaderContextMenu"
+      @keydown="onSidebarHeaderKeydown"
     >
       <div class="sidebar-brand-slot">
         <button
@@ -247,7 +267,7 @@ function selectUnifiedView(id: string) {
         </component>
       </div>
       <ButtonVisibilityGroup
-        v-slot="{ isVisible }"
+        ref="sidebarHeaderActions"
         :items="sidebarHeaderItems"
         :active="sidebar"
         preference-key="tano.preference.sidebarHiddenHeaderActions"
@@ -256,24 +276,43 @@ function selectUnifiedView(id: string) {
         :menu-label="t('侧栏顶部按钮显示设置')"
         @open="closeButtonVisibilityMenus"
       >
-        <template v-if="navigationModule === 'workspace'">
-          <template v-for="item in sidebarHeaderItems" :key="item.id">
+        <template #default="{ isVisible }">
+          <template v-if="navigationModule === 'workspace'">
+            <template v-for="item in sidebarHeaderItems" :key="item.id">
+              <component
+                :is="item.component"
+                v-if="item.component && isVisible(item.id) && !isOverlaySidebarNavHidden(item.id, store.overlaySnapshot?.hiddenSidebarItems)"
+              />
+            </template>
+          </template>
+          <template v-for="view in extensionViews" :key="`header-${view.id}`">
             <component
-              :is="item.component"
-              v-if="item.component && isVisible(item.id) && !isOverlaySidebarNavHidden(item.id, store.overlaySnapshot?.hiddenSidebarItems)"
+              :is="view.header"
+              v-if="
+                (view.scope === 'account' || store.workspaceSettings.showCollaborationViews) &&
+                view.header &&
+                isVisible(view.id)
+              "
+              :actions="viewActions[view.id]"
             />
           </template>
         </template>
-        <template v-for="view in extensionViews" :key="`header-${view.id}`">
-          <component
-            :is="view.header"
-            v-if="
-              (view.scope === 'account' || store.workspaceSettings.showCollaborationViews) &&
-              view.header &&
-              isVisible(view.id)
+        <template v-if="toggleSidebar" #menu-footer="{ close }">
+          <div v-if="sidebarHeaderItems.length" class="menu-divider" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            @click="
+              close(false);
+              toggleSidebar();
             "
-            :actions="viewActions[view.id]"
-          />
+          >
+            <span class="button-visibility-menu-check" aria-hidden="true" />
+            <span class="button-visibility-menu-label">{{ t('收起侧栏') }}</span>
+            <kbd v-if="shortcutHint?.('toggleSidebar')" class="menu-shortcut" aria-hidden="true">
+              <ShortcutHint :label="shortcutHint('toggleSidebar')" />
+            </kbd>
+          </button>
         </template>
       </ButtonVisibilityGroup>
     </div>
@@ -318,7 +357,10 @@ function selectUnifiedView(id: string) {
       <WorkspaceViewSwitcher
         :model-value="unifiedViewValue"
         :extra-views="unifiedExtensionViews"
+        :can-hide-sidebar="Boolean(toggleSidebar)"
+        :hide-sidebar-shortcut="shortcutHint?.('toggleSidebar')"
         @update:model-value="selectUnifiedView"
+        @hide-sidebar="toggleSidebar?.()"
         :active="sidebar && !workspaceMenu && !modal && !settingsPanel"
         @open="closeButtonVisibilityMenus"
       />

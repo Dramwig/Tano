@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { Circle, CircleCheck, FileText, Flag, Plus } from 'lucide-vue-next';
+import type { ObjectRecord } from '@tano.page/protocol';
 import { t, uiLocale } from '@tano.page/workbench/i18n';
 import {
   isCheckableEvent,
@@ -38,7 +39,18 @@ const props = defineProps<{
 const emit = defineEmits<{
   'select-event': [id: string];
   'open-daily-note': [day: Date];
+  'context-event': [record: ObjectRecord, event: MouseEvent | KeyboardEvent];
+  'context-day': [day: Date, event: MouseEvent | KeyboardEvent, startMinutes?: number];
 }>();
+
+function onColumnContextMenu(day: Date, event: MouseEvent) {
+  const column = event.currentTarget as HTMLElement;
+  const rect = column.getBoundingClientRect();
+  const offsetY = Math.max(0, Math.min(rect.height || 24 * hourHeight, event.clientY - rect.top));
+  const raw = Math.max(0, Math.min(24 * 60 - 15, (offsetY / hourHeight) * 60));
+  const startMinutes = Math.floor(raw / 15) * 15;
+  emit('context-day', day, event, startMinutes);
+}
 
 const hours = Array.from({ length: 24 }, (_, hour) => hour);
 const hourHeight = CALENDAR_HOUR_HEIGHT;
@@ -291,6 +303,7 @@ watch(
         :key="localDayKey(day)"
         class="calendar-view-day-heading"
         :class="{ today: localDayKey(day) === today }"
+        @contextmenu.prevent="emit('context-day', day, $event)"
       >
         <span>{{ uiLocale === 'zh-CN' ? t('周') : '' }}{{ weekday(day) }}</span>
         <strong :data-zoom-num="localDayKey(day)">{{ day.getDate() }}</strong>
@@ -315,6 +328,7 @@ watch(
           @dragover="interactions.onDayDragOver(day, $event)"
           @dragleave="interactions.onDragLeave('day', localDayKey(day), $event)"
           @drop.prevent="interactions.onDayDrop(day, $event)"
+          @contextmenu.self.prevent="emit('context-day', day, $event)"
         >
           <template v-if="isColumnRendered(dayIdx)">
           <div
@@ -327,6 +341,7 @@ watch(
             v-bind="interactions.entryTooltipAttrs(entry, { surface: 'banner', truncateSelector: '.calendar-item-trigger' })"
             @dragstart="interactions.onEventDragStart(entry.record, $event)"
             @dragend="interactions.onEventDragEnd"
+            @contextmenu.stop.prevent="emit('context-event', entry.record, $event)"
           >
             <button
               v-if="isCheckableEvent(entry.record)"
@@ -365,6 +380,7 @@ watch(
         @dragover="interactions.onTimelineDragOver(day, $event)"
         @dragleave="interactions.onDragLeave('timeline', localDayKey(day), $event)"
         @drop.prevent="interactions.onTimelineDrop(day, $event)"
+        @contextmenu.self.prevent="onColumnContextMenu(day, $event)"
       >
         <div v-if="localDayKey(day) === today" class="calendar-now-line" :style="{ top: nowLineTop }" aria-hidden="true" />
         <div
@@ -396,6 +412,7 @@ watch(
           v-bind="interactions.entryTooltipAttrs({ record: item.record, kind: 'timed' }, { surface: 'timeline', time: item.time, truncateSelector: '.calendar-view-event-body strong, .calendar-view-event-body span' })"
           @pointerdown.stop="interactions.startEventDrag(item, day, $event)"
           @click="onTimedEventClick(item.record, $event)"
+          @contextmenu.stop.prevent="emit('context-event', item.record, $event)"
         >
           <button
             v-if="isCheckableEvent(item.record)"

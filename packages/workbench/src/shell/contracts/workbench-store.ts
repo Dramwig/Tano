@@ -32,6 +32,7 @@ export interface DesktopTabMenuStorePort {
   close(id: string): Promise<void>;
   createBlankTab(paneId?: string): string | undefined;
   dockTab(tabId: string, drop: { paneId: string; side: DockSide }): void;
+  flush?(): Promise<boolean>;
   report(error: unknown): void;
 }
 
@@ -306,7 +307,11 @@ export interface ServiceBridgesStorePort {
 export interface WorkbenchLifecycleStorePort {
   readonly workspace: Workspace | null;
   readonly activeId: string;
+  readonly activePaneId?: string;
   readonly busy: boolean;
+  readonly tabs?: readonly DocumentTab[];
+  readonly panes?: readonly WorkspacePane[];
+  documentForTab?(id: string): OpenDocument | undefined;
   initialize(workspaceId?: string): Promise<void>;
   enableWorkspacePolling(): void;
   flush(): Promise<boolean>;

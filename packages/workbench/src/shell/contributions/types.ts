@@ -84,6 +84,12 @@ export interface ViewContribution {
   /** Resolve dynamic tab metadata (title, icon, scope, detachability) for a matched `tabId`. */
   resolveTab?(tabId: string): Omit<WorkbenchViewTab, 'id'> | undefined;
   matches?(context: PaneContentContext): boolean;
+  /**
+   * Optional tab-scoped refresh handler invoked when refreshing only this tab.
+   * Return `'handled'` to keep the current view mounted in place; otherwise
+   * the shell remounts only this tab's view after the hook resolves.
+   */
+  refresh?(context: PaneContentContext): Promise<'handled' | void> | 'handled' | void;
   lifetime?: 'cached' | 'open';
   auxiliaryTopbar?: boolean;
   auxiliaryTopbarMatches?(context: PaneContentContext): boolean;
@@ -91,6 +97,7 @@ export interface ViewContribution {
   hints?: ContributionHints;
   /** @deprecated Shell-specific hint; shells may ignore this. */
   topbar?: {
+    hidden?: boolean;
     hideBreadcrumb?: boolean;
     className?: string;
     label?: string;
@@ -107,6 +114,11 @@ export interface FileHandlerContribution {
   priority?: number;
   renderWhileLoading?: boolean;
   matches(context: PaneContentContext): boolean;
+  /**
+   * Optional tab-scoped refresh handler invoked before remounting the file view.
+   * Return `'handled'` to skip component remounting.
+   */
+  refresh?(context: PaneContentContext): Promise<'handled' | void> | 'handled' | void;
 }
 
 export interface NavigationContribution {

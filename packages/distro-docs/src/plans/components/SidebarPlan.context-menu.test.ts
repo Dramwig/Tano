@@ -316,3 +316,23 @@ it('does not let the context menu bypass a pending delivery review', async () =>
   items()[1]!.click();
   expect(store.objects[0]!.object.properties.completed).not.toBe(true);
 });
+
+it('opens a date context menu on mini-calendar day cells to create events/tasks or return to today', async () => {
+  const dayButton = root.querySelector<HTMLButtonElement>('.sidebar-calendar-day[data-date="2026-10-12"]')!;
+  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 90, clientY: 120 });
+  dayButton.dispatchEvent(event);
+  await settle();
+  expect(event.defaultPrevented).toBe(true);
+  const dateMenu = document.querySelector<HTMLElement>('.plan-date-context-menu')!;
+  expect(dateMenu).not.toBeNull();
+  const labels = [...dateMenu.querySelectorAll<HTMLButtonElement>('[role=menuitem]')].map((b) => b.textContent?.trim());
+  expect(labels).toEqual(['在此日新建事件', '在此日新建任务', '回到今天']);
+
+  // Clicking "在此日新建任务" opens the quick-create dialog pre-filled for that day.
+  dateMenu.querySelectorAll<HTMLButtonElement>('[role=menuitem]')[1]!.click();
+  await settle();
+  expect(document.querySelector('.plan-date-context-menu')).toBeNull();
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+  expect(dialog).not.toBeNull();
+  expect(dialog!.querySelector<HTMLInputElement>('input[type="date"]')?.value).toBe('2026-10-12');
+});

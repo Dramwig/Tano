@@ -6,9 +6,10 @@ import { computed, onBeforeUnmount, onMounted, ref, watch, type Component } from
 import type { FileEntry } from '@tano.page/protocol';
 import WorkspaceIcon from '../../workspace/components/WorkspaceIcon.vue';
 import ResourceIcon from '../../files/components/ResourceIcon.vue';
+import { FILE_ICON_SIZES } from '@tano.page/workbench/file-icons/registry';
 import type { FileIconResource } from '@tano.page/workbench/file-icons/types';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   file: FileEntry;
   /** Undefined means unopened; an empty string explicitly removes the icon. */
   icon?: string;
@@ -16,7 +17,12 @@ const props = defineProps<{
   /** Folder-home documents retain the folder's identity and expansion state. */
   resource?: FileIconResource;
   load?: (file: FileEntry, signal: AbortSignal) => Promise<string>;
-}>();
+  size?: number;
+  strokeWidth?: number;
+}>(), {
+  size: FILE_ICON_SIZES.directory,
+  strokeWidth: 1.6,
+});
 const host = ref<HTMLElement>();
 const visible = ref(false);
 const savedIcon = ref('');
@@ -53,14 +59,14 @@ onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <template>
-  <span ref="host" class="document-file-icon" aria-hidden="true">
-    <WorkspaceIcon v-if="currentIcon" :icon="currentIcon" :size="16" />
-    <component v-else-if="fallback" :is="fallback" :size="16" />
+  <span ref="host" class="document-file-icon" :style="{ width: `${size}px`, height: `${size}px` }" aria-hidden="true">
+    <WorkspaceIcon v-if="currentIcon" :icon="currentIcon" :size="size" :stroke-width="strokeWidth" />
+    <component v-else-if="fallback" :is="fallback" :size="size" :stroke-width="strokeWidth" />
     <ResourceIcon v-else :path="resource?.path ?? file.path" :name="resource?.name ?? (resource ? undefined : file.name)"
-      :kind="resource?.kind ?? file.kind" :expanded="resource?.expanded" :folder-home="resource?.folderHome" />
+      :kind="resource?.kind ?? file.kind" :expanded="resource?.expanded" :folder-home="resource?.folderHome" :size="size" />
   </span>
 </template>
 
 <style>
-.document-file-icon { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 3px; overflow: hidden; }
+.document-file-icon { display: grid; place-items: center; flex-shrink: 0; width: 16px; height: 16px; border-radius: 3px; overflow: hidden; }
 </style>

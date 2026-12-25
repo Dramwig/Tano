@@ -2,7 +2,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { t } from '@tano.page/workbench/i18n';
-import { decodeBase64Bytes, extractShellLabel, stripAnsi } from './ansi';
+import { decodeBase64Bytes, extractShellLabel, normalizeTerminalTitle, stripAnsi } from './ansi';
 import {
   terminalTabId,
   type TerminalBackend,
@@ -73,7 +73,7 @@ export const useTerminalStore = defineStore('terminal', () => {
   }
 
   function registerSummary(summary: TerminalSessionSummary, customTitle?: string): TerminalSessionState {
-    const label = customTitle?.trim() || extractShellLabel(summary.shell);
+    const label = normalizeTerminalTitle(customTitle ?? '') || extractShellLabel(summary.shell);
     const next: TerminalSessionState = {
       id: summary.id,
       tabId: terminalTabId(summary.id),
@@ -215,7 +215,7 @@ export const useTerminalStore = defineStore('terminal', () => {
   function setTitle(id: string, title: string) {
     const session = sessions.value[id];
     if (!session) return;
-    const clean = title.trim();
+    const clean = normalizeTerminalTitle(title);
     if (clean) session.title = clean;
   }
 

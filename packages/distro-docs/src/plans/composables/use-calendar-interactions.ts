@@ -158,6 +158,11 @@ export function useCalendarInteractions(options: CalendarInteractionOptions) {
     return updateRecordObject(record, withPlanCompleted(record.object, !isEventCompleted(record)));
   }
 
+  function archiveRecord(record: ObjectRecord) {
+    if (!canEditRecord(record)) return;
+    return updateRecordObject(record, { ...record.object, archived: true });
+  }
+
   // --- Timeline Blank-Space Gestures ---
   // Click: proposes a pending 1-hour range (with a "+"); its bottom handle stretches the end
   // like an event's, and clicking the range opens quick-create beside it.
@@ -1008,6 +1013,7 @@ export function useCalendarInteractions(options: CalendarInteractionOptions) {
     canDragRecord,
     canToggleComplete,
     toggleComplete,
+    archiveRecord,
     pendingSlot,
     pendingResizing,
     pendingMoving,

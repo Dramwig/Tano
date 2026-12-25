@@ -22,6 +22,7 @@ import { detachedWindowPosition, type DetachedDropPoint } from '@tano.page/workb
 import type SourceEditor from '@tano.page/editor/source-editor';
 import { useWorkspaceSearch } from '@tano.page/workspace/workspace/workspace-search';
 import { workspaceArchive, workspaceArchiveName } from '@tano.page/workspace/workspace/workspace-export';
+import { PERSONAL_SPACE_ID, getActiveUnifiedSpace } from '@tano.page/workspace/workspace/mounts';
 
 export interface WorkbenchModalsDeps {
   store: ReturnType<typeof useWorkspaceStore>;
@@ -450,7 +451,18 @@ export function useWorkbenchModals(deps: WorkbenchModalsDeps) {
     if (workspaceExporting.value || workspaceDeleting.value) return;
     workspaceExporting.value = true;
     workspaceExportError.value = '';
+    const isSingleMountExport =
+      workspace.value?.id === PERSONAL_SPACE_ID && workspaceId !== PERSONAL_SPACE_ID;
     const assertCurrent = () => {
+      if (isSingleMountExport) {
+        if (
+          workspace.value?.id !== PERSONAL_SPACE_ID ||
+          !getActiveUnifiedSpace()?.getMount(workspaceId)
+        ) {
+          throw new Error(t('目录已移除，请重新导出'));
+        }
+        return;
+      }
       if (workspace.value?.id !== workspaceId) throw new Error(t('工作区已切换，请重新导出'));
     };
     try {
@@ -461,14 +473,29 @@ export function useWorkbenchModals(deps: WorkbenchModalsDeps) {
       assertCurrent();
       await store.refresh();
       assertCurrent();
-      const current = workspace.value!;
-      const blob = await workspaceArchive(
-        current,
-        workspaceAdapter,
-        attachments?.readAttachment,
-        assertCurrent,
-      );
-      const filename = workspaceArchiveName(current.name);
+      let blob: Blob;
+      let filename: string;
+      if (isSingleMountExport) {
+        const unified = getActiveUnifiedSpace()!;
+        const mount = unified.getMount(workspaceId)!;
+        const mountAdapter = unified.createMountArchiveAdapter(workspaceId)!;
+        blob = await workspaceArchive(
+          mount.workspace,
+          mountAdapter,
+          attachments?.readAttachment,
+          assertCurrent,
+        );
+        filename = workspaceArchiveName(mount.name);
+      } else {
+        const current = workspace.value!;
+        blob = await workspaceArchive(
+          current,
+          workspaceAdapter,
+          attachments?.readAttachment,
+          assertCurrent,
+        );
+        filename = workspaceArchiveName(current.name);
+      }
       if (native) {
         const { saveDocumentExport } = await import('../documents/io/native-document-export');
         await saveDocumentExport(blob, filename, 'zip');

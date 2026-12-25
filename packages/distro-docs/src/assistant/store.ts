@@ -9,6 +9,7 @@ import {
 import type { AssistantQuestion, AssistantQuestionAnswer, AssistantUserInput } from '@tano.page/protocol';
 import type { AssistantActivity, AssistantConnection, AssistantQuotaResult, AssistantMessage, AssistantProposal, AssistantReasoningSelection, AssistantSession, AssistantSkillSummary, AssistantSource, AssistantTranscriptionRequest } from '@tano.page/protocol';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { PERSONAL_SPACE_ID } from '@tano.page/workspace/adapter';
 import { nativeAttachments } from '@tano.page/workspace/files/attachments';
 import { recordHelpCompleted } from '@tano.page/workbench/help/help-checklist';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
@@ -1291,7 +1292,8 @@ export function createAssistantState(inline = false, background?: BackgroundAssi
     const expected = scope(); loading.value = true; error.value = '';
     try {
       await reloadConnections();
-      const loaded = inline || background ? [] : await transport.loadSessions(expected.id);
+      const unmountedPersonalSpace = expected.id === PERSONAL_SPACE_ID && !expected.path;
+      const loaded = inline || background || unmountedPersonalSpace ? [] : await transport.loadSessions(expected.id);
       if (epoch !== generation) return;
       for (const target of loaded) for (const message of target.messages) {
         if (message.state === 'running' || message.state === 'waiting') {

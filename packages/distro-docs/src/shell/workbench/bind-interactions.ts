@@ -252,7 +252,7 @@ export function bindWorkbenchInteractions(deps: BindWorkbenchInteractionsDeps) {
     updateLock,
   });
 
-  useWorkbenchLifecycle({
+  const { reloadWorkbench, refreshTab, tabRefreshRevisions } = useWorkbenchLifecycle({
     props,
     emitReady,
     mainWindow,
@@ -291,5 +291,5 @@ export function bindWorkbenchInteractions(deps: BindWorkbenchInteractionsDeps) {
     history,
   });
 
-  return { workbenchCommands, help };
+  return { workbenchCommands, help, reloadWorkbench, refreshTab, tabRefreshRevisions };
 }

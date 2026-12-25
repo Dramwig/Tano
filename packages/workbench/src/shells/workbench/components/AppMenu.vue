@@ -173,7 +173,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="app-menu" role="menu" tabindex="-1":aria-label="t('同页')" :style="{ top: `${position.top}px`, left: `${position.left}px` }" @keydown="keydown">
+  <div ref="root" class="app-menu" role="menu" tabindex="-1" :aria-label="t('同页')" :style="{ top: `${position.top}px`, left: `${position.left}px` }" @contextmenu.stop.prevent @keydown="keydown">
     <div class="app-menu-root">
       <button
         v-for="group in groups" :key="group.id" type="button" role="menuitem" aria-haspopup="menu"

@@ -44,6 +44,11 @@ export const assistantContribution: FactoryContributionDefinition = {
         home: true,
         component: AssistantPagePane,
         tab: { get label() { return t('助手'); }, icon: Bot },
+        async refresh({ tabId }) {
+          const assistant = getAssistant();
+          await assistant.reloadConnections();
+          if (assistant.isFullscreenTab(tabId)) return 'handled';
+        },
       }],
       navigation: [{
         id: 'assistant',

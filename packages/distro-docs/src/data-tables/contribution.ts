@@ -28,7 +28,7 @@ import {
 export const dataTablesContribution: FactoryContributionDefinition = {
   id: 'data-tables',
   provides: [DATA_TABLES_QUERY_CAPABILITY, DATA_TABLES_LIST_CAPABILITY],
-  create: () => ({
+  create: ({ store }) => ({
     regions: [
       { id: 'data-table-block', component: defineAsyncComponent(() => import('./components/DataTableBlock.vue')) },
       { id: 'data-table-chart', component: defineAsyncComponent(() => import('./components/DataTableChartView.vue')) },
@@ -38,6 +38,9 @@ export const dataTablesContribution: FactoryContributionDefinition = {
       component: DataTablePane,
       renderWhileLoading: true,
       matches: ({ tabId, file }) => isTableTab(tabId) && (!file || isDataTableFilePath(file.path)),
+      async refresh() {
+        await store.refreshWorkspaceIndex?.({ dataTables: true });
+      },
     }],
     viewActionItems: [{
       id: 'data-table-controls',

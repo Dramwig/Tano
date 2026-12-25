@@ -121,6 +121,7 @@ const { historyPage, historyPanel, removeDocument } = toRefs(modals);
       :ref="setDocumentMenuElement"
       class="dropdown compact-action-menu document-dropdown"
       data-surface-role="popover"
+      @contextmenu.stop.prevent
       @keydown="documentMenuKeydown"
     >
       <component :is="PluginMenu" v-if="PluginMenu" location="document" :file-id="active.id" @selected="menu = false" />

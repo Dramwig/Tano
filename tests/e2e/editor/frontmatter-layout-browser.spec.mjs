@@ -279,3 +279,66 @@ test('multiline property editors and validation stay inside their row', async ({
     }
   }
 });
+
+test('property sort toggle stays visible when selected and reveals only on hover otherwise', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.addInitScript(() => {
+    if (window.top === window) localStorage.setItem('tano.preference.locale', 'zh-CN');
+  });
+  await page.goto('http://127.0.0.1:43845');
+  const setupDialog = page.locator('.composition-backdrop');
+  const workspaceReady = () => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace;
+  const landed = await Promise.race([
+    setupDialog.waitFor({ state: 'visible', timeout: 20000 }).then(() => 'setup'),
+    page.waitForFunction(workspaceReady, { timeout: 20000 }).then(() => 'workspace'),
+  ]);
+  if (landed === 'setup') {
+    await setupDialog.locator('.cards button').first().click();
+    await page.getByRole('button', { name: '预览并应用', exact: true }).click();
+    await page.getByRole('button', { name: '确认应用', exact: true }).click();
+    await expect.poll(async () => {
+      const approve = page.getByRole('button', { name: '批准', exact: true });
+      if (await approve.isVisible().catch(() => false)) await approve.click();
+      return setupDialog.count();
+    }, { timeout: 20000, intervals: [100, 200] }).toBe(0);
+    await page.waitForFunction(workspaceReady);
+  }
+  await page.evaluate(async () => {
+    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
+    await store.create('sort-toggle-visibility.md', false, '---\ntype: reference\nstatus: active\ndomains: [meta]\ncreated: 2026-05-11\n---\n\nBody\n');
+  });
+  const panel = page.locator('.frontmatter-panel');
+  const toggle = panel.locator('.frontmatter-order-toggle');
+  await expect(panel).toBeVisible();
+  await expect(toggle).toHaveCSS('display', 'none');
+
+  await panel.locator('summary').click();
+  await expect(panel).toHaveAttribute('open', '');
+  await settleProperties(panel);
+
+  // Move pointer outside the properties panel: unselected toggle stays hidden.
+  await page.mouse.move(10, 10);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(toggle).toHaveCSS('opacity', '0');
+  await expect(toggle).toHaveCSS('pointer-events', 'none');
+
+  // Hovering the properties panel reveals the unselected toggle.
+  await panel.hover();
+  await expect(toggle).toHaveCSS('opacity', '1');
+  await expect(toggle).toHaveCSS('pointer-events', 'auto');
+
+  // Selecting the toggle keeps it visible with active styling even after leaving the panel.
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.move(10, 10);
+  await expect(toggle).toHaveCSS('opacity', '1');
+  await expect(toggle).toHaveCSS('pointer-events', 'auto');
+  expect(await toggle.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+
+  // Unselecting returns it to hover-only visibility once the pointer leaves.
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await page.mouse.move(10, 10);
+  await expect(toggle).toHaveCSS('opacity', '0');
+  await expect(toggle).toHaveCSS('pointer-events', 'none');
+});

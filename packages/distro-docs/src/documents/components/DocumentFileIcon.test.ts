@@ -84,3 +84,35 @@ it('renders uploaded icons and safely restores the default icon when a backgroun
   await vi.waitFor(() => expect(root.querySelector('[data-file-icon="agents"]')).not.toBeNull());
   expect(root.querySelector('img')).toBeNull();
 });
+
+it('applies custom size consistently to container, resource icon, builtin icon, and emoji', async () => {
+  const state = reactive({
+    file: { id: 'note', name: '笔记.md', path: '笔记.md', kind: 'file', size: 30, modified: 1 } as FileEntry,
+    icon: undefined as string | undefined,
+    size: 14,
+  });
+  root = document.createElement('div');
+  document.body.append(root);
+  app = createApp({ render: () => h(DocumentFileIcon, state) });
+  app.mount(root);
+  await nextTick();
+
+  const host = root.querySelector<HTMLElement>('.document-file-icon')!;
+  expect(host.style.width).toBe('14px');
+  expect(host.style.height).toBe('14px');
+  expect(root.querySelector('svg')?.getAttribute('width')).toBe('14');
+  expect(root.querySelector('svg')?.getAttribute('height')).toBe('14');
+
+  state.icon = 'icon:book';
+  await nextTick();
+  expect(root.querySelector('svg')?.getAttribute('width')).toBe('14');
+  expect(root.querySelector('svg')?.getAttribute('height')).toBe('14');
+  expect(root.querySelector('svg')?.getAttribute('stroke-width')).toBe('1.6');
+
+  state.icon = '🌿';
+  state.size = 15;
+  await nextTick();
+  expect(host.style.width).toBe('15px');
+  expect(host.style.height).toBe('15px');
+  expect(root.querySelector<HTMLElement>('.workspace-emoji-icon')?.style.fontSize).toBe('15px');
+});

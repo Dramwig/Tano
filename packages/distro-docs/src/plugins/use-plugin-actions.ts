@@ -1,6 +1,7 @@
 import { computed, ref, watch, type Ref } from 'vue';
 import { t } from '@tano.page/workbench/i18n';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { PERSONAL_SPACE_ID } from '@tano.page/workspace/workspace/mounts';
 import {
   parsePluginPathScopes,
   validatePluginSettingsAgainstSchema,
@@ -91,13 +92,15 @@ export function usePluginActions(
       }
     }
   }
-  async function installFromCatalog(manifest: PluginManifest, scope: 'workspace' | 'user' = 'workspace') {
-    if (busy.value || !store.workspace || (scope === 'workspace' && !store.canManagePlugins)) return;
+  async function installFromCatalog(manifest: PluginManifest, scope?: 'workspace' | 'user') {
+    const resolvedScope: 'workspace' | 'user' =
+      scope ?? (store.workspace?.id === PERSONAL_SPACE_ID ? 'user' : 'workspace');
+    if (busy.value || !store.workspace || (resolvedScope === 'workspace' && !store.canManagePlugins)) return;
     const entry = catalog().find((item) => item.manifest.id === manifest.id);
     const workspace = store.workspace.id;
     if (!entry?.loadPackage) {
-      await change({ install: manifest, ...(entry?.package ? { package: entry.package } : {}), scope });
-      await finalizeCatalogAuthorization(manifest, scope, workspace);
+      await change({ install: manifest, ...(entry?.package ? { package: entry.package } : {}), scope: resolvedScope });
+      await finalizeCatalogAuthorization(manifest, resolvedScope, workspace);
       return;
     }
     pending.value = manifest.id;
@@ -107,8 +110,8 @@ export function usePluginActions(
       const pkg = await entry.loadPackage();
       if (store.workspace?.id !== workspace) return;
       pending.value = '';
-      await change({ install: manifest, package: pkg, scope });
-      await finalizeCatalogAuthorization(manifest, scope, workspace);
+      await change({ install: manifest, package: pkg, scope: resolvedScope });
+      await finalizeCatalogAuthorization(manifest, resolvedScope, workspace);
     } catch (cause) {
       if (store.workspace?.id === workspace) error.value = String(cause);
     } finally {

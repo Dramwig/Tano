@@ -67,6 +67,7 @@
     "./workspace/icons/workspace-emoji": "./src/workspace/icons/workspace-emoji.ts",
     "./workspace/icons/workspace-icon-components": "./src/workspace/icons/workspace-icon-components.ts",
     "./workspace/icons/workspace-icons": "./src/workspace/icons/workspace-icons.ts",
+    "./workspace/mounts": "./src/workspace/mounts/index.ts",
     "./workspace/workspace-capabilities": "./src/workspace/workspace-capabilities.ts",
     "./workspace/workspace-comments": "./src/workspace/workspace-comments.ts",
     "./workspace/workspace-document-layout": "./src/workspace/workspace-document-layout.ts",

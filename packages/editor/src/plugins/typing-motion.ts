@@ -314,7 +314,9 @@ export function typingMotion(options: TypingMotionOptions | (() => boolean) = {}
       const onLayout = () => caret?.invalidate('follow');
       owner().document.addEventListener('selectionchange', onSelectionChange);
       owner().addEventListener('resize', onLayout);
-      owner().addEventListener('scroll', onLayout, { capture: true, passive: true });
+      // The caret layer moves with the page. Inner scrollers such as tables
+      // can still move text relative to the layer.
+      editorView.dom.addEventListener('scroll', onLayout, { capture: true, passive: true });
       const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onLayout);
       observer?.observe(editorView.dom);
       return {
@@ -340,7 +342,7 @@ export function typingMotion(options: TypingMotionOptions | (() => boolean) = {}
           owner().clearTimeout(settleTimer);
           owner().document.removeEventListener('selectionchange', onSelectionChange);
           owner().removeEventListener('resize', onLayout);
-          owner().removeEventListener('scroll', onLayout, { capture: true });
+          editorView.dom.removeEventListener('scroll', onLayout, true);
           observer?.disconnect();
           loop.stop();
           reveal.clear();

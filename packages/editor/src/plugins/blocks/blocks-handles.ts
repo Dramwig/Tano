@@ -260,16 +260,8 @@ export function createBlockHandlesController(ctx: BlockHandlesContext) {
             return index;
           }
         }
-      }
-      // jsdom and detached/offscreen DOM can report empty rectangles. In
-      // that case there is no reliable coordinate hit to resolve.
-      if (
-        view.dom.contains(target) &&
-        ![...foldButtons.keys()].some((index) => {
-          const rect = foldRect(index);
-          return !!rect && rect.width > 0 && rect.height > 0;
-        })
-      ) {
+        // Text hits are already scoped to their own block. The coordinate
+        // fallback is for gutter hits and pointers over a list wrapper.
         return null;
       }
     }
@@ -278,6 +270,8 @@ export function createBlockHandlesController(ctx: BlockHandlesContext) {
       const element = foldElement(index);
       if (
         rect &&
+        rect.width > 0 &&
+        rect.height > 0 &&
         element &&
         x >= foldButtonLeft(foldEntries[index]!, element, rect) - 24 &&
         x <= rect.right + 24 &&

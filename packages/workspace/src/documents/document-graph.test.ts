@@ -74,3 +74,26 @@ it('resolves object document references even after the target is renamed', () =>
   expect(graph.edges).toHaveLength(1);
   expect(graph.edges[0]).toMatchObject({ source: 'aaaaaa', target: 'bbbbbb' });
 });
+
+it('builds a 2,000-node graph with thousands of wiki and markdown links in linear time', () => {
+  const count = 2000;
+  const idOf = (i: number) => i.toString(16).padStart(6, '0');
+  const files: FileEntry[] = Array.from({ length: count }, (_, i) =>
+    file(idOf(i), `folder-${i % 20}/Note-${i}.md`),
+  );
+  const links = new Map<string, ReturnType<typeof documentLinks>>();
+  for (let i = 0; i < count; i++) {
+    links.set(idOf(i), [
+      { kind: 'wiki', target: `Note-${(i + 1) % count}` },
+      { kind: 'wiki', target: `folder-${(i + 7) % 20}/Note-${(i + 7) % count}` },
+      { kind: 'markdown', target: `object://document/${idOf((i + 13) % count)}` },
+    ]);
+  }
+  const start = performance.now();
+  const graph = buildDocumentGraph(files, links, []);
+  const elapsed = performance.now() - start;
+
+  expect(graph.nodes).toHaveLength(count);
+  expect(graph.edges.length).toBe(count * 3);
+  expect(elapsed).toBeLessThan(1500);
+});

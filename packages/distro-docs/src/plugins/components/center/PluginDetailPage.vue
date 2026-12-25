@@ -13,6 +13,7 @@ import { t } from '@tano.page/workbench/i18n';
 import { vEnterStagger } from '@tano.page/workbench/shell-workbench';
 import { workbenchPrefsKey } from '@tano.page/workbench/shell/workbench-context';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { PERSONAL_SPACE_ID } from '@tano.page/workspace/workspace/mounts';
 import { bundledPluginCatalog } from '@tano.page/workbench/plugins/catalog/plugin-catalog';
 import { pluginPermissionLabels as permissionLabels } from '@tano.page/workbench/plugins/permissions';
 import { userScopeUnsupportedReason } from '@tano.page/workbench/plugins/user-plugins';
@@ -33,6 +34,7 @@ function openPluginSettingsInPanel() {
   };
 }
 const store = useWorkspaceStore();
+const isUnifiedSpace = computed(() => store.workspace?.id === PERSONAL_SPACE_ID);
 const runtime = useWorkbenchRuntime();
 const seedTick = ref(0);
 const seedBusy = ref(false);
@@ -284,15 +286,15 @@ const modeLabels: Record<PluginMode, string> = {
             </template><template v-else>
               <button
                 class="pc-button pc-primary"
-                :disabled="busy || !store.canManagePlugins"
-                @click="installFromCatalog(detail, 'workspace')"
+                :disabled="busy || (!isUnifiedSpace && !store.canManagePlugins)"
+                @click="installFromCatalog(detail, isUnifiedSpace && !userScopeBlocked ? 'user' : 'workspace')"
               >
                 <Download v-if="!busy" :size="15" /><LoaderCircle v-else class="pc-spin" :size="15" />{{
                   busy ? t('正在安装…') : t('安装插件')
                 }}
               </button>
               <button
-                v-if="!userScopeBlocked"
+                v-if="!userScopeBlocked && !isUnifiedSpace"
                 class="pc-button pc-secondary"
                 :disabled="busy"
                 @click="installFromCatalog(detail, 'user')"

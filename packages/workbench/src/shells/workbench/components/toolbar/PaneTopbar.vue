@@ -21,6 +21,7 @@ import {
   workbenchTreeMenusKey,
 } from '../../../../shell/workbench-context';
 import { useWorkbenchContributions } from '../../../../shell/contributions/registry';
+import { FILE_ICON_SIZES } from '../../../../file-icons/registry';
 import { paneTopbarPlacement } from '../../navigation/placement';
 import ButtonVisibilityGroup from './ButtonVisibilityGroup.vue';
 import WorkspaceBreadcrumb from '../sidebar/WorkspaceBreadcrumb.vue';
@@ -202,17 +203,17 @@ const viewStatusComponent = computed(() => contributions.get('viewStatusItems', 
         </component>
       </template>
       <template v-if="tab?.pluginDetail">
-        <Puzzle :size="14" /><span class="breadcrumb-current">{{ tab.pluginDetail.name }}</span>
+        <Puzzle :size="FILE_ICON_SIZES.breadcrumb" :stroke-width="1.6" /><span class="breadcrumb-current">{{ tab.pluginDetail.name }}</span>
       </template>
       <template v-if="tab?.pluginView">
-        <Puzzle :size="14" /><span
+        <Puzzle :size="FILE_ICON_SIZES.breadcrumb" :stroke-width="1.6" /><span
           class="breadcrumb-current"
           :title="contributions.service('plugins')?.getViewHeaderTitle(store.pluginRuntime, tab.pluginView)"
           >{{ contributions.service('plugins')?.getViewHeaderTitle(store.pluginRuntime, tab.pluginView) || tab.pluginView.label }}</span
         >
       </template>
       <template v-if="activeTabView?.tab && !tab?.pluginDetail && !tab?.pluginView">
-        <component :is="activeTabView.tab.icon" :size="14" /><span class="breadcrumb-current">{{ activeTabView.tab.label }}</span>
+        <component :is="activeTabView.tab.icon" :size="FILE_ICON_SIZES.breadcrumb" :stroke-width="1.6" /><span class="breadcrumb-current">{{ activeTabView.tab.label }}</span>
       </template>
     </WorkspaceBreadcrumb>
     <component

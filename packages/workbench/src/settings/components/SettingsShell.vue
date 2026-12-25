@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { getActivePinia } from 'pinia';
 import {
   ArrowRight,
+  Bot,
   ExternalLink,
   PanelTop,
   Puzzle,
@@ -34,12 +36,14 @@ import {
 } from '../settings-pages';
 import {
   buildSettingsNavGroups,
+  isUnifiedPersonalSpace,
   resolveAvailableSettingsPageId,
   workspaceSettingsWriteDisabledReason,
   type SettingsNavPage,
   type SettingsRegistry,
   type SettingsService,
 } from '../registry';
+import { useWorkbenchContributions } from '../../shell/contributions/registry';
 import { settingsPanelContextKey, type SettingsPanelProps } from './settings-context';
 import {
   buildSettingSearchEntriesFromRegistry,
@@ -85,6 +89,13 @@ const pageContext = computed(() => ({
   workspace: props.panelProps.workspace,
   activeFile: props.panelProps.activeFile ?? null,
 }));
+
+const unifiedSpace = computed(() => isUnifiedPersonalSpace(pageContext.value));
+const mountedFoldersSettingsComponent = computed(() =>
+  getActivePinia()
+    ? useWorkbenchContributions().get('regions', 'mounted-folders-settings')?.component
+    : undefined,
+);
 
 const availablePluginPages = computed(() =>
   props.panelProps.workspace
@@ -596,6 +607,29 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
               <p v-if="activeNavPage.description" class="settings-lead">{{ activeNavPage.description }}</p>
             </header>
             <AssistantSettings embedded @changed="emit('assistant-changed')" />
+            <section
+              v-if="unifiedSpace && panelProps.native && !panelProps.mobile"
+              class="settings-section"
+              :aria-label="t('外部 Agent 与 MCP')"
+            >
+              <h3>{{ t('外部 Agent 与 MCP') }}</h3>
+              <div class="settings-card" data-surface-role="section">
+                <div class="settings-row" data-settings-key="assistant.externalAgent">
+                  <div>
+                    <strong>{{ t('与 Agent 一起工作') }}</strong>
+                    <p>{{ t('为已挂载目录生成 AGENTS.md 协作指引、查看外部 Agent 修改并复制 MCP 配置。') }}</p>
+                  </div>
+                  <button
+                    type="button"
+                    class="settings-button"
+                    data-surface-role="control"
+                    @click="ctx.emitAction('agent')"
+                  >
+                    <Bot :size="14" />{{ t('打开配置') }}
+                  </button>
+                </div>
+              </div>
+            </section>
             <footer class="settings-module-footer">
               <button
                 type="button"
@@ -701,6 +735,18 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
               :disabled="activeNavPage.group === 'workspace' && ctx.rulesDisabled.value"
               :hide-heading="activeNavPage.group === 'modules' && activeNavPage.sections.length === 1"
             >
+              <template #custom-space.mountedFolders>
+                <component
+                  :is="mountedFoldersSettingsComponent"
+                  v-if="mountedFoldersSettingsComponent"
+                  :developer-mode="panelProps.developerMode"
+                  :exporting="panelProps.workspaceExporting"
+                  :export-error="panelProps.workspaceExportError"
+                  @export="ctx.emitWorkspaceExport($event)"
+                  @close="emit('close')"
+                />
+              </template>
+
               <template #custom-appearance.presets>
                 <section
                   v-if="panelProps.appearance"

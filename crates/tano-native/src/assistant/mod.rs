@@ -31,9 +31,9 @@ pub use catalog::CatalogState;
 #[cfg(all(test, feature = "models-extensions"))]
 use catalog::{parse_catalog, parse_models, CatalogFormat};
 #[cfg(feature = "agent-harness")]
-use sessions::session_directory;
+use sessions::session_storage;
 #[cfg(all(test, feature = "agent-harness"))]
-use sessions::{external_root_key, validate_session};
+use sessions::{accepted_workspace_id, external_root_key, rewrite_session_workspace_id, validate_session};
 #[cfg(all(test, feature = "models-extensions"))]
 use transcribe::{build_transcription_multipart, parse_transcription_response};
 

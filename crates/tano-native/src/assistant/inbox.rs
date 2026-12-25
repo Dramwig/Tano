@@ -39,7 +39,33 @@ fn validate(inbox: &Value, workspace_id: &str) -> Result<u64, String> {
         .ok_or_else(|| "机器人收件箱版本无效".into())
 }
 
-fn load(db: &Connection, workspace_id: &str) -> Result<Value, String> {
+fn rewrite_workspace_id(inbox: &mut Value, from_workspace_id: &str, to_workspace_id: &str) {
+    if from_workspace_id == to_workspace_id {
+        return;
+    }
+    let Some(object) = inbox.as_object_mut() else {
+        return;
+    };
+    if object.get("workspaceId").and_then(Value::as_str) == Some(from_workspace_id) {
+        object.insert("workspaceId".into(), json!(to_workspace_id));
+    }
+    let Some(tasks) = object.get_mut("tasks").and_then(Value::as_array_mut) else {
+        return;
+    };
+    for task in tasks {
+        if let Some(event) = task.get_mut("event").and_then(Value::as_object_mut) {
+            if event.get("workspaceId").and_then(Value::as_str) == Some(from_workspace_id) {
+                event.insert("workspaceId".into(), json!(to_workspace_id));
+            }
+        }
+    }
+}
+
+fn load_for(
+    db: &Connection,
+    canonical_workspace_id: &str,
+    response_workspace_id: &str,
+) -> Result<Value, String> {
     let row: Option<(u64, String)> = db
         .query_row("SELECT revision,data FROM inbox WHERE id=1", [], |row| {
             Ok((row.get(0)?, row.get(1)?))
@@ -48,14 +74,22 @@ fn load(db: &Connection, workspace_id: &str) -> Result<Value, String> {
         .map_err(|_| "无法读取机器人收件箱")?;
     let Some((revision, data)) = row else {
         return Ok(
-            json!({"version":1,"workspaceId":workspace_id,"revision":0,"bindings":[],"tasks":[]}),
+            json!({"version":1,"workspaceId":response_workspace_id,"revision":0,"bindings":[],"tasks":[]}),
         );
     };
-    let value = serde_json::from_str(&data).map_err(|_| "机器人收件箱损坏，原记录已保留")?;
-    if validate(&value, workspace_id)? != revision {
+    let mut value = serde_json::from_str(&data).map_err(|_| "机器人收件箱损坏，原记录已保留")?;
+    let stored_workspace_id = super::sessions::accepted_workspace_id(&value, canonical_workspace_id)
+        .ok_or_else(|| "机器人收件箱身份或大小无效".to_string())?;
+    if validate(&value, stored_workspace_id)? != revision {
         return Err("机器人收件箱版本损坏，原记录已保留".into());
     }
+    rewrite_workspace_id(&mut value, stored_workspace_id, response_workspace_id);
     Ok(value)
+}
+
+#[cfg(test)]
+fn load(db: &Connection, workspace_id: &str) -> Result<Value, String> {
+    load_for(db, workspace_id, workspace_id)
 }
 
 fn save(db: &Connection, inbox: &Value, workspace_id: &str, expected: u64) -> Result<bool, String> {
@@ -79,14 +113,30 @@ fn save(db: &Connection, inbox: &Value, workspace_id: &str, expected: u64) -> Re
     Ok(changed == 1)
 }
 
+fn save_for(
+    db: &Connection,
+    mut inbox: Value,
+    caller_workspace_id: &str,
+    canonical_workspace_id: &str,
+    expected: u64,
+) -> Result<bool, String> {
+    validate(&inbox, caller_workspace_id)?;
+    rewrite_workspace_id(&mut inbox, caller_workspace_id, canonical_workspace_id);
+    save(db, &inbox, canonical_workspace_id, expected)
+}
+
 #[tauri::command(async)]
 pub fn assistant_inbox_load(
     app: tauri::AppHandle,
     state: State<crate::AppState>,
     workspace_id: String,
 ) -> Result<Value, String> {
-    let directory = super::session_directory(&app, &workspace_id, state)?;
-    load(&database(&directory.join("inbox.sqlite"))?, &workspace_id)
+    let storage = super::session_storage(&app, &workspace_id, state)?;
+    load_for(
+        &database(&storage.directory.join("inbox.sqlite"))?,
+        &storage.workspace_id,
+        &workspace_id,
+    )
 }
 
 #[tauri::command(async)]
@@ -99,12 +149,14 @@ pub fn assistant_inbox_save(
     let workspace_id = inbox
         .get("workspaceId")
         .and_then(Value::as_str)
-        .ok_or("工作区身份无效")?;
-    let directory = super::session_directory(&app, workspace_id, state)?;
-    save(
-        &database(&directory.join("inbox.sqlite"))?,
-        &inbox,
-        workspace_id,
+        .ok_or("工作区身份无效")?
+        .to_string();
+    let storage = super::session_storage(&app, &workspace_id, state)?;
+    save_for(
+        &database(&storage.directory.join("inbox.sqlite"))?,
+        inbox,
+        &workspace_id,
+        &storage.workspace_id,
         expected_revision,
     )
 }
@@ -133,6 +185,60 @@ mod tests {
             2
         );
         assert!(load(&database(&path).unwrap(), "other").is_err());
+    }
+
+    #[test]
+    fn inbox_projects_between_canonical_mount_and_personal_space() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("inbox.sqlite");
+        let db = database(&path).unwrap();
+
+        // 1. Existing workspace inbox stored with its canonical UUID loads cleanly under PERSONAL_SPACE_ID.
+        let canonical = "3b4a8048-8b31-47ea-b3c8-d357e044974d";
+        let initial = json!({
+            "version": 1,
+            "workspaceId": canonical,
+            "revision": 1,
+            "bindings": [],
+            "tasks": [{"id": "task-1", "event": {"workspaceId": canonical}}]
+        });
+        assert!(save(&db, &initial, canonical, 0).unwrap());
+
+        let personal = load_for(&db, canonical, crate::PERSONAL_SPACE_ID).unwrap();
+        assert_eq!(personal["workspaceId"], crate::PERSONAL_SPACE_ID);
+        assert_eq!(
+            personal["tasks"][0]["event"]["workspaceId"],
+            crate::PERSONAL_SPACE_ID
+        );
+
+        // 2. Saving under PERSONAL_SPACE_ID canonicalizes back to the real mount UUID on disk.
+        let mut updated = personal;
+        updated["revision"] = json!(2);
+        assert!(save_for(&db, updated, crate::PERSONAL_SPACE_ID, canonical, 1).unwrap());
+        let on_disk = load(&db, canonical).unwrap();
+        assert_eq!(on_disk["revision"], 2);
+        assert_eq!(on_disk["workspaceId"], canonical);
+        assert_eq!(on_disk["tasks"][0]["event"]["workspaceId"], canonical);
+
+        // 3. Legacy rows written under PERSONAL_SPACE_ID self-heal for both personal space and canonical callers.
+        let legacy_path = temp.path().join("legacy.sqlite");
+        let legacy_db = database(&legacy_path).unwrap();
+        let legacy = json!({
+            "version": 1,
+            "workspaceId": crate::PERSONAL_SPACE_ID,
+            "revision": 1,
+            "bindings": [],
+            "tasks": [{"id": "task-2", "event": {"workspaceId": crate::PERSONAL_SPACE_ID}}]
+        });
+        assert!(save(&legacy_db, &legacy, crate::PERSONAL_SPACE_ID, 0).unwrap());
+
+        let healed = load_for(&legacy_db, canonical, canonical).unwrap();
+        assert_eq!(healed["workspaceId"], canonical);
+        assert_eq!(healed["tasks"][0]["event"]["workspaceId"], canonical);
+
+        // 4. Foreign workspace UUIDs are still strictly rejected.
+        assert!(load_for(&db, "other-workspace", crate::PERSONAL_SPACE_ID).is_err());
+        assert!(load_for(&db, "other-workspace", "other-workspace").is_err());
     }
 
     // The workspace-only driver runs the real TypeScript queue. Terminate the

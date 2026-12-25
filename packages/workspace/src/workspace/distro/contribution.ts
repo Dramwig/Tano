@@ -22,6 +22,7 @@ import {
 import { useWorkspaceStore } from '../../stores/workspace';
 import { createSidebarFilesProvider } from './sidebar-files-provider';
 import CapabilitySyntax from '../components/CapabilitySyntax.vue';
+import MountedFoldersSettings from '../components/MountedFoldersSettings.vue';
 import WorkspaceDeletionSettings from '../components/WorkspaceDeletionSettings.vue';
 import WorkspaceGeneralSettings from '../components/WorkspaceGeneralSettings.vue';
 import WorkspaceIcon from '../components/WorkspaceIcon.vue';
@@ -104,6 +105,7 @@ export const workspaceContribution: FactoryContributionDefinition<ReturnType<typ
       { id: 'workspace-picker-menu', component: WorkspacePickerMenu },
       { id: 'workspace-general-settings', component: WorkspaceGeneralSettings },
       { id: 'workspace-deletion-settings', component: WorkspaceDeletionSettings },
+      { id: 'mounted-folders-settings', component: MountedFoldersSettings },
       { id: 'capability-syntax', component: CapabilitySyntax },
       { id: 'workspace-icon', component: WorkspaceIcon },
       { id: 'resource-icon', component: ResourceIcon },

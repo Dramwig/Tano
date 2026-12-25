@@ -165,3 +165,80 @@ it('supports runtime directives like v-show without non-element root warnings', 
   expect(group.style.display).toBe('');
   expect(warn).not.toHaveBeenCalled();
 });
+
+it('exposes openMenu for parent header regions and renders menu-footer items with self-guard', async () => {
+  app.unmount();
+  const groupRef = ref<InstanceType<typeof ButtonVisibilityGroup> | null>(null);
+  const collapse = vi.fn();
+  app = createApp({
+    render: () =>
+      h(
+        'div',
+        {
+          class: 'sidebar-header',
+          onContextmenu: (event: MouseEvent) => {
+            if (!event.defaultPrevented) groupRef.value?.openMenu(event);
+          },
+        },
+        [
+          h('button', { class: 'brand-menu-button', type: 'button' }, 'Logo'),
+          h(
+            ButtonVisibilityGroup,
+            {
+              ref: groupRef,
+              items,
+              label: '侧栏顶部按钮',
+              menuLabel: '侧栏顶部按钮显示设置',
+              preferenceKey,
+            },
+            {
+              default: ({ isVisible }: { isVisible: (id: string) => boolean }) =>
+                items
+                  .filter((item) => isVisible(item.id))
+                  .map((item) => h('button', { 'data-tool': item.id }, item.label)),
+              'menu-footer': ({ close }: { close: (restoreFocus?: boolean) => void }) => [
+                h('div', { class: 'menu-divider', role: 'separator' }),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'menuitem',
+                    onClick: () => {
+                      close(false);
+                      collapse();
+                    },
+                  },
+                  '收起侧栏',
+                ),
+              ],
+            },
+          ),
+        ],
+      ),
+  });
+  app.mount(root);
+  const brand = root.querySelector<HTMLButtonElement>('.brand-menu-button')!;
+  const openEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 24, clientY: 20 });
+  brand.dispatchEvent(openEvent);
+  await nextTick();
+  expect(openEvent.defaultPrevented).toBe(true);
+  const menuEl = document.querySelector<HTMLElement>('.button-visibility-menu')!;
+  expect(menuEl).not.toBeNull();
+  // Self-guard: right-clicking inside open menu prevents default and stops propagation.
+  const bubbleSpy = vi.fn();
+  document.body.addEventListener('contextmenu', bubbleSpy);
+  const innerEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+  menuEl.dispatchEvent(innerEvent);
+  document.body.removeEventListener('contextmenu', bubbleSpy);
+  expect(innerEvent.defaultPrevented).toBe(true);
+  expect(bubbleSpy).not.toHaveBeenCalled();
+
+  const collapseButton = [...menuEl.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+    (btn) => btn.textContent?.includes('收起侧栏'),
+  )!;
+  expect(collapseButton).toBeDefined();
+  collapseButton.click();
+  await nextTick();
+  expect(collapse).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('.button-visibility-menu')).toBeNull();
+});

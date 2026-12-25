@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { decodeBase64Bytes, extractShellLabel, stripAnsi } from './ansi';
+import { decodeBase64Bytes, extractShellLabel, normalizeTerminalTitle, stripAnsi } from './ansi';
 import { useTerminalStore } from './store';
 import { terminalContribution } from './distro/contribution';
 import {
@@ -68,6 +68,15 @@ describe('terminal helpers and store', () => {
     expect(stripAnsi('\x1b[32mhello\x1b[0m\r\nworld')).toBe('hello\nworld');
     expect(extractShellLabel('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe')).toBe('powershell');
     expect(extractShellLabel('/bin/zsh')).toBe('zsh');
+    expect(
+      normalizeTerminalTitle(
+        'C:\\Program Files\\WindowsApps\\Microsoft.PowerShell_7.7.1.0_x64__8wekyb3d8bbwe\\pwsh.exe',
+      ),
+    ).toBe('pwsh');
+    expect(normalizeTerminalTitle('Administrator: C:\\Windows\\System32\\cmd.exe')).toBe('cmd');
+    expect(normalizeTerminalTitle('C:\\Windows\\system32\\cmd.exe - npm run dev')).toBe('npm run dev');
+    expect(normalizeTerminalTitle('/opt/homebrew/bin/fish')).toBe('fish');
+    expect(normalizeTerminalTitle('npm run dev')).toBe('npm run dev');
     expect(new TextDecoder().decode(decodeBase64Bytes(Buffer.from('ok').toString('base64')))).toBe('ok');
   });
 
@@ -93,6 +102,11 @@ describe('terminal helpers and store', () => {
     expect(received).toEqual(['\x1b[36mready\x1b[0m\r\n']);
     expect(store.readOutput('term-1')).toContain('ready');
 
+    store.setTitle(
+      'term-1',
+      'C:\\Program Files\\WindowsApps\\Microsoft.PowerShell_7.7.1.0_x64__8wekyb3d8bbwe\\pwsh.exe',
+    );
+    expect(store.sessions['term-1'].title).toBe('pwsh');
     store.setTitle('term-1', 'npm run dev');
     expect(store.sessions['term-1'].title).toBe('npm run dev');
 
@@ -131,6 +145,7 @@ describe('terminal helpers and store', () => {
     expect(created?.resources?.[0]?.scheme).toBe('terminal');
     expect(created?.views?.[0]?.multiInstance).toBe(true);
     expect(created?.views?.[0]?.lifetime).toBe('open');
+    expect(created?.views?.[0]?.topbar?.hidden).toBe(true);
     expect(created?.commands?.some((c) => c.id === 'terminal.new' && c.placement === 'new-tab')).toBe(true);
     expect(
       created?.agentTools?.map((tool) => ('name' in tool ? tool.name : tool.id)),

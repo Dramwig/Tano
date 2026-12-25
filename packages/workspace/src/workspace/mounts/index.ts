@@ -24,3 +24,18 @@ export {
   type MountedRootMode,
   type MountedSpacePreferences,
 } from './mounted-roots';
+export {
+  UNIFIED_SPACE_CAPABILITIES_KEY,
+  UNIFIED_SPACE_SETTINGS_KEY,
+  hasStoredUnifiedSpaceCapabilities,
+  hasStoredUnifiedSpaceSettings,
+  inheritLegacyUnifiedSpaceCapabilities,
+  inheritLegacyUnifiedSpaceSettings,
+  loadUnifiedSpaceCapabilities,
+  loadUnifiedSpaceSettings,
+  patchUnifiedSpaceCapabilities,
+  patchUnifiedSpaceSettings,
+  saveUnifiedSpaceCapabilities,
+  saveUnifiedSpaceSettings,
+  subscribeUnifiedSpacePreferences,
+} from './space-preferences';

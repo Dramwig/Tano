@@ -651,11 +651,13 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
     if (workspace.value && activeId.value === PLUGINS_TAB_ID) recordHelpCompleted('plugins');
   }
 
-  function readGraphDocument(
+  async function readGraphDocument(
     expectedWorkspace: Pick<Workspace, 'id' | 'path'>,
     file: Pick<FileEntry, 'id'> & Partial<Pick<FileEntry, 'path'>>,
   ) {
-    return serial(async () => {
+    // Keep graph reads off the workspace mutation serial queue so scanning
+    // large workspaces never stalls document open, save, edit, or rename.
+    const assertValid = () => {
       if (
         workspace.value?.id !== expectedWorkspace.id ||
         workspace.value.path !== expectedWorkspace.path
@@ -669,11 +671,14 @@ export function createWorkspaceDocumentIO(deps: WorkspaceDocumentIODeps) {
         !isMarkdown(entry.path)
       )
         throw new Error('文档已移动或删除');
-      const draft = documentIndex.byId.value.get(file.id);
-      if (draft) return draft.content;
-      const snapshot = await adapter.read(entry.path);
-      return documentIndex.byId.value.get(file.id)?.content ?? snapshot.content;
-    });
+      return entry;
+    };
+    const entry = assertValid();
+    const draft = documentIndex.byId.value.get(file.id);
+    if (draft) return draft.content;
+    const snapshot = await adapter.read(entry.path);
+    assertValid();
+    return documentIndex.byId.value.get(file.id)?.content ?? snapshot.content;
   }
 
   function edit(content: string) {

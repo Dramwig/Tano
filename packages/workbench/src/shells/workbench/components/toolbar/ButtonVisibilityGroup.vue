@@ -70,7 +70,7 @@ function openMenu(event: MouseEvent | KeyboardEvent) {
     isElement(event.target)
       ? (event.target.closest('button') ?? navigation.value ?? null)
       : (navigation.value ?? null);
-  const rect = navigation.value!.getBoundingClientRect();
+  const rect = (returnFocus ?? navigation.value)!.getBoundingClientRect();
   const x = isMouseEvent(event) ? event.clientX : rect.left;
   const y = isMouseEvent(event) ? event.clientY : rect.bottom;
   menu.value = { x: Math.max(8, x), y: Math.max(8, y) };
@@ -95,7 +95,7 @@ function menuKeydown(event: KeyboardEvent) {
     closeMenu(true);
   } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
     event.preventDefault();
-    const buttons = [...(menuElement.value?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
+    const buttons = [...(menuElement.value?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])];
     const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
     const next =
       event.key === 'Home'
@@ -145,6 +145,7 @@ onBeforeUnmount(() => {
   window.removeEventListener(preferenceChanged, syncLocalPreference);
 });
 
+defineExpose({ openMenu, closeMenu });
 </script>
 
 <template>
@@ -181,9 +182,10 @@ onBeforeUnmount(() => {
             <span class="button-visibility-menu-check" aria-hidden="true">
               <Check v-if="isVisible(item.id)" :size="14" />
             </span>
-            <span>{{ item.label }}</span>
+            <span class="button-visibility-menu-label">{{ item.label }}</span>
           </button>
         </template>
+        <slot name="menu-footer" :close="closeMenu" />
       </div>
     </Teleport>
   </component>
@@ -196,6 +198,7 @@ onBeforeUnmount(() => {
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
 }
+.button-visibility-menu :deep(.button-visibility-menu-check),
 .button-visibility-menu-check {
   display: inline-flex;
   align-items: center;
@@ -204,7 +207,9 @@ onBeforeUnmount(() => {
   height: 14px;
   flex: 0 0 14px;
 }
-.button-visibility-menu button > span:last-child {
+.button-visibility-menu :deep(.button-visibility-menu-label),
+.button-visibility-menu-label {
+  flex: 1;
   min-width: 0;
   white-space: normal;
   overflow-wrap: anywhere;

@@ -124,7 +124,7 @@ onBeforeUnmount(() => {
         class="dropdown compact-action-menu workspace-more-menu panel-scrollbar" data-surface-role="popover"
         role="menu" :aria-label="t('更多工作区操作')" tabindex="-1"
         :style="{ ...position, visibility: position ? 'visible' : 'hidden' }"
-        @keydown="keydown" @click="selected"><slot /></div>
+        @contextmenu.stop.prevent @keydown="keydown" @click="selected"><slot /></div>
     </Teleport>
   </div>
 </template>

@@ -37,6 +37,9 @@ import CalendarMonthView from './CalendarMonthView.vue';
 import CalendarYearView from './CalendarYearView.vue';
 import CalendarAgendaView from './CalendarAgendaView.vue';
 import CalendarTasksView from './CalendarTasksView.vue';
+import PlanEventContextMenu from '../PlanEventContextMenu.vue';
+import PlanDateContextMenu from './PlanDateContextMenu.vue';
+import { planKey, sourcePlanKey } from '../../personal-plans';
 
 const props = withDefaults(
   defineProps<{
@@ -58,6 +61,7 @@ const emit = defineEmits<{
   'select-month': [date: Date];
   'select-event': [id: string];
   'open-daily-note': [date: Date];
+  'go-today': [date: Date];
   'visible-month': [date: Date];
   'visible-year': [date: Date];
   'visible-timeline': [date: Date];
@@ -100,6 +104,13 @@ function currentMinutes() {
 const dayPopover = shallowRef<{ date: Date; anchor: HTMLElement; scrollTop: number; scrollLeft: number }>();
 const dayPopoverId = useId();
 const dayPopoverKey = computed(() => dayPopover.value && localDayKey(dayPopover.value.date));
+
+const eventContextMenuId = `calendar-event-menu-${useId()}`;
+const dateContextMenuId = `calendar-date-menu-${useId()}`;
+const eventContext = ref<{ key: string; record: ObjectRecord; x: number; y: number }>();
+const dateContext = ref<{ date: Date; startMinutes?: number; x: number; y: number }>();
+let eventContextTrigger: HTMLElement | null = null;
+let dateContextTrigger: HTMLElement | null = null;
 
 const {
   timeline,
@@ -292,6 +303,103 @@ const viewport = useCalendarViewport({
 
 const effectiveRecords = computed(() => interactions.applyOptimistic(sourceRecords.value));
 
+const eventContextRecord = computed(() => {
+  const current = eventContext.value;
+  if (!current) return undefined;
+  return (
+    effectiveRecords.value.find((record) => planKey(record) === current.key) ??
+    current.record
+  );
+});
+
+function closeEventContextMenu(restoreFocus = false) {
+  eventContext.value = undefined;
+  if (restoreFocus && eventContextTrigger?.isConnected) {
+    eventContextTrigger.focus({ preventScroll: true });
+  }
+}
+
+function closeDateContextMenu(restoreFocus = false) {
+  dateContext.value = undefined;
+  if (restoreFocus && dateContextTrigger?.isConnected) {
+    dateContextTrigger.focus({ preventScroll: true });
+  }
+}
+
+function openEventContextMenu(record: ObjectRecord, event: MouseEvent | KeyboardEvent) {
+  dateContext.value = undefined;
+  dayPopover.value = undefined;
+  const target = event.currentTarget as HTMLElement | null;
+  eventContextTrigger = target?.querySelector<HTMLElement>('button') ?? target ?? null;
+  const rect = target?.getBoundingClientRect();
+  eventContext.value = {
+    key: planKey(record),
+    record,
+    x: event instanceof MouseEvent ? event.clientX : (rect?.left ?? 8) + 16,
+    y: event instanceof MouseEvent ? event.clientY : (rect?.bottom ?? 8),
+  };
+}
+
+function openDateContextMenu(day: Date, event: MouseEvent | KeyboardEvent, startMinutes?: number) {
+  eventContext.value = undefined;
+  dayPopover.value = undefined;
+  const target = event.currentTarget as HTMLElement | null;
+  dateContextTrigger = target ?? null;
+  const rect = target?.getBoundingClientRect();
+  dateContext.value = {
+    date: day,
+    startMinutes,
+    x: event instanceof MouseEvent ? event.clientX : (rect?.left ?? 8) + 16,
+    y: event instanceof MouseEvent ? event.clientY : (rect?.bottom ?? 8),
+  };
+}
+
+async function eventContextAction(action: 'details' | 'complete' | 'archive') {
+  const record = eventContextRecord.value;
+  closeEventContextMenu();
+  if (!record) return;
+  if (action === 'details') {
+    emit('select-event', sourcePlanKey(record));
+    return;
+  }
+  if (action === 'complete') {
+    await interactions.toggleComplete(record);
+    return;
+  }
+  await interactions.archiveRecord(record);
+}
+
+function dateContextAction(action: 'new-event' | 'new-task' | 'open-daily-note' | 'today') {
+  const current = dateContext.value;
+  closeDateContextMenu();
+  if (!current) return;
+  if (action === 'today') {
+    emit('go-today', new Date());
+    return;
+  }
+  if (action === 'open-daily-note') {
+    emit('open-daily-note', current.date);
+    return;
+  }
+  if (action === 'new-task') {
+    openQuickCreate({ date: localDayKey(current.date), time: '', end: '' }, true, false);
+    return;
+  }
+  const planDate =
+    current.startMinutes !== undefined
+      ? planDateFromSlot(current.date, current.startMinutes, Math.min(24 * 60, current.startMinutes + 60))
+      : { date: localDayKey(current.date), time: '', end: '' };
+  openQuickCreate(planDate, false, false);
+}
+
+watch(
+  () => [props.mode, props.planView],
+  () => {
+    closeEventContextMenu();
+    closeDateContextMenu();
+  },
+);
+
 const dayIndex = computed(() =>
   buildCalendarDayIndex(
     effectiveRecords.value,
@@ -383,6 +491,7 @@ onUnmounted(() => {
           :interactions="interactions"
           @select-event="emit('select-event', $event)"
           @open-quick-create="(planDate, checkable) => openQuickCreate(planDate, checkable)"
+          @context-event="openEventContextMenu"
         />
         <CalendarTimelineView
           v-else-if="timeline"
@@ -402,6 +511,8 @@ onUnmounted(() => {
           :pending-title="createDraft?.name"
           @select-event="emit('select-event', $event)"
           @open-daily-note="emit('open-daily-note', $event)"
+          @context-event="openEventContextMenu"
+          @context-day="openDateContextMenu"
         />
         <CalendarMonthView
           v-else-if="mode === 'month'"
@@ -420,6 +531,8 @@ onUnmounted(() => {
           @open-day-popover="openDayPopover"
           @open-quick-create="openQuickCreate"
           @open-daily-note="emit('open-daily-note', $event)"
+          @context-event="openEventContextMenu"
+          @context-day="openDateContextMenu"
         />
         <CalendarYearView
           v-else-if="mode === 'year'"
@@ -432,6 +545,7 @@ onUnmounted(() => {
           :day-popover-id="dayPopoverId"
           @select-month="emit('select-month', $event)"
           @open-day-popover="openDayPopover"
+          @context-day="openDateContextMenu"
         />
         <CalendarAgendaView
           v-else
@@ -445,6 +559,8 @@ onUnmounted(() => {
           :interactions="interactions"
           @select-event="emit('select-event', $event)"
           @open-daily-note="emit('open-daily-note', $event)"
+          @context-event="openEventContextMenu"
+          @context-day="openDateContextMenu"
         />
       </div>
     </main>
@@ -495,6 +611,26 @@ onUnmounted(() => {
     @select-event="emit('select-event', $event)"
     @toggle-complete="interactions.toggleComplete"
     @open-daily-note="emit('open-daily-note', $event)"
+    @context-event="openEventContextMenu"
+  />
+  <PlanEventContextMenu
+    v-if="eventContext && eventContextRecord"
+    :id="eventContextMenuId"
+    :record="eventContextRecord"
+    :position="eventContext"
+    :disabled="!interactions.canEditRecord(eventContextRecord) || interactions.pending.value.includes(eventContext.key)"
+    @action="eventContextAction"
+    @close="closeEventContextMenu"
+  />
+  <PlanDateContextMenu
+    v-if="dateContext"
+    :id="dateContextMenuId"
+    :date="dateContext.date"
+    :position="dateContext"
+    :can-create="canCreate && !createSaving"
+    :can-open-daily-note="canOpenDailyNote"
+    @action="dateContextAction"
+    @close="closeDateContextMenu"
   />
 </template>
 

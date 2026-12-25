@@ -95,3 +95,98 @@ it('keeps Office formats consistent across explorer, folder rows and breadcrumbs
     assertIcon('更名.xlsx', 'spreadsheet');
   } finally { app.unmount(); root.remove(); }
 });
+
+it('keeps icon sizes uniform within directory lists, breadcrumb bar, and breadcrumb menu across folders, folder homes, and documents', async () => {
+  const make = (path: string, kind: 'file' | 'directory' = 'file') => ({
+    id: path,
+    path,
+    name: path.split('/').at(-1)!,
+    kind,
+    size: 0,
+    modified: 0,
+  });
+  const entries = [
+    make('Desktop', 'directory'),
+    make('Desktop/codex-learn', 'directory'),
+    make('Desktop/codex-learn/README.md', 'file'),
+    make('Desktop/codex-learn/deep-dives', 'directory'),
+    make('Desktop/codex-learn/deep-dives/note.md', 'file'),
+    make('Desktop/codex-learn/deep-dives/photo.png', 'file'),
+    make('Desktop/plain', 'directory'),
+    make('Desktop/doc.md', 'file'),
+    make('Desktop/image.png', 'file'),
+  ];
+  const root = document.createElement('div');
+  document.body.append(root);
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  useWorkbenchContributions(pinia).registerPoint('workspace', 'regions', [
+    { id: 'workspace-icon', component: WorkspaceIcon },
+    { id: 'resource-icon', component: ResourceIcon },
+    { id: 'document-file-icon', component: DocumentFileIcon },
+  ]);
+  const app = createApp({
+    render: () => h('div', [
+      h(FileTree, { entries, folderHomeFileName: 'README.md' }),
+      h(FolderView, { entries, folderHomeFileName: 'README.md', directory: { path: 'Desktop', name: 'Desktop', missing: false } }),
+      h(WorkspaceBreadcrumb, {
+        workspaceId: 'ws',
+        workspaceName: 'Workspace',
+        entries,
+        folderHomeFileName: 'README.md',
+        path: 'Desktop/codex-learn/deep-dives/note.md',
+      }),
+    ]),
+  });
+  app.use(pinia);
+  app.mount(root);
+  await nextTick();
+  try {
+    const expectIconBox = (container: Element, size: number) => {
+      const wrap = container.querySelector<HTMLElement>('.document-file-icon');
+      if (wrap) {
+        expect(wrap.style.width).toBe(`${size}px`);
+        expect(wrap.style.height).toBe(`${size}px`);
+      }
+      const svg = container.querySelector('svg');
+      expect(svg).not.toBeNull();
+      expect(svg!.getAttribute('width')).toBe(String(size));
+      expect(svg!.getAttribute('height')).toBe(String(size));
+    };
+
+    // FileTree: all entries (plain folders, folder-home, markdown, attachments) are 16px.
+    for (const row of root.querySelectorAll('.tree-row')) {
+      expectIconBox(row.querySelector('.tree-icon')!, 16);
+    }
+
+    // FolderView: all rows (codex-learn folder-home, plain folder, markdown, image) are 16px.
+    const folderRows = [...root.querySelectorAll('.folder-view-entry')];
+    expect(folderRows.length).toBeGreaterThanOrEqual(4);
+    for (const row of folderRows) {
+      expectIconBox(row.querySelector('.folder-view-name')!, 16);
+    }
+
+    // WorkspaceBreadcrumb bar: workspace + Desktop + codex-learn (folder-home) + deep-dives + note.md are all 14px.
+    const triggers = [...root.querySelectorAll('.breadcrumb > .breadcrumb-trigger')];
+    expect(triggers).toHaveLength(5);
+    for (const trigger of triggers) {
+      expectIconBox(trigger, 14);
+    }
+    expect(triggers[2]!.querySelector('[data-file-icon="folder-home-open"]')).not.toBeNull();
+
+    // WorkspaceBreadcrumb dropdown menu: all items (folder-home dir, plain dir, markdown, image) are 16px.
+    root.querySelector<HTMLButtonElement>('[aria-label="浏览目录：Desktop"]')!.click();
+    await nextTick();
+    await nextTick();
+    const menuItems = [...document.body.querySelectorAll('.breadcrumb-menu-entry')];
+    expect(menuItems).toHaveLength(4);
+    for (const item of menuItems) {
+      expectIconBox(item, 16);
+    }
+    const homeMenuItem = menuItems.find(item => item.getAttribute('data-path') === 'Desktop/codex-learn')!;
+    expect(homeMenuItem.querySelector('[data-file-icon="folder-home-open"]')).not.toBeNull();
+  } finally {
+    app.unmount();
+    root.remove();
+  }
+});

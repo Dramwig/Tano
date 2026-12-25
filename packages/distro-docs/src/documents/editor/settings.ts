@@ -9,9 +9,10 @@ import {
   type WorkspaceCapabilities,
 } from '@tano.page/editor/runtime';
 import type { CapabilityPatch } from '@tano.page/workspace/workspace/workspace-capabilities';
-import type {
-  SettingsSectionDefinition,
-  TrustedSettingDefinition,
+import {
+  UNIFIED_PERSONAL_SPACE_ID,
+  type SettingsSectionDefinition,
+  type TrustedSettingDefinition,
 } from '@tano.page/workbench/settings/registry';
 
 export interface MarkdownSettingsStorePort {
@@ -24,14 +25,45 @@ export function createMarkdownSettingsContributions(store: MarkdownSettingsStore
   settingSections: SettingsSectionDefinition[];
   settings: TrustedSettingDefinition[];
 } {
+  const isUnified = () => store.workspace?.id === UNIFIED_PERSONAL_SPACE_ID;
+  const targetGroup = () => (isUnified() ? ('markdown' as const) : ('workspace' as const));
+  const targetPage = () => (isUnified() ? 'markdown' : 'workspace.markdown');
+  const targetScope = () => (isUnified() ? ('user' as const) : ('workspace' as const));
+
   return {
     settingSections: [
       {
         id: 'workspace.markdown',
-        group: 'workspace',
-        label: 'Markdown 与格式',
-        description: '配置工作区共享的 Markdown 语法扩展与公式/列表保存格式。',
+        get group() {
+          return targetGroup();
+        },
+        get page() {
+          return targetPage();
+        },
+        get label() {
+          return isUnified() ? 'Markdown 语法' : 'Markdown 与格式';
+        },
+        get description() {
+          return isUnified()
+            ? '配置 Markdown 公式与列表保存格式。'
+            : '配置工作区共享的 Markdown 语法扩展与公式/列表保存格式。';
+        },
         icon: FileText,
+        order: 10,
+        owner: { kind: 'builtin', id: 'tano.editor.markdown', name: 'Markdown 编辑器' },
+        legacyPage: 'documents',
+        isVisible: (ctx) => Boolean(ctx.workspace ?? store.workspace),
+      },
+      {
+        id: 'markdown.extensions',
+        get group() {
+          return targetGroup();
+        },
+        get page() {
+          return targetPage();
+        },
+        label: '内容扩展',
+        description: '关闭后显示原始内容，已有文档会保留。',
         order: 20,
         owner: { kind: 'builtin', id: 'tano.editor.markdown', name: 'Markdown 编辑器' },
         legacyPage: 'documents',
@@ -42,7 +74,9 @@ export function createMarkdownSettingsContributions(store: MarkdownSettingsStore
       {
         key: 'markdown.mathRecognition',
         type: 'select',
-        scope: 'workspace',
+        get scope() {
+          return targetScope();
+        },
         section: 'workspace.markdown',
         order: 10,
         label: '识别的公式语法',
@@ -64,7 +98,9 @@ export function createMarkdownSettingsContributions(store: MarkdownSettingsStore
       {
         key: 'markdown.dialect',
         type: 'select',
-        scope: 'workspace',
+        get scope() {
+          return targetScope();
+        },
         section: 'workspace.markdown',
         order: 20,
         label: '新公式默认格式',
@@ -87,7 +123,9 @@ export function createMarkdownSettingsContributions(store: MarkdownSettingsStore
       {
         key: 'markdown.mathSyntax',
         type: 'select',
-        scope: 'workspace',
+        get scope() {
+          return targetScope();
+        },
         section: 'workspace.markdown',
         order: 30,
         label: '已有公式保存格式',
@@ -110,7 +148,9 @@ export function createMarkdownSettingsContributions(store: MarkdownSettingsStore
       {
         key: 'markdown.bulletListMarker',
         type: 'select',
-        scope: 'workspace',
+        get scope() {
+          return targetScope();
+        },
         section: 'workspace.markdown',
         order: 40,
         label: '无序列表标记',
@@ -133,8 +173,10 @@ export function createMarkdownSettingsContributions(store: MarkdownSettingsStore
       ...featureDefinitions.map<TrustedSettingDefinition>((feature, idx) => ({
         key: `markdown.feature.${feature.key}`,
         type: 'boolean',
-        scope: 'workspace',
-        section: 'workspace.markdown',
+        get scope() {
+          return targetScope();
+        },
+        section: 'markdown.extensions',
         order: 100 + idx,
         label: feature.label,
         capabilityExample: feature.key,

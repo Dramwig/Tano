@@ -172,6 +172,46 @@ export class UnifiedSpaceAdapter implements WorkspaceAdapter {
     return ordered;
   }
 
+  getMount(mountId: string): MountedFolderState | undefined {
+    return this.mounts.get(mountId);
+  }
+
+  async revealMount(mountId: string): Promise<void> {
+    if (!this.mounts.has(mountId)) return;
+    await invoke<void>('reveal_workspace', { workspaceId: mountId });
+  }
+
+  createMountArchiveAdapter(mountId: string): WorkspaceAdapter | null {
+    if (!this.mounts.has(mountId)) return null;
+    return {
+      mode: 'desktop',
+      open: async () => this.mounts.get(mountId)?.workspace ?? null,
+      refresh: async () => invoke<Workspace>('refresh_workspace', { workspaceId: mountId }),
+      read: async (path: string) =>
+        invoke<FileSnapshot>('read_document', { workspaceId: mountId, path }),
+      write: async () => {
+        throw new Error('归档适配器为只读');
+      },
+      create: async () => {
+        throw new Error('归档适配器为只读');
+      },
+      createFolder: async () => {
+        throw new Error('归档适配器为只读');
+      },
+      rename: async () => {
+        throw new Error('归档适配器为只读');
+      },
+      move: async () => {
+        throw new Error('归档适配器为只读');
+      },
+      remove: async () => {
+        throw new Error('归档适配器为只读');
+      },
+      reveal: async () => this.revealMount(mountId),
+      watch: async () => () => {},
+    };
+  }
+
   private rebuildPrefixIndex() {
     this.prefixToMountId.clear();
     const used = new Set<string>();

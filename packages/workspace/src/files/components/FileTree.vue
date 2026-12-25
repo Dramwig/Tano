@@ -20,6 +20,7 @@ import {
 import FileTreeRename from './FileTreeRename.vue';
 import DocumentFileIcon from '../../documents/components/DocumentFileIcon.vue';
 import ResourceIcon from './ResourceIcon.vue';
+import { FILE_ICON_SIZES } from '@tano.page/workbench/file-icons/registry';
 import LoadingSkeleton from '@tano.page/workbench/components/LoadingSkeleton.vue';
 
 const props = withDefaults(
@@ -441,7 +442,7 @@ function clickIcon(file: FileEntry, event: MouseEvent) {
         :data-entry-id="file.id"
       >
         <span class="tree-icon" aria-hidden="true">
-          <ResourceIcon :path="file.path" :name="file.name" :kind="file.kind" :expanded="false" class="tree-item-icon" />
+          <ResourceIcon :path="file.path" :name="file.name" :kind="file.kind" :expanded="false" :size="FILE_ICON_SIZES.directory" class="tree-item-icon" />
         </span>
         <span class="tree-label">{{
           file.kind === 'directory' ? file.name : file.name.replace(/(\.table\.json|\.(md|markdown))$/i, '')
@@ -502,12 +503,14 @@ function clickIcon(file: FileEntry, event: MouseEvent) {
             class="tree-item-icon"
             :file="homeFor(file)!" :icon="documentIcons?.[homeFor(file)!.id]" :load="loadDocumentIcon"
             :resource="{ ...file, folderHome: true, expanded: !isCollapsed(file.path) }"
+            :size="FILE_ICON_SIZES.directory"
           />
           <DocumentFileIcon
             v-else-if="file.kind === 'file' && (isMarkdown(file.path) || isDataTableFilePath(file.path))"
             :file="file" :icon="documentIcons?.[file.id]" :load="isMarkdown(file.path) ? loadDocumentIcon : undefined"
+            :size="FILE_ICON_SIZES.directory"
           />
-          <ResourceIcon v-else :path="file.path" :name="file.name" :kind="file.kind" :expanded="!isCollapsed(file.path)" class="tree-item-icon" />
+          <ResourceIcon v-else :path="file.path" :name="file.name" :kind="file.kind" :expanded="!isCollapsed(file.path)" :size="FILE_ICON_SIZES.directory" class="tree-item-icon" />
           <component
             :is="isCollapsed(file.path) ? ChevronRight : ChevronDown"
             v-if="file.kind === 'directory'"
