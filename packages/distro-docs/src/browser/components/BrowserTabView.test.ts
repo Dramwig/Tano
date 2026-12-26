@@ -137,6 +137,72 @@ describe('BrowserTabView blank page and address bar search', () => {
     return { store, backend, root };
   }
 
+  it('casts the shadow only on the touching sidebar and drops stale samples on navigation', async () => {
+    vi.useFakeTimers();
+    const html = document.documentElement;
+    const layout = html.dataset.layout;
+    html.dataset.layout = 'continuous';
+    try {
+      const { root, backend, store } = mountView('edge', 'https://example.org/');
+      root.className = 'app-shell';
+      const sidebar = document.createElement('aside');
+      sidebar.className = 'sidebar';
+      sidebar.style.background = 'rgb(248, 248, 247)';
+      sidebar.style.backgroundImage = 'none';
+      sidebar.getBoundingClientRect = () => new DOMRect(0, 0, 10, 660);
+      root.prepend(sidebar);
+      const sample = vi.fn<NonNullable<BrowserBackend['sampleEdge']>>()
+        .mockResolvedValue(Array(5).fill([250, 250, 250]));
+      backend.sampleEdge = sample;
+      const shadow = () => sidebar.querySelector('.tano-browser-pane-shadow');
+      const advance = async (ms = 200) => {
+        await nextTick();
+        await vi.advanceTimersByTimeAsync(ms);
+        await nextTick();
+      };
+      const refresh = () => window.dispatchEvent(new Event('tano-theme-changed'));
+      await advance();
+      expect(sample).toHaveBeenCalledWith('edge', 'edge-live');
+      expect(shadow()).not.toBeNull();
+      sample.mockResolvedValueOnce(Array(5).fill([255, 255, 255]));
+      await advance(1250);
+      expect(shadow()).toBeNull();
+      await advance(1250);
+      expect(shadow()).not.toBeNull();
+
+      const calls = sample.mock.calls.length;
+      html.dataset.material = 'builtin:raised';
+      refresh();
+      await advance();
+      expect(shadow()).toBeNull();
+      delete html.dataset.material;
+      html.dataset.layout = 'islands';
+      refresh();
+      await advance();
+      html.dataset.layout = 'continuous';
+      sidebar.getBoundingClientRect = () => new DOMRect(0, 0, 5, 660);
+      refresh();
+      await advance();
+      expect(sample).toHaveBeenCalledTimes(calls);
+
+      sidebar.getBoundingClientRect = () => new DOMRect(0, 0, 10, 660);
+      let resolve!: (value: null | [number, number, number][]) => void;
+      sample.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+      refresh();
+      await advance();
+      await store.navigate('edge', 'about:blank');
+      resolve(Array(5).fill([250, 250, 250]));
+      await advance(2500);
+      expect(shadow()).toBeNull();
+      expect(sample).toHaveBeenCalledTimes(calls + 1);
+    } finally {
+      if (layout === undefined) delete html.dataset.layout;
+      else html.dataset.layout = layout;
+      delete html.dataset.material;
+      vi.useRealTimers();
+    }
+  });
+
   it('renders the default blank page without home button, dropdown caret, or plus button', async () => {
     const { backend, root } = mountView('blank-1');
     await flushUi();

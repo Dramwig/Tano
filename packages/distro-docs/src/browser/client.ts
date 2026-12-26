@@ -6,6 +6,7 @@ import {
   type BrowserNativeInvoke,
   type BrowserSessionSummary,
   type BrowserStateEvent,
+  type EdgeSamples,
 } from './types';
 
 export function createNativeBrowserBackend(invoke: BrowserNativeInvoke): BrowserBackend {
@@ -25,6 +26,9 @@ export function createNativeBrowserBackend(invoke: BrowserNativeInvoke): Browser
         height: bounds.height,
         visible,
       });
+    },
+    sampleEdge(id, instanceId) {
+      return invoke<EdgeSamples | null>('browser_sample_edge', { id, instanceId });
     },
     reload(id) {
       return invoke<void>('browser_reload', { id });

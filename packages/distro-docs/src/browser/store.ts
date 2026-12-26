@@ -323,6 +323,19 @@ export const useBrowserStore = defineStore('browser', () => {
     await backend.setBounds(id, bounds, visible);
   }
 
+  async function sampleEdge(id: string) {
+    const session = sessions.value[id];
+    const instance = instances.get(id);
+    const source = backend;
+    if (!instance || !source?.sampleEdge || !session?.visible || !session.mounted) return null;
+    const url = session.url;
+    const samples = await source.sampleEdge(id, instance);
+    if (source !== backend || instances.get(id) !== instance || session.url !== url || !session.visible) {
+      return null;
+    }
+    return samples;
+  }
+
   async function reload(id: string): Promise<void> {
     const session = sessions.value[id];
     if (!session || !session.mounted) return;
@@ -488,6 +501,7 @@ export const useBrowserStore = defineStore('browser', () => {
     mountWebview,
     navigate,
     setBounds,
+    sampleEdge,
     reload,
     goBack,
     goForward,

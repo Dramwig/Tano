@@ -31,6 +31,7 @@ import { useWorkbenchStore } from '@tano.page/workbench/protocol-registry';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 import BrowserStartPage from './BrowserStartPage.vue';
 import SearchEngineIcon from './SearchEngineIcon.vue';
+import { useBrowserEdgeShadow } from '../edge-shadow';
 import { useBrowserStore } from '../store';
 import {
   BROWSER_SEARCH_ENGINES,
@@ -161,6 +162,13 @@ function readViewportBounds(): BrowserBounds | null {
 function shouldShowNativeWebview(): boolean {
   return isActive.value && !overlayObscured.value && !isBlankPage.value;
 }
+
+const { shadow: paneShadow, refresh: refreshShadow } = useBrowserEdgeShadow(
+  viewportEl,
+  () => shouldShowNativeWebview() && session.value?.mounted && session.value.visible
+    ? session.value : undefined,
+  browserStore.sampleEdge,
+);
 
 async function syncNativeWebview() {
   const id = sessionId.value;
@@ -531,7 +539,10 @@ onMounted(async () => {
   });
 
   if (viewportEl.value) {
-    resizeObserver = new ResizeObserver(() => scheduleSync());
+    resizeObserver = new ResizeObserver(() => {
+      scheduleSync();
+      refreshShadow();
+    });
     resizeObserver.observe(viewportEl.value);
   }
   win.addEventListener('resize', onWindowResize);
@@ -743,6 +754,13 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
+    <Teleport v-if="paneShadow" :to="paneShadow.sidebar">
+      <span
+        class="tano-browser-pane-shadow"
+        aria-hidden="true"
+        :style="{ top: paneShadow.top + 'px', height: paneShadow.height + 'px' }"
+      />
+    </Teleport>
     <Teleport :to="doc.body">
       <div
         v-if="engineMenuOpen"
@@ -982,6 +1000,34 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* The child WebView and the pane are clipped. Cast the shadow onto the
+   neighbouring sidebar only, without moving the child or its hit targets. */
+.tano-browser-pane-shadow {
+  --pane-edge-shadow: -4px 5px 15px -4px rgb(39 36 28 / 8.5%), -2px 2px 4px -2px rgb(39 36 28 / 5.3%);
+  position: absolute;
+  right: 0;
+  width: 20px;
+  min-width: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+}
+
+:root[data-theme='dark'] .tano-browser-pane-shadow {
+  --pane-edge-shadow: -4px 5px 15px -4px rgb(0 0 0 / 30%), -2px 2px 4px -2px rgb(0 0 0 / 20%);
+}
+
+.tano-browser-pane-shadow::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: 32px;
+  border-top-left-radius: var(--radius-card, 9px);
+  box-shadow: var(--pane-edge-shadow);
+}
+
 .tano-browser-view {
   display: flex;
   flex-direction: column;

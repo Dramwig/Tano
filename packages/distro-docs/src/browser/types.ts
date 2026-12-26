@@ -338,6 +338,9 @@ export interface BrowserSessionState {
 
 export type BrowserNativeInvoke = <T>(command: string, args?: InvokeArgs) => Promise<T>;
 
+export type EdgeColor = readonly [number, number, number];
+export type EdgeSamples = readonly (EdgeColor | null)[];
+
 export interface BrowserBackend {
   open(options: {
     id: string;
@@ -350,6 +353,7 @@ export interface BrowserBackend {
   }): Promise<BrowserSessionSummary>;
   navigate(id: string, url: string): Promise<BrowserSessionSummary>;
   setBounds(id: string, bounds: BrowserBounds, visible: boolean): Promise<void>;
+  sampleEdge?(id: string, instanceId: string): Promise<EdgeSamples | null>;
   reload(id: string): Promise<void>;
   history(id: string, direction: 'back' | 'forward'): Promise<void>;
   setZoom?(id: string, zoom: number): Promise<number>;

@@ -357,6 +357,29 @@ window.addEventListener('DOMContentLoaded',async()=>{
         if(!Array.isArray(resources)||resources.length)throw Error('unexpected existing resource');
         await denied(guarded(moduleId==='tano.terminal'?'browser_list':'terminal_list',lease));
       }
+      if(moduleId==='tano.browser') {
+        const options={headers:{'x-tano-activation':lease.token}};
+        const id='edge-test';
+        const bounds={id,x:0,y:0,width:320,height:200,visible:true};
+        const {instanceId}=await invoke('browser_open',{...bounds,url:window.edgeFixture},options);
+        const read=()=>invoke('browser_sample_edge',{id,instanceId},options);
+        try {
+          await denied(invoke('browser_sample_edge',{id,instanceId}));
+          let samples;
+          for(let i=0;i<60;i++){
+            samples=await read();
+            if(samples?.[2]?.[0]===250)break;
+            await new Promise(resolve=>setTimeout(resolve,50));
+          }
+          const expected=[[23,26,33],...[1,2,3,4].map(()=>[250,250,250])];
+          if(JSON.stringify(samples)!==JSON.stringify(expected))throw Error('webview edge: '+JSON.stringify(samples));
+          if(await invoke('browser_sample_edge',{id,instanceId:'stale'},options)!==null)throw Error('stale edge');
+          await invoke('browser_set_bounds',{...bounds,visible:false},options);
+          if(await read()!==null)throw Error('hidden edge');
+        } finally {
+          await invoke('browser_close',{id},options);
+        }
+      }
       if(moduleId==='tano.updates')await guarded(command,lease);
       if(moduleId==='tano.workspace') {
         await guarded(command,lease);
@@ -548,8 +571,21 @@ fn desktop_activation_and_revocation() {
         ],
     )
     .unwrap();
+    // Load an actual external child WebView without depending on any external site.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut request = [0; 4096];
+        assert!(stream.read(&mut request).unwrap() > 0);
+        let page = "<!doctype html><style>body{margin:0;background:#fafafa}header{height:20vh;background:#171a21}</style><header></header>";
+        write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}", page.len()).unwrap();
+    });
     let script = format!(
-        "window.fixtureFolder={};window.fixtureModules={};window.productCommands={};window.hasReadOnly={};window.reloadRouter={};\n{}",
+        "window.edgeFixture='http://{address}/';window.fixtureFolder={};window.fixtureModules={};window.productCommands={};window.hasReadOnly={};window.reloadRouter={};\n{}",
         serde_json::to_string(&folder).unwrap(),
         serde_json::to_string(
             &tano_lib::FACTORY_ACTIVATIONS

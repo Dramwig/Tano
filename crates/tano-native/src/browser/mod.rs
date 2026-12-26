@@ -518,6 +518,55 @@ pub fn browser_set_bounds(
     Ok(())
 }
 
+type EdgeSamples = [Option<[u8; 3]>; 5];
+
+// This result comes from an untrusted document. Only accept the fixed-size
+// colour tuple produced by our script, even if the page replaced DOM methods.
+fn parse_edge_samples(json: &str) -> Option<EdgeSamples> {
+    if json.len() > 256 {
+        return None;
+    }
+    serde_json::from_str(json).ok()
+}
+
+#[tauri::command]
+pub async fn browser_sample_edge(
+    invoker: tauri::Webview,
+    invocation: tauri::ipc::Request<'_>,
+    id: String,
+    instance_id: String,
+    app: AppHandle,
+    state: State<'_, BrowserState>,
+) -> Result<Option<EdgeSamples>, String> {
+    let check = crate::activation::operation_guard(&invoker, &invocation, "browser_sample_edge");
+    let current_url = || {
+        let map = state.sessions.lock().ok()?;
+        let entry = map.live.get(&id)?;
+        (entry.visible && entry.webview_label == instance_id && entry.url != "about:blank")
+            .then(|| entry.url.clone())
+    };
+    check()?;
+    let Some(url) = current_url() else {
+        return Ok(None);
+    };
+    let Some(child) = app.get_webview(&instance_id) else {
+        return Ok(None);
+    };
+    let (tx, mut rx) = tokio::sync::mpsc::channel(1);
+    check()?;
+    child
+        .eval_with_callback(include_str!("sample_edge.js"), move |result| {
+            let _ = tx.try_send(parse_edge_samples(&result));
+        })
+        .map_err(|e| e.to_string())?;
+    let result = tokio::time::timeout(std::time::Duration::from_millis(800), rx.recv()).await;
+    check()?;
+    if current_url().as_ref() != Some(&url) {
+        return Ok(None);
+    }
+    Ok(result.ok().flatten().flatten())
+}
+
 #[tauri::command]
 pub fn browser_reload(
     invoker: tauri::Webview,
@@ -872,6 +921,23 @@ mod tests {
         assert!(parse_allowed_browser_url("javascript:alert(1)").is_err());
         assert!(parse_allowed_browser_url("tauri://localhost").is_err());
         assert!(parse_allowed_browser_url("data:text/html,<h1>hi</h1>").is_err());
+    }
+
+    #[test]
+    fn validates_edge_samples_from_the_child_document() {
+        let samples =
+            parse_edge_samples("[[250,250,250],null,null,[0,0,0],[255,255,255]]").unwrap();
+        assert_eq!(samples[0], Some([250; 3]));
+        assert_eq!(samples[1], None);
+        for invalid in [
+            "null",
+            "[[256,0,0],null,null,null,null]",
+            "[null,null]",
+            r#"["content",null,null,null,null]"#,
+            "[null,null,null,null,null,null]",
+        ] {
+            assert!(parse_edge_samples(invalid).is_none());
+        }
     }
 
     #[test]
