@@ -83,7 +83,6 @@ pub async fn assistant_transcribe(
     webview: tauri::Webview,
     invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
-    window: WebviewWindow,
     state: State<'_, CatalogState>,
     connection_id: String,
     request_id: String,
@@ -106,7 +105,7 @@ pub async fn assistant_transcribe(
     if audio_bytes.len() > MAX_AUDIO_TRANSCRIPTION_BYTES {
         return Err("录音文件超过 25 MB 上限，请分段录制".into());
     }
-    let owner = format!("{}:{request_id}", window.label());
+    let owner = format!("{}:{request_id}", webview.label());
     let mut cancelled = state
         .requests
         .lock()

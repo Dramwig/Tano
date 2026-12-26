@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { buildHost, readFactory, runDirectProbe, runSafetyCheck } from './host.mjs';
 
+const run = async () => {
 const host = await buildHost();
 const factorySource = await readFactory(host.code);
 const safety = await runSafetyCheck(host.code, factorySource);
@@ -85,3 +86,11 @@ assert.equal(res.semanticPassed, 5);
 assert.equal(res.viewPassed, 5);
 
 console.log(JSON.stringify({ ok: true, hostDigest: host.digest, seedDataMigrationMs: res.ms }));
+};
+
+if (process.env.VITEST) {
+  const { test } = await import('vitest');
+  test('seed probe benchmark passes its assertions', run, 30000);
+} else {
+  await run();
+}

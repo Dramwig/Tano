@@ -15,6 +15,7 @@ import {
   isBrowserBlankUrl,
   isBrowserTab,
   parseBrowserSessionId,
+  resolveBrowserTabFavicon,
 } from '../types';
 
 export interface BrowserTabsCapability {
@@ -52,7 +53,6 @@ export const browserContribution: FactoryContributionDefinition = {
           component: BrowserTabView,
           multiInstance: true,
           lifetime: 'open',
-          topbar: { hidden: true },
           matches: ({ tabId }) => isBrowserTab(tabId),
           async refresh({ tabId }) {
             const id = parseBrowserSessionId(tabId);
@@ -68,6 +68,7 @@ export const browserContribution: FactoryContributionDefinition = {
             return {
               label: session?.title || t('网页'),
               icon: Globe,
+              iconUrl: resolveBrowserTabFavicon(session),
               scope: 'account',
               detachable: false,
               detachBlockedMessage: t('内置浏览器标签页暂不支持拆分到独立窗口。'),

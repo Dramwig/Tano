@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { factoryPluginTestUrl, toggleBuiltin } from '../../fixtures/factory-plugin.mjs';
 
 async function waitForWorkbenchReady(page) {
   await page.waitForFunction(() => {
@@ -45,7 +46,7 @@ test('toggles every factory trusted and sandboxed module without mutating worksp
       }
     });
     const t0 = performance.now();
-    await page.goto(process.env.TANO_PLUGIN_TEST_URL ?? 'http://127.0.0.1:43845');
+    await page.goto(factoryPluginTestUrl);
     await waitForWorkbenchReady(page);
     coldStarts.push(Math.round(performance.now() - t0));
     await context.close();
@@ -57,22 +58,21 @@ test('toggles every factory trusted and sandboxed module without mutating worksp
   expect(excalidrawBundleFetchedAtBoot).toBe(false);
   expect(medianColdStartMs).toBeGreaterThan(0);
 
-  // 2. Toggle every factory trusted module (Settings -> 功能模块 -> 模块管理) & factory sandboxed module (Market -> 插件 -> 内置插件)
+  // 2. Toggle every factory trusted module (Settings -> 功能模块 -> 模块管理) & factory sandboxed modules through their market and settings entry points
   const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 940 } });
   const page = await context.newPage();
   const pageErrors = [];
   page.on('pageerror', (err) => pageErrors.push(err.message));
 
-  await page.goto(process.env.TANO_PLUGIN_TEST_URL ?? 'http://127.0.0.1:43845');
+  await page.goto(factoryPluginTestUrl);
   await waitForWorkbenchReady(page);
   const filesBefore = await snapshotWorkspaceFiles(page);
   const workspaceModule = await page.evaluate(() =>
     window.__TANO_FACTORY_MODULES__.list().find(item => item.id === 'tano.workspace'));
   expect(workspaceModule, workspaceModule?.lastError).toMatchObject({ active: true });
 
-  // Open Settings -> 功能模块 via workspace menu button
-  await page.locator('button[aria-label^="切换上下文"]').or(page.getByRole('button', { name: /切换上下文/ })).click();
-  await page.getByRole('menuitem', { name: '设置' }).or(page.getByRole('button', { name: '设置', exact: true })).click();
+  // Open Settings -> 功能模块 via sidebar settings button
+  await page.getByRole('button', { name: '设置', exact: true }).click();
   const manageNav = page
     .locator('[data-settings-nav="modules.manage"]')
     .or(page.getByRole('button', { name: '功能模块', exact: true }));
@@ -118,34 +118,32 @@ test('toggles every factory trusted and sandboxed module without mutating worksp
   await page.keyboard.press('Escape');
   await expect(manageNav).toBeHidden();
 
-  // Open Market -> 插件 -> 内置插件 via store API / command palette
-  await page.evaluate(() => {
-    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
-    store.openPluginsTab({ section: 'plugins' });
-  });
-  const builtinSection = page.locator('[aria-label="内置插件"]');
-  await expect(builtinSection).toBeVisible();
-
-  for (const id of ['presentation-preview', 'word-preview', 'excalidraw']) {
-    const toggle = builtinSection.locator(`[data-autp-id="market-builtin-toggle-${id}"]`);
-    await expect(toggle).toBeVisible();
-    const initial = await toggle.getAttribute('aria-checked');
-    const toggled = initial === 'true' ? 'false' : 'true';
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-checked', toggled);
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-checked', initial);
-  }
-
+  await toggleBuiltin(page, expect, 'excalidraw', true);
+  await toggleBuiltin(page, expect, 'excalidraw', false);
+  const market = page.locator('.plugin-center:not(.plugin-center-sidebar)');
   for (const id of ['kanban', 'task-insights', 'github-importer', 'daily-report']) {
-    const toggle = builtinSection.locator(`[data-autp-id="market-builtin-toggle-${id}"]`);
-    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await expect(market.locator('[data-autp-id="market-install-' + id + '"]')).toBeVisible();
   }
-
-  // Verify agent.chat appears in 内置插件 and starts disabled
-  const agentChatToggle = builtinSection.locator('[data-autp-id="market-builtin-toggle-agent.chat"]');
-  await expect(agentChatToggle).toBeVisible();
-  await expect(agentChatToggle).toHaveAttribute('aria-checked', 'false');
+  await market.getByRole('button', { name: '已安装 0', exact: true }).click();
+  const builtins = market.locator('details.builtin-distro-section');
+  await expect(builtins).not.toHaveAttribute('open');
+  await builtins.locator('summary').click();
+  for (const id of ['presentation-preview', 'word-preview']) {
+    const toggle = builtins.locator('[data-autp-id="market-builtin-toggle-' + id + '"]');
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  }
+  const developer = market.getByRole('button', { name: '开发者', exact: true });
+  const enableDeveloper = market.getByRole('button', { name: '开启开发者模式以导入或开发插件', exact: true });
+  await expect(developer.or(enableDeveloper).first()).toBeVisible();
+  if (await developer.isVisible()) await developer.click();
+  else await enableDeveloper.click();
+  const experimental = market.locator('[data-autp-id="market-experimental-toggle-agent.chat"]');
+  await expect(experimental).toBeVisible();
+  await expect(experimental).toHaveAttribute('aria-checked', 'false');
 
   const filesAfter = await snapshotWorkspaceFiles(page);
   expect(filesAfter).toEqual(filesBefore);

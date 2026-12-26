@@ -7,7 +7,10 @@ import { defaultCapabilities, defaultEditorPreferences } from '@tano.page/protoc
 import { builtinAppearance, builtinDefault, type AppearanceSelection, type AppearanceSnapshot } from '../../appearance/appearance';
 import type { SplitFontSettings, VisualFontChoice } from '../../appearance/editor-font';
 import { defaultWorkspaceSettings } from '@tano.page/workspace/workspace/workspace-settings';
-import type { SettingsPageContext } from '../../runtime';
+import { configureWorkbench, type SettingsPageContext, type WorkbenchRuntime } from '../../runtime';
+import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
+import { getDefaultDistroManifest } from '../../kernel-host/factory/distro-manifest-schema';
+import { Puzzle } from 'lucide-vue-next';
 import { createPlanSettingsContributions } from '@tano.page/distro-docs/plans/distro/settings';
 import { useWorkbenchContributions } from '../../shell/contributions';
 import {
@@ -425,6 +428,60 @@ describe('SettingsShell (P2 settingsRegistry)', () => {
     expect(el.querySelector('#settings-title')?.textContent?.trim()).toBe('快捷键');
     const filterInput = el.querySelector<HTMLInputElement>('.settings-shortcut-filter input');
     expect(filterInput?.value).toBe('日历与计划');
+  });
+
+  it('groups a sandbox adapter under its host and toggles it and the built-in previews', async () => {
+    const pinia = createPinia();
+    const { tanoWorkbenchDistroManifest } = await import('@tano.page/distro-docs/distro-manifest');
+    const manifests = new Map(tanoWorkbenchDistroManifest.modules.map(entry => [entry.id, entry]));
+    const manifest = {
+      ...getDefaultDistroManifest(),
+      modules: ['tano.editor.markdown', 'tano.editor.chinese-input', 'tano.attachments', 'word-preview']
+        .map(id => manifests.get(id)!),
+    };
+    const enabled = new Set<string>();
+    const enableFactorySeed = vi.fn(async (id: string) => {
+      enabled.add(id);
+      return { ok: true as const, id, version: '1.0.0', hash: '', migrated: false };
+    });
+    const setFactoryPluginEnabled = vi.fn(async (id: string, next: boolean) => { if (next) enabled.add(id); });
+    const kernel = {
+      inspect: () => ({ modules: [...enabled].map(id => ({ manifest: { id, domain: 'sandboxed', origin: 'factory' }, state: 'active' })) }),
+      enableFactorySeed, disableFactorySeed: vi.fn(async (id: string) => { enabled.delete(id); }),
+    } as unknown as WorkbenchRuntime['kernel'];
+    configureWorkbench(pinia, { adapter: new DemoAdapter(), native: false, mobile: false, kernel });
+    const controller = createFactoryModulesController({
+      manifest, load: async () => {}, unload: async () => {},
+      list: () => manifest.modules.filter(entry => entry.domain === 'trusted')
+        .map(entry => ({ id: entry.id, name: entry.name, domain: 'trusted', origin: 'factory', active: true, enabledByDefault: true })),
+    });
+    const detach = registerFactoryModulesController(pinia, controller);
+    const registry = useWorkbenchContributions(pinia);
+    const dispose = registry.register({
+      id: 'plugins', contributions: { services: [{
+        id: 'plugins', iconComponent: Puzzle, getViewHeaderTitle: () => undefined, getPreviewStatus: () => [],
+        matchShortcutCommand: () => undefined,
+        factoryPluginState: id => ({ enabled: enabled.has(id), canToggle: true }),
+        setFactoryPluginEnabled,
+      }] },
+    });
+    try {
+      const { root: el } = mountPanel({ pinia, initialPage: 'modules.manage' });
+      await nextTick();
+      const adapter = el.querySelector<HTMLButtonElement>('[data-autp-id="settings-factory-sandbox-toggle-tano.editor.chinese-input"]')!;
+      expect(adapter.closest('details')?.open).toBe(false);
+      adapter.closest('details')!.open = true;
+      adapter.click();
+      await vi.waitFor(() => expect(adapter.getAttribute('aria-checked')).toBe('true'));
+      expect(enableFactorySeed).toHaveBeenCalledWith('tano.editor.chinese-input');
+      const preview = el.querySelector<HTMLButtonElement>('[data-autp-id="settings-factory-sandbox-toggle-word-preview"]')!;
+      preview.click();
+      await vi.waitFor(() => expect(preview.getAttribute('aria-checked')).toBe('true'));
+      expect(setFactoryPluginEnabled).toHaveBeenCalledWith('word-preview', true);
+    } finally {
+      await dispose();
+      detach();
+    }
   });
 
   it('lists factory trusted modules under 功能模块 -> 模块管理 and toggles them via FactoryModulesController', async () => {

@@ -4,6 +4,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
 import type { Component } from 'vue';
 import { useWindowContext } from '../windows/context';
 import { installGlobalContextMenuGuard } from '../windows/context-menu-guard';
+import { installGlobalNativeShortcutGuard } from '../windows/native-shortcut-guard';
 import { useWindowControlsLayer } from '../../../shell/window-controls-layer';
 
 /** nativeControls: the OS draws the window buttons (macOS traffic lights). */
@@ -15,6 +16,7 @@ const maximized = ref(false);
 const { controls, target: controlsTarget } = useWindowControlsLayer();
 let unlistenResize: (() => void) | undefined;
 let stopContextGuard: (() => void) | undefined;
+let stopShortcutGuard: (() => void) | undefined;
 let mounted = false;
 
 async function refreshMaximized() {
@@ -25,6 +27,7 @@ async function refreshMaximized() {
 onMounted(async () => {
   mounted = true;
   stopContextGuard = installGlobalContextMenuGuard(windowContext.window);
+  stopShortcutGuard = installGlobalNativeShortcutGuard(windowContext.window);
   await refreshMaximized();
   const unlisten = await appWindow.onResized(() => void refreshMaximized());
   if (mounted) unlistenResize = unlisten;
@@ -35,6 +38,8 @@ onBeforeUnmount(() => {
   mounted = false;
   stopContextGuard?.();
   stopContextGuard = undefined;
+  stopShortcutGuard?.();
+  stopShortcutGuard = undefined;
   unlistenResize?.();
 });
 
@@ -384,6 +389,39 @@ async function toggleMaximize() {
 }
 /* Round each page surface below its tab strip (the surface is a real element, so menus are not clipped). */
 .workspace-native-tabs { --workspace-pane-surface-radius: 8px; }
+[data-window-drag] {
+  cursor: grab;
+  user-select: none;
+}
+[data-window-drag]:active {
+  cursor: grabbing;
+}
+[data-window-drag] :where(
+  select,
+  .desktop-tab,
+  .breadcrumb,
+  .topbar-right > *,
+  .dropdown,
+  .button-visibility-menu
+) {
+  cursor: default;
+}
+[data-window-drag] :where(
+  button,
+  a,
+  [role='button'],
+  [role='menuitem'],
+  [role='menuitemcheckbox'],
+  [role='tab']
+) {
+  cursor: pointer;
+}
+[data-window-drag] :where(button:disabled, [aria-disabled='true']) {
+  cursor: default;
+}
+[data-window-drag] :where(input, textarea, [contenteditable='true']) {
+  cursor: text;
+}
 .workspace-window-drag {
   flex: 1 0 24px;
   min-width: 24px;

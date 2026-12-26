@@ -188,13 +188,17 @@ export function parsePluginManifest(value: unknown): PluginManifest {
   keys(value, ['manifestVersion', 'apiVersion', 'id', 'name', 'version', 'description', 'objectTypes',
     'relationTypes', 'permissions', 'networkOrigins', 'nativeCommands', 'commands', 'slashCommands', 'inputRules', 'views',
     'codeBlockRenderers', 'fileHandlers', 'assistantToolGroups', 'assistantTools', 'assistantContextProviders', 'assistantSkills', 'memoryProvider', 'services', 'usesServices',
-    'settingsSchema', 'settingsSections', 'activationEvents', 'activationHints', 'automations', 'appearance', 'engines', 'platforms']);
+    'settingsSchema', 'settingsSections', 'activationEvents', 'activationHints', 'automations', 'appearance', 'engines', 'platforms',
+    'icon', 'iconDark', 'iconBackground']);
   if (value.manifestVersion !== 2 || value.apiVersion !== 1) throw new Error('不支持此插件 API 版本');
   const base = parseObjectPlugin(JSON.stringify({ manifestVersion: 1, id: value.id, name: value.name,
     version: value.version, description: value.description, objectTypes: value.objectTypes ?? [], relationTypes: value.relationTypes ?? [],
     ...(value.appearance === undefined ? {} : { appearance: value.appearance }),
     ...(value.engines === undefined ? {} : { engines: value.engines }),
-    ...(value.platforms === undefined ? {} : { platforms: value.platforms }) }));
+    ...(value.platforms === undefined ? {} : { platforms: value.platforms }),
+    ...(value.icon === undefined ? {} : { icon: value.icon }),
+    ...(value.iconDark === undefined ? {} : { iconDark: value.iconDark }),
+    ...(value.iconBackground === undefined ? {} : { iconBackground: value.iconBackground }) }));
   const uniqueStrings = (input: unknown, check: (item: unknown) => boolean, limit = 50): string[] => {
     if (!Array.isArray(input) || input.length > limit || input.some(item => !check(item)) || new Set(input).size !== input.length)
       throw new Error('插件权限或扩展入口无效');

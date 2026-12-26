@@ -140,7 +140,12 @@ export function buildWorkbenchContexts<TStore extends BuildContextsStorePort>(
   const active = computed(() => store.active);
   const activeId = computed(() => store.activeId);
   const activities = computed(() => store.activities);
-  const fatal = computed(() => store.fatal);
+  const fatal = computed({
+    get: () => store.fatal,
+    set: (value: string) => {
+      store.fatal = value;
+    },
+  });
   const busy = computed(() => store.busy);
   const {
     extensionViews,

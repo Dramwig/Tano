@@ -16,6 +16,7 @@ import {
   isBrowserBlankUrl,
   isBrowserSearchEngineId,
   resolveBrowserInput,
+  sanitizeBrowserFavicon,
   type BrowserBackend,
   type BrowserBounds,
   type BrowserHistoryEntry,
@@ -105,6 +106,14 @@ function saveShortcuts(items: readonly BrowserShortcut[]) {
   }
 }
 
+function hasSameBrowserOrigin(left: string, right: string): boolean {
+  try {
+    return new URL(left).origin === new URL(right).origin;
+  } catch {
+    return false;
+  }
+}
+
 export const useBrowserStore = defineStore('browser', () => {
   const sessions = ref<Record<string, BrowserSessionState>>({});
   const searchEngineId = ref<BrowserSearchEngineId>(readSavedSearchEngine());
@@ -149,14 +158,22 @@ export const useBrowserStore = defineStore('browser', () => {
     const session = sessions.value[event.id];
     if (!session || !event.instanceId || instances.get(event.id) !== event.instanceId) return;
     if (event.url) {
+      const originChanged = !hasSameBrowserOrigin(session.url, event.url);
       session.url = event.url;
       if (isBrowserBlankUrl(event.url)) {
         session.title = defaultBlankTitle();
+        session.favicon = '';
         return;
+      }
+      if (originChanged && event.favicon === undefined) {
+        session.favicon = '';
       }
     }
     if (event.title && event.title.trim().toLowerCase() !== BROWSER_BLANK_URL) {
       session.title = event.title;
+    }
+    if (event.favicon !== undefined) {
+      session.favicon = sanitizeBrowserFavicon(event.favicon);
     }
     if (!isBrowserBlankUrl(session.url)) {
       recordHistory(session.url, session.title);
@@ -197,6 +214,9 @@ export const useBrowserStore = defineStore('browser', () => {
       if (options.url !== undefined) {
         const resolved = resolveBrowserInput(options.url, searchEngineId.value);
         if (resolved.ok) {
+          if (resolved.kind === 'blank' || !hasSameBrowserOrigin(existing.url, resolved.url)) {
+            existing.favicon = '';
+          }
           existing.url = resolved.url;
           if (resolved.kind === 'blank') existing.title = options.title?.trim() || defaultBlankTitle();
         }
@@ -215,6 +235,7 @@ export const useBrowserStore = defineStore('browser', () => {
       tabId: browserTabId(id),
       url,
       title: options.title?.trim() || fallbackTitle,
+      favicon: '',
       zoom: 1,
       mounted: false,
       visible: false,
@@ -261,8 +282,12 @@ export const useBrowserStore = defineStore('browser', () => {
       session.url = summary.url;
       if (isBrowserBlankUrl(summary.url)) {
         session.title = defaultBlankTitle();
-      } else if (summary.title) {
-        session.title = summary.title;
+        session.favicon = '';
+      } else {
+        if (summary.title) session.title = summary.title;
+        if (summary.favicon !== undefined) {
+          session.favicon = sanitizeBrowserFavicon(summary.favicon);
+        }
       }
       session.visible = summary.visible;
       session.mounted = true;
@@ -292,6 +317,9 @@ export const useBrowserStore = defineStore('browser', () => {
       throw new Error(resolved.error);
     }
     session.error = '';
+    if (resolved.kind === 'blank' || !hasSameBrowserOrigin(session.url, resolved.url)) {
+      session.favicon = '';
+    }
     session.url = resolved.url;
     session.title =
       resolved.kind === 'blank'
@@ -305,8 +333,14 @@ export const useBrowserStore = defineStore('browser', () => {
       session.url = summary.url;
       if (isBrowserBlankUrl(summary.url)) {
         session.title = defaultBlankTitle();
-      } else if (resolved.kind !== 'search' && summary.title) {
-        session.title = summary.title;
+        session.favicon = '';
+      } else {
+        if (resolved.kind !== 'search' && summary.title) {
+          session.title = summary.title;
+        }
+        if (summary.favicon !== undefined) {
+          session.favicon = sanitizeBrowserFavicon(summary.favicon);
+        }
       }
     }
     if (!isBrowserBlankUrl(session.url)) {
@@ -465,6 +499,7 @@ export const useBrowserStore = defineStore('browser', () => {
         id: s.id,
         url: s.url,
         title: s.title,
+        favicon: s.favicon || null,
         visible: s.visible,
         createdAt: s.createdAt,
       }))

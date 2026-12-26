@@ -1,8 +1,13 @@
 <script setup lang="ts">
-import { ref, useSlots, watch } from 'vue';
+import { computed, ref, useSlots, watch } from 'vue';
+import { getActivePinia } from 'pinia';
 import { Code2, Hammer, Send, Square, Upload } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import type { KernelInspection } from '@tano.page/kernel';
+import { listDistroExperimentalModules, resolveFactoryModulesController } from '@tano.page/workbench/kernel-host';
+import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
+import { useDistroPluginCatalog } from '../../catalog/distro-catalog';
 import PluginRepositoryStorage from './PluginRepositoryStorage.vue';
 
 const props = defineProps<{
@@ -15,6 +20,39 @@ const emit = defineEmits<{
 
 const slots = useSlots();
 const store = useWorkspaceStore();
+const runtime = useWorkbenchRuntime();
+const moduleController = resolveFactoryModulesController(getActivePinia());
+const seedError = ref('');
+const seedBusy = ref('');
+const seedRevision = ref(0);
+const { manifest, env } = useDistroPluginCatalog();
+const seeds = computed(() => listDistroExperimentalModules(manifest.value, env));
+const activeSeeds = computed(() => {
+  void seedRevision.value;
+  void moduleController?.version.value;
+  const inspection = runtime.kernel?.inspect() as KernelInspection | undefined;
+  return new Set(inspection?.modules.filter(item => item.state === 'active' || item.state === 'waiting')
+    .map(item => item.manifest.id));
+});
+async function toggleSeed(id: string) {
+  const kernel = runtime.kernel;
+  if (!kernel?.enableFactorySeed || !kernel.disableFactorySeed || seedBusy.value) return;
+  seedBusy.value = id;
+  seedError.value = '';
+  try {
+    if (moduleController?.composition) await moduleController.setEnabled(id, !activeSeeds.value.has(id));
+    else if (activeSeeds.value.has(id)) await kernel.disableFactorySeed(id);
+    else {
+      const result = await kernel.enableFactorySeed(id);
+      if (!result.ok) throw new Error(result.error);
+    }
+    seedRevision.value++;
+  } catch (cause) {
+    seedError.value = cause instanceof Error ? cause.message : String(cause);
+  } finally {
+    seedBusy.value = '';
+  }
+}
 
 type DevSection = 'tools' | 'forge' | 'publishing';
 const section = ref<DevSection>(props.initialSection ?? 'tools');
@@ -106,6 +144,23 @@ defineExpose({ chooseSection });
         </div>
       </div>
 
+      <section v-if="seeds.length" :aria-label="t('实验性与可改写种子')">
+        <h3>{{ t('实验性与可改写种子') }}</h3>
+        <p v-if="seedError" role="alert">{{ seedError }}</p>
+        <div v-for="seed in seeds" :key="seed.id" class="dev-card">
+          <div class="dev-card-copy">
+            <strong>{{ t(seed.name ?? seed.id) }}</strong>
+            <p>{{ t(seed.description ?? '') }}</p>
+            <small role="status">{{ activeSeeds.has(seed.id) ? t('已启用') : t('已停用') }}</small>
+          </div>
+          <button type="button" class="pc-button pc-secondary" role="switch" :aria-checked="activeSeeds.has(seed.id)"
+            :data-autp-id="'market-experimental-toggle-' + seed.id"
+            :disabled="!!seedBusy || !runtime.kernel?.enableFactorySeed || !runtime.kernel?.disableFactorySeed"
+            @click="toggleSeed(seed.id)">
+            {{ t(activeSeeds.has(seed.id) ? '停用{0}' : '启用{0}', [t(seed.name ?? seed.id)]) }}
+          </button>
+        </div>
+      </section>
       <PluginRepositoryStorage />
     </div>
 

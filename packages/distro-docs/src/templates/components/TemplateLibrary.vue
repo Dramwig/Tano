@@ -279,7 +279,7 @@ onMounted(async () => {
         <template v-if="mode === 'browse'">
           <div v-if="!embedded" class="template-library-hero">
             <div><h1 tabindex="-1">{{ t('下一页，从这里开始。') }}</h1><p>{{ t('为工作、学习和生活，找到一个好用的起点。') }}</p></div>
-            <div class="template-search"><Search :size="17" /><input v-model="query" :aria-label="t('搜索模板')" :placeholder="t('搜索模板')" type="search" /><button v-if="query" class="icon-button" :aria-label="t('清空搜索')" @click="query = ''"><X :size="15" /></button></div>
+            <div class="template-search"><Search :size="17" /><input v-model="query" data-view-search-input :aria-label="t('搜索模板')" :placeholder="t('搜索模板')" type="search" /><button v-if="query" class="icon-button" :aria-label="t('清空搜索')" @click="query = ''"><X :size="15" /></button></div>
           </div>
           <div class="template-browse-toolbar">
             <div class="template-categories" role="group" :aria-label="t('模板分类')">

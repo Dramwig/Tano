@@ -841,6 +841,39 @@ describe('workspace file reconciliation', () => {
     await store.close(remainingBlank);
     expect(store.tabs).toHaveLength(2);
   });
+  it('falls back to a single new tab when closing the last tab and keeps the sole new tab open', async () => {
+    expect(store.tabs.map((tab) => tab.id)).toEqual(['note-id']);
+    await store.close('note-id');
+    expect(store.tabs).toHaveLength(1);
+    expect(store.tabs[0].blank).toBe(true);
+    const soleBlankId = store.activeId;
+    expect(soleBlankId.startsWith('blank:')).toBe(true);
+    // Closing the sole new tab in the main window keeps it open instead of dropping to 0 tabs.
+    await store.close(soleBlankId);
+    expect(store.tabs.map((tab) => tab.id)).toEqual([soleBlankId]);
+    expect(store.activeId).toBe(soleBlankId);
+    // Opening a workspace with an empty saved session also starts with a new tab.
+    backend.session = {
+      version: 1,
+      activeId: '',
+      tabs: [],
+      layout: { kind: 'pane', id: 'pane-main', tabs: [], activeId: '' },
+      dataTables: [],
+      documents: [],
+    };
+    await store.openWorkspace();
+    expect(store.tabs).toHaveLength(1);
+    expect(store.tabs[0].blank).toBe(true);
+    expect(store.activeId).toBe(store.tabs[0].id);
+  });
+  it('keeps a new tab in the main window when moving its last tab to an auxiliary window', () => {
+    expect(store.tabs.map((tab) => tab.id)).toEqual(['note-id']);
+    store.moveTabToAuxiliaryWindow('note-id', 'aux-sole');
+    expect(store.activeId).toBe('note-id');
+    const mainTabs = store.windowLayouts.main.layout.kind === 'pane' ? store.windowLayouts.main.layout.tabs : [];
+    expect(mainTabs).toHaveLength(1);
+    expect(mainTabs[0].startsWith('blank:')).toBe(true);
+  });
   it('keeps the current tab and draft when a save fails during replacement', async () => {
     await backend.create('other.md', 'other');
     await store.refresh();

@@ -80,6 +80,12 @@ describe('pluginsContribution lifecycle', () => {
 
     await loader.load('tano.plugins');
     expect(registry.service('plugins')).toBeDefined();
+    expect(registry.resolveTabView({ tabId: 'plugin:kanban' })?.id).toBe('plugin-detail');
+    expect(registry.resolveTabView({ tabId: 'plugin:kanban' })?.topbar).toBeUndefined();
+    expect(registry.resolveTabView({ tabId: 'plugin:kanban:catalog:official' })?.id).toBe('plugin-detail');
+    expect(registry.resolveTabView({ tabId: 'plugin:kanban:catalog:official' })?.topbar).toBeUndefined();
+    expect(registry.resolveTabView({ tabId: 'plugin:kanban:board' })?.id).toBe('plugin-view');
+    expect(registry.resolveTabView({ tabId: 'plugin:kanban:board' })?.topbar).toBeDefined();
     await loader.stop();
   });
 });

@@ -224,7 +224,6 @@ const constellation = buildConstellation();
   justify-content: center;
   box-sizing: border-box;
   padding: 28px 24px;
-  border-top-left-radius: var(--workspace-pane-surface-radius, 0px);
   overflow: hidden;
   background: transparent;
   pointer-events: none;

@@ -14,12 +14,38 @@ export interface ObjectPluginManifest {
   appearance?: PluginAppearance;
   engines?: PluginEngines;
   platforms?: PluginPlatform[];
+  icon?: string;
+  iconDark?: string;
+  iconBackground?: string;
   id: string;
   name: string;
   version: string;
   description: string;
   objectTypes: { type: string; label: string; fields: ObjectField[] }[];
   relationTypes: RelationTypeDefinition[];
+}
+
+export function parsePluginIconPath(value: unknown): string {
+  if (
+    typeof value !== 'string' ||
+    value.length < 5 ||
+    value.length > 256 ||
+    !/^(?:\.\/)?[a-zA-Z0-9._-]+(?:\/[a-zA-Z0-9._-]+)*\.(?:svg|png|webp|jpg|jpeg)$/i.test(value) ||
+    value.split('/').some((segment) => segment === '..')
+  ) {
+    throw new Error('插件图标路径无效');
+  }
+  return value;
+}
+
+export function parsePluginIconBackground(value: unknown): string {
+  if (
+    typeof value !== 'string' ||
+    (value !== 'transparent' && !/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(value))
+  ) {
+    throw new Error('插件图标背景色无效');
+  }
+  return value;
 }
 /** Data-only manifests: no script, network, renderer, or filesystem execution. */
 export function parseObjectPlugin(content: string): ObjectPluginManifest {
@@ -50,6 +76,9 @@ export function parseObjectPlugin(content: string): ObjectPluginManifest {
     'appearance',
     'engines',
     'platforms',
+    'icon',
+    'iconDark',
+    'iconBackground',
   ]);
   if (
     value.manifestVersion !== 1 ||
@@ -116,6 +145,9 @@ export function parseObjectPlugin(content: string): ObjectPluginManifest {
     ...(value.appearance === undefined ? {} : { appearance: parsePluginAppearance(value.appearance) }),
     ...(value.engines === undefined ? {} : { engines: parsePluginEngines(value.engines) }),
     ...(value.platforms === undefined ? {} : { platforms: parsePluginPlatforms(value.platforms) }),
+    ...(value.icon === undefined ? {} : { icon: parsePluginIconPath(value.icon) }),
+    ...(value.iconDark === undefined ? {} : { iconDark: parsePluginIconPath(value.iconDark) }),
+    ...(value.iconBackground === undefined ? {} : { iconBackground: parsePluginIconBackground(value.iconBackground) }),
     objectTypes: value.objectTypes.map((type: { fields?: ObjectField[] }) => ({
       ...type,
       fields: type.fields ?? [],

@@ -10,7 +10,7 @@ use std::{
     },
     time::{Duration, Instant},
 };
-use tauri::{Manager, State, WebviewWindow};
+use tauri::{Manager, State, Webview};
 
 #[derive(Default)]
 pub struct PluginNativeState {
@@ -251,7 +251,6 @@ pub async fn plugin_native_request(
     webview: tauri::Webview,
     invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
-    window: WebviewWindow,
     request: NativeRequest,
 ) -> Result<Value, String> {
     let guard = crate::activation::operation_guard(&webview, &invocation, "plugin_native_request");
@@ -259,7 +258,7 @@ pub async fn plugin_native_request(
     valid_request(&request)?;
     #[cfg(not(feature = "git"))]
     {
-        let _ = (app, window);
+        let _ = app;
         return Err(
             tano_host::HostError::CapabilityAbsent("plugin_native_request".into())
                 .to_client_message(),
@@ -303,7 +302,7 @@ pub async fn plugin_native_request(
             .await;
         }
         let initial = authorize(&app, &request)?;
-        let key = format!("{}:{}", window.label(), request.request_id);
+        let key = format!("{}:{}", webview.label(), request.request_id);
         let state = app.state::<PluginNativeState>();
         let stopped = state
             .calls
@@ -370,7 +369,7 @@ pub async fn plugin_native_request(
 }
 #[tauri::command]
 pub fn plugin_native_cancel(
-    window: WebviewWindow,
+    webview: Webview,
     state: State<PluginNativeState>,
     request_id: String,
 ) -> Result<(), String> {
@@ -381,7 +380,7 @@ pub fn plugin_native_cancel(
         .calls
         .lock()
         .map_err(|_| "本机插件服务正忙")?
-        .cancel(format!("{}:{request_id}", window.label()))
+        .cancel(format!("{}:{request_id}", webview.label()))
 }
 
 #[cfg(test)]

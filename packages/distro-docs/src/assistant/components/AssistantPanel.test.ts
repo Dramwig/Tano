@@ -7,6 +7,7 @@ import { configureWorkbench, type WorkbenchRuntime } from '@tano.page/workbench/
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
 import { createWorkspaceObjectsRuntime } from '../../objects/runtime';
 import { createWorkspacePluginsState } from '../../plugins/runtime/workspace-plugins-state';
+import { pluginsContribution } from '../../plugins/distro/contribution';
 import { createWorkspaceAssistantBridge } from '../context/workspace-bridge';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
 import { useAssistantStore } from '../store';
@@ -67,6 +68,7 @@ async function mountEmptyConversation(
   localStorage.clear();
   vi.stubGlobal('navigator', Object.create(navigator, {
     platform: { value: navigator.platform },
+    userAgent: { value: navigator.userAgent },
     locks: { value: { request: async (_name: string, action: () => unknown) => action() } },
   }));
   pinia = configureWorkbench(createPinia(), { adapter: new DemoAdapter(), assistant: assistantTransport, attachments, native: false, mobile: false });
@@ -85,6 +87,77 @@ async function mountEmptyConversation(
   await nextTick();
   return { workspace, assistant };
 }
+
+it('uses the configured marketplace catalog from the composer and opens the suggested plugin on click', async () => {
+  const url = 'https://diagrams.example.test/index.json';
+  const prompt = '市场里有哪些画图或思维导图插件？';
+  const date = '2026-12-25T00:00:00.000Z';
+  const catalog = {
+    catalogVersion: 1, name: '绘图目录', updatedAt: date,
+    publishers: [{ id: 'team', name: 'Team', homepage: 'https://diagrams.example.test/', pluginIds: ['test-diagram'] }],
+    releases: [{
+      publisher: 'team', manifest: { manifestVersion: 1, id: 'test-diagram', name: '绘图工具', version: '1.0.0',
+        description: '绘图和思维导图', objectTypes: [], relationTypes: [] },
+      integrity: 'a'.repeat(64), bytes: 100, publishedAt: date, source: 'https://diagrams.example.test/commit',
+      license: 'MIT', status: 'published', notes: '绘图工具发布',
+    }],
+  };
+  const fetchIndex = vi.fn(async () => new Response(JSON.stringify(catalog)));
+  const request: AssistantTransport['request'] = async (_id, request, _signal, chunk) => {
+    const toolResults = request.messages.filter(message => message.role === 'tool');
+    const tools = request.tools?.map(tool => tool.function.name);
+    const emit = (delta: unknown, finish_reason: string) => chunk(new TextEncoder().encode(
+      `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\n\ndata: [DONE]\n\n`,
+    ));
+    const call = (id: string, name: string, args: unknown) => emit({
+      tool_calls: [{ index: 0, id, type: 'function', function: { name, arguments: JSON.stringify(args) } }],
+    }, 'tool_calls');
+    expect(tools).not.toContain('install_plugin');
+    if (!toolResults.length) {
+      expect(request.messages.filter(message => message.role === 'user').at(-1)?.content).toContain(prompt);
+      expect(tools).toContain('load_tools');
+      call('load-marketplace', 'load_tools', { groups: ['marketplace'] });
+      return;
+    }
+    if (toolResults.length === 1) {
+      expect(tools).toContain('search_marketplace_plugins');
+      expect(tools).toContain('inspect_marketplace_plugin');
+      call('find-diagram', 'search_marketplace_plugins', { query: '绘图' });
+      return;
+    }
+    const result = JSON.parse(String(toolResults.at(-1)?.content));
+    const recommendation = result.plugins.find((item: { id: string }) => item.id === 'test-diagram');
+    emit({ content: `推荐[绘图工具](${recommendation.navigation.href})。` }, 'stop');
+  };
+  const { workspace, assistant } = await mountEmptyConversation(undefined, { ...demoAssistantTransport(), request });
+  const dispose = await pluginsContribution.activate?.({ pinia, native: false, mobile: false, store: workspace });
+  try {
+    vi.stubGlobal('fetch', fetchIndex);
+    const source = workspace.addCatalogSource(url);
+    const initialInstalled = workspace.installedPlugins.map(plugin => plugin.manifest.id);
+    await assistant.selectModel(assistant.models[0] ?? 'demo');
+    composerInput().focus();
+    typeInComposer(prompt);
+    keyInComposer('Enter');
+    const href = '#workbench-resource-plugin:test-diagram:catalog:' + source.id;
+    const link = () => root.querySelector<HTMLAnchorElement>(`.assistant-answer a[href="${href}"]`);
+    await vi.waitFor(() => {
+      const reply = assistant.session?.messages.at(-1);
+      expect(reply, reply?.error).toMatchObject({
+        state: 'completed',
+        toolResults: expect.arrayContaining([expect.objectContaining({ name: 'search_marketplace_plugins', status: 'succeeded' })]),
+      });
+    });
+    expect(fetchIndex).toHaveBeenCalledWith(url, expect.objectContaining({ credentials: 'omit' }));
+    await vi.waitFor(() => expect(link()).not.toBeNull());
+    expect(workspace.activeId).not.toContain('test-diagram');
+    link()!.click();
+    await vi.waitFor(() => expect(workspace.activeId).toBe('plugin:test-diagram:catalog:' + source.id));
+    expect(workspace.installedPlugins.map(plugin => plugin.manifest.id)).toEqual(initialInstalled);
+  } finally {
+    if (typeof dispose === 'function') await dispose();
+  }
+});
 
 it('prepares automatic translation in one click without rewriting a draft on locale change', async () => {
   const { workspace, assistant } = await mountEmptyConversation();

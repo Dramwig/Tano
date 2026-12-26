@@ -16,3 +16,13 @@ it('discovers only installed and disabled handlers on the matching platform', ()
   expect(resolveActivationHints(product, desktop, [], { commandSearch: 'mail' })).toEqual(['tano.mail']);
   expect(resolveActivationHints(product, desktop, [], { resource: 'sample.table.json' })).toEqual(['tano.data-tables']);
 });
+
+it('discovers marketplace file handlers and command hints for inactive extensions', () => {
+  const product = composeDocumentSuites(tanoWorkbenchDistroManifest);
+  const desktop = { platform: 'desktop' } as const;
+  for (const resource of ['drawing.excalidraw', 'drawing.excalidraw.md']) {
+    expect(resolveActivationHints(product, desktop, [], { resource })).toEqual(['excalidraw']);
+    expect(resolveActivationHints(product, desktop, ['excalidraw'], { resource })).toEqual([]);
+  }
+  expect(resolveActivationHints(product, desktop, [], { commandSearch: '思维导图' })).toEqual(['mind-map']);
+});

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, shallowRef } from 'vue';
-import { bundledObjectPlugins } from '@tano.page/protocol';
+import { bundledObjectPlugins, canonicalPluginJson } from '@tano.page/protocol';
+import { parsePluginCatalogDetailTabId } from '@tano.page/workbench/plugins/catalog/catalog-sources';
 import type { App } from 'vue';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { DemoAdapter } from '@tano.page/workspace/workspace/adapter';
@@ -40,8 +41,17 @@ beforeEach(async () => {
   await store.openWorkspace();
   root = document.createElement('div');
   document.body.append(root);
-  app = createApp(() => h('div', [h(PluginInstaller, { catalog: catalogOverride.value }, publishingAvailable.value
-    ? { publishing: () => h('textarea', { 'aria-label': '投稿草稿' }) } : undefined), ...(store.tabs.find(tab => tab.id === store.activeId)?.pluginDetail ? [h(PluginDetailPage, { pluginId: store.tabs.find(tab => tab.id === store.activeId)!.pluginDetail!.id })] : [])]));
+  app = createApp(() => {
+    const activeTab = store.tabs.find(tab => tab.id === store.activeId);
+    const remote = parsePluginCatalogDetailTabId(store.activeId ?? '');
+    return h('div', [
+      h(PluginInstaller, { catalog: catalogOverride.value }, publishingAvailable.value
+        ? { publishing: () => h('textarea', { 'aria-label': '投稿草稿' }) } : undefined),
+      ...(activeTab?.pluginDetail || remote
+        ? [h(PluginDetailPage, { pluginId: remote?.pluginId ?? activeTab!.pluginDetail!.id, sourceId: remote?.sourceId })]
+        : []),
+    ]);
+  });
   app.use(pinia);
   app.mount(root);
 });
@@ -129,4 +139,72 @@ it('auto-authorizes low-risk bundled code plugins and prompts trust dialog for h
  expect(document.body.textContent).toContain('https://api.example.com');
  button('信任并授权运行').click();
  await vi.waitFor(() => expect(store.installedPlugins.find(item => item.manifest.id === 'net-sync')?.authorized).toBe(true));
+});
+
+it('loads an unloaded remote catalog source on cold openPluginDetail and renders global version copy accurately', async () => {
+ const date = '2026-12-25T00:00:00.000Z';
+ const manifest = {
+  manifestVersion: 1 as const, id: 'cold-remote', name: '冷启动远端插件', description: 'Cold fetch test',
+  version: '1.2.0', objectTypes: [], relationTypes: [],
+ };
+ const content = canonicalPluginJson({ packageVersion: 1, manifest });
+ const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(content)));
+ const integrity = [...hash].map(v => v.toString(16).padStart(2, '0')).join('');
+ const fetchMock = vi.fn(async () => Response.json({
+  catalogVersion: 1, name: 'Cold Catalog', updatedAt: date,
+  publishers: [{ id: 'team', name: 'Team', homepage: 'https://cold.test/', pluginIds: ['cold-remote'] }],
+  releases: [{
+   publisher: 'team', manifest, bytes: new TextEncoder().encode(content).length, integrity,
+   publishedAt: date, source: 'https://cold.test/commit', license: 'MIT', notes: 'Initial', status: 'published',
+  }],
+ }));
+ vi.stubGlobal('fetch', fetchMock);
+ try {
+  const source = store.addCatalogSource('https://cold.test/index.json', 'Cold Catalog');
+  expect(store.loadedPluginCatalogs).toHaveLength(0);
+  // Cold openPluginDetail (e.g. from historical assistant message) fetches source before opening tab.
+  await store.openPluginDetail('cold-remote', { sourceId: source.id });
+  await vi.waitFor(() => expect(document.querySelector('.plugin-detail-page h1')?.textContent).toBe('冷启动远端插件'));
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+
+  // When installed in user scope, CatalogReleaseDetails shows global version copy rather than workspace copy.
+  store.installedPlugins = [{ manifest: { ...manifest, version: '1.0.0' }, scope: 'user', enabled: true }];
+  await nextTick();
+  expect(document.querySelector('.catalog-release')?.textContent).toContain('当前版本 1.0.0');
+  expect(document.querySelector('.catalog-release')?.textContent).not.toContain('工作区当前版本');
+ } finally {
+  vi.unstubAllGlobals();
+ }
+});
+
+it('auto-fetches a remote catalog when PluginDetailPage mounts before the catalog is loaded', async () => {
+ const date = '2026-12-25T00:00:00.000Z';
+ const manifest = {
+  manifestVersion: 1 as const, id: 'restored-remote', name: '恢复标签远端插件', description: 'Restored tab test',
+  version: '2.0.0', objectTypes: [], relationTypes: [],
+ };
+ const content = canonicalPluginJson({ packageVersion: 1, manifest });
+ const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(content)));
+ const integrity = [...hash].map(v => v.toString(16).padStart(2, '0')).join('');
+ vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+  catalogVersion: 1, name: 'Restored Catalog', updatedAt: date,
+  publishers: [{ id: 'team', name: 'Team', homepage: 'https://restored.test/', pluginIds: ['restored-remote'] }],
+  releases: [{
+   publisher: 'team', manifest, bytes: new TextEncoder().encode(content).length, integrity,
+   publishedAt: date, source: 'https://restored.test/commit', license: 'MIT', notes: 'Restored', status: 'published',
+  }],
+ })));
+ const standaloneHost = document.createElement('div');
+ document.body.append(standaloneHost);
+ const source = store.addCatalogSource('https://restored.test/index.json', 'Restored Catalog');
+ const restoredApp = createApp(() => h(PluginDetailPage, { pluginId: 'restored-remote', sourceId: source.id }));
+ restoredApp.use(pinia);
+ restoredApp.mount(standaloneHost);
+ try {
+  await vi.waitFor(() => expect(standaloneHost.querySelector('.plugin-detail-page h1')?.textContent).toBe('恢复标签远端插件'));
+ } finally {
+  restoredApp.unmount();
+  standaloneHost.remove();
+  vi.unstubAllGlobals();
+ }
 });

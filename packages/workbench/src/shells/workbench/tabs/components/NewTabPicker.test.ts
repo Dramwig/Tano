@@ -83,8 +83,8 @@ it('focuses search and groups open Markdown documents before recently modified f
 it('finds a document by title and folder, then opens the selected result with Enter', async () => {
   await mount();
   await search('归档 计划');
-  expect(options()).toHaveLength(3);
-  expect(options()[2].getAttribute('aria-selected')).toBe('true');
+  expect(options()).toHaveLength(1);
+  expect(options()[0].getAttribute('aria-selected')).toBe('true');
   input().dispatchEvent(
     new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }),
   );
@@ -109,11 +109,13 @@ it('supports keyboard selection and leaves the picker open after an open failure
     fixture.store.fatal = '文件已移走';
   });
   await mount();
-  await search('归档');
-  input().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+  await search('计划');
+  expect(options()).toHaveLength(2);
+  expect(options()[0].getAttribute('aria-selected')).toBe('true');
+  input().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
   await nextTick();
   expect(options()[1].getAttribute('aria-selected')).toBe('true');
-  options()[2].click();
+  options()[1].click();
   await vi.waitFor(() =>
     expect(document.querySelector('[role="alert"]')?.textContent).toBe('文件已移走'),
   );
@@ -144,13 +146,13 @@ it('offers table creation and opens existing tables without turning them into do
   createTableOption!.click();
   expect(createTable).toHaveBeenCalledOnce();
   await search('配件');
-  expect(options()).toHaveLength(3);
+  expect(options()).toHaveLength(1);
   input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   await nextTick();
   expect(fixture.store.openFile).toHaveBeenCalledWith(
     expect.objectContaining({ id: 'abcdef', path: '项目/配件选择.table.json' }),
   );
-  expect(options()[2].dataset.tooltip).toBe('项目/配件选择.table.json');
+  expect(options()[0].dataset.tooltip).toBe('项目/配件选择.table.json');
   expect(close).toHaveBeenCalledOnce();
 });
 
@@ -192,4 +194,30 @@ it('withdraws module actions from an open picker without dispatching detached ch
   } finally {
     setActivePinia(undefined);
   }
+});
+
+it('merges deduplicated full-text search results with highlighted previews under 正文内容', async () => {
+  const query = reactive({ value: '关键词' });
+  const searchResults = reactive([
+    { id: 'one', path: '项目/计划.md', kind: 'file' as const, modified: 1, preview: '这里包含关键词内容' },
+    { id: 'three', path: '说明.markdown', kind: 'file' as const, modified: 2, preview: '正文里的关键词片段' },
+  ]);
+  app = createApp(NewTabPicker, {
+    query: query.value,
+    searchResults,
+    onClose: close,
+    onNewDocument: create,
+    onNewTable: createTable,
+  });
+  app.mount(root);
+  await nextTick();
+  const groups = [...document.querySelectorAll('.new-tab-group')].map((el) => el.textContent?.trim());
+  expect(groups).toEqual(['正文内容']);
+  const previews = [...document.querySelectorAll('.new-tab-choice-preview')];
+  expect(previews).toHaveLength(2);
+  expect(previews[0].querySelector('mark')?.textContent).toBe('关键词');
+  input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await nextTick();
+  expect(fixture.store.openFile).toHaveBeenCalledWith(expect.objectContaining({ id: 'one' }));
+  expect(close).toHaveBeenCalledOnce();
 });

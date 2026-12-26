@@ -133,7 +133,10 @@ function beginRootTreeMotion(mode: 'fold' | 'slot' = 'fold', mutate?: () => void
     root,
     '.tree-row[data-entry-id], .tree-row[data-tree-motion-id]',
     row => row.dataset.entryId ?? row.dataset.treeMotionId,
-    { maxEnter: 24, strip: ['data-entry-id', 'data-tree-motion-id'], fold: mode === 'fold', slot: mode === 'slot' },
+    {
+      maxEnter: 24, strip: ['data-entry-id', 'data-tree-motion-id'],
+      fold: mode === 'fold', foldExitDelay: 0, slot: mode === 'slot',
+    },
   );
   mutate?.();
   pendingTreeMotion = play;

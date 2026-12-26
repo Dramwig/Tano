@@ -83,5 +83,6 @@ export * from '../../kernel-host/factory/composition';
 export {
   describeWorkbenchDistro,
   type DescribedWorkbenchDistro,
+  type DescribedDistroModule,
 } from '../../kernel-host/factory/distro-describe';
 export { registerWorkbenchExtensionContributions } from './extension-adapter';

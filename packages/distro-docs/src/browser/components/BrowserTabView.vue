@@ -26,7 +26,12 @@ import {
 import type { WorkspacePane } from '@tano.page/protocol';
 import { vSurfaceMotion } from '@tano.page/editor/surface-motion';
 import { t } from '@tano.page/workbench/i18n';
-import { openExternalUrl } from '@tano.page/workbench/platform/native-bridge';
+import {
+  isNativeRuntime,
+  nativePopupMenu,
+  openExternalUrl,
+  type NativePopupMenuItem,
+} from '@tano.page/workbench/platform/native-bridge';
 import { useWorkbenchStore } from '@tano.page/workbench/protocol-registry';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 import BrowserStartPage from './BrowserStartPage.vue';
@@ -250,13 +255,165 @@ function closeAllMenus() {
   closeMoreMenu();
 }
 
-function toggleEngineMenu(source: 'address' | 'blank', event: MouseEvent) {
+function applyEngineSelection(source: 'address' | 'blank' | null, id: BrowserSearchEngineId) {
+  browserStore.setSearchEngine(id);
+  closeEngineMenu();
+  if (source === 'address') {
+    isEditingAddress.value = true;
+    addressInputEl.value?.focus();
+  } else if (source === 'blank') {
+    startPageRef.value?.focusSearch();
+  }
+}
+
+function buildEngineNativeMenuItems(source: 'address' | 'blank'): NativePopupMenuItem[] {
+  return BROWSER_SEARCH_ENGINES.map((engine) => ({
+    kind: 'check',
+    id: `browser-engine-${engine.id}`,
+    text: engineLabel(engine),
+    checked: browserStore.searchEngineId === engine.id,
+    action: () => applyEngineSelection(source, engine.id),
+  }));
+}
+
+function buildMoreNativeMenuItems(): NativePopupMenuItem[] {
+  const historyItems: NativePopupMenuItem[] = browserStore.historyEntries.length
+    ? browserStore.historyEntries.slice(0, 10).map((entry, index) => ({
+        kind: 'item',
+        id: `browser-history-${index}`,
+        text: entry.title || extractBrowserHostTitle(entry.url),
+        action: () => {
+          void openHistoryUrl(entry.url);
+        },
+      }))
+    : [
+        {
+          kind: 'item',
+          id: 'browser-history-empty',
+          text: t('暂无浏览记录'),
+          enabled: false,
+        },
+      ];
+
+  const engineItems: NativePopupMenuItem[] = BROWSER_SEARCH_ENGINES.map((engine) => ({
+    kind: 'check',
+    id: `browser-more-engine-${engine.id}`,
+    text: engineLabel(engine),
+    checked: browserStore.searchEngineId === engine.id,
+    action: () => chooseEngineFromMoreSubmenu(engine.id),
+  }));
+
+  return [
+    {
+      kind: 'item',
+      id: 'browser-more-find',
+      text: t('在页面中查找'),
+      enabled: !isBlankPage.value,
+      accelerator: 'CmdOrCtrl+F',
+      action: () => {
+        void openFindBar();
+      },
+    },
+    {
+      kind: 'item',
+      id: 'browser-more-print',
+      text: t('打印'),
+      enabled: !isBlankPage.value,
+      accelerator: 'CmdOrCtrl+P',
+      action: () => printCurrentPage(),
+    },
+    { kind: 'separator' },
+    {
+      kind: 'submenu',
+      id: 'browser-more-zoom',
+      text: `${t('缩放')} (${zoomPercent.value})`,
+      enabled: !isBlankPage.value,
+      items: [
+        {
+          kind: 'item',
+          id: 'browser-zoom-in',
+          text: t('放大'),
+          enabled: !isBlankPage.value && zoomFactor.value < 3,
+          action: () => adjustZoom('in'),
+        },
+        {
+          kind: 'item',
+          id: 'browser-zoom-out',
+          text: t('缩小'),
+          enabled: !isBlankPage.value && zoomFactor.value > 0.25,
+          action: () => adjustZoom('out'),
+        },
+        { kind: 'separator' },
+        {
+          kind: 'item',
+          id: 'browser-zoom-reset',
+          text: t('重置缩放'),
+          enabled: !isBlankPage.value && Math.abs(zoomFactor.value - 1) >= 0.001,
+          action: () => adjustZoom('reset'),
+        },
+      ],
+    },
+    { kind: 'separator' },
+    {
+      kind: 'item',
+      id: 'browser-more-new-tab',
+      text: t('新建网页'),
+      action: () => openAnotherBrowserTab(),
+    },
+    {
+      kind: 'item',
+      id: 'browser-more-copy-url',
+      text: t('复制当前网址'),
+      enabled: !isBlankPage.value,
+      action: () => {
+        void copyCurrentUrl();
+      },
+    },
+    { kind: 'separator' },
+    {
+      kind: 'submenu',
+      id: 'browser-more-history',
+      text: t('历史记录'),
+      items: historyItems,
+    },
+    {
+      kind: 'submenu',
+      id: 'browser-more-engine',
+      text: t('默认搜索引擎'),
+      items: engineItems,
+    },
+    { kind: 'separator' },
+    {
+      kind: 'item',
+      id: 'browser-more-clear-data',
+      text: t('清除浏览数据'),
+      action: () => {
+        void clearBrowsingData();
+      },
+    },
+  ];
+}
+
+async function toggleEngineMenu(source: 'address' | 'blank', event: MouseEvent) {
   closeMoreMenu();
+  const trigger = event.currentTarget as HTMLElement | null;
+  if (isNativeRuntime()) {
+    closeEngineMenu();
+    const rect = trigger?.getBoundingClientRect();
+    try {
+      const opened = await nativePopupMenu(
+        buildEngineNativeMenuItems(source),
+        rect ? { x: rect.left, y: rect.bottom + 4 } : undefined,
+      );
+      if (opened) return;
+    } catch {
+      // Fall back to the DOM menu if native popup fails.
+    }
+  }
   if (engineMenuSource.value === source) {
     closeEngineMenu();
     return;
   }
-  const trigger = event.currentTarget as HTMLElement | null;
   if (trigger) {
     const rect = trigger.getBoundingClientRect();
     const viewportWidth = doc.documentElement.clientWidth || win.innerWidth;
@@ -271,13 +428,26 @@ function toggleEngineMenu(source: 'address' | 'blank', event: MouseEvent) {
   engineMenuSource.value = source;
 }
 
-function toggleMoreMenu(event: MouseEvent) {
+async function toggleMoreMenu(event: MouseEvent) {
   closeEngineMenu();
+  const trigger = event.currentTarget as HTMLElement | null;
+  if (isNativeRuntime()) {
+    closeMoreMenu();
+    const rect = trigger?.getBoundingClientRect();
+    try {
+      const opened = await nativePopupMenu(
+        buildMoreNativeMenuItems(),
+        rect ? { x: rect.left, y: rect.bottom + 4 } : undefined,
+      );
+      if (opened) return;
+    } catch {
+      // Fall back to the DOM menu if native popup fails.
+    }
+  }
   if (moreMenuOpen.value) {
     closeMoreMenu();
     return;
   }
-  const trigger = event.currentTarget as HTMLElement | null;
   if (trigger) {
     const rect = trigger.getBoundingClientRect();
     const viewportWidth = doc.documentElement.clientWidth || win.innerWidth;
@@ -323,15 +493,7 @@ async function openMoreSubmenu(section: 'history' | 'engine', event: MouseEvent 
 }
 
 function chooseEngineFromMenu(id: BrowserSearchEngineId) {
-  const source = engineMenuSource.value;
-  browserStore.setSearchEngine(id);
-  closeEngineMenu();
-  if (source === 'address') {
-    isEditingAddress.value = true;
-    addressInputEl.value?.focus();
-  } else if (source === 'blank') {
-    startPageRef.value?.focusSearch();
-  }
+  applyEngineSelection(engineMenuSource.value, id);
 }
 
 function chooseEngineFromMoreSubmenu(id: BrowserSearchEngineId) {
@@ -437,6 +599,15 @@ async function openFindBar() {
   findInputEl.value?.focus();
   findInputEl.value?.select();
   scheduleSync();
+}
+
+function handleViewSearch(event: Event) {
+  event.preventDefault();
+  if (isBlankPage.value) {
+    startPageRef.value?.focusSearch();
+    return;
+  }
+  void openFindBar();
 }
 
 function closeFindBar() {
@@ -575,7 +746,9 @@ onBeforeUnmount(() => {
   <section
     class="tano-browser-view"
     data-autp-id="browser-view"
+    data-view-search-handler
     :aria-label="session ? `${t('内置浏览器')} ${session.title}` : t('内置浏览器')"
+    @tano:view-search="handleViewSearch"
   >
     <header class="tano-browser-toolbar">
       <div class="tano-browser-nav">

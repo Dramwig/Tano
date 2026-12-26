@@ -255,6 +255,9 @@ const time = (value?: string) => value ? new Date(value).toLocaleString(uiLocale
         <div ref="contentSizer" class="connection-sizer">
         <div ref="contentInner" class="connection-content">
           <p v-if="error || sync.loadError" class="connection-alert is-error" role="alert"><AlertTriangle :size="14" /><span>{{ error || sync.loadError }}</span></p>
+          <p v-if="selectedProvider && sync.providerStrategyReady(selectedProvider) === false" class="connection-note" role="status">
+            {{ t('此服务的同步策略未启用。可在设置的功能模块中启用，当前使用默认同步规则。') }}
+          </p>
           <p v-if="message" class="connection-alert is-success" role="status"><Check :size="14" /><span>{{ message }}</span></p>
           <template v-if="!inFlow">
             <section v-if="activeConnections.length" class="connection-section" :aria-label="t('已连接的清单')">

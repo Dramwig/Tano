@@ -8,12 +8,15 @@ import {
   BROWSER_SEARCH_ENGINE_STORAGE_KEY,
   browserTabId,
   DEFAULT_BROWSER_URL,
+  extractBrowserFaviconFallback,
   extractBrowserHostTitle,
   isBrowserBlankUrl,
   isBrowserTab,
   normalizeBrowserUrl,
   parseBrowserSessionId,
   resolveBrowserInput,
+  resolveBrowserTabFavicon,
+  sanitizeBrowserFavicon,
   type BrowserBackend,
   type BrowserStateEvent,
 } from './types';
@@ -275,7 +278,7 @@ describe('browser helpers, store, and contribution', () => {
     expect(created?.resources?.[0]?.scheme).toBe('browser');
     expect(created?.views?.[0]?.multiInstance).toBe(true);
     expect(created?.views?.[0]?.lifetime).toBe('open');
-    expect(created?.views?.[0]?.topbar?.hidden).toBe(true);
+    expect(created?.views?.[0]?.topbar).toBeUndefined();
     expect(created?.commands?.some((c) => c.id === 'browser.new' && c.placement === 'new-tab')).toBe(true);
     expect(
       created?.agentTools?.map((tool) => ('name' in tool ? tool.name : tool.id)),
@@ -285,5 +288,72 @@ describe('browser helpers, store, and contribution', () => {
       'browser_navigate',
       'browser_close_tab',
     ]);
+  });
+
+  it('resolves, syncs, and clears webpage favicons for browser tabs', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const store = useBrowserStore(pinia);
+    const mock = createMockBrowserBackend();
+    store.bind(mock.backend);
+    await Promise.resolve();
+
+    expect(sanitizeBrowserFavicon('data:image/png;base64,abc')).toBe('data:image/png;base64,abc');
+    expect(sanitizeBrowserFavicon('https://cdn.example.com/icon.png')).toBe(
+      'https://cdn.example.com/icon.png',
+    );
+    expect(sanitizeBrowserFavicon('javascript:alert(1)')).toBe('');
+    expect(extractBrowserFaviconFallback('https://chatgpt.com/c/123')).toBe(
+      'https://chatgpt.com/favicon.ico',
+    );
+    expect(extractBrowserFaviconFallback('http://127.0.0.1:8080/')).toBe('');
+    expect(extractBrowserFaviconFallback('about:blank')).toBe('');
+
+    const created = browserContribution.create?.({
+      pinia,
+      native: true,
+      mobile: false,
+      demo: false,
+    } as never);
+    const resolveTab = created?.views?.[0]?.resolveTab;
+
+    const blank = store.prepareSession({ id: 'fav1' });
+    expect(resolveBrowserTabFavicon(blank)).toBeUndefined();
+    expect(resolveTab?.(browserTabId('fav1'))?.iconUrl).toBeUndefined();
+
+    await store.mountWebview('fav1', { x: 0, y: 0, width: 800, height: 600 }, true);
+    await store.navigate('fav1', 'https://chatgpt.com/');
+    expect(resolveTab?.(browserTabId('fav1'))?.iconUrl).toBe('https://chatgpt.com/favicon.ico');
+
+    const nativePng = 'data:image/png;base64,iVBORw0KGgo=';
+    mock.emitState({
+      id: 'fav1',
+      instanceId: 'fav1-live',
+      url: 'https://chatgpt.com/',
+      title: 'ChatGPT',
+      favicon: nativePng,
+    });
+    expect(store.sessions.fav1.favicon).toBe(nativePng);
+    expect(resolveTab?.(browserTabId('fav1'))?.iconUrl).toBe(nativePng);
+
+    // Navigating to a different origin clears the previous native favicon.
+    await store.navigate('fav1', 'http://127.0.0.1:5173/dashboard');
+    expect(store.sessions.fav1.favicon).toBe('');
+    expect(resolveTab?.(browserTabId('fav1'))?.iconUrl).toBeUndefined();
+
+    // Native WebView2 favicon (data URI) works even for local HTTP pages.
+    mock.emitState({
+      id: 'fav1',
+      instanceId: 'fav1-live',
+      url: 'http://127.0.0.1:5173/dashboard',
+      title: 'AUTP-Bench',
+      favicon: nativePng,
+    });
+    expect(resolveTab?.(browserTabId('fav1'))?.iconUrl).toBe(nativePng);
+
+    // Returning to blank clears favicon.
+    await store.navigate('fav1', 'about:blank');
+    expect(store.sessions.fav1.favicon).toBe('');
+    expect(resolveTab?.(browserTabId('fav1'))?.iconUrl).toBeUndefined();
   });
 });

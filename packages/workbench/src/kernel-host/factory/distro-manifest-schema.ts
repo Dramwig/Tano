@@ -47,6 +47,10 @@ export type {
 
 export const DISTRO_MANIFEST_VERSION = 1 as const;
 
+export type DistroModuleExposure = 'marketplace' | 'builtin' | 'companion' | 'experimental';
+
+const MODULE_EXPOSURES = new Set<DistroModuleExposure>(['marketplace', 'builtin', 'companion', 'experimental']);
+
 export type DistroPlatform = 'desktop' | 'web' | 'mobile';
 
 export type DistroCapabilityRequirement =
@@ -71,6 +75,10 @@ export interface DistroModuleEntry {
   readonly origin?: ModuleOrigin;
   /** Execution domain; defaults to 'trusted'. */
   readonly domain?: ExecutionDomain;
+  /** Product visibility, independent of the execution domain. */
+  readonly exposure?: DistroModuleExposure;
+  /** Product host on whose settings page the module can be managed. */
+  readonly hostModule?: string;
   /** Explicit numeric load order; defaults to declaration index. */
   readonly order?: number;
   /** Omitted entries follow the original critical startup path. */
@@ -139,6 +147,16 @@ export function distroEntryDomain(entry: Pick<DistroModuleEntry, 'domain'>): Exe
   return entry.domain ?? 'trusted';
 }
 
+export function distroEntryExposure(
+  entry: Pick<DistroModuleEntry, 'domain' | 'exposure' | 'sandboxLoader'>,
+): DistroModuleExposure {
+  if (entry.exposure !== undefined) return entry.exposure;
+  return distroEntryDomain(entry) === 'sandboxed' &&
+    entry.sandboxLoader?.format === 'plugin-v2' && !entry.sandboxLoader.system
+    ? 'marketplace'
+    : 'builtin';
+}
+
 export function distroEntryEnabledByDefault(entry: Pick<DistroModuleEntry, 'enabledByDefault'>): boolean {
   return entry.enabledByDefault ?? true;
 }
@@ -203,6 +221,15 @@ export function validateDistroManifest(manifest: DistroManifest): DistroManifest
       throw new Error(`Invalid domain for module ${entry.id}: ${String(entry.domain)}`);
     }
     const effectiveDomain: ExecutionDomain = entry.domain ?? 'trusted';
+    if (entry.exposure !== undefined && !MODULE_EXPOSURES.has(entry.exposure)) {
+      throw new Error('Invalid exposure for module ' + entry.id + ': ' + String(entry.exposure));
+    }
+    if (
+      entry.hostModule !== undefined &&
+      (typeof entry.hostModule !== 'string' || !MODULE_ID_RE.test(entry.hostModule) || entry.hostModule === entry.id)
+    ) {
+      throw new Error('Invalid hostModule for module ' + entry.id + ': ' + String(entry.hostModule));
+    }
 
     if (entry.version !== undefined && (typeof entry.version !== 'string' || !entry.version.trim())) {
       throw new Error(`Invalid version for module ${entry.id}`);
@@ -320,6 +347,8 @@ export function validateDistroManifest(manifest: DistroManifest): DistroManifest
         ...(entry.version !== undefined && { version: entry.version }),
         ...(entry.origin !== undefined && { origin: entry.origin }),
         ...(entry.domain !== undefined && { domain: entry.domain }),
+        ...(entry.exposure !== undefined && { exposure: entry.exposure }),
+        ...(entry.hostModule !== undefined && { hostModule: entry.hostModule }),
         ...(entry.preview && { preview: Object.freeze({ ...entry.preview }) }),
         ...(entry.activation !== undefined && { activation: entry.activation }),
         ...(hints !== undefined && { activationHints: validateActivationHints(hints, entry.id) }),
@@ -334,6 +363,12 @@ export function validateDistroManifest(manifest: DistroManifest): DistroManifest
         ...(entry.sandboxLoader !== undefined && { sandboxLoader: entry.sandboxLoader }),
       }),
     );
+  }
+
+  for (const { id, hostModule } of normalizedModules) {
+    if (hostModule !== undefined && !seenModules.has(hostModule) && !shellIds.has(hostModule)) {
+      throw new Error('Unknown hostModule for module ' + id + ': ' + hostModule);
+    }
   }
 
   const graph = buildDependencyGraph(
@@ -496,6 +531,44 @@ export function listDistroSandboxModules(
       })
     : manifest.modules;
   return entries.filter((entry) => distroEntryDomain(entry) === 'sandboxed');
+}
+
+export function listDistroMarketplaceModules(
+  manifest?: DistroManifest,
+  env?: DistroResolutionEnv,
+): readonly DistroModuleEntry[] {
+  return listDistroSandboxModules(manifest, env).filter(
+    (entry) => distroEntryExposure(entry) === 'marketplace',
+  );
+}
+
+export function listDistroBuiltinSandboxModules(
+  manifest?: DistroManifest,
+  env?: DistroResolutionEnv,
+): readonly DistroModuleEntry[] {
+  return listDistroSandboxModules(manifest, env).filter(
+    (entry) => distroEntryExposure(entry) === 'builtin',
+  );
+}
+
+export function listDistroCompanionModules(
+  manifest?: DistroManifest,
+  hostModuleId?: string,
+  env?: DistroResolutionEnv,
+): readonly DistroModuleEntry[] {
+  return listDistroSandboxModules(manifest, env).filter(
+    (entry) => distroEntryExposure(entry) === 'companion' &&
+      (hostModuleId === undefined || entry.hostModule === hostModuleId),
+  );
+}
+
+export function listDistroExperimentalModules(
+  manifest?: DistroManifest,
+  env?: DistroResolutionEnv,
+): readonly DistroModuleEntry[] {
+  return listDistroSandboxModules(manifest, env).filter(
+    (entry) => distroEntryExposure(entry) === 'experimental',
+  );
 }
 
 /** Returns all factory trusted entries declared in the distribution manifest. */

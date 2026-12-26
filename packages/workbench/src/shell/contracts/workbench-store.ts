@@ -323,7 +323,7 @@ export interface BuildContextsStorePort {
   readonly active: OpenDocument | undefined;
   readonly activeId: string;
   readonly activities: readonly Activity[];
-  readonly fatal: string;
+  fatal: string;
   readonly busy: boolean;
 }
 

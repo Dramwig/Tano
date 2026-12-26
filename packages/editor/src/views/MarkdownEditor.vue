@@ -825,7 +825,9 @@ const changeBridge = $prose(
             if (link) {
               event.preventDefault();
               const wikiTarget = link.getAttribute('data-tano-wiki-target');
-              if (event.ctrlKey || event.metaKey) {
+              const openOnTap = props.readonly && props.openLinksOnTap &&
+                event.button === 0 && !event.altKey && !event.shiftKey;
+              if (event.ctrlKey || event.metaKey || openOnTap) {
                 linkPanel.closeLinkPanel();
                 if (wikiTarget !== null) emit('openWikiLink', wikiTarget);
                 else emit('openLink', link.getAttribute('href') ?? '');

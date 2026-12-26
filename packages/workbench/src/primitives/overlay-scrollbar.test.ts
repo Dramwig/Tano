@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createOverlayScrollbar, installOverlayScrollbars, type OverlayScrollbar } from './overlay-scrollbar';
+import { createOverlayScrollbar, deferOverlayScrollbarResizes, installOverlayScrollbars, type OverlayScrollbar } from './overlay-scrollbar';
 
 let host: HTMLElement;
 let viewport: HTMLElement;
@@ -128,6 +128,24 @@ it('shows only scrollable axes, marks the corner and resizes with content', () =
   box.scrollHeight = 200;
   resize();
   expect(track.style.display).toBe('none');
+});
+
+it('measures resized scrollbars once at the final size after a captured drag', () => {
+  const { layer, track } = mount();
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+  const resume = deferOverlayScrollbarResizes(document);
+  box.scrollHeight = 3000;
+  resize();
+  box.scrollHeight = 4000;
+  resize();
+  expect(layer.style.display).toBe('none');
+  expect(track.getAttribute('aria-valuemax')).toBe('1600');
+  resume();
+  expect(frames).toHaveLength(1);
+  frames[0]!(0);
+  expect(layer.style.display).toBe('');
+  expect(track.getAttribute('aria-valuemax')).toBe('3600');
 });
 
 it('follows scrolling in the fallback path and survives children being replaced', async () => {

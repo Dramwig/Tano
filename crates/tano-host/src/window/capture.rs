@@ -1,6 +1,6 @@
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::Serialize;
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{AppHandle, Manager, Webview};
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,7 +51,7 @@ pub fn window_list_descriptors(app: AppHandle) -> Result<Vec<WindowDescriptor>, 
 #[tauri::command]
 pub async fn window_capture_snapshot(
     app: AppHandle,
-    window: WebviewWindow,
+    webview: Webview,
     window_label: Option<String>,
 ) -> Result<WindowSnapshotPayload, String> {
     let target = match window_label
@@ -60,9 +60,9 @@ pub async fn window_capture_snapshot(
         .filter(|s| !s.is_empty())
     {
         Some(label) => app
-            .get_webview_window(label)
+            .get_webview(label)
             .ok_or_else(|| format!("未找到指定窗口「{label}」"))?,
-        None => window,
+        None => webview,
     };
     let resolved_label = target.label().to_owned();
 

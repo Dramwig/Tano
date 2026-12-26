@@ -50,7 +50,21 @@ export const VIEWPORT_CLASS = 'tano-scroll-viewport';
 export const LAYER_CLASS = 'tano-scrollbars';
 
 const controllers = new WeakMap<HTMLElement, OverlayScrollbar>();
+const deferredResizes = new WeakMap<Document, Set<() => void>>();
 let ids = 0;
+
+/** A captured resize can't interact with the thumbs. Measure each affected
+ * viewport once after the drag instead of forcing layout on every frame. */
+export function deferOverlayScrollbarResizes(document: Document) {
+  const pending = new Set<() => void>();
+  deferredResizes.set(document, pending);
+  return () => {
+    deferredResizes.delete(document);
+    if (pending.size) ownerWindow(document).requestAnimationFrame(() => {
+      for (const update of pending) update();
+    });
+  };
+}
 
 export function overlayScrollbarOf(element: HTMLElement) {
   return controllers.get(element);
@@ -292,7 +306,15 @@ export function createOverlayScrollbar(viewport: HTMLElement, initial: OverlaySc
   viewport.addEventListener('scrollend', onScrollEnd);
   window.addEventListener('blur', blur);
 
-  const resize = new window.ResizeObserver(() => measure());
+  function onResize() {
+    if (destroyed) return;
+    const pending = deferredResizes.get(document);
+    if (!pending || gesture) return measure();
+    // A stale layer could keep the old scroll range alive while shrinking.
+    layer.style.display = 'none';
+    pending.add(onResize);
+  }
+  const resize = new window.ResizeObserver(onResize);
   const observeChildren = () => {
     for (const child of viewport.children) if (child !== layer) resize.observe(child);
   };

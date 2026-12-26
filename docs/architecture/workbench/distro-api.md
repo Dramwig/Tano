@@ -1,5 +1,11 @@
 # 文档发行版和宿主公开接口变更
 
+## 发行版模块曝光
+
+发行版通过可选的 [DistroModuleEntry](../../../packages/workbench/src/kernel-host/factory/distro-manifest-schema.ts) 字段 exposure 和 hostModule 指定模块展示位置。marketplace 用于市场发现，builtin 用于内置组件，companion 用于宿主下的子适配器，experimental 用于实验区。hostModule 必须引用本发行版中的另一个模块或外壳。省略曝光字段时，非系统 Plugin V2 沙箱模块进入市场，其余模块归入内置组件。产品与开发覆盖层可调整这两个字段。
+
+distroEntryExposure 读取归一化曝光等级。市场、内置沙箱组件、伴随组件和实验模块各有 listDistro 查询，伴随组件支持按宿主过滤。曝光字段仅影响发现和展示。
+
 ## ADR 0005 组合预览与设备档案（开发中）
 
 底座保留实验性 0.x 契约。新增接口从 `@tano.page/workbench/distro/composition` 导入。套件、激活提示和可移植选择的纯数据类型也由 `@tano.page/protocol/distro` 提供。以下示例演示消费方如何在已有清单上增加套件。示例没有发布新发行版，也不影响同页或云端的当前默认值。

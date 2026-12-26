@@ -45,9 +45,12 @@ export function bindDirectoryRenderer(ctx: FactoryCapabilityContext, standalone:
   let generation = 0;
   let remove: (() => Promise<void>) | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let wakeWaiter: (() => void) | undefined;
   function reset() {
     ++generation;
     clearTimeout(timer);
+    wakeWaiter?.();
+    wakeWaiter = undefined;
     void remove?.();
     remove = undefined;
   }
@@ -59,12 +62,24 @@ export function bindDirectoryRenderer(ctx: FactoryCapabilityContext, standalone:
     try {
       let layout = standaloneLayout;
       if (layouts) {
-        const provider = ctx.optionalCapability<Provider>('collection.directory');
-        if (!provider) return;
+        const deadline = Date.now() + 1500;
+        let provider = ctx.optionalCapability<Provider>('collection.directory');
+        while (!provider && live() && Date.now() < deadline) {
+          await new Promise<void>(resolve => {
+            wakeWaiter = resolve;
+            timer = setTimeout(() => {
+              wakeWaiter = undefined;
+              resolve();
+            }, 25);
+          });
+          provider = ctx.optionalCapability<Provider>('collection.directory');
+        }
+        if (!live() || !provider) return;
+        const remaining = Math.max(100, deadline - Date.now());
         const data = await Promise.race([
           provider.describe(),
           new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error('Directory layout timed out')), 1500);
+            timer = setTimeout(() => reject(new Error('Directory layout timed out')), remaining);
           }),
         ]);
         if (!live() || !ctx.optionalCapability('collection.directory')) return;
@@ -76,7 +91,12 @@ export function bindDirectoryRenderer(ctx: FactoryCapabilityContext, standalone:
       });
     } catch (error) {
       if (live()) ctx.log('warn', 'Directory layout unavailable: ' + String(error));
-    } finally { if (live()) clearTimeout(timer); }
+    } finally {
+      if (live()) {
+        clearTimeout(timer);
+        wakeWaiter = undefined;
+      }
+    }
   }
   const stop = layouts?.observe('directory', refresh);
   if (!layouts) void refresh('standalone');

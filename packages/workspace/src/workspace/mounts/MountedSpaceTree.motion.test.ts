@@ -51,21 +51,26 @@ describe('MountedSpaceTree unified FileTree motion', () => {
 
     const workspaceRef = ref<Workspace | null>(space);
     const treeFiles = ref<FileEntry[]>(files);
-    const animateCalls: { el: HTMLElement; keyframes: Keyframe[] }[] = [];
+    const animateCalls: { el: HTMLElement; keyframes: Keyframe[]; delay: number }[] = [];
+    let ghostMeasurements = 0;
 
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (this: HTMLElement) {
       return [makeRect(0)] as unknown as DOMRectList;
     });
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.hasAttribute('data-motion-ghost')) {
+        ghostMeasurements++;
+        return makeRect(12);
+      }
       const rootUl = host?.querySelector<HTMLElement>('ul.file-tree');
       if (this === rootUl) return makeRect(0, 400);
       const rows = [...(rootUl?.querySelectorAll<HTMLElement>('.tree-row[data-entry-id], .tree-row[data-tree-motion-id]') ?? [])];
       const idx = rows.indexOf(this);
       return makeRect(idx >= 0 ? idx * 32 : 0, 32);
     });
-    HTMLElement.prototype.animate = vi.fn(function (this: HTMLElement, keyframes: Keyframe[] | PropertyIndexedKeyframes | null) {
-      if (Array.isArray(keyframes)) animateCalls.push({ el: this, keyframes });
+    HTMLElement.prototype.animate = vi.fn(function (this: HTMLElement, keyframes: Keyframe[] | PropertyIndexedKeyframes | null, options?: KeyframeAnimationOptions) {
+      if (Array.isArray(keyframes)) animateCalls.push({ el: this, keyframes, delay: options?.delay ?? 0 });
       return {
         cancel: vi.fn(),
         addEventListener: vi.fn(),
@@ -152,9 +157,14 @@ describe('MountedSpaceTree unified FileTree motion', () => {
     await nextTick();
     await nextTick();
     expect(rootA.getAttribute('aria-expanded')).toBe('false');
-    expect(animateCalls.some((c) => c.keyframes.some((k) => 'translate' in k))).toBe(true);
-    expect(animateCalls.some((c) => c.el === addRow && c.keyframes.some((k) => 'translate' in k))).toBe(true);
-    expect(animateCalls.some((c) => c.keyframes.some((k) => 'clipPath' in k))).toBe(true);
+    for (const row of [rootB, addRow]) {
+      expect(animateCalls.find(c => c.el === row && 'translate' in c.keyframes[0]!)?.delay).toBe(0);
+    }
+    const clips = animateCalls.filter(c => 'clipPath' in c.keyframes[0]!);
+    expect(clips.map(c => c.delay)).toEqual([0, 0]);
+    // Both children use the same measured origin, but retain their own positions.
+    expect(ghostMeasurements).toBe(1);
+    expect(clips.map(c => c.el.style.top).sort()).toEqual(['20px', '52px']);
 
     // Expand second mounted folder -> inner subfolder `build-from-zero` is immediately live & animated!
     animateCalls.length = 0;
@@ -170,6 +180,7 @@ describe('MountedSpaceTree unified FileTree motion', () => {
     await nextTick();
     await nextTick();
     expect(subFolder.getAttribute('aria-expanded')).toBe('false');
-    expect(animateCalls.some((c) => c.keyframes.some((k) => 'clipPath' in k))).toBe(true);
+    expect(animateCalls.find(c => 'clipPath' in c.keyframes[0]!)?.delay).toBe(0);
+    expect(ghostMeasurements).toBe(2);
   });
 });

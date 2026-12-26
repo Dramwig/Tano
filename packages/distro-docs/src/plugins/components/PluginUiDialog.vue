@@ -121,6 +121,7 @@ function handleKeydown(event: KeyboardEvent) {
             ref="inputRef"
             v-model="query"
             type="text"
+            data-view-search-input
             :placeholder="dialog.options.placeholder || t('输入关键词筛选…')"
             :aria-label="dialog.options.placeholder || dialog.options.title"
             autocomplete="off"

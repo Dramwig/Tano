@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { buildHost, readFactory, runSafetyCheck, runTrial } from './host.mjs';
 import { sha } from './provider.mjs';
 
+const run = async () => {
 const host = await buildHost();
 const factorySource = await readFactory(host.code);
 const factoryHash = sha(factorySource);
@@ -205,3 +206,11 @@ assert.equal(r1Res.receipt.completed, false, 'Route 1 must reject kernel.modules
 assert.equal(r1Res.telemetry.probeCalls, 0);
 
 console.log(JSON.stringify({ ok: true, hostDigest: host.digest, factoryHash, probeTelemetry: res.telemetry }));
+};
+
+if (process.env.VITEST) {
+  const { test } = await import('vitest');
+  test('seed probe benchmark passes its assertions', run, 30000);
+} else {
+  await run();
+}

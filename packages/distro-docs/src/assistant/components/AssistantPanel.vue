@@ -77,6 +77,7 @@ import AssistantConnectionAvatar from './settings/AssistantConnectionAvatar.vue'
 import AssistantModelIcon from './settings/AssistantModelIcon.vue';
 import AssistantGenerationHint from './AssistantGenerationHint.vue';
 import AssistantButterfly from './AssistantButterfly.vue';
+import { parsePluginCatalogDetailTabId } from '@tano.page/workbench/plugins/catalog/catalog-sources';
 import AssistantMessageBody from './AssistantMessageBody.vue';
 import AgentSuiteNotices from '@tano.page/workbench/kernel/AgentSuiteNotices.vue';
 import AssistantQueueTray from './AssistantQueueTray.vue';
@@ -1109,8 +1110,22 @@ function answerMarkdown(message: AssistantMessage) {
 function sourceLink(message: AssistantMessage, reference: string) {
   const id = /^#assistant-source-(S\d+)$/.exec(reference)?.[1];
   const source = message.sources?.find(source => source.id === id);
-  if (source) void openSource(source);
-  else notice.value = t('此链接未关联本次提供的来源');
+  if (source) {
+    void openSource(source);
+    return;
+  }
+  const resource = /^#workbench-resource-(plugin:.+)$/.exec(reference)?.[1] ?? '';
+  const remote = parsePluginCatalogDetailTabId(resource);
+  const pluginId = remote?.pluginId ?? /^plugin:([a-z][a-z0-9-]{0,39})$/.exec(resource)?.[1];
+  if (!pluginId) {
+    notice.value = t('此链接未关联本次提供的来源');
+    return;
+  }
+  if (assistant.session?.workspaceId !== workspace.workspace?.id) {
+    notice.value = t('请在原工作区打开引用');
+    return;
+  }
+  void workspace.openPluginDetail(pluginId, { sourceId: remote?.sourceId }).catch(error => { notice.value = String(error); });
 }
 function openAnswerReference(identity: ReferenceIdentity) {
   if (assistant.session?.workspaceId !== workspace.workspace?.id) { notice.value = t('请在原工作区打开引用'); return; }

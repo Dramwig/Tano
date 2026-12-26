@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { bundledObjectPlugins, type PluginManifest, type PluginPackage } from '@tano.page/protocol';
-import { listDistroPluginV2Modules, onDefaultDistroChanged } from '../../kernel-host/factory/distro-manifest-schema';
+import type { InstalledObjectPlugin } from '../../stores/ports/workspace-plugins-port';
+import { distroEntryExposure, findDistroSandboxModule, listDistroMarketplaceModules, onDefaultDistroChanged, type DistroManifest, type DistroResolutionEnv } from '../../kernel-host/factory/distro-manifest-schema';
 
 /** Catalog metadata is separate from the portable plugin manifest. */
 export interface PluginCatalogEntry {
@@ -27,9 +28,9 @@ export const bundledObjectPluginCatalog: readonly PluginCatalogEntry[] = Object.
   })),
 );
 
-function buildFactorySandboxedPluginCatalog(): PluginCatalogEntry[] {
-  return listDistroPluginV2Modules()
-    .filter((entry) => Boolean(entry.sandboxLoader?.pluginManifest))
+function buildFactorySandboxedPluginCatalog(manifest?: DistroManifest, env?: DistroResolutionEnv): PluginCatalogEntry[] {
+  return listDistroMarketplaceModules(manifest, env)
+    .filter((entry) => entry.sandboxLoader?.format === 'plugin-v2' && entry.sandboxLoader.pluginManifest)
     .map((entry): PluginCatalogEntry => ({
       manifest: entry.sandboxLoader!.pluginManifest!,
       category: entry.sandboxLoader!.category ?? { id: 'tools', label: '其他工具' },
@@ -42,6 +43,17 @@ function buildFactorySandboxedPluginCatalog(): PluginCatalogEntry[] {
         return loaded.pluginPackage;
       },
     }));
+}
+
+/** Factory support components have their own management surfaces. */
+export function isUserFacingInstalledPlugin(item: InstalledObjectPlugin, manifest?: DistroManifest): boolean {
+  if (!item.factory && !item.system && item.scope !== 'system') return true;
+  const entry = findDistroSandboxModule(item.manifest.id, manifest);
+  return entry !== undefined && distroEntryExposure(entry) === 'marketplace';
+}
+
+export function buildBundledPluginCatalog(manifest: DistroManifest, env?: DistroResolutionEnv): readonly PluginCatalogEntry[] {
+  return [...buildFactorySandboxedPluginCatalog(manifest, env), ...bundledObjectPluginCatalog];
 }
 
 const factorySandboxedCatalogMutable: PluginCatalogEntry[] = [];

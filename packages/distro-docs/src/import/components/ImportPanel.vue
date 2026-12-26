@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { workbenchShellKey } from '@tano.page/workbench/shell/workbench-context';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 import { vSurfaceMotion, closeSurfaceDialog } from '@tano.page/editor/surface-motion';
 import { t, uiLocale } from '@tano.page/workbench/i18n';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId } from 'vue';
 import { animate } from 'motion/mini';
 import { springEasing } from '@tano.page/editor/motion';
 import { ArrowDownToLine, ArrowLeft, ArrowUpFromLine, Check, CheckCircle2, ChevronRight, CircleAlert, FileText,
@@ -45,6 +46,7 @@ const props = defineProps<{ attachments?: AttachmentService; records: ImportReco
 const emit = defineEmits<{ close: []; completed: [record: ImportRecord] }>();
 const { window, document, overlays } = useWindowContext();
 const store = useWorkspaceStore();
+const shell = inject(workbenchShellKey, null);
 const importService = resolveWorkbenchImportService();
 const workspaceId = store.workspace!.id;
 const isUnifiedSpace = workspaceId === PERSONAL_SPACE_ID;
@@ -446,6 +448,11 @@ const issueText = (issue: ImportIssue) => `${issue.name}：${issue.message}`;
                   <ChevronRight :size="14" />
                 </button></div>
               </section>
+              <p v-if="shell?.openSettings" class="import-section">
+                <button type="button" class="import-secondary" @click="close(); shell.openSettings('modules.manage')">
+                  {{ t('管理导入来源') }}
+                </button>
+              </p>
               </template>
           </template>
         </div>

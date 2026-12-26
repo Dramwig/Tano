@@ -82,12 +82,13 @@ it('keeps Office formats consistent across explorer, folder rows and breadcrumbs
       const tree = [...root.querySelectorAll('.tree-row')].find(row => row.getAttribute('title') === path)!;
       const folder = [...root.querySelectorAll('.folder-view-entry')].find(row => row.getAttribute('data-path') === path)!;
       const crumb = [...root.querySelectorAll('.breadcrumb-current')].find(row => row.getAttribute('aria-label') === path)!;
-      for (const [row, size] of [[tree, '16'], [folder, '16'], [crumb, '14']] as const) {
+      for (const [row, size] of [[tree, '16'], [folder, '16']] as const) {
         const icon = row.querySelector('svg')!;
         expect(icon.getAttribute('data-file-icon')).toBe(id);
         expect(icon.getAttribute('width')).toBe(size);
         expect(icon.getAttribute('height')).toBe(size);
       }
+      expect(crumb.querySelector('svg')).toBeNull();
     };
     for (const [path, id] of formats) assertIcon(path, id);
     entries[0].path = entries[0].name = '更名.xlsx';
@@ -166,22 +167,21 @@ it('keeps icon sizes uniform within directory lists, breadcrumb bar, and breadcr
       expectIconBox(row.querySelector('.folder-view-name')!, 16);
     }
 
-    // WorkspaceBreadcrumb bar: workspace + Desktop + codex-learn (folder-home) + deep-dives + note.md are all 14px.
+    // WorkspaceBreadcrumb bar: text-only path items without file/folder icons.
     const triggers = [...root.querySelectorAll('.breadcrumb > .breadcrumb-trigger')];
     expect(triggers).toHaveLength(5);
     for (const trigger of triggers) {
-      expectIconBox(trigger, 14);
+      expect(trigger.querySelector('svg')).toBeNull();
     }
-    expect(triggers[2]!.querySelector('[data-file-icon="folder-home-open"]')).not.toBeNull();
 
-    // WorkspaceBreadcrumb dropdown menu: all items (folder-home dir, plain dir, markdown, image) are 16px.
+    // WorkspaceBreadcrumb dropdown menu: compact-action-menu items are all 14px.
     root.querySelector<HTMLButtonElement>('[aria-label="浏览目录：Desktop"]')!.click();
     await nextTick();
     await nextTick();
     const menuItems = [...document.body.querySelectorAll('.breadcrumb-menu-entry')];
     expect(menuItems).toHaveLength(4);
     for (const item of menuItems) {
-      expectIconBox(item, 16);
+      expectIconBox(item, 14);
     }
     const homeMenuItem = menuItems.find(item => item.getAttribute('data-path') === 'Desktop/codex-learn')!;
     expect(homeMenuItem.querySelector('[data-file-icon="folder-home-open"]')).not.toBeNull();

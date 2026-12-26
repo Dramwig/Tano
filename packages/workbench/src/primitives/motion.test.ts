@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { captureList, installInteractionMotion, springEasing } from './motion';
+import { captureList, FOLD_EXIT_DELAY, installInteractionMotion, springEasing } from './motion';
 
 type Call = { element: HTMLElement; frames: Keyframe[]; options: KeyframeAnimationOptions | number };
 let calls: Call[] = [];
@@ -76,6 +76,41 @@ it('samples springs that start at rest and land exactly on target', () => {
   const peak = Math.max(...Array.from({ length: 100 }, (_, index) => springEasing('bouncy')(index / 100)));
   expect(peak).toBeGreaterThan(1.08);
   expect(Math.max(...Array.from({ length: 100 }, (_, index) => springEasing('smooth')(index / 100)))).toBeLessThanOrEqual(1);
+});
+
+it('only ghosts visible fold rows and clears them on a quick reversal', () => {
+  document.body.innerHTML = `<div style="overflow-y:auto"><ul>
+    <li data-id="child">child</li><li data-id="deep">deep</li><li data-id="next">next</li>
+  </ul></div>`;
+  const root = document.querySelector('ul')!;
+  const scroll = root.parentElement!;
+  Object.defineProperties(scroll, { scrollHeight: { value: 600 }, clientHeight: { value: 120 } });
+  const rect = (top: number, height = 32) => ({ top, bottom: top + height, left: 0, width: 120, height } as DOMRect);
+  scroll.getBoundingClientRect = () => rect(0, 120);
+  root.getBoundingClientRect = () => rect(0, 600);
+  root.getClientRects = () => [root.getBoundingClientRect()] as unknown as DOMRectList;
+  const row = (id: string) => root.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
+  const child = row('child'), deep = row('deep'), next = row('next');
+  child.getBoundingClientRect = () => rect(0);
+  deep.getBoundingClientRect = () => rect(400);
+  next.getBoundingClientRect = () => rect(child.isConnected ? 432 : 0);
+  const capture = () => captureList(root, 'li[data-id]', el => el.dataset.id, { fold: true, strip: ['data-id'] });
+
+  const collapse = capture();
+  child.remove();
+  deep.remove();
+  collapse();
+  const ghosts = root.querySelectorAll('[data-motion-ghost]');
+  expect(ghosts).toHaveLength(1);
+  expect(ghosts[0]!.textContent).toBe('child');
+  expect(ghosts[0]!.hasAttribute('data-id')).toBe(false);
+  // Other folding lists retain their default timing, including an offscreen follower.
+  expect(calls.find(c => c.element === next)?.options).toMatchObject({ delay: FOLD_EXIT_DELAY });
+
+  const expand = capture();
+  root.prepend(child, deep);
+  expand();
+  expect(root.querySelector('[data-motion-ghost]')).toBeNull();
 });
 
 it('cancels interrupted FLIPs and skips fold delays and ghosts in slot mode', () => {

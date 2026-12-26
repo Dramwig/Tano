@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { getActivePinia } from 'pinia';
 import { Bot, CalendarDays, FilePlus2, GitFork, Puzzle } from 'lucide-vue-next';
 import { FILE_ICON_SIZES } from '../../../../file-icons/registry';
@@ -25,6 +25,13 @@ const pluginIconComponent = computed(() => contributions?.service('plugins')?.ic
 const workspaceIconComponent = computed(() => contributions?.get('regions', 'workspace-icon')?.component);
 const resourceIconComponent = computed(() => contributions?.get('regions', 'resource-icon')?.component);
 const targetPath = computed(() => props.tab?.path ?? props.path ?? '');
+const viewIconFailed = ref(false);
+watch(
+  () => props.tab?.view?.iconUrl,
+  () => {
+    viewIconFailed.value = false;
+  },
+);
 </script>
 
 <template>
@@ -48,7 +55,20 @@ const targetPath = computed(() => props.tab?.path ?? props.path ?? '');
     class="desktop-tab-icon"
   />
   <Puzzle v-else-if="tab?.pluginView" class="desktop-tab-icon" :size="size" :stroke-width="1.6" />
-  <component :is="tab.view.icon" v-else-if="tab?.view" class="desktop-tab-icon" :size="size" :stroke-width="1.6" />
+  <template v-else-if="tab?.view">
+    <img
+      v-if="tab.view.iconUrl && !viewIconFailed"
+      :key="tab.view.iconUrl"
+      :src="tab.view.iconUrl"
+      class="desktop-tab-icon desktop-tab-icon-image"
+      :style="{ width: `${size}px`, height: `${size}px` }"
+      alt=""
+      draggable="false"
+      referrerpolicy="no-referrer"
+      @error="viewIconFailed = true"
+    />
+    <component v-else :is="tab.view.icon" class="desktop-tab-icon" :size="size" :stroke-width="1.6" />
+  </template>
   <span
     v-else-if="!tab?.blank && icon"
     class="desktop-tab-icon desktop-tab-document-icon"

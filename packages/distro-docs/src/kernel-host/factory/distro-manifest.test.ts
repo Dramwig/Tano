@@ -251,7 +251,9 @@ describe('M4 distribution manifest & scoped least-privilege capabilities', () =>
     for (const omitted of tanoWorkbenchDistroManifest.modules) {
       const reduced: DistroManifest = {
         ...tanoWorkbenchDistroManifest,
-        modules: tanoWorkbenchDistroManifest.modules.filter((entry) => entry.id !== omitted.id),
+        modules: tanoWorkbenchDistroManifest.modules
+          .filter(entry => entry.id !== omitted.id)
+          .map(entry => entry.hostModule === omitted.id ? { ...entry, hostModule: undefined } : entry),
       };
       const { adapter, store, kernel, loader, onError } = await bootWithManifest(reduced);
       expect(onError).not.toHaveBeenCalled();

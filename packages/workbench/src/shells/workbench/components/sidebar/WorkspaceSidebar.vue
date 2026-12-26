@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { t } from '../../../../i18n/i18n';
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { MOTION_DURATION, spring } from '../../../../primitives/motion';
+import { canAnimate, MOTION_DURATION, spring } from '../../../../primitives/motion';
 import { vUiNode } from '../../../../ui-tree/vue';
 
 const props = defineProps<{
   open: boolean;
   compact: boolean;
+  resizing?: boolean;
   contentElement?: HTMLElement;
 }>();
 const emit = defineEmits<{ dismiss: [] }>();
@@ -45,44 +46,57 @@ watch(() => props.open && props.compact, async (modal, previous, cleanup) => {
     target?.focus({ preventScroll: true });
   }
 }, { immediate: true });
-let motion: Animation | undefined;
+let slide: { animation: Animation; distance: number } | undefined;
 
 function cancelMotion() {
-  motion?.cancel();
-  motion = undefined;
+  slide?.animation.cancel();
+  slide = undefined;
 }
 
-watch(() => props.open, async (_, __, cleanup) => {
-  const content = props.contentElement;
-  // Read the current visual position before cancelling an interrupted slide.
-  const left = content?.getBoundingClientRect().left;
-  cancelMotion();
-  let cancelled = false;
-  cleanup(() => { cancelled = true; });
-  await nextTick();
-  if (cancelled || !content || left === undefined || props.compact ||
-    typeof content.animate !== 'function' ||
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-  // Keep the right edge anchored while the left edge moves. Translating the
-  // whole column also moves right-aligned actions and the assistant launcher.
-  // A layout margin lets the flex width and centered document follow the edge.
-  const offset = left - content.getBoundingClientRect().left;
-  if (Math.abs(offset) < 1) return;
-  const animation = content.animate([
-    { marginLeft: `${offset}px` },
-    { marginLeft: '0px' },
-  ], { duration: MOTION_DURATION.snappy, easing: spring('smooth') });
-  motion = animation;
-  animation.onfinish = () => {
-    if (motion === animation) motion = undefined;
+function slideDrawer(element: Element, done: () => void) {
+  if (!canAnimate(element)) {
+    cancelMotion();
+    return done();
+  }
+  // Move the drawer in the flex row so the page shares its edge throughout
+  // the slide. Only the drawer's margin animates, never its live drag width.
+  const gap = parseFloat(getComputedStyle(element.parentElement!).columnGap) || 0;
+  const distance = element.getBoundingClientRect().width + gap;
+  let from = props.open ? -distance : 0;
+  if (slide) {
+    // Reopening may also restore a wider saved width. Preserve the visible
+    // part of the interrupted drawer, not its offset at the old width.
+    const margin = parseFloat(getComputedStyle(element).marginLeft) || 0;
+    from = props.open ? margin + slide.distance - distance : margin;
+    cancelMotion();
+  }
+  const to = props.open ? 0 : -distance;
+  if (Math.abs(from - to) < 1) return done();
+  const animation = element.animate(
+    [{ marginLeft: `${from}px` }, { marginLeft: `${to}px` }],
+    { duration: MOTION_DURATION.smooth, easing: spring('smooth') },
+  );
+  slide = { animation, distance };
+  animation.onfinish = animation.oncancel = () => {
+    if (slide?.animation === animation) slide = undefined;
+    done();
   };
-});
+}
+
 watch(() => props.compact, cancelMotion);
+// Only a new grab takes over the animation. A reversal within the same
+// gesture starts a slide from the current edge, even if released immediately.
+watch(() => props.resizing, dragging => { if (dragging) cancelMotion(); });
 onBeforeUnmount(cancelMotion);
 </script>
 
 <template>
-  <Transition name="sidebar">
+  <Transition
+    name="sidebar"
+    :css="compact"
+    :on-enter="compact ? undefined : slideDrawer"
+    :on-leave="compact ? undefined : slideDrawer"
+  >
     <aside
       ref="drawer"
       v-show="open"

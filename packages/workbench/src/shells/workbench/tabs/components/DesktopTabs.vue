@@ -38,6 +38,7 @@ import { workbenchPrefsKey, workbenchShellKey } from '../../../../shell/workbenc
 import { useDesktopTabLayout } from '../../../../composables/tabs/use-desktop-tab-layout';
 import { useDesktopTabDrag } from '../../../../composables/tabs/use-desktop-tab-drag';
 import { useDesktopTabMenu } from '../../../../composables/tabs/use-desktop-tab-menu';
+import { layoutPanes } from '../../layout/pane-layout';
 import LoadingSkeleton from '../../components/LoadingSkeleton.vue';
 import ButtonVisibilityGroup from '../../components/toolbar/ButtonVisibilityGroup.vue';
 import DesktopTabIcon from './DesktopTabIcon.vue';
@@ -95,6 +96,14 @@ const paneTabs = computed(() =>
       : store.tabs,
 );
 const paneTabIds = computed(() => paneTabs.value.map((tab) => tab.id));
+const mainWindowTabCount = computed(() => {
+  const mainLayout = store.windowLayouts?.main?.layout ?? store.layout;
+  return mainLayout
+    ? layoutPanes(mainLayout).reduce((sum, pane) => sum + pane.tabs.length, 0)
+    : store.tabs.length;
+});
+const isSoleMainBlankTab = (tab: DocumentTab | undefined) =>
+  Boolean(tab?.blank && windowContext.id === 'main' && mainWindowTabCount.value <= 1);
 const documentIcons = computed(() =>
   Object.fromEntries(
     paneTabs.value.map((tab) => [
@@ -476,6 +485,7 @@ async function onTabKeydown(event: KeyboardEvent) {
           />
         </button>
         <button
+          v-if="!isSoleMainBlankTab(doc)"
           class="desktop-tab-close"
           type="button"
           :aria-label="t('关闭 {0}', [tabLabel(doc)])"
@@ -614,7 +624,12 @@ async function onTabKeydown(event: KeyboardEvent) {
           </button>
           <div class="menu-divider" role="separator" />
         </template>
-        <button type="button" role="menuitem" @click="contextAction('close')">
+        <button
+          type="button"
+          role="menuitem"
+          :disabled="isSoleMainBlankTab(paneTabs.find((tab) => tab.id === contextMenu?.tabId))"
+          @click="contextAction('close')"
+        >
           <X :size="15" />{{ t('关闭标签页') }}
         </button>
         <button
@@ -659,7 +674,7 @@ async function onTabKeydown(event: KeyboardEvent) {
         <button
           type="button"
           role="menuitem"
-          :disabled="!paneTabs.length"
+          :disabled="!paneTabs.length || (paneTabs.length === 1 && isSoleMainBlankTab(paneTabs[0]))"
           @click="contextAction('close-all')"
         >
           <XCircle :size="15" />{{ t('关闭全部标签页') }}

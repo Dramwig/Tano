@@ -8,6 +8,11 @@ import {
   guardGlobalContextMenu,
   installGlobalContextMenuGuard,
 } from './context-menu-guard';
+import {
+  claimGlobalNativeShortcutGuard,
+  guardNativeBrowserShortcut,
+  installGlobalNativeShortcutGuard,
+} from './native-shortcut-guard';
 import type { AuxiliaryEntry, useAuxiliaryWindows } from './manager';
 
 export interface WindowEventBridgeDeps {
@@ -61,7 +66,14 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
     outsideContextMenu(event);
     guardGlobalContextMenu(event);
   };
+  const handleWindowKeydown = (event: KeyboardEvent) => {
+    keydown(event);
+    guardNativeBrowserShortcut(event, {
+      activePaneId: store.windowLayouts[activeWindow.value.id]?.activePaneId,
+    });
+  };
   let releaseMainContextGuard: (() => void) | undefined;
+  let releaseMainShortcutGuard: (() => void) | undefined;
 
   function bindAuxiliaryEvents(entry: AuxiliaryEntry) {
     const { context, kind } = entry;
@@ -73,13 +85,17 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
     if (kind !== 'tab') {
       const stopContextGuard =
         kind === 'devtools' ? undefined : installGlobalContextMenuGuard(context.window);
+      const stopShortcutGuard =
+        kind === 'devtools' ? undefined : installGlobalNativeShortcutGuard(context.window);
       return () => {
         stopContextGuard?.();
+        stopShortcutGuard?.();
         stopMotion();
         if (activeWindow.value === context) activeWindow.value = mainWindow;
       };
     }
     const releaseAuxContextGuard = claimGlobalContextMenuGuard(context.window);
+    const releaseAuxShortcutGuard = claimGlobalNativeShortcutGuard(context.window);
     const focus = () => {
       activeWindow.value = context;
       const paneId = store.windowLayouts[context.id]?.activePaneId;
@@ -91,7 +107,7 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
       ['keydown', routeConfiguredEditorShortcut as EventListener, true],
       ['keydown', handleWorkbenchShortcut as EventListener, true],
       ['keydown', handlePageSearchShortcut as EventListener, true],
-      ['keydown', keydown as EventListener, false],
+      ['keydown', handleWindowKeydown as EventListener, false],
       ['click', outsideClick as EventListener, false],
       ['contextmenu', handleWindowContextMenu as EventListener, false],
       ['scroll', dismissPageContextMenu, true],
@@ -111,6 +127,7 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
       for (const [name, handler, capture] of handlers)
         context.window.removeEventListener(name, handler, capture);
       releaseAuxContextGuard();
+      releaseAuxShortcutGuard();
       stopMotion();
       if (activeWindow.value === context) activeWindow.value = mainWindow;
     };
@@ -144,8 +161,9 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
 
   onMounted(() => {
     releaseMainContextGuard = claimGlobalContextMenuGuard(mainWindow.window);
+    releaseMainShortcutGuard = claimGlobalNativeShortcutGuard(mainWindow.window);
     window.addEventListener('keydown', handleWorkbenchShortcut, true);
-    window.addEventListener('keydown', keydown);
+    window.addEventListener('keydown', handleWindowKeydown);
     window.addEventListener('keydown', handlePageSearchShortcut, true);
     window.addEventListener('beforeunload', beforeUnload);
     window.addEventListener('click', outsideClick);
@@ -168,12 +186,14 @@ export function useWindowEventBridge(deps: WindowEventBridgeDeps) {
   onBeforeUnmount(() => {
     releaseMainContextGuard?.();
     releaseMainContextGuard = undefined;
+    releaseMainShortcutGuard?.();
+    releaseMainShortcutGuard = undefined;
     window.removeEventListener('focus', focusMain);
     window.removeEventListener('pointerdown', focusMain, true);
     for (const dispose of auxiliaryEventDisposers.values()) dispose();
     auxiliaryEventDisposers.clear();
     window.removeEventListener('keydown', handleWorkbenchShortcut, true);
-    window.removeEventListener('keydown', keydown);
+    window.removeEventListener('keydown', handleWindowKeydown);
     window.removeEventListener('keydown', handlePageSearchShortcut, true);
     window.removeEventListener('beforeunload', beforeUnload);
     window.removeEventListener('click', outsideClick);

@@ -12,7 +12,7 @@ use std::{
 };
 #[cfg(feature = "agent-harness")]
 use tauri::ipc::Channel;
-use tauri::{State, WebviewWindow};
+use tauri::State;
 use tokio::sync::watch;
 
 static CONNECTION_LOCK: Mutex<()> = Mutex::new(());
@@ -978,7 +978,6 @@ pub async fn assistant_request(
     webview: tauri::Webview,
     invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
-    window: WebviewWindow,
     state: State<'_, AssistantState>,
     connection_id: String,
     request_id: String,
@@ -993,7 +992,7 @@ pub async fn assistant_request(
         let mut validation = config.config.clone();
         validation.protocol = Protocol::ChatCompletions;
         let body = request_body(&validation, request)?;
-        let owner = format!("{}:{request_id}", window.label());
+        let owner = format!("{}:{request_id}", webview.label());
         let cancelled = state
             .requests
             .lock()
@@ -1061,7 +1060,7 @@ pub async fn assistant_request(
         .copied();
     let mut profile = api::Profile::for_request(&config.config, &request, cached);
     let client = http_client(Duration::from_secs(180))?;
-    let owner = format!("{}:{request_id}", window.label());
+    let owner = format!("{}:{request_id}", webview.label());
     let mut cancelled = state
         .requests
         .lock()
@@ -1131,12 +1130,12 @@ pub async fn assistant_request(
 #[tauri::command]
 #[cfg(feature = "agent-harness")]
 pub fn assistant_cancel(
-    window: WebviewWindow,
+    webview: tauri::Webview,
     state: State<AssistantState>,
     request_id: String,
 ) -> Result<(), String> {
     valid_id(&request_id)?;
-    let owner = format!("{}:{request_id}", window.label());
+    let owner = format!("{}:{request_id}", webview.label());
     state
         .requests
         .lock()

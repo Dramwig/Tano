@@ -1,4 +1,4 @@
-import { captureThemes, inspectPlugin, reloadBuiltin, toggleBuiltin } from '../../fixtures/factory-plugin.mjs';
+import { captureThemes, factoryPluginTestUrl, inspectPlugin, reloadBuiltin, toggleBuiltin } from '../../fixtures/factory-plugin.mjs';
 import { test, expect } from '@playwright/test';
 
 test.use({ locale: 'zh-CN' });
@@ -12,7 +12,7 @@ import { createPlugin } from '../../../scripts/plugin/plugin-create.mjs';
 import { preparePluginRelease, buildPluginCatalog } from '../../../scripts/plugin/plugin-catalog.mjs';
 import { acceptTaskInsights, openPluginImport, selectWorkspaceSidebarTab } from '../../fixtures/task-insights-acceptance.mjs';
 
-const origin = process.env.TANO_PLUGIN_TEST_URL ?? 'http://127.0.0.1:43845';
+const origin = new URL(factoryPluginTestUrl).origin;
 const moduleUrl = `/@fs/${resolve('packages/workbench/src/plugins').replaceAll('\\', '/')}`;
 
 async function openPluginCenter(page) {
@@ -89,7 +89,7 @@ test('runs a built-in React chart through pagination, pointer and keyboard filte
   test.setTimeout(90000);
   await page.setViewportSize({ width: 1280, height: 1000 });
   const errors = []; page.on('pageerror', error => errors.push(String(error)));
-  await page.goto(origin);
+  await page.goto(factoryPluginTestUrl);
   await page.waitForFunction(() => document.querySelector('#app[data-v-app], #app > [data-v-app]')?.__vue_app__?.config.globalProperties.$pinia?._s.get('workspace')?.workspace);
   await acceptTaskInsights(page, expect, 'artifacts/plugins/task-insights/filtered.png', true);
   expect(errors).toEqual([]);
@@ -306,7 +306,7 @@ test('discovers reviewed releases, installs exact bytes without implicit trust, 
   const directory = await mkdtemp(resolve('artifacts/plugin-catalog-'));
   try {
     const pkg = version => ({ packageVersion: 1, manifest: { manifestVersion: 2, apiVersion: 1, id: 'community-test', name: '社区示例', version,
-      description: '通过发布目录安装', objectTypes: [], relationTypes: [], permissions: version === '2.0.0' ? ['storage'] : [], commands: [], views: [{ id: 'main', label: '版本内容' }] },
+      description: '通过发布目录安装', objectTypes: [], relationTypes: [], permissions: version === '2.0.0' ? ['storage'] : [], commands: [], views: [{ id: 'main', label: '版本内容', location: 'tab' }] },
       source: `await tano.views.render('main', { type: 'text', text: '社区代码 ${version} 正在运行' });` });
     const releases = [];
     for (const version of ['1.0.0', '2.0.0']) {
@@ -327,43 +327,54 @@ test('discovers reviewed releases, installs exact bytes without implicit trust, 
       return route.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
         body: path === '/index.json' ? indexContent : await readFile(resolve(output, path.slice(1)), 'utf8') });
     });
-    await page.goto(origin);
+    await page.goto(factoryPluginTestUrl);
     await page.evaluate(async url => { const fixture = await import(url); window.catalogFixture = await fixture.mountCatalog('https://catalog.example.com/index.json'); }, `/@fs/${resolve('tests/fixtures/plugin-catalog-browser.ts').replaceAll('\\', '/')}`);
     const center = page.locator('#catalog-fixture');
+    const details = center.locator('.plugin-detail-page');
     const openCommunity = async () => {
       await center.getByRole('button', { name: '插件', exact: true }).click();
-      await center.getByRole('combobox', { name: '插件来源' }).selectOption('community');
+      await center.getByRole('combobox', { name: '插件来源' }).selectOption('official');
+      await center.getByRole('button', { name: '查看社区示例详情', exact: true }).click();
     };
     await openCommunity();
-    await center.getByRole('button', { name: '查看社区插件 社区示例' }).click();
-    await expect(center.getByText('示例发布者', { exact: true })).toBeVisible();
-    await center.getByRole('combobox', { name: '目录插件版本' }).selectOption(releases[0].integrity);
-    await center.getByRole('button', { name: '安装所选版本' }).click();
-    await expect(center.getByRole('dialog').getByRole('status')).toContainText('请在“已安装”详情中核对并授权');
-    expect(await page.evaluate(() => window.catalogFixture.store.installedPlugins[0].authorized)).toBe(false);
-    await closePluginDetails(page);
-    await center.getByRole('button', { name: /^已安装/ }).click();
-    await center.getByRole('button', { name: '查看社区示例详情' }).click();
-    await page.locator('.plugin-detail-page').getByRole('button', { name: '权限', exact: true }).click();
-  await page.getByRole('button', { name: '授权此版本运行', exact: true }).click();
-    await closePluginDetails(page);
+    await expect(details.getByText('示例发布者', { exact: true })).toBeVisible();
+    await details.getByRole('combobox', { name: '目录插件版本' }).selectOption(releases[0].integrity);
+    await details.getByRole('button', { name: '安装所选版本' }).click();
+    const approve = page.getByRole('button', { name: '批准', exact: true });
+    await expect(approve).toBeVisible();
+    expect(await page.evaluate(() => window.catalogFixture.store.installedPlugins.find(item => item.manifest.id === 'community-test')?.authorized)).toBe(false);
+    await approve.click();
+    await expect.poll(() => page.evaluate(() => window.catalogFixture.store.installedPlugins.find(item => item.manifest.id === 'community-test')?.authorized)).toBe(true);
+    await page.evaluate(() => window.catalogFixture.store.openPluginView('community-test', 'main'));
     await expect(center.getByText('社区代码 1.0.0 正在运行', { exact: true })).toBeVisible();
+    await page.evaluate(() => window.catalogFixture.store.openPluginsTab());
     await openCommunity();
-    await center.getByRole('button', { name: '查看社区插件 社区示例' }).click();
-    await expect(center.getByText('新增权限：保存插件本机状态')).toBeVisible();
+    await expect(details.getByRole('button', { name: '升级到所选版本' })).toBeEnabled();
+    await expect(details.getByText('新增运行权限：保存插件本机状态')).toBeVisible();
+    await details.getByRole('button', { name: '权限', exact: true }).click();
+    await expect(details.getByRole('button', { name: '撤销此设备授权' })).toBeHidden();
+    await expect(details.getByRole('button', { name: '授权此版本运行' })).toBeHidden();
+    await details.getByRole('button', { name: '详细信息', exact: true }).click();
     await page.screenshot({ path: 'artifacts/plugin-catalog-preview.png' });
     releases[1].status = 'withdrawn'; releases[1].reason = '等待修复';
     indexContent = JSON.stringify(catalog);
-    await center.getByRole('button', { name: '安装所选版本' }).click();
-    await expect(center.getByRole('alert')).toContainText('已撤回或变化');
+    await details.getByRole('button', { name: '升级到所选版本' }).click();
+    await expect(details.getByRole('alert').filter({ hasText: '已撤回或变化' })).toBeVisible();
     expect(requests.filter(path => path.includes(releases[1].integrity))).toHaveLength(0);
-    expect(await page.evaluate(() => window.catalogFixture.store.installedPlugins[0].manifest.version)).toBe('1.0.0');
+    expect(await page.evaluate(() => window.catalogFixture.store.installedPlugins.find(item => item.manifest.id === 'community-test')?.manifest.version)).toBe('1.0.0');
     await closePluginDetails(page);
-    await center.getByRole('button', { name: '刷新目录' }).click();
-    await center.getByRole('button', { name: '查看社区插件 社区示例' }).click();
-    await center.getByRole('combobox', { name: '目录插件版本' }).selectOption(releases[1].integrity);
-    await expect(center.getByText(/此版本已撤回：等待修复/)).toBeVisible();
-    await expect(center.getByRole('button', { name: '安装所选版本' })).toBeDisabled();
+    await center.getByRole('button', { name: '插件', exact: true }).click();
+    await center.getByRole('button', { name: '目录源', exact: true }).click();
+    const sources = center.getByRole('dialog', { name: '目录源' });
+    const urlsBeforeRefresh = requests.length;
+    await sources.getByRole('button', { name: '刷新目录' }).click();
+    await expect.poll(() => requests.length).toBeGreaterThan(urlsBeforeRefresh);
+    await expect(sources.getByText('2 个版本', { exact: true })).toBeVisible();
+    await sources.getByRole('button', { name: '关闭插件窗口' }).click();
+    await openCommunity();
+    await details.getByRole('combobox', { name: '目录插件版本' }).selectOption(releases[1].integrity);
+    await expect(details.getByText(/此版本已撤回：等待修复/)).toBeVisible();
+    await expect(details.getByRole('button', { name: '已撤回', exact: true })).toBeDisabled();
     await page.evaluate(() => window.catalogFixture.dispose());
   } finally {
     if (!resolve(directory).startsWith(resolve('artifacts/plugin-catalog-'))) throw new Error('Unsafe test cleanup');

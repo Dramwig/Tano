@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { KernelInspection } from '@tano.page/kernel';
-import { distroEntryDomain, distroEntryEnabledByDefault, type DistroManifest } from './distro-manifest-schema';
+import { distroEntryDomain, distroEntryEnabledByDefault, distroEntryExposure, type DistroManifest, type DistroModuleExposure } from './distro-manifest-schema';
 import type { DistroModuleProvenance, DistroProvenance } from './distro-overlay';
 import type { FactoryModuleInactiveReason, ListedFactoryModule } from './modules';
 import type { CompositionSession } from '../../composition/session';
@@ -12,6 +12,8 @@ export interface DescribedDistroModule {
   readonly name?: string;
   readonly groupId?: string;
   readonly domain: 'trusted' | 'sandboxed';
+  readonly exposure: DistroModuleExposure;
+  readonly hostModule?: string;
   readonly origin: string;
   readonly enabledByDefault: boolean;
   readonly requires: readonly string[];
@@ -95,6 +97,8 @@ export function describeWorkbenchDistro(input: {
       ...(entry.name !== undefined ? { name: entry.name } : {}),
       ...(entry.groupId !== undefined ? { groupId: entry.groupId } : {}),
       domain: distroEntryDomain(entry),
+      exposure: distroEntryExposure(entry),
+      ...(entry.hostModule !== undefined && { hostModule: entry.hostModule }),
       origin: entry.origin ?? 'factory',
       enabledByDefault: distroEntryEnabledByDefault(entry),
       requires: Object.freeze(reqNames),
@@ -132,7 +136,7 @@ export function describeWorkbenchDistro(input: {
     }];
     if (choice.preference !== undefined) sources.push({ kind: 'manual', enabled: choice.preference });
     modules.push(Object.freeze({
-      id: choice.id, domain: 'sandboxed', origin: 'user', enabledByDefault: false,
+      id: choice.id, domain: 'sandboxed', exposure: 'builtin', origin: 'user', enabledByDefault: false,
       sources, requires: [], provides: [], state: 'installed',
       recoveryHint: '在种子工作台核对实际运行状态和授权',
     }));

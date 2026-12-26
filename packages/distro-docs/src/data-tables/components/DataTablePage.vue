@@ -359,6 +359,7 @@ const {
               <label v-if="!embedded" class="data-search"
                 ><Search :size="14" /><input
                   v-model="query"
+                  data-view-search-input
                   :aria-label="t('搜索记录')"
                   :placeholder="t('搜索记录')" /></label
               ><button :class="{ active: settings }" @click="settings = !settings">

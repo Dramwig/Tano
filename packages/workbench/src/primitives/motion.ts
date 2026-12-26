@@ -285,15 +285,25 @@ export function installInteractionMotion(root: Document = document): () => void 
 /* ------------------------------------------------------------------------ */
 
 type Snapshot = { rect: DOMRect; ghost?: HTMLElement };
+type GhostExitOptions = {
+  scale?: number;
+  y?: number;
+  strip?: string[];
+  cover?: { edge: Edge; delay: number; kind?: SpringKind };
+};
 
-/** Detached, inert clone of a departing element pinned over its old place. */
-function placeGhost(source: HTMLElement | undefined, rect: DOMRect, host: HTMLElement, strip: string[] = []) {
+/** Ghost a departing element above its old place, then fade/shrink it away. */
+export function ghostExit(source: HTMLElement | undefined, rect: DOMRect, host: HTMLElement, options: GhostExitOptions = {}) {
   if (!source || !host.isConnected || !rect.width || !rect.height) return;
-  const ghost = source.cloneNode(true) as HTMLElement;
+  playGhostExit(source.cloneNode(true) as HTMLElement, rect, host, options);
+}
+
+/** Takes ownership of a detached clone. Absolute siblings share the host's origin. */
+function playGhostExit(ghost: HTMLElement, rect: DOMRect, host: HTMLElement, options: GhostExitOptions, origin?: DOMRect) {
   ghost.removeAttribute('id');
   for (const node of ghost.querySelectorAll('[id]')) node.removeAttribute('id');
   // Identity attributes must not make a ghost look like a live row to queries.
-  for (const name of strip) {
+  for (const name of options.strip ?? []) {
     ghost.removeAttribute(name);
     for (const node of ghost.querySelectorAll(`[${name}]`)) node.removeAttribute(name);
   }
@@ -305,17 +315,10 @@ function placeGhost(source: HTMLElement | undefined, rect: DOMRect, host: HTMLEl
     margin: '0', pointerEvents: 'none', zIndex: '1', boxSizing: 'border-box', translate: 'none', transform: 'none',
   });
   host.append(ghost);
-  const placed = ghost.getBoundingClientRect();
+  const placed = origin ?? ghost.getBoundingClientRect();
   ghost.style.left = `${rect.left - placed.left}px`;
   ghost.style.top = `${rect.top - placed.top}px`;
-  return ghost;
-}
 
-/** Ghost a departing element above its old place, then fade/shrink it away.
- * The ghost is a detached, inert clone; the real node is already gone. */
-export function ghostExit(source: HTMLElement | undefined, rect: DOMRect, host: HTMLElement, options: { scale?: number; y?: number; strip?: string[]; cover?: { edge: Edge; delay: number; kind?: SpringKind } } = {}) {
-  const ghost = placeGhost(source, rect, host, options.strip);
-  if (!ghost) return;
   const animation = ghost.animate([
     { opacity: 1, scale: '1', translate: '0 0', filter: 'blur(0px)' },
     { opacity: 0, scale: String(options.scale ?? 0.96), translate: `0 ${options.y ?? -2}px`, filter: 'blur(1.5px)' },
@@ -324,6 +327,7 @@ export function ghostExit(source: HTMLElement | undefined, rect: DOMRect, host: 
   const remove = () => ghost.remove();
   animation.onfinish = remove;
   animation.oncancel = remove;
+  return placed;
 }
 
 /* Accordion folding -------------------------------------------------------- */
@@ -331,8 +335,8 @@ export function ghostExit(source: HTMLElement | undefined, rect: DOMRect, host: 
  * (a folder's children) must never sit under the rows moving past it. Each
  * row of the run is clipped to everything above the top edge of the first
  * surviving row below it; that row FLIPs with the same spring, duration and
- * delay, so the clip edge rides exactly on it. On collapse the followers wait
- * FOLD_EXIT_DELAY so the children's own fade-out reads first. */
+ * delay, so the clip edge rides exactly on it. The default delay gives the
+ * fade a head start. Interactive trees move and fade simultaneously. */
 export const FOLD_EXIT_DELAY = 130;
 /** Viewport-y of a moving edge at the start and end of the move. */
 export type Edge = { from: number; to: number };
@@ -554,7 +558,10 @@ function scrollContainer(element: HTMLElement): HTMLElement | undefined {
 /** Snapshot keyed children before a render; call the returned `play()` after
  * the DOM has updated. Unchanged keys move with FLIP, new keys rise in and
  * removed keys leave through a ghost. Read-only between calls. */
-export function captureList(root: HTMLElement | null | undefined, selector: string, key: (element: HTMLElement) => string | undefined, options: { enter?: boolean; exit?: boolean; maxEnter?: number; strip?: string[]; fold?: boolean; slot?: boolean; kind?: SpringKind } = {}) {
+export function captureList(root: HTMLElement | null | undefined, selector: string, key: (element: HTMLElement) => string | undefined, options: {
+  enter?: boolean; exit?: boolean; maxEnter?: number; strip?: string[];
+  fold?: boolean; foldExitDelay?: number; slot?: boolean; kind?: SpringKind;
+} = {}) {
   if (!root || !canAnimate(root) || !root.getClientRects().length) return () => {};
   const slotMode = !!options.slot;
   const allowExit = options.exit !== false && !slotMode;
@@ -563,13 +570,15 @@ export function captureList(root: HTMLElement | null | undefined, selector: stri
   const scrollLeft = scroller?.scrollLeft ?? 0;
   const scrollTop = scroller?.scrollTop ?? 0;
   const before = new Map<string, Snapshot>();
-  const view = root.getBoundingClientRect();
+  // A non-virtual tree can be many screens tall. Only clone rows near the
+  // visible scrollport, but keep every rect for the moving clip edges.
+  const view = (allowFold && scroller ? scroller : root).getBoundingClientRect();
   for (const element of root.querySelectorAll<HTMLElement>(selector)) {
     if (element.closest('[data-motion-ghost]')) continue;
     const id = key(element);
     if (!id) continue;
     const rect = element.getBoundingClientRect();
-    if (!rect.height || rect.bottom < view.top - 80 || rect.top > view.bottom + 80) {
+    if (!rect.width || !rect.height || rect.bottom < view.top - 80 || rect.top > view.bottom + 80) {
       before.set(id, { rect });
       continue;
     }
@@ -579,6 +588,11 @@ export function captureList(root: HTMLElement | null | undefined, selector: stri
   for (const snapshot of before.values()) if (snapshot.ghost) snapshot.ghost = snapshot.ghost.cloneNode(true) as HTMLElement;
   return () => {
     if (!root.isConnected) return;
+    // A new fold or drag slot replaces the old clip edges. Retire the
+    // previous exits before measuring so reopened rows never appear twice.
+    if (allowFold || slotMode) {
+      for (const ghost of root.querySelectorAll(':scope > [data-motion-ghost]')) ghost.remove();
+    }
     const seen = new Set<string>();
     let entering = 0;
     const host = root;
@@ -608,9 +622,8 @@ export function captureList(root: HTMLElement | null | undefined, selector: stri
       const from = id ? before.get(id)?.rect : undefined, to = id ? after.get(id) : undefined;
       return from && to ? { from: from[side] - (side === 'top' || side === 'bottom' ? scrollDy : 0), to: to[side] } : undefined;
     };
-    const leavingAny = [...before.keys()].some(id => !seen.has(id));
-    // Collapse: hold the followers while the leaving rows start fading.
-    const delay = allowFold && allowExit && leavingAny ? FOLD_EXIT_DELAY : 0;
+    const exitDelay = allowFold && allowExit ? options.foldExitDelay ?? FOLD_EXIT_DELAY : 0;
+    const delay = exitDelay > 0 && [...before.keys()].some(id => !seen.has(id)) ? exitDelay : 0;
     // Critically damped `smooth` prevents overshoot collisions when collapsing tall folders.
     const flipKind: SpringKind = options.kind ?? (slotMode || allowFold ? 'smooth' : 'snappy');
     let below: string | undefined;
@@ -654,12 +667,18 @@ export function captureList(root: HTMLElement | null | undefined, selector: stri
     }
     if (!allowExit) return;
     below = undefined;
+    // Measure once per fold, after the render. Re-reading after every append
+    // would force a synchronous layout for each departing row.
+    let origin: DOMRect | undefined;
     const old = [...before];
     for (let index = old.length - 1; index >= 0; index--) {
       const [id, snapshot] = old[index];
       if (seen.has(id)) { below = id; continue; }
+      if (!snapshot.ghost) continue;
       const edge = allowFold ? edgeOf(below, 'top') : undefined;
-      ghostExit(snapshot.ghost, snapshot.rect, host, { strip: options.strip, cover: edge && { edge, delay, kind: flipKind } });
+      origin = playGhostExit(snapshot.ghost, snapshot.rect, host, {
+        strip: options.strip, cover: edge && { edge, delay, kind: flipKind },
+      }, allowFold ? origin : undefined);
     }
   };
 }

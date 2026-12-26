@@ -144,7 +144,7 @@ export function useWorkbenchModals(deps: WorkbenchModalsDeps) {
   // Workspace search
   const { hits: searchHits, busy: searching, error: searchError } = useWorkspaceSearch({
     query: input,
-    enabled: () => modal.value === 'search',
+    enabled: () => modal.value === 'search' || modal.value === 'newTab',
     workspace,
     search: (query, signal) => store.search(query, signal),
   });
@@ -201,7 +201,7 @@ export function useWorkbenchModals(deps: WorkbenchModalsDeps) {
     return modal.value ? titles[modal.value] : '';
   });
 
-  function showModal(kind: Exclude<typeof modal.value, ''>, target?: FileEntry) {
+  function showModal(kind: Exclude<typeof modal.value, ''>, target?: FileEntry, initialQuery?: string) {
     if (store.busy || (workspace.value?.readOnly && ['delete', 'saveAs'].includes(kind))) return;
     menu.value = false;
     workspaceMenu.value = false;
@@ -227,7 +227,7 @@ export function useWorkbenchModals(deps: WorkbenchModalsDeps) {
     input.value =
       kind === 'saveAs'
         ? (active.value?.path.replace(/\.(md|markdown)$/i, '-副本.md') ?? '')
-        : '';
+        : (initialQuery ?? '');
     modal.value = kind;
     void nextTick(() => {
       inputEl.value?.focus();

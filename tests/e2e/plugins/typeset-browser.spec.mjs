@@ -2,10 +2,10 @@
 import { expect, test } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { factoryPluginTestUrl as origin, toggleBuiltin } from '../../fixtures/factory-plugin.mjs';
 
 test.use({ locale: 'zh-CN', viewport: { width: 1440, height: 940 } });
 
-const origin = process.env.TANO_PLUGIN_TEST_URL ?? 'http://127.0.0.1:43845';
 const artifactDir = resolve('artifacts/plugins/typeset');
 
 async function waitForWorkbenchReady(page) {
@@ -50,24 +50,7 @@ test('typeset browser acceptance: opt-in enable, format + single-step Ctrl+Z und
   await waitForWorkbenchReady(page);
   expect(typesetFetchedAtBoot).toBe(false);
 
-  // 1. Open Marketplace -> 内置插件 and enable typeset (defaults to disabled)
-  await page.evaluate(() => {
-    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
-    store.openPluginsTab({ section: 'plugins' });
-  });
-  const builtinSection = page.locator('[aria-label="内置插件"]');
-  await expect(builtinSection).toBeVisible();
-  const typesetToggle = builtinSection.locator('[data-autp-id="market-builtin-toggle-typeset"]');
-  await expect(typesetToggle).toBeVisible();
-  await expect(typesetToggle).toHaveAttribute('aria-checked', 'false');
-
-  await typesetToggle.click();
-  // Approve kernel trust dialog if shown
-  const trustApprove = page.getByRole('button', { name: /授权|允许|批准|继续启用/ });
-  if (await trustApprove.isVisible({ timeout: 1500 }).catch(() => false)) {
-    await trustApprove.click();
-  }
-  await expect(typesetToggle).toHaveAttribute('aria-checked', 'true');
+  await toggleBuiltin(page, expect, 'typeset', true);
 
   // 2. Create & open a messy Chinese Markdown document in source mode for deterministic Ctrl+Z verification
   const originalContent = '# 标题1\n中文English,太棒了!!\n\n\n结尾测试';
@@ -216,22 +199,19 @@ test('typeset browser acceptance: opt-in enable, format + single-step Ctrl+Z und
   expect(autpSummary.assistantToolCount).toBe(2);
 
   // 5. Unload (disable) & reload typeset: commands/views removed, documents intact, clean reload
-  await page.evaluate(() => {
-    const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
-    store.openPluginsTab({ section: 'plugins' });
-  });
-  await expect(typesetToggle).toBeVisible();
-  await typesetToggle.click();
-  await expect(typesetToggle).toHaveAttribute('aria-checked', 'false');
+  await toggleBuiltin(page, expect, 'typeset', false);
 
   // Verify runtime removed and document content intact
-  const afterUnload = await page.evaluate(({ dId, cId }) => {
+  const afterUnload = await page.evaluate(async ({ dId, cId }) => {
     const store = document.querySelector('#app[data-v-app], #app > [data-v-app]').__vue_app__.config.globalProperties.$pinia._s.get('workspace');
-    const runtime = store.pluginRuntime.find((r) => r.id === 'typeset');
+    const readContent = async id => {
+      await store.openFileInNewTab(store.workspace.files.find(file => file.id === id));
+      return store.documents.find(document => document.id === id)?.content;
+    };
     return {
-      runtimePresent: Boolean(runtime),
-      demoContent: store.documents.find((d) => d.id === dId)?.content ?? '',
-      conflictContent: store.documents.find((d) => d.id === cId)?.content ?? '',
+      runtimePresent: store.pluginRuntime.some(runtime => runtime.id === 'typeset'),
+      demoContent: await readContent(dId),
+      conflictContent: await readContent(cId),
     };
   }, { dId: docId, cId: conflictId });
   expect(afterUnload.runtimePresent).toBe(false);
@@ -239,10 +219,6 @@ test('typeset browser acceptance: opt-in enable, format + single-step Ctrl+Z und
   expect(afterUnload.conflictContent).toBe('外部同时修改的内容，绝不能丢失！\n');
 
   // Re-enable (reload) typeset cleanly
-  await typesetToggle.click();
-  if (await trustApprove.isVisible({ timeout: 1000 }).catch(() => false)) {
-    await trustApprove.click();
-  }
-  await expect(typesetToggle).toHaveAttribute('aria-checked', 'true');
+  await toggleBuiltin(page, expect, 'typeset', true);
   expect(pageErrors).toEqual([]);
 });

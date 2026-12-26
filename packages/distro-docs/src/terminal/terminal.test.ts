@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { decodeBase64Bytes, extractShellLabel, normalizeTerminalTitle, stripAnsi } from './ansi';
 import { useTerminalStore } from './store';
+import { buildTerminalTheme, contrastRatio } from './theme';
 import { terminalContribution } from './distro/contribution';
 import {
   isTerminalTab,
@@ -145,7 +146,7 @@ describe('terminal helpers and store', () => {
     expect(created?.resources?.[0]?.scheme).toBe('terminal');
     expect(created?.views?.[0]?.multiInstance).toBe(true);
     expect(created?.views?.[0]?.lifetime).toBe('open');
-    expect(created?.views?.[0]?.topbar?.hidden).toBe(true);
+    expect(created?.views?.[0]?.topbar).toBeUndefined();
     expect(created?.commands?.some((c) => c.id === 'terminal.new' && c.placement === 'new-tab')).toBe(true);
     expect(
       created?.agentTools?.map((tool) => ('name' in tool ? tool.name : tool.id)),
@@ -173,4 +174,68 @@ it('rejects queued output and exit events from a closed session with a reused ID
   mock.emitOutput('reused', 'current');
   expect(store.readOutput('reused')).toBe('current');
   await store.disposeAll();
+});
+
+describe('terminal theme palette', () => {
+  const ansiKeys = [
+    'black',
+    'red',
+    'green',
+    'yellow',
+    'blue',
+    'magenta',
+    'cyan',
+    'white',
+    'brightBlack',
+    'brightRed',
+    'brightGreen',
+    'brightYellow',
+    'brightBlue',
+    'brightMagenta',
+    'brightCyan',
+    'brightWhite',
+  ] as const;
+
+  it('provides a complete high-contrast ANSI palette and visible cursor on light backgrounds', () => {
+    const theme = buildTerminalTheme({
+      mode: 'light',
+      background: '#ffffff',
+      foreground: '#1f2328',
+    });
+
+    expect(theme.cursor).toBe('#1f2328');
+    expect(theme.cursorAccent).toBe('#ffffff');
+
+    for (const key of ansiKeys) {
+      const color = theme[key];
+      expect(color, `missing light ANSI color ${key}`).toBeTruthy();
+      const ratio = contrastRatio(color!, theme.background!);
+      expect(ratio, `low contrast for light ANSI ${key} (${color})`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('provides a complete readable ANSI palette on dark backgrounds', () => {
+    const theme = buildTerminalTheme({
+      mode: 'dark',
+      background: '#1f1f1e',
+      foreground: '#d8d7d4',
+    });
+
+    expect(theme.cursor).toBe('#d8d7d4');
+    expect(theme.cursorAccent).toBe('#1f1f1e');
+
+    for (const key of ansiKeys) {
+      const color = theme[key];
+      expect(color, `missing dark ANSI color ${key}`).toBeTruthy();
+      if (key === 'black') continue;
+      const ratio = contrastRatio(color!, theme.background!);
+      expect(ratio, `low contrast for dark ANSI ${key} (${color})`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('infers dark palette from background luminance even when mode is omitted', () => {
+    const theme = buildTerminalTheme({ background: '#18181b' });
+    expect(theme.foreground).toBe('#d8d7d4');
+    expect(contrastRatio(theme.brightWhite!, theme.background!)).toBeGreaterThanOrEqual(4.5);
+  });
 });

@@ -269,6 +269,7 @@ export function createWorkspaceLifecycle(deps: WorkspaceLifecycleDeps) {
             tabsLayout.ensureTabNavigation(id);
           }
           if (accountActive) activeId.value = accountActive;
+          tabsLayout.ensureMainWindowHasTab({ autoFocus: false });
           tabsLayout.touchNavigation();
         }
         await Promise.all([

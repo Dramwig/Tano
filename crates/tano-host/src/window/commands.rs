@@ -13,43 +13,45 @@ pub(crate) fn runtime_platform() -> serde_json::Value {
 #[cfg(desktop)]
 #[tauri::command]
 pub(crate) fn open_devtools(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     window_label: String,
 ) -> Result<(), String> {
-    operation_window(window, &window_label)?.open_devtools();
+    operation_webview(webview, &window_label)?.open_devtools();
     Ok(())
 }
 
-fn operation_window(
-    window: tauri::WebviewWindow,
+fn operation_webview(
+    webview: tauri::Webview,
     label: &str,
-) -> Result<tauri::WebviewWindow, String> {
+) -> Result<tauri::Webview, String> {
     // Independent file windows can operate on themselves. Only the main bridge
     // may address a shared auxiliary window.
-    if label == window.label() {
-        return Ok(window);
+    if label == webview.label() {
+        return Ok(webview);
     }
-    if window.label() != "main" || !label.starts_with("aux-") {
+    if webview.label() != "main" || !label.starts_with("aux-") {
         return Err("Invalid operation window".into());
     }
-    window
+    webview
         .app_handle()
-        .get_webview_window(label)
+        .get_webview(label)
         .ok_or_else(|| "Window is closed".into())
 }
 
 #[tauri::command]
 pub(crate) async fn tab_drag_release(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     window_label: String,
     preview: Option<serde_json::Value>,
     drag_id: Option<String>,
 ) -> Result<serde_json::Value, String> {
-    let window = operation_window(window, &window_label)?;
+    let target = operation_webview(webview, &window_label)?;
     #[cfg(windows)]
     {
-        let source = window.hwnd().map_err(|e| e.to_string())?.0 as usize;
-        let scale = window.scale_factor().map_err(|e| e.to_string())?;
+        let host_window = target.window();
+        let source = host_window.hwnd().map_err(|e| e.to_string())?.0 as usize;
+        let scale = host_window.scale_factor().map_err(|e| e.to_string())?;
+        let window = target;
         tauri::async_runtime::spawn_blocking(move || {
             use windows_sys::Win32::Foundation::POINT;
             use windows_sys::Win32::UI::Input::KeyboardAndMouse::{

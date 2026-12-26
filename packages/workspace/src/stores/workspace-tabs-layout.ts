@@ -1,4 +1,5 @@
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
+import { parsePluginCatalogDetailTabId } from '@tano.page/workbench/plugins/catalog/catalog-sources';
 import {
   dataTableName,
   FileRegistry,
@@ -43,6 +44,7 @@ export interface WorkspaceTabsLayoutDeps {
   isPluginPreviewTab: (tabId: string) => boolean;
   findPluginCatalogManifest: (tabId: string) => InstalledObjectPlugin['manifest'] | undefined;
   pluginCatalogDetailTabIds: () => string[];
+  isCatalogSourceEnabled?: (sourceId: string) => boolean;
   activePluginSidebar: Ref<string>;
   workspaceLoading: Ref<{
     files: boolean;
@@ -91,6 +93,7 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     isPluginPreviewTab: checkPluginPreviewTab,
     findPluginCatalogManifest,
     pluginCatalogDetailTabIds,
+    isCatalogSourceEnabled,
     activePluginSidebar,
     workspaceLoading,
     restoringDocuments,
@@ -161,10 +164,86 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     !!contributions.resolveTabView({ tabId: id });
 
   let activationRevision = 0;
+  const recentOpened = ref<Record<string, number>>({});
+  const pendingBlankFocusId = ref('');
+
+  function recentOpenedStorageKey(workspaceId: string) {
+    return `tano.recentOpened.${workspaceId}`;
+  }
+
+  function loadRecentOpened(workspaceId: string | undefined) {
+    if (!workspaceId || typeof localStorage === 'undefined') {
+      recentOpened.value = {};
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(recentOpenedStorageKey(workspaceId));
+      if (!raw) {
+        recentOpened.value = {};
+        return;
+      }
+      const parsed = JSON.parse(raw) as unknown;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        recentOpened.value = {};
+        return;
+      }
+      const cleaned: Record<string, number> = {};
+      for (const [key, value] of Object.entries(parsed)) {
+        if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+          cleaned[key] = value;
+        }
+      }
+      recentOpened.value = cleaned;
+    } catch {
+      recentOpened.value = {};
+    }
+  }
+
+  function persistRecentOpened(workspaceId: string, map: Record<string, number>) {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(recentOpenedStorageKey(workspaceId), JSON.stringify(map));
+    } catch {
+      // Ignore storage quota / privacy mode errors.
+    }
+  }
+
+  function recordRecentOpened(tabId: string) {
+    const wsId = workspace.value?.id;
+    if (!wsId || !tabId) return;
+    const target = tabTarget(tabId);
+    let fileId = '';
+    if (isTableTab(target)) {
+      fileId = tableFileId(target);
+    } else if (!isUtilityTab(target)) {
+      fileId = target;
+    }
+    if (!fileId) return;
+    const next: Record<string, number> = { ...recentOpened.value, [fileId]: Date.now() };
+    const entries = Object.entries(next);
+    if (entries.length > 50) {
+      entries.sort((a, b) => b[1] - a[1]);
+      recentOpened.value = Object.fromEntries(entries.slice(0, 50));
+    } else {
+      recentOpened.value = next;
+    }
+    persistRecentOpened(wsId, recentOpened.value);
+  }
+
+  watch(
+    () => workspace.value?.id,
+    (wsId) => {
+      loadRecentOpened(wsId);
+      pendingBlankFocusId.value = '';
+    },
+    { immediate: true, flush: 'sync' },
+  );
+
   watch(
     activeId,
-    () => {
+    (id) => {
       activationRevision++;
+      if (id) recordRecentOpened(id);
     },
     { flush: 'sync' },
   );
@@ -378,11 +457,13 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
   function moveTabToWindow(id: string, targetId: string, drop: PaneDrop) {
     if (targetId !== 'main' && tabDetachBlockedMessage(id)) return;
     applyWindowLayouts(moveWindowTab(windowLayouts.value, id, targetId, drop), id);
+    if (targetId !== 'main') ensureMainWindowHasTab({ focus: false });
   }
 
   function moveTabToAuxiliaryWindow(id: string, windowId: string) {
     if (tabDetachBlockedMessage(id)) return;
     applyWindowLayouts(moveTabToNewWindow(windowLayouts.value, id, windowId), id);
+    ensureMainWindowHasTab({ focus: false });
   }
 
   async function closeAuxiliaryWindow(id: string) {
@@ -458,7 +539,12 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     }
     tabIds.value = tabIds.value.filter((id) => !removed.has(tabTarget(id)));
     if (removed.has(tabTarget(activeId.value))) activeId.value = tabIds.value[0] ?? '';
+    ensureMainWindowHasTab();
   });
+  const isEnabledRemoteCatalogTab = (id: string) => {
+    const remote = parsePluginCatalogDetailTabId(id);
+    return Boolean(remote && isCatalogSourceEnabled?.(remote.sourceId));
+  };
   watch(pluginViews, (definitions) => {
     if (workspaceLoading.value.plugins) return;
     const keys = new Set([
@@ -466,13 +552,20 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
       ...installedPlugins.value.map((item) => `plugin:${item.manifest.id}`),
       ...pluginCatalogDetailTabIds(),
     ]);
-    const remaining = tabIds.value.filter((id) => !id.startsWith('plugin:') || keys.has(id));
+    const remaining = tabIds.value.filter(
+      (id) => !id.startsWith('plugin:') || keys.has(id) || isEnabledRemoteCatalogTab(id),
+    );
     if (remaining.length !== tabIds.value.length) {
       for (const id of tabIds.value) if (!remaining.includes(id)) removeTabNavigation(id);
       tabIds.value = remaining;
     }
-    if (activeId.value.startsWith('plugin:') && !keys.has(activeId.value))
+    if (
+      activeId.value.startsWith('plugin:') &&
+      !keys.has(activeId.value) &&
+      !isEnabledRemoteCatalogTab(activeId.value)
+    )
       activeId.value = tabIds.value[0] ?? '';
+    ensureMainWindowHasTab();
     if (!definitions.some((view) => view.location === 'sidebar' && view.key === activePluginSidebar.value))
       activePluginSidebar.value = '';
   });
@@ -620,14 +713,52 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     tabIds.value = reordered;
   }
 
-  function createBlankTab() {
+  function mainWindowTabIds() {
+    return layoutPanes(windowLayouts.value.main.layout).flatMap((pane) => pane.tabs);
+  }
+
+  function isSoleMainBlankTab(id: string) {
+    if (!id.startsWith('blank:')) return false;
+    const mainTabs = mainWindowTabIds();
+    return mainTabs.length === 1 && mainTabs[0] === id;
+  }
+
+  function createBlankTabInternal(autoFocus: boolean) {
     if (!workspace.value) return;
     const id = `blank:${crypto.randomUUID()}`;
+    if (autoFocus) pendingBlankFocusId.value = id;
     tabIds.value.push(id);
     activeId.value = id;
     ensureTabNavigation(id, id);
     touchNavigation();
     return id;
+  }
+
+  function ensureMainWindowHasTab(options?: { focus?: boolean; autoFocus?: boolean }) {
+    if (!workspace.value) return;
+    if (mainWindowTabIds().length > 0) return;
+    const focus = options?.focus ?? true;
+    const previousActiveId = activeId.value;
+    const previousActivePaneId = activePaneId.value;
+    const mainPaneId = windowLayouts.value.main.activePaneId;
+    if (activePaneId.value !== mainPaneId) activePaneId.value = mainPaneId;
+    const id = createBlankTabInternal(options?.autoFocus ?? focus);
+    if (!focus && id && previousActiveId && tabIds.value.includes(previousActiveId)) {
+      activePaneId.value = previousActivePaneId;
+      activeId.value = previousActiveId;
+    }
+    return id;
+  }
+
+  function consumeBlankTabFocus(tabId?: string) {
+    if (!pendingBlankFocusId.value) return false;
+    if (tabId && pendingBlankFocusId.value !== tabId) return false;
+    pendingBlankFocusId.value = '';
+    return true;
+  }
+
+  function createBlankTab() {
+    return createBlankTabInternal(true);
   }
 
   function openCalendarTab() {
@@ -708,6 +839,11 @@ export function createWorkspaceTabsLayout(deps: WorkspaceTabsLayoutDeps) {
     activateTab,
     moveDocument,
     placeTab,
+    mainWindowTabIds,
+    isSoleMainBlankTab,
+    ensureMainWindowHasTab,
+    recentOpened,
+    consumeBlankTabFocus,
     createBlankTab,
     openCalendarTab,
     openViewTab,

@@ -458,9 +458,17 @@ fn validate(session: &WorkspaceSession) -> Result<(), String> {
                 && !plugin_tab(id)
                 && !generic_resource_tab(id)
                 // Folder tabs refer to stable file IDs; only the workspace root
-                // uses a special key. Never accept arbitrary directory paths.
+                // and unified-space mount roots use special keys. Never accept arbitrary directory paths.
                 && !id.strip_prefix("directory:").is_some_and(|file_id| {
-                    file_id == "/" || storage::is_short_id(file_id)
+                    file_id == "/"
+                        || storage::is_short_id(file_id)
+                        || file_id.strip_prefix("mount:").is_some_and(|mount_id| {
+                            !mount_id.is_empty()
+                                && mount_id.len() <= 128
+                                && mount_id.bytes().all(|byte| {
+                                    byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'
+                                })
+                        })
                 })
                 && !id.strip_prefix("workspace-view:").is_some_and(|view_id| {
                     !view_id.is_empty()
@@ -926,15 +934,15 @@ mod tests {
         let mut saved = session();
         saved
             .tabs
-            .extend(["directory:/".into(), "directory:a12345".into()]);
+            .extend(["directory:/".into(), "directory:a12345".into(), "directory:mount:ws-1".into()]);
         saved.layout = Some(serde_json::json!({
             "kind": "split", "id": "split", "axis": "horizontal", "ratio": 0.6,
             "first": { "kind": "pane", "id": "left", "tabs": ["file-id", "blank:test"], "activeId": "file-id" },
-            "second": { "kind": "pane", "id": "right", "tabs": ["directory:/", "directory:a12345"], "activeId": "directory:a12345" }
+            "second": { "kind": "pane", "id": "right", "tabs": ["directory:/", "directory:a12345", "directory:mount:ws-1"], "activeId": "directory:a12345" }
         }));
         // Both the workspace root and ordinary folders are navigation tabs,
         // never fake documents. A later snapshot must update the same journal.
-        for active in ["directory:a12345", "directory:/"] {
+        for active in ["directory:a12345", "directory:/", "directory:mount:ws-1"] {
             saved.active_id = active.into();
             saved.layout.as_mut().unwrap()["second"]["activeId"] = active.into();
             saved.documents[0].draft.as_mut().unwrap().content.push('!');
@@ -962,6 +970,8 @@ mod tests {
         let original = fs::read(&record).unwrap();
         for invalid in [
             "directory:",
+            "directory:mount:",
+            "directory:mount:../outside",
             "directory:../outside",
             "directory:/folder",
             "directory:C:/folder",

@@ -107,6 +107,7 @@ onBeforeUnmount(() => {
           ref="searchInput"
           v-model="query"
           type="search"
+          data-view-search-input
           :aria-label="t('搜索已归档事项')"
           :placeholder="t('搜索已归档的事件或任务…')"
         />

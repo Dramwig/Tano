@@ -694,7 +694,6 @@ defineExpose({ graphHost, snapshot });
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  border-top-left-radius: var(--workspace-pane-surface-radius, 0px);
   background: transparent;
   contain: layout style paint;
   isolation: isolate;

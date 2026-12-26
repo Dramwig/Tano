@@ -13,9 +13,17 @@ vi.mock('@tano.page/workbench/protocol-registry', () => ({
   useWorkbenchStore: () => workbenchMock,
 }));
 
-vi.mock('@tano.page/workbench/platform/native-bridge', () => ({
+import type { NativePopupMenuItem } from '@tano.page/workbench/platform/native-bridge';
+
+const nativeBridgeMock = vi.hoisted(() => ({
   openExternalUrl: vi.fn(async () => {}),
+  isNativeRuntime: vi.fn(() => false),
+  nativePopupMenu: vi.fn<(items: NativePopupMenuItem[], at?: { x: number; y: number }) => Promise<boolean>>(
+    async () => true,
+  ),
 }));
+
+vi.mock('@tano.page/workbench/platform/native-bridge', () => nativeBridgeMock);
 
 import BrowserTabView from './BrowserTabView.vue';
 import { useBrowserStore } from '../store';
@@ -68,6 +76,11 @@ describe('BrowserTabView blank page and address bar search', () => {
   beforeEach(() => {
     localStorage.clear();
     workbenchMock.openResourceTab.mockClear();
+    nativeBridgeMock.openExternalUrl.mockClear();
+    nativeBridgeMock.isNativeRuntime.mockReset();
+    nativeBridgeMock.isNativeRuntime.mockReturnValue(false);
+    nativeBridgeMock.nativePopupMenu.mockReset();
+    nativeBridgeMock.nativePopupMenu.mockResolvedValue(true);
     originalResizeObserver = globalThis.ResizeObserver;
     globalThis.ResizeObserver = class {
       observe() {}
@@ -383,5 +396,63 @@ describe('BrowserTabView blank page and address bar search', () => {
     expect(backend.open).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'shortcuts-test', url: 'https://github.com/' }),
     );
+  });
+
+  it('uses native popup menus in desktop runtime without hiding the webview', async () => {
+    nativeBridgeMock.isNativeRuntime.mockReturnValue(true);
+    const { store, backend, root } = mountView('native-menu-test', 'https://example.com/');
+    await flushUi();
+
+    expect(backend.open).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'native-menu-test', visible: true }),
+    );
+    (backend.setBounds as ReturnType<typeof vi.fn>).mockClear();
+
+    const moreButton = root.querySelector<HTMLButtonElement>('[data-autp-id="browser-more"]')!;
+    moreButton.getBoundingClientRect = () =>
+      ({
+        left: 760,
+        top: 8,
+        right: 788,
+        bottom: 36,
+        width: 28,
+        height: 28,
+        x: 760,
+        y: 8,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    moreButton.click();
+    await flushUi();
+
+    expect(nativeBridgeMock.nativePopupMenu).toHaveBeenCalledTimes(1);
+    const [items, at] = nativeBridgeMock.nativePopupMenu.mock.calls[0]!;
+    expect(at).toEqual({ x: 760, y: 40 });
+    expect(document.body.querySelector('[data-autp-id="browser-more-menu"]')).toBeNull();
+    expect(root.textContent).not.toContain('弹窗打开时已暂时隐藏网页视图');
+    expect(backend.setBounds).not.toHaveBeenCalledWith('native-menu-test', expect.anything(), false);
+
+    const zoomSubmenu = items.find((item) => item.kind === 'submenu' && item.id === 'browser-more-zoom');
+    if (zoomSubmenu?.kind === 'submenu') {
+      const zoomIn = zoomSubmenu.items.find((item) => item.kind === 'item' && item.id === 'browser-zoom-in');
+      if (zoomIn?.kind === 'item') zoomIn.action?.();
+    }
+    await flushUi();
+    expect(backend.setZoom).toHaveBeenCalledWith('native-menu-test', 1.1);
+
+    const engineSubmenu = items.find((item) => item.kind === 'submenu' && item.id === 'browser-more-engine');
+    if (engineSubmenu?.kind === 'submenu') {
+      const googleItem = engineSubmenu.items.find(
+        (item) => item.kind === 'check' && item.id === 'browser-more-engine-google',
+      );
+      if (googleItem?.kind === 'check') googleItem.action?.();
+    }
+    await flushUi();
+    expect(store.searchEngineId).toBe('google');
+
+    const printItem = items.find((item) => item.kind === 'item' && item.id === 'browser-more-print');
+    if (printItem?.kind === 'item') printItem.action?.();
+    await flushUi();
+    expect(backend.print).toHaveBeenCalledWith('native-menu-test');
   });
 });

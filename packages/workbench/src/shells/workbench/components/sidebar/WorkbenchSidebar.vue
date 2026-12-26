@@ -20,9 +20,12 @@ import {
 import ButtonVisibilityGroup from '../toolbar/ButtonVisibilityGroup.vue';
 import ShortcutHint from '../../../../primitives/ShortcutHint.vue';
 import SidebarNavigation from './SidebarNavigation.vue';
+import SidebarResizeHandle from './SidebarResizeHandle.vue';
 import WorkspaceSidebar from './WorkspaceSidebar.vue';
 import WorkspaceViewSwitcher from './WorkspaceViewSwitcher.vue';
 import { vUiNode } from '../../../../ui-tree/vue';
+import { useWindowContext } from '../../windows/context';
+import { handleWindowDragDblClick, handleWindowDragMouseDown } from '../../windows/window-drag';
 
 const props = defineProps<{
   appMenuOpen: boolean;
@@ -43,6 +46,7 @@ if (!shell || !prefs || !documents || !treeMenus || !modals) {
 }
 
 const contributions = useWorkbenchContributions();
+const windowContext = useWindowContext();
 
 const {
   native,
@@ -86,16 +90,7 @@ const {
   documentationBaseUrl,
 } = toRefs(shell);
 
-const {
-  shortcuts,
-  shortcutHint,
-  sidebarWidth,
-  defaultSidebarWidth,
-  SIDEBAR_MIN_WIDTH,
-  sidebarWidthLimit,
-  startSidebarResize,
-  resizeSidebarWithKeyboard,
-} = toRefs(prefs);
+const { shortcuts, shortcutHint } = toRefs(prefs);
 
 const { menu } = toRefs(documents);
 
@@ -134,6 +129,16 @@ const sidebarHeader = ref<HTMLElement | null>(null);
 const sidebarHeaderActions = ref<InstanceType<typeof ButtonVisibilityGroup> | null>(null);
 let stopEntrance: (() => void) | undefined;
 onBeforeUnmount(() => stopEntrance?.());
+
+function onSidebarHeaderMouseDown(event: MouseEvent) {
+  if (!native.value || mobile) return;
+  handleWindowDragMouseDown(event, windowContext.native);
+}
+
+function onSidebarHeaderDblClick(event: MouseEvent) {
+  if (!native.value || mobile) return;
+  handleWindowDragDblClick(event, windowContext.native);
+}
 
 function onSidebarHeaderContextMenu(event: MouseEvent) {
   if (event.defaultPrevented) return;
@@ -231,6 +236,7 @@ function selectUnifiedView(id: string) {
     v-if="!isAuxiliaryWindow"
     :open="sidebar"
     :compact="compactPanes"
+    :resizing="prefs.resizingSidebar"
     :content-element="mainColumn"
     @dismiss="sidebar = false"
   >
@@ -238,6 +244,9 @@ function selectUnifiedView(id: string) {
       ref="sidebarHeader"
       v-ui-node="{ id: 'sidebar:header', parent: 'sidebar', kind: 'section', label: t('顶部快捷栏'), defaultAction: false }"
       class="sidebar-header"
+      :data-window-drag="native && !mobile ? '' : undefined"
+      @mousedown="onSidebarHeaderMouseDown"
+      @dblclick="onSidebarHeaderDblClick"
       @contextmenu="onSidebarHeaderContextMenu"
       @keydown="onSidebarHeaderKeydown"
     >
@@ -508,25 +517,45 @@ function selectUnifiedView(id: string) {
       v-ui-node="{ id: 'sidebar:footer', parent: 'sidebar', kind: 'section', label: t('侧栏底部栏'), ariaFallback: { lazy: true }, defaultAction: false }"
       class="sidebar-bottom"
     >
-      <component
-        :is="contributions.get('regions', 'workspace-picker-menu')?.component"
-        v-if="contributions.get('regions', 'workspace-picker-menu')"
-      />
-      <component
-        :is="extensions.regions['sidebar-footer']"
-        v-if="extensions.regions['sidebar-footer']"
-        :actions="extensionActions"
-      />
-      <component
-        :is="extensions.regions['local-menu-login']"
-        v-if="extensions.regions['local-menu-login']"
-        :actions="extensionActions"
-      />
-      <component
-        :is="contributions.get('regions', 'sidebar-update-button')?.component"
-        v-if="contributions.get('regions', 'sidebar-update-button')"
-      >
+      <div class="sidebar-bottom-primary">
+        <component
+          :is="extensions.regions['sidebar-footer']"
+          v-if="extensions.regions['sidebar-footer']"
+          :actions="extensionActions"
+        />
+        <component
+          :is="extensions.regions['local-menu-login']"
+          v-if="extensions.regions['local-menu-login']"
+          :actions="extensionActions"
+        />
+      </div>
+      <div class="sidebar-bottom-actions">
+        <component
+          :is="contributions.get('regions', 'workspace-picker-menu')?.component"
+          v-if="contributions.get('regions', 'workspace-picker-menu')"
+        />
+        <component
+          :is="contributions.get('regions', 'sidebar-update-button')?.component"
+          v-if="contributions.get('regions', 'sidebar-update-button')"
+        >
+          <HelpLauncher
+            :context="helpContext"
+            :availability="helpAvailability"
+            :available="sidebar && !isAuxiliaryWindow"
+            :blocked="helpBlocked"
+            :scope="`${navigationContext}:${workspace?.id ?? 'home'}:${activeId}`"
+            :documentation-base-url="documentationBaseUrl"
+            :native="native"
+            @open="
+              workspaceMenu = false;
+              menu = false;
+            "
+            @settings="openSettings"
+            @documentation="openExternalUrl($event).catch(store.report)"
+          />
+        </component>
         <HelpLauncher
+          v-else
           :context="helpContext"
           :availability="helpAvailability"
           :available="sidebar && !isAuxiliaryWindow"
@@ -541,41 +570,9 @@ function selectUnifiedView(id: string) {
           @settings="openSettings"
           @documentation="openExternalUrl($event).catch(store.report)"
         />
-      </component>
-      <HelpLauncher
-        v-else
-        :context="helpContext"
-        :availability="helpAvailability"
-        :available="sidebar && !isAuxiliaryWindow"
-        :blocked="helpBlocked"
-        :scope="`${navigationContext}:${workspace?.id ?? 'home'}:${activeId}`"
-        :documentation-base-url="documentationBaseUrl"
-        :native="native"
-        @open="
-          workspaceMenu = false;
-          menu = false;
-        "
-        @settings="openSettings"
-        @documentation="openExternalUrl($event).catch(store.report)"
-      />
+      </div>
     </div>
 
-    <div
-      v-if="!compactPanes && !switchingWorkspace"
-      class="sidebar-resize-handle"
-      role="separator"
-      :aria-label="t('调整侧栏宽度')"
-      :data-tooltip="t('拖动调宽，向左拖到底收起')"
-      :data-tooltip-shortcut="shortcuts.toggleSidebar"
-      data-tooltip-anchor="pointer"
-      data-tooltip-delay="700"
-      aria-orientation="vertical"
-      :aria-valuenow="sidebarWidth ?? defaultSidebarWidth()"
-      :aria-valuemin="SIDEBAR_MIN_WIDTH"
-      :aria-valuemax="sidebarWidthLimit()"
-      tabindex="0"
-      @pointerdown="startSidebarResize"
-      @keydown="resizeSidebarWithKeyboard"
-    />
+    <SidebarResizeHandle v-if="!compactPanes && !switchingWorkspace" />
   </WorkspaceSidebar>
 </template>

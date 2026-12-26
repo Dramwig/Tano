@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, inject, ref, defineAsyncComponent, onMounted, onBeforeUnmount } from 'vue';
+import { computed, inject, nextTick, ref, defineAsyncComponent, onMounted, onBeforeUnmount } from 'vue';
 import {
   Settings,
   MoreHorizontal,
   Download,
-  LoaderCircle,
   Search,
   ChevronRight,
   Upload,
@@ -16,37 +15,127 @@ import {
 } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n';
 import { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
-import { bundledPluginCatalog } from '@tano.page/workbench/plugins/catalog/plugin-catalog';
-import { retiredSystemPlugin } from '@tano.page/workbench/plugins/workspace-plugins';
+import { isUserFacingInstalledPlugin, type PluginCatalogEntry } from '@tano.page/workbench/plugins/catalog/plugin-catalog';
+import { distroEntryExposure, findDistroSandboxModule } from '@tano.page/workbench/kernel-host';
+import { retiredSystemPlugin, type InstalledObjectPlugin } from '@tano.page/workbench/plugins/workspace-plugins';
+import { useDistroPluginCatalog } from '../catalog/distro-catalog';
 import { matchesPlugin, usePluginActions } from '../use-plugin-actions';
 import PluginIcon from './PluginIcon.vue';
 import PluginTrustDialog from './PluginTrustDialog.vue';
 import { workbenchPrefsKey } from '@tano.page/workbench/shell/workbench-context';
 import { vScrollFade } from '@tano.page/workbench/shell-workbench';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
-const { window } = useWindowContext();
+const { window, document } = useWindowContext();
 const root = ref<HTMLElement>();
+const contextMenuEl = ref<HTMLElement>();
+
+type ContextMenuTarget =
+  | { kind: 'installed'; item: InstalledObjectPlugin }
+  | { kind: 'builtin'; item: InstalledObjectPlugin }
+  | { kind: 'recommended'; item: PluginCatalogEntry };
+
+interface PluginContextMenuState {
+  target: ContextMenuTarget;
+  x: number;
+  y: number;
+  trigger?: HTMLElement | null;
+}
+
+const contextMenu = ref<PluginContextMenuState | null>(null);
+
+function closeContextMenu(restoreFocus = false) {
+  const trigger = contextMenu.value?.trigger;
+  contextMenu.value = null;
+  if (restoreFocus) trigger?.focus();
+}
+
+async function openContextMenu(target: ContextMenuTarget, event: MouseEvent | KeyboardEvent) {
+  for (const details of root.value?.querySelectorAll<HTMLDetailsElement>('details[open]') ?? []) {
+    details.open = false;
+  }
+  const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+  let x = 8;
+  let y = 8;
+  if ('clientX' in event && (event.clientX || event.clientY)) {
+    x = event.clientX;
+    y = event.clientY;
+  } else if (trigger) {
+    const rect = trigger.getBoundingClientRect();
+    x = rect.left + Math.min(24, rect.width / 2);
+    y = rect.bottom;
+  }
+  contextMenu.value = { target, x, y, trigger };
+  await nextTick();
+  const menu = contextMenuEl.value;
+  if (!menu || !contextMenu.value) return;
+  contextMenu.value = {
+    ...contextMenu.value,
+    x: Math.max(8, Math.min(x, window.innerWidth - menu.offsetWidth - 8)),
+    y: Math.max(8, Math.min(y, window.innerHeight - menu.offsetHeight - 8)),
+  };
+  menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+}
+
+function contextMenuKeydown(event: KeyboardEvent) {
+  if (event.isComposing) return;
+  if (event.key === 'Escape' || event.key === 'Tab') {
+    event.preventDefault();
+    closeContextMenu(true);
+    return;
+  }
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  const buttons = [
+    ...(contextMenuEl.value?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []),
+  ];
+  if (!buttons.length) return;
+  const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+  const next =
+    event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? buttons.length - 1
+        : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+  buttons[next]?.focus();
+}
+
 function dismissMenus(event: Event) {
   for (const details of root.value?.querySelectorAll<HTMLDetailsElement>('details[open]') ?? []) {
-    if (event.type === 'keydown' && (event as KeyboardEvent).key !== 'Escape') return;
+    if (event.type === 'keydown' && (event as KeyboardEvent).key !== 'Escape') continue;
     if (event.type !== 'keydown' && details.contains(event.target as Node)) continue;
     details.open = false;
     if (event.type === 'keydown') details.querySelector('summary')?.focus();
   }
+  if (!contextMenu.value) return;
+  if (event.type === 'keydown') {
+    if ((event as KeyboardEvent).key === 'Escape') closeContextMenu(true);
+    return;
+  }
+  if (event.target instanceof Node && contextMenuEl.value?.contains(event.target)) return;
+  closeContextMenu(false);
+}
+function dismissContextOnViewport() {
+  if (contextMenu.value) closeContextMenu(false);
 }
 function toggleMenu(event: Event) {
   const current = event.target as HTMLDetailsElement;
-  if (current.open)
+  if (current.open) {
+    closeContextMenu(false);
     for (const details of root.value?.querySelectorAll<HTMLDetailsElement>('details[open]') ?? [])
       if (details !== current) details.open = false;
+  }
 }
 onMounted(() => {
-  window.addEventListener('pointerdown', dismissMenus);
+  window.addEventListener('pointerdown', dismissMenus, true);
   window.addEventListener('keydown', dismissMenus);
+  window.addEventListener('scroll', dismissContextOnViewport, true);
+  window.addEventListener('resize', dismissContextOnViewport);
 });
 onBeforeUnmount(() => {
-  window.removeEventListener('pointerdown', dismissMenus);
+  window.removeEventListener('pointerdown', dismissMenus, true);
   window.removeEventListener('keydown', dismissMenus);
+  window.removeEventListener('scroll', dismissContextOnViewport, true);
+  window.removeEventListener('resize', dismissContextOnViewport);
 });
 const PluginImportDialog = defineAsyncComponent(() => import('./center/PluginImportDialog.vue'));
 const props = withDefaults(defineProps<{ developerMode?: boolean }>(), { developerMode: undefined });
@@ -55,22 +144,33 @@ const isDeveloperMode = computed(() => props.developerMode ?? Boolean(workbench?
 const store = useWorkspaceStore();
 const query = ref(''),
   importing = ref(false);
+const { manifest, bundled } = useDistroPluginCatalog();
+const userPlugins = computed(() => store.installedPlugins.filter(item => isUserFacingInstalledPlugin(item, manifest.value)));
+const showBuiltins = ref(false);
 const installedOpen = ref(true),
-  recommendedOpen = ref(!store.installedPlugins.length);
-const { error, status, pending, pendingTrustId, busy, change, authorizeById, installFromCatalog } = usePluginActions();
+  recommendedOpen = ref(!userPlugins.value.length);
+const { error, status, pending, pendingTrustId, busy, change, authorizeById, installFromCatalog } = usePluginActions(undefined, () => bundled.value);
 const pendingTrustInstallation = computed(() =>
   pendingTrustId.value
     ? store.installedPlugins.find((item) => item.manifest.id === pendingTrustId.value)
     : undefined,
 );
 const installed = computed(() =>
-  store.installedPlugins.filter((item) => matchesPlugin(item.manifest, query.value)),
+  userPlugins.value.filter((item) => matchesPlugin(item.manifest, query.value)),
 );
+const builtin = computed(() => {
+  if (!showBuiltins.value && !query.value.trim()) return [];
+  return store.installedPlugins.filter(item => {
+    if (!item.factory && !item.system) return false;
+    const entry = findDistroSandboxModule(item.manifest.id, manifest.value);
+    return entry && distroEntryExposure(entry) === 'builtin' && matchesPlugin(item.manifest, query.value);
+  });
+});
 const recommended = computed(() =>
-  bundledPluginCatalog.filter(
+  bundled.value.filter(
     (item) =>
       !retiredSystemPlugin(item.manifest.id) &&
-      !store.installedPlugins.some((local) => local.manifest.id === item.manifest.id) &&
+      !userPlugins.value.some((local) => local.manifest.id === item.manifest.id) &&
       matchesPlugin(item.manifest, query.value),
   ),
 );
@@ -79,6 +179,7 @@ const activePluginId = computed(() => {
   const id = store.activeId ?? '';
   return id.startsWith('plugin:') && store.tabs.find((tab) => tab.id === id)?.pluginDetail ? id.slice(7) : '';
 });
+const contextPluginId = computed(() => contextMenu.value?.target.item.manifest.id ?? '');
 function closeMenu(event: Event) {
   (event.currentTarget as HTMLElement).closest('details')?.removeAttribute('open');
 }
@@ -111,6 +212,9 @@ function openImport() {
           <MoreHorizontal :size="16" />
         </summary>
         <div class="dropdown compact-action-menu actions-menu" data-surface-role="popover" @click="closeMenu">
+          <button type="button" :aria-pressed="showBuiltins" @click="showBuiltins = !showBuiltins">
+            <Settings :size="14" />{{ t('显示内置系统组件') }}
+          </button>
           <button v-if="isDeveloperMode" @click="openImport"><Upload :size="14" />{{ t('导入插件…') }}</button
           ><button @click="store.openPluginsTab({ section: 'featured' })">
             <Puzzle :size="14" />{{ t('打开市场…') }}
@@ -121,7 +225,7 @@ function openImport() {
     <div v-scroll-fade class="pe-scroll">
     <p v-if="error || store.pluginError" class="pe-feedback error" role="alert">{{ error || store.pluginError }}</p>
     <p v-if="status" class="pe-feedback" role="status">{{ status }}</p>
-    <p v-if="query && !installed.length && !recommended.length" class="pe-empty">
+    <p v-if="query && !installed.length && !recommended.length && !builtin.length" class="pe-empty">
       <Search :size="18" :stroke-width="1.6" aria-hidden="true" />{{ t('没有找到匹配的插件') }}
     </p>
     <template v-else>
@@ -132,22 +236,27 @@ function openImport() {
         @click="installedOpen = !installedOpen"
       >
         <ChevronRight :size="12" :class="{ expanded: installedOpen || !!query }" />{{ t('已安装') }}
-        <span class="group-count">{{ installed.length }}</span>
       </button>
       <section v-if="installedOpen || query" class="pe-list">
         <div
           v-for="item in installed"
           :key="item.manifest.id"
           class="row"
-          :class="{ disabled: !item.enabled, active: activePluginId === item.manifest.id }"
+          :class="{
+            disabled: !item.enabled,
+            active: activePluginId === item.manifest.id,
+            'context-open': contextPluginId === item.manifest.id,
+          }"
         >
           <button
             type="button"
             class="main"
             :aria-current="activePluginId === item.manifest.id ? 'page' : undefined"
             @click="store.openPluginDetail(item.manifest.id)"
+            @contextmenu.stop.prevent="openContextMenu({ kind: 'installed', item }, $event)"
+            @keydown.shift.f10.prevent="openContextMenu({ kind: 'installed', item }, $event)"
           >
-            <PluginIcon :id="item.manifest.id" /><span class="copy"
+            <PluginIcon :id="item.manifest.id" :background="item.manifest.iconBackground" /><span class="copy"
               ><strong
                 ><span class="name">{{ item.manifest.name }}</span>
                 <small v-if="item.scope === 'user'">{{ t('全局') }}</small>
@@ -155,28 +264,29 @@ function openImport() {
               ><span class="description">{{ item.manifest.description }}</span></span
             >
           </button>
-          <details class="row-menu" @toggle="toggleMenu">
-            <summary class="icon-button" :aria-label="t('管理插件')" :data-tooltip="t('管理插件')">
-              <Settings :size="15" />
-            </summary>
-            <div class="dropdown compact-action-menu actions-menu" data-surface-role="popover" @click="closeMenu">
-              <button
-                :disabled="busy || item.rule?.mode === 'required' || item.rule?.mode === 'disabled'"
-                @click="change({ id: item.manifest.id, enabled: !item.enabled })"
-              >
-                <Power :size="14" />{{ item.enabled ? t('停用插件') : t('启用插件') }}</button
-              ><button
-                v-if="!item.system"
-                :disabled="busy || (item.scope !== 'user' && !store.canManagePlugins)"
-                @click="change({ uninstall: item.manifest.id })"
-              >
-                <Trash2 :size="14" />{{ t('卸载插件') }}</button
-              ><button @click="store.openPluginDetail(item.manifest.id)">
-                <Info :size="14" />{{ t('查看详情') }}
-              </button>
-            </div>
-          </details>
         </div>
+      </section>
+      <section v-if="builtin.length" class="pe-list" :aria-label="t('内置系统组件')">
+        <span class="group">{{ t('内置系统组件') }}</span>
+        <button
+          v-for="item in builtin"
+          :key="item.manifest.id"
+          type="button"
+          class="row main"
+          :class="{
+            disabled: !item.enabled,
+            active: activePluginId === item.manifest.id,
+            'context-open': contextPluginId === item.manifest.id,
+          }"
+          @click="store.openPluginDetail(item.manifest.id)"
+          @contextmenu.stop.prevent="openContextMenu({ kind: 'builtin', item }, $event)"
+          @keydown.shift.f10.prevent="openContextMenu({ kind: 'builtin', item }, $event)"
+        >
+          <PluginIcon :id="item.manifest.id" :background="item.manifest.iconBackground" /><span class="copy">
+            <strong class="name">{{ item.manifest.name }}</strong>
+            <span class="description">{{ item.manifest.description }}</span>
+          </span>
+        </button>
       </section>
       <button
         v-if="recommended.length || !query"
@@ -186,41 +296,29 @@ function openImport() {
         @click="recommendedOpen = !recommendedOpen"
       >
         <ChevronRight :size="12" :class="{ expanded: recommendedOpen || !!query }" />{{ t('推荐') }}
-        <span class="group-count">{{ recommended.length }}</span>
       </button>
       <section v-if="recommendedOpen || query" class="pe-list">
         <div
           v-for="item in recommended"
           :key="item.manifest.id"
           class="row"
-          :class="{ active: activePluginId === item.manifest.id }"
+          :class="{
+            active: activePluginId === item.manifest.id,
+            'context-open': contextPluginId === item.manifest.id,
+          }"
         >
           <button
             type="button"
             class="main"
             :aria-current="activePluginId === item.manifest.id ? 'page' : undefined"
             @click="store.openPluginDetail(item.manifest.id)"
+            @contextmenu.stop.prevent="openContextMenu({ kind: 'recommended', item }, $event)"
+            @keydown.shift.f10.prevent="openContextMenu({ kind: 'recommended', item }, $event)"
           >
-            <PluginIcon :id="item.manifest.id" /><span class="copy"
+            <PluginIcon :id="item.manifest.id" :background="item.manifest.iconBackground" /><span class="copy"
               ><strong><span class="name">{{ item.manifest.name }}</span></strong
               ><span class="description">{{ item.manifest.description }}</span></span
-            ></button
-          ><button
-            type="button"
-            class="icon-button install-action"
-            :class="{ pending: pending === item.manifest.id }"
-            :aria-label="pending === item.manifest.id ? t('正在安装…') : t('安装')"
-            :data-tooltip="pending === item.manifest.id ? t('正在安装…') : t('安装')"
-            :disabled="busy || !store.canManagePlugins"
-            @click="installFromCatalog(item.manifest)"
-          >
-            <LoaderCircle
-              v-if="pending === item.manifest.id"
-              class="install-spinner"
-              :size="15"
-              aria-hidden="true"
-            />
-            <Download v-else :size="15" aria-hidden="true" />
+            >
           </button>
         </div>
         <p v-if="!recommended.length && !query" class="pe-note">{{ t('已安装全部推荐插件') }}</p>
@@ -235,6 +333,77 @@ function openImport() {
       </button>
     </template>
     </div>
+    <Teleport :to="document.body">
+      <div
+        v-if="contextMenu"
+        ref="contextMenuEl"
+        class="dropdown compact-action-menu plugin-context-menu"
+        data-surface-role="popover"
+        role="menu"
+        :aria-label="t('{0} 操作', [contextMenu.target.item.manifest.name])"
+        :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
+        @contextmenu.stop.prevent
+        @keydown.stop="contextMenuKeydown"
+      >
+        <button
+          type="button"
+          role="menuitem"
+          @click="
+            store.openPluginDetail(contextMenu.target.item.manifest.id);
+            closeContextMenu(false);
+          "
+        >
+          <Info :size="14" />{{ t('查看详情') }}
+        </button>
+        <template v-if="contextMenu.target.kind === 'installed'">
+          <button
+            type="button"
+            role="menuitem"
+            :disabled="
+              busy ||
+              contextMenu.target.item.rule?.mode === 'required' ||
+              contextMenu.target.item.rule?.mode === 'disabled'
+            "
+            @click="
+              change({
+                id: contextMenu.target.item.manifest.id,
+                enabled: !contextMenu.target.item.enabled,
+              });
+              closeContextMenu(false);
+            "
+          >
+            <Power :size="14" />{{ contextMenu.target.item.enabled ? t('停用插件') : t('启用插件') }}
+          </button>
+          <button
+            v-if="!contextMenu.target.item.system"
+            type="button"
+            role="menuitem"
+            :disabled="busy || (contextMenu.target.item.scope !== 'user' && !store.canManagePlugins)"
+            @click="
+              change({ uninstall: contextMenu.target.item.manifest.id });
+              closeContextMenu(false);
+            "
+          >
+            <Trash2 :size="14" />{{ t('卸载插件') }}
+          </button>
+        </template>
+        <template v-else-if="contextMenu.target.kind === 'recommended'">
+          <button
+            type="button"
+            role="menuitem"
+            :disabled="busy || (!contextMenu.target.item.factorySandboxed && !store.canManagePlugins)"
+            @click="
+              installFromCatalog(contextMenu.target.item.manifest);
+              closeContextMenu(false);
+            "
+          >
+            <Download :size="14" />{{
+              pending === contextMenu.target.item.manifest.id ? t('正在安装…') : t('安装')
+            }}
+          </button>
+        </template>
+      </div>
+    </Teleport>
     <PluginImportDialog
       v-if="importing"
       @close="importing = false"
@@ -370,18 +539,6 @@ button {
 .group > svg.expanded {
   transform: rotate(90deg);
 }
-.group-count {
-  margin-left: auto;
-  min-width: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 17px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
 .pe-list {
   display: grid;
   gap: 1px;
@@ -393,12 +550,12 @@ button {
   align-items: center;
   gap: 2px;
   min-height: 52px;
-  padding: 0 4px 0 0;
   border-radius: 8px;
   transition: background var(--motion-quick) var(--ease-standard);
 }
 .row:hover,
-.row:focus-within {
+.row:focus-within,
+.row.context-open {
   background: var(--hover);
 }
 .row.active {
@@ -411,7 +568,7 @@ button {
   gap: 10px;
   min-width: 0;
   align-self: stretch;
-  padding: 7px 4px 7px 8px;
+  padding: 7px 8px;
   border-radius: 8px;
   text-align: left;
 }
@@ -470,40 +627,6 @@ small {
 .disabled .name {
   color: var(--text-secondary);
 }
-.row .icon-button {
-  width: 26px;
-  height: 26px;
-  color: var(--muted);
-}
-.row .icon-button:hover:not(:disabled) {
-  color: var(--text);
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-}
-/* Management is secondary: reveal it with the row on pointer devices, keep it for keyboard focus. */
-@media (hover: hover) {
-  .row-menu:not([open]) > summary {
-    opacity: 0;
-  }
-  .row:hover .row-menu > summary,
-  .row:focus-within .row-menu > summary,
-  .row.active .row-menu > summary {
-    opacity: 1;
-  }
-}
-.install-action {
-  flex-shrink: 0;
-}
-.install-action.pending {
-  opacity: 1;
-}
-.install-spinner {
-  animation: install-spin 1s linear infinite;
-}
-@keyframes install-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 .pe-note {
   margin: 4px 8px;
   color: var(--muted);
@@ -555,9 +678,9 @@ details[open] {
   right: 0;
   top: calc(100% + 4px);
 }
-@media (prefers-reduced-motion: reduce) {
-  .install-spinner {
-    animation: none;
-  }
+.plugin-context-menu {
+  position: fixed;
+  z-index: 90;
+  min-width: 152px;
 }
 </style>

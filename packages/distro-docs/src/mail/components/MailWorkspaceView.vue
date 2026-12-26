@@ -573,6 +573,7 @@ async function downloadAttachment(att: MailAttachmentInfo) {
             <input
               v-model="searchInput"
               type="text"
+              data-view-search-input
               :aria-label="mail.isUnifiedInbox ? t('搜索所有邮箱…') : t('搜索主题、发件人或正文…')"
               :placeholder="mail.isUnifiedInbox ? t('搜索所有邮箱…') : t('搜索主题、发件人或正文…')"
               @input="!searchInput && mail.search('')"

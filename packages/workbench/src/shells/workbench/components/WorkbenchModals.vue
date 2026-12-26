@@ -61,9 +61,7 @@ const {
   modalTitle,
   input,
   searchResults,
-  openSearchResult,
   searchHighlightParts,
-  searchResultLocation,
   searching,
   searchError,
   submitModal,
@@ -234,17 +232,23 @@ watch(
       <WorkbenchSettings v-if="settingsPanel" />
 
       <NewTabPicker
-        v-if="modal === 'newTab'"
+        v-if="modal === 'newTab' || modal === 'search'"
+        v-model:query="input"
+        :modal-id="modal"
+        :show-create-actions="false"
         :data-tables="!!contributions.get('fileHandlers', 'data-tables')"
+        :search-results="searchResults"
+        :searching="searching"
+        :search-error="searchError"
+        :search-highlight-parts="searchHighlightParts"
         @close="modal = ''"
         @new-document="createNewDocument"
         @new-table="createNewEntry('table')"
       />
       <div
         v-surface-motion="'App:8'"
-        v-if="modal && modal !== 'newTab'"
+        v-if="modal && modal !== 'newTab' && modal !== 'search'"
         class="modal-backdrop" data-surface-role="backdrop"
-        :class="{ 'search-backdrop': modal === 'search' }"
         @mousedown.self="!modalBusy && !updateLock && (modal = '')"
       >
         <section
@@ -267,13 +271,13 @@ watch(
               },
             ],
           }"
-          :class="modal === 'search' ? 'search-modal' : 'modal'"
-          :data-surface-role="modal === 'search' ? undefined : 'dialog'"
+          class="modal"
+          data-surface-role="dialog"
           role="dialog"
           aria-modal="true"
           :aria-label="modalTitle"
         >
-          <header v-if="modal !== 'search'">
+          <header>
             <h2>{{ modalTitle }}</h2>
             <button
               class="icon-button"
@@ -284,64 +288,7 @@ watch(
               <X :size="19" />
             </button>
           </header>
-          <template v-if="modal === 'search'"
-            ><div class="search-input-wrap" data-surface-role="popover">
-              <input
-                :ref="setModalInputElement"
-                v-model="input"
-                type="text"
-                role="searchbox"
-                inputmode="search"
-                :aria-label="t('搜索文档名称和正文')"
-                :placeholder="t('搜索文件名、路径或正文…')"
-                @keydown.enter="searchResults[0] && openSearchResult(searchResults[0])"
-              /><button
-                type="button"
-                :aria-label="t('关闭搜索')"
-                :data-tooltip="t('关闭搜索')"
-                @click="modal = ''"
-              >
-                <X :size="18" />
-              </button>
-            </div>
-            <div v-if="input.trim()" class="search-results" data-surface-role="popover">
-              <button
-                v-for="file in searchResults"
-                :key="file.id"
-                @click="openSearchResult(file)"
-              >
-                <span class="search-result-breadcrumb"
-                  ><span class="search-result-location"
-                    ><template
-                      v-for="(part, index) in searchHighlightParts(searchResultLocation(file.path))"
-                      :key="index"
-                      ><mark v-if="part.matched">{{ part.text }}</mark
-                      ><template v-else>{{ part.text }}</template></template
-                    ></span
-                  ><span aria-hidden="true">›</span
-                  ><strong
-                    ><template
-                      v-for="(part, index) in searchHighlightParts(
-                        file.name.replace(/\.(md|markdown)$/i, ''),
-                      )"
-                      :key="index"
-                      ><mark v-if="part.matched">{{ part.text }}</mark
-                      ><template v-else>{{ part.text }}</template></template
-                    ></strong
-                  ></span
-                ><small
-                  ><template v-for="(part, index) in searchHighlightParts(file.preview)" :key="index"
-                    ><mark v-if="part.matched">{{ part.text }}</mark
-                    ><template v-else>{{ part.text }}</template></template
-                  ></small
-                >
-              </button>
-              <p v-if="!searchResults.length" class="panel-empty" role="status">
-                {{ searching ? t('正在查找…') : searchError || t('没有找到这篇文档，试试其他关键词。') }}
-              </p>
-            </div></template
-          >
-          <form v-else @submit.prevent="submitModal">
+          <form @submit.prevent="submitModal">
             <template v-if="modal === 'delete'"
               ><p class="modal-description">
                 {{

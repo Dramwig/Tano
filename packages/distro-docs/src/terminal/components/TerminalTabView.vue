@@ -10,6 +10,7 @@ import { openExternalUrl } from '@tano.page/workbench/platform/native-bridge';
 import { useWorkbenchStore } from '@tano.page/workbench/protocol-registry';
 import { useWindowContext } from '@tano.page/workbench/windows/context';
 import { useTerminalStore } from '../store';
+import { buildTerminalTheme } from '../theme';
 import { parseTerminalSessionId } from '../types';
 
 const props = defineProps<{
@@ -40,25 +41,15 @@ let fitTimer: number | undefined;
 
 function readThemePalette() {
   const styles = win.getComputedStyle(doc.documentElement);
-  const read = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
-  const bg = read('--paper', read('--workbench-front', '#ffffff'));
-  const fg = read('--text', '#d4d4d4');
-  const accent = read('--accent', '#3b82f6');
-  const muted = read('--muted', '#888888');
-  const scrollbarThumb = read('--scrollbar-thumb', '#d3d2ce');
-  const scrollbarHover = read('--scrollbar-thumb-hover', '#787774');
-  return {
-    background: bg,
-    foreground: fg,
-    cursor: accent,
-    cursorAccent: bg,
-    selectionBackground: 'rgba(59, 130, 246, 0.28)',
-    scrollbarSliderBackground: scrollbarThumb,
-    scrollbarSliderHoverBackground: scrollbarHover,
-    scrollbarSliderActiveBackground: scrollbarHover,
-    black: '#1f2328',
-    brightBlack: muted,
-  };
+  const read = (name: string) => styles.getPropertyValue(name).trim() || undefined;
+  const mode = doc.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  return buildTerminalTheme({
+    mode,
+    background: read('--paper') ?? read('--workbench-front'),
+    foreground: read('--text'),
+    scrollbarThumb: read('--scrollbar-thumb'),
+    scrollbarHover: read('--scrollbar-thumb-hover'),
+  });
 }
 
 function readMonoFontFamily() {
@@ -132,6 +123,7 @@ onMounted(async () => {
     fontFamily: readMonoFontFamily(),
     fontSize: 13,
     lineHeight: 1.35,
+    minimumContrastRatio: 4.5,
     scrollback: 5000,
     theme: readThemePalette(),
   });
@@ -169,7 +161,7 @@ onMounted(async () => {
   });
   themeObserver.observe(doc.documentElement, {
     attributes: true,
-    attributeFilter: ['data-theme', 'class', 'style'],
+    attributeFilter: ['data-theme', 'data-color-theme', 'class', 'style'],
   });
 
   await nextTick();
@@ -217,7 +209,6 @@ onBeforeUnmount(() => {
   height: 100%;
   min-height: 0;
   background: transparent;
-  border-top-left-radius: var(--workspace-pane-surface-radius, 0px);
   overflow: hidden;
   color: var(--text);
 }

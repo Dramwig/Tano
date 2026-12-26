@@ -184,7 +184,8 @@ const visibleActivePaneId = computed(() => visible.value.some(({ pane }) => pane
   ? windowActivePaneId.value : visible.value[0]?.pane.id);
 const rectStyle = (rect: LayoutRect) => ({ left: `${rect.left * 100}%`, top: `${rect.top * 100}%`, width: `${rect.width * 100}%`, height: `${rect.height * 100}%` });
 const tabbarStyle = (rect: LayoutRect) => ({
-  left: contentWidth.value === undefined ? `${rect.left * 100}%` : `${rect.left * contentWidth.value}px`,
+  // A full-width tab strip needs neither pixel measurement nor a render per resize.
+  left: rect.left === 0 || contentWidth.value === undefined ? `${rect.left * 100}%` : `${rect.left * contentWidth.value}px`,
   ...(rect.left + rect.width >= 1 - 1e-6 ? { right: '0' } : {
     width: contentWidth.value === undefined ? `${rect.width * 100}%` : `${rect.width * contentWidth.value}px`,
   }),

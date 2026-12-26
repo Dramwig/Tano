@@ -37,6 +37,18 @@
       "type": "string",
       "enum": ["desktop-local", "desktop-online", "web", "mobile"]
     },
+    "iconPath": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 256,
+      "pattern": "^(?:\\./)?[a-zA-Z0-9._-]+(?:/[a-zA-Z0-9._-]+)*\\.(?:svg|png|webp|jpg|jpeg)$",
+      "description": "Relative path to a plugin icon asset (SVG/PNG/WebP/JPEG)."
+    },
+    "iconBackground": {
+      "type": "string",
+      "pattern": "^(?:transparent|#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8}))$",
+      "description": "Optional icon tile background color (hex or \"transparent\"); defaults to white."
+    },
     "engines": {
       "type": "object",
       "additionalProperties": false,
@@ -369,6 +381,9 @@
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/platform" }
         },
+        "icon": { "$ref": "#/$defs/iconPath" },
+        "iconDark": { "$ref": "#/$defs/iconPath" },
+        "iconBackground": { "$ref": "#/$defs/iconBackground" },
         "appearance": { "type": "object" },
         "objectTypes": {
           "type": "array",
@@ -415,6 +430,9 @@
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/platform" }
         },
+        "icon": { "$ref": "#/$defs/iconPath" },
+        "iconDark": { "$ref": "#/$defs/iconPath" },
+        "iconBackground": { "$ref": "#/$defs/iconBackground" },
         "appearance": { "type": "object" },
         "objectTypes": {
           "type": "array",

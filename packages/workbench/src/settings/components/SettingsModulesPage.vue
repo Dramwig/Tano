@@ -6,7 +6,11 @@ import { isFeatureEnabled } from '../../features';
 import { t } from '../../i18n/i18n';
 import {
   distroEntryDomain,
-  getDefaultDistroManifest,
+  listDistroBuiltinSandboxModules,
+  listDistroCompanionModules,
+  listDistroExperimentalModules,
+  resolveDefaultDistroManifest,
+  type DistroModuleEntry,
   listDistroTrustedModules,
   resolveDistroPlatform,
 } from '../../kernel-host/factory/distro-manifest-schema';
@@ -15,6 +19,8 @@ import {
   resolveFactoryModulesController,
   writeTrustedModulePreference,
 } from '../../kernel-host/factory/module-controller';
+import { useWorkbenchContributions } from '../../shell/contributions/registry';
+import FactorySandboxRows from '../modules/FactorySandboxRows.vue';
 import { resolveWorkbenchRuntime } from '../../runtime';
 
 const props = withDefaults(
@@ -31,13 +37,77 @@ const props = withDefaults(
 const instance = getCurrentInstance();
 const pinia = instance?.appContext.config.globalProperties.$pinia;
 const controller = computed(() => resolveFactoryModulesController(pinia));
-const kernelBridge = computed(() => resolveWorkbenchRuntime(pinia)?.kernel);
+const runtime = computed(() => resolveWorkbenchRuntime(pinia));
+const kernelBridge = computed(() => runtime.value?.kernel);
+const pluginService = computed(() => pinia && useWorkbenchContributions(pinia).service('plugins'));
 const fallbackTick = ref(0);
 const kernelTick = ref(0);
 const busyId = ref('');
 const errorMessage = ref('');
 
-const platform = computed(() => resolveDistroPlatform(props.native, props.mobile));
+const manifest = computed(() => controller.value?.getManifest?.() ?? resolveDefaultDistroManifest());
+const env = computed(() => ({
+  platform: resolveDistroPlatform(props.native, props.mobile),
+  onlineWorkspace: runtime.value?.adapter?.mode === 'web',
+  isFeatureEnabled: (feature: string) => isFeatureEnabled(feature as never),
+}));
+const companions = computed(() => {
+  const grouped = new Map<string, DistroModuleEntry[]>();
+  for (const entry of listDistroCompanionModules(manifest.value, undefined, env.value)) {
+    if (!entry.hostModule) continue;
+    const entries = grouped.get(entry.hostModule) ?? [];
+    entries.push(entry);
+    grouped.set(entry.hostModule, entries);
+  }
+  return grouped;
+});
+const builtin = computed(() => listDistroBuiltinSandboxModules(manifest.value, env.value));
+const experimental = computed(() => listDistroExperimentalModules(manifest.value, env.value));
+const inspected = computed(() => {
+  void kernelTick.value;
+  void controller.value?.version?.value;
+  return (kernelBridge.value?.inspect() as KernelInspection | undefined)?.modules ?? [];
+});
+function factorySandboxState(entry: DistroModuleEntry) {
+  if (entry.sandboxLoader?.format === 'plugin-v2') {
+    const plugin = pluginService.value?.factoryPluginState?.(entry.id);
+    return {
+      enabled: Boolean(plugin?.enabled),
+      canToggle: Boolean(plugin?.canToggle && pluginService.value?.setFactoryPluginEnabled),
+      status: plugin === undefined ? t('不可用') : plugin.enabled ? t('已启用') : t('已停用'),
+    };
+  }
+  const module = inspected.value.find(item => item.manifest.id === entry.id);
+  const waiting = module?.state === 'waiting';
+  const active = module?.state === 'active';
+  return {
+    enabled: active || waiting,
+    canToggle: Boolean(kernelBridge.value?.enableFactorySeed && kernelBridge.value?.disableFactorySeed),
+    status: active ? t('运行中') : waiting ? t('等待能力 {0}', [module.missing?.join('、') ?? '']) : t('已停止'),
+  };
+}
+async function toggleFactorySandbox(entry: DistroModuleEntry, enabled: boolean) {
+  if (busyId.value || !factorySandboxState(entry).canToggle) return;
+  busyId.value = entry.id;
+  errorMessage.value = '';
+  try {
+    if (entry.sandboxLoader?.format === 'plugin-v2') {
+      await pluginService.value?.setFactoryPluginEnabled?.(entry.id, enabled);
+    } else if (controller.value?.composition) {
+      await controller.value.setEnabled(entry.id, enabled);
+    } else if (enabled) {
+      const result = await kernelBridge.value?.enableFactorySeed?.(entry.id);
+      if (result && !result.ok) throw new Error(result.error);
+    } else {
+      await kernelBridge.value?.disableFactorySeed?.(entry.id);
+    }
+    kernelTick.value++;
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    busyId.value = '';
+  }
+}
 
 const modules = computed(() => {
   void fallbackTick.value;
@@ -80,10 +150,7 @@ const modules = computed(() => {
         };
       });
   }
-  return listDistroTrustedModules(getDefaultDistroManifest(), {
-    platform: platform.value,
-    isFeatureEnabled: (feature) => isFeatureEnabled(feature as never),
-  })
+  return listDistroTrustedModules(manifest.value, env.value)
     .filter((entry) => distroEntryDomain(entry) === 'trusted')
     .map((entry) => ({
       id: entry.id,
@@ -106,9 +173,7 @@ function originLabel(origin: string): string {
 
 const sandboxModules = computed(() => {
   void kernelTick.value;
-  const raw = kernelBridge.value?.inspect() as KernelInspection | undefined;
-  if (!raw?.modules?.length) return [];
-  return raw.modules
+  return inspected.value
     .filter(
       (entry) =>
         entry.manifest.domain === 'sandboxed' &&
@@ -277,9 +342,8 @@ async function unloadSandboxModule(id: string) {
         <span class="settings-modules-count">{{ modules.length }}</span>
       </div>
       <div class="settings-modules-list">
+        <template v-for="item in modules" :key="item.id">
         <div
-          v-for="item in modules"
-          :key="item.id"
           class="settings-row settings-module-row"
           :data-settings-key="`module-toggle.${item.id}`"
         >
@@ -332,12 +396,32 @@ async function unloadSandboxModule(id: string) {
             </button>
           </div>
         </div>
+        <details v-if="companions.has(item.id)" class="settings-module-disclosure">
+          <summary>{{ t('子适配器（{0}）', [companions.get(item.id)!.length]) }}</summary>
+          <FactorySandboxRows :entries="companions.get(item.id)!" :state="factorySandboxState"
+            :busy="Boolean(busyId)" @toggle="toggleFactorySandbox" />
+        </details>
+        </template>
       </div>
     </section>
+
+    <section v-if="builtin.length" class="settings-section">
+      <div class="settings-section-heading"><h3>{{ t('内置预览与辅助能力') }}</h3></div>
+      <FactorySandboxRows :entries="builtin" :state="factorySandboxState" :busy="Boolean(busyId)"
+        @toggle="toggleFactorySandbox" />
+    </section>
+    <details v-if="experimental.length" class="settings-module-disclosure">
+      <summary>{{ t('实验性与可改写种子') }}</summary>
+      <FactorySandboxRows :entries="experimental" :state="factorySandboxState" :busy="Boolean(busyId)"
+        @toggle="toggleFactorySandbox" />
+    </details>
   </div>
 </template>
 
 <style scoped>
+.settings-module-disclosure { padding: 8px 16px; }
+.settings-module-disclosure > summary { cursor: pointer; color: var(--text-secondary); }
+
 .settings-modules-page {
   display: flex;
   flex-direction: column;

@@ -424,7 +424,7 @@ async fn handle_connection(mut stream: TcpStream, app: AppHandle, expected_token
         }
     }
 
-    let target_window = app.get_webview_window("main");
+    let target_window = app.get_webview("main");
     let Some(window) = target_window else {
         write_http_json(
             &mut stream,

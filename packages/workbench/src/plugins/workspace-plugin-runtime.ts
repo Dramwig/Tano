@@ -1,15 +1,18 @@
-import { objectTypeRegistry, parsePluginCatalog, parsePluginPackage, type PluginCatalogRelease, type Workspace, type WorkspaceAdapter } from '@tano.page/protocol';
+import { checkPluginCompatibility, objectTypeRegistry, parsePluginPackage, type Workspace, type WorkspaceAdapter } from '@tano.page/protocol';
+import type { PluginCatalogRelease } from '@tano.page/protocol/plugin-catalog';
 import { WorkspacePluginHost, type InstalledObjectPlugin, type PluginChange } from './workspace-plugins';
 import { PluginExecutionHost, type PluginAccess, type PluginRuntimeServices, type PluginRuntimeState } from './host';
 import { PluginDevelopmentRunner, type PluginDevelopmentState } from './catalog/development';
 import { PluginPackageCache } from './catalog/packages';
 import { canManageWorkspacePlugins } from './catalog/policy';
+import { MultiSourcePluginCatalog, OFFICIAL_PLUGIN_CATALOG_ID } from './catalog/catalog-sources';
 import { verifyCatalogPackage } from './catalog/catalog';
 import { factorySandboxPluginIds, systemPluginIds } from './system';
 
 export interface WorkspacePluginRuntimeHost {
   adapter: WorkspaceAdapter;
   services?: PluginRuntimeServices;
+  environment?: import('@tano.page/protocol').PluginHostEnvironment;
   workspace(): Workspace | null;
   setWorkspace(workspace: Workspace): void;
   installed(): readonly InstalledObjectPlugin[];
@@ -26,8 +29,10 @@ export class WorkspacePluginRuntime {
   readonly policy: WorkspacePluginHost;
   readonly executor: PluginExecutionHost;
   readonly developer: PluginDevelopmentRunner;
+  readonly catalogs: MultiSourcePluginCatalog;
   private developmentState: PluginDevelopmentState = { pluginId: '', active: false, message: '' };
   constructor(private readonly host: WorkspacePluginRuntimeHost) {
+    this.catalogs = new MultiSourcePluginCatalog(host.services?.catalog, host.services?.principal);
     this.policy = new WorkspacePluginHost(
       objectTypeRegistry,
       undefined,
@@ -76,25 +81,36 @@ export class WorkspacePluginRuntime {
       await this.refresh(assertCurrent);
     });
   }
-  loadPluginCatalog = async (signal: AbortSignal) => {
-    if (!this.host.services?.catalog) throw new Error('此产品尚未配置社区插件目录');
-    const value = await this.host.services.catalog.list(signal);
-    signal.throwIfAborted();
-    return parsePluginCatalog(JSON.stringify(value));
-  }
-  installCatalogRelease = async (
+  loadPluginCatalog = (signal: AbortSignal) => this.catalogs.load(OFFICIAL_PLUGIN_CATALOG_ID, signal);
+
+  installCatalogRelease = (release: PluginCatalogRelease, expectedWorkspace: string, signal: AbortSignal, scope?: 'workspace' | 'user') =>
+    this.installFromCatalogSource(OFFICIAL_PLUGIN_CATALOG_ID, release, expectedWorkspace, signal, scope);
+
+  installFromCatalogSource = async (
+    sourceId: string,
     release: PluginCatalogRelease,
     expectedWorkspace: string,
     signal: AbortSignal,
     scope: 'workspace' | 'user' = 'workspace',
   ) => {
+    const source = this.catalogs.source(sourceId);
+    if (!source || release.status !== 'published') throw new Error('此目录版本不可安装');
+    const environment = this.host.environment ?? this.host.services?.host;
+    if (environment) {
+      const result = checkPluginCompatibility(release.manifest, environment);
+      if (!result.compatible) throw new Error(result.reason);
+    }
+    if (systemPluginIds.includes(release.manifest.id) || factorySandboxPluginIds.includes(release.manifest.id)) {
+      throw new Error('目录发布版本不能替换出厂插件');
+    }
     const assertCurrent = () => {
       signal.throwIfAborted();
+      this.catalogs.custom.refreshFromStorage();
       this.assertWorkspace(expectedWorkspace, scope === 'workspace');
+      if (this.catalogs.source(sourceId) !== source) throw new Error('此插件目录源已更改');
     };
     assertCurrent();
-    if (!this.host.services?.catalog || release.status !== 'published') throw new Error('此目录版本不可安装');
-    const downloaded = await this.host.services.catalog.download(release, signal);
+    const downloaded = await this.catalogs.download(sourceId, release, signal);
     assertCurrent();
     const pkg = parsePluginPackage(JSON.stringify(downloaded.pkg));
     await verifyCatalogPackage(release, pkg); assertCurrent();
@@ -133,6 +149,7 @@ export class WorkspacePluginRuntime {
     id: string,
     expectedWorkspace: string,
     options?: {
+      expectedIntegrity?: string;
       allowNonWideningCarryover?: boolean;
       allWorkspaces?: boolean;
       signal?: AbortSignal;
@@ -143,6 +160,9 @@ export class WorkspacePluginRuntime {
       const installed = this.host.installed().find((item) => item.manifest.id === id);
       if (!installed || installed.manifest.manifestVersion !== 2 || !installed.rule?.integrity) {
         throw new Error('未找到可审批的代码插件');
+      }
+      if (options?.expectedIntegrity !== undefined && options.expectedIntegrity !== installed.rule.integrity) {
+        throw new Error('插件版本已变化，请重新查看权限');
       }
       const scope = installed.scope === 'user' ? 'user' : 'workspace';
       const pkg = await new PluginPackageCache().resolve(

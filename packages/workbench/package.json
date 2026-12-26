@@ -48,6 +48,7 @@
     "./plugins/agent-tools/contracts": "./src/plugins/agent-tools/contracts.ts",
     "./plugins/input-rules/registry": "./src/plugins/input-rules/registry.ts",
     "./plugins/catalog": "./src/plugins/catalog/catalog.ts",
+    "./plugins/catalog/catalog-sources": "./src/plugins/catalog/catalog-sources.ts",
     "./plugins/catalog/development": "./src/plugins/catalog/development.ts",
     "./plugins/catalog/plugin-catalog": "./src/plugins/catalog/plugin-catalog.ts",
     "./plugins/catalog/policy": "./src/plugins/catalog/policy.ts",

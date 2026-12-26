@@ -11,11 +11,13 @@ let root: HTMLElement;
 afterEach(() => {
   app?.unmount();
   root?.remove();
+  delete document.documentElement.dataset.motion;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 async function mountSidebar(compact = false) {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
   const open = ref(true);
   const isCompact = ref(compact);
   const entries = ref<FileEntry[]>([
@@ -23,14 +25,12 @@ async function mountSidebar(compact = false) {
     { id: 'file', path: '项目/计划.md', name: '计划.md', kind: 'file', size: 0, modified: 0 },
   ]);
   const content = document.createElement('main');
-  const rect = vi.spyOn(content, 'getBoundingClientRect').mockReturnValue({ left: 230 } as DOMRect);
   const animations: { cancel: ReturnType<typeof vi.fn>; onfinish?: () => void }[] = [];
   const animate = vi.fn<typeof content.animate>(() => {
     const animation = { cancel: vi.fn() };
     animations.push(animation);
     return animation as unknown as Animation;
   });
-  content.animate = animate;
   root = document.createElement('div');
   document.body.append(root);
   root.append(content);
@@ -39,7 +39,10 @@ async function mountSidebar(compact = false) {
   }, () => h('div', { class: 'sidebar-content' }, [h(FileTree, { entries: entries.value })])));
   app.mount(root);
   await nextTick();
-  return { open, isCompact, entries, rect, animate, animations };
+  const drawer = root.querySelector<HTMLElement>('aside')!;
+  const rect = vi.spyOn(drawer, 'getBoundingClientRect').mockReturnValue({ width: 230 } as DOMRect);
+  drawer.animate = animate;
+  return { open, isCompact, entries, drawer, rect, animate, animations };
 }
 
 it('retains the tree, collapsed folders and scroll position and accepts updates while hidden', async () => {
@@ -69,22 +72,21 @@ it('retains the tree, collapsed folders and scroll position and accepts updates 
   expect(aside.hasAttribute('inert')).toBe(false);
 });
 
-it('continues a quick reversal from its current visual position and cancels motion on unmount', async () => {
-  const { open, rect, animate, animations } = await mountSidebar();
-  rect.mockReturnValueOnce({ left: 230 } as DOMRect).mockReturnValueOnce({ left: 0 } as DOMRect);
+it('keeps the visible edge when reversing to a different width and cancels motion on unmount', async () => {
+  const { open, drawer, rect, animate, animations } = await mountSidebar();
   open.value = false;
   await nextTick();
-  await nextTick();
   expect(animate.mock.calls[0][0]).toEqual([
-    { marginLeft: '230px' }, { marginLeft: '0px' },
+    { marginLeft: '0px' }, { marginLeft: '-230px' },
   ]);
-  rect.mockReturnValueOnce({ left: 95 } as DOMRect).mockReturnValueOnce({ left: 230 } as DOMRect);
+  // 95px of the 230px drawer is still visible when it reopens to 300px.
+  drawer.style.marginLeft = '-135px';
+  rect.mockReturnValue({ width: 300 } as DOMRect);
   open.value = true;
-  await nextTick();
   await nextTick();
   expect(animations[0].cancel).toHaveBeenCalledOnce();
   expect(animate.mock.calls[1][0]).toEqual([
-    { marginLeft: '-135px' }, { marginLeft: '0px' },
+    { marginLeft: '-205px' }, { marginLeft: '0px' },
   ]);
   app?.unmount();
   app = undefined;
@@ -92,18 +94,17 @@ it('continues a quick reversal from its current visual position and cancels moti
 });
 
 it.each(['compact', 'reduced-motion'] as const)('does not move the document in %s mode', async mode => {
-  vi.stubGlobal('matchMedia', () => ({ matches: mode === 'reduced-motion' }));
-  const { open, rect, animate } = await mountSidebar(mode === 'compact');
-  rect.mockReturnValueOnce({ left: 230 } as DOMRect).mockReturnValueOnce({ left: 0 } as DOMRect);
+  if (mode === 'reduced-motion') document.documentElement.dataset.motion = 'reduced';
+  const { open, animate } = await mountSidebar(mode === 'compact');
   open.value = false;
   await nextTick();
+  open.value = true;
   await nextTick();
   expect(animate).not.toHaveBeenCalled();
 });
 
 it('cancels a desktop slide when switching to the compact layout', async () => {
-  const { open, isCompact, rect, animations } = await mountSidebar();
-  rect.mockReturnValueOnce({ left: 230 } as DOMRect).mockReturnValueOnce({ left: 0 } as DOMRect);
+  const { open, isCompact, animations } = await mountSidebar();
   open.value = false;
   await nextTick();
   await nextTick();

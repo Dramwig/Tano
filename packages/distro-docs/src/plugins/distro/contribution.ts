@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { useWorkspaceStore } from '@tano.page/workspace/stores/workspace';
+import { resolveActivationHints } from '@tano.page/workbench/distro/composition';
+import { distroEntryExposure, resolveDistroPlatform } from '@tano.page/workbench/kernel-host';
+import { isFeatureEnabled } from '@tano.page/workbench/features';
 import { useWorkbenchRuntime } from '@tano.page/workbench/runtime';
 import { claimNativeActivation, isNativeRuntime } from '@tano.page/workbench/platform/native-bridge';
 import { createNativePluginConnections } from '@tano.page/workbench/distro/plugin-host';
 import { Puzzle, Store } from 'lucide-vue-next';
 import { t } from '@tano.page/workbench/i18n';
 import type { ShortcutBindings } from '@tano.page/workbench/shortcuts';
-import type { FactoryContributionDefinition } from '@tano.page/workbench/protocol-registry';
+import { parsePluginCatalogDetailTabId } from '@tano.page/workbench/plugins/catalog/catalog-sources';
+import { useTrustedAssistantTools, type FactoryContributionDefinition, type PaneContentContext } from '@tano.page/workbench/protocol-registry';
 import {
   createPluginViewUiProvider,
   extractMarkdownCodeBlocks,
@@ -23,14 +28,25 @@ import type { PluginRuntimeState } from '@tano.page/workbench/plugins/host';
 import { pluginPreviewStatus, pluginViewHeader } from '@tano.page/workbench/plugins/runtime/view-header';
 import { createWorkspacePluginsState } from '../runtime/workspace-plugins-state';
 import { pluginShortcutCommand, type PluginWorkbenchCommand } from '@tano.page/workbench/plugins/workbench';
-import { PLUGINS_TAB_ID } from '@tano.page/workbench/plugins/workspace-plugins';
+import { PLUGINS_TAB_ID, type InstalledObjectPlugin } from '@tano.page/workbench/plugins/workspace-plugins';
+import { resolvePluginDistro, useDistroPluginCatalog } from '../catalog/distro-catalog';
+import { createMarketplaceAssistantTools } from './assistant-tools';
 import MarketplacePane from './MarketplacePane.vue';
 import PluginPane from './PluginPane.vue';
+
+const isPluginDetailTab = ({ tabId, tab }: PaneContentContext) =>
+  Boolean(
+    tab?.pluginDetail ||
+      parsePluginCatalogDetailTabId(tabId) ||
+      (tabId.startsWith('plugin:') &&
+        !tab?.pluginView &&
+        !tabId.slice('plugin:'.length).includes(':')),
+  );
 
 export const pluginsContribution: FactoryContributionDefinition = {
   id: 'plugins',
   requires: [{ name: 'objects.store', optional: true }],
-  create: ({ store }) => ({
+  create: ({ store, native, mobile, pinia }) => ({
     views: [
       {
         id: PLUGINS_TAB_ID,
@@ -45,9 +61,17 @@ export const pluginsContribution: FactoryContributionDefinition = {
         },
       },
       {
+        id: 'plugin-detail',
+        component: PluginPane,
+        matches: isPluginDetailTab,
+      },
+      {
         id: 'plugin-view',
         component: PluginPane,
-        matches: ({ tabId, tab }) => !!tab?.pluginDetail || !!tab?.pluginView || tabId.startsWith('plugin:'),
+        matches: (context) =>
+          !isPluginDetailTab(context) &&
+          (!!context.tab?.pluginView || context.tabId.startsWith('plugin:')),
+        topbar: {},
         auxiliaryTopbar: true,
         auxiliaryTopbarMatches: ({ tab }) => !!tab?.pluginView,
       },
@@ -70,6 +94,27 @@ export const pluginsContribution: FactoryContributionDefinition = {
     ],
     services: [{
       id: 'plugins',
+      discoverFactoryPlugins(query) {
+        if (!store.workspace || !store.workspaceSettings.showPlugins) return [];
+        const manifest = resolvePluginDistro(pinia);
+        const enabled = (store.installedPlugins as InstalledObjectPlugin[]).filter(item => item.enabled).map(item => item.manifest.id);
+        const ids = resolveActivationHints(manifest, {
+          platform: resolveDistroPlatform(native, mobile),
+          onlineWorkspace: Boolean(store.isWeb),
+          isFeatureEnabled: (feature) => isFeatureEnabled(feature as never),
+        }, enabled, query);
+        return manifest.modules.filter(item => ids.includes(item.id) && distroEntryExposure(item) === 'marketplace' &&
+          item.sandboxLoader?.format === 'plugin-v2' && item.sandboxLoader.pluginManifest)
+          .map(item => ({ id: item.id, name: t(item.name ?? item.id), open: () => store.openPluginDetail(item.id) }));
+      },
+      factoryPluginState(id) {
+        const item = store.installedPlugins.find((item: InstalledObjectPlugin) => item.manifest.id === id && (item.factory || item.system));
+        if (!store.workspace) return undefined;
+        return { enabled: Boolean(item?.enabled), canToggle: !['required', 'disabled'].includes(item?.rule?.mode ?? '') };
+      },
+      async setFactoryPluginEnabled(id, enabled) {
+        if (store.workspace) await store.changePlugin({ id, enabled }, store.workspace.id);
+      },
       iconComponent: PluginIcon,
       getViewHeaderTitle: (runtime, view) => pluginViewHeader(runtime as PluginRuntimeState[], view)?.title,
       getPreviewStatus: (runtime, view) => pluginPreviewStatus(runtime as PluginRuntimeState[], view),
@@ -239,11 +284,27 @@ export const pluginsContribution: FactoryContributionDefinition = {
     }],
   }),
   activate({ store, native, mobile, pinia }, ctx) {
+    const lifetime = new AbortController();
     const create = (deps: Parameters<typeof createWorkspacePluginsState>[0]) => createWorkspacePluginsState(deps, ctx);
-    if (!native || mobile || !ctx || !isNativeRuntime()) return store.attachPluginsRuntime(create);
+    const attach = (factory: typeof create) => {
+      const detach = store.attachPluginsRuntime(factory);
+      const unregister = useTrustedAssistantTools(pinia).register(createMarketplaceAssistantTools(
+        store as ReturnType<typeof useWorkspaceStore>, lifetime.signal, () => useDistroPluginCatalog(pinia).bundled.value,
+      ));
+      const unregisterTools = () => {
+        lifetime.abort();
+        unregister();
+      };
+      ctx?.onDispose(unregisterTools);
+      return () => {
+        unregisterTools();
+        detach?.();
+      };
+    };
+    if (!native || mobile || !ctx || !isNativeRuntime()) return attach(create);
     const runtime = useWorkbenchRuntime(pinia);
     const prior = runtime.plugins;
-    if (prior?.connections) return store.attachPluginsRuntime(create);
+    if (prior?.connections) return attach(create);
     const lease = claimNativeActivation('tano.plugins', () => ctx.reportFailure(new Error('插件原生授权失效')));
     const plugins = { ...prior, connections: createNativePluginConnections(lease.invoke) };
     runtime.plugins = plugins;
@@ -252,7 +313,7 @@ export const pluginsContribution: FactoryContributionDefinition = {
       return lease.release();
     });
     ctx.waitUntilReady?.(lease.ready);
-    return store.attachPluginsRuntime((deps: Parameters<typeof createWorkspacePluginsState>[0]) => create({
+    return attach((deps: Parameters<typeof createWorkspacePluginsState>[0]) => create({
       ...deps, runtime: { ...deps.runtime, plugins },
     }));
   },

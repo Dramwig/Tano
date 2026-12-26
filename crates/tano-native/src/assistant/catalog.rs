@@ -20,12 +20,12 @@ impl CatalogState {
 #[tauri::command]
 #[cfg(feature = "models-extensions")]
 pub fn assistant_catalog_cancel(
-    window: WebviewWindow,
+    webview: tauri::Webview,
     state: State<CatalogState>,
     request_id: String,
 ) -> Result<(), String> {
     valid_id(&request_id)?;
-    let owner = format!("{}:{request_id}", window.label());
+    let owner = format!("{}:{request_id}", webview.label());
     state
         .requests
         .lock()
@@ -104,7 +104,6 @@ pub async fn assistant_models(
     webview: tauri::Webview,
     invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
-    window: WebviewWindow,
     state: State<'_, CatalogState>,
     connection_id: String,
     request_id: String,
@@ -113,7 +112,7 @@ pub async fn assistant_models(
     let check = crate::activation::operation_guard(&webview, &invocation, "assistant_models");
     valid_id(&request_id)?;
     let config = load_connection(&app, &connection_id)?;
-    let owner = format!("{}:{request_id}", window.label());
+    let owner = format!("{}:{request_id}", webview.label());
     let mut cancelled = state
         .requests
         .lock()
@@ -168,7 +167,6 @@ pub async fn assistant_cli_models(
     webview: tauri::Webview,
     invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
-    window: WebviewWindow,
     state: State<'_, AssistantState>,
     connection_id: String,
     request_id: String,
@@ -176,7 +174,7 @@ pub async fn assistant_cli_models(
     let check = crate::activation::operation_guard(&webview, &invocation, "assistant_cli_models");
     valid_id(&request_id)?;
     let config = load_connection(&app, &connection_id)?;
-    let owner = format!("{}:{request_id}", window.label());
+    let owner = format!("{}:{request_id}", webview.label());
     let cancelled = state
         .requests
         .lock()

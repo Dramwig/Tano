@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { resolveActivationHints, type ActivationQuery } from '../kernel-host/factory/composition';
+import { t } from '../i18n/i18n';
+import type { WorkbenchPluginsService } from '../shell/contributions/types';
 import type { CompositionSession } from './session';
 
 function candidates(session: CompositionSession, query: ActivationQuery) {
@@ -14,9 +16,13 @@ function propose(session: CompositionSession, enable: readonly string[], reason:
 }
 
 /** Ephemeral search results. No registration or command dispatch. */
-export function activationSearch(session: CompositionSession | undefined, query: string) {
+export function activationSearch(session: CompositionSession | undefined, query: string, plugins?: WorkbenchPluginsService) {
   const commandSearch = query.trim().replace(/^>\s*/, '');
-  if (!session || !commandSearch) return [];
+  if (!commandSearch) return [];
+  if (!session) return (plugins?.discoverFactoryPlugins?.({ commandSearch }) ?? []).map(({ id, name, open }) => ({
+    id: 'enable:' + id, source: name, showSource: true, shortcut: '', keywords: commandSearch,
+    label: t('查看{0}以启用此功能', [name]), run: open,
+  }));
   return candidates(session, { commandSearch }).map(({ id, name }) => ({
     id: 'enable:' + id, source: id, showSource: true, shortcut: '', keywords: commandSearch,
     label: `启用 ${name || id} 以使用此命令`,
@@ -25,15 +31,17 @@ export function activationSearch(session: CompositionSession | undefined, query:
 }
 
 interface Action { label: string; run(): unknown }
-const notices = new WeakMap<CompositionSession, HTMLElement>();
+const notices = new WeakMap<object, HTMLElement>();
 
-function notice(session: CompositionSession, kind: string, text: string, actions: Action[]) {
+function notice(
+  owner: object, kind: string, text: string, actions: Action[], session?: CompositionSession,
+) {
   if (typeof document === 'undefined') return () => {};
-  let stack = notices.get(session);
+  let stack = notices.get(owner);
   if (!stack) {
     stack = document.createElement('div');
     stack.style.cssText = 'position:fixed;z-index:10000;bottom:16px;right:16px;width:min(420px,90vw);display:grid;gap:10px';
-    notices.set(session, stack);
+    notices.set(owner, stack);
   }
   if (!stack.isConnected) document.body.append(stack);
   stack.querySelector('[data-discovery="' + kind + '"]')?.remove();
@@ -53,9 +61,12 @@ function notice(session: CompositionSession, kind: string, text: string, actions
     button.style.cssText = 'border:1px solid #8887;border-radius:8px;padding:6px 10px;margin:8px 8px 0 0;cursor:pointer';
     button.textContent = action.label;
     button.onclick = async event => {
-      if (!event.isTrusted || !box.isConnected || session.busy.value) return;
+      if (!event.isTrusted || !box.isConnected || session?.busy.value) return;
       try { await action.run(); close(); }
-      catch (error) { session.error.value = String(error); session.open.value = true; }
+      catch (error) {
+        if (session) { session.error.value = String(error); session.open.value = true; }
+        else box.textContent = String(error);
+      }
     };
     row.append(button);
   }
@@ -77,7 +88,7 @@ export function suggestResource(session: CompositionSession | undefined, resourc
     entries.map(({ id, name }) => ({
       label: `用 ${name || id} 打开（需要启用模块 ${id}）`,
       run: () => propose(session, [id], '处理资源 · ' + id),
-    })));
+    })), session);
 }
 
 export function suggestModules(
@@ -96,5 +107,14 @@ export function suggestModules(
   ].filter(Boolean).join('\n'), [
     ...(enable.length ? [{ label: '预览可用模块', run: () => propose(session, enable, '工作区推荐') }] : []),
     { label: '忽略此版本', run: ignore },
-  ]);
+  ], session);
+}
+
+/** Standard workbenches direct the user to the extension's existing management page. */
+export function suggestMarketplaceResource(plugins: WorkbenchPluginsService | undefined, resource: string) {
+  const entries = plugins?.discoverFactoryPlugins?.({ resource }) ?? [];
+  if (!plugins || !entries.length) return;
+  return notice(plugins, 'resource', t('此文件有可选的插件处理方式。'), entries.map(({ name, open }) => ({
+    label: t('查看{0}以启用此功能', [name]), run: open,
+  })));
 }

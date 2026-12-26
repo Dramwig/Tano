@@ -32,6 +32,7 @@
     "./module-spec": "./src/modules/module-spec.ts",
     "./q7-primitives": "./src/modules/q7-primitives.ts",
     "./sandbox-probe": "./src/modules/sandbox-probe.ts",
+    "./plugin-catalog": "./src/plugins/plugin-catalog-format.ts",
     "./plugin-data": "./src/domain/plugin-data.ts",
     "./plugin-sdk": "./src/domain/plugin-sdk.ts",
     "./sdk-capabilities": "./src/modules/sdk-capabilities.ts",

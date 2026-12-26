@@ -434,6 +434,9 @@ export const usePlanSyncStore = defineStore('plan-sync', () => {
   if (!available || !isNativeRuntime()) startBackground();
   return {
     accountRequest,
+    providerStrategyReady: (provider: Account['provider']) => providerContext
+      ? Boolean(providerContext.optionalCapability('plans.provider.' + protocols[provider]))
+      : undefined,
     collections,
     available,
     accounts,

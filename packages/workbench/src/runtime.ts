@@ -54,6 +54,8 @@ export interface WorkbenchViewTab {
   id: string;
   label: string;
   icon: Component;
+  /** Optional image URL (e.g. webpage favicon) rendered in place of `icon`, falling back to `icon` on load error. */
+  iconUrl?: string;
   /** Account views keep their tab identity across workspace switches. */
   scope?: 'account' | 'workspace';
   /** Window-local views cannot be transferred unless the overlay explicitly supports it. */

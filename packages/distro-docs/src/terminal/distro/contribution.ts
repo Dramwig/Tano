@@ -56,7 +56,6 @@ export const terminalContribution: FactoryContributionDefinition = {
           component: TerminalTabView,
           multiInstance: true,
           lifetime: 'open',
-          topbar: { hidden: true },
           matches: ({ tabId }) => isTerminalTab(tabId),
           resolveTab: (tabId) => {
             const id = parseTerminalSessionId(tabId);

@@ -20,6 +20,7 @@ pub struct BrowserSessionSummary {
     pub id: String,
     pub url: String,
     pub title: String,
+    pub favicon: Option<String>,
     pub visible: bool,
     pub created_at: u64,
 }
@@ -31,6 +32,7 @@ pub struct BrowserStateEvent {
     pub id: String,
     pub url: String,
     pub title: String,
+    pub favicon: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -39,6 +41,7 @@ struct BrowserEntry {
     webview_label: String,
     url: String,
     title: String,
+    favicon: Option<String>,
     visible: bool,
     created_at: u64,
 }
@@ -50,6 +53,7 @@ impl BrowserEntry {
             id: self.id.clone(),
             url: self.url.clone(),
             title: self.title.clone(),
+            favicon: self.favicon.clone(),
             visible: self.visible,
             created_at: self.created_at,
         }
@@ -191,6 +195,7 @@ impl BrowserState {
         label: &str,
         url: Option<String>,
         title: Option<String>,
+        favicon: Option<Option<String>>,
     ) -> Option<BrowserStateEvent> {
         let mut map = self.sessions.lock().ok()?;
         let entry = map
@@ -198,16 +203,23 @@ impl BrowserState {
             .get_mut(id)
             .filter(|entry| entry.webview_label == label)?;
         if let Some(next_url) = url {
+            if next_url.eq_ignore_ascii_case("about:blank") || !same_origin(&entry.url, &next_url) {
+                entry.favicon = None;
+            }
             entry.url = next_url;
         }
         if let Some(next_title) = title {
             entry.title = next_title;
+        }
+        if let Some(next_favicon) = favicon {
+            entry.favicon = next_favicon;
         }
         Some(BrowserStateEvent {
             instance_id: entry.webview_label.clone(),
             id: entry.id.clone(),
             url: entry.url.clone(),
             title: entry.title.clone(),
+            favicon: entry.favicon.clone(),
         })
     }
 }
@@ -263,6 +275,18 @@ pub(crate) fn is_allowed_url(url: &Url) -> bool {
     }
 }
 
+fn same_origin(left: &str, right: &str) -> bool {
+    let Ok(a) = Url::parse(left) else {
+        return false;
+    };
+    let Ok(b) = Url::parse(right) else {
+        return false;
+    };
+    a.scheme() == b.scheme()
+        && a.host_str() == b.host_str()
+        && a.port_or_known_default() == b.port_or_known_default()
+}
+
 fn default_title_for_url(url: &Url) -> String {
     if url.scheme() == "about" {
         return "新网页".to_string();
@@ -294,6 +318,7 @@ pub fn browser_open(
     check()?;
     let check_navigation = check.clone();
     let check_title = check.clone();
+    let check_favicon = check.clone();
     let session_id = id.trim().to_string();
     if session_id.is_empty() {
         return Err("浏览器标签 ID 不能为空".to_string());
@@ -332,8 +357,14 @@ pub fn browser_open(
                     .get_mut(&session_id)
                     .filter(|entry| entry.webview_label == label)
                 {
+                    let next_url = parsed_url.to_string();
+                    if next_url.eq_ignore_ascii_case("about:blank")
+                        || !same_origin(&entry.url, &next_url)
+                    {
+                        entry.favicon = None;
+                    }
                     entry.visible = visible;
-                    entry.url = parsed_url.to_string();
+                    entry.url = next_url;
                     entry.title = default_title_for_url(&parsed_url);
                     entry.summary()
                 } else {
@@ -374,9 +405,13 @@ pub fn browser_open(
             {
                 return false;
             }
-            if let Some(evt) =
-                nav_state.update_metadata(&nav_id, &nav_label, Some(target_url.to_string()), None)
-            {
+            if let Some(evt) = nav_state.update_metadata(
+                &nav_id,
+                &nav_label,
+                Some(target_url.to_string()),
+                None,
+                None,
+            ) {
                 let _ = nav_app.emit(BROWSER_STATE_EVENT, evt);
             }
             true
@@ -389,9 +424,13 @@ pub fn browser_open(
             {
                 return;
             }
-            if let Some(evt) =
-                title_state.update_metadata(&title_id, &title_label, None, Some(clean.to_string()))
-            {
+            if let Some(evt) = title_state.update_metadata(
+                &title_id,
+                &title_label,
+                None,
+                Some(clean.to_string()),
+                None,
+            ) {
                 let _ = title_app.emit(BROWSER_STATE_EVENT, evt);
             }
         });
@@ -426,9 +465,10 @@ pub fn browser_open(
 
     let entry = BrowserEntry {
         id: session_id.clone(),
-        webview_label: label,
+        webview_label: label.clone(),
         url: initial_url,
         title: initial_title,
+        favicon: None,
         visible,
         created_at: now_ms(),
     };
@@ -437,6 +477,18 @@ pub fn browser_open(
         if child.close().is_err() {
             eprintln!("tano.browser: unregistered child close failed");
         }
+    } else {
+        #[cfg(windows)]
+        windows_favicon::attach(
+            &child,
+            session_id,
+            label,
+            state.inner().clone(),
+            app.clone(),
+            check_favicon,
+        );
+        #[cfg(not(windows))]
+        let _ = check_favicon;
     }
     publish
 }
@@ -475,7 +527,11 @@ pub fn browser_navigate(
         .get_mut(&id)
         .filter(|entry| entry.webview_label == label)
         .ok_or_else(|| format!("未找到浏览器会话：{id}"))?;
-    entry.url = parsed_url.to_string();
+    let next_url = parsed_url.to_string();
+    if next_url.eq_ignore_ascii_case("about:blank") || !same_origin(&entry.url, &next_url) {
+        entry.favicon = None;
+    }
+    entry.url = next_url;
     entry.title = default_title_for_url(&parsed_url);
     Ok(entry.summary())
 }
@@ -793,6 +849,178 @@ pub fn browser_list(
     Ok(result)
 }
 
+#[cfg(windows)]
+mod windows_favicon {
+    use super::{BrowserState, BROWSER_STATE_EVENT};
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    use tauri::{AppHandle, Emitter};
+    use webview2_com::{
+        take_pwstr, FaviconChangedEventHandler, GetFaviconCompletedHandler,
+        Microsoft::Web::WebView2::Win32::{
+            ICoreWebView2_15, COREWEBVIEW2_FAVICON_IMAGE_FORMAT_PNG,
+        },
+    };
+    use windows::{
+        core::{Interface, PWSTR},
+        Win32::System::Com::{IStream, STATFLAG_NONAME, STATSTG, STREAM_SEEK_SET},
+    };
+
+    const MAX_FAVICON_BYTES: u64 = 512 * 1024;
+
+    fn sanitize_fallback_favicon_uri(raw: &str) -> Option<String> {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+        let lower = trimmed.to_ascii_lowercase();
+        if lower.starts_with("https://") || lower.starts_with("data:image/") {
+            Some(trimmed.to_string())
+        } else {
+            None
+        }
+    }
+
+    unsafe fn read_favicon_stream_bytes(stream: &IStream) -> Result<Vec<u8>, String> {
+        unsafe {
+            let mut stat = STATSTG::default();
+            stream
+                .Stat(&mut stat, STATFLAG_NONAME)
+                .map_err(|error| error.to_string())?;
+            if stat.cbSize == 0 || stat.cbSize > MAX_FAVICON_BYTES {
+                return Err("favicon stream empty or exceeds limit".into());
+            }
+            stream
+                .Seek(0, STREAM_SEEK_SET, None)
+                .map_err(|error| error.to_string())?;
+            let mut bytes = vec![0u8; stat.cbSize as usize];
+            let mut offset = 0;
+            while offset < bytes.len() {
+                let mut read = 0;
+                stream
+                    .Read(
+                        bytes.as_mut_ptr().add(offset).cast(),
+                        (bytes.len() - offset) as u32,
+                        Some(&mut read),
+                    )
+                    .ok()
+                    .map_err(|error| error.to_string())?;
+                if read == 0 {
+                    break;
+                }
+                offset += read as usize;
+            }
+            bytes.truncate(offset);
+            Ok(bytes)
+        }
+    }
+
+    pub fn attach<F>(
+        child: &tauri::Webview,
+        id: String,
+        label: String,
+        state: BrowserState,
+        app: AppHandle,
+        check: F,
+    ) where
+        F: Fn() -> Result<(), String> + Send + Sync + Clone + 'static,
+    {
+        let _ = child.with_webview(move |webview| {
+            let _ = attach_inner(webview, id, label, state, app, check);
+        });
+    }
+
+    fn attach_inner<F>(
+        webview: tauri::webview::PlatformWebview,
+        id: String,
+        label: String,
+        state: BrowserState,
+        app: AppHandle,
+        check: F,
+    ) -> windows::core::Result<()>
+    where
+        F: Fn() -> Result<(), String> + Send + Sync + Clone + 'static,
+    {
+        unsafe {
+            let core = webview.controller().CoreWebView2()?;
+            let view15: ICoreWebView2_15 = core.cast()?;
+
+            let fetch_and_emit = move |v15: &ICoreWebView2_15| {
+                if check().is_err()
+                    || !state
+                        .sessions
+                        .lock()
+                        .is_ok_and(|tabs| tabs.permits(&id, &label))
+                {
+                    return;
+                }
+                let mut uri_ptr = PWSTR::null();
+                let uri = if v15.FaviconUri(&mut uri_ptr).is_ok() {
+                    take_pwstr(uri_ptr)
+                } else {
+                    String::new()
+                };
+                let trimmed_uri = uri.trim().to_string();
+                if trimmed_uri.is_empty() {
+                    if let Some(evt) =
+                        state.update_metadata(&id, &label, None, None, Some(None))
+                    {
+                        let _ = app.emit(BROWSER_STATE_EVENT, evt);
+                    }
+                    return;
+                }
+
+                let cb_state = state.clone();
+                let cb_app = app.clone();
+                let cb_id = id.clone();
+                let cb_label = label.clone();
+                let cb_check = check.clone();
+                let fallback_uri = trimmed_uri.clone();
+                let completed = GetFaviconCompletedHandler::create(Box::new(
+                    move |error_code, stream| {
+                        if cb_check().is_err() {
+                            return Ok(());
+                        }
+                        let data_url = error_code
+                            .ok()
+                            .and_then(|_| stream.as_ref())
+                            .and_then(|s| read_favicon_stream_bytes(s).ok())
+                            .filter(|bytes| !bytes.is_empty())
+                            .map(|bytes| {
+                                format!("data:image/png;base64,{}", STANDARD.encode(bytes))
+                            })
+                            .or_else(|| sanitize_fallback_favicon_uri(&fallback_uri));
+                        if let Some(evt) = cb_state.update_metadata(
+                            &cb_id,
+                            &cb_label,
+                            None,
+                            None,
+                            Some(data_url),
+                        ) {
+                            let _ = cb_app.emit(BROWSER_STATE_EVENT, evt);
+                        }
+                        Ok(())
+                    },
+                ));
+                let _ = v15.GetFavicon(COREWEBVIEW2_FAVICON_IMAGE_FORMAT_PNG, &completed);
+            };
+
+            let on_changed = fetch_and_emit.clone();
+            let handler = FaviconChangedEventHandler::create(Box::new(move |sender, _args| {
+                if let Some(sender) = sender {
+                    if let Ok(v15) = sender.cast::<ICoreWebView2_15>() {
+                        on_changed(&v15);
+                    }
+                }
+                Ok(())
+            }));
+            let mut token = 0i64;
+            view15.add_FaviconChanged(&handler, &mut token)?;
+            fetch_and_emit(&view15);
+            Ok(())
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -805,6 +1033,7 @@ mod tests {
             webview_label: "test".into(),
             url: "about:blank".into(),
             title: "blank".into(),
+            favicon: None,
             visible: false,
             created_at,
         };
@@ -824,11 +1053,11 @@ mod tests {
         assert_eq!(active.len(), 1);
         assert_eq!(active[0].created_at, 2);
         assert!(state
-            .update_metadata("tab", "obsolete", None, Some("late".into()))
+            .update_metadata("tab", "obsolete", None, Some("late".into()), None)
             .is_none());
         assert_eq!(state.list().unwrap()[0].title, "blank");
         assert!(state
-            .update_metadata("tab", "test", None, Some("live".into()))
+            .update_metadata("tab", "test", None, Some("live".into()), None)
             .is_some());
     }
 
@@ -842,6 +1071,7 @@ mod tests {
                 webview_label: "old".into(),
                 url: "https://example.com".into(),
                 title: String::new(),
+                favicon: None,
                 visible: true,
                 created_at: 0,
             },
@@ -864,6 +1094,7 @@ mod tests {
             webview_label: label.into(),
             url: "about:blank".into(),
             title: String::new(),
+            favicon: None,
             visible: false,
             created_at: 0,
         };
@@ -948,5 +1179,68 @@ mod tests {
         );
         assert_eq!(sanitize_webview_label("a/b:c?d"), "tano-browser-abcd");
         assert!(sanitize_webview_label("///").starts_with("tano-browser-"));
+    }
+
+    #[test]
+    fn updates_favicon_metadata_and_clears_on_origin_change() {
+        let state = BrowserState::default();
+        state
+            .sessions
+            .lock()
+            .unwrap()
+            .reserve("tab", "label-1")
+            .unwrap();
+        state
+            .publish(
+                BrowserEntry {
+                    id: "tab".into(),
+                    webview_label: "label-1".into(),
+                    url: "https://chatgpt.com/".into(),
+                    title: "ChatGPT".into(),
+                    favicon: None,
+                    visible: true,
+                    created_at: 1,
+                },
+                || Ok(()),
+            )
+            .unwrap();
+
+        let evt = state
+            .update_metadata(
+                "tab",
+                "label-1",
+                None,
+                None,
+                Some(Some("data:image/png;base64,abc".into())),
+            )
+            .unwrap();
+        assert_eq!(evt.favicon.as_deref(), Some("data:image/png;base64,abc"));
+
+        // Same-origin navigation preserves existing favicon until WebView2 reports a new one.
+        let same_origin_evt = state
+            .update_metadata(
+                "tab",
+                "label-1",
+                Some("https://chatgpt.com/c/123".into()),
+                None,
+                None,
+            )
+            .unwrap();
+        assert_eq!(
+            same_origin_evt.favicon.as_deref(),
+            Some("data:image/png;base64,abc")
+        );
+
+        // Cross-origin navigation clears stale favicon.
+        let cross_origin_evt = state
+            .update_metadata(
+                "tab",
+                "label-1",
+                Some("http://127.0.0.1:5173/".into()),
+                None,
+                None,
+            )
+            .unwrap();
+        assert_eq!(cross_origin_evt.favicon, None);
     }
 }

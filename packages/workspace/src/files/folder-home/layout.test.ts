@@ -54,4 +54,39 @@ describe('directory collection renderer', () => {
     expect(withdraw).toHaveBeenCalledOnce();
     expect(stop).toHaveBeenCalledOnce();
   });
+
+  it('waits for collection.directory provider when slot binding precedes sandboxed worker provide()', async () => {
+    const controller = new AbortController();
+    const withdraw = vi.fn(async () => {});
+    const register = vi.fn(() => withdraw);
+    const stop = vi.fn();
+    const log = vi.fn();
+    let publish!: (owner?: string) => Promise<void>;
+    let dispose!: () => void;
+    let provider: { describe: ReturnType<typeof vi.fn> } | undefined;
+
+    bindDirectoryRenderer({
+      signal: controller.signal, log, onDispose(fn: () => void) { dispose = fn; },
+      optionalCapability(name: string) {
+        return name === 'workbench.collections' ? {
+          observe(slot: string, fn: typeof publish) { expect(slot).toBe('directory'); publish = fn; return stop; },
+        } : provider;
+      },
+      capability: () => ({ register }),
+    } as unknown as FactoryCapabilityContext, false);
+
+    // Slot binds before the sandboxed worker has called kernel.provide('collection.directory', ...).
+    const pending = publish('tano.folder-home');
+    setTimeout(() => {
+      provider = { describe: vi.fn().mockResolvedValue(valid) };
+    }, 30);
+    await pending;
+
+    expect(register).toHaveBeenCalledOnce();
+    expect(provider?.describe).toHaveBeenCalledOnce();
+    controller.abort();
+    dispose();
+    expect(withdraw).toHaveBeenCalledOnce();
+    expect(stop).toHaveBeenCalledOnce();
+  });
 });

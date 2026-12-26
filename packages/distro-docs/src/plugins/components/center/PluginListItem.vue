@@ -17,8 +17,17 @@ withDefaults(
     clickable?: boolean;
     busy?: boolean;
     pending?: boolean;
+    source?: string;
+    iconUrl?: string;
+    iconDarkUrl?: string;
+    iconBackground?: string;
+    compatible?: boolean;
+    withdrawn?: boolean;
+    updateVersion?: string;
+    remote?: boolean;
+    catalogId?: string;
   }>(),
-  { clickable: true },
+  { clickable: true, compatible: true },
 );
 const emit = defineEmits<{ details: []; install: []; toggle: [enabled: boolean] }>();
 </script>
@@ -28,6 +37,7 @@ const emit = defineEmits<{ details: []; install: []; toggle: [enabled: boolean] 
     class="plugin-entry"
     :class="{ 'is-installed': installed, 'is-disabled': showState && installed && !enabled }"
     :aria-label="plugin.name"
+    :data-plugin-catalog-id="catalogId"
   >
     <!-- The main button stretches over the whole card (see ::before) so the entire card opens details. -->
     <button
@@ -36,17 +46,30 @@ const emit = defineEmits<{ details: []; install: []; toggle: [enabled: boolean] 
       :aria-label="t('查看{0}详情', [plugin.name])"
       @click="emit('details')"
     >
-      <PluginIcon :id="plugin.id" compact />
+      <PluginIcon
+        :id="plugin.id"
+        :src="iconUrl"
+        :dark-src="iconDarkUrl"
+        :background="iconBackground ?? plugin.iconBackground"
+        compact
+      />
       <span class="entry-copy">
         <span class="entry-title">
           <strong :title="plugin.name">{{ plugin.name }}</strong>
+          <span v-if="source" class="entry-badge">{{ source }}</span>
           <span v-if="showState && installed && scope === 'user'" class="entry-badge">{{ t('全局') }}</span>
         </span>
         <span class="entry-description" :title="plugin.description">{{ plugin.description }}</span>
       </span>
     </button>
     <div v-else class="entry-main entry-main-static">
-      <PluginIcon :id="plugin.id" compact />
+      <PluginIcon
+        :id="plugin.id"
+        :src="iconUrl"
+        :dark-src="iconDarkUrl"
+        :background="iconBackground ?? plugin.iconBackground"
+        compact
+      />
       <span class="entry-copy">
         <span class="entry-title">
           <strong :title="plugin.name">{{ plugin.name }}</strong>
@@ -71,12 +94,17 @@ const emit = defineEmits<{ details: []; install: []; toggle: [enabled: boolean] 
         </button>
       </template>
       <template v-else>
+        <span v-if="withdrawn" class="entry-state">{{ t('已撤回') }}</span>
+        <span v-else-if="!compatible" class="entry-state">{{ t('不兼容') }}</span>
+        <button v-else-if="updateVersion" type="button" class="entry-install" @click="emit('details')">
+          {{ t('可更新 v{0}', [updateVersion]) }}
+        </button>
         <span v-if="showState && installed" class="entry-state" :class="{ enabled }">{{
           enabled ? t('已启用') : t('已停用')
         }}</span>
         <span v-else-if="installed" class="entry-installed"><Check :size="13" :stroke-width="2" />{{ t('已安装') }}</span>
         <button
-          v-if="installed"
+          v-if="installed && !updateVersion && !withdrawn && compatible"
           type="button"
           class="entry-action"
           :aria-label="t('管理{0}', [plugin.name])"
@@ -86,16 +114,17 @@ const emit = defineEmits<{ details: []; install: []; toggle: [enabled: boolean] 
           <MoreHorizontal :size="17" :stroke-width="1.7" />
         </button>
         <button
-          v-else
+          v-else-if="!installed && !withdrawn && compatible"
           type="button"
           class="entry-install"
+          :data-autp-id="catalogId ? 'market-install-' + catalogId : undefined"
           :class="{ pending }"
           :disabled="busy"
-          :aria-label="`${pending ? t('正在安装') : t('安装')}${plugin.name}`"
+          :aria-label="remote ? t('查看版本') : (pending ? t('正在安装') : t('安装')) + plugin.name"
           @click="emit('install')"
         >
           <LoaderCircle v-if="pending" class="entry-spinner" :size="13" aria-hidden="true" />
-          <span>{{ pending ? t('正在安装') : t('安装') }}</span>
+          <span>{{ remote ? t('查看版本') : pending ? t('正在安装') : t('安装') }}</span>
         </button>
       </template>
     </div>
@@ -103,6 +132,9 @@ const emit = defineEmits<{ details: []; install: []; toggle: [enabled: boolean] 
 </template>
 
 <style scoped>
+.catalog-icon { width: 34px; height: 34px; flex: none; object-fit: contain; border-radius: 8px; }
+.entry-badge { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .plugin-entry {
   position: relative;
   display: flex;

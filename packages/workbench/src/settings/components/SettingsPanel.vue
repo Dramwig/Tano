@@ -772,6 +772,7 @@ const settingsUiNode = computed<UiNodeDirectiveValue>(() => ({
           <input
             v-model="search"
             type="search"
+            data-view-search-input
             :placeholder="t('搜索设置…')"
             :aria-label="t('搜索设置')"
           />

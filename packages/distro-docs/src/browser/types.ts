@@ -295,6 +295,38 @@ export function extractBrowserHostTitle(url: string): string {
   }
 }
 
+export function sanitizeBrowserFavicon(raw?: string | null): string {
+  const trimmed = raw?.trim() ?? '';
+  if (!trimmed) return '';
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('data:image/') || lower.startsWith('https://')) {
+    return trimmed;
+  }
+  return '';
+}
+
+export function extractBrowserFaviconFallback(url?: string | null): string {
+  if (isBrowserBlankUrl(url)) return '';
+  try {
+    const parsed = new URL(url!.trim());
+    if (parsed.protocol === 'https:' && parsed.origin && parsed.origin !== 'null') {
+      return `${parsed.origin}/favicon.ico`;
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+export function resolveBrowserTabFavicon(
+  session?: Pick<BrowserSessionState, 'url' | 'favicon'>,
+): string | undefined {
+  if (!session || isBrowserBlankUrl(session.url)) return undefined;
+  const direct = sanitizeBrowserFavicon(session.favicon);
+  if (direct) return direct;
+  return extractBrowserFaviconFallback(session.url) || undefined;
+}
+
 export interface BrowserBounds {
   readonly x: number;
   readonly y: number;
@@ -307,6 +339,7 @@ export interface BrowserSessionSummary {
   readonly id: string;
   readonly url: string;
   readonly title: string;
+  readonly favicon?: string | null;
   readonly visible: boolean;
   readonly createdAt: number;
 }
@@ -316,6 +349,7 @@ export interface BrowserStateEvent {
   readonly id: string;
   readonly url: string;
   readonly title: string;
+  readonly favicon?: string | null;
 }
 
 export interface BrowserHistoryEntry {
@@ -329,6 +363,7 @@ export interface BrowserSessionState {
   tabId: string;
   url: string;
   title: string;
+  favicon: string;
   zoom: number;
   mounted: boolean;
   visible: boolean;

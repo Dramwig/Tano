@@ -276,6 +276,11 @@
   flex: 0 0 15px;
   color: var(--muted);
 }
+.desktop-tab-icon-image {
+  display: block;
+  object-fit: contain;
+  border-radius: 3px;
+}
 .desktop-tab-document-icon {
   display: grid;
   place-items: center;

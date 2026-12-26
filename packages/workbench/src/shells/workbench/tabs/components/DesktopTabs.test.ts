@@ -1032,6 +1032,29 @@ it('renders and closes an empty tab without treating it as a document', async ()
   expect(fixture.store.close).toHaveBeenCalledWith('blank:test');
 });
 
+it('hides the close button and disables close actions on the sole main-window new tab', async () => {
+  fixture.store.tabs.splice(0, fixture.store.tabs.length, { id: 'blank:sole', path: '', blank: true });
+  fixture.store.layout = { kind: 'pane', id: 'pane-1', tabs: ['blank:sole'], activeId: 'blank:sole' };
+  fixture.store.panes = [fixture.store.layout];
+  fixture.store.activeId = 'blank:sole';
+  await nextTick();
+  const tab = root.querySelector<HTMLElement>('[data-id="blank:sole"]')!;
+  expect(tab.querySelector('.desktop-tab-close')).toBeNull();
+
+  tab.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 20 }));
+  await nextTick();
+  const closeMenuItem = [...document.querySelectorAll<HTMLButtonElement>('.desktop-tab-context-menu [role="menuitem"]')]
+    .find((btn) => btn.textContent?.includes('关闭标签页'));
+  expect(closeMenuItem?.disabled).toBe(true);
+
+  const list = root.querySelector<HTMLElement>('.desktop-tab-list')!;
+  list.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 20 }));
+  await nextTick();
+  const closeAllItem = [...document.querySelectorAll<HTMLButtonElement>('.desktop-tab-context-menu [role="menuitem"]')]
+    .find((btn) => btn.textContent?.includes('关闭全部标签页'));
+  expect(closeAllItem?.disabled).toBe(true);
+});
+
 it('uses the wheel to scroll only when tabs overflow', () => {
   const strip = root.querySelector<HTMLElement>('.desktop-tab-strip')!;
   const list = root.querySelector<HTMLElement>('.desktop-tab-list')!;

@@ -112,7 +112,7 @@ impl ShellState {
     }
 }
 
-fn show(window: &tauri::WebviewWindow) {
+fn show(window: &tauri::Window) {
     // A second request during cold startup must not reveal an unpainted WebView.
     // startup_ready will reveal it once the frontend has mounted.
     if !window.is_visible().unwrap_or(false) {
@@ -128,15 +128,18 @@ fn show(window: &tauri::WebviewWindow) {
     let _ = window.set_focus();
 }
 
-fn main_window(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, String> {
-    if let Some(window) = app.get_webview_window("main") {
-        show(&window);
-        return Ok(window);
+fn main_webview(app: &tauri::AppHandle) -> Result<tauri::Webview, String> {
+    if let Some(webview) = app.get_webview("main") {
+        show(&webview.window());
+        return Ok(webview);
     }
     let state = app.state::<ShellState>();
     let mut config = state.main.clone();
     config.visible = false;
-    tano_native::auxiliary_windows::create_main(app, &config).map_err(|e| e.to_string())
+    let window = tano_native::auxiliary_windows::create_main(app, &config)
+        .map_err(|e| e.to_string())?;
+    app.get_webview(window.label())
+        .ok_or_else(|| "Unable to resolve main webview".into())
 }
 
 pub fn receive(app: &tauri::AppHandle, args: Vec<String>, cwd: String) {
@@ -144,8 +147,8 @@ pub fn receive(app: &tauri::AppHandle, args: Vec<String>, cwd: String) {
     let result = match target(&args, Path::new(&cwd)) {
         Ok(Some(Target::Markdown(path))) => {
             let label = file_label(&path);
-            if let Some(window) = app.get_webview_window(&label) {
-                show(&window);
+            if let Some(webview) = app.get_webview(&label) {
+                show(&webview.window());
                 return;
             }
             state.files.lock().unwrap().insert(label.clone(), path);
@@ -164,27 +167,27 @@ pub fn receive(app: &tauri::AppHandle, args: Vec<String>, cwd: String) {
                 Err(error) => state.enqueue(None, Some(error)),
                 _ => {}
             }
-            main_window(app).map(|window| {
-                let _ = window.emit("shell-workspace-pending", ());
+            main_webview(app).map(|webview| {
+                let _ = webview.emit("shell-workspace-pending", ());
             })
         }
     };
     if let Err(error) = result {
         state.enqueue(None, Some(error));
-        if let Ok(window) = main_window(app) {
-            let _ = window.emit("shell-workspace-pending", ());
+        if let Ok(webview) = main_webview(app) {
+            let _ = webview.emit("shell-workspace-pending", ());
         }
     }
 }
 
 #[tauri::command]
 pub fn shell_take_workspace(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
 ) -> Result<Option<WorkspaceRequest>, String> {
-    if window.label() != "main" {
+    if webview.label() != "main" {
         return Err("仅主窗口可以打开工作区".into());
     }
-    Ok(window
+    Ok(webview
         .state::<ShellState>()
         .requests
         .lock()
@@ -192,10 +195,10 @@ pub fn shell_take_workspace(
         .pop_front())
 }
 
-fn selected_file(window: &tauri::WebviewWindow) -> Result<PathBuf, String> {
-    let state = window.state::<ShellState>();
+fn selected_file(webview: &tauri::Webview) -> Result<PathBuf, String> {
+    let state = webview.state::<ShellState>();
     let files = state.files.lock().map_err(|e| e.to_string())?;
-    let path = files.get(window.label()).ok_or("此窗口没有已选文件")?;
+    let path = files.get(webview.label()).ok_or("此窗口没有已选文件")?;
     if path.canonicalize().map_err(|e| e.to_string())? != *path {
         return Err("文件路径已被替换，请从资源管理器重新打开".into());
     }
@@ -209,8 +212,8 @@ pub struct OpenFile {
 }
 
 #[tauri::command]
-pub fn standalone_read(window: tauri::WebviewWindow) -> Result<OpenFile, String> {
-    let path = selected_file(&window)?;
+pub fn standalone_read(webview: tauri::Webview) -> Result<OpenFile, String> {
+    let path = selected_file(&webview)?;
     Ok(OpenFile {
         snapshot: storage::read(&path)?,
         path: display_path(&path),
@@ -219,16 +222,16 @@ pub fn standalone_read(window: tauri::WebviewWindow) -> Result<OpenFile, String>
 
 #[tauri::command]
 pub fn standalone_write(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     content: String,
     expected: String,
 ) -> Result<storage::WriteResult, String> {
-    storage::write(&selected_file(&window)?, &content, &expected)
+    storage::write(&selected_file(&webview)?, &content, &expected)
 }
 
 #[tauri::command]
 pub fn standalone_copy(
-    window: tauri::WebviewWindow,
+    webview: tauri::Webview,
     path: String,
     content: String,
 ) -> Result<(), String> {
@@ -237,12 +240,12 @@ pub fn standalone_copy(
     }
     // The window must be an authorized standalone editor, even if its original
     // file was deleted. Never overwrite an existing destination or create metadata.
-    let state = window.state::<ShellState>();
+    let state = webview.state::<ShellState>();
     if !state
         .files
         .lock()
         .map_err(|e| e.to_string())?
-        .contains_key(window.label())
+        .contains_key(webview.label())
     {
         return Err("此窗口没有已选文件".into());
     }

@@ -95,7 +95,10 @@ export interface ViewContribution {
   auxiliaryTopbarMatches?(context: PaneContentContext): boolean;
   home?: boolean;
   hints?: ContributionHints;
-  /** @deprecated Shell-specific hint; shells may ignore this. */
+  /**
+   * Opt-in shell topbar configuration. Views that omit `topbar` own their own
+   * page header/chrome and do not render the shell `PaneTopbar`.
+   */
   topbar?: {
     hidden?: boolean;
     hideBreadcrumb?: boolean;
@@ -226,6 +229,13 @@ export interface WorkbenchPlansService {
 
 export interface WorkbenchPluginsService {
   id: 'plugins';
+  discoverFactoryPlugins?(query: import('../../kernel-host/factory/composition').ActivationQuery): readonly {
+    id: string;
+    name: string;
+    open: () => Promise<void>;
+  }[];
+  factoryPluginState?(id: string): { enabled: boolean; canToggle: boolean } | undefined;
+  setFactoryPluginEnabled?(id: string, enabled: boolean): Promise<void>;
   readonly iconComponent: Component;
   getViewHeaderTitle(runtime: unknown, view: { pluginId: string; id: string }): string | undefined;
   getPreviewStatus(runtime: unknown, view: { pluginId: string; id: string }): { kind: 'preview'; label: string; detail: string }[];

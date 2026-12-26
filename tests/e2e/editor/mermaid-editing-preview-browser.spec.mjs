@@ -76,8 +76,7 @@ test('previews Mermaid source while typing and persists the independent setting'
   await expect(preview).toHaveCount(0);
   await expect(prose.locator('.tano-mermaid-preview svg')).toBeVisible();
 
-  await page.getByRole('button', { name: /^(切换上下文：|空间与设置)/ }).click();
-  await page.getByRole('menuitem', { name: '设置', exact: true }).click();
+  await page.getByRole('button', { name: '设置', exact: true }).click();
   const search = page.getByRole('searchbox');
   await search.fill('Mermaid');
   await page.locator('.settings-nav-setting-results button').filter({ hasText: '编辑时预览 Mermaid' }).click();
@@ -89,8 +88,7 @@ test('previews Mermaid source while typing and persists the independent setting'
   expect(await page.evaluate(() => localStorage.getItem('tano.preference.previewMermaidWhileEditing'))).toBe('false');
   expect(await page.evaluate(() => localStorage.getItem('tano.preference.previewMathWhileEditing'))).not.toBe('false');
   await page.reload();
-  await page.getByRole('button', { name: /^(切换上下文：|空间与设置)/ }).click();
-  await page.getByRole('menuitem', { name: '设置', exact: true }).click();
+  await page.getByRole('button', { name: '设置', exact: true }).click();
   await page.locator('.settings-nav button').filter({ hasText: /^编辑器$/ }).click();
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await toggle.click();

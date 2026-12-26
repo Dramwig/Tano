@@ -6,7 +6,7 @@ use super::{
 };
 use serde_json::Value;
 use std::{path::PathBuf, time::Duration};
-use tauri::{Manager, WebviewWindow};
+use tauri::{Manager, Webview};
 
 pub(crate) fn scope(
     app: &tauri::AppHandle,
@@ -27,13 +27,13 @@ pub(crate) fn scope(
 }
 fn call(
     app: &tauri::AppHandle,
-    window: &WebviewWindow,
+    webview: &Webview,
     request_id: &str,
     workspace: &str,
 ) -> Result<PluginCall, String> {
     uuid::Uuid::parse_str(workspace).map_err(|_| "工作区标识无效")?;
     app.state::<PluginNativeState>()
-        .begin_control(window.label(), request_id)
+        .begin_control(webview.label(), request_id)
 }
 // Reserved factory IDs must never fall back to a same-name workspace declaration.
 // This only checks the declared capability. The vault still binds user consent to the
@@ -96,11 +96,10 @@ pub async fn plugin_connections_list(
     webview: tauri::Webview,
     invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
-    window: WebviewWindow,
     request_id: String,
     workspace_id: String,
 ) -> Result<Vec<types::Connection>, String> {
-    let call = call(&app, &window, &request_id, &workspace_id)?;
+    let call = call(&app, &webview, &request_id, &workspace_id)?;
     crate::activation::operation_guard(&webview, &invocation, "plugin_connections_list")()?;
     tauri::async_runtime::spawn_blocking(move || {
         crate::with_workspace_session(&workspace_id, app.state(), |session| {
@@ -121,13 +120,12 @@ pub async fn plugin_connections_save(
     webview: tauri::Webview,
     invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
-    window: WebviewWindow,
     request_id: String,
     workspace_id: String,
     input: Value,
 ) -> Result<types::Connection, String> {
     let input = types::input(input)?;
-    let call = call(&app, &window, &request_id, &workspace_id)?;
+    let call = call(&app, &webview, &request_id, &workspace_id)?;
     crate::activation::operation_guard(&webview, &invocation, "plugin_connections_save")()?;
     tauri::async_runtime::spawn_blocking(move || {
         crate::with_workspace_session(&workspace_id, app.state(), |session| {
@@ -157,7 +155,6 @@ pub async fn plugin_connections_remove(
     webview: tauri::Webview,
     invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
-    window: WebviewWindow,
     request_id: String,
     workspace_id: String,
     plugin_id: String,
@@ -168,7 +165,7 @@ pub async fn plugin_connections_remove(
         return Err("连接标识无效".into());
     }
     types::origin(&origin)?;
-    let call = call(&app, &window, &request_id, &workspace_id)?;
+    let call = call(&app, &webview, &request_id, &workspace_id)?;
     crate::activation::operation_guard(&webview, &invocation, "plugin_connections_remove")()?;
     tauri::async_runtime::spawn_blocking(move || {
         crate::with_workspace_session(&workspace_id, app.state(), |session| {
@@ -200,7 +197,6 @@ pub async fn plugin_connections_request(
     webview: tauri::Webview,
     invocation: tauri::ipc::Request<'_>,
     app: tauri::AppHandle,
-    window: WebviewWindow,
     mut input: ProxyInput,
 ) -> Result<super::plugin_connection_http::Response, String> {
     if !types::valid_id(&input.plugin_id) || !types::valid_hash(&input.integrity) {
@@ -210,7 +206,7 @@ pub async fn plugin_connections_request(
     uuid::Uuid::parse_str(&input.workspace_id).map_err(|_| "工作区标识无效")?;
     let call = app
         .state::<PluginNativeState>()
-        .begin(window.label(), &input.request_id)?;
+        .begin(webview.label(), &input.request_id)?;
     crate::activation::operation_guard(&webview, &invocation, "plugin_connections_request")()?;
     Box::pin(async {
         let app_read = app.clone(); let workspace = input.workspace_id.clone();

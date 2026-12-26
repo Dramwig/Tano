@@ -95,8 +95,13 @@ export function usePluginActions(
   async function installFromCatalog(manifest: PluginManifest, scope?: 'workspace' | 'user') {
     const resolvedScope: 'workspace' | 'user' =
       scope ?? (store.workspace?.id === PERSONAL_SPACE_ID ? 'user' : 'workspace');
-    if (busy.value || !store.workspace || (resolvedScope === 'workspace' && !store.canManagePlugins)) return;
+    if (busy.value || !store.workspace) return;
     const entry = catalog().find((item) => item.manifest.id === manifest.id);
+    if (entry?.factorySandboxed) {
+      await change({ id: manifest.id, enabled: true });
+      return;
+    }
+    if (resolvedScope === 'workspace' && !store.canManagePlugins) return;
     const workspace = store.workspace.id;
     if (!entry?.loadPackage) {
       await change({ install: manifest, ...(entry?.package ? { package: entry.package } : {}), scope: resolvedScope });

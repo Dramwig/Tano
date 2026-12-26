@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   disconnect: vi.fn(),
   documents: [] as { conflict?: unknown }[],
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke, Channel: class {} }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke, Channel: class {}, isTauri: () => true }));
 vi.mock('@tano.page/workspace/stores/workspace', () => ({
   useWorkspaceStore: () => ({ flush: mocks.flush, documents: mocks.documents }),
 }));
